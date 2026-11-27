@@ -7,10 +7,10 @@
  * (read them back with `node tools/results.mjs`). Dev: `?quick` = a short run for automated checks. */
 (function () {
     'use strict';
-    var VERSION = '0.0.2';
+    var VERSION = '0.0.3';
     var QUICK = /[?&]quick\b/.test(location.search);
     var WARM = QUICK ? 2 : 15, MEAS = QUICK ? 6 : 50, CITY_WARM = QUICK ? 2 : 30, CITY_FRAMES = QUICK ? 8 : 330;
-    var CPU_STEPS = QUICK ? 20 : 120;
+    var CPU_STEPS = QUICK ? 20 : 120, N60 = QUICK ? 12 : 240, N30 = QUICK ? 8 : 120, NBARS = QUICK ? 12 : 300;
 
     var TEXT = {
         en: {
@@ -22,6 +22,7 @@
             refresh: 'Screen refresh', feats: 'Graphics features', draws: 'Draw calls', tris: 'Triangles', fill: 'Pixel speed (full screens per frame)',
             upload: 'Uploads per frame', city: 'City street', shaders: 'Shader building', cpu: 'Game logic step', audio: 'Sound formats', more: 'Workers and unpacking',
             crowd: 'Animated crowd', floatfb: 'Float targets', buffer: 'buffer', texture: 'texture', parallel: 'parallel', now: 'now',
+            smooth: 'Smoothness test (1 min)', full: 'Full test (3 min)', present: 'Drawing paths', normalD: 'Normal drawing', lowD: 'Low-latency drawing', tearQ: 'While the white bars moved, did the picture tear (bars cut into pieces)?', clean: 'No, clean', torn: 'Yes, torn', late: 'late',
             standin: 'The shapes in this test are plain stand-ins for measuring speed, not the game’s art.', pace: 'Frame pacing',
             empty: 'Empty screen', nodraw: 'no drawing', nooverlay: 'no panel', lowlat: 'low latency', at30: 'locked 30', gpu1: 'chip'
         },
@@ -34,6 +35,7 @@
             refresh: 'Rafraîchissement de l’écran', feats: 'Fonctions graphiques', draws: 'Appels de dessin', tris: 'Triangles', fill: 'Vitesse des pixels (écrans entiers par image)',
             upload: 'Envois par image', city: 'Rue de la ville', shaders: 'Préparation des shaders', cpu: 'Étape de logique du jeu', audio: 'Formats audio', more: 'Workers et décompression',
             crowd: 'Foule animée', floatfb: 'Cibles flottantes', buffer: 'tampon', texture: 'texture', parallel: 'parallèle', now: 'en cours',
+            smooth: 'Test de fluidité (1 min)', full: 'Test complet (3 min)', present: 'Façons de dessiner', normalD: 'Dessin normal', lowD: 'Dessin faible latence', tearQ: 'Pendant que les barres blanches bougeaient, l’image s’est-elle déchirée (barres coupées en morceaux) ?', clean: 'Non, net', torn: 'Oui, déchiré', late: 'en retard',
             standin: 'Les formes de ce test sont de simples doublures pour mesurer la vitesse, pas les graphismes du jeu.', pace: 'Régularité des images',
             empty: 'Écran vide', nodraw: 'sans dessin', nooverlay: 'sans panneau', lowlat: 'faible latence', at30: 'bloqué à 30', gpu1: 'puce'
         },
@@ -46,6 +48,7 @@
             refresh: 'Frecuencia de la pantalla', feats: 'Funciones gráficas', draws: 'Llamadas de dibujo', tris: 'Triángulos', fill: 'Velocidad de píxeles (pantallas por imagen)',
             upload: 'Envíos por imagen', city: 'Calle de la ciudad', shaders: 'Preparación de shaders', cpu: 'Paso de lógica del juego', audio: 'Formatos de sonido', more: 'Workers y descompresión',
             crowd: 'Multitud animada', floatfb: 'Destinos flotantes', buffer: 'búfer', texture: 'textura', parallel: 'paralelo', now: 'ahora',
+            smooth: 'Prueba de fluidez (1 min)', full: 'Prueba completa (3 min)', present: 'Formas de dibujar', normalD: 'Dibujo normal', lowD: 'Dibujo de baja latencia', tearQ: 'Mientras se movían las barras blancas, ¿se rompió la imagen (barras cortadas en trozos)?', clean: 'No, limpia', torn: 'Sí, rota', late: 'tarde',
             standin: 'Las formas de esta prueba son simples sustitutos para medir la velocidad, no los gráficos del juego.', pace: 'Regularidad de imágenes',
             empty: 'Pantalla vacía', nodraw: 'sin dibujo', nooverlay: 'sin panel', lowlat: 'baja latencia', at30: 'fijo a 30', gpu1: 'chip'
         },
@@ -58,6 +61,7 @@
             refresh: 'تحديث الشاشة', feats: 'ميزات الرسوم', draws: 'أوامر الرسم', tris: 'المثلثات', fill: 'سرعة البكسلات (شاشات كاملة لكل إطار)',
             upload: 'الإرسال لكل إطار', city: 'شارع المدينة', shaders: 'تجهيز المظللات', cpu: 'خطوة منطق اللعبة', audio: 'صيغ الصوت', more: 'العمال وفك الضغط',
             crowd: 'حشد متحرك', floatfb: 'أهداف عائمة', buffer: 'ذاكرة', texture: 'نسيج', parallel: 'متواز', now: 'الآن',
+            smooth: 'اختبار السلاسة (دقيقة)', full: 'الاختبار الكامل (3 دقائق)', present: 'طرق الرسم', normalD: 'رسم عادي', lowD: 'رسم سريع الاستجابة', tearQ: 'أثناء تحرك الأشرطة البيضاء، هل تمزقت الصورة (أشرطة مقطعة)؟', clean: 'لا، سليمة', torn: 'نعم، ممزقة', late: 'متأخرة',
             standin: 'الأشكال في هذا الاختبار بدائل بسيطة لقياس السرعة، وليست رسومات اللعبة.', pace: 'انتظام الإطارات',
             empty: 'شاشة فارغة', nodraw: 'بلا رسم', nooverlay: 'بلا لوحة', lowlat: 'استجابة سريعة', at30: 'مثبت على 30', gpu1: 'المعالج'
         }
@@ -82,7 +86,7 @@
         el('p', 'intro', t.intro, screenEl);
         el('p', 'note', t.standin, screenEl);
         var row = el('div', 'btns', null, screenEl);
-        button(t.start, 'start', row);
+        button(t.smooth, 'smooth', row); button(t.full, 'full', row);
         el('div', 'hint', t.hint, screenEl);
         paintFocus();
         if (MyPC.apiLevel >= 17) MyPC.back(false);          // Back on the first screen opens My PC's menu
@@ -297,7 +301,7 @@
         }
         g.quad(x0, floors * H, z1, d, 0, 0, 0, 0, -w, 0, 1, 0, 1, [col[0] * 0.8, col[1] * 0.8, col[2] * 0.8], 0, 0, 0, 0);   // roof
     }
-    function buildMeshes() {
+    function buildMeshes(full) {
         M.cube = vao((function () { var g = new Geo(); g.box(-0.5, 0, -0.5, 0.5, 1, 0.5, 1, GREY); return g; })(), 'pn');
         M.cube2 = vao((function () { var g = new Geo(); g.box(-0.5, 0, -0.5, 0.5, 1, 0.5, 1, GREY); return g; })(), 'pn');
         // a 32 x 32 grid tile (2048 triangles), wavy, for the triangle test
@@ -375,13 +379,16 @@
         M.glow = vao(qg, 'p', [{ buf: gb, loc: 4, size: 4, stride: 28, off: 0 }, { buf: gb, loc: 5, size: 3, stride: 28, off: 16 }]);
 
         emptyVao = gl.createVertexArray();
-        // uploads: a 4 MB buffer and a 1024 x 1024 texture, refilled every frame in the upload test
+        // uploads: a 4 MB buffer and a 1024 x 1024 texture, refilled every frame in the upload test (normal context only)
+        upBuf = upVao = upTex = null;
+        if (full) {
         upSrc = new Float32Array(1 << 20); for (i = 0; i < upSrc.length; i++) upSrc[i] = (i % 97) * 0.01;
         upBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, upBuf); gl.bufferData(gl.ARRAY_BUFFER, upSrc.byteLength, gl.DYNAMIC_DRAW);
         upVao = gl.createVertexArray(); gl.bindVertexArray(upVao); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null);
         upTexSrc = new Uint8Array(1024 * 1024 * 4); for (i = 0; i < upTexSrc.length; i++) upTexSrc[i] = (i * 37) & 255;
         upTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, upTex); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, 1024, 1024);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        }
 
         cityTris = M.ground.tris + 60 * M.cube.tris + CARS * M.car.tris + CROWD * M.crowd.tris + GLOWS * 2;
         for (i = 0; i < M.bat.length; i++) cityTris += M.bat[i].tris;
@@ -407,6 +414,28 @@
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
         return tx;
+    }
+
+    // ------------------------------------------------------------------ two WebGL contexts with the same scene
+    // #c = normal; #d = low latency (desynchronized: drawn without waiting for the page compositor). 0.0.2 on the owner's
+    // TV: a normal canvas averaged 50 FPS even when empty, a low-latency one a steady 60.
+    var CN = null, CD = null, cur = null, GLINFO = null;
+    var CTX_ATTRS = { antialias: false, alpha: false, depth: true, stencil: false, premultipliedAlpha: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' };
+    function makeCtx(cv, desync, full) {
+        var a = {}; for (var k in CTX_ATTRS) a[k] = CTX_ATTRS[k]; if (desync) a.desynchronized = true;
+        var g = null; try { g = cv.getContext('webgl2', a); } catch (e) { g = null; }
+        if (!g) return null;
+        gl = g; canvas = cv; P = {}; M = {}; seed = 7; cur = null;
+        for (var n in SRC) program(n);
+        buildMeshes(full);
+        return { canvas: cv, gl: g, P: P, M: M, emptyVao: emptyVao, bonesTex: bonesTex, upBuf: upBuf, upVao: upVao, upTex: upTex, INV: [g.DEPTH_ATTACHMENT],
+            desync: !!(g.getContextAttributes() || {}).desynchronized };
+    }
+    function useCtx(c) {
+        if (!c || cur === c) return;
+        cur = c; canvas = c.canvas; gl = c.gl; P = c.P; M = c.M; emptyVao = c.emptyVao; bonesTex = c.bonesTex; upBuf = c.upBuf; upVao = c.upVao; upTex = c.upTex; INV = c.INV;
+        CN.canvas.style.visibility = c === CN ? 'visible' : 'hidden';
+        if (CD) CD.canvas.style.visibility = c === CD ? 'visible' : 'hidden';
     }
 
     // ------------------------------------------------------------------ drawing
@@ -460,6 +489,13 @@
         gl.disable(gl.DEPTH_TEST); gl.viewport(0, 0, 64, 64);
         gl.useProgram(P.blit.p); gl.uniform1i(P.blit.u.u_tex, 0); gl.bindVertexArray(emptyVao); gl.drawArrays(gl.TRIANGLES, 0, 3);
         gl.viewport(0, 0, canvas.width, canvas.height);
+    }
+    function drawBars(w, h) {
+        gl.viewport(0, 0, w, h); gl.disable(gl.SCISSOR_TEST); gl.clearColor(0.05, 0.06, 0.09, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.enable(gl.SCISSOR_TEST); gl.clearColor(1, 1, 1, 1);
+        var gap = w / 4, off = (T * w) % gap, bw = Math.floor(w / 24);
+        for (var i = 0; i < 5; i++) { gl.scissor(Math.floor(off + (i - 1) * gap), 0, bw, h); gl.clear(gl.COLOR_BUFFER_BIT); }
+        gl.disable(gl.SCISSOR_TEST);
     }
     function drawBlank() { gl.clearColor(0.05, 0.06, 0.09, 1); gl.clear(gl.COLOR_BUFFER_BIT); }
 
@@ -522,22 +558,23 @@
         lastTs = ts;
     }
     function failingEarly() { return nS >= 4 && sumI / nS > emptyAvg * 2.2; }
-    var tq = null, TQN = 8, tqs = [], tqGen = new Int32Array(8), tqRec = new Uint8Array(8), tqHead = 0, tqTail = 0, tqOpen = false;
+    var tgl = null, gpuSeen = false, tq = null, TQN = 8, tqs = [], tqGen = new Int32Array(8), tqRec = new Uint8Array(8), tqHead = 0, tqTail = 0, tqOpen = false;
     var gpuMs = new Float32Array(MAXS), gpuSort = new Float32Array(MAXS), nG = 0, measureGen = 0, emptyAvg = 1000 / 60;
     var GPU = { med: -1, p90: -1, n: 0 };
     function gpuBegin() {
-        if (!tq || tqOpen || tqHead - tqTail >= TQN) return;
+        if (!tq || gl !== tgl || tqOpen || tqHead - tqTail >= TQN) return;
         var i = tqHead % TQN; tqGen[i] = measureGen; tqRec[i] = warm > 0 ? 0 : 1;
-        gl.beginQuery(tq.TIME_ELAPSED_EXT, tqs[i]); tqOpen = true; tqHead++;
+        tgl.beginQuery(tq.TIME_ELAPSED_EXT, tqs[i]); tqOpen = true; tqHead++;
     }
-    function gpuEnd() { if (tqOpen) { gl.endQuery(tq.TIME_ELAPSED_EXT); tqOpen = false; } }
+    function gpuEnd() { if (tqOpen) { tgl.endQuery(tq.TIME_ELAPSED_EXT); tqOpen = false; } }
     function gpuPoll() {
         if (!tq) return;
-        var dis = gl.getParameter(tq.GPU_DISJOINT_EXT);
+        var dis = tgl.getParameter(tq.GPU_DISJOINT_EXT);
         while (tqTail < tqHead) {
             var i = tqTail % TQN;
-            if (!gl.getQueryParameter(tqs[i], gl.QUERY_RESULT_AVAILABLE)) break;
-            var ns = gl.getQueryParameter(tqs[i], gl.QUERY_RESULT); tqTail++;
+            if (!tgl.getQueryParameter(tqs[i], tgl.QUERY_RESULT_AVAILABLE)) break;
+            var ns = tgl.getQueryParameter(tqs[i], tgl.QUERY_RESULT); tqTail++;
+            if (ns > 0) gpuSeen = true; else continue;          // 0.0.2: the Mali-G31 driver answers 0: no timer
             if (!dis && tqRec[i] && tqGen[i] === measureGen && nG < MAXS) gpuMs[nG++] = ns / 1e6;
         }
     }
@@ -559,7 +596,7 @@
 
     // ------------------------------------------------------------------ stages
     var R = null, runId = 0;            // results; runId changes when a run starts or stops
-    var STAGES = [], si = -1, stage = null, stageDone = false;
+    var STAGES = [], STAGES_FULL = [], STAGES_SMOOTH = [], si = -1, stage = null, stageDone = false;
 
     function measureStage(key, frames, draw, done) {
         var S = { key: key, restart: function () { beginMeasure(WARM); } };
@@ -663,26 +700,19 @@
         function next() { ci++; if (ci < CFG.length) setup(); else { done(S.out); stageDone = true; } }
         return S;
     }
-    // frame pacing: rAF alone, a clear without / with the panel, a low-latency canvas, and the city locked at 30 FPS
+    // frame pacing: rAF alone, a clear without / with the panel, the low-latency context, and the city locked at 30 FPS
     function paceStage(done) {
-        var S = { key: 'pace', out: {} }, k = 0, N = QUICK ? 20 : 120, dcan = null, dgl = null, lastDraw = 0;
+        var S = { key: 'pace', out: {} }, k = 0, N = QUICK ? 20 : 120, lastDraw = 0;
         var SUBS = ['raf', 'clear', 'panel', 'desync', 'city30'];
         S.start = function () { k = 0; S.out = {}; setup(); };
         S.restart = function () { beginMeasure(WARM); lastDraw = 0; };
         function setup() {
             var id = SUBS[k];
             runBox.style.display = id === 'panel' ? 'block' : 'none';
-            if (id === 'desync') {
-                dcan = document.createElement('canvas'); dcan.width = 640; dcan.height = 360; dcan.className = 'probe2';
-                document.body.appendChild(dcan);
-                try { dgl = dcan.getContext('webgl2', { desynchronized: true, alpha: false, antialias: false, depth: false }); } catch (e) { dgl = null; }
-                if (!dgl) { S.out.desync = null; cleanup(); return next(); }
-            }
+            if (id === 'desync' && !CD) { S.out.desync = null; return next(); }
+            useCtx(id === 'desync' ? CD : CN);
             size(id === 'city30' ? 1280 : 640, id === 'city30' ? 720 : 360);
             lastDraw = 0; beginMeasure(WARM); showNow(id);
-        }
-        function cleanup() {
-            if (dcan) { var l = dgl && dgl.getExtension('WEBGL_lose_context'); if (l) l.loseContext(); document.body.removeChild(dcan); dcan = null; dgl = null; }
         }
         S.frame = function (ts) {
             var id = SUBS[k];
@@ -690,8 +720,7 @@
                 if (lastDraw && ts - lastDraw < 29) return;
                 lastDraw = ts; var c0 = performance.now(); gpuBegin(); drawCity(1280, 720); gpuEnd(); sample(ts, performance.now() - c0);
             } else {
-                if (id === 'clear' || id === 'panel') drawBlank();
-                else if (id === 'desync') { dgl.clearColor(0.05, 0.06, 0.09, 1); dgl.clear(dgl.COLOR_BUFFER_BIT); }
+                if (id === 'clear' || id === 'panel' || id === 'desync') drawBlank();
                 sample(ts, 0);
             }
             if (nS >= N) {
@@ -699,11 +728,69 @@
                 var nominal = id === 'city30' ? 1000 / 30 : base, late = 0;
                 for (var i = 0; i < nS; i++) if (ivals[i] > nominal * 1.4) late++;
                 S.out[id] = { fps: +ST.fps.toFixed(1), late: +(late / nS).toFixed(3), worst: +ST.worst.toFixed(1), gpu: id === 'city30' ? +GPU.med.toFixed(2) : undefined,
-                    desync: id === 'desync' ? !!(dgl.getContextAttributes() || {}).desynchronized : undefined };
-                cleanup(); next();
+                    desync: id === 'desync' ? CD.desync : undefined };
+                next();
             }
         };
-        function next() { k++; if (k < SUBS.length) setup(); else { runBox.style.display = 'block'; done(S.out); stageDone = true; } }
+        function next() { k++; if (k < SUBS.length) setup(); else { useCtx(CN); runBox.style.display = 'block'; done(S.out); stageDone = true; } }
+        return S;
+    }
+    // drawing paths: the city on the normal and the low-latency context, at 60 and locked 30, upscaled to the screen,
+    // and moving bars to see tearing. The panel stays on top, like the game's HUD.
+    function makeFb(w, h) {
+        fbTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, fbTex); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        fbDepth = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, fbDepth); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
+        fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, fbTex, 0);
+        gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, fbDepth);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    }
+    function blitToCanvas() {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.disable(gl.DEPTH_TEST);
+        gl.useProgram(P.blit.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, fbTex); gl.uniform1i(P.blit.u.u_tex, 0);
+        gl.bindVertexArray(emptyVao); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    function presentStage(done) {
+        var S = { key: 'present', out: {} }, k = 0, lastDraw = 0, sub = null;
+        var SUBS = [
+            { id: 'n720', d: 0, w: 1280, h: 720, m: 'city', lock: 0 },
+            { id: 'dclear', d: 1, w: 640, h: 360, m: 'clear', lock: 0 },
+            { id: 'd540', d: 1, w: 960, h: 540, m: 'city', lock: 0 },
+            { id: 'd720', d: 1, w: 1280, h: 720, m: 'city', lock: 0 },
+            { id: 'd720l30', d: 1, w: 1280, h: 720, m: 'city', lock: 30 },
+            { id: 'd720up', d: 1, w: 1280, h: 720, m: 'up', lock: 0 },
+            { id: 'dbars', d: 1, w: 1280, h: 720, m: 'bars', lock: 0 }
+        ];
+        S.start = function () { k = 0; S.out = {}; setup(); };
+        S.restart = function () { beginMeasure(WARM); lastDraw = 0; };
+        function setup() {
+            sub = SUBS[k];
+            if (sub.d && !CD) { S.out[sub.id] = null; return next(); }
+            useCtx(sub.d ? CD : CN);
+            if (sub.m === 'up') { size(outW, outH); makeFb(sub.w, sub.h); } else size(sub.w, sub.h);
+            lastDraw = 0; beginMeasure(WARM);
+            showNow((sub.d ? t.lowD : t.normalD) + '  ·  ' + sub.w + '×' + sub.h + (sub.m === 'up' ? ' → ' + outH + 'p' : '') + (sub.lock ? '  ·  ' + t.at30 : ''));
+        }
+        S.frame = function (ts) {
+            if (sub.lock && lastDraw && ts - lastDraw < 1000 / sub.lock - 4) return;
+            lastDraw = ts;
+            var c0 = performance.now();
+            if (sub.m === 'clear') drawBlank();
+            else if (sub.m === 'bars') drawBars(sub.w, sub.h);
+            else if (sub.m === 'up') { gl.bindFramebuffer(gl.FRAMEBUFFER, fb); drawCity(sub.w, sub.h); gl.invalidateFramebuffer(gl.FRAMEBUFFER, INV); blitToCanvas(); }
+            else drawCity(sub.w, sub.h);
+            sample(ts, performance.now() - c0);
+            if (nS >= (sub.lock ? N30 : sub.m === 'bars' ? NBARS : N60)) {
+                stats();
+                var nominal = sub.lock ? 1000 / sub.lock : base, late = 0;
+                for (var i = 0; i < nS; i++) if (ivals[i] > nominal * 1.4) late++;
+                S.out[sub.id] = { fps: +ST.fps.toFixed(1), late: +(late / nS).toFixed(3), worst: +ST.worst.toFixed(1), cpu: +ST.cpu.toFixed(2), desync: sub.d ? CD.desync : false };
+                freeTargets(); next();
+            }
+        };
+        function next() { k++; if (k < SUBS.length) setup(); else { useCtx(CN); done(S.out); stageDone = true; } }
         return S;
     }
     function freeTargets() {
@@ -922,13 +1009,17 @@
         var TRI_LEVELS = [65536, 131072, 262144, 524288, 1048576, 2097152, 4194304];
         var FILL_LEVELS = [1, 2, 4, 8, 16, 32];
         function fillSub(w, h) { return lvl(w + 'x' + h, [w, h], FILL_LEVELS, function (v) { fillN = v; }, drawFill, function (v) { return w + '×' + h + ' × ' + v; }); }
-        STAGES = [
-            measureStage('refresh', QUICK ? 20 : 90, drawBlank, function () {
+        var refresh = measureStage('refresh', QUICK ? 20 : 90, drawBlank, function () {
                 for (var i = 0; i < nS; i++) sortBuf[i] = ivals[i]; for (i = nS; i < MAXS; i++) sortBuf[i] = 1e9; sortBuf.sort();
                 base = Math.max(5, Math.min(40, sortBuf[nS >> 1])); hz = Math.round(1000 / base); emptyAvg = Math.max(base, ST.avg);
                 R.refresh = { hz: hz, median: +base.toFixed(2), avg: +ST.avg.toFixed(2), worst: +ST.worst.toFixed(1), gpuTimer: !!tq };
-            }),
+            });
+        var present = presentStage(function (o) { R.present = o; });
+        STAGES_SMOOTH = [refresh, present];
+        STAGES_FULL = [
+            refresh,
             paceStage(function (o) { R.pace = o; }),
+            present,
             taskStage('feats', function () { return Promise.resolve(features()); }, function (r) { R.gl = r; }),
             rampStage('draws', [lvl('draws', [640, 360], DRAW_LEVELS, function (v) { drawN = v; }, drawDraws, function (v) { return v + ' / frame'; })],
                 function (o) { R.draws = { max: o[0].best, fps1: o[0].fps1, cpuPer100: o[0].best ? +(o[0].cpu / o[0].best * 100).toFixed(3) : 0, steps: o[0].steps }; }),
@@ -958,9 +1049,10 @@
         };
     }
 
-    function startTest() {
-        clearScreen(); mode = 'test'; shotTaken = false; seed = 7; runId++;
-        R = { v: VERSION, when: new Date().toISOString(), quick: QUICK, dev: device() };
+    function startTest(kind) {
+        clearScreen(); mode = 'test'; shotTaken = false; runId++; useCtx(CN);
+        STAGES = kind === 'full' ? STAGES_FULL : STAGES_SMOOTH;
+        R = { v: VERSION, kind: kind, when: new Date().toISOString(), quick: QUICK, dev: device(), lowLatency: CD ? CD.desync : null, gl: GLINFO };
         var wp = Math.round(window.innerWidth * (window.devicePixelRatio || 1)), hp = Math.round(window.innerHeight * (window.devicePixelRatio || 1));
         outW = Math.min(1920, Math.max(960, wp)); outH = Math.round(outW * 9 / 16); if (hp && hp < outH) { outH = Math.max(540, hp); outW = Math.round(outH * 16 / 9); }
         si = -1; nextStage();
@@ -971,7 +1063,7 @@
         stage = STAGES[si]; showRun(); stage.start();
     }
     function dropExtraCanvas() { var x = document.querySelector('canvas.probe2'); if (x && x.parentNode) x.parentNode.removeChild(x); }
-    function stopTest() { freeTargets(); if (tqOpen) gpuEnd(); dropExtraCanvas(); runId++; stage = null; si = -1; gl.disable(gl.BLEND); gl.depthMask(true); showTitle(); }
+    function stopTest() { freeTargets(); if (tqOpen) gpuEnd(); dropExtraCanvas(); runId++; stage = null; si = -1; useCtx(CN); gl.disable(gl.BLEND); gl.depthMask(true); showTitle(); }
 
     // ------------------------------------------------------------------ results
     // judged on the chip's time (what the game controls) and on pacing compared with an empty screen on this TV
@@ -981,12 +1073,44 @@
         if (c.gpu >= 0) return c.gpu <= budget && paceOk ? t.ok : c.gpu <= budget * 1.35 ? t.tight : t.slow;
         return paceOk ? t.ok : c.fps >= 1000 / emptyAvg * 0.85 ? t.tight : t.slow;
     }
+    function paceTxt(x) { return x ? Math.round(x.fps) + ' FPS  ·  ' + Math.round(x.late * 100) + '% ' + t.late : t.none; }
+    function steady(x, fps) { if (!x) return t.none; return x.late <= 0.03 && x.fps >= fps * 0.95 ? t.ok : x.fps >= fps * 0.85 ? t.tight : t.slow; }
+    function tail() {                     // the tearing question (after the moving bars), then Send / Run again
+        if (R.present && R.present.dbars) {
+            el('div', 'tearq', t.tearQ, screenEl);
+            var tb = el('div', 'btns', null, screenEl);
+            button(t.clean, 'clean', tb); button(t.torn, 'torn', tb); button(t.send, 'send', tb); button(t.again, 'again', tb);
+        } else { var b2 = el('div', 'btns', null, screenEl); button(t.send, 'send', b2); button(t.again, 'again', b2); }
+        statusEl = el('div', 'status', '', screenEl);
+        paintFocus();
+        if (MyPC.apiLevel >= 17) MyPC.back(true);
+    }
+    function finishSmooth() {
+        var pr = R.present || {}, d = R.dev;
+        R.verdict = { low720: steady(pr.d720, hz), low30: steady(pr.d720l30, 30), normal720: steady(pr.n720, hz) };
+        el('div', 'h', t.results + '  ·  ' + t.smooth + '  ·  ' + VERSION, screenEl);
+        el('div', 'verdict', t.lowD + ' 720p: ' + R.verdict.low720 + '   ·   ' + t.at30 + ': ' + R.verdict.low30 + '   ·   ' + t.normalD + ': ' + R.verdict.normal720, screenEl);
+        var grid = el('div', 'grid', null, screenEl), L = el('div', 'col', null, grid), Rc = el('div', 'col', null, grid);
+        function row(parent, label, value) { var r = el('div', 'row', null, parent); el('div', 'l', label, r); el('div', 'v', value, r); }
+        row(L, t.tv, d.tier + '  ·  ' + hz + ' Hz  ·  Tizen ' + (d.tizen || '-') + '  ·  Chrome ' + d.chrome + '  ·  ' + String((R.gl || {}).renderer || '').slice(0, 20));
+        row(L, t.normalD + ' 1280×720', paceTxt(pr.n720));
+        row(L, t.lowD + ', ' + t.empty, paceTxt(pr.dclear));
+        row(Rc, t.lowD + ' 960×540', paceTxt(pr.d540));
+        row(Rc, t.lowD + ' 1280×720', paceTxt(pr.d720));
+        row(Rc, t.lowD + ' 1280×720, ' + t.at30, paceTxt(pr.d720l30));
+        row(L, t.lowD + ' 1280×720 → ' + outH + 'p', paceTxt(pr.d720up));
+        tail();
+        if (MyPC.apiLevel >= 11) MyPC.report('TV test ' + VERSION + ' smooth: low 720p ' + (pr.d720 ? pr.d720.fps + ' fps ' + Math.round(pr.d720.late * 100) + '% late' : '-') + ', normal 720p ' + (pr.n720 ? pr.n720.fps : '-') + ', low30 late ' + (pr.d720l30 ? pr.d720l30.late : '-'), { present: pr, refresh: R.refresh, tizen: d.tizen, chrome: d.chrome });
+        MyPC.announce(t.results + '. ' + t.lowD + ': ' + R.verdict.low720 + '. ' + t.tearQ);
+    }
     function finish() {
         mode = 'results'; stage = null; runBox.style.display = 'none'; runBar.style.transform = 'scaleX(1)';
-        size(640, 360);
+        useCtx(CN); size(640, 360);
+        R.gpuTimerWorks = !!(tq && gpuSeen);
+        window.SK_PROBE = R;                                  // for automated checks
+        if (R.kind !== 'full') { clearScreen(); screenEl = el('div', 'card res', null, ui); return finishSmooth(); }
         var c = R.city || {}, d = R.dev, g = R.gl || {};
         R.verdict = { perf: verdict(c.A, GPU_BUDGET), bal: verdict(c.B, GPU_BUDGET), qual: verdict(c.D, 24) };
-        window.SK_PROBE = R;                                  // for automated checks
         clearScreen();
         screenEl = el('div', 'card res', null, ui);
         el('div', 'h', t.results + '  ·  ' + VERSION, screenEl);
@@ -995,9 +1119,8 @@
         function row(parent, label, value) { var r = el('div', 'row', null, parent); el('div', 'l', label, r); el('div', 'v', value, r); }
         var hzTxt = fmt(t.atHz, 'hz', hz);
         row(L, t.tv, d.tier + '  ·  ' + d.screen[0] + '×' + d.screen[1] + '  ·  ' + hz + ' Hz  ·  ' + d.cores + ' ' + t.cores + '  ·  Tizen ' + (d.tizen || '-') + '  ·  Chrome ' + d.chrome);
-        var pc = R.pace || {}, pf = function (x) { return x ? Math.round(x.fps) : '-'; };
-        row(L, t.pace, t.empty + ' ' + pf(pc.clear) + '  ·  ' + t.nodraw + ' ' + pf(pc.raf) + '  ·  ' + t.lowlat + ' ' + pf(pc.desync) + '  ·  ' + t.at30 + ' ' + (pc.city30 ? Math.round((1 - pc.city30.late) * 100) + '%' : '-'));
-        row(L, t.gpu, String(g.renderer || '?').slice(0, 48));
+        var pc = R.pace || {}, pr = R.present || {}, pf = function (x) { return x ? Math.round(x.fps) : '-'; };
+        row(L, t.pace, t.empty + ' ' + pf(pc.clear) + '  ·  ' + t.lowlat + ' ' + pf(pc.desync) + ' / 720p ' + pf(pr.d720) + '  ·  ' + t.at30 + ' ' + (pr.d720l30 ? Math.round((1 - pr.d720l30.late) * 100) + '%' : '-'));
         row(L, t.draws + '  ·  ' + t.tris + ' ' + hzTxt, (R.draws ? R.draws.max + ' (' + R.draws.cpuPer100 + ' ms / 100)' : '-') + '  ·  ' + (R.tris ? kfmt(R.tris.max) : '-'));
         var f = R.fill || {};
         row(L, t.fill, ['854x480', '960x540', '1280x720', '1920x1080'].map(function (k) { return k.split('x')[1] + 'p ×' + (f[k] ? f[k].max : '-'); }).join('  ·  '));
@@ -1007,22 +1130,18 @@
         var cr = el('div', 'row', null, Rc); el('div', 'l', t.city + ' (FPS  ·  1% low)', cr);
         var CL = [['A', '960×540'], ['B', '960×540 → ' + outH + 'p'], ['C', '1280×720'], ['D', '1280×720 MSAA ' + (msSamples || '-') + '×'], ['E', '1920×1080']];
         for (var ci = 0; ci < CL.length; ci++) { var cc = c[CL[ci][0]]; el('div', 'v', CL[ci][1] + ':  ' + (cc ? Math.round(cc.fps) + '  ·  ' + Math.round(cc.low) + (cc.gpu >= 0 ? '  ·  ' + t.gpu1 + ' ' + cc.gpu + ' ms' : '') : t.none), cr); }
-        row(Rc, t.feats, t.crowd + ' ' + (g.vtf ? '✓' : '✗') + '  ·  ' + t.floatfb + ' ' + (g.fb16 ? '✓' : '✗') + '  ·  ASTC ' + (g.ext && g.ext.WEBGL_compressed_texture_astc ? '✓' : '✗') + '  ·  ETC ' + (g.ext && g.ext.WEBGL_compressed_texture_etc ? '✓' : '✗'));
+        row(Rc, t.gpu + '  ·  ' + t.feats, String(g.renderer || '?').slice(0, 16) + '  ·  ' + t.crowd + ' ' + (g.vtf ? '✓' : '✗') + '  ·  ' + t.floatfb + ' ' + (g.fb16 ? '✓' : '✗') + '  ·  ASTC ' + (g.ext && g.ext.WEBGL_compressed_texture_astc ? '✓' : '✗') + '  ·  ETC ' + (g.ext && g.ext.WEBGL_compressed_texture_etc ? '✓' : '✗'));
         var au = R.audio || {}, as = [];
         for (var k in au) as.push(au[k].name + ' ' + (au[k].ok ? '✓' : '✗'));
         row(Rc, t.audio, as.join('  ·  ') || '-');
         var mo = R.more || {};
         row(Rc, t.more, 'Worker ' + (mo.worker && mo.worker.ok ? '✓ ' + mo.worker.rtt + ' ms' : '✗') + '  ·  gzip ' + (mo.gzip && mo.gzip.ok ? '✓ ' + mo.gzip.mbps + ' MB/s' : '✗'));
-        var btns = el('div', 'btns', null, screenEl);
-        button(t.send, 'send', btns); button(t.again, 'again', btns);
-        statusEl = el('div', 'status', '', screenEl);
-        paintFocus();
-        if (MyPC.apiLevel >= 17) MyPC.back(true);
+        tail();
         // the owner sees this in the App Store Manager (Errors page); MyPC.bug only when the player asks
         if (MyPC.apiLevel >= 11) {
             var a = c.A || {};
             MyPC.report('TV test ' + VERSION + ': ' + d.tier + ', 960x540 ' + Math.round(a.fps || 0) + '/' + Math.round(a.low || 0) + ' fps, chip ' + (a.gpu != null ? a.gpu : '?') + ' ms, ' + (R.draws ? R.draws.max : 0) + ' draws, ' + kfmt(R.tris ? R.tris.max : 0) + ' tris, ' + String(g.renderer || '').slice(0, 40),
-                { hz: hz, pace: R.pace, draws: R.draws && R.draws.max, tris: R.tris && R.tris.max, city: R.city, cpu: R.cpu, gpu: String(g.renderer || '').slice(0, 80), chrome: d.chrome, tizen: d.tizen, cores: d.cores });
+                { hz: hz, pace: R.pace, present: R.present, draws: R.draws && R.draws.max, tris: R.tris && R.tris.max, city: R.city, cpu: R.cpu, gpu: String(g.renderer || '').slice(0, 80), chrome: d.chrome, tizen: d.tizen, cores: d.cores });
         }
         MyPC.announce(t.results + '. ' + t.perf + ': ' + R.verdict.perf + '. ' + t.bal + ': ' + R.verdict.bal + '. ' + t.qual + ': ' + R.verdict.qual + '.');
     }
@@ -1033,19 +1152,29 @@
         if (!(MyPC.apiLevel >= 22) || !MyPC.bug) { statusEl.textContent = fmt(t.notsent, 'code', 'old My PC'); return; }
         sending = true; statusEl.textContent = t.sending;
         var img = shotTaken ? shotCanvas.toDataURL('image/jpeg', 0.7) : undefined;
-        MyPC.bug('TV test ' + VERSION, R, img).then(function (id) { sending = false; if (statusEl) statusEl.textContent = fmt(t.sent, 'id', id); MyPC.announce(String(id)); },
+        MyPC.bug('TV test ' + VERSION + ' ' + R.kind, R, img).then(function (id) { sending = false; if (statusEl) statusEl.textContent = fmt(t.sent, 'id', id); MyPC.announce(String(id)); },
             function (e) { sending = false; if (statusEl) statusEl.textContent = fmt(t.notsent, 'code', (e && e.code) || 'error'); });
     }
     function activate() {
         var b = buttons[focus]; if (!b) return;
         var id = b.dataset.id;
-        if (id === 'start' || id === 'again') startTest();
+        if (id === 'smooth' || id === 'full') startTest(id);
+        else if (id === 'again') startTest(R.kind);
         else if (id === 'send') send();
+        else if (id === 'clean' || id === 'torn') {
+            R.tear = id;
+            for (var i = 0; i < buttons.length; i++) {
+                var bi = buttons[i].dataset.id;
+                if (bi === 'clean' || bi === 'torn') buttons[i].textContent = (bi === id ? '✓ ' : '') + t[bi];
+                if (bi === 'send') focus = i;
+            }
+            paintFocus();
+        }
     }
 
     // ------------------------------------------------------------------ loop (one rAF, fixed 60 Hz update)
     var raf = 0, last = 0, acc = 0, STEP = 1000 / 60;
-    function update() { T += 1 / 60; if (mode !== 'test' || (stage && stage.key === 'city')) updateCity(1 / 60); }
+    function update() { T += 1 / 60; if (mode !== 'test' || (stage && (stage.key === 'city' || stage.key === 'present' || stage.key === 'pace'))) updateCity(1 / 60); }
     function frame(ts) {
         raf = requestAnimationFrame(frame);
         if (!last) last = ts;
@@ -1056,7 +1185,7 @@
             stage.frame(ts);
             if (stageDone) nextStage();
         } else if (mode === 'title' || mode === 'results') {
-            gl.bindFramebuffer(gl.FRAMEBUFFER, null); drawCity(canvas.width, canvas.height);
+            useCtx(CN); gl.bindFramebuffer(gl.FRAMEBUFFER, null); drawCity(canvas.width, canvas.height);
         }
     }
     function startLoop() { if (!raf) { last = 0; acc = 0; raf = requestAnimationFrame(frame); } }
@@ -1066,7 +1195,9 @@
         if (mode === 'title') {
             if (action === 'cancel') return false;           // nothing to close: My PC's menu
             if (!pressed) return true;
-            if (action === 'confirm') activate();
+            if (action === 'left' || action === 'up') { focus = (focus + buttons.length - 1) % buttons.length; paintFocus(); }
+            else if (action === 'right' || action === 'down') { focus = (focus + 1) % buttons.length; paintFocus(); }
+            else if (action === 'confirm') activate();
             return true;
         }
         if (mode === 'test') {
@@ -1094,19 +1225,20 @@
             canvas = document.getElementById('c'); ui = document.getElementById('ui');
             runBox = el('div', 'run', null, ui); runStep = el('div', 'step', '', runBox); runName = el('div', 'name', '', runBox);
             var bar = el('div', 'bar', null, runBox); runBar = el('i', null, null, bar); runNow = el('div', 'now', '', runBox); runBox.style.display = 'none';
-            gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: true, stencil: false, premultipliedAlpha: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
-            if (!gl) { MyPC.fail(t.nogl); return; }
+            var dc = document.createElement('canvas'); dc.id = 'd'; dc.width = 640; dc.height = 360; dc.style.visibility = 'hidden';
+            document.body.insertBefore(dc, ui);
             try {
                 MyPC.progress(0.2);
-                for (var k in SRC) program(k);
-                MyPC.progress(0.5);
-                buildMeshes();
-                INV = [gl.DEPTH_ATTACHMENT];
+                CN = makeCtx(canvas, false, true);
+                if (!CN) { MyPC.fail(t.nogl); return; }
+                MyPC.progress(0.45);
+                try { CD = makeCtx(dc, true, false); } catch (e) { CD = null; MyPC.report(e, { where: 'low-latency context' }); }
+                useCtx(CN);
                 shotCanvas = document.createElement('canvas'); shotCanvas.width = 960; shotCanvas.height = 540;
                 buildStages();
                 MyPC.progress(0.8);
-                var f = features(); msSamples = f.msaa;
-                tq = gl.getExtension('EXT_disjoint_timer_query_webgl2');
+                var f = features(); msSamples = f.msaa; GLINFO = f;
+                tq = gl.getExtension('EXT_disjoint_timer_query_webgl2'); tgl = gl;
                 if (tq) for (var qi = 0; qi < TQN; qi++) tqs.push(gl.createQuery());
             } catch (e) { MyPC.report(e, { where: 'init' }); MyPC.fail(String(e.message || e).slice(0, 200)); return; }
             window.addEventListener('resize', onResize);
@@ -1135,7 +1267,9 @@
             if (ac) { try { ac.close(); } catch (e) {} ac = null; }
             window.removeEventListener('resize', onResize);
             dropExtraCanvas();
-            if (gl) { freeTargets(); var lose = gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext(); gl = null; }
+            if (gl) { freeTargets(); }
+            var all = [CN, CD]; for (var ci = 0; ci < 2; ci++) if (all[ci]) { var lose = all[ci].gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext(); }
+            CN = CD = null; gl = null;
         },
         onInput: onInput
     });

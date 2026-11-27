@@ -437,8 +437,9 @@ Phase 0 is this document. Then **5 build phases**. Each phase ends with a versio
 to test on the TV, and does not start the next until its **gate** passes.
 
 **Phase 1: Engine, the look test, and the city on the TV (technical foundation)**
-- TV probe (published first): 0.0.1 run on the owner's TV (section 18); **0.0.2** adds the chip's own time per frame (timer
-  queries), a frame-pacing check (why an empty screen is 50 FPS) and a locked-30 test.
+- TV probe (published first): 0.0.1 and 0.0.2 run on the owner's TV (section 18): a low-latency canvas removes the 50 FPS
+  cap and locked 30 is perfectly steady. **0.0.3** checks the low-latency canvas with the city scene, the HUD on top, an
+  upscale to the screen, and tearing (a 1-minute "smoothness test").
 - New repo with the My PC template (`CLAUDE.md`, `.nojekyll`); lifecycle, input layer, i18n, settings, saves, presets.
 - WebGL 2 renderer; time of day, sky, sea, fog; KTX2 / Basis textures; the two graphics modes (section 10).
 - **Look test** (section 11b): one real street at final quality, approved by the owner on the TV before the rest.
@@ -541,6 +542,29 @@ What it means (until 0.0.2 measures the chip's own time per frame and finds the 
 - **Owner 2026-11-27: very high visual quality is essential** ("the cars are boxy, I don't want this quality"). No boxy
   stand-ins in the game: real modelled cars (curved bodies, glass, lights, reflective paint), real characters, textured
   buildings. The source of the models and the download size are being decided with the owner.
+
+### 18.1 TV test 0.0.2 (report `7w4idmkubmx6lr4dqmvy`)
+
+| Check | Result on the owner's TV |
+|---|---|
+| rAF alone (nothing drawn) | 60 FPS, 0 % late |
+| A normal canvas, empty | 51 FPS, 17–20 % of frames late (the 50 FPS cap of 0.0.1) |
+| **A low-latency canvas** (`desynchronized`), empty | **60 FPS, 0 % late** |
+| City street locked at 30 FPS, 1280×720 (normal canvas) | **30 FPS, 0 % late** |
+| GPU timer queries | Exposed, but the Mali-G31 driver always answers 0: useless here; frame pacing is the measure |
+| Draw calls (no slower than an empty screen) | ~1,200 per frame; 0.36 ms of CPU per 100 draws |
+| Triangles | ~1.5 M per frame (instanced, mostly small) |
+| **Pixel shading = the limit** | Blended full screens of a facade-like shader per frame: 854×480 ×4, 960×540 ×3, **1280×720 ×2**, 1920×1080 below 1 |
+| Uploads | 2.5 MB buffer or a 768² texture per frame without a late frame, but 5–6 ms of CPU: stream at most ~1 MB per frame |
+| MSAA 4× at 720p / native 1080p | 39 FPS / 41 FPS: no MSAA, no native 1080p |
+
+What it means:
+- The cap comes from the page compositor, not the chip. The game will draw through a **low-latency canvas** if TV test
+  0.0.3 confirms it holds with the city scene and an HTML HUD on top, and does not tear.
+- **Pixel shading is the budget** on this TV: at 1280×720, about 2 full screens of shading per frame at 60 FPS and about
+  4 at 30 FPS. So: cheap per-pixel shaders, opaque front-to-back drawing (the chip skips hidden pixels), little
+  transparency, post-processing at the internal resolution, then one cheap upscale to the screen.
+- Shader programs are slow to build (about 60 ms each, no parallel build): few programs, all built while loading.
 
 ## 19. Shader rules learned from the TV test
 

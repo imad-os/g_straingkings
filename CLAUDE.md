@@ -69,6 +69,11 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   empty screen averages 50 FPS. **0.0.2** adds GPU timer queries (the chip's ms per frame), frame-pacing checks (rAF alone,
   clear, panel, low-latency canvas, locked 30) and Tizen's version (its UA has no `Chrome/`). `MOCKGPU=1` in the browser
   check fakes a 5 ms timer, since SwiftShader has none.
+- **0.0.2 results** (DESIGN.md 18.1): a **low-latency canvas** (`desynchronized: true`) runs an empty screen at a steady 60
+  where a normal one is 50; locked 30 is perfectly steady; GPU timers answer 0 on Mali; **pixel shading is the limit**
+  (~2 full screens at 720p per frame at 60). **0.0.3** = two tests on the title: a 1-minute smoothness test (the city on
+  the normal and the low-latency context, at 60, locked 30, upscaled, moving bars + "did it tear?" answer) and the full test.
+  The probe keeps two WebGL contexts with the same scene (`makeCtx` / `useCtx`).
 - **Owner 2026-11-27: very high visual quality is essential** (no boxy shapes: real modelled cars and people, textured buildings).
 - Next in Phase 1: the WebGL 2 renderer, the city pipeline (import roads, blocks, lots, districts, buildings), streaming,
   debug overlay, benchmark route (DESIGN.md section 14).

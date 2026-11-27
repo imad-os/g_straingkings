@@ -55,7 +55,9 @@ const { page, errors, ctx } = await open('en-US');
 await page.waitForSelector('.card.title', { timeout: 30000 });
 await page.waitForTimeout(1500);
 await page.screenshot({ path: path.join(OUT, '1-title.png') });
-ok(await page.isVisible('.btn.f'), 'title shows the focused Start button');
+ok((await page.getAttribute('.btn.f', 'data-id')) === 'smooth', 'title: the smoothness test is focused first');
+await page.keyboard.press('ArrowRight');
+ok((await page.getAttribute('.btn.f', 'data-id')) === 'full', 'title: the arrows move to the full test');
 
 await page.keyboard.press('Enter');
 await page.waitForSelector('.run .name', { state: 'visible', timeout: 10000 });
@@ -80,14 +82,18 @@ await page.waitForTimeout(800);
 await page.screenshot({ path: path.join(OUT, '3-results.png') });
 const R = await page.evaluate(() => window.SK_PROBE);
 fs.writeFileSync(path.join(OUT, 'results.json'), JSON.stringify(R, null, 1));
-for (const k of ['refresh', 'pace', 'gl', 'draws', 'tris', 'fill', 'upload', 'city', 'shaders', 'cpu', 'audio', 'more', 'verdict']) ok(R && R[k] != null, 'results has ' + k);
+for (const k of ['refresh', 'pace', 'present', 'gl', 'draws', 'tris', 'fill', 'upload', 'city', 'shaders', 'cpu', 'audio', 'more', 'verdict']) ok(R && R[k] != null, 'results has ' + k);
 ok(R.gl && R.gl.vtf === true, 'float texture read in the vertex shader (crowd animation) works: ' + (R.gl && R.gl.vtfRead));
 ok(R.city && R.city.A && R.city.A.fps > 0, 'city street measured: A ' + JSON.stringify(R.city && R.city.A));
 if (process.env.MOCKGPU) ok(R.city.A.gpu === 5 && R.refresh.gpuTimer && R.draws.steps.every(x => x[2] === 5), 'GPU timer path: chip 5 ms read back (' + R.city.A.gpu + ')');
 ok(R.audio && R.audio.wav && R.audio.wav.ok, 'WAV decodes (audio path works): ' + JSON.stringify(R.audio));
 console.log('     draws', JSON.stringify(R.draws), 'tris', JSON.stringify(R.tris), 'cpu', JSON.stringify(R.cpu), 'more', JSON.stringify(R.more));
 
-await page.keyboard.press('Enter');                    // "Send to developer" is focused first: standalone says to use the TV
+ok(R.present && R.present.d720 && R.present.d720l30 && R.present.dbars, 'drawing paths measured: ' + JSON.stringify(R.present));
+await page.keyboard.press('Enter');                    // "No, clean" is focused first: it is recorded, then the focus goes to Send
+await page.waitForTimeout(300);
+ok((await page.evaluate(() => window.SK_PROBE.tear)) === 'clean' && (await page.getAttribute('.btn.f', 'data-id')) === 'send', 'tearing answer recorded, focus on Send');
+await page.keyboard.press('Enter');                    // Send: standalone says to use the TV
 await page.waitForTimeout(500);
 const status = await page.textContent('.status');
 ok(/My PC/.test(status), 'send in standalone explains it needs the TV: ' + status);
@@ -96,6 +102,17 @@ ok((await page.getAttribute('.btn.f', 'data-id')) === 'again', 'arrows move the 
 await page.keyboard.press('Escape');                   // Back -> the title
 await page.waitForSelector('.card.title', { timeout: 5000 });
 ok(true, 'Back from the results returns to the title');
+
+// the 1-minute smoothness test (focused first on the title)
+await page.waitForTimeout(500);
+await page.keyboard.press('Enter');
+await page.waitForSelector('.card.res', { timeout: 10 * 60000 });
+await page.waitForTimeout(800);
+await page.screenshot({ path: path.join(OUT, '5-smooth.png') });
+const S = await page.evaluate(() => window.SK_PROBE);
+fs.writeFileSync(path.join(OUT, 'smooth.json'), JSON.stringify(S, null, 1));
+ok(S.kind === 'smooth' && S.present && S.present.n720 && S.present.d720up && S.verdict && S.verdict.low720, 'smoothness test results: ' + JSON.stringify(S.verdict));
+ok(!S.draws && !S.city, 'the smoothness test skips the long stages');
 ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
 await ctx.close();
 

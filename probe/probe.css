@@ -1,5 +1,5 @@
 html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: Arial, Helvetica, sans-serif; color: #fff; }
-#c { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; display: block; }
+#c, #d { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; display: block; }
 #ui { position: fixed; left: 0; top: 0; right: 0; bottom: 0; pointer-events: none; }
 .card { position: absolute; left: 5vw; right: 5vw; top: 5vh; bottom: 5vh; box-sizing: border-box; padding: 3vh 3.5vw;
         background: rgba(6, 10, 20, 0.84); border-radius: 2vh; display: flex; flex-direction: column; pointer-events: auto; }
@@ -11,7 +11,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
 .probe2 { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; display: block; }
 .btns { display: flex; gap: 3vw; justify-content: center; margin-top: 2vh; }
 .btn { font: 700 3.8vh Arial, Helvetica, sans-serif; padding: 1.6vh 3.2vw; border-radius: 1.4vh; background: #1b2840; color: #fff;
-       border: 0.6vh solid transparent; transition: transform 0.12s; cursor: pointer; }
+       border: 0.6vh solid transparent; transition: transform 0.12s; cursor: pointer; white-space: nowrap; }
 .btn.f { border-color: #ffd23f; background: #2c3f66; transform: scale(1.08); }
 .hint { font-size: 3vh; color: #9fb0cc; margin-top: 3vh; }
 .run { position: absolute; top: 5vh; inset-inline-start: 5vw; width: 44vw; box-sizing: border-box; padding: 2vh 1.6vw;
@@ -28,5 +28,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
 .row { margin-bottom: 1vh; line-height: 1.18; }
 .row .l { font-size: 3vh; color: #9fb0cc; }
 .row .v { font: 700 3.1vh Arial, Helvetica, sans-serif; unicode-bidi: plaintext; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.res .btns { margin-top: 1vh; }
+.res .btns { margin-top: 1vh; gap: 2vw; }
+.res .btn { font-size: 3.4vh; padding: 1.4vh 2vw; }
+.tearq { font-size: 3.2vh; text-align: center; margin-top: 1vh; color: #eef2fb; }
 .status { font-size: 3.2vh; text-align: center; min-height: 4vh; margin-top: 1.4vh; color: #b6f5c0; unicode-bidi: plaintext; }
