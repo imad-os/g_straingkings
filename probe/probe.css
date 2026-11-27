@@ -7,6 +7,8 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
 .logo { font: 900 11vh Arial, Helvetica, sans-serif; letter-spacing: 1.2vh; color: #ffd23f; text-shadow: 0 0.6vh 0 #7a1010; }
 .sub { font-size: 4vh; color: #c8d3ea; margin-top: 1vh; }
 .intro { font-size: 3.6vh; line-height: 1.35; max-width: 70vw; margin: 4vh 0; color: #eef2fb; }
+.note { font-size: 3vh; color: #ffd23f; max-width: 70vw; margin: -1.5vh 0 3vh; }
+.probe2 { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; display: block; }
 .btns { display: flex; gap: 3vw; justify-content: center; margin-top: 2vh; }
 .btn { font: 700 3.8vh Arial, Helvetica, sans-serif; padding: 1.6vh 3.2vw; border-radius: 1.4vh; background: #1b2840; color: #fff;
        border: 0.6vh solid transparent; transition: transform 0.12s; cursor: pointer; }

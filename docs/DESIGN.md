@@ -411,7 +411,8 @@ Phase 0 is this document. Then **5 build phases**. Each phase ends with a versio
 to test on the TV, and does not start the next until its **gate** passes.
 
 **Phase 1: Engine and the city on the TV (technical foundation)**
-- TV probe (published first): **0.0.1, done** (`index.html` + `probe/`, see `CLAUDE.md`). Waiting for the owner's TV results.
+- TV probe (published first): 0.0.1 run on the owner's TV (section 18); **0.0.2** adds the chip's own time per frame (timer
+  queries), a frame-pacing check (why an empty screen is 50 FPS) and a locked-30 test.
 - New repo with the My PC template (`CLAUDE.md`, `.nojekyll`); lifecycle, input layer, i18n, settings, saves, presets.
 - WebGL 2 renderer; time of day, sky, sea, fog.
 - City pipeline: import the roads, road edits, blocks, lots, districts, the building generator, roads and junctions,
@@ -492,7 +493,25 @@ docs/           DESIGN.md (this), MISSIONS.md, PERF.md (TV results per version)
 | Extras | Scores = Reputation, no multiplayer in 1.0, the `app_config` keys above |
 | TV numbers | The owner runs the TV test (0.0.1) at home and sends the results |
 
-## 18. Shader rules learned from the TV test
+## 18. The owner's TV (TV test 0.0.1, 2026-11-27, report `117tbqbk23iul01focau`)
+
+| | |
+|---|---|
+| TV | Samsung QA50Q7F (2025 Q7F), **Tizen 10.0**, browser Chromium 130, tier `mid`, 4 cores, **1 GB** device memory, JS heap limit 347 MB |
+| Graphics | **Mali-G31** (entry level), WebGL 2, ASTC + ETC2 textures, float render targets, timer queries, multi-draw, anisotropic filtering, MSAA 4×, **no parallel shader compile** |
+| Pacing inside My PC | **Even an empty screen averages 50 FPS** (median 16.7 ms, average 20 ms, worst 33 ms): a platform limit, not the game's drawing |
+| City street (105 draws, 130k triangles) | 960×540 and 1280×720: 50 FPS = the same as an empty screen; 1280×720 MSAA 4×: 40; 1920×1080: 42 |
+| Other | 8 shader programs take 484 ms to build (one up to 126 ms): few programs, all built during loading. Game-logic step 0.2 ms. Worker round trip 4 ms per MB. gzip 48 MB/s. AAC / Opus / MP3 all decode |
+
+What it means (until 0.0.2 measures the chip's own time per frame and finds the cause of the 50 FPS):
+- Drawing at **1280×720** costs no more than 960×540 on this TV for a city scene, so the presets move up one step.
+- 1080p and MSAA cost about 20 %: upscale from 720p instead; anti-aliasing only if cheap.
+- A **steady locked 30 FPS** mode is likely smoother than an unsteady 50–60 on such TVs (0.0.2 measures it).
+- **Owner 2026-11-27: very high visual quality is essential** ("the cars are boxy, I don't want this quality"). No boxy
+  stand-ins in the game: real modelled cars (curved bodies, glass, lights, reflective paint), real characters, textured
+  buildings. The source of the models and the download size are being decided with the owner.
+
+## 19. Shader rules learned from the TV test
 
 - **TVs run `mediump` as 16-bit floats.** Anything a fragment shader computes with must stay small: UVs in metres from
   the building's own corner (not world coordinates), distances under a few hundred metres, local positions per tile.

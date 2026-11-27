@@ -49,7 +49,7 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   URL, one rAF loop with a fixed 60 Hz update, **zero allocation per frame**, one AudioContext (made in `onStart`, closed
   in `onDestroy`), saves only through `MyPC.save` (64 KB), input only through `onInput` / `MyPC.gamepad`, download about
   10 MB in total. Shaders: `mediump` is 16-bit on TVs, so keep UVs / positions local and small, and never put an
-  interpolated value into a hash (round it or use `flat`) (DESIGN.md section 18).
+  interpolated value into a hash (round it or use `flat`) (DESIGN.md section 19).
 
 ### Status
 
@@ -60,6 +60,11 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   times, game-logic speed, sound formats, workers, gzip. Results on screen, `MyPC.report` at the end, and **"Send to
   developer" = `MyPC.bug`**. When the owner says the results are sent: **`node tools/results.mjs [n] [id]`** (saves
   `results/<id>/report.json` + `shot.jpg`, not committed), then set the budgets in DESIGN.md from them.
+- **The owner's TV** (0.0.1 results, DESIGN.md section 18): Samsung Q7F 2025, Tizen 10, Mali-G31, 1 GB; inside My PC even an
+  empty screen averages 50 FPS. **0.0.2** adds GPU timer queries (the chip's ms per frame), frame-pacing checks (rAF alone,
+  clear, panel, low-latency canvas, locked 30) and Tizen's version (its UA has no `Chrome/`). `MOCKGPU=1` in the browser
+  check fakes a 5 ms timer, since SwiftShader has none.
+- **Owner 2026-11-27: very high visual quality is essential** (no boxy shapes: real modelled cars and people, textured buildings).
 - Next in Phase 1: the WebGL 2 renderer, the city pipeline (import roads, blocks, lots, districts, buildings), streaming,
   debug overlay, benchmark route (DESIGN.md section 14).
 

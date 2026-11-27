@@ -35,6 +35,15 @@ async function open(locale) {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1, locale });
     const page = await ctx.newPage();
     await page.route('**/mypc-sdk.js', r => r.fulfill({ path: SDK, contentType: 'text/javascript' }));
+    // MOCKGPU=1: a fake GPU timer (5 ms a frame) to check the timer path, which SwiftShader does not have
+    if (process.env.MOCKGPU) await page.addInitScript(() => {
+        const P = WebGL2RenderingContext.prototype, gx = P.getExtension, bq = P.beginQuery, eq = P.endQuery, gq = P.getQueryParameter, gp = P.getParameter;
+        P.getExtension = function (n) { return n === 'EXT_disjoint_timer_query_webgl2' ? { TIME_ELAPSED_EXT: 0x88BF, GPU_DISJOINT_EXT: 0x8FBB } : gx.call(this, n); };
+        P.beginQuery = function (tg, q) { if (tg === 0x88BF) { if (this.__open) throw new Error('two timer queries open'); this.__open = 1; q.__t = 1; return; } return bq.call(this, tg, q); };
+        P.endQuery = function (tg) { if (tg === 0x88BF) { if (!this.__open) throw new Error('no timer query open'); this.__open = 0; return; } return eq.call(this, tg); };
+        P.getQueryParameter = function (q, p) { if (q && q.__t) return p === this.QUERY_RESULT_AVAILABLE ? true : 5e6; return gq.call(this, q, p); };
+        P.getParameter = function (p) { return p === 0x8FBB ? false : gp.call(this, p); };
+    });
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
@@ -49,10 +58,11 @@ await page.screenshot({ path: path.join(OUT, '1-title.png') });
 ok(await page.isVisible('.btn.f'), 'title shows the focused Start button');
 
 await page.keyboard.press('Enter');
-await page.waitForSelector('.run', { state: 'visible', timeout: 10000 });
+await page.waitForSelector('.run .name', { state: 'visible', timeout: 10000 });
 await page.waitForTimeout(2500);
+await page.waitForSelector('.run .name', { state: 'visible', timeout: 60000 });   // the pacing stage hides the panel for a moment
 await page.screenshot({ path: path.join(OUT, '2-running.png') });
-ok(await page.isVisible('.run .name'), 'the test runs with its panel');
+ok(true, 'the test runs with its panel');
 
 // pause (P in standalone = My PC's pause): nothing may move until resume
 await page.keyboard.press('p');
@@ -70,9 +80,10 @@ await page.waitForTimeout(800);
 await page.screenshot({ path: path.join(OUT, '3-results.png') });
 const R = await page.evaluate(() => window.SK_PROBE);
 fs.writeFileSync(path.join(OUT, 'results.json'), JSON.stringify(R, null, 1));
-for (const k of ['refresh', 'gl', 'draws', 'tris', 'fill', 'upload', 'city', 'shaders', 'cpu', 'audio', 'more', 'verdict']) ok(R && R[k] != null, 'results has ' + k);
+for (const k of ['refresh', 'pace', 'gl', 'draws', 'tris', 'fill', 'upload', 'city', 'shaders', 'cpu', 'audio', 'more', 'verdict']) ok(R && R[k] != null, 'results has ' + k);
 ok(R.gl && R.gl.vtf === true, 'float texture read in the vertex shader (crowd animation) works: ' + (R.gl && R.gl.vtfRead));
 ok(R.city && R.city.A && R.city.A.fps > 0, 'city street measured: A ' + JSON.stringify(R.city && R.city.A));
+if (process.env.MOCKGPU) ok(R.city.A.gpu === 5 && R.refresh.gpuTimer && R.draws.steps.every(x => x[2] === 5), 'GPU timer path: chip 5 ms read back (' + R.city.A.gpu + ')');
 ok(R.audio && R.audio.wav && R.audio.wav.ok, 'WAV decodes (audio path works): ' + JSON.stringify(R.audio));
 console.log('     draws', JSON.stringify(R.draws), 'tris', JSON.stringify(R.tris), 'cpu', JSON.stringify(R.cpu), 'more', JSON.stringify(R.more));
 

@@ -35,12 +35,16 @@ for (const b of list) {
     if (b.img) fs.writeFileSync(dir + '/shot.jpg', Buffer.from(b.img.split(',')[1], 'base64'));
     console.log(`\n${b.at}  ${b.id}  ${b.app} ${b.appv || ''}  ${b.where || ''}/${b.model || ''}  -> ${dir}/`);
     if (!R || !R.dev) { console.log('  (not a TV test report)'); continue; }
-    const c = R.city || {}, f = R.fill || {}, line = x => x ? `${x.fps} fps, 1% ${x.low}, worst ${x.worst} ms, cpu ${x.cpu} ms` : '-';
+    const c = R.city || {}, f = R.fill || {}, line = x => x ? `${x.fps} fps, 1% ${x.low}, worst ${x.worst} ms, cpu ${x.cpu} ms` + (x.gpu != null ? `, chip ${x.gpu} ms (90% ${x.gpu90}), late ${x.late}` : '') : '-';
     console.log(`  device   tier ${R.dev.tier}, Chrome ${R.dev.chrome}, ${R.dev.cores} cores, screen ${R.dev.screen}, window ${R.dev.win} @${R.dev.dpr}, heap ${R.dev.heapLimitMB} MB`);
     console.log(`  gpu      ${R.gl && R.gl.renderer}  (msaa ${R.gl && R.gl.msaa}, vtf ${R.gl && R.gl.vtf}, astc ${R.gl && R.gl.ext && R.gl.ext.WEBGL_compressed_texture_astc}, etc ${R.gl && R.gl.ext && R.gl.ext.WEBGL_compressed_texture_etc})`);
-    console.log(`  refresh  ${R.refresh && R.refresh.hz} Hz`);
+    console.log(`  refresh  ${JSON.stringify(R.refresh)}`);
+    if (R.pace) console.log(`  pace     ${JSON.stringify(R.pace)}`);
     console.log(`  draws    ${R.draws && R.draws.max} at full rate (${R.draws && R.draws.cpuPer100} ms cpu / 100)`);
     console.log(`  tris     ${R.tris && R.tris.max}`);
+    for (const k of ['draws', 'tris']) if (R[k] && R[k].steps) console.log(`  ${k} steps [level, fps, chip ms, cpu ms]: ${JSON.stringify(R[k].steps)}`);
+    for (const k in f) if (f[k].steps) console.log(`  fill ${k} steps: ${JSON.stringify(f[k].steps)}`);
+    if (R.upload && R.upload.steps) console.log(`  upload steps: ${JSON.stringify(R.upload.steps)}`);
     console.log(`  fill     ${Object.keys(f).map(k => k + ' x' + f[k].max + (f[k].max ? '' : ' (' + f[k].fps1 + ' fps at 1)')).join('  ')}`);
     console.log(`  upload   buffer ${R.upload && R.upload.buffer} B, texture ${R.upload && R.upload.texture}^2`);
     for (const k of ['A', 'B', 'C', 'D', 'E']) console.log(`  city ${k}   ${c[k] ? c[k].w + 'x' + c[k].h : ''} ${line(c[k])}`);
