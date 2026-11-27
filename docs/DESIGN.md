@@ -593,6 +593,23 @@ houses, tanks and satellite dishes; palms and cast-iron lamps; 514 parked and 26
 included); the far city, hills and the sea; day, sunset and night; sun shadows. In SwiftShader (no GPU) the Quality view
 draws ~350k triangles in ~250 draw calls; Performance ~145k in ~155. People come next (Quaternius CC0 characters).
 
+## 18.4 The look test on the owner's TV (0.1.0) and the first speed-up (0.1.1)
+
+Owner 2026-11-27: "I like it". Performance (960×540): 50+ FPS, under 18 % late frames, playable. Quality 30 (1280×720,
+shadows, normal maps): 19 FPS, 84 % late. Quality 60: 22 FPS, 48 % late. The chip is limited by pixel shading.
+
+0.1.1 changes, without changing the look (checked on screenshots):
+- **One small shader per material group** instead of one shader for everything: photo materials, glass, plain paint,
+  sea, cut-outs (`GROUP` in `src/engine/gl.js`; meshes keep [start, count] per group). Fog per vertex; glass reflections
+  and paint highlights per window / object corner; no sun disc in reflections (the sky keeps it).
+- **Cached sun shadows**: redrawn only when their 128 m window has moved 12 m, from the buildings' simple shapes, palms
+  and lamps; cars get soft blob shadows instead.
+- Chunks drawn strictly nearest first per group; detailed buildings within 100 m (Quality 30), 85 m (Quality 60),
+  70 m (Performance). ~157k triangles in Quality instead of ~360k.
+- **Automatic resolution**: one step smaller when more than 10 % of frames in a second are late (1280×720 → 1152×648 →
+  1024×576 → 960×540 → 854×480 → 768×432), one step sharper after 8 good seconds; the TV stretches the picture.
+- The Capture button sends a bug report with a picture (`MyPC.bug`), read with `node tools/results.mjs`.
+
 ## 19. Shader rules learned from the TV test
 
 - **TVs run `mediump` as 16-bit floats.** Anything a fragment shader computes with must stay small: UVs in metres from

@@ -41,13 +41,21 @@ export function program(vs, fs, defines) {
 // ---------------------------------------------------------------- the world vertex (32 bytes)
 // 0 pos (3 x f32) | 12 normal (3 x i8 normalised + pad) | 16 uv (2 x f32) | 24 colour RGBA8 (tint rgb, ambient occlusion a)
 // | 28 material 4 x u8 (layer, kind, random, extra). Builders grow by doubling while loading; nothing is built per frame.
+// Triangles are sorted by material group (kind -> group), so each group is drawn with its own small shader:
+// 0 photo materials (kinds 0, 7), 1 glass (1), 2 plain (2, 3, 4, 8, 9, 11), 3 sea (10), 4 cut-outs (6).
+export const NG = 5;
+export const GROUP = new Uint8Array(16);
+GROUP[1] = 1; GROUP[2] = GROUP[3] = GROUP[4] = GROUP[8] = GROUP[9] = GROUP[11] = 2; GROUP[10] = 3; GROUP[6] = 4;
 export class Builder {
-    constructor(cap) { this.alloc(cap || 4096); this.n = 0; this.ni = 0; }
+    constructor(cap) {
+        this.alloc(cap || 4096); this.n = 0; this.ni = 0;
+        this.gi = []; this.gn = new Int32Array(NG);
+        for (let g = 0; g < NG; g++) this.gi.push(new Uint32Array(Math.max(64, (cap || 4096) >> 1)));
+    }
     alloc(cap) {
-        const old = this.f, oldI = this.idx;
+        const old = this.f;
         this.cap = cap; this.f = new Float32Array(cap * 8); this.i8 = new Int8Array(this.f.buffer); this.u8 = new Uint8Array(this.f.buffer);
         if (old) this.f.set(old);
-        this.idx = new Uint32Array(Math.ceil(cap * 1.6)); if (oldI) this.idx.set(oldI.subarray(0, Math.min(oldI.length, this.idx.length)));
     }
     v(x, y, z, nx, ny, nz, u, w, r, g, b, ao, layer, kind, rnd, extra) {
         if (this.n >= this.cap) this.alloc(this.cap * 2);
@@ -60,16 +68,25 @@ export class Builder {
         return this.n++;
     }
     tri(a, b, c) {
-        if (this.ni + 3 > this.idx.length) { const o = this.idx; this.idx = new Uint32Array(o.length * 2); this.idx.set(o); }
-        this.idx[this.ni++] = a; this.idx[this.ni++] = b; this.idx[this.ni++] = c;
+        const g = GROUP[this.u8[a * 32 + 29] & 15];
+        let arr = this.gi[g], k = this.gn[g];
+        if (k + 3 > arr.length) { const o = arr; arr = this.gi[g] = new Uint32Array(o.length * 2); arr.set(o); }
+        arr[k] = a; arr[k + 1] = b; arr[k + 2] = c; this.gn[g] = k + 3; this.ni += 3;
     }
     quad(a, b, c, d) { this.tri(a, b, c); this.tri(a, c, d); }
-    reset() { this.n = 0; this.ni = 0; }
+    reset() { this.n = 0; this.ni = 0; this.gn.fill(0); }
+    indices() {                       // all groups in one index list + [start, count] per group
+        const out = new Uint32Array(this.ni), ranges = new Int32Array(NG * 2);
+        let o = 0;
+        for (let g = 0; g < NG; g++) { const k = this.gn[g]; ranges[g * 2] = o; ranges[g * 2 + 1] = k; out.set(this.gi[g].subarray(0, k), o); o += k; }
+        return { out, ranges };
+    }
 }
 
-// upload a builder as a mesh: { vao, vb, ib, count, x, y, z, r } (bounding sphere for culling)
+// upload a builder as a mesh: { vao, vb, ib, count, ranges, x, y, z, r } (bounding sphere for culling)
 export function mesh(b) {
     if (!b.ni) return null;
+    const I = b.indices();
     const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
     const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, b.f.subarray(0, b.n * 8), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0);
@@ -77,12 +94,12 @@ export function mesh(b) {
     gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 32, 16);
     gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, true, 32, 24);
     gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 4, gl.UNSIGNED_BYTE, false, 32, 28);
-    const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, b.idx.subarray(0, b.ni), gl.STATIC_DRAW);
+    const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, I.out, gl.STATIC_DRAW);
     gl.bindVertexArray(null);
     let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9;
     for (let i = 0; i < b.n; i++) { const o = i * 8, x = b.f[o], y = b.f[o + 1], z = b.f[o + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; }
     const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, cz = (z0 + z1) / 2;
-    return { vao, vb, ib, count: b.ni, tris: b.ni / 3, x: cx, y: cy, z: cz, r: Math.sqrt((x1 - cx) ** 2 + (y1 - cy) ** 2 + (z1 - cz) ** 2) };
+    return { vao, vb, ib, count: b.ni, tris: b.ni / 3, ranges: I.ranges, x: cx, y: cy, z: cz, r: Math.sqrt((x1 - cx) ** 2 + (y1 - cy) ** 2 + (z1 - cz) ** 2) };
 }
 export function freeMesh(m) { if (!m) return; gl.deleteVertexArray(m.vao); gl.deleteBuffer(m.vb); gl.deleteBuffer(m.ib); }
 

@@ -25,8 +25,8 @@ const gpu = !!process.env.GPU;
 const browser = await chromium.launch({ args: gpu ? ['--ignore-gpu-blocklist', '--enable-gpu'] :
     ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const SHOTS = [
-    ['drive-day', 'cam=0&tod=0&gfx=0', 4000], ['drive-sunset', 'cam=0&tod=1&gfx=0', 4000], ['drive-night', 'cam=0&tod=2&gfx=0', 4000],
-    ['view-place', 'cam=2&tod=0&gfx=0', 3000], ['performance-day', 'cam=0&tod=0&gfx=2', 4000]
+    ['drive-day', 'cam=0&tod=0&gfx=0&res=0', 4000], ['drive-sunset', 'cam=0&tod=1&gfx=0&res=0', 4000], ['drive-night', 'cam=0&tod=2&gfx=0&res=0', 4000],
+    ['view-place', 'cam=2&tod=0&gfx=0&res=0', 3000], ['performance-day', 'cam=0&tod=0&gfx=2&res=3', 4000], ['auto-res', 'cam=0&tod=0&gfx=0', 6000]
 ];
 let fails = 0;
 for (const [name, q, wait] of SHOTS) {

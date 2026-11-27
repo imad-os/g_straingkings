@@ -7,3 +7,4 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
 #hud .mode { font: 700 3vh Arial, Helvetica, sans-serif; color: #b6f5c0; margin-top: 0.6vh; }
 #hud .stat { position: absolute; top: 5vh; inset-inline-end: 5vw; font: 700 3vh Arial, Helvetica, sans-serif; padding: 1vh 1.2vw; background: rgba(0, 0, 0, 0.42); border-radius: 1vh; unicode-bidi: plaintext; }
 #hud .hint { position: absolute; bottom: 5vh; left: 5vw; right: 5vw; text-align: center; font-size: 3vh; color: #eef2fb; text-shadow: 0 0.3vh 0.6vh #000; }
+#hud .toast { position: absolute; bottom: 12vh; left: 50%; transform: translateX(-50%); font: 700 3.2vh Arial, Helvetica, sans-serif; padding: 1.2vh 2vw; background: rgba(0, 0, 0, 0.7); border-radius: 1vh; color: #b6f5c0; unicode-bidi: plaintext; white-space: nowrap; }

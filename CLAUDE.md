@@ -87,7 +87,13 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   `?dev&cam=0|1|2&tod=0|1|2&gfx=0|1|2`.
 - Browser checks: `SDK=... node tests/look.mjs <out>` (5 screenshots: drive day / sunset / night, Place de France view,
   Performance; must print "all passed"), `node tests/stats.mjs` (triangles by category), `node tests/probe.mjs <out>` (TV test).
-- Next: the owner's verdict on the look on the TV; then people (Quaternius CC0 characters: the owner downloads them, itch.io
+- **0.1.0 on the TV** (DESIGN.md 18.4): owner likes it; Performance 50+ FPS (playable), Quality 30 = 19 FPS. **0.1.1**: one small
+  shader per material group (`TEX_FS` / `GLASS_FS` / `PLAIN_FS` / `SEA_FS` / `CUT_FS`, triangles sorted by group in `Builder`),
+  cached sun shadows + blob shadows under cars, automatic resolution (`RES`, `adapt()`; `?res=N` locks it for checks), Capture
+  = bug report with a picture (`tools/results.mjs` reads any `bugs` of this app). The owner was given the Quaternius links
+  (Universal Base Characters glTF, Universal Animation Library 1 + 2 GLB, optional Ultimate Modular Men / Women glTF) to upload
+  into `source-assets/quaternius/`.
+- Next: the owner's 0.1.1 numbers; then people (Quaternius CC0 characters: the owner downloads them, itch.io
   only), then Phase 1's whole-city streaming, debug overlay and benchmark route (DESIGN.md section 14).
 
 ### Build and checks

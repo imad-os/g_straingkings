@@ -3,147 +3,189 @@
 // Material kinds (a_mat.y): 0 photo material, 1 glass, 2 flat paint, 3 light, 4 awning, 6 cut-out (railing, palm frond),
 // 7 wall with windows drawn by the shader (far / simplified buildings), 8 palm trunk, 9 road paint, 10 sea, 11 far ground.
 
-const LIGHT = `
-uniform vec3 u_sunDir, u_sunCol, u_skyCol, u_gndCol, u_fogCol, u_horizon, u_zenith;
-uniform float u_night, u_fogDen, u_litRatio, u_time;
-vec3 skyColor(vec3 r) {                      // the sky seen in a direction (also what glass and paint reflect)
+// uniforms shared by vertex and fragment shaders: same precision on both sides (mediump)
+const UNI = `
+uniform mediump vec3 u_sunDir, u_sunCol, u_skyCol, u_gndCol, u_fogCol, u_horizon, u_zenith;
+uniform mediump float u_night, u_fogDen, u_litRatio, u_time;`;
+const SKYFN = `
+vec3 skyColor(vec3 r) {                      // the sky seen in a direction (what the sky, glass and the sea show)
     float h = clamp(r.y, -0.2, 1.0);
-    vec3 c = mix(u_horizon, u_zenith, pow(max(h, 0.0), 0.55));
-    float s = max(dot(r, u_sunDir), 0.0);
-    c += u_sunCol * (pow(s, 600.0) * 4.0 + pow(s, 12.0) * 0.18) * (1.0 - u_night);
+    vec3 c = mix(u_horizon, u_zenith, sqrt(max(h, 0.0)));
+    float s = max(dot(r, u_sunDir), 0.0), s2 = s * s, s4 = s2 * s2, s8 = s4 * s4;
+    c += u_sunCol * (s8 * s4 * 0.18) * (1.0 - u_night);
     if (h < 0.0) c = mix(c, u_gndCol * 0.8, clamp(-h * 6.0, 0.0, 1.0));   // below the horizon: the city and the sea
     return c;
-}
+}`;
+const TONE = `
 vec3 tonemap(vec3 x) {                       // ACES fit, then to the screen's gamma (about sqrt)
     x = clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
     return sqrt(x);
-}
+}`;
+const LIGHT = UNI + SKYFN + TONE + `
 vec3 fogged(vec3 c, float d) { return mix(c, u_fogCol, 1.0 - exp(-d * u_fogDen)); }
 `;
 
+// The world's vertex shader, one per material group (TEX, GLASS, PLAIN, SEA, CUT) + SHADOW / NORMALMAP.
+// Work moves here where a corner's value is good enough: fog, the window's reflection, highlights on paint.
 export const WORLD_VS = `
 precision highp float;
 layout(location=0) in vec3 a_pos; layout(location=1) in vec3 a_nrm; layout(location=2) in vec2 a_uv;
 layout(location=3) in vec4 a_col; layout(location=4) in vec4 a_mat;
 uniform mat4 u_vp; uniform vec3 u_eye;
+${UNI}
 #ifdef SHADOW
 uniform mat4 u_shadowVP; out vec3 v_sh;
 #endif
-out vec3 v_n; out vec2 v_uv; out vec4 v_col; flat out vec4 v_mat; out vec3 v_view;
+out vec3 v_n; out vec2 v_uv; out vec4 v_col; flat out vec4 v_mat; out float v_fog;
+#if defined(NORMALMAP) || defined(SEA)
+out vec3 v_view;
+#endif
+#ifdef GLASS
+out vec3 v_refl; out float v_fr;
+#endif
+#ifdef PLAIN
+out float v_spec;
+#endif
+${SKYFN}
 void main() {
-    v_n = a_nrm; v_uv = a_uv; v_col = a_col; v_mat = a_mat; v_view = u_eye - a_pos;
+    vec3 view = u_eye - a_pos; float d = length(view); vec3 V = view / max(d, 0.01);
+    v_n = a_nrm; v_uv = a_uv; v_col = a_col; v_mat = a_mat;
+    v_fog = 1.0 - exp(-d * u_fogDen);
+#if defined(NORMALMAP) || defined(SEA)
+    v_view = view;
+#endif
+#ifdef GLASS
+    vec3 R = reflect(-V, a_nrm);
+    float nv = max(dot(a_nrm, V), 0.0), q = 1.0 - nv, q2 = q * q;
+    v_fr = 0.75 * q2 * q2;
+    float s = max(dot(R, u_sunDir), 0.0), s2 = s * s, s4 = s2 * s2, s16 = s4 * s4; s16 *= s16;
+    v_refl = skyColor(R) * 0.55 + u_sunCol * s16 * s16 * s16 * 1.5 * (1.0 - u_night);
+#endif
+#ifdef PLAIN
+    vec3 H = normalize(u_sunDir + V);
+    float nh = max(dot(a_nrm, H), 0.0), n2 = nh * nh, n4 = n2 * n2, n8 = n4 * n4, n32 = n8 * n8; n32 *= n32;
+    float k = a_mat.y;
+    v_spec = (abs(k - 2.0) < 0.5 ? 0.25 * n32 * n32 : abs(k - 9.0) < 0.5 ? 0.18 * n32 : 0.0) * max(dot(a_nrm, u_sunDir), 0.0);
+#endif
 #ifdef SHADOW
-    vec4 s = u_shadowVP * vec4(a_pos + a_nrm * 0.12, 1.0); v_sh = s.xyz * 0.5 + 0.5;
+    vec4 sp = u_shadowVP * vec4(a_pos + a_nrm * 0.12, 1.0); v_sh = sp.xyz * 0.5 + 0.5;
 #endif
     gl_Position = u_vp * vec4(a_pos, 1.0);
 }`;
 
-export const WORLD_FS = `
+const FS_HEAD = `
 precision mediump float; precision mediump sampler2DArray; precision mediump sampler2DShadow;
 uniform sampler2DArray u_alb, u_nrm;
 #ifdef SHADOW
 uniform sampler2DShadow u_shadow; in vec3 v_sh;
+float sunShadow() { return (v_sh.x > 0.0 && v_sh.x < 1.0 && v_sh.y > 0.0 && v_sh.y < 1.0) ? texture(u_shadow, v_sh) : 1.0; }
+#else
+float sunShadow() { return 1.0; }
 #endif
-in vec3 v_n; in vec2 v_uv; in vec4 v_col; flat in vec4 v_mat; in vec3 v_view;
+in vec3 v_n; in vec2 v_uv; in vec4 v_col; flat in vec4 v_mat; in float v_fog;
+#if defined(NORMALMAP) || defined(SEA)
+in vec3 v_view;
+#endif
 out vec4 o;
-${LIGHT}
+${UNI}${TONE}
+vec3 lightIt(vec3 albedo, vec3 N, float sh) {        // the sun (with its shadow), the sky and the ground's bounce
+    return albedo * albedo * (u_sunCol * max(dot(N, u_sunDir), 0.0) * sh + mix(u_gndCol, u_skyCol, N.y * 0.5 + 0.5) * v_col.a);
+}
+void finish(vec3 c) { o = vec4(tonemap(mix(c, u_fogCol, v_fog)), 1.0); }
+`;
+
+// photo materials (kind 0) and walls with windows drawn by the shader (kind 7)
+export const TEX_FS = FS_HEAD + `
 float hash1(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
-float glassFrame(vec2 q, float extra) {     // frames and bars: thick on house windows, thin on shop windows
-    float shop = step(0.5, extra), fw = mix(0.075, 0.02, shop), tr = mix(0.72, 0.84, shop);
+void main() {
+    float layer = v_mat.x;
+    vec3 N = v_n;
+    vec3 albedo = v_col.rgb * texture(u_alb, vec3(v_uv, layer)).rgb * 1.15;
+#ifdef NORMALMAP
+    float dist = length(v_view);
+    if (dist < 55.0) {
+        vec4 nt = texture(u_nrm, vec3(v_uv, layer));
+        vec2 nxy = (vec2(nt.r, nt.a) * 2.0 - 1.0) * (0.9 - dist * 0.0164);
+        vec3 T = abs(N.y) < 0.9 ? normalize(vec3(N.z, 0.0, -N.x)) : vec3(1.0, 0.0, 0.0);
+        N = normalize(N + T * nxy.x + cross(N, T) * nxy.y);
+    }
+#endif
+    vec3 emit = vec3(0.0);
+    if (v_mat.y > 6.5) {                     // windows drawn on the wall: uv in metres / 2, bays 3.5 m, floors 3.1 m
+        vec2 g = vec2(v_uv.x * 0.5714, v_uv.y * 0.6452); vec2 c = floor(g); vec2 f = fract(g);
+        float win = step(0.3, f.x) * step(f.x, 0.7) * step(0.3, f.y) * step(f.y, 0.92) * step(1.0, c.y) * v_mat.w;
+        float r = hash1(c.x * 7.0 + c.y * 131.0 + v_mat.z * 0.38);
+        albedo = mix(albedo, vec3(0.07, 0.08, 0.1) + u_horizon * 0.1, win);
+        emit = win * step(r, u_litRatio) * u_night * mix(vec3(1.0, 0.72, 0.4), vec3(0.85, 0.9, 1.0), step(0.7, r)) * 1.6;
+    }
+    finish(lightIt(albedo, N, sunShadow()) + emit);
+}`;
+
+// glass: frames and bars drawn from the UVs, the room behind (curtains, shop displays, lamps at night), the sky reflected
+export const GLASS_FS = FS_HEAD + `
+in vec3 v_refl; in float v_fr;
+float glassFrame(vec2 q, float shop) {       // thick on house windows, thin on shop windows
+    float fw = mix(0.075, 0.02, shop), tr = mix(0.72, 0.84, shop);
     return step(q.x, fw) + step(1.0 - fw, q.x) + step(q.y, fw * 1.3) + step(1.0 - fw * 1.3, q.y) + step(abs(q.x - 0.5), fw * 0.32) * (1.0 - shop) + step(abs(q.y - tr), fw * 0.28);
 }
 void main() {
-    int kind = int(v_mat.y + 0.5);
-    float layer = v_mat.x, rnd = v_mat.z / 255.0, extra = v_mat.w;
-    vec3 N = normalize(v_n), V = normalize(v_view);
-    float dist = length(v_view);
-#ifdef ALPHA
-    // cut-outs: iron railings (extra 1) and palm fronds (extra 2), shaped by the UVs
-    if (extra < 1.5) { float bar = step(0.78, fract(v_uv.x * 9.0)) + step(0.9, v_uv.y) + step(v_uv.y, 0.06) + step(0.45, abs(v_uv.y - 0.5)) * 0.0; if (bar < 0.5) discard; }
-    else { float side = abs(v_uv.y - 0.5) * 2.0; float width = (1.0 - v_uv.x * 0.85) * (0.35 + 0.65 * smoothstep(0.0, 0.15, v_uv.x));
-           float leaf = step(0.45, fract(v_uv.x * 26.0 + side * 3.0)); if (side > width || (side > 0.12 && leaf < 0.5)) discard; }
-#endif
-    vec3 albedo = v_col.rgb; float ao = v_col.a; float spec = 0.08, gloss = 24.0; vec3 emit = vec3(0.0);
-    if (kind == 0 || kind == 7) {
-        vec4 t = texture(u_alb, vec3(v_uv, layer));
-        albedo *= t.rgb * 1.15;
-#ifdef NORMALMAP
-        if (dist < 70.0) {
-            vec4 nt = texture(u_nrm, vec3(v_uv, layer));
-            vec2 nxy = (vec2(nt.r, nt.a) * 2.0 - 1.0) * 0.9 * (1.0 - dist / 70.0);
-            vec3 T = abs(N.y) < 0.9 ? normalize(vec3(N.z, 0.0, -N.x)) : vec3(1.0, 0.0, 0.0);
-            vec3 B = cross(N, T);
-            N = normalize(N + T * nxy.x + B * nxy.y);
-        }
-#endif
-        if (kind == 7) {                    // windows drawn on the wall: uv in metres, bays 3.5 m, floors 3.1 m
-            vec2 g = vec2(v_uv.x * 2.0 / 3.5, v_uv.y * 2.0 / 3.1); vec2 c = floor(g); vec2 f = fract(g);
-            float win = step(0.3, f.x) * step(f.x, 0.7) * step(0.3, f.y) * step(f.y, 0.92) * step(1.0, c.y) * extra;
-            float r = hash1(c.x * 7.0 + c.y * 131.0 + rnd * 97.0);
-            vec3 glass = mix(vec3(0.05, 0.06, 0.08), skyColor(reflect(-V, N)) * 0.5, 0.35);
-            albedo = mix(albedo, glass, win);
-            emit += win * step(r, u_litRatio) * u_night * mix(vec3(1.0, 0.72, 0.4), vec3(0.85, 0.9, 1.0), step(0.7, r)) * 1.6;
-        }
-    } else if (kind == 1 && glassFrame(v_uv, extra) > 0.5) {
-        spec = 0.15; gloss = 30.0;          // the window's frame and bars (drawn, not modelled): painted wood or metal
-    } else if (kind == 1) {                 // glass: a little sky, the room behind (curtains, shelves), lamps at night
-        vec3 R = reflect(-V, N);
-        float nv = max(dot(N, V), 0.0), shop = step(0.5, extra);
-        float fr = mix(0.07, 0.05, shop) + 0.75 * pow(1.0 - nv, 4.0);
-        vec3 room;
-        float lit = step(rnd, u_litRatio) * u_night;
-        vec3 lamp = mix(vec3(1.0, 0.68, 0.36), vec3(0.85, 0.9, 1.0), step(0.75, fract(rnd * 7.0)));
-        if (shop > 0.5) {                   // a shop through its glass: a dim room, displays, ceiling lights; the street reflected
-            float on = step(0.25, rnd);
-            vec3 tint = vec3(0.5 + 0.5 * fract(rnd * 5.7), 0.45 + 0.4 * fract(rnd * 9.1), 0.4 + 0.4 * fract(rnd * 3.3));
-            float col = floor(v_uv.x * 5.0 + rnd * 3.0);
-            float disp = step(0.18, fract(v_uv.x * 5.0 + rnd * 3.0)) * step(0.12, v_uv.y) * step(v_uv.y, 0.78);
-            float hgt = 0.35 + 0.4 * fract(sin(col * 7.1 + rnd * 13.0) * 43.7);
-            vec3 shelf = tint * (0.35 + 0.25 * step(0.5, fract(v_uv.y * 6.0)));
-            room = mix(vec3(0.07, 0.065, 0.06), shelf, disp * step(v_uv.y, hgt) * 0.8);
-            vec2 lp = vec2(fract(v_uv.x * 3.0) - 0.5, (v_uv.y - 0.9) * 3.0);
-            room += on * vec3(1.0, 0.85, 0.65) * exp(-dot(lp, lp) * 18.0) * 0.6;              // ceiling lights
-            room *= 0.35 + on * (0.25 + 0.9 * u_night);
-            fr += 0.08 * (1.0 - v_uv.y);    // the street darkens the lower reflection
-        } else {
-            room = mix(vec3(0.025, 0.028, 0.034), vec3(0.07, 0.055, 0.045), rnd);
-            float cur = step(0.55, rnd) * (step(v_uv.x, 0.24) + step(0.76, v_uv.x));        // curtains drawn to the sides
-            vec3 cloth = mix(vec3(0.75, 0.72, 0.66), vec3(0.62, 0.55, 0.45), fract(rnd * 13.0));
-            room = mix(room, cloth * (0.18 + lit * 1.2), cur);
-            room += lit * lamp * (0.55 + 0.45 * v_uv.y) * (1.0 - cur * 0.5);
-        }
-        vec3 c = mix(room, skyColor(R) * 0.55, fr * (1.0 - lit * 0.7));
-        c += u_sunCol * pow(max(dot(R, u_sunDir), 0.0), 300.0) * 2.0 * (1.0 - u_night);
-        o = vec4(tonemap(fogged(c, dist)), 1.0); return;
-    } else if (kind == 3) {                 // lamps and signs: lit at night, faint by day
-        emit = v_col.rgb * v_col.rgb * (0.2 + 1.15 * u_night); albedo = v_col.rgb * 0.3;
-    } else if (kind == 4) {                 // awning stripes
-        float s = step(0.5, fract(v_uv.x * 1.4));
-        albedo = mix(v_col.rgb, vec3(0.86, 0.83, 0.76), s);
-    } else if (kind == 8) {                 // palm trunk rings
-        float ring = 0.84 + 0.16 * smoothstep(0.15, 0.6, abs(fract(v_uv.y * 2.8 + 0.08 * sin(v_uv.x * 25.13)) - 0.5) * 2.0);
-        albedo = v_col.rgb * ring * (0.94 + 0.06 * sin(v_uv.x * 62.8));
-    } else if (kind == 9) { spec = 0.18; gloss = 40.0; }
-    else if (kind == 10) {                  // the sea: sky reflection, waves, the sun's glitter
-        vec2 w = v_uv * 6.0 + vec2(u_time * 0.07, u_time * 0.05);
-        vec3 n2 = normalize(vec3(sin(w.x) * 0.06 + sin(w.y * 1.7 + 1.3) * 0.04, 1.0, cos(w.y) * 0.06 + sin(w.x * 1.3) * 0.04));
-        vec3 R = reflect(-V, n2);
-        float fr = 0.04 + 0.96 * pow(1.0 - max(dot(n2, V), 0.0), 5.0);
-        vec3 c = mix(vec3(0.02, 0.09, 0.13), skyColor(R), fr) + u_sunCol * pow(max(dot(R, u_sunDir), 0.0), 220.0) * 3.0 * (1.0 - u_night);
-        o = vec4(tonemap(fogged(c, dist)), 1.0); return;
-    } else if (kind == 11) { albedo *= 0.9 + 0.1 * sin(v_uv.x * 3.0) * sin(v_uv.y * 2.0); }
-    else if (kind == 2) { spec = 0.25; gloss = 60.0; }
-    // light: the sun (with its shadow), the sky and the ground's bounce, a highlight
-    vec3 lin = albedo * albedo;            // colours are stored in screen gamma: about squared to light them
-    float sh = 1.0;
-#ifdef SHADOW
-    if (v_sh.x > 0.0 && v_sh.x < 1.0 && v_sh.y > 0.0 && v_sh.y < 1.0) sh = texture(u_shadow, v_sh);
-#endif
-    float nl = max(dot(N, u_sunDir), 0.0);
-    vec3 amb = mix(u_gndCol, u_skyCol, N.y * 0.5 + 0.5) * ao;
-    vec3 H = normalize(u_sunDir + V);
-    vec3 c = lin * (u_sunCol * nl * sh + amb) + u_sunCol * sh * spec * pow(max(dot(N, H), 0.0), gloss) * nl + emit;
-    o = vec4(tonemap(fogged(c, dist)), 1.0);
+    float rnd = v_mat.z / 255.0, shop = step(0.5, v_mat.w);
+    if (glassFrame(v_uv, shop) > 0.5) { finish(lightIt(v_col.rgb, v_n, sunShadow())); return; }
+    float lit = step(rnd, u_litRatio) * u_night, fr;
+    vec3 lamp = mix(vec3(1.0, 0.68, 0.36), vec3(0.85, 0.9, 1.0), step(0.75, fract(rnd * 7.0)));
+    vec3 room;
+    if (shop > 0.5) {                        // a shop: a dim room, displays, ceiling lights
+        float on = step(0.25, rnd);
+        vec3 tint = vec3(0.5 + 0.5 * fract(rnd * 5.7), 0.45 + 0.4 * fract(rnd * 9.1), 0.4 + 0.4 * fract(rnd * 3.3));
+        float cx = v_uv.x * 5.0 + rnd * 3.0, col = floor(cx);
+        float disp = step(0.18, fract(cx)) * step(0.12, v_uv.y) * step(v_uv.y, 0.35 + 0.4 * fract(sin(col * 7.1 + rnd * 13.0) * 43.7));
+        room = mix(vec3(0.07, 0.065, 0.06), tint * (0.35 + 0.25 * step(0.5, fract(v_uv.y * 6.0))), disp * 0.8);
+        vec2 lp = vec2(fract(v_uv.x * 3.0) - 0.5, (v_uv.y - 0.9) * 3.0);
+        room += on * vec3(1.0, 0.85, 0.65) * max(0.0, 1.0 - dot(lp, lp) * 16.0) * 0.45;
+        room *= 0.35 + on * (0.25 + 0.9 * u_night);
+        fr = 0.05 + 0.08 * (1.0 - v_uv.y);
+    } else {                                 // a home: dark, curtains drawn to the sides on some, a lamp at night
+        room = mix(vec3(0.025, 0.028, 0.034), vec3(0.07, 0.055, 0.045), rnd);
+        float cur = step(0.55, rnd) * (step(v_uv.x, 0.24) + step(0.76, v_uv.x));
+        room = mix(room, mix(vec3(0.75, 0.72, 0.66), vec3(0.62, 0.55, 0.45), fract(rnd * 13.0)) * (0.18 + lit * 1.2), cur);
+        room += lit * lamp * (0.55 + 0.45 * v_uv.y) * (1.0 - cur * 0.5);
+        fr = 0.07;
+    }
+    finish(mix(room, v_refl, (fr + v_fr) * (1.0 - lit * 0.7)));
+}`;
+
+// no texture: paint and metal (2), lights and signs (3), awnings (4), palm trunks (8), road paint (9), far ground (11)
+export const PLAIN_FS = FS_HEAD + `
+in float v_spec;
+void main() {
+    float k = v_mat.y; vec3 albedo = v_col.rgb, emit = vec3(0.0);
+    if (abs(k - 3.0) < 0.5) { emit = v_col.rgb * v_col.rgb * (0.2 + 1.15 * u_night); albedo *= 0.3; }
+    else if (abs(k - 4.0) < 0.5) albedo = mix(v_col.rgb, vec3(0.86, 0.83, 0.76), step(0.5, fract(v_uv.x * 1.4)));
+    else if (abs(k - 8.0) < 0.5) albedo *= (0.84 + 0.16 * smoothstep(0.15, 0.6, abs(fract(v_uv.y * 2.8 + 0.08 * sin(v_uv.x * 25.13)) - 0.5) * 2.0)) * (0.94 + 0.06 * sin(v_uv.x * 62.8));
+    else if (k > 10.5) albedo *= 0.9 + 0.1 * sin(v_uv.x * 3.0) * sin(v_uv.y * 2.0);
+    float sh = sunShadow();
+    finish(lightIt(albedo, v_n, sh) + u_sunCol * sh * v_spec + emit);
+}`;
+
+// the sea: the sky reflected through small waves, the sun's glitter
+export const SEA_FS = FS_HEAD + SKYFN + `
+void main() {
+    vec3 V = normalize(v_view);
+    vec2 w = v_uv * 6.0 + vec2(u_time * 0.07, u_time * 0.05);
+    vec3 n2 = normalize(vec3(sin(w.x) * 0.06 + sin(w.y * 1.7 + 1.3) * 0.04, 1.0, cos(w.y) * 0.06 + sin(w.x * 1.3) * 0.04));
+    vec3 R = reflect(-V, n2);
+    float q = 1.0 - max(dot(n2, V), 0.0), q2 = q * q, fr = 0.04 + 0.96 * q2 * q2 * q;
+    float s = max(dot(R, u_sunDir), 0.0), s2 = s * s, s4 = s2 * s2, s8 = s4 * s4, s32 = s8 * s8; s32 *= s32;
+    finish(mix(vec3(0.02, 0.09, 0.13), skyColor(R), fr) + u_sunCol * s32 * s32 * s32 * 3.0 * (1.0 - u_night));
+}`;
+
+// cut-outs: iron railings (extra 1) and palm fronds (extra 2), shaped by the UVs
+export const CUT_FS = FS_HEAD + `
+void main() {
+    if (v_mat.w < 1.5) { if (step(0.78, fract(v_uv.x * 9.0)) + step(0.9, v_uv.y) + step(v_uv.y, 0.06) < 0.5) discard; }
+    else { float side = abs(v_uv.y - 0.5) * 2.0, width = (1.0 - v_uv.x * 0.85) * (0.35 + 0.65 * smoothstep(0.0, 0.15, v_uv.x));
+           if (side > width || (side > 0.12 && step(0.45, fract(v_uv.x * 26.0 + side * 3.0)) < 0.5)) discard; }
+    finish(lightIt(v_col.rgb, v_n, sunShadow()));
 }`;
 
 // the shadow map's pass: depth only (cut-outs still cut)
@@ -176,7 +218,7 @@ precision mediump float; uniform sampler2D u_clouds; in vec3 v_dir; out vec4 o;
 ${LIGHT}
 void main() {
     vec3 d = normalize(v_dir);
-    vec3 c = skyColor(d);
+    vec3 c = skyColor(d) + u_sunCol * pow(max(dot(d, u_sunDir), 0.0), 600.0) * 4.0 * (1.0 - u_night);
     if (d.y > 0.01) {                       // clouds on a high layer, drifting
         vec2 cp = d.xz / (d.y + 0.08) * 0.22 + vec2(u_time * 0.004, u_time * 0.0015);
         float cl = texture(u_clouds, cp).r; cl = smoothstep(0.45, 0.85, cl) * smoothstep(0.01, 0.25, d.y);
@@ -229,7 +271,7 @@ void main() {
     if (v_sh.x > 0.0 && v_sh.x < 1.0 && v_sh.y > 0.0 && v_sh.y < 1.0) sh = texture(u_shadow, v_sh);
 #endif
     vec3 R = reflect(-V, N), env = skyColor(R);
-    float nv = max(dot(N, V), 0.0), nl = max(dot(N, u_sunDir), 0.0);
+    float nv = max(dot(N, V), 0.0), nl = max(dot(N, u_sunDir), 0.0);   // (skyColor has no sun disc: cheap)
     vec3 H = normalize(u_sunDir + V); float nh = max(dot(N, H), 0.0);
     vec3 amb = mix(u_gndCol, u_skyCol, N.y * 0.5 + 0.5) * v_col.a;
     vec3 c;
@@ -266,3 +308,16 @@ void main() { v_uv = a_uv; v_col = a_col; v_d = length(u_eye - a_pos); gl_Positi
 export const GLOW_FS = `
 precision mediump float; uniform float u_night, u_fogDen; in vec2 v_uv; in vec4 v_col; in float v_d; out vec4 o;
 void main() { float d = max(1.0 - dot(v_uv, v_uv), 0.0); o = vec4(v_col.rgb * d * d * d * 0.32 * u_night * exp(-v_d * u_fogDen), 1.0); }`;
+
+// soft shadows under cars (the cached sun shadow map has buildings only): a dark oval multiplied on the ground
+export const BLOB_VS = `
+precision highp float;
+layout(location=0) in vec2 a_q; layout(location=5) in vec4 i_pos;
+uniform mat4 u_vp; out vec2 v_q;
+void main() {
+    float c = cos(i_pos.w), s = sin(i_pos.w); vec2 p = a_q * vec2(1.15, 2.55);
+    v_q = a_q; gl_Position = u_vp * vec4(vec3(c * p.x + s * p.y, 0.04, -s * p.x + c * p.y) + i_pos.xyz, 1.0);
+}`;
+export const BLOB_FS = `
+precision mediump float; uniform float u_strength; in vec2 v_q; out vec4 o;
+void main() { float d = clamp(1.0 - dot(v_q, v_q), 0.0, 1.0); o = vec4(vec3(1.0 - u_strength * smoothstep(0.0, 0.6, d)), 1.0); }`;
