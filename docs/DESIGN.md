@@ -21,7 +21,8 @@ shoot with aim assist, get chased by police and play through about 10 hours of s
 terraces, nightlife, day and night and weather make the city feel alive. The roads come from OpenStreetMap through the
 **g_taxi** repo, used **only as a starting point**. Everything else is new and owned by this repo: city blocks, taller
 buildings placed with real zoning logic, alleys, props, interiors, characters, missions and the engine. The whole game
-downloads in about 10 MB, because the city is generated on the TV at run time instead of shipped as meshes.
+is playable after about 10 MB (up to ~60 MB in all, streamed): the city's layout is generated on the TV at run time
+instead of shipped as meshes, which leaves the download for high-quality models, photo materials and sound.
 
 ## 2. Where the map comes from, and what we change
 
@@ -90,7 +91,7 @@ corniche, as in a real city.
 | Physics | **Own 2.5D physics** | Streets are a 2D problem with heights: walls are 2D segments from building footprints, height comes from the road surface or terrain, bridges keep a layer. Far cheaper than a 3D engine, deterministic, no allocation |
 | Driving | Vehicle model ported from g_taxi's `core/vehicle.js` (the owner's own code, pure maths, already tuned for feel), rewritten into our structures | Proven arcade-realistic feel; automatic gearbox only here |
 | Data | Typed arrays, structure of arrays, fixed-capacity pools, generation-tagged ids | No `new` in the loop; cache friendly |
-| City | Generated on the TV from compact roads + blocks + districts (section 2.2) | The only way a whole city fits in ~10 MB |
+| City | Generated on the TV from compact roads + blocks + districts (section 2.2) | A whole city as meshes would not fit; generating its layout leaves the download for models, materials and sound |
 | Compression | Our binary files are stored gzipped and unpacked with `DecompressionStream` (Chromium 80+) | GitHub Pages does not compress `.bin`; also works in the USB copy |
 | Audio | Mostly synthesised (engines in an AudioWorklet as in g_taxi, guns, impacts, footsteps, ambience); music for the radio as small compressed files streamed through `<audio>` | Download size, no big decode spikes on the TV |
 | Text | DOM for HUD text, menus and subtitles (the browser shapes Arabic correctly); WebGL for the world, minimap and big map | Arabic shaping for free; DOM written only when a value changes |
@@ -99,11 +100,11 @@ corniche, as in a real city.
 
 ### 4.1 Streaming and level of detail
 
-| Ring | Tile size | Distance (Performance / Balanced / Quality) | What is drawn |
+| Ring | Tile size | Distance (Quality / Performance) | What is drawn |
 |---|---|---|---|
-| LOD0 | 128 m | 0–160 / 0–240 / 0–320 m | Full buildings with facade shader, roads with markings, props, parked cars |
-| LOD1 | 512 m | to 450 / 700 / 1000 m | Simplified building boxes (same shader, cheaper path), roads as flat strips, no props |
-| LOD2 | 1024 m | to fog end 600 / 1000 / 1600 m | "Skyline": one hull per block at its average height, terrain, sea |
+| LOD0 | 128 m | 0–300 / 0–160 m | Full buildings with photo materials, window / door kits, roads with markings, props, parked cars |
+| LOD1 | 512 m | to 800 / 450 m | Simplified buildings (baked facade texture), roads as flat strips, no props |
+| LOD2 | 1024 m | to fog end 1200 / 600 m | "Skyline": one hull per block at its average height, terrain, sea |
 
 - The city box is 74 × 46 LOD0 tiles (~1,600 not empty). Each visible tile is **2–3 draw calls** (buildings, ground and
   roads, alpha props), merged at generation time.
@@ -118,13 +119,13 @@ corniche, as in a real city.
 
 ### 4.2 Draw call, triangle and memory budgets
 
-| Budget | Performance | Balanced | Quality |
-|---|---|---|---|
-| Draw calls per frame | ≤ 120 | ≤ 180 | ≤ 250 |
-| Triangles per frame | ≤ 150k | ≤ 250k | ≤ 400k |
-| Texture memory | ≤ 40 MB | ≤ 64 MB | ≤ 96 MB |
-| Geometry buffer pool | 40 MB | 56 MB | 72 MB |
-| JS heap (steady, flat over 2 h) | ≤ 120 MB | ≤ 140 MB | ≤ 160 MB |
+| Budget (first estimate; set from TV test 0.0.2's chip times) | Quality (locked 30) | Performance (60) |
+|---|---|---|
+| Draw calls per frame | ≤ 250 | ≤ 120 |
+| Triangles per frame | ≤ 350k | ≤ 150k |
+| Texture memory (compressed, resident) | ≤ 96 MB | ≤ 64 MB |
+| Geometry buffer pool | 64 MB | 40 MB |
+| JS heap (steady, flat over 2 h) | ≤ 150 MB | ≤ 130 MB |
 
 Typical Performance frame: city tiles ~40 draws, LOD1/LOD2 ~15, terrain/sea/sky 3, instanced props ~10, vehicles
 (instanced per model, bodies + wheels) ~16, crowd 2–4, hero characters 1–6, particles/decals/light pools 4,
@@ -150,8 +151,9 @@ minimap 2. About 100 in total.
   silhouette on the horizon.
 - **Rain:** darker wet roads, streaks of headlight and neon reflections (stretched additive quads, not real
   reflections), drop particles from a fixed pool, puddle splashes on Quality.
-- **No post-processing on Performance:** the canvas is rendered at 960×540 and the browser scales it up (free).
-  Balanced and Quality render into a framebuffer at a dynamic size and upscale in one pass.
+- **Final pass:** both modes render into a framebuffer (Quality 1280×720, Performance 960×540) and one full-screen pass
+  upscales it with tone mapping and colour grading (Quality adds light bloom and edge smoothing). TV test 0.0.1: an
+  upscale pass from 960×540 costs no visible frame rate on the owner's TV.
 
 ### 4.4 Characters and crowds
 
@@ -285,61 +287,85 @@ One slot is a versioned compact array:
 
 No world state is dumped. Old versions are migrated forward on load.
 
-## 9. Download budget (~10 MB)
+## 9. Download budget (up to ~60 MB, owner decision 2026-11-27)
 
-| Category | Budget |
-|---|---|
-| Code (engine + game, minified, served gzipped) | 0.5 MB |
-| City data: roads, blocks, districts, terrain, coast, visibility table | 1.4 MB |
-| Characters: 2–3 bodies + ~40 clips, quantised | 1.2 MB |
-| Vehicles: ~16 models, 2 LODs each, colour palettes instead of textures | 1.4 MB |
-| Weapons + prop kit | 0.4 MB |
-| Textures: facade detail array, ground, UI icons | 1.0 MB |
-| Radio music (3 stations, short loops), streamed | 2.4 MB |
-| Sound samples that synthesis can't do well | 0.3 MB |
-| Text, 4 languages | 0.25 MB |
-| Fonts (Latin + Arabic subsets) | 0.25 MB |
-| Reserve | 0.9 MB |
-| **Total** | **10.0 MB** |
+Playable after the **first ~10 MB**; everything else streams in the background (by district, by need) and stays in the
+browser cache and the USB offline copy. Textures are **KTX2 / Basis Universal**: one file per texture, turned at load
+into ASTC or ETC2 on TVs (both on the owner's TV) and BC on PCs, so the video memory stays small (the TV has 1 GB in all).
 
-The first load is ~5 MB (code, city, bodies, 6 vehicles, core sounds). The rest streams in after `MyPC.ready()`. The
-build script fails if a category goes over its budget.
+| Category | First load | Total |
+|---|---|---|
+| Code (engine + game, minified, served gzipped) + Basis transcoder (wasm) | 0.8 MB | 0.8 MB |
+| City data: roads, blocks, districts, terrain, coast, visibility table | 2.0 MB | 2.0 MB |
+| Building and street materials (photo textures, Tangier palette: whitewash, ochre, shutters, ironwork, tiles, asphalt) | 3.0 MB | 12 MB |
+| Vehicles: ~20 models with 3 LODs, paint / glass / chrome / lights | 1.5 MB | 9 MB |
+| Characters: 4 bodies, heads / hair / clothes variants, ~60 animation clips | 1.5 MB | 8 MB |
+| Weapons, props (street furniture, market stalls, trees, palms) | 0.5 MB | 4 MB |
+| Interiors (only for missions) | – | 4 MB |
+| Sky, clouds, environment maps, effects (blood, smoke, fire, sparks, rain) | 0.4 MB | 2.5 MB |
+| Radio music and recorded sounds (streamed) | 0.2 MB | 12 MB |
+| Text (4 languages), fonts (Latin + Arabic) | 0.3 MB | 0.8 MB |
+| Reserve | – | ~5 MB |
+| **Total** | **~10 MB** | **~60 MB** |
 
-## 10. Graphics presets
+Memory on a 1 GB TV: JS heap ≤ 150 MB, GPU textures ≤ 96 MB resident (compressed), geometry ≤ 64 MB. Districts far away
+are dropped from video memory and reloaded from the cache when needed. The build script fails if a category goes over.
 
-The default comes from `info.quality.tier` (low → Performance, mid → Balanced, high → Quality); the player can change it
-in Settings.
+## 10. Graphics modes (owner decision 2026-11-27: two modes)
 
-| Setting | Performance | Balanced | Quality |
-|---|---|---|---|
-| Target | 60 FPS guaranteed | 60 FPS target | Best the device holds smoothly |
-| Internal resolution | 960×540 fixed | 960×540 → 1280×720, dynamic (aims for 14 ms on the GPU) | 1280×720 → 1600×900, dynamic |
-| View distance (fog end) | 600 m | 1000 m | 1600 m |
-| Full-detail radius | 160 m | 240 m | 320 m |
-| Shadows | Blobs | Blobs | Blobs + cached sun shadows for buildings |
-| Traffic cars / people | 20 / 24 | 32 / 40 | 44 / 64 |
-| Particles | 128 | 256 | 512 |
-| Rain drops | 300 | 800 | 1500 |
-| Wet-road reflections | Darkening only | + light streaks | + streaks + sky tint |
-| Screen shake | Off | On | On |
-| Post-processing | None | Upscale only | Upscale + colour grade + vignette |
-| Anti-aliasing | None | None | 2× MSAA if the probe shows it is cheap |
+The default comes from the device: TVs like the owner's (Mali-G31, `mid` / `low` tier) start in **Quality**; strong PCs
+start in Quality too but run it unlocked. The player can switch in Settings.
 
-## 11. Frame budget (Performance, 16.7 ms)
+| Setting | **Quality** (default on TVs) | **Performance** |
+|---|---|---|
+| Frame rate | **Locked 30 FPS, perfectly steady** (every frame 33.3 ms) | 60 FPS target |
+| Internal resolution | 1280×720 (upscaled to the screen in the final pass) | 960×540 |
+| Chip time per frame | ≤ 26 ms | ≤ 10 ms |
+| View distance (fog end) | 1200 m | 600 m |
+| Full-detail radius | 300 m | 160 m |
+| Models | Full detail (cars ~6k triangles, the hero ~10k) | One level down (cars ~2k, people ~3k) |
+| Materials | Photo textures + normal maps on near buildings and cars, reflective car paint | Photo textures, no normal maps |
+| Shadows | Cached sun shadow map for buildings + soft shadows under cars and people | Soft blobs only |
+| Traffic cars / people | 36 / 56 | 20 / 28 |
+| Particles | 512 | 160 |
+| Rain | 1500 drops, wet reflections (light streaks + sky) | 400 drops, darkening |
+| Post-processing | Tone mapping, colour grade, light bloom on lamps and neon, vignette | Tone mapping + colour grade |
+| Anti-aliasing | Cheap edge smoothing in the final pass (MSAA 4× only if the chip time allows) | None |
+| Screen shake | On | Off |
 
-| Main-thread work | ms |
-|---|---|
-| Input, game logic, missions | 0.5 |
-| Player + vehicle physics | 1.5 |
-| AI (traffic, people, police) | 1.5 |
-| Animation (hero skeletons; the crowd runs on the GPU) | 0.5 |
-| Streaming / city generation (only while needed) | ≤ 2.0 |
-| Culling + draw submission | 2.5 |
-| Audio parameters, HUD writes on change | 0.5 |
-| **Total** | **≤ 9.0** (the rest is left to the browser and My PC's compositor) |
+## 11. Frame budget
 
-GPU: ≤ 12 ms at 960×540. **Garbage collections during play: zero.** A test runs the game for 60 s with GC tracing and
-fails on any minor collection in steady state.
+| Main-thread work | Quality (33.3 ms) | Performance (16.7 ms) |
+|---|---|---|
+| Input, game logic, missions | 1.0 | 0.5 |
+| Player + vehicle physics | 2.0 | 1.5 |
+| AI (traffic, people, police) | 2.5 | 1.5 |
+| Animation (hero skeletons; the crowd runs on the GPU) | 1.0 | 0.5 |
+| Streaming / city generation (only while needed) | ≤ 3.0 | ≤ 2.0 |
+| Culling + draw submission | 3.5 | 2.5 |
+| Audio parameters, HUD writes on change | 0.5 | 0.5 |
+| **Total** | **≤ 13.5** | **≤ 9.0** |
+
+The rest is left to the browser and My PC. Chip time is measured with timer queries (TV test 0.0.2 and the debug
+overlay). **Garbage collections during play: zero.** A test runs the game for 60 s with GC tracing and fails on any minor
+collection in steady state.
+
+## 11b. Art direction and asset sources (owner: "very high quality is essential")
+
+- **Look:** sunlit Mediterranean Tangier by day (whitewash, ochre, faded pastels, blue and green shutters, wrought-iron
+  balconies, zellige tiles, satellite dishes, laundry, palms) and neon, wet streets and harbour lights by night.
+- **Sources (owner decision 2026-11-27: free models + photo textures):** CC0 / CC-BY only, each with its licence file in
+  `assets/LICENSES/` and a credits screen: photo materials from Poly Haven (CC0), characters and animations from
+  Quaternius (CC0), props and vehicle parts from Kenney (CC0) and other CC0 / CC-BY sources. Everything is reworked:
+  repainted for Tangier, re-topologised to the triangle budgets, baked lighting / ambient occlusion, LODs made by tools.
+- **Cars** are shaped in code from curves (side profile, plan, cross-sections) for smooth, original bodies (no real
+  brands), with wheel arches, glass, lights, chrome, interiors seen through the glass, and a reflective paint shader
+  (environment map + clear coat). No boxy shapes anywhere.
+- **Buildings** keep the generator of section 2.2 but are dressed with photo materials, window and door kits (frames,
+  shutters, balconies, arches, shop fronts with original signs), roof props, and normal maps up close.
+- **Quality gate before scale:** the first visible Phase 1 build is a **look test**: one real street (Boulevard Pasteur
+  to Place de France) at final quality, with a few cars and people, by day and by night, in Quality mode on the owner's
+  TV. The whole city is built only after the owner approves that look.
 
 ## 12. Profiling tools (so the owner can report back from the TV)
 
@@ -410,16 +436,17 @@ never battlegrounds, no real person or real organisation is depicted, and the ti
 Phase 0 is this document. Then **5 build phases**. Each phase ends with a version published on GitHub Pages for the owner
 to test on the TV, and does not start the next until its **gate** passes.
 
-**Phase 1: Engine and the city on the TV (technical foundation)**
+**Phase 1: Engine, the look test, and the city on the TV (technical foundation)**
 - TV probe (published first): 0.0.1 run on the owner's TV (section 18); **0.0.2** adds the chip's own time per frame (timer
   queries), a frame-pacing check (why an empty screen is 50 FPS) and a locked-30 test.
 - New repo with the My PC template (`CLAUDE.md`, `.nojekyll`); lifecycle, input layer, i18n, settings, saves, presets.
-- WebGL 2 renderer; time of day, sky, sea, fog.
+- WebGL 2 renderer; time of day, sky, sea, fog; KTX2 / Basis textures; the two graphics modes (section 10).
+- **Look test** (section 11b): one real street at final quality, approved by the owner on the TV before the rest.
 - City pipeline: import the roads, road edits, blocks, lots, districts, the building generator, roads and junctions,
   props. Streaming, levels of detail, the visibility table.
 - Free camera and a test car to drive around. Debug overlay and benchmark.
-- **Gate:** benchmark on the TV, Performance preset ≥ 60 FPS average, 1 % low ≥ 55; zero GC in play; the owner likes how
-  the city looks.
+- **Gate:** benchmark on the TV: Quality holds a steady 30 FPS (no late frame on the route), Performance aims for 60 within
+  what an empty screen reaches on that TV; zero GC in play; the owner approves the look.
 
 **Phase 2: Vertical slice (Medina & Kasbah + Centre-ville at final quality)**
 - On foot, camera, animations, crowd.
@@ -450,11 +477,11 @@ to test on the TV, and does not start the next until its **gate** passes.
 
 | Risk | Answer |
 |---|---|
-| The TV is weaker than assumed | The probe comes first; Performance can drop to 854×480, a shorter view and fewer people without touching gameplay |
+| The TV is weaker than assumed (the owner's is a Mali-G31) | Quality is locked at 30 FPS with a 26 ms chip budget; Performance can drop to 854×480, a shorter view and fewer people without touching gameplay |
 | 10 hours of story is a lot of content | Missions are data on a small set of reusable objectives; phases end with playable, published acts |
 | Shader compile or upload hitches | All programs built at load; GPU uploads capped per frame; city generation time-sliced |
 | Memory growing over a long session | Fixed pools, slab buffer allocator, the 2-hour soak test as a gate |
-| Download over 10 MB | Generated city, quantised data, per-category budgets checked by the build |
+| Download over ~60 MB, or memory on 1 GB TVs | Generated city, KTX2 / Basis compressed textures, quantised data, per-category budgets checked by the build, far districts dropped from video memory |
 | Road data quality (g_taxi needed many fixes) | The road-edit file + our own road-check bot |
 | Playable with the remote alone | Easy controls with auto-aim, auto-gas and lane assist, tested in every phase |
 | Mature content on a family TV | A blood setting + an owner switch in `app_config` |
@@ -491,7 +518,11 @@ docs/           DESIGN.md (this), MISSIONS.md, PERF.md (TV results per version)
 | Content | **Brutal**, blood on by default ("I am a 37 year old man") |
 | Repo | `imad-os/g_straingkings`, push straight to `main` |
 | Extras | Scores = Reputation, no multiplayer in 1.0, the `app_config` keys above |
-| TV numbers | The owner runs the TV test (0.0.1) at home and sends the results |
+| TV numbers | 0.0.1 results received (section 18); 0.0.2 measures the chip's time and pacing |
+| 3D models | **Free models + photo textures** (CC0 / CC-BY, reworked), cars shaped in code (section 11b) |
+| Download | **Up to ~60 MB in total**, playable after ~10 MB (section 9) |
+| Frame rate | **Two modes:** Quality = locked 30 FPS with full detail (default on TVs), Performance = 60 FPS (section 10) |
+| Quality | **Very high visual quality is essential**; no boxy shapes |
 
 ## 18. The owner's TV (TV test 0.0.1, 2026-11-27, report `117tbqbk23iul01focau`)
 

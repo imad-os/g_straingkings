@@ -40,15 +40,20 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
 - **Owner rules (as in his other games):** push straight to `main` (no branches / PRs); never say something works
   without a real browser run and a screenshot; every string in en / fr / es / ar; every screen works with the TV remote
   alone; buttons are A B X Y in the Nintendo places + the **+** button, by letter: **A = OK, B = Back**; performance first:
-  low-end Samsung TVs (Tizen 8, Chromium 108), 60 FPS on the Performance preset.
-- **Priority order:** (1) the My PC guide's MUSTs, (2) steady 60 FPS on low-end Tizen 8 TVs, (3) gameplay, (4) visuals.
+  low-end Samsung TVs (Tizen 8+, Chromium 108 as the baseline).
+- **Priority order:** (1) the My PC guide's MUSTs, (2) steady frame pacing in the chosen mode, (3) gameplay and **very high
+  visual quality** (both essential, owner 2026-11-27).
+- **Owner decisions (2026-11-27, after the TV test):** models = free CC0 / CC-BY models + photo textures, reworked, cars shaped
+  in code (DESIGN.md 11b); download up to ~60 MB, playable after ~10 MB (section 9); **two modes: Quality = locked 30 FPS
+  with full detail (default on TVs), Performance = 60 FPS** (section 10). First visible build: a **look test** street
+  approved by the owner before the whole city.
 - **Map source:** the roads of `imad-os/g_taxi` (OpenStreetMap, ODbL: credit it in the game) are only a starting point,
   copied once into this repo (Phase 1 `tools/import-taxi.mjs`); this repo owns its copy, nothing at run time depends on
   g_taxi. Buildings are NOT taken from g_taxi: they are generated here (blocks -> lots -> zoned, taller buildings).
 - **Hard rules:** classic scripts only (esbuild IIFE, target chrome108), `?v=<version>` on every own file and asset
   URL, one rAF loop with a fixed 60 Hz update, **zero allocation per frame**, one AudioContext (made in `onStart`, closed
-  in `onDestroy`), saves only through `MyPC.save` (64 KB), input only through `onInput` / `MyPC.gamepad`, download about
-  10 MB in total. Shaders: `mediump` is 16-bit on TVs, so keep UVs / positions local and small, and never put an
+  in `onDestroy`), saves only through `MyPC.save` (64 KB), input only through `onInput` / `MyPC.gamepad`, download up to
+  ~60 MB (first ~10 MB playable), textures as KTX2 / Basis. Shaders: `mediump` is 16-bit on TVs, so keep UVs / positions local and small, and never put an
   interpolated value into a hash (round it or use `flat`) (DESIGN.md section 19).
 
 ### Status
