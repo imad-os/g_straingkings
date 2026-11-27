@@ -93,6 +93,13 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   = bug report with a picture (`tools/results.mjs` reads any `bugs` of this app). The owner was given the Quaternius links
   (Universal Base Characters glTF, Universal Animation Library 1 + 2 GLB, optional Ultimate Modular Men / Women glTF) to upload
   into `source-assets/quaternius/`.
+- **Character assets (owner upload 2026-11-27):** GitHub Release tag `Cld` ("Quaternius assets", pre-release) of this repo, CC0:
+  `Universal.Base.Characters.Standard.zip` (123 MB: the free edition has only `Superhero_Male_FullBody.gltf` /
+  `Superhero_Female_FullBody.gltf` + textures, 8 hairstyles + beard + eyebrows "Rigged to Head Bone" glTF) and
+  `Universal.Animation.Library.Standard.zip` (15 MB: `Unreal-Godot/UAL1_Standard.glb` 120+ animations, `_RM` = root motion).
+  Download: `curl -L -O https://github.com/imad-os/g_straingkings/releases/download/Cld/<file>` (works from the cloud).
+  Plan: a tool converts them (fewer triangles, regular adult proportions by scaling bones, clothes painted per vertex group,
+  quantised clips) into `assets/people/`; Universal Animation Library 2 was not uploaded (optional).
 - Next: the owner's 0.1.1 numbers; then people (Quaternius CC0 characters: the owner downloads them, itch.io
   only), then Phase 1's whole-city streaming, debug overlay and benchmark route (DESIGN.md section 14).
 
