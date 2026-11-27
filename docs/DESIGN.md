@@ -566,6 +566,33 @@ What it means:
   transparency, post-processing at the internal resolution, then one cheap upscale to the screen.
 - Shader programs are slow to build (about 60 ms each, no parallel build): few programs, all built while loading.
 
+### 18.2 TV test 0.0.3 (report `qfx8ckih6geo3i5h23v4`): the low-latency canvas works
+
+| Drawing path (the city street, the HUD panel on top) | Result |
+|---|---|
+| Normal canvas, 1280×720 | 47.8 FPS, 24 % late |
+| **Low-latency canvas, 1280×720** | **59.8 FPS, 0.4 % late** |
+| Low-latency, 960×540 | 60 FPS, 0 % late |
+| Low-latency, 1280×720, locked 30 | 30 FPS, 0 % late |
+| Low-latency, 1280×720 drawn into a 1920×1080 canvas (upscale pass) | 47 FPS, 22 % late |
+| Moving bars (tearing) | **Clean**, no tearing (owner) |
+
+**Decisions:** the game draws through a low-latency WebGL canvas (`desynchronized: true`) sized at the internal resolution
+(Quality 1280×720, Performance 960×540) and lets the TV stretch it to the screen; never a 1080p canvas. On the owner's
+TV, 60 FPS at 1280×720 is within reach in Quality mode for scenes like the test; locked 30 stays the fallback for heavy
+scenes. Performance mode draws straight into the canvas (tone mapping in the material shaders, no extra full-screen pass);
+Quality adds one post-processing pass at 1280×720 only if the frame time allows.
+
+## 18.3 The look test (0.1.0)
+
+One real area (Boulevard Pasteur, Place de France and the blocks around, 760 m square) at final quality, before scaling:
+real streets with asphalt, curbs, sidewalks, zebra crossings and road paint; 1,117 generated buildings (5–11 floors,
+smoothed per block) with window openings, frames, glass with rooms and curtains behind, blue / green / white shutters,
+iron balconies, mouldings, shops with stone pilasters, signs, awnings and lit displays, roofs with parapets, stair
+houses, tanks and satellite dishes; palms and cast-iron lamps; 514 parked and 26 moving cars shaped in code (petit taxis
+included); the far city, hills and the sea; day, sunset and night; sun shadows. In SwiftShader (no GPU) the Quality view
+draws ~350k triangles in ~250 draw calls; Performance ~145k in ~155. People come next (Quaternius CC0 characters).
+
 ## 19. Shader rules learned from the TV test
 
 - **TVs run `mediump` as 16-bit floats.** Anything a fragment shader computes with must stay small: UVs in metres from

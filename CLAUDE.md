@@ -75,13 +75,25 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   the normal and the low-latency context, at 60, locked 30, upscaled, moving bars + "did it tear?" answer) and the full test.
   The probe keeps two WebGL contexts with the same scene (`makeCtx` / `useCtx`).
 - **Owner 2026-11-27: very high visual quality is essential** (no boxy shapes: real modelled cars and people, textured buildings).
-- Next in Phase 1: the WebGL 2 renderer, the city pipeline (import roads, blocks, lots, districts, buildings), streaming,
-  debug overlay, benchmark route (DESIGN.md section 14).
+- **0.1.0 = the look test** (`index.html` -> `dist/game.js` from `src/`; the TV test moved to `probe/index.html`): Boulevard
+  Pasteur and Place de France at final quality, built from the real streets. Pipeline: `data/taxi/` (our one-time copy of
+  g_taxi's roads, ground, far hulls) -> `node tools/build-area.mjs pasteur` (Clipper + earcut: asphalt, sidewalks, curbs,
+  blocks -> street-facing lots with heights, lamps, palms, parked cars, far city, terrain; ~2 min) -> `assets/area/pasteur.json`.
+  Textures: `NODE_USE_ENV_PROXY=1 node tools/assets.mjs` (Poly Haven CC0 -> KTX2 ETC1S arrays `assets/tex/albedo.ktx2` 9 x 1024²,
+  `normal.ktx2` 9 x 512², transcoded at load by `basis_transcoder` to ASTC / BC7 / ETC2). Runtime: `src/engine/` (low-latency
+  context, one 32-byte vertex format `Builder`, KTX2 arrays, shadow map, shaders with material kinds), `src/world/` (facade
+  generator LOD0 / LOD1, car loft generator with near / far detail, props, chunks of 64 m, detailed buildings built a few lots
+  per frame near the camera). Modes: Quality 30 / Quality 60 / Performance 60 (`GFX` in `src/main.js`). Dev URL params:
+  `?dev&cam=0|1|2&tod=0|1|2&gfx=0|1|2`.
+- Browser checks: `SDK=... node tests/look.mjs <out>` (5 screenshots: drive day / sunset / night, Place de France view,
+  Performance; must print "all passed"), `node tests/stats.mjs` (triangles by category), `node tests/probe.mjs <out>` (TV test).
+- Next: the owner's verdict on the look on the TV; then people (Quaternius CC0 characters: the owner downloads them, itch.io
+  only), then Phase 1's whole-city streaming, debug overlay and benchmark route (DESIGN.md section 14).
 
 ### Build and checks
 
-- Release: bump `version` in `mypc-app.json`, then `npm run build` (`tools/stamp.mjs`: `?v=` in `index.html` and
-  `VERSION` in `probe/probe.js`; `node tools/stamp.mjs --check` only checks).
+- Release: bump `version` in `mypc-app.json`, then `npm run build` (esbuild -> `dist/game.js`, commit it; `tools/stamp.mjs`:
+  `?v=` in `index.html` / `probe/index.html` and `VERSION` in `probe/probe.js`; `--check` only checks). `npm install` first.
 - Browser check (Playwright, SDK from a local copy of `https://imad-os.github.io/g/sdk/mypc-sdk.js`, e.g. fetched from
   `raw.githubusercontent.com/imad-os/g/main/sdk/mypc-sdk.js`): `SDK=/path/mypc-sdk.js node tests/probe.mjs <out folder>`
   (a short `?quick` run: title, start, pause / resume, results, send, Back, Arabic; must print "all passed";

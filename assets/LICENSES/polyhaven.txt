@@ -1,0 +1,11 @@
+Photo materials from Poly Haven (https://polyhaven.com), CC0 1.0 (public domain).
+
+plaster: "Painted Plaster Wall" (painted_plaster_wall) by Amal Kumar, https://polyhaven.com/a/painted_plaster_wall, CC0
+plaster2: "Grey Plaster 02" (grey_plaster_02) by Rob Tuytel, https://polyhaven.com/a/grey_plaster_02, CC0
+stone: "Large Sandstone Blocks" (large_sandstone_blocks) by Rob Tuytel, https://polyhaven.com/a/large_sandstone_blocks, CC0
+roof: "Concrete Floor 01" (concrete_floor_01) by Rob Tuytel, https://polyhaven.com/a/concrete_floor_01, CC0
+rolling: "Painted Metal Shutter" (painted_metal_shutter) by Dario Barresi, Rico Cilliers, Charlotte Baglioni, https://polyhaven.com/a/painted_metal_shutter, CC0
+shutter: "Wood Shutter" (wood_shutter) by Dimitrios Savva, https://polyhaven.com/a/wood_shutter, CC0
+asphalt: "Asphalt 02" (asphalt_02) by Rob Tuytel, https://polyhaven.com/a/asphalt_02, CC0
+paving: "Granite Tile" (granite_tile) by Charlotte Baglioni, https://polyhaven.com/a/granite_tile, CC0
+curb: "Brushed Concrete " (brushed_concrete) by Dario Barresi, Dimitrios Savva, https://polyhaven.com/a/brushed_concrete, CC0

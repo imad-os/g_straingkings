@@ -8,7 +8,7 @@ function fix(file, re, to) {
     const s = fs.readFileSync(file, 'utf8'), n = s.replace(re, to);
     if (n !== s) { if (check) { console.log('not stamped: ' + file); bad++; } else fs.writeFileSync(file, n); }
 }
-fix('index.html', /(src|href)="((?!https?:)[^"?]+)\?v=[^"]*"/g, (m, a, f) => `${a}="${f}?v=${v}"`);
+for (const f of ['index.html', 'probe/index.html']) fix(f, /(src|href)="((?!https?:)[^"?]+)\?v=[^"]*"/g, (m, a, f) => `${a}="${f}?v=${v}"`);
 fix('probe/probe.js', /var VERSION = '[^']*';/, `var VERSION = '${v}';`);
 if (check && bad) process.exit(1);
 console.log((check ? 'checked ' : 'stamped ') + v);

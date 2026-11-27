@@ -1,0 +1,292 @@
+// Buildings from lots (DESIGN.md 2.2 / 11b). LOD0: real window openings with depth, frames and glass, shutters,
+// balconies with iron railings, mouldings, shop fronts with stone pilasters, signs and awnings, roofs with parapets,
+// stair houses, water tanks and satellite dishes. LOD1 (far): one wall per side with windows drawn by the shader.
+// Facade coordinates: s along the wall (m), h height (m), d out of the wall (m); UVs are metres / 2 from the building's
+// own corner, so they stay small for the TV's 16-bit shaders.
+import earcut from 'earcut';
+import { rng } from '../engine/math.js';
+import { L } from './materials.js';
+
+// colours (screen gamma, 0..255): whitewash, cream, ochre, pale yellow, sand, pale blue-grey, rose
+const WALLS = [[236, 232, 222], [232, 222, 198], [214, 182, 128], [230, 212, 160], [212, 196, 170], [200, 210, 214], [222, 196, 186], [244, 242, 236]];
+const SHUTTERS = [[64, 116, 150], [70, 120, 92], [232, 230, 222], [120, 82, 56], [52, 90, 120]];
+const AWNINGS = [[170, 40, 36], [36, 96, 60], [32, 70, 130], [190, 120, 30], [120, 30, 60]];
+const SIGNS = [[255, 205, 120], [130, 220, 255], [255, 120, 160], [160, 255, 170], [255, 240, 200]];
+const FRAMES = [[236, 234, 228], [92, 64, 44], [40, 44, 48]];
+const FLOOR = 3.1, GROUND = 4.3, PARAPET = 1.0;
+
+export function buildingHeight(lot) { return GROUND + (lot.n - 1) * FLOOR + PARAPET; }
+
+// one wall quad in facade space: s0..s1 along, h0..h1 up, at depth d (normal = the wall's outward n, or `nx, nz` given)
+function wall(b, F, s0, s1, h0, h1, d, col, ao, layer, kind, rnd, extra, uvMode) {
+    const ax = F.ax + F.tx * s0 + F.nx * d, az = F.az + F.tz * s0 + F.nz * d;
+    const bx = F.ax + F.tx * s1 + F.nx * d, bz = F.az + F.tz * s1 + F.nz * d;
+    let u0, u1, v0, v1;
+    if (uvMode === 1) { u0 = 0; u1 = 1; v0 = 0; v1 = 1; } else { u0 = s0 / 2; u1 = s1 / 2; v0 = (h0 - F.base) / 2; v1 = (h1 - F.base) / 2; }
+    const i0 = b.v(ax, h0, az, F.nx, 0, F.nz, u0, v0, col[0], col[1], col[2], ao, layer, kind, rnd, extra);
+    const i1 = b.v(bx, h0, bz, F.nx, 0, F.nz, u1, v0, col[0], col[1], col[2], ao, layer, kind, rnd, extra);
+    const i2 = b.v(bx, h1, bz, F.nx, 0, F.nz, u1, v1, col[0], col[1], col[2], ao, layer, kind, rnd, extra);
+    const i3 = b.v(ax, h1, az, F.nx, 0, F.nz, u0, v1, col[0], col[1], col[2], ao, layer, kind, rnd, extra);
+    b.quad(i0, i1, i2, i3);
+}
+// a quad facing along the wall (the sides of a recess or a ledge): from s at depth d0..d1, facing `dir` (+1 = +t)
+function side(b, F, s, h0, h1, d0, d1, dir, col, ao, layer, kind) {
+    const nx = F.tx * dir, nz = F.tz * dir;
+    const x0 = F.ax + F.tx * s + F.nx * d0, z0 = F.az + F.tz * s + F.nz * d0, x1 = F.ax + F.tx * s + F.nx * d1, z1 = F.az + F.tz * s + F.nz * d1;
+    const i0 = b.v(x0, h0, z0, nx, 0, nz, d0 / 2, (h0 - F.base) / 2, col[0], col[1], col[2], ao, layer, kind, 0, 0);
+    const i1 = b.v(x1, h0, z1, nx, 0, nz, d1 / 2, (h0 - F.base) / 2, col[0], col[1], col[2], ao, layer, kind, 0, 0);
+    const i2 = b.v(x1, h1, z1, nx, 0, nz, d1 / 2, (h1 - F.base) / 2, col[0], col[1], col[2], ao, layer, kind, 0, 0);
+    const i3 = b.v(x0, h1, z0, nx, 0, nz, d0 / 2, (h1 - F.base) / 2, col[0], col[1], col[2], ao, layer, kind, 0, 0);
+    b.quad(i0, i1, i2, i3);
+}
+// a horizontal quad (top of a ledge, a sill, a balcony slab) from s0..s1 and depth d0..d1 at height h, facing up or down
+function flat(b, F, s0, s1, d0, d1, h, up, col, ao, layer, kind) {
+    const ny = up ? 1 : -1;
+    const p = (s, d) => [F.ax + F.tx * s + F.nx * d, F.az + F.tz * s + F.nz * d];
+    const a = p(s0, d0), c = p(s1, d0), e = p(s1, d1), g = p(s0, d1);
+    const i0 = b.v(a[0], h, a[1], 0, ny, 0, s0 / 2, d0 / 2, col[0], col[1], col[2], ao, layer, kind, 0, 0);
+    const i1 = b.v(c[0], h, c[1], 0, ny, 0, s1 / 2, d0 / 2, col[0], col[1], col[2], ao, layer, kind, 0, 0);
+    const i2 = b.v(e[0], h, e[1], 0, ny, 0, s1 / 2, d1 / 2, col[0], col[1], col[2], ao, layer, kind, 0, 0);
+    const i3 = b.v(g[0], h, g[1], 0, ny, 0, s0 / 2, d1 / 2, col[0], col[1], col[2], ao, layer, kind, 0, 0);
+    b.quad(i0, i1, i2, i3);
+}
+// a ledge (moulding) along the whole facade: front face, top, underside
+function ledge(b, F, s0, s1, h, hgt, out, col) {
+    wall(b, F, s0, s1, h, h + hgt, out, col, 235, L.plaster, 0, 0, 0);
+    flat(b, F, s0, s1, 0, out, h + hgt, true, col, 240, L.plaster, 0);
+    flat(b, F, s0, s1, 0, out, h, false, col, 150, L.plaster, 0);
+}
+// a wall from h0 to h1 with rectangular openings [s0, s1, hb, ht] recessed by `rec`: the pieces around them + the reveals
+function wallWithOpenings(b, F, s0, s1, h0, h1, ops, rec, col, layer) {
+    let s = s0;
+    for (const o of ops) {
+        if (o[0] > s) wall(b, F, s, o[0], h0, h1, 0, col, 255, layer, 0, 0, 0);
+        if (o[2] > h0) wall(b, F, o[0], o[1], h0, o[2], 0, col, 255, layer, 0, 0, 0);
+        if (h1 > o[3]) wall(b, F, o[0], o[1], o[3], h1, 0, col, 255, layer, 0, 0, 0);
+        // reveals: darker inside (ambient occlusion)
+        side(b, F, o[0], o[2], o[3], 0, -rec, 1, col, 170, layer, 0);
+        side(b, F, o[1], o[2], o[3], 0, -rec, -1, col, 170, layer, 0);
+        flat(b, F, o[0], o[1], -rec, 0, o[3], false, col, 130, layer, 0);
+        flat(b, F, o[0], o[1], -rec, 0.06, o[2], true, [238, 236, 230], 220, L.curb, 0);    // a stone sill, a little out
+        s = o[1];
+    }
+    if (s1 > s) wall(b, F, s, s1, h0, h1, 0, col, 255, layer, 0, 0, 0);
+}
+
+// facade frame for polygon edge i: origin, along t, outward n, length w
+function frame(poly, i, base) {
+    const n = poly.length / 2, j = (i + 1) % n;
+    const ax = poly[i * 2], az = poly[i * 2 + 1], bx = poly[j * 2], bz = poly[j * 2 + 1];
+    const w = Math.hypot(bx - ax, bz - az) || 1, tx = (bx - ax) / w, tz = (bz - az) / w;
+    return { ax, az, tx, tz, nx: tz, nz: -tx, w, base };      // lots are counter-clockwise: outward = (tz, -tx)
+}
+
+export function buildLot(b, bA, lot, lod) {
+    const R = rng(lot.k + 17);
+    const poly = lot.p, nv = poly.length / 2;
+    const top = (lot.fy && lot.fy.length ? Math.max.apply(null, lot.fy) : lot.y + 0.75);   // floors start above every street they face
+    const H = top + buildingHeight(lot), roofY = H - PARAPET;
+    const col = WALLS[Math.floor(R() * WALLS.length)];
+    const dim = 0.9 + R() * 0.1, wc = [col[0] * dim | 0, col[1] * dim | 0, col[2] * dim | 0];
+    const shutter = SHUTTERS[Math.floor(R() * SHUTTERS.length)], fcol = FRAMES[Math.floor(R() * FRAMES.length)];
+    const fronts = {}; for (let k = 0; k < lot.f.length; k++) fronts[lot.f[k]] = lot.fy ? lot.fy[k] : top;
+
+    for (let i = 0; i < nv; i++) {
+        const F = frame(poly, i, lot.y);
+        if (F.w < 0.5) continue;
+        const front = fronts[i] !== undefined;
+        if (lod > 0 || !front) {               // simplified wall: windows drawn by the shader (back and courtyard walls too)
+            wall(b, F, 0, F.w, lot.y, H, 0, front ? wc : [wc[0] * 0.85 | 0, wc[1] * 0.85 | 0, wc[2] * 0.85 | 0], 230, front ? L.plaster : L.plaster2, 7, (lot.k + i) & 255, front || F.w > 6 ? 1 : 0);
+            continue;
+        }
+        facade(b, bA, F, lot, R, top, H, wc, shutter, fcol, fronts[i]);
+    }
+    roof(b, lot, R, poly, H, roofY, wc, lod);
+}
+
+function facade(b, bA, F, lot, R, top, H, wc, shutter, fcol, streetY) {
+    const nb = Math.max(1, Math.round(F.w / 3.6)), bw = F.w / nb;
+    const shop = lot.s && F.w > 4;
+    // ---- ground floor
+    const g0 = lot.y, g1 = top + GROUND;
+    const stone = [Math.min(255, wc[0] * 0.95 + 20) | 0, Math.min(255, wc[1] * 0.92 + 15) | 0, Math.min(255, wc[2] * 0.85 + 10) | 0];
+    wall(b, F, 0, F.w, g0, streetY + 0.05, 0, stone, 200, L.stone, 0, 0, 0);       // base below the sidewalk level
+    const door = Math.floor(R() * nb);
+    for (let k = 0; k < nb; k++) {
+        const s0 = k * bw, s1 = s0 + bw, p = 0.38;
+        wall(b, F, s0, s0 + p, streetY, g1, 0.04, stone, 235, L.stone, 0, 0, 0);     // pilasters
+        wall(b, F, s1 - p, s1, streetY, g1, 0.04, stone, 235, L.stone, 0, 0, 0);
+        side(b, F, s0 + p, streetY, g1, 0.04, 0, 1, stone, 200, L.stone, 0); side(b, F, s1 - p, streetY, g1, 0.04, 0, -1, stone, 200, L.stone, 0);
+        const a = s0 + p, c = s1 - p;
+        if (shop) {
+            const kind = k === door ? 'door' : R() < 0.22 ? 'rolling' : 'glass';
+            const gTop = g1 - 1.25, gGlass = Math.min(gTop, streetY + 3.4);    // on a slope the shop window stays a shop window
+            wall(b, F, a, c, streetY, streetY + 0.4, 0, stone, 220, L.stone, 0, 0, 0);          // stall riser
+            if (kind === 'rolling') wall(b, F, a, c, streetY + 0.4, gGlass, -0.12, [190, 190, 186], 230, L.rolling, 0, 0, 0);
+            else wall(b, F, a, c, streetY + (kind === 'door' ? 0.02 : 0.4), gGlass, -0.18, fcol === FRAMES[0] ? [60, 64, 68] : fcol, 255, 0, 1, (80 + R() * 175) | 0, 1, 1);
+            side(b, F, a, streetY + 0.4, gGlass, 0, -0.18, 1, stone, 160, L.stone, 0); side(b, F, c, streetY + 0.4, gGlass, 0, -0.18, -1, stone, 160, L.stone, 0);
+            flat(b, F, a, c, -0.18, 0, gGlass, false, stone, 140, L.stone, 0);
+            if (gTop > gGlass) wall(b, F, a, c, gGlass, gTop, 0, stone, 230, L.stone, 0, 0, 0);
+            // the sign band (lit at night) and an awning on some shops
+            const sc = SIGNS[Math.floor(R() * SIGNS.length)];
+            wall(b, F, a, c, gTop, gTop + 0.75, 0.02, [24, 26, 30], 255, 0, 2, 0, 0);
+            wall(b, F, a + 0.15, c - 0.15, gTop + 0.18, gTop + 0.58, 0.05, sc, 255, 0, 3, 0, 0);
+            wall(b, F, a, c, gTop + 0.75, g1, 0, stone, 240, L.stone, 0, 0, 0);
+            if (R() < 0.45 && kind !== 'rolling') awning(b, F, a - 0.1, c + 0.1, gTop + 0.72, AWNINGS[Math.floor(R() * AWNINGS.length)]);
+        } else {
+            if (k === door) {
+                wall(b, F, a + 0.4, c - 0.4, streetY + 0.02, streetY + 2.7, -0.3, [70, 48, 34], 220, 0, 2, 0, 0);
+                wallWithOpenings(b, F, a, c, streetY, g1, [[a + 0.4, c - 0.4, streetY + 0.02, streetY + 2.7]], 0.3, stone, L.stone);
+            } else {
+                const ww = Math.min(1.3, c - a - 0.5), m = (a + c) / 2;
+                const op = [m - ww / 2, m + ww / 2, streetY + 1.1, streetY + 3.0];
+                wallWithOpenings(b, F, a, c, streetY, g1, [op], 0.22, stone, L.stone);
+                window(b, bA, F, op, 0.22, fcol, shutter, R, 0, false);
+            }
+        }
+    }
+    ledge(b, F, 0, F.w, g1 - 0.05, 0.28, 0.16, wc);
+    // ---- upper floors
+    const balconyFloor = R() < 0.65, balconyEvery = R() < 0.5 ? 1 : 2;
+    for (let f = 1; f < lot.n; f++) {
+        const h0 = g1 + (f - 1) * FLOOR, h1 = h0 + FLOOR;
+        const ops = [], wins = [];
+        for (let k = 0; k < nb; k++) {
+            const m = (k + 0.5) * bw, ww = Math.min(1.35, bw - 1.2);
+            const balc = balconyFloor && (k % balconyEvery === 0) && f < lot.n - 0 && bw > 2.6;
+            const op = balc ? [m - ww / 2, m + ww / 2, h0 + 0.05, h0 + 2.35] : [m - ww / 2, m + ww / 2, h0 + 0.85, h0 + 2.4];
+            ops.push(op); wins.push(balc);
+        }
+        wallWithOpenings(b, F, 0, F.w, h0, h1, ops, 0.24, wc, L.plaster);
+        for (let k = 0; k < nb; k++) {
+            window(b, bA, F, ops[k], 0.24, fcol, shutter, R, f, wins[k]);
+            if (wins[k]) balcony(b, bA, F, ops[k][0] - 0.35, ops[k][1] + 0.35, h0, wc);
+        }
+        if (f === lot.n - 1 || (f % 3 === 0)) ledge(b, F, 0, F.w, h1 - 0.12, 0.14, 0.1, wc);
+    }
+    // ---- top: a cornice and the parapet
+    const ht = top + GROUND + (lot.n - 1) * FLOOR;
+    ledge(b, F, 0, F.w, ht, 0.4, 0.32, wc);
+    wall(b, F, 0, F.w, ht + 0.4, H, 0, wc, 245, L.plaster, 0, 0, 0);
+}
+
+// glass in its frame (the frame is drawn by the glass shader from uv 0..1), and shutters: open on the wall, half-closed or closed
+function window(b, bA, F, op, rec, fcol, shutter, R, floor, french) {
+    const state = R();
+    wall(b, F, op[0], op[1], op[2], op[3], -rec + 0.02, fcol, 255, 0, 1, (R() * 255) | 0, 0, 1);
+    if (state < 0.5) {                     // open shutters folded on the wall
+        const hw = (op[1] - op[0]) / 2;
+        wall(b, F, op[0] - hw, op[0], op[2], op[3], 0.03, shutter, 235, L.shutter, 0, 0, 0);
+        wall(b, F, op[1], op[1] + hw, op[2], op[3], 0.03, shutter, 235, L.shutter, 0, 0, 0);
+    } else if (state < 0.68) {             // closed against the sun
+        wall(b, F, op[0], op[1], op[2], op[3], -rec + 0.06, shutter, 225, L.shutter, 0, 0, 0);
+    } else if (state < 0.8) {              // one closed, one open
+        const hw = (op[1] - op[0]) / 2;
+        wall(b, F, op[0], op[0] + hw, op[2], op[3], -rec + 0.06, shutter, 225, L.shutter, 0, 0, 0);
+        wall(b, F, op[1], op[1] + hw, op[2], op[3], 0.03, shutter, 235, L.shutter, 0, 0, 0);
+    }
+}
+// a balcony: the slab (top, front, under) and iron railings on three sides (cut-outs)
+function balcony(b, bA, F, s0, s1, h, wc) {
+    const d = 0.85, t = 0.16;
+    flat(b, F, s0, s1, 0, d, h + 0.02, true, [210, 206, 198], 230, L.curb, 0);
+    flat(b, F, s0, s1, 0, d, h - t, false, wc, 140, L.plaster, 0);
+    wall(b, F, s0, s1, h - t, h + 0.02, d, wc, 220, L.plaster, 0, 0, 0);
+    side(b, F, s0, h - t, h + 0.02, 0, d, -1, wc, 200, L.plaster, 0); side(b, F, s1, h - t, h + 0.02, 0, d, 1, wc, 200, L.plaster, 0);
+    const iron = [34, 36, 38];
+    if (!bA) return;
+    wall(bA, F, s0, s1, h + 0.02, h + 1.05, d - 0.03, iron, 255, 0, 6, 0, 1, 1);
+    // side railings: as walls of a frame turned 90 degrees
+    const G = { ax: F.ax + F.tx * s0, az: F.az + F.tz * s0, tx: F.nx, tz: F.nz, nx: -F.tx, nz: -F.tz, w: d, base: F.base };
+    wall(bA, G, 0, d - 0.03, h + 0.02, h + 1.05, 0.02, iron, 255, 0, 6, 0, 1, 1);
+    const G2 = { ax: F.ax + F.tx * s1, az: F.az + F.tz * s1, tx: F.nx, tz: F.nz, nx: F.tx, nz: F.tz, w: d, base: F.base };
+    wall(bA, G2, 0, d - 0.03, h + 0.02, h + 1.05, 0.02, iron, 255, 0, 6, 0, 1, 1);
+}
+// a striped awning: a sloped sheet out from the wall and a hanging valance
+function awning(b, F, s0, s1, h, col) {
+    const out = 1.35, drop = 0.55;
+    const p = (s, d) => [F.ax + F.tx * s + F.nx * d, F.az + F.tz * s + F.nz * d];
+    const a = p(s0, 0.02), c = p(s1, 0.02), e = p(s1, out), g = p(s0, out);
+    const ny = out / Math.hypot(out, drop), nh = drop / Math.hypot(out, drop);
+    const nx = F.nx * nh, nz = F.nz * nh;
+    const i0 = b.v(a[0], h, a[1], nx, ny, nz, s0, 0, col[0], col[1], col[2], 255, 0, 4, 0, 0);
+    const i1 = b.v(c[0], h, c[1], nx, ny, nz, s1, 0, col[0], col[1], col[2], 255, 0, 4, 0, 0);
+    const i2 = b.v(e[0], h - drop, e[1], nx, ny, nz, s1, 1, col[0], col[1], col[2], 255, 0, 4, 0, 0);
+    const i3 = b.v(g[0], h - drop, g[1], nx, ny, nz, s0, 1, col[0], col[1], col[2], 255, 0, 4, 0, 0);
+    b.quad(i0, i1, i2, i3);
+    wall(b, F, s0, s1, h - drop - 0.28, h - drop, out, col, 230, 0, 4, 0, 0, 0);
+    const j = b.n - 4; for (let k = 0; k < 4; k++) b.f[(j + k) * 8 + 4] = (k === 0 || k === 3 ? s0 : s1);   // stripes continue on the valance
+}
+
+function roof(b, lot, R, poly, H, roofY, wc, lod) {
+    const nv = poly.length / 2;
+    const tri = earcut(poly, null, 2);
+    const rc = [196, 192, 184];
+    const base = b.n;
+    for (let i = 0; i < nv; i++) {
+        const x = poly[i * 2], z = poly[i * 2 + 1];
+        b.v(x, lod > 0 ? H : roofY, z, 0, 1, 0, (x - poly[0]) / 3, (z - poly[1]) / 3, rc[0], rc[1], rc[2], 230, L.roof, 0, 0, 0);
+    }
+    for (let i = 0; i < tri.length; i += 3) b.tri(base + tri[i], base + tri[i + 2], base + tri[i + 1]);
+    if (lod > 0) return;
+    // parapet: inner faces and the cap
+    for (let i = 0; i < nv; i++) {
+        const F = frame(poly, i, lot.y);
+        if (F.w < 0.4) continue;
+        const I = { ax: F.ax, az: F.az, tx: F.tx, tz: F.tz, nx: -F.nx, nz: -F.nz, w: F.w, base: F.base };
+        wall(b, I, 0, F.w, roofY, H, 0.25, wc, 190, L.plaster, 0, 0, 0);
+        flat(b, F, 0, F.w, -0.25, 0.02, H, true, [220, 216, 206], 235, L.curb, 0);
+    }
+    // on the roof: a stair house, a water tank, satellite dishes
+    let cx = 0, cz = 0; for (let i = 0; i < nv; i++) { cx += poly[i * 2]; cz += poly[i * 2 + 1]; } cx /= nv; cz /= nv;
+    if (R() < 0.7) box(b, cx - 1.3 + R() * 1.5, roofY, cz - 1.2 + R() * 1.5, 2.6, 2.5, 2.4, wc, L.plaster);
+    if (R() < 0.6) tank(b, cx + 2 * (R() - 0.5), roofY, cz + 2 * (R() - 0.5));
+    const dishes = Math.floor(R() * 4);
+    for (let k = 0; k < dishes; k++) dish(b, cx + 4 * (R() - 0.5), roofY, cz + 4 * (R() - 0.5), R() * 6.28);
+}
+function box(b, x, y, z, w, h, d, col, layer) {
+    const F = [[x, z, 1, 0, 0, -1, w], [x + w, z, 0, 1, 1, 0, d], [x + w, z + d, -1, 0, 0, 1, w], [x, z + d, 0, -1, -1, 0, d]];
+    for (const f of F) {
+        const i0 = b.v(f[0], y, f[1], f[4], 0, f[5], 0, 0, col[0], col[1], col[2], 200, layer, 0, 0, 0);
+        const i1 = b.v(f[0] + f[2] * f[6], y, f[1] + f[3] * f[6], f[4], 0, f[5], f[6] / 2, 0, col[0], col[1], col[2], 200, layer, 0, 0, 0);
+        const i2 = b.v(f[0] + f[2] * f[6], y + h, f[1] + f[3] * f[6], f[4], 0, f[5], f[6] / 2, h / 2, col[0], col[1], col[2], 245, layer, 0, 0, 0);
+        const i3 = b.v(f[0], y + h, f[1], f[4], 0, f[5], 0, h / 2, col[0], col[1], col[2], 245, layer, 0, 0, 0);
+        b.quad(i0, i1, i2, i3);
+    }
+    const t0 = b.v(x, y + h, z, 0, 1, 0, 0, 0, 200, 196, 188, 240, L.roof, 0, 0, 0), t1 = b.v(x + w, y + h, z, 0, 1, 0, w / 3, 0, 200, 196, 188, 240, L.roof, 0, 0, 0);
+    const t2 = b.v(x + w, y + h, z + d, 0, 1, 0, w / 3, d / 3, 200, 196, 188, 240, L.roof, 0, 0, 0), t3 = b.v(x, y + h, z + d, 0, 1, 0, 0, d / 3, 200, 196, 188, 240, L.roof, 0, 0, 0);
+    b.quad(t0, t3, t2, t1);
+}
+function tank(b, x, y, z) {             // a water tank on legs (a cylinder, 10 sides)
+    const r = 0.6, h = 1.3, y0 = y + 0.5, n = 10, c = [150, 156, 160];
+    for (let i = 0; i < n; i++) {
+        const a0 = i / n * 6.2832, a1 = (i + 1) / n * 6.2832;
+        const x0 = Math.cos(a0), z0 = Math.sin(a0), x1 = Math.cos(a1), z1 = Math.sin(a1);
+        const i0 = b.v(x + x0 * r, y0, z + z0 * r, x0, 0, z0, 0, 0, c[0], c[1], c[2], 210, 0, 2, 0, 0), i1 = b.v(x + x1 * r, y0, z + z1 * r, x1, 0, z1, 0, 0, c[0], c[1], c[2], 210, 0, 2, 0, 0);
+        const i2 = b.v(x + x1 * r, y0 + h, z + z1 * r, x1, 0, z1, 0, 0, c[0], c[1], c[2], 250, 0, 2, 0, 0), i3 = b.v(x + x0 * r, y0 + h, z + z0 * r, x0, 0, z0, 0, 0, c[0], c[1], c[2], 250, 0, 2, 0, 0);
+        b.quad(i0, i1, i2, i3);
+        const ct = b.v(x, y0 + h + 0.12, z, 0, 1, 0, 0, 0, c[0], c[1], c[2], 255, 0, 2, 0, 0);
+        b.tri(i3, i2, ct);
+    }
+    for (const [dx, dz] of [[-0.4, -0.4], [0.4, -0.4], [0.4, 0.4], [-0.4, 0.4]]) {
+        const i0 = b.v(x + dx, y, z + dz, 1, 0, 0, 0, 0, 60, 60, 60, 160, 0, 2, 0, 0), i1 = b.v(x + dx + 0.06, y, z + dz, 1, 0, 0, 0, 0, 60, 60, 60, 160, 0, 2, 0, 0);
+        const i2 = b.v(x + dx + 0.06, y0, z + dz, 1, 0, 0, 0, 0, 60, 60, 60, 200, 0, 2, 0, 0), i3 = b.v(x + dx, y0, z + dz, 1, 0, 0, 0, 0, 60, 60, 60, 200, 0, 2, 0, 0);
+        b.quad(i0, i1, i2, i3);
+    }
+}
+function dish(b, x, y, z, a) {          // a satellite dish: a tilted disc on a short pole
+    const n = 10, r = 0.45, cx = x, cy = y + 0.9, cz = z, dx = Math.cos(a), dz = Math.sin(a);
+    const nx = dx * 0.7, ny = 0.7, nz = dz * 0.7;
+    const ux = -dz, uz = dx, vx = -dx * 0.7, vy = 0.7, vz = -dz * 0.7;
+    const c0 = b.v(cx + nx * 0.08, cy + ny * 0.08, cz + nz * 0.08, nx, ny, nz, 0, 0, 226, 226, 222, 255, 0, 2, 0, 0);
+    let prev = -1, first = -1;
+    for (let i = 0; i <= n; i++) {
+        const t = i / n * 6.2832, cs = Math.cos(t) * r, sn = Math.sin(t) * r;
+        const id = b.v(cx + ux * cs + vx * sn, cy + vy * sn, cz + uz * cs + vz * sn, nx, ny, nz, 0, 0, 226, 226, 222, 235, 0, 2, 0, 0);
+        if (prev >= 0) b.tri(c0, prev, id); else first = id;
+        prev = id;
+    }
+    const p0 = b.v(x, y, z, 1, 0, 0, 0, 0, 70, 70, 70, 180, 0, 2, 0, 0), p1 = b.v(x + 0.05, y, z, 1, 0, 0, 0, 0, 70, 70, 70, 180, 0, 2, 0, 0);
+    const p2 = b.v(x + 0.05, cy, z, 1, 0, 0, 0, 0, 70, 70, 70, 200, 0, 2, 0, 0), p3 = b.v(x, cy, z, 1, 0, 0, 0, 0, 70, 70, 70, 200, 0, 2, 0, 0);
+    b.quad(p0, p1, p2, p3);
+}

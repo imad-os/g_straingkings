@@ -47,7 +47,7 @@ async function open(locale) {
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-    await page.goto(`http://localhost:${port}/index.html` + (process.env.FULL ? '' : '?quick'));
+    await page.goto(`http://localhost:${port}/probe/index.html` + (process.env.FULL ? '' : '?quick'));
     return { page, errors, ctx };
 }
 

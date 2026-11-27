@@ -1,0 +1,9 @@
+html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: Arial, Helvetica, sans-serif; color: #fff; }
+#c { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; display: block; }
+#hud { position: fixed; left: 0; top: 0; right: 0; bottom: 0; pointer-events: none; }
+#hud .top { position: absolute; top: 5vh; inset-inline-start: 5vw; padding: 1.4vh 1.6vw; background: rgba(0, 0, 0, 0.42); border-radius: 1.2vh; }
+#hud .title { font: 900 4.4vh Arial, Helvetica, sans-serif; letter-spacing: 0.5vh; color: #ffd23f; text-shadow: 0 0.4vh 0 #6a0f0f; }
+#hud .place { font-size: 3vh; color: #f2efe8; margin-top: 0.4vh; }
+#hud .mode { font: 700 3vh Arial, Helvetica, sans-serif; color: #b6f5c0; margin-top: 0.6vh; }
+#hud .stat { position: absolute; top: 5vh; inset-inline-end: 5vw; font: 700 3vh Arial, Helvetica, sans-serif; padding: 1vh 1.2vw; background: rgba(0, 0, 0, 0.42); border-radius: 1vh; unicode-bidi: plaintext; }
+#hud .hint { position: absolute; bottom: 5vh; left: 5vw; right: 5vw; text-align: center; font-size: 3vh; color: #eef2fb; text-shadow: 0 0.3vh 0.6vh #000; }

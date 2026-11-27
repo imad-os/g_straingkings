@@ -3,8 +3,18 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node tools/stamp.mjs",
+    "build": "node tools/build.mjs",
+    "stamp": "node tools/stamp.mjs",
     "test": "node tests/probe.mjs shots",
-    "results": "node tools/results.mjs"
+    "results": "node tools/results.mjs",
+    "assets": "node tools/assets.mjs"
+  },
+  "devDependencies": {
+    "basis_universal": "1.16.4-1",
+    "clipper-lib": "^6.4.2",
+    "earcut": "^3.0.1",
+    "esbuild": "0.24.2",
+    "sharp": "0.33.5",
+    "three": "0.170.0"
   }
 }

@@ -1,0 +1,159 @@
+// WebGL 2 basics: the low-latency context, programs, meshes (one interleaved vertex format), KTX2 texture arrays.
+// TV tests 0.0.2 / 0.0.3: a desynchronized canvas sized at the internal resolution runs a steady 60 FPS on the owner's
+// TV where a normal canvas averages 50 (DESIGN.md 18.2).
+
+export let gl = null;
+export const caps = { astc: false, etc: false, bptc: false, s3tc: false, aniso: null, desync: false, maxAniso: 1 };
+
+export function createContext(canvas, lowLatency) {
+    const attrs = { antialias: false, alpha: false, depth: true, stencil: false, premultipliedAlpha: false, preserveDrawingBuffer: false,
+        powerPreference: 'high-performance', desynchronized: !!lowLatency };
+    gl = canvas.getContext('webgl2', attrs);
+    if (!gl) return null;
+    caps.desync = !!(gl.getContextAttributes() || {}).desynchronized;
+    caps.astc = !!gl.getExtension('WEBGL_compressed_texture_astc');
+    caps.etc = !!gl.getExtension('WEBGL_compressed_texture_etc');
+    caps.bptc = !!gl.getExtension('EXT_texture_compression_bptc');
+    caps.s3tc = !!gl.getExtension('WEBGL_compressed_texture_s3tc');
+    caps.aniso = gl.getExtension('EXT_texture_filter_anisotropic');
+    if (caps.aniso) caps.maxAniso = gl.getParameter(caps.aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT);
+    return gl;
+}
+
+// ---------------------------------------------------------------- programs
+export function program(vs, fs, defines) {
+    const head = '#version 300 es\n' + (defines || []).map(d => '#define ' + d + '\n').join('');
+    const p = gl.createProgram();
+    const v = gl.createShader(gl.VERTEX_SHADER), f = gl.createShader(gl.FRAGMENT_SHADER);
+    gl.shaderSource(v, head + vs); gl.compileShader(v);
+    gl.shaderSource(f, head + fs); gl.compileShader(f);
+    gl.attachShader(p, v); gl.attachShader(p, f); gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+        const msg = 'shader ' + (defines || []).join(',') + ': ' + (gl.getShaderInfoLog(v) || '') + ' | ' + (gl.getShaderInfoLog(f) || '') + ' | ' + (gl.getProgramInfoLog(p) || '');
+        throw new Error(msg.slice(0, 1500));
+    }
+    gl.deleteShader(v); gl.deleteShader(f);
+    const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+    for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name.replace('[0]', '')] = gl.getUniformLocation(p, a.name); }
+    return { p, u };
+}
+
+// ---------------------------------------------------------------- the world vertex (32 bytes)
+// 0 pos (3 x f32) | 12 normal (3 x i8 normalised + pad) | 16 uv (2 x f32) | 24 colour RGBA8 (tint rgb, ambient occlusion a)
+// | 28 material 4 x u8 (layer, kind, random, extra). Builders grow by doubling while loading; nothing is built per frame.
+export class Builder {
+    constructor(cap) { this.alloc(cap || 4096); this.n = 0; this.ni = 0; }
+    alloc(cap) {
+        const old = this.f, oldI = this.idx;
+        this.cap = cap; this.f = new Float32Array(cap * 8); this.i8 = new Int8Array(this.f.buffer); this.u8 = new Uint8Array(this.f.buffer);
+        if (old) this.f.set(old);
+        this.idx = new Uint32Array(Math.ceil(cap * 1.6)); if (oldI) this.idx.set(oldI.subarray(0, Math.min(oldI.length, this.idx.length)));
+    }
+    v(x, y, z, nx, ny, nz, u, w, r, g, b, ao, layer, kind, rnd, extra) {
+        if (this.n >= this.cap) this.alloc(this.cap * 2);
+        const o = this.n * 8, ob = o * 4;
+        this.f[o] = x; this.f[o + 1] = y; this.f[o + 2] = z;
+        this.i8[ob + 12] = Math.round(nx * 127); this.i8[ob + 13] = Math.round(ny * 127); this.i8[ob + 14] = Math.round(nz * 127);
+        this.f[o + 4] = u; this.f[o + 5] = w;
+        this.u8[ob + 24] = r; this.u8[ob + 25] = g; this.u8[ob + 26] = b; this.u8[ob + 27] = ao;
+        this.u8[ob + 28] = layer; this.u8[ob + 29] = kind; this.u8[ob + 30] = rnd; this.u8[ob + 31] = extra || 0;
+        return this.n++;
+    }
+    tri(a, b, c) {
+        if (this.ni + 3 > this.idx.length) { const o = this.idx; this.idx = new Uint32Array(o.length * 2); this.idx.set(o); }
+        this.idx[this.ni++] = a; this.idx[this.ni++] = b; this.idx[this.ni++] = c;
+    }
+    quad(a, b, c, d) { this.tri(a, b, c); this.tri(a, c, d); }
+    reset() { this.n = 0; this.ni = 0; }
+}
+
+// upload a builder as a mesh: { vao, vb, ib, count, x, y, z, r } (bounding sphere for culling)
+export function mesh(b) {
+    if (!b.ni) return null;
+    const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+    const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, b.f.subarray(0, b.n * 8), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.BYTE, true, 32, 12);
+    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 32, 16);
+    gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, true, 32, 24);
+    gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 4, gl.UNSIGNED_BYTE, false, 32, 28);
+    const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, b.idx.subarray(0, b.ni), gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+    let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9;
+    for (let i = 0; i < b.n; i++) { const o = i * 8, x = b.f[o], y = b.f[o + 1], z = b.f[o + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, cz = (z0 + z1) / 2;
+    return { vao, vb, ib, count: b.ni, tris: b.ni / 3, x: cx, y: cy, z: cz, r: Math.sqrt((x1 - cx) ** 2 + (y1 - cy) ** 2 + (z1 - cz) ** 2) };
+}
+export function freeMesh(m) { if (!m) return; gl.deleteVertexArray(m.vao); gl.deleteBuffer(m.vb); gl.deleteBuffer(m.ib); }
+
+// ---------------------------------------------------------------- KTX2 (Basis Universal) texture arrays
+let BASIS = null;
+export async function initBasis(jsUrl, wasmUrl) {
+    if (BASIS) return BASIS;
+    if (!window.BASIS) await new Promise((res, rej) => { const s = document.createElement('script'); s.src = jsUrl; s.onload = res; s.onerror = () => rej(new Error('basis transcoder')); document.head.appendChild(s); });
+    const wasmBinary = await (await fetch(wasmUrl)).arrayBuffer();
+    BASIS = await window.BASIS({ wasmBinary });
+    BASIS.initializeBasis();
+    return BASIS;
+}
+// transcoder formats (basisu): ASTC 4x4 = 10, BC7 = 6, ETC2 RGBA = 1, ETC1 RGB = 0, BC3 = 3, RGBA32 = 13
+function target(hasAlpha) {
+    if (caps.astc) return { tf: 10, gl: 0x93B0, block: 16 };                                   // COMPRESSED_RGBA_ASTC_4x4_KHR
+    if (caps.bptc) return { tf: 6, gl: 0x8E8C, block: 16 };                                    // COMPRESSED_RGBA_BPTC_UNORM_EXT
+    if (caps.etc) return hasAlpha ? { tf: 1, gl: 0x9278, block: 16 } : { tf: 0, gl: 0x9274, block: 8 };  // RGBA8_ETC2_EAC / RGB8_ETC2
+    if (caps.s3tc) return { tf: 3, gl: 0x83F3, block: 16 };                                    // COMPRESSED_RGBA_S3TC_DXT5_EXT
+    return { tf: 13, gl: 0, block: 0 };
+}
+export async function loadArray(url, hasAlpha) {
+    const buf = new Uint8Array(await (await fetch(url)).arrayBuffer());
+    const k = new BASIS.KTX2File(buf);
+    if (!k.isValid()) { k.close(); k.delete(); throw new Error('bad ktx2 ' + url); }
+    const w = k.getWidth(), h = k.getHeight(), layers = Math.max(1, k.getLayers()), levels = k.getLevels();
+    const t = target(hasAlpha || k.getHasAlpha());
+    if (!k.startTranscoding()) throw new Error('transcode ' + url);
+    const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex);
+    if (t.gl) gl.texStorage3D(gl.TEXTURE_2D_ARRAY, levels, t.gl, w, h, layers);
+    else gl.texStorage3D(gl.TEXTURE_2D_ARRAY, levels, gl.RGBA8, w, h, layers);
+    for (let m = 0; m < levels; m++) {
+        const mw = Math.max(1, w >> m), mh = Math.max(1, h >> m);
+        for (let l = 0; l < layers; l++) {
+            const size = k.getImageTranscodedSizeInBytes(m, l, 0, t.tf), dst = new Uint8Array(size);
+            if (!k.transcodeImage(dst, m, l, 0, t.tf, 0, -1, -1)) throw new Error('transcode level ' + m);
+            if (t.gl) gl.compressedTexSubImage3D(gl.TEXTURE_2D_ARRAY, m, 0, 0, l, mw, mh, 1, t.gl, dst);
+            else gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, m, 0, 0, l, mw, mh, 1, gl.RGBA, gl.UNSIGNED_BYTE, dst);
+        }
+    }
+    k.close(); k.delete();
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.REPEAT);
+    if (caps.aniso) gl.texParameterf(gl.TEXTURE_2D_ARRAY, caps.aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(4, caps.maxAniso));
+    return { tex, w, h, layers, format: t.tf };
+}
+
+// a texture drawn on a 2D canvas at load (cloud noise, signs)
+export function canvasTexture(cv, repeat) {
+    const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE);
+    return tex;
+}
+
+// the sun's shadow map: a depth texture compared in the shader (2 x 2 filtering by the hardware)
+export function shadowTarget(size) {
+    const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, size, size);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
+    const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, tex, 0);
+    gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
+    const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return ok ? { tex, fb, size } : null;
+}
