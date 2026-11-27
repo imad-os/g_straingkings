@@ -34,6 +34,12 @@ for (const b of list) {
     fs.writeFileSync(dir + '/report.json', JSON.stringify({ ...b, img: undefined, data: R }, null, 1));
     if (b.img) fs.writeFileSync(dir + '/shot.jpg', Buffer.from(b.img.split(',')[1], 'base64'));
     console.log(`\n${b.at}  ${b.id}  ${b.app} ${b.appv || ''}  ${b.where || ''}/${b.model || ''}  -> ${dir}/`);
+    if (R && R.kind) {                     // the look test: "Measure and send" or a bug report (Capture / menu)
+        console.log(`  ${R.kind} v${R.v} tier ${R.tier} ${R.w}x${R.h} gfx ${R.gfx} tod ${R.tod} cam ${R.cam} fps ${R.fps} late ${R.late} draws ${R.draws} tris ${R.tris} desync ${R.desync} astc ${R.astc}`);
+        console.log(`  eye ${R.eye} look ${R.look}  note: ${b.note || ''}`);
+        if (R.extra && R.extra.runs) for (const r of R.extra.runs) console.log(`  run gfx ${r.gfx} tod ${r.tod}: ${r.fps} fps, late ${Math.round(r.late * 100)}%, worst ${r.worst} ms, ${r.res}, ${r.draws} draws, ${Math.round(r.tris / 1000)}k tris, shadow redraws ${r.shadowRedraws}`);
+        continue;
+    }
     if (!R || !R.dev) { console.log('  (not a TV test report)'); continue; }
     const c = R.city || {}, f = R.fill || {}, line = x => x ? `${x.fps} fps, 1% ${x.low}, worst ${x.worst} ms, cpu ${x.cpu} ms` + (x.gpu != null ? `, chip ${x.gpu} ms (90% ${x.gpu90}), late ${x.late}` : '') : '-';
     console.log(`  device   tier ${R.dev.tier}, Chrome ${R.dev.chrome}, ${R.dev.cores} cores, screen ${R.dev.screen}, window ${R.dev.win} @${R.dev.dpr}, heap ${R.dev.heapLimitMB} MB`);

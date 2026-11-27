@@ -162,7 +162,8 @@ function frame(ts) {
     lastDraw = ts;
     updateDetail(eye[0], eye[2], G.lod + 50, G.lod + 110, G.fps === 30 ? 5 : 2.5);
     render(G);
-    if (wantBug) { wantBug = false; sendBug(); }                    // read the picture right after drawing it
+    if (wantBug) { wantBug = false; sendBug('bug', null); }         // read the picture right after drawing it
+    if (B.on) benchFrame(ts);
     stats.frames++;
     if (ts - stats.t0 > 1000) { stats.fps = stats.frames * 1000 / (ts - stats.t0); stats.frames = 0; stats.t0 = ts; adapt(); hudStats(); }
 }
@@ -278,18 +279,19 @@ function render(G) {
     gl.depthMask(true);
 }
 let emptyVao = null, wantBug = false, shotCanvas = null, toastT = 0;
-function toast(text) { if (!hudToast) return; hudToast.textContent = text; hudToast.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => { hudToast.style.display = 'none'; }, 7000); }
-function sendBug() {
+function toast(text, ms) { if (!hudToast) return; hudToast.textContent = text; hudToast.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => { hudToast.style.display = 'none'; }, ms || 7000); }
+function sendBug(kind, extra) {
     if (!shotCanvas) { shotCanvas = document.createElement('canvas'); shotCanvas.width = 960; shotCanvas.height = 540; }
     shotCanvas.getContext('2d').drawImage(canvas, 0, 0, 960, 540);
     const img = shotCanvas.toDataURL('image/jpeg', 0.7), G = GFX[gfx];
     const data = { v: VERSION, gfx, tod, cam: camMode, view: viewIdx, eye: Array.from(eye, v => +v.toFixed(2)), look: Array.from(look, v => +v.toFixed(2)),
         fps: +stats.fps.toFixed(1), draws: stats.draws, tris: Math.round(stats.tris), w: RES[resIdx][0], h: RES[resIdx][1], late: +stats.lateShown.toFixed(3), desync: caps.desync, astc: caps.astc,
-        tier: info && info.quality ? info.quality.tier : '?', ua: navigator.userAgent.slice(0, 160) };
-    if (info && info.standalone) { toast(t.bugStandalone); return; }
+        tier: info && info.quality ? info.quality.tier : '?', ua: navigator.userAgent.slice(0, 160), kind, extra };
+    if (info && info.standalone) { toast(t.bugStandalone + (kind === 'measure' ? '  ·  ' + extra.runs.map(r => Math.round(r.fps)).join(' / ') + ' FPS' : '')); return; }
     if (!(MyPC.apiLevel >= 22) || !MyPC.bug) { toast(t.bugFail + 'old My PC'); return; }
     toast(t.bugSending);
-    MyPC.bug('Look test ' + VERSION, data, img).then(id => toast(t.bugSent + id), e => toast(t.bugFail + ((e && e.code) || 'error')));
+    MyPC.bug((kind === 'measure' ? 'Look test measure ' : 'Look test bug ') + VERSION, data, img)
+        .then(id => toast(t.bugSent + id + '  ' + t.give, 60000), e => toast(t.bugFail + ((e && e.code) || 'error')));
 }
 function worldProgram(p) {
     gl.useProgram(p.p); gl.uniformMatrix4fv(p.u.u_vp, false, VP); gl.uniform3fv(p.u.u_eye, eye); setLight(p);
@@ -335,7 +337,11 @@ function buildHud() {
 }
 function hudText() {
     if (!hudMode) return;
-    hud.style.display = showHud ? 'block' : 'none';
+    hud.style.display = 'block';
+    for (let k = 0; k < hud.children.length; k++) {           // the menu hides the title box and the hints; the code (toast) always shows
+        const c = hud.children[k]; if (c === hudToast) continue;
+        c.style.visibility = showHud && (!menuOpen || c === hudStat) ? 'visible' : 'hidden';
+    }
     hudMode.textContent = t.cams[camMode] + (camMode === 2 ? ' ' + (viewIdx % VIEWS.length + 1) : '') + '  ·  ' + t.tods[tod] + '  ·  ' + t.gfx[gfx];
     const pads = MyPC.gamepad && MyPC.gamepad.pads ? MyPC.gamepad.pads().length : 0;
     hudHint.textContent = pads ? t.hintPad : t.hintRemote;
@@ -347,6 +353,94 @@ function hudStats() {
     if (s !== stats.shown) { hudStat.textContent = s; stats.shown = s; }
 }
 
+// ---------------------------------------------------------------- the menu (OK on the remote, + on a controller)
+let menuOpen = false, menuEl = null, menuItems = [], menuFocus = 0;
+const MENU = ['camera', 'time', 'graphics', 'measure', 'bug', 'hide', 'close'];
+function menuValue(id) {
+    if (id === 'camera') return t.cams[camMode] + (camMode === 2 ? ' ' + (viewIdx % VIEWS.length + 1) : '');
+    if (id === 'time') return t.tods[tod];
+    if (id === 'graphics') return t.gfx[gfx];
+    if (id === 'hide') return showHud ? t.hide : t.show;
+    return '';
+}
+function openMenu(on) {
+    menuOpen = on;
+    if (!menuEl) {
+        menuEl = el('div', 'menu', null, document.body);
+        el('div', 'mtitle', t.menu, menuEl);
+        for (const id of MENU) { const r = el('div', 'mitem', null, menuEl); r.dataset.id = id; menuItems.push(r); }
+        el('div', 'mhint', t.menuHint, menuEl);
+    }
+    menuEl.style.display = on ? 'block' : 'none';
+    hudText();
+    if (on) { menuFocus = 0; paintMenu(); }
+    if (MyPC.apiLevel >= 17) MyPC.back(on);            // Back closes our menu while it is open
+}
+function paintMenu() {
+    for (let k = 0; k < menuItems.length; k++) {
+        const id = MENU[k], v = menuValue(id), r = menuItems[k];
+        const txt = id === 'hide' ? v : t['m_' + id] + (v ? ':  ◀ ' + v + ' ▶' : '');
+        if (r.textContent !== txt) r.textContent = txt;
+        r.classList.toggle('f', k === menuFocus);
+    }
+}
+function menuChange(dir) {                             // left / right (or OK) on the focused item
+    const id = MENU[menuFocus];
+    if (id === 'camera') { if (dir > 0) nextCam(); else { camMode = (camMode + 2) % 3; viewIdx = 0; } }
+    else if (id === 'time') tod = (tod + (dir > 0 ? 1 : 2)) % 3;
+    else if (id === 'graphics') setGfx((gfx + (dir > 0 ? 1 : 2)) % 3);
+    hudText(); paintMenu();
+}
+function menuSelect() {
+    const id = MENU[menuFocus];
+    if (id === 'measure') { openMenu(false); startBench(); }
+    else if (id === 'bug') { openMenu(false); wantBug = true; }
+    else if (id === 'hide') { showHud = !showHud; hudText(); paintMenu(); }
+    else if (id === 'close') openMenu(false);
+    else menuChange(1);
+}
+
+// ---------------------------------------------------------------- "Measure and send": the same drive in every mode, by day and night
+const BENCH_RUNS = [[0, 0], [1, 0], [2, 0], [0, 2], [1, 2], [2, 2]];      // [graphics, time of day]
+let BENCH_SECONDS = 10, BENCH_WARM = 2;            // ?bench=N: N seconds a run (browser checks)
+const B = { on: false, i: 0, t0: 0, prev: 0, n: 0, sum: 0, late: 0, worst: 0, draws: 0, tris: 0, shadows: 0, runs: null, saved: null };
+function startBench() {
+    B.saved = { gfx, tod, cam: camMode, hud: showHud };
+    B.on = true; B.i = -1; B.runs = []; nextRun(0);
+}
+function nextRun(ts) {
+    B.i++;
+    if (B.i >= BENCH_RUNS.length) return endBench();
+    const r = BENCH_RUNS[B.i];
+    setGfx(r[0]); tod = todNow = r[1]; camMode = 0; tourS = 0; shadowTod = -1;
+    B.t0 = ts; B.prev = 0; B.n = 0; B.sum = 0; B.late = 0; B.worst = 0; B.draws = 0; B.tris = 0; B.shadows = stats.shadowFrames;
+    toast(t.measuring + ' ' + (B.i + 1) + ' / ' + BENCH_RUNS.length + '  ·  ' + t.gfx[r[0]] + '  ·  ' + t.tods[r[1]]);
+}
+function benchFrame(ts) {                               // called after each drawn frame
+    if (!B.t0) B.t0 = ts;
+    const el2 = (ts - B.t0) / 1000;
+    if (el2 >= BENCH_WARM) {
+        if (B.prev) { const d = ts - B.prev; B.n++; B.sum += d; if (d > (GFX[gfx].fps === 30 ? 40 : 22)) B.late++; if (d > B.worst) B.worst = d; }
+        B.draws += stats.draws; B.tris += stats.tris;
+    }
+    B.prev = el2 >= BENCH_WARM ? ts : 0;
+    if (el2 >= BENCH_WARM + BENCH_SECONDS) {
+        B.runs.push({ gfx: BENCH_RUNS[B.i][0], tod: BENCH_RUNS[B.i][1], fps: B.n ? +(1000 * B.n / B.sum).toFixed(1) : 0, late: B.n ? +(B.late / B.n).toFixed(3) : 1,
+            worst: +B.worst.toFixed(1), res: RES[resIdx][0] + 'x' + RES[resIdx][1], draws: B.n ? Math.round(B.draws / B.n) : 0, tris: B.n ? Math.round(B.tris / B.n) : 0,
+            shadowRedraws: stats.shadowFrames - B.shadows });
+        nextRun(ts);
+    }
+}
+function endBench() {
+    B.on = false;
+    const S = B.saved; setGfx(S.gfx); tod = todNow = S.tod; camMode = S.cam; showHud = S.hud; hudText();
+    const lines = B.runs.map(r => t.gfx[r.gfx] + ' · ' + t.tods[r.tod] + ': ' + Math.round(r.fps) + ' FPS, ' + Math.round(r.late * 100) + '% ' + t.late + ', ' + r.res);
+    console.log(lines.join('\n'));
+    window.SK_BENCH = B.runs;
+    sendBug('measure', { runs: B.runs });
+    if (MyPC.apiLevel >= 11) MyPC.report('Look test ' + VERSION + ' measure: ' + B.runs.map(r => r.gfx + '/' + r.tod + ' ' + Math.round(r.fps) + 'fps ' + Math.round(r.late * 100) + '%').join(', '), { runs: B.runs });
+}
+
 // ---------------------------------------------------------------- input (onInput: remote, keyboard, touch pad; MyPC.gamepad: every button)
 function nextCam() {
     if (camMode === 2 && viewIdx % VIEWS.length < VIEWS.length - 1) viewIdx++;
@@ -354,19 +448,30 @@ function nextCam() {
     if (camMode === 1) { camPos[0] = eye[0]; camPos[1] = eye[1]; camPos[2] = eye[2]; freeYaw = Math.atan2(look[0] - eye[0], look[2] - eye[2]); freePitch = -0.05; }
     hudText();
 }
-function setGfx(g) { gfx = g; resIdx = GFX[g].r0; resGood = 0; stats.late = 0; stats.lateN = 0; hudText(); }
-function onInput(action, pressed) {
-    if (action === 'up' || action === 'down' || action === 'left' || action === 'right') held[action] = pressed;
-    if (!pressed) return action !== 'cancel';
-    if (action === 'confirm') nextCam();
-    else if (action === 'menu') { showHud = !showHud; hudText(); }
+function setGfx(g) { gfx = g; resIdx = resLock >= 0 ? resLock : GFX[g].r0; resGood = 0; stats.late = 0; stats.lateN = 0; hudText(); }
+function onInput(action, pressed, repeat, dev) {
+    if (action === 'up' || action === 'down' || action === 'left' || action === 'right') held[action] = pressed && !menuOpen;
+    if (!pressed) return action === 'cancel' ? menuOpen || B.on : true;
+    if (B.on) { if (action === 'cancel') { B.i = BENCH_RUNS.length; endBenchCancel(); return true; } return true; }
+    if (menuOpen) {
+        if (action === 'cancel' || action === 'menu') openMenu(false);
+        else if (action === 'up') { menuFocus = (menuFocus + MENU.length - 1) % MENU.length; paintMenu(); }
+        else if (action === 'down') { menuFocus = (menuFocus + 1) % MENU.length; paintMenu(); }
+        else if (action === 'left' || action === 'right') menuChange(action === 'right' ? 1 : -1);
+        else if (action === 'confirm') menuSelect();
+        return true;
+    }
+    const pad = dev && /^pad/.test(dev);
+    if (action === 'menu' || (action === 'confirm' && !pad)) openMenu(true);       // + on a controller, OK on the remote
+    else if (action === 'confirm') nextCam();                                          // A on a controller
     else if (camMode !== 1 && (action === 'up' || action === 'down')) { tod = (tod + (action === 'up' ? 1 : 2)) % 3; hudText(); }
     else if (camMode !== 1 && (action === 'left' || action === 'right')) { setGfx((gfx + (action === 'right' ? 1 : 2)) % 3); }
     else if (action === 'cancel') return false;           // nothing of ours to close: My PC's menu
     return true;
 }
+function endBenchCancel() { B.on = false; const S = B.saved; setGfx(S.gfx); tod = todNow = S.tod; camMode = S.cam; hudText(); toast(t.cancelled); }
 function onButton(i, pressed) {
-    if (!pressed) return;
+    if (!pressed || menuOpen || B.on) return;
     if (i >= 17) { wantBug = true; return; }                        // Capture: send a bug report with a picture
     if (i === 2) { tod = (tod + 1) % 3; hudText(); }              // X: day / sunset / night
     else if (i === 3) setGfx((gfx + 1) % 3);                      // Y: Quality 30 / Quality 60 / Performance
@@ -413,7 +518,8 @@ MyPC.init({
             MyPC.progress(1);
         } catch (e) { MyPC.report(e, { where: 'load' }); MyPC.fail(String(e && e.message || e).slice(0, 200)); return; }
         buildHud();
-        if (/[?&]dev\b/.test(location.search)) window.SK = { world, GFX, stats };      // for the browser checks
+        if (/[?&]dev\b/.test(location.search)) window.SK = { world, GFX, stats, B };      // for the browser checks
+        if (/[?&]bench=(\d+)/.test(location.search)) { BENCH_SECONDS = +RegExp.$1; BENCH_WARM = 1; }
         if (MyPC.gamepad && MyPC.gamepad.on) MyPC.gamepad.on('button', onButton);
         MyPC.ready();
     },

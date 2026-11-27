@@ -610,6 +610,17 @@ shadows, normal maps): 19 FPS, 84 % late. Quality 60: 22 FPS, 48 % late. The chi
   1024×576 → 960×540 → 854×480 → 768×432), one step sharper after 8 good seconds; the TV stretches the picture.
 - The Capture button sends a bug report with a picture (`MyPC.bug`), read with `node tools/results.mjs`.
 
+## 18.5 The menu and "Measure and send to developer" (0.1.2)
+
+Owner 2026-11-27 on 0.1.1: "way better"; Quality 30 "is locked on 40 in both day and night" (before: fine at night, drops
+by day). Unclear whether 40 means FPS or % late frames, so 0.1.2 measures it on the TV instead of guessing:
+- **Menu** (OK on the remote, **+** on the controller; Back closes): Camera, Time, Graphics (each changed with left / right),
+  **Measure and send to developer**, Report a bug (with a picture), Hide the text, Close.
+- **Measure and send**: drives the Pasteur tour 10 s (after 2 s to settle) in each of Quality 30 / Quality 60 / Performance,
+  by day and by night (6 runs, ~1 minute); per run: FPS, share of late frames (> 40 ms in locked 30, > 22 ms at 60), worst
+  frame, the resolution it ended on, draws, triangles, shadow redraws. Sent with `MyPC.bug` (+ a picture) and
+  `MyPC.report`; the code stays on screen for 60 s. Read it here with `node tools/results.mjs 1 <code>`.
+
 ## 19. Shader rules learned from the TV test
 
 - **TVs run `mediump` as 16-bit floats.** Anything a fragment shader computes with must stay small: UVs in metres from

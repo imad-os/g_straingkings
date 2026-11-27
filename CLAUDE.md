@@ -85,8 +85,8 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   generator LOD0 / LOD1, car loft generator with near / far detail, props, chunks of 64 m, detailed buildings built a few lots
   per frame near the camera). Modes: Quality 30 / Quality 60 / Performance 60 (`GFX` in `src/main.js`). Dev URL params:
   `?dev&cam=0|1|2&tod=0|1|2&gfx=0|1|2`.
-- Browser checks: `SDK=... node tests/look.mjs <out>` (5 screenshots: drive day / sunset / night, Place de France view,
-  Performance; must print "all passed"), `node tests/stats.mjs` (triangles by category), `node tests/probe.mjs <out>` (TV test).
+- Browser checks: `SDK=... node tests/look.mjs <out>` (screenshots: drive day / sunset / night, Place de France view,
+  Performance, auto resolution, the menu + a short measurement; must print "all passed"), `node tests/stats.mjs` (triangles by category), `node tests/probe.mjs <out>` (TV test).
 - **0.1.0 on the TV** (DESIGN.md 18.4): owner likes it; Performance 50+ FPS (playable), Quality 30 = 19 FPS. **0.1.1**: one small
   shader per material group (`TEX_FS` / `GLASS_FS` / `PLAIN_FS` / `SEA_FS` / `CUT_FS`, triangles sorted by group in `Builder`),
   cached sun shadows + blob shadows under cars, automatic resolution (`RES`, `adapt()`; `?res=N` locks it for checks), Capture
@@ -100,8 +100,10 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   Download: `curl -L -O https://github.com/imad-os/g_straingkings/releases/download/Cld/<file>` (works from the cloud).
   Plan: a tool converts them (fewer triangles, regular adult proportions by scaling bones, clothes painted per vertex group,
   quantised clips) into `assets/people/`; Universal Animation Library 2 was not uploaded (optional).
-- Next: the owner's 0.1.1 numbers; then people (Quaternius CC0 characters: the owner downloads them, itch.io
-  only), then Phase 1's whole-city streaming, debug overlay and benchmark route (DESIGN.md section 14).
+- **0.1.2** (DESIGN.md 18.5): a menu (OK on the remote / **+** on the controller): camera, time, graphics, **Measure and send to
+  developer** (6 runs of 10 s: Quality 30 / 60 / Performance x day / night, sent with `MyPC.bug`, the code shown 60 s; read it with
+  `node tools/results.mjs 1 <code>`), Report a bug, Hide the text. `?dev&bench=N` = N-second runs (the browser check uses 2).
+- Next: the owner's 0.1.2 measurement (what "Quality 30 locked on 40" is); then people (the Quaternius packs in release `Cld`), then Phase 1's whole-city streaming, debug overlay and benchmark route (DESIGN.md section 14).
 
 ### Build and checks
 

@@ -49,6 +49,30 @@ for (const [name, q, wait] of SHOTS) {
     if (real.length) fails++;
     await page.close();
 }
+// the menu (OK on the remote = Enter here) and "Measure and send" with 2-second runs
+if (!ONLY.length || ONLY.includes('menu')) {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+    await page.route('**/mypc-sdk.js', r => r.fulfill({ path: SDK, contentType: 'text/javascript' }));
+    const errors = []; page.on('pageerror', e => errors.push(e.message));
+    await page.goto(`http://localhost:${server.address().port}/index.html?dev&bench=2&res=3`);
+    await page.waitForSelector('#hud .title', { timeout: 240000 });
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('.menu .mitem.f', { timeout: 5000 });
+    await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowRight');   // graphics -> next
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: path.join(OUT, 'menu.png') });
+    const g = await page.textContent('.menu .mitem.f');
+    await page.keyboard.press('ArrowDown');                                                     // measure
+    await page.keyboard.press('Enter');
+    const runs = await page.waitForFunction(() => window.SK_BENCH && window.SK_BENCH.length === 6 ? window.SK_BENCH : null, null, { timeout: 600000 }).then(h => h.jsonValue()).catch(() => null);
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: path.join(OUT, 'measured.png') });
+    const toastText = await page.textContent('#hud .toast');
+    const ok = runs && runs.every(r => r.fps > 0) && !errors.length && /Quality · 60|Performance/.test(g);
+    console.log((ok ? 'ok   ' : 'FAIL ') + 'menu + measure  ' + g + '  |  ' + (runs ? runs.map(r => r.gfx + '/' + r.tod + ' ' + r.fps + 'fps ' + r.res).join(', ') : 'no runs') + '  |  ' + toastText + (errors.length ? '  ' + errors.join(' | ') : ''));
+    if (!ok) fails++;
+    await page.close();
+}
 await browser.close(); server.close();
 console.log(fails ? fails + ' failed' : 'all passed');
 process.exit(fails ? 1 : 0);
