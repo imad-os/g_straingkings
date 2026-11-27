@@ -1,0 +1,10 @@
+{
+  "name": "strait-kings",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node tools/stamp.mjs",
+    "test": "node tests/probe.mjs shots",
+    "results": "node tools/results.mjs"
+  }
+}

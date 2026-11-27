@@ -1,0 +1,74 @@
+# This repository is a My PC app or game
+
+**Main instruction: before every task, fetch the latest My PC guide from GitHub and follow it.**
+
+1. Guide (always fetch it fresh, never work from memory or a saved copy):
+   https://raw.githubusercontent.com/imad-os/g/main/sdk/GUIDE.md
+   (if that fails: https://imad-os.github.io/g/sdk/GUIDE.md)
+2. SDK (load it with a `<script>` tag from this address; never copy it into this repo):
+   https://imad-os.github.io/g/sdk/mypc-sdk.js
+3. Working example: https://github.com/imad-os/g/tree/main/sdk/example
+
+The guide says how the app must be built (files, `mypc-app.json`, lifecycle, TV remote input,
+screen, performance, languages, publishing). Follow every MUST, finish each task with its
+checklist, and when the guide has changed, update this app to match it. If anything in this file
+disagrees with the guide, the guide wins.
+
+Touch controls: My PC draws a customizable pad on phones by itself (guide, "Touch controls"); do not build one, or set `"touch": false` in `mypc-app.json`.
+
+For multiplayer use `MyPC.multiplayer` (section "Multiplayer" of the guide): no own lobby, no backend, no Firebase keys.
+
+For every release: bump `version` in `mypc-app.json` and the same `?v=<version>` on every own file
+`index.html` loads (section 10 of the guide), so TVs never open old cached files.
+
+When a task is done: commit, push, and tell the owner the address to paste into the My PC
+App Store Manager (https://imad-os.github.io/g/installer/): `https://<owner>.github.io/<repo>/`
+(GitHub Pages: Settings → Pages → Deploy from a branch → main / root), and to press **Update** next to
+the app in the App Store Manager once GitHub Pages has published it.
+
+## This game (Strait Kings)
+
+A brutal open-world crime game on the real streets of Tangier, for My PC (third person, on foot and driving, shooting,
+police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan and every budget are in
+`docs/DESIGN.md`: read it before every task and keep it current when a decision changes.**
+
+- **Owner decisions (2026-11-27):** name Strait Kings, id `strait-kings` (never changes), repo `imad-os/g_straingkings`;
+  real Tangier names (districts, streets), while every person, gang, police unit, business and brand is fictional;
+  **brutal**, blood on by default (`app_config.blood`); scores = Reputation (`MyPC.submitScore`); no multiplayer in 1.0.
+  Content limits that stay: no sexual content or sexual violence, no children in the world, places of worship are never
+  battlegrounds, no real person or organisation depicted.
+- **Owner rules (as in his other games):** push straight to `main` (no branches / PRs); never say something works
+  without a real browser run and a screenshot; every string in en / fr / es / ar; every screen works with the TV remote
+  alone; buttons are A B X Y in the Nintendo places + the **+** button, by letter: **A = OK, B = Back**; performance first:
+  low-end Samsung TVs (Tizen 8, Chromium 108), 60 FPS on the Performance preset.
+- **Priority order:** (1) the My PC guide's MUSTs, (2) steady 60 FPS on low-end Tizen 8 TVs, (3) gameplay, (4) visuals.
+- **Map source:** the roads of `imad-os/g_taxi` (OpenStreetMap, ODbL: credit it in the game) are only a starting point,
+  copied once into this repo (Phase 1 `tools/import-taxi.mjs`); this repo owns its copy, nothing at run time depends on
+  g_taxi. Buildings are NOT taken from g_taxi: they are generated here (blocks -> lots -> zoned, taller buildings).
+- **Hard rules:** classic scripts only (esbuild IIFE, target chrome108), `?v=<version>` on every own file and asset
+  URL, one rAF loop with a fixed 60 Hz update, **zero allocation per frame**, one AudioContext (made in `onStart`, closed
+  in `onDestroy`), saves only through `MyPC.save` (64 KB), input only through `onInput` / `MyPC.gamepad`, download about
+  10 MB in total. Shaders: `mediump` is 16-bit on TVs, so keep UVs / positions local and small, and never put an
+  interpolated value into a hash (round it or use `flat`) (DESIGN.md section 18).
+
+### Status
+
+- Phase 0 (the plan) done: `docs/DESIGN.md`.
+- Phase 1 started. **0.0.1 = the TV test** (the whole app for now: `index.html` + `probe/`): screen refresh, draw calls,
+  triangles, pixel speed at 4 resolutions, uploads, a city street like the game's in 5 set-ups (960x540, 960x540
+  upscaled, 1280x720, 1280x720 MSAA, 1920x1080), float textures in the vertex shader (crowd animation), shader build
+  times, game-logic speed, sound formats, workers, gzip. Results on screen, `MyPC.report` at the end, and **"Send to
+  developer" = `MyPC.bug`**. When the owner says the results are sent: **`node tools/results.mjs [n] [id]`** (saves
+  `results/<id>/report.json` + `shot.jpg`, not committed), then set the budgets in DESIGN.md from them.
+- Next in Phase 1: the WebGL 2 renderer, the city pipeline (import roads, blocks, lots, districts, buildings), streaming,
+  debug overlay, benchmark route (DESIGN.md section 14).
+
+### Build and checks
+
+- Release: bump `version` in `mypc-app.json`, then `npm run build` (`tools/stamp.mjs`: `?v=` in `index.html` and
+  `VERSION` in `probe/probe.js`; `node tools/stamp.mjs --check` only checks).
+- Browser check (Playwright, SDK from a local copy of `https://imad-os.github.io/g/sdk/mypc-sdk.js`, e.g. fetched from
+  `raw.githubusercontent.com/imad-os/g/main/sdk/mypc-sdk.js`): `SDK=/path/mypc-sdk.js node tests/probe.mjs <out folder>`
+  (a short `?quick` run: title, start, pause / resume, results, send, Back, Arabic; must print "all passed";
+  `FULL=1` = the real length). The cloud has no GPU (SwiftShader): frame rates only mean something on the TV.
+- Address for the App Store Manager: `https://imad-os.github.io/g_straingkings/` (GitHub Pages: main / root).
