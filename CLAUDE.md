@@ -41,6 +41,11 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   without a real browser run and a screenshot; every string in en / fr / es / ar; every screen works with the TV remote
   alone; buttons are A B X Y in the Nintendo places + the **+** button, by letter: **A = OK, B = Back**; performance first:
   low-end Samsung TVs (Tizen 8+, Chromium 108 as the baseline).
+- **Owner rule (2026-11-28): no generated audio.** Every sound is a professionally made recording (CC0 or licensed, credited in
+  `assets/LICENSES/`); nothing synthesised from noise or oscillators, no MIDI. `src/audio/sound.js` lists the recordings in the
+  game (`SFX`, `LOOPS`, `SHOTS`); a sound without its recording stays silent. Still to get: rain, the city's background, a
+  police siren, a car horn, gunshots (Freesound CC0 via its API key, or a pack the owner uploads to a GitHub Release). The car
+  engine is still the AudioWorklet of Tangier TAXI (to confirm with the owner).
 - **Priority order:** (1) the My PC guide's MUSTs, (2) steady frame pacing in the chosen mode, (3) gameplay and **very high
   visual quality** (both essential, owner 2026-11-27).
 - **Standing rule (owner 2026-11-28): AAA tier in everything, for all future work without being reminded.** The game must

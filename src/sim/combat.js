@@ -8,7 +8,7 @@ import { crowd, alarm, clipOf } from '../world/people.js';
 import { world, sightBlocked, HIT } from '../world/world.js';
 import { player } from './player.js';
 import { spawnFx, fx } from '../world/fx.js';
-import { gunshot, impact } from '../audio/sound.js';
+import { gunshot, punch, ricochet } from '../audio/sound.js';
 
 export const WEAPONS = [
     { id: 'fists', melee: true, reach: 1.35, dmg: 18, rate: 0.5, clips: ['jab', 'cross'], hitAt: 0.38 },
@@ -118,6 +118,7 @@ function shoot(W) {
     const ex = gx + lx * hitT, ey = gy + ly * hitT, ez = gz + lz * hitT;
     if (sightBlocked(gx, gy, gz, ex, ey, ez)) {                         // the wall first: sparks and dust where it struck
         for (let k = 0; k < 5; k++) spawnFx(0, HIT[0], HIT[1], HIT[2], (Math.random() - 0.5) * 4, Math.random() * 3, (Math.random() - 0.5) * 4, 0.25, 0.05, 0.02, 1.8, 1.4, 0.8, 9);
+        ricochet(0.5);
         return;
     }
     if (hitP) hurt(hitP, W.dmg * (hitP === T && T.headShot ? 2.6 : 1), gx, gz, true);
@@ -132,7 +133,7 @@ function melee(W) {
         if ((dx * hx + dz * hz) / d < 0.5) continue;
         hurt(P, W.dmg, p.x, p.z, false); any = true;
     }
-    if (any) { impact(W.id === 'bat' ? 0.55 : 0.3); alarm(p.x, p.z, 25); crime(p.x, p.z, 1); }
+    if (any) { punch(W.id === 'bat'); alarm(p.x, p.z, 25); crime(p.x, p.z, 1); }
 }
 // damage to a person: falls back (hit), runs; or dies (the body stays a while, blood when allowed)
 export function hurt(P, dmg, fx0, fz0, shot) {

@@ -1,7 +1,8 @@
 // Rain (Phase 2, DESIGN.md 5): streaks falling in a 36 x 18 x 36 m box that wraps around the camera, one instanced draw of
 // up to 900 thin quads (the count follows how hard it rains). Their places are fixed random seeds: the vertex shader moves
 // them (falling, wind slant, the wrap), so nothing is updated on the CPU. The rest of the weather (a grey sky, denser fog,
-// the wet streets' darker sheen, the sound, fewer people out) is in src/main.js blendLight, LIGHT's u_wet and the sound.
+// the wet streets' darker sheen, fewer people out) is in src/main.js blendLight and LIGHT's u_wet; its sound is a recorded
+// loop (src/audio/sound.js, owner rule: no generated audio).
 import { gl, program } from '../engine/gl.js';
 import { rng } from '../engine/math.js';
 

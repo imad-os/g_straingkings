@@ -9,7 +9,7 @@ import { world, sightBlocked, heightAt, onStreet } from '../world/world.js';
 import { player, collideBody } from './player.js';
 import { drive } from './drive.js';
 import { spawnFx } from '../world/fx.js';
-import { gunshot, impact } from '../audio/sound.js';
+import { gunshot, impact, punch } from '../audio/sound.js';
 import { rng } from '../engine/math.js';
 import { arms, hurt, crime } from './combat.js';
 import { game, fate } from './state.js';
@@ -224,7 +224,7 @@ function melee(A, W, dt, d) {
     A.actT += dt;
     if (A.act === 1) {
         const c = clipOf(W.clip), dur = c ? c.n / 30 * 0.8 : 0.6;
-        if (!A.actHit && A.actT >= dur * W.hitAt) { A.actHit = true; if (player.on && d < W.reach + 0.45) { hurtPlayer(W.dmg, A.x, A.z); impact(A.w === 1 ? 0.5 : 0.25); } }
+        if (!A.actHit && A.actT >= dur * W.hitAt) { A.actHit = true; if (player.on && d < W.reach + 0.45) { hurtPlayer(W.dmg, A.x, A.z); punch(A.w === 1); } }
         if (A.actT >= dur) A.act = 0;
     } else if (A.actT > 0.12) A.act = 0;                        // a shot's recoil pose
 }
