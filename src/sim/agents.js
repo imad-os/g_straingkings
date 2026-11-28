@@ -28,7 +28,8 @@ export const agents = { list: [], seen: false, armedSeen: false };
 function agent() {
     return { on: false, P: null, role: 0, w: 2, hostile: false, mode: 0, arrest: false, t: 0, cool: 0, burst: 0, seeT: 0, sees: false, seenT: 0,
         lx: 0, lz: 0, x: 0, y: 0, z: 0, h: 0, speed: 0, phase: 0, idleT: 0, act: 0, actT: 0, actHit: false, hitT: 0, strafeT: 0, side: 1,
-        arrestT: 0, dist: 1e9, stuckT: 0, px: 0, pz: 0, car: null, inCar: false, wanderT: 0, gx: 0, gz: 0, aggro: 0, tag: '', onDeath: null };
+        arrestT: 0, dist: 1e9, stuckT: 0, px: 0, pz: 0, car: null, inCar: false, wanderT: 0, gx: 0, gz: 0, aggro: 0, tag: '', onDeath: null,
+        dmgK: 1.5, rateK: 1.5, ring: false, cheer: 0 };   // the fight club (src/sim/jobs.js): damage and pace, a fighter in the ring, a spectator's way of watching
 }
 export function initAgents() {
     for (let i = 0; i < MAXA; i++) {
@@ -51,7 +52,7 @@ function outfit(A, role) {
     } else {                                            // a crew member: a dark jacket, a red or grey tracksuit, trainers
         const tp = GTOP[Math.floor(R() * GTOP.length)], bt = GBOT[Math.floor(R() * GBOT.length)];
         col(c, 1, tp[0], tp[1], tp[2], (R() < 0.6 ? 1 : 0) | (R() < 0.55 ? 8 : 0)); col(c, 2, bt[0], bt[1], bt[2], R() < 0.5 ? 1 : 2);
-        col(c, 3, R() < 0.6 ? 232 : 30, R() < 0.6 ? 232 : 30, R() < 0.6 ? 228 : 32, 0); col(c, 4, 18, 14, 12, 0); col(c, 5, 40, 40, 44, 0);
+        const wt = R() < 0.6; col(c, 3, wt ? 232 : 30, wt ? 232 : 30, wt ? 228 : 32, 0);   // white or black trainers (one pick, not per channel) col(c, 4, 18, 14, 12, 0); col(c, 5, 40, 40, 44, 0);
     }
 }
 
@@ -70,6 +71,7 @@ export function spawnAgent(role, w, x, z, h) {
     A.on = true; A.role = role; A.w = w; A.hostile = false; A.mode = 0; A.arrest = false; A.t = 0; A.cool = 0.6 + R(); A.burst = 0; A.seeT = R() * 0.2;
     A.sees = false; A.seenT = 0; A.x = A.px = A.lx = A.gx = x; A.z = A.pz = A.lz = A.gz = z; A.h = h; A.y = surfY(x, z); A.speed = 0; A.act = 0; A.hitT = 0;
     A.strafeT = 0; A.arrestT = 0; A.stuckT = 0; A.car = null; A.inCar = false; A.wanderT = 0; A.aggro = 0; A.tag = ''; A.onDeath = null; A.dist = 1e9;
+    A.dmgK = 1; A.rateK = 1; A.ring = false; A.cheer = 0; P.block = -0.5;
     P.on = true; P.hp = role === 0 ? 100 : 85; P.down = 0; P.threat = false; P.extraLife = 30; P.onHurt = onHurtA; P.onDeath = onDeathA;
     P.x = P.rx = x; P.z = P.rz = z; P.y = A.y; P.h = P.rh = h; P.clip = clipOf('idle'); P.frame = R() * P.clip.n; P.w2 = 0; P.rate = 1; P.stand = true;
     return A;
@@ -88,7 +90,7 @@ function onHurtA(P, fx, fz) {                     // shot or struck (and still s
 }
 function onDeathA(P) {
     const A = P.agent; A.hostile = false; P.threat = false; A.act = 0;
-    game.kills++;
+    if (!A.ring) game.kills++;                       // (a knockout in the ring is not a kill)
     if (A.role === 0) crime(P.rx, P.rz, 5);
     if (A.onDeath) A.onDeath(A);
 }
@@ -103,7 +105,7 @@ export function hurtPlayer(dmg, fx, fz) {
         const dx = p.x - fx, dz = p.z - fz, d = Math.hypot(dx, dz) || 1;
         for (let k = 0; k < 4; k++) spawnFx(1, p.x, p.y + 1.25 + R() * 0.25, p.z, dx / d * 1.4 + (R() - 0.5) * 2, R() * 1.4, dz / d * 1.4 + (R() - 0.5) * 2, 0.5, 0.07, 0.15, 0.45, 0.05, 0.04, 8);
     }
-    if (p.hp <= 0) { p.hp = 0; fate('dead'); }
+    if (p.hp <= 0) { if (game.spar) { p.hp = 1; game.ko = true; } else { p.hp = 0; fate('dead'); } }   // (the ring: knocked out, src/sim/jobs.js)
 }
 
 // ---------------------------------------------------------------- one step for every fighter
@@ -142,6 +144,8 @@ export function updateAgents(dt) {
         else if (A.mode === 2 && A.car) {                           // back to the car (src/sim/police.js counts them in)
             const cx = A.car.x - A.x, cz = A.car.z - A.z, cd = Math.hypot(cx, cz);
             want = 4.4; mh = Math.atan2(cx, cz); if (cd < 1.8) { A.inCar = true; P.on = false; A.mode = 0; }
+        } else if (A.mode === 4) {                                  // watching (the fight club's crowd): turned to him
+            face = Math.atan2(dx, dz);
         } else if (A.mode === 3) {                                  // leaving: walk away from him
             want = 1.4; mh = Math.atan2(-dx, -dz) + Math.sin(A.t * 0.3) * 0.6;
         } else if (A.hostile && on) {
@@ -153,7 +157,11 @@ export function updateAgents(dt) {
             } else if (W.melee) {                                   // close in and strike
                 if (A.act) { face = Math.atan2(dx, dz); }
                 else if (d > W.reach * 0.85) { want = d > 6 ? 4.6 : 3.2; mh = A.sees ? Math.atan2(dx, dz) : Math.atan2(A.lx - A.x, A.lz - A.z); }
-                else if (A.cool <= 0 && player.on) { A.act = 1; A.actT = 0; A.actHit = false; A.cool = W.rate * (0.8 + R() * 0.5); face = Math.atan2(dx, dz); }
+                else if (A.cool <= 0 && player.on) { A.act = 1; A.actT = 0; A.actHit = false; A.cool = W.rate * A.rateK * (0.8 + R() * 0.5); face = Math.atan2(dx, dz); }
+                else if (A.ring) {                                  // a boxer between punches: circles him, now and then the other way
+                    face = Math.atan2(dx, dz); if (R() < dt * 0.6) A.side = -A.side;
+                    want = 1.5; mh = face + (d < W.reach * 0.6 ? Math.PI * 0.75 : 1.57) * A.side;
+                }
                 else face = Math.atan2(dx, dz);
             } else if (A.sees && d < W.range) {                     // in sight: keep a distance, step aside now and then, fire
                 face = Math.atan2(dx, dz);
@@ -224,7 +232,7 @@ function melee(A, W, dt, d) {
     A.actT += dt;
     if (A.act === 1) {
         const c = clipOf(W.clip), dur = c ? c.n / 30 * 0.8 : 0.6;
-        if (!A.actHit && A.actT >= dur * W.hitAt) { A.actHit = true; if (player.on && d < W.reach + 0.45) { hurtPlayer(W.dmg, A.x, A.z); punch(A.w === 1); } }
+        if (!A.actHit && A.actT >= dur * W.hitAt) { A.actHit = true; if (player.on && d < W.reach + 0.45) { hurtPlayer(W.dmg * A.dmgK, A.x, A.z); punch(A.w === 1); } }
         if (A.actT >= dur) A.act = 0;
     } else if (A.actT > 0.12) A.act = 0;                        // a shot's recoil pose
 }
@@ -234,6 +242,7 @@ function animate(A, P, dt) {
     if (A.hitT > 0) { const c = clipOf('hit'); P.clip = c; P.frame = Math.min(c.n - 1, (0.34 - A.hitT) * 30); return; }
     if (A.act === 1) { const c = clipOf(AWP[A.w].clip); P.clip = c; P.frame = Math.min(c.n - 1, A.actT * 30 / 0.8); return; }
     if (A.arrestT > 0.05) { const c = clipOf('interact'); P.clip = c; P.frame = Math.min(c.n - 1, A.arrestT * 30); return; }
+    if (A.mode === 4 && A.speed < 0.3) { const c = clipOf(A.cheer ? 'talk' : 'idle'); A.idleT = (A.idleT + dt * 30 * (A.cheer ? 1.25 : 1)) % c.n; P.clip = c; P.frame = A.idleT; P.w2 = 0; return; }   // watching: gesturing or standing
     const v = A.speed, gun = A.hostile && !AWP[A.w].melee && A.sees && !A.arrest;
     if (gun && v < 0.5) { const c = clipOf('aim'); P.clip = c; P.frame = Math.min(c.n - 1, A.act === 2 ? 9 : 8); return; }
     let a = 0; while (a < LOCO.length - 2 && v > LOCO[a + 1][1]) a++;

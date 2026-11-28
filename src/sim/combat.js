@@ -17,7 +17,8 @@ export const WEAPONS = [
     { id: 'smg', melee: false, range: 35, dmg: 19, rate: 0.085, mag: 30, reload: 2.0, auto: true, spread: 0.045 }
 ];
 export const arms = { have: [true, false, false, false], ammo: [0, 0, 0, 0], mag: [0, 0, 0, 0], cur: 0, cool: 0, reloadT: 0, aim: false, target: null,
-    act: 0, actT: 0, actDur: 0, actHit: false, combo: 0, blood: true, crimes: 0, crimeW: 0, lastCrimeX: 0, lastCrimeZ: 0, kills: 0, shots: 0 };
+    act: 0, actT: 0, actDur: 0, actHit: false, combo: 0, blood: true, crimes: 0, crimeW: 0, lastCrimeX: 0, lastCrimeZ: 0, kills: 0, shots: 0,
+    ring: false };              // a fight in the ring (src/sim/jobs.js): fists only, nobody calls the police, nobody runs
 
 // every person who can be hit: the extra people (police, gangs, mission people; not the player) and the crowd's pool:
 // for (let k = -crowd.extra.length; k < crowd.active; k++) { const P = personAt(k); if (!P) continue; ... }
@@ -85,7 +86,8 @@ function finishReload() {
     A.mag[A.cur] += take; A.ammo[A.cur] -= take; player.act = null;
 }
 export function nextWeapon(d) {
-    const A = arms; let i = A.cur;
+    const A = arms; if (A.ring) return;                              // fists only in the ring
+    let i = A.cur;
     for (let k = 0; k < 4; k++) { i = (i + d + 4) % 4; if (A.have[i]) break; }
     A.cur = i; A.reloadT = 0; A.act = 0; player.act = null; A.target = null;
 }
@@ -133,19 +135,20 @@ function melee(W) {
         if ((dx * hx + dz * hz) / d < 0.5) continue;
         hurt(P, W.dmg, p.x, p.z, false); any = true;
     }
-    if (any) { punch(W.id === 'bat'); alarm(p.x, p.z, 25); crime(p.x, p.z, 1); }
+    if (any) { punch(W.id === 'bat'); if (!arms.ring) { alarm(p.x, p.z, 25); crime(p.x, p.z, 1); } }
 }
 // damage to a person: falls back (hit), runs; or dies (the body stays a while, blood when allowed)
 export function hurt(P, dmg, fx0, fz0, shot) {
     if (P.hp === undefined) P.hp = 100;
+    if (!shot && P.block > 0 && Math.random() < P.block) { dmg *= 0.2; }   // a boxer's guard (the fight club)
     P.hp -= dmg; P.hurtT = 0.4;
     const dx = P.rx - fx0, dz = P.rz - fz0, d = Math.hypot(dx, dz) || 1;
     if (arms.blood) for (let k = 0; k < (shot ? 6 : 3); k++) spawnFx(1, P.rx, P.y + 1.2 + Math.random() * 0.3, P.rz, dx / d * 1.5 + (Math.random() - 0.5) * 2, Math.random() * 1.5, dz / d * 1.5 + (Math.random() - 0.5) * 2, 0.5, 0.08, 0.16, 0.45, 0.05, 0.04, 8);
     if (P.hp <= 0) {
         P.down = P.extraLife || 40; P.free = 0; P.fear = 0; P.vx = dx / d * (shot ? 1.5 : 3); P.vz = dz / d * (shot ? 1.5 : 3);
         P.clip = clipOf('die'); P.frame = 0; P.rate = 1.2; P.w2 = 0; P.stand = true; P.speed = 0; P.h = P.rh = Math.atan2(-dx, -dz);
-        if (arms.blood) spawnFx(2, P.rx + dx / d * 0.9, P.y + 0.02, P.rz + dz / d * 0.9, 0, 0, 0, 40, 0.3, 1.1, 0.42, 0.04, 0.04, 0);
-        arms.kills++; crime(P.rx, P.rz, 3);
+        if (arms.blood && !arms.ring) spawnFx(2, P.rx + dx / d * 0.9, P.y + 0.02, P.rz + dz / d * 0.9, 0, 0, 0, 40, 0.3, 1.1, 0.42, 0.04, 0.04, 0);
+        if (!arms.ring) { arms.kills++; crime(P.rx, P.rz, 3); }        // (a knockout in the ring: no pool of blood, no crime)
         if (P.onDeath) P.onDeath(P);
         return;
     }

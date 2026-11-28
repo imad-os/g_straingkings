@@ -69,7 +69,7 @@ function blobQuad() {
 function person() {
     return { on: false, body: 0, x: 0, y: 0, z: 0, h: 0, rx: 0, rz: 0, rh: 0, road: -1, s: 0, dir: 1, side: 1, lane: 0.5, speed: 1, rate: 1,
         clip: null, frame: 0, clip2: null, frame2: 0, w2: 0, stand: false, free: 0, ox: 0, oz: 0, vx: 0, vz: 0, down: 0, fear: 0, base: null, seatArr: null, seatI: 0, hp: 100, threat: false, onHurt: null, onDeath: null, extraLife: 0, col: new Uint8Array(24), scale: 1,
-        hurtT: 0.5, headShot: false, agent: null, blockT: 0.5 };   // (every field from the start: one shape)
+        hurtT: 0.5, headShot: false, agent: null, blockT: 0.5, block: -0.5 };   // (every field from the start: one shape; block: a boxer's chance to block a punch, none below 0)
 }
 
 // ---------------------------------------------------------------- the sidewalks: every street but roundabouts, as polylines

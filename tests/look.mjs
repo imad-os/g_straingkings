@@ -77,16 +77,20 @@ if (!ONLY.length || ONLY.includes('menu')) {
     await page.waitForFunction(() => !!document.querySelector('#hud .title'), null, { polling: 1000, timeout: 300000 });   // timer polling: very slow frames (no GPU) stall rAF polling
     await page.keyboard.press('Enter');                                                          // OK: the menu
     await page.waitForFunction(() => !!document.querySelector('.gm.on .gm-item.f'), null, { polling: 250, timeout: 20000 });
+    // 0.4.4: the pause menu = Resume, Story, City map, Settings ›, Report a bug, Developer tools › (Back: one level up, on the item)
+    for (let k = 0; k < 5; k++) await page.keyboard.press('ArrowDown');                       // Developer tools
+    await page.keyboard.press('Enter'); await page.waitForTimeout(200);
     await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');   // Go to: its screen
     await page.waitForTimeout(300);
     await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowRight');             // the next place, rooftops
     await page.waitForTimeout(500);
     await page.screenshot({ path: path.join(OUT, 'menu-goto.png') });
     const went = await page.$$eval('.gm-chip.on', a => a.map(e => e.textContent).join());
-    await page.keyboard.press('Escape');                                                         // Back: the menu
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200);                        // Back: Developer tools
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200);                        // Back: the pause menu (on Developer tools)
+    await page.keyboard.press('ArrowUp'); await page.keyboard.press('ArrowUp'); await page.keyboard.press('Enter');   // Settings
     await page.waitForTimeout(200);
-    await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown');   // Graphics
-    await page.keyboard.press('ArrowLeft');                                                      // Detailed -> Light
+    await page.keyboard.press('ArrowLeft');                                                      // Graphics: Detailed -> Light
     await page.waitForTimeout(300);
     await page.screenshot({ path: path.join(OUT, 'menu-main.png') });
     const g = await page.textContent('.gm-item.f');
@@ -100,11 +104,14 @@ if (!ONLY.length || ONLY.includes('menu')) {
     const set = await page.$$eval('.gs-row .vt', a => a.map(e => e.textContent));
     const cards = await page.$$eval('.gs-pc.on b', a => a.map(e => e.textContent).join());
     const setOk = /Light/.test(cards) && /60 FPS/.test(set[0]) && /768/.test(set[1]) && set.length >= 10;
-    await page.keyboard.press('Escape');                                                         // Back: the menu (saved)
+    await page.keyboard.press('Escape');                                                         // Back: Settings (saved)
     await page.waitForTimeout(300);
     const back = await page.textContent('.gm-item.f');
     const S = await page.evaluate(() => ({ fps: window.SK.S.fps, res: window.SK.S.res, preset: window.SK.S.preset }));
-    await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown');              // (Benchmark) Measure & send
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200);                        // the pause menu (on Settings)
+    await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');   // Developer tools
+    await page.waitForTimeout(200);
+    for (let k = 0; k < 5; k++) await page.keyboard.press('ArrowDown');                       // Measure & send
     await page.keyboard.press('Enter');
     const runs = await page.waitForFunction(() => window.SK_BENCH && window.SK_BENCH.length === 14 ? window.SK_BENCH : null, null, { timeout: 900000 }).then(h => h.jsonValue()).catch(() => null);
     await page.waitForTimeout(500);

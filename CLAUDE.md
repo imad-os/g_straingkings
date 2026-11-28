@@ -170,8 +170,15 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   (`src/sim/save.js`), rain (`src/world/rain.js`), brighter nights (lamp pools + halos). Dev: `?arms`, `?fresh`,
   `?story=N`, `?rain`. Phase 1 on the TV (benchmark `ov60qfvwqe2jfvmjddyp`, measurement `zmsmocblisy6fvhl5uw2`): Light holds
   30 and 60, the route has no hitch, memory flat; Detailed 30 is held back by the sun shadows (docs/TODO.md).
-- Next: the owner tests 0.4.0 on the TV; the city bot (docs/TODO.md: uneven spots, props on the asphalt, crossings, routes)
-  when the game is playable; then Phase 3.
+- **Phase 3** (owner 2026-11-28: "if phase 2 is done then let's go to phase 3"; DESIGN.md 18.14): 0.4.4 a short pause menu with
+  submenus (Settings ›, Developer tools ›; owner: "too long"), 0.4.5 safehouses / gun dealer / respray (`src/sim/shops.js`), 0.4.6
+  side jobs (`src/sim/jobs.js`: export list, courier, races), **0.4.7** the fight club (Le Hangar behind the port's gate, from
+  sunset; `tests/ring.mjs`) and **frames in flight**: a low-latency canvas has no back-pressure, so where the chip falls behind
+  the frames piled up in memory (15 MB/s, the look test crashed); `src/engine/gl.js` `gpuBehind` / `gpuMark` (an empty occlusion
+  query per frame, at most 4 frames in flight; off for a driver that never answers) and the minimap drawn inside the WebGL frame; `tests/play.mjs`
+  (on foot, memory must stay flat). "Measure and send" reports `gpuWaits` per run.
+- Next: two-wheelers and more vehicles, more weapons, the rest of Act 1, the weather set; the city bot (docs/TODO.md) when the
+  game is playable.
 
 ### Build and checks
 
@@ -180,7 +187,9 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
 - City data (only when the map changes): `node tools/import-roads.mjs && node tools/build-city.mjs && node tools/build-pvs.mjs`.
 - Browser check (Playwright, SDK from a local copy of `https://imad-os.github.io/g/sdk/mypc-sdk.js`, e.g. fetched from
   `raw.githubusercontent.com/imad-os/g/main/sdk/mypc-sdk.js`): `SDK=... node tests/look.mjs <out>` (must print "all passed"),
-  `SDK=... node tests/gc.mjs` (no garbage collection in steady state), `SDK=... node tests/pvs.mjs <out>` (the visibility
+  `SDK=... node tests/gc.mjs` (no garbage collection in steady state), `SDK=... node tests/play.mjs <out>` (on foot by day and
+  night: minimap, walking, the browser's memory flat), `SDK=... node tests/ring.mjs <out>` (the fight club: crowd, screen, a win,
+  a knockout, a forfeit, closed by day), `SDK=... node tests/pvs.mjs <out>` (the visibility
   table hides nothing that shows), `SDK=/path/mypc-sdk.js node tests/probe.mjs <out folder>`
   (a short `?quick` run: title, start, pause / resume, results, send, Back, Arabic; must print "all passed";
   `FULL=1` = the real length). The cloud has no GPU (SwiftShader): frame rates only mean something on the TV.

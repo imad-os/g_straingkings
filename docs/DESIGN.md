@@ -932,8 +932,27 @@ late frame; Detailed 30 28.9 FPS (7 % late) by day at the automatic resolution, 
   samples (~2 small collections a second there, never on a frame). Fixed on the way: numbers boxed in per-car / per-person calls
   (positions through `POSE` / `PIN`, the light state inline), every field of cars, police cars and people declared at creation
   (one shape), no iterator over the tiles, no closure in `frustum`.
-- Still to do in Phase 3: two-wheelers and more vehicles, more weapons, the fight club, the rest of Act 1, the weather set, the
-  city bot (docs/TODO.md).
+- **Frames in flight (0.4.7):** a low-latency canvas (`desynchronized`) has no back-pressure of its own. Where the chip falls
+  behind (the browser check's software GPU: on foot, the people close-up), every rAF still handed over a frame and Chromium kept
+  each one as a full-screen image: ~15 MB a second until the page crashed (the look test's people close-up). Measured on a bare
+  page too (a WebGL canvas and nothing else): any GPU-bound low-latency canvas grows; a normal canvas holds flat; `gl.finish()`
+  does not help. Fix (`src/engine/gl.js`): every drawn frame ends with an empty occlusion query (4 reused query objects); a new
+  frame is drawn only when the query from 4 frames back has answered, else the step runs and the frame waits (a slow chip that
+  answers is waited for; a driver that answers nothing for 2 s turns the limit off for the session). Memory now flat (`tests/play.mjs`), the frame rate unchanged; "Measure and send" reports the frames
+  held back per run (`gpuWaits`), to see whether the TV ever needs it (its earlier GPU-bound runs never crashed, so it likely has
+  back-pressure of its own). Also: the minimap is drawn inside the WebGL frame (its 2D canvas uploaded to a texture after each
+  redraw, a round quad with mipmaps) instead of a canvas over the game, one layer less for the compositor; the world holds still
+  while the menu's city map is on the card.
+- **The fight club (0.4.7, `src/sim/jobs.js`):** Le Hangar, an empty lot behind the port's gate (found by a scan: flat, clear of
+  streets and buildings, 11-17 m from the street). From sunset the promoter and eight people stand round the ring (spawned within
+  70 m, gone by day or past 110 m; gesturing or watching him) and three parked cars face the middle, their lamps on during a fight
+  at night. OK at the promoter: the next fight; 3 s, then the bell. Fists only (the weapon is put away), no crime, nobody runs.
+  Five fictional fighters, each harder: health 140-380, punch x1-2.3, pace x1-0.58, guard 0-42 % (a blocked punch does 20 %),
+  purse 250-1,600 DH; between punches they circle him. Down = knocked out (he falls, lies there, gets up; 30 health; no
+  hospital, no cost); out of the circle (9 m) = forfeit. After the fifth, the title is defended for the top purse. The opponent's
+  name and health on the HUD; the next fighter saved. Marks: violet pin, B on the maps. `tests/ring.mjs`.
+- Still to do in Phase 3: two-wheelers and more vehicles, more weapons, the rest of Act 1, the weather set, the city bot
+  (docs/TODO.md).
 
 ## 19. Shader rules learned from the TV test
 

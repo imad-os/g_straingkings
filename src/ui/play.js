@@ -3,6 +3,9 @@
 // it with the street's name above, money and the heat (top right), the weapon and its ammo, the objective line, subtitles, a
 // red edge when hurt, and the full-screen fate card (hospital / arrested). DOM written only when a value changes; the minimap
 // is a small 2D canvas redrawn 15 times a second from map tiles (256 m, 1 px a metre) drawn once each, one per frame at most.
+// The minimap's canvas is not on the page: it goes into a texture and is drawn inside the game's own WebGL frame (a round
+// quad, drawMinimapGL). A canvas or image layer over the low-latency game canvas made Chromium keep one full-screen image per
+// frame (0.4.7: 15 MB a second, the browser check crashed); it also saves the compositor a blended layer every frame.
 import { player } from '../sim/player.js';
 import { drive } from '../sim/drive.js';
 import { arms, WEAPONS } from '../sim/combat.js';
@@ -11,12 +14,14 @@ import { agents } from '../sim/agents.js';
 import { game } from '../sim/state.js';
 import { world, roadsNear, heightAt } from '../world/world.js';
 import { SHOPS, shops } from '../sim/shops.js';
+import { gl, program } from '../engine/gl.js';
 
 const TILE = 256, MMPX = 300, MMR = 150, VIEW = 150;            // the minimap: 300 px canvas, 150 m from the centre to the rim
 export const mission = { on: false, tx: 0, tz: 0, target: false, obj: '', sub: '', subT: 0, route: new Float32Array(1024), rn: 0, title: '',
-    banner: '', bannerSub: '', bannerT: 0, bannerKind: '', timer: -1 };   // timer: a job's clock (s), -1 none   // the banner: a mission starting, passed or failed (src/sim/missions.js)
-let root = null, E = {}, mm = null, mmc = null, mmT = 0, uiT = 0, tiles = new Map(), want = [];
-const shown = { timer: null, banner: null, money: -1, hp: -1, ar: -1, heat: -1, seen: null, wpn: -1, mag: -1, ammo: -1, obj: null, sub: null, where: null, fate: '', hurt: -1, show: null };
+    banner: '', bannerSub: '', bannerT: 0, bannerKind: '', bannerHead: '', timer: -1, foe: -1, foeName: '' };   // bannerKind jobpass / jobfail: a side job's result (its own title)   // foe: the fight club's opponent's health (0-1), -1 none   // timer: a job's clock (s), -1 none   // the banner: a mission starting, passed or failed (src/sim/missions.js)
+let root = null, E = {}, mm = null, mmc = null, mmT = 0, uiT = 0, tiles = new Map(), want = [], mmBox = null, mmGL = null, mmDirty = false;
+const MMF = new Float32Array(4);                                  // the minimap's place on the game canvas (fractions: left, bottom, w, h)
+const shown = { foe: null, foeName: null, timer: null, banner: null, money: -1, hp: -1, ar: -1, heat: -1, seen: null, wpn: -1, mag: -1, ammo: -1, obj: null, sub: null, where: null, fate: '', hurt: -1, show: null };
 
 function el(tag, cls, text, parent) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; }
 const ICON = {                                                    // weapon silhouettes (24 x 24)
@@ -30,9 +35,11 @@ export function initPlay(hud, env) {
     root = el('div', 'ply', null, hud);
     const left = el('div', 'ply-l', null, root);
     E.where = el('div', 'ply-where', '', left);
-    const map = el('div', 'mm', null, left);
-    mm = el('canvas', null, null, map); mm.width = MMPX; mm.height = MMPX; mmc = mm.getContext('2d');
-    el('i', 'mm-ring', null, map);
+    mmBox = el('div', 'mm', null, left);
+    mm = document.createElement('canvas'); mm.width = MMPX; mm.height = MMPX; mmc = mm.getContext('2d');   // (not on the page)
+    el('i', 'mm-ring', null, mmBox);
+    initMinimapGL();
+    window.addEventListener('resize', playLayout);
     const vit = el('div', 'vit', null, left);
     E.hp = el('i', null, null, el('div', 'hp', null, vit)); E.ar = el('i', null, null, el('div', 'ar', null, vit));
     const right = el('div', 'ply-r', null, root);
@@ -42,7 +49,8 @@ export function initPlay(hud, env) {
     E.icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); E.icon.setAttribute('viewBox', '0 0 24 24'); w.appendChild(E.icon);
     E.path = document.createElementNS('http://www.w3.org/2000/svg', 'path'); E.icon.appendChild(E.path);
     const wt = el('div', 'wt', null, w); E.wname = el('span', null, '', wt); E.ammo = el('b', null, '', wt);
-    E.obj = el('div', 'obj', '', root); E.timer = el('div', 'jtimer', '', root); E.sub = el('div', 'sub', '', root);
+    E.obj = el('div', 'obj', '', root); E.timer = el('div', 'jtimer', '', root);
+    E.foe = el('div', 'foe', null, root); E.foeN = el('span', null, '', E.foe); E.foeB = el('i', null, null, el('div', 'fb', null, E.foe)); E.sub = el('div', 'sub', '', root);
     E.hurt = el('div', 'hurt', null, root);
     E.ban = el('div', 'mban', null, root); E.banK = el('small', null, '', E.ban); E.banT = el('b', null, '', E.ban); E.banS = el('span', null, '', E.ban);
     E.fate = el('div', 'fate', null, root); E.fateT = el('b', null, '', E.fate); E.fateS = el('span', null, '', E.fate);
@@ -53,7 +61,7 @@ function money(n) { const s = String(Math.max(0, Math.round(n))); let o = ''; fo
 // every frame (cheap: a few comparisons; text at 10 Hz, the minimap at 15 Hz). show: the play HUD is on (on foot or driving)
 export function playFrame(dt, t, eye, yaw, show, where) {
     if (!root) return;
-    if (show !== shown.show) { shown.show = show; root.style.display = show ? 'block' : 'none'; }
+    if (show !== shown.show) { shown.show = show; root.style.display = show ? 'block' : 'none'; if (show) playLayout(); }
     // the fate card fades in and out over the picture (also while the rest is hidden)
     const f = game.over && game.overT > 1.2 ? game.over : '';
     if (f !== shown.fate) {
@@ -63,7 +71,7 @@ export function playFrame(dt, t, eye, yaw, show, where) {
     if (!show) return;
     const hurt = player.hurtT > 0 ? 1 : 0; if (hurt !== shown.hurt) { shown.hurt = hurt; E.hurt.classList.toggle('on', !!hurt); }
     if ((uiT -= dt) <= 0) { uiT = 0.1; texts(t, where); }
-    if ((mmT -= dt) <= 0) { mmT = 1 / 15; drawMinimap(eye, yaw); }
+    if ((mmT -= dt) <= 0) { mmT = 1 / 15; drawMinimap(eye, yaw); mmDirty = true; }
     if (want.length) makeTile();
 }
 function texts(t, where) {
@@ -80,6 +88,9 @@ function texts(t, where) {
     if (mag !== shown.mag || am !== shown.ammo) { shown.mag = mag; shown.ammo = am; E.ammo.textContent = mag < 0 ? '' : mag + ' / ' + am; E.ammo.classList.toggle('low', mag >= 0 && mag <= 3); }
     const tm = mission.timer >= 0 ? Math.floor(mission.timer / 60) + ':' + ((mission.timer % 60) < 10 ? '0' : '') + (mission.timer % 60).toFixed(1) : '';
     if (tm !== shown.timer) { shown.timer = tm; E.timer.textContent = tm; E.timer.style.display = tm ? 'block' : 'none'; }
+    const fo = mission.foe >= 0 ? Math.round(mission.foe * 100) : -1;          // the opponent in the ring: his name, his health
+    if (fo !== shown.foe) { const was = shown.foe !== null && shown.foe >= 0; if ((fo >= 0) !== was) E.foe.style.display = fo >= 0 ? 'block' : 'none'; shown.foe = fo; if (fo >= 0) E.foeB.style.transform = 'scaleX(' + fo / 100 + ')'; }
+    if (mission.foeName !== shown.foeName) { shown.foeName = mission.foeName; E.foeN.textContent = mission.foeName; }
     if (mission.obj !== shown.obj) { shown.obj = mission.obj; E.obj.textContent = mission.obj; E.obj.style.display = mission.obj ? 'block' : 'none'; }
     if (mission.subT > 0) mission.subT -= 0.1; else if (mission.sub) mission.sub = '';
     if (mission.sub !== shown.sub) { shown.sub = mission.sub; E.sub.textContent = mission.sub; E.sub.style.display = mission.sub ? 'block' : 'none'; }
@@ -88,17 +99,50 @@ function texts(t, where) {
     if (mission.bannerT > 0) mission.bannerT -= 0.1;
     const bk = mission.bannerT > 0 ? mission.bannerKind + mission.banner + mission.bannerSub : '';
     if (bk !== shown.banner) {
-        shown.banner = bk; E.ban.className = 'mban' + (bk ? ' on ' + mission.bannerKind : '');
+        const K = mission.bannerKind, job = K === 'jobpass' || K === 'jobfail';
+        shown.banner = bk; E.ban.className = 'mban' + (bk ? ' on ' + (K === 'jobpass' ? 'pass' : K === 'jobfail' ? 'fail' : K) : '');
         if (bk) {
-            const K = mission.bannerKind;
-            E.banK.textContent = K === 'start' ? t.mStory : '';
-            E.banT.textContent = K === 'pass' ? t.mPassed : K === 'fail' ? t.mFailed : mission.banner;
-            E.banS.textContent = K === 'fail' ? t['fail_' + mission.bannerSub] || '' : mission.bannerSub;
+            E.banK.textContent = K === 'start' ? t.mStory : job ? mission.bannerHead : '';
+            E.banT.textContent = job ? mission.banner : K === 'pass' ? t.mPassed : K === 'fail' ? t.mFailed : mission.banner;
+            E.banS.textContent = job ? mission.bannerSub : K === 'fail' ? t['fail_' + mission.bannerSub] || '' : mission.bannerSub;
         }
     }
 }
 
 // ---------------------------------------------------------------- the minimap
+// drawn inside the WebGL frame: the 2D canvas uploaded (with its mipmaps) after each redraw, a round quad with a soft edge
+const MM_VS = `layout(location=0) in vec2 a_q; out vec2 v_uv; void main() { v_uv = a_q * 0.5 + 0.5; gl_Position = vec4(a_q, 0.0, 1.0); }`;
+const MM_FS = `precision mediump float; uniform sampler2D u_t; uniform float u_px; in vec2 v_uv; out vec4 o;
+void main() { vec2 d = v_uv - 0.5; float a = clamp((1.0 - length(d) * 2.0) / u_px, 0.0, 1.0); o = vec4(texture(u_t, vec2(v_uv.x, 1.0 - v_uv.y)).rgb * a, a); }`;
+function initMinimapGL() {
+    if (!gl) return;
+    const p = program(MM_VS, MM_FS, []), vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+    const q = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, q); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 8, 0); gl.bindVertexArray(null);
+    const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texStorage2D(gl.TEXTURE_2D, 1 + Math.floor(Math.log2(MMPX)), gl.RGBA8, MMPX, MMPX);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    mmGL = { p, vao, tex };
+}
+// where the minimap's box is on the game canvas (when the HUD appears and when the window changes; never per frame)
+export function playLayout() {
+    if (!mmBox || !gl || !shown.show) return;
+    const b = mmBox.getBoundingClientRect(), c = gl.canvas.getBoundingClientRect(); if (!c.width || !c.height) return;
+    MMF[0] = (b.left - c.left) / c.width; MMF[1] = (c.bottom - b.bottom) / c.height; MMF[2] = b.width / c.width; MMF[3] = b.height / c.height;
+}
+// after the picture is drawn: the minimap over it (the HUD's ring is the page's, above)
+export function drawMinimapGL() {
+    if (!mmGL || !shown.show || MMF[2] <= 0) return;
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, mmGL.tex);
+    if (mmDirty) { mmDirty = false; gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, mm); gl.generateMipmap(gl.TEXTURE_2D); }
+    const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, w = Math.round(MMF[2] * W), h = Math.round(MMF[3] * H);
+    gl.viewport(Math.round(MMF[0] * W), Math.round(MMF[1] * H), w, h);
+    gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.useProgram(mmGL.p.p); gl.uniform1i(mmGL.p.u.u_t, 0); gl.uniform1f(mmGL.p.u.u_px, 2.4 / Math.max(8, w));
+    gl.bindVertexArray(mmGL.vao); gl.drawArrays(gl.TRIANGLES, 0, 6);
+    gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.viewport(0, 0, W, H);
+}
 function tileKey(i, j) { return i * 4096 + j; }
 const NR = [];
 // one map tile: land / sea from the terrain (8 m cells), then every street in it (the pavement edge, then the asphalt)
@@ -156,7 +200,7 @@ function drawMinimap(eye, yaw) {
     // shops, safehouses, garages: a coloured house / gun / spray mark
     if (shops.ready) for (let i = 0; i < SHOPS.length; i++) {
         const S = SHOPS[i]; if (Math.abs(S.px - px) > VIEW * 1.5 || Math.abs(S.pz - pz) > VIEW * 1.5) continue;
-        c.beginPath(); c.arc(S.px, S.pz, 6.5 / k, 0, 6.2832); c.fillStyle = S.kind === 'safe' ? '#3fbf62' : S.kind === 'guns' ? '#e0483a' : S.kind === 'courier' ? '#f3c14e' : S.kind === 'race' ? '#e8e8e8' : '#3f7fe0'; c.fill();
+        c.beginPath(); c.arc(S.px, S.pz, 6.5 / k, 0, 6.2832); c.fillStyle = S.kind === 'safe' ? '#3fbf62' : S.kind === 'guns' ? '#e0483a' : S.kind === 'courier' ? '#f3c14e' : S.kind === 'race' ? '#e8e8e8' : S.kind === 'fight' ? '#b14fe0' : '#3f7fe0'; c.fill();
         c.lineWidth = 2 / k; c.strokeStyle = '#060a11'; c.stroke();
     }
     // police cars (flashing), officers (blue), enemies (red)

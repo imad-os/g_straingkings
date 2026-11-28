@@ -12,7 +12,7 @@ let E = null, root = null, elTitle = null, elScroll = null, elList = null, elRig
 let listY = 0, elBar = null, elThumb = null;               // how far the list is scrolled (px, by transform); its scrollbar
 let newT = 0;                                              // 'start over' asked once: a second OK before then confirms
 let hideT = 0, screen = 'main', focus = 0, rows = [], mapBase = null, mapCv = null, placeIdx = 0, heightIdx = 0;
-export const menuState = { open: false };
+export const menuState = { open: false, map: false };   // map: the city map is on the card (main.js: no live frames then)
 
 // owner 2026-11-28: a short pause menu, everything else in submenus (Settings, Developer tools)
 const MAIN = ['resume', 'story', 'map', 'settings', 'bug', 'dev'];
@@ -93,7 +93,7 @@ function show(name, f) {
 }
 let R = {};
 function buildRight() {
-    elRight.textContent = ''; R = {};
+    elRight.textContent = ''; R = {}; menuState.map = false;
     const card = el('div', 'gm-card', null, elRight);
     R.h = el('h2', null, '', card);
     if (screen === 'graphics') {
@@ -136,7 +136,7 @@ function paint() {
         const id = rows[focus].id;
         setText(R.h, E.goodName(id)); setText(R.big, E.goodValue(id)); R.big.style.display = ''; setText(R.p, E.goodText(id));
         if (R.map) R.map.style.display = R.chips.style.display = 'none';
-        return;
+        menuState.map = false; return;
     }
     if (LISTS[screen]) {
         for (let k = 0; k < rows.length; k++) {
@@ -155,7 +155,7 @@ function paint() {
         R.big.style.display = R.big.textContent ? '' : 'none';
         if (R.map) {
             const showMap = id === 'goto';
-            R.map.style.display = showMap ? '' : 'none'; R.chips.style.display = showMap ? '' : 'none';
+            R.map.style.display = showMap ? '' : 'none'; R.chips.style.display = showMap ? '' : 'none'; menuState.map = showMap;
             if (showMap) drawMap(placeIdx);
             for (let k = 0; k < 3; k++) R.chipEls[k].classList.toggle('on', k === heightIdx);
         }
@@ -163,7 +163,7 @@ function paint() {
         for (let k = 0; k < rows.length; k++) { rows[k].el.classList.toggle('f', k === focus); setText(rows[k].el.lastChild, E.placeArea(k)); }
         setText(R.h, E.placeName(focus)); setText(R.big, ''); R.big.style.display = 'none'; setText(R.p, E.placeArea(focus));
         for (let k = 0; k < 3; k++) R.chipEls[k].classList.toggle('on', k === heightIdx);
-        drawMap(focus);
+        drawMap(focus); menuState.map = true;
     } else {
         for (let k = 0; k < rows.length; k++) {
             const r = rows[k], id = r.id;

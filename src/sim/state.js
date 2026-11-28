@@ -7,6 +7,7 @@ export const game = {
     dmgK: 1,                    // damage taken (Easy controls on the remote: less)
     over: '', overT: 0,         // 'dead' / 'busted' while its screen plays (src/main.js), '' in play
     lost: 0,                    // what the last fate cost (shown on its screen)
+    spar: false, ko: false,     // a fight in the ring (src/sim/jobs.js): hits cannot kill; ko: he went down
     msg: ''
 };
 // the player is down or arrested: the screen fades, then he is back at a hospital / outside a police station (main.js)

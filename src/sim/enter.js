@@ -94,7 +94,8 @@ export function stepExit(dt) {
             carOrigin(ORG);
             const yaw = v.yaw(), C = world.cars;
             C.left.push({ style: STYLES[drive.si], si: drive.si, x: ORG[0], y: ORG[1], z: ORG[2], h: yaw, c: drive.paint, lights: drive.si === 3 ? 2 : 0 });
-            if (C.left.length > 8) C.left.shift();
+            let n = 0; for (let i = 0; i < C.left.length; i++) if (!C.left[i].fixed) n++;
+            if (n > 8) for (let i = 0; i < C.left.length; i++) if (!C.left[i].fixed) { C.left.splice(i, 1); break; }   // the oldest he left (not the fight club's)
             leaveCar();
             placePlayer(ORG[0] + R[0] * 1.25, ORG[2] + R[2] * 1.25, yaw - Math.PI / 2);
             seq.phase = 1; seq.t = 0;
