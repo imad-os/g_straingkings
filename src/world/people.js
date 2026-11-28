@@ -67,9 +67,10 @@ function blobQuad() {
     return quad;
 }
 function person() {
-    return { on: false, body: 0, x: 0, y: 0, z: 0, h: 0, rx: 0, rz: 0, rh: 0, road: -1, s: 0, dir: 1, side: 1, lane: 0.5, speed: 1, rate: 1,
+    const p = { on: false, body: 0, x: 0, y: 0, z: 0, h: 0, rx: 0, rz: 0, rh: 0, road: -1, s: 0, dir: 1, side: 1, lane: 0.5, speed: 1, rate: 1,
         clip: null, frame: 0, clip2: null, frame2: 0, w2: 0, stand: false, free: 0, ox: 0, oz: 0, vx: 0, vz: 0, down: 0, fear: 0, base: null, seatArr: null, seatI: 0, hp: 100, threat: false, onHurt: null, onDeath: null, extraLife: 0, col: new Uint8Array(24), scale: 1,
-        hurtT: 0.5, headShot: false, agent: null, blockT: 0.5, block: -0.5 };   // (every field from the start: one shape; block: a boxer's chance to block a punch, none below 0)
+        hurtT: 0.5, headShot: false, agent: null, blockT: 0.5, block: -0.5, lean: 0.5, rider: false };   // (every field from the start: one shape; block: a boxer's chance to block a punch, none below 0;
+    p.lean = 0; return p;                                                                // lean: a rider's roll with his bike, rad)
 }
 
 // ---------------------------------------------------------------- the sidewalks: every street but roundabouts, as polylines
@@ -406,7 +407,8 @@ export function fillCrowd(eye, planes, D) {          // D: [detail 0 within, det
         const gr = G[P.body * nl + l], n = gr.n, o = n * (IST / 4);
         const f = gr.f;
         f[o] = P.rx; f[o + 1] = P.y; f[o + 2] = P.rz; f[o + 3] = P.rh;
-        f[o + 4] = P.clip.row + P.body * crowd.J.anim.rows; f[o + 5] = P.frame; f[o + 6] = P.clip.n; f[o + 7] = P.clip.loop ? 1 : 0;
+        f[o + 4] = P.clip.row + P.body * crowd.J.anim.rows; f[o + 5] = P.frame; f[o + 6] = P.clip.n;
+        f[o + 7] = (P.clip.loop ? 1 : 0) + (P.lean !== 0 ? 4 * Math.round((P.lean + 1.5) * 1000) : 0);   // + a rider's lean (the shader: k / 4)
         if (P.clip2 && P.w2 > 0.001) { f[o + 8] = P.clip2.row + P.body * crowd.J.anim.rows; f[o + 9] = P.frame2; f[o + 10] = P.clip2.loop ? -P.clip2.n : P.clip2.n; f[o + 11] = P.w2; }
         else f[o + 11] = 0;
         gr.u8.set(P.col, n * IST + 48);

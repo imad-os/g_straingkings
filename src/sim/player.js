@@ -14,7 +14,8 @@ const WALK = 1.35, JOG = 3.3, SPRINT = 6.2, R0 = 0.3;
 const LOCO = [['idle', 0], ['walk', WALK], ['jog', JOG], ['run', SPRINT]];
 
 export const player = { on: false, P: null, x: 0, y: 0, z: 0, h: 0, vx: 0, vz: 0, speed: 0, want: 0, wantH: 0, phase: 0, idleT: 0,
-    aimPose: false, hp: 100, armour: 0, calmT: 0, dead: false, hurtT: 0, camYaw: 0, camPitch: 0.18, camDist: 3.6, lookT: 9, eye: new Float32Array(3), look: new Float32Array(3), camInit: false, upT: 0, turnT: 0, act: null, actT: 0 };
+    aimPose: false, hp: 100, armour: 0, calmT: 0, dead: false, hurtT: 0, camYaw: 0, camPitch: 0.18, camDist: 3.6, lookT: 9, eye: new Float32Array(3), look: new Float32Array(3), camInit: false, upT: 0, turnT: 0, act: null, actT: 0,
+    knockT: 0, knockDur: 3.5 };   // knocked down (thrown off a bike): he falls, lies there, gets up (s left)
 
 export function makePlayer() {
     const P = newPerson(), R = rng(1977);
@@ -37,9 +38,29 @@ export function makePlayer() {
 export function placePlayer(x, z, h) {
     player.x = x; player.z = z; player.h = player.wantH = h; player.y = surfY(x, z);
     player.vx = player.vz = player.speed = 0; player.camYaw = h; player.camPitch = 0.18; player.camInit = false;
-    player.on = true; player.P.on = true; syncPerson(0);
+    player.on = true; player.P.on = true; player.P.lean = 0; syncPerson(0);
 }
 export function hidePlayer() { player.on = false; if (player.P) player.P.on = false; }
+
+// thrown to the ground (off a bike): the fall clip, a moment lying there, the clip backwards to get up; true while it plays
+export function knockDown(sec) { player.knockT = player.knockDur = sec; player.speed = 0; }
+export function stepKnock(dt) {
+    if (player.knockT <= 0) return false;
+    player.knockT -= dt;
+    const T = player.knockDur - player.knockT, P = player.P, c = clipOf('die'), up = 1.2, fall = 1.1;
+    player.act = 'down'; player.speed = 0; P.clip = c; P.w2 = 0;
+    P.frame = T < fall ? Math.min(c.n - 1.01, T / fall * (c.n - 1)) : T < player.knockDur - up ? c.n - 1.01 : Math.max(0, (player.knockT / up) * (c.n - 1.01));
+    syncPlayer(dt);
+    if (player.knockT <= 0) player.act = null;
+    return true;
+}
+// on a two-wheeler: drawn on its seat (the seated clip), turned and leaned with it; o: the bike's ground origin, R its axes
+const RIDE = { scooter: [0.31, -0.2], moto: [0.33, -0.28] };              // his origin (the feet) above the ground, and back
+export function rideSync(style, o, R, yaw, lean) {
+    const P = player.P, s = RIDE[style], y = s[0], z = s[1], c = clipOf('drive');
+    P.on = true; P.clip = c; P.frame = Math.min(12, c.n - 1); P.w2 = 0; P.lean = lean;
+    P.x = P.rx = o[0] + R[3] * y + R[6] * z; P.y = o[1] + R[4] * y + R[7] * z; P.z = P.rz = o[2] + R[5] * y + R[8] * z; P.h = P.rh = yaw;
+}
 
 function surfY(x, z) { return heightAt(x, z) + (onStreet(x, z, 0) ? 0 : 0.15); }
 
@@ -114,7 +135,7 @@ function boxes(p, P, rad) {
         const o = P[i], dx = o.x - p.x, dz = o.z - p.z; if (dx * dx + dz * dz > 25) continue;
         // the car as a box 1.84 x 4.2 in its own frame (across = (oz, -ox), along = (ox, oz)): him pushed out of it
         const ox = Math.sin(o.h), oz = Math.cos(o.h), rx = -dx, rz = -dz;
-        const lx = rx * oz - rz * ox, lz = rx * ox + rz * oz, HX = 0.92, HZ = 2.1;
+        const small = o.si >= 4, lx = rx * oz - rz * ox, lz = rx * ox + rz * oz, HX = small ? 0.32 : 0.92, HZ = small ? 0.95 : 2.1;   // (a two-wheeler: a narrow box)
         let mx = 0, mz = 0;
         if (Math.abs(lx) < HX && Math.abs(lz) < HZ) {                         // inside: out through the nearest side
             const px = HX - Math.abs(lx), pz = HZ - Math.abs(lz);

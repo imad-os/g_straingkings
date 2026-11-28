@@ -1,6 +1,6 @@
 // Zero garbage collection in play (DESIGN.md 11): the game runs 30 s in steady state (the city around built, people
 // walking, traffic driving, the camera still) while DevTools records V8's garbage collections: any collection fails the
-// check. Then the same on the drive along Boulevard Pasteur, where detailed buildings are built as they come near: its
+// check; the same on a scooter and in the test car, standing with the engine running (0.4.8). Then the same on the drive along Boulevard Pasteur, where detailed buildings are built as they come near: its
 // collections are reported, not failed. It also samples what allocates (the top sites; in the minified build the names are
 // short: build with `node tools/build.mjs --dev` to read them; much of it is V8 boxing numbers before a function is optimised).
 //   SDK=/path/to/mypc-sdk.js node tests/gc.mjs [seconds]
@@ -24,7 +24,7 @@ const server = await new Promise(res => {
 });
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 let fails = 0;
-for (const [name, q] of [['still', 'dev&cam=1&gfx=2&res=5'], ['drive', 'dev&cam=0&gfx=2&res=5']]) {
+for (const [name, q] of [['still', 'dev&cam=1&gfx=2&res=5'], ['ride', 'dev&fresh&story=3&gfx=2&res=5'], ['car', 'dev&fresh&story=3&gfx=2&res=5'], ['drive', 'dev&cam=0&gfx=2&res=5']]) {
     const page = await browser.newPage({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 1 });
     await page.route('**/mypc-sdk.js', r => r.fulfill({ path: SDK, contentType: 'text/javascript' }));
     const errors = [];
@@ -33,6 +33,12 @@ for (const [name, q] of [['still', 'dev&cam=1&gfx=2&res=5'], ['drive', 'dev&cam=
     await page.waitForFunction(() => !!document.querySelector('#hud .title'), null, { polling: 1000, timeout: 400000 });
     // settle: the city around is built, the detailed buildings too
     await page.waitForFunction(() => window.SK && SK.world.building === 0, null, { polling: 1000, timeout: 120000 }).catch(() => {});
+    if (name === 'ride') await page.evaluate(() => SK.ride('scooter'));     // on a scooter, the engine running, standing (the bike's step, its rider, its drawing)
+    if (name === 'car') await page.evaluate(() => SK.getIn());              // in the test car, the engine running, standing (the car's physics, its drawing)
+    if (name === 'ride' || name === 'car') {                                // (the camera moved behind it: the city there built first)
+        await page.waitForTimeout(3000);
+        await page.waitForFunction(() => window.SK && SK.world.building === 0, null, { polling: 1000, timeout: 120000 }).catch(() => {});
+    }
     await page.waitForTimeout(8000);
     const cdp = await page.context().newCDPSession(page);
     const gcs = [];
@@ -59,6 +65,8 @@ for (const [name, q] of [['still', 'dev&cam=1&gfx=2&res=5'], ['drive', 'dev&cam=
     console.log('  allocations by site (sampled):', top.join(' | ') || 'none');
     // steady state (the city around built, people and traffic moving): none allowed. Driving builds new streets and
     // buildings as they come near (generation, time-sliced): reported, not failed
+    // riding / in the car (standing, engine running): reported, not failed yet: ~200 bytes a physics step remain in the car's
+    // step (docs/TODO.md); the big sources (street queries, 1 MB a second) are gone since 0.4.8
     if (name === 'still' && minor + major > 0) fails++;
     if (errors.length) { console.log('  page errors:', errors.slice(0, 3).join(' | ')); fails++; }
     await page.close();

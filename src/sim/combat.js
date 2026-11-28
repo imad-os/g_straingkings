@@ -22,7 +22,7 @@ export const arms = { have: [true, false, false, false], ammo: [0, 0, 0, 0], mag
 
 // every person who can be hit: the extra people (police, gangs, mission people; not the player) and the crowd's pool:
 // for (let k = -crowd.extra.length; k < crowd.active; k++) { const P = personAt(k); if (!P) continue; ... }
-function personAt(k) { const P = k < 0 ? crowd.extra[k + crowd.extra.length] : crowd.list[k]; return P.on && P !== player.P ? P : null; }
+function personAt(k) { const P = k < 0 ? crowd.extra[k + crowd.extra.length] : crowd.list[k]; return P.on && P !== player.P && !P.rider ? P : null; }   // (riders in traffic: not targets yet)
 // the best target in front of him: within 35 m (melee 4 m), within 40 degrees of where he faces, alive, in sight;
 // threats first (people shooting at him), then the nearest to his aim
 let bestP = null, bestS = 1e9;

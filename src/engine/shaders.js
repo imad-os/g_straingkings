@@ -431,7 +431,7 @@ void main() {
     }
     vec4 p = vec4(p0, 1.0);
     float f0 = floor(i_anim.y), ff = i_anim.y - f0, f1 = f0 + 1.0;
-    if (f1 >= i_anim.z) f1 = i_anim.w > 0.5 ? 0.0 : i_anim.z - 1.0;
+    if (f1 >= i_anim.z) f1 = mod(i_anim.w, 4.0) > 0.5 ? 0.0 : i_anim.z - 1.0;
     int r0 = int(i_anim.x + f0 + 0.5), r1 = int(i_anim.x + f1 + 0.5);
     sw = i_anim2.w;
     if (sw > 0.001) {
@@ -449,6 +449,8 @@ void main() {
         sp += vec3(dot(m0, p), dot(m1, p), dot(m2, p)) * w1;
         sn += vec3(dot(m0.xyz, nr), dot(m1.xyz, nr), dot(m2.xyz, nr)) * w1;
     }
+    float lk = floor(i_anim.w * 0.25);                  // a rider's lean (i_anim.w = loop + 4 x code): a roll about his forward axis
+    if (lk > 0.5) { float l = lk * 0.001 - 1.5, cl = cos(l), sl = sin(l); sp = vec3(cl * sp.x - sl * sp.y, sl * sp.x + cl * sp.y, sp.z); sn = vec3(cl * sn.x - sl * sn.y, sl * sn.x + cl * sn.y, sn.z); }
     float sc = 0.9 + i_skin.a * 0.2, c = cos(i_pos.w), s = sin(i_pos.w);
     vec3 wp = vec3(c * sp.x + s * sp.z, sp.y, -s * sp.x + c * sp.z) * sc + i_pos.xyz;
     v_n = normalize(vec3(c * sn.x + s * sn.z, sn.y, -s * sn.x + c * sn.z));

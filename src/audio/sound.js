@@ -56,7 +56,7 @@ export function updateSound(S) {
     const c = snd.ctx; if (!c || c.state !== 'running' && c.state !== 'suspended') return;
     const t = c.currentTime;
     const v = S.car;
-    if (v) { const load = v.shiftT > 0 ? 0.04 : v.input.throttle; setEngine(snd.car, v.rpm, load, v.speed, 0.55 + 0.25 * load, t); }
+    if (v) { const load = v.shiftT > 0 ? 0.04 : v.input.throttle; setEngine(snd.car, v.bike ? v.rpm * 0.5 : v.rpm, load, v.speed, (v.bike ? 0.4 : 0.55) + 0.25 * load, t); }   // (a two-wheeler's revs into the engine's range)
     else setEngine(snd.car, 800, 0, 0, 0, t);
     const T = S.traffic;                                             // the nearest traffic car: its revs from its speed
     if (T && T.d < 45) setEngine(snd.traffic, 900 + T.v * 180, Math.min(1, T.v / 8), 0, 0.32 * (1 - T.d / 45), t);

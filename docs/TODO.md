@@ -49,3 +49,16 @@ jump, and the owner drives the old problem spots on the TV and finds them fixed.
   the cost to cut next (cheaper redraws, or off on this TV's tier in the Detailed preset).
 - Weapons: a hand grip pose per weapon (the hand now holds them from the animation's own pose); people knocked down by a car
   get up again.
+
+## Zero garbage while driving: the car's step (found 0.4.8)
+
+The garbage check (`tests/gc.mjs`) now also stands on the scooter and in the test car with the engine running (reported, not
+failed yet). 0.4.8 removed the big sources (the street and height queries: 1 MB a second; `Math.hypot`). What remains: ~200
+bytes per physics step of the car (`src/sim/vehicle.js` step), measured alone in Node (`node --trace-gc`: ~130 scavenges in
+300,000 steps driving; the sampling profiler with collected objects: 59 MB in `step`). Its optimised code (TurboFan, inlining
+everything) holds three float-to-tagged conversions that allocate a HeapNumber (`--print-opt-code`, the inline allocations
+after `heap_number_map`), likely inside the four-wheel loop (3 x 4 ~ 12 numbers a step). Not Maglev, not the fields' types
+(all doubles from 0.4.8, `--trace-generalization`), not the wheel objects' shapes (one map). Next: a debug look at those three
+conversions (`--trace-turbo` on `step`); the same look at the two-wheeler's step (`src/sim/bike.js`: also ~3 small
+collections in 30 s standing), then make the check fail again for 'car' and 'ride'. Cost meanwhile: one small
+collection a minute or two while driving (~1 ms), not a frame problem.

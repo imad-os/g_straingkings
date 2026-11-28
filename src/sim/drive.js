@@ -5,14 +5,19 @@
 // Controller: left stick steer, ZR gas, ZL brake / reverse, B handbrake, Y view, A get out. Remote: ▲ gas, ▼ brake /
 // reverse, ◀ ▶ steer. Chase camera (near, far, bonnet). Nothing is allocated per step.
 import { Vehicle, SPECS } from './vehicle.js';
+import { Bike, BIKE_SPECS } from './bike.js';
 import { STYLES } from '../world/car.js';
+import { BIKES } from '../world/bike.js';
 import { world, heightAt, onStreet, nearestRoad } from '../world/world.js';
 
 // each body style: its size and wheels (src/world/car.js STYLES) and an everyday engine (real numbers, Tangier TAXI's city
 // steering): the petit taxi / hatchback (1.5 diesel), the saloon (1.6 diesel), the van (1.9 diesel)
 function dimsOf(style) {
+    const B = BIKES[style];
+    if (B) return { bike: true, w: B.W, l: B.L, h: B.H, cg: B.cg, wb: B.wb, r: B.r, front: B.L / 2, back: -B.L / 2, cr: B.cr, cs: B.cs,
+        wheels: [{ x: 0, y: B.r, z: B.wb / 2, r: B.r }, { x: 0, y: B.r, z: -B.wb / 2, r: B.r }] };
     const ST = STYLES[style], W2 = ST.W / 2, WB = ST.wb, zf = WB / 2 - 0.05 + (style === 'van' ? 0.1 : 0), zr = -WB / 2 - 0.05;
-    return { w: ST.W, l: ST.L, h: ST.H, cg: Math.min(0.62, ST.H * 0.38), front: ST.L / 2, back: -ST.L / 2,
+    return { bike: false, cr: 0.93, cs: 1.3, w: ST.W, l: ST.L, h: ST.H, cg: Math.min(0.62, ST.H * 0.38), front: ST.L / 2, back: -ST.L / 2,
         wheels: [{ x: W2 - 0.12, y: ST.r, z: zf, r: ST.r }, { x: -(W2 - 0.12), y: ST.r, z: zf, r: ST.r }, { x: W2 - 0.12, y: ST.r, z: zr, r: ST.r }, { x: -(W2 - 0.12), y: ST.r, z: zr, r: ST.r }] };
 }
 const CITY = { cl: 0, nitro: 0, drive: 'f', turbo: 1, cyl: 4, diesel: 1, shift: 0.4, steerFade: 0.02, steerSlack: 0.03, steerCatch: 0, steerRate: 3.6 };
@@ -22,34 +27,38 @@ const CAR_SPECS = {
     van: Object.assign({ model: 'van', cls: 'T', mass: 1720, power: 75, torque: 250, rpm: 4200, gears: [4.0, 2.2, 1.4, 1.0, 0.8], final: 4.3, cda: 0.92, mu: 0.96, steer: 0.6 }, CITY),
     police: Object.assign({ model: 'police', cls: 'T', mass: 1390, power: 110, torque: 300, rpm: 4600, gears: [3.73, 2.05, 1.32, 0.97, 0.78, 0.64], final: 4.07, cda: 0.68, mu: 1.04, steer: 0.68 }, CITY)
 };
-const STYLE_NAMES = ['hatch', 'sedan', 'van', 'police'];
+const STYLE_NAMES = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto'];
 for (const k in CAR_SPECS) SPECS['strait_' + k] = CAR_SPECS[k];
 let DIMS = dimsOf('hatch');
 
 export const drive = { on: false, veh: null, vehs: {}, style: 'hatch', si: 0, dims: DIMS, paint: [0.16, 0.55, 0.66], view: 0, steerNow: 0, hit: 0, eye: new Float32Array(3), look: new Float32Array(3), dir: new Float32Array(2),
-    camInit: false, model: new Float32Array(3), stuckT: 0, kmh: 0 };
+    camInit: false, model: new Float32Array(3), stuckT: 0, kmh: 0, crash: 0 };   // crash: a two-wheeler's hardest hit this step (m/s into it: he comes off above ~6)
 const TMP = new Float32Array(3);
 
 // ---------------------------------------------------------------- the ground under a wheel (what src/sim/vehicle.js asks)
 // the street's height (its centre line) + the kerb off the asphalt; the slope from the street's height around the point
 function surfY(x, z) { return heightAt(x, z) + (onStreet(x, z, 0) ? 0 : 0.15); }
+const TQ = new Float64Array(2);                    // (the point through a typed array: the physics' calls box no number, 0.4.8)
 const track = {
-    query(x, z, hint, q) {
-        const e = 0.7, h0 = heightAt(x, z), on = onStreet(x, z, 0);
+    query(x, z, hint, q) { TQ[0] = x; TQ[1] = z; return queryQ(q); }
+};
+function queryQ(q) {
+    {
+        const x = TQ[0], z = TQ[1], e = 0.7, h0 = heightAt(x, z), on = onStreet(x, z, 0);
         const gx = (heightAt(x + e, z) - heightAt(x - e, z)) / (2 * e), gz = (heightAt(x, z + e) - heightAt(x, z - e)) / (2 * e);
         const l = Math.sqrt(gx * gx + 1 + gz * gz);
         q.y = h0 + (on ? 0 : 0.15); q.nx = -gx / l; q.ny = 1 / l; q.nz = -gz / l;
         q.i = 0; q.s = 0; q.d = 0; q.off = on ? 0 : 1;
         return q;
     }
-};
-const Q = { y: 0, nx: 0, ny: 1, nz: 0, i: 0, s: 0, d: 0, off: 0 };
+}
+const Q = { y: 0.5, nx: 0.5, ny: 1, nz: 0.5, i: 0, s: 0, d: 0, off: 0 };   // (number fields as doubles from the start: one shape)
 
 // ---------------------------------------------------------------- get in, get out
 // the car of a style (hatch / sedan / van) at (x, z) facing heading; snap: onto the nearest street first (the test car)
 export function enterCar(x, z, heading, style, paint, snap) {
     style = style || 'hatch';
-    if (!drive.vehs[style]) { drive.vehs[style] = new Vehicle(CAR_SPECS[style], dimsOf(style)); drive.vehs[style].hint = 0; }
+    if (!drive.vehs[style]) { drive.vehs[style] = BIKES[style] ? new Bike(BIKE_SPECS[style], dimsOf(style)) : new Vehicle(CAR_SPECS[style], dimsOf(style)); drive.vehs[style].hint = 0; }
     drive.veh = drive.vehs[style]; drive.style = style; drive.si = STYLE_NAMES.indexOf(style); drive.dims = DIMS = drive.veh.dims || (drive.veh.dims = dimsOf(style));
     if (paint) drive.paint = paint;
     if (snap !== false && nearestRoad(x, z, TMP)) { x = TMP[0]; z = TMP[2]; }
@@ -67,7 +76,7 @@ export function stepCar(dt, steer, throttle, brake, handbrake) {
     const v = drive.veh; if (!v) return;
     v.input.steer = steer; v.input.throttle = throttle; v.input.brake = brake; v.input.handbrake = handbrake; v.input.nitro = 0;
     v.step(dt, track, Q);
-    drive.hit = Math.max(0, drive.hit - dt * 2);
+    drive.hit = Math.max(0, drive.hit - dt * 2); drive.crash = 0;
     walls(v);
     parkedCars(v);
     drive.kmh = Math.abs(v.fwdSpeed) * 3.6;
@@ -124,18 +133,18 @@ function parkedCars(v) {
 function against(v, P) {
     if (!P) return;
     const R = v.R; let fx = R[6], fz = R[8]; const fl = Math.hypot(fx, fz) || 1; fx /= fl; fz /= fl;
-    const cx = v.px - R[6] * v.cgZ, cz = v.pz - R[8] * v.cgZ, r = 0.93;
+    const cx = v.px - R[6] * v.cgZ, cz = v.pz - R[8] * v.cgZ, r = DIMS.cr, cs = DIMS.cs;   // (a two-wheeler: smaller circles closer together)
     for (let i = 0; i < P.length; i++) {
         const o = P[i], dx = o.x - cx, dz = o.z - cz;
         if (dx * dx + dz * dz > 49) continue;
-        const ox = Math.sin(o.h), oz = Math.cos(o.h);
+        const ox = Math.sin(o.h), oz = Math.cos(o.h), small = o.si >= 4, r2 = small ? 0.42 : 0.93, os = small ? 0.5 : 1.3;
         for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
-            const px = cx + fx * 1.3 * a, pz = cz + fz * 1.3 * a, qx = o.x + ox * 1.3 * b, qz = o.z + oz * 1.3 * b;
+            const px = cx + fx * cs * a, pz = cz + fz * cs * a, qx = o.x + ox * os * b, qz = o.z + oz * os * b;
             const ex = px - qx, ez = pz - qz, d = Math.sqrt(ex * ex + ez * ez);
-            if (d >= 2 * r || d < 1e-4) continue;
+            if (d >= r + r2 || d < 1e-4) continue;
             const ov = o.v || 0;                                           // a moving car's own speed along its heading
             OV[0] = ox * ov; OV[1] = oz * ov;
-            push(v, px - ex / d * r, pz - ez / d * r, ex / d, ez / d, 2 * r - d, 0.25);
+            push(v, px - ex / d * r, pz - ez / d * r, ex / d, ez / d, r + r2 - d, 0.25);
             if (ov) { o.hitT = 0.5; o.v *= 0.97; }
         }
     }
@@ -152,7 +161,7 @@ function push(v, x, z, nx, nz, depth, bounce) {
     v.impulse(nx * j, 0, nz * j, rx, ry, rz);
     const tx = pvx - nx * vn, tz = pvz - nz * vn, tl = Math.sqrt(tx * tx + tz * tz);   // scraping along the wall
     if (tl > 0.05) { const jt = Math.min(j * 0.35, tl / im); v.impulse(-tx / tl * jt, 0, -tz / tl * jt, rx, ry, rz); }
-    drive.hit = Math.max(drive.hit, Math.min(1, -vn / 8));
+    drive.hit = Math.max(drive.hit, Math.min(1, -vn / 8)); if (DIMS.bike) drive.crash = Math.max(drive.crash, -vn);
 }
 
 // ---------------------------------------------------------------- chase camera (Tangier TAXI's): near, far, bonnet
@@ -168,6 +177,7 @@ export function carCamera(dt, eye, look) {
     let dist, height, ahead;
     if (drive.view === 1) { dist = 9 + sp * 0.03; height = 3.4; ahead = 6; }
     else if (drive.view === 2) { dist = -0.6; height = 1.05; ahead = 30; }
+    else if (DIMS.bike) { dist = 3.9 + sp * 0.03; height = 1.75 + sp * 0.004; ahead = 5; }
     else { dist = 6.2 + sp * 0.022; height = 2.25 + sp * 0.004; ahead = 5; }
     const tx = v.px - fx * dist, ty = v.py + height, tz = v.pz - fz * dist, E = drive.eye;
     if (!drive.camInit || drive.view === 2) { E[0] = tx; E[1] = ty; E[2] = tz; drive.camInit = true; }

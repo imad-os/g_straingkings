@@ -176,8 +176,13 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   sunset; `tests/ring.mjs`) and **frames in flight**: a low-latency canvas has no back-pressure, so where the chip falls behind
   the frames piled up in memory (15 MB/s, the look test crashed); `src/engine/gl.js` `gpuBehind` / `gpuMark` (an empty occlusion
   query per frame, at most 4 frames in flight; off for a driver that never answers) and the minimap drawn inside the WebGL frame; `tests/play.mjs`
-  (on foot, memory must stay flat). "Measure and send" reports `gpuWaits` per run.
-- Next: two-wheelers and more vehicles, more weapons, the rest of Act 1, the weather set; the city bot (docs/TODO.md) when the
+  (on foot, memory must stay flat). "Measure and send" reports `gpuWaits` per run. **0.4.8** two-wheelers: a scooter and a
+  motorbike (`src/world/bike.js` shapes, `src/sim/bike.js` physics with the car's surface; parked in a fifth of the parking places,
+  a quarter of traffic with riders; ridden in sight, leaning; off at a stop on its stand, thrown off by a hard hit;
+  `tests/bike.mjs`) and far less garbage while driving (the check now also stands on the scooter and in the car, reported:
+  ~200 bytes a step left in the car's physics, docs/TODO.md; `roadsNearN` fills without emptying, `heightAt` / `onStreet` / the
+  ground query pass numbers through typed arrays). Dev: `SK.ride('scooter'|'moto')`.
+- Next: a pickup, an SUV and buses in traffic, more weapons, the rest of Act 1, the weather set; the city bot (docs/TODO.md) when the
   game is playable.
 
 ### Build and checks
@@ -189,7 +194,8 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   `raw.githubusercontent.com/imad-os/g/main/sdk/mypc-sdk.js`): `SDK=... node tests/look.mjs <out>` (must print "all passed"),
   `SDK=... node tests/gc.mjs` (no garbage collection in steady state), `SDK=... node tests/play.mjs <out>` (on foot by day and
   night: minimap, walking, the browser's memory flat), `SDK=... node tests/ring.mjs <out>` (the fight club: crowd, screen, a win,
-  a knockout, a forfeit, closed by day), `SDK=... node tests/pvs.mjs <out>` (the visibility
+  a knockout, a forfeit, closed by day), `SDK=... node tests/bike.mjs <out>` (two-wheelers: on, ride, lean, off, a crash, night),
+  `SDK=... node tests/pvs.mjs <out>` (the visibility
   table hides nothing that shows), `SDK=/path/mypc-sdk.js node tests/probe.mjs <out folder>`
   (a short `?quick` run: title, start, pause / resume, results, send, Back, Arabic; must print "all passed";
   `FULL=1` = the real length). The cloud has no GPU (SwiftShader): frame rates only mean something on the TV.

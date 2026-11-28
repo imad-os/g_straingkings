@@ -951,7 +951,24 @@ late frame; Detailed 30 28.9 FPS (7 % late) by day at the automatic resolution, 
   purse 250-1,600 DH; between punches they circle him. Down = knocked out (he falls, lies there, gets up; 30 health; no
   hospital, no cost); out of the circle (9 m) = forfeit. After the fifth, the title is defended for the top purse. The opponent's
   name and health on the HUD; the next fighter saved. Marks: violet pin, B on the maps. `tests/ring.mjs`.
-- Still to do in Phase 3: two-wheelers and more vehicles, more weapons, the rest of Act 1, the weather set, the city bot
+- **Two-wheelers (0.4.8):** a step-through scooter and a naked motorbike shaped in code (`src/world/bike.js`: lofted bodies,
+  swept tubes, torus tyres, cast wheels; parked: one mesh x 3 levels; ridden: the body, the front turned about the raked steering
+  axis, two spinning wheels). Their physics (`src/sim/bike.js`): where the front wheel points, a turn as tight as the tyres hold,
+  the lean that balances it (up to ~33°), a scooter's variator (~80 km/h) and the motorbike's five gears (~130 km/h), brakes on
+  both wheels, the rear on B, paddled back at a stop, the ground under both wheels (pitch, a hop off a kerb's edge at speed); it
+  shows the car's surface (position, R, quaternion, impulse) so walls, cars, police, camera and sound treat it as any vehicle.
+  A fifth of the parking places hold two or three bikes on their stands; about one vehicle in four in traffic is a scooter or a
+  motorbike, leaning in its turns, its rider one of a pool of six people seated on the nearest. He rides in sight (the seated
+  clip, leaning with the bike: people's shader rolls a rider, the lean packed in the animation's loop value). OK: on from its left
+  side, off at a stop (it stays on its stand); a hit at more than ~23 km/h throws him off (the bike on its side, he falls and gets
+  up, hurt by the speed); down or arrested on it: off first. `tests/bike.mjs`.
+- **Zero garbage while driving (0.4.8):** the garbage check now also stands on the scooter and in the test car with the engine
+  running (before, only the still camera was checked): the car made 6 collections in 30 s. Causes: `roadsNear` emptied its
+  output array (`length = 0` drops the storage; every push then allocated: 1 MB a second from the wheels' street tests), numbers
+  boxed into the street and height queries (now through small typed arrays: `heightAt`, `onStreet`, the physics' ground query)
+  and `Math.hypot` with 3-4 arguments in the car's step (plain square roots). Left: ~200 bytes a step in the car's physics (one
+  small collection a minute or two while driving), reported by the check, not failed yet (docs/TODO.md).
+- Still to do in Phase 3: a pickup, an SUV and buses in traffic, more weapons, the rest of Act 1, the weather set, the city bot
   (docs/TODO.md).
 
 ## 19. Shader rules learned from the TV test

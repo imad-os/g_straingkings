@@ -11,6 +11,7 @@ import { L, K } from './materials.js';
 import { buildLot } from './facade.js';
 import { lamp, palm, tree } from './props.js';
 import { buildCar, PAINTS, TAXI } from './car.js';
+import { buildBike } from './bike.js';
 import { signals, setupSignals, signalPole, lightState } from './signals.js';
 import { terraces } from './terrace.js';
 
@@ -51,7 +52,7 @@ export async function loadCity(base, V, progress) {
         let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
         for (let k = 0; k < p.length; k += 3) { if (p[k] < x0) x0 = p[k]; if (p[k] > x1) x1 = p[k]; if (p[k + 2] < z0) z0 = p[k + 2]; if (p[k + 2] > z1) z1 = p[k + 2]; }
         const N = NAMES[nm] || NONE;
-        roads.push({ p, hw, cls, pv, one: fl & 1, ra: (fl >> 1) & 1, steps: (fl >> 2) & 1, lane: (fl >> 3) & 1, name: N[0], nameAr: N[1], x0, z0, x1, z1, idx: r });
+        roads.push({ p, hw, cls, pv, one: fl & 1, ra: (fl >> 1) & 1, steps: (fl >> 2) & 1, lane: (fl >> 3) & 1, name: N[0], nameAr: N[1], x0, z0, x1, z1, idx: r, ns: 0 });   // (ns: roadsNearN's stamp)
     }
     // the junction plazas (asphalt circles of the big junctions) in 32 m cells: x, z, radius
     const np = o + 4 <= rb.byteLength ? dv.getUint32(o, true) : 0; o += 4;
@@ -102,18 +103,25 @@ function roadGrid(roads) {
         }
     }
 }
-export function roadsNear(x, z, out) {           // roads whose box meets the 256 m cell of (x, z) and its 8 neighbours
-    out.length = 0;
-    const ci = Math.floor(x / RC), cj = Math.floor(z / RC);
+// roads whose box meets the 256 m cell of (x, z) and its 8 neighbours: into out[0 .. n - 1], n returned. out is never emptied
+// (emptying an array drops its storage: every push after it allocated again; 1 MB a second from the wheels' street tests,
+// 0.4.8), each road found once (a stamp); the cells are whole numbers, so no number is boxed on the way
+let RSTAMP = 1;
+export function roadsNearN(x, z, out) { return roadsNearC(Math.floor(x / RC), Math.floor(z / RC), out); }
+function roadsNearC(ci, cj, out) {
+    const st = ++RSTAMP; let n = 0;
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
         const l = RG.get((ci + a) * 4096 + cj + b); if (!l) continue;
-        for (let k = 0; k < l.length; k++) if (out.indexOf(l[k]) < 0) out.push(l[k]);
+        for (let k = 0; k < l.length; k++) { const r = l[k]; if (r.ns !== st) { r.ns = st; out[n++] = r; } }
     }
-    return out;
+    return n;
 }
+export function roadsNear(x, z, out) { const n = roadsNearN(x, z, out); out.length = n; return out; }   // the exact list (callers not every frame)
 // the nearest point of a street's centre line within `cells` x 32 m: (x, y, z) into out, its squared distance returned (1e9: none)
-function nearestSeg(x, z, cells, out) {
-    const ci = Math.floor(x / SC), cj = Math.floor(z / SC);
+const PQ = new Float64Array(4);                      // a point query: x, z in; the squared distance, the terrain's height out
+function nearestSeg(x, z, cells, out) { PQ[0] = x; PQ[1] = z; nearestSegQ(cells, out); return PQ[2]; }
+function nearestSegQ(cells, out) {
+    const x = PQ[0], z = PQ[1], ci = Math.floor(x / SC), cj = Math.floor(z / SC);
     let best = 1e9;
     for (let a = -cells; a <= cells; a++) for (let b = -cells; b <= cells; b++) {
         const l = SG.get((ci + a) * 8192 + cj + b); if (!l) continue;
@@ -123,7 +131,7 @@ function nearestSeg(x, z, cells, out) {
             if (d < best) { best = d; out[0] = px; out[1] = l[k + 1] + (l[k + 4] - l[k + 1]) * t; out[2] = pz; }
         }
     }
-    return best;
+    PQ[2] = best;
 }
 const NSO = new Float32Array(3);
 export function streetHeading(x, z) {             // the heading (rad) along the street nearest (x, z)
@@ -144,11 +152,14 @@ export function nearestRoad(x, z, out) {          // the nearest point on a stre
 }
 const ONS = [];
 const PLZ = new Map();
-export function onStreet(x, z, margin) {           // inside some street's asphalt (+ margin)? (the medina's lanes are not asphalt)
+const OQ = new Float64Array(3);
+export function onStreet(x, z, margin) { OQ[0] = x; OQ[1] = z; OQ[2] = margin; return onStreetQ(); }   // inside some street's asphalt (+ margin)? (the medina's lanes are not asphalt)
+function onStreetQ() {
+    const x = OQ[0], z = OQ[1], margin = OQ[2];
     const pl = PLZ.get(Math.floor(x / SC) * 8192 + Math.floor(z / SC));
     if (pl) for (let k = 0; k < pl.length; k += 3) { const dx = pl[k] - x, dz = pl[k + 1] - z, r = pl[k + 2] + margin; if (dx * dx + dz * dz < r * r) return true; }
-    const near = roadsNear(x, z, ONS);
-    for (let k = 0; k < near.length; k++) {
+    const nn = roadsNearC(Math.floor(x / RC), Math.floor(z / RC), ONS), near = ONS;
+    for (let k = 0; k < nn; k++) {
         const r = near[k], p = r.p, w = r.hw + margin;
         if (r.lane) continue;
         if (x < r.x0 - w || x > r.x1 + w || z < r.z0 - w || z > r.z1 + w) continue;
@@ -175,9 +186,9 @@ export function nameParts(n0, n1) {
 }
 const SAT = [];
 export function streetAt(x, z, maxD) {             // the nearest named street within maxD m (its road record), or null
-    const near = roadsNear(x, z, SAT);
+    const nn = roadsNearN(x, z, SAT), near = SAT;
     let best = maxD * maxD, out = null;
-    for (let k = 0; k < near.length; k++) {
+    for (let k = 0; k < nn; k++) {
         const r = near[k], p = r.p, w = maxD + r.hw;
         if (!r.name || x < r.x0 - w || x > r.x1 + w || z < r.z0 - w || z > r.z1 + w) continue;
         for (let i = 3; i < p.length; i += 3) {
@@ -190,15 +201,18 @@ export function streetAt(x, z, maxD) {             // the nearest named street w
     return out;
 }
 export function heightAt(x, z) {                  // the street's height near (x, z), else the terrain's
-    return nearestSeg(x, z, 1, NSO) < 1e9 ? NSO[1] : terrainAt(x, z);
+    PQ[0] = x; PQ[1] = z; nearestSegQ(1, NSO);
+    if (PQ[2] < 1e9) return NSO[1];
+    terrainQ(); return PQ[3];
 }
 let TER = null;
-function terrainAt(x, z) {
-    const t = TER; if (!t) return 0;
+function terrainAt(x, z) { PQ[0] = x; PQ[1] = z; terrainQ(); return PQ[3]; }
+function terrainQ() {
+    const x = PQ[0], z = PQ[1], t = TER; if (!t) { PQ[3] = 0; return; }
     const fx = (x - t.x0) / t.step, fz = (z - t.z0) / t.step;
     const i = Math.max(0, Math.min(t.nx - 2, Math.floor(fx))), j = Math.max(0, Math.min(t.nz - 2, Math.floor(fz)));
     const a = Math.max(0, Math.min(1, fx - i)), b = Math.max(0, Math.min(1, fz - j)), h = t.h;
-    return ((h[j * t.nx + i] * (1 - a) + h[j * t.nx + i + 1] * a) * (1 - b) + (h[(j + 1) * t.nx + i] * (1 - a) + h[(j + 1) * t.nx + i + 1] * a) * b) / 10;
+    PQ[3] = ((h[j * t.nx + i] * (1 - a) + h[j * t.nx + i + 1] * a) * (1 - b) + (h[(j + 1) * t.nx + i] * (1 - a) + h[(j + 1) * t.nx + i + 1] * a) * b) / 10;
 }
 const tileKeyAt = (x, z) => Math.floor((x - world.bx) / world.T) * 1000 + Math.floor((z - world.bz) / world.T);
 
@@ -389,7 +403,16 @@ function startTile(t) {
     for (let k = 0; k < npark; k++, o += 8) {
         const st = R() < 0.48 ? 0 : R() < 0.85 ? 1 : 2, taxi = st === 0 && R() < 0.22;
         const car = { style: C.styles[st], si: st, x: cx + dv.getInt16(o, true) / 100, y: dv.getInt16(o + 2, true) / 100, z: cz + dv.getInt16(o + 4, true) / 100, h: dv.getInt16(o + 6, true) / 1000,
-            c: taxi ? TAXI : PAINTS[Math.floor(R() * PAINTS.length)], lights: 0 };
+            c: taxi ? TAXI : PAINTS[Math.floor(R() * PAINTS.length)], lights: 0, lean: 0 };
+        if (R() < 0.2) {                                // a car's place taken by two or three two-wheelers on their stands, angled to the kerb
+            const nb = R() < 0.6 ? 2 : 3, hx = Math.sin(car.h), hz = Math.cos(car.h);
+            for (let q = 0; q < nb; q++) {
+                const bs = R() < 0.7 ? 4 : 5, off = (q - (nb - 1) / 2) * 1.05, h = car.h + 1.15 * (R() < 0.5 ? 1 : -1) + (R() - 0.5) * 0.3;
+                const bk = { style: C.styles[bs], si: bs, x: car.x + hx * off, y: car.y, z: car.z + hz * off, h, c: PAINTS[Math.floor(R() * PAINTS.length)], lights: 0, lean: -0.13 };
+                t.parked.push(bk); C.parked.push(bk);
+            }
+            continue;
+        }
         t.parked.push(car); C.parked.push(car);
     }
     const ntree = dv.getUint32(o, true); o += 4;                        // trees (x, y, z, seed, crown radius)
@@ -606,10 +629,10 @@ export function updateDetail(cx, cz, near, far, budgetMs) {
 // the car ahead, and is smoothed through the junction. Cars that fall far behind the camera come back near it.
 function cars(A) {
     const R = rng(4242);
-    const styles = ['hatch', 'sedan', 'van', 'police'];
+    const styles = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto'];   // (4, 5: two-wheelers, src/world/bike.js)
     // left: cars the player got out of (they stay where they are); police: the police cars (src/sim/police.js moves them)
     const C = { styles, meshes: {}, parked: [], moving: [], left: [], police: [], drive: null, R };
-    for (const s of styles) C.meshes[s] = [buildCar(s, 0), buildCar(s, 1), buildCar(s, 2)];
+    for (const s of styles) C.meshes[s] = s === 'scooter' || s === 'moto' ? [buildBike(s, 0, 0), buildBike(s, 1, 0), buildBike(s, 2, 0)] : [buildCar(s, 0), buildCar(s, 1), buildCar(s, 2)];
     const drive = A.roads.filter(r => r.cls <= 4 && r.p.length >= 6);
     C.drive = drive;
     for (const r of drive) {
@@ -630,18 +653,20 @@ function cars(A) {
         }
     }
     for (let k = 0; k < 26; k++) {
-        const st = R() < 0.55 ? 'hatch' : R() < 0.9 ? 'sedan' : 'van';
+        // about one in four a two-wheeler (Tangier's scooters, a few motorbikes): ridden (main.js seats a rider on the near ones)
+        const st = k % 4 === 3 ? (R() < 0.75 ? 'scooter' : 'moto') : R() < 0.55 ? 'hatch' : R() < 0.9 ? 'sedan' : 'van';
         const taxi = st === 'hatch' && R() < 0.45;
-        C.moving.push({ style: st, si: styles.indexOf(st), road: null, s: 0, dir: 1, v: 0, vMax: 10, c: taxi ? TAXI : PAINTS[Math.floor(R() * PAINTS.length)],
-            x: 1e9, y: 0.5, z: 1e9, h: 0.5, tx: 0.5, ty: 0.5, tz: 0.5, th: 0.5, lights: 1, far: true, snap: false, blockT: 0.5, honk: false, hitT: 0.5 });
+        const m = { style: st, si: styles.indexOf(st), road: null, s: 0, dir: 1, v: 0, vMax: st === 'moto' ? 11.5 : 10, c: taxi ? TAXI : PAINTS[Math.floor(R() * PAINTS.length)],
+            x: 1e9, y: 0.5, z: 1e9, h: 0.5, tx: 0.5, ty: 0.5, tz: 0.5, th: 0.5, lights: 1, far: true, snap: false, blockT: 0.5, honk: false, hitT: 0.5, lean: 0.5 };
+        m.lean = 0; C.moving.push(m);
     }
     world.cars = C;
 }
 const CARN = [];
 function placeCar(m, ex, ez, minD) {                // on a main street near the camera, away from it
-    const near = roadsNear(ex, ez, CARN), R = world.cars.R;
-    for (let tries = 0; tries < 16; tries++) {
-        const r = near[Math.floor(R() * near.length)];
+    const nn = roadsNearN(ex, ez, CARN), near = CARN, R = world.cars.R;
+    for (let tries = 0; tries < 16 && nn; tries++) {
+        const r = near[Math.floor(R() * nn)];
         if (!r || r.cls > 3 || !r.len) continue;
         const s = R() * r.len, k = Math.min(r.p.length / 3 - 1, Math.floor(s / r.len * (r.p.length / 3))) * 3;
         const d2 = (r.p[k] - ex) ** 2 + (r.p[k + 2] - ez) ** 2;
@@ -712,6 +737,10 @@ export function updateCars(dt, ex, ez) {
         if (m.snap) { m.x = m.tx; m.z = m.tz; m.h = m.th; m.snap = false; }
         m.x += (m.tx - m.x) * k; m.z += (m.tz - m.z) * k; m.y = m.ty;
         let dh = m.th - m.h; dh -= Math.round(dh / 6.283185) * 6.283185; m.h += dh * k;
+        if (m.si >= 4) {                                                // a two-wheeler leans into its turns (the balance of its turn rate)
+            const l = -Math.atan(m.v * dh * k / Math.max(dt, 1e-3) / 9.81);
+            m.lean += (Math.max(-0.6, Math.min(0.6, l)) - m.lean) * Math.min(1, dt * 5);
+        }
     }
 }
 
@@ -739,9 +768,9 @@ export function poseIn(r, dir) {
 // the drivable street nearest (x, z) within ~250 m and the distance along it: into out [s, distance], returns the road or null
 const DRN = [];
 export function driveRoadAt(x, z, out) {
-    const near = roadsNear(x, z, DRN);
+    const nn = roadsNearN(x, z, DRN), near = DRN;
     let best = null, bd = 1e18, bs = 0;
-    for (let i = 0; i < near.length; i++) {
+    for (let i = 0; i < nn; i++) {
         const r = near[i]; if (!r.conn || !r.len) continue;
         const p = r.p; let acc = 0;
         for (let q = 3; q < p.length; q += 3) {

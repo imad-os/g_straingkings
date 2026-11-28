@@ -2,15 +2,18 @@
 // one the player left, or traffic that has stopped): he walks to the driver's door (the car's left: Morocco drives on the
 // right), pulls the driver out of a traffic car (the driver runs off), sits down and drives it away; the car keeps its
 // style and paint. Getting out: the car slows to a stop first, he gets up out of the seat at the door, and the car stays
-// there (world.cars.left, the 8 most recent). No allocation per step.
+// there (world.cars.left, the 8 most recent). Two-wheelers (Phase 3): he steps to its left side and swings onto the seat,
+// rides it in sight (src/sim/player.js rideSync), gets off at a stop and leaves it on its stand; a hard hit throws him off
+// (it lies on its side, he falls and gets up, hurt by the speed of the hit). No allocation per step.
 import { world } from '../world/world.js';
 import { ejectPerson, clipOf } from '../world/people.js';
-import { player, placePlayer, hidePlayer } from './player.js';
+import { player, placePlayer, hidePlayer, knockDown } from './player.js';
+import { hurtPlayer } from './agents.js';
 import { drive, enterCar, leaveCar, carOrigin } from './drive.js';
 import { takePoliceCar } from './police.js';
 import { crime } from './combat.js';
 
-const STYLES = ['hatch', 'sedan', 'van', 'police'];
+const STYLES = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto'];
 const LISTS = [];
 export const seq = { on: false, kind: 0, list: null, car: null, t: 0, phase: 0, dx: 0, dz: 0, steal: false, near: null, nearList: null };
 const ORG = new Float32Array(3);
@@ -31,7 +34,10 @@ export function carNear() {
     return seq.near;
 }
 // the driver's door of a car at (x, z) facing h: 1.25 m to its left, 0.35 m ahead of its middle
-function door(c) { const hx = Math.sin(c.h), hz = Math.cos(c.h); seq.dx = c.x + hz * 1.25 + hx * 0.35; seq.dz = c.z - hx * 1.25 + hz * 0.35; }
+function door(c) {
+    const hx = Math.sin(c.h), hz = Math.cos(c.h), b = c.si >= 4, side = b ? 0.72 : 1.25, ahead = b ? -0.15 : 0.35;   // (a bike: beside its seat)
+    seq.dx = c.x + hz * side + hx * ahead; seq.dz = c.z - hx * side + hz * ahead;
+}
 
 export function startEnter() {
     const c = carNear(); if (!c || seq.on) return false;
@@ -63,9 +69,10 @@ export function stepEnter(dt) {
         if (seq.t > 0.7) { ejectPerson(seq.dx + Math.sin(c.h) * 0.2, c.y + 0.15, seq.dz + Math.cos(c.h) * 0.2, p.x, p.z); crime(p.x, p.z, 1); seq.phase = 2; seq.t = 0; }   // a carjacking: seen, it counts
         return false;
     }
-    if (seq.phase === 2) {                                           // sit down into the seat
-        act('sitEnter', seq.t * 1.6);
-        if (seq.t > 0.65) {
+    if (seq.phase === 2) {                                           // sit down into the seat (onto a bike: quicker)
+        const bike = c.si >= 4;
+        act('sitEnter', seq.t * (bike ? 2.4 : 1.6));
+        if (seq.t > (bike ? 0.42 : 0.65)) {
             const list = seq.list, i = list.indexOf(c);
             const cx = c.x, cz = c.z, ch = c.h, cs = c.si, cc = c.c;
             if (list === world.cars.moving) { c.far = true; c.x = 1e9; c.road = null; }      // its slot drives on somewhere else later
@@ -73,7 +80,8 @@ export function stepEnter(dt) {
             else if (i >= 0) list.splice(i, 1);
             if (list === world.cars.parked && c.tile) { const k = c.tile.parked.indexOf(c); if (k >= 0) c.tile.parked.splice(k, 1); }
             enterCar(cx, cz, ch, STYLES[cs] || 'hatch', cc, false);
-            p.act = null; hidePlayer(); seq.on = false;
+            p.act = null; hidePlayer(); if (bike) player.P.on = true;          // (on a bike he stays in sight: main.js rideSync)
+            seq.on = false;
             return true;
         }
     }
@@ -92,12 +100,13 @@ export function stepExit(dt) {
         v.input.throttle = 0; v.input.brake = 1; v.input.steer = 0;
         if (Math.abs(v.fwdSpeed) < 1.2 || seq.t > 3) {
             carOrigin(ORG);
-            const yaw = v.yaw(), C = world.cars;
-            C.left.push({ style: STYLES[drive.si], si: drive.si, x: ORG[0], y: ORG[1], z: ORG[2], h: yaw, c: drive.paint, lights: drive.si === 3 ? 2 : 0 });
+            const yaw = v.yaw(), C = world.cars, bike = drive.si >= 4;
+            C.left.push({ style: STYLES[drive.si], si: drive.si, x: ORG[0], y: ORG[1], z: ORG[2], h: yaw, c: drive.paint, lights: drive.si === 3 ? 2 : 0, lean: bike ? -0.13 : 0 });
             let n = 0; for (let i = 0; i < C.left.length; i++) if (!C.left[i].fixed) n++;
             if (n > 8) for (let i = 0; i < C.left.length; i++) if (!C.left[i].fixed) { C.left.splice(i, 1); break; }   // the oldest he left (not the fight club's)
             leaveCar();
-            placePlayer(ORG[0] + R[0] * 1.25, ORG[2] + R[2] * 1.25, yaw - Math.PI / 2);
+            const off = bike ? 0.75 : 1.25;
+            placePlayer(ORG[0] + R[0] * off, ORG[2] + R[2] * off, yaw - Math.PI / 2);
             seq.phase = 1; seq.t = 0;
         }
         return false;
@@ -105,6 +114,21 @@ export function stepExit(dt) {
     act('sitExit', seq.t * 1.5);
     if (seq.t > 0.75) { player.act = null; seq.on = false; return true; }
     return false;
+}
+// thrown off a two-wheeler by a hard hit (v: the speed into it, m/s): the bike stays on its side, he lands ahead of it
+export function bailOut(v, quiet) {                                  // quiet: the fate's own screen plays (no fall, no hurt)
+    if (!drive.on || drive.si < 4) return;
+    const b = drive.veh, R = b.R, C = world.cars; carOrigin(ORG);
+    const yaw = b.yaw(), fx = Math.sin(yaw), fz = Math.cos(yaw), side = b.lean > 0 ? 1 : -1;
+    C.left.push({ style: STYLES[drive.si], si: drive.si, x: ORG[0], y: ORG[1], z: ORG[2], h: yaw, c: drive.paint, lights: 0, lean: side * 1.42 });
+    let n = 0; for (let i = 0; i < C.left.length; i++) if (!C.left[i].fixed) n++;
+    if (n > 8) for (let i = 0; i < C.left.length; i++) if (!C.left[i].fixed) { C.left.splice(i, 1); break; }
+    leaveCar();
+    const throwD = Math.min(3.5, 0.8 + v * 0.18);
+    placePlayer(ORG[0] + fx * throwD + R[0] * 0.4 * side, ORG[2] + fz * throwD + R[2] * 0.4 * side, yaw + Math.PI);
+    if (quiet) return;
+    knockDown(3.2);
+    hurtPlayer(Math.max(0, Math.min(70, (v - 4) * 5.5)), ORG[0], ORG[2]);
 }
 // an action clip on the player (frames from time t, in s)
 function act(name, t) {

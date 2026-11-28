@@ -1,17 +1,18 @@
 // Strait Kings (Phase 1): the whole city of Tangier, streamed in 256 m tiles, to explore with the free camera, the drive
 // along Boulevard Pasteur and the views (DESIGN.md 18.10). My PC lifecycle, one rAF loop with a fixed 60 Hz update,
 // nothing allocated per frame (pools and typed arrays made while loading).
+import { buildBike, buildBikeWheel, BIKES } from './world/bike.js';
 import { gl, caps, createContext, program, loadArray, initBasis, canvasTexture, shadowTarget, gpuBehind, gpuMark, gpu } from './engine/gl.js';
 import { WORLD_VS, TEX_FS, GLASS_FS, PLAIN_FS, SEA_FS, CUT_FS, DEPTH_VS, DEPTH_FS, SKY_VS, SKY_FS, CAR_VS, CAR_FS, CAR_DEPTH_VS, GLOW_VS, GLOW_FS, BLOB_VS, BLOB_FS, PEOPLE_VS, PEOPLE_FS } from './engine/shaders.js';
 import { mat4, perspective, ortho, lookAt, mul, invert, frustum, sphereVisible, rng } from './engine/math.js';
 import { world, loadCity, preload, updateStreaming, updateDetail, updateCars, tourAt, heightAt, nearestRoad, onStreet, streetAt, tileReady, streetHeading, streamingBusy, pvsAt, pvsSees, insideLot } from './world/world.js';
-import { crowd, loadPeople, setupCrowd, startCrowd, setCrowdSize, updateCrowd, fillCrowd, drawCrowd, drawCrowdBlobs, lineup, clipOf } from './world/people.js';
+import { crowd, loadPeople, setupCrowd, startCrowd, setCrowdSize, updateCrowd, fillCrowd, drawCrowd, drawCrowdBlobs, lineup, clipOf, newPerson, dress } from './world/people.js';
 import { TEXT } from './i18n.js';
 import { RES, RES_W, COUNT, applyPreset, presetOf, defaults, clean, step, derive, modeText, code } from './settings.js';
 import { initMenu, openMenu, openShop, menuInput, menuRefresh, menuState } from './ui/menu.js';
 import { drive, enterCar, leaveCar, stepCar, carCamera, carOrigin } from './sim/drive.js';
-import { player, makePlayer, placePlayer, hidePlayer, stepPlayer, playerCamera, syncPlayer } from './sim/player.js';
-import { seq, carNear, startEnter, stepEnter, startExit, stepExit } from './sim/enter.js';
+import { player, makePlayer, placePlayer, hidePlayer, stepPlayer, playerCamera, syncPlayer, stepKnock, rideSync } from './sim/player.js';
+import { seq, carNear, startEnter, stepEnter, startExit, stepExit, bailOut } from './sim/enter.js';
 import { arms, WEAPONS, combatStep, nextWeapon, pickTarget, crime, hurt } from './sim/combat.js';
 import { fx, initFx, updateFx, drawFx } from './world/fx.js';
 import { dbg, initDebug, setDebug, debugFrame, drawDebug, debugText } from './ui/debug.js';
@@ -108,12 +109,14 @@ function cloudTexture() {      // tileable value noise, 4 octaves, drawn once
 // one instanced mesh per car style and detail level (near / middle / far); key = style * 3 + lod; then the driven car's body
 // (KEY_BODY) and its wheels (KEY_WHEEL). Instance: x, y, z, heading | r, g, b, lights | rotation (quaternion)
 const INST = 12;
-let KEY_BODY = 0, KEY_WHEEL = 0, KEY_WPN = 0;
+let KEY_BODY = 0, KEY_WHEEL = 0, KEY_WPN = 0, KEY_FRONT = 0;      // KEY_FRONT: a ridden two-wheeler's front (bars, forks), per bike style from 4
 function carBuffers() {
     const C = world.cars, list = [];
     for (let si = 0; si < C.styles.length; si++) for (let lod = 0; lod < 3; lod++) list.push(C.meshes[C.styles[si]][lod]);
-    KEY_BODY = list.length; for (const st of C.styles) list.push(buildCar(st, 0, true));          // the driven car's body, per style
-    KEY_WHEEL = list.length; for (const st of C.styles) list.push(buildWheel(st));
+    const bike = (st) => st === 'scooter' || st === 'moto';
+    KEY_BODY = list.length; for (const st of C.styles) list.push(bike(st) ? buildBike(st, 0, 1) : buildCar(st, 0, true));   // the driven car's body, per style
+    KEY_WHEEL = list.length; for (const st of C.styles) list.push(bike(st) ? buildBikeWheel(st) : buildWheel(st));
+    KEY_FRONT = list.length; for (const st of C.styles) if (bike(st)) list.push(buildBike(st, 0, 2));
     KEY_WPN = list.length; for (const w of WEAPON_MESH) list.push(buildWeapon(w));               // weapons in hands (src/world/weapons.js)
     for (let key = 0; key < list.length; key++) {
         const b = list[key];
@@ -198,6 +201,28 @@ function getIn() {                                         // the test car on th
     hidePlayer(); camMode = 3; hudText();
 }
 function getOut() { if (drive.on) startExit(); }
+// riders for the two-wheelers in traffic: a pool of six people, seated each step on the nearest ridden ones within 80 m
+// (their origin above the bike's ground origin, turned by its heading and lean, as he is on his)
+const RIDERS = [], RSEAT = { scooter: [0.31, -0.2], moto: [0.33, -0.28] };
+function makeRiders() { const R = rng(4242); for (let i = 0; i < 6; i++) { const P = newPerson(); dress(P, R); P.on = false; P.stand = true; P.rider = true; crowd.extra.push(P); RIDERS.push(P); } }   // (not targets: src/sim/combat.js)
+function seatRiders() {
+    const M = world.cars ? world.cars.moving : null; if (!M || !RIDERS.length) return;
+    let n = 0;
+    for (let i = 0; i < M.length && n < RIDERS.length; i++) {
+        const m = M[i]; if (m.si < 4 || m.far || (m.x - eye[0]) ** 2 + (m.z - eye[2]) ** 2 > 6400) continue;
+        if (seq.on && seq.car === m && seq.phase >= 2) continue;                 // (pulled off it by him)
+        const P = RIDERS[n++], s = RSEAT[m.style], y = s[0], z = s[1], l = m.lean, sl = Math.sin(l), cl = Math.cos(l), sh = Math.sin(m.h), ch = Math.cos(m.h);
+        const lx = -y * sl, ly = y * cl;                                          // the seat point after the lean (local x, y), then the heading
+        P.on = true; P.rx = P.x = m.x + lx * ch + z * sh; P.y = m.y + ly; P.rz = P.z = m.z - lx * sh + z * ch; P.rh = P.h = m.h; P.lean = l;
+        const c = clipOf('drive'); P.clip = c; P.frame = Math.min(12, c.n - 1); P.w2 = 0;
+    }
+    for (; n < RIDERS.length; n++) RIDERS[n].on = false;
+}
+// on a two-wheeler he is drawn on its seat, leaning with it (src/sim/player.js)
+const RO = new Float32Array(3);
+function rider() { if (!drive.on || !drive.veh.bike) return; carOrigin(RO); rideSync(drive.style, RO, drive.veh.R, drive.veh.yaw(), drive.veh.lean); }
+// dev: on a two-wheeler where he stands (style: 'scooter' / 'moto')
+function ride(style) { if (!player.on) return; const x = player.x, z = player.z, h = player.h; hidePlayer(); enterCar(x, z, h, style, PAINTS[6], true); player.P.on = true; camMode = 3; rider(); hudText(); }
 function threatNear() {                                     // someone hostile within 25 m (the remote's OK attacks then)
     for (let i = 0; i < crowd.extra.length; i++) { const P = crowd.extra[i]; if (P.on && P.threat && P.hp > 0 && Math.hypot(P.rx - player.x, P.rz - player.z) < 25) return true; }
     return false;
@@ -211,13 +236,13 @@ function hudPromptUpdate() {
     const sh = !ms && !menuState.open && !seq.on && jobs.kind !== 'fight' && (camMode === 5 || camMode === 3) ? shopNear() : null;
     if (ms) k = 'm' + key + ms;
     else if (sh) k = 's' + key + sh.kind;
-    else if (!menuState.open && !seq.on && camMode === 5 && player.on && carNear()) k = (seq.nearList === world.cars.moving ? 'take' : 'in') + key;
-    else if (!menuState.open && !seq.on && camMode === 3 && drive.on) k = 'out' + key;
+    else if (!menuState.open && !seq.on && camMode === 5 && player.on && player.knockT <= 0 && carNear()) k = (seq.near.si >= 4 ? 'ride' : seq.nearList === world.cars.moving ? 'take' : 'in') + key;
+    else if (!menuState.open && !seq.on && camMode === 3 && drive.on) k = (drive.veh.bike ? 'off' : 'out') + key;
     if (k === promptK) return;
     promptK = k; hudPrompt.textContent = '';
     if (!k) { hudPrompt.style.display = 'none'; return; }
     hudPrompt.style.display = 'block';
-    el('span', 'key', key, hudPrompt); hudPrompt.appendChild(document.createTextNode(k[0] === 'm' ? t.startMission + ':  ' + k.slice(1 + key.length) : k[0] === 's' ? t['pr_' + k.slice(1 + key.length)] : k[0] === 't' ? t.takeCar : k[0] === 'i' ? t.getIn : t.getOut));
+    el('span', 'key', key, hudPrompt); hudPrompt.appendChild(document.createTextNode(k[0] === 'm' ? t.startMission + ':  ' + k.slice(1 + key.length) : k[0] === 's' ? t['pr_' + k.slice(1 + key.length)] : k[0] === 't' ? t.takeCar : k[0] === 'i' ? t.getIn : k[0] === 'r' ? t.ride : k[1] === 'f' ? t.getOff : t.getOut));
 }
 // on foot: the left stick (camera-relative) or the remote's arrows; B sprints; the right stick turns the camera
 function footInput(dt) {
@@ -260,9 +285,9 @@ function update(dt) {
     updateFx(dt);
     if (seq.on) {                                                   // getting in / out of a car
         if (seq.kind === 0) { if (stepEnter(dt)) { camMode = 3; drive.camInit = false; hudText(); } else syncPlayer(dt); }
-        else { if (drive.on) stepCar(dt, 0, 0, 1, 0); if (stepExit(dt) || (!drive.on && camMode === 3)) { camMode = 5; hudText(); } if (player.on) syncPlayer(dt); }
+        else { if (drive.on) { stepCar(dt, 0, 0, 1, 0); rider(); } if (stepExit(dt) || (!drive.on && camMode === 3)) { camMode = 5; hudText(); } if (player.on) syncPlayer(dt); }
     } else if (game.over) fateStep(dt);
-    else if (camMode === 5 && player.on) { if (!koStep(dt)) footInput(dt); }   // (knocked out in the ring: he gets up first)
+    else if (camMode === 5 && player.on) { if (!koStep(dt) && !stepKnock(dt)) footInput(dt); }   // (knocked out in the ring, thrown off a bike: he gets up first)
     if (player.hurtT > 0) player.hurtT -= dt;
     if ((player.calmT = (player.calmT || 0) + dt) > 6 && player.hp < 40 && !player.dead) player.hp = Math.min(40, player.hp + dt * 2);   // a slow mend, up to 40
     updateAgents(dt);
@@ -284,11 +309,12 @@ function update(dt) {
     crowd.density = (1 - 0.55 * L.night) * (1 - 0.45 * weather.rain);   // the streets empty out at night and in the rain
     if ((promptT -= dt) <= 0) { promptT = 0.2; hudPromptUpdate(); }
     if (camMode === 3 && drive.on && !seq.on && !game.over) {
-        carInput(dt);
+        carInput(dt); rider();
+        if (drive.crash > 6.5) { bailOut(drive.crash); camMode = 5; hudText(); }      // thrown off the bike by a hard hit
         if ((speedT -= dt) <= 0 && hudSpeedN) { speedT = 0.2; const k = Math.round(drive.kmh); if (k !== hudSpeedV) { hudSpeedV = k; hudSpeedN.textContent = k; } }
     }
     updateCamera(dt);
-    updateCars(dt, eye[0], eye[2]);
+    updateCars(dt, eye[0], eye[2]); seatRiders();
     updateCrowd(dt, eye[0], eye[2], PLANES);
 }
 // down or arrested (src/sim/state.js fate): he falls (or is held), the card fades in, he is back at a hospital / outside a
@@ -298,6 +324,7 @@ const wR = rng(Date.now() & 0xffff);
 const HOSP = [[-180, 520], [-690, -600], [-600, 3050], [-2880, 1180], [2850, 3420], [3700, 1100]];
 function fateStep(dt) {
     game.overT += dt;
+    if (drive.on && drive.veh.bike && !respawned) { bailOut(drive.veh.speed, true); camMode = 5; }   // down or held on a two-wheeler: off it, it falls
     if (drive.on) stepCar(dt, 0, 0, 1, 0);
     if (respawned) {                                                // back on his feet: the card fades out once the streets are there
         if (player.on) syncPlayer(dt);
@@ -603,7 +630,9 @@ function render(G) {
     }
     gl.enable(gl.BLEND); gl.blendFunc(gl.DST_COLOR, gl.ZERO); gl.depthMask(false);
     gl.useProgram(P.blob.p); gl.uniformMatrix4fv(P.blob.u.u_vp, false, VP); gl.uniform1f(P.blob.u.u_strength, 0.55 * (1 - L.night * 0.5)); gl.uniform2f(P.blob.u.u_blob, 1.15, 2.55);
-    for (let k = 0; k < carKeys; k++) if (carCount[k] && k < KEY_WHEEL) { gl.bindVertexArray(blobVao[k]); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, carCount[k]); stats.draws++; }
+    for (let k = 0; k < KEY_WHEEL; k++) if (carCount[k] && !bikeKey(k)) { gl.bindVertexArray(blobVao[k]); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, carCount[k]); stats.draws++; }
+    gl.uniform2f(P.blob.u.u_blob, 0.42, 1.12);                                                       // two-wheelers: a narrow one
+    for (let k = 0; k < KEY_WHEEL; k++) if (carCount[k] && bikeKey(k)) { gl.bindVertexArray(blobVao[k]); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, carCount[k]); stats.draws++; }
     if (crowd.ready) { gl.uniform2f(P.blob.u.u_blob, 0.42, 0.42); gl.uniform1f(P.blob.u.u_strength, 0.5 * (1 - L.night * 0.5)); drawCrowdBlobs(stats); }
     gl.disable(gl.BLEND); gl.depthMask(true);
     // 7 cut-outs: palm fronds, railings
@@ -647,6 +676,7 @@ function worldProgram(p) {
     gl.uniform1i(p.u.u_alb, 0); if (p.u.u_nrm) gl.uniform1i(p.u.u_nrm, 1);
     if (p.u.u_shadowVP) { gl.uniformMatrix4fv(p.u.u_shadowVP, false, SVP); gl.uniform1i(p.u.u_shadow, 2); }
 }
+function bikeKey(k) { return (k >= 12 && k < 18) || k === KEY_BODY + 4 || k === KEY_BODY + 5; }   // (styles 4, 5: their 3 levels, their ridden bodies)
 // cars within 200 m: parked + moving, sorted into each style's instance buffer, the near ones in full detail
 function drawCars() {
     const C = world.cars; if (!C) return;
@@ -668,7 +698,9 @@ function fillCars(list, D) {
         const k = c.si * 3 + (d2 < D[0] * D[0] ? 0 : d2 < D[1] * D[1] ? 1 : 2), n = carCount[k]; if (n >= CAR_MAX) continue;
         const d = carData[k], o = n * INST;
         d[o] = c.x; d[o + 1] = c.y; d[o + 2] = c.z; d[o + 3] = c.h; d[o + 4] = c.c[0]; d[o + 5] = c.c[1]; d[o + 6] = c.c[2]; d[o + 7] = c.lights;
-        d[o + 8] = 0; d[o + 9] = Math.sin(c.h * 0.5); d[o + 10] = 0; d[o + 11] = Math.cos(c.h * 0.5);
+        const sy = Math.sin(c.h * 0.5), cy = Math.cos(c.h * 0.5);
+        if (c.si >= 4) { const sl = Math.sin(c.lean * 0.5), cl = Math.cos(c.lean * 0.5); d[o + 8] = sy * sl; d[o + 9] = sy * cl; d[o + 10] = cy * sl; d[o + 11] = cy * cl; }   // a bike on its stand (or on its side)
+        else { d[o + 8] = 0; d[o + 9] = sy; d[o + 10] = 0; d[o + 11] = cy; }
         carCount[k] = n + 1;
     }
 }
@@ -692,6 +724,7 @@ function fillWeapons() {
 // the driven car: its body turned by the physics (pitch and roll too), and four wheels that steer, spin and follow the springs
 const ORG = new Float32Array(3);
 function fillDriven() {
+    if (drive.veh.bike) { fillBike(); return; }
     const v = drive.veh, R = v.R; carOrigin(ORG);
     const kb = KEY_BODY + drive.si, kw = KEY_WHEEL + drive.si, P = drive.paint, DW = drive.dims.wheels;
     let d = carData[kb];
@@ -713,6 +746,39 @@ function fillDriven() {
         d[o + 10] = v.qw * rz + v.qx * ry - v.qy * rx + v.qz * rw; d[o + 11] = v.qw * rw - v.qx * rx - v.qy * ry - v.qz * rz;
     }
     carCount[kw] = 4;
+}
+
+// the ridden two-wheeler: its body, its front turned about the raked steering axis, two spinning wheels (the front one steered)
+function fillBike() {
+    const v = drive.veh, R = v.R, B = BIKES[drive.style], P = drive.paint; carOrigin(ORG);
+    const kb = KEY_BODY + drive.si, kf = KEY_FRONT + drive.si - 4, kw = KEY_WHEEL + drive.si, fl = L.night > 0.3 ? 1 : 0;
+    let d = carData[kb];
+    d[0] = ORG[0]; d[1] = ORG[1]; d[2] = ORG[2]; d[3] = v.yaw(); d[4] = P[0]; d[5] = P[1]; d[6] = P[2]; d[7] = fl;
+    d[8] = v.qx; d[9] = v.qy; d[10] = v.qz; d[11] = v.qw; carCount[kb] = 1;
+    // the steering: about the axis through the head, leaning back by the rake
+    const st = v.steerNow * 0.5, ss = Math.sin(st), sc = Math.cos(st), ca = Math.cos(B.rake), sa = Math.sin(B.rake);
+    const sx = 0, sy = ca * ss, sz = -sa * ss, sw = sc;                                  // the steer quaternion (local)
+    const fx = v.qw * sx + v.qx * sw + v.qy * sz - v.qz * sy, fy = v.qw * sy - v.qx * sz + v.qy * sw + v.qz * sx;   // body * steer
+    const fz = v.qw * sz + v.qx * sy - v.qy * sx + v.qz * sw, fw = v.qw * sw - v.qx * sx - v.qy * sy - v.qz * sz;
+    d = carData[kf];
+    d[0] = ORG[0] + R[3] * B.hy + R[6] * B.hz; d[1] = ORG[1] + R[4] * B.hy + R[7] * B.hz; d[2] = ORG[2] + R[5] * B.hy + R[8] * B.hz; d[3] = 0;
+    d[4] = P[0]; d[5] = P[1]; d[6] = P[2]; d[7] = fl; d[8] = fx; d[9] = fy; d[10] = fz; d[11] = fw; carCount[kf] = 1;
+    // the front axle: the head + the steered offset down to the axle; the rear axle on the body
+    const ay = B.r - B.hy, az = B.wb / 2 - B.hz;                                          // head -> axle, local
+    // rotate (0, ay, az) by the steer quaternion (about the raked axis)
+    const tx = 2 * (sy * az - sz * ay), ty = 2 * (sz * 0 - sx * az), tz = 2 * (sx * ay - sy * 0);
+    const lx = 0 + sw * tx + (sy * tz - sz * ty), ly = ay + sw * ty + (sz * tx - sx * tz), lz = az + sw * tz + (sx * ty - sy * tx);
+    const hx = B.hy + ly, hz = B.hz + lz;
+    d = carData[kw];
+    for (let k = 0; k < 2; k++) {
+        const o = k * INST, w = v.wheels[k], x = k ? 0 : lx, y = k ? B.r : hx, z = k ? -B.wb / 2 : hz;
+        d[o] = ORG[0] + R[0] * x + R[3] * y + R[6] * z; d[o + 1] = ORG[1] + R[1] * x + R[4] * y + R[7] * z; d[o + 2] = ORG[2] + R[2] * x + R[5] * y + R[8] * z; d[o + 3] = 0;
+        d[o + 4] = 1; d[o + 5] = 1; d[o + 6] = 1; d[o + 7] = 0;
+        const a = w.spinAngle * 0.5, px = Math.sin(a), pw = Math.cos(a);                  // the spin about the axle (x)
+        const bx = k ? v.qx : fx, by = k ? v.qy : fy, bz = k ? v.qz : fz, bw = k ? v.qw : fw;
+        d[o + 8] = bw * px + bx * pw; d[o + 9] = by * pw + bz * px; d[o + 10] = bz * pw - by * px; d[o + 11] = bw * pw - bx * px;
+    }
+    carCount[kw] = 2;
 }
 
 // ---------------------------------------------------------------- HUD (DOM, written only when something changes)
@@ -769,7 +835,7 @@ function hudText() {
     }
     hudMode.textContent = (camMode === 4 ? t.benching : t.cams[camMode]) + (camMode === 2 ? ' ' + (viewIdx % VIEWS.length + 1) : '') + '  ·  ' + t.tods[tod] + '  ·  ' + modeText(S, t);
     const pads = MyPC.gamepad && MyPC.gamepad.pads ? MyPC.gamepad.pads().length : 0;
-    hudHint.textContent = camMode === 3 ? (pads ? t.hintCarPad : t.hintCarRemote) : camMode === 5 ? (pads ? t.hintFootPad : t.hintFootRemote) : pads ? t.hintPad : t.hintRemote;
+    hudHint.textContent = camMode === 3 ? (drive.on && drive.veh.bike ? (pads ? t.hintBikePad : t.hintBikeRemote) : pads ? t.hintCarPad : t.hintCarRemote) : camMode === 5 ? (pads ? t.hintFootPad : t.hintFootRemote) : pads ? t.hintPad : t.hintRemote;
 }
 function hudStats() {
     if (!hudStat || !showHud || !S.numbers) return;
@@ -1043,6 +1109,7 @@ function onInput(action, pressed, repeat, dev) {
     if (seq.on) return true;                                                           // getting in / out: wait
     if (action === 'confirm' && (camMode === 5 || camMode === 3) && nearStart()) startNear();   // A / OK at a mission's marker: start it
     else if (action === 'confirm' && (camMode === 5 || camMode === 3) && jobs.kind !== 'fight' && !heatBlocks() && shopNear()) openShop();   // at a shop / safehouse / garage door
+    else if (action === 'confirm' && camMode === 5 && player.knockT > 0) {}                    // (down on the ground: getting up first)
     else if (action === 'confirm' && camMode === 5 && carNear()) startEnter();         // A / OK next to a car: get in
     else if (action === 'confirm' && camMode === 5 && !pad && threatNear()) easyT = 0.45;   // OK with someone to fight near: attack (full aim)
     else if (action === 'confirm' && camMode === 3) startExit();                       // A / OK in the car: stop and get out
@@ -1115,7 +1182,7 @@ MyPC.init({
                 .concat(['400', '500', '600'].map(w => document.fonts.load(w + ' 20px Inter', 'Ab')), ['400', '700'].map(w => document.fonts.load(w + ' 20px Cairo', 'طنجة')))), new Promise(r => setTimeout(r, 3000))]).catch(() => {});
             carBuffers();
             peopleTex = await loadArray('assets/people/people.ktx2' + V, false);
-            await loadPeople('assets/people/', V); setupCrowd(world.area, 777, onStreet); makePlayer(); initAgents(); initPolice(); setupShops(); initJobs(); jobs.venue = SHOPS.find(S => S.kind === 'fight') || null; MyPC.progress(0.95);
+            await loadPeople('assets/people/', V); setupCrowd(world.area, 777, onStreet); makePlayer(); initAgents(); makeRiders(); initPolice(); setupShops(); initJobs(); jobs.venue = SHOPS.find(S => S.kind === 'fight') || null; MyPC.progress(0.95);
             // viewpoints: down the boulevard from Place de France, over the bay, above the boulevard
             const T = world.tour;
             if (T) {
@@ -1164,7 +1231,7 @@ MyPC.init({
         if (/[?&]nopvs\b/.test(location.search)) G.pvs = false;          // dev: no visibility table
         if (/[?&]route=(\d+)/.test(location.search)) { BR_SEG = +RegExp.$1; setTimeout(startRoute, 300); }   // dev: the benchmark, N s a stretch
         if (/[?&]dev\b/.test(location.search)) window.SK = { world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
-            agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, weaponPose, carCount, kw: () => KEY_WPN, openBigmap, bigmapInput, weather, SHOPS, shops, jobs, PAINTS, hold: (v) => { hold = v; }, eye, look, heightAt, onStreet, insideLot, startFight, FIGHTERS, setTod: (v) => { tod = todNow = v; hudText(); },
+            agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, weaponPose, carCount, kw: () => KEY_WPN, openBigmap, bigmapInput, weather, SHOPS, shops, jobs, PAINTS, hold: (v) => { hold = v; }, eye, look, ride, camMode: () => camMode, heightAt, onStreet, insideLot, startFight, FIGHTERS, setTod: (v) => { tod = todNow = v; hudText(); },
             at: (x, z, h) => { camMode = 1; if (nearestRoad(x, z, tmp4)) { x = tmp4[0]; z = tmp4[2]; } camPos[0] = x; camPos[2] = z; camPos[1] = heightAt(x, z) + h; freeYaw = streetHeading(x, z); freePitch = -0.03; hudText(); } };      // for the browser checks
         if (/[?&]bench=(\d+)/.test(location.search)) { BENCH_SECONDS = +RegExp.$1; BENCH_WARM = 1; }
         if (MyPC.gamepad && MyPC.gamepad.on) MyPC.gamepad.on('button', onButton);

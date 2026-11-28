@@ -44,7 +44,7 @@ export class Vehicle {
         this.gearPull = 1 + 0.025 * up.gearbox;
         // brakes: bigger discs and stickier pads hold more of the tyre's grip when stopping
         this.brakeGrip = 1 + 0.035 * up.brakes;
-        this.spinT = 0; this.spinDur = 0.9; this.spinDir = 1; this.spinA = 0; this.spinDone = false;
+        this.spinT = 0.5; this.spinDur = 0.9; this.spinDir = 1; this.spinA = 0.5; this.spinDone = false;
         this.mass = spec.mass;
         this.invMass = 1 / spec.mass;
         // inertia of a box (body dims from the model) with the mass a bit lower than its middle
@@ -53,11 +53,12 @@ export class Vehicle {
         this.Ix = m * (h * h + l * l) / 12; this.Iy = m * (w * w + l * l) / 12; this.Iz = m * (w * w + h * h) / 12;
         this.half = { x: w / 2, y: dims.h / 2, z: l / 2 };
         this.cgY = dims.cg;                 // centre of mass height above the model's ground line
-        // state
-        this.px = 0; this.py = 0; this.pz = 0;
-        this.vx = 0; this.vy = 0; this.vz = 0;
-        this.qx = 0; this.qy = 0; this.qz = 0; this.qw = 1;
-        this.wx = 0; this.wy = 0; this.wz = 0;
+        // state (every number field a double from the start, 0.5, set to its value below: one shape, no number boxed
+        // when the step writes it; 0.4.8: the car's step made 1-10 MB of garbage in 30 s standing still)
+        this.px = 0.5; this.py = 0.5; this.pz = 0.5;
+        this.vx = 0.5; this.vy = 0.5; this.vz = 0.5;
+        this.qx = 0.5; this.qy = 0.5; this.qz = 0.5; this.qw = 0.5;
+        this.wx = 0.5; this.wy = 0.5; this.wz = 0.5;
         this.R = new Float32Array(9);     // rotation matrix, columns = left (x), up (y), forward (z) in world
         // wheels: mount points relative to the centre of mass
         this.wheels = [];
@@ -67,22 +68,29 @@ export class Vehicle {
         this.cgZ = zr + share * (zf - zr);
         for (let k = 0; k < 4; k++) {
             const d = dims.wheels[k];
-            this.wheels.push({
-                mx: d.x, my: d.y - this.cgY + 0.18, mz: d.z - this.cgZ, r: d.r, front: k < 2,
-                rest: 0.36, comp: 0, prevComp: 0, contact: false, load: 0,
-                spin: 0, spinAngle: 0, steer: 0, slipLat: 0, slipLong: 0,
-                cx: 0, cy: 0, cz: 0, surf: 0, hint: 0, travel: 0
-            });
+            const W = {
+                mx: d.x + 0.5, my: d.y - this.cgY + 0.18, mz: d.z - this.cgZ + 0.5, r: d.r + 0.5, front: k < 2,
+                rest: 0.36, comp: 0.5, prevComp: 0.5, contact: false, load: 0.5,
+                spin: 0.5, spinAngle: 0.5, steer: 0.5, slipLat: 0.5, slipLong: 0.5,
+                cx: 0.5, cy: 0.5, cz: 0.5, surf: 0, hint: 0, travel: 0.5
+            };
+            W.mx = d.x; W.mz = d.z - this.cgZ; W.r = d.r;
+            W.comp = W.prevComp = W.load = W.spin = W.spinAngle = W.steer = W.slipLat = W.slipLong = W.cx = W.cy = W.cz = W.travel = 0;
+            this.wheels.push(W);
         }
         const sag = 0.11;
         this.k = spec.mass * G / 4 / sag;
         this.c = 2 * 0.32 * Math.sqrt(this.k * spec.mass / 4);
-        this.input = { throttle: 0, brake: 0, steer: 0, handbrake: 0, nitro: 0 };
-        this.steerNow = 0;
-        this.gear = 1; this.rpm = spec.ev ? 0 : 900; this.shiftT = 0;
-        this.nitroOn = 0;
-        this.grounded = 0; this.airTime = 0;
-        this.speed = 0; this.fwdSpeed = 0; this.latSpeed = 0;
+        this.input = { throttle: 0.5, brake: 0.5, steer: 0.5, handbrake: 0.5, nitro: 0.5 };
+        this.steerNow = 0.5;
+        this.gear = 1; this.rpm = 900.5; this.shiftT = 0.5;
+        this.nitroOn = 0.5;
+        this.grounded = 0; this.airTime = 0.5;
+        this.speed = 0.5; this.fwdSpeed = 0.5; this.latSpeed = 0.5;
+        this.px = this.py = this.pz = this.vx = this.vy = this.vz = this.qx = this.qy = this.qz = this.wx = this.wy = this.wz = 0; this.qw = 1;
+        this.spinT = this.spinA = 0;
+        const I = this.input; I.throttle = I.brake = I.steer = I.handbrake = I.nitro = 0;
+        this.steerNow = this.shiftT = this.nitroOn = this.airTime = this.speed = this.fwdSpeed = this.latSpeed = 0; this.rpm = spec.ev ? 0 : 900;
         this.hint = 0;
         this.assist = { esc: 1, tc: 1, air: 1 };
         this.reverse = false; this.stopT = 0; this.hold = false;
@@ -215,7 +223,7 @@ export class Vehicle {
     step(dt, track, q) {
         const sp = this.spec, R = this.R, inp = this.input;
         const lx = R[0], ly = R[1], lz = R[2], ux = R[3], uy = R[4], uz = R[5], fx = R[6], fy = R[7], fz = R[8];
-        const speed = Math.hypot(this.vx, this.vy, this.vz);
+        const speed = Math.sqrt(this.vx * this.vx + this.vy * this.vy + this.vz * this.vz);   // (sqrt, not Math.hypot: no arguments list made each step)
         const fwd = this.vx * fx + this.vy * fy + this.vz * fz;
         this.speed = speed; this.fwdSpeed = fwd;
         this.latSpeed = this.vx * lx + this.vy * ly + this.vz * lz;
@@ -327,7 +335,7 @@ export class Vehicle {
             const nx = q.nx, ny = q.ny, nz = q.nz;
             let dp = hx * nx + hy * ny + hz * nz;
             hx -= nx * dp; hy -= ny * dp; hz -= nz * dp;
-            let hl = Math.hypot(hx, hy, hz) || 1; hx /= hl; hy /= hl; hz /= hl;
+            let hl = Math.sqrt(hx * hx + hy * hy + hz * hz) || 1; hx /= hl; hy /= hl; hz /= hl;
             // side = n x h  (points left)
             const sx = ny * hz - nz * hy, sy = nz * hx - nx * hz, sz = nx * hy - ny * hx;
             const vLong = pvx * hx + pvy * hy + pvz * hz;
@@ -374,7 +382,7 @@ export class Vehicle {
             }
             // friction circle
             const lim = bF > 0 && driveForce <= 0 ? maxF * this.brakeGrip : maxF;   // better brakes stop harder
-            const tot = Math.hypot(Fx, Fy);
+            const tot = Math.sqrt(Fx * Fx + Fy * Fy);
             if (tot > lim) { const k2 = lim / tot; Fx *= k2; Fy *= k2; }
             w.slipLat = Math.abs(vLat) > 1.5 ? Math.min(1, (Math.abs(alpha) - 0.13) * 4) : 0;   // sliding = past the tyre's peak
             if (w.slipLat < 0) w.slipLat = 0;
@@ -467,7 +475,7 @@ export class Vehicle {
         this.qy += 0.5 * dt * (wy * qw + wz * qx - wx * qz);
         this.qz += 0.5 * dt * (wz * qw + wx * qy - wy * qx);
         this.qw += 0.5 * dt * (-wx * qx - wy * qy - wz * qz);
-        const ql = Math.hypot(this.qx, this.qy, this.qz, this.qw);
+        const ql = Math.sqrt(this.qx * this.qx + this.qy * this.qy + this.qz * this.qz + this.qw * this.qw);
         this.qx /= ql; this.qy /= ql; this.qz /= ql; this.qw /= ql;
         this.updateR();
 
@@ -499,7 +507,7 @@ export class Vehicle {
                 this.impulse(nx * j, ny * j, nz * j, lcx, lcy, lcz);
                 // scraping friction on the body
                 const tvx = pvx - nx * vn, tvy = pvy - ny * vn, tvz = pvz - nz * vn;
-                const tl = Math.hypot(tvx, tvy, tvz);
+                const tl = Math.sqrt(tvx * tvx + tvy * tvy + tvz * tvz);
                 if (tl > 0.01) {
                     const jt = Math.min(j * 0.6, tl / im);
                     this.impulse(-tvx / tl * jt, -tvy / tl * jt, -tvz / tl * jt, lcx, lcy, lcz);
