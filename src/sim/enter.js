@@ -5,7 +5,7 @@
 // there (world.cars.left, the 8 most recent). Two-wheelers (Phase 3): he steps to its left side and swings onto the seat,
 // rides it in sight (src/sim/player.js rideSync), gets off at a stop and leaves it on its stand; a hard hit throws him off
 // (it lies on its side, he falls and gets up, hurt by the speed of the hit). No allocation per step.
-import { world } from '../world/world.js';
+import { world, isBike } from '../world/world.js';
 import { ejectPerson, clipOf } from '../world/people.js';
 import { player, placePlayer, hidePlayer, knockDown } from './player.js';
 import { hurtPlayer } from './agents.js';
@@ -13,7 +13,7 @@ import { drive, enterCar, leaveCar, carOrigin } from './drive.js';
 import { takePoliceCar } from './police.js';
 import { crime } from './combat.js';
 
-const STYLES = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto'];
+const STYLES = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pickup', 'suv', 'bus'];
 const LISTS = [];
 export const seq = { on: false, kind: 0, list: null, car: null, t: 0, phase: 0, dx: 0, dz: 0, steal: false, near: null, nearList: null };
 const ORG = new Float32Array(3);
@@ -28,14 +28,14 @@ export function carNear() {
         const list = LISTS[l];
         for (let i = 0; i < list.length; i++) {
             const c = list[i], dx = c.x - player.x, dz = c.z - player.z, d = dx * dx + dz * dz;
-            if (d < best && (list === C.parked || list === C.left || c.v < 1.5 && (list === C.moving || c.mode >= 3 && c.mode !== 4))) { best = d; seq.near = c; seq.nearList = list; }
+            if (d < best && c.si !== 8 && (list === C.parked || list === C.left || c.v < 1.5 && (list === C.moving || c.mode >= 3 && c.mode !== 4))) { best = d; seq.near = c; seq.nearList = list; }
         }
     }
     return seq.near;
 }
 // the driver's door of a car at (x, z) facing h: 1.25 m to its left, 0.35 m ahead of its middle
 function door(c) {
-    const hx = Math.sin(c.h), hz = Math.cos(c.h), b = c.si >= 4, side = b ? 0.72 : 1.25, ahead = b ? -0.15 : 0.35;   // (a bike: beside its seat)
+    const hx = Math.sin(c.h), hz = Math.cos(c.h), b = isBike(c.si), side = b ? 0.72 : 1.25, ahead = b ? -0.15 : 0.35;   // (a bike: beside its seat)
     seq.dx = c.x + hz * side + hx * ahead; seq.dz = c.z - hx * side + hz * ahead;
 }
 
@@ -70,7 +70,7 @@ export function stepEnter(dt) {
         return false;
     }
     if (seq.phase === 2) {                                           // sit down into the seat (onto a bike: quicker)
-        const bike = c.si >= 4;
+        const bike = isBike(c.si);
         act('sitEnter', seq.t * (bike ? 2.4 : 1.6));
         if (seq.t > (bike ? 0.42 : 0.65)) {
             const list = seq.list, i = list.indexOf(c);
@@ -100,7 +100,7 @@ export function stepExit(dt) {
         v.input.throttle = 0; v.input.brake = 1; v.input.steer = 0;
         if (Math.abs(v.fwdSpeed) < 1.2 || seq.t > 3) {
             carOrigin(ORG);
-            const yaw = v.yaw(), C = world.cars, bike = drive.si >= 4;
+            const yaw = v.yaw(), C = world.cars, bike = isBike(drive.si);
             C.left.push({ style: STYLES[drive.si], si: drive.si, x: ORG[0], y: ORG[1], z: ORG[2], h: yaw, c: drive.paint, lights: drive.si === 3 ? 2 : 0, lean: bike ? -0.13 : 0 });
             let n = 0; for (let i = 0; i < C.left.length; i++) if (!C.left[i].fixed) n++;
             if (n > 8) for (let i = 0; i < C.left.length; i++) if (!C.left[i].fixed) { C.left.splice(i, 1); break; }   // the oldest he left (not the fight club's)
@@ -117,7 +117,7 @@ export function stepExit(dt) {
 }
 // thrown off a two-wheeler by a hard hit (v: the speed into it, m/s): the bike stays on its side, he lands ahead of it
 export function bailOut(v, quiet) {                                  // quiet: the fate's own screen plays (no fall, no hurt)
-    if (!drive.on || drive.si < 4) return;
+    if (!drive.on || !isBike(drive.si)) return;
     const b = drive.veh, R = b.R, C = world.cars; carOrigin(ORG);
     const yaw = b.yaw(), fx = Math.sin(yaw), fz = Math.cos(yaw), side = b.lean > 0 ? 1 : -1;
     C.left.push({ style: STYLES[drive.si], si: drive.si, x: ORG[0], y: ORG[1], z: ORG[2], h: yaw, c: drive.paint, lights: 0, lean: side * 1.42 });

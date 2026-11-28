@@ -28,7 +28,7 @@ async function open(tod) {
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
     await page.route('**/mypc-sdk.js', r => r.fulfill({ path: SDK, contentType: 'text/javascript' }));
     page.errors = []; page.on('pageerror', e => page.errors.push(e.message));
-    await page.goto(`http://localhost:${server.address().port}/index.html?dev&fresh&story=3&gfx=2&res=3&tod=${tod}`);
+    await page.goto(`http://localhost:${server.address().port}/index.html?dev&inputlog&fresh&story=3&gfx=2&res=3&tod=${tod}`);
     await page.waitForFunction(() => !!document.querySelector('#hud .title') && window.SK && window.SK.player.on, null, { polling: 1000, timeout: 300000 });
     await page.mouse.click(640, 360).catch(() => {});
     await page.waitForTimeout(2500);
@@ -57,6 +57,7 @@ const state = (page) => page.evaluate(() => { const K = window.SK, v = K.drive.v
     // the test ride on a long straight road with nothing parked on it: Avenue Mohammed VI along the Corniche
     await page.evaluate(() => { const K = window.SK, x = 980, z = 256, h = Math.atan2(142, 90);
         for (const L of [K.world.cars.parked, K.world.cars.left]) for (const c of L) if (Math.hypot(c.x - x, c.z - z) < 250 && !c.fixed) c.x += 1e4;
+        for (const m of K.world.cars.moving) { m.far = true; m.x = 1e9; }        // (traffic placed again far from here: nothing to hit in the test)
         K.enterCar(x, z, h, 'scooter', K.drive.paint, true); });
     await page.waitForTimeout(4000);
     await page.keyboard.down('ArrowUp'); await page.waitForTimeout(5000);
@@ -69,6 +70,7 @@ const state = (page) => page.evaluate(() => { const K = window.SK, v = K.drive.v
     await page.keyboard.down('ArrowDown'); await wait(page, () => window.SK.drive.veh.fwdSpeed < 1, 20000); await page.keyboard.up('ArrowDown');
     await page.keyboard.press('Enter');
     const off = await wait(page, () => window.SK.player.on && !window.SK.drive.on && !window.SK.seq.on, 30000);
+    if (!off) console.log('  inputs:', JSON.stringify(await page.evaluate(() => (window.SK_INPUT || []).slice(-10))));
     await page.waitForTimeout(1500);
     const left = await page.evaluate(() => { const L = window.SK.world.cars.left, c = L[L.length - 1]; return c ? { si: c.si, lean: +(c.lean || 0).toFixed(2), n: L.length, style: c.style } : null; });
     await shot(page, 'bike-off');

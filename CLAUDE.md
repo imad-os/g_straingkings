@@ -182,7 +182,10 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   `tests/bike.mjs`) and far less garbage while driving (the check now also stands on the scooter and in the car, reported:
   ~200 bytes a step left in the car's physics, docs/TODO.md; `roadsNearN` fills without emptying, `heightAt` / `onStreet` / the
   ground query pass numbers through typed arrays). Dev: `SK.ride('scooter'|'moto')`.
-- Next: a pickup, an SUV and buses in traffic, more weapons, the rest of Act 1, the weather set; the city bot (docs/TODO.md) when the
+  **0.4.9** a pickup, an SUV (parked, traffic, drivable, on the export list) and city buses (traffic only); per-style sizes in
+  `world.js` (`HALF_L`, `COLL_R`, `COLL_S`, `BOX_W`, `isBike`). Styles: hatch 0, sedan 1, van 2, police 3, scooter 4, moto 5,
+  pickup 6, suv 7, bus 8. `SK.ride(style)` for any of them.
+- Next: more weapons (knife, shotgun, rifle, molotov), the rest of Act 1, the weather set; the city bot (docs/TODO.md) when the
   game is playable.
 
 ### Build and checks
@@ -194,7 +197,7 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   `raw.githubusercontent.com/imad-os/g/main/sdk/mypc-sdk.js`): `SDK=... node tests/look.mjs <out>` (must print "all passed"),
   `SDK=... node tests/gc.mjs` (no garbage collection in steady state), `SDK=... node tests/play.mjs <out>` (on foot by day and
   night: minimap, walking, the browser's memory flat), `SDK=... node tests/ring.mjs <out>` (the fight club: crowd, screen, a win,
-  a knockout, a forfeit, closed by day), `SDK=... node tests/bike.mjs <out>` (two-wheelers: on, ride, lean, off, a crash, night),
+  a knockout, a forfeit, closed by day), `SDK=... node tests/bike.mjs <out>` (two-wheelers: on, ride, lean, off, a crash, night; `?dev&inputlog` keeps every input in `SK_INPUT`),
   `SDK=... node tests/pvs.mjs <out>` (the visibility
   table hides nothing that shows), `SDK=/path/mypc-sdk.js node tests/probe.mjs <out folder>`
   (a short `?quick` run: title, start, pause / resume, results, send, Back, Arabic; must print "all passed";

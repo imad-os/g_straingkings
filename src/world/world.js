@@ -10,7 +10,7 @@ import { rng } from '../engine/math.js';
 import { L, K } from './materials.js';
 import { buildLot } from './facade.js';
 import { lamp, palm, tree } from './props.js';
-import { buildCar, PAINTS, TAXI } from './car.js';
+import { buildCar, PAINTS, TAXI, BUS } from './car.js';
 import { buildBike } from './bike.js';
 import { signals, setupSignals, signalPole, lightState } from './signals.js';
 import { terraces } from './terrace.js';
@@ -107,6 +107,12 @@ function roadGrid(roads) {
 // (emptying an array drops its storage: every push after it allocated again; 1 MB a second from the wheels' street tests,
 // 0.4.8), each road found once (a stamp); the cells are whole numbers, so no number is boxed on the way
 let RSTAMP = 1;
+// per style (world.cars.styles): half length, collision circle radius and spacing (3 circles along it), the box people walk round
+export const HALF_L = new Float32Array([1.98, 2.28, 2.19, 2.28, 0.92, 1.02, 2.58, 2.31, 5.6]);
+export const COLL_R = new Float32Array([0.93, 0.93, 0.93, 0.93, 0.42, 0.42, 0.95, 0.95, 1.28]);
+export const COLL_S = new Float32Array([1.3, 1.3, 1.3, 1.3, 0.5, 0.5, 1.65, 1.4, 4.3]);
+export const BOX_W = new Float32Array([0.92, 0.92, 0.92, 0.92, 0.32, 0.32, 0.95, 0.95, 1.28]);
+export function isBike(si) { return si === 4 || si === 5; }
 export function roadsNearN(x, z, out) { return roadsNearC(Math.floor(x / RC), Math.floor(z / RC), out); }
 function roadsNearC(ci, cj, out) {
     const st = ++RSTAMP; let n = 0;
@@ -401,7 +407,7 @@ function startTile(t) {
     const npark = dv.getUint32(o, true); o += 4;
     const R = rng(t.ti * 31 + t.tj * 977 + 7), C = world.cars;
     for (let k = 0; k < npark; k++, o += 8) {
-        const st = R() < 0.48 ? 0 : R() < 0.85 ? 1 : 2, taxi = st === 0 && R() < 0.22;
+        const rs = R(), st = rs < 0.42 ? 0 : rs < 0.72 ? 1 : rs < 0.84 ? 2 : rs < 0.92 ? 6 : 7, taxi = st === 0 && R() < 0.22;   // (6 pickup, 7 SUV)
         const car = { style: C.styles[st], si: st, x: cx + dv.getInt16(o, true) / 100, y: dv.getInt16(o + 2, true) / 100, z: cz + dv.getInt16(o + 4, true) / 100, h: dv.getInt16(o + 6, true) / 1000,
             c: taxi ? TAXI : PAINTS[Math.floor(R() * PAINTS.length)], lights: 0, lean: 0 };
         if (R() < 0.2) {                                // a car's place taken by two or three two-wheelers on their stands, angled to the kerb
@@ -629,7 +635,7 @@ export function updateDetail(cx, cz, near, far, budgetMs) {
 // the car ahead, and is smoothed through the junction. Cars that fall far behind the camera come back near it.
 function cars(A) {
     const R = rng(4242);
-    const styles = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto'];   // (4, 5: two-wheelers, src/world/bike.js)
+    const styles = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pickup', 'suv', 'bus'];   // (4, 5: two-wheelers, src/world/bike.js; 8: buses, traffic only)
     // left: cars the player got out of (they stay where they are); police: the police cars (src/sim/police.js moves them)
     const C = { styles, meshes: {}, parked: [], moving: [], left: [], police: [], drive: null, R };
     for (const s of styles) C.meshes[s] = s === 'scooter' || s === 'moto' ? [buildBike(s, 0, 0), buildBike(s, 1, 0), buildBike(s, 2, 0)] : [buildCar(s, 0), buildCar(s, 1), buildCar(s, 2)];
@@ -654,11 +660,11 @@ function cars(A) {
     }
     for (let k = 0; k < 26; k++) {
         // about one in four a two-wheeler (Tangier's scooters, a few motorbikes): ridden (main.js seats a rider on the near ones)
-        const st = k % 4 === 3 ? (R() < 0.75 ? 'scooter' : 'moto') : R() < 0.55 ? 'hatch' : R() < 0.9 ? 'sedan' : 'van';
-        const taxi = st === 'hatch' && R() < 0.45;
-        const m = { style: st, si: styles.indexOf(st), road: null, s: 0, dir: 1, v: 0, vMax: st === 'moto' ? 11.5 : 10, c: taxi ? TAXI : PAINTS[Math.floor(R() * PAINTS.length)],
-            x: 1e9, y: 0.5, z: 1e9, h: 0.5, tx: 0.5, ty: 0.5, tz: 0.5, th: 0.5, lights: 1, far: true, snap: false, blockT: 0.5, honk: false, hitT: 0.5, lean: 0.5 };
-        m.lean = 0; C.moving.push(m);
+        const rs = R(), st = k === 5 || k === 18 ? 'bus' : k % 4 === 3 ? (R() < 0.75 ? 'scooter' : 'moto') : rs < 0.5 ? 'hatch' : rs < 0.76 ? 'sedan' : rs < 0.86 ? 'van' : rs < 0.93 ? 'pickup' : 'suv';
+        const taxi = st === 'hatch' && R() < 0.45, si = styles.indexOf(st);
+        const m = { style: st, si, road: null, s: 0, dir: 1, v: 0, vMax: st === 'moto' ? 11.5 : st === 'bus' ? 8.5 : 10, c: st === 'bus' ? BUS : taxi ? TAXI : PAINTS[Math.floor(R() * PAINTS.length)],
+            x: 1e9, y: 0.5, z: 1e9, h: 0.5, tx: 0.5, ty: 0.5, tz: 0.5, th: 0.5, lights: 1, far: true, snap: false, blockT: 0.5, honk: false, hitT: 0.5, lean: 0.5, hl: 0.5 };
+        m.lean = 0; m.hl = HALF_L[si]; C.moving.push(m);
     }
     world.cars = C;
 }
@@ -702,7 +708,8 @@ export function updateCars(dt, ex, ez) {
         let gap = 1e9;
         for (let j = 0; j < M.length; j++) {
             const o = M[j]; if (o === m || o.road !== m.road || o.dir !== m.dir) continue;
-            const d = (o.s - m.s) * m.dir; if (d > 0 && d < gap) gap = d;
+            const raw = (o.s - m.s) * m.dir; if (raw <= 0) continue;
+            const d = raw - (o.hl + m.hl - 4.3); if (d < gap) gap = d;     // (bumper to bumper: a bus is long)
         }
         // a red light (or amber, when it can still stop) at the end of its street: it stops at the line
         const r0w = m.road, eW = m.dir > 0 ? 1 : 0, LT = r0w.light && r0w.light[eW];
@@ -737,7 +744,7 @@ export function updateCars(dt, ex, ez) {
         if (m.snap) { m.x = m.tx; m.z = m.tz; m.h = m.th; m.snap = false; }
         m.x += (m.tx - m.x) * k; m.z += (m.tz - m.z) * k; m.y = m.ty;
         let dh = m.th - m.h; dh -= Math.round(dh / 6.283185) * 6.283185; m.h += dh * k;
-        if (m.si >= 4) {                                                // a two-wheeler leans into its turns (the balance of its turn rate)
+        if (m.si === 4 || m.si === 5) {                                 // a two-wheeler leans into its turns (the balance of its turn rate)
             const l = -Math.atan(m.v * dh * k / Math.max(dt, 1e-3) / 9.81);
             m.lean += (Math.max(-0.6, Math.min(0.6, l)) - m.lean) * Math.min(1, dt * 5);
         }

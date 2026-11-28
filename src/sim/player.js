@@ -5,7 +5,7 @@
 // and parked cars, and is drawn by the crowd's renderer with two clips blended: idle / walk / jog / sprint by his speed,
 // in step with his feet. Nothing is allocated per step.
 import { crowd, newPerson, dress, clipOf } from '../world/people.js';
-import { world, heightAt, onStreet } from '../world/world.js';
+import { world, heightAt, onStreet, BOX_W, HALF_L } from '../world/world.js';
 import { rng } from '../engine/math.js';
 
 const WALK = 1.35, JOG = 3.3, SPRINT = 6.2, R0 = 0.3;
@@ -132,10 +132,10 @@ export function collideBody(p, rad) {
 // cars standing still (parked, left, police): each a box 1.84 x 4.2; o pushed out of it
 function boxes(p, P, rad) {
     for (let i = 0; i < P.length; i++) {
-        const o = P[i], dx = o.x - p.x, dz = o.z - p.z; if (dx * dx + dz * dz > 25) continue;
+        const o = P[i], dx = o.x - p.x, dz = o.z - p.z; if (dx * dx + dz * dz > 49) continue;   // (7 m: a bus's end)
         // the car as a box 1.84 x 4.2 in its own frame (across = (oz, -ox), along = (ox, oz)): him pushed out of it
         const ox = Math.sin(o.h), oz = Math.cos(o.h), rx = -dx, rz = -dz;
-        const small = o.si >= 4, lx = rx * oz - rz * ox, lz = rx * ox + rz * oz, HX = small ? 0.32 : 0.92, HZ = small ? 0.95 : 2.1;   // (a two-wheeler: a narrow box)
+        const lx = rx * oz - rz * ox, lz = rx * ox + rz * oz, HX = BOX_W[o.si], HZ = HALF_L[o.si] + 0.05;   // (its size: a bike, a car, a bus)
         let mx = 0, mz = 0;
         if (Math.abs(lx) < HX && Math.abs(lz) < HZ) {                         // inside: out through the nearest side
             const px = HX - Math.abs(lx), pz = HZ - Math.abs(lz);

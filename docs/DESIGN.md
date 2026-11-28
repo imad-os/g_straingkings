@@ -968,8 +968,12 @@ late frame; Detailed 30 28.9 FPS (7 % late) by day at the automatic resolution, 
   boxed into the street and height queries (now through small typed arrays: `heightAt`, `onStreet`, the physics' ground query)
   and `Math.hypot` with 3-4 arguments in the car's step (plain square roots). Left: ~200 bytes a step in the car's physics (one
   small collection a minute or two while driving), reported by the check, not failed yet (docs/TODO.md).
-- Still to do in Phase 3: a pickup, an SUV and buses in traffic, more weapons, the rest of Act 1, the weather set, the city bot
-  (docs/TODO.md).
+- **More vehicles (0.4.9):** a double-cab pickup (its bed under a dark cover, rails), an SUV and the city bus (11 m, a flat front
+  with its route sign, windows between pillars every 1.32 m, a green fictional livery; traffic only: two in traffic, slower).
+  Pickups and SUVs park and drive in traffic, can be taken (their own engines: a 2.4 and a 2.0 diesel) and are on Mourad's export
+  list (1,900 / 2,400 DH). Per-style sizes (`world.js` `HALF_L`, `COLL_R` / `COLL_S`, `BOX_W`): collisions, the box people walk
+  round, and traffic keeping its distance bumper to bumper (a car stops behind a bus, not inside it). 9 body styles now.
+- Still to do in Phase 3: more weapons, the rest of Act 1, the weather set, the city bot (docs/TODO.md).
 
 ## 19. Shader rules learned from the TV test
 

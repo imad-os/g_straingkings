@@ -22,7 +22,7 @@ import { findRoute } from './route.js';
 import { routeTick } from './missions.js';
 import { PAINTS } from '../world/car.js';
 
-const STYLES = ['hatch', 'sedan', 'van'], BASE = [900, 1500, 1300];
+const STYLES = ['hatch', 'sedan', 'van', 'pickup', 'suv'], BASE = [900, 1500, 1300, 1900, 2400];   // (the export list's bodies: t.bodies)
 // paint index -> colour name key (PAINTS: white, white, silver, grey, black, dark blue, red, beige, green, white)
 export const COLOR = ['white', 'white', 'silver', 'grey', 'black', 'blue', 'red', 'beige', 'green', 'white'];
 export const jobs = { kind: '', t: 0, limit: 0, tx: 0, tz: 0, pay: 0, dist: 0, courierN: 0, wanted: [], best: {}, cps: new Float32Array(128), cpN: 0, cp: 0, race: null, msg: '', count: 0, R: null,
@@ -33,7 +33,7 @@ function rnd() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 
 
 
 export function initJobs() { if (!jobs.wanted.length) for (let i = 0; i < 3; i++) jobs.wanted.push(newWanted()); }
-function newWanted() { const si = Math.floor(rnd() * 3), p = [0, 2, 3, 4, 5, 6, 7, 8][Math.floor(rnd() * 8)]; return { si, p, price: BASE[si] + Math.round(rnd() * 5) * 100 }; }
+function newWanted() { const si = Math.floor(rnd() * STYLES.length), p = [0, 2, 3, 4, 5, 6, 7, 8][Math.floor(rnd() * 8)]; return { si, p, price: BASE[si] + Math.round(rnd() * 5) * 100 }; }
 function here() { return player.on ? player : drive.on ? { x: drive.veh.px, z: drive.veh.pz } : player; }
 
 // ---------------------------------------------------------------- the export list

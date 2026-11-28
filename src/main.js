@@ -5,7 +5,7 @@ import { buildBike, buildBikeWheel, BIKES } from './world/bike.js';
 import { gl, caps, createContext, program, loadArray, initBasis, canvasTexture, shadowTarget, gpuBehind, gpuMark, gpu } from './engine/gl.js';
 import { WORLD_VS, TEX_FS, GLASS_FS, PLAIN_FS, SEA_FS, CUT_FS, DEPTH_VS, DEPTH_FS, SKY_VS, SKY_FS, CAR_VS, CAR_FS, CAR_DEPTH_VS, GLOW_VS, GLOW_FS, BLOB_VS, BLOB_FS, PEOPLE_VS, PEOPLE_FS } from './engine/shaders.js';
 import { mat4, perspective, ortho, lookAt, mul, invert, frustum, sphereVisible, rng } from './engine/math.js';
-import { world, loadCity, preload, updateStreaming, updateDetail, updateCars, tourAt, heightAt, nearestRoad, onStreet, streetAt, tileReady, streetHeading, streamingBusy, pvsAt, pvsSees, insideLot } from './world/world.js';
+import { world, isBike, loadCity, preload, updateStreaming, updateDetail, updateCars, tourAt, heightAt, nearestRoad, onStreet, streetAt, tileReady, streetHeading, streamingBusy, pvsAt, pvsSees, insideLot } from './world/world.js';
 import { crowd, loadPeople, setupCrowd, startCrowd, setCrowdSize, updateCrowd, fillCrowd, drawCrowd, drawCrowdBlobs, lineup, clipOf, newPerson, dress } from './world/people.js';
 import { TEXT } from './i18n.js';
 import { RES, RES_W, COUNT, applyPreset, presetOf, defaults, clean, step, derive, modeText, code } from './settings.js';
@@ -70,7 +70,7 @@ function blendLight() {
 
 // ---------------------------------------------------------------- GPU state
 let P = {}, albedo = null, normals = null, clouds = null, shadow = null, shadowBack = null, peopleTex = null;
-const carVao = [], carInst = [], carData = [], carCount = new Int32Array(40);      // (keys: 4 styles x 3 levels, 4 bodies, 4 wheels, 3 weapons)
+const carVao = [], carInst = [], carData = [], carCount = new Int32Array(64);      // (keys: 9 styles x 3 levels, 9 bodies, 9 wheels, 2 bike fronts, 3 weapons)
 const VP = mat4(), PROJ = mat4(), VIEW = mat4(), INV = mat4(), SVP = mat4(), SPROJ = mat4(), SVIEW = mat4(), PLANES = new Float32Array(24), SPLANES = new Float32Array(24);
 const eye = new Float32Array(3), look = new Float32Array(3), tmp4 = new Float32Array(4), tmp4b = new Float32Array(4);
 const CAR_MAX = 160;
@@ -209,7 +209,7 @@ function seatRiders() {
     const M = world.cars ? world.cars.moving : null; if (!M || !RIDERS.length) return;
     let n = 0;
     for (let i = 0; i < M.length && n < RIDERS.length; i++) {
-        const m = M[i]; if (m.si < 4 || m.far || (m.x - eye[0]) ** 2 + (m.z - eye[2]) ** 2 > 6400) continue;
+        const m = M[i]; if (!isBike(m.si) || m.far || (m.x - eye[0]) ** 2 + (m.z - eye[2]) ** 2 > 6400) continue;
         if (seq.on && seq.car === m && seq.phase >= 2) continue;                 // (pulled off it by him)
         const P = RIDERS[n++], s = RSEAT[m.style], y = s[0], z = s[1], l = m.lean, sl = Math.sin(l), cl = Math.cos(l), sh = Math.sin(m.h), ch = Math.cos(m.h);
         const lx = -y * sl, ly = y * cl;                                          // the seat point after the lean (local x, y), then the heading
@@ -221,8 +221,8 @@ function seatRiders() {
 // on a two-wheeler he is drawn on its seat, leaning with it (src/sim/player.js)
 const RO = new Float32Array(3);
 function rider() { if (!drive.on || !drive.veh.bike) return; carOrigin(RO); rideSync(drive.style, RO, drive.veh.R, drive.veh.yaw(), drive.veh.lean); }
-// dev: on a two-wheeler where he stands (style: 'scooter' / 'moto')
-function ride(style) { if (!player.on) return; const x = player.x, z = player.z, h = player.h; hidePlayer(); enterCar(x, z, h, style, PAINTS[6], true); player.P.on = true; camMode = 3; rider(); hudText(); }
+// dev: on a two-wheeler or in a car where he stands (style: 'scooter' / 'moto' / 'pickup' / 'suv' / 'hatch' ...)
+function ride(style) { if (!player.on) return; const x = player.x, z = player.z, h = player.h; hidePlayer(); enterCar(x, z, h, style, PAINTS[6], true); player.P.on = drive.veh.bike; camMode = 3; rider(); hudText(); }   // (any style: 'pickup', 'suv' too)
 function threatNear() {                                     // someone hostile within 25 m (the remote's OK attacks then)
     for (let i = 0; i < crowd.extra.length; i++) { const P = crowd.extra[i]; if (P.on && P.threat && P.hp > 0 && Math.hypot(P.rx - player.x, P.rz - player.z) < 25) return true; }
     return false;
@@ -236,7 +236,7 @@ function hudPromptUpdate() {
     const sh = !ms && !menuState.open && !seq.on && jobs.kind !== 'fight' && (camMode === 5 || camMode === 3) ? shopNear() : null;
     if (ms) k = 'm' + key + ms;
     else if (sh) k = 's' + key + sh.kind;
-    else if (!menuState.open && !seq.on && camMode === 5 && player.on && player.knockT <= 0 && carNear()) k = (seq.near.si >= 4 ? 'ride' : seq.nearList === world.cars.moving ? 'take' : 'in') + key;
+    else if (!menuState.open && !seq.on && camMode === 5 && player.on && player.knockT <= 0 && carNear()) k = (isBike(seq.near.si) ? 'ride' : seq.nearList === world.cars.moving ? 'take' : 'in') + key;
     else if (!menuState.open && !seq.on && camMode === 3 && drive.on) k = (drive.veh.bike ? 'off' : 'out') + key;
     if (k === promptK) return;
     promptK = k; hudPrompt.textContent = '';
@@ -699,7 +699,7 @@ function fillCars(list, D) {
         const d = carData[k], o = n * INST;
         d[o] = c.x; d[o + 1] = c.y; d[o + 2] = c.z; d[o + 3] = c.h; d[o + 4] = c.c[0]; d[o + 5] = c.c[1]; d[o + 6] = c.c[2]; d[o + 7] = c.lights;
         const sy = Math.sin(c.h * 0.5), cy = Math.cos(c.h * 0.5);
-        if (c.si >= 4) { const sl = Math.sin(c.lean * 0.5), cl = Math.cos(c.lean * 0.5); d[o + 8] = sy * sl; d[o + 9] = sy * cl; d[o + 10] = cy * sl; d[o + 11] = cy * cl; }   // a bike on its stand (or on its side)
+        if (c.si === 4 || c.si === 5) { const sl = Math.sin(c.lean * 0.5), cl = Math.cos(c.lean * 0.5); d[o + 8] = sy * sl; d[o + 9] = sy * cl; d[o + 10] = cy * sl; d[o + 11] = cy * cl; }   // a bike on its stand (or on its side)
         else { d[o + 8] = 0; d[o + 9] = sy; d[o + 10] = 0; d[o + 11] = cy; }
         carCount[k] = n + 1;
     }
@@ -1092,7 +1092,9 @@ function nextCam() {
     hudText();
 }
 function quickPreset() { step(S, 'preset', 1); applySettings(false); saveSettings(); }     // ◀▶ in play, Y on a controller
+const INPUTLOG = /[?&]dev\b/.test(location.search) && /[?&]inputlog\b/.test(location.search) ? (window.SK_INPUT = []) : null;   // dev: every input and the state it met
 function onInput(action, pressed, repeat, dev) {
+    if (INPUTLOG) INPUTLOG.push(action + (pressed ? '+' : '-') + (repeat ? 'r' : '') + ' cam' + camMode + (seq.on ? ' seq' : '') + (menuState.open ? ' menu' : '') + (drive.on ? ' kmh' + Math.round(drive.kmh) : '') + (shops.near ? ' shop:' + shops.near.id : '') + (story.near >= 0 ? ' start' : ''));
     if (action === 'up' || action === 'down' || action === 'left' || action === 'right') held[action] = pressed && !menuState.open;
     if (!pressed) return action === 'cancel' ? menuState.open || B.on || camMode === 3 || camMode === 5 : true;
     if (B.on) { if (action === 'cancel') { B.i = BENCH_RUNS.length; endBenchCancel(); return true; } return true; }

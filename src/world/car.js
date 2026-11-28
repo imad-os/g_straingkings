@@ -9,7 +9,12 @@ export const STYLES = {
     //            length width height wheelbase wheel  hood  roofF roofR rear  belt  hoodH deckH
     hatch: { L: 3.95, W: 1.72, H: 1.47, wb: 2.48, r: 0.3, zh: 0.95, zf: 0.22, zr: -1.35, zt: -1.78, belt: 0.88, hood: 0.86, deck: 0.98 },
     sedan: { L: 4.55, W: 1.78, H: 1.44, wb: 2.70, r: 0.31, zh: 1.05, zf: 0.38, zr: -0.95, zt: -1.62, belt: 0.86, hood: 0.84, deck: 0.98 },
-    van:   { L: 4.38, W: 1.81, H: 1.82, wb: 2.75, r: 0.31, zh: 1.35, zf: 0.82, zr: -1.98, zt: -2.12, belt: 0.98, hood: 1.0, deck: 1.75 }
+    van:   { L: 4.38, W: 1.81, H: 1.82, wb: 2.75, r: 0.31, zh: 1.35, zf: 0.82, zr: -1.98, zt: -2.12, belt: 0.98, hood: 1.0, deck: 1.75 },
+    // 0.4.9: a double-cab pickup (its bed under a dark cover, rails along it), an SUV, a city bus (traffic only: a flat front,
+    // a long band of windows cut by pillars, big wheels)
+    pickup: { L: 5.15, W: 1.86, H: 1.8, wb: 3.08, r: 0.37, zh: 1.45, zf: 0.92, zr: -0.42, zt: -0.5, belt: 1.08, hood: 1.1, deck: 1.06, bed: true },
+    suv:   { L: 4.62, W: 1.86, H: 1.72, wb: 2.72, r: 0.36, zh: 1.22, zf: 0.62, zr: -1.62, zt: -2.05, belt: 1.04, hood: 1.02, deck: 1.52 },
+    bus:   { L: 11.2, W: 2.5, H: 3.05, wb: 5.9, r: 0.5, zh: 5.52, zf: 5.28, zr: -5.38, zt: -5.52, belt: 1.32, hood: 1.05, deck: 2.85, bus: true }
 };
 // the police saloon (fictional livery: white, a dark blue lower body, a light bar on the roof): the saloon's body
 STYLES.police = Object.assign({}, STYLES.sedan, { bar: true });
@@ -21,13 +26,14 @@ export function buildCar(style, lod, noWheels) {   // lod 0 near (~1.4k triangle
     const L = S.L, half = L / 2, W2 = S.W / 2;
     // stations along z (rear -> front), denser near the ends and the glass edges
     const zs = [];
-    const NST = lod === 2 ? 5 : lod ? 9 : 26;
-    for (let i = 0; i <= NST; i++) { const t = i / NST; zs.push(-half + L * (0.5 - 0.5 * Math.cos(t * Math.PI))); }
+    const NST = S.bus ? (lod === 2 ? 6 : lod ? 16 : 72) : lod === 2 ? 5 : lod ? 9 : 26;
+    for (let i = 0; i <= NST; i++) { const t = i / NST; zs.push(-half + L * (S.bus ? t : 0.5 - 0.5 * Math.cos(t * Math.PI))); }   // (the bus: even, for its pillars)
     const axF = S.wb / 2 - 0.05 + (style === 'van' ? 0.1 : 0), axR = -S.wb / 2 - 0.05;
     const top = (z) => {                         // the roof line / hood / deck height at z
         if (z > S.zh) return S.hood - 0.22 * smoothstep(S.zh, half, z) ** 1.6;           // bonnet, rounding down to the nose
         if (z > S.zf) return S.hood + (S.H - S.hood) * smoothstep(S.zh, S.zf, z);        // windscreen
         if (z > S.zr) return S.H - 0.02 * Math.abs((z - (S.zf + S.zr) / 2) / (S.zf - S.zr));
+        if (S.bed) return z > S.zt ? S.H + (S.deck - S.H) * smoothstep(S.zr, S.zt, z) : S.deck;             // the cab's back, the bed
         if (z > S.zt) return S.H + (S.deck - S.H) * smoothstep(S.zr, S.zt, z);           // rear window
         return S.deck - 0.25 * smoothstep(S.zt, -half, z) ** 1.5;                        // boot, down to the tail
     };
@@ -76,6 +82,11 @@ export function buildCar(style, lod, noWheels) {   // lod 0 near (~1.4k triangle
     const part = (i, j) => {                    // what a quad between stations i, i+1 and ring points j, j+1 is
         const zm = (zs[i] + zs[i + 1]) / 2;
         if (j <= 1) return 3;                    // the underside and the sills: dark
+        if (S.bed && j >= 5 && zm < S.zt) return 3;                                          // the bed's cover (dark)
+        if (S.bus && j === 5 && glassZone(zm)) {                                                // the bus: windows between pillars every 1.32 m
+            if (lod === 2) return 1;
+            return Math.floor((zs[i + 1] - S.zr) / 1.32) !== Math.floor((zs[i] - S.zr) / 1.32) || zm > S.zf - 0.45 ? 3 : 1;
+        }
         if (j === 5 && glassZone(zm)) {         // side windows, cut by the pillars
             const bpil = (S.zf + S.zr) / 2 + (style === 'van' ? 0.25 : 0);
             if (Math.abs(zm - bpil) < 0.07) return 3;
@@ -118,6 +129,12 @@ export function buildCar(style, lod, noWheels) {   // lod 0 near (~1.4k triangle
     quadZ(b, -W2 * 0.36, W2 * 0.36, hy - 0.05, hy + 0.1, fz - 0.015, 1, [26, 28, 30], 3);
     const ty = S.deck - 0.28;
     quadZ(b, -W2 * 0.86, -W2 * 0.5, ty, ty + 0.14, rz + 0.02, -1, [255, 255, 255], 5); quadZ(b, W2 * 0.5, W2 * 0.86, ty, ty + 0.14, rz + 0.02, -1, [255, 255, 255], 5);
+    if (S.bed) for (const sg of [1, -1]) boxPart(b, sg * (W2 - 0.06), S.deck + 0.04, (S.zt - half) / 2, 0.035, 0.035, (half + S.zt) / 2 - 0.15, 2);   // the bed's rails
+    if (S.bus && lod < 2) {                      // the bus: its route sign over the windscreen, a door on the right
+        quadZ(b, -W2 * 0.7, W2 * 0.7, S.H - 0.42, S.H - 0.14, half + 0.012, 1, [30, 30, 32], 3);
+        quadZ(b, -W2 * 0.55, W2 * 0.2, S.H - 0.36, S.H - 0.2, half + 0.016, 1, [255, 255, 255], 4);
+        for (const dz of [half - 1.25, -0.6]) { const x = -W2 - 0.006; b.quad(b.v(x, 0.35, dz - 0.55, -1, 0, 0, 0, 0, 26, 28, 30, 220, 0, 1, 0, 0), b.v(x, 0.35, dz + 0.55, -1, 0, 0, 0, 0, 26, 28, 30, 220, 0, 1, 0, 0), b.v(x, S.H - 0.35, dz + 0.55, -1, 0, 0, 0, 0, 26, 28, 30, 220, 0, 1, 0, 0), b.v(x, S.H - 0.35, dz - 0.55, -1, 0, 0, 0, 0, 26, 28, 30, 220, 0, 1, 0, 0)); }
+    }
     if (S.bar) {                                 // the light bar: a dark base, two lenses (part 8: red on the left, blue on the right)
         const bz = (S.zf + S.zr) / 2 + 0.1, by = S.H + 0.035;
         boxPart(b, 0, by, bz, 0.56, 0.035, 0.13, 3);
@@ -183,4 +200,5 @@ function wheel(b, x, y, z, r, sg, n) {
 export const PAINTS = [[0.92, 0.92, 0.9], [0.93, 0.93, 0.92], [0.7, 0.71, 0.72], [0.45, 0.46, 0.48], [0.06, 0.06, 0.07], [0.12, 0.2, 0.36],
     [0.55, 0.08, 0.07], [0.78, 0.72, 0.6], [0.2, 0.3, 0.24], [0.88, 0.88, 0.86]];
 export const TAXI = [0.16, 0.55, 0.66];          // Tangier's petit taxis
+export const BUS = [0.18, 0.44, 0.38];           // the city buses (a fictional green livery)
 export const POLICE = [0.94, 0.94, 0.93];        // the police livery's white (the blue lower body is in CAR_FS)

@@ -8,7 +8,7 @@ import { Vehicle, SPECS } from './vehicle.js';
 import { Bike, BIKE_SPECS } from './bike.js';
 import { STYLES } from '../world/car.js';
 import { BIKES } from '../world/bike.js';
-import { world, heightAt, onStreet, nearestRoad } from '../world/world.js';
+import { world, heightAt, onStreet, nearestRoad, COLL_R, COLL_S } from '../world/world.js';
 
 // each body style: its size and wheels (src/world/car.js STYLES) and an everyday engine (real numbers, Tangier TAXI's city
 // steering): the petit taxi / hatchback (1.5 diesel), the saloon (1.6 diesel), the van (1.9 diesel)
@@ -17,7 +17,8 @@ function dimsOf(style) {
     if (B) return { bike: true, w: B.W, l: B.L, h: B.H, cg: B.cg, wb: B.wb, r: B.r, front: B.L / 2, back: -B.L / 2, cr: B.cr, cs: B.cs,
         wheels: [{ x: 0, y: B.r, z: B.wb / 2, r: B.r }, { x: 0, y: B.r, z: -B.wb / 2, r: B.r }] };
     const ST = STYLES[style], W2 = ST.W / 2, WB = ST.wb, zf = WB / 2 - 0.05 + (style === 'van' ? 0.1 : 0), zr = -WB / 2 - 0.05;
-    return { bike: false, cr: 0.93, cs: 1.3, w: ST.W, l: ST.L, h: ST.H, cg: Math.min(0.62, ST.H * 0.38), front: ST.L / 2, back: -ST.L / 2,
+    const si = STYLE_NAMES.indexOf(style);
+    return { bike: false, cr: COLL_R[si], cs: COLL_S[si], w: ST.W, l: ST.L, h: ST.H, cg: Math.min(0.62, ST.H * 0.38), front: ST.L / 2, back: -ST.L / 2,
         wheels: [{ x: W2 - 0.12, y: ST.r, z: zf, r: ST.r }, { x: -(W2 - 0.12), y: ST.r, z: zf, r: ST.r }, { x: W2 - 0.12, y: ST.r, z: zr, r: ST.r }, { x: -(W2 - 0.12), y: ST.r, z: zr, r: ST.r }] };
 }
 const CITY = { cl: 0, nitro: 0, drive: 'f', turbo: 1, cyl: 4, diesel: 1, shift: 0.4, steerFade: 0.02, steerSlack: 0.03, steerCatch: 0, steerRate: 3.6 };
@@ -25,9 +26,11 @@ const CAR_SPECS = {
     hatch: Object.assign({ model: 'hatch', cls: 'T', mass: 1180, power: 66, torque: 200, rpm: 4600, gears: [3.73, 2.05, 1.32, 0.97, 0.76], final: 4.21, cda: 0.68, mu: 1.0, steer: 0.7 }, CITY),
     sedan: Object.assign({ model: 'sedan', cls: 'T', mass: 1340, power: 85, torque: 250, rpm: 4500, gears: [3.73, 2.05, 1.32, 0.97, 0.78, 0.64], final: 4.07, cda: 0.66, mu: 1.0, steer: 0.66 }, CITY),
     van: Object.assign({ model: 'van', cls: 'T', mass: 1720, power: 75, torque: 250, rpm: 4200, gears: [4.0, 2.2, 1.4, 1.0, 0.8], final: 4.3, cda: 0.92, mu: 0.96, steer: 0.6 }, CITY),
-    police: Object.assign({ model: 'police', cls: 'T', mass: 1390, power: 110, torque: 300, rpm: 4600, gears: [3.73, 2.05, 1.32, 0.97, 0.78, 0.64], final: 4.07, cda: 0.68, mu: 1.04, steer: 0.68 }, CITY)
+    police: Object.assign({ model: 'police', cls: 'T', mass: 1390, power: 110, torque: 300, rpm: 4600, gears: [3.73, 2.05, 1.32, 0.97, 0.78, 0.64], final: 4.07, cda: 0.68, mu: 1.04, steer: 0.68 }, CITY),
+    pickup: Object.assign({ model: 'pickup', cls: 'T', mass: 1950, power: 110, torque: 350, rpm: 4000, gears: [4.2, 2.4, 1.5, 1.0, 0.8, 0.66], final: 3.9, cda: 1.02, mu: 0.98, steer: 0.58 }, CITY),   // a 2.4 diesel double cab
+    suv: Object.assign({ model: 'suv', cls: 'T', mass: 1760, power: 125, torque: 320, rpm: 4800, gears: [3.8, 2.1, 1.4, 1.0, 0.8, 0.66], final: 3.9, cda: 0.95, mu: 1.0, steer: 0.62 }, CITY)   // a 2.0 diesel
 };
-const STYLE_NAMES = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto'];
+const STYLE_NAMES = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pickup', 'suv', 'bus'];
 for (const k in CAR_SPECS) SPECS['strait_' + k] = CAR_SPECS[k];
 let DIMS = dimsOf('hatch');
 
@@ -136,8 +139,8 @@ function against(v, P) {
     const cx = v.px - R[6] * v.cgZ, cz = v.pz - R[8] * v.cgZ, r = DIMS.cr, cs = DIMS.cs;   // (a two-wheeler: smaller circles closer together)
     for (let i = 0; i < P.length; i++) {
         const o = P[i], dx = o.x - cx, dz = o.z - cz;
-        if (dx * dx + dz * dz > 49) continue;
-        const ox = Math.sin(o.h), oz = Math.cos(o.h), small = o.si >= 4, r2 = small ? 0.42 : 0.93, os = small ? 0.5 : 1.3;
+        if (dx * dx + dz * dz > 100) continue;                             // (10 m: a bus's end)
+        const ox = Math.sin(o.h), oz = Math.cos(o.h), r2 = COLL_R[o.si], os = COLL_S[o.si];   // (its size: a bike, a car, a bus)
         for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
             const px = cx + fx * cs * a, pz = cz + fz * cs * a, qx = o.x + ox * os * b, qz = o.z + oz * os * b;
             const ex = px - qx, ez = pz - qz, d = Math.sqrt(ex * ex + ez * ez);
