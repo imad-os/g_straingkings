@@ -31,10 +31,18 @@ export function startSound(V) {
     const sb = c.createBiquadFilter(); sb.type = 'bandpass'; sb.frequency.value = 1100; sb.Q.value = 0.8;
     const sgn = c.createGain(); sgn.gain.value = 0; so.connect(sb); sb.connect(sgn); sgn.connect(snd.master); so.start();
     snd.siren = { o: so, g: sgn };
-    // rain: noise high-passed (the hiss) plus a softer low patter
-    const rn = noiseSrc(), rf = c.createBiquadFilter(); rf.type = 'highpass'; rf.frequency.value = 2200;
-    const rg = c.createGain(); rg.gain.value = 0; rn.connect(rf); rf.connect(rg); rg.connect(snd.master); rn.start();
-    snd.rain = { g: rg };
+    // rain (owner 2026-11-28: plain noise sounded like a TV with no signal): three layers. A soft wash (the noise band-passed
+    // low, no hiss), thousands of separate drops (short ticks and a few deeper plops, made once into an 8 s loop) and a low
+    // rumble for heavy rain. In a car the drops are muffled (rain on the roof).
+    const wash = noiseSrc(), w1 = c.createBiquadFilter(), w2 = c.createBiquadFilter();
+    w1.type = 'lowpass'; w1.frequency.value = 1600; w1.Q.value = 0.5; w2.type = 'highpass'; w2.frequency.value = 220;
+    const wg = c.createGain(); wg.gain.value = 0; wash.connect(w1); w1.connect(w2); w2.connect(wg); wg.connect(snd.master); wash.start();
+    const rum = noiseSrc(), rf = c.createBiquadFilter(); rf.type = 'lowpass'; rf.frequency.value = 160;
+    const rumg = c.createGain(); rumg.gain.value = 0; rum.connect(rf); rf.connect(rumg); rumg.connect(snd.master); rum.start();
+    const drops = c.createBufferSource(); drops.buffer = rainDrops(c, 8); drops.loop = true;
+    const df = c.createBiquadFilter(); df.type = 'lowpass'; df.frequency.value = 7000; df.Q.value = 0.4;
+    const dg = c.createGain(); dg.gain.value = 0; drops.connect(df); df.connect(dg); dg.connect(snd.master); drops.start();
+    snd.rain = { wash: wg, wf: w1, rum: rumg, drops: dg, df, car: -1 };
     // footsteps: a noise burst shaped per step
     const s = noiseSrc(), sf = c.createBiquadFilter(); sf.type = 'bandpass'; sf.frequency.value = 1400; sf.Q.value = 0.9;
     const sg = c.createGain(); sg.gain.value = 0; s.connect(sf); sf.connect(sg); sg.connect(snd.master); s.start();
@@ -47,6 +55,21 @@ export function startSound(V) {
             try { const r = await fetch('assets/audio/sfx/' + n + '.ogg' + V); if (!r.ok || !snd.ctx) continue; snd.buf[n] = await c.decodeAudioData(await r.arrayBuffer()); } catch (e) { /* a missing sample only stays silent */ }
         }
     })();
+}
+// the drops: an s-second loop of separate raindrops, each a short decaying tone (most high and light, some deep and soft),
+// their loudness spread so that many are faint and a few are near; made once (about 30 ms of work)
+function rainDrops(c, sec) {
+    const sr = c.sampleRate, n = Math.floor(sr * sec), b = c.createBuffer(1, n, sr), d = b.getChannelData(0);
+    let seed = 12345; const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+    const count = Math.floor(sec * 520);
+    for (let i = 0; i < count; i++) {
+        const deep = rnd() < 0.12, f = deep ? 280 + rnd() * 520 : 1400 + rnd() * 3600, tau = (deep ? 0.012 + rnd() * 0.018 : 0.0025 + rnd() * 0.005) * sr;
+        const a = Math.pow(rnd(), 3) * (deep ? 0.5 : 0.35) + 0.01, start = Math.floor(rnd() * n), len = Math.floor(tau * 5), w = 2 * Math.PI * f / sr, ph = rnd() * 6.28;
+        for (let k = 0; k < len; k++) { const j = (start + k) % n; d[j] += a * Math.sin(ph + w * k * (1 - k / len * 0.25)) * Math.exp(-k / tau) * (k < 24 ? k / 24 : 1); }
+    }
+    let m = 0; for (let i = 0; i < n; i++) m = Math.max(m, Math.abs(d[i]));
+    const g = m > 0 ? 0.9 / m : 1; for (let i = 0; i < n; i++) d[i] *= g;
+    return b;
 }
 function noiseSrc() { const s = snd.ctx.createBufferSource(); s.buffer = snd.noise; s.loop = true; return s; }
 function engineVoice(seed, spec, tyres) {
@@ -98,7 +121,10 @@ export function updateSound(S) {
         if (tone !== snd.sirenTone) { snd.sirenTone = tone; snd.siren.o.frequency.setValueAtTime(tone ? 590 : 440, t); }
         snd.siren.g.gain.setTargetAtTime(0.07 * (1 - S.siren / 130), t, 0.05);
     } else snd.siren.g.gain.setTargetAtTime(0, t, 0.1);
-    snd.rain.g.gain.setTargetAtTime(0.06 * S.rain, t, 0.5);
+    const R = snd.rain, inCar = S.car ? 1 : 0, r = S.rain;
+    R.wash.gain.setTargetAtTime(0.022 * r, t, 0.6); R.rum.gain.setTargetAtTime(0.05 * Math.max(0, r - 0.5), t, 0.8);
+    R.drops.gain.setTargetAtTime((inCar ? 0.5 : 0.32) * r, t, 0.6);
+    if (inCar !== R.car) { R.car = inCar; R.df.frequency.setTargetAtTime(inCar ? 1300 : 7000, t, 0.2); R.wf.frequency.setTargetAtTime(inCar ? 700 : 1600, t, 0.2); }
     const hum = (0.05 + 0.05 * (1 - S.night)) * (S.lane ? 0.45 : 1);
     snd.hum.g.gain.setTargetAtTime(hum, t, 0.5);
     // a step each time a foot lands (twice per walk cycle)
