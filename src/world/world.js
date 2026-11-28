@@ -11,9 +11,11 @@ import { L, K } from './materials.js';
 import { buildLot } from './facade.js';
 import { lamp, palm, tree } from './props.js';
 import { buildCar, PAINTS, TAXI } from './car.js';
+import { signals, setupSignals, signalPole, lightState } from './signals.js';
+import { terraces } from './terrace.js';
 
 export const CH = 64;
-export const world = { walker: { on: false, x: 0, z: 0 }, I: null, area: null, chunks: [], farGroups: [], terrainRing: null, sea: null, cars: null, tour: null, half: 0, tiles: new Map(), pvs: null,
+export const world = { walker: { on: false, x: 0, z: 0 }, pcar: { on: false, x: 0, z: 0, vx: 0, vz: 0, speed: 0 }, time: 0, I: null, area: null, chunks: [], farGroups: [], terrainRing: null, sea: null, cars: null, tour: null, half: 0, tiles: new Map(), pvs: null,
     T: 256, bx: 0, bz: 0, NX: 0, NZ: 0, loadedTiles: 0, building: 0 };
 
 // ---------------------------------------------------------------- loading: the index, roads, skyline, terrain
@@ -60,6 +62,7 @@ export async function loadCity(base, V, progress) {
     }
     world.area = { roads, junctions: [], seaY: I.seaY, origin: I.origin, parked: [], half: world.half };
     roadGrid(roads);
+    setupSignals(I, roads, world.bx, world.bz, CH);                    // traffic lights: poles, phases, roads' stop lines
     progress(0.35);
     terrain(tb, I.seaY);
     skyline(fb);
@@ -327,6 +330,7 @@ function unloadTile(t) {
     for (const ch of t.chunks) {
         freeMesh(ch.mBase); freeMesh(ch.mBaseA); freeMesh(ch.mGlow); freeMesh(ch.lod1); freeMesh(ch.m0); freeMesh(ch.m0a);
         const k = world.chunks.indexOf(ch); if (k >= 0) world.chunks.splice(k, 1);
+        if (CHM.get(ch.gi * 4096 + ch.gj) === ch) CHM.delete(ch.gi * 4096 + ch.gj);
         if (pend === ch) pend = null;
     }
     t.chunks.length = 0;
@@ -425,12 +429,16 @@ function stepTile(t, t0, budget) {
             }
             for (const v of d.curbs) {
                 const l = Math.hypot(v[3] - v[0], v[5] - v[2]) || 1, nx = -(v[5] - v[2]) / l, nz = (v[3] - v[0]) / l, u = l / 2;
-                const i0 = sb.v(v[0], v[1], v[2], nx, 0, nz, 0, 0, 200, 198, 192, 170, L.curb, K.tex, 0, 0), i1 = sb.v(v[3], v[4], v[5], nx, 0, nz, u, 0, 200, 198, 192, 170, L.curb, K.tex, 0, 0);
+                const i0 = sb.v(v[0], v[1] - 0.12, v[2], nx, 0, nz, 0, -0.06, 200, 198, 192, 170, L.curb, K.tex, 0, 0), i1 = sb.v(v[3], v[4] - 0.12, v[5], nx, 0, nz, u, -0.06, 200, 198, 192, 170, L.curb, K.tex, 0, 0);   // a little below the road: no slit
                 const i2 = sb.v(v[3], v[4] + 0.16, v[5], nx, 0, nz, u, 0.08, 214, 212, 206, 235, L.curb, K.tex, 0, 0), i3 = sb.v(v[0], v[1] + 0.16, v[2], nx, 0, nz, 0, 0.08, 214, 212, 206, 235, L.curb, K.tex, 0, 0);
                 sb.quad(i0, i1, i2, i3);
             }
             roadPaint(sb, ccx, ccz);
             for (const p of d.lamps) lamp(sb, p[0], p[1], p[2], p[3], p[4], GLOW);
+            const poles = signals.byChunk.get(Math.floor((ccx - world.bx) / CH) * 4096 + Math.floor((ccz - world.bz) / CH));
+            if (poles) for (const pl of poles) signalPole(sb, pl, K.paint);
+            d.seats = [];                                               // café terraces in front of some shops: their chairs are seats
+            terraces(sb, d.lots, d.seats, onStreet, (x, z) => inLots(d.lots, x, z), K.paint);
             for (let k = 0; k < d.palms.length; k++) { const p = d.palms[k]; palm(sb, sbA, p[0], p[1], p[2], (p[0] * 7 + p[2] * 13) | 0); }
             for (let k = 0; k < d.trees.length; k++) { const p = d.trees[k]; tree(sb, sbA, p[0], p[1], p[2], p[3] + ((p[0] * 3) | 0), p[4]); }
             glowB.reset();
@@ -440,7 +448,7 @@ function stepTile(t, t0, budget) {
                 const i2 = glowB.v(x + r, y + 0.04, z + r, 0, 1, 0, 1, 1, GLOW[k + 4], GLOW[k + 5], GLOW[k + 6], 255, 0, 0, 0, 0), i3 = glowB.v(x - r, y + 0.04, z + r, 0, 1, 0, -1, 1, GLOW[k + 4], GLOW[k + 5], GLOW[k + 6], 255, 0, 0, 0, 0);
                 glowB.quad(i0, i3, i2, i1);
             }
-            d.chunk = { tile: t, cx: ccx, cz: ccz, gi: Math.floor((ccx - world.bx) / CH), gj: Math.floor((ccz - world.bz) / CH), lots: d.lots, mBase: mesh(sb), mBaseA: mesh(sbA), mGlow: mesh(glowB), lod1: null, m0: null, m0a: null, has0: false };
+            d.chunk = { tile: t, cx: ccx, cz: ccz, seats: d.seats, gi: Math.floor((ccx - world.bx) / CH), gj: Math.floor((ccz - world.bz) / CH), lots: d.lots, mBase: mesh(sb), mBaseA: mesh(sbA), mGlow: mesh(glowB), lod1: null, m0: null, m0a: null, has0: false };
             job.step = 1; job.lot = 0; sbL.reset();
             continue;
         }
@@ -449,13 +457,41 @@ function stepTile(t, t0, budget) {
             buildLot(sbL, null, d.lots[job.lot++], 1);
         }
         d.chunk.lod1 = mesh(sbL);
-        if (d.chunk.mBase || d.chunk.lod1 || d.lots.length) { t.chunks.push(d.chunk); world.chunks.push(d.chunk); }
+        if (d.chunk.mBase || d.chunk.lod1 || d.lots.length) { t.chunks.push(d.chunk); world.chunks.push(d.chunk); CHM.set(d.chunk.gi * 4096 + d.chunk.gj, d.chunk); }
         job.k++; job.step = 0;
     }
     t.st = 4; t.job = null; world.loadedTiles++; world.building--;
     return true;
 }
 export function tileReady(t) { return !!t && t.st === 4; }
+// the chunks by grid cell; a line of sight: from (ax, ay, az) to (bx, by, bz), is a building in the way (lower than its
+// roof where the line crosses it)? Sampled every 0.8 m through the lots of the chunks it crosses (no allocation)
+const CHM = new Map();
+export function chunkAt(x, z) { return CHM.get(Math.floor((x - world.bx) / CH) * 4096 + Math.floor((z - world.bz) / CH)); }
+export function sightBlocked(ax, ay, az, bx, by, bz) {
+    const L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(L / 0.8));
+    for (let s = 1; s < n; s++) {
+        const t = s / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t, y = ay + (by - ay) * t;
+        const ch = chunkAt(x, z); if (!ch) continue;
+        const lots = ch.lots;
+        for (let l = 0; l < lots.length; l++) {
+            const Lt = lots[l]; if (y > Lt.y + 5.3 + (Lt.n - 1) * 3.1) continue;
+            const q = Lt.p, m = q.length; let ins = false;
+            for (let i = 0, j = m - 2; i < m; j = i, i += 2) if ((q[i + 1] > z) !== (q[j + 1] > z) && x < (q[j] - q[i]) * (z - q[i + 1]) / (q[j + 1] - q[i + 1]) + q[i]) ins = !ins;
+            if (ins) { HIT[0] = x; HIT[1] = y; HIT[2] = z; return true; }
+        }
+    }
+    return false;
+}
+export const HIT = new Float32Array(3);              // where the last blocked line met the building
+function inLots(lots, x, z) {                      // inside one of these buildings?
+    for (let l = 0; l < lots.length; l++) {
+        const q = lots[l].p, n = q.length; let ins = false;
+        for (let i = 0, j = n - 2; i < n; j = i, i += 2) if ((q[i + 1] > z) !== (q[j + 1] > z) && x < (q[j] - q[i]) * (z - q[i + 1]) / (q[j + 1] - q[i + 1]) + q[i]) ins = !ins;
+        if (ins) return true;
+    }
+    return false;
+}
 // the visibility table for a camera at (x, y, z): the offset of its chunk's row of bits, or -1 (no table: the camera is above
 // the street-level eye the table was made for, outside the city, or the chunk has no data). pvsSees(base, gi, gj): chunk visible?
 export const PVS = { base: -1, ci: 0, cj: 0 };
@@ -630,12 +666,21 @@ export function updateCars(dt, ex, ez) {
             const o = M[j]; if (o === m || o.road !== m.road || o.dir !== m.dir) continue;
             const d = (o.s - m.s) * m.dir; if (d > 0 && d < gap) gap = d;
         }
-        // someone on foot ahead in its lane (the player): it brakes and waits
-        const W = world.walker;
-        if (W.on) {
-            const hx = Math.sin(m.h), hz = Math.cos(m.h), rx = W.x - m.x, rz = W.z - m.z, ahead = rx * hx + rz * hz, side = Math.abs(rx * hz - rz * hx);
-            if (ahead > 0 && ahead < 26 && side < 1.6) gap = Math.min(gap, ahead + 1.5);
+        // a red light (or amber, when it can still stop) at the end of its street: it stops at the line
+        const r0w = m.road, eW = m.dir > 0 ? 1 : 0, LT = r0w.light && r0w.light[eW];
+        if (LT) {
+            const toEnd = m.dir > 0 ? r0w.len - m.s : m.s, stop = toEnd - (LT.L.r + 1.5);
+            if (stop > -0.5) { const st = lightState(LT.L, LT.ph, world.time); if (st === 2 || (st === 1 && stop > 6)) gap = Math.min(gap, stop + 7); }
         }
+        // the player ahead in its lane, on foot or in a car: it brakes, waits, and honks when kept waiting
+        let blocked = false;
+        for (let q = 0; q < 2; q++) {
+            const W = q ? world.pcar : world.walker; if (!W.on) continue;
+            const hx = Math.sin(m.h), hz = Math.cos(m.h), rx = W.x - m.x, rz = W.z - m.z, ahead = rx * hx + rz * hz, side = Math.abs(rx * hz - rz * hx);
+            if (ahead > 0 && ahead < 30 && side < (q ? 2.2 : 1.6)) { const g = ahead + (q ? -1.5 : 1.5); if (g < gap) { gap = g; blocked = true; } }
+        }
+        m.blockT = blocked && m.v < 0.6 ? (m.blockT || 0) + dt : 0;
+        m.honk = m.blockT > 1.6 && (m.blockT % 2.5) < 0.5;
         const want = gap < 7 ? 0 : gap < 22 ? m.vMax * (gap - 7) / 15 : m.vMax;
         m.v += Math.max(-8 * dt, Math.min(3 * dt, want - m.v));
         m.s += m.v * dt * m.dir;

@@ -1,0 +1,156 @@
+// Combat (Phase 2, DESIGN.md 5): fists, a bat, a pistol and an SMG. ZL (held) locks onto the best target in front (angle,
+// distance, a clear line of sight; the right stick's flick moves to the next one) and turns him to it; ZR fires or
+// strikes; Y strikes; L / R change weapon; reloading is automatic. Remote (Easy controls): OK attacks the nearest threat
+// within 25 m with full aim. Hits are instant (a line from the gun through people, stopped by buildings), the head counts
+// more; people hit fall back or die (blood on the ground when app_config.blood is on); everyone around runs. Every shot
+// and every hit in view of someone is a crime for the police (crimes, read by src/sim/police.js). No allocation per step.
+import { crowd, alarm, clipOf } from '../world/people.js';
+import { world, sightBlocked, HIT } from '../world/world.js';
+import { player } from './player.js';
+import { spawnFx, fx } from '../world/fx.js';
+import { gunshot, impact } from '../audio/sound.js';
+
+export const WEAPONS = [
+    { id: 'fists', melee: true, reach: 1.35, dmg: 18, rate: 0.5, clips: ['jab', 'cross'], hitAt: 0.38 },
+    { id: 'bat', melee: true, reach: 2.0, dmg: 48, rate: 0.8, clips: ['swing'], hitAt: 0.45 },
+    { id: 'pistol', melee: false, range: 45, dmg: 34, rate: 0.26, mag: 12, reload: 1.5, auto: false, spread: 0.015 },
+    { id: 'smg', melee: false, range: 35, dmg: 19, rate: 0.085, mag: 30, reload: 2.0, auto: true, spread: 0.045 }
+];
+export const arms = { have: [true, false, false, false], ammo: [0, 0, 36, 90], mag: [0, 0, 12, 30], cur: 0, cool: 0, reloadT: 0, aim: false, target: null,
+    act: 0, actT: 0, actDur: 0, actHit: false, combo: 0, blood: true, crimes: 0, lastCrimeX: 0, lastCrimeZ: 0, kills: 0, shots: 0 };
+
+// every person who can be hit: the extra people (police, gangs, mission people; not the player) and the crowd's pool:
+// for (let k = -crowd.extra.length; k < crowd.active; k++) { const P = personAt(k); if (!P) continue; ... }
+function personAt(k) { const P = k < 0 ? crowd.extra[k + crowd.extra.length] : crowd.list[k]; return P.on && P !== player.P ? P : null; }
+// the best target in front of him: within 35 m (melee 4 m), within 40 degrees of where he faces, alive, in sight;
+// threats first (people shooting at him), then the nearest to his aim
+let bestP = null, bestS = 1e9;
+export function pickTarget(range, cone) {
+    bestP = null; bestS = 1e9;
+    const hx = Math.sin(player.h), hz = Math.cos(player.h), cc = Math.cos(cone);
+    for (let k = -crowd.extra.length; k < crowd.active; k++) {
+        const P = personAt(k); if (!P || P.down > 0 || P.hp <= 0) continue;
+        const dx = P.rx - player.x, dz = P.rz - player.z, d = Math.hypot(dx, dz); if (d > range || d < 0.3) continue;
+        const c = (dx * hx + dz * hz) / d; if (c < cc) continue;
+        const s = (1 - c) * 30 + d * 0.15 - (P.threat ? 12 : 0); if (s >= bestS) continue;
+        if (d > 3 && sightBlocked(player.x, player.y + 1.5, player.z, P.rx, P.y + 1.3, P.rz)) continue;
+        bestS = s; bestP = P;
+    }
+    return bestP;
+}
+
+// one step of the player's fighting. aimHeld (ZL), fire (ZR held), fireHit (ZR pressed), strike (Y pressed), easy (the remote's
+// OK: attack with full aim)
+export function combatStep(dt, aimHeld, fire, fireHit, strike, easy) {
+    const A = arms, W = WEAPONS[A.cur];
+    A.cool -= dt;
+    if (A.reloadT > 0) { A.reloadT -= dt; if (A.reloadT <= 0) finishReload(); }
+    // aiming: a target in front is locked and he turns to it
+    A.aim = aimHeld || easy;
+    if (A.aim) {
+        if (!A.target || A.target.hp <= 0 || A.target.down > 0 || !A.target.on || Math.hypot(A.target.rx - player.x, A.target.rz - player.z) > (W.melee ? 5 : W.range + 5)) A.target = pickTarget(W.melee ? 4.5 : W.range, easy ? 3.2 : 0.7);
+        if (A.target) player.wantH = player.h = Math.atan2(A.target.rx - player.x, A.target.rz - player.z);
+    } else A.target = null;
+    const T = A.target;
+    fx.marker.on = !!T;
+    if (T) { fx.marker.x = T.rx; fx.marker.y = T.y + 2.05; fx.marker.z = T.rz; }
+    // an attack under way: strike at its moment
+    if (A.act) {
+        A.actT += dt;
+        const c = clipOf(A.act === 1 ? W.clips[A.combo % W.clips.length] : 'shoot');
+        if (A.act === 1 && !A.actHit && A.actT >= A.actDur * W.hitAt) { A.actHit = true; melee(W); }
+        if (A.actT >= A.actDur) { A.act = 0; player.act = null; }
+        else if (c) { player.act = 'fight'; const P = player.P; P.clip = c; P.frame = Math.min(c.n - 1, A.actT / A.actDur * (c.n - 1)); P.w2 = 0; }
+    }
+    if (A.cool > 0) return;
+    if (W.melee) {
+        if ((strike || fireHit || (easy && T && Math.hypot(T.rx - player.x, T.rz - player.z) < W.reach + 0.6)) && !A.act) {
+            A.act = 1; A.actT = 0; A.actHit = false; A.combo++; const c = clipOf(W.clips[A.combo % W.clips.length]); A.actDur = c ? c.n / 30 * 0.8 : 0.6; A.cool = W.rate;
+        }
+        return;
+    }
+    if (A.reloadT > 0) return;
+    if ((W.auto ? fire : fireHit) || (easy && T)) {
+        if (A.mag[A.cur] <= 0) { startReload(); return; }
+        shoot(W); A.cool = easy && !W.auto ? W.rate * 1.6 : W.rate;
+    }
+}
+function startReload() {
+    const A = arms; if (A.ammo[A.cur] <= 0 || A.reloadT > 0) return;
+    A.reloadT = WEAPONS[A.cur].reload; player.act = 'fight';
+    const c = clipOf('reload'), P = player.P; if (c) { P.clip = c; P.frame = 0; P.w2 = 0; }
+}
+function finishReload() {
+    const A = arms, W = WEAPONS[A.cur], need = W.mag - A.mag[A.cur], take = Math.min(need, A.ammo[A.cur]);
+    A.mag[A.cur] += take; A.ammo[A.cur] -= take; player.act = null;
+}
+export function nextWeapon(d) {
+    const A = arms; let i = A.cur;
+    for (let k = 0; k < 4; k++) { i = (i + d + 4) % 4; if (A.have[i]) break; }
+    A.cur = i; A.reloadT = 0; A.act = 0; player.act = null; A.target = null;
+}
+// a shot: from the gun, toward the target's chest (sometimes the head, closer = more often) or straight ahead; the first
+// person on the line within 0.45 m is hit, unless a building is in the way first
+const HX = new Float32Array(3);
+function shoot(W) {
+    const A = arms, p = player, T = A.target;
+    A.mag[A.cur]--; A.shots++;
+    const hx = Math.sin(p.h), hz = Math.cos(p.h), gx = p.x + hx * 0.55 - hz * 0.18, gy = p.y + 1.38, gz = p.z + hz * 0.55 + hx * 0.18;
+    let tx, ty, tz;
+    if (T) { const d = Math.hypot(T.rx - p.x, T.rz - p.z), head = Math.random() < Math.max(0.08, 0.35 - d * 0.02); tx = T.rx; ty = T.y + (head ? 1.62 : 1.25); tz = T.rz; T.headShot = head; }
+    else { tx = gx + hx * W.range; ty = gy - 0.15; tz = gz + hz * W.range; }
+    // spread: wider for the SMG and when moving
+    const sp = W.spread * (1 + p.speed * 0.25), d = Math.hypot(tx - gx, tz - gz) || 1;
+    tx += (Math.random() - 0.5) * sp * d * 2; tz += (Math.random() - 0.5) * sp * d * 2; ty += (Math.random() - 0.5) * sp * d;
+    // the muzzle flash and the sound; everyone near runs
+    spawnFx(0, gx + hx * 0.15, gy, gz + hz * 0.15, 0, 0, 0, 0.06, 0.22, 0.32, 2.4, 1.7, 0.7, 0);
+    gunshot(W.id === 'smg' ? 0.7 : 1);
+    alarm(p.x, p.z, 45); crime(p.x, p.z, 2);
+    // who is on the line (the nearest), and is a building before him?
+    let hitP = null, hitT = 1;
+    const lx = tx - gx, ly = ty - gy, lz = tz - gz, l2 = lx * lx + ly * ly + lz * lz;
+    for (let k = -crowd.extra.length; k < crowd.active; k++) {
+        const P = personAt(k); if (!P || (P.down > 0 && P.hp <= 0)) continue;
+        const cy = P.y + (P.down > 0 ? 0.3 : 1.1), t = Math.max(0, Math.min(1, ((P.rx - gx) * lx + (cy - gy) * ly + (P.rz - gz) * lz) / l2));
+        const ex = gx + lx * t - P.rx, ey = gy + ly * t - cy, ez = gz + lz * t - P.rz;
+        if (ex * ex + ez * ez < 0.45 * 0.45 && Math.abs(ey) < 0.95 && t < hitT) { hitT = t; hitP = P; }
+    }
+    const ex = gx + lx * hitT, ey = gy + ly * hitT, ez = gz + lz * hitT;
+    if (sightBlocked(gx, gy, gz, ex, ey, ez)) {                         // the wall first: sparks and dust where it struck
+        for (let k = 0; k < 5; k++) spawnFx(0, HIT[0], HIT[1], HIT[2], (Math.random() - 0.5) * 4, Math.random() * 3, (Math.random() - 0.5) * 4, 0.25, 0.05, 0.02, 1.8, 1.4, 0.8, 9);
+        return;
+    }
+    if (hitP) hurt(hitP, W.dmg * (hitP === T && T.headShot ? 2.6 : 1), gx, gz, true);
+}
+// a punch or a swing: everyone within reach in front (60 degrees) is struck
+function melee(W) {
+    const p = player, hx = Math.sin(p.h), hz = Math.cos(p.h);
+    let any = false;
+    for (let k = -crowd.extra.length; k < crowd.active; k++) {
+        const P = personAt(k); if (!P || P.down > 0) continue;
+        const dx = P.rx - p.x, dz = P.rz - p.z, d = Math.hypot(dx, dz); if (d > W.reach || d < 0.05) continue;
+        if ((dx * hx + dz * hz) / d < 0.5) continue;
+        hurt(P, W.dmg, p.x, p.z, false); any = true;
+    }
+    if (any) { impact(W.id === 'bat' ? 0.55 : 0.3); alarm(p.x, p.z, 25); crime(p.x, p.z, 1); }
+}
+// damage to a person: falls back (hit), runs; or dies (the body stays a while, blood when allowed)
+export function hurt(P, dmg, fx0, fz0, shot) {
+    if (P.hp === undefined) P.hp = 100;
+    P.hp -= dmg; P.hurtT = 0.4;
+    const dx = P.rx - fx0, dz = P.rz - fz0, d = Math.hypot(dx, dz) || 1;
+    if (arms.blood) for (let k = 0; k < (shot ? 6 : 3); k++) spawnFx(1, P.rx, P.y + 1.2 + Math.random() * 0.3, P.rz, dx / d * 1.5 + (Math.random() - 0.5) * 2, Math.random() * 1.5, dz / d * 1.5 + (Math.random() - 0.5) * 2, 0.5, 0.08, 0.16, 0.45, 0.05, 0.04, 8);
+    if (P.hp <= 0) {
+        P.down = P.extraLife || 40; P.free = 0; P.fear = 0; P.vx = dx / d * (shot ? 1.5 : 3); P.vz = dz / d * (shot ? 1.5 : 3);
+        P.clip = clipOf('die'); P.frame = 0; P.rate = 1.2; P.w2 = 0; P.stand = true; P.speed = 0; P.h = P.rh = Math.atan2(-dx, -dz);
+        if (arms.blood) spawnFx(2, P.rx + dx / d * 0.9, P.y + 0.02, P.rz + dz / d * 0.9, 0, 0, 0, 40, 0.3, 1.1, 0.42, 0.04, 0.04, 0);
+        arms.kills++; crime(P.rx, P.rz, 3);
+        if (P.onDeath) P.onDeath(P);
+        return;
+    }
+    if (P.onHurt) { P.onHurt(P, fx0, fz0); return; }                    // the police and the gangs fight back (src/sim/police.js)
+    // a civilian: thrown off balance, then runs away from him
+    P.free = 4 + Math.random() * 3; P.h = P.rh = Math.atan2(dx, dz); P.speed = 4.8; P.clip = clipOf('run'); P.frame = 0; P.w2 = 0; P.stand = false;
+}
+// a crime seen by someone (the police decide: src/sim/police.js reads arms.crimes)
+function crime(x, z, weight) { arms.crimes += weight; arms.lastCrimeX = x; arms.lastCrimeZ = z; }

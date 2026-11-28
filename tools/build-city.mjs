@@ -340,6 +340,19 @@ function buildTile(ti, tj, lotPolys) {
     }
     const meshes = [];
     for (const k of Object.keys(GK)) if (surf[k] && surf[k].length) { const m = cellMesh(surf[k], yOf[k], CELLS[k]); if (m.idx.length) meshes.push({ kind: GK[k], ...m }); }
+    // an edge cut where it crosses the 16 m cells' lines: its pieces then share their ends with the ground's own vertices
+    // (same heights), so a kerb or a wall follows the street up and down the hills with no slit (outlines are simplified:
+    // one edge can run along a whole street)
+    const cellCuts = (a, b, cell, out) => {
+        out.length = 0; out.push(0, 1);
+        for (let axis = 0; axis < 2; axis++) {
+            const p0 = a[axis], p1 = b[axis]; if (Math.abs(p1 - p0) < 1e-6) continue;
+            for (let g = Math.ceil(Math.min(p0, p1) / cell) * cell; g < Math.max(p0, p1); g += cell) { const t = (g - p0) / (p1 - p0); if (t > 1e-4 && t < 1 - 1e-4) out.push(t); }
+        }
+        out.sort((x, y) => x - y);
+        return out;
+    };
+    const TS = [];
     const curbs = [];
     for (const p of surf.asphalt) {
         const q = U(p);
@@ -348,11 +361,27 @@ function buildTile(ti, tj, lotPolys) {
             if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.05) continue;
             if (Math.abs(a[0]) > H - 0.05 && Math.abs(b[0]) > H - 0.05 && Math.sign(a[0]) === Math.sign(b[0])) continue;   // the tile's own edge
             if (Math.abs(a[1]) > H - 0.05 && Math.abs(b[1]) > H - 0.05 && Math.sign(a[1]) === Math.sign(b[1])) continue;
-            curbs.push(a[0], roadY(a[0], a[1]), a[1], b[0], roadY(b[0], b[1]), b[1]);
+            cellCuts(a, b, 16, TS);
+            for (let k = 1; k < TS.length; k++) {
+                const t0 = TS[k - 1], t1 = TS[k], x0 = a[0] + (b[0] - a[0]) * t0, z0 = a[1] + (b[1] - a[1]) * t0, x1 = a[0] + (b[0] - a[0]) * t1, z1 = a[1] + (b[1] - a[1]) * t1;
+                if (Math.hypot(x1 - x0, z1 - z0) < 0.02) continue;
+                curbs.push(x0, roadY(x0, z0), z0, x1, roadY(x1, z1), z1);
+            }
         }
     }
     // walls where the land (or a quay) ends at the water: from its edge down under the surface
     const walls = [];
+    // a wall piece where the land (or a quay) ends at the water, the water on its right
+    const wallPiece = (a, b, topOf) => {
+        if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.05) return;
+        const ya = topOf(a[0], a[1]), yb = topOf(b[0], b[1]);
+        if (Math.min(ya, yb) < SEA + 0.45) return;                             // a beach meets the water: no wall
+        const mx = (a[0] + b[0]) / 2 + CX, mz = (a[1] + b[1]) / 2 + CZ;
+        const l = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = (b[1] - a[1]) / l, nz = -(b[0] - a[0]) / l;
+        const sR = !onLand(mx + nx * 0.6, mz + nz * 0.6), sL = !onLand(mx - nx * 0.6, mz - nz * 0.6);
+        if (!sR && !sL) return;                                                 // not at the water
+        if (sR) walls.push(a[0], ya, a[1], b[0], yb, b[1]); else walls.push(b[0], yb, b[1], a[0], ya, a[1]);
+    };
     const wallsOf = (paths, topOf) => {
         for (const p of paths) {
             const q = U(p);
@@ -361,13 +390,11 @@ function buildTile(ti, tj, lotPolys) {
                 if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.3) continue;
                 if (Math.abs(a[0]) > H - 0.05 && Math.abs(b[0]) > H - 0.05 && Math.sign(a[0]) === Math.sign(b[0])) continue;
                 if (Math.abs(a[1]) > H - 0.05 && Math.abs(b[1]) > H - 0.05 && Math.sign(a[1]) === Math.sign(b[1])) continue;
-                const mx = (a[0] + b[0]) / 2 + CX, mz = (a[1] + b[1]) / 2 + CZ;
-                const ya = topOf(a[0], a[1]), yb = topOf(b[0], b[1]);
-                if (Math.min(ya, yb) < SEA + 0.45) continue;                   // a beach meets the water: no wall
-                const l = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = (b[1] - a[1]) / l, nz = -(b[0] - a[0]) / l;
-                const sR = !onLand(mx + nx * 0.6, mz + nz * 0.6), sL = !onLand(mx - nx * 0.6, mz - nz * 0.6);
-                if (!sR && !sL) continue;                                       // not at the water
-                if (sR) walls.push(a[0], ya, a[1], b[0], yb, b[1]); else walls.push(b[0], yb, b[1], a[0], ya, a[1]);   // the water on the right
+                cellCuts(a, b, 32, TS);                                         // pieces at the 32 m cells of the ground beside it
+                for (let k = 1; k < TS.length; k++) {
+                    const t0 = TS[k - 1], t1 = TS[k];
+                    wallPiece([a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0], [a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1], topOf);
+                }
             }
         }
     };
@@ -546,6 +573,27 @@ function rdp3(pts, tol, tolY) {
     return pts.filter((p, i) => keep[i]);
 }
 
+// traffic lights (g_taxi's 82 sets, OpenStreetMap junctions): [x, z, radius, offset (s), [road, end, phase] per approach]; the
+// two phases split the approaches by direction (those along the first one / those across it)
+function trafficLights() {
+    const out = [];
+    for (const L of city.lights || []) {
+        const J = JUNCS[L.j]; if (!J) continue;
+        const app = [];
+        ROADS.forEach((r, i) => {
+            for (const end of [0, 1]) {
+                if ((end ? r.jb : r.ja) !== L.j) continue;
+                const p = r.pts, a = end ? p[p.length - 1] : p[0], b = end ? p[Math.max(0, p.length - 3)] : p[Math.min(p.length - 1, 2)];
+                app.push([i, end, Math.atan2(b[0] - a[0], b[2] - a[2])]);
+            }
+        });
+        if (app.length < 2) continue;
+        const b0 = app[0][2];
+        out.push([+J.x.toFixed(1), +J.z.toFixed(1), J.r, L.off || 0, app.map(q => [q[0], q[1], Math.abs(Math.cos(q[2] - b0)) > 0.7071 ? 0 : 1])]);
+    }
+    return out;
+}
+
 // ---------------------------------------------------------------- workers: blocks, then tiles
 if (!isMainThread) {
     parentPort.on('message', (job) => {
@@ -570,54 +618,60 @@ if (!isMainThread) {
             feed();
         }
     });
-    // 1. the city's blocks: what the streets (with their pavements) and the lanes leave of the land in the city's box
-    const { paveParts, asphaltParts, laneParts } = streetParts(ROADS, JUNCS);
-    const streets = union(paveParts.concat(asphaltParts, laneParts));
-    console.log('streets merged', ((Date.now() - t0) / 1000).toFixed(0) + ' s');
-    const bt = tree(C.ClipType.ctDifference, LAND, streets);
-    const blockJobs = [];
-    (function walk(n) { for (const ch of n.Childs()) { if (!ch.IsHole() && area(ch.Contour()) >= 60) blockJobs.push({ type: 'block', id: blockJobs.length, a: area(ch.Contour()), rings: [U(ch.Contour())].concat(ch.Childs().filter(h => h.IsHole()).map(h => U(h.Contour()))) }); walk(ch); } })(bt);
-    blockJobs.sort((a, b) => b.a - a.a);
-    console.log('blocks', blockJobs.length, ((Date.now() - t0) / 1000).toFixed(0) + ' s, workers', NW, 'origin', ORIGIN, 'Y0', Y0);
-    const lotsBy = new Map(), hulls = [];
-    let nlots = 0;
-    await pool(blockJobs, (m) => {
-        for (const l of m.lots) { const k = tileOf(l.cx, l.cz).join('_'); if (!lotsBy.has(k)) lotsBy.set(k, []); lotsBy.get(k).push(l); nlots++; }
-        for (const h of m.hulls) hulls.push(h);
-    });
-    console.log('lots', nlots, 'hulls', hulls.length, ((Date.now() - t0) / 1000).toFixed(0) + ' s');
-    // 2. tiles: ground, curbs, props; with their lots
-    const has = new Uint8Array(NX * NZ);
-    for (const r of ROADS) for (const p of r.pts) {
-        const [i, j] = tileOf(p[0], p[2]);
-        for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const ii = i + a, jj = j + b; if (ii >= 0 && jj >= 0 && ii < NX && jj < NZ) has[jj * NX + ii] = 1; }
+    // --index: only the index, the roads and the terrain (traffic lights, places, names), the tiles kept as they are
+    const INDEX_ONLY = args.includes('--index');
+    let tiles, hulls;
+    if (INDEX_ONLY) tiles = JSON.parse(fs.readFileSync(path.join(OUT, 'index.json'), 'utf8')).tiles;
+    else {
+        // 1. the city's blocks: what the streets (with their pavements) and the lanes leave of the land in the city's box
+        const { paveParts, asphaltParts, laneParts } = streetParts(ROADS, JUNCS);
+        const streets = union(paveParts.concat(asphaltParts, laneParts));
+        console.log('streets merged', ((Date.now() - t0) / 1000).toFixed(0) + ' s');
+        const bt = tree(C.ClipType.ctDifference, LAND, streets);
+        const blockJobs = [];
+        (function walk(n) { for (const ch of n.Childs()) { if (!ch.IsHole() && area(ch.Contour()) >= 60) blockJobs.push({ type: 'block', id: blockJobs.length, a: area(ch.Contour()), rings: [U(ch.Contour())].concat(ch.Childs().filter(h => h.IsHole()).map(h => U(h.Contour()))) }); walk(ch); } })(bt);
+        blockJobs.sort((a, b) => b.a - a.a);
+        console.log('blocks', blockJobs.length, ((Date.now() - t0) / 1000).toFixed(0) + ' s, workers', NW, 'origin', ORIGIN, 'Y0', Y0);
+        const lotsBy = new Map(); hulls = [];
+        let nlots = 0;
+        await pool(blockJobs, (m) => {
+            for (const l of m.lots) { const k = tileOf(l.cx, l.cz).join('_'); if (!lotsBy.has(k)) lotsBy.set(k, []); lotsBy.get(k).push(l); nlots++; }
+            for (const h of m.hulls) hulls.push(h);
+        });
+        console.log('lots', nlots, 'hulls', hulls.length, ((Date.now() - t0) / 1000).toFixed(0) + ' s');
+        // 2. tiles: ground, curbs, props; with their lots
+        const has = new Uint8Array(NX * NZ);
+        for (const r of ROADS) for (const p of r.pts) {
+            const [i, j] = tileOf(p[0], p[2]);
+            for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const ii = i + a, jj = j + b; if (ii >= 0 && jj >= 0 && ii < NX && jj < NZ) has[jj * NX + ii] = 1; }
+        }
+        for (const k of lotsBy.keys()) { const [i, j] = k.split('_').map(Number); if (i >= 0 && j >= 0 && i < NX && j < NZ) has[j * NX + i] = 1; }
+        const tileJobs = [];
+        const lotsNear = (i, j) => { const out = []; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const l of lotsBy.get((i + a) + '_' + (j + b)) || []) out.push(l.poly.flat()); return out; };
+        for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) if (has[j * NX + i]) tileJobs.push({ type: 'tile', ti: i, tj: j, lots: lotsNear(i, j) });
+        fs.rmSync(path.join(OUT, 't'), { recursive: true, force: true });
+        fs.mkdirSync(path.join(OUT, 't'), { recursive: true });
+        tiles = [];
+        let bytes = 0, tris = 0;
+        await pool(tileJobs, (m) => {
+            const key = m.job.ti + '_' + m.job.tj, lots = lotsBy.get(key) || [];
+            const t = m.tile || (lots.length ? emptyTile(m.job.ti, m.job.tj) : null);
+            if (!t) return;
+            const bin = zlib.gzipSync(writeTile(t, lots), { level: 9 });            // gzip: the game unpacks it (DecompressionStream)
+            fs.writeFileSync(path.join(OUT, 't', key + '.bin'), bin);
+            tiles.push([t.ti, t.tj, bin.length]); bytes += bin.length; for (const g of t.meshes) tris += g.idx.length / 3;
+        });
+        console.log('tiles', tiles.length, (bytes / 1048576).toFixed(1) + ' MB', tris + ' ground triangles', ((Date.now() - t0) / 1000).toFixed(0) + ' s');
+        // 3. the skyline (one hull per block), the terrain (40 m), the roads (people, traffic), the index
+        const fw = new W(); fw.u32(hulls.length);
+        for (const h of hulls) {
+            const [ti, tj] = tileOf(h.p[0][0], h.p[0][1]);
+            fw.u16(Math.max(0, ti)); fw.u16(Math.max(0, tj)); fw.u8(h.p.length); fw.u8(Math.min(255, Math.round(h.h))); fw.i16(Math.round(h.y * 10)); fw.u8(h.d);
+            for (const q of h.p) { fw.f32(q[0]); fw.f32(q[1]); }
+            fw.u8(h.tri.length / 3); for (const i of h.tri) fw.u8(i);                 // the roof's triangles
+        }
+        fs.writeFileSync(path.join(OUT, 'far.bin'), zlib.gzipSync(fw.done(), { level: 9 }));
     }
-    for (const k of lotsBy.keys()) { const [i, j] = k.split('_').map(Number); if (i >= 0 && j >= 0 && i < NX && j < NZ) has[j * NX + i] = 1; }
-    const tileJobs = [];
-    const lotsNear = (i, j) => { const out = []; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const l of lotsBy.get((i + a) + '_' + (j + b)) || []) out.push(l.poly.flat()); return out; };
-    for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) if (has[j * NX + i]) tileJobs.push({ type: 'tile', ti: i, tj: j, lots: lotsNear(i, j) });
-    fs.rmSync(path.join(OUT, 't'), { recursive: true, force: true });
-    fs.mkdirSync(path.join(OUT, 't'), { recursive: true });
-    const tiles = [];
-    let bytes = 0, tris = 0;
-    await pool(tileJobs, (m) => {
-        const key = m.job.ti + '_' + m.job.tj, lots = lotsBy.get(key) || [];
-        const t = m.tile || (lots.length ? emptyTile(m.job.ti, m.job.tj) : null);
-        if (!t) return;
-        const bin = zlib.gzipSync(writeTile(t, lots), { level: 9 });            // gzip: the game unpacks it (DecompressionStream)
-        fs.writeFileSync(path.join(OUT, 't', key + '.bin'), bin);
-        tiles.push([t.ti, t.tj, bin.length]); bytes += bin.length; for (const g of t.meshes) tris += g.idx.length / 3;
-    });
-    console.log('tiles', tiles.length, (bytes / 1048576).toFixed(1) + ' MB', tris + ' ground triangles', ((Date.now() - t0) / 1000).toFixed(0) + ' s');
-    // 3. the skyline (one hull per block), the terrain (40 m), the roads (people, traffic), the index
-    const fw = new W(); fw.u32(hulls.length);
-    for (const h of hulls) {
-        const [ti, tj] = tileOf(h.p[0][0], h.p[0][1]);
-        fw.u16(Math.max(0, ti)); fw.u16(Math.max(0, tj)); fw.u8(h.p.length); fw.u8(Math.min(255, Math.round(h.h))); fw.i16(Math.round(h.y * 10)); fw.u8(h.d);
-        for (const q of h.p) { fw.f32(q[0]); fw.f32(q[1]); }
-        fw.u8(h.tri.length / 3); for (const i of h.tri) fw.u8(i);                 // the roof's triangles
-    }
-    fs.writeFileSync(path.join(OUT, 'far.bin'), zlib.gzipSync(fw.done(), { level: 9 }));
     const TG = 40, tx0 = BOX.x0 - 800, tz0 = BOX.z0 - 800, tnx = Math.ceil((BOX.x1 - BOX.x0 + 1600) / TG) + 1, tnz = Math.ceil((BOX.z1 - BOX.z0 + 1600) / TG) + 1;
     const tw = new W(); tw.f32(tx0 - ORIGIN[0]); tw.f32(tz0 - ORIGIN[1]); tw.f32(TG); tw.u16(tnx); tw.u16(tnz);
     for (let j = 0; j < tnz; j++) for (let i = 0; i < tnx; i++) tw.i16(Math.round((groundAbs(tx0 + i * TG, tz0 + j * TG) - Y0) * 10));
@@ -646,6 +700,7 @@ if (!isMainThread) {
         origin: [ORIGIN[0], Y0, ORIGIN[1]], seaY: +(1.4 - Y0).toFixed(2), T, box: [BOX.x0 - ORIGIN[0], BOX.z0 - ORIGIN[1], NX, NZ], districts: DIST_IDS,
         tiles: tiles.sort((a, b) => a[1] - b[1] || a[0] - b[0]), names: city.names.map(n => Array.isArray(n) ? n : [n || '', '']),
         // places to go to (menu): Boulevard Pasteur, then the named areas west to east [name, Arabic name, x, z]
+        lights: trafficLights(),
         places: [['Boulevard Pasteur', 'شارع باستور', 0, 0]].concat(city.areas.map(a => { const n = city.names[a[2]]; return [Array.isArray(n) ? n[0] : n, Array.isArray(n) ? n[1] : '', a[0] - ORIGIN[0], a[1] - ORIGIN[1]]; }).sort((a, b) => a[2] - b[2]))
     }));
     console.log('done', ((Date.now() - t0) / 1000).toFixed(0) + ' s', 'far', (fs.statSync(path.join(OUT, 'far.bin')).size / 1024).toFixed(0) + ' KB',

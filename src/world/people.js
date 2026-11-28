@@ -10,7 +10,7 @@ export const MAXP = 72;                       // pool (Quality 56, Performance 2
 const IST = 72;                               // instance: pos 16 + anim 16 + a second clip 16 + 6 colours x 4
 const PAVE = { 0: 3, 1: 4.5, 2: 5, 3: 4, 4: 3, 5: 3 };    // sidewalk width by road class (as tools/build-area.mjs)
 
-export const crowd = { ready: false, J: null, groups: [], anim: null, list: [], active: 0, roads: [], drawn: 0, tris: 0, extra: [] };
+export const crowd = { ready: false, J: null, groups: [], anim: null, list: [], active: 0, roads: [], drawn: 0, tris: 0, extra: [], hits: 0, density: 1 };
 // people outside the crowd's pool (the hero, mission people): drawn first, in full detail near the camera
 export function newPerson() { return person(); }
 export { dress, clip as clipOf };
@@ -67,7 +67,7 @@ function blobQuad() {
 }
 function person() {
     return { on: false, body: 0, x: 0, y: 0, z: 0, h: 0, rx: 0, rz: 0, rh: 0, road: -1, s: 0, dir: 1, side: 1, lane: 0.5, speed: 1, rate: 1,
-        clip: null, frame: 0, clip2: null, frame2: 0, w2: 0, stand: false, free: 0, col: new Uint8Array(24), scale: 1 };
+        clip: null, frame: 0, clip2: null, frame2: 0, w2: 0, stand: false, free: 0, ox: 0, oz: 0, vx: 0, vz: 0, down: 0, fear: 0, base: null, seatArr: null, seatI: 0, hp: 100, threat: false, onHurt: null, onDeath: null, extraLife: 0, col: new Uint8Array(24), scale: 1 };
 }
 
 // ---------------------------------------------------------------- the sidewalks: every street but roundabouts, as polylines
@@ -142,6 +142,7 @@ function put(col, k, c, a, jit, R) {
     col[k * 4 + 3] = a;
 }
 function dress(P, R) {
+    P.hp = 100; P.threat = false; P.onHurt = null; P.onDeath = null; P.extraLife = 0;
     const male = R() < 0.56, c = P.col;
     P.body = male ? 0 : 1;
     const t = Math.pow(R(), 1.3), s = TMP3;
@@ -223,11 +224,35 @@ function place(P, eyeX, eyeZ, minD, maxD, planes) {
     }
     return false;
 }
+// a free seat at a café terrace near the camera (chunks within maxD), picked at random among those found; true if taken
+function seat(P, eyeX, eyeZ, minD, maxD, planes) {
+    const C = world.chunks, R = crowd.rand;
+    let found = 0, arr = null, idx = -1;
+    for (let c = 0; c < C.length; c++) {
+        const S = C[c].seats; if (!S || !S.length) continue;
+        const dx = C[c].cx - eyeX, dz = C[c].cz - eyeZ; if (dx * dx + dz * dz > (maxD + 40) ** 2) continue;
+        for (let k = 0; k < S.length; k += 5) {
+            if (S[k + 4]) continue;
+            const d = Math.hypot(S[k] - eyeX, S[k + 2] - eyeZ); if (d < minD || d > maxD) continue;
+            if (planes && d < 60 && sphereVisible(planes, S[k], S[k + 1] + 1, S[k + 2], 1)) continue;          // sit down out of view
+            if (R() * ++found < 1) { arr = S; idx = k; }
+        }
+    }
+    if (!arr) return false;
+    dress(P, R);
+    arr[idx + 4] = 1; P.seatArr = arr; P.seatI = idx;
+    P.on = true; P.stand = true; P.free = 0; P.w2 = 0; P.ox = P.oz = P.vx = P.vz = 0; P.down = 0; P.fear = 0; P.road = -1; P.speed = 0;
+    P.x = P.rx = arr[idx]; P.y = arr[idx + 1]; P.z = P.rz = arr[idx + 2]; P.h = P.rh = arr[idx + 3];
+    P.clip = clip(R() < 0.65 ? 'sitTalk' : 'sit'); P.frame = R() * P.clip.n; P.rate = 0.9 + R() * 0.2;
+    return true;
+}
 function spawn(P, eyeX, eyeZ, minD, maxD, planes) {
     const R = crowd.rand;
+    if (P.seatArr) { P.seatArr[P.seatI + 4] = 0; P.seatArr = null; }       // the seat they had is free again
+    if (R() < 0.16 && seat(P, eyeX, eyeZ, minD, maxD, planes)) return;      // some sit at a café terrace
     if (!place(P, eyeX, eyeZ, minD, maxD, planes)) { P.on = false; return; }
     dress(P, R);
-    P.on = true; P.free = 0; P.w2 = 0;
+    P.on = true; P.free = 0; P.w2 = 0; P.ox = P.oz = P.vx = P.vz = 0; P.down = 0; P.fear = 0;
     P.stand = R() < 0.22;
     const c = P.stand ? clip(R() < 0.6 ? 'talk' : 'idle') : clip(R() < 0.8 ? 'walk' : 'walk2');
     P.clip = c; P.frame = R() * c.n;
@@ -256,7 +281,7 @@ export function startCrowd(count, eyeX, eyeZ) {
     for (let i = 0; i < crowd.active; i++) {
         const P = crowd.list[i]; if (P.on) continue;
         spawn(P, eyeX, eyeZ, 4, 95, null);
-        if (P.on && P.stand && i + 1 < crowd.active && !crowd.list[i + 1].on && crowd.rand() < 0.75) partner(crowd.list[i + 1], P);
+        if (P.on && P.stand && P.road >= 0 && i + 1 < crowd.active && !crowd.list[i + 1].on && crowd.rand() < 0.75) partner(crowd.list[i + 1], P);
     }
 }
 export function setCrowdSize(count, eyeX, eyeZ) {
@@ -266,6 +291,21 @@ export function setCrowdSize(count, eyeX, eyeZ) {
     crowd.active = n;
 }
 
+// danger at (x, z) (a gunshot, a crash, a fight): everyone within r runs away from it for a while, a few cower where they are
+export function alarm(x, z, r) {
+    for (let i = 0; i < crowd.active; i++) {
+        const P = crowd.list[i]; if (!P.on || P.down > 0) continue;
+        const dx = P.rx - x, dz = P.rz - z, d = Math.hypot(dx, dz); if (d > r) continue;
+        if (crowd.rand() < 0.2 && d < r * 0.5) { P.fear = 4 + crowd.rand() * 3; P.free = 0; P.stand = true; P.speed = 0; P.clip = clip('cower'); P.frame = crowd.rand() * P.clip.n; P.base = null; continue; }
+        P.free = 5 + crowd.rand() * 4; P.h = P.rh = Math.atan2(dx, dz) + (crowd.rand() - 0.5) * 0.8; P.speed = 4.6 + crowd.rand() * 1.2;
+        P.clip = clip('run'); P.frame = crowd.rand() * P.clip.n; P.rate = 1; P.w2 = 0; P.stand = false;
+    }
+}
+// hit by a car moving (vx, vz): thrown along it, falls and lies there, then is gone
+export function knockDown(P, vx, vz) {
+    P.down = 7; P.free = 0; P.fear = 0; P.vx = vx * 0.8; P.vz = vz * 0.8; P.clip = clip('die'); P.frame = 0; P.rate = 1.4; P.w2 = 0; P.stand = true; P.speed = 0;
+    P.h = P.rh = Math.atan2(-vx, -vz);
+}
 // someone thrown out of a car (its driver when the player takes it): runs away from (fx, fz) for a few seconds, then leaves
 export function ejectPerson(x, y, z, fx, fz) {
     let P = null, far = -1;
@@ -282,9 +322,16 @@ export function updateCrowd(dt, eyeX, eyeZ, planes) {
     const RD = crowd.roads, k = 1 - Math.exp(-dt * 5);
     for (let i = 0; i < crowd.active; i++) {
         const P = crowd.list[i];
-        if (!P.on) { if (!crowd.frozen) spawn(P, eyeX, eyeZ, 40, 110, planes); continue; }
+        if (!P.on) { if (!crowd.frozen && i < crowd.active * crowd.density) spawn(P, eyeX, eyeZ, 40, 110, planes); continue; }   // fewer at night
         const c = P.clip;
         P.frame += dt * 30 * P.rate; if (P.frame >= c.n) P.frame -= c.n;
+        if (P.down > 0) {                                               // knocked down: slides to a stop, lies there, then is gone
+            P.down -= dt; if (P.frame > c.n - 1.5) P.frame = c.n - 1.01;
+            const k2 = Math.exp(-dt * 3); P.vx *= k2; P.vz *= k2; P.rx += P.vx * dt; P.rz += P.vz * dt;
+            if (P.down <= 0) P.on = false;
+            continue;
+        }
+        if (P.fear > 0) { P.fear -= dt; if (P.fear <= 0) P.on = false; continue; }     // cowering, then gone
         if (P.free > 0) {                                               // running free (away from danger), then gone
             P.free -= dt; P.x += Math.sin(P.h) * P.speed * dt; P.z += Math.cos(P.h) * P.speed * dt; P.rx = P.x; P.rz = P.z;
             if (P.free <= 0) P.on = false;
@@ -307,12 +354,37 @@ export function updateCrowd(dt, eyeX, eyeZ, planes) {
             P.x = OUT[0]; P.y = OUT[1]; P.z = OUT[2];
             P.h = Math.atan2(OUT[3] * P.dir, OUT[4] * P.dir);
         }
-        // smoothed position and heading (corners, a new street's sidewalk)
-        P.rx += (P.x - P.rx) * k; P.rz += (P.z - P.rz) * k;
+        // the player: they make room for him on foot, and jump clear of his car when it comes at them (or are hit)
+        if (!P.seatArr) avoid(P, dt);                                   // (seated people stay in their chair)
+        if (!P.on || P.down > 0 || P.free > 0) continue;
+        // smoothed position and heading (corners, a new street's sidewalk), plus the step aside
+        P.rx += (P.x + P.ox - P.rx) * k; P.rz += (P.z + P.oz - P.rz) * k;
         let dh = P.h - P.rh; dh -= Math.round(dh / 6.283185) * 6.283185; P.rh += dh * k;
         const dx = P.rx - eyeX, dz = P.rz - eyeZ;
         if (dx * dx + dz * dz > 130 * 130 && !crowd.frozen) P.on = false;   // far: comes back near the camera, out of view
     }
+}
+
+
+// making room: a step aside from someone on foot close in front (pushed apart when touching); a car coming at them over
+// 4 m/s within 9 m: a jump aside (the step grows fast); a car that reaches them anyway knocks them down. The step decays.
+function avoid(P, dt) {
+    const W = world.walker, C = world.pcar;
+    let tx = 0, tz = 0;
+    if (W.on) {
+        const dx = P.rx - W.x, dz = P.rz - W.z, d2 = dx * dx + dz * dz;
+        if (d2 < 2.2 * 2.2 && d2 > 1e-4) { const d = Math.sqrt(d2), k = (2.2 - d) / d; tx += dx * k * 0.6; tz += dz * k * 0.6; }
+    }
+    if (C.on && C.speed > 4) {
+        const dx = P.rx - C.x, dz = P.rz - C.z, d2 = dx * dx + dz * dz;
+        if (d2 < 81) {
+            const fx = C.vx / C.speed, fz = C.vz / C.speed, ahead = dx * fx + dz * fz, side = dx * fz - dz * fx;
+            if (Math.abs(side) < 1.3 && ahead > -2.2 && ahead < 2.4) { knockDown(P, C.vx, C.vz); crowd.hits++; alarm(P.rx, P.rz, 24); return; }   // the others run
+            if (ahead > 0 && Math.abs(side) < 2.5) { const s = side >= 0 ? 1 : -1; tx += fz * s * 3.2; tz += -fx * s * 3.2; }
+        }
+    }
+    const k = Math.min(1, dt * (tx || tz ? 6 : 1.2));
+    P.ox += (tx - P.ox) * k; P.oz += (tz - P.oz) * k;
 }
 
 // ---------------------------------------------------------------- drawing: fill one instance buffer per body and level

@@ -218,6 +218,7 @@ function drawMap(sel) {
 // ---------------------------------------------------------------- input (arrows + OK on the remote; A / B / + on a controller)
 export function menuInput(action) {
     if (!menuState.open) return false;
+    if (E.ui) E.ui(action === 'confirm' ? 'ok' : action === 'cancel' || action === 'menu' ? 'back' : action === 'left' || action === 'right' ? 'switch' : 'select');
     const t = E.t(), S = E.S();
     if (action === 'menu') { openMenu(false); return true; }
     if (action === 'cancel') {

@@ -12,9 +12,13 @@ import { initMenu, openMenu, menuInput, menuRefresh, menuState } from './ui/menu
 import { drive, enterCar, leaveCar, stepCar, carCamera, carOrigin } from './sim/drive.js';
 import { player, makePlayer, placePlayer, hidePlayer, stepPlayer, playerCamera, syncPlayer } from './sim/player.js';
 import { seq, carNear, startEnter, stepEnter, startExit, stepExit } from './sim/enter.js';
+import { arms, WEAPONS, combatStep, nextWeapon, pickTarget } from './sim/combat.js';
+import { fx, initFx, updateFx, drawFx } from './world/fx.js';
 import { dbg, initDebug, setDebug, debugFrame, drawDebug, debugText } from './ui/debug.js';
 import { makeFollower, startFollow, stepFollow } from './sim/follow.js';
 import { buildCar, buildWheel, TAXI } from './world/car.js';
+import { initSignals, drawSignals } from './world/signals.js';
+import { snd, startSound, updateSound, impact, uiSound, pauseSound, resumeSound, closeSound } from './audio/sound.js';
 
 const VERSION = __VERSION__;
 const V = '?v=' + VERSION;
@@ -172,7 +176,11 @@ function getIn() {                                         // the test car on th
     enterCar(eye[0], eye[2], h);
     camMode = 3; hudText();
 }
-function getOut() { if (drive.on) startExit(); }             // the car stops, he gets out at the driver's door (src/sim/enter.js)
+function getOut() { if (drive.on) startExit(); }
+function threatNear() {                                     // someone hostile within 25 m (the remote's OK attacks then)
+    for (let i = 0; i < crowd.extra.length; i++) { const P = crowd.extra[i]; if (P.on && P.threat && P.hp > 0 && Math.hypot(P.rx - player.x, P.rz - player.z) < 25) return true; }
+    return false;
+}             // the car stops, he gets out at the driver's door (src/sim/enter.js)
 // the prompt over the hints: what A / OK does here (get into the car next to him, get out)
 function hudPromptUpdate() {
     if (!hudPrompt) return;
@@ -189,8 +197,14 @@ function hudPromptUpdate() {
 // on foot: the left stick (camera-relative) or the remote's arrows; B sprints; the right stick turns the camera
 function footInput(dt) {
     const gp = MyPC.gamepad, pads = gp && gp.pads ? gp.pads().length : 0, turn = (held.left ? 1 : 0) - (held.right ? 1 : 0);
-    stepPlayer(dt, pad(0), -pad(1), gp && gp.pressed(1), pad(2), -pad(3), held.up, turn, pads > 0 && !held.up && !turn);
+    const aim = gp ? gp.value(6) > 0.3 : false, fire = gp ? gp.value(7) > 0.3 : false;
+    const fireHit = fire && !fireWas; fireWas = fire;
+    const easy = easyT > 0; if (easyT > 0) easyT -= dt;
+    combatStep(dt, aim, fire, fireHit, strikeHit, easy); strikeHit = false;
+    player.aimPose = arms.aim && !WEAPONS[arms.cur].melee;
+    stepPlayer(dt, pad(0), -pad(1), gp && gp.pressed(1) && !aim, pad(2), -pad(3), held.up, turn, pads > 0 && !held.up && !turn);
 }
+let fireWas = false, strikeHit = false, easyT = 0;
 function onFoot() {                                        // from another camera: on foot on the street nearest the camera
     let x = eye[0], z = eye[2];
     if (nearestRoad(x, z, tmp4)) { x = tmp4[0]; z = tmp4[2]; }
@@ -217,11 +231,15 @@ function update(dt) {
     if (menuState.open) return;                          // the world waits behind the menu
     if ((whereT -= dt) <= 0) { whereT = 0.5; hudWhere(); }
     time += dt;
+    updateFx(dt);
     if (seq.on) {                                                   // getting in / out of a car
         if (seq.kind === 0) { if (stepEnter(dt)) { camMode = 3; drive.camInit = false; hudText(); } else syncPlayer(dt); }
         else { if (drive.on) stepCar(dt, 0, 0, 1, 0); if (stepExit(dt) || (!drive.on && camMode === 3)) { camMode = 5; hudText(); } if (player.on) syncPlayer(dt); }
     } else if (camMode === 5 && player.on) footInput(dt);
-    world.walker.on = player.on; world.walker.x = player.x; world.walker.z = player.z;
+    world.walker.on = player.on; world.walker.x = player.x; world.walker.z = player.z; world.time = time;
+    world.pcar.on = drive.on;
+    if (drive.on) { const v = drive.veh; world.pcar.x = v.px; world.pcar.z = v.pz; world.pcar.vx = v.vx; world.pcar.vz = v.vz; world.pcar.speed = Math.hypot(v.vx, v.vz); }
+    crowd.density = 1 - 0.55 * L.night;                                // the streets empty out at night
     if ((promptT -= dt) <= 0) { promptT = 0.2; hudPromptUpdate(); }
     if (camMode === 3 && drive.on && !seq.on) {
         carInput(dt);
@@ -239,6 +257,7 @@ function frame(ts) {
     while (acc >= STEP) { update(STEP / 1000); acc -= STEP; }
     updMs += performance.now() - c0;
     if (menuState.open && ts > menuLive) {                          // the city holds still behind the menu: the menu gets the
+        soundFrame();                                                   // (the engines go quiet)
         lastDraw = 0; stats.frames = 0; stats.t0 = ts; stats.late = stats.lateN = 0; return;   // whole chip (nothing counted)
     }
     if (G.fps === 30 && lastDraw && ts - lastDraw < 29) return;       // locked 30: every other screen refresh
@@ -250,6 +269,7 @@ function frame(ts) {
         updateDetail(eye[0], eye[2], G.lod + 50, G.lod + 110, G.fps === 30 ? 4 : 2);
     }
     render(G);
+    soundFrame();
     if (dbg.on) { drawDebug(); DBGI.fps = stats.fps; DBGI.draws = stats.draws; DBGI.tris = stats.tris; DBGI.tiles = world.loadedTiles; DBGI.building = world.building;
         DBGI.people = crowd.drawn; let nc = 0; for (let k = 0; k < carKeys; k++) nc += carCount[k]; DBGI.cars = nc; DBGI.cpu = cpuMs; DBGI.hidden = stats.pvsCut; DBGI.labels = t.dbg; debugText(ts / 1000, DBGI); }
     cpuMs = performance.now() - c0; frameUpd = updMs; updMs = 0;  // this frame's JavaScript + WebGL calls (the chip works after)
@@ -263,6 +283,24 @@ function frame(ts) {
 // behind the menu the city is drawn only for a moment after something there changed (opening, a graphics option, the
 // camera, the time of day), so the change shows live; the rest of the time the last picture stays on screen
 let menuLive = 0;
+// the sound's state this frame (one object, filled in place): the driven car, the nearest traffic car, the nearest horn,
+// footsteps, night; and the knocks (a car's hit, someone knocked down)
+const SND = { car: null, traffic: { d: 1e9, v: 0 }, honk: 1e9, foot: { speed: 0, phase: 0, lane: false }, night: 0, lane: false };
+let sndHit = 0, sndHits = 0;
+function soundFrame() {
+    const open = menuState.open;
+    SND.car = drive.on && !open ? drive.veh : null;
+    SND.night = L.night;
+    let bd = 1e18, bv = 0, hd = 1e18;
+    const M = world.cars ? world.cars.moving : null, ex = eye[0], ez = eye[2];
+    if (M && !open) for (let i = 0; i < M.length; i++) { const m = M[i]; if (m.far) continue; const d = (m.x - ex) ** 2 + (m.z - ez) ** 2; if (d < bd) { bd = d; bv = m.v; } if (m.honk && d < hd) hd = d; }
+    SND.traffic.d = Math.sqrt(bd); SND.traffic.v = bv; SND.honk = Math.sqrt(hd);
+    SND.foot.speed = camMode === 5 && player.on && !open ? player.speed : 0; SND.foot.phase = player.phase;
+    updateSound(SND);
+    if (drive.hit > sndHit + 0.12) impact(drive.hit);                // a knock: as hard as the car's hit
+    sndHit = drive.hit;
+    if (crowd.hits !== sndHits) { sndHits = crowd.hits; impact(0.45); }
+}
 const DBGI = { fps: 0, draws: 0, tris: 0, tiles: 0, building: 0, people: 0, cars: 0, cpu: 0, hidden: 0, labels: null };
 function liveFor(ms) { menuLive = Math.max(menuLive, performance.now() + ms); }
 let resLock = -1;                // dev: ?res=N keeps one resolution (browser checks)
@@ -417,6 +455,9 @@ function render(G) {
     gl.useProgram(P.sky.p); gl.uniformMatrix4fv(P.sky.u.u_invVP, false, INV); setLight(P.sky);
     gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, clouds); gl.uniform1i(P.sky.u.u_clouds, 3);
     gl.depthMask(false); gl.bindVertexArray(emptyVao); gl.drawArrays(gl.TRIANGLES, 0, 3); stats.draws++;
+    // 8b traffic lights' lamps (and their halos at night); the effects (blood, flashes, sparks, the lock-on marker)
+    drawSignals(world.time, eye, PLANES, VP, L.fog, L.den, L.night, stats);
+    drawFx(VP, VIEW, stats);
     // 9 light pools at night
     if (L.night > 0.2) {
         gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
@@ -580,7 +621,7 @@ function menuEnv() {
             camPos[1] = heightAt(camPos[0], camPos[2]) + hgt; freePitch = hgt > 100 ? -0.45 : hgt > 20 ? -0.25 : -0.05;
             hudText(); toast(t.n_goto + ':  ' + menuEnvCache.placeName(pi), 3000);
         },
-        measure: () => startBench(), bench: () => startRoute(), bug: () => { wantBug = true; },
+        measure: () => startBench(), bench: () => startRoute(), bug: () => { wantBug = true; }, ui: uiSound,
         hudToggle: () => { showHud = !showHud; hudText(); },
         debug: () => dbg.on, debugToggle: () => { setDebug(!dbg.on); liveFor(1500); },
         onOpen: (on) => { liveFor(400); hudText(); if (MyPC.apiLevel >= 17) MyPC.back(on); held.up = held.down = held.left = held.right = false; }
@@ -812,6 +853,7 @@ function onInput(action, pressed, repeat, dev) {
     const pad = dev && /^pad/.test(dev);
     if (seq.on) return true;                                                           // getting in / out: wait
     if (action === 'confirm' && camMode === 5 && carNear()) startEnter();              // A / OK next to a car: get in
+    else if (action === 'confirm' && camMode === 5 && !pad && threatNear()) easyT = 0.45;   // OK with someone to fight near: attack (full aim)
     else if (action === 'confirm' && camMode === 3) startExit();                       // A / OK in the car: stop and get out
     else if (action === 'menu' || (action === 'confirm' && !pad)) openMenu(true);       // + on a controller, OK on the remote
     else if (action === 'confirm') { if (camMode !== 5) nextCam(); }                   // A on a controller
@@ -831,7 +873,8 @@ function onButton(i, pressed) {
     if (i >= 17) { wantBug = true; return; }                        // Capture: send a bug report with a picture
     if ((i === 10 || i === 11) && MyPC.gamepad.pressed(10) && MyPC.gamepad.pressed(11)) { setDebug(!dbg.on); return; }   // both sticks: the debug overlay
     if (i === 2) { if (camMode !== 5) { tod = (tod + 1) % 3; hudText(); } }   // X: day / sunset / night (on foot: kept for jumping)
-    else if (i === 3) { if (camMode === 3) drive.view = (drive.view + 1) % 3; else if (camMode !== 5) quickPreset(); }   // Y: the car's view / Detailed or Light
+    else if (i === 3) { if (camMode === 3) drive.view = (drive.view + 1) % 3; else if (camMode === 5) strikeHit = true; else quickPreset(); }   // Y: the car's view / a strike / Detailed or Light
+    else if ((i === 4 || i === 5) && camMode === 5) nextWeapon(i === 5 ? 1 : -1);  // L / R: the weapon
     else if (i === 8) { showHud = !showHud; hudText(); }          // -: hide the text
 }
 
@@ -911,21 +954,23 @@ MyPC.init({
             updateDetail(eye[0], eye[2], G.lod + 50, G.lod + 110, 1e9);
             MyPC.progress(1);
         } catch (e) { MyPC.report(e, { where: 'load' }); MyPC.fail(String(e && e.message || e).slice(0, 200)); return; }
-        initDebug(hud); buildHud(); initMenu(menuEnvCache = menuEnv());
+        initDebug(hud); initSignals(); initFx(); buildHud();
+        arms.blood = !(info && info.config && info.config.blood === false);       // app_config.blood (on by default)
+        if (/[?&]arms\b/.test(location.search)) { arms.have.fill(true); arms.cur = 2; }   // dev: every weapon initMenu(menuEnvCache = menuEnv());
         if (/[?&]debug\b/.test(location.search)) setDebug(true);       // dev: start with the debug overlay
         if (/[?&]nopvs\b/.test(location.search)) G.pvs = false;          // dev: no visibility table
         if (/[?&]route=(\d+)/.test(location.search)) { BR_SEG = +RegExp.$1; setTimeout(startRoute, 300); }   // dev: the benchmark, N s a stretch
-        if (/[?&]dev\b/.test(location.search)) window.SK = { world, G, get S() { return S; }, stats, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, placePlayer, cam: () => camMode, hold: (v) => { hold = v; }, eye, look,
+        if (/[?&]dev\b/.test(location.search)) window.SK = { world, G, get S() { return S; }, stats, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode, hold: (v) => { hold = v; }, eye, look,
             at: (x, z, h) => { camMode = 1; if (nearestRoad(x, z, tmp4)) { x = tmp4[0]; z = tmp4[2]; } camPos[0] = x; camPos[2] = z; camPos[1] = heightAt(x, z) + h; freeYaw = streetHeading(x, z); freePitch = -0.03; hudText(); } };      // for the browser checks
         if (/[?&]bench=(\d+)/.test(location.search)) { BENCH_SECONDS = +RegExp.$1; BENCH_WARM = 1; }
         if (MyPC.gamepad && MyPC.gamepad.on) MyPC.gamepad.on('button', onButton);
         MyPC.ready();
     },
-    onStart: function () { startLoop(); MyPC.announce('Strait Kings. ' + placeText()); },
-    onPause: stopLoop,
-    onResume: startLoop,
+    onStart: function () { startSound(V); startLoop(); MyPC.announce('Strait Kings. ' + placeText()); },
+    onPause: function () { stopLoop(); pauseSound(); },
+    onResume: function () { resumeSound(); startLoop(); },
     onDestroy: function () {
-        stopLoop(); clearTimeout(toastT);
+        stopLoop(); clearTimeout(toastT); closeSound();
         const lose = gl && gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext();
     },
     onInput

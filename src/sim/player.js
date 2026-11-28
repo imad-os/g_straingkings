@@ -14,7 +14,7 @@ const WALK = 1.35, JOG = 3.3, SPRINT = 6.2, R0 = 0.3;
 const LOCO = [['idle', 0], ['walk', WALK], ['jog', JOG], ['run', SPRINT]];
 
 export const player = { on: false, P: null, x: 0, y: 0, z: 0, h: 0, vx: 0, vz: 0, speed: 0, want: 0, wantH: 0, phase: 0, idleT: 0,
-    camYaw: 0, camPitch: 0.18, camDist: 3.6, lookT: 9, eye: new Float32Array(3), look: new Float32Array(3), camInit: false, upT: 0, turnT: 0, act: null, actT: 0 };
+    aimPose: false, hp: 100, camYaw: 0, camPitch: 0.18, camDist: 3.6, lookT: 9, eye: new Float32Array(3), look: new Float32Array(3), camInit: false, upT: 0, turnT: 0, act: null, actT: 0 };
 
 export function makePlayer() {
     const P = newPerson(), R = rng(1977);
@@ -130,6 +130,7 @@ function syncPerson(dt) {
     const p = player, P = p.P, v = p.speed;
     P.x = P.rx = p.x; P.y = p.y; P.z = P.rz = p.z; P.h = P.rh = p.h;
     if (p.act) return;                                              // an action clip (an attack, getting in) plays itself
+    if (p.aimPose && v < 0.4) { const c = clipOf('aim'); P.clip = c; P.frame = Math.min(c.n - 1, 8); P.w2 = 0; return; }   // the gun up
     let a = 0; while (a < LOCO.length - 2 && v > LOCO[a + 1][1]) a++;
     const A = LOCO[a], B = LOCO[a + 1], w = Math.max(0, Math.min(1, (v - A[1]) / (B[1] - A[1])));
     const ca = clipOf(A[0]), cb = clipOf(B[0]);
@@ -137,6 +138,7 @@ function syncPerson(dt) {
     p.phase = (p.phase + dt / dur) % 1;
     p.idleT = (p.idleT + dt * 30) % clipOf('idle').n;
     P.clip = ca; P.frame = a === 0 ? p.idleT : p.phase * ca.n; P.clip2 = cb; P.frame2 = p.phase * cb.n; P.w2 = w;
+    if (p.aimPose) { P.clip = w > 0.5 ? cb : ca; P.frame = p.phase * P.clip.n; P.clip2 = clipOf('aim'); P.frame2 = 8; P.w2 = 0.6; }   // walking with the gun up
 }
 
 // the third-person camera: over his right shoulder, never inside a building (pulled in front of the wall)
