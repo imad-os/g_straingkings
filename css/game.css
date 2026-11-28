@@ -71,8 +71,17 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
 .fate.on { opacity: 1; }
 .fate b { font: 800 11vh/1 var(--display); letter-spacing: 1.4vh; color: #f4efe6; text-transform: uppercase; text-shadow: 0 0.6vh 0 #5a0b0b, 0 1vh 3vh rgba(0, 0, 0, 0.8); }
 .fate span { margin-top: 2.4vh; font: 600 3.4vh var(--text); color: #e6c9a8; letter-spacing: 0.2vh; unicode-bidi: plaintext; }
+.mban { position: absolute; top: 24vh; left: 0; right: 0; text-align: center; opacity: 0; transform: translateY(1.5vh); transition: opacity 0.5s ease-out, transform 0.5s ease-out; }
+.mban.on { opacity: 1; transform: none; }
+.mban small { display: block; font: 700 2.8vh var(--display); letter-spacing: 0.8vh; color: var(--gold); text-transform: uppercase; }
+.mban b { display: block; font: 800 8.5vh/1.05 var(--display); letter-spacing: 0.6vh; color: var(--ink); text-transform: uppercase; text-shadow: 0 0.5vh 0 rgba(0, 0, 0, 0.55), 0 1vh 3vh rgba(0, 0, 0, 0.6); }
+.mban.pass b { color: var(--gold); text-shadow: 0 0.5vh 0 #5b3d00, 0 1vh 3vh rgba(0, 0, 0, 0.6); }
+.mban.fail b { color: #ff6b52; text-shadow: 0 0.5vh 0 #4a0c05, 0 1vh 3vh rgba(0, 0, 0, 0.6); }
+.mban span { display: block; margin-top: 1.4vh; font: 700 4.2vh var(--display); letter-spacing: 0.3vh; color: #9ff0b0; text-shadow: 0 0.4vh 1vh #000; unicode-bidi: plaintext; }
+.mban.fail span { color: var(--ink); font: 600 3.3vh var(--text); }
 #hud.play .top { display: none; }
-#hud.play .stat { inset-inline-end: auto; left: 5vw; }
+#hud.play .toast { bottom: auto; top: 15vh; }
+#hud.play .stat { inset-inline-end: auto; left: 1.5vw; top: 1.2vh; font-size: 2.2vh; padding: 0.6vh 1vw; }
 #hud.play .hint { left: calc(5vw + 32vh); right: calc(5vw + 22vh); }
 #hud.play .speed { bottom: 5vh; }
 

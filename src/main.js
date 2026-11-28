@@ -12,7 +12,7 @@ import { initMenu, openMenu, menuInput, menuRefresh, menuState } from './ui/menu
 import { drive, enterCar, leaveCar, stepCar, carCamera, carOrigin } from './sim/drive.js';
 import { player, makePlayer, placePlayer, hidePlayer, stepPlayer, playerCamera, syncPlayer } from './sim/player.js';
 import { seq, carNear, startEnter, stepEnter, startExit, stepExit } from './sim/enter.js';
-import { arms, WEAPONS, combatStep, nextWeapon, pickTarget, crime } from './sim/combat.js';
+import { arms, WEAPONS, combatStep, nextWeapon, pickTarget, crime, hurt } from './sim/combat.js';
 import { fx, initFx, updateFx, drawFx } from './world/fx.js';
 import { dbg, initDebug, setDebug, debugFrame, drawDebug, debugText } from './ui/debug.js';
 import { makeFollower, startFollow, stepFollow } from './sim/follow.js';
@@ -23,6 +23,8 @@ import { agents, initAgents, updateAgents, spawnAgent, setHostile, clearAgents }
 import { heat, initPolice, policeStep, resetPolice, policeFlash } from './sim/police.js';
 import { game } from './sim/state.js';
 import { initPlay, playFrame, mission } from './ui/play.js';
+import { story, loadStory, missionStep, nearStart, startNear, fail, missionTitle, setStory } from './sim/missions.js';
+import { saveGame, loadGame, clearSave } from './sim/save.js';
 
 const VERSION = __VERSION__;
 const V = '?v=' + VERSION;
@@ -178,7 +180,7 @@ function getIn() {                                         // the test car on th
     let h;
     if (nearestRoad(eye[0], eye[2], tmp4)) { h = streetHeading(tmp4[0], tmp4[2]); if (Math.cos(h - want) < 0) h += Math.PI; } else h = want;
     enterCar(eye[0], eye[2], h);
-    camMode = 3; hudText();
+    hidePlayer(); camMode = 3; hudText();
 }
 function getOut() { if (drive.on) startExit(); }
 function threatNear() {                                     // someone hostile within 25 m (the remote's OK attacks then)
@@ -190,13 +192,15 @@ function hudPromptUpdate() {
     if (!hudPrompt) return;
     const pads = MyPC.gamepad && MyPC.gamepad.pads ? MyPC.gamepad.pads().length : 0, key = pads ? 'A' : 'OK';
     let k = '';
-    if (!menuState.open && !seq.on && camMode === 5 && player.on && carNear()) k = (seq.nearList === world.cars.moving ? 'take' : 'in') + key;
+    const ms = !menuState.open && !seq.on && (camMode === 5 || camMode === 3) ? nearStart() : '';
+    if (ms) k = 'm' + key + ms;
+    else if (!menuState.open && !seq.on && camMode === 5 && player.on && carNear()) k = (seq.nearList === world.cars.moving ? 'take' : 'in') + key;
     else if (!menuState.open && !seq.on && camMode === 3 && drive.on) k = 'out' + key;
     if (k === promptK) return;
     promptK = k; hudPrompt.textContent = '';
     if (!k) { hudPrompt.style.display = 'none'; return; }
     hudPrompt.style.display = 'block';
-    el('span', 'key', key, hudPrompt); hudPrompt.appendChild(document.createTextNode(k[0] === 't' ? t.takeCar : k[0] === 'i' ? t.getIn : t.getOut));
+    el('span', 'key', key, hudPrompt); hudPrompt.appendChild(document.createTextNode(k[0] === 'm' ? t.startMission + ':  ' + k.slice(1 + key.length) : k[0] === 't' ? t.takeCar : k[0] === 'i' ? t.getIn : t.getOut));
 }
 // on foot: the left stick (camera-relative) or the remote's arrows; B sprints; the right stick turns the camera
 function footInput(dt) {
@@ -247,6 +251,12 @@ function update(dt) {
     updateAgents(dt);
     policeStep(dt, PLANES);
     if (crowd.hits !== sndHits0) { sndHits0 = crowd.hits; crime(world.pcar.x, world.pcar.z, 1); }   // someone knocked down by his car
+    if (!B.on && !BR.on) missionStep(dt);
+    if (story.toast) { toast(story.toast, 3500); story.toast = null; }
+    if (story.done) { story.done = null; saveGame(tod); if (MyPC.submitScore) MyPC.submitScore(game.rep); MyPC.announce(t.mPassed); }
+    if (mission.bannerKind === 'start' && mission.bannerT > 3.4) { mission.bannerT = 3.39; MyPC.announce(mission.banner); }
+    if (game.deliver) { game.deliver = false; if (drive.on) startExit(); }        // the car stays at the garage: he gets out
+    if (!story.cur && !heat.level && !game.over && !seq.on && (saveT -= dt) <= 0) { saveT = 90; saveGame(tod); }
     if (heat.event) { const e = heat.event; heat.event = ''; toast(e === 'lost' ? t.heatLost : e === 'called' ? t.heatCalled : e === 'up' ? t.heatUp : t.heatWanted, 3500); if (e !== 'up') MyPC.announce(e === 'lost' ? t.heatLost : t.heatWanted); }
     world.walker.on = player.on; world.walker.x = player.x; world.walker.z = player.z; world.time = time;
     world.pcar.on = drive.on;
@@ -263,7 +273,7 @@ function update(dt) {
 }
 // down or arrested (src/sim/state.js fate): he falls (or is held), the card fades in, he is back at a hospital / outside a
 // police station with what it cost, the card fades out once the streets there are loaded
-let sndHits0 = 0, respawned = false;
+let sndHits0 = 0, respawned = false, saveT = 90;
 const HOSP = [[-180, 520], [-690, -600], [-600, 3050], [-2880, 1180], [2850, 3420], [3700, 1100]];
 function fateStep(dt) {
     game.overT += dt;
@@ -277,6 +287,11 @@ function fateStep(dt) {
     else if (player.on) { const c = clipOf('idle'), P = player.P; player.act = 'held'; P.clip = c; P.frame = 0; P.w2 = 0; }
     arms.aim = false; arms.target = null; fx.marker.on = false; player.speed = 0;
     if (game.overT > 3.2 && !respawned) { respawned = true; respawn(); }
+}
+function startPlace() {                                    // Place de France, looking down Boulevard Pasteur
+    const T = world.tour; if (!T) return;
+    const a = T.path[1], b = T.path[Math.min(T.path.length - 1, 6)];
+    placePlayer(a[0] + 2.5, a[2] + 3.5, Math.atan2(b[0] - a[0], b[2] - a[2]));
 }
 function respawn() {
     const dead = game.over === 'dead';
@@ -294,7 +309,8 @@ function respawn() {
     x += sx * 1.2; z += sz * 1.2;
     placePlayer(x, z, h + Math.PI / 2);
     player.hp = 100; player.dead = false; player.act = null; player.hurtT = 0; camMode = 5; hudText();
-    if (mission.on && mission.onFate) mission.onFate();
+    if (story.cur) fail(dead ? 'down' : 'busted');
+    saveGame(tod);
 }
 function frame(ts) {
     raf = requestAnimationFrame(frame);
@@ -675,6 +691,8 @@ function menuEnv() {
             camPos[1] = heightAt(camPos[0], camPos[2]) + hgt; freePitch = hgt > 100 ? -0.45 : hgt > 20 ? -0.25 : -0.05;
             hudText(); toast(t.n_goto + ':  ' + menuEnvCache.placeName(pi), 3000);
         },
+        storyText: () => story.cur ? missionTitle(story.data.missions.indexOf(story.cur)) : missionTitle(story.idx) || t.storyEnd,
+        newGame: () => { liveFor(1500); resetPolice(); clearAgents(); if (story.cur) fail('left'); mission.bannerT = 0; clearSave(); if (drive.on) leaveCar(); seq.on = false; startPlace(); player.hp = 100; camMode = 5; hudText(); },
         measure: () => startBench(), bench: () => startRoute(), bug: () => { wantBug = true; }, ui: uiSound,
         hudToggle: () => { showHud = !showHud; hudText(); },
         debug: () => dbg.on, debugToggle: () => { setDebug(!dbg.on); liveFor(1500); },
@@ -907,7 +925,8 @@ function onInput(action, pressed, repeat, dev) {
     if (game.over) return true;                                                        // the fate card: nothing until he is back
     const pad = dev && /^pad/.test(dev);
     if (seq.on) return true;                                                           // getting in / out: wait
-    if (action === 'confirm' && camMode === 5 && carNear()) startEnter();              // A / OK next to a car: get in
+    if (action === 'confirm' && (camMode === 5 || camMode === 3) && nearStart()) startNear();   // A / OK at a mission's marker: start it
+    else if (action === 'confirm' && camMode === 5 && carNear()) startEnter();         // A / OK next to a car: get in
     else if (action === 'confirm' && camMode === 5 && !pad && threatNear()) easyT = 0.45;   // OK with someone to fight near: attack (full aim)
     else if (action === 'confirm' && camMode === 3) startExit();                       // A / OK in the car: stop and get out
     else if (action === 'menu' || (action === 'confirm' && !pad)) openMenu(true);       // + on a controller, OK on the remote
@@ -998,9 +1017,13 @@ MyPC.init({
                 if (freeYaw > 6.3) freeYaw = streetHeading(camPos[0], camPos[2]) + (freeYaw > 7 ? Math.PI : 0);   // dev: 999 / 1000 = along the street
                 camPos[1] = heightAt(camPos[0], camPos[2]) + camAt; freePitch = camAt > 30 ? -0.35 : -0.05;
             }
-            if (startFoot && T) {                                 // the game starts on foot at Place de France, looking down the boulevard
-                const a = T.path[1], b = T.path[Math.min(T.path.length - 1, 6)];
-                placePlayer(a[0] + 2.5, a[2] + 3.5, Math.atan2(b[0] - a[0], b[2] - a[2])); camMode = 5;
+            await loadStory(TEXT[inf.lang] ? inf.lang : 'en', V);
+            const sv = /[?&]fresh\b/.test(location.search) ? null : loadGame();        // the saved run (dev ?fresh: a new one)
+            if (/[?&]story=(\d)/.test(location.search)) setStory(+RegExp.$1);            // dev: the story from mission N
+            if (startFoot && T) {                                 // a new story starts on foot at Place de France, looking down the boulevard
+                if (sv && sv.p) { placePlayer(sv.p[0] / 10, sv.p[1] / 10, sv.p[2] / 100); if (sv.tod >= 0 && sv.tod < 3) tod = todNow = sv.tod; }
+                else startPlace();
+                camMode = 5;
             }
             if (/[?&]car\b/.test(location.search)) getIn();         // dev: start in the test car
             updateCamera(0); blendLight();
@@ -1011,13 +1034,13 @@ MyPC.init({
         } catch (e) { MyPC.report(e, { where: 'load' }); MyPC.fail(String(e && e.message || e).slice(0, 200)); return; }
         initDebug(hud); initSignals(); initFx(); buildHud(); initPlay(hud, {});
         arms.blood = !(info && info.config && info.config.blood === false);       // app_config.blood (on by default)
-        if (/[?&]arms\b/.test(location.search)) { arms.have.fill(true); arms.cur = 2; }   // dev: every weapon
+        if (/[?&]arms\b/.test(location.search)) { arms.have.fill(true); arms.cur = 2; arms.mag[2] = 12; arms.ammo[2] = 36; arms.mag[3] = 30; arms.ammo[3] = 90; }   // dev: every weapon
         initMenu(menuEnvCache = menuEnv());
         if (/[?&]debug\b/.test(location.search)) setDebug(true);       // dev: start with the debug overlay
         if (/[?&]nopvs\b/.test(location.search)) G.pvs = false;          // dev: no visibility table
         if (/[?&]route=(\d+)/.test(location.search)) { BR_SEG = +RegExp.$1; setTimeout(startRoute, 300); }   // dev: the benchmark, N s a stretch
         if (/[?&]dev\b/.test(location.search)) window.SK = { world, G, get S() { return S; }, stats, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
-            agents, spawnAgent, setHostile, heat, game, mission, crime, hold: (v) => { hold = v; }, eye, look,
+            agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, hold: (v) => { hold = v; }, eye, look,
             at: (x, z, h) => { camMode = 1; if (nearestRoad(x, z, tmp4)) { x = tmp4[0]; z = tmp4[2]; } camPos[0] = x; camPos[2] = z; camPos[1] = heightAt(x, z) + h; freeYaw = streetHeading(x, z); freePitch = -0.03; hudText(); } };      // for the browser checks
         if (/[?&]bench=(\d+)/.test(location.search)) { BENCH_SECONDS = +RegExp.$1; BENCH_WARM = 1; }
         if (MyPC.gamepad && MyPC.gamepad.on) MyPC.gamepad.on('button', onButton);

@@ -1,0 +1,59 @@
+{
+  "v": 1,
+  "about": "Act 1 (Phase 2: the first three missions). Steps run in order (src/sim/missions.js). Positions are world metres (x east, z south of Boulevard Pasteur). Texts: act1.<lang>.json.",
+  "missions": [
+    { "id": "m1", "start": "auto", "steps": [
+      ["wait", 2],
+      ["say", "rayan", "m1.a", 4],
+      ["say", "ilyas", "m1.b", 5],
+      ["say", "ilyas", "m1.c", 5],
+      ["obj", "m1.o1"],
+      ["anycar"],
+      ["obj", "m1.o2"],
+      ["goto", -663, -834, 9, "stop"],
+      ["say", "ilyas", "m1.d", 5],
+      ["say", "rayan", "m1.e", 4],
+      ["say", "ilyas", "m1.f", 6],
+      ["say", "rayan", "m1.g", 4],
+      ["pay", 500, 100],
+      ["end"]
+    ]},
+    { "id": "m2", "start": [-663, -834], "steps": [
+      ["say", "ilyas", "m2.a", 5],
+      ["say", "ilyas", "m2.b", 6],
+      ["car", "grey", "sedan", -5, 40, [0.4, 0.42, 0.44]],
+      ["obj", "m2.o1"],
+      ["enter", "grey"],
+      ["say", "rayan", "m2.c", 4],
+      ["heat", 1, "m2.alarm"],
+      ["lose", "m2.o2"],
+      ["obj", "m2.o3"],
+      ["deliver", "grey", 340, -501, 10],
+      ["say", "mourad", "m2.d", 5],
+      ["say", "mourad", "m2.e", 5],
+      ["pay", 1500, 250],
+      ["end"]
+    ]},
+    { "id": "m3", "start": [340, -501], "steps": [
+      ["say", "mourad", "m3.a", 5],
+      ["say", "rayan", "m3.b", 4],
+      ["say", "mourad", "m3.c", 6],
+      ["give", 2, 36, "m3.gun"],
+      ["give", 1, 0, ""],
+      ["armour", 60, "m3.vest"],
+      ["obj", "m3.o1"],
+      ["spawn", "saha", 1, [2, 1, 2, 1, 3], -1752, -586, 14],
+      ["goto", -1752, -586, 40, ""],
+      ["say", "hamza", "m3.c2", 4],
+      ["obj", "m3.o2"],
+      ["kill", "saha"],
+      ["say", "rayan", "m3.d", 4],
+      ["heat", 2, ""],
+      ["lose", "m3.o3"],
+      ["say", "ilyas", "m3.e", 6],
+      ["say", "rayan", "m3.f", 5],
+      ["pay", 2000, 400],
+      ["end"]
+    ]}
+  ]
+}

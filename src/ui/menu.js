@@ -10,10 +10,11 @@ import { RES, OPTS, CUSTOM, step, pips, valueText, load, modeText } from '../set
 
 let E = null, root = null, elTitle = null, elScroll = null, elList = null, elRight = null, elFoot = null, elWhere = null, elWhereSub = null;
 let listY = 0, elBar = null, elThumb = null;               // how far the list is scrolled (px, by transform); its scrollbar
+let newT = 0;                                              // 'start over' asked once: a second OK before then confirms
 let hideT = 0, screen = 'main', focus = 0, rows = [], mapBase = null, mapCv = null, placeIdx = 0, heightIdx = 0;
 export const menuState = { open: false };
 
-const MAIN = ['resume', 'car', 'goto', 'camera', 'time', 'graphics', 'bench', 'measure', 'bug', 'debug', 'hud'];
+const MAIN = ['resume', 'story', 'car', 'goto', 'camera', 'time', 'graphics', 'bench', 'measure', 'bug', 'debug', 'hud'];
 const GROWS = ['preset', 'S:display', 'fps', 'res', 'numbers', 'S:detail', 'shadows', 'surface', 'build', 'view', 'people', 'cars', 'reset'];
 const NOV = { resume: 1, car: 1, measure: 1, bug: 1 };    // main entries with no value line (the card on the right explains them)
 const IMPACT = { preset: 3, fps: 3, res: 3, numbers: 0, shadows: 3, surface: 2, build: 3, view: 2, people: 2, cars: 1, reset: 0 };
@@ -122,7 +123,7 @@ function paint() {
             const r = rows[k], id = r.id;
             r.el.classList.toggle('f', k === focus);
             const v = id === 'goto' ? E.placeName(placeIdx) + '  ·  ' + t.heights[heightIdx] : id === 'camera' ? '◀  ' + E.camText() + '  ▶' : id === 'time' ? '◀  ' + t.tods[E.tod()] + '  ▶'
-                : id === 'graphics' ? modeText(S, t) : id === 'hud' ? (E.hud() ? t.on : t.off) : t['v_' + id] || '';
+                : id === 'graphics' ? modeText(S, t) : id === 'hud' ? (E.hud() ? t.on : t.off) : id === 'story' ? (newT > performance.now() ? t.newConfirm : E.storyText()) : t['v_' + id] || '';
             if (!NOV[id]) setText(r.el.lastChild, id === 'debug' ? (E.debug() ? t.on : t.off) : v);
             if (id === 'car') setText(r.el.firstChild, E.driving() ? t.n_carOut : t.n_car);
         }
@@ -248,6 +249,7 @@ export function menuInput(action) {
             else if (id === 'debug') { E.debugToggle(); paint(); }
             else if (id === 'bug') { openMenu(false); E.bug(); }
             else if (id === 'hud') { E.hudToggle(); paint(); }
+            else if (id === 'story') { if (newT > performance.now()) { newT = 0; openMenu(false); E.newGame(); } else { newT = performance.now() + 4000; paint(); } }
             else if (id === 'camera') { E.camStep(1); paint(); }
             else if (id === 'time') { E.todStep(1); paint(); }
         }

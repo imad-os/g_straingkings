@@ -1,0 +1,32 @@
+// The save (DESIGN.md 8): one autosave slot through MyPC.save ('auto', a few hundred bytes): the story's progress, money,
+// reputation, weapons and ammo, where he is (decimetres), the time of day and the counters. Written after a mission, after
+// a fate, and every 90 s of free play; read once at the start. A save from a later version is read as far as it goes.
+import { game } from './state.js';
+import { arms } from './combat.js';
+import { player } from './player.js';
+import { drive } from './drive.js';
+import { story, setStory } from './missions.js';
+
+export function saveGame(tod) {
+    const on = player.on, x = on ? player.x : drive.on ? drive.veh.px : player.x, z = on ? player.z : drive.on ? drive.veh.pz : player.z, h = on ? player.h : drive.on ? drive.veh.yaw() : player.h;
+    MyPC.save('auto', { v: 1, m: story.idx, money: Math.round(game.money), rep: game.rep, d: game.deaths, a: game.arrests, k: game.kills,
+        w: arms.have.map(b => (b ? 1 : 0)), ammo: Array.from(arms.ammo), mag: Array.from(arms.mag), cur: arms.cur, ar: Math.round(player.armour || 0),
+        p: [Math.round(x * 10), Math.round(z * 10), Math.round(h * 100)], tod });
+}
+// the saved run (null: a new story)
+export function loadGame() {
+    const s = MyPC.load('auto', null);
+    if (!s || typeof s !== 'object' || !(s.v >= 1)) return null;
+    setStory(s.m || 0);
+    game.money = s.money | 0; game.rep = s.rep | 0; game.deaths = s.d | 0; game.arrests = s.a | 0; game.kills = s.k | 0;
+    if (s.w) for (let i = 0; i < 4; i++) arms.have[i] = i === 0 || !!s.w[i];
+    if (s.ammo) for (let i = 0; i < 4; i++) arms.ammo[i] = Math.max(0, s.ammo[i] | 0);
+    if (s.mag) for (let i = 0; i < 4; i++) arms.mag[i] = Math.max(0, s.mag[i] | 0);
+    arms.cur = arms.have[s.cur | 0] ? s.cur | 0 : 0; player.armour = Math.max(0, Math.min(100, s.ar | 0));
+    return s;
+}
+export function clearSave() {
+    MyPC.save('auto', null);
+    setStory(0); game.money = 350; game.rep = 0; game.deaths = game.arrests = game.kills = 0;
+    arms.have[0] = true; arms.have[1] = arms.have[2] = arms.have[3] = false; for (let i = 0; i < 4; i++) arms.ammo[i] = arms.mag[i] = 0; arms.cur = 0; player.armour = 0;
+}

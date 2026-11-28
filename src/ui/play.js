@@ -12,9 +12,10 @@ import { game } from '../sim/state.js';
 import { world, roadsNear, heightAt } from '../world/world.js';
 
 const TILE = 256, MMPX = 300, MMR = 150, VIEW = 150;            // the minimap: 300 px canvas, 150 m from the centre to the rim
-export const mission = { on: false, tx: 0, tz: 0, target: false, obj: '', sub: '', subT: 0, route: new Float32Array(1024), rn: 0, title: '' };
+export const mission = { on: false, tx: 0, tz: 0, target: false, obj: '', sub: '', subT: 0, route: new Float32Array(1024), rn: 0, title: '',
+    banner: '', bannerSub: '', bannerT: 0, bannerKind: '' };   // the banner: a mission starting, passed or failed (src/sim/missions.js)
 let root = null, E = {}, mm = null, mmc = null, mmT = 0, uiT = 0, tiles = new Map(), want = [];
-const shown = { money: -1, hp: -1, ar: -1, heat: -1, seen: null, wpn: -1, mag: -1, ammo: -1, obj: null, sub: null, where: null, fate: '', hurt: -1, show: null };
+const shown = { banner: null, money: -1, hp: -1, ar: -1, heat: -1, seen: null, wpn: -1, mag: -1, ammo: -1, obj: null, sub: null, where: null, fate: '', hurt: -1, show: null };
 
 function el(tag, cls, text, parent) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; }
 const ICON = {                                                    // weapon silhouettes (24 x 24)
@@ -42,6 +43,7 @@ export function initPlay(hud, env) {
     const wt = el('div', 'wt', null, w); E.wname = el('span', null, '', wt); E.ammo = el('b', null, '', wt);
     E.obj = el('div', 'obj', '', root); E.sub = el('div', 'sub', '', root);
     E.hurt = el('div', 'hurt', null, root);
+    E.ban = el('div', 'mban', null, root); E.banK = el('small', null, '', E.ban); E.banT = el('b', null, '', E.ban); E.banS = el('span', null, '', E.ban);
     E.fate = el('div', 'fate', null, root); E.fateT = el('b', null, '', E.fate); E.fateS = el('span', null, '', E.fate);
     for (const k in shown) shown[k] = k === 'fate' ? '' : null;
 }
@@ -79,6 +81,18 @@ function texts(t, where) {
     if (mission.subT > 0) mission.subT -= 0.1; else if (mission.sub) mission.sub = '';
     if (mission.sub !== shown.sub) { shown.sub = mission.sub; E.sub.textContent = mission.sub; E.sub.style.display = mission.sub ? 'block' : 'none'; }
     if (where !== shown.where) { shown.where = where; E.where.textContent = where; }
+    // the mission banner: the title as it starts, passed (gold) or failed (red, with the reason)
+    if (mission.bannerT > 0) mission.bannerT -= 0.1;
+    const bk = mission.bannerT > 0 ? mission.bannerKind + mission.banner + mission.bannerSub : '';
+    if (bk !== shown.banner) {
+        shown.banner = bk; E.ban.className = 'mban' + (bk ? ' on ' + mission.bannerKind : '');
+        if (bk) {
+            const K = mission.bannerKind;
+            E.banK.textContent = K === 'start' ? t.mStory : '';
+            E.banT.textContent = K === 'pass' ? t.mPassed : K === 'fail' ? t.mFailed : mission.banner;
+            E.banS.textContent = K === 'fail' ? t['fail_' + mission.bannerSub] || '' : mission.bannerSub;
+        }
+    }
 }
 
 // ---------------------------------------------------------------- the minimap

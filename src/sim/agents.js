@@ -96,7 +96,9 @@ function onDeathA(P) {
 // ---------------------------------------------------------------- the player takes damage
 export function hurtPlayer(dmg, fx, fz) {
     const p = player; if (p.dead || game.over) return;
-    p.hp -= dmg * (drive.on ? 0.55 : 1) * game.dmgK; p.hurtT = 0.45; p.calmT = 0;
+    dmg *= (drive.on ? 0.55 : 1) * game.dmgK;
+    if (p.armour > 0) { const a = Math.min(p.armour, dmg * 0.7); p.armour -= a; dmg -= a; }   // the vest takes most of it
+    p.hp -= dmg; p.hurtT = 0.45; p.calmT = 0;
     if (p.on && arms.blood) {
         const dx = p.x - fx, dz = p.z - fz, d = Math.hypot(dx, dz) || 1;
         for (let k = 0; k < 4; k++) spawnFx(1, p.x, p.y + 1.25 + R() * 0.25, p.z, dx / d * 1.4 + (R() - 0.5) * 2, R() * 1.4, dz / d * 1.4 + (R() - 0.5) * 2, 0.5, 0.07, 0.15, 0.45, 0.05, 0.04, 8);
@@ -213,7 +215,7 @@ function fire(A, W, d) {
     alarm(A.x, A.z, 40);
     A.act = 2; A.actT = 0;
     const moving = player.on ? Math.min(1, player.speed / 6) : 0;
-    const p = W.acc * Math.max(0.15, 1 - d / W.range * 0.75) * (1 - moving * 0.5) * (drive.on ? 0.6 : 1);
+    const p = W.acc * (A.role ? 0.75 : 1) * Math.max(0.15, 1 - d / W.range * 0.75) * (1 - moving * 0.5) * (drive.on ? 0.6 : 1);   // crews aim worse than officers
     if (R() < p) hurtPlayer(W.dmg, A.x, A.z);
     else spawnFx(0, TGT[0] + (R() - 0.5) * 2, TGT[1] + 0.1 + R() * 1.4, TGT[2] + (R() - 0.5) * 2, (R() - 0.5) * 3, R() * 2.5, (R() - 0.5) * 3, 0.2, 0.04, 0.02, 1.8, 1.4, 0.8, 9);
 }

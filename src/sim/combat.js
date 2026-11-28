@@ -16,7 +16,7 @@ export const WEAPONS = [
     { id: 'pistol', melee: false, range: 45, dmg: 34, rate: 0.26, mag: 12, reload: 1.5, auto: false, spread: 0.015 },
     { id: 'smg', melee: false, range: 35, dmg: 19, rate: 0.085, mag: 30, reload: 2.0, auto: true, spread: 0.045 }
 ];
-export const arms = { have: [true, false, false, false], ammo: [0, 0, 36, 90], mag: [0, 0, 12, 30], cur: 0, cool: 0, reloadT: 0, aim: false, target: null,
+export const arms = { have: [true, false, false, false], ammo: [0, 0, 0, 0], mag: [0, 0, 0, 0], cur: 0, cool: 0, reloadT: 0, aim: false, target: null,
     act: 0, actT: 0, actDur: 0, actHit: false, combo: 0, blood: true, crimes: 0, crimeW: 0, lastCrimeX: 0, lastCrimeZ: 0, kills: 0, shots: 0 };
 
 // every person who can be hit: the extra people (police, gangs, mission people; not the player) and the crowd's pool:
