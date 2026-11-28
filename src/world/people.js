@@ -4,18 +4,21 @@
 // typed arrays filled in place.
 import { gl } from '../engine/gl.js';
 import { rng, sphereVisible } from '../engine/math.js';
-import { world, pvsSees } from './world.js';
+import { world, pvsSees, unpack } from './world.js';
 
 export const MAXP = 72;                       // pool (Quality 56, Performance 28 in use: GFX[].ppl)
-const IST = 56;                               // instance: pos 16 + anim 16 + 6 colours x 4
+const IST = 72;                               // instance: pos 16 + anim 16 + a second clip 16 + 6 colours x 4
 const PAVE = { 0: 3, 1: 4.5, 2: 5, 3: 4, 4: 3, 5: 3 };    // sidewalk width by road class (as tools/build-area.mjs)
 
-export const crowd = { ready: false, J: null, groups: [], anim: null, list: [], active: 0, roads: [], drawn: 0, tris: 0 };
+export const crowd = { ready: false, J: null, groups: [], anim: null, list: [], active: 0, roads: [], drawn: 0, tris: 0, extra: [] };
+// people outside the crowd's pool (the hero, mission people): drawn first, in full detail near the camera
+export function newPerson() { return person(); }
+export { dress, clip as clipOf };
 
 // ---------------------------------------------------------------- loading
 export async function loadPeople(base, V) {
     const J = await (await fetch(base + 'people.json' + V)).json();
-    const bin = await (await fetch(base + 'people.bin' + V)).arrayBuffer();
+    const bin = await unpack(await (await fetch(base + 'people.bin' + V)).arrayBuffer());
     crowd.J = J;
     for (let b = 0; b < J.bodies.length; b++) for (let l = 0; l < J.bodies[b].lods.length; l++) {
         const L = J.bodies[b].lods[l];
@@ -54,7 +57,8 @@ export async function loadPeople(base, V) {
 function instAttribs() {
     gl.enableVertexAttribArray(5); gl.vertexAttribPointer(5, 4, gl.FLOAT, false, IST, 0); gl.vertexAttribDivisor(5, 1);
     gl.enableVertexAttribArray(6); gl.vertexAttribPointer(6, 4, gl.FLOAT, false, IST, 16); gl.vertexAttribDivisor(6, 1);
-    for (let k = 0; k < 6; k++) { gl.enableVertexAttribArray(7 + k); gl.vertexAttribPointer(7 + k, 4, gl.UNSIGNED_BYTE, true, IST, 32 + k * 4); gl.vertexAttribDivisor(7 + k, 1); }
+    gl.enableVertexAttribArray(14); gl.vertexAttribPointer(14, 4, gl.FLOAT, false, IST, 32); gl.vertexAttribDivisor(14, 1);
+    for (let k = 0; k < 6; k++) { gl.enableVertexAttribArray(7 + k); gl.vertexAttribPointer(7 + k, 4, gl.UNSIGNED_BYTE, true, IST, 48 + k * 4); gl.vertexAttribDivisor(7 + k, 1); }
 }
 let quad = null;
 function blobQuad() {
@@ -63,7 +67,7 @@ function blobQuad() {
 }
 function person() {
     return { on: false, body: 0, x: 0, y: 0, z: 0, h: 0, rx: 0, rz: 0, rh: 0, road: -1, s: 0, dir: 1, side: 1, lane: 0.5, speed: 1, rate: 1,
-        clip: null, frame: 0, stand: false, col: new Uint8Array(24), scale: 1 };
+        clip: null, frame: 0, clip2: null, frame2: 0, w2: 0, stand: false, col: new Uint8Array(24), scale: 1 };
 }
 
 // ---------------------------------------------------------------- the sidewalks: every street but roundabouts, as polylines
@@ -301,16 +305,19 @@ export function fillCrowd(eye, planes, D) {          // D: [detail 0 within, det
     const G = crowd.groups, nl = crowd.J.bodies[0].lods.length;
     for (let g = 0; g < G.length; g++) G[g].n = 0;
     const far2 = D[2] * D[2], l0 = D[0] * D[0], l1 = D[1] * D[1];
-    for (let i = 0; i < crowd.active; i++) {
-        const P = crowd.list[i]; if (!P.on) continue;
+    const NE = crowd.extra.length;
+    for (let i = -NE; i < crowd.active; i++) {
+        const P = i < 0 ? crowd.extra[i + NE] : crowd.list[i]; if (!P.on) continue;      // the hero and mission people first
         const dx = P.rx - eye[0], dz = P.rz - eye[2], d2 = dx * dx + dz * dz;
-        if (d2 > far2 || !sphereVisible(planes, P.rx, P.y + 0.9, P.rz, 1.1) || !pvsSees(Math.floor((P.rx - world.bx) / 64), Math.floor((P.rz - world.bz) / 64))) continue;
-        const l = d2 < l0 ? 0 : d2 < l1 ? 1 : 2;
+        if (d2 > far2 || !sphereVisible(planes, P.rx, P.y + 0.9, P.rz, 1.1) || (i >= 0 && !pvsSees(Math.floor((P.rx - world.bx) / 64), Math.floor((P.rz - world.bz) / 64)))) continue;
+        const l = i < 0 && d2 < 900 ? 0 : d2 < l0 ? 0 : d2 < l1 ? 1 : 2;
         const gr = G[P.body * nl + l], n = gr.n, o = n * (IST / 4);
         const f = gr.f;
         f[o] = P.rx; f[o + 1] = P.y; f[o + 2] = P.rz; f[o + 3] = P.rh;
         f[o + 4] = P.clip.row + P.body * crowd.J.anim.rows; f[o + 5] = P.frame; f[o + 6] = P.clip.n; f[o + 7] = P.clip.loop ? 1 : 0;
-        gr.u8.set(P.col, n * IST + 32);
+        if (P.clip2 && P.w2 > 0.001) { f[o + 8] = P.clip2.row + P.body * crowd.J.anim.rows; f[o + 9] = P.frame2; f[o + 10] = P.clip2.loop ? -P.clip2.n : P.clip2.n; f[o + 11] = P.w2; }
+        else f[o + 11] = 0;
+        gr.u8.set(P.col, n * IST + 48);
         gr.n = n + 1;
     }
     for (let g = 0; g < G.length; g++) {

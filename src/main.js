@@ -10,6 +10,7 @@ import { TEXT } from './i18n.js';
 import { RES, RES_W, COUNT, applyPreset, presetOf, defaults, clean, step, derive, modeText, code } from './settings.js';
 import { initMenu, openMenu, menuInput, menuRefresh, menuState } from './ui/menu.js';
 import { drive, enterCar, leaveCar, stepCar, carCamera, carOrigin } from './sim/drive.js';
+import { player, makePlayer, placePlayer, hidePlayer, stepPlayer, playerCamera } from './sim/player.js';
 import { dbg, initDebug, setDebug, debugFrame, drawDebug, debugText } from './ui/debug.js';
 import { makeFollower, startFollow, stepFollow } from './sim/follow.js';
 import { buildCar, buildWheel, TAXI } from './world/car.js';
@@ -26,7 +27,7 @@ let t = TEXT.en, info = null, canvas = null, hud = null;
 let S = null;
 const G = { pvs: true, fps: 30, shadow: true, shadowSize: 1024, nmap: true, lod: 100, ppl: 56, pplL: null, carL: null, far: 3000, cut: 500, base: 580, load: 500, res: -1, r0: 2, rTop: 2 };
 let resIdx = 0, resGood = 0, resBadT = 0, resBadIdx = -1;
-let camMode = 0, tod = 0, todNow = 0, showHud = true;
+let camMode = 0, tod = 0, todNow = 0, showHud = true, startFoot = false;
 const TOD = [   // day (early afternoon), sunset, night: sun direction, colours (linear, before tone mapping)
     { sun: [-0.55, 0.62, 0.56], sunCol: [2.7, 2.55, 2.3], sky: [0.42, 0.52, 0.68], gnd: [0.34, 0.3, 0.26], hor: [0.78, 0.86, 0.95], zen: [0.22, 0.42, 0.85], fog: [0.66, 0.74, 0.86], den: 0.0011, night: 0, lit: 0.05 },
     { sun: [-0.86, 0.16, 0.48], sunCol: [2.5, 1.35, 0.62], sky: [0.36, 0.33, 0.42], gnd: [0.3, 0.2, 0.14], hor: [1.15, 0.66, 0.38], zen: [0.2, 0.26, 0.5], fog: [0.85, 0.6, 0.46], den: 0.0013, night: 0.25, lit: 0.18 },
@@ -123,6 +124,7 @@ function roadHeight(x, z) { return heightAt(x, z); }
 function updateCamera(dt) {
     const T = world.tour;
     if (camMode === 4 && BR.on) benchCam(dt);
+    else if (camMode === 5 && player.on) playerCamera(dt, eye, look);
     else if (camMode === 3 && drive.on) carCamera(dt, eye, look);
     else if (camMode === 0 && T) {
         tourS += dt * 7.5;
@@ -168,11 +170,23 @@ function getIn() {                                         // the test car on th
     enterCar(eye[0], eye[2], h);
     camMode = 3; hudText();
 }
-function getOut() {                                        // the free camera where the car is
+function getOut() {                                        // on foot at the driver's door (the car's left: Morocco drives on the right)
     if (!drive.on) return;
-    leaveCar(); camMode = 1;
-    camPos[0] = eye[0]; camPos[1] = eye[1]; camPos[2] = eye[2]; freeYaw = Math.atan2(look[0] - eye[0], look[2] - eye[2]); freePitch = -0.1;
-    hudText();
+    const v = drive.veh, R = v.R; carOrigin(tmp4);
+    leaveCar();
+    placePlayer(tmp4[0] + R[0] * 1.45, tmp4[2] + R[2] * 1.45, v.yaw() + Math.PI / 2);
+    camMode = 5; hudText();
+}
+// on foot: the left stick (camera-relative) or the remote's arrows; B sprints; the right stick turns the camera
+function footInput(dt) {
+    const gp = MyPC.gamepad, pads = gp && gp.pads ? gp.pads().length : 0, turn = (held.left ? 1 : 0) - (held.right ? 1 : 0);
+    stepPlayer(dt, pad(0), -pad(1), gp && gp.pressed(1), pad(2), -pad(3), held.up, turn, pads > 0 && !held.up && !turn);
+}
+function onFoot() {                                        // from another camera: on foot on the street nearest the camera
+    let x = eye[0], z = eye[2];
+    if (nearestRoad(x, z, tmp4)) { x = tmp4[0]; z = tmp4[2]; }
+    placePlayer(x, z, Math.atan2(look[0] - eye[0], look[2] - eye[2]));
+    camMode = 5; hudText();
 }
 
 // ---------------------------------------------------------------- frame
@@ -194,6 +208,7 @@ function update(dt) {
     if (menuState.open) return;                          // the world waits behind the menu
     if ((whereT -= dt) <= 0) { whereT = 0.5; hudWhere(); }
     time += dt;
+    if (camMode === 5 && player.on) footInput(dt);
     if (camMode === 3 && drive.on) {
         carInput(dt);
         if ((speedT -= dt) <= 0 && hudSpeedN) { speedT = 0.2; const k = Math.round(drive.kmh); if (k !== hudSpeedV) { hudSpeedV = k; hudSpeedN.textContent = k; } }
@@ -516,7 +531,7 @@ function hudText() {
     }
     hudMode.textContent = (camMode === 4 ? t.benching : t.cams[camMode]) + (camMode === 2 ? ' ' + (viewIdx % VIEWS.length + 1) : '') + '  ·  ' + t.tods[tod] + '  ·  ' + modeText(S, t);
     const pads = MyPC.gamepad && MyPC.gamepad.pads ? MyPC.gamepad.pads().length : 0;
-    hudHint.textContent = camMode === 3 ? (pads ? t.hintCarPad : t.hintCarRemote) : pads ? t.hintPad : t.hintRemote;
+    hudHint.textContent = camMode === 3 ? (pads ? t.hintCarPad : t.hintCarRemote) : camMode === 5 ? (pads ? t.hintFootPad : t.hintFootRemote) : pads ? t.hintPad : t.hintRemote;
 }
 function hudStats() {
     if (!hudStat || !showHud || !S.numbers) return;
@@ -536,7 +551,7 @@ function menuEnv() {
         placeArea: (i) => { const P = world.I.places[i]; return Math.round(Math.hypot(P[2] - eye[0], P[3] - eye[2]) / 100) / 10 + ' ' + t.km; },
         where: () => { hudWhere(); return hudStreet ? (info && info.lang === 'ar' ? hudStreet.nameAr : hudStreet.name) : hudArea >= 0 ? placeLabel(hudArea) : t.city; },
         camText: () => (camMode === 4 ? t.benching : t.cams[camMode]) + (camMode === 2 ? ' ' + (viewIdx % VIEWS.length + 1) : ''),
-        camStep: (d) => { liveFor(1500); if (d > 0) nextCam(); else if (camMode === 3) { getOut(); camMode = 2; viewIdx = 0; hudText(); } else if (camMode === 0) getIn(); else { camMode = (camMode + 3) % 4; viewIdx = 0; hudText(); } },
+        camStep: (d) => { liveFor(1500); if (d > 0) nextCam(); else if (camMode === 5) getIn(); else if (camMode === 3) { leaveCar(); camMode = 2; viewIdx = 0; hudText(); } else if (camMode === 0) onFoot(); else { camMode = (camMode + 3) % 4; viewIdx = 0; hudText(); } },
         driving: () => drive.on, car: () => { liveFor(1500); if (drive.on) getOut(); else getIn(); },
         todStep: (d) => { liveFor(2500); tod = (tod + (d > 0 ? 1 : 2)) % 3; hudText(); },
         camXZ: () => [eye[0], eye[2], Math.atan2(look[0] - eye[0], look[2] - eye[2])],
@@ -544,6 +559,7 @@ function menuEnv() {
         reset: () => { const r = defaults(tier); for (const k in r) S[k] = r[k]; },
         goTo: (pi, hi) => {
             const P = world.I.places[pi], hgt = HEIGHTS[hi];
+            if (hgt < 5 && camMode === 5) { let x = P[2], z = P[3]; if (nearestRoad(x, z, tmp4)) { x = tmp4[0]; z = tmp4[2]; } placePlayer(x, z, streetHeading(x, z)); hudText(); toast(t.n_goto + ':  ' + menuEnvCache.placeName(pi), 3000); return; }
             camMode = 1; camPos[0] = P[2]; camPos[2] = P[3];
             if (hgt < 5 && nearestRoad(camPos[0], camPos[2], tmp4)) { camPos[0] = tmp4[0]; camPos[2] = tmp4[2]; }
             camPos[1] = heightAt(camPos[0], camPos[2]) + hgt; freePitch = hgt > 100 ? -0.45 : hgt > 20 ? -0.25 : -0.05;
@@ -759,8 +775,9 @@ function hideResults() { if (BR.el) BR.el.style.display = 'none'; BR.shown = fal
 // ---------------------------------------------------------------- input (onInput: remote, keyboard, touch pad; MyPC.gamepad: every button)
 function nextCam() {
     if (camMode === 2 && viewIdx % VIEWS.length < VIEWS.length - 1) viewIdx++;
-    else if (camMode === 2) { getIn(); return; }                       // the views, then the test car, then the drive again
-    else if (camMode === 3) { leaveCar(); camMode = 0; }
+    else if (camMode === 2) { getIn(); return; }                       // the views, then the test car, then on foot
+    else if (camMode === 3) { getOut(); return; }
+    else if (camMode === 5) { hidePlayer(); camMode = 0; }
     else { camMode = (camMode + 1) % 4; if (camMode === 2) viewIdx = 0; }
     if (camMode === 1) { camPos[0] = eye[0]; camPos[1] = eye[1]; camPos[2] = eye[2]; freeYaw = Math.atan2(look[0] - eye[0], look[2] - eye[2]); freePitch = -0.05; }
     hudText();
@@ -768,7 +785,7 @@ function nextCam() {
 function quickPreset() { step(S, 'preset', 1); applySettings(false); saveSettings(); }     // ◀▶ in play, Y on a controller
 function onInput(action, pressed, repeat, dev) {
     if (action === 'up' || action === 'down' || action === 'left' || action === 'right') held[action] = pressed && !menuState.open;
-    if (!pressed) return action === 'cancel' ? menuState.open || B.on : true;
+    if (!pressed) return action === 'cancel' ? menuState.open || B.on || camMode === 3 || camMode === 5 : true;
     if (B.on) { if (action === 'cancel') { B.i = BENCH_RUNS.length; endBenchCancel(); return true; } return true; }
     if (BR.on) { if (action === 'cancel') cancelRoute(); return true; }
     if (BR.shown) {                                            // the benchmark's results: A / OK sends them, B / Back closes
@@ -779,8 +796,12 @@ function onInput(action, pressed, repeat, dev) {
     if (menuState.open) return menuInput(action);
     const pad = dev && /^pad/.test(dev);
     if (action === 'menu' || (action === 'confirm' && !pad)) openMenu(true);       // + on a controller, OK on the remote
-    else if (action === 'confirm') { if (camMode === 3) getOut(); else nextCam(); }   // A on a controller (in the car: get out)
-    else if (camMode === 3) { /* the arrows drive the car (held.*) */ }
+    else if (action === 'confirm') { if (camMode === 3) getOut(); else if (camMode !== 5) nextCam(); }   // A on a controller (in the car: get out)
+    else if (camMode === 3) { if (action === 'cancel') openMenu(true); }                // the arrows drive the car (held.*); Back: the menu
+    else if (camMode === 5) {                                                          // on foot: the arrows walk (held.*); ▼ turns him round
+        if (action === 'down' && !pad) player.wantH += Math.PI;
+        else if (action === 'cancel') openMenu(true);                                   // Back: the game's menu (twice quickly: My PC's)
+    }
     else if (camMode !== 1 && (action === 'up' || action === 'down')) { tod = (tod + (action === 'up' ? 1 : 2)) % 3; hudText(); }
     else if (camMode !== 1 && (action === 'left' || action === 'right')) quickPreset();
     else if (action === 'cancel') return false;           // nothing of ours to close: My PC's menu
@@ -791,8 +812,8 @@ function onButton(i, pressed) {
     if (!pressed || menuState.open || B.on) return;
     if (i >= 17) { wantBug = true; return; }                        // Capture: send a bug report with a picture
     if ((i === 10 || i === 11) && MyPC.gamepad.pressed(10) && MyPC.gamepad.pressed(11)) { setDebug(!dbg.on); return; }   // both sticks: the debug overlay
-    if (i === 2) { tod = (tod + 1) % 3; hudText(); }              // X: day / sunset / night
-    else if (i === 3) { if (camMode === 3) drive.view = (drive.view + 1) % 3; else quickPreset(); }   // Y: the car's view / Detailed or Light
+    if (i === 2) { if (camMode !== 5) { tod = (tod + 1) % 3; hudText(); } }   // X: day / sunset / night (on foot: kept for jumping)
+    else if (i === 3) { if (camMode === 3) drive.view = (drive.view + 1) % 3; else if (camMode !== 5) quickPreset(); }   // Y: the car's view / Detailed or Light
     else if (i === 8) { showHud = !showHud; hudText(); }          // -: hide the text
 }
 
@@ -819,9 +840,9 @@ MyPC.init({
         }
         derive(S, G);
         if (/[?&]tod=(\d)/.test(location.search)) tod = todNow = +RegExp.$1;
-        if (/[?&]cam=(\d)/.test(location.search)) camMode = +RegExp.$1;
+        if (/[?&]cam=(\d)/.test(location.search)) camMode = +RegExp.$1; else startFoot = true;
         if (/[?&]at=(-?[\d.]+),(-?[\d.]+),(-?[\d.]+),(-?[\d.]+)/.test(location.search)) {   // dev: free camera at x, z, height above the street, heading (deg)
-            camMode = 1; camPos[0] = +RegExp.$1; camPos[2] = +RegExp.$2; camAt = +RegExp.$3; freeYaw = +RegExp.$4 * Math.PI / 180;
+            camMode = 1; camPos[0] = +RegExp.$1; camPos[2] = +RegExp.$2; camAt = +RegExp.$3; freeYaw = +RegExp.$4 * Math.PI / 180; startFoot = false;
         }
         if (/[?&]res=(\d+)/.test(location.search)) {   // dev: a fixed size (a width, or 0..5 = 1280, 1152, 1024, 960, 854, 768)
             const v = +RegExp.$1; resLock = RES_W.indexOf(v < 10 ? [1280, 1152, 1024, 960, 854, 768][v] : v);
@@ -841,7 +862,7 @@ MyPC.init({
                 .concat(['400', '500', '600'].map(w => document.fonts.load(w + ' 20px Inter', 'Ab')), ['400', '700'].map(w => document.fonts.load(w + ' 20px Cairo', 'طنجة')))), new Promise(r => setTimeout(r, 3000))]).catch(() => {});
             carBuffers();
             peopleTex = await loadArray('assets/people/people.ktx2' + V, false);
-            await loadPeople('assets/people/', V); setupCrowd(world.area, 777, onStreet); MyPC.progress(0.95);
+            await loadPeople('assets/people/', V); setupCrowd(world.area, 777, onStreet); makePlayer(); MyPC.progress(0.95);
             // viewpoints: down the boulevard from Place de France, over the bay, above the boulevard
             const T = world.tour;
             if (T) {
@@ -861,6 +882,10 @@ MyPC.init({
                 if (freeYaw > 6.3) freeYaw = streetHeading(camPos[0], camPos[2]) + (freeYaw > 7 ? Math.PI : 0);   // dev: 999 / 1000 = along the street
                 camPos[1] = heightAt(camPos[0], camPos[2]) + camAt; freePitch = camAt > 30 ? -0.35 : -0.05;
             }
+            if (startFoot && T) {                                 // the game starts on foot at Place de France, looking down the boulevard
+                const a = T.path[1], b = T.path[Math.min(T.path.length - 1, 6)];
+                placePlayer(a[0] + 2.5, a[2] + 3.5, Math.atan2(b[0] - a[0], b[2] - a[2])); camMode = 5;
+            }
             if (/[?&]car\b/.test(location.search)) getIn();         // dev: start in the test car
             updateCamera(0); blendLight();
             await preload(eye[0], eye[2], G.load, p => MyPC.progress(0.5 + p * 0.4));     // the tiles around the start
@@ -872,7 +897,7 @@ MyPC.init({
         if (/[?&]debug\b/.test(location.search)) setDebug(true);       // dev: start with the debug overlay
         if (/[?&]nopvs\b/.test(location.search)) G.pvs = false;          // dev: no visibility table
         if (/[?&]route=(\d+)/.test(location.search)) { BR_SEG = +RegExp.$1; setTimeout(startRoute, 300); }   // dev: the benchmark, N s a stretch
-        if (/[?&]dev\b/.test(location.search)) window.SK = { world, G, get S() { return S; }, stats, B, BR, crowd, TC_NAMES, drive, dbg, hold: (v) => { hold = v; }, eye, look,
+        if (/[?&]dev\b/.test(location.search)) window.SK = { world, G, get S() { return S; }, stats, B, BR, crowd, TC_NAMES, drive, dbg, player, hold: (v) => { hold = v; }, eye, look,
             at: (x, z, h) => { camMode = 1; if (nearestRoad(x, z, tmp4)) { x = tmp4[0]; z = tmp4[2]; } camPos[0] = x; camPos[2] = z; camPos[1] = heightAt(x, z) + h; freeYaw = streetHeading(x, z); freePitch = -0.03; hudText(); } };      // for the browser checks
         if (/[?&]bench=(\d+)/.test(location.search)) { BENCH_SECONDS = +RegExp.$1; BENCH_WARM = 1; }
         if (MyPC.gamepad && MyPC.gamepad.on) MyPC.gamepad.on('button', onButton);

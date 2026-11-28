@@ -359,7 +359,7 @@ layout(location=0) in vec3 a_pos; layout(location=1) in vec4 a_nrm; layout(locat
 layout(location=3) in vec2 a_uv; layout(location=4) in vec4 a_bone;
 layout(location=5) in vec4 i_pos; layout(location=6) in vec4 i_anim; layout(location=7) in vec4 i_skin; layout(location=8) in vec4 i_top;
 layout(location=9) in vec4 i_bot; layout(location=10) in vec4 i_shoe; layout(location=11) in vec4 i_hair; layout(location=12) in vec4 i_scarf;
-layout(location=13) in vec3 a_cnrm;
+layout(location=13) in vec3 a_cnrm; layout(location=14) in vec4 i_anim2;
 uniform mat4 u_vp; uniform vec3 u_eye; uniform isampler2D u_anim; uniform vec4 u_b0, u_b1, u_b2, u_b3;
 ${UNI}
 #ifdef SHADOW
@@ -369,11 +369,16 @@ out vec3 v_n; out vec2 v_uv; out vec4 v_col; flat out vec4 v_mat; out float v_fo
 out vec4 v_cov; flat out vec3 v_top, v_bot, v_shoe, v_scarf;
 const vec4 QS = vec4(1.0 / 32767.0, 1.0 / 32767.0, 1.0 / 32767.0, 4.0 / 32767.0);
 vec4 m0, m1, m2;
-void bone(float b, int r0, int r1, float f) {
-    int x = int(b + 0.5) * 3;
+int s0, s1; float sf, sw;                       // a second clip blended in (i_anim2: row, frame, frames (< 0: loops), weight)
+void fetch3(int x, int r0, int r1, float f) {
     m0 = mix(vec4(texelFetch(u_anim, ivec2(x, r0), 0)), vec4(texelFetch(u_anim, ivec2(x, r1), 0)), f) * QS;
     m1 = mix(vec4(texelFetch(u_anim, ivec2(x + 1, r0), 0)), vec4(texelFetch(u_anim, ivec2(x + 1, r1), 0)), f) * QS;
     m2 = mix(vec4(texelFetch(u_anim, ivec2(x + 2, r0), 0)), vec4(texelFetch(u_anim, ivec2(x + 2, r1), 0)), f) * QS;
+}
+void bone(float b, int r0, int r1, float f) {
+    int x = int(b + 0.5) * 3;
+    fetch3(x, r0, r1, f);
+    if (sw > 0.001) { vec4 a0 = m0, a1 = m1, a2 = m2; fetch3(x, s0, s1, sf); m0 = mix(a0, m0, sw); m1 = mix(a1, m1, sw); m2 = mix(a2, m2, sw); }
 }
 void main() {
     int reg = int(a_off.w + 0.5), fl = int(i_top.a * 255.0 + 0.5), hs = int(i_bot.a * 255.0 + 0.5);
@@ -414,6 +419,12 @@ void main() {
     float f0 = floor(i_anim.y), ff = i_anim.y - f0, f1 = f0 + 1.0;
     if (f1 >= i_anim.z) f1 = i_anim.w > 0.5 ? 0.0 : i_anim.z - 1.0;
     int r0 = int(i_anim.x + f0 + 0.5), r1 = int(i_anim.x + f1 + 0.5);
+    sw = i_anim2.w;
+    if (sw > 0.001) {
+        float n2 = abs(i_anim2.z), g0 = floor(i_anim2.y), g1 = g0 + 1.0; sf = i_anim2.y - g0;
+        if (g1 >= n2) g1 = i_anim2.z < 0.0 ? 0.0 : n2 - 1.0;
+        s0 = int(i_anim2.x + g0 + 0.5); s1 = int(i_anim2.x + g1 + 0.5);
+    }
     float w0 = a_bone.z / 255.0;
     bone(a_bone.x, r0, r1, ff);
     vec3 sp = vec3(dot(m0, p), dot(m1, p), dot(m2, p)) * w0;

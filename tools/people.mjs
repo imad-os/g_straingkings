@@ -9,6 +9,7 @@
 // offset (the body smoothed + pushed out along the normal) that the shader applies where the person's outfit covers it.
 //   node tools/people.mjs [--info]      (downloads the two zips into raw/quaternius/ when missing)
 import fs from 'node:fs';
+import zlib from 'node:zlib';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import sharp from 'sharp';
@@ -60,7 +61,12 @@ const LOD_TRIS = [{ body: 3600, robe: 480, hair: 700, beard: 260, brows: 140, ey
 const CLIPS = [['Idle_Loop', 'idle', 1], ['Idle_Talking_Loop', 'talk', 1], ['Walk_Loop', 'walk', 1], ['Walk_Formal_Loop', 'walk2', 1],
     ['Jog_Fwd_Loop', 'jog', 1], ['Sprint_Loop', 'run', 1], ['Sitting_Idle_Loop', 'sit', 1], ['Sitting_Talking_Loop', 'sitTalk', 1],
     ['Crouch_Idle_Loop', 'cower', 1], ['Death01', 'die', 0], ['Hit_Chest', 'hit', 0], ['Punch_Jab', 'jab', 0], ['Punch_Cross', 'cross', 0],
-    ['Pistol_Idle_Loop', 'pistol', 1], ['Pistol_Shoot', 'shoot', 0], ['Interact', 'interact', 0], ['Dance_Loop', 'dance', 1], ['Driving_Loop', 'drive', 1]];
+    ['Pistol_Idle_Loop', 'pistol', 1], ['Pistol_Shoot', 'shoot', 0], ['Interact', 'interact', 0], ['Dance_Loop', 'dance', 1], ['Driving_Loop', 'drive', 1],
+    // Phase 2 (on foot, cars, combat): crouched walk, head hit, jump, aiming, reload, dodge roll, bat swing, pushing, picking up,
+    // sitting down into a car seat and getting up out of it
+    ['Crouch_Fwd_Loop', 'crouchWalk', 1], ['Hit_Head', 'hitHead', 0], ['Jump_Start', 'jumpStart', 0], ['Jump_Loop', 'jumpLoop', 1], ['Jump_Land', 'jumpLand', 0],
+    ['Pistol_Aim_Neutral', 'aim', 0], ['Pistol_Aim_Up', 'aimUp', 0], ['Pistol_Aim_Down', 'aimDown', 0], ['Pistol_Reload', 'reload', 0], ['Roll', 'roll', 0],
+    ['Sword_Attack', 'swing', 0], ['Sword_Idle', 'swingIdle', 1], ['Push_Loop', 'push', 1], ['PickUp_Table', 'pickup', 0], ['Sitting_Enter', 'sitEnter', 0], ['Sitting_Exit', 'sitExit', 0]];
 const FPS = 30;
 
 // ---------------------------------------------------------------- small vector helpers
@@ -519,7 +525,7 @@ layout.clips = clipsOut;
 layout.bones = KEEP;
 layout.regions = R;
 layout.height = bodyRest.map(b => +(b.RP[KI.Head][1] + 0.12).toFixed(3));
-fs.writeFileSync(path.join(OUT, 'people.bin'), Buffer.concat(chunks));
+fs.writeFileSync(path.join(OUT, 'people.bin'), zlib.gzipSync(Buffer.concat(chunks), { level: 9 }));      // gzip: the game unpacks it
 fs.writeFileSync(path.join(OUT, 'people.json'), JSON.stringify(layout));
 console.log('people.bin', (binLen / 1024).toFixed(0) + ' KB', 'clips', rows, 'rows', Object.entries(clipsOut).map(([k, c]) => k + (c.speed ? ' ' + c.speed.join('/') + ' m/s' : '')).join(', '));
 

@@ -1,6 +1,6 @@
 // Every text of the game in English, French, Spanish and Arabic (fallback English; Arabic mirrors menus only).
 export const TEXT = {
-    en: { city: 'Tangier', km: 'km', cams: ['Drive', 'Free camera', 'View', 'Test car'], tods: ['Day', 'Sunset', 'Night'],
+    en: { city: 'Tangier', km: 'km', cams: ['Drive', 'Free camera', 'View', 'Test car', 'Benchmark', 'On foot'], tods: ['Day', 'Sunset', 'Night'],
         late: 'late', nogl: 'WebGL 2 is not available on this device',
         
         bugSending: 'Sending the bug report…', bugSent: 'Bug report sent. Code: ', bugFail: 'Not sent: ', bugStandalone: 'Open it from My PC on the TV to send a bug report',
@@ -42,10 +42,11 @@ export const TEXT = {
         b_title: 'Benchmark results', b_avg: 'Average', b_low: '1 % low', b_worst: 'Worst frame', b_hitch: 'Hitches', b_draws: 'Draws', b_tris: 'Triangles', b_heap: 'Memory', b_send: 'Send to developer', b_close: 'Close', benching: 'Benchmark',
         dbg: ['FPS', '1% low', 'worst', 'hitches', 'draws', 'triangles', 'tiles', 'building', 'people', 'cars', 'memory', 'JS', 'chunks hidden'],
         osm: 'Map data © OpenStreetMap contributors (ODbL)',
+        hintFootPad: '+ menu  ·  stick walk (all the way: jog)  ·  B sprint  ·  right stick camera  ·  A get in a car', hintFootRemote: '▲ walk (hold: jog)  ·  ◀▶ turn  ·  ▼ turn round  ·  OK menu  ·  Back menu',
         hintRemote: 'OK menu  ·  ▲▼ day / night  ·  ◀▶ graphics  ·  Back quit',
         hintPad: '+ menu  ·  A camera  ·  X day / night  ·  Y graphics  ·  sticks move  ·  R / L up / down  ·  Capture: report a bug'
     },
-    fr: { city: 'Tanger', km: 'km', cams: ['En voiture', 'Caméra libre', 'Vue', 'Voiture d’essai'], tods: ['Jour', 'Coucher du soleil', 'Nuit'],
+    fr: { city: 'Tanger', km: 'km', cams: ['En voiture', 'Caméra libre', 'Vue', 'Voiture d’essai', 'Banc d’essai', 'À pied'], tods: ['Jour', 'Coucher du soleil', 'Nuit'],
         late: 'en retard', nogl: 'WebGL 2 n’est pas disponible sur cet appareil',
         
         bugSending: 'Envoi du rapport de bug…', bugSent: 'Rapport envoyé. Code : ', bugFail: 'Non envoyé : ', bugStandalone: 'Ouvrez-le depuis My PC sur la TV pour envoyer un rapport',
@@ -87,10 +88,11 @@ export const TEXT = {
         b_title: 'Résultats du banc d’essai', b_avg: 'Moyenne', b_low: '1 % bas', b_worst: 'Pire image', b_hitch: 'À-coups', b_draws: 'Appels', b_tris: 'Triangles', b_heap: 'Mémoire', b_send: 'Envoyer au développeur', b_close: 'Fermer', benching: 'Banc d’essai',
         dbg: ['IPS', '1 % bas', 'pire', 'à-coups', 'appels', 'triangles', 'tuiles', 'construction', 'passants', 'voitures', 'mémoire', 'JS', 'blocs cachés'],
         osm: 'Données cartographiques © les contributeurs d’OpenStreetMap (ODbL)',
+        hintFootPad: '+ menu  ·  stick marcher (à fond : courir)  ·  B sprinter  ·  stick droit caméra  ·  A monter en voiture', hintFootRemote: '▲ marcher (maintenu : courir)  ·  ◀▶ tourner  ·  ▼ demi-tour  ·  OK menu  ·  Retour menu',
         hintRemote: 'OK menu  ·  ▲▼ jour / nuit  ·  ◀▶ graphismes  ·  Retour quitter',
         hintPad: '+ menu  ·  A caméra  ·  X jour / nuit  ·  Y graphismes  ·  sticks bouger  ·  R / L monter / descendre  ·  Capture : signaler un bug'
     },
-    es: { city: 'Tánger', km: 'km', cams: ['En coche', 'Cámara libre', 'Vista', 'Coche de prueba'], tods: ['Día', 'Atardecer', 'Noche'],
+    es: { city: 'Tánger', km: 'km', cams: ['En coche', 'Cámara libre', 'Vista', 'Coche de prueba', 'Prueba de rendimiento', 'A pie'], tods: ['Día', 'Atardecer', 'Noche'],
         late: 'tarde', nogl: 'WebGL 2 no está disponible en este dispositivo',
         
         bugSending: 'Enviando el informe…', bugSent: 'Informe enviado. Código: ', bugFail: 'No enviado: ', bugStandalone: 'Ábrelo desde My PC en la TV para enviar un informe',
@@ -132,12 +134,13 @@ export const TEXT = {
         b_title: 'Resultados de la prueba', b_avg: 'Media', b_low: '1 % bajo', b_worst: 'Peor fotograma', b_hitch: 'Tirones', b_draws: 'Llamadas', b_tris: 'Triángulos', b_heap: 'Memoria', b_send: 'Enviar al desarrollador', b_close: 'Cerrar', benching: 'Prueba de rendimiento',
         dbg: ['FPS', '1 % bajo', 'peor', 'tirones', 'llamadas', 'triángulos', 'teselas', 'construyendo', 'gente', 'coches', 'memoria', 'JS', 'bloques ocultos'],
         osm: 'Datos del mapa © colaboradores de OpenStreetMap (ODbL)',
+        hintFootPad: '+ menú  ·  stick andar (a fondo: trotar)  ·  B esprintar  ·  stick derecho cámara  ·  A subir a un coche', hintFootRemote: '▲ andar (mantener: trotar)  ·  ◀▶ girar  ·  ▼ media vuelta  ·  OK menú  ·  Atrás menú',
         hintRemote: 'OK menú  ·  ▲▼ día / noche  ·  ◀▶ gráficos  ·  Atrás salir',
         hintPad: '+ menú  ·  A cámara  ·  X día / noche  ·  Y gráficos  ·  sticks mover  ·  R / L subir / bajar  ·  Captura: informar de un fallo'
     },
     ar: { city: 'طنجة', km: 'كم',
         // places OpenStreetMap names only in Latin letters
-        placesAr: { 'Mesnana': 'مسنانة', 'Val Fleuri': 'فال فلوري', 'Beni Ouriaghel': 'بني ورياغل', 'Kasbah': 'القصبة', 'Jnan Kaptan': 'جنان قبطان', 'Oued Aherdan': 'واد أهردان', 'Bni Idder': 'بني يدر', 'Dar Barroud': 'دار البارود', 'Moulay Ismaïl': 'مولاي إسماعيل' }, cams: ['قيادة', 'كاميرا حرة', 'منظر', 'سيارة التجربة'], tods: ['نهار', 'غروب', 'ليل'],
+        placesAr: { 'Mesnana': 'مسنانة', 'Val Fleuri': 'فال فلوري', 'Beni Ouriaghel': 'بني ورياغل', 'Kasbah': 'القصبة', 'Jnan Kaptan': 'جنان قبطان', 'Oued Aherdan': 'واد أهردان', 'Bni Idder': 'بني يدر', 'Dar Barroud': 'دار البارود', 'Moulay Ismaïl': 'مولاي إسماعيل' }, cams: ['قيادة', 'كاميرا حرة', 'منظر', 'سيارة التجربة', 'اختبار الأداء', 'سيرًا على الأقدام'], tods: ['نهار', 'غروب', 'ليل'],
         late: 'متأخرة', nogl: 'WebGL 2 غير متاح على هذا الجهاز',
         
         bugSending: 'جارٍ إرسال التقرير…', bugSent: 'تم إرسال التقرير. الرمز: ', bugFail: 'لم يُرسل: ', bugStandalone: 'افتحه من My PC على التلفاز لإرسال تقرير',
@@ -179,6 +182,7 @@ export const TEXT = {
         b_title: 'نتائج اختبار الأداء', b_avg: 'المتوسط', b_low: 'أدنى 1 %', b_worst: 'أسوأ إطار', b_hitch: 'تقطّعات', b_draws: 'نداءات', b_tris: 'مثلثات', b_heap: 'الذاكرة', b_send: 'إرسال إلى المطوّر', b_close: 'إغلاق', benching: 'اختبار الأداء',
         dbg: ['إطار/ث', 'أدنى 1 %', 'الأسوأ', 'تقطّعات', 'نداءات', 'مثلثات', 'مربعات', 'قيد البناء', 'مارّة', 'سيارات', 'الذاكرة', 'JS', 'أجزاء مخفية'],
         osm: 'بيانات الخريطة © مساهمو OpenStreetMap ‏(ODbL)',
+        hintFootPad: '+ القائمة  ·  العصا للمشي (إلى الآخر: هرولة)  ·  B ركض سريع  ·  العصا اليمنى الكاميرا  ·  A ركوب سيارة', hintFootRemote: '▲ مشي (مع الضغط: هرولة)  ·  ◀▶ استدارة  ·  ▼ رجوع للخلف  ·  OK القائمة  ·  رجوع القائمة',
         hintRemote: 'OK القائمة  ·  ▲▼ نهار / ليل  ·  ◀▶ الرسوم  ·  رجوع للخروج',
         hintPad: '+ القائمة  ·  A الكاميرا  ·  X نهار / ليل  ·  Y الرسوم  ·  العصا للحركة  ·  R / L صعود / نزول  ·  زر الالتقاط: الإبلاغ عن خلل'
     }
