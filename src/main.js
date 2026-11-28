@@ -45,7 +45,7 @@ let camMode = 0, tod = 0, todNow = 0, showHud = true, startFoot = false;
 const TOD = [   // day (early afternoon), sunset, night: sun direction, colours (linear, before tone mapping)
     { sun: [-0.55, 0.62, 0.56], sunCol: [2.7, 2.55, 2.3], sky: [0.42, 0.52, 0.68], gnd: [0.34, 0.3, 0.26], hor: [0.78, 0.86, 0.95], zen: [0.22, 0.42, 0.85], fog: [0.66, 0.74, 0.86], den: 0.0011, night: 0, lit: 0.05 },
     { sun: [-0.86, 0.16, 0.48], sunCol: [2.5, 1.35, 0.62], sky: [0.36, 0.33, 0.42], gnd: [0.3, 0.2, 0.14], hor: [1.15, 0.66, 0.38], zen: [0.2, 0.26, 0.5], fog: [0.85, 0.6, 0.46], den: 0.0013, night: 0.25, lit: 0.18 },
-    { sun: [0.35, 0.55, -0.45], sunCol: [0.17, 0.19, 0.27], sky: [0.1, 0.11, 0.17], gnd: [0.085, 0.075, 0.065], hor: [0.11, 0.12, 0.19], zen: [0.015, 0.022, 0.055], fog: [0.09, 0.1, 0.15], den: 0.0015, night: 1, lit: 0.4 }   // (owner 2026-11-28: brighter nights)
+    { sun: [0.35, 0.55, -0.45], sunCol: [0.12, 0.13, 0.18], sky: [0.16, 0.17, 0.24], gnd: [0.13, 0.12, 0.105], hor: [0.13, 0.14, 0.21], zen: [0.018, 0.026, 0.06], fog: [0.1, 0.11, 0.16], den: 0.0015, night: 1, lit: 0.4 }   // (owner 2026-11-28: brighter nights, the dark places less dark: weak moonlight, more even light)
 ];
 const L = { sun: new Float32Array(3), sunCol: new Float32Array(3), sky: new Float32Array(3), gnd: new Float32Array(3), hor: new Float32Array(3), zen: new Float32Array(3), fog: new Float32Array(3), den: 0, night: 0, lit: 0 };
 const LK = ['sun', 'sunCol', 'sky', 'gnd', 'hor', 'zen', 'fog'];
@@ -546,7 +546,7 @@ function render(G) {
         gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
         gl.useProgram(P.glow.p); gl.uniformMatrix4fv(P.glow.u.u_vp, false, VP); gl.uniform3fv(P.glow.u.u_eye, eye);
         gl.uniform1f(P.glow.u.u_night, L.night); gl.uniform1f(P.glow.u.u_fogDen, L.den);
-        for (let k = 0; k < nVis; k++) { const c = ch[VIS[k]]; if (c.mGlow && VISD[k] < 400) drawMesh(c.mGlow); }
+        for (let k = 0; k < nVis; k++) { const c = ch[VIS[k]]; if (c.mGlow && VISD[k] < 240) drawMesh(c.mGlow); }   // (farther: fogged away)
         gl.disable(gl.BLEND);
     }
     gl.depthMask(true);
