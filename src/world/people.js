@@ -47,7 +47,8 @@ export async function loadPeople(base, V) {
     const A = J.anim, tex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16I, A.width, A.rows * A.bodies, 0, gl.RGBA_INTEGER, gl.SHORT, new Int16Array(bin, A.off, A.width * A.rows * A.bodies * 4));
+    crowd.animI = new Int16Array(bin, A.off, A.width * A.rows * A.bodies * 4);          // (kept: the hands' poses on the CPU, src/world/weapons.js)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16I, A.width, A.rows * A.bodies, 0, gl.RGBA_INTEGER, gl.SHORT, crowd.animI);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     crowd.anim = tex;

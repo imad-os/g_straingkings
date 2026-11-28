@@ -18,6 +18,7 @@ import { dbg, initDebug, setDebug, debugFrame, drawDebug, debugText } from './ui
 import { makeFollower, startFollow, stepFollow } from './sim/follow.js';
 import { buildCar, buildWheel, TAXI } from './world/car.js';
 import { initSignals, drawSignals } from './world/signals.js';
+import { buildWeapon, weaponPose, WEAPON_MESH } from './world/weapons.js';
 import { snd, startSound, updateSound, impact, uiSound, pauseSound, resumeSound, closeSound } from './audio/sound.js';
 import { agents, initAgents, updateAgents, spawnAgent, setHostile, clearAgents } from './sim/agents.js';
 import { heat, initPolice, policeStep, resetPolice, policeFlash } from './sim/police.js';
@@ -55,7 +56,7 @@ function blendLight() {
 
 // ---------------------------------------------------------------- GPU state
 let P = {}, albedo = null, normals = null, clouds = null, shadow = null, shadowBack = null, peopleTex = null;
-const carVao = [], carInst = [], carData = [], carCount = new Int32Array(16);
+const carVao = [], carInst = [], carData = [], carCount = new Int32Array(40);      // (keys: 4 styles x 3 levels, 4 bodies, 4 wheels, 3 weapons)
 const VP = mat4(), PROJ = mat4(), VIEW = mat4(), INV = mat4(), SVP = mat4(), SPROJ = mat4(), SVIEW = mat4(), PLANES = new Float32Array(24), SPLANES = new Float32Array(24);
 const eye = new Float32Array(3), look = new Float32Array(3), tmp4 = new Float32Array(4), tmp4b = new Float32Array(4);
 const CAR_MAX = 160;
@@ -94,12 +95,13 @@ function cloudTexture() {      // tileable value noise, 4 octaves, drawn once
 // one instanced mesh per car style and detail level (near / middle / far); key = style * 3 + lod; then the driven car's body
 // (KEY_BODY) and its wheels (KEY_WHEEL). Instance: x, y, z, heading | r, g, b, lights | rotation (quaternion)
 const INST = 12;
-let KEY_BODY = 0, KEY_WHEEL = 0;
+let KEY_BODY = 0, KEY_WHEEL = 0, KEY_WPN = 0;
 function carBuffers() {
     const C = world.cars, list = [];
     for (let si = 0; si < C.styles.length; si++) for (let lod = 0; lod < 3; lod++) list.push(C.meshes[C.styles[si]][lod]);
     KEY_BODY = list.length; for (const st of C.styles) list.push(buildCar(st, 0, true));          // the driven car's body, per style
     KEY_WHEEL = list.length; for (const st of C.styles) list.push(buildWheel(st));
+    KEY_WPN = list.length; for (const w of WEAPON_MESH) list.push(buildWeapon(w));               // weapons in hands (src/world/weapons.js)
     for (let key = 0; key < list.length; key++) {
         const b = list[key];
         const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
@@ -559,6 +561,7 @@ function drawCars() {
     for (let k = 0; k < carKeys; k++) carCount[k] = 0;
     fillCars(C.parked, G.carL); fillCars(C.moving, G.carL); fillCars(C.left, G.carL); fillCars(C.police, G.carL);
     if (drive.on) fillDriven();
+    fillWeapons();
     for (let k = 0; k < carKeys; k++) { if (!carCount[k]) continue; gl.bindBuffer(gl.ARRAY_BUFFER, carInst[k]); gl.bufferSubData(gl.ARRAY_BUFFER, 0, carData[k], 0, carCount[k] * INST); }
     for (let k = 0; k < carKeys; k++) {
         const n = carCount[k]; if (!n) continue;
@@ -576,6 +579,23 @@ function fillCars(list, D) {
         d[o + 8] = 0; d[o + 9] = Math.sin(c.h * 0.5); d[o + 10] = 0; d[o + 11] = Math.cos(c.h * 0.5);
         carCount[k] = n + 1;
     }
+}
+// weapons in hands: his (the one he holds) and those of the fighters near the camera, at their right hands
+const WP = new Float32Array(7);
+function weaponAt(P, w) {
+    if (w < 1 || !P.on || P.down > 0) return;
+    const dx = P.rx - eye[0], dz = P.rz - eye[2]; if (dx * dx + dz * dz > 55 * 55 || !sphereVisible(PLANES, P.rx, P.y + 1.2, P.rz, 1)) return;
+    if (!weaponPose(P, WP)) return;
+    const k = KEY_WPN + w - 1, n = carCount[k]; if (n >= CAR_MAX) return;
+    const d = carData[k], o = n * INST;
+    d[o] = WP[0]; d[o + 1] = WP[1]; d[o + 2] = WP[2]; d[o + 3] = 0; d[o + 4] = 1; d[o + 5] = 1; d[o + 6] = 1; d[o + 7] = 0;
+    d[o + 8] = WP[3]; d[o + 9] = WP[4]; d[o + 10] = WP[5]; d[o + 11] = WP[6]; carCount[k] = n + 1;
+}
+function fillWeapons() {
+    if (!crowd.ready) return;
+    if (player.on && !player.dead && !seq.on) weaponAt(player.P, arms.cur);
+    const A = agents.list;
+    for (let i = 0; i < A.length; i++) { const a = A[i]; if (a.on && !a.inCar && (a.hostile || a.role === 1)) weaponAt(a.P, a.w); }
 }
 // the driven car: its body turned by the physics (pitch and roll too), and four wheels that steer, spin and follow the springs
 const ORG = new Float32Array(3);
@@ -1040,7 +1060,7 @@ MyPC.init({
         if (/[?&]nopvs\b/.test(location.search)) G.pvs = false;          // dev: no visibility table
         if (/[?&]route=(\d+)/.test(location.search)) { BR_SEG = +RegExp.$1; setTimeout(startRoute, 300); }   // dev: the benchmark, N s a stretch
         if (/[?&]dev\b/.test(location.search)) window.SK = { world, G, get S() { return S; }, stats, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
-            agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, hold: (v) => { hold = v; }, eye, look,
+            agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, weaponPose, carCount, kw: () => KEY_WPN, hold: (v) => { hold = v; }, eye, look,
             at: (x, z, h) => { camMode = 1; if (nearestRoad(x, z, tmp4)) { x = tmp4[0]; z = tmp4[2]; } camPos[0] = x; camPos[2] = z; camPos[1] = heightAt(x, z) + h; freeYaw = streetHeading(x, z); freePitch = -0.03; hudText(); } };      // for the browser checks
         if (/[?&]bench=(\d+)/.test(location.search)) { BENCH_SECONDS = +RegExp.$1; BENCH_WARM = 1; }
         if (MyPC.gamepad && MyPC.gamepad.on) MyPC.gamepad.on('button', onButton);

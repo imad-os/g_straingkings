@@ -525,6 +525,7 @@ layout.clips = clipsOut;
 layout.bones = KEEP;
 layout.regions = R;
 layout.height = bodyRest.map(b => +(b.RP[KI.Head][1] + 0.12).toFixed(3));
+layout.rest = bodyRest.map(b => b.RP.map(p => p.map(v => +v.toFixed(4))));          // each bone's rest position (the hands: weapons, src/world/weapons.js)
 fs.writeFileSync(path.join(OUT, 'people.bin'), zlib.gzipSync(Buffer.concat(chunks), { level: 9 }));      // gzip: the game unpacks it
 fs.writeFileSync(path.join(OUT, 'people.json'), JSON.stringify(layout));
 console.log('people.bin', (binLen / 1024).toFixed(0) + ' KB', 'clips', rows, 'rows', Object.entries(clipsOut).map(([k, c]) => k + (c.speed ? ' ' + c.speed.join('/') + ' m/s' : '')).join(', '));
