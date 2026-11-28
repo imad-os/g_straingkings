@@ -9,7 +9,7 @@ import { Builder, mesh, freeMesh } from '../engine/gl.js';
 import { rng } from '../engine/math.js';
 import { L, K } from './materials.js';
 import { buildLot } from './facade.js';
-import { lamp, palm } from './props.js';
+import { lamp, palm, tree } from './props.js';
 import { buildCar, PAINTS, TAXI } from './car.js';
 
 export const CH = 64;
@@ -27,6 +27,7 @@ export async function loadCity(base, V, progress) {
     progress(0.2);
     // roads (people, traffic, road paint, heights)
     const dv = new DataView(rb), roads = [];
+    const NAMES = I.names.map(n => Array.isArray(n) ? nameParts(n[0] || '', n[1] || '') : nameParts(n || '', '')), NONE = ['', ''];
     let o = 4;
     for (let r = 0, nr = dv.getUint32(0, true); r < nr; r++) {
         const n = dv.getUint16(o, true), cls = dv.getUint8(o + 2), hw = dv.getUint8(o + 3) / 10, fl = dv.getUint8(o + 4), nm = dv.getUint16(o + 5, true);
@@ -34,8 +35,8 @@ export async function loadCity(base, V, progress) {
         const p = new Float32Array(rb.slice(o, o + n * 12)); o += n * 12;
         let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
         for (let k = 0; k < p.length; k += 3) { if (p[k] < x0) x0 = p[k]; if (p[k] > x1) x1 = p[k]; if (p[k + 2] < z0) z0 = p[k + 2]; if (p[k + 2] > z1) z1 = p[k + 2]; }
-        const name = I.names[nm] ? I.names[nm][0] : '';
-        roads.push({ p, hw, cls, one: fl & 1, ra: (fl >> 1) & 1, name, x0, z0, x1, z1, idx: r });
+        const N = NAMES[nm] || NONE;
+        roads.push({ p, hw, cls, one: fl & 1, ra: (fl >> 1) & 1, name: N[0], nameAr: N[1], x0, z0, x1, z1, idx: r });
     }
     world.area = { roads, junctions: [], seaY: I.seaY, origin: I.origin, parked: [], half: world.half };
     roadGrid(roads);
@@ -91,6 +92,35 @@ export function onStreet(x, z, margin) {           // inside some street's aspha
         }
     }
     return false;
+}
+// OpenStreetMap often names a street in both scripts in one string ("Rue Zerktouni زنقة زرقطوني"): split it into the
+// Latin part (French, Spanish, English screens) and the Arabic part (Arabic screen); numbers stay with the word before them
+const AR = /[\u0600-\u06FF]/, LAT = /[A-Za-z\u00C0-\u024F]/;
+function split(s) {
+    const w = s.split(/\s+/).filter(Boolean), g = w.map(x => AR.test(x) ? 1 : LAT.test(x) ? 0 : -1);
+    for (let i = 1; i < g.length; i++) if (g[i] < 0) g[i] = g[i - 1];
+    for (let i = g.length - 2; i >= 0; i--) if (g[i] < 0) g[i] = g[i + 1];
+    return [w.filter((x, i) => g[i] !== 1).join(' '), w.filter((x, i) => g[i] === 1).join(' ')];
+}
+export function nameParts(n0, n1) {
+    const [l0, a0] = split(n0), [l1, a1] = split(n1), l = l0 || l1, latin = l ? l.charAt(0).toUpperCase() + l.slice(1) : a0 || a1;
+    return [latin, a1 || a0 || latin];
+}
+const SAT = [];
+export function streetAt(x, z, maxD) {             // the nearest named street within maxD m (its road record), or null
+    const near = roadsNear(x, z, SAT);
+    let best = maxD * maxD, out = null;
+    for (let k = 0; k < near.length; k++) {
+        const r = near[k], p = r.p, w = maxD + r.hw;
+        if (!r.name || x < r.x0 - w || x > r.x1 + w || z < r.z0 - w || z > r.z1 + w) continue;
+        for (let i = 3; i < p.length; i += 3) {
+            const ax = p[i - 3], az = p[i - 1], dx = p[i] - ax, dz = p[i + 2] - az, l2 = dx * dx + dz * dz || 1;
+            const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)), ex = ax + dx * t - x, ez = az + dz * t - z;
+            const d = Math.max(0, Math.sqrt(ex * ex + ez * ez) - r.hw);
+            if (d * d < best) { best = d * d; out = r; }
+        }
+    }
+    return out;
 }
 export function heightAt(x, z) {                  // the street's height near (x, z), else the terrain's
     const ci = Math.floor(x / SC), cj = Math.floor(z / SC);
@@ -254,7 +284,7 @@ function startTile(t) {
     const cx = dv.getFloat32(o, true), cz = dv.getFloat32(o + 4, true); o = 16;
     const x0 = cx - T / 2, z0 = cz - T / 2, cell = (x, z) => Math.max(0, Math.min(3, Math.floor((x - x0) / CH))) + Math.max(0, Math.min(3, Math.floor((z - z0) / CH))) * 4;
     const job = { t, cx, cz, x0, z0, ch: [], step: 0, k: 0 };
-    for (let c = 0; c < 16; c++) job.ch.push({ tris: [], curbs: [], lamps: [], palms: [], lots: [] });
+    for (let c = 0; c < 16; c++) job.ch.push({ tris: [], curbs: [], lamps: [], palms: [], trees: [], lots: [] });
     // ground: asphalt, sidewalks, block floors
     job.ground = [];
     for (let m = 0; m < 3; m++) {
@@ -301,6 +331,10 @@ function startTile(t) {
             c: taxi ? TAXI : PAINTS[Math.floor(R() * PAINTS.length)], lights: 0 };
         t.parked.push(car); C.parked.push(car);
     }
+    if (o + 4 <= t.buf.byteLength) {                                   // street trees (x, y, z, seed, crown radius)
+        const ntree = dv.getUint32(o, true); o += 4;
+        for (let k = 0; k < ntree; k++, o += 8) { const x = cx + dv.getInt16(o, true) / 100, y = dv.getInt16(o + 2, true) / 100, z = cz + dv.getInt16(o + 4, true) / 100; job.ch[cell(x, z)].trees.push([x, y, z, dv.getUint8(o + 6), dv.getUint8(o + 7) / 10]); }
+    }
     t.buf = null; t.st = 3; t.job = job; active = t; world.building++;
 }
 // one chunk in small steps: ground, curbs, paint, props -> base meshes; then its buildings (simple) -> LOD1
@@ -328,6 +362,7 @@ function stepTile(t, t0, budget) {
             roadPaint(sb, ccx, ccz);
             for (const p of d.lamps) lamp(sb, p[0], p[1], p[2], p[3], p[4], GLOW);
             for (let k = 0; k < d.palms.length; k++) { const p = d.palms[k]; palm(sb, sbA, p[0], p[1], p[2], (p[0] * 7 + p[2] * 13) | 0); }
+            for (let k = 0; k < d.trees.length; k++) { const p = d.trees[k]; tree(sb, sbA, p[0], p[1], p[2], p[3] + ((p[0] * 3) | 0), p[4]); }
             glowB.reset();
             for (let k = 0; k < GLOW.length; k += 7) {
                 const x = GLOW[k], y = GLOW[k + 1], z = GLOW[k + 2], r = GLOW[k + 3];
@@ -428,56 +463,109 @@ export function updateDetail(cx, cz, near, far, budgetMs) {
     }
 }
 
-// ---------------------------------------------------------------- cars: parked (from the tiles), and some driving near the camera
+// ---------------------------------------------------------------- cars: parked (from the tiles), and traffic near the camera
+// Traffic drives real routes: at a street's end a car takes one of the streets that meet there (never into a one-way
+// street the wrong way, rarely onto small streets, no U-turn unless it is a dead end), keeps to the right, slows behind
+// the car ahead, and is smoothed through the junction. Cars that fall far behind the camera come back near it.
 function cars(A) {
     const R = rng(4242);
     const styles = ['hatch', 'sedan', 'van'];
     const C = { styles, meshes: {}, parked: [], moving: [], R };
     for (const s of styles) C.meshes[s] = [buildCar(s, 0), buildCar(s, 1), buildCar(s, 2)];
-    const main = A.roads.filter(r => r.cls <= 3 && r.p.length >= 6 && !r.ra);
-    for (const r of main) { let l = 0; for (let i = 3; i < r.p.length; i += 3) l += Math.hypot(r.p[i] - r.p[i - 3], r.p[i + 2] - r.p[i - 1]); r.len = l; }
-    for (let k = 0; k < 26 && main.length; k++) {
+    const drive = A.roads.filter(r => r.cls <= 4 && r.p.length >= 6);
+    for (const r of drive) {
+        let l = 0; for (let i = 3; i < r.p.length; i += 3) l += Math.hypot(r.p[i] - r.p[i - 3], r.p[i + 2] - r.p[i - 1]);
+        r.len = l; r.conn = [[], []];
+    }
+    // the junctions: road ends within 4 m of each other (6 m cells)
+    const ends = new Map(), key = (x, z) => Math.floor(x / 6) * 100000 + Math.floor(z / 6);
+    for (const r of drive) for (let e = 0; e < 2; e++) {
+        const k = e ? r.p.length - 3 : 0, x = r.p[k], z = r.p[k + 2];
+        const kk = key(x, z); let l = ends.get(kk); if (!l) ends.set(kk, l = []); l.push(r, e, x, z);
+    }
+    for (const r of drive) for (let e = 0; e < 2; e++) {
+        const k = e ? r.p.length - 3 : 0, x = r.p[k], z = r.p[k + 2], ci = Math.floor(x / 6), cj = Math.floor(z / 6);
+        for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+            const l = ends.get((ci + a) * 100000 + cj + b); if (!l) continue;
+            for (let q = 0; q < l.length; q += 4) if (l[q] !== r && (l[q + 2] - x) ** 2 + (l[q + 3] - z) ** 2 < 16) r.conn[e].push(l[q], l[q + 1]);
+        }
+    }
+    for (let k = 0; k < 26; k++) {
         const st = R() < 0.55 ? 'hatch' : R() < 0.9 ? 'sedan' : 'van';
         const taxi = st === 'hatch' && R() < 0.45;
-        C.moving.push({ style: st, si: styles.indexOf(st), road: main[0], s: R() * 100, dir: 1, v: 7 + R() * 5, c: taxi ? TAXI : PAINTS[Math.floor(R() * PAINTS.length)], x: 1e9, y: 0, z: 1e9, h: 0, lights: 1, far: true });
+        C.moving.push({ style: st, si: styles.indexOf(st), road: null, s: 0, dir: 1, v: 0, vMax: 10, c: taxi ? TAXI : PAINTS[Math.floor(R() * PAINTS.length)],
+            x: 1e9, y: 0, z: 1e9, h: 0, tx: 0, ty: 0, tz: 0, th: 0, lights: 1, far: true });
     }
-    C.main = main;
     world.cars = C;
 }
 const CARN = [];
-function placeCar(m, ex, ez) {                     // on a main street near the camera
-    const near = roadsNear(ex, ez, CARN);
-    for (let tries = 0; tries < 12; tries++) {
-        const r = near[Math.floor(world.cars.R() * near.length)];
-        if (!r || r.cls > 3 || r.ra || !r.len) continue;
-        m.road = r; m.s = world.cars.R() * r.len; m.dir = r.one ? 1 : (world.cars.R() < 0.5 ? 1 : -1); m.far = false;
+function placeCar(m, ex, ez, minD) {                // on a main street near the camera, away from it
+    const near = roadsNear(ex, ez, CARN), R = world.cars.R;
+    for (let tries = 0; tries < 16; tries++) {
+        const r = near[Math.floor(R() * near.length)];
+        if (!r || r.cls > 3 || !r.len) continue;
+        const s = R() * r.len, k = Math.min(r.p.length / 3 - 1, Math.floor(s / r.len * (r.p.length / 3))) * 3;
+        const d2 = (r.p[k] - ex) ** 2 + (r.p[k + 2] - ez) ** 2;
+        if (d2 < minD * minD && tries < 12) continue;
+        m.road = r; m.s = s; m.dir = r.one ? 1 : (R() < 0.5 ? 1 : -1); m.far = false;
+        m.vMax = (r.cls <= 2 ? 11 : 9) + R() * 3; m.v = m.vMax * 0.8; m.snap = true;
         return;
     }
 }
-// moving cars along their street, on the right; at the end, another main street near the camera
+// at a street's end: the next street (never the wrong way into a one-way street; mostly the bigger streets)
+function nextRoad(m) {
+    const r = m.road, e = m.dir > 0 ? 1 : 0, c = r.conn[e], R = world.cars.R;
+    let total = 0;
+    for (let i = 0; i < c.length; i += 2) { const q = c[i], f = c[i + 1]; if (f === 1 && q.one) continue; total += q.cls <= 3 ? 4 : 1; }
+    if (total > 0) {
+        let u = R() * total;
+        for (let i = 0; i < c.length; i += 2) {
+            const q = c[i], f = c[i + 1]; if (f === 1 && q.one) continue;
+            u -= q.cls <= 3 ? 4 : 1;
+            if (u <= 0) { m.road = q; m.dir = f === 0 ? 1 : -1; m.s = f === 0 ? 0 : q.len; m.vMax = (q.cls <= 2 ? 11 : q.cls === 3 ? 9 : 7) + R() * 3; return true; }
+        }
+    }
+    if (!r.one) { m.dir = -m.dir; m.s = m.dir > 0 ? 0 : r.len; return true; }      // a dead end: turn back
+    return false;
+}
 export function updateCars(dt, ex, ez) {
     const C = world.cars; if (!C) return;
-    for (let k = 0; k < C.moving.length; k++) {
-        const m = C.moving[k];
-        if (m.far || (m.x - ex) ** 2 + (m.z - ez) ** 2 > 420 * 420) { placeCar(m, ex, ez); if (m.far) continue; }
-        let r = m.road;
-        m.s += m.v * dt;
-        if (m.s > r.len) { placeCar(m, ex, ez); r = m.road; m.s = 0; }
-        const p = r.p, n = p.length / 3;
-        let s = m.dir > 0 ? m.s : r.len - m.s, acc = 0;
-        for (let i = 1; i < n; i++) {
-            const x0 = p[i * 3 - 3], z0 = p[i * 3 - 1], x1 = p[i * 3], z1 = p[i * 3 + 2];
+    const k = 1 - Math.exp(-dt * 6), M = C.moving;
+    for (let i = 0; i < M.length; i++) {
+        const m = M[i];
+        if (m.far || (m.x - ex) ** 2 + (m.z - ez) ** 2 > 420 * 420) { placeCar(m, ex, ez, m.far && m.x > 1e8 ? 0 : 140); if (m.far) continue; }
+        // the car ahead on the same street, same way: slow down behind it
+        let gap = 1e9;
+        for (let j = 0; j < M.length; j++) {
+            const o = M[j]; if (o === m || o.road !== m.road || o.dir !== m.dir) continue;
+            const d = (o.s - m.s) * m.dir; if (d > 0 && d < gap) gap = d;
+        }
+        const want = gap < 7 ? 0 : gap < 22 ? m.vMax * (gap - 7) / 15 : m.vMax;
+        m.v += Math.max(-8 * dt, Math.min(3 * dt, want - m.v));
+        m.s += m.v * dt * m.dir;
+        const r0 = m.road;
+        if ((m.dir > 0 && m.s > r0.len) || (m.dir < 0 && m.s < 0)) {
+            const over = m.dir > 0 ? m.s - r0.len : -m.s;
+            if (!nextRoad(m)) { placeCar(m, ex, ez, 140); continue; }
+            m.s += over * m.dir;
+        }
+        const r = m.road, p = r.p, n = p.length / 3;
+        let acc = 0;
+        for (let q = 1; q < n; q++) {
+            const x0 = p[q * 3 - 3], z0 = p[q * 3 - 1], x1 = p[q * 3], z1 = p[q * 3 + 2];
             const l = Math.hypot(x1 - x0, z1 - z0);
-            if (acc + l >= s || i === n - 1) {
-                const t = l > 0 ? Math.min(1, (s - acc) / l) : 0, dx = (x1 - x0) / (l || 1) * m.dir, dz = (z1 - z0) / (l || 1) * m.dir;
-                const lane = r.one ? 0 : r.hw * 0.48;
-                m.x = x0 + (x1 - x0) * t - dz * lane; m.z = z0 + (z1 - z0) * t + dx * lane;
-                m.y = p[i * 3 - 2] + (p[i * 3 + 1] - p[i * 3 - 2]) * t;
-                m.h = Math.atan2(dx, dz);
+            if (acc + l >= m.s || q === n - 1) {
+                const t = l > 0 ? Math.max(0, Math.min(1, (m.s - acc) / l)) : 0, dx = (x1 - x0) / (l || 1) * m.dir, dz = (z1 - z0) / (l || 1) * m.dir;
+                const lane = r.one ? (r.hw >= 5 ? r.hw * 0.3 : 0) : r.hw * 0.48;        // on the right
+                m.tx = x0 + (x1 - x0) * t - dz * lane; m.tz = z0 + (z1 - z0) * t + dx * lane;
+                m.ty = p[q * 3 - 2] + (p[q * 3 + 1] - p[q * 3 - 2]) * t; m.th = Math.atan2(dx, dz);
                 break;
             }
             acc += l;
         }
+        if (m.snap) { m.x = m.tx; m.z = m.tz; m.h = m.th; m.snap = false; }
+        m.x += (m.tx - m.x) * k; m.z += (m.tz - m.z) * k; m.y = m.ty;
+        let dh = m.th - m.h; dh -= Math.round(dh / 6.283185) * 6.283185; m.h += dh * k;
     }
 }
 

@@ -1,19 +1,23 @@
-// Graphics settings (owner request 2026-11-28): two presets, Detailed and Light, that set every option; the frame rate on
-// its own (30 steady or 60); each option can be changed (the preset then reads "Custom"). Saved per My PC profile with
-// MyPC.save('gfx', S). The renderer reads G (derive), filled in place: nothing is made per frame. DESIGN.md section 10.
-export const RES = [[1280, 720], [1152, 648], [1024, 576], [960, 540], [854, 480], [768, 432]];
-// the options in the order of the settings screen; COUNT = how many values each has (fps is 30 or 60)
-export const OPTS = ['preset', 'fps', 'res', 'shadows', 'surface', 'build', 'view', 'people', 'cars', 'numbers'];
-export const COUNT = { preset: 2, res: RES.length + 1, shadows: 2, surface: 2, build: 3, view: 3, people: 4, cars: 3, numbers: 2 };
+// Graphics settings (owner 2026-11-28): presets Light, Detailed and Ultra (for stronger devices) set every option; the
+// frame rate is chosen on its own (30 steady or 60); any option can be changed (the preset then reads "Custom"). Saved per
+// My PC profile with MyPC.save('gfx', S). The renderer reads G (derive), filled in place: nothing is made per frame.
+// DESIGN.md section 10.
+export const RES = [[1920, 1080], [1600, 900], [1280, 720], [1152, 648], [1024, 576], [960, 540], [854, 480], [768, 432]];
+export const RES_W = RES.map(r => r[0]);
+// the options; COUNT = how many values each has (fps is 30 or 60, res is 0 = automatic or a width of RES)
+export const OPTS = ['preset', 'fps', 'res', 'numbers', 'shadows', 'surface', 'build', 'view', 'people', 'cars'];
+export const COUNT = { preset: 3, fps: 2, res: RES.length + 1, shadows: 3, surface: 2, build: 4, view: 4, people: 5, cars: 4, numbers: 2 };
 const PRESETS = [
-    { shadows: 1, surface: 1, build: 2, view: 2, people: 3, cars: 2 },      // 0 Detailed (TV 0.1.5: steady 30)
-    { shadows: 0, surface: 0, build: 0, view: 0, people: 1, cars: 0 }       // 1 Light (TV 0.1.5: 60 at ~75k triangles)
+    { shadows: 0, surface: 0, build: 0, view: 0, people: 1, cars: 0 },      // 0 Light (TV 0.1.5: 60 at ~75k triangles)
+    { shadows: 1, surface: 1, build: 2, view: 2, people: 3, cars: 2 },      // 1 Detailed (TV 0.1.5: steady 30)
+    { shadows: 2, surface: 1, build: 3, view: 3, people: 4, cars: 3 }       // 2 Ultra (stronger devices)
 ];
-export const CUSTOM = 2;
-// per level: detailed buildings within (m); people's detail levels and how far they are drawn (m); cars the same;
-// the far city, palm fronds and street pieces within (m) by view distance; the city's tiles are loaded within LOAD (m)
-const LOD = [45, 70, 100], PPL = [0, 16, 32, 56], PPL_L = [[9, 26, 70], [12, 34, 90], [14, 42, 110]];
-const CAR_L = [[26, 65, 130], [38, 85, 160], [48, 100, 180]], FAR = [1100, 2000, 3000], CUT = [140, 190, 240], BASE = [320, 400, 460], LOAD = [260, 330, 400];
+export const CUSTOM = 3;
+// per level: detailed buildings within (m); people (how many; detail levels and how far, m); cars (detail levels and how
+// far, m); view distance: tiles loaded within LOAD, streets drawn within BASE, palm fronds within CUT, far city within FAR
+const LOD = [45, 70, 100, 140], PPL = [0, 16, 32, 56, 72], PPL_L = [[9, 26, 70], [12, 34, 90], [14, 42, 110], [18, 55, 140]];
+const CAR_L = [[26, 65, 130], [38, 85, 160], [48, 100, 180], [70, 150, 260]];
+const LOAD = [260, 330, 400, 500], BASE = [320, 400, 460, 580], CUT = [140, 190, 240, 330], FAR = [1100, 2000, 3000, 4200];
 
 export function applyPreset(S, p) { const P = PRESETS[p]; for (const k in P) S[k] = P[k]; S.preset = p; return S; }
 export function presetOf(S) {
@@ -24,38 +28,69 @@ export function presetOf(S) {
     }
     return CUSTOM;
 }
-// the first settings of a profile: Detailed at a steady 30 (Light on the slowest TVs)
-export function defaults(tier) { return applyPreset({ preset: 0, fps: 30, res: 0, shadows: 1, surface: 1, build: 2, view: 2, people: 3, cars: 2, numbers: 1 }, tier === 'low' ? 1 : 0); }
-// saved data -> settings (anything unknown or broken falls back to the defaults)
+// a profile's first settings, by the device's speed: Ultra at 60 on strong devices, Detailed at a steady 30 on TVs like
+// the owner's, Light on the slowest
+export function defaults(tier) {
+    const S = { preset: 1, fps: 30, res: 0, shadows: 1, surface: 1, build: 2, view: 2, people: 3, cars: 2, numbers: 1 };
+    if (tier === 'high') { applyPreset(S, 2); S.fps = 60; }
+    else applyPreset(S, tier === 'low' ? 0 : 1);
+    return S;
+}
+// saved data -> settings (anything unknown or broken falls back to the defaults; 0.1.6 saved the resolution as 1..6)
+const OLD_RES = [0, 1280, 1152, 1024, 960, 854, 768];
 export function clean(v, tier) {
     const S = defaults(tier);
     if (v && typeof v === 'object') {
         if (v.fps === 30 || v.fps === 60) S.fps = v.fps;
-        for (const k in COUNT) if (k !== 'preset' && Number.isInteger(v[k]) && v[k] >= 0 && v[k] < COUNT[k]) S[k] = v[k];
+        if (v.res === 0 || RES_W.indexOf(v.res) >= 0) S.res = v.res;
+        else if (Number.isInteger(v.res) && v.res > 0 && v.res < OLD_RES.length) S.res = OLD_RES[v.res];
+        for (const k of ['shadows', 'surface', 'build', 'view', 'people', 'cars', 'numbers']) if (Number.isInteger(v[k]) && v[k] >= 0 && v[k] < COUNT[k]) S[k] = v[k];
     }
     S.preset = presetOf(S);
     return S;
 }
-// one step of an option (left / right on the settings screen)
+// one step of an option (left / right): the preset goes Light -> Detailed -> Ultra (Custom only by changing an option)
 export function step(S, k, dir) {
-    if (k === 'preset') applyPreset(S, S.preset === CUSTOM ? (dir > 0 ? 0 : 1) : (S.preset + 1) % 2);
+    if (k === 'preset') applyPreset(S, S.preset === CUSTOM ? 1 : Math.max(0, Math.min(2, S.preset + dir)));
     else if (k === 'fps') S.fps = S.fps === 30 ? 60 : 30;
-    else { S[k] = (S[k] + (dir > 0 ? 1 : COUNT[k] - 1)) % COUNT[k]; S.preset = presetOf(S); }
+    else if (k === 'res') {                                          // right = sharper; the first choice is automatic
+        const i = S.res ? RES.length - RES_W.indexOf(S.res) : 0, n = Math.max(0, Math.min(RES.length, i + dir));
+        S.res = n ? RES_W[RES.length - n] : 0;
+    }
+    else { S[k] = Math.max(0, Math.min(COUNT[k] - 1, S[k] + dir)); S.preset = presetOf(S); }
+}
+// the position of a value among its choices (for the bars on the settings screen): [index, count]
+export function pips(S, k) {
+    if (k === 'preset') return [Math.min(S.preset, 2), 3];
+    if (k === 'fps') return [S.fps === 60 ? 1 : 0, 2];
+    if (k === 'res') return [S.res ? RES.length - RES_W.indexOf(S.res) : 0, COUNT.res];
+    return [S[k], COUNT[k]];
 }
 // what the renderer reads
 export function derive(S, G) {
-    G.fps = S.fps; G.shadow = !!S.shadows; G.nmap = !!S.surface;
-    G.lod = LOD[S.build]; G.pplL = PPL_L[S.build]; G.ppl = PPL[S.people]; G.carL = CAR_L[S.cars];
-    G.far = FAR[S.view]; G.cut = CUT[S.view]; G.base = BASE[S.view]; G.load = LOAD[S.view];
-    G.res = S.res ? S.res - 1 : -1;                  // a fixed resolution, or -1 = automatic
-    G.r0 = S.fps === 60 ? 3 : 0;                     // where automatic starts: 960x540 at 60, 1280x720 at 30
+    G.fps = S.fps; G.shadow = S.shadows > 0; G.shadowSize = S.shadows > 1 ? 2048 : 1024; G.nmap = !!S.surface;
+    G.lod = LOD[S.build]; G.pplL = PPL_L[S.people >= 4 ? 3 : Math.min(2, S.build)]; G.ppl = PPL[S.people]; G.carL = CAR_L[S.cars];
+    G.load = LOAD[S.view]; G.base = BASE[S.view]; G.cut = CUT[S.view]; G.far = FAR[S.view];
+    G.res = S.res ? RES_W.indexOf(S.res) : -1;                  // a fixed resolution, or -1 = automatic
+    G.rTop = S.build >= 3 || S.shadows > 1 ? 0 : 2;              // automatic: up to 1920x1080 on Ultra, else 1280x720
+    G.r0 = S.fps === 60 && G.rTop ? 5 : G.rTop;                  // where automatic starts (960x540 at 60 unless Ultra)
     return G;
+}
+// how heavy the settings are for this device: 0 (light) .. 1 (its limit) .. more (for stronger devices). From the owner's
+// TV (DESIGN.md 18.8 / 18.9): ~75k triangles at 60 and ~185k at 30, 960x540 pixels; shadows and surface detail cost pixels.
+export function load(S, tier) {
+    const tris = 22e3 + [0, 12e3, 26e3, 46e3][S.view] + [14e3, 30e3, 60e3, 95e3][S.build] + PPL[S.people] * 420 + [6e3, 11e3, 18e3, 30e3][S.cars];
+    const w = S.res || (S.build >= 3 || S.shadows > 1 ? 1920 : S.fps === 60 ? 960 : 1280);
+    const px = w * w * 0.5625 * (1 + 0.45 * Math.min(1, S.shadows) + 0.15 * (S.shadows > 1 ? 1 : 0) + 0.25 * S.surface);
+    const speed = tier === 'high' ? 4 : tier === 'low' ? 0.6 : 1, per = S.fps === 60 ? 1 : 2.4;
+    return Math.max(tris / (75e3 * speed * per), px / (960 * 540 * 1.5 * speed * per));
 }
 // the value shown on the settings screen
 export function valueText(S, k, t) {
     if (k === 'preset') return t.presets[S.preset];
     if (k === 'fps') return t.fpsV[S.fps === 60 ? 1 : 0];
-    if (k === 'res') return S.res ? RES[S.res - 1][0] + '×' + RES[S.res - 1][1] : t.resAuto;
+    if (k === 'res') return S.res ? RES[RES_W.indexOf(S.res)][0] + ' × ' + RES[RES_W.indexOf(S.res)][1] : t.resAuto;
+    if (k === 'shadows') return t.shadowV[S.shadows];
     if (k === 'build') return t.buildV[S.build];
     if (k === 'view') return t.viewV[S.view];
     if (k === 'people') return t.peopleV[S.people];

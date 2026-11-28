@@ -74,3 +74,52 @@ function frond(b, x, y, z, ca, sa, rise, len, wid, col) {
     }
     for (let i = 0; i < seg; i++) { const a = base + i * 2; b.quad(a, a + 2, a + 3, a + 1); }
 }
+
+// A street tree (ficus, plane, orange tree: Tangier's pavements): a trunk that forks into three branches, a solid crown
+// (an ellipsoid, so nothing shows through it from afar) and leaf-cluster cards around it whose leaves the cut-out shader
+// draws (extra 3). Far away (beyond the cut-out distance) only the trunk and the solid crown are drawn: a cheap LOD for free.
+const BARK = [92, 80, 66];
+export function tree(b, bA, x, y, z, seed, maxR) {
+    const R = rng(seed * 104729 + 7);
+    const kind = R();                                                    // 0..0.55 ficus (dark, round), ..0.85 plane (lighter, taller), else orange tree (small)
+    const small = kind > 0.85;
+    const h0 = small ? 1.6 : 2.4 + R() * 0.6;                           // where the trunk forks
+    const cr = Math.min(maxR || 3, small ? 1.5 + R() * 0.3 : 2.1 + R() * 0.7), cy = y + h0 + (small ? 1.2 : 1.8 + R() * 0.6), ch = cr * (small ? 0.85 : 0.8);
+    const green = kind < 0.55 ? [52 + R() * 14 | 0, 84 + R() * 16 | 0, 44 + R() * 10 | 0] : kind < 0.85 ? [78 + R() * 16 | 0, 108 + R() * 16 | 0, 56 + R() * 12 | 0] : [46, 92, 44];
+    const lean = (R() - 0.5) * 0.25, la = R() * 6.28, tx = x + Math.cos(la) * lean, tz = z + Math.sin(la) * lean;
+    tube(b, x, y - 0.1, z, tx, y + h0, tz, small ? 0.11 : 0.17, small ? 0.08 : 0.12, 7, BARK, 150, 210, K.paint);
+    for (let k = 0; k < 3; k++) {                                       // three branches up into the crown
+        const a = la + k * 2.094 + R() * 0.5, d = cr * 0.45;
+        tube(b, tx, y + h0 - 0.05, tz, tx + Math.cos(a) * d, cy - ch * 0.15, tz + Math.sin(a) * d, small ? 0.07 : 0.1, 0.05, 5, BARK, 180, 200, K.paint);
+    }
+    // the solid crown: an ellipsoid, darker underneath
+    const NS = 9, NR = 5, base = b.n, dark = [green[0] * 0.75 | 0, green[1] * 0.78 | 0, green[2] * 0.75 | 0];
+    for (let j = 0; j <= NR; j++) {
+        const v = j / NR, ph = (v - 0.5) * Math.PI, cp = Math.cos(ph), sp = Math.sin(ph);
+        for (let i = 0; i <= NS; i++) {
+            const th = i / NS * 6.2832, nx = Math.cos(th) * cp, nz = Math.sin(th) * cp, ny = sp;
+            const r = cr * 0.82 * (1 + (R() - 0.5) * 0.12);
+            b.v(tx + nx * r, cy + ny * ch * 0.82, tz + nz * r, nx, ny, nz, 0, 0, dark[0], dark[1], dark[2], 110 + 120 * v | 0, 0, K.paint, 0, 0);
+        }
+    }
+    for (let j = 0; j < NR; j++) for (let i = 0; i < NS; i++) { const a = base + j * (NS + 1) + i; b.quad(a, a + 1, a + NS + 2, a + NS + 1); }
+    if (!bA) return;
+    // leaf clusters: cards on the crown's surface, facing out; their normals point out of the crown for a soft round light
+    const n = small ? 10 : 15 + Math.floor(R() * 5);
+    for (let k = 0; k < n; k++) {
+        const th = R() * 6.2832, ph = (R() * 1.3 - 0.45) * 1.2, cp = Math.cos(ph);
+        const ox = Math.cos(th) * cp, oy = Math.sin(ph), oz = Math.sin(th) * cp;
+        const px = tx + ox * cr * 0.95, py = cy + oy * ch * 0.95, pz = tz + oz * cr * 0.95;
+        const s = (small ? 0.9 : 1.25) + R() * 0.45;
+        // two axes across the card (around the outward direction), turned at random
+        let ax = -oz, az = ox, ay = 0; const al = Math.hypot(ax, az) || 1; ax /= al; az /= al;
+        const bx = oy * az - oz * ay, by = oz * ax - ox * az, bz = ox * ay - oy * ax;
+        const rot = R() * 6.28, c = Math.cos(rot), sn = Math.sin(rot);
+        const ux = ax * c + bx * sn, uy = ay * c + by * sn, uz = az * c + bz * sn, vx = -ax * sn + bx * c, vy = -ay * sn + by * c, vz = -az * sn + bz * c;
+        const col = [green[0] * (0.9 + R() * 0.25) | 0, green[1] * (0.9 + R() * 0.25) | 0, green[2] * (0.9 + R() * 0.2) | 0];
+        const nx = ox * 0.8, ny = oy * 0.8 + 0.35, nz = oz * 0.8, ao = 150 + 90 * (oy * 0.5 + 0.5) | 0, seedC = (seed + k * 37) & 255;
+        const q = (su, sv) => bA.v(px + (ux * su + vx * sv) * s, py + (uy * su + vy * sv) * s, pz + (uz * su + vz * sv) * s, nx, ny, nz, su * 0.5 + 0.5, sv * 0.5 + 0.5, col[0], col[1], col[2], ao, 0, K.cut, seedC, 3);
+        const a0 = q(-1, -1), a1 = q(1, -1), a2 = q(1, 1), a3 = q(-1, 1);
+        bA.quad(a0, a1, a2, a3);
+    }
+}

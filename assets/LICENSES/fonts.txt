@@ -1,0 +1,1 @@
+Fonts (SIL Open Font License 1.1, https://openfontlicense.org): Barlow Condensed (The Barlow Project Authors), Inter (The Inter Project Authors), Cairo (The Cairo Project Authors); woff2 files from the @fontsource npm packages.

@@ -181,12 +181,27 @@ void main() {
 }`;
 
 // cut-outs: iron railings (extra 1) and palm fronds (extra 2), shaped by the UVs
+// leaf clusters (extra 3): leaves on a 6 x 6 grid, each cell's leaf moved, sized and tilted by a hash of the cell's
+// index (whole numbers from the card's small UVs and its flat seed: no interpolated value is hashed), in a ragged round card
 export const CUT_FS = FS_HEAD + `
+float leafHash(vec2 c) { return fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453); }
+bool leafCut(vec2 uv, float seed) {
+    vec2 d = uv - 0.5; float r = length(d);
+    vec2 g = uv * 6.0, c = floor(g), f = fract(g) - 0.5;
+    float h = leafHash(c + seed), h2 = leafHash(c.yx + seed * 1.7);
+    if (r > 0.5 - 0.12 * h) return true;
+    vec2 q = f - (vec2(h, h2) - 0.5) * 0.5;
+    float a = h * 6.2832, ca = cos(a), sa = sin(a);
+    q = vec2(ca * q.x - sa * q.y, sa * q.x + ca * q.y);
+    return (q.x * q.x) / 0.16 + (q.y * q.y) / 0.045 > 1.0 && h2 > 0.18;
+}
 void main() {
+    vec3 col = v_col.rgb;
     if (v_mat.w < 1.5) { if (step(0.78, fract(v_uv.x * 9.0)) + step(0.9, v_uv.y) + step(v_uv.y, 0.06) < 0.5) discard; }
-    else { float side = abs(v_uv.y - 0.5) * 2.0, width = (1.0 - v_uv.x * 0.85) * (0.35 + 0.65 * smoothstep(0.0, 0.15, v_uv.x));
+    else if (v_mat.w < 2.5) { float side = abs(v_uv.y - 0.5) * 2.0, width = (1.0 - v_uv.x * 0.85) * (0.35 + 0.65 * smoothstep(0.0, 0.15, v_uv.x));
            if (side > width || (side > 0.12 && step(0.45, fract(v_uv.x * 26.0 + side * 3.0)) < 0.5)) discard; }
-    finish(lightIt(v_col.rgb, v_n, sunShadow()));
+    else { if (leafCut(v_uv, v_mat.z)) discard; col *= 0.86 + 0.28 * leafHash(floor(v_uv * 6.0) + v_mat.z); }
+    finish(lightIt(col, v_n, sunShadow()));
 }`;
 
 // the shadow map's pass: depth only (cut-outs still cut)
@@ -200,7 +215,8 @@ precision mediump float; in vec2 v_uv; flat in float v_extra; out vec4 o;
 void main() {
 #ifdef ALPHA
     if (v_extra < 1.5) { if (step(0.78, fract(v_uv.x * 9.0)) + step(0.9, v_uv.y) + step(v_uv.y, 0.06) < 0.5) discard; }
-    else { float side = abs(v_uv.y - 0.5) * 2.0; float width = (1.0 - v_uv.x * 0.85) * (0.35 + 0.65 * smoothstep(0.0, 0.15, v_uv.x)); if (side > width) discard; }
+    else if (v_extra < 2.5) { float side = abs(v_uv.y - 0.5) * 2.0; float width = (1.0 - v_uv.x * 0.85) * (0.35 + 0.65 * smoothstep(0.0, 0.15, v_uv.x)); if (side > width) discard; }
+    else if (length(v_uv - 0.5) > 0.42) discard;                    // leaf clusters cast a round shadow
 #endif
     o = vec4(1.0);
 }`;

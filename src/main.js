@@ -1,13 +1,14 @@
-// Strait Kings: the look test (0.1.x). One real street of Tangier at final quality, to approve the look on the TV
-// before the whole city is built (DESIGN.md 11b). My PC lifecycle, one rAF loop with a fixed 60 Hz update, nothing
-// allocated per frame (pools and typed arrays made while loading).
+// Strait Kings (Phase 1): the whole city of Tangier, streamed in 256 m tiles, to explore with the free camera, the drive
+// along Boulevard Pasteur and the views (DESIGN.md 18.10). My PC lifecycle, one rAF loop with a fixed 60 Hz update,
+// nothing allocated per frame (pools and typed arrays made while loading).
 import { gl, caps, createContext, program, loadArray, initBasis, canvasTexture, shadowTarget } from './engine/gl.js';
 import { WORLD_VS, TEX_FS, GLASS_FS, PLAIN_FS, SEA_FS, CUT_FS, DEPTH_VS, DEPTH_FS, SKY_VS, SKY_FS, CAR_VS, CAR_FS, CAR_DEPTH_VS, GLOW_VS, GLOW_FS, BLOB_VS, BLOB_FS, PEOPLE_VS, PEOPLE_FS } from './engine/shaders.js';
 import { mat4, perspective, ortho, lookAt, mul, invert, frustum, sphereVisible } from './engine/math.js';
-import { world, loadCity, preload, updateStreaming, updateDetail, updateCars, tourAt, heightAt, nearestRoad, onStreet, tileReady } from './world/world.js';
+import { world, loadCity, preload, updateStreaming, updateDetail, updateCars, tourAt, heightAt, nearestRoad, onStreet, streetAt, tileReady } from './world/world.js';
 import { crowd, loadPeople, setupCrowd, startCrowd, setCrowdSize, updateCrowd, fillCrowd, drawCrowd, drawCrowdBlobs, lineup } from './world/people.js';
 import { TEXT } from './i18n.js';
-import { RES, OPTS, CUSTOM, applyPreset, defaults, clean, step, derive, valueText, modeText, code } from './settings.js';
+import { RES, RES_W, COUNT, applyPreset, presetOf, defaults, clean, step, derive, modeText, code } from './settings.js';
+import { initMenu, openMenu, menuInput, menuRefresh, menuState } from './ui/menu.js';
 
 const VERSION = __VERSION__;
 const V = '?v=' + VERSION;
@@ -19,7 +20,7 @@ let t = TEXT.en, info = null, canvas = null, hud = null;
 // TV 0.1.5 (DESIGN.md 18.9): Detailed holds a steady 30 (960x540 by day), Light 60 at ~75k triangles.
 // automatic resolution: when frames come late the picture gets smaller (the TV stretches it), sharper again when there is room
 let S = null;
-const G = { fps: 30, shadow: true, nmap: true, lod: 100, ppl: 56, pplL: null, carL: null, far: 3000, cut: 500, base: 580, load: 500, res: -1, r0: 0 };
+const G = { fps: 30, shadow: true, shadowSize: 1024, nmap: true, lod: 100, ppl: 56, pplL: null, carL: null, far: 3000, cut: 500, base: 580, load: 500, res: -1, r0: 2, rTop: 2 };
 let resIdx = 0, resGood = 0, resBadT = 0, resBadIdx = -1;
 let camMode = 0, tod = 0, todNow = 0, showHud = true;
 const TOD = [   // day (early afternoon), sunset, night: sun direction, colours (linear, before tone mapping)
@@ -150,9 +151,11 @@ const TC_NAMES = ['ground', 'detailed', 'simple', 'far', 'cars', 'people', 'cuto
 let tcat = 0;
 
 function update(dt) {
-    time += dt;
     todNow += Math.max(-dt * 0.6, Math.min(dt * 0.6, tod - todNow));
     blendLight();
+    if (menuState.open) return;                          // the world waits behind the menu
+    if ((whereT -= dt) <= 0) { whereT = 0.5; hudWhere(); }
+    time += dt;
     updateCamera(dt);
     updateCars(dt, eye[0], eye[2]);
     updateCrowd(dt, eye[0], eye[2], PLANES);
@@ -164,6 +167,9 @@ function frame(ts) {
     const c0 = performance.now();
     while (acc >= STEP) { update(STEP / 1000); acc -= STEP; }
     updMs += performance.now() - c0;
+    if (menuState.open && ts > menuLive) {                          // the city holds still behind the menu: the menu gets the
+        lastDraw = 0; stats.frames = 0; stats.t0 = ts; stats.late = stats.lateN = 0; return;   // whole chip (nothing counted)
+    }
     if (G.fps === 30 && lastDraw && ts - lastDraw < 29) return;       // locked 30: every other screen refresh
     if (lastDraw) { const d = ts - lastDraw; stats.lateN++; if (d > (G.fps === 30 ? 40 : 22)) stats.late++; }
     lastDraw = ts;
@@ -177,6 +183,10 @@ function frame(ts) {
     if (ts - stats.t0 > 1000) { stats.fps = stats.frames * 1000 / (ts - stats.t0); stats.frames = 0; stats.t0 = ts; adapt(); hudStats(); }
 }
 
+// behind the menu the city is drawn only for a moment after something there changed (opening, a graphics option, the
+// camera, the time of day), so the change shows live; the rest of the time the last picture stays on screen
+let menuLive = 0;
+function liveFor(ms) { menuLive = Math.max(menuLive, performance.now() + ms); }
 let resLock = -1;                // dev: ?res=N keeps one resolution (browser checks)
 // once a second: late frames -> one step smaller; 8 good seconds in a row -> one step sharper, but not back to a size that
 // was too slow in the last minute (no back and forth)
@@ -188,7 +198,7 @@ function adapt() {
     if (G.res >= 0) { resIdx = G.res; return; }
     if (late > 0.1 && resIdx < RES.length - 1) { resBadIdx = resIdx; resBadT = time; resIdx++; resGood = 0; hudText(); }
     else if (late < 0.02) {
-        if (++resGood >= 8 && resIdx > 0 && !(resIdx - 1 === resBadIdx && time - resBadT < 60)) { resIdx--; resGood = 0; hudText(); }
+        if (++resGood >= 8 && resIdx > G.rTop && !(resIdx - 1 === resBadIdx && time - resBadT < 60)) { resIdx--; resGood = 0; hudText(); }
     } else resGood = 0;
 }
 function setLight(p) {
@@ -348,7 +358,7 @@ function sendBug(kind, extra) {
     if (info && info.standalone) { toast(t.bugStandalone + (kind === 'measure' ? '  ·  ' + extra.runs.map(r => Math.round(r.fps)).join(' / ') + ' FPS' : '')); return; }
     if (!(MyPC.apiLevel >= 22) || !MyPC.bug) { toast(t.bugFail + 'old My PC'); return; }
     toast(t.bugSending);
-    MyPC.bug((kind === 'measure' ? 'Look test measure ' : 'Look test bug ') + VERSION, data, img)
+    MyPC.bug((kind === 'measure' ? 'Strait Kings measure ' : 'Strait Kings bug ') + VERSION, data, img)
         .then(id => toast(t.bugSent + id + '  ' + t.give, 60000), e => toast(t.bugFail + ((e && e.code) || 'error')));
 }
 function worldProgram(p) {
@@ -381,24 +391,46 @@ function fillCars(list, D) {
 
 // ---------------------------------------------------------------- HUD (DOM, written only when something changes)
 function el(tag, cls, text, parent) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; }
-let hudMode = null, hudStat = null, hudHint = null, hudToast = null;
+let hudMode = null, hudStat = null, hudHint = null, hudToast = null, hudPlace = null, hudStreet = null, hudArea = -1, whereT = 0;
 function buildHud() {
     hud.innerHTML = '';
     const top = el('div', 'top', null, hud);
     el('div', 'title', 'STRAIT KINGS', top);
-    el('div', 'place', t.place, top);
+    hudPlace = el('div', 'place', '', top); hudStreet = null; hudArea = -1; hudWhere();
     hudMode = el('div', 'mode', '', top);
     hudStat = el('div', 'stat', '', hud);
     hudHint = el('div', 'hint', '', hud);
     hudToast = el('div', 'toast', '', hud); hudToast.style.display = 'none';
     hudText();
 }
+// where the camera is, like a real map: the street (nearest named one within 30 m) and the area (the nearest named place),
+// written only when one of them changes
+function nearestArea() {
+    const P = world.I.places; let best = -1, bd = 1e18;
+    for (let i = 1; i < P.length; i++) { const d = (P[i][2] - eye[0]) ** 2 + (P[i][3] - eye[2]) ** 2; if (d < bd) { bd = d; best = i; } }
+    return bd < 2500 * 2500 ? best : -1;
+}
+function placeLabel(i) {                                  // a place's name in the player's language (Arabic when known)
+    const P = world.I.places[i];
+    return info && info.lang === 'ar' ? P[1] || (t.placesAr && t.placesAr[P[0]]) || P[0] : P[0];
+}
+function placeText() {
+    const ar = info && info.lang === 'ar', an = hudArea >= 0 ? placeLabel(hudArea) : '';
+    const sn = hudStreet ? (ar ? hudStreet.nameAr : hudStreet.name) : '';
+    return (sn ? sn + '  ·  ' : '') + (an && an !== sn ? an + (ar ? '، ' : ', ') : '') + t.city;
+}
+function hudWhere() {
+    if (!hudPlace || !world.I) return;
+    const st = streetAt(eye[0], eye[2], 30), ar = nearestArea();
+    if (st === hudStreet && ar === hudArea && hudPlace.textContent) return;
+    hudStreet = st; hudArea = ar; hudPlace.textContent = placeText();
+}
 function hudText() {
     if (!hudMode) return;
     hud.style.display = 'block';
     for (let k = 0; k < hud.children.length; k++) {           // the menu hides the title box and the hints; the code (toast) always shows
         const c = hud.children[k]; if (c === hudToast) continue;
-        c.style.visibility = showHud && (c === hudStat ? S.numbers : !menuOpen) ? 'visible' : 'hidden';
+        c.style.visibility = showHud && !menuState.open && (c !== hudStat || S.numbers) ? 'visible' : 'hidden';
     }
     hudMode.textContent = t.cams[camMode] + (camMode === 2 ? ' ' + (viewIdx % VIEWS.length + 1) : '') + '  ·  ' + t.tods[tod] + '  ·  ' + modeText(S, t);
     const pads = MyPC.gamepad && MyPC.gamepad.pads ? MyPC.gamepad.pads().length : 0;
@@ -411,106 +443,84 @@ function hudStats() {
     if (s !== stats.shown) { hudStat.textContent = s; stats.shown = s; }
 }
 
-// ---------------------------------------------------------------- the menu (OK on the remote, + on a controller)
-// Main list, and the graphics settings screen (every option: ◀▶ changes it, Back returns and saves).
-let menuOpen = false, menuEl = null, menuTitle = null, menuBox = null, menuHint = null, menuItems = [], menuFocus = 0, menuList = null;
-const MENU = ['camera', 'time', 'goto', 'height', 'preset', 'settings', 'measure', 'bug', 'hide', 'close'];
+// ---------------------------------------------------------------- the game menu (src/ui/menu.js): OK on the remote, + on a controller
 const HEIGHTS = [1.7, 40, 160];
-let placeIdx = 0, heightIdx = 0;
-const GSET = OPTS.concat(['back']);
-function menuValue(id) {
-    if (id === 'camera') return t.cams[camMode] + (camMode === 2 ? ' ' + (viewIdx % VIEWS.length + 1) : '');
-    if (id === 'time') return t.tods[tod];
-    if (id === 'hide') return showHud ? t.hide : t.show;
-    if (id === 'goto') { const P = world.I.places[placeIdx]; return (info && info.lang === 'ar' && P[1]) ? P[1] : P[0]; }
-    if (id === 'height') return t.heights[heightIdx];
-    if (menuList === GSET && id !== 'back') return valueText(S, id, t);
-    if (id === 'preset') return valueText(S, 'preset', t);
-    return '';
+function menuEnv() {
+    return {
+        t: () => t, S: () => S, tier: () => tier, tod: () => tod, hud: () => showHud,
+        pads: () => (MyPC.gamepad && MyPC.gamepad.pads ? MyPC.gamepad.pads().length : 0),
+        places: () => world.I.places,
+        placeName: placeLabel,
+        placeArea: (i) => { const P = world.I.places[i]; return Math.round(Math.hypot(P[2] - eye[0], P[3] - eye[2]) / 100) / 10 + ' ' + t.km; },
+        where: () => { hudWhere(); return hudStreet ? (info && info.lang === 'ar' ? hudStreet.nameAr : hudStreet.name) : hudArea >= 0 ? placeLabel(hudArea) : t.city; },
+        camText: () => t.cams[camMode] + (camMode === 2 ? ' ' + (viewIdx % VIEWS.length + 1) : ''),
+        camStep: (d) => { liveFor(1500); if (d > 0) nextCam(); else { camMode = (camMode + 2) % 3; viewIdx = 0; hudText(); } },
+        todStep: (d) => { liveFor(2500); tod = (tod + (d > 0 ? 1 : 2)) % 3; hudText(); },
+        camXZ: () => [eye[0], eye[2], Math.atan2(look[0] - eye[0], look[2] - eye[2])],
+        drawCity, changed: (resetRes) => { liveFor(3000); applySettings(resetRes); }, save: saveSettings,
+        reset: () => { const r = defaults(tier); for (const k in r) S[k] = r[k]; },
+        goTo: (pi, hi) => {
+            const P = world.I.places[pi], hgt = HEIGHTS[hi];
+            camMode = 1; camPos[0] = P[2]; camPos[2] = P[3];
+            if (hgt < 5 && nearestRoad(camPos[0], camPos[2], tmp4)) { camPos[0] = tmp4[0]; camPos[2] = tmp4[2]; }
+            camPos[1] = heightAt(camPos[0], camPos[2]) + hgt; freePitch = hgt > 100 ? -0.45 : hgt > 20 ? -0.25 : -0.05;
+            hudText(); toast(t.n_goto + ':  ' + menuEnvCache.placeName(pi), 3000);
+        },
+        measure: () => startBench(), bug: () => { wantBug = true; },
+        hudToggle: () => { showHud = !showHud; hudText(); },
+        onOpen: (on) => { liveFor(400); hudText(); if (MyPC.apiLevel >= 17) MyPC.back(on); held.up = held.down = held.left = held.right = false; }
+    };
 }
-function menuName(id) { return menuList === GSET && id !== 'back' ? t['o_' + id] : t['m_' + id]; }
-function setList(list, focus) {
-    menuList = list; menuFocus = focus || 0;
-    menuTitle.textContent = list === GSET ? t.gTitle : t.menu;
-    menuEl.classList.toggle('small', list === GSET);
-    menuBox.innerHTML = ''; menuItems.length = 0;
-    for (let k = 0; k < list.length; k++) menuItems.push(el('div', 'mitem', null, menuBox));
-    paintMenu();
-}
-function openMenu(on) {
-    menuOpen = on;
-    if (!menuEl) {
-        menuEl = el('div', 'menu', null, document.body);
-        menuTitle = el('div', 'mtitle', '', menuEl); menuBox = el('div', null, null, menuEl); menuHint = el('div', 'mhint', t.menuHint, menuEl);
+let menuEnvCache = null;
+// the city map for the menu: land, sea and every street, drawn once on a canvas
+function drawCity(w, h) {
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    const c = cv.getContext('2d'), I = world.I, x0 = world.bx, z0 = world.bz, ww = world.NX * world.T, hh = world.NZ * world.T;
+    const k = Math.min(w / ww, h / hh), ox = (w - ww * k) / 2, oz = (h - hh * k) / 2;
+    const X = (x) => ox + (x - x0) * k, Z = (z) => oz + (z - z0) * k;
+    const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#0b1a2a'); g.addColorStop(1, '#071220');
+    c.fillStyle = g; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#1b2230';
+    for (let z = z0; z < z0 + hh; z += 80) for (let x = x0; x < x0 + ww; x += 80) if (heightAt(x, z) > I.seaY + 1) c.fillRect(X(x), Z(z), 80 * k + 1, 80 * k + 1);
+    const R = world.area.roads;
+    for (let pass = 0; pass < 2; pass++) {
+        c.strokeStyle = pass ? '#c9b48a' : '#4a5468'; c.lineWidth = pass ? 2.2 : 1.2; c.lineCap = 'round';
+        c.beginPath();
+        for (const r of R) {
+            if ((r.cls <= 2) !== !!pass) continue;
+            for (let i = 0; i < r.p.length; i += 3) { const px = X(r.p[i]), pz = Z(r.p[i + 2]); if (i) c.lineTo(px, pz); else c.moveTo(px, pz); }
+        }
+        c.stroke();
     }
-    menuEl.style.display = on ? 'block' : 'none';
-    if (on) setList(MENU, 0);
-    else if (menuList === GSET) saveSettings();
-    hudText();
-    if (MyPC.apiLevel >= 17) MyPC.back(on);            // Back closes our menu while it is open
+    return { cv, X, Z };
 }
-function paintMenu() {
-    for (let k = 0; k < menuItems.length; k++) {
-        const id = menuList[k], v = menuValue(id), r = menuItems[k];
-        const txt = id === 'hide' ? v : menuName(id) + (v ? ':  ◀ ' + v + ' ▶' : id === 'settings' ? '  ▶' : '');
-        if (r.textContent !== txt) r.textContent = txt;
-        r.classList.toggle('f', k === menuFocus);
-    }
-}
-function menuChange(dir) {                             // left / right (or OK) on the focused item
-    const id = menuList[menuFocus];
-    if (menuList === GSET) { if (id !== 'back') { step(S, id, dir); applySettings(id === 'fps' || id === 'res'); } }
-    else if (id === 'camera') { if (dir > 0) nextCam(); else { camMode = (camMode + 2) % 3; viewIdx = 0; } }
-    else if (id === 'time') tod = (tod + (dir > 0 ? 1 : 2)) % 3;
-    else if (id === 'goto') { const n = world.I.places.length; placeIdx = (placeIdx + (dir > 0 ? 1 : n - 1)) % n; goTo(); }
-    else if (id === 'height') { heightIdx = (heightIdx + (dir > 0 ? 1 : 2)) % 3; goTo(); }
-    else if (id === 'preset') { step(S, 'preset', dir); applySettings(false); saveSettings(); }
-    hudText(); paintMenu();
-}
-// the free camera at a named place of the city, at street level, over the rooftops or high in the sky
-function goTo() {
-    const P = world.I.places[placeIdx], hgt = HEIGHTS[heightIdx];
-    camMode = 1; camPos[0] = P[2]; camPos[2] = P[3];
-    if (hgt < 5 && nearestRoad(camPos[0], camPos[2], tmp4)) { camPos[0] = tmp4[0]; camPos[2] = tmp4[2]; }
-    camPos[1] = heightAt(camPos[0], camPos[2]) + hgt; freePitch = hgt > 100 ? -0.45 : hgt > 20 ? -0.25 : -0.05;
-    toast(t.m_goto + ': ' + menuValue('goto'), 3000);
-}
-function menuBack() {                                  // Back: from the settings to the menu, from the menu to the game
-    if (menuList === GSET) { saveSettings(); setList(MENU, MENU.indexOf('settings')); }
-    else openMenu(false);
-}
-function menuSelect() {
-    const id = menuList[menuFocus];
-    if (id === 'measure') { openMenu(false); startBench(); }
-    else if (id === 'bug') { openMenu(false); wantBug = true; }
-    else if (id === 'hide') { showHud = !showHud; hudText(); paintMenu(); }
-    else if (id === 'close') openMenu(false);
-    else if (id === 'settings') setList(GSET, 0);
-    else if (id === 'back') menuBack();
-    else menuChange(1);
-}
-// the settings changed: what the renderer reads, the crowd, the resolution (when the frame rate or the size changed)
+// the settings changed: what the renderer reads, the crowd, the shadow maps, the resolution (when the frame rate or size changed)
 function applySettings(resetRes) {
     derive(S, G);
+    if (shadow && shadow.size !== G.shadowSize) {
+        for (const m of [shadow, shadowBack]) { gl.deleteTexture(m.tex); gl.deleteFramebuffer(m.fb); }
+        shadow = shadowTarget(G.shadowSize); shadowBack = shadowTarget(G.shadowSize); shadowSX = 1e9; SJOB.on = false;
+        if (!shadowBack) shadow = null;
+    }
     if (resetRes || G.res >= 0) { resIdx = resLock >= 0 ? resLock : G.res >= 0 ? G.res : G.r0; resGood = 0; resBadIdx = -1; }
     stats.late = 0; stats.lateN = 0;
     if (crowd.ready && !crowd.frozen) setCrowdSize(G.ppl, eye[0], eye[2]);
-    hudText(); hudStats();
+    hudText(); hudStats(); menuRefresh();
 }
 function saveSettings() { if (!devGfx) MyPC.save('gfx', S); }
-let devGfx = false;                                    // ?gfx=N (browser checks): not saved
+let devGfx = false, tier = 'mid';                      // ?gfx=N (browser checks): not saved; the device's speed (My PC)
 
 // ---------------------------------------------------------------- "Measure and send": the same drive in every mode, by day and night
 // 1-6: Detailed at 30, Light at 60 and the player's own settings, by day and by night (automatic resolution unless the
 // player fixed one). 7-14: what each part costs, at one resolution: Light at 960x540 with everything, without people,
 // without cars, with simple buildings, at 768x432; Detailed at 1280x720 with everything, without sun shadows, without
 // surface detail. p = preset (0 Detailed, 1 Light, -1 the player's), and any option to override.
-const BENCH_RUNS = [{ p: 0, fps: 30, tod: 0 }, { p: 1, fps: 60, tod: 0 }, { p: -1, tod: 0 }, { p: 0, fps: 30, tod: 2 }, { p: 1, fps: 60, tod: 2 }, { p: -1, tod: 2 },
-    { p: 1, fps: 60, tod: 0, res: 4, cut: 'all' }, { p: 1, fps: 60, tod: 0, res: 4, people: 0, cut: 'no people' },
-    { p: 1, fps: 60, tod: 0, res: 4, people: 0, cars: 0, cut: 'no people, no cars' },
-    { p: 1, fps: 60, tod: 0, res: 4, people: 0, cars: 0, detail: 0, cut: 'no people, no cars, simple buildings' },
-    { p: 1, fps: 60, tod: 0, res: 6, cut: 'all at 768x432' }, { p: 0, fps: 30, tod: 0, res: 1, cut: 'all at 1280x720' },
-    { p: 0, fps: 30, tod: 0, res: 1, shadows: 0, cut: 'no sun shadows' }, { p: 0, fps: 30, tod: 0, res: 1, surface: 0, cut: 'no surface detail' }];
+const BENCH_RUNS = [{ p: 1, fps: 30, tod: 0 }, { p: 0, fps: 60, tod: 0 }, { p: -1, tod: 0 }, { p: 1, fps: 30, tod: 2 }, { p: 0, fps: 60, tod: 2 }, { p: -1, tod: 2 },
+    { p: 0, fps: 60, tod: 0, res: 960, cut: 'all' }, { p: 0, fps: 60, tod: 0, res: 960, people: 0, cut: 'no people' },
+    { p: 0, fps: 60, tod: 0, res: 960, people: 0, cars: 0, cut: 'no people, no cars' },
+    { p: 0, fps: 60, tod: 0, res: 960, people: 0, cars: 0, detail: 0, cut: 'no people, no cars, simple buildings' },
+    { p: 0, fps: 60, tod: 0, res: 768, cut: 'all at 768x432' }, { p: 1, fps: 30, tod: 0, res: 1280, cut: 'all at 1280x720' },
+    { p: 1, fps: 30, tod: 0, res: 1280, shadows: 0, cut: 'no sun shadows' }, { p: 1, fps: 30, tod: 0, res: 1280, surface: 0, cut: 'no surface detail' }];
 let BENCH_SECONDS = 10, BENCH_WARM = 2;            // ?bench=N: N seconds a run (browser checks)
 const B = { on: false, i: 0, t0: 0, prev: 0, n: 0, sum: 0, late: 0, worst: 0, draws: 0, tris: 0, ppl: 0, cpu: 0, upd: 0, tc: new Float64Array(8), shadows: 0, lockRes: -1, runs: null, saved: null };
 function startBench() {
@@ -527,7 +537,7 @@ function nextRun(ts) {
     if (r.people === 0) S.people = 0;
     if (r.shadows === 0) S.shadows = 0;
     if (r.surface === 0) S.surface = 0;
-    B.lockRes = r.res ? r.res - 1 : -1;
+    B.lockRes = r.res ? RES_W.indexOf(r.res) : -1;
     applySettings(true); tod = todNow = r.tod; camMode = 0; tourS = 0; shadowTod = -1; SJOB.on = false;
     if (B.lockRes >= 0) resIdx = B.lockRes;
     B.t0 = ts; B.prev = 0; B.n = 0; B.sum = 0; B.late = 0; B.worst = 0; B.draws = 0; B.tris = 0; B.ppl = 0; B.cpu = 0; B.upd = 0; B.tc.fill(0); B.shadows = stats.shadowFrames;
@@ -558,7 +568,7 @@ function endBench() {
     console.log(lines.join('\n'));
     window.SK_BENCH = B.runs;
     sendBug('measure', { runs: B.runs });
-    if (MyPC.apiLevel >= 11) MyPC.report('Look test ' + VERSION + ' measure: ' + B.runs.slice(0, 6).map(r => r.mode + '/' + r.tod + ' ' + Math.round(r.fps) + 'fps ' + Math.round(r.late * 100) + '%').join(', '), { runs: B.runs });
+    if (MyPC.apiLevel >= 11) MyPC.report('Strait Kings ' + VERSION + ' measure: ' + B.runs.slice(0, 6).map(r => r.mode + '/' + r.tod + ' ' + Math.round(r.fps) + 'fps ' + Math.round(r.late * 100) + '%').join(', '), { runs: B.runs });
 }
 
 // ---------------------------------------------------------------- input (onInput: remote, keyboard, touch pad; MyPC.gamepad: every button)
@@ -570,18 +580,10 @@ function nextCam() {
 }
 function quickPreset() { step(S, 'preset', 1); applySettings(false); saveSettings(); }     // ◀▶ in play, Y on a controller
 function onInput(action, pressed, repeat, dev) {
-    if (action === 'up' || action === 'down' || action === 'left' || action === 'right') held[action] = pressed && !menuOpen;
-    if (!pressed) return action === 'cancel' ? menuOpen || B.on : true;
+    if (action === 'up' || action === 'down' || action === 'left' || action === 'right') held[action] = pressed && !menuState.open;
+    if (!pressed) return action === 'cancel' ? menuState.open || B.on : true;
     if (B.on) { if (action === 'cancel') { B.i = BENCH_RUNS.length; endBenchCancel(); return true; } return true; }
-    if (menuOpen) {
-        if (action === 'cancel') menuBack();
-        else if (action === 'menu') openMenu(false);
-        else if (action === 'up') { menuFocus = (menuFocus + menuList.length - 1) % menuList.length; paintMenu(); }
-        else if (action === 'down') { menuFocus = (menuFocus + 1) % menuList.length; paintMenu(); }
-        else if (action === 'left' || action === 'right') menuChange(action === 'right' ? 1 : -1);
-        else if (action === 'confirm') menuSelect();
-        return true;
-    }
+    if (menuState.open) return menuInput(action);
     const pad = dev && /^pad/.test(dev);
     if (action === 'menu' || (action === 'confirm' && !pad)) openMenu(true);       // + on a controller, OK on the remote
     else if (action === 'confirm') nextCam();                                          // A on a controller
@@ -592,7 +594,7 @@ function onInput(action, pressed, repeat, dev) {
 }
 function endBenchCancel() { B.on = false; diagOff(); const Bs = B.saved; tod = todNow = Bs.tod; camMode = Bs.cam; hudText(); toast(t.cancelled); }
 function onButton(i, pressed) {
-    if (!pressed || menuOpen || B.on) return;
+    if (!pressed || menuState.open || B.on) return;
     if (i >= 17) { wantBug = true; return; }                        // Capture: send a bug report with a picture
     if (i === 2) { tod = (tod + 1) % 3; hudText(); }              // X: day / sunset / night
     else if (i === 3) quickPreset();                              // Y: Detailed / Light
@@ -610,10 +612,15 @@ MyPC.init({
         document.documentElement.lang = TEXT[inf.lang] ? inf.lang : 'en';
         if (inf.rtl) document.documentElement.setAttribute('dir', 'rtl');
         canvas = document.getElementById('c'); hud = document.getElementById('hud');
-        const tier = inf.quality && inf.quality.tier;
+        tier = inf.quality && inf.quality.tier || 'mid';
         S = clean(MyPC.load('gfx', null), tier);          // the profile's graphics settings
-        if (/[?&]gfx=(\d)/.test(location.search)) {      // dev: 0 Detailed 30, 1 Detailed 60, 2 Light 60 (not saved)
-            const g = +RegExp.$1; devGfx = true; S = applyPreset(defaults(tier), g === 2 ? 1 : 0); S.fps = g ? 60 : 30;
+        if (/[?&]gfx=(\d)/.test(location.search)) {      // dev: 0 Detailed 30, 1 Detailed 60, 2 Light 60, 3 Ultra 60 (not saved)
+            const g = +RegExp.$1; devGfx = true; S = applyPreset(defaults(tier), g === 2 ? 0 : g === 3 ? 2 : 1); S.fps = g ? 60 : 30;
+        }
+        if (/[?&]opt=([a-z0-9:,]+)/.test(location.search)) {   // dev: single options on top, e.g. opt=shadows:2,build:3,fps:30 (not saved)
+            devGfx = true;
+            for (const kv of RegExp.$1.split(',')) { const [k, v] = kv.split(':'); if (k === 'fps') S.fps = +v === 60 ? 60 : 30; else if (k in COUNT && +v >= 0 && +v < COUNT[k]) S[k] = +v; }
+            S.preset = presetOf(S);
         }
         derive(S, G);
         if (/[?&]tod=(\d)/.test(location.search)) tod = todNow = +RegExp.$1;
@@ -621,7 +628,9 @@ MyPC.init({
         if (/[?&]at=(-?[\d.]+),(-?[\d.]+),(-?[\d.]+),(-?[\d.]+)/.test(location.search)) {   // dev: free camera at x, z, height above the street, heading (deg)
             camMode = 1; camPos[0] = +RegExp.$1; camPos[2] = +RegExp.$2; camAt = +RegExp.$3; freeYaw = +RegExp.$4 * Math.PI / 180;
         }
-        if (/[?&]res=(\d)/.test(location.search)) resLock = +RegExp.$1;
+        if (/[?&]res=(\d+)/.test(location.search)) {   // dev: a fixed size (a width, or 0..5 = 1280, 1152, 1024, 960, 854, 768)
+            const v = +RegExp.$1; resLock = RES_W.indexOf(v < 10 ? [1280, 1152, 1024, 960, 854, 768][v] : v);
+        }
         resIdx = resLock >= 0 ? resLock : G.res >= 0 ? G.res : G.r0; canvas.width = RES[resIdx][0]; canvas.height = RES[resIdx][1];
         try {
             if (!createContext(canvas, true)) { MyPC.fail(t.nogl); return; }
@@ -630,8 +639,11 @@ MyPC.init({
             await initBasis('assets/tex/basis_transcoder.js' + V, 'assets/tex/basis_transcoder.wasm' + V);
             albedo = await loadArray('assets/tex/albedo.ktx2' + V, false); MyPC.progress(0.25);
             normals = await loadArray('assets/tex/normal.ktx2' + V, true); MyPC.progress(0.3);
-            clouds = cloudTexture(); shadow = shadowTarget(1024); shadowBack = shadowTarget(1024); if (!shadowBack) shadow = null; emptyVao = gl.createVertexArray();
+            clouds = cloudTexture(); shadow = shadowTarget(G.shadowSize); shadowBack = shadowTarget(G.shadowSize); if (!shadowBack) shadow = null; emptyVao = gl.createVertexArray();
             await loadCity('assets/city/', V, p => MyPC.progress(0.3 + p * 0.15));
+            // every typeface of the HUD and the menu, loaded now (nothing loads later in play; 3 s at most)
+            if (document.fonts && document.fonts.load) await Promise.race([Promise.all(['600', '700', '800'].map(w => document.fonts.load(w + ' 20px "Barlow Condensed"', 'Ab'))
+                .concat(['400', '500', '600'].map(w => document.fonts.load(w + ' 20px Inter', 'Ab')), ['400', '700'].map(w => document.fonts.load(w + ' 20px Cairo', 'طنجة')))), new Promise(r => setTimeout(r, 3000))]).catch(() => {});
             carBuffers();
             peopleTex = await loadArray('assets/people/people.ktx2' + V, false);
             await loadPeople('assets/people/', V); setupCrowd(world.area, 777, onStreet); MyPC.progress(0.95);
@@ -659,13 +671,13 @@ MyPC.init({
             updateDetail(eye[0], eye[2], G.lod + 50, G.lod + 110, 1e9);
             MyPC.progress(1);
         } catch (e) { MyPC.report(e, { where: 'load' }); MyPC.fail(String(e && e.message || e).slice(0, 200)); return; }
-        buildHud();
+        buildHud(); initMenu(menuEnvCache = menuEnv());
         if (/[?&]dev\b/.test(location.search)) window.SK = { world, G, get S() { return S; }, stats, B, crowd, TC_NAMES };      // for the browser checks
         if (/[?&]bench=(\d+)/.test(location.search)) { BENCH_SECONDS = +RegExp.$1; BENCH_WARM = 1; }
         if (MyPC.gamepad && MyPC.gamepad.on) MyPC.gamepad.on('button', onButton);
         MyPC.ready();
     },
-    onStart: function () { startLoop(); MyPC.announce('Strait Kings. ' + t.place); },
+    onStart: function () { startLoop(); MyPC.announce('Strait Kings. ' + placeText()); },
     onPause: stopLoop,
     onResume: startLoop,
     onDestroy: function () {

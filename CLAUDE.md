@@ -43,6 +43,10 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   low-end Samsung TVs (Tizen 8+, Chromium 108 as the baseline).
 - **Priority order:** (1) the My PC guide's MUSTs, (2) steady frame pacing in the chosen mode, (3) gameplay and **very high
   visual quality** (both essential, owner 2026-11-27).
+- **Standing rule (owner 2026-11-28): AAA tier in everything, for all future work without being reminded.** The game must
+  feel premium and detailed: menus and screens designed like a 2026 AAA game (not plain lists), smart NPCs (people and
+  drivers who notice, react and live their own routines), detailed world (trees, pavements and streets that make sense),
+  graphics up to an **Ultra** preset for stronger devices the owner may buy later. Nothing may look or feel cheap.
 - **Owner decisions (2026-11-27, after the TV test):** models = free CC0 / CC-BY models + photo textures, reworked, cars shaped
   in code (DESIGN.md 11b); download up to ~60 MB, playable after ~10 MB (section 9); **two modes: Quality = locked 30 FPS
   with full detail (default on TVs), Performance = 60 FPS** (section 10). First visible build: a **look test** street
@@ -133,8 +137,19 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   `roadsNear`); load radius `G.load` by view distance. Menu: Go to (24 places) + Height. `?dev&at=x,z,height,headingDeg`
   = free camera there (street level snaps onto a street). The look-test area (`tools/build-area.mjs`, `assets/area/`) is
   retired. `tools/people.mjs` and the crowd now use the whole city's streets (grids).
-- Next (DESIGN.md 18.10): add OSM's unnamed streets and lanes + the coastline (fills the empty blocks, the medina), ground
-  without 16 m cells, then the test car, debug overlay, benchmark route.
+- **0.2.1** (DESIGN.md 18.11): the **game menu** `src/ui/menu.js` (main / Go to with the city map / Graphics with preset cards,
+  bars, explanations, the load meter; fonts in `assets/fonts/`; closed = `display: none`), **Ultra** preset (`src/settings.js`:
+  presets Light 0 / Detailed 1 / Ultra 2, Custom 3; `S.res` is a width; `load()` = the meter), street trees + placement checks
+  in `tools/build-city.mjs` (tiles carry a trees section), traffic on real routes (junction graph in `world.js cars()`).
+  Menu lists scroll by transform (`follow()`: whole rows only, a scrollbar, no CSS masks); the city is held still behind the
+  menu except a moment after a change (`liveFor` in main.js). HUD + menu show the street and area (`streetAt`, `placeLabel`,
+  Arabic `placesAr`). `tools/stamp.mjs` also stamps the stylesheet's `url()`s (fonts).
+  `?gfx=3` = Ultra 60 (dev); `?opt=shadows:2,build:3,fps:30` = single options on top (dev, not saved). Browser checks wait with
+  timer polling (`waitForFunction`, `polling`): very slow frames (no GPU, Ultra) stall Playwright's rAF polling, and heavy
+  settings at 60 FPS starve the page's timers on SwiftShader (Detailed 60 too, not Light 60), so the Ultra shot is taken at 30
+  and 1280×720 (1080p Ultra is ~2 FPS there and its screenshot times out now and then).
+- Next: add OSM's unnamed streets and lanes + the coastline (fills the empty blocks, the medina), ground without 16 m
+  cells; smart NPCs (DESIGN.md 16b); the test car, debug overlay, benchmark route.
 
 ### Build and checks
 

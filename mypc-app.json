@@ -6,7 +6,7 @@
   "type": "game",
   "entry": "index.html",
   "icon": "icon.svg",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "scores": true,
   "config": { "orientation": "landscape", "blood": true, "dayMinutes": 48, "trafficScale": 1, "preset": "auto", "debug": true },
   "offline": ["index.html", "mypc-app.json", "icon.svg", "css/", "dist/", "assets/", "probe/"]

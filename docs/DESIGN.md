@@ -521,6 +521,15 @@ docs/           DESIGN.md (this), MISSIONS.md, PERF.md (TV results per version)
 `app_config` keys (owner-changeable, defaults in code): `dayMinutes` (48), `blood` (true), `trafficScale` (1),
 `preset` (auto), `debug` (true: the overlay may be turned on).
 
+## 16b. The quality bar (owner rule 2026-11-28, applies to all work)
+
+AAA tier everywhere, never cheap: menus and screens designed like a 2026 AAA game (full-screen, layered, animated,
+bundled typefaces, button glyphs, descriptions, maps, previews); smart NPCs (they notice the player and each other, react
+to danger and noise, keep routines: work, cafés, shopping, going home, and drivers who give way, honk, queue and flee);
+a world that makes sense (every tree, lamp and parked car on a pavement or a parking lane, never on asphalt or in a
+building; pavements continuous; streets connected); graphics presets **Light / Detailed / Ultra** (Ultra for stronger,
+newer devices: 1080p, sharper shadows, the farthest view and the most people).
+
 ## 17. Owner decisions (2026-11-27)
 
 | Question | Decision |
@@ -746,6 +755,43 @@ shadows** (the redraws: 13 in 10 s, each a whole frame's work).
   blocks with empty middles. Next: add the unnamed residential streets and lanes from the raw OpenStreetMap extract
   (`osm/roads.json` in g_taxi: 1,556 km residential, 58 km living streets) and the coastline; ground without 16 m cells (UVs
   in `highp` from the chunk's corner) so the data stays small; then the test car, debug overlay and benchmark route.
+
+## 18.11 The game menu, Ultra, a city that makes sense (0.2.1)
+
+- **Owner 2026-11-28:** the settings screen looked poor; menus must look and feel like a 2026 AAA game; the quality bar
+  (section 16b) applies to everything from now on; an **Ultra** preset for stronger devices.
+- **The menu (`src/ui/menu.js`, `css/game.css` `.gm*` / `.gs*`):** a full-screen pause screen over the dimmed city (the
+  world waits), bundled typefaces (Barlow Condensed, Inter, Cairo for Arabic; SIL OFL, `assets/fonts/`), the logo and where
+  you are at the top, a large list with a gold accent on the left, a context panel on the right, button glyphs at the bottom
+  (A / B / ◀▶ on a controller, OK / ↩ on the remote). Screens: **main** (Resume, Go to, Camera, Time of day, Graphics, Measure
+  & send, Report a bug, Hide the HUD), **Go to** (Tangier's 24 places, the **city map** drawn once from the streets with the
+  place and the camera marked, the height as chips), **Graphics** (preset cards Light / Detailed / Ultra, Custom as soon as an
+  option is changed; Display: frame rate, resolution, numbers on screen; Detail: sun shadows off / on / high, surface
+  detail, detailed buildings, view distance, people, car detail; Recommended settings). Each option: its value with ◀▶ and
+  a bar of its choices; on the right its explanation, its cost (dots) and the **graphics load** meter for this device
+  (smooth / some late frames / for stronger devices). Only class and text changes when moving; opacity and transform
+  animations. Closed, the menu is out of the page (`display: none`): hidden text kept the page's fonts loading forever.
+  Long lists (Graphics, Go to's 24 places) scroll inside their own box by transform to a row's top; rows that do not fit
+  whole fade out (never half rows) and a thin gold scrollbar shows the position; no CSS masks (an extra pass over the whole
+  screen on TVs, and they stalled the cloud browser). **The city holds still behind the menu:** it is drawn only for a moment
+  after something behind it changes (opening 0.4 s, camera 1.5 s, time of day 2.5 s, a graphics option 3 s, so the change
+  shows live); otherwise the last picture stays and the chip is free for the menu's animations.
+- **Where you are:** the HUD and the menu show the street (the nearest named street within 30 m, `world.js streetAt`) and
+  the area (the nearest of the 24 places), e.g. "Boulevard Pasteur · Bni Idder, Tangier", checked twice a second and
+  written only when it changes. Arabic uses the Arabic names (OpenStreetMap's, or `placesAr` in `i18n.js` for places it
+  names only in Latin letters; never guessed) and "كم".
+- **Ultra:** up to 1920×1080 (automatic starts there), a 2048² shadow map, detailed buildings within 140 m, the longest
+  view (tiles within 500 m, skyline to 4.2 km), 72 people, cars in full detail to 70 m. First settings by device: Ultra at 60
+  on `high`, Detailed at 30 on `mid` (the owner's TV), Light on `low`. Resolutions are saved as widths (0.1.6's 1..6 migrate).
+- **What makes sense (`tools/build-city.mjs`):** every lamp, palm, street tree and parked car is checked against every
+  street's asphalt (and the junction plazas) and against the buildings around the tile: 7,071 lamps, 5,385 palms, 27,732
+  parked cars (both ends clear of other streets), and **5,741 street trees** on the pavements of ordinary streets (none in
+  the medina's lanes, fewer in the industrial zone, crowns no wider than the room before the facade). Trees
+  (`props.js tree`): a forked trunk, a solid crown and leaf-cluster cards drawn by the cut-out shader (extra 3); beyond the
+  cut-out distance only the solid crown is drawn.
+- **Traffic routes (`world.js`):** a junction graph of every street end; at a street's end a car takes one of the streets
+  that meet there (never into a one-way street the wrong way, mostly the bigger streets, U-turn only at a dead end), keeps
+  right, slows behind the car ahead, and is smoothed through the junction.
 
 ## 19. Shader rules learned from the TV test
 

@@ -27,9 +27,18 @@ const browser = await chromium.launch({ args: gpu ? ['--ignore-gpu-blocklist', '
 const SHOTS = [
     ['drive-day', 'dev&cam=0&tod=0&gfx=0&res=0', 6000], ['drive-sunset', 'cam=0&tod=1&gfx=0&res=0', 4000], ['drive-night', 'cam=0&tod=2&gfx=0&res=0', 4000],
     ['view-place', 'cam=2&tod=0&gfx=0&res=0', 3000], ['performance-day', 'cam=0&tod=0&gfx=2&res=3', 4000], ['auto-res', 'cam=0&tod=0&gfx=0', 6000],
+    ['ultra-day', 'dev&cam=0&tod=0&gfx=3&opt=fps:30&res=1280', 6000],      // Ultra detail; 1080p is too slow without a GPU
     ['people-close', 'dev&lineup=walk&gfx=0&res=0', 2000], ['people-night', 'dev&lineup=talk&tod=2&gfx=0&res=0', 4000]
 ];
 let fails = 0;
+{   // warm-up: the first page of a fresh headless browser sometimes never paints for screenshots (the game runs: checked
+    // over DevTools); a light page first, then the real shots
+    const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+    await page.route('**/mypc-sdk.js', r => r.fulfill({ path: SDK, contentType: 'text/javascript' }));
+    await page.goto(`http://localhost:${server.address().port}/index.html?gfx=2&res=5`);
+    await page.waitForFunction(() => !!document.querySelector('#hud .title'), null, { polling: 1000, timeout: 300000 }).catch(() => {});
+    await page.close();
+}
 for (const [name, q, wait] of SHOTS) {
     if (ONLY.length && !ONLY.includes(name)) continue;
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
@@ -39,11 +48,12 @@ for (const [name, q, wait] of SHOTS) {
     page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') errors.push(m.text().slice(0, 300)); });
     const t0 = Date.now();
     await page.goto(`http://localhost:${server.address().port}/index.html?${q}`);
-    try { await page.waitForSelector('#hud .title', { timeout: 240000 }); }
+    try { await page.waitForFunction(() => !!document.querySelector('#hud .title'), null, { polling: 1000, timeout: 300000 }); }   // timer polling: very slow frames (no GPU) stall rAF polling
     catch (e) { console.log('FAIL', name, 'never ready', errors.slice(0, 5).join(' | ')); fails++; await page.close(); continue; }
     const loadS = ((Date.now() - t0) / 1000).toFixed(1);
     await page.waitForTimeout(wait);
-    await page.screenshot({ path: path.join(OUT, name + '.png') });
+    try { await page.screenshot({ path: path.join(OUT, name + '.png'), timeout: 120000 }); }
+    catch (e) { await page.screenshot({ path: path.join(OUT, name + '.png'), timeout: 120000 }).catch(() => { errors.push('screenshot: ' + e.message.split('\n')[0]); }); }
     const stat = await page.textContent('#hud .stat').catch(() => '');
     const real = errors.filter(e => !/GPU stall|WebGL: too many errors|Automatic fallback/.test(e));
     const ppl = await page.evaluate(() => window.SK ? window.SK.crowd.drawn : -1);      // people drawn in the last frame (dev only)
@@ -57,36 +67,45 @@ if (!ONLY.length || ONLY.includes('menu')) {
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
     await page.route('**/mypc-sdk.js', r => r.fulfill({ path: SDK, contentType: 'text/javascript' }));
     const errors = []; page.on('pageerror', e => errors.push(e.message));
-    await page.goto(`http://localhost:${server.address().port}/index.html?dev&bench=2&res=3`);
-    await page.waitForSelector('#hud .title', { timeout: 240000 });
-    await page.keyboard.press('Enter');
-    await page.waitForSelector('.menu .mitem.f', { timeout: 5000 });
-    await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowRight');   // Go to -> the next place
-    await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowRight');             // Height -> rooftops
-    const went = await page.textContent('.menu .mitem.f');
-    await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowRight');             // Picture -> Light
+    await page.goto(`http://localhost:${server.address().port}/index.html?dev&bench=2&res=3&gfx=0`);
+    await page.waitForFunction(() => !!document.querySelector('#hud .title'), null, { polling: 1000, timeout: 300000 });   // timer polling: very slow frames (no GPU) stall rAF polling
+    await page.keyboard.press('Enter');                                                          // OK: the menu
+    await page.waitForFunction(() => !!document.querySelector('.gm.on .gm-item.f'), null, { polling: 250, timeout: 20000 });
+    await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');                  // Go to: its screen
     await page.waitForTimeout(300);
-    const g = await page.textContent('.menu .mitem.f');
-    await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');                  // Graphics settings
+    await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowRight');             // the next place, rooftops
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: path.join(OUT, 'menu-goto.png') });
+    const went = await page.$$eval('.gm-chip.on', a => a.map(e => e.textContent).join());
+    await page.keyboard.press('Escape');                                                         // Back: the menu
+    await page.waitForTimeout(200);
+    await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown');   // Graphics
+    await page.keyboard.press('ArrowLeft');                                                      // Detailed -> Light
     await page.waitForTimeout(300);
-    await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowRight');             // Frame rate 30 -> 60 (presets keep it)
-    await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowRight');             // Resolution -> 1280x720
+    await page.screenshot({ path: path.join(OUT, 'menu-main.png') });
+    const g = await page.textContent('.gm-item.f');
+    await page.keyboard.press('Enter');                                                          // the graphics screen
+    await page.waitForTimeout(300);
+    await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowRight');             // frame rate 30 -> 60
+    await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowRight');             // resolution: automatic -> 768x432
+    await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown');              // sun shadows (described on the right)
     await page.waitForTimeout(400);
     await page.screenshot({ path: path.join(OUT, 'menu.png') });
-    const set = await page.$$eval('.menu .mitem', a => a.map(e => e.textContent));
-    const setOk = /Custom|Light/.test(set[0]) && /60 FPS/.test(set[1]) && /1280×720/.test(set[2]) && set.length === 11;
-    await page.keyboard.press('Escape');                                                         // Back: to the menu
+    const set = await page.$$eval('.gs-row .vt', a => a.map(e => e.textContent));
+    const cards = await page.$$eval('.gs-pc.on b', a => a.map(e => e.textContent).join());
+    const setOk = /Light/.test(cards) && /60 FPS/.test(set[0]) && /768/.test(set[1]) && set.length >= 10;
+    await page.keyboard.press('Escape');                                                         // Back: the menu (saved)
     await page.waitForTimeout(300);
-    const back = await page.textContent('.menu .mitem.f');
+    const back = await page.textContent('.gm-item.f');
     const S = await page.evaluate(() => ({ fps: window.SK.S.fps, res: window.SK.S.res, preset: window.SK.S.preset }));
-    await page.keyboard.press('ArrowDown');                                                      // measure
+    await page.keyboard.press('ArrowDown');                                                      // Measure & send
     await page.keyboard.press('Enter');
     const runs = await page.waitForFunction(() => window.SK_BENCH && window.SK_BENCH.length === 14 ? window.SK_BENCH : null, null, { timeout: 900000 }).then(h => h.jsonValue()).catch(() => null);
     await page.waitForTimeout(500);
     await page.screenshot({ path: path.join(OUT, 'measured.png') });
     const toastText = await page.textContent('#hud .toast');
-    const ok = runs && runs.every(r => r.fps > 0) && !errors.length && /Light/.test(g) && /Rooftops/.test(went) && setOk && /Graphics settings/.test(back) && S.fps === 60 && S.res === 1 && S.preset === 1;
-    console.log((ok ? 'ok   ' : 'FAIL ') + 'menu + measure  ' + g + '  |  ' + set.join(' / ') + '  |  back: ' + back + ' ' + JSON.stringify(S) + '  |  ' + (runs ? runs.map(r => r.mode + '/' + r.tod + (r.cut ? '[' + r.cut + ']' : '') + ' ' + r.fps + 'fps ' + r.res + ' ' + r.cpu + 'ms ' + r.people + 'p').join(', ') : 'no runs') + '  |  ' + toastText + (errors.length ? '  ' + errors.join(' | ') : ''));
+    const ok = runs && runs.every(r => r.fps > 0) && !errors.length && /Light/.test(g) && /Rooftops/.test(went) && setOk && /Graphics/i.test(back) && S.fps === 60 && S.res === 768 && S.preset === 0;
+    console.log((ok ? 'ok   ' : 'FAIL ') + 'menu + measure  ' + g + '  |  ' + cards + ' / ' + set.join(' / ') + '  |  went: ' + went + '  |  back: ' + back + ' ' + JSON.stringify(S) + '  |  ' + (runs ? runs.map(r => r.mode + '/' + r.tod + (r.cut ? '[' + r.cut + ']' : '') + ' ' + r.fps + 'fps ' + r.res + ' ' + r.cpu + 'ms ' + r.people + 'p').join(', ') : 'no runs') + '  |  ' + toastText + (errors.length ? '  ' + errors.join(' | ') : ''));
     if (!ok) fails++;
     await page.close();
 }

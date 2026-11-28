@@ -209,7 +209,7 @@ function buildBlock(id, rings) {                    // rings: [outer, ...holes] 
 }
 
 // ---------------------------------------------------------------- one tile: ground, curbs, props (the lots come from the blocks)
-function buildTile(ti, tj) {
+function buildTile(ti, tj, lotPolys) {
     let seed = (ti * 7919 + tj * 104729 + 12345) >>> 0 || 1;
     const rnd = () => { seed ^= seed << 13; seed >>>= 0; seed ^= seed >> 17; seed ^= seed << 5; seed >>>= 0; return seed / 4294967296; };
     const TX0 = BOX.x0 + ti * T - ORIGIN[0], TZ0 = BOX.z0 + tj * T - ORIGIN[1];
@@ -256,8 +256,32 @@ function buildTile(ti, tj) {
             curbs.push(a[0], roadY(a[0], a[1]), a[1], b[0], roadY(b[0], b[1]), b[1]);
         }
     }
-    const lamps = [], palms = [], parked = [];
+    const lamps = [], palms = [], parked = [], trees = [];
     const isFree = (list, x, z, d) => !list.some(p => (p[0] - x) ** 2 + (p[2] - z) ** 2 < d * d);
+    // what makes sense: nothing stands on a street's asphalt (any street, junction plazas too) or in a building
+    const segDist = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)); return Math.hypot(ax + dx * t - x, az + dz * t - z); };
+    function onAsphalt(x, z, m, except) {
+        for (const J of JL) if (J.r > 4 && (J.x - x) ** 2 + (J.z - z) ** 2 < (J.r + m) ** 2) return true;
+        for (const r of roads) {
+            if (r === except) continue;
+            const p = r.pts;
+            for (let i = 1; i < p.length; i++) if (segDist(x, z, p[i - 1][0], p[i - 1][2], p[i][0], p[i][2]) < r.hw + m) return true;
+        }
+        return false;
+    }
+    const LP = (lotPolys || []).map(f => { const q = []; for (let i = 0; i < f.length; i += 2) q.push([f[i] - CX, f[i + 1] - CZ]); return q; });
+    function lotDist(x, z) {                          // distance to the nearest building (0 inside one)
+        let best = 99;
+        for (const q of LP) {
+            let inside = false;
+            for (let i = 0, j = q.length - 1; i < q.length; j = i++) {
+                if ((q[i][1] > z) !== (q[j][1] > z) && x < (q[j][0] - q[i][0]) * (z - q[i][1]) / (q[j][1] - q[i][1]) + q[i][0]) inside = !inside;
+                best = Math.min(best, segDist(x, z, q[j][0], q[j][1], q[i][0], q[i][1]));
+            }
+            if (inside) return 0;
+        }
+        return best;
+    }
     const along = (r, step, fn) => {
         let acc = step * 0.5;
         for (let i = 1; i < r.pts.length; i++) {
@@ -273,13 +297,13 @@ function buildTile(ti, tj) {
         if (r.cls <= 3) along(r, 26, (x, y, z, dx, dz) => {
             for (const s of [1, -1]) {
                 const o = r.hw + 0.6, px = x - dz * o * s, pz = z + dx * o * s;
-                if (inTile(px, pz) && !nearJunction(px, pz, 3) && isFree(lamps, px, pz, 12)) lamps.push([px, y + 0.15, pz, dz * s, -dx * s]);
+                if (inTile(px, pz) && !nearJunction(px, pz, 3) && isFree(lamps, px, pz, 12) && !onAsphalt(px, pz, 0.3) && lotDist(px, pz) > 0.5) lamps.push([px, y + 0.15, pz, dz * s, -dx * s]);
             }
         });
         if (avenue) along(r, 13, (x, y, z, dx, dz) => {
             for (const s of [1, -1]) {
                 const o = r.hw + 1.4, px = x - dz * o * s, pz = z + dx * o * s;
-                if (inTile(px, pz) && !nearJunction(px, pz, 4) && isFree(lamps, px, pz, 4) && isFree(palms, px, pz, 9)) palms.push([px, y + 0.15, pz, rnd() * 6.28]);
+                if (inTile(px, pz) && !nearJunction(px, pz, 4) && isFree(lamps, px, pz, 4) && isFree(palms, px, pz, 9) && !onAsphalt(px, pz, 0.9) && lotDist(px, pz) > 1.2) palms.push([px, y + 0.15, pz, rnd() * 6.28]);
             }
         });
         if (r.cls >= 2 && !r.ra) along(r, 6.2, (x, y, z, dx, dz) => {
@@ -287,11 +311,32 @@ function buildTile(ti, tj) {
                 if (rnd() < 0.62) continue;
                 const o = r.hw - 1.15, px = x - dz * o * s, pz = z + dx * o * s;
                 if (r.hw < 4.6 && s < 0 && r.one) continue;
-                if (inTile(px, pz) && !nearJunction(px, pz, 9) && isFree(parked, px, pz, 5.6)) parked.push([px, y, pz, Math.atan2(dx * s, dz * s)]);
+                if (!inTile(px, pz) || nearJunction(px, pz, 9) || !isFree(parked, px, pz, 5.6)) continue;
+                // the whole car (both ends) clear of every other street and of buildings
+                if (onAsphalt(px + dx * 2.2, pz + dz * 2.2, 0.4, r) || onAsphalt(px - dx * 2.2, pz - dz * 2.2, 0.4, r) || lotDist(px, pz) < 1.2) continue;
+                parked.push([px, y, pz, Math.atan2(dx * s, dz * s)]);
             }
         });
     }
-    return { ti, tj, cx: CX, cz: CZ, mAsphalt, mSidewalk, mYard, curbs, lamps, palms, parked };
+    // street trees: ordinary streets with a pavement (not the medina's lanes, few in the industrial zone), every 11-16 m,
+    // where the pavement is free; the crown is no wider than the room before the building
+    for (const r of roads) {
+        if (r.cls < 2 || r.cls > 5 || r.ra || /avenue|boulevard|place|corniche|mohammed vi/i.test(r.name)) continue;
+        const pave = PAVE[r.cls];
+        along(r, 11 + rnd() * 5, (x, y, z, dx, dz) => {
+            for (const s of [1, -1]) {
+                const o = r.hw + pave * 0.55, px = x - dz * o * s, pz = z + dx * o * s;
+                if (!inTile(px, pz)) continue;
+                const d = districtAt(px + CX, pz + CZ);
+                if (d === 'medina' || (d === 'mghogha' && rnd() < 0.7) || rnd() < (d === 'marshan' ? 0.2 : 0.4)) continue;
+                if (nearJunction(px, pz, 6) || !isFree(lamps, px, pz, 3.5) || !isFree(palms, px, pz, 6) || !isFree(trees, px, pz, 9)) continue;
+                if (onAsphalt(px, pz, 1.0)) continue;
+                const room = lotDist(px, pz); if (room < 1.6) continue;
+                trees.push([px, y + 0.15, pz, Math.floor(rnd() * 255), Math.min(2.8, room + 0.7)]);
+            }
+        });
+    }
+    return { ti, tj, cx: CX, cz: CZ, mAsphalt, mSidewalk, mYard, curbs, lamps, palms, parked, trees };
 }
 
 // ---------------------------------------------------------------- binary writer
@@ -329,11 +374,12 @@ function writeTile(t, lots) {
     W.ctx = 'props ' + t.ti + '_' + t.tj; w.u32(t.lamps.length); for (const p of t.lamps) { w.i16(cm(p[0])); w.i16(cm(p[1])); w.i16(cm(p[2])); w.i8(p[3] * 127); w.i8(p[4] * 127); }
     w.u32(t.palms.length); for (const p of t.palms) { w.i16(cm(p[0])); w.i16(cm(p[1])); w.i16(cm(p[2])); w.u8(p[3] * 40); }
     w.u32(t.parked.length); for (const p of t.parked) { w.i16(cm(p[0])); w.i16(cm(p[1])); w.i16(cm(p[2])); w.i16(p[3] * 1000); }
+    w.u32(t.trees.length); for (const p of t.trees) { w.i16(cm(p[0])); w.i16(cm(p[1])); w.i16(cm(p[2])); w.u8(p[3]); w.u8(Math.round(p[4] * 10)); }
     return w.done();
 }
 const tileOf = (x, z) => [Math.floor((x + ORIGIN[0] - BOX.x0) / T), Math.floor((z + ORIGIN[1] - BOX.z0) / T)];
 const emptyTile = (ti, tj) => ({ ti, tj, cx: BOX.x0 + ti * T - ORIGIN[0] + T / 2, cz: BOX.z0 + tj * T - ORIGIN[1] + T / 2, mAsphalt: { pos: [], uv: [], idx: [] },
-    mSidewalk: { pos: [], uv: [], idx: [] }, mYard: { pos: [], uv: [], idx: [] }, curbs: [], lamps: [], palms: [], parked: [] });
+    mSidewalk: { pos: [], uv: [], idx: [] }, mYard: { pos: [], uv: [], idx: [] }, curbs: [], lamps: [], palms: [], parked: [], trees: [] });
 
 // ---------------------------------------------------------------- workers: blocks, then tiles
 if (!isMainThread) {
@@ -341,7 +387,7 @@ if (!isMainThread) {
         if (job === 'exit') process.exit(0);
         try {
             if (job.type === 'block') parentPort.postMessage({ job, ...buildBlock(job.id, job.rings) });
-            else parentPort.postMessage({ job, tile: buildTile(job.ti, job.tj) });
+            else parentPort.postMessage({ job: { type: job.type, ti: job.ti, tj: job.tj }, tile: buildTile(job.ti, job.tj, job.lots) });
         } catch (e) { parentPort.postMessage({ job, err: String(e.stack || e) }); }
     });
 } else {
@@ -383,7 +429,8 @@ if (!isMainThread) {
     }
     for (const k of lotsBy.keys()) { const [i, j] = k.split('_').map(Number); if (i >= 0 && j >= 0 && i < NX && j < NZ) has[j * NX + i] = 1; }
     const tileJobs = [];
-    for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) if (has[j * NX + i]) tileJobs.push({ type: 'tile', ti: i, tj: j });
+    const lotsNear = (i, j) => { const out = []; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const l of lotsBy.get((i + a) + '_' + (j + b)) || []) out.push(l.poly.flat()); return out; };
+    for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) if (has[j * NX + i]) tileJobs.push({ type: 'tile', ti: i, tj: j, lots: lotsNear(i, j) });
     fs.rmSync(path.join(OUT, 't'), { recursive: true, force: true });
     fs.mkdirSync(path.join(OUT, 't'), { recursive: true });
     const tiles = [];
