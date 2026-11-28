@@ -61,18 +61,29 @@ if (!ONLY.length || ONLY.includes('menu')) {
     await page.waitForSelector('#hud .title', { timeout: 240000 });
     await page.keyboard.press('Enter');
     await page.waitForSelector('.menu .mitem.f', { timeout: 5000 });
-    await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowRight');   // graphics -> next
+    await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowRight');   // Picture -> Light
+    await page.waitForTimeout(300);
+    const g = await page.textContent('.menu .mitem.f');
+    await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');                  // Graphics settings
+    await page.waitForTimeout(300);
+    await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowRight');             // Frame rate 30 -> 60 (presets keep it)
+    await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowRight');             // Resolution -> 1280x720
     await page.waitForTimeout(400);
     await page.screenshot({ path: path.join(OUT, 'menu.png') });
-    const g = await page.textContent('.menu .mitem.f');
-    await page.keyboard.press('ArrowDown');                                                     // measure
+    const set = await page.$$eval('.menu .mitem', a => a.map(e => e.textContent));
+    const setOk = /Custom|Light/.test(set[0]) && /60 FPS/.test(set[1]) && /1280×720/.test(set[2]) && set.length === 11;
+    await page.keyboard.press('Escape');                                                         // Back: to the menu
+    await page.waitForTimeout(300);
+    const back = await page.textContent('.menu .mitem.f');
+    const S = await page.evaluate(() => ({ fps: window.SK.S.fps, res: window.SK.S.res, preset: window.SK.S.preset }));
+    await page.keyboard.press('ArrowDown');                                                      // measure
     await page.keyboard.press('Enter');
-    const runs = await page.waitForFunction(() => window.SK_BENCH && window.SK_BENCH.length === 13 ? window.SK_BENCH : null, null, { timeout: 900000 }).then(h => h.jsonValue()).catch(() => null);
+    const runs = await page.waitForFunction(() => window.SK_BENCH && window.SK_BENCH.length === 14 ? window.SK_BENCH : null, null, { timeout: 900000 }).then(h => h.jsonValue()).catch(() => null);
     await page.waitForTimeout(500);
     await page.screenshot({ path: path.join(OUT, 'measured.png') });
     const toastText = await page.textContent('#hud .toast');
-    const ok = runs && runs.every(r => r.fps > 0) && !errors.length && /Quality · 60|Performance/.test(g);
-    console.log((ok ? 'ok   ' : 'FAIL ') + 'menu + measure  ' + g + '  |  ' + (runs ? runs.map(r => r.gfx + '/' + r.tod + (r.cut ? '[' + r.cut + ']' : '') + ' ' + r.fps + 'fps ' + r.res + ' ' + r.cpu + 'ms ' + r.people + 'p').join(', ') : 'no runs') + '  |  ' + toastText + (errors.length ? '  ' + errors.join(' | ') : ''));
+    const ok = runs && runs.every(r => r.fps > 0) && !errors.length && /Light/.test(g) && setOk && /Graphics settings/.test(back) && S.fps === 60 && S.res === 1 && S.preset === 1;
+    console.log((ok ? 'ok   ' : 'FAIL ') + 'menu + measure  ' + g + '  |  ' + set.join(' / ') + '  |  back: ' + back + ' ' + JSON.stringify(S) + '  |  ' + (runs ? runs.map(r => r.mode + '/' + r.tod + (r.cut ? '[' + r.cut + ']' : '') + ' ' + r.fps + 'fps ' + r.res + ' ' + r.cpu + 'ms ' + r.people + 'p').join(', ') : 'no runs') + '  |  ' + toastText + (errors.length ? '  ' + errors.join(' | ') : ''));
     if (!ok) fails++;
     await page.close();
 }

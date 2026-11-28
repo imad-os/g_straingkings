@@ -83,7 +83,7 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   `normal.ktx2` 9 x 512², transcoded at load by `basis_transcoder` to ASTC / BC7 / ETC2). Runtime: `src/engine/` (low-latency
   context, one 32-byte vertex format `Builder`, KTX2 arrays, shadow map, shaders with material kinds), `src/world/` (facade
   generator LOD0 / LOD1, car loft generator with near / far detail, props, chunks of 64 m, detailed buildings built a few lots
-  per frame near the camera). Modes: Quality 30 / Quality 60 / Performance 60 (`GFX` in `src/main.js`). Dev URL params:
+  per frame near the camera). Graphics settings: `src/settings.js` (0.1.6). Dev URL params:
   `?dev&cam=0|1|2&tod=0|1|2&gfx=0|1|2`.
 - Browser checks: `SDK=... node tests/look.mjs <out>` (screenshots: drive day / sunset / night, Place de France view,
   Performance, auto resolution, people up close by day and by night (they must be drawn), the menu + a short measurement;
@@ -119,7 +119,15 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   second map (`SJOB`), no ground in the shadow map; measurements count triangles by kind (`stats.tc`, `TC_NAMES`).
 - **Owner decision 2026-11-28: "Measure and send to developer" and "Report a bug" stay in the game permanently** (pause menu in
   the final game): when the owner sends a code, read it with `node tools/results.mjs 1 <code>`.
-- Next: the owner's 0.1.5 measurement, then Phase 1's whole-city streaming, debug overlay and benchmark route (DESIGN.md 14).
+- **0.1.5 on the TV** (report `assjwwlpcjzwqszlh5kt`, DESIGN.md 18.9): Performance 59 FPS / 2 % late at 768×432 (55.8 at 960×540,
+  59.3 without people: people carry every hairstyle); Quality 30 steady but 960×540 by day (26 FPS at 1280×720 with shadows +
+  surface detail, 30 without); Quality 60 never reaches 60.
+- **0.1.6 = graphics settings** (owner request 2026-11-28, DESIGN.md 10): `src/settings.js` (presets Detailed / Light, the frame
+  rate separately, resolution, sun shadows, surface detail, detailed buildings, view distance, people, car detail, numbers on
+  screen; `S` saved with `MyPC.save('gfx')`, `derive(S, G)` -> what the renderer reads). Menu > Graphics settings (Back returns).
+  `?gfx=0|1|2` (dev) = Detailed 30 / Detailed 60 / Light 60, not saved. Measure: 14 runs (`BENCH_RUNS` with preset `p`).
+- Next: Phase 1's whole city (DESIGN.md 14): city pipeline for all of g_taxi's map, streaming tiles, free camera / test car,
+  debug overlay, benchmark route.
 
 ### Build and checks
 

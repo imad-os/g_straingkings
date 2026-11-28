@@ -311,10 +311,18 @@ into ASTC or ETC2 on TVs (both on the owner's TV) and BC on PCs, so the video me
 Memory on a 1 GB TV: JS heap ≤ 150 MB, GPU textures ≤ 96 MB resident (compressed), geometry ≤ 64 MB. Districts far away
 are dropped from video memory and reloaded from the cache when needed. The build script fails if a category goes over.
 
-## 10. Graphics modes (owner decision 2026-11-27: two modes)
+## 10. Graphics modes (owner decision 2026-11-27: two modes; 2026-11-28: flexible settings)
 
-The default comes from the device: TVs like the owner's (Mali-G31, `mid` / `low` tier) start in **Quality**; strong PCs
-start in Quality too but run it unlocked. The player can switch in Settings.
+**Graphics settings (owner request 2026-11-28, 0.1.6, `src/settings.js`):** two presets, **Detailed** (was Quality) and
+**Light** (was Performance), that set every option; the **frame rate on its own** (30 steady or 60); and each option
+changeable on the Graphics settings screen (the preset then reads "Custom"): resolution (automatic or one of 6 fixed sizes),
+sun shadows, surface detail (normal maps), detailed buildings (near / medium / far = 55 / 75 / 100 m), view distance
+(short / medium / far: far city 1100 / 2000 / 3000 m), people (none / few / some / many = 0 / 16 / 32 / 56), car detail
+(low / medium / high), numbers on screen. Saved per My PC profile (`MyPC.save('gfx')`). First settings: Detailed at 30
+(Light on `low` TVs). In play, ◀▶ on the remote or Y on a controller switches Detailed / Light. The automatic resolution
+never goes back up to a size that was too slow in the last minute. "Measure and send" runs Detailed 30, Light 60 and the
+player's own settings by day and night, then the cost tests (now also sun shadows and surface detail apart).
+The table below is the original plan for the two modes (still the targets of the two presets).
 
 | Setting | **Quality** (default on TVs) | **Performance** |
 |---|---|---|
@@ -695,6 +703,25 @@ shadows** (the redraws: 13 in 10 s, each a whole frame's work).
 - The measurement now also counts triangles by kind (ground, detailed, simple, far, cars, people, cut-outs, shadows).
 - **Owner decision 2026-11-28: "Measure and send to developer" and "Report a bug" stay in the game for good** (in the final
   game: the pause menu), so the owner can always show what he means with a code.
+
+## 18.9 After the cuts (0.1.5, report `assjwwlpcjzwqszlh5kt`)
+
+| Run (by day) | FPS | Late | Resolution | Triangles |
+|---|---|---|---|---|
+| Quality 30 | 29.4 | 4 % | 960×540 (automatic) | 183k (people 49k) |
+| Quality 60 | 44.3 | 27 % | 768×432 | 168k |
+| Performance | **59.1** | **2 %** | 768×432 | 96k |
+| Performance 960×540, everything | 55.8 | 8 % | 960×540 | 91k |
+| … without people | 59.3 | 1 % | 960×540 | 78k |
+| Performance 768×432 | 59.7 | 0 % | 768×432 | 88k |
+| Quality 30 1280×720 | 26.1 | 29 % | 1280×720 | 165k |
+| … without sun shadows (and surface detail) | 30.0 | 0 % | 1280×720 | 167k |
+
+- Performance holds 60 at 768×432 (the photo of that picture looked blocky); at 960×540 people are the last cost: every
+  person carries all hairstyles of its body (only one drawn), so 25 people = ~49k triangles.
+- Quality 30's shadow redraws are now almost free (0.5k triangles a frame): what costs at 1280×720 by day is the shading per
+  pixel (sun shadows and/or surface detail: 0.1.6 measures them apart).
+- Quality 60 never reaches 60 on this TV. Owner 2026-11-28: instead of fixed modes, flexible settings (0.1.6, section 10).
 
 ## 19. Shader rules learned from the TV test
 

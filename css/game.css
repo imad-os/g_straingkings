@@ -14,3 +14,9 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
 .menu .mitem { font: 700 3.4vh Arial, Helvetica, sans-serif; padding: 1.1vh 1.2vw; margin: 0.6vh 0; border: 0.5vh solid transparent; border-radius: 1vh; background: rgba(255, 255, 255, 0.06); white-space: nowrap; unicode-bidi: plaintext; }
 .menu .mitem.f { border-color: #ffd23f; background: rgba(255, 210, 63, 0.16); }
 .menu .mhint { font-size: 3vh; color: #9fb0cc; margin-top: 1.4vh; }
+.menu.small .mtitle { font-size: 3.8vh; margin-bottom: 1vh; }
+.menu.small .mitem { font-size: 3.1vh; padding: 0.7vh 1.2vw; margin: 0.45vh 0; border-width: 0.45vh; }
+.menu.small .mhint { font-size: 2.8vh; margin-top: 1vh; }
+.menu.small .mtitle { font-size: 3.8vh; margin-bottom: 1vh; }
+.menu.small .mitem { font-size: 3.1vh; padding: 0.7vh 1.2vw; margin: 0.45vh 0; border-width: 0.45vh; }
+.menu.small .mhint { font-size: 2.8vh; margin-top: 1vh; }

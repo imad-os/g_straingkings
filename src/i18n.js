@@ -1,10 +1,11 @@
 // Every text of the look test in English, French, Spanish and Arabic (fallback English; Arabic mirrors menus only).
 export const TEXT = {
     en: { place: 'Look test · Boulevard Pasteur, Tangier', cams: ['Drive', 'Free camera', 'View'], tods: ['Day', 'Sunset', 'Night'],
-        gfx: ['Quality · 30 FPS', 'Quality · 60 FPS', 'Performance · 60 FPS'], late: 'late', nogl: 'WebGL 2 is not available on this device',
+        late: 'late', nogl: 'WebGL 2 is not available on this device',
         
         bugSending: 'Sending the bug report…', bugSent: 'Bug report sent. Code: ', bugFail: 'Not sent: ', bugStandalone: 'Open it from My PC on the TV to send a bug report',
         menu: 'Menu',
+        presets: ['Detailed', 'Light', 'Custom'], fpsV: ['30 FPS (steady)', '60 FPS'], fpsShort: ['30 FPS', '60 FPS'], resAuto: 'Automatic', onoff: ['Off', 'On'], buildV: ['Near', 'Medium', 'Far'], viewV: ['Short', 'Medium', 'Far'], peopleV: ['None', 'Few', 'Some', 'Many'], carsV: ['Low', 'Medium', 'High'], o_preset: 'Picture', o_fps: 'Frame rate', o_res: 'Resolution', o_shadows: 'Sun shadows', o_surface: 'Surface detail', o_build: 'Detailed buildings', o_view: 'View distance', o_people: 'People', o_cars: 'Car detail', o_numbers: 'Numbers on screen', gTitle: 'Graphics settings', m_preset: 'Picture', m_settings: 'Graphics settings', m_back: 'Back',
         m_camera: 'Camera',
         m_time: 'Time',
         m_graphics: 'Graphics',
@@ -21,10 +22,11 @@ export const TEXT = {
         hintPad: '+ menu  ·  A camera  ·  X day / night  ·  Y graphics  ·  sticks move  ·  R / L up / down  ·  Capture: report a bug'
     },
     fr: { place: 'Test du rendu · Boulevard Pasteur, Tanger', cams: ['En voiture', 'Caméra libre', 'Vue'], tods: ['Jour', 'Coucher du soleil', 'Nuit'],
-        gfx: ['Qualité · 30 i/s', 'Qualité · 60 i/s', 'Performance · 60 i/s'], late: 'en retard', nogl: 'WebGL 2 n’est pas disponible sur cet appareil',
+        late: 'en retard', nogl: 'WebGL 2 n’est pas disponible sur cet appareil',
         
         bugSending: 'Envoi du rapport de bug…', bugSent: 'Rapport envoyé. Code : ', bugFail: 'Non envoyé : ', bugStandalone: 'Ouvrez-le depuis My PC sur la TV pour envoyer un rapport',
         menu: 'Menu',
+        presets: ['Détaillée', 'Légère', 'Personnalisée'], fpsV: ['30 i/s (stable)', '60 i/s'], fpsShort: ['30 i/s', '60 i/s'], resAuto: 'Automatique', onoff: ['Non', 'Oui'], buildV: ['Proches', 'Moyens', 'Loin'], viewV: ['Courte', 'Moyenne', 'Longue'], peopleV: ['Personne', 'Peu', 'Quelques-uns', 'Beaucoup'], carsV: ['Faible', 'Moyen', 'Élevé'], o_preset: 'Image', o_fps: 'Images par seconde', o_res: 'Résolution', o_shadows: 'Ombres du soleil', o_surface: 'Détail des surfaces', o_build: 'Bâtiments détaillés', o_view: 'Distance de vue', o_people: 'Passants', o_cars: 'Détail des voitures', o_numbers: 'Chiffres à l’écran', gTitle: 'Réglages graphiques', m_preset: 'Image', m_settings: 'Réglages graphiques', m_back: 'Retour',
         m_camera: 'Caméra',
         m_time: 'Heure',
         m_graphics: 'Graphismes',
@@ -41,10 +43,11 @@ export const TEXT = {
         hintPad: '+ menu  ·  A caméra  ·  X jour / nuit  ·  Y graphismes  ·  sticks bouger  ·  R / L monter / descendre  ·  Capture : signaler un bug'
     },
     es: { place: 'Prueba visual · Boulevard Pasteur, Tánger', cams: ['En coche', 'Cámara libre', 'Vista'], tods: ['Día', 'Atardecer', 'Noche'],
-        gfx: ['Calidad · 30 FPS', 'Calidad · 60 FPS', 'Rendimiento · 60 FPS'], late: 'tarde', nogl: 'WebGL 2 no está disponible en este dispositivo',
+        late: 'tarde', nogl: 'WebGL 2 no está disponible en este dispositivo',
         
         bugSending: 'Enviando el informe…', bugSent: 'Informe enviado. Código: ', bugFail: 'No enviado: ', bugStandalone: 'Ábrelo desde My PC en la TV para enviar un informe',
         menu: 'Menú',
+        presets: ['Detallada', 'Ligera', 'Personalizada'], fpsV: ['30 FPS (estable)', '60 FPS'], fpsShort: ['30 FPS', '60 FPS'], resAuto: 'Automática', onoff: ['No', 'Sí'], buildV: ['Cerca', 'Media', 'Lejos'], viewV: ['Corta', 'Media', 'Larga'], peopleV: ['Nadie', 'Pocas', 'Algunas', 'Muchas'], carsV: ['Bajo', 'Medio', 'Alto'], o_preset: 'Imagen', o_fps: 'Imágenes por segundo', o_res: 'Resolución', o_shadows: 'Sombras del sol', o_surface: 'Detalle de superficies', o_build: 'Edificios detallados', o_view: 'Distancia de visión', o_people: 'Personas', o_cars: 'Detalle de los coches', o_numbers: 'Números en pantalla', gTitle: 'Ajustes gráficos', m_preset: 'Imagen', m_settings: 'Ajustes gráficos', m_back: 'Volver',
         m_camera: 'Cámara',
         m_time: 'Hora',
         m_graphics: 'Gráficos',
@@ -61,10 +64,11 @@ export const TEXT = {
         hintPad: '+ menú  ·  A cámara  ·  X día / noche  ·  Y gráficos  ·  sticks mover  ·  R / L subir / bajar  ·  Captura: informar de un fallo'
     },
     ar: { place: 'اختبار المظهر · شارع باستور، طنجة', cams: ['قيادة', 'كاميرا حرة', 'منظر'], tods: ['نهار', 'غروب', 'ليل'],
-        gfx: ['الجودة · 30 إطارا', 'الجودة · 60 إطارا', 'الأداء · 60 إطارا'], late: 'متأخرة', nogl: 'WebGL 2 غير متاح على هذا الجهاز',
+        late: 'متأخرة', nogl: 'WebGL 2 غير متاح على هذا الجهاز',
         
         bugSending: 'جارٍ إرسال التقرير…', bugSent: 'تم إرسال التقرير. الرمز: ', bugFail: 'لم يُرسل: ', bugStandalone: 'افتحه من My PC على التلفاز لإرسال تقرير',
         menu: 'القائمة',
+        presets: ['مفصّلة', 'خفيفة', 'مخصّصة'], fpsV: ['30 إطارًا/ث (ثابت)', '60 إطارًا/ث'], fpsShort: ['30 إطارًا/ث', '60 إطارًا/ث'], resAuto: 'تلقائية', onoff: ['إيقاف', 'تشغيل'], buildV: ['قريبة', 'متوسطة', 'بعيدة'], viewV: ['قصيرة', 'متوسطة', 'بعيدة'], peopleV: ['لا أحد', 'قليلون', 'بعضهم', 'كثيرون'], carsV: ['منخفض', 'متوسط', 'عالٍ'], o_preset: 'الصورة', o_fps: 'الإطارات في الثانية', o_res: 'الدقة', o_shadows: 'ظلال الشمس', o_surface: 'تفاصيل الأسطح', o_build: 'المباني المفصّلة', o_view: 'مدى الرؤية', o_people: 'المارّة', o_cars: 'تفاصيل السيارات', o_numbers: 'الأرقام على الشاشة', gTitle: 'إعدادات الرسومات', m_preset: 'الصورة', m_settings: 'إعدادات الرسومات', m_back: 'رجوع',
         m_camera: 'الكاميرا',
         m_time: 'الوقت',
         m_graphics: 'الرسوم',

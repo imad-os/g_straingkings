@@ -7,24 +7,21 @@ import { mat4, perspective, ortho, lookAt, mul, invert, frustum, sphereVisible }
 import { world, loadArea, updateDetail, updateCars, tourAt } from './world/world.js';
 import { crowd, loadPeople, setupCrowd, startCrowd, setCrowdSize, updateCrowd, fillCrowd, drawCrowd, drawCrowdBlobs, lineup } from './world/people.js';
 import { TEXT } from './i18n.js';
+import { RES, OPTS, CUSTOM, applyPreset, defaults, clean, step, derive, valueText, modeText, code } from './settings.js';
 
 const VERSION = __VERSION__;
 const V = '?v=' + VERSION;
 let t = TEXT.en, info = null, canvas = null, hud = null;
 
 // ---------------------------------------------------------------- settings
-// graphics: 0 Quality locked 30, 1 Quality 60, 2 Performance 60 (DESIGN.md 10, 18.2)
-// TV 2026-11-27 (0.1.0): Quality 30 = 19 FPS, Quality 60 = 22, Performance = 50+: pixel shading is the limit (DESIGN.md 18.4)
-// lod = detailed buildings within (m); ppl = people in the crowd, pplL = their detail levels / how far drawn (m);
-// carL = car detail levels / how far drawn (m); far = the far city within (m); cut = palm fronds within (m); base = streets within (m).
-// TV 2026-11-28 (0.1.4 cost tests, DESIGN.md 18.8): Performance is held back by triangles (60 FPS at ~75k), Quality by shadows.
-const GFX = [{ w: 1280, h: 720, fps: 30, shadow: true, nmap: true, lod: 100, r0: 0, ppl: 56, pplL: [14, 42, 110], carL: [55, 120, 220], far: 3000, cut: 500, base: 1300 },
-    { w: 1280, h: 720, fps: 60, shadow: true, nmap: false, lod: 85, r0: 0, ppl: 48, pplL: [12, 36, 100], carL: [45, 100, 200], far: 2400, cut: 400, base: 1100 },
-    { w: 960, h: 540, fps: 60, shadow: false, nmap: false, lod: 55, r0: 3, ppl: 28, pplL: [9, 26, 70], carL: [26, 65, 140], far: 1100, cut: 220, base: 650 }];
+// Graphics: the player's settings S (src/settings.js: presets Detailed / Light, the frame rate on its own, every option),
+// and G, what the renderer reads (lod = detailed buildings within, ppl / pplL people, carL cars, far / cut / base distances).
+// TV 0.1.5 (DESIGN.md 18.9): Detailed holds a steady 30 (960x540 by day), Light 60 at ~75k triangles.
 // automatic resolution: when frames come late the picture gets smaller (the TV stretches it), sharper again when there is room
-const RES = [[1280, 720], [1152, 648], [1024, 576], [960, 540], [854, 480], [768, 432]];
-let resIdx = 0, resGood = 0;
-let gfx = 0, camMode = 0, tod = 0, todNow = 0, showHud = true;
+let S = null;
+const G = { fps: 30, shadow: true, nmap: true, lod: 100, ppl: 56, pplL: null, carL: null, far: 3000, cut: 500, base: 1300, res: -1, r0: 0 };
+let resIdx = 0, resGood = 0, resBadT = 0, resBadIdx = -1;
+let camMode = 0, tod = 0, todNow = 0, showHud = true;
 const TOD = [   // day (early afternoon), sunset, night: sun direction, colours (linear, before tone mapping)
     { sun: [-0.55, 0.62, 0.56], sunCol: [2.7, 2.55, 2.3], sky: [0.42, 0.52, 0.68], gnd: [0.34, 0.3, 0.26], hor: [0.78, 0.86, 0.95], zen: [0.22, 0.42, 0.85], fog: [0.66, 0.74, 0.86], den: 0.0011, night: 0, lit: 0.05 },
     { sun: [-0.86, 0.16, 0.48], sunCol: [2.5, 1.35, 0.62], sky: [0.36, 0.33, 0.42], gnd: [0.3, 0.2, 0.14], hor: [1.15, 0.66, 0.38], zen: [0.2, 0.26, 0.5], fog: [0.85, 0.6, 0.46], den: 0.0013, night: 0.25, lit: 0.18 },
@@ -148,7 +145,7 @@ function pad(i) { if (!MyPC.gamepad) return 0; const v = MyPC.gamepad.axis(i); r
 // ---------------------------------------------------------------- frame
 let time = 0, raf = 0, last = 0, acc = 0, lastDraw = 0, cpuMs = 0, updMs = 0, frameUpd = 0;
 // cost tests of "Measure and send" switch parts off: people, cars, detailed buildings, sun shadows
-const DIAG = { people: 1, cars: 1, detail: 1, shadow: 1 };
+const DIAG = { cars: 1, detail: 1 };
 const STEP = 1000 / 60;
 const held = { up: false, down: false, left: false, right: false };
 const stats = { frames: 0, t0: 0, fps: 0, late: 0, lateN: 0, draws: 0, tris: 0, shown: '', shadowFrames: 0, lateShown: 0,
@@ -171,7 +168,6 @@ function frame(ts) {
     const c0 = performance.now();
     while (acc >= STEP) { update(STEP / 1000); acc -= STEP; }
     updMs += performance.now() - c0;
-    const G = GFX[gfx];
     if (G.fps === 30 && lastDraw && ts - lastDraw < 29) return;       // locked 30: every other screen refresh
     if (lastDraw) { const d = ts - lastDraw; stats.lateN++; if (d > (G.fps === 30 ? 40 : 22)) stats.late++; }
     lastDraw = ts;
@@ -185,14 +181,18 @@ function frame(ts) {
 }
 
 let resLock = -1;                // dev: ?res=N keeps one resolution (browser checks)
-function adapt() {               // once a second: late frames -> one step smaller; 8 good seconds in a row -> one step sharper
-    const G = GFX[gfx], late = stats.lateN ? stats.late / stats.lateN : 0;
+// once a second: late frames -> one step smaller; 8 good seconds in a row -> one step sharper, but not back to a size that
+// was too slow in the last minute (no back and forth)
+function adapt() {
+    const late = stats.lateN ? stats.late / stats.lateN : 0;
     stats.lateShown = late; stats.late = 0; stats.lateN = 0;
     if (resLock >= 0) { resIdx = resLock; return; }
     if (B.on && B.lockRes >= 0) { resIdx = B.lockRes; return; }
-    if (late > 0.1 && resIdx < RES.length - 1) { resIdx++; resGood = 0; hudText(); }
-    else if (late < 0.02) { if (++resGood >= 8 && resIdx > G.r0) { resIdx--; resGood = 0; hudText(); } }
-    else resGood = 0;
+    if (G.res >= 0) { resIdx = G.res; return; }
+    if (late > 0.1 && resIdx < RES.length - 1) { resBadIdx = resIdx; resBadT = time; resIdx++; resGood = 0; hudText(); }
+    else if (late < 0.02) {
+        if (++resGood >= 8 && resIdx > 0 && !(resIdx - 1 === resBadIdx && time - resBadT < 60)) { resIdx--; resGood = 0; hudText(); }
+    } else resGood = 0;
 }
 function setLight(p) {
     gl.uniform3fv(p.u.u_sunDir, L.sun); gl.uniform3fv(p.u.u_sunCol, L.sunCol); gl.uniform3fv(p.u.u_skyCol, L.sky);
@@ -262,7 +262,7 @@ function render(G) {
     lookAt(VIEW, eye[0], eye[1], eye[2], look[0], look[1], look[2], 0, 1, 0);
     mul(VP, PROJ, VIEW); invert(INV, VP); frustum(PLANES, VP);
     const fx = look[0] - eye[0], fz = look[2] - eye[2], fl = Math.sqrt(fx * fx + fz * fz) || 1;
-    const useShadow = G.shadow && shadow && L.night < 0.9 && DIAG.shadow, lod = DIAG.detail ? G.lod : -1;
+    const useShadow = G.shadow && shadow && L.night < 0.9, lod = DIAG.detail ? G.lod : -1;
     if (useShadow) shadowPass(fx, fz, fl);
     collect(G);
     gl.viewport(0, 0, W, H);
@@ -293,7 +293,7 @@ function render(G) {
     if (DIAG.cars) drawCars(); else for (let k = 0; k < carKeys; k++) carCount[k] = 0;
     // 6 people (skinned on the GPU), then the soft shadows of cars and people on the ground
     crowd.drawn = 0;
-    if (crowd.ready && DIAG.people) {
+    if (crowd.ready) {
         const pp = useShadow ? P.pQ : P.pP;
         gl.useProgram(pp.p); gl.uniformMatrix4fv(pp.u.u_vp, false, VP); gl.uniform3fv(pp.u.u_eye, eye); setLight(pp);
         if (useShadow) { gl.uniformMatrix4fv(pp.u.u_shadowVP, false, SVP); gl.uniform1i(pp.u.u_shadow, 2); }
@@ -303,7 +303,7 @@ function render(G) {
     gl.enable(gl.BLEND); gl.blendFunc(gl.DST_COLOR, gl.ZERO); gl.depthMask(false);
     gl.useProgram(P.blob.p); gl.uniformMatrix4fv(P.blob.u.u_vp, false, VP); gl.uniform1f(P.blob.u.u_strength, 0.55 * (1 - L.night * 0.5)); gl.uniform2f(P.blob.u.u_blob, 1.15, 2.55);
     for (let k = 0; k < carKeys; k++) if (carCount[k]) { gl.bindVertexArray(blobVao[k]); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, carCount[k]); stats.draws++; }
-    if (crowd.ready && DIAG.people) { gl.uniform2f(P.blob.u.u_blob, 0.42, 0.42); gl.uniform1f(P.blob.u.u_strength, 0.5 * (1 - L.night * 0.5)); drawCrowdBlobs(stats); }
+    if (crowd.ready) { gl.uniform2f(P.blob.u.u_blob, 0.42, 0.42); gl.uniform1f(P.blob.u.u_strength, 0.5 * (1 - L.night * 0.5)); drawCrowdBlobs(stats); }
     gl.disable(gl.BLEND); gl.depthMask(true);
     // 7 cut-outs: palm fronds, railings
     worldProgram(useShadow ? P.cutS : P.cutP);
@@ -327,8 +327,8 @@ function toast(text, ms) { if (!hudToast) return; hudToast.textContent = text; h
 function sendBug(kind, extra) {
     if (!shotCanvas) { shotCanvas = document.createElement('canvas'); shotCanvas.width = 960; shotCanvas.height = 540; }
     shotCanvas.getContext('2d').drawImage(canvas, 0, 0, 960, 540);
-    const img = shotCanvas.toDataURL('image/jpeg', 0.7), G = GFX[gfx];
-    const data = { v: VERSION, gfx, tod, cam: camMode, view: viewIdx, eye: Array.from(eye, v => +v.toFixed(2)), look: Array.from(look, v => +v.toFixed(2)),
+    const img = shotCanvas.toDataURL('image/jpeg', 0.7);
+    const data = { v: VERSION, mode: modeText(S, TEXT.en), settings: code(S), tod, cam: camMode, view: viewIdx, eye: Array.from(eye, v => +v.toFixed(2)), look: Array.from(look, v => +v.toFixed(2)),
         fps: +stats.fps.toFixed(1), draws: stats.draws, tris: Math.round(stats.tris), people: crowd.drawn, w: RES[resIdx][0], h: RES[resIdx][1], late: +stats.lateShown.toFixed(3), desync: caps.desync, astc: caps.astc,
         tier: info && info.quality ? info.quality.tier : '?', ua: navigator.userAgent.slice(0, 160), kind, extra };
     if (info && info.standalone) { toast(t.bugStandalone + (kind === 'measure' ? '  ·  ' + extra.runs.map(r => Math.round(r.fps)).join(' / ') + ' FPS' : '')); return; }
@@ -346,7 +346,7 @@ function worldProgram(p) {
 function drawCars() {
     const C = world.cars; if (!C) return;
     for (let k = 0; k < carKeys; k++) carCount[k] = 0;
-    const G = GFX[gfx]; fillCars(C.parked, G.carL); fillCars(C.moving, G.carL);
+    fillCars(C.parked, G.carL); fillCars(C.moving, G.carL);
     for (let k = 0; k < carKeys; k++) { if (!carCount[k]) continue; gl.bindBuffer(gl.ARRAY_BUFFER, carInst[k]); gl.bufferSubData(gl.ARRAY_BUFFER, 0, carData[k], 0, carCount[k] * 8); }
     for (let k = 0; k < carKeys; k++) {
         const n = carCount[k]; if (!n) continue;
@@ -384,117 +384,153 @@ function hudText() {
     hud.style.display = 'block';
     for (let k = 0; k < hud.children.length; k++) {           // the menu hides the title box and the hints; the code (toast) always shows
         const c = hud.children[k]; if (c === hudToast) continue;
-        c.style.visibility = showHud && (!menuOpen || c === hudStat) ? 'visible' : 'hidden';
+        c.style.visibility = showHud && (c === hudStat ? S.numbers : !menuOpen) ? 'visible' : 'hidden';
     }
-    hudMode.textContent = t.cams[camMode] + (camMode === 2 ? ' ' + (viewIdx % VIEWS.length + 1) : '') + '  ·  ' + t.tods[tod] + '  ·  ' + t.gfx[gfx];
+    hudMode.textContent = t.cams[camMode] + (camMode === 2 ? ' ' + (viewIdx % VIEWS.length + 1) : '') + '  ·  ' + t.tods[tod] + '  ·  ' + modeText(S, t);
     const pads = MyPC.gamepad && MyPC.gamepad.pads ? MyPC.gamepad.pads().length : 0;
     hudHint.textContent = pads ? t.hintPad : t.hintRemote;
 }
 function hudStats() {
-    if (!hudStat || !showHud) return;
+    if (!hudStat || !showHud || !S.numbers) return;
     const late = Math.round(stats.lateShown * 100);
     const s = Math.round(stats.fps) + ' FPS  ·  ' + late + '% ' + t.late + '  ·  ' + RES[resIdx][0] + '×' + RES[resIdx][1] + '  ·  ' + stats.draws + ' draws  ·  ' + Math.round(stats.tris / 1000) + 'k ▲' + (caps.desync ? '' : '  ·  !LL');
     if (s !== stats.shown) { hudStat.textContent = s; stats.shown = s; }
 }
 
 // ---------------------------------------------------------------- the menu (OK on the remote, + on a controller)
-let menuOpen = false, menuEl = null, menuItems = [], menuFocus = 0;
-const MENU = ['camera', 'time', 'graphics', 'measure', 'bug', 'hide', 'close'];
+// Main list, and the graphics settings screen (every option: ◀▶ changes it, Back returns and saves).
+let menuOpen = false, menuEl = null, menuTitle = null, menuBox = null, menuHint = null, menuItems = [], menuFocus = 0, menuList = null;
+const MENU = ['camera', 'time', 'preset', 'settings', 'measure', 'bug', 'hide', 'close'];
+const GSET = OPTS.concat(['back']);
 function menuValue(id) {
     if (id === 'camera') return t.cams[camMode] + (camMode === 2 ? ' ' + (viewIdx % VIEWS.length + 1) : '');
     if (id === 'time') return t.tods[tod];
-    if (id === 'graphics') return t.gfx[gfx];
     if (id === 'hide') return showHud ? t.hide : t.show;
+    if (menuList === GSET && id !== 'back') return valueText(S, id, t);
+    if (id === 'preset') return valueText(S, 'preset', t);
     return '';
+}
+function menuName(id) { return menuList === GSET && id !== 'back' ? t['o_' + id] : t['m_' + id]; }
+function setList(list, focus) {
+    menuList = list; menuFocus = focus || 0;
+    menuTitle.textContent = list === GSET ? t.gTitle : t.menu;
+    menuEl.classList.toggle('small', list === GSET);
+    menuBox.innerHTML = ''; menuItems.length = 0;
+    for (let k = 0; k < list.length; k++) menuItems.push(el('div', 'mitem', null, menuBox));
+    paintMenu();
 }
 function openMenu(on) {
     menuOpen = on;
     if (!menuEl) {
         menuEl = el('div', 'menu', null, document.body);
-        el('div', 'mtitle', t.menu, menuEl);
-        for (const id of MENU) { const r = el('div', 'mitem', null, menuEl); r.dataset.id = id; menuItems.push(r); }
-        el('div', 'mhint', t.menuHint, menuEl);
+        menuTitle = el('div', 'mtitle', '', menuEl); menuBox = el('div', null, null, menuEl); menuHint = el('div', 'mhint', t.menuHint, menuEl);
     }
     menuEl.style.display = on ? 'block' : 'none';
+    if (on) setList(MENU, 0);
+    else if (menuList === GSET) saveSettings();
     hudText();
-    if (on) { menuFocus = 0; paintMenu(); }
     if (MyPC.apiLevel >= 17) MyPC.back(on);            // Back closes our menu while it is open
 }
 function paintMenu() {
     for (let k = 0; k < menuItems.length; k++) {
-        const id = MENU[k], v = menuValue(id), r = menuItems[k];
-        const txt = id === 'hide' ? v : t['m_' + id] + (v ? ':  ◀ ' + v + ' ▶' : '');
+        const id = menuList[k], v = menuValue(id), r = menuItems[k];
+        const txt = id === 'hide' ? v : menuName(id) + (v ? ':  ◀ ' + v + ' ▶' : id === 'settings' ? '  ▶' : '');
         if (r.textContent !== txt) r.textContent = txt;
         r.classList.toggle('f', k === menuFocus);
     }
 }
 function menuChange(dir) {                             // left / right (or OK) on the focused item
-    const id = MENU[menuFocus];
-    if (id === 'camera') { if (dir > 0) nextCam(); else { camMode = (camMode + 2) % 3; viewIdx = 0; } }
+    const id = menuList[menuFocus];
+    if (menuList === GSET) { if (id !== 'back') { step(S, id, dir); applySettings(id === 'fps' || id === 'res'); } }
+    else if (id === 'camera') { if (dir > 0) nextCam(); else { camMode = (camMode + 2) % 3; viewIdx = 0; } }
     else if (id === 'time') tod = (tod + (dir > 0 ? 1 : 2)) % 3;
-    else if (id === 'graphics') setGfx((gfx + (dir > 0 ? 1 : 2)) % 3);
+    else if (id === 'preset') { step(S, 'preset', dir); applySettings(false); saveSettings(); }
     hudText(); paintMenu();
 }
+function menuBack() {                                  // Back: from the settings to the menu, from the menu to the game
+    if (menuList === GSET) { saveSettings(); setList(MENU, MENU.indexOf('settings')); }
+    else openMenu(false);
+}
 function menuSelect() {
-    const id = MENU[menuFocus];
+    const id = menuList[menuFocus];
     if (id === 'measure') { openMenu(false); startBench(); }
     else if (id === 'bug') { openMenu(false); wantBug = true; }
     else if (id === 'hide') { showHud = !showHud; hudText(); paintMenu(); }
     else if (id === 'close') openMenu(false);
+    else if (id === 'settings') setList(GSET, 0);
+    else if (id === 'back') menuBack();
     else menuChange(1);
 }
+// the settings changed: what the renderer reads, the crowd, the resolution (when the frame rate or the size changed)
+function applySettings(resetRes) {
+    derive(S, G);
+    if (resetRes || G.res >= 0) { resIdx = resLock >= 0 ? resLock : G.res >= 0 ? G.res : G.r0; resGood = 0; resBadIdx = -1; }
+    stats.late = 0; stats.lateN = 0;
+    if (crowd.ready && !crowd.frozen) setCrowdSize(G.ppl, eye[0], eye[2]);
+    hudText(); hudStats();
+}
+function saveSettings() { if (!devGfx) MyPC.save('gfx', S); }
+let devGfx = false;                                    // ?gfx=N (browser checks): not saved
 
 // ---------------------------------------------------------------- "Measure and send": the same drive in every mode, by day and night
-// 1-6: every mode by day and night, as played (automatic resolution). 7-13: what each part costs, at one resolution:
-// Performance at 960x540 with everything, without people, without cars, without detailed buildings, at 768x432;
-// Quality 30 by day at 1280x720 with and without the sun's shadows.
-const BENCH_RUNS = [{ g: 0, tod: 0 }, { g: 1, tod: 0 }, { g: 2, tod: 0 }, { g: 0, tod: 2 }, { g: 1, tod: 2 }, { g: 2, tod: 2 },
-    { g: 2, tod: 0, res: 3, cut: 'all' }, { g: 2, tod: 0, res: 3, people: 0, cut: 'no people' }, { g: 2, tod: 0, res: 3, people: 0, cars: 0, cut: 'no people, no cars' },
-    { g: 2, tod: 0, res: 3, people: 0, cars: 0, detail: 0, cut: 'no people, no cars, simple buildings' }, { g: 2, tod: 0, res: 5, cut: 'all at 768x432' },
-    { g: 0, tod: 0, res: 0, cut: 'all at 1280x720' }, { g: 0, tod: 0, res: 0, shadow: 0, cut: 'no sun shadows' }];
+// 1-6: Detailed at 30, Light at 60 and the player's own settings, by day and by night (automatic resolution unless the
+// player fixed one). 7-14: what each part costs, at one resolution: Light at 960x540 with everything, without people,
+// without cars, with simple buildings, at 768x432; Detailed at 1280x720 with everything, without sun shadows, without
+// surface detail. p = preset (0 Detailed, 1 Light, -1 the player's), and any option to override.
+const BENCH_RUNS = [{ p: 0, fps: 30, tod: 0 }, { p: 1, fps: 60, tod: 0 }, { p: -1, tod: 0 }, { p: 0, fps: 30, tod: 2 }, { p: 1, fps: 60, tod: 2 }, { p: -1, tod: 2 },
+    { p: 1, fps: 60, tod: 0, res: 4, cut: 'all' }, { p: 1, fps: 60, tod: 0, res: 4, people: 0, cut: 'no people' },
+    { p: 1, fps: 60, tod: 0, res: 4, people: 0, cars: 0, cut: 'no people, no cars' },
+    { p: 1, fps: 60, tod: 0, res: 4, people: 0, cars: 0, detail: 0, cut: 'no people, no cars, simple buildings' },
+    { p: 1, fps: 60, tod: 0, res: 6, cut: 'all at 768x432' }, { p: 0, fps: 30, tod: 0, res: 1, cut: 'all at 1280x720' },
+    { p: 0, fps: 30, tod: 0, res: 1, shadows: 0, cut: 'no sun shadows' }, { p: 0, fps: 30, tod: 0, res: 1, surface: 0, cut: 'no surface detail' }];
 let BENCH_SECONDS = 10, BENCH_WARM = 2;            // ?bench=N: N seconds a run (browser checks)
 const B = { on: false, i: 0, t0: 0, prev: 0, n: 0, sum: 0, late: 0, worst: 0, draws: 0, tris: 0, ppl: 0, cpu: 0, upd: 0, tc: new Float64Array(8), shadows: 0, lockRes: -1, runs: null, saved: null };
 function startBench() {
-    B.saved = { gfx, tod, cam: camMode, hud: showHud };
+    B.saved = { S: Object.assign({}, S), tod, cam: camMode, hud: showHud };
     B.on = true; B.i = -1; B.runs = []; nextRun(0);
 }
 function nextRun(ts) {
     B.i++;
     if (B.i >= BENCH_RUNS.length) return endBench();
     const r = BENCH_RUNS[B.i];
-    DIAG.people = r.people === 0 ? 0 : 1; DIAG.cars = r.cars === 0 ? 0 : 1; DIAG.detail = r.detail === 0 ? 0 : 1; DIAG.shadow = r.shadow === 0 ? 0 : 1;
-    B.lockRes = r.res >= 0 ? r.res : -1;
-    setGfx(r.g); tod = todNow = r.tod; camMode = 0; tourS = 0; shadowTod = -1; SJOB.on = false;
+    DIAG.cars = r.cars === 0 ? 0 : 1; DIAG.detail = r.detail === 0 ? 0 : 1;
+    S = Object.assign({}, B.saved.S);                  // this run's settings (never saved)
+    if (r.p >= 0) { applyPreset(S, r.p); S.fps = r.fps; S.res = r.res || 0; }
+    if (r.people === 0) S.people = 0;
+    if (r.shadows === 0) S.shadows = 0;
+    if (r.surface === 0) S.surface = 0;
+    B.lockRes = r.res ? r.res - 1 : -1;
+    applySettings(true); tod = todNow = r.tod; camMode = 0; tourS = 0; shadowTod = -1; SJOB.on = false;
     if (B.lockRes >= 0) resIdx = B.lockRes;
     B.t0 = ts; B.prev = 0; B.n = 0; B.sum = 0; B.late = 0; B.worst = 0; B.draws = 0; B.tris = 0; B.ppl = 0; B.cpu = 0; B.upd = 0; B.tc.fill(0); B.shadows = stats.shadowFrames;
-    toast(t.measuring + ' ' + (B.i + 1) + ' / ' + BENCH_RUNS.length + '  ·  ' + t.gfx[r.g] + '  ·  ' + t.tods[r.tod] + (r.cut ? '  ·  ' + t.costTest : ''));
+    toast(t.measuring + ' ' + (B.i + 1) + ' / ' + BENCH_RUNS.length + '  ·  ' + modeText(S, t) + '  ·  ' + t.tods[r.tod] + (r.cut ? '  ·  ' + t.costTest : ''));
 }
 function benchFrame(ts) {                               // called after each drawn frame
     if (!B.t0) B.t0 = ts;
     const el2 = (ts - B.t0) / 1000;
     if (el2 >= BENCH_WARM) {
-        if (B.prev) { const d = ts - B.prev; B.n++; B.sum += d; if (d > (GFX[gfx].fps === 30 ? 40 : 22)) B.late++; if (d > B.worst) B.worst = d; }
+        if (B.prev) { const d = ts - B.prev; B.n++; B.sum += d; if (d > (G.fps === 30 ? 40 : 22)) B.late++; if (d > B.worst) B.worst = d; }
         B.draws += stats.draws; B.tris += stats.tris; B.ppl += crowd.drawn; B.cpu += cpuMs; B.upd += frameUpd;
         for (let k = 0; k < 8; k++) B.tc[k] += stats.tc[k];
     }
     B.prev = el2 >= BENCH_WARM ? ts : 0;
     if (el2 >= BENCH_WARM + BENCH_SECONDS) {
         const r = BENCH_RUNS[B.i];
-        B.runs.push({ gfx: r.g, tod: r.tod, cut: r.cut || '', cpu: B.n ? +(B.cpu / B.n).toFixed(2) : 0, upd: B.n ? +(B.upd / B.n).toFixed(2) : 0, fps: B.n ? +(1000 * B.n / B.sum).toFixed(1) : 0, late: B.n ? +(B.late / B.n).toFixed(3) : 1,
+        B.runs.push({ mode: modeText(S, TEXT.en).replace(/  ·  /g, ' '), settings: code(S), tod: r.tod, cut: r.cut || '', cpu: B.n ? +(B.cpu / B.n).toFixed(2) : 0, upd: B.n ? +(B.upd / B.n).toFixed(2) : 0, fps: B.n ? +(1000 * B.n / B.sum).toFixed(1) : 0, late: B.n ? +(B.late / B.n).toFixed(3) : 1,
             worst: +B.worst.toFixed(1), res: RES[resIdx][0] + 'x' + RES[resIdx][1], draws: B.n ? Math.round(B.draws / B.n) : 0, tris: B.n ? Math.round(B.tris / B.n) : 0,
             shadowRedraws: stats.shadowFrames - B.shadows, people: B.n ? Math.round(B.ppl / B.n) : 0, tc: Array.from(B.tc, v => B.n ? +(v / B.n / 1000).toFixed(1) : 0) });
         nextRun(ts);
     }
 }
-function diagOff() { DIAG.people = DIAG.cars = DIAG.detail = DIAG.shadow = 1; B.lockRes = -1; }
+function diagOff() { DIAG.cars = DIAG.detail = 1; B.lockRes = -1; S = B.saved.S; applySettings(true); }
 function endBench() {
     B.on = false; diagOff();
-    const S = B.saved; setGfx(S.gfx); tod = todNow = S.tod; camMode = S.cam; showHud = S.hud; hudText();
-    const lines = B.runs.map(r => t.gfx[r.gfx] + ' · ' + t.tods[r.tod] + (r.cut ? ' (' + r.cut + ')' : '') + ': ' + Math.round(r.fps) + ' FPS, ' + Math.round(r.late * 100) + '% ' + t.late + ', ' + r.res + ', ' + r.cpu + ' ms');
+    const Bs = B.saved; tod = todNow = Bs.tod; camMode = Bs.cam; showHud = Bs.hud; hudText();
+    const lines = B.runs.map(r => r.mode + ' · ' + t.tods[r.tod] + (r.cut ? ' (' + r.cut + ')' : '') + ': ' + Math.round(r.fps) + ' FPS, ' + Math.round(r.late * 100) + '% ' + t.late + ', ' + r.res + ', ' + r.cpu + ' ms');
     console.log(lines.join('\n'));
     window.SK_BENCH = B.runs;
     sendBug('measure', { runs: B.runs });
-    if (MyPC.apiLevel >= 11) MyPC.report('Look test ' + VERSION + ' measure: ' + B.runs.slice(0, 6).map(r => r.gfx + '/' + r.tod + ' ' + Math.round(r.fps) + 'fps ' + Math.round(r.late * 100) + '%').join(', '), { runs: B.runs });
+    if (MyPC.apiLevel >= 11) MyPC.report('Look test ' + VERSION + ' measure: ' + B.runs.slice(0, 6).map(r => r.mode + '/' + r.tod + ' ' + Math.round(r.fps) + 'fps ' + Math.round(r.late * 100) + '%').join(', '), { runs: B.runs });
 }
 
 // ---------------------------------------------------------------- input (onInput: remote, keyboard, touch pad; MyPC.gamepad: every button)
@@ -504,15 +540,16 @@ function nextCam() {
     if (camMode === 1) { camPos[0] = eye[0]; camPos[1] = eye[1]; camPos[2] = eye[2]; freeYaw = Math.atan2(look[0] - eye[0], look[2] - eye[2]); freePitch = -0.05; }
     hudText();
 }
-function setGfx(g) { gfx = g; resIdx = resLock >= 0 ? resLock : GFX[g].r0; resGood = 0; stats.late = 0; stats.lateN = 0; if (crowd.ready && !crowd.frozen) setCrowdSize(GFX[g].ppl, eye[0], eye[2]); hudText(); }
+function quickPreset() { step(S, 'preset', 1); applySettings(false); saveSettings(); }     // ◀▶ in play, Y on a controller
 function onInput(action, pressed, repeat, dev) {
     if (action === 'up' || action === 'down' || action === 'left' || action === 'right') held[action] = pressed && !menuOpen;
     if (!pressed) return action === 'cancel' ? menuOpen || B.on : true;
     if (B.on) { if (action === 'cancel') { B.i = BENCH_RUNS.length; endBenchCancel(); return true; } return true; }
     if (menuOpen) {
-        if (action === 'cancel' || action === 'menu') openMenu(false);
-        else if (action === 'up') { menuFocus = (menuFocus + MENU.length - 1) % MENU.length; paintMenu(); }
-        else if (action === 'down') { menuFocus = (menuFocus + 1) % MENU.length; paintMenu(); }
+        if (action === 'cancel') menuBack();
+        else if (action === 'menu') openMenu(false);
+        else if (action === 'up') { menuFocus = (menuFocus + menuList.length - 1) % menuList.length; paintMenu(); }
+        else if (action === 'down') { menuFocus = (menuFocus + 1) % menuList.length; paintMenu(); }
         else if (action === 'left' || action === 'right') menuChange(action === 'right' ? 1 : -1);
         else if (action === 'confirm') menuSelect();
         return true;
@@ -521,16 +558,16 @@ function onInput(action, pressed, repeat, dev) {
     if (action === 'menu' || (action === 'confirm' && !pad)) openMenu(true);       // + on a controller, OK on the remote
     else if (action === 'confirm') nextCam();                                          // A on a controller
     else if (camMode !== 1 && (action === 'up' || action === 'down')) { tod = (tod + (action === 'up' ? 1 : 2)) % 3; hudText(); }
-    else if (camMode !== 1 && (action === 'left' || action === 'right')) { setGfx((gfx + (action === 'right' ? 1 : 2)) % 3); }
+    else if (camMode !== 1 && (action === 'left' || action === 'right')) quickPreset();
     else if (action === 'cancel') return false;           // nothing of ours to close: My PC's menu
     return true;
 }
-function endBenchCancel() { B.on = false; diagOff(); const S = B.saved; setGfx(S.gfx); tod = todNow = S.tod; camMode = S.cam; hudText(); toast(t.cancelled); }
+function endBenchCancel() { B.on = false; diagOff(); const Bs = B.saved; tod = todNow = Bs.tod; camMode = Bs.cam; hudText(); toast(t.cancelled); }
 function onButton(i, pressed) {
     if (!pressed || menuOpen || B.on) return;
     if (i >= 17) { wantBug = true; return; }                        // Capture: send a bug report with a picture
     if (i === 2) { tod = (tod + 1) % 3; hudText(); }              // X: day / sunset / night
-    else if (i === 3) setGfx((gfx + 1) % 3);                      // Y: Quality 30 / Quality 60 / Performance
+    else if (i === 3) quickPreset();                              // Y: Detailed / Light
     else if (i === 8) { showHud = !showHud; hudText(); }          // -: hide the text
 }
 
@@ -545,12 +582,16 @@ MyPC.init({
         document.documentElement.lang = TEXT[inf.lang] ? inf.lang : 'en';
         if (inf.rtl) document.documentElement.setAttribute('dir', 'rtl');
         canvas = document.getElementById('c'); hud = document.getElementById('hud');
-        gfx = inf.quality && inf.quality.tier === 'high' ? 1 : 0;
-        if (/[?&]gfx=(\d)/.test(location.search)) gfx = +RegExp.$1;
+        const tier = inf.quality && inf.quality.tier;
+        S = clean(MyPC.load('gfx', null), tier);          // the profile's graphics settings
+        if (/[?&]gfx=(\d)/.test(location.search)) {      // dev: 0 Detailed 30, 1 Detailed 60, 2 Light 60 (not saved)
+            const g = +RegExp.$1; devGfx = true; S = applyPreset(defaults(tier), g === 2 ? 1 : 0); S.fps = g ? 60 : 30;
+        }
+        derive(S, G);
         if (/[?&]tod=(\d)/.test(location.search)) tod = todNow = +RegExp.$1;
         if (/[?&]cam=(\d)/.test(location.search)) camMode = +RegExp.$1;
         if (/[?&]res=(\d)/.test(location.search)) resLock = +RegExp.$1;
-        resIdx = resLock >= 0 ? resLock : GFX[gfx].r0; canvas.width = RES[resIdx][0]; canvas.height = RES[resIdx][1];
+        resIdx = resLock >= 0 ? resLock : G.res >= 0 ? G.res : G.r0; canvas.width = RES[resIdx][0]; canvas.height = RES[resIdx][1];
         try {
             if (!createContext(canvas, true)) { MyPC.fail(t.nogl); return; }
             MyPC.progress(0.05);
@@ -578,12 +619,12 @@ MyPC.init({
                 VIEWS.push([a[0], a[1] + 1.45, a[2], cx, a[1] + 1.0, cz]); camMode = 2; viewIdx = VIEWS.length - 1;
             }
             updateCamera(0); blendLight();
-            if (!crowd.frozen) startCrowd(GFX[gfx].ppl, eye[0], eye[2]);
-            updateDetail(eye[0], eye[2], GFX[gfx].lod + 50, GFX[gfx].lod + 110, 1e9);
+            if (!crowd.frozen) startCrowd(G.ppl, eye[0], eye[2]);
+            updateDetail(eye[0], eye[2], G.lod + 50, G.lod + 110, 1e9);
             MyPC.progress(1);
         } catch (e) { MyPC.report(e, { where: 'load' }); MyPC.fail(String(e && e.message || e).slice(0, 200)); return; }
         buildHud();
-        if (/[?&]dev\b/.test(location.search)) window.SK = { world, GFX, stats, B, crowd, TC_NAMES };      // for the browser checks
+        if (/[?&]dev\b/.test(location.search)) window.SK = { world, G, get S() { return S; }, stats, B, crowd, TC_NAMES };      // for the browser checks
         if (/[?&]bench=(\d+)/.test(location.search)) { BENCH_SECONDS = +RegExp.$1; BENCH_WARM = 1; }
         if (MyPC.gamepad && MyPC.gamepad.on) MyPC.gamepad.on('button', onButton);
         MyPC.ready();
