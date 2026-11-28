@@ -1,0 +1,308 @@
+// The crowd of the look test: people walking the sidewalks around the camera and standing in pairs, talking.
+// Meshes, clips and the people texture come from tools/people.mjs (Quaternius CC0). One draw per body (man, woman) and
+// level of detail; the animation runs on the GPU (shaders.js PEOPLE_VS). Nothing is allocated per frame: a fixed pool,
+// typed arrays filled in place.
+import { gl } from '../engine/gl.js';
+import { rng, sphereVisible } from '../engine/math.js';
+
+export const MAXP = 72;                       // pool (Quality 56, Performance 28 in use: GFX[].ppl)
+const IST = 56;                               // instance: pos 16 + anim 16 + 6 colours x 4
+const PAVE = { 0: 3, 1: 4.5, 2: 5, 3: 4, 4: 3, 5: 3 };    // sidewalk width by road class (as tools/build-area.mjs)
+const LODD = [14, 42];                         // level of detail by distance (m); beyond LODD[1] the simplest
+
+export const crowd = { ready: false, J: null, groups: [], anim: null, list: [], active: 0, roads: [], drawn: 0, tris: 0 };
+
+// ---------------------------------------------------------------- loading
+export async function loadPeople(base, V) {
+    const J = await (await fetch(base + 'people.json' + V)).json();
+    const bin = await (await fetch(base + 'people.bin' + V)).arrayBuffer();
+    crowd.J = J;
+    for (let b = 0; b < J.bodies.length; b++) for (let l = 0; l < J.bodies[b].lods.length; l++) {
+        const L = J.bodies[b].lods[l];
+        const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+        const S = J.stride;
+        const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(bin, L.v, L.nv * S), gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, S, 0);
+        gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.BYTE, true, S, 12);
+        gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.BYTE, false, S, 16);
+        gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 2, gl.UNSIGNED_SHORT, true, S, 20);
+        gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 4, gl.UNSIGNED_BYTE, false, S, 24);
+        gl.enableVertexAttribArray(13); gl.vertexAttribPointer(13, 3, gl.BYTE, true, S, 28);
+        const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(bin, L.i, L.ni), gl.STATIC_DRAW);
+        const inst = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, inst); gl.bufferData(gl.ARRAY_BUFFER, MAXP * IST, gl.DYNAMIC_DRAW);
+        instAttribs();
+        gl.bindVertexArray(null);
+        // the soft round shadow under each person, from the same instance data
+        const bv = gl.createVertexArray(); gl.bindVertexArray(bv);
+        gl.bindBuffer(gl.ARRAY_BUFFER, blobQuad()); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 8, 0);
+        gl.bindBuffer(gl.ARRAY_BUFFER, inst); gl.enableVertexAttribArray(5); gl.vertexAttribPointer(5, 4, gl.FLOAT, false, IST, 0); gl.vertexAttribDivisor(5, 1);
+        gl.bindVertexArray(null);
+        const buf = new ArrayBuffer(MAXP * IST);
+        crowd.groups.push({ body: b, lod: l, vao, blob: bv, inst, count: L.ni, tris: L.ni / 3, n: 0, f: new Float32Array(buf), u8: new Uint8Array(buf) });
+    }
+    // baked animation: RGBA16I, nearest
+    const A = J.anim, tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16I, A.width, A.rows * A.bodies, 0, gl.RGBA_INTEGER, gl.SHORT, new Int16Array(bin, A.off, A.width * A.rows * A.bodies * 4));
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    crowd.anim = tex;
+    for (let i = 0; i < MAXP; i++) crowd.list.push(person());
+    crowd.ready = true;
+}
+function instAttribs() {
+    gl.enableVertexAttribArray(5); gl.vertexAttribPointer(5, 4, gl.FLOAT, false, IST, 0); gl.vertexAttribDivisor(5, 1);
+    gl.enableVertexAttribArray(6); gl.vertexAttribPointer(6, 4, gl.FLOAT, false, IST, 16); gl.vertexAttribDivisor(6, 1);
+    for (let k = 0; k < 6; k++) { gl.enableVertexAttribArray(7 + k); gl.vertexAttribPointer(7 + k, 4, gl.UNSIGNED_BYTE, true, IST, 32 + k * 4); gl.vertexAttribDivisor(7 + k, 1); }
+}
+let quad = null;
+function blobQuad() {
+    if (!quad) { quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1]), gl.STATIC_DRAW); }
+    return quad;
+}
+function person() {
+    return { on: false, body: 0, x: 0, y: 0, z: 0, h: 0, rx: 0, rz: 0, rh: 0, road: -1, s: 0, dir: 1, side: 1, lane: 0.5, speed: 1, rate: 1,
+        clip: null, frame: 0, stand: false, col: new Uint8Array(24), scale: 1 };
+}
+
+// ---------------------------------------------------------------- the sidewalks: every street but roundabouts, as polylines
+export function setupCrowd(area, seed) {
+    const R = [];
+    for (const r of area.roads) {
+        if (r.ra || r.cls > 5 || r.p.length < 6) continue;
+        const n = r.p.length / 3, cum = new Float32Array(n);
+        let l = 0, cx = 0, cz = 0;
+        for (let i = 1; i < n; i++) { l += Math.hypot(r.p[i * 3] - r.p[i * 3 - 3], r.p[i * 3 + 2] - r.p[i * 3 - 1]); cum[i] = l; }
+        if (l < 12) continue;
+        for (let i = 0; i < n; i++) { cx += r.p[i * 3]; cz += r.p[i * 3 + 2]; }
+        cx /= n; cz /= n;
+        let rad = 0; for (let i = 0; i < n; i++) rad = Math.max(rad, Math.hypot(r.p[i * 3] - cx, r.p[i * 3 + 2] - cz));
+        R.push({ p: r.p, n, cum, len: l, hw: r.hw, pave: PAVE[r.cls] || 3, cx, cz, rad, next: [[], []], busy: /pasteur|france/i.test(r.name || '') ? 12 : r.cls <= 3 ? 2 : 1 });
+    }
+    // streets picked by length x how busy they are (the boulevard and the square most)
+    let tot = 0; crowd.wsum = new Float32Array(R.length);
+    for (let i = 0; i < R.length; i++) { tot += R[i].len * R[i].busy; crowd.wsum[i] = tot; }
+    // which streets continue each end (within 7 m): a walker reaching the end goes on along one of them
+    for (let a = 0; a < R.length; a++) for (let e = 0; e < 2; e++) {
+        const ra = R[a], ex = e ? ra.p[(ra.n - 1) * 3] : ra.p[0], ez = e ? ra.p[(ra.n - 1) * 3 + 2] : ra.p[2];
+        for (let b = 0; b < R.length; b++) if (b !== a) for (let f = 0; f < 2; f++) {
+            const rb = R[b], fx = f ? rb.p[(rb.n - 1) * 3] : rb.p[0], fz = f ? rb.p[(rb.n - 1) * 3 + 2] : rb.p[2];
+            if ((ex - fx) ** 2 + (ez - fz) ** 2 < 49) ra.next[e].push(b * 2 + f);
+        }
+    }
+    crowd.roads = R; crowd.rand = rng(seed || 777);
+}
+
+// point on a road at distance s, offset sideways by o (left of the drawing direction when o > 0); writes into OUT
+const OUT = new Float32Array(5);
+function roadAt(r, s, o) {
+    s = Math.max(0, Math.min(r.len - 0.01, s));
+    let i = 1; while (i < r.n - 1 && r.cum[i] < s) i++;
+    const p = r.p, a = (i - 1) * 3, b = i * 3, l = r.cum[i] - r.cum[i - 1] || 1, t = (s - r.cum[i - 1]) / l;
+    const dx = (p[b] - p[a]) / l, dz = (p[b + 2] - p[a + 2]) / l;
+    OUT[0] = p[a] + (p[b] - p[a]) * t - dz * o; OUT[2] = p[a + 2] + (p[b + 2] - p[a + 2]) * t + dx * o;
+    OUT[1] = p[a + 1] + (p[b + 1] - p[a + 1]) * t + 0.15; OUT[3] = dx; OUT[4] = dz;
+}
+
+// ---------------------------------------------------------------- looks: Tangier street clothes
+const SKIN = [[1.0, 0.9, 0.82], [0.62, 0.46, 0.36]];
+const HAIR = [[0.06, 0.05, 0.045], [0.12, 0.08, 0.06], [0.2, 0.13, 0.08], [0.09, 0.07, 0.06], [0.42, 0.4, 0.38]];
+const TOPS_M = [[0.92, 0.92, 0.9], [0.55, 0.68, 0.82], [0.16, 0.2, 0.32], [0.1, 0.1, 0.11], [0.45, 0.45, 0.47], [0.72, 0.64, 0.5], [0.36, 0.4, 0.28], [0.45, 0.16, 0.16], [0.3, 0.42, 0.58], [0.82, 0.8, 0.74]];
+const TOPS_F = [[0.1, 0.1, 0.12], [0.86, 0.82, 0.76], [0.5, 0.2, 0.3], [0.25, 0.3, 0.45], [0.62, 0.55, 0.5], [0.3, 0.38, 0.3], [0.85, 0.6, 0.62], [0.55, 0.45, 0.65], [0.92, 0.9, 0.88]];
+const BOTS = [[0.2, 0.28, 0.45], [0.16, 0.22, 0.36], [0.1, 0.1, 0.11], [0.35, 0.35, 0.37], [0.7, 0.62, 0.48], [0.22, 0.2, 0.18], [0.3, 0.38, 0.55]];
+const SHOES = [[0.08, 0.07, 0.07], [0.3, 0.2, 0.13], [0.9, 0.9, 0.88], [0.4, 0.4, 0.42], [0.15, 0.12, 0.1], [0.06, 0.06, 0.07], [0.22, 0.15, 0.1]];
+const ROBE_M = [[0.86, 0.82, 0.74], [0.55, 0.47, 0.38], [0.32, 0.28, 0.25], [0.6, 0.62, 0.64], [0.9, 0.89, 0.86], [0.25, 0.3, 0.42]];
+const ROBE_F = [[0.12, 0.12, 0.14], [0.42, 0.3, 0.42], [0.2, 0.3, 0.42], [0.62, 0.5, 0.44], [0.3, 0.36, 0.3], [0.55, 0.2, 0.25], [0.8, 0.74, 0.66]];
+const SCARF = [[0.08, 0.08, 0.1], [0.78, 0.7, 0.6], [0.16, 0.2, 0.34], [0.45, 0.14, 0.2], [0.85, 0.72, 0.74], [0.4, 0.44, 0.32], [0.55, 0.55, 0.58], [0.92, 0.9, 0.86], [0.55, 0.35, 0.25]];
+const TMP3 = new Float32Array(3);
+function pick(R, list) { return list[Math.floor(R() * list.length)]; }
+function put(col, k, c, a, jit, R) {
+    for (let i = 0; i < 3; i++) col[k * 4 + i] = Math.max(0, Math.min(255, Math.round((c[i] * (1 + (R() - 0.5) * jit)) * 255)));
+    col[k * 4 + 3] = a;
+}
+function dress(P, R) {
+    const male = R() < 0.56, c = P.col;
+    P.body = male ? 0 : 1;
+    const t = Math.pow(R(), 1.3), s = TMP3;
+    for (let i = 0; i < 3; i++) s[i] = SKIN[0][i] + (SKIN[1][i] - SKIN[0][i]) * t;
+    P.scale = male ? 0.96 + R() * 0.08 : 0.95 + R() * 0.08;
+    put(c, 0, s, Math.round((P.scale - 0.9) / 0.2 * 255), 0.04, R);
+    let flags = 0, hair = 0;
+    const hc = R() < 0.1 ? HAIR[4] : HAIR[Math.floor(R() * 4)];
+    if (male) {
+        if (R() < 0.45) flags |= 1;                       // long sleeves
+        if (R() < 0.07) flags |= 2;                       // shorts
+        if (R() < 0.38) flags |= 8;                       // beard
+        hair = R() < 0.05 ? 0 : R() < 0.52 ? 1 : 2;
+        put(c, 1, pick(R, TOPS_M), flags, 0.12, R);
+    } else {
+        flags |= R() < 0.82 ? 1 : 0;
+        if (R() < 0.55) flags |= 4;                       // headscarf
+        hair = R() < 0.5 ? 1 : R() < 0.75 ? 2 : 3;
+        put(c, 1, pick(R, TOPS_F), flags, 0.12, R);
+    }
+    if (R() < (male ? 0.1 : 0.3)) {                     // a long robe: djellaba (one colour) or a long skirt
+        flags |= 16 | 1;                                  // with long sleeves
+        if (male || R() < 0.6) { const rc = pick(R, male ? ROBE_M : ROBE_F); put(c, 1, rc, flags, 0.08, R); put(c, 2, rc, hair, 0.08, R); }
+        else put(c, 2, pick(R, ROBE_F), hair, 0.08, R);
+        c[7] = flags;
+    } else put(c, 2, pick(R, BOTS), hair, 0.1, R);
+    put(c, 3, pick(R, SHOES), 0, 0.1, R);
+    put(c, 4, hc, 0, 0.1, R);
+    put(c, 5, pick(R, SCARF), 0, 0.08, R);
+}
+
+// ---------------------------------------------------------------- spawning and walking
+function clip(name) { return crowd.J.clips[name]; }
+function place(P, eyeX, eyeZ, minD, maxD, planes) {
+    const R = crowd.rand, RD = crowd.roads;
+    for (let tries = 0; tries < 40; tries++) {
+        const W = crowd.wsum, u = R() * W[W.length - 1];
+        let lo = 0, hi = W.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (W[m] < u) lo = m + 1; else hi = m; }
+        const ri = lo, r = RD[ri];
+        if (Math.hypot(r.cx - eyeX, r.cz - eyeZ) - r.rad > maxD) continue;
+        const s = R() * r.len, side = R() < 0.5 ? 1 : -1, lane = 0.35 + R() * 0.4;
+        roadAt(r, s, side * (r.hw + r.pave * lane));
+        const d = Math.hypot(OUT[0] - eyeX, OUT[2] - eyeZ);
+        if (d < minD || d > maxD) continue;
+        if (planes && tries < 28 && d < 70 && sphereVisible(planes, OUT[0], OUT[1] + 1, OUT[2], 1.2)) continue;   // appear out of view
+        P.road = ri; P.s = s; P.side = side; P.lane = lane; P.dir = R() < 0.5 ? 1 : -1;
+        P.x = P.rx = OUT[0]; P.y = OUT[1]; P.z = P.rz = OUT[2];
+        return true;
+    }
+    return false;
+}
+function spawn(P, eyeX, eyeZ, minD, maxD, planes) {
+    const R = crowd.rand;
+    if (!place(P, eyeX, eyeZ, minD, maxD, planes)) { P.on = false; return; }
+    dress(P, R);
+    P.on = true;
+    P.stand = R() < 0.22;
+    const c = P.stand ? clip(R() < 0.6 ? 'talk' : 'idle') : clip(R() < 0.8 ? 'walk' : 'walk2');
+    P.clip = c; P.frame = R() * c.n;
+    P.rate = 0.9 + R() * 0.2;
+    P.speed = P.stand ? 0 : c.speed[P.body] * P.scale * P.rate;
+    roadAt(crowd.roads[P.road], P.s, 0);
+    P.h = P.rh = P.stand ? Math.atan2(OUT[4] * P.side, -OUT[3] * P.side) : Math.atan2(OUT[3] * P.dir, OUT[4] * P.dir);   // standing: facing the street
+}
+// a second person facing the first (people talk in pairs)
+function partner(Q, P) {
+    const R = crowd.rand;
+    dress(Q, R);
+    Q.on = true; Q.stand = true; Q.road = P.road; Q.side = P.side; Q.lane = P.lane; Q.dir = P.dir;
+    const r = crowd.roads[Q.road];
+    Q.s = Math.min(r.len - 0.1, P.s + 0.95);
+    roadAt(r, Q.s, Q.side * (r.hw + r.pave * Q.lane));
+    Q.x = Q.rx = OUT[0]; Q.y = OUT[1]; Q.z = Q.rz = OUT[2];
+    const dx = P.x - Q.x, dz = P.z - Q.z;
+    Q.h = Q.rh = Math.atan2(dx, dz); P.h = P.rh = Math.atan2(-dx, -dz);
+    Q.clip = clip(R() < 0.7 ? 'talk' : 'idle'); Q.frame = R() * Q.clip.n; Q.rate = 0.9 + R() * 0.2; Q.speed = 0;
+}
+
+export function startCrowd(count, eyeX, eyeZ) {
+    crowd.active = Math.min(count, MAXP);
+    for (let i = 0; i < MAXP; i++) crowd.list[i].on = false;
+    for (let i = 0; i < crowd.active; i++) {
+        const P = crowd.list[i]; if (P.on) continue;
+        spawn(P, eyeX, eyeZ, 4, 95, null);
+        if (P.on && P.stand && i + 1 < crowd.active && !crowd.list[i + 1].on && crowd.rand() < 0.75) partner(crowd.list[i + 1], P);
+    }
+}
+export function setCrowdSize(count, eyeX, eyeZ) {
+    const n = Math.min(count, MAXP);
+    for (let i = n; i < MAXP; i++) crowd.list[i].on = false;
+    for (let i = crowd.active; i < n; i++) spawn(crowd.list[i], eyeX, eyeZ, 30, 95, null);
+    crowd.active = n;
+}
+
+export function updateCrowd(dt, eyeX, eyeZ, planes) {
+    if (!crowd.ready) return;
+    const RD = crowd.roads, k = 1 - Math.exp(-dt * 5);
+    for (let i = 0; i < crowd.active; i++) {
+        const P = crowd.list[i];
+        if (!P.on) { if (!crowd.frozen) spawn(P, eyeX, eyeZ, 40, 110, planes); continue; }
+        const c = P.clip;
+        P.frame += dt * 30 * P.rate; if (P.frame >= c.n) P.frame -= c.n;
+        if (!P.stand) {
+            let r = RD[P.road];
+            P.s += P.speed * dt * P.dir;
+            if (P.s < 0 || P.s > r.len) {                           // end of the street: go on along another, or turn back
+                const end = P.s > r.len ? 1 : 0, nx = r.next[end];
+                if (nx.length) {
+                    const pick = nx[Math.floor(crowd.rand() * nx.length)], nr = pick >> 1, nf = pick & 1;
+                    const over = end ? P.s - r.len : -P.s;
+                    const rel = P.side * P.dir;                     // keep to the same side of the walk
+                    P.road = nr; r = RD[nr]; P.dir = nf ? -1 : 1; P.side = rel * P.dir;
+                    P.s = nf ? r.len - over : over;
+                } else { P.dir = -P.dir; P.s = Math.max(0, Math.min(r.len, P.s)); }
+            }
+            roadAt(r, P.s, P.side * (r.hw + r.pave * P.lane));
+            P.x = OUT[0]; P.y = OUT[1]; P.z = OUT[2];
+            P.h = Math.atan2(OUT[3] * P.dir, OUT[4] * P.dir);
+        }
+        // smoothed position and heading (corners, a new street's sidewalk)
+        P.rx += (P.x - P.rx) * k; P.rz += (P.z - P.rz) * k;
+        let dh = P.h - P.rh; dh -= Math.round(dh / 6.283185) * 6.283185; P.rh += dh * k;
+        const dx = P.rx - eyeX, dz = P.rz - eyeZ;
+        if (dx * dx + dz * dz > 130 * 130 && !crowd.frozen) P.on = false;   // far: comes back near the camera, out of view
+    }
+}
+
+// ---------------------------------------------------------------- drawing: fill one instance buffer per body and level
+export function fillCrowd(eye, planes, near) {
+    crowd.drawn = 0; crowd.tris = 0;
+    const G = crowd.groups, nl = crowd.J.bodies[0].lods.length;
+    for (let g = 0; g < G.length; g++) G[g].n = 0;
+    const far2 = near * near;
+    for (let i = 0; i < crowd.active; i++) {
+        const P = crowd.list[i]; if (!P.on) continue;
+        const dx = P.rx - eye[0], dz = P.rz - eye[2], d2 = dx * dx + dz * dz;
+        if (d2 > far2 || !sphereVisible(planes, P.rx, P.y + 0.9, P.rz, 1.1)) continue;
+        const l = d2 < LODD[0] * LODD[0] ? 0 : d2 < LODD[1] * LODD[1] ? 1 : 2;
+        const gr = G[P.body * nl + l], n = gr.n, o = n * (IST / 4);
+        const f = gr.f;
+        f[o] = P.rx; f[o + 1] = P.y; f[o + 2] = P.rz; f[o + 3] = P.rh;
+        f[o + 4] = P.clip.row + P.body * crowd.J.anim.rows; f[o + 5] = P.frame; f[o + 6] = P.clip.n; f[o + 7] = P.clip.loop ? 1 : 0;
+        gr.u8.set(P.col, n * IST + 32);
+        gr.n = n + 1;
+    }
+    for (let g = 0; g < G.length; g++) {
+        const gr = G[g]; if (!gr.n) continue;
+        gl.bindBuffer(gl.ARRAY_BUFFER, gr.inst); gl.bufferSubData(gl.ARRAY_BUFFER, 0, gr.u8, 0, gr.n * IST);
+    }
+}
+export function drawCrowd(stats, prog) {
+    const G = crowd.groups, B = crowd.J.bodies;
+    gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, crowd.anim);
+    let body = -1;
+    for (let g = 0; g < G.length; g++) {
+        const gr = G[g]; if (!gr.n) continue;
+        if (gr.body !== body) {                                  // this body's reference lines (sleeves, hems, face)
+            body = gr.body; const r = B[body].ref;
+            gl.uniform4fv(prog.u.u_b0, r.b0); gl.uniform4fv(prog.u.u_b1, r.b1); gl.uniform4fv(prog.u.u_b2, r.b2); gl.uniform4fv(prog.u.u_b3, r.b3);
+        }
+        gl.bindVertexArray(gr.vao); gl.drawElementsInstanced(gl.TRIANGLES, gr.count, gl.UNSIGNED_SHORT, 0, gr.n);
+        stats.draws++; stats.tris += gr.tris * gr.n; crowd.drawn += gr.n;
+    }
+}
+export function drawCrowdBlobs(stats) {
+    const G = crowd.groups;
+    for (let g = 0; g < G.length; g++) { const gr = G[g]; if (!gr.n) continue; gl.bindVertexArray(gr.blob); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, gr.n); stats.draws++; }
+}
+
+// dev (?dev&lineup=idle|walk|talk): a row of people facing the camera, to look at them up close
+export function lineup(x, y, z, dx, dz, name, n) {
+    const R = crowd.rand;
+    crowd.active = Math.min(n, MAXP);
+    for (let i = 0; i < MAXP; i++) crowd.list[i].on = false;
+    for (let i = 0; i < crowd.active; i++) {
+        const P = crowd.list[i];
+        dress(P, R);
+        const o = (i - (crowd.active - 1) / 2) * 0.95;
+        P.on = true; P.stand = true; P.speed = 0; P.road = -1;
+        P.x = P.rx = x - dz * o; P.y = y; P.z = P.rz = z + dx * o; P.h = P.rh = Math.atan2(-dx, -dz);
+        P.clip = clip(name) || clip('idle'); P.frame = (i * 7) % P.clip.n; P.rate = 1;
+    }
+    crowd.frozen = true;
+}

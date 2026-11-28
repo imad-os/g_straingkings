@@ -25,8 +25,9 @@ const gpu = !!process.env.GPU;
 const browser = await chromium.launch({ args: gpu ? ['--ignore-gpu-blocklist', '--enable-gpu'] :
     ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const SHOTS = [
-    ['drive-day', 'cam=0&tod=0&gfx=0&res=0', 4000], ['drive-sunset', 'cam=0&tod=1&gfx=0&res=0', 4000], ['drive-night', 'cam=0&tod=2&gfx=0&res=0', 4000],
-    ['view-place', 'cam=2&tod=0&gfx=0&res=0', 3000], ['performance-day', 'cam=0&tod=0&gfx=2&res=3', 4000], ['auto-res', 'cam=0&tod=0&gfx=0', 6000]
+    ['drive-day', 'dev&cam=0&tod=0&gfx=0&res=0', 6000], ['drive-sunset', 'cam=0&tod=1&gfx=0&res=0', 4000], ['drive-night', 'cam=0&tod=2&gfx=0&res=0', 4000],
+    ['view-place', 'cam=2&tod=0&gfx=0&res=0', 3000], ['performance-day', 'cam=0&tod=0&gfx=2&res=3', 4000], ['auto-res', 'cam=0&tod=0&gfx=0', 6000],
+    ['people-close', 'dev&lineup=walk&gfx=0&res=0', 2000], ['people-night', 'dev&lineup=talk&tod=2&gfx=0&res=0', 4000]
 ];
 let fails = 0;
 for (const [name, q, wait] of SHOTS) {
@@ -45,8 +46,10 @@ for (const [name, q, wait] of SHOTS) {
     await page.screenshot({ path: path.join(OUT, name + '.png') });
     const stat = await page.textContent('#hud .stat').catch(() => '');
     const real = errors.filter(e => !/GPU stall|WebGL: too many errors|Automatic fallback/.test(e));
-    console.log((real.length ? 'FAIL ' : 'ok   ') + name.padEnd(16) + ' ready in ' + loadS + ' s  ' + stat + (real.length ? '  ' + real.slice(0, 3).join(' | ') : ''));
-    if (real.length) fails++;
+    const ppl = await page.evaluate(() => window.SK ? window.SK.crowd.drawn : -1);      // people drawn in the last frame (dev only)
+    const noPeople = (name === 'drive-day' || name.startsWith('people')) && ppl < 1;
+    console.log((real.length || noPeople ? 'FAIL ' : 'ok   ') + name.padEnd(16) + ' ready in ' + loadS + ' s  ' + stat + (ppl >= 0 ? '  · ' + ppl + ' people' : '') + (real.length ? '  ' + real.slice(0, 3).join(' | ') : ''));
+    if (real.length || noPeople) fails++;
     await page.close();
 }
 // the menu (OK on the remote = Enter here) and "Measure and send" with 2-second runs

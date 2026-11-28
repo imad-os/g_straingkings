@@ -313,11 +313,115 @@ void main() { float d = max(1.0 - dot(v_uv, v_uv), 0.0); o = vec4(v_col.rgb * d 
 export const BLOB_VS = `
 precision highp float;
 layout(location=0) in vec2 a_q; layout(location=5) in vec4 i_pos;
-uniform mat4 u_vp; out vec2 v_q;
+uniform mat4 u_vp; uniform vec2 u_blob; out vec2 v_q;
 void main() {
-    float c = cos(i_pos.w), s = sin(i_pos.w); vec2 p = a_q * vec2(1.15, 2.55);
+    float c = cos(i_pos.w), s = sin(i_pos.w); vec2 p = a_q * u_blob;
     v_q = a_q; gl_Position = u_vp * vec4(vec3(c * p.x + s * p.y, 0.04, -s * p.x + c * p.y) + i_pos.xyz, 1.0);
 }`;
 export const BLOB_FS = `
 precision mediump float; uniform float u_strength; in vec2 v_q; out vec4 o;
 void main() { float d = clamp(1.0 - dot(v_q, v_q), 0.0, 1.0); o = vec4(vec3(1.0 - u_strength * smoothstep(0.0, 0.6, d)), 1.0); }`;
+
+// People (the crowd): skinned on the GPU from the baked animation texture (RGBA16I, one row per frame, 3 texels per bone =
+// the bone's 3x4 matrix), two bones per vertex, two frames blended. The outfit is chosen per person and drawn per pixel
+// from the rest pose (T-pose, facing +Z): how far along the arm (sleeves), along the leg (trousers, shorts, shoes), the
+// collar and the waist, the face oval (headscarf). Each is a distance (m, > 0 = covered), so hems are straight lines.
+// Clothes also move the vertex out by its offset (a smoothed, larger body made by tools/people.mjs).
+// Person (instance): i_pos (x, y, z, heading), i_anim (first row, frame, frames, loops), colours RGBA8: i_skin (a = size),
+// i_top (a = flags: 1 long sleeves, 2 shorts, 4 headscarf, 8 beard, 16 robe), i_bot (a = hairstyle 0..3), i_shoe, i_hair, i_scarf.
+// Body lines (uniforms per body): u_b0 shoulder x, wrist x, hip y, ankle y; u_b1 collar y, waist y, shoe (leg units), neck z;
+// u_b2 face centre y, front z, radius x, radius y; u_b3 leg axis x, z, half arm length, half leg length.
+export const PEOPLE_VS = `
+precision highp float; precision highp isampler2D;
+layout(location=0) in vec3 a_pos; layout(location=1) in vec4 a_nrm; layout(location=2) in vec4 a_off;
+layout(location=3) in vec2 a_uv; layout(location=4) in vec4 a_bone;
+layout(location=5) in vec4 i_pos; layout(location=6) in vec4 i_anim; layout(location=7) in vec4 i_skin; layout(location=8) in vec4 i_top;
+layout(location=9) in vec4 i_bot; layout(location=10) in vec4 i_shoe; layout(location=11) in vec4 i_hair; layout(location=12) in vec4 i_scarf;
+layout(location=13) in vec3 a_cnrm;
+uniform mat4 u_vp; uniform vec3 u_eye; uniform isampler2D u_anim; uniform vec4 u_b0, u_b1, u_b2, u_b3;
+${UNI}
+#ifdef SHADOW
+uniform mat4 u_shadowVP; out vec3 v_sh;
+#endif
+out vec3 v_n; out vec2 v_uv; out vec4 v_col; flat out vec4 v_mat; out float v_fog;
+out vec4 v_cov; flat out vec3 v_top, v_bot, v_shoe, v_scarf;
+const vec4 QS = vec4(1.0 / 32767.0, 1.0 / 32767.0, 1.0 / 32767.0, 4.0 / 32767.0);
+vec4 m0, m1, m2;
+void bone(float b, int r0, int r1, float f) {
+    int x = int(b + 0.5) * 3;
+    m0 = mix(vec4(texelFetch(u_anim, ivec2(x, r0), 0)), vec4(texelFetch(u_anim, ivec2(x, r1), 0)), f) * QS;
+    m1 = mix(vec4(texelFetch(u_anim, ivec2(x + 1, r0), 0)), vec4(texelFetch(u_anim, ivec2(x + 1, r1), 0)), f) * QS;
+    m2 = mix(vec4(texelFetch(u_anim, ivec2(x + 2, r0), 0)), vec4(texelFetch(u_anim, ivec2(x + 2, r1), 0)), f) * QS;
+}
+void main() {
+    int reg = int(a_off.w + 0.5), fl = int(i_top.a * 255.0 + 0.5), hs = int(i_bot.a * 255.0 + 0.5);
+    bool scarf = (fl & 4) != 0, robe = (fl & 16) != 0;
+    vec3 p0 = a_pos, col = i_skin.rgb, nr = a_nrm.xyz;
+    float kind = 0.0;
+    vec4 cov = vec4(-1.0);                  // scarf, shoes, bottom, top
+    if (reg <= 5) {
+        float armT = (abs(p0.x) - u_b0.x) / (u_b0.y - u_b0.x) * 2.0;
+        float legT = (u_b0.z - p0.y) / (u_b0.z - u_b0.w) * 2.0;
+        if (reg <= 1) {                     // head and neck: a headscarf leaves the face
+            vec2 q = vec2(p0.x / u_b2.z, (p0.y - u_b2.x) / u_b2.w);
+            float fz = max(0.0, (u_b2.y - p0.z) / 0.03), e = reg == 1 ? 4.0 : dot(q, q) + fz * fz;
+            if (scarf) cov.x = (e - 1.0) * 0.05;
+        } else if (reg <= 3) {              // hands and arms: short or long sleeves
+            cov.w = (((fl & 1) != 0 ? 1.88 : 0.62) - armT) * u_b3.z;
+        } else if (reg == 4) {              // trunk: the collar (higher under a scarf), the waist
+            float r = length(vec2(p0.x, (p0.z - u_b1.w) * 0.8));          // the neck opening: round, a little lower in front
+            cov.w = scarf ? u_b1.x + 0.08 - p0.y : max(u_b1.x - max(0.0, p0.z - u_b1.w) * 0.5 - p0.y, r - u_b2.z * 1.1);
+            cov.z = u_b1.y - p0.y;
+        } else {                            // legs and feet: trousers or shorts, shoes
+            cov.z = (((fl & 2) != 0 ? 1.0 : 1.94) - legT) * u_b3.w;
+            cov.y = (legT - u_b1.z) * u_b3.w;
+            if (robe && legT < u_b1.z - 0.1) { vec2 ax = vec2(sign(p0.x) * u_b3.x, u_b3.y); p0.xz = ax + (p0.xz - ax) * 0.55; }
+        }
+        float w = smoothstep(-0.004, 0.02, max(max(cov.x, cov.y), max(cov.z, cov.w)));
+        p0 += a_off.xyz * (0.0005 * w);
+        nr = normalize(mix(nr, a_cnrm, w));             // fabric: the smoothed surface's normal
+    } else if (reg == 6) {                  // the robe
+        if (!robe) { gl_Position = vec4(0.0, 0.0, -2.0, 1.0); return; }
+        cov.z = 1.0;
+    } else {                                // hair, beard, eyebrows (hair colour), eyes
+        bool hide = (reg <= 14 && (hs != reg - 11 || scarf)) || (reg == 15 && (fl & 8) == 0);
+        if (hide) { gl_Position = vec4(0.0, 0.0, -2.0, 1.0); return; }
+        col = reg == 17 ? vec3(1.0) : i_hair.rgb; kind = 1.0;
+    }
+    vec4 p = vec4(p0, 1.0);
+    float f0 = floor(i_anim.y), ff = i_anim.y - f0, f1 = f0 + 1.0;
+    if (f1 >= i_anim.z) f1 = i_anim.w > 0.5 ? 0.0 : i_anim.z - 1.0;
+    int r0 = int(i_anim.x + f0 + 0.5), r1 = int(i_anim.x + f1 + 0.5);
+    float w0 = a_bone.z / 255.0;
+    bone(a_bone.x, r0, r1, ff);
+    vec3 sp = vec3(dot(m0, p), dot(m1, p), dot(m2, p)) * w0;
+    vec3 sn = vec3(dot(m0.xyz, nr), dot(m1.xyz, nr), dot(m2.xyz, nr)) * w0;
+    if (w0 < 0.996) {
+        bone(a_bone.y, r0, r1, ff);
+        float w1 = 1.0 - w0;
+        sp += vec3(dot(m0, p), dot(m1, p), dot(m2, p)) * w1;
+        sn += vec3(dot(m0.xyz, nr), dot(m1.xyz, nr), dot(m2.xyz, nr)) * w1;
+    }
+    float sc = 0.9 + i_skin.a * 0.2, c = cos(i_pos.w), s = sin(i_pos.w);
+    vec3 wp = vec3(c * sp.x + s * sp.z, sp.y, -s * sp.x + c * sp.z) * sc + i_pos.xyz;
+    v_n = normalize(vec3(c * sn.x + s * sn.z, sn.y, -s * sn.x + c * sn.z));
+    v_uv = a_uv; v_col = vec4(col, a_nrm.w); v_mat = vec4(a_bone.w, kind, 0.0, 0.0); v_cov = cov;
+    v_top = i_top.rgb; v_bot = i_bot.rgb; v_shoe = i_shoe.rgb; v_scarf = i_scarf.rgb;
+    v_fog = 1.0 - exp(-length(u_eye - wp) * u_fogDen);
+#ifdef SHADOW
+    vec4 shp = u_shadowVP * vec4(wp + v_n * 0.06, 1.0); v_sh = shp.xyz * 0.5 + 0.5;
+#endif
+    gl_Position = u_vp * vec4(wp, 1.0);
+}`;
+export const PEOPLE_FS = FS_HEAD + `
+in vec4 v_cov; flat in vec3 v_top, v_bot, v_shoe, v_scarf;
+void main() {
+    vec3 a;
+    if (v_mat.y > 0.5) a = v_col.rgb * texture(u_alb, vec3(v_uv, v_mat.x)).rgb;          // hair, eyes
+    else if (v_cov.x > 0.0) a = v_scarf;
+    else if (v_cov.y > 0.0) a = v_shoe;
+    else if (v_cov.z > 0.0) a = v_bot;
+    else if (v_cov.w > 0.0) a = v_top;
+    else a = v_col.rgb * texture(u_alb, vec3(v_uv, v_mat.x)).rgb;                        // skin
+    finish(lightIt(a, normalize(v_n), sunShadow()));
+}`;

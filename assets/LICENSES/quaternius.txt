@@ -1,0 +1,2 @@
+People: Universal Base Characters and Universal Animation Library by Quaternius (https://quaternius.com), CC0 1.0 (public domain).
+Reworked for Strait Kings by tools/people.mjs (proportions, clothes, fewer triangles, baked animation).

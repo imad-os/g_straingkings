@@ -2,9 +2,10 @@
 // before the whole city is built (DESIGN.md 11b). My PC lifecycle, one rAF loop with a fixed 60 Hz update, nothing
 // allocated per frame (pools and typed arrays made while loading).
 import { gl, caps, createContext, program, loadArray, initBasis, canvasTexture, shadowTarget } from './engine/gl.js';
-import { WORLD_VS, TEX_FS, GLASS_FS, PLAIN_FS, SEA_FS, CUT_FS, DEPTH_VS, DEPTH_FS, SKY_VS, SKY_FS, CAR_VS, CAR_FS, CAR_DEPTH_VS, GLOW_VS, GLOW_FS, BLOB_VS, BLOB_FS } from './engine/shaders.js';
+import { WORLD_VS, TEX_FS, GLASS_FS, PLAIN_FS, SEA_FS, CUT_FS, DEPTH_VS, DEPTH_FS, SKY_VS, SKY_FS, CAR_VS, CAR_FS, CAR_DEPTH_VS, GLOW_VS, GLOW_FS, BLOB_VS, BLOB_FS, PEOPLE_VS, PEOPLE_FS } from './engine/shaders.js';
 import { mat4, perspective, ortho, lookAt, mul, invert, frustum, sphereVisible } from './engine/math.js';
 import { world, loadArea, updateDetail, updateCars, tourAt } from './world/world.js';
+import { crowd, loadPeople, setupCrowd, startCrowd, setCrowdSize, updateCrowd, fillCrowd, drawCrowd, drawCrowdBlobs, lineup } from './world/people.js';
 import { TEXT } from './i18n.js';
 
 const VERSION = __VERSION__;
@@ -14,7 +15,9 @@ let t = TEXT.en, info = null, canvas = null, hud = null;
 // ---------------------------------------------------------------- settings
 // graphics: 0 Quality locked 30, 1 Quality 60, 2 Performance 60 (DESIGN.md 10, 18.2)
 // TV 2026-11-27 (0.1.0): Quality 30 = 19 FPS, Quality 60 = 22, Performance = 50+: pixel shading is the limit (DESIGN.md 18.4)
-const GFX = [{ w: 1280, h: 720, fps: 30, shadow: true, nmap: true, lod: 100, r0: 0 }, { w: 1280, h: 720, fps: 60, shadow: true, nmap: false, lod: 85, r0: 0 }, { w: 960, h: 540, fps: 60, shadow: false, nmap: false, lod: 70, r0: 3 }];
+// ppl = people in the crowd, pplFar = how far they are drawn (m)
+const GFX = [{ w: 1280, h: 720, fps: 30, shadow: true, nmap: true, lod: 100, r0: 0, ppl: 56, pplFar: 110 }, { w: 1280, h: 720, fps: 60, shadow: true, nmap: false, lod: 85, r0: 0, ppl: 48, pplFar: 100 },
+    { w: 960, h: 540, fps: 60, shadow: false, nmap: false, lod: 70, r0: 3, ppl: 28, pplFar: 75 }];
 // automatic resolution: when frames come late the picture gets smaller (the TV stretches it), sharper again when there is room
 const RES = [[1280, 720], [1152, 648], [1024, 576], [960, 540], [854, 480], [768, 432]];
 let resIdx = 0, resGood = 0;
@@ -34,7 +37,7 @@ function blendLight() {
 }
 
 // ---------------------------------------------------------------- GPU state
-let P = {}, albedo = null, normals = null, clouds = null, shadow = null;
+let P = {}, albedo = null, normals = null, clouds = null, shadow = null, peopleTex = null;
 const carVao = [], carInst = [], carData = [], carCount = new Int32Array(16);
 const VP = mat4(), PROJ = mat4(), VIEW = mat4(), INV = mat4(), SVP = mat4(), SPROJ = mat4(), SVIEW = mat4(), PLANES = new Float32Array(24), SPLANES = new Float32Array(24);
 const eye = new Float32Array(3), look = new Float32Array(3), tmp4 = new Float32Array(4), tmp4b = new Float32Array(4);
@@ -49,6 +52,7 @@ function programs() {          // one small shader per material group; S = with 
     P.d = program(DEPTH_VS, DEPTH_FS, []); P.dA = program(DEPTH_VS, DEPTH_FS, ['ALPHA']);
     P.cQ = program(CAR_VS, CAR_FS, ['SHADOW']); P.cP = program(CAR_VS, CAR_FS, []);
     P.sky = program(SKY_VS, SKY_FS, []); P.glow = program(GLOW_VS, GLOW_FS, []); P.blob = program(BLOB_VS, BLOB_FS, []);
+    P.pQ = program(PEOPLE_VS, PEOPLE_FS, ['SHADOW']); P.pP = program(PEOPLE_VS, PEOPLE_FS, []);
 }
 function cloudTexture() {      // tileable value noise, 4 octaves, drawn once
     const N = 256, cv = document.createElement('canvas'); cv.width = cv.height = N;
@@ -132,7 +136,7 @@ function updateCamera(dt) {
         eye[0] = camPos[0]; eye[1] = camPos[1]; eye[2] = camPos[2];
         look[0] = eye[0] + Math.sin(freeYaw) * Math.cos(freePitch); look[1] = eye[1] + Math.sin(freePitch); look[2] = eye[2] + Math.cos(freeYaw) * Math.cos(freePitch);
     } else {
-        const v = VIEWS[viewIdx % VIEWS.length]; const sway = Math.sin(time * 0.15) * 3;
+        const v = VIEWS[viewIdx % VIEWS.length]; const sway = crowd.frozen ? 0 : Math.sin(time * 0.15) * 3;
         eye[0] = v[0] + sway; eye[1] = v[1]; eye[2] = v[2]; look[0] = v[3]; look[1] = v[4]; look[2] = v[5];
     }
 }
@@ -150,6 +154,7 @@ function update(dt) {
     blendLight();
     updateCamera(dt);
     updateCars(dt);
+    updateCrowd(dt, eye[0], eye[2], PLANES);
 }
 function frame(ts) {
     raf = requestAnimationFrame(frame);
@@ -257,18 +262,27 @@ function render(G) {
     gl.useProgram(pc.p); gl.uniformMatrix4fv(pc.u.u_vp, false, VP); gl.uniform3fv(pc.u.u_eye, eye); setLight(pc);
     if (useShadow) { gl.uniformMatrix4fv(pc.u.u_shadowVP, false, SVP); gl.uniform1i(pc.u.u_shadow, 2); }
     drawCars();
+    // 6 people (skinned on the GPU), then the soft shadows of cars and people on the ground
+    if (crowd.ready) {
+        const pp = useShadow ? P.pQ : P.pP;
+        gl.useProgram(pp.p); gl.uniformMatrix4fv(pp.u.u_vp, false, VP); gl.uniform3fv(pp.u.u_eye, eye); setLight(pp);
+        if (useShadow) { gl.uniformMatrix4fv(pp.u.u_shadowVP, false, SVP); gl.uniform1i(pp.u.u_shadow, 2); }
+        gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D_ARRAY, peopleTex.tex); gl.uniform1i(pp.u.u_alb, 5); gl.uniform1i(pp.u.u_anim, 4);
+        fillCrowd(eye, PLANES, G.pplFar); drawCrowd(stats, pp);
+    }
     gl.enable(gl.BLEND); gl.blendFunc(gl.DST_COLOR, gl.ZERO); gl.depthMask(false);
-    gl.useProgram(P.blob.p); gl.uniformMatrix4fv(P.blob.u.u_vp, false, VP); gl.uniform1f(P.blob.u.u_strength, 0.55 * (1 - L.night * 0.5));
+    gl.useProgram(P.blob.p); gl.uniformMatrix4fv(P.blob.u.u_vp, false, VP); gl.uniform1f(P.blob.u.u_strength, 0.55 * (1 - L.night * 0.5)); gl.uniform2f(P.blob.u.u_blob, 1.15, 2.55);
     for (let k = 0; k < carKeys; k++) if (carCount[k]) { gl.bindVertexArray(blobVao[k]); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, carCount[k]); stats.draws++; }
+    if (crowd.ready) { gl.uniform2f(P.blob.u.u_blob, 0.42, 0.42); gl.uniform1f(P.blob.u.u_strength, 0.5 * (1 - L.night * 0.5)); drawCrowdBlobs(stats); }
     gl.disable(gl.BLEND); gl.depthMask(true);
-    // 6 cut-outs: palm fronds, railings
+    // 7 cut-outs: palm fronds, railings
     worldProgram(useShadow ? P.cutS : P.cutP);
     for (let k = 0; k < nVis; k++) { const c = ch[VIS[k]]; drawRange(c.mBaseA, 4); if (VISD[k] < G.lod && c.m0a) drawRange(c.m0a, 4); }
-    // 7 the sky where nothing was drawn
+    // 8 the sky where nothing was drawn
     gl.useProgram(P.sky.p); gl.uniformMatrix4fv(P.sky.u.u_invVP, false, INV); setLight(P.sky);
     gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, clouds); gl.uniform1i(P.sky.u.u_clouds, 3);
     gl.depthMask(false); gl.bindVertexArray(emptyVao); gl.drawArrays(gl.TRIANGLES, 0, 3); stats.draws++;
-    // 8 light pools at night
+    // 9 light pools at night
     if (L.night > 0.2 && world.glow) {
         gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
         gl.useProgram(P.glow.p); gl.uniformMatrix4fv(P.glow.u.u_vp, false, VP); gl.uniform3fv(P.glow.u.u_eye, eye);
@@ -285,7 +299,7 @@ function sendBug(kind, extra) {
     shotCanvas.getContext('2d').drawImage(canvas, 0, 0, 960, 540);
     const img = shotCanvas.toDataURL('image/jpeg', 0.7), G = GFX[gfx];
     const data = { v: VERSION, gfx, tod, cam: camMode, view: viewIdx, eye: Array.from(eye, v => +v.toFixed(2)), look: Array.from(look, v => +v.toFixed(2)),
-        fps: +stats.fps.toFixed(1), draws: stats.draws, tris: Math.round(stats.tris), w: RES[resIdx][0], h: RES[resIdx][1], late: +stats.lateShown.toFixed(3), desync: caps.desync, astc: caps.astc,
+        fps: +stats.fps.toFixed(1), draws: stats.draws, tris: Math.round(stats.tris), people: crowd.drawn, w: RES[resIdx][0], h: RES[resIdx][1], late: +stats.lateShown.toFixed(3), desync: caps.desync, astc: caps.astc,
         tier: info && info.quality ? info.quality.tier : '?', ua: navigator.userAgent.slice(0, 160), kind, extra };
     if (info && info.standalone) { toast(t.bugStandalone + (kind === 'measure' ? '  ·  ' + extra.runs.map(r => Math.round(r.fps)).join(' / ') + ' FPS' : '')); return; }
     if (!(MyPC.apiLevel >= 22) || !MyPC.bug) { toast(t.bugFail + 'old My PC'); return; }
@@ -413,7 +427,7 @@ function nextRun(ts) {
     if (B.i >= BENCH_RUNS.length) return endBench();
     const r = BENCH_RUNS[B.i];
     setGfx(r[0]); tod = todNow = r[1]; camMode = 0; tourS = 0; shadowTod = -1;
-    B.t0 = ts; B.prev = 0; B.n = 0; B.sum = 0; B.late = 0; B.worst = 0; B.draws = 0; B.tris = 0; B.shadows = stats.shadowFrames;
+    B.t0 = ts; B.prev = 0; B.n = 0; B.sum = 0; B.late = 0; B.worst = 0; B.draws = 0; B.tris = 0; B.ppl = 0; B.shadows = stats.shadowFrames;
     toast(t.measuring + ' ' + (B.i + 1) + ' / ' + BENCH_RUNS.length + '  ·  ' + t.gfx[r[0]] + '  ·  ' + t.tods[r[1]]);
 }
 function benchFrame(ts) {                               // called after each drawn frame
@@ -421,13 +435,13 @@ function benchFrame(ts) {                               // called after each dra
     const el2 = (ts - B.t0) / 1000;
     if (el2 >= BENCH_WARM) {
         if (B.prev) { const d = ts - B.prev; B.n++; B.sum += d; if (d > (GFX[gfx].fps === 30 ? 40 : 22)) B.late++; if (d > B.worst) B.worst = d; }
-        B.draws += stats.draws; B.tris += stats.tris;
+        B.draws += stats.draws; B.tris += stats.tris; B.ppl += crowd.drawn;
     }
     B.prev = el2 >= BENCH_WARM ? ts : 0;
     if (el2 >= BENCH_WARM + BENCH_SECONDS) {
         B.runs.push({ gfx: BENCH_RUNS[B.i][0], tod: BENCH_RUNS[B.i][1], fps: B.n ? +(1000 * B.n / B.sum).toFixed(1) : 0, late: B.n ? +(B.late / B.n).toFixed(3) : 1,
             worst: +B.worst.toFixed(1), res: RES[resIdx][0] + 'x' + RES[resIdx][1], draws: B.n ? Math.round(B.draws / B.n) : 0, tris: B.n ? Math.round(B.tris / B.n) : 0,
-            shadowRedraws: stats.shadowFrames - B.shadows });
+            shadowRedraws: stats.shadowFrames - B.shadows, people: B.n ? Math.round(B.ppl / B.n) : 0 });
         nextRun(ts);
     }
 }
@@ -448,7 +462,7 @@ function nextCam() {
     if (camMode === 1) { camPos[0] = eye[0]; camPos[1] = eye[1]; camPos[2] = eye[2]; freeYaw = Math.atan2(look[0] - eye[0], look[2] - eye[2]); freePitch = -0.05; }
     hudText();
 }
-function setGfx(g) { gfx = g; resIdx = resLock >= 0 ? resLock : GFX[g].r0; resGood = 0; stats.late = 0; stats.lateN = 0; hudText(); }
+function setGfx(g) { gfx = g; resIdx = resLock >= 0 ? resLock : GFX[g].r0; resGood = 0; stats.late = 0; stats.lateN = 0; if (crowd.ready && !crowd.frozen) setCrowdSize(GFX[g].ppl, eye[0], eye[2]); hudText(); }
 function onInput(action, pressed, repeat, dev) {
     if (action === 'up' || action === 'down' || action === 'left' || action === 'right') held[action] = pressed && !menuOpen;
     if (!pressed) return action === 'cancel' ? menuOpen || B.on : true;
@@ -505,6 +519,8 @@ MyPC.init({
             clouds = cloudTexture(); shadow = shadowTarget(1024); emptyVao = gl.createVertexArray();
             await loadArea('assets/area/pasteur.json' + V, p => MyPC.progress(0.3 + p * 0.6));
             carBuffers();
+            peopleTex = await loadArray('assets/people/people.ktx2' + V, false);
+            await loadPeople('assets/people/', V); setupCrowd(world.area, 777); MyPC.progress(0.95);
             // viewpoints: down the boulevard from Place de France, over the bay, above the boulevard
             const T = world.tour;
             if (T) {
@@ -513,12 +529,19 @@ MyPC.init({
                 VIEWS.push([a[0] - 20, a[1] + 14, a[2] - 30, a[0] + 600, a[1] - 40, a[2] - 900]);
                 VIEWS.push([z[0] + 60, z[1] + 55, z[2] + 70, (a[0] + z[0]) / 2, a[1], (a[2] + z[2]) / 2]);
             }
+            if (T && /[?&]lineup=(\w+)/.test(location.search)) {          // dev: a row of people up close
+                const name = RegExp.$1, a = T.path[2], b = T.path[5], l = Math.hypot(b[0] - a[0], b[2] - a[2]), dx = (b[0] - a[0]) / l, dz = (b[2] - a[2]) / l;
+                const cx = a[0] + dx * 5.2, cz = a[2] + dz * 5.2;
+                lineup(cx, a[1] + 0.02, cz, dx, dz, name, 7);
+                VIEWS.push([a[0], a[1] + 1.45, a[2], cx, a[1] + 1.0, cz]); camMode = 2; viewIdx = VIEWS.length - 1;
+            }
             updateCamera(0); blendLight();
+            if (!crowd.frozen) startCrowd(GFX[gfx].ppl, eye[0], eye[2]);
             updateDetail(eye[0], eye[2], GFX[gfx].lod + 50, GFX[gfx].lod + 110, 1e9);
             MyPC.progress(1);
         } catch (e) { MyPC.report(e, { where: 'load' }); MyPC.fail(String(e && e.message || e).slice(0, 200)); return; }
         buildHud();
-        if (/[?&]dev\b/.test(location.search)) window.SK = { world, GFX, stats, B };      // for the browser checks
+        if (/[?&]dev\b/.test(location.search)) window.SK = { world, GFX, stats, B, crowd };      // for the browser checks
         if (/[?&]bench=(\d+)/.test(location.search)) { BENCH_SECONDS = +RegExp.$1; BENCH_WARM = 1; }
         if (MyPC.gamepad && MyPC.gamepad.on) MyPC.gamepad.on('button', onButton);
         MyPC.ready();

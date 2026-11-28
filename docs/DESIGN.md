@@ -621,6 +621,29 @@ by day). Unclear whether 40 means FPS or % late frames, so 0.1.2 measures it on 
   frame, the resolution it ended on, draws, triangles, shadow redraws. Sent with `MyPC.bug` (+ a picture) and
   `MyPC.report`; the code stays on screen for 60 s. Read it here with `node tools/results.mjs 1 <code>`.
 
+## 18.6 People on the look test (0.1.3)
+
+The crowd's first version, from the owner's Quaternius CC0 packs (release `Cld`), built by `node tools/people.mjs` (~5 s):
+- **Bodies:** the free edition's two "superhero" bodies, made regular (radial scale around arm, neck and chest bones), 22
+  bones kept (fingers merged into the hand), two bones per vertex. Three levels of detail per body (~6k / 2k / 0.6–1.1k
+  triangles with every hairstyle included; only one is drawn). Hair (rigged to the head bone), beard, eyebrows, eyes.
+- **Clothes without new meshes:** each vertex has a region (head, neck, hand, arm, trunk, leg, robe) and an offset to a
+  smoothed, larger body (shirt, trousers wider toward the ankle, shoes, headscarf) plus that surface's own normal (fabric
+  instead of muscles). The shader draws the outfit per pixel from the rest pose: short / long sleeves, trousers / shorts,
+  shoes, the collar, the waist, and a **headscarf** around the face oval; a **long robe** (djellaba, long skirt) is a flared
+  tube that follows the legs while the legs thin inside it. Colours per person (skin tones, Tangier street clothes).
+- **Animation:** 18 clips (idle, talk, walk ×2, jog, run, sit, sit and talk, cower, die, hit, jab, cross, pistol idle /
+  shoot, interact, dance, drive) retargeted as world-rotation changes from the mannequin's rest pose to each body, baked
+  at 30 FPS into one RGBA16I texture (22 bones × 3 texels per row); the vertex shader blends two frames. Walking speed
+  is measured from the planted foot (0.95 m/s), so the feet do not slide.
+- **Crowd:** a pool of 72, Quality 56 / 48 and Performance 28 in use, drawn within 110 / 100 / 75 m; one draw per body and
+  level of detail (≤ 6) plus soft round shadows. They walk the sidewalks (Boulevard Pasteur and Place de France 12× busier),
+  go on along the next street at an end, stand and talk in pairs facing each other, and come back out of view near the
+  camera when far. `?dev&lineup=idle|walk|talk` puts 7 people in a row in front of the camera.
+- Download: `people.bin` 1.45 MB (0.95 MB gzipped; the animation is 0.9 MB of it), `people.ktx2` 0.2 MB.
+- Next for people: a proper shirt / jacket / trouser shape (folds, a looser cut), a hood for the djellaba, more bodies
+  (Universal Animation Library 2 and the paid kit are not needed for that), hero characters with all 65 bones.
+
 ## 19. Shader rules learned from the TV test
 
 - **TVs run `mediump` as 16-bit floats.** Anything a fragment shader computes with must stay small: UVs in metres from
