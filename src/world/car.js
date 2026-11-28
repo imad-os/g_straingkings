@@ -14,7 +14,7 @@ export const STYLES = {
 
 function smoothstep(a, b, x) { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
 
-export function buildCar(style, lod) {        // lod 0 near (~1.4k triangles), 1 middle (~0.4k), 2 far (~0.2k)
+export function buildCar(style, lod, noWheels) {   // lod 0 near (~1.4k triangles), 1 middle (~0.4k), 2 far (~0.2k); noWheels: the driven car's body
     const S = STYLES[style], b = new Builder(4000);
     const L = S.L, half = L / 2, W2 = S.W / 2;
     // stations along z (rear -> front), denser near the ends and the glass edges
@@ -124,10 +124,12 @@ export function buildCar(style, lod) {        // lod 0 near (~1.4k triangles), 1
     for (const zz of [iz1 - 0.45, (iz0 + iz1) / 2 - 0.2]) quadZ(b, -iw, iw, iy0, iy1, zz, -1, [52, 48, 44], 6);   // seat backs
     // mirrors
     for (const sg of [1, -1]) boxPart(b, sg * (W2 + 0.07), S.belt + 0.12, S.zf - 0.1, 0.09, 0.07, 0.12, 0);
-    // wheels: a tyre and an alloy rim on each corner
-    for (const az of [axF, axR]) for (const sg of [1, -1]) wheel(b, sg * (W2 - 0.12), S.r, az, S.r, sg, 16);
+    // wheels: a tyre and an alloy rim on each corner (the driven car's turn and steer: buildWheel)
+    if (!noWheels) for (const az of [axF, axR]) for (const sg of [1, -1]) wheel(b, sg * (W2 - 0.12), S.r, az, S.r, sg, 16);
     return b;
 }
+// one wheel around its own axle (x), its outer side +x: the driven car's four wheels are drawn from it, each turned
+export function buildWheel(style) { const S = STYLES[style], b = new Builder(512); wheel(b, 0, 0, 0, S.r, 1, 16); return b; }
 function quadZ(b, x0, x1, y0, y1, z, dir, col, pt) {        // a quad facing +z (dir 1) or -z
     const i0 = b.v(x0, y0, z, 0, 0, dir, 0, 0, col[0], col[1], col[2], 240, 0, pt, 0, 0), i1 = b.v(x1, y0, z, 0, 0, dir, 1, 0, col[0], col[1], col[2], 240, 0, pt, 0, 0);
     const i2 = b.v(x1, y1, z, 0, 0, dir, 1, 1, col[0], col[1], col[2], 240, 0, pt, 0, 0), i3 = b.v(x0, y1, z, 0, 0, dir, 0, 1, col[0], col[1], col[2], 240, 0, pt, 0, 0);

@@ -9,3 +9,6 @@ shutter: "Wood Shutter" (wood_shutter) by Dimitrios Savva, https://polyhaven.com
 asphalt: "Asphalt 02" (asphalt_02) by Rob Tuytel, https://polyhaven.com/a/asphalt_02, CC0
 paving: "Granite Tile" (granite_tile) by Charlotte Baglioni, https://polyhaven.com/a/granite_tile, CC0
 curb: "Brushed Concrete " (brushed_concrete) by Dario Barresi, Dimitrios Savva, https://polyhaven.com/a/brushed_concrete, CC0
+cobble: "Cobblestone Floor 08" (cobblestone_floor_08) by Rob Tuytel, https://polyhaven.com/a/cobblestone_floor_08, CC0
+grass: "Leafy Grass" (leafy_grass) by Charlotte Baglioni, https://polyhaven.com/a/leafy_grass, CC0
+sand: "Sand 01" (sand_01) by Rob Tuytel, https://polyhaven.com/a/sand_01, CC0

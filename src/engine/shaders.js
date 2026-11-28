@@ -1,5 +1,6 @@
 // GLSL for the game. Rules from the TV tests (DESIGN.md 19): mediump is 16-bit on TVs, so UVs stay small (local to a
-// facade or a 16 m ground cell), ids reach the fragment shader as `flat` values, and nothing interpolated feeds a hash.
+// facade or a 64 m ground chunk, and `highp` in the world's fragment shaders), ids reach the fragment shader as `flat`
+// values, and nothing interpolated feeds a hash.
 // Material kinds (a_mat.y): 0 photo material, 1 glass, 2 flat paint, 3 light, 4 awning, 6 cut-out (railing, palm frond),
 // 7 wall with windows drawn by the shader (far / simplified buildings), 8 palm trunk, 9 road paint, 10 sea, 11 far ground.
 
@@ -82,7 +83,7 @@ float sunShadow() { return (v_sh.x > 0.0 && v_sh.x < 1.0 && v_sh.y > 0.0 && v_sh
 #else
 float sunShadow() { return 1.0; }
 #endif
-in vec3 v_n; in vec2 v_uv; in vec4 v_col; flat in vec4 v_mat; in float v_fog;
+in vec3 v_n; in highp vec2 v_uv; in vec4 v_col; flat in vec4 v_mat; in float v_fog;
 #if defined(NORMALMAP) || defined(SEA)
 in vec3 v_view;
 #endif
@@ -175,9 +176,13 @@ void main() {
     vec2 w = v_uv * 6.0 + vec2(u_time * 0.07, u_time * 0.05);
     vec3 n2 = normalize(vec3(sin(w.x) * 0.06 + sin(w.y * 1.7 + 1.3) * 0.04, 1.0, cos(w.y) * 0.06 + sin(w.x * 1.3) * 0.04));
     vec3 R = reflect(-V, n2);
-    float q = 1.0 - max(dot(n2, V), 0.0), q2 = q * q, fr = 0.04 + 0.96 * q2 * q2 * q;
+    // the Strait's own deep blue shows out to the horizon (a calmer reflection than glass), lit by the sky, darker at night
+    float q = 1.0 - max(dot(n2, V), 0.0), q2 = q * q, fr = 0.025 + 0.62 * q2 * q2 * q;
     float s = max(dot(R, u_sunDir), 0.0), s2 = s * s, s4 = s2 * s2, s8 = s4 * s4, s32 = s8 * s8; s32 *= s32;
-    finish(mix(vec3(0.02, 0.09, 0.13), skyColor(R), fr) + u_sunCol * s32 * s32 * s32 * 3.0 * (1.0 - u_night));
+    vec3 deep = vec3(0.02, 0.105, 0.17) * (u_skyCol * 1.6 + u_sunCol * 0.06 * max(u_sunDir.y, 0.0));
+    vec3 c = mix(deep, skyColor(R) * vec3(0.8, 0.9, 1.0), fr) + u_sunCol * s32 * s32 * s32 * 3.0 * (1.0 - u_night);
+    float fog = 1.0 - exp(-length(v_view) * u_fogDen);                  // per pixel: the sea is one quad 9 km out (its corners' fog is ~1)
+    o = vec4(tonemap(mix(c, u_fogCol, fog * 0.8)), 1.0);
 }`;
 
 // cut-outs: iron railings (extra 1) and palm fronds (extra 2), shaped by the UVs
@@ -255,16 +260,16 @@ export const CAR_VS = `
 precision highp float;
 layout(location=0) in vec3 a_pos; layout(location=1) in vec3 a_nrm; layout(location=2) in vec2 a_uv;
 layout(location=3) in vec4 a_col; layout(location=4) in vec4 a_mat;
-layout(location=5) in vec4 i_pos; layout(location=6) in vec4 i_col;
+layout(location=5) in vec4 i_pos; layout(location=6) in vec4 i_col; layout(location=7) in vec4 i_rot;
 uniform mat4 u_vp; uniform vec3 u_eye;
 #ifdef SHADOW
 uniform mat4 u_shadowVP; out vec3 v_sh;
 #endif
 out vec3 v_n; out vec2 v_uv; out vec4 v_col; flat out vec4 v_mat; out vec3 v_view; flat out vec4 v_paint;
+vec3 qrot(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }   // the instance's rotation (a quaternion)
 void main() {
-    float c = cos(i_pos.w), s = sin(i_pos.w);
-    vec3 p = vec3(c * a_pos.x + s * a_pos.z, a_pos.y, -s * a_pos.x + c * a_pos.z) + i_pos.xyz;
-    v_n = vec3(c * a_nrm.x + s * a_nrm.z, a_nrm.y, -s * a_nrm.x + c * a_nrm.z);
+    vec3 p = qrot(i_rot, a_pos) + i_pos.xyz;
+    v_n = qrot(i_rot, a_nrm);
     v_uv = a_uv; v_col = a_col; v_mat = a_mat; v_view = u_eye - p; v_paint = i_col;
 #ifdef SHADOW
     vec4 sp = u_shadowVP * vec4(p + v_n * 0.08, 1.0); v_sh = sp.xyz * 0.5 + 0.5;
@@ -313,8 +318,8 @@ void main() {
 }`;
 export const CAR_DEPTH_VS = `
 precision highp float;
-layout(location=0) in vec3 a_pos; layout(location=5) in vec4 i_pos; uniform mat4 u_vp;
-void main() { float c = cos(i_pos.w), s = sin(i_pos.w); gl_Position = u_vp * vec4(vec3(c * a_pos.x + s * a_pos.z, a_pos.y, -s * a_pos.x + c * a_pos.z) + i_pos.xyz, 1.0); }`;
+layout(location=0) in vec3 a_pos; layout(location=5) in vec4 i_pos; layout(location=7) in vec4 i_rot; uniform mat4 u_vp;
+void main() { vec3 v = a_pos; gl_Position = u_vp * vec4(v + 2.0 * cross(i_rot.xyz, cross(i_rot.xyz, v) + i_rot.w * v) + i_pos.xyz, 1.0); }`;
 
 // soft round shadows under cars and the glow of street lamps on the ground at night (additive)
 export const GLOW_VS = `

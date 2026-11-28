@@ -2,11 +2,11 @@
   "mypc": 1,
   "id": "strait-kings",
   "name": "Strait Kings",
-  "description": "A brutal open-world crime game on the real streets of Tangier. Now: the whole city of Tangier to explore (Phase 1)",
+  "description": "A brutal open-world crime game on the real streets of Tangier. Now: the whole city with its medina lanes, parks and coast, a test car to drive, a benchmark (Phase 1)",
   "type": "game",
   "entry": "index.html",
   "icon": "icon.svg",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "scores": true,
   "config": { "orientation": "landscape", "blood": true, "dayMinutes": 48, "trafficScale": 1, "preset": "auto", "debug": true },
   "offline": ["index.html", "mypc-app.json", "icon.svg", "css/", "dist/", "assets/", "probe/"]

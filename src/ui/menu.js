@@ -13,9 +13,9 @@ let listY = 0, elBar = null, elThumb = null;               // how far the list i
 let hideT = 0, screen = 'main', focus = 0, rows = [], mapBase = null, mapCv = null, placeIdx = 0, heightIdx = 0;
 export const menuState = { open: false };
 
-const MAIN = ['resume', 'goto', 'camera', 'time', 'graphics', 'measure', 'bug', 'hud'];
+const MAIN = ['resume', 'car', 'goto', 'camera', 'time', 'graphics', 'bench', 'measure', 'bug', 'debug', 'hud'];
 const GROWS = ['preset', 'S:display', 'fps', 'res', 'numbers', 'S:detail', 'shadows', 'surface', 'build', 'view', 'people', 'cars', 'reset'];
-const NOV = { resume: 1, measure: 1, bug: 1 };            // main entries with no value line (the card on the right explains them)
+const NOV = { resume: 1, car: 1, measure: 1, bug: 1 };    // main entries with no value line (the card on the right explains them)
 const IMPACT = { preset: 3, fps: 3, res: 3, numbers: 0, shadows: 3, surface: 2, build: 3, view: 2, people: 2, cars: 1, reset: 0 };
 
 function el(tag, cls, text, parent) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; }
@@ -123,10 +123,11 @@ function paint() {
             r.el.classList.toggle('f', k === focus);
             const v = id === 'goto' ? E.placeName(placeIdx) + '  ·  ' + t.heights[heightIdx] : id === 'camera' ? '◀  ' + E.camText() + '  ▶' : id === 'time' ? '◀  ' + t.tods[E.tod()] + '  ▶'
                 : id === 'graphics' ? modeText(S, t) : id === 'hud' ? (E.hud() ? t.on : t.off) : t['v_' + id] || '';
-            if (!NOV[id]) setText(r.el.lastChild, v);
+            if (!NOV[id]) setText(r.el.lastChild, id === 'debug' ? (E.debug() ? t.on : t.off) : v);
+            if (id === 'car') setText(r.el.firstChild, E.driving() ? t.n_carOut : t.n_car);
         }
         const id = rows[focus].id;
-        setText(R.h, t['n_' + id]); setText(R.p, t['p_' + id]);
+        setText(R.h, id === 'car' && E.driving() ? t.n_carOut : t['n_' + id]); setText(R.p, t['p_' + id]);
         setText(R.big, id === 'camera' ? E.camText() : id === 'time' ? t.tods[E.tod()] : id === 'graphics' ? t.presets[S.preset] : id === 'hud' ? (E.hud() ? t.on : t.off) : '');
         R.big.style.display = R.big.textContent ? '' : 'none';
         const showMap = id === 'goto';
@@ -208,6 +209,10 @@ function drawMap(sel) {
     const sp = P[sel];
     c.font = '700 26px "Barlow Condensed", Arial'; c.fillStyle = '#f4efe6'; c.textAlign = 'center';
     c.fillText(E.placeName(sel).toUpperCase(), X(sp[2]), Z(sp[3]) - 26);
+    // the map's licence (ODbL), in the corner of the map itself
+    const rtl = document.documentElement.dir === 'rtl';
+    c.font = '500 19px Inter, Cairo, Arial'; c.fillStyle = 'rgba(220,226,238,0.72)'; c.textAlign = rtl ? 'left' : 'right'; c.direction = rtl ? 'rtl' : 'ltr';
+    c.fillText(E.t().osm, rtl ? 14 : 960 - 14, 560 - 14);
 }
 
 // ---------------------------------------------------------------- input (arrows + OK on the remote; A / B / + on a controller)
@@ -237,6 +242,9 @@ export function menuInput(action) {
             else if (id === 'goto') show('goto', placeIdx);
             else if (id === 'graphics') show('graphics', 0);
             else if (id === 'measure') { openMenu(false); E.measure(); }
+            else if (id === 'bench') { openMenu(false); E.bench(); }
+            else if (id === 'car') { openMenu(false); E.car(); }
+            else if (id === 'debug') { E.debugToggle(); paint(); }
             else if (id === 'bug') { openMenu(false); E.bug(); }
             else if (id === 'hud') { E.hudToggle(); paint(); }
             else if (id === 'camera') { E.camStep(1); paint(); }

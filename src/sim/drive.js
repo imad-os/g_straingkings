@@ -1,0 +1,169 @@
+// The test car (Phase 1, DESIGN.md 14): a petit taxi to drive around the whole city with the owner's car physics
+// (src/sim/vehicle.js: four suspended wheels, tyre grip, weight transfer, engine and automatic gearbox). It drives on the
+// surface the city draws (the street's height along its centre line, the kerb onto pavements and lanes, the hills), stops
+// against building walls and parked cars, and falls back onto the nearest street if it ever ends up in the sea.
+// Controller: left stick steer, ZR gas, ZL brake / reverse, B handbrake, Y view, A get out. Remote: ▲ gas, ▼ brake /
+// reverse, ◀ ▶ steer. Chase camera (near, far, bonnet). Nothing is allocated per step.
+import { Vehicle, SPECS } from './vehicle.js';
+import { STYLES } from '../world/car.js';
+import { world, heightAt, onStreet, nearestRoad } from '../world/world.js';
+
+const ST = STYLES.hatch, W2 = ST.W / 2, WB = ST.wb;
+const DIMS = { w: ST.W, l: ST.L, h: ST.H, cg: Math.min(0.62, ST.H * 0.38), front: ST.L / 2, back: -ST.L / 2,
+    wheels: [{ x: W2 - 0.12, y: ST.r, z: WB / 2 - 0.05, r: ST.r }, { x: -(W2 - 0.12), y: ST.r, z: WB / 2 - 0.05, r: ST.r },
+        { x: W2 - 0.12, y: ST.r, z: -WB / 2 - 0.05, r: ST.r }, { x: -(W2 - 0.12), y: ST.r, z: -WB / 2 - 0.05, r: ST.r }] };
+// the petit taxi: a 1.5 l diesel city saloon (66 kW, 200 Nm, 5 gears), with Tangier TAXI's city steering
+const SPEC = { model: 'taxi', cls: 'T', mass: 1180, power: 66, torque: 200, rpm: 4600, gears: [3.73, 2.05, 1.32, 0.97, 0.76], final: 4.21,
+    cda: 0.68, cl: 0, mu: 1.0, steer: 0.7, nitro: 0, drive: 'f', turbo: 1, cyl: 4, diesel: 1, shift: 0.4,
+    steerFade: 0.02, steerSlack: 0.03, steerCatch: 0, steerRate: 3.6 };
+SPECS.strait_taxi = SPEC;
+
+export const drive = { on: false, veh: null, view: 0, steerNow: 0, hit: 0, eye: new Float32Array(3), look: new Float32Array(3), dir: new Float32Array(2),
+    camInit: false, model: new Float32Array(3), stuckT: 0, kmh: 0 };
+const TMP = new Float32Array(3);
+
+// ---------------------------------------------------------------- the ground under a wheel (what src/sim/vehicle.js asks)
+// the street's height (its centre line) + the kerb off the asphalt; the slope from the street's height around the point
+function surfY(x, z) { return heightAt(x, z) + (onStreet(x, z, 0) ? 0 : 0.15); }
+const track = {
+    query(x, z, hint, q) {
+        const e = 0.7, h0 = heightAt(x, z), on = onStreet(x, z, 0);
+        const gx = (heightAt(x + e, z) - heightAt(x - e, z)) / (2 * e), gz = (heightAt(x, z + e) - heightAt(x, z - e)) / (2 * e);
+        const l = Math.sqrt(gx * gx + 1 + gz * gz);
+        q.y = h0 + (on ? 0 : 0.15); q.nx = -gx / l; q.ny = 1 / l; q.nz = -gz / l;
+        q.i = 0; q.s = 0; q.d = 0; q.off = on ? 0 : 1;
+        return q;
+    }
+};
+const Q = { y: 0, nx: 0, ny: 1, nz: 0, i: 0, s: 0, d: 0, off: 0 };
+
+// ---------------------------------------------------------------- get in, get out
+export function enterCar(x, z, heading) {
+    if (!drive.veh) { drive.veh = new Vehicle(SPEC, DIMS); drive.veh.hint = 0; }
+    if (nearestRoad(x, z, TMP)) { x = TMP[0]; z = TMP[2]; }
+    const v = drive.veh;
+    v.setPose(x, surfY(x, z) + DIMS.cg + 0.35, z, heading);
+    for (let i = 0; i < 30; i++) v.step(1 / 60, track, Q);              // settle on its springs
+    v.vx = v.vz = 0;
+    drive.on = true; drive.camInit = false; drive.stuckT = 0; drive.steerNow = 0;
+}
+export function leaveCar() { drive.on = false; }
+
+// ---------------------------------------------------------------- one fixed step: input, physics, walls, parked cars
+// input: steer (+ left), throttle, brake (0..1), handbrake (0 / 1)
+export function stepCar(dt, steer, throttle, brake, handbrake) {
+    const v = drive.veh; if (!v) return;
+    v.input.steer = steer; v.input.throttle = throttle; v.input.brake = brake; v.input.handbrake = handbrake; v.input.nitro = 0;
+    v.step(dt, track, Q);
+    drive.hit = Math.max(0, drive.hit - dt * 2);
+    walls(v);
+    parkedCars(v);
+    drive.kmh = Math.abs(v.fwdSpeed) * 3.6;
+    // in the sea or far under the street: back on the nearest street
+    if (v.py < world.I.seaY - 2 || v.py < heightAt(v.px, v.pz) - 6) enterCar(v.px, v.pz, v.yaw());
+}
+
+// the car's footprint: 4 corners + the middle of each end and side, against every building near it (lots of the chunks
+// within 70 m): a point inside a building is pushed out through the nearest wall, with an impulse that stops the car there
+const PTS = new Float32Array(16);
+function footprint(v) {
+    const R = v.R, hx = DIMS.w / 2 + 0.03, hz = DIMS.l / 2;
+    let ax = R[0], az = R[2], al = Math.hypot(ax, az) || 1; ax /= al; az /= al;
+    let fx = R[6], fz = R[8], fl = Math.hypot(fx, fz) || 1; fx /= fl; fz /= fl;
+    const cx = v.px - R[6] * v.cgZ, cz = v.pz - R[8] * v.cgZ;           // the body's middle (the centre of mass is nearer the front)
+    let k = 0;
+    for (let i = 0; i < 8; i++) {
+        const sx = i < 4 ? (i & 1 ? 1 : -1) : i < 6 ? 0 : (i === 6 ? 1 : -1), sz = i < 4 ? (i & 2 ? 1 : -1) : i < 6 ? (i === 4 ? 1 : -1) : 0;
+        PTS[k++] = cx + ax * hx * sx + fx * hz * sz; PTS[k++] = cz + az * hx * sx + fz * hz * sz;
+    }
+}
+function walls(v) {
+    footprint(v);
+    const C = world.chunks;
+    for (let c = 0; c < C.length; c++) {
+        const ch = C[c], dx = ch.cx - v.px, dz = ch.cz - v.pz;
+        if (dx * dx + dz * dz > 70 * 70) continue;
+        const lots = ch.lots;
+        for (let l = 0; l < lots.length; l++) {
+            const p = lots[l].p, n = p.length;
+            for (let k = 0; k < 16; k += 2) {
+                const x = PTS[k], z = PTS[k + 1];
+                let inside = false, best = 1e9, nx = 0, nz = 0;
+                for (let i = 0, j = n - 2; i < n; j = i, i += 2) {
+                    const xi = p[i], zi = p[i + 1], xj = p[j], zj = p[j + 1];
+                    if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) inside = !inside;
+                }
+                if (!inside) continue;
+                for (let i = 0, j = n - 2; i < n; j = i, i += 2) {                 // the nearest wall: out through it
+                    const ax = p[j], az = p[j + 1], ex = p[i] - ax, ez = p[i + 1] - az, l2 = ex * ex + ez * ez || 1e-9;
+                    const t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / l2)), qx = ax + ex * t - x, qz = az + ez * t - z, d = Math.sqrt(qx * qx + qz * qz);
+                    if (d < best) { best = d; nx = qx / (d || 1); nz = qz / (d || 1); }
+                }
+                push(v, x, z, nx, nz, best + 0.01, 0.15);
+            }
+        }
+    }
+}
+// parked cars: three circles along each car (theirs and ours), pushed apart
+function parkedCars(v) {
+    const P = world.cars && world.cars.parked; if (!P) return;
+    const R = v.R; let fx = R[6], fz = R[8]; const fl = Math.hypot(fx, fz) || 1; fx /= fl; fz /= fl;
+    const cx = v.px - R[6] * v.cgZ, cz = v.pz - R[8] * v.cgZ, r = 0.93;
+    for (let i = 0; i < P.length; i++) {
+        const o = P[i], dx = o.x - cx, dz = o.z - cz;
+        if (dx * dx + dz * dz > 49) continue;
+        const ox = Math.sin(o.h), oz = Math.cos(o.h);
+        for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+            const px = cx + fx * 1.3 * a, pz = cz + fz * 1.3 * a, qx = o.x + ox * 1.3 * b, qz = o.z + oz * 1.3 * b;
+            const ex = px - qx, ez = pz - qz, d = Math.sqrt(ex * ex + ez * ez);
+            if (d >= 2 * r || d < 1e-4) continue;
+            push(v, px - ex / d * r, pz - ez / d * r, ex / d, ez / d, 2 * r - d, 0.25);
+        }
+    }
+}
+// move the car out by depth along (nx, nz) and take the speed into that wall out with an impulse at the touching point
+function push(v, x, z, nx, nz, depth, bounce) {
+    v.px += nx * depth; v.pz += nz * depth;
+    const rx = x - v.px, ry = 0, rz = z - v.pz;
+    const pvx = v.vx + (v.wy * rz - v.wz * ry), pvz = v.vz + (v.wx * ry - v.wy * rx);
+    const vn = pvx * nx + pvz * nz;
+    if (vn >= 0) return;
+    const im = v.invMassAt(rx, ry, rz, nx, 0, nz), j = -(1 + bounce) * vn / im;
+    v.impulse(nx * j, 0, nz * j, rx, ry, rz);
+    const tx = pvx - nx * vn, tz = pvz - nz * vn, tl = Math.sqrt(tx * tx + tz * tz);   // scraping along the wall
+    if (tl > 0.05) { const jt = Math.min(j * 0.35, tl / im); v.impulse(-tx / tl * jt, 0, -tz / tl * jt, rx, ry, rz); }
+    drive.hit = Math.max(drive.hit, Math.min(1, -vn / 8));
+}
+
+// ---------------------------------------------------------------- chase camera (Tangier TAXI's): near, far, bonnet
+export function carCamera(dt, eye, look) {
+    const v = drive.veh, R = v.R, sp = Math.max(0, v.fwdSpeed);
+    let dx = R[6], dz = R[8];
+    if (v.speed > 4 && v.fwdSpeed > 2) { const k = 0.65; dx = dx * (1 - k) + v.vx / v.speed * k; dz = dz * (1 - k) + v.vz / v.speed * k; }   // reversing: stays behind
+    const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
+    const D = drive.dir;
+    if (!drive.camInit) { D[0] = dx; D[1] = dz; }
+    const a = 1 - Math.exp(-dt * 7); D[0] += (dx - D[0]) * a; D[1] += (dz - D[1]) * a;
+    const fl = Math.hypot(D[0], D[1]) || 1, fx = D[0] / fl, fz = D[1] / fl;
+    let dist, height, ahead;
+    if (drive.view === 1) { dist = 9 + sp * 0.03; height = 3.4; ahead = 6; }
+    else if (drive.view === 2) { dist = -0.6; height = 1.05; ahead = 30; }
+    else { dist = 6.2 + sp * 0.022; height = 2.25 + sp * 0.004; ahead = 5; }
+    const tx = v.px - fx * dist, ty = v.py + height, tz = v.pz - fz * dist, E = drive.eye;
+    if (!drive.camInit || drive.view === 2) { E[0] = tx; E[1] = ty; E[2] = tz; drive.camInit = true; }
+    else {
+        const k = 1 - Math.exp(-dt * 12);
+        E[0] += (tx - E[0]) * k; E[1] += (ty - E[1]) * k; E[2] += (tz - E[2]) * k;
+        if (E[1] < v.py + 0.8) E[1] = v.py + 0.8;
+        const g = heightAt(E[0], E[2]) + 0.6; if (E[1] < g) E[1] = g;     // never under the street
+    }
+    eye[0] = E[0]; eye[1] = E[1]; eye[2] = E[2];
+    look[0] = v.px + fx * ahead; look[1] = v.py + (drive.view === 2 ? 0.9 : 0.8); look[2] = v.pz + fz * ahead;
+    if (drive.hit > 0.05 && drive.view !== 2) { const s = drive.hit * drive.hit * 0.25; eye[0] += Math.sin(v.px * 37 + drive.hit * 91) * s; eye[1] += Math.cos(v.pz * 41 + drive.hit * 77) * s; }
+}
+// the model's origin (ground, middle of the body) for drawing: the centre of mass minus the cg height and the cg's offset
+export function carOrigin(out) {
+    const v = drive.veh, R = v.R, cg = DIMS.cg, cz = v.cgZ || 0;
+    out[0] = v.px - R[3] * cg - R[6] * cz; out[1] = v.py - R[4] * cg - R[7] * cz; out[2] = v.pz - R[5] * cg - R[8] * cz;
+    return out;
+}

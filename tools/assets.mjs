@@ -18,7 +18,10 @@ export const LAYERS = [
     ['shutter', 'wood_shutter'],           // 5 window shutters (tinted blue / green / white)
     ['asphalt', 'asphalt_02'],             // 6 streets
     ['paving', 'granite_tile'],            // 7 sidewalks
-    ['curb', 'brushed_concrete']           // 8 curbs, yards, poles' bases
+    ['curb', 'brushed_concrete'],          // 8 curbs, yards, poles' bases
+    ['cobble', 'cobblestone_floor_08'],    // 9 the medina's lanes
+    ['grass', 'leafy_grass'],              // 10 parks, gardens
+    ['sand', 'sand_01']                    // 11 beaches
 ];
 const RAW = 'raw/polyhaven', OUT = 'assets/tex', BASISU = 'node_modules/basis_universal/bin/basisu';
 fs.mkdirSync(RAW, { recursive: true }); fs.mkdirSync(OUT, { recursive: true }); fs.mkdirSync('assets/LICENSES', { recursive: true });

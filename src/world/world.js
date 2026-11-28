@@ -13,30 +13,50 @@ import { lamp, palm, tree } from './props.js';
 import { buildCar, PAINTS, TAXI } from './car.js';
 
 export const CH = 64;
-export const world = { I: null, area: null, chunks: [], farGroups: [], terrainRing: null, sea: null, cars: null, tour: null, half: 0, tiles: new Map(),
+export const world = { I: null, area: null, chunks: [], farGroups: [], terrainRing: null, sea: null, cars: null, tour: null, half: 0, tiles: new Map(), pvs: null,
     T: 256, bx: 0, bz: 0, NX: 0, NZ: 0, loadedTiles: 0, building: 0 };
 
 // ---------------------------------------------------------------- loading: the index, roads, skyline, terrain
+// our binary files are stored gzipped (GitHub Pages does not compress .bin): unpacked by the browser (DecompressionStream)
+export function unpack(buf) {
+    const u = new Uint8Array(buf, 0, 2);
+    if (u[0] !== 0x1f || u[1] !== 0x8b) return Promise.resolve(buf);
+    return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+}
 export async function loadCity(base, V, progress) {
     const I = await (await fetch(base + 'index.json' + V)).json();
-    const [rb, fb, tb] = await Promise.all(['roads.bin', 'far.bin', 'terrain.bin'].map(f => fetch(base + f + V).then(r => r.arrayBuffer())));
+    const [rb, fb, tb] = await Promise.all(['roads.bin', 'far.bin', 'terrain.bin'].map(f => fetch(base + f + V).then(r => r.arrayBuffer()).then(unpack)));
     world.I = I; world.base = base; world.V = V; world.T = I.T;
     [world.bx, world.bz, world.NX, world.NZ] = I.box;
     world.half = Math.max(Math.abs(world.bx), Math.abs(world.bx + world.NX * I.T), Math.abs(world.bz), Math.abs(world.bz + world.NZ * I.T));
     for (const t of I.tiles) world.tiles.set(t[0] * 1000 + t[1], { ti: t[0], tj: t[1], bytes: t[2], st: 0, buf: null, chunks: [], parked: [], job: null, d: 0 });
     progress(0.2);
-    // roads (people, traffic, road paint, heights)
+    // roads (people, traffic, road paint, heights): 'SKR2' (tools/build-city.mjs): per street its class, half width, flags
+    // (1 one-way, 2 roundabout, 4 steps, 8 lane), pavement, name, and its simplified centre line (first point f32, then steps
+    // of int16 dm in x and z and the height in int16 cm)
     const dv = new DataView(rb), roads = [];
     const NAMES = I.names.map(n => Array.isArray(n) ? nameParts(n[0] || '', n[1] || '') : nameParts(n || '', '')), NONE = ['', ''];
-    let o = 4;
-    for (let r = 0, nr = dv.getUint32(0, true); r < nr; r++) {
-        const n = dv.getUint16(o, true), cls = dv.getUint8(o + 2), hw = dv.getUint8(o + 3) / 10, fl = dv.getUint8(o + 4), nm = dv.getUint16(o + 5, true);
-        o += 7;
-        const p = new Float32Array(rb.slice(o, o + n * 12)); o += n * 12;
+    if (dv.getUint32(0, true) !== 0x32524B53) throw new Error('roads.bin: old format');
+    let o = 8;
+    for (let r = 0, nr = dv.getUint32(4, true); r < nr; r++) {
+        const n = dv.getUint16(o, true), cls = dv.getUint8(o + 2), hw = dv.getUint8(o + 3) / 10, fl = dv.getUint8(o + 4), pv = dv.getUint8(o + 5) / 10, nm = dv.getUint16(o + 6, true);
+        o += 8;
+        const p = new Float32Array(n * 3);
+        let qx = Math.round(dv.getFloat32(o, true) * 10), qz = Math.round(dv.getFloat32(o + 8, true) * 10);
+        p[0] = qx / 10; p[1] = dv.getFloat32(o + 4, true); p[2] = qz / 10; o += 12;
+        for (let k = 1; k < n; k++, o += 6) { qx += dv.getInt16(o, true); qz += dv.getInt16(o + 2, true); p[k * 3] = qx / 10; p[k * 3 + 1] = dv.getInt16(o + 4, true) / 100; p[k * 3 + 2] = qz / 10; }
         let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
         for (let k = 0; k < p.length; k += 3) { if (p[k] < x0) x0 = p[k]; if (p[k] > x1) x1 = p[k]; if (p[k + 2] < z0) z0 = p[k + 2]; if (p[k + 2] > z1) z1 = p[k + 2]; }
         const N = NAMES[nm] || NONE;
-        roads.push({ p, hw, cls, one: fl & 1, ra: (fl >> 1) & 1, name: N[0], nameAr: N[1], x0, z0, x1, z1, idx: r });
+        roads.push({ p, hw, cls, pv, one: fl & 1, ra: (fl >> 1) & 1, steps: (fl >> 2) & 1, lane: (fl >> 3) & 1, name: N[0], nameAr: N[1], x0, z0, x1, z1, idx: r });
+    }
+    // the junction plazas (asphalt circles of the big junctions) in 32 m cells: x, z, radius
+    const np = o + 4 <= rb.byteLength ? dv.getUint32(o, true) : 0; o += 4;
+    for (let k = 0; k < np; k++, o += 9) {
+        const x = dv.getFloat32(o, true), z = dv.getFloat32(o + 4, true), r = dv.getUint8(o + 8) / 10;
+        for (let a = Math.floor((x - r) / SC); a <= Math.floor((x + r) / SC); a++) for (let b = Math.floor((z - r) / SC); b <= Math.floor((z + r) / SC); b++) {
+            const key = a * 8192 + b; let l = PLZ.get(key); if (!l) PLZ.set(key, l = []); l.push(x, z, r);
+        }
     }
     world.area = { roads, junctions: [], seaY: I.seaY, origin: I.origin, parked: [], half: world.half };
     roadGrid(roads);
@@ -44,20 +64,37 @@ export async function loadCity(base, V, progress) {
     terrain(tb, I.seaY);
     skyline(fb);
     progress(0.5);
+    // the visibility table (tools/build-pvs.mjs, gzip): which chunks can be seen from each chunk at street level
+    try {
+        const r = await fetch(base + 'pvs.bin' + V);
+        if (r.ok) {
+            const raw = typeof DecompressionStream === 'function' ? await unpack(await r.arrayBuffer()) : null;
+            if (raw) { const dv = new DataView(raw); if (dv.getUint32(0, true) === 0x31564B53) world.pvs = { cols: dv.getUint16(4, true), rows: dv.getUint16(6, true), R: dv.getUint8(8), nb: dv.getUint8(9), d: new Uint8Array(raw, 10) }; }
+        }
+    } catch (e) { world.pvs = null; }
     cars(world.area);
     world.tour = tourPath(world.area);
 }
 
-// road samples in 32 m cells (heights for the free camera, roads near a chunk for its paint, near the camera for people)
+// roads by 256 m cell (roads near a chunk for its paint, near the camera for people); their segments by 32 m cell
+// (ax, ay, az, bx, by, bz: heights for the camera and the car, the nearest street)
 const RG = new Map(), RC = 256, SG = new Map(), SC = 32;
 function roadGrid(roads) {
     for (const r of roads) {
         for (let j = Math.floor(r.z0 / RC); j <= Math.floor(r.z1 / RC); j++) for (let i = Math.floor(r.x0 / RC); i <= Math.floor(r.x1 / RC); i++) {
             const k = i * 4096 + j; if (!RG.has(k)) RG.set(k, []); RG.get(k).push(r);
         }
-        for (let k = 0; k < r.p.length; k += 3) {
-            const key = Math.floor(r.p[k] / SC) * 8192 + Math.floor(r.p[k + 2] / SC);
-            let a = SG.get(key); if (!a) SG.set(key, a = []); a.push(r.p[k], r.p[k + 1], r.p[k + 2]);
+        const p = r.p;
+        for (let k = 3; k < p.length; k += 3) {
+            const ax = p[k - 3], az = p[k - 1], bx = p[k], bz = p[k + 2], l = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(l / 8));
+            let last = -1;
+            for (let s = 0; s <= n; s++) {
+                const key = Math.floor((ax + (bx - ax) * s / n) / SC) * 8192 + Math.floor((az + (bz - az) * s / n) / SC);
+                if (key === last) continue; last = key;
+                let a = SG.get(key); if (!a) SG.set(key, a = []);
+                if (a.length >= 6 && a[a.length - 6] === ax && a[a.length - 4] === az && a[a.length - 3] === bx && a[a.length - 1] === bz) continue;
+                a.push(ax, p[k - 2], az, bx, p[k + 1], bz);
+            }
         }
     }
 }
@@ -70,20 +107,46 @@ export function roadsNear(x, z, out) {           // roads whose box meets the 25
     }
     return out;
 }
-export function nearestRoad(x, z, out) {          // the nearest road sample (x, y, z) within 100 m, into out; false if none
+// the nearest point of a street's centre line within `cells` x 32 m: (x, y, z) into out, its squared distance returned (1e9: none)
+function nearestSeg(x, z, cells, out) {
     const ci = Math.floor(x / SC), cj = Math.floor(z / SC);
     let best = 1e9;
-    for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) {
+    for (let a = -cells; a <= cells; a++) for (let b = -cells; b <= cells; b++) {
         const l = SG.get((ci + a) * 8192 + cj + b); if (!l) continue;
-        for (let k = 0; k < l.length; k += 3) { const d = (l[k] - x) ** 2 + (l[k + 2] - z) ** 2; if (d < best) { best = d; out[0] = l[k]; out[1] = l[k + 1]; out[2] = l[k + 2]; } }
+        for (let k = 0; k < l.length; k += 6) {
+            const ax = l[k], az = l[k + 2], dx = l[k + 3] - ax, dz = l[k + 5] - az, l2 = dx * dx + dz * dz || 1e-9;
+            const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)), px = ax + dx * t, pz = az + dz * t, d = (px - x) * (px - x) + (pz - z) * (pz - z);
+            if (d < best) { best = d; out[0] = px; out[1] = l[k + 1] + (l[k + 4] - l[k + 1]) * t; out[2] = pz; }
+        }
     }
-    return best < 1e9;
+    return best;
+}
+const NSO = new Float32Array(3);
+export function streetHeading(x, z) {             // the heading (rad) along the street nearest (x, z)
+    const ci = Math.floor(x / SC), cj = Math.floor(z / SC);
+    let best = 1e9, h = 0;
+    for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) {
+        const l = SG.get((ci + a) * 8192 + cj + b); if (!l) continue;
+        for (let k = 0; k < l.length; k += 6) {
+            const ax = l[k], az = l[k + 2], dx = l[k + 3] - ax, dz = l[k + 5] - az, l2 = dx * dx + dz * dz || 1e-9;
+            const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)), d = (ax + dx * t - x) ** 2 + (az + dz * t - z) ** 2;
+            if (d < best) { best = d; h = Math.atan2(dx, dz); }
+        }
+    }
+    return h;
+}
+export function nearestRoad(x, z, out) {          // the nearest point on a street (x, y, z) within ~100 m, into out; false if none
+    return nearestSeg(x, z, 3, out) < 1e9;
 }
 const ONS = [];
-export function onStreet(x, z, margin) {           // inside some street's asphalt (+ margin)?
+const PLZ = new Map();
+export function onStreet(x, z, margin) {           // inside some street's asphalt (+ margin)? (the medina's lanes are not asphalt)
+    const pl = PLZ.get(Math.floor(x / SC) * 8192 + Math.floor(z / SC));
+    if (pl) for (let k = 0; k < pl.length; k += 3) { const dx = pl[k] - x, dz = pl[k + 1] - z, r = pl[k + 2] + margin; if (dx * dx + dz * dz < r * r) return true; }
     const near = roadsNear(x, z, ONS);
     for (let k = 0; k < near.length; k++) {
         const r = near[k], p = r.p, w = r.hw + margin;
+        if (r.lane) continue;
         if (x < r.x0 - w || x > r.x1 + w || z < r.z0 - w || z > r.z1 + w) continue;
         for (let i = 3; i < p.length; i += 3) {
             const ax = p[i - 3], az = p[i - 1], dx = p[i] - ax, dz = p[i + 2] - az, l2 = dx * dx + dz * dz || 1;
@@ -123,13 +186,7 @@ export function streetAt(x, z, maxD) {             // the nearest named street w
     return out;
 }
 export function heightAt(x, z) {                  // the street's height near (x, z), else the terrain's
-    const ci = Math.floor(x / SC), cj = Math.floor(z / SC);
-    let best = 1e9, y = 0;
-    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
-        const l = SG.get((ci + a) * 8192 + cj + b); if (!l) continue;
-        for (let k = 0; k < l.length; k += 3) { const d = (l[k] - x) ** 2 + (l[k + 2] - z) ** 2; if (d < best) { best = d; y = l[k + 1]; } }
-    }
-    return best < 1e9 ? y : terrainAt(x, z);
+    return nearestSeg(x, z, 1, NSO) < 1e9 ? NSO[1] : terrainAt(x, z);
 }
 let TER = null;
 function terrainAt(x, z) {
@@ -263,7 +320,7 @@ function plan(cx, cz, radius) {
 }
 function fetchTile(t) {
     t.st = 1; inFlight++;
-    fetch(world.base + 't/' + t.ti + '_' + t.tj + '.bin' + world.V).then(r => r.arrayBuffer()).then(b => { inFlight--; if (t.st === 1) { t.buf = b; t.st = 2; } }, () => { inFlight--; t.st = 0; });
+    fetch(world.base + 't/' + t.ti + '_' + t.tj + '.bin' + world.V).then(r => r.arrayBuffer()).then(unpack).then(b => { inFlight--; if (t.st === 1) { t.buf = b; t.st = 2; } }, () => { inFlight--; t.st = 0; });
 }
 function unloadTile(t) {
     if (active === t) active = null;
@@ -284,18 +341,17 @@ function startTile(t) {
     const cx = dv.getFloat32(o, true), cz = dv.getFloat32(o + 4, true); o = 16;
     const x0 = cx - T / 2, z0 = cz - T / 2, cell = (x, z) => Math.max(0, Math.min(3, Math.floor((x - x0) / CH))) + Math.max(0, Math.min(3, Math.floor((z - z0) / CH))) * 4;
     const job = { t, cx, cz, x0, z0, ch: [], step: 0, k: 0 };
-    for (let c = 0; c < 16; c++) job.ch.push({ tris: [], curbs: [], lamps: [], palms: [], trees: [], lots: [] });
-    // ground: asphalt, sidewalks, block floors
+    for (let c = 0; c < 16; c++) job.ch.push({ tris: [], curbs: [], walls: [], lamps: [], palms: [], trees: [], lots: [] });
+    if (dv.getUint32(0, true) !== 0x32544B53) throw new Error('tile ' + t.ti + '_' + t.tj + ': old format');
+    // ground by kind (GROUND): asphalt, pavements, block floors, lanes, lawns, sand, squares, quays; positions only
     job.ground = [];
-    for (let m = 0; m < 3; m++) {
-        const nv = dv.getUint32(o, true), ni = dv.getUint32(o + 4, true); o += 8;
-        const pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2);
-        for (let i = 0; i < nv; i++, o += 10) {
-            pos[i * 3] = cx + dv.getInt16(o, true) / 100; pos[i * 3 + 1] = dv.getInt16(o + 2, true) / 100; pos[i * 3 + 2] = cz + dv.getInt16(o + 4, true) / 100;
-            uv[i * 2] = dv.getUint16(o + 6, true) / 4096; uv[i * 2 + 1] = dv.getUint16(o + 8, true) / 4096;
-        }
+    const nm = dv.getUint8(o); o += 1;
+    for (let m = 0; m < nm; m++) {
+        const kind = dv.getUint8(o), nv = dv.getUint32(o + 1, true), ni = dv.getUint32(o + 5, true); o += 9;
+        const pos = new Float32Array(nv * 3);
+        for (let i = 0; i < nv; i++, o += 6) { pos[i * 3] = cx + dv.getInt16(o, true) / 100; pos[i * 3 + 1] = dv.getInt16(o + 2, true) / 100; pos[i * 3 + 2] = cz + dv.getInt16(o + 4, true) / 100; }
         const idx = new Uint16Array(t.buf.slice(o, o + ni * 2)); o += ni * 2;
-        job.ground.push({ pos, uv, idx });
+        job.ground.push({ kind, pos, idx });
         for (let i = 0; i < ni; i += 3) {
             const a = idx[i] * 3, b = idx[i + 1] * 3, c = idx[i + 2] * 3;
             job.ch[cell((pos[a] + pos[b] + pos[c]) / 3, (pos[a + 2] + pos[b + 2] + pos[c + 2]) / 3)].tris.push(m, i);
@@ -331,14 +387,20 @@ function startTile(t) {
             c: taxi ? TAXI : PAINTS[Math.floor(R() * PAINTS.length)], lights: 0 };
         t.parked.push(car); C.parked.push(car);
     }
-    if (o + 4 <= t.buf.byteLength) {                                   // street trees (x, y, z, seed, crown radius)
-        const ntree = dv.getUint32(o, true); o += 4;
-        for (let k = 0; k < ntree; k++, o += 8) { const x = cx + dv.getInt16(o, true) / 100, y = dv.getInt16(o + 2, true) / 100, z = cz + dv.getInt16(o + 4, true) / 100; job.ch[cell(x, z)].trees.push([x, y, z, dv.getUint8(o + 6), dv.getUint8(o + 7) / 10]); }
+    const ntree = dv.getUint32(o, true); o += 4;                        // trees (x, y, z, seed, crown radius)
+    for (let k = 0; k < ntree; k++, o += 8) { const x = cx + dv.getInt16(o, true) / 100, y = dv.getInt16(o + 2, true) / 100, z = cz + dv.getInt16(o + 4, true) / 100; job.ch[cell(x, z)].trees.push([x, y, z, dv.getUint8(o + 6), dv.getUint8(o + 7) / 10]); }
+    const nw = dv.getUint32(o, true); o += 4;                           // walls where the land ends at the water (top edge; the sea on the right)
+    for (let k = 0; k < nw; k++, o += 12) {
+        const v = [0, 1, 2, 3, 4, 5].map(q => dv.getInt16(o + q * 2, true) / 100);
+        v[0] += cx; v[2] += cz; v[3] += cx; v[5] += cz;
+        job.ch[cell((v[0] + v[3]) / 2, (v[2] + v[5]) / 2)].walls.push(v);
     }
     t.buf = null; t.st = 3; t.job = job; active = t; world.building++;
 }
 // one chunk in small steps: ground, curbs, paint, props -> base meshes; then its buildings (simple) -> LOD1
-const COL = [[150, 150, 152, L.asphalt], [222, 216, 204, L.paving], [176, 170, 160, L.curb]];
+// ground kinds: tint, material layer, metres per texture repeat (texture coordinates from the chunk's corner: small numbers)
+const GROUND = [[150, 150, 152, L.asphalt, 6], [222, 216, 204, L.paving, 2], [176, 170, 160, L.curb, 8], [222, 210, 190, L.cobble, 2.6],
+    [150, 168, 118, L.grass, 5], [238, 224, 196, L.sand, 7], [226, 218, 204, L.paving, 3], [188, 184, 176, L.curb, 6]];
 const NEARR = [];
 function stepTile(t, t0, budget) {
     const job = t.job;
@@ -347,11 +409,19 @@ function stepTile(t, t0, budget) {
         const d = job.ch[job.k], ccx = job.x0 + (job.k % 4 + 0.5) * CH, ccz = job.z0 + (Math.floor(job.k / 4) + 0.5) * CH;
         if (job.step === 0) {                                           // ground, curbs, paint, lamps, palms
             sb.reset(); sbA.reset(); GLOW.length = 0;
+            const ux = ccx - CH / 2, uz = ccz - CH / 2;
             for (let q = 0; q < d.tris.length; q += 2) {
-                const g = job.ground[d.tris[q]], i = d.tris[q + 1], c = COL[d.tris[q]];
+                const g = job.ground[d.tris[q]], i = d.tris[q + 1], c = GROUND[g.kind] || GROUND[2], us = 1 / c[4];
                 const a = sb.n;
-                for (let e = 0; e < 3; e++) { const v = g.idx[i + e]; sb.v(g.pos[v * 3], g.pos[v * 3 + 1], g.pos[v * 3 + 2], 0, 1, 0, g.uv[v * 2], g.uv[v * 2 + 1], c[0], c[1], c[2], 245, c[3], K.tex, 0, 0); }
+                for (let e = 0; e < 3; e++) { const v = g.idx[i + e], x = g.pos[v * 3], z = g.pos[v * 3 + 2]; sb.v(x, g.pos[v * 3 + 1], z, 0, 1, 0, (x - ux) * us, (z - uz) * us, c[0], c[1], c[2], 245, c[3], K.tex, 0, 0); }
                 sb.tri(a, a + 1, a + 2);
+            }
+            const sea = world.I.seaY - 1.5;
+            for (const v of d.walls) {                                  // quay and sea walls: stone, from the edge down under the water
+                const l = Math.hypot(v[3] - v[0], v[5] - v[2]) || 1, nx = (v[5] - v[2]) / l, nz = -(v[3] - v[0]) / l, u = l / 3;
+                const i0 = sb.v(v[0], sea, v[2], nx, 0, nz, 0, sea / 3, 200, 194, 182, 150, L.stone, K.tex, 0, 0), i1 = sb.v(v[3], sea, v[5], nx, 0, nz, u, sea / 3, 200, 194, 182, 150, L.stone, K.tex, 0, 0);
+                const i2 = sb.v(v[3], v[4], v[5], nx, 0, nz, u, v[4] / 3, 214, 208, 196, 235, L.stone, K.tex, 0, 0), i3 = sb.v(v[0], v[1], v[2], nx, 0, nz, 0, v[1] / 3, 214, 208, 196, 235, L.stone, K.tex, 0, 0);
+                sb.quad(i0, i1, i2, i3);
             }
             for (const v of d.curbs) {
                 const l = Math.hypot(v[3] - v[0], v[5] - v[2]) || 1, nx = -(v[5] - v[2]) / l, nz = (v[3] - v[0]) / l, u = l / 2;
@@ -370,7 +440,7 @@ function stepTile(t, t0, budget) {
                 const i2 = glowB.v(x + r, y + 0.04, z + r, 0, 1, 0, 1, 1, GLOW[k + 4], GLOW[k + 5], GLOW[k + 6], 255, 0, 0, 0, 0), i3 = glowB.v(x - r, y + 0.04, z + r, 0, 1, 0, -1, 1, GLOW[k + 4], GLOW[k + 5], GLOW[k + 6], 255, 0, 0, 0, 0);
                 glowB.quad(i0, i3, i2, i1);
             }
-            d.chunk = { tile: t, cx: ccx, cz: ccz, lots: d.lots, mBase: mesh(sb), mBaseA: mesh(sbA), mGlow: mesh(glowB), lod1: null, m0: null, m0a: null, has0: false };
+            d.chunk = { tile: t, cx: ccx, cz: ccz, gi: Math.floor((ccx - world.bx) / CH), gj: Math.floor((ccz - world.bz) / CH), lots: d.lots, mBase: mesh(sb), mBaseA: mesh(sbA), mGlow: mesh(glowB), lod1: null, m0: null, m0a: null, has0: false };
             job.step = 1; job.lot = 0; sbL.reset();
             continue;
         }
@@ -386,6 +456,26 @@ function stepTile(t, t0, budget) {
     return true;
 }
 export function tileReady(t) { return !!t && t.st === 4; }
+// the visibility table for a camera at (x, y, z): the offset of its chunk's row of bits, or -1 (no table: the camera is above
+// the street-level eye the table was made for, outside the city, or the chunk has no data). pvsSees(base, gi, gj): chunk visible?
+export const PVS = { base: -1, ci: 0, cj: 0 };
+export function pvsAt(x, y, z) {
+    const P = world.pvs; PVS.base = -1;
+    if (!P || y - heightAt(x, z) > 3.4) return -1;
+    const ci = Math.floor((x - world.bx) / CH), cj = Math.floor((z - world.bz) / CH);
+    if (ci < 0 || cj < 0 || ci >= P.cols || cj >= P.rows) return -1;
+    const b = (cj * P.cols + ci) * (1 + P.nb);
+    if (P.d[b] === 255) return -1;
+    PVS.base = b + 1; PVS.ci = ci; PVS.cj = cj;
+    return PVS.base;
+}
+export function pvsSees(gi, gj) {
+    if (PVS.base < 0) return true;
+    const R = world.pvs.R, kx = gi - PVS.ci + R, kz = gj - PVS.cj + R, W = 2 * R + 1;
+    if (kx < 0 || kz < 0 || kx >= W || kz >= W) return true;                // further than the table reaches: drawn
+    const k = kz * W + kx;
+    return (world.pvs.d[PVS.base + (k >> 3)] & (1 << (k & 7))) !== 0;
+}
 export function streamingBusy() { return world.building > 0 || inFlight > 0; }
 
 // road paint on the asphalt of one chunk: centre dashes, edge lines on main streets, zebra crossings before junctions

@@ -9,6 +9,8 @@ import { L } from './materials.js';
 
 // colours (screen gamma, 0..255): whitewash, cream, ochre, pale yellow, sand, pale blue-grey, rose
 const WALLS = [[236, 232, 222], [232, 222, 198], [214, 182, 128], [230, 212, 160], [212, 196, 170], [200, 210, 214], [222, 196, 186], [244, 242, 236]];
+// the medina (district 0): whitewash, pale blue, cream and a few ochre walls, plastered down to the lane (no stone base)
+const MEDINA = [[248, 248, 244], [246, 246, 240], [240, 244, 248], [226, 236, 246], [212, 228, 240], [242, 236, 220], [236, 226, 204], [228, 204, 160]];
 const SHUTTERS = [[64, 116, 150], [70, 120, 92], [232, 230, 222], [120, 82, 56], [52, 90, 120]];
 const AWNINGS = [[170, 40, 36], [36, 96, 60], [32, 70, 130], [190, 120, 30], [120, 30, 60]];
 const SIGNS = [[255, 205, 120], [130, 220, 255], [255, 120, 160], [160, 255, 170], [255, 240, 200]];
@@ -40,14 +42,12 @@ function side(b, F, s, h0, h1, d0, d1, dir, col, ao, layer, kind) {
     b.quad(i0, i1, i2, i3);
 }
 // a horizontal quad (top of a ledge, a sill, a balcony slab) from s0..s1 and depth d0..d1 at height h, facing up or down
-function flat(b, F, s0, s1, d0, d1, h, up, col, ao, layer, kind) {
-    const ny = up ? 1 : -1;
-    const p = (s, d) => [F.ax + F.tx * s + F.nx * d, F.az + F.tz * s + F.nz * d];
-    const a = p(s0, d0), c = p(s1, d0), e = p(s1, d1), g = p(s0, d1);
-    const i0 = b.v(a[0], h, a[1], 0, ny, 0, s0 / 2, d0 / 2, col[0], col[1], col[2], ao, layer, kind, 0, 0);
-    const i1 = b.v(c[0], h, c[1], 0, ny, 0, s1 / 2, d0 / 2, col[0], col[1], col[2], ao, layer, kind, 0, 0);
-    const i2 = b.v(e[0], h, e[1], 0, ny, 0, s1 / 2, d1 / 2, col[0], col[1], col[2], ao, layer, kind, 0, 0);
-    const i3 = b.v(g[0], h, g[1], 0, ny, 0, s0 / 2, d1 / 2, col[0], col[1], col[2], ao, layer, kind, 0, 0);
+function flat(b, F, s0, s1, d0, d1, h, up, col, ao, layer, kind) {      // (no arrays: it runs for every ledge, sill and slab)
+    const ny = up ? 1 : -1, x0 = F.ax + F.tx * s0, z0 = F.az + F.tz * s0, x1 = F.ax + F.tx * s1, z1 = F.az + F.tz * s1;
+    const i0 = b.v(x0 + F.nx * d0, h, z0 + F.nz * d0, 0, ny, 0, s0 / 2, d0 / 2, col[0], col[1], col[2], ao, layer, kind, 0, 0);
+    const i1 = b.v(x1 + F.nx * d0, h, z1 + F.nz * d0, 0, ny, 0, s1 / 2, d0 / 2, col[0], col[1], col[2], ao, layer, kind, 0, 0);
+    const i2 = b.v(x1 + F.nx * d1, h, z1 + F.nz * d1, 0, ny, 0, s1 / 2, d1 / 2, col[0], col[1], col[2], ao, layer, kind, 0, 0);
+    const i3 = b.v(x0 + F.nx * d1, h, z0 + F.nz * d1, 0, ny, 0, s0 / 2, d1 / 2, col[0], col[1], col[2], ao, layer, kind, 0, 0);
     b.quad(i0, i1, i2, i3);
 }
 // a ledge (moulding) along the whole facade: front face, top, underside
@@ -86,7 +86,7 @@ export function buildLot(b, bA, lot, lod) {
     const poly = lot.p, nv = poly.length / 2;
     const top = (lot.fy && lot.fy.length ? Math.max.apply(null, lot.fy) : lot.y + 0.75);   // floors start above every street they face
     const H = top + buildingHeight(lot), roofY = H - PARAPET;
-    const col = WALLS[Math.floor(R() * WALLS.length)];
+    const col = lot.d === 0 ? MEDINA[Math.floor(R() * MEDINA.length)] : WALLS[Math.floor(R() * WALLS.length)];
     const dim = 0.9 + R() * 0.1, wc = [col[0] * dim | 0, col[1] * dim | 0, col[2] * dim | 0];
     const shutter = SHUTTERS[Math.floor(R() * SHUTTERS.length)], fcol = FRAMES[Math.floor(R() * FRAMES.length)];
     const fronts = {}; for (let k = 0; k < lot.f.length; k++) fronts[lot.f[k]] = lot.fy ? lot.fy[k] : top;
@@ -109,38 +109,39 @@ function facade(b, bA, F, lot, R, top, H, wc, shutter, fcol, streetY) {
     const shop = lot.s && F.w > 4;
     // ---- ground floor
     const g0 = lot.y, g1 = top + GROUND;
-    const stone = [Math.min(255, wc[0] * 0.95 + 20) | 0, Math.min(255, wc[1] * 0.92 + 15) | 0, Math.min(255, wc[2] * 0.85 + 10) | 0];
-    wall(b, F, 0, F.w, g0, streetY + 0.05, 0, stone, 200, L.stone, 0, 0, 0);       // base below the sidewalk level
+    const med = lot.d === 0, BASE = med ? L.plaster : L.stone;             // the medina: whitewash to the ground, a little greyer low down
+    const stone = med ? [wc[0] * 0.93 | 0, wc[1] * 0.93 | 0, wc[2] * 0.92 | 0] : [Math.min(255, wc[0] * 0.95 + 20) | 0, Math.min(255, wc[1] * 0.92 + 15) | 0, Math.min(255, wc[2] * 0.85 + 10) | 0];
+    wall(b, F, 0, F.w, g0, streetY + 0.05, 0, stone, 200, BASE, 0, 0, 0);       // base below the sidewalk level
     const door = Math.floor(R() * nb);
     for (let k = 0; k < nb; k++) {
         const s0 = k * bw, s1 = s0 + bw, p = 0.38;
-        wall(b, F, s0, s0 + p, streetY, g1, 0.04, stone, 235, L.stone, 0, 0, 0);     // pilasters
-        wall(b, F, s1 - p, s1, streetY, g1, 0.04, stone, 235, L.stone, 0, 0, 0);
-        side(b, F, s0 + p, streetY, g1, 0.04, 0, 1, stone, 200, L.stone, 0); side(b, F, s1 - p, streetY, g1, 0.04, 0, -1, stone, 200, L.stone, 0);
+        wall(b, F, s0, s0 + p, streetY, g1, 0.04, stone, 235, BASE, 0, 0, 0);     // pilasters
+        wall(b, F, s1 - p, s1, streetY, g1, 0.04, stone, 235, BASE, 0, 0, 0);
+        side(b, F, s0 + p, streetY, g1, 0.04, 0, 1, stone, 200, BASE, 0); side(b, F, s1 - p, streetY, g1, 0.04, 0, -1, stone, 200, BASE, 0);
         const a = s0 + p, c = s1 - p;
         if (shop) {
             const kind = k === door ? 'door' : R() < 0.22 ? 'rolling' : 'glass';
             const gTop = g1 - 1.25, gGlass = Math.min(gTop, streetY + 3.4);    // on a slope the shop window stays a shop window
-            wall(b, F, a, c, streetY, streetY + 0.4, 0, stone, 220, L.stone, 0, 0, 0);          // stall riser
+            wall(b, F, a, c, streetY, streetY + 0.4, 0, stone, 220, BASE, 0, 0, 0);          // stall riser
             if (kind === 'rolling') wall(b, F, a, c, streetY + 0.4, gGlass, -0.12, [190, 190, 186], 230, L.rolling, 0, 0, 0);
             else wall(b, F, a, c, streetY + (kind === 'door' ? 0.02 : 0.4), gGlass, -0.18, fcol === FRAMES[0] ? [60, 64, 68] : fcol, 255, 0, 1, (80 + R() * 175) | 0, 1, 1);
-            side(b, F, a, streetY + 0.4, gGlass, 0, -0.18, 1, stone, 160, L.stone, 0); side(b, F, c, streetY + 0.4, gGlass, 0, -0.18, -1, stone, 160, L.stone, 0);
-            flat(b, F, a, c, -0.18, 0, gGlass, false, stone, 140, L.stone, 0);
-            if (gTop > gGlass) wall(b, F, a, c, gGlass, gTop, 0, stone, 230, L.stone, 0, 0, 0);
+            side(b, F, a, streetY + 0.4, gGlass, 0, -0.18, 1, stone, 160, BASE, 0); side(b, F, c, streetY + 0.4, gGlass, 0, -0.18, -1, stone, 160, BASE, 0);
+            flat(b, F, a, c, -0.18, 0, gGlass, false, stone, 140, BASE, 0);
+            if (gTop > gGlass) wall(b, F, a, c, gGlass, gTop, 0, stone, 230, BASE, 0, 0, 0);
             // the sign band (lit at night) and an awning on some shops
             const sc = SIGNS[Math.floor(R() * SIGNS.length)];
             wall(b, F, a, c, gTop, gTop + 0.75, 0.02, [24, 26, 30], 255, 0, 2, 0, 0);
             wall(b, F, a + 0.15, c - 0.15, gTop + 0.18, gTop + 0.58, 0.05, sc, 255, 0, 3, 0, 0);
-            wall(b, F, a, c, gTop + 0.75, g1, 0, stone, 240, L.stone, 0, 0, 0);
+            wall(b, F, a, c, gTop + 0.75, g1, 0, stone, 240, BASE, 0, 0, 0);
             if (R() < 0.45 && kind !== 'rolling') awning(b, F, a - 0.1, c + 0.1, gTop + 0.72, AWNINGS[Math.floor(R() * AWNINGS.length)]);
         } else {
             if (k === door) {
                 wall(b, F, a + 0.4, c - 0.4, streetY + 0.02, streetY + 2.7, -0.3, [70, 48, 34], 220, 0, 2, 0, 0);
-                wallWithOpenings(b, F, a, c, streetY, g1, [[a + 0.4, c - 0.4, streetY + 0.02, streetY + 2.7]], 0.3, stone, L.stone);
+                wallWithOpenings(b, F, a, c, streetY, g1, [[a + 0.4, c - 0.4, streetY + 0.02, streetY + 2.7]], 0.3, stone, BASE);
             } else {
                 const ww = Math.min(1.3, c - a - 0.5), m = (a + c) / 2;
                 const op = [m - ww / 2, m + ww / 2, streetY + 1.1, streetY + 3.0];
-                wallWithOpenings(b, F, a, c, streetY, g1, [op], 0.22, stone, L.stone);
+                wallWithOpenings(b, F, a, c, streetY, g1, [op], 0.22, stone, BASE);
                 window(b, bA, F, op, 0.22, fcol, shutter, R, 0, false);
             }
         }

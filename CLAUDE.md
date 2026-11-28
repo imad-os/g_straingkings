@@ -148,15 +148,26 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   timer polling (`waitForFunction`, `polling`): very slow frames (no GPU, Ultra) stall Playwright's rAF polling, and heavy
   settings at 60 FPS starve the page's timers on SwiftShader (Detailed 60 too, not Light 60), so the Ultra shot is taken at 30
   and 1280×720 (1080p Ultra is ~2 FPS there and its screenshot times out now and then).
-- Next: add OSM's unnamed streets and lanes + the coastline (fills the empty blocks, the medina), ground without 16 m
-  cells; smart NPCs (DESIGN.md 16b); the test car, debug overlay, benchmark route.
+- **0.3.0 = Phase 1 complete** (owner 2026-11-28 "complete phase 1", DESIGN.md 18.12): our own street network
+  (`node tools/import-roads.mjs`: g_taxi's streets + OSM's unnamed residential / living streets + the medina's lanes, with
+  `data/road-edits.json`) -> `node tools/build-city.mjs` (~4 min; land / sea from the coastline, sea walls, parks with trees,
+  beaches, squares, cobbled lanes; files gzipped) -> `node tools/build-pvs.mjs` (44 s, the visibility table `pvs.bin`).
+  OpenStreetMap layers the cloud cannot fetch: the GitHub Action `.github/workflows/osm.yml` (`tools/osm-extra.mjs` ->
+  `data/osm/extra.json`; runs when that tool changes). The test car (`src/sim/drive.js`, the owner's `vehicle.js`), the debug
+  overlay (`src/ui/debug.js`, both sticks), the benchmark (menu; `src/sim/follow.js`), `tests/gc.mjs`, `tests/pvs.mjs`.
+  Dev: `?car`, `?debug`, `?route=N`, `?nopvs`, `at=x,z,h,999` (along the street).
+- Next: the Phase 1 gate on the TV (Benchmark + Measure & send, the owner's look), then Phase 2 (on foot, cars to enter and
+  steal, smart NPCs DESIGN.md 16b, combat, the minimap; better car bodies and far facades).
 
 ### Build and checks
 
 - Release: bump `version` in `mypc-app.json`, then `npm run build` (esbuild -> `dist/game.js`, commit it; `tools/stamp.mjs`:
   `?v=` in `index.html` / `probe/index.html` and `VERSION` in `probe/probe.js`; `--check` only checks). `npm install` first.
+- City data (only when the map changes): `node tools/import-roads.mjs && node tools/build-city.mjs && node tools/build-pvs.mjs`.
 - Browser check (Playwright, SDK from a local copy of `https://imad-os.github.io/g/sdk/mypc-sdk.js`, e.g. fetched from
-  `raw.githubusercontent.com/imad-os/g/main/sdk/mypc-sdk.js`): `SDK=/path/mypc-sdk.js node tests/probe.mjs <out folder>`
+  `raw.githubusercontent.com/imad-os/g/main/sdk/mypc-sdk.js`): `SDK=... node tests/look.mjs <out>` (must print "all passed"),
+  `SDK=... node tests/gc.mjs` (no garbage collection in steady state), `SDK=... node tests/pvs.mjs <out>` (the visibility
+  table hides nothing that shows), `SDK=/path/mypc-sdk.js node tests/probe.mjs <out folder>`
   (a short `?quick` run: title, start, pause / resume, results, send, Back, Arabic; must print "all passed";
   `FULL=1` = the real length). The cloud has no GPU (SwiftShader): frame rates only mean something on the TV.
 - Address for the App Store Manager: `https://imad-os.github.io/g_straingkings/` (GitHub Pages: main / root).

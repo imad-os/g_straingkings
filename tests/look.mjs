@@ -1,4 +1,5 @@
-// Opens the look test in Chromium (standalone, SDK from a local copy) and saves screenshots of each camera and time.
+// Opens the game in Chromium (standalone, SDK from a local copy) and saves screenshots of each camera, time and place (the
+// medina, the corniche, a park, the test car), then checks the menu + Measure and send and the benchmark.
 //   SDK=/path/to/mypc-sdk.js node tests/look.mjs <out folder> [shot names...]      (GPU=1: the machine's own chip)
 // Fails on page errors or when the game never becomes ready. SwiftShader (no GPU) is slow: frame rates mean nothing here.
 import { createRequire } from 'node:module';
@@ -28,7 +29,12 @@ const SHOTS = [
     ['drive-day', 'dev&cam=0&tod=0&gfx=0&res=0', 6000], ['drive-sunset', 'cam=0&tod=1&gfx=0&res=0', 4000], ['drive-night', 'cam=0&tod=2&gfx=0&res=0', 4000],
     ['view-place', 'cam=2&tod=0&gfx=0&res=0', 3000], ['performance-day', 'cam=0&tod=0&gfx=2&res=3', 4000], ['auto-res', 'cam=0&tod=0&gfx=0', 6000],
     ['ultra-day', 'dev&cam=0&tod=0&gfx=3&opt=fps:30&res=1280', 6000],      // Ultra detail; 1080p is too slow without a GPU
-    ['people-close', 'dev&lineup=walk&gfx=0&res=0', 2000], ['people-night', 'dev&lineup=talk&tod=2&gfx=0&res=0', 4000]
+    ['people-close', 'dev&lineup=walk&gfx=0&res=0', 2000], ['people-night', 'dev&lineup=talk&tod=2&gfx=0&res=0', 4000],
+    // 0.3.0: the medina's lanes, its roofs, the corniche and the sea, a park, a dense neighbourhood, the test car, night lanes
+    ['medina-lane', 'dev&at=60,-641,1.7,999&gfx=0&res=0', 5000], ['medina-roofs', 'dev&at=-30,-780,80,135&gfx=2&res=3', 4000],
+    ['corniche-sea', 'dev&at=1250,150,25,30&gfx=2&res=3', 4000], ['park', 'dev&at=-882,-950,18,60&gfx=2&res=3', 4000],
+    ['bni-makada', 'dev&at=-645,3282,1.7,999&gfx=2&res=3', 4000], ['test-car', 'dev&car&gfx=2&res=3', 4000],
+    ['medina-night', 'dev&at=60,-641,1.7,1000&tod=2&gfx=2&res=3', 4000]
 ];
 let fails = 0;
 {   // warm-up: the first page of a fresh headless browser sometimes never paints for screenshots (the game runs: checked
@@ -71,7 +77,7 @@ if (!ONLY.length || ONLY.includes('menu')) {
     await page.waitForFunction(() => !!document.querySelector('#hud .title'), null, { polling: 1000, timeout: 300000 });   // timer polling: very slow frames (no GPU) stall rAF polling
     await page.keyboard.press('Enter');                                                          // OK: the menu
     await page.waitForFunction(() => !!document.querySelector('.gm.on .gm-item.f'), null, { polling: 250, timeout: 20000 });
-    await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');                  // Go to: its screen
+    await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');   // Go to: its screen
     await page.waitForTimeout(300);
     await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowRight');             // the next place, rooftops
     await page.waitForTimeout(500);
@@ -98,7 +104,7 @@ if (!ONLY.length || ONLY.includes('menu')) {
     await page.waitForTimeout(300);
     const back = await page.textContent('.gm-item.f');
     const S = await page.evaluate(() => ({ fps: window.SK.S.fps, res: window.SK.S.res, preset: window.SK.S.preset }));
-    await page.keyboard.press('ArrowDown');                                                      // Measure & send
+    await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown');              // (Benchmark) Measure & send
     await page.keyboard.press('Enter');
     const runs = await page.waitForFunction(() => window.SK_BENCH && window.SK_BENCH.length === 14 ? window.SK_BENCH : null, null, { timeout: 900000 }).then(h => h.jsonValue()).catch(() => null);
     await page.waitForTimeout(500);
@@ -106,6 +112,21 @@ if (!ONLY.length || ONLY.includes('menu')) {
     const toastText = await page.textContent('#hud .toast');
     const ok = runs && runs.every(r => r.fps > 0) && !errors.length && /Light/.test(g) && /Rooftops/.test(went) && setOk && /Graphics/i.test(back) && S.fps === 60 && S.res === 768 && S.preset === 0;
     console.log((ok ? 'ok   ' : 'FAIL ') + 'menu + measure  ' + g + '  |  ' + cards + ' / ' + set.join(' / ') + '  |  went: ' + went + '  |  back: ' + back + ' ' + JSON.stringify(S) + '  |  ' + (runs ? runs.map(r => r.mode + '/' + r.tod + (r.cut ? '[' + r.cut + ']' : '') + ' ' + r.fps + 'fps ' + r.res + ' ' + r.cpu + 'ms ' + r.people + 'p').join(', ') : 'no runs') + '  |  ' + toastText + (errors.length ? '  ' + errors.join(' | ') : ''));
+    if (!ok) fails++;
+    await page.close();
+}
+// the benchmark (2 s a stretch): the route through Centre-ville, the Medina and the Corniche by day and night, its results card
+if (!ONLY.length || ONLY.includes('bench')) {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+    await page.route('**/mypc-sdk.js', r => r.fulfill({ path: SDK, contentType: 'text/javascript' }));
+    const errors = []; page.on('pageerror', e => errors.push(e.message));
+    await page.goto(`http://localhost:${server.address().port}/index.html?dev&debug&route=2&gfx=2&res=5`);
+    await page.waitForFunction(() => !!document.querySelector('#hud .title'), null, { polling: 1000, timeout: 300000 });
+    const R = await page.waitForFunction(() => window.SK_ROUTE || null, null, { polling: 2000, timeout: 900000 }).then(h => h.jsonValue()).catch(() => null);
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: path.join(OUT, 'benchmark.png') });
+    const ok = R && R.passes.length === 2 && R.passes.every(p => p.fps > 0 && p.frames > 10) && !errors.length;
+    console.log((ok ? 'ok   ' : 'FAIL ') + 'benchmark       ' + (R ? R.passes.map(p => p.tod + ': ' + p.fps + ' fps, 1% ' + p.low + ', worst ' + p.worst + ' ms, ' + p.hitches + ' hitches, ' + p.frames + ' frames').join(' | ') + ' · memory ' + R.heap.join(' -> ') + ' MB' : 'no results') + (errors.length ? '  ' + errors.join(' | ') : ''));
     if (!ok) fails++;
     await page.close();
 }

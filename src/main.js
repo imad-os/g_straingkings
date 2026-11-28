@@ -3,12 +3,16 @@
 // nothing allocated per frame (pools and typed arrays made while loading).
 import { gl, caps, createContext, program, loadArray, initBasis, canvasTexture, shadowTarget } from './engine/gl.js';
 import { WORLD_VS, TEX_FS, GLASS_FS, PLAIN_FS, SEA_FS, CUT_FS, DEPTH_VS, DEPTH_FS, SKY_VS, SKY_FS, CAR_VS, CAR_FS, CAR_DEPTH_VS, GLOW_VS, GLOW_FS, BLOB_VS, BLOB_FS, PEOPLE_VS, PEOPLE_FS } from './engine/shaders.js';
-import { mat4, perspective, ortho, lookAt, mul, invert, frustum, sphereVisible } from './engine/math.js';
-import { world, loadCity, preload, updateStreaming, updateDetail, updateCars, tourAt, heightAt, nearestRoad, onStreet, streetAt, tileReady } from './world/world.js';
+import { mat4, perspective, ortho, lookAt, mul, invert, frustum, sphereVisible, rng } from './engine/math.js';
+import { world, loadCity, preload, updateStreaming, updateDetail, updateCars, tourAt, heightAt, nearestRoad, onStreet, streetAt, tileReady, streetHeading, streamingBusy, pvsAt, pvsSees } from './world/world.js';
 import { crowd, loadPeople, setupCrowd, startCrowd, setCrowdSize, updateCrowd, fillCrowd, drawCrowd, drawCrowdBlobs, lineup } from './world/people.js';
 import { TEXT } from './i18n.js';
 import { RES, RES_W, COUNT, applyPreset, presetOf, defaults, clean, step, derive, modeText, code } from './settings.js';
 import { initMenu, openMenu, menuInput, menuRefresh, menuState } from './ui/menu.js';
+import { drive, enterCar, leaveCar, stepCar, carCamera, carOrigin } from './sim/drive.js';
+import { dbg, initDebug, setDebug, debugFrame, drawDebug, debugText } from './ui/debug.js';
+import { makeFollower, startFollow, stepFollow } from './sim/follow.js';
+import { buildCar, buildWheel, TAXI } from './world/car.js';
 
 const VERSION = __VERSION__;
 const V = '?v=' + VERSION;
@@ -20,7 +24,7 @@ let t = TEXT.en, info = null, canvas = null, hud = null;
 // TV 0.1.5 (DESIGN.md 18.9): Detailed holds a steady 30 (960x540 by day), Light 60 at ~75k triangles.
 // automatic resolution: when frames come late the picture gets smaller (the TV stretches it), sharper again when there is room
 let S = null;
-const G = { fps: 30, shadow: true, shadowSize: 1024, nmap: true, lod: 100, ppl: 56, pplL: null, carL: null, far: 3000, cut: 500, base: 580, load: 500, res: -1, r0: 2, rTop: 2 };
+const G = { pvs: true, fps: 30, shadow: true, shadowSize: 1024, nmap: true, lod: 100, ppl: 56, pplL: null, carL: null, far: 3000, cut: 500, base: 580, load: 500, res: -1, r0: 2, rTop: 2 };
 let resIdx = 0, resGood = 0, resBadT = 0, resBadIdx = -1;
 let camMode = 0, tod = 0, todNow = 0, showHud = true;
 const TOD = [   // day (early afternoon), sunset, night: sun direction, colours (linear, before tone mapping)
@@ -75,11 +79,16 @@ function cloudTexture() {      // tileable value noise, 4 octaves, drawn once
     ctx.putImageData(img, 0, 0);
     return canvasTexture(cv, true);
 }
-// one instanced mesh per car style and detail level (near / far); key = style * 2 + lod
+// one instanced mesh per car style and detail level (near / middle / far); key = style * 3 + lod; then the driven car's body
+// (KEY_BODY) and its wheels (KEY_WHEEL). Instance: x, y, z, heading | r, g, b, lights | rotation (quaternion)
+const INST = 12;
+let KEY_BODY = 0, KEY_WHEEL = 0;
 function carBuffers() {
-    const C = world.cars;
-    for (let si = 0; si < C.styles.length; si++) for (let lod = 0; lod < 3; lod++) {
-        const b = C.meshes[C.styles[si]][lod], key = si * 3 + lod;
+    const C = world.cars, list = [];
+    for (let si = 0; si < C.styles.length; si++) for (let lod = 0; lod < 3; lod++) list.push(C.meshes[C.styles[si]][lod]);
+    KEY_BODY = list.length; list.push(buildCar('hatch', 0, true)); KEY_WHEEL = list.length; list.push(buildWheel('hatch'));
+    for (let key = 0; key < list.length; key++) {
+        const b = list[key];
         const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
         const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, b.f.subarray(0, b.n * 8), gl.STATIC_DRAW);
         gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0);
@@ -88,19 +97,20 @@ function carBuffers() {
         gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, true, 32, 24);
         gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 4, gl.UNSIGNED_BYTE, false, 32, 28);
         const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, b.indices().out, gl.STATIC_DRAW);
-        const inst = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, inst); gl.bufferData(gl.ARRAY_BUFFER, CAR_MAX * 32, gl.DYNAMIC_DRAW);
-        gl.enableVertexAttribArray(5); gl.vertexAttribPointer(5, 4, gl.FLOAT, false, 32, 0); gl.vertexAttribDivisor(5, 1);
-        gl.enableVertexAttribArray(6); gl.vertexAttribPointer(6, 4, gl.FLOAT, false, 32, 16); gl.vertexAttribDivisor(6, 1);
+        const inst = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, inst); gl.bufferData(gl.ARRAY_BUFFER, CAR_MAX * INST * 4, gl.DYNAMIC_DRAW);
+        gl.enableVertexAttribArray(5); gl.vertexAttribPointer(5, 4, gl.FLOAT, false, INST * 4, 0); gl.vertexAttribDivisor(5, 1);
+        gl.enableVertexAttribArray(6); gl.vertexAttribPointer(6, 4, gl.FLOAT, false, INST * 4, 16); gl.vertexAttribDivisor(6, 1);
+        gl.enableVertexAttribArray(7); gl.vertexAttribPointer(7, 4, gl.FLOAT, false, INST * 4, 32); gl.vertexAttribDivisor(7, 1);
         gl.bindVertexArray(null);
         // the soft shadow under it: a quad per car from the same instance data
         if (!blobQuad) { blobQuad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, blobQuad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1]), gl.STATIC_DRAW); }
         const bv = gl.createVertexArray(); gl.bindVertexArray(bv);
         gl.bindBuffer(gl.ARRAY_BUFFER, blobQuad); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 8, 0);
-        gl.bindBuffer(gl.ARRAY_BUFFER, inst); gl.enableVertexAttribArray(5); gl.vertexAttribPointer(5, 4, gl.FLOAT, false, 32, 0); gl.vertexAttribDivisor(5, 1);
+        gl.bindBuffer(gl.ARRAY_BUFFER, inst); gl.enableVertexAttribArray(5); gl.vertexAttribPointer(5, 4, gl.FLOAT, false, INST * 4, 0); gl.vertexAttribDivisor(5, 1);
         gl.bindVertexArray(null); blobVao[key] = bv;
-        carVao[key] = { vao, count: b.ni, tris: b.ni / 3 }; carInst[key] = inst; carData[key] = new Float32Array(CAR_MAX * 8); carCount[key] = 0;
+        carVao[key] = { vao, count: b.ni, tris: b.ni / 3 }; carInst[key] = inst; carData[key] = new Float32Array(CAR_MAX * INST); carCount[key] = 0;
     }
-    carKeys = C.styles.length * 3;
+    carKeys = list.length;
 }
 let carKeys = 0, blobQuad = null;
 const blobVao = [];
@@ -112,7 +122,9 @@ const VIEWS = [];     // set after loading: [eye x, y, z, target x, y, z]
 function roadHeight(x, z) { return heightAt(x, z); }
 function updateCamera(dt) {
     const T = world.tour;
-    if (camMode === 0 && T) {
+    if (camMode === 4 && BR.on) benchCam(dt);
+    else if (camMode === 3 && drive.on) carCamera(dt, eye, look);
+    else if (camMode === 0 && T) {
         tourS += dt * 7.5;
         tourAt(T, tourS, tp); tourAt(T, tourS + 22 * tp[3], tq);
         const dx = tq[0] - tp[0], dz = tq[2] - tp[2], l = Math.sqrt(dx * dx + dz * dz) || 1;
@@ -138,9 +150,33 @@ function updateCamera(dt) {
     }
 }
 function pad(i) { if (!MyPC.gamepad) return 0; const v = MyPC.gamepad.axis(i); return Math.abs(v) < 0.15 ? 0 : v; }
+// the test car's controls: left stick steer (a gentle curve), ZR gas, ZL brake / reverse, B handbrake; the remote's arrows:
+// ▲ gas, ▼ brake / reverse, ◀ ▶ steer (ramped in, so a tap is a small turn)
+let carSteerD = 0;
+function carInput(dt) {
+    const gp = MyPC.gamepad, ax = pad(0), digital = (held.left ? 1 : 0) - (held.right ? 1 : 0);
+    let steer;
+    if (digital) { carSteerD += (digital - carSteerD) * Math.min(1, dt * 9); steer = carSteerD; }
+    else { carSteerD = 0; steer = -Math.sign(ax) * Math.pow(Math.abs(ax), 1.2); }
+    const thr = Math.max(gp ? gp.value(7) : 0, held.up ? 1 : 0), brk = Math.max(gp ? gp.value(6) : 0, held.down ? 1 : 0);
+    stepCar(dt, steer, thr, brk, gp && gp.pressed(1) ? 1 : 0);
+}
+function getIn() {                                         // the test car on the street nearest the camera, along it, the way it looks
+    const want = Math.atan2(look[0] - eye[0], look[2] - eye[2]);
+    let h;
+    if (nearestRoad(eye[0], eye[2], tmp4)) { h = streetHeading(tmp4[0], tmp4[2]); if (Math.cos(h - want) < 0) h += Math.PI; } else h = want;
+    enterCar(eye[0], eye[2], h);
+    camMode = 3; hudText();
+}
+function getOut() {                                        // the free camera where the car is
+    if (!drive.on) return;
+    leaveCar(); camMode = 1;
+    camPos[0] = eye[0]; camPos[1] = eye[1]; camPos[2] = eye[2]; freeYaw = Math.atan2(look[0] - eye[0], look[2] - eye[2]); freePitch = -0.1;
+    hudText();
+}
 
 // ---------------------------------------------------------------- frame
-let time = 0, raf = 0, last = 0, acc = 0, lastDraw = 0, cpuMs = 0, updMs = 0, frameUpd = 0;
+let time = 0, raf = 0, last = 0, acc = 0, lastDraw = 0, cpuMs = 0, updMs = 0, frameUpd = 0, lastFrameD = 0;
 // cost tests of "Measure and send" switch parts off: people, cars, detailed buildings, sun shadows
 const DIAG = { cars: 1, detail: 1 };
 const STEP = 1000 / 60;
@@ -150,12 +186,18 @@ const stats = { frames: 0, t0: 0, fps: 0, late: 0, lateN: 0, draws: 0, tris: 0, 
 const TC_NAMES = ['ground', 'detailed', 'simple', 'far', 'cars', 'people', 'cutouts', 'shadow'];
 let tcat = 0;
 
+let hold = false;                // dev: the world stands still (the visibility check compares two pictures)
 function update(dt) {
+    if (hold) return;
     todNow += Math.max(-dt * 0.6, Math.min(dt * 0.6, tod - todNow));
     blendLight();
     if (menuState.open) return;                          // the world waits behind the menu
     if ((whereT -= dt) <= 0) { whereT = 0.5; hudWhere(); }
     time += dt;
+    if (camMode === 3 && drive.on) {
+        carInput(dt);
+        if ((speedT -= dt) <= 0 && hudSpeedN) { speedT = 0.2; const k = Math.round(drive.kmh); if (k !== hudSpeedV) { hudSpeedV = k; hudSpeedN.textContent = k; } }
+    }
     updateCamera(dt);
     updateCars(dt, eye[0], eye[2]);
     updateCrowd(dt, eye[0], eye[2], PLANES);
@@ -171,14 +213,20 @@ function frame(ts) {
         lastDraw = 0; stats.frames = 0; stats.t0 = ts; stats.late = stats.lateN = 0; return;   // whole chip (nothing counted)
     }
     if (G.fps === 30 && lastDraw && ts - lastDraw < 29) return;       // locked 30: every other screen refresh
-    if (lastDraw) { const d = ts - lastDraw; stats.lateN++; if (d > (G.fps === 30 ? 40 : 22)) stats.late++; }
+    lastFrameD = 0;
+    if (lastDraw) { const d = ts - lastDraw; lastFrameD = d; stats.lateN++; if (d > (G.fps === 30 ? 40 : 22)) stats.late++; if (dbg.on) debugFrame(d, ts / 1000); }
     lastDraw = ts;
-    updateStreaming(eye[0], eye[2], G.load, G.fps === 30 ? 4 : 2, SJOB.on);          // the city's tiles around the camera
-    updateDetail(eye[0], eye[2], G.lod + 50, G.lod + 110, G.fps === 30 ? 4 : 2);
+    if (!hold) {
+        updateStreaming(eye[0], eye[2], G.load, G.fps === 30 ? 4 : 2, SJOB.on);      // the city's tiles around the camera
+        updateDetail(eye[0], eye[2], G.lod + 50, G.lod + 110, G.fps === 30 ? 4 : 2);
+    }
     render(G);
+    if (dbg.on) { drawDebug(); DBGI.fps = stats.fps; DBGI.draws = stats.draws; DBGI.tris = stats.tris; DBGI.tiles = world.loadedTiles; DBGI.building = world.building;
+        DBGI.people = crowd.drawn; let nc = 0; for (let k = 0; k < carKeys; k++) nc += carCount[k]; DBGI.cars = nc; DBGI.cpu = cpuMs; DBGI.hidden = stats.pvsCut; DBGI.labels = t.dbg; debugText(ts / 1000, DBGI); }
     cpuMs = performance.now() - c0; frameUpd = updMs; updMs = 0;  // this frame's JavaScript + WebGL calls (the chip works after)
     if (wantBug) { wantBug = false; sendBug('bug', null); }         // read the picture right after drawing it
     if (B.on) benchFrame(ts);
+    if (BR.on && lastFrameD) routeFrame(ts, lastFrameD);
     stats.frames++;
     if (ts - stats.t0 > 1000) { stats.fps = stats.frames * 1000 / (ts - stats.t0); stats.frames = 0; stats.t0 = ts; adapt(); hudStats(); }
 }
@@ -186,6 +234,7 @@ function frame(ts) {
 // behind the menu the city is drawn only for a moment after something there changed (opening, a graphics option, the
 // camera, the time of day), so the change shows live; the rest of the time the last picture stays on screen
 let menuLive = 0;
+const DBGI = { fps: 0, draws: 0, tris: 0, tiles: 0, building: 0, people: 0, cars: 0, cpu: 0, hidden: 0, labels: null };
 function liveFor(ms) { menuLive = Math.max(menuLive, performance.now() + ms); }
 let resLock = -1;                // dev: ?res=N keeps one resolution (browser checks)
 // once a second: late frames -> one step smaller; 8 good seconds in a row -> one step sharper, but not back to a size that
@@ -230,12 +279,15 @@ function drawRange(m, g) { if (!m) return; const n = m.ranges[g * 2 + 1]; if (!n
 // visible chunks, nearest first (the chip skips the hidden pixels of what is drawn later)
 const VIS = new Int32Array(1024), VISD = new Float32Array(1024);
 let nVis = 0, shadowSX = 1e9, shadowSZ = 1e9, shadowSY = 1e9, shadowTod = -1;
+// At street level the visibility table (tools/build-pvs.mjs) also skips chunks hidden behind the buildings
 function collect(G) {
-    nVis = 0;
+    nVis = 0; stats.pvsCut = 0;
     const ch = world.chunks, far = G.base;
+    if (G.pvs) pvsAt(eye[0], eye[1], eye[2]); else pvsAt(0, 1e9, 0);
     for (let i = 0; i < ch.length; i++) {
         const c = ch[i], dx = c.cx - eye[0], dz = c.cz - eye[2], d = Math.sqrt(dx * dx + dz * dz);
         if (d > far || !sphereVisible(PLANES, c.cx, eye[1], c.cz, 80)) continue;
+        if (!pvsSees(c.gi, c.gj)) { stats.pvsCut++; continue; }
         let k = nVis++;
         while (k > 0 && VISD[k - 1] > d) { VIS[k] = VIS[k - 1]; VISD[k] = VISD[k - 1]; k--; }
         VIS[k] = i; VISD[k] = d;
@@ -326,7 +378,7 @@ function render(G) {
     }
     gl.enable(gl.BLEND); gl.blendFunc(gl.DST_COLOR, gl.ZERO); gl.depthMask(false);
     gl.useProgram(P.blob.p); gl.uniformMatrix4fv(P.blob.u.u_vp, false, VP); gl.uniform1f(P.blob.u.u_strength, 0.55 * (1 - L.night * 0.5)); gl.uniform2f(P.blob.u.u_blob, 1.15, 2.55);
-    for (let k = 0; k < carKeys; k++) if (carCount[k]) { gl.bindVertexArray(blobVao[k]); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, carCount[k]); stats.draws++; }
+    for (let k = 0; k < carKeys; k++) if (carCount[k] && k !== KEY_WHEEL) { gl.bindVertexArray(blobVao[k]); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, carCount[k]); stats.draws++; }
     if (crowd.ready) { gl.uniform2f(P.blob.u.u_blob, 0.42, 0.42); gl.uniform1f(P.blob.u.u_strength, 0.5 * (1 - L.night * 0.5)); drawCrowdBlobs(stats); }
     gl.disable(gl.BLEND); gl.depthMask(true);
     // 7 cut-outs: palm fronds, railings
@@ -358,7 +410,7 @@ function sendBug(kind, extra) {
     if (info && info.standalone) { toast(t.bugStandalone + (kind === 'measure' ? '  ·  ' + extra.runs.map(r => Math.round(r.fps)).join(' / ') + ' FPS' : '')); return; }
     if (!(MyPC.apiLevel >= 22) || !MyPC.bug) { toast(t.bugFail + 'old My PC'); return; }
     toast(t.bugSending);
-    MyPC.bug((kind === 'measure' ? 'Strait Kings measure ' : 'Strait Kings bug ') + VERSION, data, img)
+    MyPC.bug((kind === 'measure' ? 'Strait Kings measure ' : kind === 'bench' ? 'Strait Kings benchmark ' : 'Strait Kings bug ') + VERSION, data, img)
         .then(id => toast(t.bugSent + id + '  ' + t.give, 60000), e => toast(t.bugFail + ((e && e.code) || 'error')));
 }
 function worldProgram(p) {
@@ -371,7 +423,8 @@ function drawCars() {
     const C = world.cars; if (!C) return;
     for (let k = 0; k < carKeys; k++) carCount[k] = 0;
     fillCars(C.parked, G.carL); fillCars(C.moving, G.carL);
-    for (let k = 0; k < carKeys; k++) { if (!carCount[k]) continue; gl.bindBuffer(gl.ARRAY_BUFFER, carInst[k]); gl.bufferSubData(gl.ARRAY_BUFFER, 0, carData[k], 0, carCount[k] * 8); }
+    if (drive.on) fillDriven();
+    for (let k = 0; k < carKeys; k++) { if (!carCount[k]) continue; gl.bindBuffer(gl.ARRAY_BUFFER, carInst[k]); gl.bufferSubData(gl.ARRAY_BUFFER, 0, carData[k], 0, carCount[k] * INST); }
     for (let k = 0; k < carKeys; k++) {
         const n = carCount[k]; if (!n) continue;
         gl.bindVertexArray(carVao[k].vao); gl.drawElementsInstanced(gl.TRIANGLES, carVao[k].count, gl.UNSIGNED_INT, 0, n);
@@ -381,16 +434,43 @@ function drawCars() {
 function fillCars(list, D) {
     for (let i = 0; i < list.length; i++) {
         const c = list[i], dx = c.x - eye[0], dz = c.z - eye[2], d2 = dx * dx + dz * dz;
-        if (d2 > D[2] * D[2] || !sphereVisible(PLANES, c.x, c.y + 0.7, c.z, 3)) continue;
+        if (d2 > D[2] * D[2] || !sphereVisible(PLANES, c.x, c.y + 0.7, c.z, 3) || !pvsSees(Math.floor((c.x - world.bx) / 64), Math.floor((c.z - world.bz) / 64))) continue;
         const k = c.si * 3 + (d2 < D[0] * D[0] ? 0 : d2 < D[1] * D[1] ? 1 : 2), n = carCount[k]; if (n >= CAR_MAX) continue;
-        const d = carData[k], o = n * 8;
+        const d = carData[k], o = n * INST;
         d[o] = c.x; d[o + 1] = c.y; d[o + 2] = c.z; d[o + 3] = c.h; d[o + 4] = c.c[0]; d[o + 5] = c.c[1]; d[o + 6] = c.c[2]; d[o + 7] = c.lights;
+        d[o + 8] = 0; d[o + 9] = Math.sin(c.h * 0.5); d[o + 10] = 0; d[o + 11] = Math.cos(c.h * 0.5);
         carCount[k] = n + 1;
     }
 }
+// the driven car: its body turned by the physics (pitch and roll too), and four wheels that steer, spin and follow the springs
+const ORG = new Float32Array(3);
+function fillDriven() {
+    const v = drive.veh, R = v.R; carOrigin(ORG);
+    let d = carData[KEY_BODY];
+    d[0] = ORG[0]; d[1] = ORG[1]; d[2] = ORG[2]; d[3] = v.yaw(); d[4] = TAXI[0]; d[5] = TAXI[1]; d[6] = TAXI[2]; d[7] = L.night > 0.3 ? 1 : 0;
+    d[8] = v.qx; d[9] = v.qy; d[10] = v.qz; d[11] = v.qw; carCount[KEY_BODY] = 1;
+    d = carData[KEY_WHEEL];
+    for (let k = 0; k < 4; k++) {
+        const w = v.wheels[k], b = DRIVEN_WHEELS[k], o = k * INST;
+        const lift = (0.1 - (w.contact ? w.travel - 0.25 : 0.12)) * 0.6, x = b[0], y = b[1] + lift, z = b[2];
+        d[o] = ORG[0] + R[0] * x + R[3] * y + R[6] * z; d[o + 1] = ORG[1] + R[1] * x + R[4] * y + R[7] * z; d[o + 2] = ORG[2] + R[2] * x + R[5] * y + R[8] * z; d[o + 3] = 0;
+        d[o + 4] = 1; d[o + 5] = 1; d[o + 6] = 1; d[o + 7] = 0;
+        // the wheel's turn: the body's, then the steering (front) about up, then the spin about the axle; the right wheels face out (-x)
+        const st = w.front ? v.steerNow : 0, side = b[0] < 0 ? 1 : 0, sp = w.spinAngle * (side ? -1 : 1);
+        let qx = 0, qy = Math.sin(st * 0.5), qz = 0, qw = Math.cos(st * 0.5);
+        if (side) { const ax = qx, ay = qy, az = qz, aw = qw; qx = -az; qy = aw; qz = ax; qw = -ay; }          // x 180° about up
+        const sx = Math.sin(sp * 0.5), sw = Math.cos(sp * 0.5);                 // x spin about local x
+        const rx = qw * sx + qx * sw, ry = qy * sw + qz * sx, rz = qz * sw - qy * sx, rw = qw * sw - qx * sx;
+        d[o + 8] = v.qw * rx + v.qx * rw + v.qy * rz - v.qz * ry; d[o + 9] = v.qw * ry - v.qx * rz + v.qy * rw + v.qz * rx;
+        d[o + 10] = v.qw * rz + v.qx * ry - v.qy * rx + v.qz * rw; d[o + 11] = v.qw * rw - v.qx * rx - v.qy * ry - v.qz * rz;
+    }
+    carCount[KEY_WHEEL] = 4;
+}
+const DRIVEN_WHEELS = [[0.74, 0.3, 1.19], [-0.74, 0.3, 1.19], [0.74, 0.3, -1.29], [-0.74, 0.3, -1.29]];
 
 // ---------------------------------------------------------------- HUD (DOM, written only when something changes)
 function el(tag, cls, text, parent) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; }
+let hudSpeed = null, hudSpeedN = null, hudSpeedV = -1, speedT = 0;
 let hudMode = null, hudStat = null, hudHint = null, hudToast = null, hudPlace = null, hudStreet = null, hudArea = -1, whereT = 0;
 function buildHud() {
     hud.innerHTML = '';
@@ -401,6 +481,8 @@ function buildHud() {
     hudStat = el('div', 'stat', '', hud);
     hudHint = el('div', 'hint', '', hud);
     hudToast = el('div', 'toast', '', hud); hudToast.style.display = 'none';
+    hudSpeed = el('div', 'speed', null, hud); hudSpeedN = el('b', null, '0', hudSpeed); el('small', null, t.kmh, hudSpeed); hudSpeedV = -1;
+    if (dbg.el) hud.appendChild(dbg.el);
     hudText();
 }
 // where the camera is, like a real map: the street (nearest named one within 30 m) and the area (the nearest named place),
@@ -429,12 +511,12 @@ function hudText() {
     if (!hudMode) return;
     hud.style.display = 'block';
     for (let k = 0; k < hud.children.length; k++) {           // the menu hides the title box and the hints; the code (toast) always shows
-        const c = hud.children[k]; if (c === hudToast) continue;
-        c.style.visibility = showHud && !menuState.open && (c !== hudStat || S.numbers) ? 'visible' : 'hidden';
+        const c = hud.children[k]; if (c === hudToast || c === dbg.el) continue;
+        c.style.visibility = showHud && !menuState.open && (c !== hudStat || S.numbers) && (c !== hudSpeed || camMode === 3) ? 'visible' : 'hidden';
     }
-    hudMode.textContent = t.cams[camMode] + (camMode === 2 ? ' ' + (viewIdx % VIEWS.length + 1) : '') + '  ·  ' + t.tods[tod] + '  ·  ' + modeText(S, t);
+    hudMode.textContent = (camMode === 4 ? t.benching : t.cams[camMode]) + (camMode === 2 ? ' ' + (viewIdx % VIEWS.length + 1) : '') + '  ·  ' + t.tods[tod] + '  ·  ' + modeText(S, t);
     const pads = MyPC.gamepad && MyPC.gamepad.pads ? MyPC.gamepad.pads().length : 0;
-    hudHint.textContent = pads ? t.hintPad : t.hintRemote;
+    hudHint.textContent = camMode === 3 ? (pads ? t.hintCarPad : t.hintCarRemote) : pads ? t.hintPad : t.hintRemote;
 }
 function hudStats() {
     if (!hudStat || !showHud || !S.numbers) return;
@@ -453,8 +535,9 @@ function menuEnv() {
         placeName: placeLabel,
         placeArea: (i) => { const P = world.I.places[i]; return Math.round(Math.hypot(P[2] - eye[0], P[3] - eye[2]) / 100) / 10 + ' ' + t.km; },
         where: () => { hudWhere(); return hudStreet ? (info && info.lang === 'ar' ? hudStreet.nameAr : hudStreet.name) : hudArea >= 0 ? placeLabel(hudArea) : t.city; },
-        camText: () => t.cams[camMode] + (camMode === 2 ? ' ' + (viewIdx % VIEWS.length + 1) : ''),
-        camStep: (d) => { liveFor(1500); if (d > 0) nextCam(); else { camMode = (camMode + 2) % 3; viewIdx = 0; hudText(); } },
+        camText: () => (camMode === 4 ? t.benching : t.cams[camMode]) + (camMode === 2 ? ' ' + (viewIdx % VIEWS.length + 1) : ''),
+        camStep: (d) => { liveFor(1500); if (d > 0) nextCam(); else if (camMode === 3) { getOut(); camMode = 2; viewIdx = 0; hudText(); } else if (camMode === 0) getIn(); else { camMode = (camMode + 3) % 4; viewIdx = 0; hudText(); } },
+        driving: () => drive.on, car: () => { liveFor(1500); if (drive.on) getOut(); else getIn(); },
         todStep: (d) => { liveFor(2500); tod = (tod + (d > 0 ? 1 : 2)) % 3; hudText(); },
         camXZ: () => [eye[0], eye[2], Math.atan2(look[0] - eye[0], look[2] - eye[2])],
         drawCity, changed: (resetRes) => { liveFor(3000); applySettings(resetRes); }, save: saveSettings,
@@ -466,8 +549,9 @@ function menuEnv() {
             camPos[1] = heightAt(camPos[0], camPos[2]) + hgt; freePitch = hgt > 100 ? -0.45 : hgt > 20 ? -0.25 : -0.05;
             hudText(); toast(t.n_goto + ':  ' + menuEnvCache.placeName(pi), 3000);
         },
-        measure: () => startBench(), bug: () => { wantBug = true; },
+        measure: () => startBench(), bench: () => startRoute(), bug: () => { wantBug = true; },
         hudToggle: () => { showHud = !showHud; hudText(); },
+        debug: () => dbg.on, debugToggle: () => { setDebug(!dbg.on); liveFor(1500); },
         onOpen: (on) => { liveFor(400); hudText(); if (MyPC.apiLevel >= 17) MyPC.back(on); held.up = held.down = held.left = held.right = false; }
     };
 }
@@ -571,10 +655,113 @@ function endBench() {
     if (MyPC.apiLevel >= 11) MyPC.report('Strait Kings ' + VERSION + ' measure: ' + B.runs.slice(0, 6).map(r => r.mode + '/' + r.tod + ' ' + Math.round(r.fps) + 'fps ' + Math.round(r.late * 100) + '%').join(', '), { runs: B.runs });
 }
 
+
+// ---------------------------------------------------------------- the benchmark (DESIGN.md 12): the same route every time
+// Three stretches of the city at street level: Centre-ville (Boulevard Pasteur from Place de France, 8 m/s), the Medina
+// (its lanes, walking pace) and the Corniche (Avenue Mohammed VI, 11 m/s), each followed by src/sim/follow.js from a fixed
+// start, with the player's own settings, by day and then by night. Before each stretch the city around it is built
+// (not measured); then 13 s are measured: average FPS, 1 % low, worst frame, hitches (frames over 50 ms), draws,
+// triangles, and the JavaScript memory at the start and the end. The results are shown on screen, sent with MyPC.report,
+// and "Send to developer" sends them with MyPC.bug (read here with tools/results.mjs).
+let BR_SEG = 13;
+const BR_N = 4096;
+const BR = { on: false, phase: 0, pass: 0, seg: 0, t: 0, wait: 0, F: null, cx: 0, cz: 1, segs: null, ft: new Float32Array(BR_N), n: 0, draws: 0, tris: 0,
+    results: null, heap0: 0, saved: null, el: null, shown: false, sent: false };
+function benchSegments() {
+    const T = world.tour, R = world.area.roads, segs = [];
+    if (T) { const a = T.path[0], b = T.path[Math.min(6, T.path.length - 1)]; segs.push({ name: 'Centre-ville', x: a[0], z: a[2], h: Math.atan2(b[0] - a[0], b[2] - a[2]), v: 8, eye: 1.75, lanes: false }); }
+    segs.push({ name: 'Medina', x: 60, z: -641, h: 999, v: 3.2, eye: 1.7, lanes: true });
+    let best = 1e18, cx = 1500, cz = 400;
+    for (const r of R) if (/mohammed vi|corniche/i.test(r.name)) for (let k = 0; k < r.p.length; k += 3) { const d = (r.p[k] - 1500) ** 2 + (r.p[k + 2] - 400) ** 2; if (d < best) { best = d; cx = r.p[k]; cz = r.p[k + 2]; } }
+    segs.push({ name: 'Corniche', x: cx, z: cz, h: Math.PI / 2, v: 11, eye: 1.8, lanes: false });
+    return segs;
+}
+function startRoute() {
+    if (B.on || BR.on) return;
+    if (drive.on) getOut();
+    BR.saved = { tod, cam: camMode }; BR.segs = benchSegments(); BR.results = []; BR.on = true; BR.pass = 0; BR.seg = -1;
+    BR.heap0 = performance.memory ? performance.memory.usedJSHeapSize : 0;
+    hideResults(); nextSegment();
+}
+function nextSegment() {
+    BR.seg++;
+    if (BR.seg >= BR.segs.length) { passDone(); BR.pass++; BR.seg = 0; if (BR.pass >= 2) return endRoute(); }
+    const g = BR.segs[BR.seg];
+    tod = todNow = BR.pass ? 2 : 0;
+    BR.F = makeFollower(world.area.roads, g.lanes);
+    startFollow(BR.F, g.x, g.z, g.h > 6.3 ? streetHeading(g.x, g.z) : g.h);
+    BR.cx = BR.F.dx; BR.cz = BR.F.dz; camMode = 4; BR.phase = 0; BR.t = 0; BR.wait = 0;
+    benchCam(0);
+    if (crowd.ready && !crowd.frozen) { crowd.rand = rng(777 + BR.seg); startCrowd(G.ppl, eye[0], eye[2]); }
+    if (world.cars) { world.cars.R = rng(4242 + BR.seg); for (const m of world.cars.moving) { m.far = true; m.x = 1e9; } }
+    hudText(); toast(t.benching + '  ' + (BR.pass * BR.segs.length + BR.seg + 1) + ' / ' + BR.segs.length * 2 + '  ·  ' + t.tods[tod] + '  ·  ' + g.name, 20000);
+    if (BR.seg === 0) { BR.n = 0; BR.draws = 0; BR.tris = 0; }
+}
+function benchCam(dt) {                                    // the follower's position, kept to the right, looking along the way
+    const F = BR.F, g = BR.segs[BR.seg];
+    if (BR.phase === 1) stepFollow(F, g.v * dt);
+    const k = 1 - Math.exp(-dt * 2.5); BR.cx += (F.dx - BR.cx) * k; BR.cz += (F.dz - BR.cz) * k;
+    const l = Math.hypot(BR.cx, BR.cz) || 1, dx = BR.cx / l, dz = BR.cz / l, r = F.roads[F.r], lane = r.lane ? 0 : r.one ? 0 : r.hw * 0.45;
+    eye[0] = F.x - dz * lane; eye[2] = F.z + dx * lane; eye[1] = F.y + g.eye;
+    look[0] = eye[0] + dx * 25; look[2] = eye[2] + dz * 25; look[1] = heightAt(look[0], look[2]) + g.eye - 0.3;
+}
+function routeFrame(ts, d) {                               // after each drawn frame
+    if (BR.phase === 0) {                                   // building the city around the stretch (not measured)
+        BR.wait += d / 1000;
+        if ((BR.wait > 1.5 && !streamingBusy()) || BR.wait > 25) { BR.phase = 1; BR.t = 0; }
+        return;
+    }
+    if (BR.t > 0.5 && BR.n < BR_N) { BR.ft[BR.n++] = d; BR.draws += stats.draws; BR.tris += stats.tris; }    // the first half second settles
+    BR.t += d / 1000;
+    if (BR.t >= BR_SEG + 0.5) nextSegment();
+}
+function passDone() {                                      // a pass (day or night) is over: its numbers
+    const n = BR.n, v = BR.ft.subarray(0, n); let sum = 0, worst = 0, hitch = 0;
+    for (let i = 0; i < n; i++) { sum += v[i]; if (v[i] > worst) worst = v[i]; if (v[i] > 50) hitch++; }
+    const sorted = Float32Array.from(v).sort(), p99 = n ? sorted[Math.min(n - 1, Math.floor(n * 0.99))] : 0;
+    BR.results.push({ tod: BR.pass ? 2 : 0, fps: n ? +(1000 * n / sum).toFixed(1) : 0, low: p99 ? +(1000 / p99).toFixed(1) : 0, worst: +worst.toFixed(1), hitches: hitch,
+        draws: n ? Math.round(BR.draws / n) : 0, tris: n ? Math.round(BR.tris / n) : 0, frames: n });
+}
+function endRoute() {
+    BR.on = false; camMode = BR.saved.cam === 4 ? 0 : BR.saved.cam; tod = todNow = BR.saved.tod; hudText(); toast('', 1);
+    const heap1 = performance.memory ? performance.memory.usedJSHeapSize : 0;
+    BR.summary = { v: VERSION, tier: info && info.quality ? info.quality.tier : '?', mode: modeText(S, TEXT.en), settings: code(S), res: RES[resIdx][0] + 'x' + RES[resIdx][1],
+        heap: [Math.round(BR.heap0 / 1048576), Math.round(heap1 / 1048576)], passes: BR.results, route: BR.segs.map(g => g.name) };
+    if (MyPC.apiLevel >= 11) MyPC.report('Strait Kings ' + VERSION + ' benchmark: ' + BR.results.map(r => t.tods[r.tod] + ' ' + r.fps + ' fps, 1% ' + r.low + ', worst ' + r.worst + ' ms, ' + r.hitches + ' hitches').join('; '), BR.summary);
+    window.SK_ROUTE = BR.summary;
+    showResults();
+}
+function cancelRoute() { BR.on = false; camMode = BR.saved.cam === 4 ? 0 : BR.saved.cam; tod = todNow = BR.saved.tod; hudText(); toast(t.cancelled, 3000); }
+// the results card (styled like the menu): a row per pass; A sends them to the developer, B closes
+function showResults() {
+    if (!BR.el) { BR.el = document.createElement('div'); BR.el.className = 'bres'; document.body.appendChild(BR.el); }
+    const R = BR.summary, pad = MyPC.gamepad && MyPC.gamepad.pads ? MyPC.gamepad.pads().length : 0;
+    BR.el.textContent = '';
+    const card = el('div', 'card', null, BR.el);
+    el('div', 'k', 'STRAIT KINGS', card); el('h2', null, t.b_title, card);
+    el('div', 'sub', modeText(S, t) + '  ·  ' + R.res + '  ·  ' + t.b_heap + ' ' + R.heap[0] + ' → ' + R.heap[1] + ' MB', card);
+    const tb = el('div', 'tb', null, card), head = el('div', 'tr h', null, tb);
+    for (const c of ['', t.b_avg, t.b_low, t.b_worst, t.b_hitch, t.b_draws, t.b_tris]) el('div', null, c, head);
+    for (const r of R.passes) {
+        const row = el('div', 'tr', null, tb);
+        el('div', 'n', t.tods[r.tod], row); el('div', 'big', r.fps.toFixed(1), row); el('div', null, r.low.toFixed(1), row); el('div', null, r.worst.toFixed(0) + ' ms', row);
+        el('div', r.hitches ? 'bad' : null, String(r.hitches), row); el('div', null, String(r.draws), row); el('div', null, Math.round(r.tris / 1000) + 'k', row);
+    }
+    el('div', 'route', R.route.join('  ·  '), card);
+    const f = el('div', 'foot', null, card);
+    const hint = (k, cls, text) => { const s = el('span', null, null, f); el('span', 'key ' + cls, k, s); s.appendChild(document.createTextNode(text)); };
+    hint(pad ? 'A' : 'OK', 'a', t.b_send); hint(pad ? 'B' : '↩', 'b', t.b_close);
+    BR.el.style.display = 'block'; BR.shown = true; BR.sent = false;
+    MyPC.announce(t.b_title + '. ' + R.passes.map(r => t.tods[r.tod] + ' ' + Math.round(r.fps) + ' FPS').join(', '));
+}
+function hideResults() { if (BR.el) BR.el.style.display = 'none'; BR.shown = false; }
+
 // ---------------------------------------------------------------- input (onInput: remote, keyboard, touch pad; MyPC.gamepad: every button)
 function nextCam() {
     if (camMode === 2 && viewIdx % VIEWS.length < VIEWS.length - 1) viewIdx++;
-    else { camMode = (camMode + 1) % 3; if (camMode === 2) viewIdx = 0; }
+    else if (camMode === 2) { getIn(); return; }                       // the views, then the test car, then the drive again
+    else if (camMode === 3) { leaveCar(); camMode = 0; }
+    else { camMode = (camMode + 1) % 4; if (camMode === 2) viewIdx = 0; }
     if (camMode === 1) { camPos[0] = eye[0]; camPos[1] = eye[1]; camPos[2] = eye[2]; freeYaw = Math.atan2(look[0] - eye[0], look[2] - eye[2]); freePitch = -0.05; }
     hudText();
 }
@@ -583,10 +770,17 @@ function onInput(action, pressed, repeat, dev) {
     if (action === 'up' || action === 'down' || action === 'left' || action === 'right') held[action] = pressed && !menuState.open;
     if (!pressed) return action === 'cancel' ? menuState.open || B.on : true;
     if (B.on) { if (action === 'cancel') { B.i = BENCH_RUNS.length; endBenchCancel(); return true; } return true; }
+    if (BR.on) { if (action === 'cancel') cancelRoute(); return true; }
+    if (BR.shown) {                                            // the benchmark's results: A / OK sends them, B / Back closes
+        if (action === 'confirm' && !BR.sent) { BR.sent = true; sendBug('bench', BR.summary); }
+        else if (action === 'cancel' || action === 'menu') hideResults();
+        return true;
+    }
     if (menuState.open) return menuInput(action);
     const pad = dev && /^pad/.test(dev);
     if (action === 'menu' || (action === 'confirm' && !pad)) openMenu(true);       // + on a controller, OK on the remote
-    else if (action === 'confirm') nextCam();                                          // A on a controller
+    else if (action === 'confirm') { if (camMode === 3) getOut(); else nextCam(); }   // A on a controller (in the car: get out)
+    else if (camMode === 3) { /* the arrows drive the car (held.*) */ }
     else if (camMode !== 1 && (action === 'up' || action === 'down')) { tod = (tod + (action === 'up' ? 1 : 2)) % 3; hudText(); }
     else if (camMode !== 1 && (action === 'left' || action === 'right')) quickPreset();
     else if (action === 'cancel') return false;           // nothing of ours to close: My PC's menu
@@ -596,8 +790,9 @@ function endBenchCancel() { B.on = false; diagOff(); const Bs = B.saved; tod = t
 function onButton(i, pressed) {
     if (!pressed || menuState.open || B.on) return;
     if (i >= 17) { wantBug = true; return; }                        // Capture: send a bug report with a picture
+    if ((i === 10 || i === 11) && MyPC.gamepad.pressed(10) && MyPC.gamepad.pressed(11)) { setDebug(!dbg.on); return; }   // both sticks: the debug overlay
     if (i === 2) { tod = (tod + 1) % 3; hudText(); }              // X: day / sunset / night
-    else if (i === 3) quickPreset();                              // Y: Detailed / Light
+    else if (i === 3) { if (camMode === 3) drive.view = (drive.view + 1) % 3; else quickPreset(); }   // Y: the car's view / Detailed or Light
     else if (i === 8) { showHud = !showHud; hudText(); }          // -: hide the text
 }
 
@@ -663,16 +858,22 @@ MyPC.init({
             }
             if (camAt !== null) {                       // a street-level start snaps onto the nearest street
                 if (camAt < 5 && nearestRoad(camPos[0], camPos[2], tmp4)) { camPos[0] = tmp4[0]; camPos[2] = tmp4[2]; }
+                if (freeYaw > 6.3) freeYaw = streetHeading(camPos[0], camPos[2]) + (freeYaw > 7 ? Math.PI : 0);   // dev: 999 / 1000 = along the street
                 camPos[1] = heightAt(camPos[0], camPos[2]) + camAt; freePitch = camAt > 30 ? -0.35 : -0.05;
             }
+            if (/[?&]car\b/.test(location.search)) getIn();         // dev: start in the test car
             updateCamera(0); blendLight();
             await preload(eye[0], eye[2], G.load, p => MyPC.progress(0.5 + p * 0.4));     // the tiles around the start
             if (!crowd.frozen) startCrowd(G.ppl, eye[0], eye[2]);
             updateDetail(eye[0], eye[2], G.lod + 50, G.lod + 110, 1e9);
             MyPC.progress(1);
         } catch (e) { MyPC.report(e, { where: 'load' }); MyPC.fail(String(e && e.message || e).slice(0, 200)); return; }
-        buildHud(); initMenu(menuEnvCache = menuEnv());
-        if (/[?&]dev\b/.test(location.search)) window.SK = { world, G, get S() { return S; }, stats, B, crowd, TC_NAMES };      // for the browser checks
+        initDebug(hud); buildHud(); initMenu(menuEnvCache = menuEnv());
+        if (/[?&]debug\b/.test(location.search)) setDebug(true);       // dev: start with the debug overlay
+        if (/[?&]nopvs\b/.test(location.search)) G.pvs = false;          // dev: no visibility table
+        if (/[?&]route=(\d+)/.test(location.search)) { BR_SEG = +RegExp.$1; setTimeout(startRoute, 300); }   // dev: the benchmark, N s a stretch
+        if (/[?&]dev\b/.test(location.search)) window.SK = { world, G, get S() { return S; }, stats, B, BR, crowd, TC_NAMES, drive, dbg, hold: (v) => { hold = v; }, eye, look,
+            at: (x, z, h) => { camMode = 1; if (nearestRoad(x, z, tmp4)) { x = tmp4[0]; z = tmp4[2]; } camPos[0] = x; camPos[2] = z; camPos[1] = heightAt(x, z) + h; freeYaw = streetHeading(x, z); freePitch = -0.03; hudText(); } };      // for the browser checks
         if (/[?&]bench=(\d+)/.test(location.search)) { BENCH_SECONDS = +RegExp.$1; BENCH_WARM = 1; }
         if (MyPC.gamepad && MyPC.gamepad.on) MyPC.gamepad.on('button', onButton);
         MyPC.ready();

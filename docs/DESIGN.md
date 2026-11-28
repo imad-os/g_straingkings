@@ -447,7 +447,8 @@ never battlegrounds, no real person or real organisation is depicted, and the ti
 Phase 0 is this document. Then **5 build phases**. Each phase ends with a version published on GitHub Pages for the owner
 to test on the TV, and does not start the next until its **gate** passes.
 
-**Phase 1: Engine, the look test, and the city on the TV (technical foundation)**
+**Phase 1: Engine, the look test, and the city on the TV (technical foundation)** — built (0.3.0, section 18.12); its gate
+(the TV benchmark, the owner's look) is next.
 - TV probe (published first): 0.0.1 and 0.0.2 run on the owner's TV (section 18): a low-latency canvas removes the 50 FPS
   cap and locked 30 is perfectly steady. **0.0.3** checks the low-latency canvas with the city scene, the HUD on top, an
   upscale to the screen, and tearing (a 1-minute "smoothness test").
@@ -792,6 +793,71 @@ shadows** (the redraws: 13 in 10 s, each a whole frame's work).
 - **Traffic routes (`world.js`):** a junction graph of every street end; at a street's end a car takes one of the streets
   that meet there (never into a one-way street the wrong way, mostly the bigger streets, U-turn only at a dead end), keeps
   right, slows behind the car ahead, and is smoothed through the junction.
+
+## 18.12 Phase 1 complete: the whole street network, the test car, the tools (0.3.0)
+
+Owner 2026-11-28: "complete Phase 1". Everything Phase 1 lists (section 14) is now built; its gate is the TV benchmark and
+the owner's look.
+- **Our own road network (`tools/import-roads.mjs`, ~2 s -> `data/city/net.json` + `net.bin`):** g_taxi's main and named
+  streets (433 km, already fixed by its road bot) + what it left out, from OpenStreetMap: **412 km of unnamed residential and
+  living streets** (`data/osm/roads.json`, our copy of the raw extract) and **46 km of lanes** (`data/osm/extra.json`): every
+  footway, path, pedestrian street and stairway of the medina, and pedestrian streets and stairways elsewhere (footways
+  outside the medina are park paths and pavements). A street already in the network (within 3.5 m) is not added twice; a new
+  one that meets a street ends on its centre line ("attached", its heights blended into the street's over 40 m); paths that
+  run along a street (pavements mapped on their own), islands under 300 m and stubs under 10 m are left out. Classes: 0-5 as
+  before, 6 living street, 7 lane (paved with cobbles, no kerb, no cars); each street has its own pavement width.
+- **Road edits are data:** `data/road-edits.json` (drop an OpenStreetMap way, drop a g_taxi street, change a class / width /
+  one-way), applied by the import, each with its reason.
+- **OpenStreetMap's other layers** come from a GitHub Action (`.github/workflows/osm.yml`, `tools/osm-extra.mjs`; the cloud
+  container cannot reach Overpass): lanes, parks, gardens, squares, cemeteries, beaches, woods, places of worship, the
+  coastline, piers and breakwaters -> `data/osm/extra.json`.
+- **The city build** (`tools/build-city.mjs`, ~4 min): 4,552 blocks (was 1,310) and **69,205 buildings** (was 36,679), lots
+  only along sides that face a street (none along the sea or the map's edge); **land and sea from the coastline** (the coast
+  chain closed far out at sea): nothing is built on the water, **sea walls and quays** (stone, down under the water) where
+  the land ends above it, piers and breakwaters as quays; **parks, gardens and woods** are lawns with trees (density by kind),
+  beaches are sand sloping to the water, squares are paving; no building stands in any of them. Ground kinds: asphalt,
+  pavement, block floor, cobbles, lawn, sand, paving, quay (`GROUND` in `src/world/world.js`; 3 new photo materials:
+  cobblestone_floor_08, leafy_grass, sand_01, Poly Haven CC0). Texture coordinates are made in the game from the position
+  (from the 64 m chunk's corner, `highp` in the fragment shaders), so the tiles carry positions only; outlines lose their
+  near-straight corners (10 cm); all city files are gzipped (`unpack` in world.js, DecompressionStream): the 745 tiles are
+  13.2 MB (40 MB before both), 1.0 M ground triangles (2.5 M), the whole download ~22 MB. The skyline hulls
+  follow the buildings (a park inside a block stays open). Smaller streets get lamps on one side; the medina's buildings are
+  whitewash, pale blue, cream and ochre, plastered to the ground (no stone base).
+- **roads.bin 'SKR2':** each street simplified (0.25 m across, 0.12 m in height: 72k points instead of 241k), steps of int16
+  dm, its pavement width and flags (steps, lane), then the junction plazas; heights and the nearest street are found on
+  segments (`nearestSeg`).
+- **The test car (`src/sim/drive.js`):** a petit taxi with the owner's car physics (`src/sim/vehicle.js` = g_taxi / Asphalt's
+  `core/src/vehicle.js`, copied as it is): four suspended wheels on the surface the city draws (the street's height, a 15 cm kerb
+  off the asphalt and the plazas, the hills), against the buildings (the lots near it: pushed out through the nearest wall with
+  an impulse) and the parked cars; Tangier TAXI's city steering; chase camera near / far / bonnet (Y); a speed readout. The body
+  is drawn with its pitch and roll and the four wheels steer, spin and follow the springs (car instances now carry a
+  quaternion). Menu > Drive the test car (or the Camera's 4th view); A or the menu gets out. Remote: ▲ gas, ▼ brake / reverse,
+  ◀ ▶ steer.
+- **Debug overlay (`src/ui/debug.js`):** menu > Debug overlay, or both sticks pressed: a graph of the last 240 frames (WebGL, one
+  instanced draw, lines at 16.7 / 33.3 ms) and FPS, 1 % low, worst frame, hitches in the last 10 s, draws, triangles, chunks the
+  visibility table hid, tiles (being built), people, cars, memory, JavaScript ms (text twice a second).
+- **Benchmark (menu > Benchmark):** the same route every time (`src/sim/follow.js` follows the streets from a fixed start,
+  taking the straightest street at each end): Centre-ville (Boulevard Pasteur from Place de France, 8 m/s), the Medina (its
+  lanes, walking pace) and the Corniche (Avenue Mohammed VI, 11 m/s), 13 s each with the player's settings, by day and by night
+  (rain does not exist yet); the city is built before each stretch (not measured). Results card: average FPS, 1 % low, worst
+  frame, hitches (> 50 ms), draws, triangles, memory before / after; A sends them (`MyPC.bug`, read with
+  `node tools/results.mjs`), also `MyPC.report`. "Measure and send" keeps its 14 runs on the boulevard (comparable with
+  0.1.x).
+- **Visibility table (`tools/build-pvs.mjs`, 44 s -> `assets/city/pvs.bin`, 98 KB):** chunks of 64 m (not 128 m tiles); per
+  chunk the 13 x 13 chunks around it (to ~400 m) seen from points on a 16 m grid at 3.5 m over a 2 m height map of every
+  building and the ground (540 rays each), plus a one-chunk margin. Used while the camera is no more than 3.4 m above the
+  street (walking, the car's cameras); it also hides cars and people in hidden chunks. `node tests/pvs.mjs`: at 8 places the
+  same still picture with and without the table differs by 0.000 % (4-17 chunks hidden at street level).
+- **Zero garbage collection (`node tests/gc.mjs`):** 30 s in steady state (the city built, people and traffic moving): none.
+  Driving into new streets builds buildings (generation) and still makes a few small collections: reported, not failed (much
+  of it is V8 keeping numbers in boxes before a function is optimised).
+- **The sea is blue again:** it is one 18 km quad, and its fog was worked out at the corners (9 km away: fully fogged), so
+  the water was the fog's pale grey everywhere; now per pixel, with the Strait's own deep blue under a calmer reflection.
+- The menu's city map carries the OpenStreetMap credit (ODbL) in the 4 languages.
+- Dev URL params: `?car` (start in the test car), `?debug` (the overlay), `?route=N` (the benchmark, N s a stretch), `?nopvs`,
+  `at=x,z,h,999` (999: face along the street; 1000: the other way).
+- Next (Phase 2, after the owner's TV benchmark and look): on foot, entering and stealing cars, traffic and pedestrians that
+  react, combat, the minimap; smart NPCs (16b); better car bodies and far facades.
 
 ## 19. Shader rules learned from the TV test
 

@@ -4,6 +4,7 @@
 // typed arrays filled in place.
 import { gl } from '../engine/gl.js';
 import { rng, sphereVisible } from '../engine/math.js';
+import { world, pvsSees } from './world.js';
 
 export const MAXP = 72;                       // pool (Quality 56, Performance 28 in use: GFX[].ppl)
 const IST = 56;                               // instance: pos 16 + anim 16 + 6 colours x 4
@@ -71,7 +72,7 @@ export function setupCrowd(area, seed, onStreet) {
     crowd.onStreet = onStreet;
     const R = [];
     for (const r of area.roads) {
-        if (r.ra || r.cls > 5 || r.p.length < 6) continue;
+        if (r.ra || r.p.length < 6) continue;
         const n = r.p.length / 3, cum = new Float32Array(n);
         let l = 0, cx = 0, cz = 0;
         for (let i = 1; i < n; i++) { l += Math.hypot(r.p[i * 3] - r.p[i * 3 - 3], r.p[i * 3 + 2] - r.p[i * 3 - 1]); cum[i] = l; }
@@ -79,7 +80,9 @@ export function setupCrowd(area, seed, onStreet) {
         for (let i = 0; i < n; i++) { cx += r.p[i * 3]; cz += r.p[i * 3 + 2]; }
         cx /= n; cz /= n;
         let rad = 0; for (let i = 0; i < n; i++) rad = Math.max(rad, Math.hypot(r.p[i * 3] - cx, r.p[i * 3 + 2] - cz));
-        R.push({ p: r.p, n, cum, len: l, hw: r.hw, pave: PAVE[r.cls] || 3, cx, cz, rad, next: [[], []], ok: [0, 0], busy: /pasteur|france/i.test(r.name || '') ? 12 : r.cls <= 3 ? 2 : 1 });
+        // a street's walkers keep to its pavements (hw + pave x lane); a lane's (the medina) walk inside it, along its sides
+        const lane = !!r.lane, hw = lane ? r.hw * 0.2 : r.hw, pave = lane ? r.hw * 0.55 : r.pv > 0.5 ? r.pv : PAVE[r.cls] || 3;
+        R.push({ p: r.p, n, cum, len: l, hw, pave, lane, cx, cz, rad, next: [[], []], ok: [0, 0], busy: /pasteur|france/i.test(r.name || '') ? 12 : lane ? 3 : r.cls <= 3 ? 2 : r.cls >= 5 ? 0.6 : 1 });
     }
     // which streets continue each end (within 7 m): a walker reaching the end goes on along one of them (ends in 8 m cells)
     const ends = new Map(), key = (x, z) => Math.floor(x / 8) * 65536 + Math.floor(z / 8);
@@ -301,7 +304,7 @@ export function fillCrowd(eye, planes, D) {          // D: [detail 0 within, det
     for (let i = 0; i < crowd.active; i++) {
         const P = crowd.list[i]; if (!P.on) continue;
         const dx = P.rx - eye[0], dz = P.rz - eye[2], d2 = dx * dx + dz * dz;
-        if (d2 > far2 || !sphereVisible(planes, P.rx, P.y + 0.9, P.rz, 1.1)) continue;
+        if (d2 > far2 || !sphereVisible(planes, P.rx, P.y + 0.9, P.rz, 1.1) || !pvsSees(Math.floor((P.rx - world.bx) / 64), Math.floor((P.rz - world.bz) / 64))) continue;
         const l = d2 < l0 ? 0 : d2 < l1 ? 1 : 2;
         const gr = G[P.body * nl + l], n = gr.n, o = n * (IST / 4);
         const f = gr.f;

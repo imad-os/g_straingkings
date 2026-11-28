@@ -1,0 +1,6 @@
+{
+  "about": "Road edits applied by tools/import-roads.mjs (DESIGN.md 2): every change to the street network is data here, reviewed and repeatable. drop: OpenStreetMap ways not imported {osm, why}; dropBase: g_taxi streets removed {edge (g_taxi id = net.json edges[i][0] < 100000), why}; set: change a street {osm | edge, cls?, hw?, one?, why}.",
+  "drop": [],
+  "dropBase": [],
+  "set": []
+}
