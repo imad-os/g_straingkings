@@ -903,6 +903,12 @@ late frame; Detailed 30 28.9 FPS (7 % late) by day at the automatic resolution, 
   (one draw), a grey sky and closer haze, wet darker streets (`u_wet` in `lightIt`), the sound, fewer people.
 - **Fixed on the way:** slits along the kerbs where the simplified outlines left gaps (the city and the visibility table
   rebuilt; the same bug is in 0.3.0 on `main`); the car meshes' instance counter was too small for the police style.
+- **Pause menu (0.4.4, owner: "too long, it needs submenus"):** Resume, Story, City map, Settings ›, Report a bug, Developer
+  tools ›. Settings: Graphics › (the presets and options), HUD, Blood (saved: `MyPC.save('opts')`, over `app_config.blood`).
+  Developer tools: camera, time of day, Go to ›, the test car, Benchmark, Measure & send, the debug overlay. Back goes one
+  level up and lands on the entry it came from.
+- **Sound (0.4.3, owner rule):** recordings only (see CLAUDE.md); rain, the city's background, the siren, the horn and
+  gunshots wait for their recordings.
 - Dev URL params: `?arms` (every weapon), `?fresh` (ignore the save), `?story=N` (from mission N), `?rain`.
 - **Not yet:** guns are simple shapes held from the hand's pose (no hand grip animation per weapon); people knocked down do
   not get up; police helicopters and heat 4-5 are Phase 4; the TV numbers for Phase 2 are still to be measured.

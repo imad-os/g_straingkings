@@ -1,11 +1,11 @@
-@font-face { font-family: 'Barlow Condensed'; font-weight: 600; src: url(../assets/fonts/barlow-condensed-latin-600-normal.woff2?v=0.4.3) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Barlow Condensed'; font-weight: 700; src: url(../assets/fonts/barlow-condensed-latin-700-normal.woff2?v=0.4.3) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Barlow Condensed'; font-weight: 800; src: url(../assets/fonts/barlow-condensed-latin-800-normal.woff2?v=0.4.3) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Inter'; font-weight: 400; src: url(../assets/fonts/inter-latin-400-normal.woff2?v=0.4.3) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Inter'; font-weight: 500; src: url(../assets/fonts/inter-latin-500-normal.woff2?v=0.4.3) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Inter'; font-weight: 600; src: url(../assets/fonts/inter-latin-600-normal.woff2?v=0.4.3) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Cairo'; font-weight: 400; src: url(../assets/fonts/cairo-arabic-400-normal.woff2?v=0.4.3) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
-@font-face { font-family: 'Cairo'; font-weight: 700; src: url(../assets/fonts/cairo-arabic-700-normal.woff2?v=0.4.3) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 600; src: url(../assets/fonts/barlow-condensed-latin-600-normal.woff2?v=0.4.4) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 700; src: url(../assets/fonts/barlow-condensed-latin-700-normal.woff2?v=0.4.4) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 800; src: url(../assets/fonts/barlow-condensed-latin-800-normal.woff2?v=0.4.4) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Inter'; font-weight: 400; src: url(../assets/fonts/inter-latin-400-normal.woff2?v=0.4.4) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Inter'; font-weight: 500; src: url(../assets/fonts/inter-latin-500-normal.woff2?v=0.4.4) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Inter'; font-weight: 600; src: url(../assets/fonts/inter-latin-600-normal.woff2?v=0.4.4) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Cairo'; font-weight: 400; src: url(../assets/fonts/cairo-arabic-400-normal.woff2?v=0.4.4) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
+@font-face { font-family: 'Cairo'; font-weight: 700; src: url(../assets/fonts/cairo-arabic-700-normal.woff2?v=0.4.4) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
 :root { --gold: #f3c14e; --ink: #f4efe6; --mute: #8f9bb0; --deep: #060a11; --ok: #7fe28f; --warn: #ffc457; --bad: #ff6b52;
     --display: 'Barlow Condensed', 'Cairo', Arial, sans-serif; --text: 'Inter', 'Cairo', Arial, sans-serif; }
 html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: var(--text); color: #fff; }
@@ -96,6 +96,8 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
 /* ---------------------------------------------------------------- the game menu (a full-screen pause screen) */
 .gm { position: fixed; inset: 0; opacity: 0; transition: opacity 0.18s ease-out; color: var(--ink); font-family: var(--text); }
 .gm.on { opacity: 1; }
+.gm-item.sub .l::after { content: '›'; margin-inline-start: 1.2vh; color: var(--gold); font-weight: 800; }
+[dir=rtl] .gm-item.sub .l::after { content: '‹'; }
 .gm-shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(4, 7, 12, 0.94) 0%, rgba(4, 7, 12, 0.86) 38%, rgba(4, 7, 12, 0.55) 70%, rgba(4, 7, 12, 0.35) 100%); }
 [dir=rtl] .gm-shade { background: linear-gradient(270deg, rgba(4, 7, 12, 0.94) 0%, rgba(4, 7, 12, 0.86) 38%, rgba(4, 7, 12, 0.55) 70%, rgba(4, 7, 12, 0.35) 100%); }
 .gm-shade::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 70% 45%, transparent 35%, rgba(0, 0, 0, 0.55) 100%); }

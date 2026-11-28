@@ -14,9 +14,14 @@ let newT = 0;                                              // 'start over' asked
 let hideT = 0, screen = 'main', focus = 0, rows = [], mapBase = null, mapCv = null, placeIdx = 0, heightIdx = 0;
 export const menuState = { open: false };
 
-const MAIN = ['resume', 'story', 'map', 'car', 'goto', 'camera', 'time', 'graphics', 'bench', 'measure', 'bug', 'debug', 'hud'];
+// owner 2026-11-28: a short pause menu, everything else in submenus (Settings, Developer tools)
+const MAIN = ['resume', 'story', 'map', 'settings', 'bug', 'dev'];
+const SETTINGS = ['graphics', 'hud', 'blood'];
+const DEV = ['camera', 'time', 'goto', 'car', 'bench', 'measure', 'debug'];
+const LISTS = { main: MAIN, settings: SETTINGS, dev: DEV };
+const PARENT = { settings: 'main', dev: 'main', graphics: 'settings', goto: 'dev' };       // Back goes one level up
 const GROWS = ['preset', 'S:display', 'fps', 'res', 'numbers', 'S:detail', 'shadows', 'surface', 'build', 'view', 'people', 'cars', 'reset'];
-const NOV = { resume: 1, map: 1, car: 1, measure: 1, bug: 1 };    // main entries with no value line (the card on the right explains them)
+const NOV = { resume: 1, map: 1, car: 1, measure: 1, bug: 1, bench: 1 };    // main entries with no value line (the card on the right explains them)
 const IMPACT = { preset: 3, fps: 3, res: 3, numbers: 0, shadows: 3, surface: 2, build: 3, view: 2, people: 2, cars: 1, reset: 0 };
 
 function el(tag, cls, text, parent) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; }
@@ -56,9 +61,12 @@ function show(name, f) {
     root.classList.toggle('wide', name === 'graphics');
     elList.className = 'gm-list' + (name === 'goto' ? ' go-list' : '');
     elList.textContent = ''; rows = []; listY = -1;
-    elTitle.textContent = name === 'main' ? t.n_pause : name === 'goto' ? t.n_goto : t.n_graphics;
-    if (name === 'main') {
-        for (const id of MAIN) { const r = el('div', 'gm-item', null, elList); el('div', 'l', t['n_' + id] || id, r); if (!NOV[id]) el('div', 'v', '', r); rows.push({ id, el: r }); }
+    elTitle.textContent = name === 'main' ? t.n_pause : name === 'goto' ? t.n_goto : name === 'graphics' ? t.n_graphics : t['n_' + name];
+    if (LISTS[name]) {
+        for (const id of LISTS[name]) {
+            const r = el('div', 'gm-item' + (id === 'settings' || id === 'dev' || id === 'graphics' || id === 'goto' ? ' sub' : ''), null, elList);
+            el('div', 'l', t['n_' + id] || id, r); if (!NOV[id]) el('div', 'v', '', r); rows.push({ id, el: r });
+        }
     } else if (name === 'goto') {
         for (let k = 0, n = E.places().length; k < n; k++) { const r = el('div', 'gm-item', null, elList); el('div', 'l', E.placeName(k), r); el('div', 'v', '', r); rows.push({ id: 'p' + k, el: r }); }
     } else {
@@ -97,7 +105,7 @@ function buildRight() {
     }
     R.big = el('div', 'gm-big', '', card);
     R.p = el('p', null, '', card);
-    if (screen === 'goto' || screen === 'main') {
+    if (screen === 'goto' || screen === 'dev') {
         R.map = el('canvas', 'gm-map', null, card); R.map.width = 960; R.map.height = 560;
         R.chips = el('div', 'gm-chips', null, card); R.chipEls = [];
         for (let k = 0; k < 3; k++) R.chipEls.push(el('div', 'gm-chip', E.t().heights[k], R.chips));
@@ -118,23 +126,27 @@ function setText(e, s) { if (e && e.textContent !== s) e.textContent = s; }
 function paint() {
     const t = E.t(), S = E.S();
     setText(elWhere, E.where()); setText(elWhereSub, t.tods[E.tod()] + '  ·  ' + modeText(S, t));
-    if (screen === 'main') {
+    if (LISTS[screen]) {
         for (let k = 0; k < rows.length; k++) {
             const r = rows[k], id = r.id;
             r.el.classList.toggle('f', k === focus);
             const v = id === 'goto' ? E.placeName(placeIdx) + '  ·  ' + t.heights[heightIdx] : id === 'camera' ? '◀  ' + E.camText() + '  ▶' : id === 'time' ? '◀  ' + t.tods[E.tod()] + '  ▶'
-                : id === 'graphics' ? modeText(S, t) : id === 'hud' ? (E.hud() ? t.on : t.off) : id === 'story' ? (newT > performance.now() ? t.newConfirm : E.storyText()) : t['v_' + id] || '';
+                : id === 'graphics' ? modeText(S, t) : id === 'hud' ? (E.hud() ? t.on : t.off) : id === 'blood' ? (E.blood() ? t.on : t.off)
+                : id === 'story' ? (newT > performance.now() ? t.newConfirm : E.storyText()) : id === 'settings' ? modeText(S, t) : t['v_' + id] || '';
             if (!NOV[id]) setText(r.el.lastChild, id === 'debug' ? (E.debug() ? t.on : t.off) : v);
             if (id === 'car') setText(r.el.firstChild, E.driving() ? t.n_carOut : t.n_car);
         }
         const id = rows[focus].id;
         setText(R.h, id === 'car' && E.driving() ? t.n_carOut : t['n_' + id]); setText(R.p, t['p_' + id]);
-        setText(R.big, id === 'camera' ? E.camText() : id === 'time' ? t.tods[E.tod()] : id === 'graphics' ? t.presets[S.preset] : id === 'hud' ? (E.hud() ? t.on : t.off) : '');
+        setText(R.big, id === 'camera' ? E.camText() : id === 'time' ? t.tods[E.tod()] : id === 'graphics' ? t.presets[S.preset] : id === 'hud' ? (E.hud() ? t.on : t.off)
+            : id === 'blood' ? (E.blood() ? t.on : t.off) : '');
         R.big.style.display = R.big.textContent ? '' : 'none';
-        const showMap = id === 'goto';
-        R.map.style.display = showMap ? '' : 'none'; R.chips.style.display = showMap ? '' : 'none';
-        if (showMap) drawMap(placeIdx);
-        for (let k = 0; k < 3; k++) R.chipEls[k].classList.toggle('on', k === heightIdx);
+        if (R.map) {
+            const showMap = id === 'goto';
+            R.map.style.display = showMap ? '' : 'none'; R.chips.style.display = showMap ? '' : 'none';
+            if (showMap) drawMap(placeIdx);
+            for (let k = 0; k < 3; k++) R.chipEls[k].classList.toggle('on', k === heightIdx);
+        }
     } else if (screen === 'goto') {
         for (let k = 0; k < rows.length; k++) { rows[k].el.classList.toggle('f', k === focus); setText(rows[k].el.lastChild, E.placeArea(k)); }
         setText(R.h, E.placeName(focus)); setText(R.big, ''); R.big.style.display = 'none'; setText(R.p, E.placeArea(focus));
@@ -224,23 +236,26 @@ export function menuInput(action) {
     if (action === 'menu') { openMenu(false); return true; }
     if (action === 'cancel') {
         if (screen === 'main') openMenu(false);
-        else { if (screen === 'graphics') E.save(); show('main', MAIN.indexOf(screen === 'goto' ? 'goto' : 'graphics')); }
+        else { if (screen === 'graphics') E.save(); const up = PARENT[screen]; show(up, LISTS[up].indexOf(screen)); }
         return true;
     }
     const n = screen === 'goto' ? E.places().length : rows.length;
     if (action === 'up' || action === 'down') { focus = (focus + (action === 'down' ? 1 : n - 1)) % n; paint(); return true; }
     const dir = action === 'right' ? 1 : action === 'left' ? -1 : 0;
     const rtl = document.documentElement.dir === 'rtl', d = rtl ? -dir : dir;
-    if (screen === 'main') {
+    if (LISTS[screen]) {
         const id = rows[focus].id;
         if (d) {
             if (id === 'camera') E.camStep(d); else if (id === 'time') E.todStep(d);
+            else if (id === 'hud') E.hudToggle(); else if (id === 'blood') E.bloodToggle();
             else if (id === 'goto') { const m = E.places().length; placeIdx = (placeIdx + d + m) % m; }
             else if (id === 'graphics') { step(S, 'preset', d); E.changed(false); E.save(); }
             paint(); return true;
         }
         if (action === 'confirm') {
             if (id === 'resume') openMenu(false);
+            else if (id === 'settings' || id === 'dev') show(id, 0);
+            else if (id === 'blood') { E.bloodToggle(); paint(); }
             else if (id === 'goto') show('goto', placeIdx);
             else if (id === 'graphics') show('graphics', 0);
             else if (id === 'measure') { openMenu(false); E.measure(); }

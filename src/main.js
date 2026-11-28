@@ -732,6 +732,7 @@ function menuEnv() {
         openMap: () => openBigmap(true),
         measure: () => startBench(), bench: () => startRoute(), bug: () => { wantBug = true; }, ui: uiSound,
         hudToggle: () => { showHud = !showHud; hudText(); },
+        blood: () => arms.blood, bloodToggle: () => { arms.blood = !arms.blood; MyPC.save('opts', { blood: arms.blood }); },
         debug: () => dbg.on, debugToggle: () => { setDebug(!dbg.on); liveFor(1500); },
         onOpen: (on) => { liveFor(400); hudText(); if (MyPC.apiLevel >= 17) MyPC.back(on); held.up = held.down = held.left = held.right = false; }
     };
@@ -1078,6 +1079,7 @@ MyPC.init({
             me: () => player.on ? [player.x, player.z, player.h] : drive.on ? [drive.veh.px, drive.veh.pz, drive.veh.yaw()] : [eye[0], eye[2], Math.atan2(look[0] - eye[0], look[2] - eye[2])],
             onOpen: (on) => { hudText(); if (MyPC.apiLevel >= 17) MyPC.back(on); held.up = held.down = held.left = held.right = false; if (!on) liveFor(300); } });
         arms.blood = !(info && info.config && info.config.blood === false);       // app_config.blood (on by default)
+        { const o = MyPC.load('opts', null); if (o && typeof o.blood === 'boolean') arms.blood = o.blood; }   // the player's own choice (Settings)
         if (/[?&]arms\b/.test(location.search)) { arms.have.fill(true); arms.cur = 2; arms.mag[2] = 12; arms.ammo[2] = 36; arms.mag[3] = 30; arms.ammo[3] = 90; }   // dev: every weapon
         initMenu(menuEnvCache = menuEnv());
         if (/[?&]debug\b/.test(location.search)) setDebug(true);       // dev: start with the debug overlay
