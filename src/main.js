@@ -8,7 +8,7 @@ import { world, loadCity, preload, updateStreaming, updateDetail, updateCars, to
 import { crowd, loadPeople, setupCrowd, startCrowd, setCrowdSize, updateCrowd, fillCrowd, drawCrowd, drawCrowdBlobs, lineup, clipOf } from './world/people.js';
 import { TEXT } from './i18n.js';
 import { RES, RES_W, COUNT, applyPreset, presetOf, defaults, clean, step, derive, modeText, code } from './settings.js';
-import { initMenu, openMenu, menuInput, menuRefresh, menuState } from './ui/menu.js';
+import { initMenu, openMenu, openShop, menuInput, menuRefresh, menuState } from './ui/menu.js';
 import { drive, enterCar, leaveCar, stepCar, carCamera, carOrigin } from './sim/drive.js';
 import { player, makePlayer, placePlayer, hidePlayer, stepPlayer, playerCamera, syncPlayer } from './sim/player.js';
 import { seq, carNear, startEnter, stepEnter, startExit, stepExit } from './sim/enter.js';
@@ -16,18 +16,19 @@ import { arms, WEAPONS, combatStep, nextWeapon, pickTarget, crime, hurt } from '
 import { fx, initFx, updateFx, drawFx } from './world/fx.js';
 import { dbg, initDebug, setDebug, debugFrame, drawDebug, debugText } from './ui/debug.js';
 import { makeFollower, startFollow, stepFollow } from './sim/follow.js';
-import { buildCar, buildWheel, TAXI } from './world/car.js';
+import { buildCar, buildWheel, TAXI, PAINTS } from './world/car.js';
 import { initSignals, drawSignals } from './world/signals.js';
 import { buildWeapon, weaponPose, WEAPON_MESH } from './world/weapons.js';
 import { weather, initRain, updateWeather, drawRain } from './world/rain.js';
 import { snd, startSound, updateSound, impact, uiSound, pauseSound, resumeSound, closeSound } from './audio/sound.js';
 import { agents, initAgents, updateAgents, spawnAgent, setHostile, clearAgents } from './sim/agents.js';
-import { heat, initPolice, policeStep, resetPolice, policeFlash } from './sim/police.js';
+import { heat, initPolice, policeStep, resetPolice, policeFlash, loseHeat } from './sim/police.js';
 import { game } from './sim/state.js';
 import { initPlay, playFrame, mission } from './ui/play.js';
 import { story, loadStory, missionStep, nearStart, startNear, fail, missionTitle, setStory } from './sim/missions.js';
 import { saveGame, loadGame, clearSave } from './sim/save.js';
 import { bigmap, initBigmap, openBigmap, bigmapInput, bigmapPad, bigmapButton } from './ui/bigmap.js';
+import { SHOPS, GOODS, shops, setupShops, shopNear, shopRows, goodState, useGood } from './sim/shops.js';
 
 const VERSION = __VERSION__;
 const V = '?v=' + VERSION;
@@ -206,14 +207,16 @@ function hudPromptUpdate() {
     const pads = MyPC.gamepad && MyPC.gamepad.pads ? MyPC.gamepad.pads().length : 0, key = pads ? 'A' : 'OK';
     let k = '';
     const ms = !menuState.open && !seq.on && (camMode === 5 || camMode === 3) ? nearStart() : '';
+    const sh = !ms && !menuState.open && !seq.on && (camMode === 5 || camMode === 3) ? shopNear() : null;
     if (ms) k = 'm' + key + ms;
+    else if (sh) k = 's' + key + sh.kind;
     else if (!menuState.open && !seq.on && camMode === 5 && player.on && carNear()) k = (seq.nearList === world.cars.moving ? 'take' : 'in') + key;
     else if (!menuState.open && !seq.on && camMode === 3 && drive.on) k = 'out' + key;
     if (k === promptK) return;
     promptK = k; hudPrompt.textContent = '';
     if (!k) { hudPrompt.style.display = 'none'; return; }
     hudPrompt.style.display = 'block';
-    el('span', 'key', key, hudPrompt); hudPrompt.appendChild(document.createTextNode(k[0] === 'm' ? t.startMission + ':  ' + k.slice(1 + key.length) : k[0] === 't' ? t.takeCar : k[0] === 'i' ? t.getIn : t.getOut));
+    el('span', 'key', key, hudPrompt); hudPrompt.appendChild(document.createTextNode(k[0] === 'm' ? t.startMission + ':  ' + k.slice(1 + key.length) : k[0] === 's' ? t['pr_' + k.slice(1 + key.length)] : k[0] === 't' ? t.takeCar : k[0] === 'i' ? t.getIn : t.getOut));
 }
 // on foot: the left stick (camera-relative) or the remote's arrows; B sprints; the right stick turns the camera
 function footInput(dt) {
@@ -302,6 +305,34 @@ function fateStep(dt) {
     else if (player.on) { const c = clipOf('idle'), P = player.P; player.act = 'held'; P.clip = c; P.frame = 0; P.w2 = 0; }
     arms.aim = false; arms.target = null; fx.marker.on = false; player.speed = 0;
     if (game.overT > 3.2 && !respawned) { respawned = true; respawn(); }
+}
+function heatBlocks() { return heat.level > 0 && shops.near && shops.near.kind !== 'respray' && heat.seen; }   // no shopping with the police watching
+// the shops' screen (src/ui/menu.js 'shop'): titles, rows, prices, what buying does
+const shopEnv = { save: () => saveGame(tod), loseHeat, newPaint: (p) => { let q = p; for (let i = 0; i < 8 && q === p; i++) q = PAINTS[Math.floor(Math.random() * PAINTS.length)]; return q; },
+    sleep: () => { tod = todNow = (tod + 1) % 3; hudText(); } };
+function shopTitle() { const S = shops.near; if (!S) return ''; return S.kind === 'guns' ? t.sh_guns : S.kind === 'respray' ? (S.id === 'mourad' ? t.sh_mourad : t.sh_atlas) : S.id === 'home' ? t.sh_home : t.sh_fes; }
+function goodName(id) { const g = GOODS.find(q => q.id === id); return g && g.w !== undefined && !g.ammo ? t.weapons[g.w] : t['n_' + id] || id; }
+function goodValue(id) {
+    const S = shops.near; if (!S) return '';
+    const st = goodState(S, id);
+    return st === 'owned' ? t.st_owned : st === 'full' ? t.st_full : st === 'need' ? t.st_need : st ? st + ' DH' : '';
+}
+function goodText(id) { return (t['p_' + id] || '') + '   ·   ' + t.st_money + ': ' + game.money + ' DH'; }
+function goodUse(id) {
+    const S = shops.near; if (!S) return;
+    const r = useGood(S, id, shopEnv);
+    if (r) { toast(t['msg_' + r] || r, 2500); if (r === 'bought' || r === 'resprayed' || r === 'slept' || r === 'saved') uiSound('ok'); }
+}
+// pins over the doors within 60 m (green: safehouse, red: the gun dealer, blue: a respray garage)
+const PIN = { safe: [0.3, 1.4, 0.55], guns: [1.5, 0.35, 0.25], respray: [0.35, 0.7, 1.6] };
+function shopPins() {
+    let n = 0; const B = fx.pins;
+    if (shops.ready) for (let i = 0; i < SHOPS.length; i++) {
+        const S = SHOPS[i]; if (n >= 8 || (S.px - eye[0]) ** 2 + (S.pz - eye[2]) ** 2 > 3600) continue;
+        const c = PIN[S.kind], o = n * 8; B[o] = S.px; B[o + 1] = heightAt(S.px, S.pz) + (S.kind === 'respray' ? 3.2 : 2.6); B[o + 2] = S.pz; B[o + 3] = 0.16;
+        B[o + 4] = c[0]; B[o + 5] = c[1]; B[o + 6] = c[2]; n++;
+    }
+    fx.pinN = n;
 }
 function startPlace() {                                    // Place de France, looking down Boulevard Pasteur
     const T = world.tour; if (!T) return;
@@ -539,7 +570,7 @@ function render(G) {
     gl.depthMask(false); gl.bindVertexArray(emptyVao); gl.drawArrays(gl.TRIANGLES, 0, 3); stats.draws++;
     // 8b traffic lights' lamps (and their halos at night); the effects (blood, flashes, sparks, the lock-on marker)
     drawSignals(world.time, eye, PLANES, VP, L.fog, L.den, L.night, stats);
-    fx.night = L.night; drawFx(VP, VIEW, stats);
+    fx.night = L.night; shopPins(); drawFx(VP, VIEW, stats);
     drawRain(VP, VIEW, eye, time, L.night, stats);
     // 9 light pools at night
     if (L.night > 0.2) {
@@ -730,6 +761,7 @@ function menuEnv() {
         storyText: () => story.cur ? missionTitle(story.data.missions.indexOf(story.cur)) : missionTitle(story.idx) || t.storyEnd,
         newGame: () => { liveFor(1500); resetPolice(); clearAgents(); if (story.cur) fail('left'); mission.bannerT = 0; clearSave(); if (drive.on) leaveCar(); seq.on = false; startPlace(); player.hp = 100; camMode = 5; hudText(); },
         openMap: () => openBigmap(true),
+        shopTitle, shopRows: () => shops.near ? shopRows(shops.near) : [], goodName, goodValue, goodText, goodUse,
         measure: () => startBench(), bench: () => startRoute(), bug: () => { wantBug = true; }, ui: uiSound,
         hudToggle: () => { showHud = !showHud; hudText(); },
         blood: () => arms.blood, bloodToggle: () => { arms.blood = !arms.blood; MyPC.save('opts', { blood: arms.blood }); },
@@ -965,6 +997,7 @@ function onInput(action, pressed, repeat, dev) {
     const pad = dev && /^pad/.test(dev);
     if (seq.on) return true;                                                           // getting in / out: wait
     if (action === 'confirm' && (camMode === 5 || camMode === 3) && nearStart()) startNear();   // A / OK at a mission's marker: start it
+    else if (action === 'confirm' && (camMode === 5 || camMode === 3) && !heatBlocks() && shopNear()) openShop();   // at a shop / safehouse / garage door
     else if (action === 'confirm' && camMode === 5 && carNear()) startEnter();         // A / OK next to a car: get in
     else if (action === 'confirm' && camMode === 5 && !pad && threatNear()) easyT = 0.45;   // OK with someone to fight near: attack (full aim)
     else if (action === 'confirm' && camMode === 3) startExit();                       // A / OK in the car: stop and get out
@@ -1037,7 +1070,7 @@ MyPC.init({
                 .concat(['400', '500', '600'].map(w => document.fonts.load(w + ' 20px Inter', 'Ab')), ['400', '700'].map(w => document.fonts.load(w + ' 20px Cairo', 'طنجة')))), new Promise(r => setTimeout(r, 3000))]).catch(() => {});
             carBuffers();
             peopleTex = await loadArray('assets/people/people.ktx2' + V, false);
-            await loadPeople('assets/people/', V); setupCrowd(world.area, 777, onStreet); makePlayer(); initAgents(); initPolice(); MyPC.progress(0.95);
+            await loadPeople('assets/people/', V); setupCrowd(world.area, 777, onStreet); makePlayer(); initAgents(); initPolice(); setupShops(); MyPC.progress(0.95);
             // viewpoints: down the boulevard from Place de France, over the bay, above the boulevard
             const T = world.tour;
             if (T) {
@@ -1086,7 +1119,7 @@ MyPC.init({
         if (/[?&]nopvs\b/.test(location.search)) G.pvs = false;          // dev: no visibility table
         if (/[?&]route=(\d+)/.test(location.search)) { BR_SEG = +RegExp.$1; setTimeout(startRoute, 300); }   // dev: the benchmark, N s a stretch
         if (/[?&]dev\b/.test(location.search)) window.SK = { world, G, get S() { return S; }, stats, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
-            agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, weaponPose, carCount, kw: () => KEY_WPN, openBigmap, bigmapInput, weather, hold: (v) => { hold = v; }, eye, look,
+            agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, weaponPose, carCount, kw: () => KEY_WPN, openBigmap, bigmapInput, weather, SHOPS, shops, hold: (v) => { hold = v; }, eye, look,
             at: (x, z, h) => { camMode = 1; if (nearestRoad(x, z, tmp4)) { x = tmp4[0]; z = tmp4[2]; } camPos[0] = x; camPos[2] = z; camPos[1] = heightAt(x, z) + h; freeYaw = streetHeading(x, z); freePitch = -0.03; hudText(); } };      // for the browser checks
         if (/[?&]bench=(\d+)/.test(location.search)) { BENCH_SECONDS = +RegExp.$1; BENCH_WARM = 1; }
         if (MyPC.gamepad && MyPC.gamepad.on) MyPC.gamepad.on('button', onButton);

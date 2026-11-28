@@ -43,6 +43,8 @@ export function initMenu(env) {
     elFoot = el('div', 'gm-foot', null, root);
 }
 
+// a shop's screen over the city (from play: A / OK at its door)
+export function openShop() { openMenu(true); show('shop', 0); }
 export function openMenu(on) {
     if (on === menuState.open) return;
     menuState.open = on;
@@ -61,8 +63,10 @@ function show(name, f) {
     root.classList.toggle('wide', name === 'graphics');
     elList.className = 'gm-list' + (name === 'goto' ? ' go-list' : '');
     elList.textContent = ''; rows = []; listY = -1;
-    elTitle.textContent = name === 'main' ? t.n_pause : name === 'goto' ? t.n_goto : name === 'graphics' ? t.n_graphics : t['n_' + name];
-    if (LISTS[name]) {
+    elTitle.textContent = name === 'main' ? t.n_pause : name === 'goto' ? t.n_goto : name === 'graphics' ? t.n_graphics : name === 'shop' ? E.shopTitle() : t['n_' + name];
+    if (name === 'shop') {                                    // a shop, a safehouse, a garage (src/sim/shops.js)
+        for (const id of E.shopRows()) { const r = el('div', 'gm-item', null, elList); el('div', 'l', E.goodName(id), r); el('div', 'v', '', r); rows.push({ id, el: r }); }
+    } else if (LISTS[name]) {
         for (const id of LISTS[name]) {
             const r = el('div', 'gm-item' + (id === 'settings' || id === 'dev' || id === 'graphics' || id === 'goto' ? ' sub' : ''), null, elList);
             el('div', 'l', t['n_' + id] || id, r); if (!NOV[id]) el('div', 'v', '', r); rows.push({ id, el: r });
@@ -115,8 +119,9 @@ function buildFoot() {
     const t = E.t(), pad = E.pads() > 0;
     elFoot.textContent = '';
     const hint = (key, cls, text) => { const s = el('span', null, null, elFoot); el('span', 'k ' + (cls || ''), key, s); s.appendChild(document.createTextNode(text)); };
-    hint(pad ? 'A' : 'OK', 'a', screen === 'goto' ? t.f_go : t.f_select);
-    hint(pad ? 'B' : '↩', 'b', screen === 'main' ? t.f_resume : t.f_back);
+    hint(pad ? 'A' : 'OK', 'a', screen === 'goto' ? t.f_go : screen === 'shop' ? t.f_take : t.f_select);
+    hint(pad ? 'B' : '↩', 'b', screen === 'main' ? t.f_resume : screen === 'shop' ? t.f_leave : t.f_back);
+    if (screen === 'shop') { hint('▲ ▼', '', t.f_choose); return; }
     hint('◀ ▶', '', screen === 'goto' ? t.go_height : t.f_change);
     hint('▲ ▼', '', t.f_choose);
 }
@@ -126,6 +131,13 @@ function setText(e, s) { if (e && e.textContent !== s) e.textContent = s; }
 function paint() {
     const t = E.t(), S = E.S();
     setText(elWhere, E.where()); setText(elWhereSub, t.tods[E.tod()] + '  ·  ' + modeText(S, t));
+    if (screen === 'shop') {
+        for (let k = 0; k < rows.length; k++) { const r = rows[k]; r.el.classList.toggle('f', k === focus); setText(r.el.lastChild, E.goodValue(r.id)); }
+        const id = rows[focus].id;
+        setText(R.h, E.goodName(id)); setText(R.big, E.goodValue(id)); R.big.style.display = ''; setText(R.p, E.goodText(id));
+        if (R.map) R.map.style.display = R.chips.style.display = 'none';
+        return;
+    }
     if (LISTS[screen]) {
         for (let k = 0; k < rows.length; k++) {
             const r = rows[k], id = r.id;
@@ -235,12 +247,13 @@ export function menuInput(action) {
     const t = E.t(), S = E.S();
     if (action === 'menu') { openMenu(false); return true; }
     if (action === 'cancel') {
-        if (screen === 'main') openMenu(false);
+        if (screen === 'main' || screen === 'shop') openMenu(false);
         else { if (screen === 'graphics') E.save(); const up = PARENT[screen]; show(up, LISTS[up].indexOf(screen)); }
         return true;
     }
     const n = screen === 'goto' ? E.places().length : rows.length;
     if (action === 'up' || action === 'down') { focus = (focus + (action === 'down' ? 1 : n - 1)) % n; paint(); return true; }
+    if (screen === 'shop') { if (action === 'confirm') { E.goodUse(rows[focus].id); paint(); } return true; }
     const dir = action === 'right' ? 1 : action === 'left' ? -1 : 0;
     const rtl = document.documentElement.dir === 'rtl', d = rtl ? -dir : dir;
     if (LISTS[screen]) {

@@ -1,0 +1,95 @@
+// Places to spend money (Phase 3, DESIGN.md 13.2): safehouses (save, sleep: heal and pass the time; one to buy), a gun dealer
+// (weapons, ammo, a vest) and respray garages (drive in while wanted: a new colour, and the police lose him if they did not see
+// it). Every business is fictional; they stand at real streets, snapped at load onto the pavement (on foot) or the street
+// (drive-in). Near one, A / OK opens its screen (src/ui/menu.js 'shop'). Markers: a coloured pin over the door within 60 m,
+// and on the minimap / city map.
+import { nearestRoad, streetHeading, onStreet } from '../world/world.js';
+import { player } from './player.js';
+import { drive } from './drive.js';
+import { arms, WEAPONS } from './combat.js';
+import { heat } from './police.js';
+import { game } from './state.js';
+
+// kind: safe / guns / respray; x, z: near where it stands; price: a safehouse to buy (0: his from the start)
+export const SHOPS = [
+    { id: 'home', kind: 'safe', x: -656, z: -812, price: 0, name: 'Ilyas' },
+    { id: 'fes', kind: 'safe', x: 60, z: 420, price: 30000, name: 'Rue de Fès' },
+    { id: 'hakim', kind: 'guns', x: -1095, z: 1772, name: 'Hakim' },
+    { id: 'mourad', kind: 'respray', x: 326, z: -470, price: 400, name: 'Mourad' },
+    { id: 'atlas', kind: 'respray', x: -650, z: 3240, price: 400, name: 'Atlas' }
+];
+// the gun dealer's goods: weapon (index in WEAPONS) or ammo / armour, price (DH), how many rounds
+export const GOODS = [
+    { id: 'bat', w: 1, price: 150 }, { id: 'pistol', w: 2, price: 1200, rounds: 24 }, { id: 'pammo', w: 2, ammo: 24, price: 120 },
+    { id: 'smg', w: 3, price: 4500, rounds: 60 }, { id: 'sammo', w: 3, ammo: 60, price: 300 }, { id: 'vest', armour: 100, price: 600 }
+];
+export const shops = { near: null, owned: { home: true }, ready: false };
+const TMP = new Float32Array(4);
+
+// at load: each on the pavement beside its street (a drive-in garage: on the street's edge)
+export function setupShops() {
+    for (const S of SHOPS) {
+        let x = S.x, z = S.z; if (nearestRoad(x, z, TMP)) { x = TMP[0]; z = TMP[2]; }
+        const h = streetHeading(x, z), sx = Math.cos(h), sz = -Math.sin(h);
+        let o = 0; while (o < 14 && onStreet(x + sx * o, z + sz * o, 0)) o += 0.5;
+        const k = S.kind === 'respray' ? Math.max(0, o - 2.5) : o + 1.4;
+        S.px = x + sx * k; S.pz = z + sz * k; S.h = h;
+    }
+    shops.ready = true;
+}
+// the place he stands at (on foot within 2.5 m; a respray garage in a car within 7 m and slow), or null
+export function shopNear() {
+    shops.near = null; if (!shops.ready) return null;
+    for (let i = 0; i < SHOPS.length; i++) {
+        const S = SHOPS[i];
+        if (S.kind === 'respray') { if (drive.on && Math.hypot(drive.veh.px - S.px, drive.veh.pz - S.pz) < 7 && drive.veh.speed < 3) shops.near = S; }
+        else if (player.on && Math.hypot(player.x - S.px, player.z - S.pz) < 2.5) shops.near = S;
+    }
+    return shops.near;
+}
+// the rows of a place's screen: [id, value kind]; buying / using
+export function shopRows(S) {
+    if (S.kind === 'guns') return GOODS.map(g => g.id);
+    if (S.kind === 'respray') return ['respray'];
+    return shops.owned[S.id] ? ['save', 'sleep'] : ['buyhome'];
+}
+export function goodState(S, id) {                 // 'owned', 'full' or the price
+    if (S.kind === 'guns') {
+        const g = GOODS.find(q => q.id === id);
+        if (g.w !== undefined && g.ammo === undefined && arms.have[g.w]) return 'owned';
+        if (g.ammo && !arms.have[g.w]) return 'need';
+        if (g.armour && (player.armour || 0) >= 100) return 'full';
+        return g.price;
+    }
+    if (id === 'respray') return S.price;
+    if (id === 'buyhome') return S.price;
+    return 0;
+}
+// returns the message key (and does it): bought, noMoney, owned, saved, slept, resprayed, notWanted
+export function useGood(S, id, env) {
+    const st = goodState(S, id);
+    if (st === 'owned' || st === 'full' || st === 'need') return st;
+    const price = typeof st === 'number' ? st : 0;
+    if (price > game.money) return 'noMoney';
+    if (S.kind === 'guns') {
+        const g = GOODS.find(q => q.id === id);
+        game.money -= price;
+        if (g.armour) player.armour = Math.min(100, (player.armour || 0) + g.armour);
+        else if (g.ammo) arms.ammo[g.w] += g.ammo;
+        else {
+            arms.have[g.w] = true; arms.cur = g.w;
+            if (g.rounds) { const mg = WEAPONS[g.w].mag, put = Math.min(mg, g.rounds); arms.mag[g.w] = put; arms.ammo[g.w] += g.rounds - put; }
+        }
+        env.save(); return 'bought';
+    }
+    if (id === 'respray') {
+        game.money -= price;
+        drive.paint = env.newPaint(drive.paint);
+        if (heat.level && !heat.seen) env.loseHeat();
+        env.save(); return 'resprayed';
+    }
+    if (id === 'buyhome') { game.money -= price; shops.owned[S.id] = true; env.save(); return 'bought'; }
+    if (id === 'save') { env.save(); return 'saved'; }
+    if (id === 'sleep') { player.hp = 100; env.sleep(); env.save(); return 'slept'; }
+    return '';
+}

@@ -7,6 +7,7 @@ import { world, heightAt } from '../world/world.js';
 import { mission } from './play.js';
 import { heat, policeCars } from '../sim/police.js';
 import { story } from '../sim/missions.js';
+import { SHOPS, shops } from '../sim/shops.js';
 
 const W = 1600, H = 900;
 export const bigmap = { open: false };
@@ -91,6 +92,14 @@ function draw() {
     if (heat.level) {
         const PC = policeCars(); for (let i = 0; i < PC.length; i++) { const q = PC[i]; if (!q.mode) continue; c.fillStyle = '#ff4646'; c.fillRect(SX(q.x) - 6, SZ(q.z) - 6, 12, 12); }
         if (!heat.seen) { c.beginPath(); c.arc(SX(heat.cx), SZ(heat.cz), heat.r / m, 0, 6.2832); c.lineWidth = 3; c.strokeStyle = 'rgba(255,90,90,0.8)'; c.stroke(); }
+    }
+    // shops, safehouses, garages
+    if (shops.ready) for (let i = 0; i < SHOPS.length; i++) {
+        const S = SHOPS[i], x = SX(S.px), z = SZ(S.pz); if (x < -20 || x > W + 20 || z < -20 || z > H + 20) continue;
+        c.beginPath(); c.arc(x, z, 11, 0, 6.2832); c.fillStyle = S.kind === 'safe' ? '#3fbf62' : S.kind === 'guns' ? '#e0483a' : '#3f7fe0'; c.fill();
+        c.lineWidth = 3; c.strokeStyle = '#060a11'; c.stroke();
+        c.font = '800 14px "Barlow Condensed", Arial'; c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillText(S.kind === 'safe' ? 'H' : S.kind === 'guns' ? 'G' : 'R', x, z + 1);
     }
     // him: a white arrow
     const me = E.me(), mx = SX(me[0]), mz = SZ(me[1]);

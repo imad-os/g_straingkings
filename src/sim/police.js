@@ -79,7 +79,7 @@ export function policeStep(dt, planes) {
     for (let i = 0; i < CARS.length; i++) { const c = CARS[i]; if (c.mode) stepCar(c, dt, planes, on); }
     beacons();
 }
-function loseHeat() {
+export function loseHeat() {
     heat.level = 0; heat.unseen = 0; heat.fury = 0; heat.pendL = 0; heat.pendT = 0; heat.event = 'lost'; agents.armedSeen = false;
     for (let i = 0; i < CARS.length; i++) { const c = CARS[i]; if (!c.mode) continue; if (c.mode === 3 || c.mode === 5) board(c); else c.mode = 4; }
     for (let i = 0; i < agents.list.length; i++) { const A = agents.list[i]; if (A.on && A.role === 0 && !A.car && !A.inCar) { A.hostile = false; A.P.threat = false; A.mode = 3; } }

@@ -6,11 +6,12 @@ import { arms } from './combat.js';
 import { player } from './player.js';
 import { drive } from './drive.js';
 import { story, setStory } from './missions.js';
+import { shops } from './shops.js';
 
 export function saveGame(tod) {
     const on = player.on, x = on ? player.x : drive.on ? drive.veh.px : player.x, z = on ? player.z : drive.on ? drive.veh.pz : player.z, h = on ? player.h : drive.on ? drive.veh.yaw() : player.h;
     MyPC.save('auto', { v: 1, m: story.idx, money: Math.round(game.money), rep: game.rep, d: game.deaths, a: game.arrests, k: game.kills,
-        w: arms.have.map(b => (b ? 1 : 0)), ammo: Array.from(arms.ammo), mag: Array.from(arms.mag), cur: arms.cur, ar: Math.round(player.armour || 0),
+        w: arms.have.map(b => (b ? 1 : 0)), ammo: Array.from(arms.ammo), mag: Array.from(arms.mag), cur: arms.cur, ar: Math.round(player.armour || 0), own: Object.keys(shops.owned),
         p: [Math.round(x * 10), Math.round(z * 10), Math.round(h * 100)], tod });
 }
 // the saved run (null: a new story)
@@ -23,10 +24,12 @@ export function loadGame() {
     if (s.ammo) for (let i = 0; i < 4; i++) arms.ammo[i] = Math.max(0, s.ammo[i] | 0);
     if (s.mag) for (let i = 0; i < 4; i++) arms.mag[i] = Math.max(0, s.mag[i] | 0);
     arms.cur = arms.have[s.cur | 0] ? s.cur | 0 : 0; player.armour = Math.max(0, Math.min(100, s.ar | 0));
+    if (Array.isArray(s.own)) for (const id of s.own) shops.owned[id] = true;
     return s;
 }
 export function clearSave() {
     MyPC.save('auto', null);
     setStory(0); game.money = 350; game.rep = 0; game.deaths = game.arrests = game.kills = 0;
     arms.have[0] = true; arms.have[1] = arms.have[2] = arms.have[3] = false; for (let i = 0; i < 4; i++) arms.ammo[i] = arms.mag[i] = 0; arms.cur = 0; player.armour = 0;
+    for (const k in shops.owned) delete shops.owned[k]; shops.owned.home = true;
 }

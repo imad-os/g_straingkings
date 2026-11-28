@@ -913,6 +913,18 @@ late frame; Detailed 30 28.9 FPS (7 % late) by day at the automatic resolution, 
 - **Not yet:** guns are simple shapes held from the hand's pose (no hand grip animation per weapon); people knocked down do
   not get up; police helicopters and heat 4-5 are Phase 4; the TV numbers for Phase 2 are still to be measured.
 
+## 18.14 Phase 3 (started 2026-11-28, owner: "if phase 2 is done then let's go to phase 3")
+
+- **Economy (0.4.5, `src/sim/shops.js`, the menu's `shop` screen):** safehouses (Ilyas's flat in Marchan, his from the start:
+  save, sleep = the next part of the day and healed; a flat on Rue de Fès to buy, 30,000 DH), a gun dealer (Hakim's back room in
+  Casabarata: bat 150, pistol 1,200 with 24 rounds, SMG 4,500 with 60, rounds 120 / 300, vest 600) and respray garages
+  (Mourad's by the port, Garage Atlas in Bni Makada: 400 DH, a new colour; wanted and not seen going in = the police lose him).
+  Fictional businesses at real streets, snapped at load onto the pavement (or the street for a drive-in); A / OK at the door;
+  pins over the doors within 60 m, marks on the minimap and the city map (H / G / R); owned safehouses saved. No shopping while
+  an officer watches. Next: the doors on the buildings' fronts with signs.
+- Still to do in Phase 3: two-wheelers and more vehicles, more weapons, side activities (export list, courier, races, fight
+  club), the rest of Act 1, the weather set, the city bot (docs/TODO.md).
+
 ## 19. Shader rules learned from the TV test
 
 - **TVs run `mediump` as 16-bit floats.** Anything a fragment shader computes with must stay small: UVs in metres from

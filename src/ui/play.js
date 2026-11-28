@@ -10,6 +10,7 @@ import { heat, policeCars } from '../sim/police.js';
 import { agents } from '../sim/agents.js';
 import { game } from '../sim/state.js';
 import { world, roadsNear, heightAt } from '../world/world.js';
+import { SHOPS, shops } from '../sim/shops.js';
 
 const TILE = 256, MMPX = 300, MMR = 150, VIEW = 150;            // the minimap: 300 px canvas, 150 m from the centre to the rim
 export const mission = { on: false, tx: 0, tz: 0, target: false, obj: '', sub: '', subT: 0, route: new Float32Array(1024), rn: 0, title: '',
@@ -149,6 +150,12 @@ function drawMinimap(eye, yaw) {
     if (mission.on && mission.rn > 1) {
         const R = mission.route; c.lineWidth = 5 / k; c.strokeStyle = 'rgba(243,193,78,0.9)'; c.lineCap = c.lineJoin = 'round';
         c.beginPath(); c.moveTo(R[0], R[1]); for (let q = 2; q < mission.rn * 2; q += 2) c.lineTo(R[q], R[q + 1]); c.stroke();
+    }
+    // shops, safehouses, garages: a coloured house / gun / spray mark
+    if (shops.ready) for (let i = 0; i < SHOPS.length; i++) {
+        const S = SHOPS[i]; if (Math.abs(S.px - px) > VIEW * 1.5 || Math.abs(S.pz - pz) > VIEW * 1.5) continue;
+        c.beginPath(); c.arc(S.px, S.pz, 6.5 / k, 0, 6.2832); c.fillStyle = S.kind === 'safe' ? '#3fbf62' : S.kind === 'guns' ? '#e0483a' : '#3f7fe0'; c.fill();
+        c.lineWidth = 2 / k; c.strokeStyle = '#060a11'; c.stroke();
     }
     // police cars (flashing), officers (blue), enemies (red)
     const PC = policeCars();
