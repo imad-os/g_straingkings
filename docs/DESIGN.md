@@ -461,8 +461,8 @@ to test on the TV, and does not start the next until its **gate** passes.
 - **Gate:** benchmark on the TV: Quality holds a steady 30 FPS (no late frame on the route), Performance aims for 60 within
   what an empty screen reaches on that TV; zero GC in play; the owner approves the look.
 
-**Phase 2: Vertical slice (Medina & Kasbah + Centre-ville at final quality)** — built on the `phase2` branch (0.4.0,
-section 18.13), waiting for the Phase 1 gate and the owner's test.
+**Phase 2: Vertical slice (Medina & Kasbah + Centre-ville at final quality)** — built (0.4.0, section 18.13), on the
+owner's TV for testing.
 - On foot, camera, animations, crowd.
 - Enter / exit / steal cars, driving feel, traffic, pedestrians.
 - Melee + shooting with aim assist (fists, bat, pistol, SMG); heat 1–3 with police on foot and in cars.
@@ -860,9 +860,13 @@ the owner's look.
 - Next (Phase 2, after the owner's TV benchmark and look): on foot, entering and stealing cars, traffic and pedestrians that
   react, combat, the minimap; smart NPCs (16b); better car bodies and far facades.
 
-## 18.13 Phase 2: the vertical slice (branch `phase2`, 0.4.0; owner 2026-11-28: "make phase 2, push it to a phase2 branch, not main" while Phase 1 waits for the TV test)
+## 18.13 Phase 2: the vertical slice (0.4.0; built on the branch `phase2` while Phase 1 was tested, merged into `main` on the owner's word 2026-11-28)
 
-Everything below lives on the `phase2` branch; `main` stays at 0.3.0 until the owner has tested Phase 1.
+**Phase 1 on the TV** (0.3.0, benchmark `ov60qfvwqe2jfvmjddyp`, measurement `zmsmocblisy6fvhl5uw2`): the benchmark route on
+Light 30 held 30 FPS by day and by night (worst frame 50 / 33 ms, no hitch, memory flat at 65 MB); Light 60 59.8 FPS with no
+late frame; Detailed 30 28.9 FPS (7 % late) by day at the automatic resolution, 24.5 FPS at 1280 x 720 with sun shadows and
+29.4 without them (the cost to cut next, docs/TODO.md); JavaScript 1.6-2.6 ms a frame. The owner found the nights too dark:
+0.4.0 brightens them (lamp pools 11.5 m and stronger, a halo round each lantern, a lighter night sky).
 - **On foot (`src/sim/player.js`):** Rayan in the third person, walk / jog / sprint blended in step (one shared phase), the
   camera over the right shoulder that never enters a building, walls and standing cars as obstacles (`collideBody`, shared
   with the fighters). The game starts on foot at Place de France (a saved run: where it was saved).
