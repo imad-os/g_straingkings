@@ -156,8 +156,16 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   `data/osm/extra.json`; runs when that tool changes). The test car (`src/sim/drive.js`, the owner's `vehicle.js`), the debug
   overlay (`src/ui/debug.js`, both sticks), the benchmark (menu; `src/sim/follow.js`), `tests/gc.mjs`, `tests/pvs.mjs`.
   Dev: `?car`, `?debug`, `?route=N`, `?nopvs`, `at=x,z,h,999` (along the street).
-- Next: the Phase 1 gate on the TV (Benchmark + Measure & send, the owner's look), then Phase 2 (on foot, cars to enter and
-  steal, smart NPCs DESIGN.md 16b, combat, the minimap; better car bodies and far facades).
+- **0.4.0 = Phase 2 on the branch `phase2` only** (owner 2026-11-28: "push it as a phase2 branch, not main": Phase 1 is
+  still to be tested on the TV; `main` stays 0.3.0; DESIGN.md 18.13): on foot (`src/sim/player.js`), getting into / taking
+  cars (`src/sim/enter.js`), traffic lights + people who react + café terraces, sound (`src/audio/sound.js`), combat
+  (`src/sim/combat.js`, weapons in hands `src/world/weapons.js`), fighters (`src/sim/agents.js`), heat 1-3 and police cars
+  (`src/sim/police.js`), the play HUD + minimap (`src/ui/play.js`), the city map (`src/ui/bigmap.js`), the story's first
+  three missions (`src/sim/missions.js`, data `assets/missions/act1*.json`, GPS `src/sim/route.js`), the autosave
+  (`src/sim/save.js`), rain (`src/world/rain.js`). Dev: `?arms`, `?fresh`, `?story=N`, `?rain`. The kerb-slit fix (city +
+  visibility table rebuilt) is on `phase2` only; 0.3.0 on `main` still has it.
+- Next: the Phase 1 gate on the TV (Benchmark + Measure & send, the owner's look); then the owner tests `phase2` (merge to
+  `main` only when the owner says so), then Phase 3.
 
 ### Build and checks
 

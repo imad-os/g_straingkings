@@ -85,6 +85,14 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
 #hud.play .hint { left: calc(5vw + 32vh); right: calc(5vw + 22vh); }
 #hud.play .speed { bottom: 5vh; }
 
+/* ---------------------------------------------------------------- the city map (src/ui/bigmap.js): the world stays left to right */
+.bmap { position: fixed; inset: 0; background: #060a11; direction: ltr; }
+.bmap canvas { position: absolute; left: 0; top: 0; width: 100vw; height: 100vh; }
+.bmap-top { position: absolute; top: 5vh; left: 5vw; right: 5vw; display: flex; justify-content: space-between; align-items: baseline; pointer-events: none; }
+.bmap-top b { font: 800 6vh/1 var(--display); letter-spacing: 0.9vh; color: var(--ink); text-transform: uppercase; text-shadow: 0 0.4vh 1.2vh #000; }
+.bmap-top span { font: 800 4vh var(--display); color: var(--gold); text-shadow: 0 0.4vh 1vh #000; }
+.bmap-foot { position: absolute; bottom: 5vh; left: 5vw; right: 5vw; text-align: center; font: 600 3vh var(--text); color: #eef2fb; text-shadow: 0 0.3vh 0.8vh #000; unicode-bidi: plaintext; }
+
 /* ---------------------------------------------------------------- the game menu (a full-screen pause screen) */
 .gm { position: fixed; inset: 0; opacity: 0; transition: opacity 0.18s ease-out; color: var(--ink); font-family: var(--text); }
 .gm.on { opacity: 1; }

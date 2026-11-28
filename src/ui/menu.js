@@ -14,9 +14,9 @@ let newT = 0;                                              // 'start over' asked
 let hideT = 0, screen = 'main', focus = 0, rows = [], mapBase = null, mapCv = null, placeIdx = 0, heightIdx = 0;
 export const menuState = { open: false };
 
-const MAIN = ['resume', 'story', 'car', 'goto', 'camera', 'time', 'graphics', 'bench', 'measure', 'bug', 'debug', 'hud'];
+const MAIN = ['resume', 'story', 'map', 'car', 'goto', 'camera', 'time', 'graphics', 'bench', 'measure', 'bug', 'debug', 'hud'];
 const GROWS = ['preset', 'S:display', 'fps', 'res', 'numbers', 'S:detail', 'shadows', 'surface', 'build', 'view', 'people', 'cars', 'reset'];
-const NOV = { resume: 1, car: 1, measure: 1, bug: 1 };    // main entries with no value line (the card on the right explains them)
+const NOV = { resume: 1, map: 1, car: 1, measure: 1, bug: 1 };    // main entries with no value line (the card on the right explains them)
 const IMPACT = { preset: 3, fps: 3, res: 3, numbers: 0, shadows: 3, surface: 2, build: 3, view: 2, people: 2, cars: 1, reset: 0 };
 
 function el(tag, cls, text, parent) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; }
@@ -246,6 +246,7 @@ export function menuInput(action) {
             else if (id === 'measure') { openMenu(false); E.measure(); }
             else if (id === 'bench') { openMenu(false); E.bench(); }
             else if (id === 'car') { openMenu(false); E.car(); }
+            else if (id === 'map') { openMenu(false); E.openMap(); }
             else if (id === 'debug') { E.debugToggle(); paint(); }
             else if (id === 'bug') { openMenu(false); E.bug(); }
             else if (id === 'hud') { E.hudToggle(); paint(); }

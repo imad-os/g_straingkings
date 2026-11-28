@@ -7,7 +7,7 @@
 const SFX = ['impactMetal_heavy_000', 'impactMetal_heavy_001', 'impactMetal_heavy_002', 'impactMetal_light_000', 'impactGlass_heavy_000',
     'impactPlate_heavy_000', 'select_001', 'confirmation_001', 'back_001', 'switch_001'];
 
-export const snd = { ctx: null, master: null, buf: {}, noise: null, ok: false, car: null, traffic: null, horn: null, hum: null, steps: null, siren: null, sirenTone: -1, lastStep: 0, lastHit: 0, V: '' };
+export const snd = { ctx: null, master: null, buf: {}, noise: null, ok: false, car: null, traffic: null, horn: null, hum: null, steps: null, siren: null, sirenTone: -1, rain: null, lastStep: 0, lastHit: 0, V: '' };
 
 export function startSound(V) {
     if (snd.ctx) return;
@@ -31,6 +31,10 @@ export function startSound(V) {
     const sb = c.createBiquadFilter(); sb.type = 'bandpass'; sb.frequency.value = 1100; sb.Q.value = 0.8;
     const sgn = c.createGain(); sgn.gain.value = 0; so.connect(sb); sb.connect(sgn); sgn.connect(snd.master); so.start();
     snd.siren = { o: so, g: sgn };
+    // rain: noise high-passed (the hiss) plus a softer low patter
+    const rn = noiseSrc(), rf = c.createBiquadFilter(); rf.type = 'highpass'; rf.frequency.value = 2200;
+    const rg = c.createGain(); rg.gain.value = 0; rn.connect(rf); rf.connect(rg); rg.connect(snd.master); rn.start();
+    snd.rain = { g: rg };
     // footsteps: a noise burst shaped per step
     const s = noiseSrc(), sf = c.createBiquadFilter(); sf.type = 'bandpass'; sf.frequency.value = 1400; sf.Q.value = 0.9;
     const sg = c.createGain(); sg.gain.value = 0; s.connect(sf); sf.connect(sg); sg.connect(snd.master); s.start();
@@ -94,6 +98,7 @@ export function updateSound(S) {
         if (tone !== snd.sirenTone) { snd.sirenTone = tone; snd.siren.o.frequency.setValueAtTime(tone ? 590 : 440, t); }
         snd.siren.g.gain.setTargetAtTime(0.07 * (1 - S.siren / 130), t, 0.05);
     } else snd.siren.g.gain.setTargetAtTime(0, t, 0.1);
+    snd.rain.g.gain.setTargetAtTime(0.06 * S.rain, t, 0.5);
     const hum = (0.05 + 0.05 * (1 - S.night)) * (S.lane ? 0.45 : 1);
     snd.hum.g.gain.setTargetAtTime(hum, t, 0.5);
     // a step each time a foot lands (twice per walk cycle)

@@ -461,7 +461,8 @@ to test on the TV, and does not start the next until its **gate** passes.
 - **Gate:** benchmark on the TV: Quality holds a steady 30 FPS (no late frame on the route), Performance aims for 60 within
   what an empty screen reaches on that TV; zero GC in play; the owner approves the look.
 
-**Phase 2: Vertical slice (Medina & Kasbah + Centre-ville at final quality)**
+**Phase 2: Vertical slice (Medina & Kasbah + Centre-ville at final quality)** — built on the `phase2` branch (0.4.0,
+section 18.13), waiting for the Phase 1 gate and the owner's test.
 - On foot, camera, animations, crowd.
 - Enter / exit / steal cars, driving feel, traffic, pedestrians.
 - Melee + shooting with aim assist (fists, bat, pistol, SMG); heat 1–3 with police on foot and in cars.
@@ -858,6 +859,49 @@ the owner's look.
   `at=x,z,h,999` (999: face along the street; 1000: the other way).
 - Next (Phase 2, after the owner's TV benchmark and look): on foot, entering and stealing cars, traffic and pedestrians that
   react, combat, the minimap; smart NPCs (16b); better car bodies and far facades.
+
+## 18.13 Phase 2: the vertical slice (branch `phase2`, 0.4.0; owner 2026-11-28: "make phase 2, push it to a phase2 branch, not main" while Phase 1 waits for the TV test)
+
+Everything below lives on the `phase2` branch; `main` stays at 0.3.0 until the owner has tested Phase 1.
+- **On foot (`src/sim/player.js`):** Rayan in the third person, walk / jog / sprint blended in step (one shared phase), the
+  camera over the right shoulder that never enters a building, walls and standing cars as obstacles (`collideBody`, shared
+  with the fighters). The game starts on foot at Place de France (a saved run: where it was saved).
+- **Cars (`src/sim/enter.js`, `src/sim/drive.js`):** A / OK next to a parked car, a car he left, stopped traffic (the driver
+  is pulled out and runs) or a stopped / empty police car: he walks to the driver's door and gets in; out again at the door
+  when it stops. Each body style has its own engine; the driven car collides with parked, left, traffic and police cars
+  (moving ones push with their own speed).
+- **Streets that live:** traffic lights at the 82 light sets (`src/world/signals.js`, 30 s cycle, traffic stops and queues,
+  honks when kept waiting), people who make room, jump clear of his car or are knocked down, run from danger or cower,
+  sit at café terraces (`src/world/terrace.js`), fewer at night and in the rain.
+- **Sound (`src/audio/sound.js`, one AudioContext from `onStart`):** the driven car's engine (the AudioWorklet), tyres, wind,
+  the nearest traffic, horns, footsteps, the city's hum, gunshots, the two-tone siren, rain; Kenney CC0 impacts and clicks.
+- **Combat (`src/sim/combat.js`):** fists, bat, pistol, SMG; ZL locks on (angle, distance, threat, line of sight), ZR fires /
+  strikes, Y strikes, L / R weapons, automatic reload; the remote's OK attacks a threat with full aim. Hitscan with spread,
+  head shots, buildings stop shots, blood (app_config.blood) from a pooled effects system (`src/world/fx.js`). Weapons are
+  drawn in the right hand of him and every fighter (`src/world/weapons.js`, the hand bone from the baked animation).
+- **Fighters (`src/sim/agents.js`, pool of 14):** police officers and crew members with sight checks, chase to the last
+  seen place, keep a distance, step aside, burst fire (worse when he runs, drives or is far; crews aim worse), strike,
+  flinch, die; run over by his car.
+- **Heat 1-3 (`src/sim/police.js`):** a crime counts when an officer or a police car sees it, or a passer-by calls (a few
+  seconds later). 1: one car, arrest attempts; 2: two cars, shooting; 3: three cars and roadblocks on the streets ahead of
+  his car. Police saloons (white, dark blue lower body, red / blue light bar) drive the street graph toward him, ram his car
+  up close, stop near him (or his stopped car) and deploy two officers, who get back in when he drives off. Lost by staying
+  out of sight and out of the search circle. Down = a hospital (money), arrested = outside a police station (money + guns).
+- **HUD (`src/ui/play.js`):** a turning minimap (street tiles drawn once, police, enemies, the search circle, the route and
+  the target), health + armour, money, heat, weapon + ammo, objective, subtitles, banners, the fate card. **City map**
+  (`src/ui/bigmap.js`: − on a controller, Pause > City map): pan / zoom x1-x8, the route, the target, the police.
+- **Story (`src/sim/missions.js`, `assets/missions/act1*.json`):** missions are data run by a small interpreter; Act 1's
+  first three (Back in Town, The Export List, A Message for Saha) in 4 languages; GPS routes on the street graph
+  (`src/sim/route.js`, A*, one-way streets kept when driving).
+- **Save (`src/sim/save.js`):** one autosave slot (`MyPC.save('auto')`): story, money, reputation, weapons, armour, place,
+  time of day; reputation to `MyPC.submitScore` after a mission. Pause > Story: OK twice starts over.
+- **Weather (`src/world/rain.js`):** rain about a fifth of the time, fading in and out: GPU-moved streaks around the camera
+  (one draw), a grey sky and closer haze, wet darker streets (`u_wet` in `lightIt`), the sound, fewer people.
+- **Fixed on the way:** slits along the kerbs where the simplified outlines left gaps (the city and the visibility table
+  rebuilt; the same bug is in 0.3.0 on `main`); the car meshes' instance counter was too small for the police style.
+- Dev URL params: `?arms` (every weapon), `?fresh` (ignore the save), `?story=N` (from mission N), `?rain`.
+- **Not yet:** guns are simple shapes held from the hand's pose (no hand grip animation per weapon); people knocked down do
+  not get up; police helicopters and heat 4-5 are Phase 4; the TV numbers for Phase 2 are still to be measured.
 
 ## 19. Shader rules learned from the TV test
 

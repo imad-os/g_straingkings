@@ -8,6 +8,7 @@ import { ejectPerson, clipOf } from '../world/people.js';
 import { player, placePlayer, hidePlayer } from './player.js';
 import { drive, enterCar, leaveCar, carOrigin } from './drive.js';
 import { takePoliceCar } from './police.js';
+import { crime } from './combat.js';
 
 const STYLES = ['hatch', 'sedan', 'van', 'police'];
 const LISTS = [];
@@ -59,7 +60,7 @@ export function stepEnter(dt) {
     }
     if (seq.phase === 1) {                                           // pull the driver out: he runs off
         act('push', seq.t);
-        if (seq.t > 0.7) { ejectPerson(seq.dx + Math.sin(c.h) * 0.2, c.y + 0.15, seq.dz + Math.cos(c.h) * 0.2, p.x, p.z); seq.phase = 2; seq.t = 0; }
+        if (seq.t > 0.7) { ejectPerson(seq.dx + Math.sin(c.h) * 0.2, c.y + 0.15, seq.dz + Math.cos(c.h) * 0.2, p.x, p.z); crime(p.x, p.z, 1); seq.phase = 2; seq.t = 0; }   // a carjacking: seen, it counts
         return false;
     }
     if (seq.phase === 2) {                                           // sit down into the seat

@@ -7,7 +7,7 @@
 // uniforms shared by vertex and fragment shaders: same precision on both sides (mediump)
 const UNI = `
 uniform mediump vec3 u_sunDir, u_sunCol, u_skyCol, u_gndCol, u_fogCol, u_horizon, u_zenith;
-uniform mediump float u_night, u_fogDen, u_litRatio, u_time;`;
+uniform mediump float u_night, u_fogDen, u_litRatio, u_time, u_wet;`;
 const SKYFN = `
 vec3 skyColor(vec3 r) {                      // the sky seen in a direction (what the sky, glass and the sea show)
     float h = clamp(r.y, -0.2, 1.0);
@@ -90,7 +90,9 @@ in vec3 v_view;
 out vec4 o;
 ${UNI}${TONE}
 vec3 lightIt(vec3 albedo, vec3 N, float sh) {        // the sun (with its shadow), the sky and the ground's bounce
-    return albedo * albedo * (u_sunCol * max(dot(N, u_sunDir), 0.0) * sh + mix(u_gndCol, u_skyCol, N.y * 0.5 + 0.5) * v_col.a);
+    vec3 c = albedo * albedo * (u_sunCol * max(dot(N, u_sunDir), 0.0) * sh + mix(u_gndCol, u_skyCol, N.y * 0.5 + 0.5) * v_col.a);
+    if (u_wet > 0.01) { float up = max(N.y, 0.0); up *= up * up; c = c * (1.0 - u_wet * 0.4 * up) + u_horizon * (u_wet * 0.16 * up); }   // wet: darker, a grey sheen
+    return c;
 }
 void finish(vec3 c) { o = vec4(tonemap(mix(c, u_fogCol, v_fog)), 1.0); }
 `;
