@@ -24,8 +24,8 @@ let resIdx = 0, resGood = 0;
 let gfx = 0, camMode = 0, tod = 0, todNow = 0, showHud = true;
 const TOD = [   // day (early afternoon), sunset, night: sun direction, colours (linear, before tone mapping)
     { sun: [-0.55, 0.62, 0.56], sunCol: [2.7, 2.55, 2.3], sky: [0.42, 0.52, 0.68], gnd: [0.34, 0.3, 0.26], hor: [0.78, 0.86, 0.95], zen: [0.22, 0.42, 0.85], fog: [0.66, 0.74, 0.86], den: 0.0011, night: 0, lit: 0.05 },
-    { sun: [-0.86, 0.16, 0.48], sunCol: [2.5, 1.35, 0.62], sky: [0.36, 0.33, 0.42], gnd: [0.3, 0.2, 0.14], hor: [1.15, 0.66, 0.38], zen: [0.2, 0.26, 0.5], fog: [0.85, 0.6, 0.46], den: 0.0013, night: 0.25, lit: 0.3 },
-    { sun: [0.35, 0.55, -0.45], sunCol: [0.1, 0.12, 0.18], sky: [0.06, 0.07, 0.12], gnd: [0.05, 0.045, 0.04], hor: [0.08, 0.09, 0.15], zen: [0.01, 0.015, 0.04], fog: [0.07, 0.08, 0.12], den: 0.0016, night: 1, lit: 0.55 }
+    { sun: [-0.86, 0.16, 0.48], sunCol: [2.5, 1.35, 0.62], sky: [0.36, 0.33, 0.42], gnd: [0.3, 0.2, 0.14], hor: [1.15, 0.66, 0.38], zen: [0.2, 0.26, 0.5], fog: [0.85, 0.6, 0.46], den: 0.0013, night: 0.25, lit: 0.18 },
+    { sun: [0.35, 0.55, -0.45], sunCol: [0.1, 0.12, 0.18], sky: [0.06, 0.07, 0.12], gnd: [0.05, 0.045, 0.04], hor: [0.08, 0.09, 0.15], zen: [0.01, 0.015, 0.04], fog: [0.07, 0.08, 0.12], den: 0.0016, night: 1, lit: 0.32 }
 ];
 const L = { sun: new Float32Array(3), sunCol: new Float32Array(3), sky: new Float32Array(3), gnd: new Float32Array(3), hor: new Float32Array(3), zen: new Float32Array(3), fog: new Float32Array(3), den: 0, night: 0, lit: 0 };
 const LK = ['sun', 'sunCol', 'sky', 'gnd', 'hor', 'zen', 'fog'];
@@ -143,7 +143,9 @@ function updateCamera(dt) {
 function pad(i) { if (!MyPC.gamepad) return 0; const v = MyPC.gamepad.axis(i); return Math.abs(v) < 0.15 ? 0 : v; }
 
 // ---------------------------------------------------------------- frame
-let time = 0, raf = 0, last = 0, acc = 0, lastDraw = 0;
+let time = 0, raf = 0, last = 0, acc = 0, lastDraw = 0, cpuMs = 0, updMs = 0, frameUpd = 0;
+// cost tests of "Measure and send" switch parts off: people, cars, detailed buildings, sun shadows
+const DIAG = { people: 1, cars: 1, detail: 1, shadow: 1 };
 const STEP = 1000 / 60;
 const held = { up: false, down: false, left: false, right: false };
 const stats = { frames: 0, t0: 0, fps: 0, late: 0, lateN: 0, draws: 0, tris: 0, shown: '', shadowFrames: 0, lateShown: 0 };
@@ -160,13 +162,16 @@ function frame(ts) {
     raf = requestAnimationFrame(frame);
     if (!last) last = ts;
     acc += Math.min(250, ts - last); last = ts;
+    const c0 = performance.now();
     while (acc >= STEP) { update(STEP / 1000); acc -= STEP; }
+    updMs += performance.now() - c0;
     const G = GFX[gfx];
     if (G.fps === 30 && lastDraw && ts - lastDraw < 29) return;       // locked 30: every other screen refresh
     if (lastDraw) { const d = ts - lastDraw; stats.lateN++; if (d > (G.fps === 30 ? 40 : 22)) stats.late++; }
     lastDraw = ts;
     updateDetail(eye[0], eye[2], G.lod + 50, G.lod + 110, G.fps === 30 ? 5 : 2.5);
     render(G);
+    cpuMs = performance.now() - c0; frameUpd = updMs; updMs = 0;  // this frame's JavaScript + WebGL calls (the chip works after)
     if (wantBug) { wantBug = false; sendBug('bug', null); }         // read the picture right after drawing it
     if (B.on) benchFrame(ts);
     stats.frames++;
@@ -178,6 +183,7 @@ function adapt() {               // once a second: late frames -> one step small
     const G = GFX[gfx], late = stats.lateN ? stats.late / stats.lateN : 0;
     stats.lateShown = late; stats.late = 0; stats.lateN = 0;
     if (resLock >= 0) { resIdx = resLock; return; }
+    if (B.on && B.lockRes >= 0) { resIdx = B.lockRes; return; }
     if (late > 0.1 && resIdx < RES.length - 1) { resIdx++; resGood = 0; hudText(); }
     else if (late < 0.02) { if (++resGood >= 8 && resIdx > G.r0) { resIdx--; resGood = 0; hudText(); } }
     else resGood = 0;
@@ -233,7 +239,7 @@ function render(G) {
     lookAt(VIEW, eye[0], eye[1], eye[2], look[0], look[1], look[2], 0, 1, 0);
     mul(VP, PROJ, VIEW); invert(INV, VP); frustum(PLANES, VP);
     const fx = look[0] - eye[0], fz = look[2] - eye[2], fl = Math.sqrt(fx * fx + fz * fz) || 1;
-    const useShadow = G.shadow && shadow && L.night < 0.9;
+    const useShadow = G.shadow && shadow && L.night < 0.9 && DIAG.shadow, lod = DIAG.detail ? G.lod : -1;
     if (useShadow) shadowPass(fx, fz, fl);
     collect(G);
     gl.viewport(0, 0, W, H);
@@ -245,15 +251,15 @@ function render(G) {
     const ch = world.chunks, F = world.far;
     // 1 photo materials: walls and ground, front to back
     worldProgram(useShadow ? (G.nmap ? P.texQ : P.texS) : P.texP);
-    for (let k = 0; k < nVis; k++) { const c = ch[VIS[k]]; drawRange(c.mBase, 0); drawRange(VISD[k] < G.lod && c.m0 ? c.m0 : c.lod1, 0); }
+    for (let k = 0; k < nVis; k++) { const c = ch[VIS[k]]; drawRange(c.mBase, 0); drawRange(VISD[k] < lod && c.m0 ? c.m0 : c.lod1, 0); }
     for (let i = 0; i < F.length; i++) { const m = F[i]; if (m && sphereVisible(PLANES, m.x, m.y, m.z, m.r)) drawRange(m, 0); }
     // 2 plain: paint, lamps, signs, awnings, trunks, road paint, the far ground
     worldProgram(useShadow ? P.plainS : P.plainP);
-    for (let k = 0; k < nVis; k++) { const c = ch[VIS[k]]; drawRange(c.mBase, 2); if (VISD[k] < G.lod && c.m0) drawRange(c.m0, 2); }
+    for (let k = 0; k < nVis; k++) { const c = ch[VIS[k]]; drawRange(c.mBase, 2); if (VISD[k] < lod && c.m0) drawRange(c.m0, 2); }
     for (let i = 0; i < F.length; i++) { const m = F[i]; if (m && sphereVisible(PLANES, m.x, m.y, m.z, m.r)) drawRange(m, 2); }
     // 3 glass (near buildings only)
     worldProgram(useShadow ? P.glassS : P.glassP);
-    for (let k = 0; k < nVis; k++) { const c = ch[VIS[k]]; if (VISD[k] < G.lod && c.m0) drawRange(c.m0, 1); }
+    for (let k = 0; k < nVis; k++) { const c = ch[VIS[k]]; if (VISD[k] < lod && c.m0) drawRange(c.m0, 1); }
     // 4 the sea
     worldProgram(P.sea);
     for (let i = 0; i < F.length; i++) { const m = F[i]; if (m && sphereVisible(PLANES, m.x, m.y, m.z, m.r)) drawRange(m, 3); }
@@ -261,9 +267,10 @@ function render(G) {
     const pc = useShadow ? P.cQ : P.cP;
     gl.useProgram(pc.p); gl.uniformMatrix4fv(pc.u.u_vp, false, VP); gl.uniform3fv(pc.u.u_eye, eye); setLight(pc);
     if (useShadow) { gl.uniformMatrix4fv(pc.u.u_shadowVP, false, SVP); gl.uniform1i(pc.u.u_shadow, 2); }
-    drawCars();
+    if (DIAG.cars) drawCars(); else for (let k = 0; k < carKeys; k++) carCount[k] = 0;
     // 6 people (skinned on the GPU), then the soft shadows of cars and people on the ground
-    if (crowd.ready) {
+    crowd.drawn = 0;
+    if (crowd.ready && DIAG.people) {
         const pp = useShadow ? P.pQ : P.pP;
         gl.useProgram(pp.p); gl.uniformMatrix4fv(pp.u.u_vp, false, VP); gl.uniform3fv(pp.u.u_eye, eye); setLight(pp);
         if (useShadow) { gl.uniformMatrix4fv(pp.u.u_shadowVP, false, SVP); gl.uniform1i(pp.u.u_shadow, 2); }
@@ -273,11 +280,11 @@ function render(G) {
     gl.enable(gl.BLEND); gl.blendFunc(gl.DST_COLOR, gl.ZERO); gl.depthMask(false);
     gl.useProgram(P.blob.p); gl.uniformMatrix4fv(P.blob.u.u_vp, false, VP); gl.uniform1f(P.blob.u.u_strength, 0.55 * (1 - L.night * 0.5)); gl.uniform2f(P.blob.u.u_blob, 1.15, 2.55);
     for (let k = 0; k < carKeys; k++) if (carCount[k]) { gl.bindVertexArray(blobVao[k]); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, carCount[k]); stats.draws++; }
-    if (crowd.ready) { gl.uniform2f(P.blob.u.u_blob, 0.42, 0.42); gl.uniform1f(P.blob.u.u_strength, 0.5 * (1 - L.night * 0.5)); drawCrowdBlobs(stats); }
+    if (crowd.ready && DIAG.people) { gl.uniform2f(P.blob.u.u_blob, 0.42, 0.42); gl.uniform1f(P.blob.u.u_strength, 0.5 * (1 - L.night * 0.5)); drawCrowdBlobs(stats); }
     gl.disable(gl.BLEND); gl.depthMask(true);
     // 7 cut-outs: palm fronds, railings
     worldProgram(useShadow ? P.cutS : P.cutP);
-    for (let k = 0; k < nVis; k++) { const c = ch[VIS[k]]; drawRange(c.mBaseA, 4); if (VISD[k] < G.lod && c.m0a) drawRange(c.m0a, 4); }
+    for (let k = 0; k < nVis; k++) { const c = ch[VIS[k]]; drawRange(c.mBaseA, 4); if (VISD[k] < lod && c.m0a) drawRange(c.m0a, 4); }
     // 8 the sky where nothing was drawn
     gl.useProgram(P.sky.p); gl.uniformMatrix4fv(P.sky.u.u_invVP, false, INV); setLight(P.sky);
     gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, clouds); gl.uniform1i(P.sky.u.u_clouds, 3);
@@ -415,9 +422,15 @@ function menuSelect() {
 }
 
 // ---------------------------------------------------------------- "Measure and send": the same drive in every mode, by day and night
-const BENCH_RUNS = [[0, 0], [1, 0], [2, 0], [0, 2], [1, 2], [2, 2]];      // [graphics, time of day]
+// 1-6: every mode by day and night, as played (automatic resolution). 7-13: what each part costs, at one resolution:
+// Performance at 960x540 with everything, without people, without cars, without detailed buildings, at 768x432;
+// Quality 30 by day at 1280x720 with and without the sun's shadows.
+const BENCH_RUNS = [{ g: 0, tod: 0 }, { g: 1, tod: 0 }, { g: 2, tod: 0 }, { g: 0, tod: 2 }, { g: 1, tod: 2 }, { g: 2, tod: 2 },
+    { g: 2, tod: 0, res: 3, cut: 'all' }, { g: 2, tod: 0, res: 3, people: 0, cut: 'no people' }, { g: 2, tod: 0, res: 3, people: 0, cars: 0, cut: 'no people, no cars' },
+    { g: 2, tod: 0, res: 3, people: 0, cars: 0, detail: 0, cut: 'no people, no cars, simple buildings' }, { g: 2, tod: 0, res: 5, cut: 'all at 768x432' },
+    { g: 0, tod: 0, res: 0, cut: 'all at 1280x720' }, { g: 0, tod: 0, res: 0, shadow: 0, cut: 'no sun shadows' }];
 let BENCH_SECONDS = 10, BENCH_WARM = 2;            // ?bench=N: N seconds a run (browser checks)
-const B = { on: false, i: 0, t0: 0, prev: 0, n: 0, sum: 0, late: 0, worst: 0, draws: 0, tris: 0, shadows: 0, runs: null, saved: null };
+const B = { on: false, i: 0, t0: 0, prev: 0, n: 0, sum: 0, late: 0, worst: 0, draws: 0, tris: 0, ppl: 0, cpu: 0, upd: 0, shadows: 0, lockRes: -1, runs: null, saved: null };
 function startBench() {
     B.saved = { gfx, tod, cam: camMode, hud: showHud };
     B.on = true; B.i = -1; B.runs = []; nextRun(0);
@@ -426,33 +439,38 @@ function nextRun(ts) {
     B.i++;
     if (B.i >= BENCH_RUNS.length) return endBench();
     const r = BENCH_RUNS[B.i];
-    setGfx(r[0]); tod = todNow = r[1]; camMode = 0; tourS = 0; shadowTod = -1;
-    B.t0 = ts; B.prev = 0; B.n = 0; B.sum = 0; B.late = 0; B.worst = 0; B.draws = 0; B.tris = 0; B.ppl = 0; B.shadows = stats.shadowFrames;
-    toast(t.measuring + ' ' + (B.i + 1) + ' / ' + BENCH_RUNS.length + '  ·  ' + t.gfx[r[0]] + '  ·  ' + t.tods[r[1]]);
+    DIAG.people = r.people === 0 ? 0 : 1; DIAG.cars = r.cars === 0 ? 0 : 1; DIAG.detail = r.detail === 0 ? 0 : 1; DIAG.shadow = r.shadow === 0 ? 0 : 1;
+    B.lockRes = r.res >= 0 ? r.res : -1;
+    setGfx(r.g); tod = todNow = r.tod; camMode = 0; tourS = 0; shadowTod = -1;
+    if (B.lockRes >= 0) resIdx = B.lockRes;
+    B.t0 = ts; B.prev = 0; B.n = 0; B.sum = 0; B.late = 0; B.worst = 0; B.draws = 0; B.tris = 0; B.ppl = 0; B.cpu = 0; B.upd = 0; B.shadows = stats.shadowFrames;
+    toast(t.measuring + ' ' + (B.i + 1) + ' / ' + BENCH_RUNS.length + '  ·  ' + t.gfx[r.g] + '  ·  ' + t.tods[r.tod] + (r.cut ? '  ·  ' + t.costTest : ''));
 }
 function benchFrame(ts) {                               // called after each drawn frame
     if (!B.t0) B.t0 = ts;
     const el2 = (ts - B.t0) / 1000;
     if (el2 >= BENCH_WARM) {
         if (B.prev) { const d = ts - B.prev; B.n++; B.sum += d; if (d > (GFX[gfx].fps === 30 ? 40 : 22)) B.late++; if (d > B.worst) B.worst = d; }
-        B.draws += stats.draws; B.tris += stats.tris; B.ppl += crowd.drawn;
+        B.draws += stats.draws; B.tris += stats.tris; B.ppl += crowd.drawn; B.cpu += cpuMs; B.upd += frameUpd;
     }
     B.prev = el2 >= BENCH_WARM ? ts : 0;
     if (el2 >= BENCH_WARM + BENCH_SECONDS) {
-        B.runs.push({ gfx: BENCH_RUNS[B.i][0], tod: BENCH_RUNS[B.i][1], fps: B.n ? +(1000 * B.n / B.sum).toFixed(1) : 0, late: B.n ? +(B.late / B.n).toFixed(3) : 1,
+        const r = BENCH_RUNS[B.i];
+        B.runs.push({ gfx: r.g, tod: r.tod, cut: r.cut || '', cpu: B.n ? +(B.cpu / B.n).toFixed(2) : 0, upd: B.n ? +(B.upd / B.n).toFixed(2) : 0, fps: B.n ? +(1000 * B.n / B.sum).toFixed(1) : 0, late: B.n ? +(B.late / B.n).toFixed(3) : 1,
             worst: +B.worst.toFixed(1), res: RES[resIdx][0] + 'x' + RES[resIdx][1], draws: B.n ? Math.round(B.draws / B.n) : 0, tris: B.n ? Math.round(B.tris / B.n) : 0,
             shadowRedraws: stats.shadowFrames - B.shadows, people: B.n ? Math.round(B.ppl / B.n) : 0 });
         nextRun(ts);
     }
 }
+function diagOff() { DIAG.people = DIAG.cars = DIAG.detail = DIAG.shadow = 1; B.lockRes = -1; }
 function endBench() {
-    B.on = false;
+    B.on = false; diagOff();
     const S = B.saved; setGfx(S.gfx); tod = todNow = S.tod; camMode = S.cam; showHud = S.hud; hudText();
-    const lines = B.runs.map(r => t.gfx[r.gfx] + ' · ' + t.tods[r.tod] + ': ' + Math.round(r.fps) + ' FPS, ' + Math.round(r.late * 100) + '% ' + t.late + ', ' + r.res);
+    const lines = B.runs.map(r => t.gfx[r.gfx] + ' · ' + t.tods[r.tod] + (r.cut ? ' (' + r.cut + ')' : '') + ': ' + Math.round(r.fps) + ' FPS, ' + Math.round(r.late * 100) + '% ' + t.late + ', ' + r.res + ', ' + r.cpu + ' ms');
     console.log(lines.join('\n'));
     window.SK_BENCH = B.runs;
     sendBug('measure', { runs: B.runs });
-    if (MyPC.apiLevel >= 11) MyPC.report('Look test ' + VERSION + ' measure: ' + B.runs.map(r => r.gfx + '/' + r.tod + ' ' + Math.round(r.fps) + 'fps ' + Math.round(r.late * 100) + '%').join(', '), { runs: B.runs });
+    if (MyPC.apiLevel >= 11) MyPC.report('Look test ' + VERSION + ' measure: ' + B.runs.slice(0, 6).map(r => r.gfx + '/' + r.tod + ' ' + Math.round(r.fps) + 'fps ' + Math.round(r.late * 100) + '%').join(', '), { runs: B.runs });
 }
 
 // ---------------------------------------------------------------- input (onInput: remote, keyboard, touch pad; MyPC.gamepad: every button)
@@ -483,7 +501,7 @@ function onInput(action, pressed, repeat, dev) {
     else if (action === 'cancel') return false;           // nothing of ours to close: My PC's menu
     return true;
 }
-function endBenchCancel() { B.on = false; const S = B.saved; setGfx(S.gfx); tod = todNow = S.tod; camMode = S.cam; hudText(); toast(t.cancelled); }
+function endBenchCancel() { B.on = false; diagOff(); const S = B.saved; setGfx(S.gfx); tod = todNow = S.tod; camMode = S.cam; hudText(); toast(t.cancelled); }
 function onButton(i, pressed) {
     if (!pressed || menuOpen || B.on) return;
     if (i >= 17) { wantBug = true; return; }                        // Capture: send a bug report with a picture

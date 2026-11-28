@@ -67,12 +67,12 @@ if (!ONLY.length || ONLY.includes('menu')) {
     const g = await page.textContent('.menu .mitem.f');
     await page.keyboard.press('ArrowDown');                                                     // measure
     await page.keyboard.press('Enter');
-    const runs = await page.waitForFunction(() => window.SK_BENCH && window.SK_BENCH.length === 6 ? window.SK_BENCH : null, null, { timeout: 600000 }).then(h => h.jsonValue()).catch(() => null);
+    const runs = await page.waitForFunction(() => window.SK_BENCH && window.SK_BENCH.length === 13 ? window.SK_BENCH : null, null, { timeout: 900000 }).then(h => h.jsonValue()).catch(() => null);
     await page.waitForTimeout(500);
     await page.screenshot({ path: path.join(OUT, 'measured.png') });
     const toastText = await page.textContent('#hud .toast');
     const ok = runs && runs.every(r => r.fps > 0) && !errors.length && /Quality · 60|Performance/.test(g);
-    console.log((ok ? 'ok   ' : 'FAIL ') + 'menu + measure  ' + g + '  |  ' + (runs ? runs.map(r => r.gfx + '/' + r.tod + ' ' + r.fps + 'fps ' + r.res).join(', ') : 'no runs') + '  |  ' + toastText + (errors.length ? '  ' + errors.join(' | ') : ''));
+    console.log((ok ? 'ok   ' : 'FAIL ') + 'menu + measure  ' + g + '  |  ' + (runs ? runs.map(r => r.gfx + '/' + r.tod + (r.cut ? '[' + r.cut + ']' : '') + ' ' + r.fps + 'fps ' + r.res + ' ' + r.cpu + 'ms ' + r.people + 'p').join(', ') : 'no runs') + '  |  ' + toastText + (errors.length ? '  ' + errors.join(' | ') : ''));
     if (!ok) fails++;
     await page.close();
 }

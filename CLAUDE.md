@@ -109,8 +109,12 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   clothes normal, 18 clips baked into an RGBA16I texture; people.ktx2: skin, hair, eye). Runtime `src/world/people.js`
   (pool, sidewalk walkers, talking pairs, one instanced draw per body and level) + `PEOPLE_VS` / `PEOPLE_FS` (GPU skinning,
   outfits drawn per pixel: sleeves, trousers / shorts, shoes, collar, waist, headscarf, robe). `?dev&lineup=idle|walk|talk`.
-- Next: the owner's measurement (0.1.2's "Quality 30 locked on 40" and the cost of people), then Phase 1's whole-city
-  streaming, debug overlay and benchmark route (DESIGN.md section 14).
+- **0.1.3 on the TV** (DESIGN.md 18.7): Quality 30 steady (29.4 FPS / 4 % late by day at 960×540, 29.9 / 0 % at night at
+  1280×720); Quality 60 ~50 FPS at 768×432; Performance 56 FPS / 7 % late at 768×432. **0.1.4**: "Measure and send" adds 7
+  cost tests (`BENCH_RUNS` with `cut`: no people / cars / detailed buildings / sun shadows, fixed resolutions) and the
+  JavaScript ms per frame; far night windows dimmer and warmer.
+- Next: the owner's 0.1.4 measurement -> cut what costs most, then Phase 1's whole-city streaming, debug overlay and
+  benchmark route (DESIGN.md section 14).
 
 ### Build and checks
 

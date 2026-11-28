@@ -644,6 +644,27 @@ The crowd's first version, from the owner's Quaternius CC0 packs (release `Cld`)
 - Next for people: a proper shirt / jacket / trouser shape (folds, a looser cut), a hood for the djellaba, more bodies
   (Universal Animation Library 2 and the paid kit are not needed for that), hero characters with all 65 bones.
 
+## 18.7 The first "Measure and send" from the TV (0.1.3, report `kfc6d2btdoq0cwva5qe4`)
+
+Each run drives the same 10 s of the boulevard with people (Tizen 10, 1280×720 canvas, low-latency, automatic resolution):
+
+| Mode | Day | Night |
+|---|---|---|
+| Quality 30 | **29.4 FPS, 4 % late**, settled at 960×540, 185k triangles, 23 people | **29.9 FPS, 0 % late at 1280×720**, 187k, 23 people |
+| Quality 60 | 48.5 FPS, 19 % late, down to 768×432 | 50.7 FPS, 15 % late, 768×432 |
+| Performance | 56 FPS, 7 % late, down to 768×432, 142k, 12 people | 55.8 FPS, 6 % late, 768×432 |
+
+What it means:
+- **Quality 30 is steady** (the default on TVs, the owner's priority 2): 30 FPS with almost no late frame. By day it needs
+  960×540 (the sun's shadows; 13 shadow redraws in 10 s), at night it holds 1280×720.
+- **Quality 60 cannot reach 60** on this TV, even at the smallest picture: not a useful mode here.
+- **Performance is close** (56 FPS) but only at 768×432, where the picture is no longer the limit: drawing (triangles,
+  draws) or JavaScript is. 0.1.4's cost tests measure which: Performance at 960×540 with everything, then without people,
+  without cars, with simple buildings only, at 768×432; Quality 30 at 1280×720 with and without sun shadows; and the
+  JavaScript time of each frame.
+- Night windows on far buildings were too many and too bright on the TV (55 % lit, near white): now 32 %, warm, each its
+  own brightness.
+
 ## 19. Shader rules learned from the TV test
 
 - **TVs run `mediump` as 16-bit floats.** Anything a fragment shader computes with must stay small: UVs in metres from

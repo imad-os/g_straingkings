@@ -116,7 +116,8 @@ void main() {
         float win = step(0.3, f.x) * step(f.x, 0.7) * step(0.3, f.y) * step(f.y, 0.92) * step(1.0, c.y) * v_mat.w;
         float r = hash1(c.x * 7.0 + c.y * 131.0 + v_mat.z * 0.38);
         albedo = mix(albedo, vec3(0.07, 0.08, 0.1) + u_horizon * 0.1, win);
-        emit = win * step(r, u_litRatio) * u_night * mix(vec3(1.0, 0.72, 0.4), vec3(0.85, 0.9, 1.0), step(0.7, r)) * 1.6;
+        float r2 = hash1(c.x * 3.1 + c.y * 17.0 + v_mat.z);                      // warm lamps, a few TVs, each its own brightness
+        emit = win * step(r, u_litRatio) * u_night * mix(vec3(1.0, 0.62, 0.3), vec3(0.6, 0.7, 0.95), step(0.88, r2)) * (0.45 + 0.6 * r2);
     }
     finish(lightIt(albedo, N, sunShadow()) + emit);
 }`;
