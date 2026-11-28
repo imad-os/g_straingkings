@@ -163,7 +163,7 @@ function farCity(A) {
     const groups = new Map();
     const R = rng(99);
     for (const f of A.far) {
-        const p = f.p, key = Math.floor(p[0][0] / 600) + ',' + Math.floor(p[0][1] / 600);
+        const p = f.p, key = Math.floor(p[0][0] / 250) + ',' + Math.floor(p[0][1] / 250);     // 250 m groups: skipped when out of view or range
         if (!groups.has(key)) groups.set(key, new Builder(8192));
         const b = groups.get(key), n = p.length;
         let area = 0; for (let i = 0; i < n; i++) { const a = p[i], c = p[(i + 1) % n]; area += a[0] * c[1] - c[0] * a[1]; }
@@ -184,11 +184,12 @@ function farCity(A) {
         for (let i = 1; i < n - 1; i++) b.tri(base, base + i + 1, base + i);
     }
     for (const b of groups.values()) world.far.push(mesh(b));
-    // terrain (40 m grid), skipping the area itself; below the sea it sinks so the sea plane stays clean
-    const T = A.terrain, tb = new Builder(T.n * T.n), sea = A.seaY;
+    // terrain (every other point of the 40 m grid: 80 m), skipping the area itself; below the sea it sinks so the sea plane stays clean
+    const T0 = A.terrain, tb = new Builder(T0.n * T0.n), sea = A.seaY;
+    const T = { n: Math.floor((T0.n - 1) / 2) + 1, step: T0.step * 2, x0: T0.x0 };
     for (let j = 0; j < T.n; j++) for (let i = 0; i < T.n; i++) {
         const x = T.x0 + i * T.step, z = T.x0 + j * T.step;
-        let h = T.h[j * T.n + i]; if (h < sea + 0.6) h = sea - 4;
+        let h = T0.h[(j * 2) * T0.n + i * 2]; if (h < sea + 0.6) h = sea - 4;
         const green = Math.max(0, Math.min(1, (h - sea) / 60));
         tb.v(x, h - (Math.abs(x) < A.half - 30 && Math.abs(z) < A.half - 30 ? 6 : 0), z, 0, 1, 0, x / 400, z / 400, 150 + 40 * (1 - green) | 0, 150 + 10 * green | 0, 120 | 0, 230, 0, K.far, 0, 0);
     }
@@ -206,7 +207,7 @@ function cars(A) {
     const R = rng(4242);
     const styles = ['hatch', 'sedan', 'van'];
     const C = { styles, meshes: {}, parked: [], moving: [] };
-    for (const s of styles) C.meshes[s] = [buildCar(s, 0), buildCar(s, 1)];
+    for (const s of styles) C.meshes[s] = [buildCar(s, 0), buildCar(s, 1), buildCar(s, 2)];
     for (const p of A.parked) {
         const st = R() < 0.48 ? 'hatch' : R() < 0.85 ? 'sedan' : 'van';
         const taxi = st === 'hatch' && R() < 0.22, c = taxi ? TAXI : PAINTS[Math.floor(R() * PAINTS.length)];

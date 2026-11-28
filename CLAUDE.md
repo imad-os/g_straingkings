@@ -113,8 +113,13 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   1280×720); Quality 60 ~50 FPS at 768×432; Performance 56 FPS / 7 % late at 768×432. **0.1.4**: "Measure and send" adds 7
   cost tests (`BENCH_RUNS` with `cut`: no people / cars / detailed buildings / sun shadows, fixed resolutions) and the
   JavaScript ms per frame; far night windows dimmer and warmer.
-- Next: the owner's 0.1.4 measurement -> cut what costs most, then Phase 1's whole-city streaming, debug overlay and
-  benchmark route (DESIGN.md section 14).
+- **0.1.4 on the TV** (DESIGN.md 18.8): JavaScript 1.2–2 ms a frame; Performance is held back by triangles (60 FPS / 0 % late
+  at 73k), Quality 30 at 1280×720 by the sun-shadow redraws. **0.1.5**: per-mode distances in `GFX` (`lod`, `pplL`, `carL`,
+  `far`, `cut`, `base`), a third car level, far city in 250 m groups + terrain at 80 m, shadows drawn over 3 frames into a
+  second map (`SJOB`), no ground in the shadow map; measurements count triangles by kind (`stats.tc`, `TC_NAMES`).
+- **Owner decision 2026-11-28: "Measure and send to developer" and "Report a bug" stay in the game permanently** (pause menu in
+  the final game): when the owner sends a code, read it with `node tools/results.mjs 1 <code>`.
+- Next: the owner's 0.1.5 measurement, then Phase 1's whole-city streaming, debug overlay and benchmark route (DESIGN.md 14).
 
 ### Build and checks
 

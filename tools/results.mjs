@@ -38,7 +38,8 @@ for (const b of list) {
         console.log(`  ${R.kind} v${R.v} tier ${R.tier} ${R.w}x${R.h} gfx ${R.gfx} tod ${R.tod} cam ${R.cam} fps ${R.fps} late ${R.late} draws ${R.draws} tris ${R.tris} desync ${R.desync} astc ${R.astc}`);
         console.log(`  eye ${R.eye} look ${R.look}  note: ${b.note || ''}`);
         if (R.extra && R.extra.runs) for (const r of R.extra.runs) console.log(`  run gfx ${r.gfx} tod ${r.tod}${r.cut ? ' [' + r.cut + ']' : ''}: ${r.fps} fps, late ${Math.round(r.late * 100)}%, worst ${r.worst} ms, ${r.res}, ${r.draws} draws, ${Math.round(r.tris / 1000)}k tris, shadow redraws ${r.shadowRedraws}` +
-            (r.people != null ? `, ${r.people} people` : '') + (r.cpu != null ? `, js ${r.cpu} ms (update ${r.upd})` : ''));
+            (r.people != null ? `, ${r.people} people` : '') + (r.cpu != null ? `, js ${r.cpu} ms (update ${r.upd})` : '') +
+            (r.tc ? '\n      k tris: ' + ['ground', 'detailed', 'simple', 'far', 'cars', 'people', 'cutouts', 'shadow'].map((n, i) => n + ' ' + r.tc[i]).join(', ') : ''));
         continue;
     }
     if (!R || !R.dev) { console.log('  (not a TV test report)'); continue; }

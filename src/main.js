@@ -15,9 +15,12 @@ let t = TEXT.en, info = null, canvas = null, hud = null;
 // ---------------------------------------------------------------- settings
 // graphics: 0 Quality locked 30, 1 Quality 60, 2 Performance 60 (DESIGN.md 10, 18.2)
 // TV 2026-11-27 (0.1.0): Quality 30 = 19 FPS, Quality 60 = 22, Performance = 50+: pixel shading is the limit (DESIGN.md 18.4)
-// ppl = people in the crowd, pplFar = how far they are drawn (m)
-const GFX = [{ w: 1280, h: 720, fps: 30, shadow: true, nmap: true, lod: 100, r0: 0, ppl: 56, pplFar: 110 }, { w: 1280, h: 720, fps: 60, shadow: true, nmap: false, lod: 85, r0: 0, ppl: 48, pplFar: 100 },
-    { w: 960, h: 540, fps: 60, shadow: false, nmap: false, lod: 70, r0: 3, ppl: 28, pplFar: 75 }];
+// lod = detailed buildings within (m); ppl = people in the crowd, pplL = their detail levels / how far drawn (m);
+// carL = car detail levels / how far drawn (m); far = the far city within (m); cut = palm fronds within (m); base = streets within (m).
+// TV 2026-11-28 (0.1.4 cost tests, DESIGN.md 18.8): Performance is held back by triangles (60 FPS at ~75k), Quality by shadows.
+const GFX = [{ w: 1280, h: 720, fps: 30, shadow: true, nmap: true, lod: 100, r0: 0, ppl: 56, pplL: [14, 42, 110], carL: [55, 120, 220], far: 3000, cut: 500, base: 1300 },
+    { w: 1280, h: 720, fps: 60, shadow: true, nmap: false, lod: 85, r0: 0, ppl: 48, pplL: [12, 36, 100], carL: [45, 100, 200], far: 2400, cut: 400, base: 1100 },
+    { w: 960, h: 540, fps: 60, shadow: false, nmap: false, lod: 55, r0: 3, ppl: 28, pplL: [9, 26, 70], carL: [26, 65, 140], far: 1100, cut: 220, base: 650 }];
 // automatic resolution: when frames come late the picture gets smaller (the TV stretches it), sharper again when there is room
 const RES = [[1280, 720], [1152, 648], [1024, 576], [960, 540], [854, 480], [768, 432]];
 let resIdx = 0, resGood = 0;
@@ -37,7 +40,7 @@ function blendLight() {
 }
 
 // ---------------------------------------------------------------- GPU state
-let P = {}, albedo = null, normals = null, clouds = null, shadow = null, peopleTex = null;
+let P = {}, albedo = null, normals = null, clouds = null, shadow = null, shadowBack = null, peopleTex = null;
 const carVao = [], carInst = [], carData = [], carCount = new Int32Array(16);
 const VP = mat4(), PROJ = mat4(), VIEW = mat4(), INV = mat4(), SVP = mat4(), SPROJ = mat4(), SVIEW = mat4(), PLANES = new Float32Array(24), SPLANES = new Float32Array(24);
 const eye = new Float32Array(3), look = new Float32Array(3), tmp4 = new Float32Array(4), tmp4b = new Float32Array(4);
@@ -77,8 +80,8 @@ function cloudTexture() {      // tileable value noise, 4 octaves, drawn once
 // one instanced mesh per car style and detail level (near / far); key = style * 2 + lod
 function carBuffers() {
     const C = world.cars;
-    for (let si = 0; si < C.styles.length; si++) for (let lod = 0; lod < 2; lod++) {
-        const b = C.meshes[C.styles[si]][lod], key = si * 2 + lod;
+    for (let si = 0; si < C.styles.length; si++) for (let lod = 0; lod < 3; lod++) {
+        const b = C.meshes[C.styles[si]][lod], key = si * 3 + lod;
         const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
         const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, b.f.subarray(0, b.n * 8), gl.STATIC_DRAW);
         gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0);
@@ -99,7 +102,7 @@ function carBuffers() {
         gl.bindVertexArray(null); blobVao[key] = bv;
         carVao[key] = { vao, count: b.ni, tris: b.ni / 3 }; carInst[key] = inst; carData[key] = new Float32Array(CAR_MAX * 8); carCount[key] = 0;
     }
-    carKeys = C.styles.length * 2;
+    carKeys = C.styles.length * 3;
 }
 let carKeys = 0, blobQuad = null;
 const blobVao = [];
@@ -148,7 +151,10 @@ let time = 0, raf = 0, last = 0, acc = 0, lastDraw = 0, cpuMs = 0, updMs = 0, fr
 const DIAG = { people: 1, cars: 1, detail: 1, shadow: 1 };
 const STEP = 1000 / 60;
 const held = { up: false, down: false, left: false, right: false };
-const stats = { frames: 0, t0: 0, fps: 0, late: 0, lateN: 0, draws: 0, tris: 0, shown: '', shadowFrames: 0, lateShown: 0 };
+const stats = { frames: 0, t0: 0, fps: 0, late: 0, lateN: 0, draws: 0, tris: 0, shown: '', shadowFrames: 0, lateShown: 0,
+    tc: new Float32Array(8) };   // triangles by kind: 0 ground + street props, 1 detailed buildings, 2 simple buildings, 3 far city, 4 cars, 5 people, 6 palm fronds + railings, 7 sun shadows
+const TC_NAMES = ['ground', 'detailed', 'simple', 'far', 'cars', 'people', 'cutouts', 'shadow'];
+let tcat = 0;
 
 function update(dt) {
     time += dt;
@@ -193,15 +199,16 @@ function setLight(p) {
     gl.uniform3fv(p.u.u_gndCol, L.gnd); gl.uniform3fv(p.u.u_fogCol, L.fog); gl.uniform3fv(p.u.u_horizon, L.hor); gl.uniform3fv(p.u.u_zenith, L.zen);
     gl.uniform1f(p.u.u_night, L.night); gl.uniform1f(p.u.u_fogDen, L.den); if (p.u.u_litRatio) gl.uniform1f(p.u.u_litRatio, L.lit); if (p.u.u_time) gl.uniform1f(p.u.u_time, time);
 }
-function drawMesh(m) { if (!m) return; gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_INT, 0); stats.draws++; stats.tris += m.tris; }
-function drawRange(m, g) { if (!m) return; const n = m.ranges[g * 2 + 1]; if (!n) return; gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, m.ranges[g * 2] * 4); stats.draws++; stats.tris += n / 3; }
+function drawMesh(m) { if (!m) return; gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_INT, 0); stats.draws++; stats.tris += m.tris; stats.tc[tcat] += m.tris; }
+function farOk(m, G) { const dx = m.x - eye[0], dz = m.z - eye[2]; return Math.sqrt(dx * dx + dz * dz) - m.r < G.far || m.r > 2000; }   // the terrain and the sea always
+function drawRange(m, g) { if (!m) return; const n = m.ranges[g * 2 + 1]; if (!n) return; gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, m.ranges[g * 2] * 4); stats.draws++; stats.tris += n / 3; stats.tc[tcat] += n / 3; }
 
 // visible chunks, nearest first (the chip skips the hidden pixels of what is drawn later)
 const VIS = new Int32Array(1024), VISD = new Float32Array(1024);
 let nVis = 0, shadowSX = 1e9, shadowSZ = 1e9, shadowSY = 1e9, shadowTod = -1;
 function collect(G) {
     nVis = 0;
-    const ch = world.chunks, far = G.shadow ? 1300 : 750;
+    const ch = world.chunks, far = G.base;
     for (let i = 0; i < ch.length; i++) {
         const c = ch[i], dx = c.cx - eye[0], dz = c.cz - eye[2], d = Math.sqrt(dx * dx + dz * dz);
         if (d > far || !sphereVisible(PLANES, c.cx, eye[1], c.cz, 80)) continue;
@@ -211,28 +218,44 @@ function collect(G) {
     }
 }
 // the sun's shadow map: buildings' simple shapes, palms, lamps; redrawn only when its window has moved 12 m (cached)
+// The new map is drawn into a second one over SHADOW_STEPS frames (a third of the casters each) while the old one is
+// used, then they swap: no frame pays a whole redraw (TV 0.1.4: the redraws made Quality 30 late by day). The ground
+// casts nothing (only lamps, trunks and paint of the street pieces, the buildings, the fronds).
+const SHADOW_STEPS = 3, SVPB = mat4(), SJOB = { on: false, step: 0, n: 0, list: new Int32Array(1024), sx: 0, sz: 0, sy: 0, tod: 0 };
 function shadowPass(fx, fz, fl) {
     const cx = eye[0] + fx / fl * 40, cz = eye[2] + fz / fl * 40;
     const sx = Math.round(cx / 12) * 12, sz = Math.round(cz / 12) * 12, sy = Math.round(eye[1] / 6) * 6;
-    if (sx === shadowSX && sz === shadowSZ && sy === shadowSY && Math.abs(todNow - shadowTod) < 0.002) return;
-    shadowSX = sx; shadowSZ = sz; shadowSY = sy; shadowTod = todNow;
-    const E = 64;
-    lookAt(SVIEW, sx + L.sun[0] * 200, sy + L.sun[1] * 200, sz + L.sun[2] * 200, sx, sy, sz, 0, 1, 0);
-    ortho(SPROJ, -E, E, -E, E, 20, 420); mul(SVP, SPROJ, SVIEW); frustum(SPLANES, SVP);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, shadow.fb); gl.viewport(0, 0, shadow.size, shadow.size);
-    gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3);
     const ch = world.chunks;
-    gl.useProgram(P.d.p); gl.uniformMatrix4fv(P.d.u.u_vp, false, SVP);
-    for (let i = 0; i < ch.length; i++) { const c = ch[i]; if (sphereVisible(SPLANES, c.cx, eye[1], c.cz, 70)) { drawMesh(c.mBase); drawMesh(c.lod1); } }
-    gl.useProgram(P.dA.p); gl.uniformMatrix4fv(P.dA.u.u_vp, false, SVP);
-    for (let i = 0; i < ch.length; i++) { const c = ch[i]; if (sphereVisible(SPLANES, c.cx, eye[1], c.cz, 70)) drawMesh(c.mBaseA); }
+    if (!SJOB.on) {
+        if (sx === shadowSX && sz === shadowSZ && sy === shadowSY && Math.abs(todNow - shadowTod) < 0.002) return;
+        SJOB.on = true; SJOB.step = 0; SJOB.sx = sx; SJOB.sz = sz; SJOB.sy = sy; SJOB.tod = todNow;
+        const E = 64;
+        lookAt(SVIEW, sx + L.sun[0] * 200, sy + L.sun[1] * 200, sz + L.sun[2] * 200, sx, sy, sz, 0, 1, 0);
+        ortho(SPROJ, -E, E, -E, E, 20, 420); mul(SVPB, SPROJ, SVIEW); frustum(SPLANES, SVPB);
+        SJOB.n = 0;
+        for (let i = 0; i < ch.length && SJOB.n < SJOB.list.length; i++) { const c = ch[i]; if (sphereVisible(SPLANES, c.cx, eye[1], c.cz, 70)) SJOB.list[SJOB.n++] = i; }
+        gl.bindFramebuffer(gl.FRAMEBUFFER, shadowBack.fb); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT);
+    }
+    const all = shadowSX === 1e9;                 // the very first map: all at once
+    gl.bindFramebuffer(gl.FRAMEBUFFER, shadowBack.fb); gl.viewport(0, 0, shadowBack.size, shadowBack.size);
+    gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3);
+    const a = all ? 0 : Math.floor(SJOB.n * SJOB.step / SHADOW_STEPS), b = all ? SJOB.n : Math.floor(SJOB.n * (SJOB.step + 1) / SHADOW_STEPS);
+    gl.useProgram(P.d.p); gl.uniformMatrix4fv(P.d.u.u_vp, false, SVPB);
+    for (let k = a; k < b; k++) { const c = ch[SJOB.list[k]]; drawRange(c.mBase, 2); drawMesh(c.lod1); }
+    gl.useProgram(P.dA.p); gl.uniformMatrix4fv(P.dA.u.u_vp, false, SVPB);
+    for (let k = a; k < b; k++) drawMesh(ch[SJOB.list[k]].mBaseA);
     gl.disable(gl.POLYGON_OFFSET_FILL);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    stats.shadowFrames++;
+    SJOB.step = all ? SHADOW_STEPS : SJOB.step + 1;
+    if (SJOB.step >= SHADOW_STEPS) {             // done: swap
+        const t = shadow; shadow = shadowBack; shadowBack = t; SVP.set(SVPB);
+        shadowSX = SJOB.sx; shadowSZ = SJOB.sz; shadowSY = SJOB.sy; shadowTod = SJOB.tod; SJOB.on = false;
+        stats.shadowFrames++;
+    }
 }
 
 function render(G) {
-    stats.draws = 0; stats.tris = 0;
+    stats.draws = 0; stats.tris = 0; stats.tc.fill(0); tcat = 7;
     const W = RES[resIdx][0], H = RES[resIdx][1];
     if (canvas.width !== W) { canvas.width = W; canvas.height = H; }
     perspective(PROJ, 1.0, W / H, 0.8, 3500);
@@ -251,15 +274,15 @@ function render(G) {
     const ch = world.chunks, F = world.far;
     // 1 photo materials: walls and ground, front to back
     worldProgram(useShadow ? (G.nmap ? P.texQ : P.texS) : P.texP);
-    for (let k = 0; k < nVis; k++) { const c = ch[VIS[k]]; drawRange(c.mBase, 0); drawRange(VISD[k] < lod && c.m0 ? c.m0 : c.lod1, 0); }
-    for (let i = 0; i < F.length; i++) { const m = F[i]; if (m && sphereVisible(PLANES, m.x, m.y, m.z, m.r)) drawRange(m, 0); }
+    for (let k = 0; k < nVis; k++) { const c = ch[VIS[k]], d = VISD[k] < lod && c.m0; tcat = 0; drawRange(c.mBase, 0); tcat = d ? 1 : 2; drawRange(d ? c.m0 : c.lod1, 0); }
+    tcat = 3; for (let i = 0; i < F.length; i++) { const m = F[i]; if (m && farOk(m, G) && sphereVisible(PLANES, m.x, m.y, m.z, m.r)) drawRange(m, 0); }
     // 2 plain: paint, lamps, signs, awnings, trunks, road paint, the far ground
     worldProgram(useShadow ? P.plainS : P.plainP);
-    for (let k = 0; k < nVis; k++) { const c = ch[VIS[k]]; drawRange(c.mBase, 2); if (VISD[k] < lod && c.m0) drawRange(c.m0, 2); }
-    for (let i = 0; i < F.length; i++) { const m = F[i]; if (m && sphereVisible(PLANES, m.x, m.y, m.z, m.r)) drawRange(m, 2); }
+    for (let k = 0; k < nVis; k++) { const c = ch[VIS[k]]; tcat = 0; drawRange(c.mBase, 2); tcat = 1; if (VISD[k] < lod && c.m0) drawRange(c.m0, 2); }
+    tcat = 3; for (let i = 0; i < F.length; i++) { const m = F[i]; if (m && farOk(m, G) && sphereVisible(PLANES, m.x, m.y, m.z, m.r)) drawRange(m, 2); }
     // 3 glass (near buildings only)
     worldProgram(useShadow ? P.glassS : P.glassP);
-    for (let k = 0; k < nVis; k++) { const c = ch[VIS[k]]; if (VISD[k] < lod && c.m0) drawRange(c.m0, 1); }
+    tcat = 1; for (let k = 0; k < nVis; k++) { const c = ch[VIS[k]]; if (VISD[k] < lod && c.m0) drawRange(c.m0, 1); }
     // 4 the sea
     worldProgram(P.sea);
     for (let i = 0; i < F.length; i++) { const m = F[i]; if (m && sphereVisible(PLANES, m.x, m.y, m.z, m.r)) drawRange(m, 3); }
@@ -275,7 +298,7 @@ function render(G) {
         gl.useProgram(pp.p); gl.uniformMatrix4fv(pp.u.u_vp, false, VP); gl.uniform3fv(pp.u.u_eye, eye); setLight(pp);
         if (useShadow) { gl.uniformMatrix4fv(pp.u.u_shadowVP, false, SVP); gl.uniform1i(pp.u.u_shadow, 2); }
         gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D_ARRAY, peopleTex.tex); gl.uniform1i(pp.u.u_alb, 5); gl.uniform1i(pp.u.u_anim, 4);
-        fillCrowd(eye, PLANES, G.pplFar); drawCrowd(stats, pp);
+        fillCrowd(eye, PLANES, G.pplL); const t0 = stats.tris; drawCrowd(stats, pp); stats.tc[5] += stats.tris - t0;
     }
     gl.enable(gl.BLEND); gl.blendFunc(gl.DST_COLOR, gl.ZERO); gl.depthMask(false);
     gl.useProgram(P.blob.p); gl.uniformMatrix4fv(P.blob.u.u_vp, false, VP); gl.uniform1f(P.blob.u.u_strength, 0.55 * (1 - L.night * 0.5)); gl.uniform2f(P.blob.u.u_blob, 1.15, 2.55);
@@ -284,7 +307,7 @@ function render(G) {
     gl.disable(gl.BLEND); gl.depthMask(true);
     // 7 cut-outs: palm fronds, railings
     worldProgram(useShadow ? P.cutS : P.cutP);
-    for (let k = 0; k < nVis; k++) { const c = ch[VIS[k]]; drawRange(c.mBaseA, 4); if (VISD[k] < lod && c.m0a) drawRange(c.m0a, 4); }
+    tcat = 6; for (let k = 0; k < nVis; k++) { const c = ch[VIS[k]]; if (VISD[k] < G.cut) drawRange(c.mBaseA, 4); if (VISD[k] < lod && c.m0a) drawRange(c.m0a, 4); }
     // 8 the sky where nothing was drawn
     gl.useProgram(P.sky.p); gl.uniformMatrix4fv(P.sky.u.u_invVP, false, INV); setLight(P.sky);
     gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, clouds); gl.uniform1i(P.sky.u.u_clouds, 3);
@@ -323,19 +346,19 @@ function worldProgram(p) {
 function drawCars() {
     const C = world.cars; if (!C) return;
     for (let k = 0; k < carKeys; k++) carCount[k] = 0;
-    fillCars(C.parked); fillCars(C.moving);
+    const G = GFX[gfx]; fillCars(C.parked, G.carL); fillCars(C.moving, G.carL);
     for (let k = 0; k < carKeys; k++) { if (!carCount[k]) continue; gl.bindBuffer(gl.ARRAY_BUFFER, carInst[k]); gl.bufferSubData(gl.ARRAY_BUFFER, 0, carData[k], 0, carCount[k] * 8); }
     for (let k = 0; k < carKeys; k++) {
         const n = carCount[k]; if (!n) continue;
         gl.bindVertexArray(carVao[k].vao); gl.drawElementsInstanced(gl.TRIANGLES, carVao[k].count, gl.UNSIGNED_INT, 0, n);
-        stats.draws++; stats.tris += carVao[k].tris * n;
+        stats.draws++; stats.tris += carVao[k].tris * n; stats.tc[4] += carVao[k].tris * n;
     }
 }
-function fillCars(list) {
+function fillCars(list, D) {
     for (let i = 0; i < list.length; i++) {
         const c = list[i], dx = c.x - eye[0], dz = c.z - eye[2], d2 = dx * dx + dz * dz;
-        if (d2 > 200 * 200 || !sphereVisible(PLANES, c.x, c.y + 0.7, c.z, 3)) continue;
-        const k = c.si * 2 + (d2 < 55 * 55 ? 0 : 1), n = carCount[k]; if (n >= CAR_MAX) continue;
+        if (d2 > D[2] * D[2] || !sphereVisible(PLANES, c.x, c.y + 0.7, c.z, 3)) continue;
+        const k = c.si * 3 + (d2 < D[0] * D[0] ? 0 : d2 < D[1] * D[1] ? 1 : 2), n = carCount[k]; if (n >= CAR_MAX) continue;
         const d = carData[k], o = n * 8;
         d[o] = c.x; d[o + 1] = c.y; d[o + 2] = c.z; d[o + 3] = c.h; d[o + 4] = c.c[0]; d[o + 5] = c.c[1]; d[o + 6] = c.c[2]; d[o + 7] = c.lights;
         carCount[k] = n + 1;
@@ -430,7 +453,7 @@ const BENCH_RUNS = [{ g: 0, tod: 0 }, { g: 1, tod: 0 }, { g: 2, tod: 0 }, { g: 0
     { g: 2, tod: 0, res: 3, people: 0, cars: 0, detail: 0, cut: 'no people, no cars, simple buildings' }, { g: 2, tod: 0, res: 5, cut: 'all at 768x432' },
     { g: 0, tod: 0, res: 0, cut: 'all at 1280x720' }, { g: 0, tod: 0, res: 0, shadow: 0, cut: 'no sun shadows' }];
 let BENCH_SECONDS = 10, BENCH_WARM = 2;            // ?bench=N: N seconds a run (browser checks)
-const B = { on: false, i: 0, t0: 0, prev: 0, n: 0, sum: 0, late: 0, worst: 0, draws: 0, tris: 0, ppl: 0, cpu: 0, upd: 0, shadows: 0, lockRes: -1, runs: null, saved: null };
+const B = { on: false, i: 0, t0: 0, prev: 0, n: 0, sum: 0, late: 0, worst: 0, draws: 0, tris: 0, ppl: 0, cpu: 0, upd: 0, tc: new Float64Array(8), shadows: 0, lockRes: -1, runs: null, saved: null };
 function startBench() {
     B.saved = { gfx, tod, cam: camMode, hud: showHud };
     B.on = true; B.i = -1; B.runs = []; nextRun(0);
@@ -441,9 +464,9 @@ function nextRun(ts) {
     const r = BENCH_RUNS[B.i];
     DIAG.people = r.people === 0 ? 0 : 1; DIAG.cars = r.cars === 0 ? 0 : 1; DIAG.detail = r.detail === 0 ? 0 : 1; DIAG.shadow = r.shadow === 0 ? 0 : 1;
     B.lockRes = r.res >= 0 ? r.res : -1;
-    setGfx(r.g); tod = todNow = r.tod; camMode = 0; tourS = 0; shadowTod = -1;
+    setGfx(r.g); tod = todNow = r.tod; camMode = 0; tourS = 0; shadowTod = -1; SJOB.on = false;
     if (B.lockRes >= 0) resIdx = B.lockRes;
-    B.t0 = ts; B.prev = 0; B.n = 0; B.sum = 0; B.late = 0; B.worst = 0; B.draws = 0; B.tris = 0; B.ppl = 0; B.cpu = 0; B.upd = 0; B.shadows = stats.shadowFrames;
+    B.t0 = ts; B.prev = 0; B.n = 0; B.sum = 0; B.late = 0; B.worst = 0; B.draws = 0; B.tris = 0; B.ppl = 0; B.cpu = 0; B.upd = 0; B.tc.fill(0); B.shadows = stats.shadowFrames;
     toast(t.measuring + ' ' + (B.i + 1) + ' / ' + BENCH_RUNS.length + '  ·  ' + t.gfx[r.g] + '  ·  ' + t.tods[r.tod] + (r.cut ? '  ·  ' + t.costTest : ''));
 }
 function benchFrame(ts) {                               // called after each drawn frame
@@ -452,13 +475,14 @@ function benchFrame(ts) {                               // called after each dra
     if (el2 >= BENCH_WARM) {
         if (B.prev) { const d = ts - B.prev; B.n++; B.sum += d; if (d > (GFX[gfx].fps === 30 ? 40 : 22)) B.late++; if (d > B.worst) B.worst = d; }
         B.draws += stats.draws; B.tris += stats.tris; B.ppl += crowd.drawn; B.cpu += cpuMs; B.upd += frameUpd;
+        for (let k = 0; k < 8; k++) B.tc[k] += stats.tc[k];
     }
     B.prev = el2 >= BENCH_WARM ? ts : 0;
     if (el2 >= BENCH_WARM + BENCH_SECONDS) {
         const r = BENCH_RUNS[B.i];
         B.runs.push({ gfx: r.g, tod: r.tod, cut: r.cut || '', cpu: B.n ? +(B.cpu / B.n).toFixed(2) : 0, upd: B.n ? +(B.upd / B.n).toFixed(2) : 0, fps: B.n ? +(1000 * B.n / B.sum).toFixed(1) : 0, late: B.n ? +(B.late / B.n).toFixed(3) : 1,
             worst: +B.worst.toFixed(1), res: RES[resIdx][0] + 'x' + RES[resIdx][1], draws: B.n ? Math.round(B.draws / B.n) : 0, tris: B.n ? Math.round(B.tris / B.n) : 0,
-            shadowRedraws: stats.shadowFrames - B.shadows, people: B.n ? Math.round(B.ppl / B.n) : 0 });
+            shadowRedraws: stats.shadowFrames - B.shadows, people: B.n ? Math.round(B.ppl / B.n) : 0, tc: Array.from(B.tc, v => B.n ? +(v / B.n / 1000).toFixed(1) : 0) });
         nextRun(ts);
     }
 }
@@ -534,7 +558,7 @@ MyPC.init({
             await initBasis('assets/tex/basis_transcoder.js' + V, 'assets/tex/basis_transcoder.wasm' + V);
             albedo = await loadArray('assets/tex/albedo.ktx2' + V, false); MyPC.progress(0.25);
             normals = await loadArray('assets/tex/normal.ktx2' + V, true); MyPC.progress(0.3);
-            clouds = cloudTexture(); shadow = shadowTarget(1024); emptyVao = gl.createVertexArray();
+            clouds = cloudTexture(); shadow = shadowTarget(1024); shadowBack = shadowTarget(1024); if (!shadowBack) shadow = null; emptyVao = gl.createVertexArray();
             await loadArea('assets/area/pasteur.json' + V, p => MyPC.progress(0.3 + p * 0.6));
             carBuffers();
             peopleTex = await loadArray('assets/people/people.ktx2' + V, false);
@@ -559,7 +583,7 @@ MyPC.init({
             MyPC.progress(1);
         } catch (e) { MyPC.report(e, { where: 'load' }); MyPC.fail(String(e && e.message || e).slice(0, 200)); return; }
         buildHud();
-        if (/[?&]dev\b/.test(location.search)) window.SK = { world, GFX, stats, B, crowd };      // for the browser checks
+        if (/[?&]dev\b/.test(location.search)) window.SK = { world, GFX, stats, B, crowd, TC_NAMES };      // for the browser checks
         if (/[?&]bench=(\d+)/.test(location.search)) { BENCH_SECONDS = +RegExp.$1; BENCH_WARM = 1; }
         if (MyPC.gamepad && MyPC.gamepad.on) MyPC.gamepad.on('button', onButton);
         MyPC.ready();

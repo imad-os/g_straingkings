@@ -8,7 +8,6 @@ import { rng, sphereVisible } from '../engine/math.js';
 export const MAXP = 72;                       // pool (Quality 56, Performance 28 in use: GFX[].ppl)
 const IST = 56;                               // instance: pos 16 + anim 16 + 6 colours x 4
 const PAVE = { 0: 3, 1: 4.5, 2: 5, 3: 4, 4: 3, 5: 3 };    // sidewalk width by road class (as tools/build-area.mjs)
-const LODD = [14, 42];                         // level of detail by distance (m); beyond LODD[1] the simplest
 
 export const crowd = { ready: false, J: null, groups: [], anim: null, list: [], active: 0, roads: [], drawn: 0, tris: 0 };
 
@@ -250,16 +249,16 @@ export function updateCrowd(dt, eyeX, eyeZ, planes) {
 }
 
 // ---------------------------------------------------------------- drawing: fill one instance buffer per body and level
-export function fillCrowd(eye, planes, near) {
+export function fillCrowd(eye, planes, D) {          // D: [detail 0 within, detail 1 within, drawn within] (m)
     crowd.drawn = 0; crowd.tris = 0;
     const G = crowd.groups, nl = crowd.J.bodies[0].lods.length;
     for (let g = 0; g < G.length; g++) G[g].n = 0;
-    const far2 = near * near;
+    const far2 = D[2] * D[2], l0 = D[0] * D[0], l1 = D[1] * D[1];
     for (let i = 0; i < crowd.active; i++) {
         const P = crowd.list[i]; if (!P.on) continue;
         const dx = P.rx - eye[0], dz = P.rz - eye[2], d2 = dx * dx + dz * dz;
         if (d2 > far2 || !sphereVisible(planes, P.rx, P.y + 0.9, P.rz, 1.1)) continue;
-        const l = d2 < LODD[0] * LODD[0] ? 0 : d2 < LODD[1] * LODD[1] ? 1 : 2;
+        const l = d2 < l0 ? 0 : d2 < l1 ? 1 : 2;
         const gr = G[P.body * nl + l], n = gr.n, o = n * (IST / 4);
         const f = gr.f;
         f[o] = P.rx; f[o + 1] = P.y; f[o + 2] = P.rz; f[o + 3] = P.rh;

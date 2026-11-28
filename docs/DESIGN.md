@@ -374,6 +374,9 @@ collection in steady state.
   support, shader compile times and which music format the TV plays best (AAC or Opus). The owner pastes the result
   back. Every budget in this document is then confirmed or adjusted. If the owner already has TV numbers from an earlier
   benchmark (the `g_poly_becnhmark` repo?), those help too.
+- **Always in the game (owner decision 2026-11-28):** "Measure and send to developer" (the same drive in every mode by day and
+  night, then the cost tests; a code to send) and "Report a bug" (a picture + where the camera is; also the Capture button),
+  both through `MyPC.bug`, read here with `node tools/results.mjs 1 <code>`. In the final game they live in the pause menu.
 - **Debug overlay** (Settings > Debug, then L3 + R3 together): FPS, frame-time graph, 1 % low, hitches over 33 ms, draw
   calls, triangles, active tiles, generation queue, AI counts, heap MB. Drawn in WebGL with no allocation.
 - **Benchmark route** (Title > Extras > Benchmark): a fixed camera path through the densest streets (Centre-ville, the Medina,
@@ -664,6 +667,34 @@ What it means:
   JavaScript time of each frame.
 - Night windows on far buildings were too many and too bright on the TV (55 % lit, near white): now 32 %, warm, each its
   own brightness.
+
+## 18.8 The cost tests on the TV (0.1.4, report `e94jvdc6qekovawift1b`) and the cuts (0.1.5)
+
+| Run (by day) | FPS | Late | Triangles | JavaScript per frame |
+|---|---|---|---|---|
+| Performance 960×540, everything | 51.6 | 14 % | 132k | 1.48 ms |
+| … without people | 53.9 | 11 % | 122k | 1.32 ms |
+| … without people and cars | 56.6 | 6 % | 102k | 1.21 ms |
+| … and simple buildings only | **60.0** | **0 %** | **73k** | 1.17 ms |
+| Performance 768×432, everything | 53.2 | 12 % | 129k | 1.49 ms |
+| Quality 30 1280×720, everything | 26.3 | 25 % | 171k | 1.69 ms |
+| Quality 30 1280×720, no sun shadows | **30.0** | **0 %** | 176k | 1.52 ms |
+
+What it means: **JavaScript is cheap** (1.2–2 ms a frame). **Performance is held back by the triangles** (a smaller
+picture barely helps; at ~75k it holds 60 with no late frame). **Quality 30 at 1280×720 is held back by the sun's
+shadows** (the redraws: 13 in 10 s, each a whole frame's work).
+
+0.1.5 cuts (Performance ~119k -> ~76k triangles on the tour, Quality ~150k -> ~138k, measured in the browser):
+- Per mode distances (`GFX` in `src/main.js`): detailed buildings 100 / 85 / **55 m**; cars in three levels of detail
+  (new far level ~0.2k triangles) to 55 / 120 / 220 m (Performance 26 / 65 / 140 m); people 14 / 42 / 110 m (Performance
+  9 / 26 / 70 m); palm fronds within 500 / 400 / 220 m; street pieces within 1300 / 1100 / 650 m; far city within
+  3000 / 2400 / **1100 m**.
+- The far city in 250 m groups (they were 600 m: too big to skip) and its terrain at 80 m (was 40 m: 11k -> 2.7k triangles).
+- **Sun shadows drawn over 3 frames** into a second map while the old one is used, then swapped; the ground no longer casts
+  (it never shows a shadow of its own).
+- The measurement now also counts triangles by kind (ground, detailed, simple, far, cars, people, cut-outs, shadows).
+- **Owner decision 2026-11-28: "Measure and send to developer" and "Report a bug" stay in the game for good** (in the final
+  game: the pause menu), so the owner can always show what he means with a code.
 
 ## 19. Shader rules learned from the TV test
 

@@ -14,12 +14,12 @@ export const STYLES = {
 
 function smoothstep(a, b, x) { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
 
-export function buildCar(style, lod) {        // lod 0 near (~1.4k triangles), 1 far (~0.4k)
+export function buildCar(style, lod) {        // lod 0 near (~1.4k triangles), 1 middle (~0.4k), 2 far (~0.2k)
     const S = STYLES[style], b = new Builder(4000);
     const L = S.L, half = L / 2, W2 = S.W / 2;
     // stations along z (rear -> front), denser near the ends and the glass edges
     const zs = [];
-    const NST = lod ? 9 : 26;
+    const NST = lod === 2 ? 5 : lod ? 9 : 26;
     for (let i = 0; i <= NST; i++) { const t = i / NST; zs.push(-half + L * (0.5 - 0.5 * Math.cos(t * Math.PI))); }
     const axF = S.wb / 2 - 0.05 + (style === 'van' ? 0.1 : 0), axR = -S.wb / 2 - 0.05;
     const top = (z) => {                         // the roof line / hood / deck height at z
@@ -116,7 +116,7 @@ export function buildCar(style, lod) {        // lod 0 near (~1.4k triangles), 1
     quadZ(b, -W2 * 0.36, W2 * 0.36, hy - 0.05, hy + 0.1, fz - 0.015, 1, [26, 28, 30], 3);
     const ty = S.deck - 0.28;
     quadZ(b, -W2 * 0.86, -W2 * 0.5, ty, ty + 0.14, rz + 0.02, -1, [255, 255, 255], 5); quadZ(b, W2 * 0.5, W2 * 0.86, ty, ty + 0.14, rz + 0.02, -1, [255, 255, 255], 5);
-    if (lod) { for (const az of [axF, axR]) for (const sg of [1, -1]) wheel(b, sg * (W2 - 0.12), S.r, az, S.r, sg, 8); return b; }
+    if (lod) { for (const az of [axF, axR]) for (const sg of [1, -1]) wheel(b, sg * (W2 - 0.12), S.r, az, S.r, sg, lod === 2 ? 6 : 8); return b; }
     plate(fz, 1, 0.3); plate(rz, -1, 0.46);
     // the interior: a dark cabin shape seen through the glass
     const iz0 = S.zr + 0.1, iz1 = S.zf - 0.05, iw = W2 - 0.18, iy0 = S.belt - 0.15, iy1 = S.belt + 0.45;
