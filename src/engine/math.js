@@ -40,14 +40,14 @@ export function invert(o, m) {        // general inverse (o must not be m); retu
     return true;
 }
 // frustum planes (6 x [a, b, c, d], normalised, pointing inside) from a view-projection matrix
-export function frustum(planes, m) {
-    const set = (i, a, b, c, d) => { const l = Math.sqrt(a * a + b * b + c * c) || 1; planes[i * 4] = a / l; planes[i * 4 + 1] = b / l; planes[i * 4 + 2] = c / l; planes[i * 4 + 3] = d / l; };
-    set(0, m[3] + m[0], m[7] + m[4], m[11] + m[8], m[15] + m[12]);
-    set(1, m[3] - m[0], m[7] - m[4], m[11] - m[8], m[15] - m[12]);
-    set(2, m[3] + m[1], m[7] + m[5], m[11] + m[9], m[15] + m[13]);
-    set(3, m[3] - m[1], m[7] - m[5], m[11] - m[9], m[15] - m[13]);
-    set(4, m[3] + m[2], m[7] + m[6], m[11] + m[10], m[15] + m[14]);
-    set(5, m[3] - m[2], m[7] - m[6], m[11] - m[10], m[15] - m[14]);
+function plane(planes, i, a, b, c, d) { const l = Math.sqrt(a * a + b * b + c * c) || 1; planes[i * 4] = a / l; planes[i * 4 + 1] = b / l; planes[i * 4 + 2] = c / l; planes[i * 4 + 3] = d / l; }
+export function frustum(planes, m) {                 // (no closure: nothing allocated per frame)
+    plane(planes, 0, m[3] + m[0], m[7] + m[4], m[11] + m[8], m[15] + m[12]);
+    plane(planes, 1, m[3] - m[0], m[7] - m[4], m[11] - m[8], m[15] - m[12]);
+    plane(planes, 2, m[3] + m[1], m[7] + m[5], m[11] + m[9], m[15] + m[13]);
+    plane(planes, 3, m[3] - m[1], m[7] - m[5], m[11] - m[9], m[15] - m[13]);
+    plane(planes, 4, m[3] + m[2], m[7] + m[6], m[11] + m[10], m[15] + m[14]);
+    plane(planes, 5, m[3] - m[2], m[7] - m[6], m[11] - m[10], m[15] - m[14]);
 }
 export function sphereVisible(planes, x, y, z, r) {
     for (let i = 0; i < 24; i += 4) if (planes[i] * x + planes[i + 1] * y + planes[i + 2] * z + planes[i + 3] < -r) return false;

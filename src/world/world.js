@@ -15,6 +15,7 @@ import { signals, setupSignals, signalPole, lightState } from './signals.js';
 import { terraces } from './terrace.js';
 
 export const CH = 64;
+const TILES = [];                                    // every tile, to loop over without an iterator (no garbage)
 export const world = { walker: { on: false, x: 0, z: 0 }, pcar: { on: false, x: 0, z: 0, vx: 0, vz: 0, speed: 0 }, time: 0, I: null, area: null, chunks: [], farGroups: [], terrainRing: null, sea: null, cars: null, tour: null, half: 0, tiles: new Map(), pvs: null,
     T: 256, bx: 0, bz: 0, NX: 0, NZ: 0, loadedTiles: 0, building: 0 };
 
@@ -31,7 +32,7 @@ export async function loadCity(base, V, progress) {
     world.I = I; world.base = base; world.V = V; world.T = I.T;
     [world.bx, world.bz, world.NX, world.NZ] = I.box;
     world.half = Math.max(Math.abs(world.bx), Math.abs(world.bx + world.NX * I.T), Math.abs(world.bz), Math.abs(world.bz + world.NZ * I.T));
-    for (const t of I.tiles) world.tiles.set(t[0] * 1000 + t[1], { ti: t[0], tj: t[1], bytes: t[2], st: 0, buf: null, chunks: [], parked: [], job: null, d: 0 });
+    for (const t of I.tiles) { const o = { ti: t[0], tj: t[1], bytes: t[2], st: 0, buf: null, chunks: [], parked: [], job: null, d: 0.5 }; world.tiles.set(t[0] * 1000 + t[1], o); TILES.push(o); }
     progress(0.2);
     // roads (people, traffic, road paint, heights): 'SKR2' (tools/build-city.mjs): per street its class, half width, flags
     // (1 one-way, 2 roundabout, 4 steps, 8 lane), pavement, name, and its simplified centre line (first point f32, then steps
@@ -294,7 +295,7 @@ export function updateStreaming(cx, cz, radius, budgetMs, busy) {
     while (performance.now() - t0 < budgetMs) {
         if (!active) {
             let best = null;
-            for (const t of world.tiles.values()) if (t.st === 2 && (!best || t.d < best.d)) best = t;
+            for (let k = 0; k < TILES.length; k++) { const t = TILES[k]; if (t.st === 2 && (!best || t.d < best.d)) best = t; }
             if (!best) return;
             startTile(best);
         }
@@ -305,8 +306,8 @@ function plan(cx, cz, radius) {
     const T = world.T, r2 = (radius + T * 0.71) ** 2, drop2 = (radius + 200 + T * 0.71) ** 2;
     const i0 = Math.floor((cx - radius - world.bx) / T) - 1, i1 = Math.floor((cx + radius - world.bx) / T) + 1;
     const j0 = Math.floor((cz - radius - world.bz) / T) - 1, j1 = Math.floor((cz + radius - world.bz) / T) + 1;
-    for (const t of world.tiles.values()) {
-        const dx = world.bx + (t.ti + 0.5) * T - cx, dz = world.bz + (t.tj + 0.5) * T - cz, d2 = dx * dx + dz * dz;
+    for (let k = 0; k < TILES.length; k++) {
+        const t = TILES[k], dx = world.bx + (t.ti + 0.5) * T - cx, dz = world.bz + (t.tj + 0.5) * T - cz, d2 = dx * dx + dz * dz;
         t.d = d2;
         if (t.st > 0 && d2 > drop2) unloadTile(t);
     }
@@ -632,7 +633,7 @@ function cars(A) {
         const st = R() < 0.55 ? 'hatch' : R() < 0.9 ? 'sedan' : 'van';
         const taxi = st === 'hatch' && R() < 0.45;
         C.moving.push({ style: st, si: styles.indexOf(st), road: null, s: 0, dir: 1, v: 0, vMax: 10, c: taxi ? TAXI : PAINTS[Math.floor(R() * PAINTS.length)],
-            x: 1e9, y: 0, z: 1e9, h: 0, tx: 0, ty: 0, tz: 0, th: 0, lights: 1, far: true });
+            x: 1e9, y: 0.5, z: 1e9, h: 0.5, tx: 0.5, ty: 0.5, tz: 0.5, th: 0.5, lights: 1, far: true, snap: false, blockT: 0.5, honk: false, hitT: 0.5 });
     }
     world.cars = C;
 }
@@ -682,7 +683,10 @@ export function updateCars(dt, ex, ez) {
         const r0w = m.road, eW = m.dir > 0 ? 1 : 0, LT = r0w.light && r0w.light[eW];
         if (LT) {
             const toEnd = m.dir > 0 ? r0w.len - m.s : m.s, stop = toEnd - (LT.L.r + 1.5);
-            if (stop > -0.5) { const st = lightState(LT.L, LT.ph, world.time); if (st === 2 || (st === 1 && stop > 6)) gap = Math.min(gap, stop + 7); }
+            if (stop > -0.5) {                                          // (lightState inline: no number passed per car)
+                let cy = (world.time + LT.L.off) % 30; if (LT.ph) cy = (cy + 15) % 30;
+                if (cy >= 15 || (cy >= 12 && stop > 6)) gap = Math.min(gap, stop + 7);
+            }
         }
         // the player ahead in its lane, on foot or in a car: it brakes, waits, and honks when kept waiting
         let blocked = false;
@@ -702,24 +706,31 @@ export function updateCars(dt, ex, ez) {
             if (!nextRoad(m)) { placeCar(m, ex, ez, 140); continue; }
             m.s += over * m.dir;
         }
-        poseOnRoad(m, m.road.one ? (m.road.hw >= 5 ? m.road.hw * 0.3 : 0) : m.road.hw * 0.48);   // on the right
+        PIN[0] = m.s; PIN[1] = m.road.one ? (m.road.hw >= 5 ? m.road.hw * 0.3 : 0) : m.road.hw * 0.48;   // on the right
+        poseIn(m.road, m.dir);
+        m.tx = POSE[0]; m.ty = POSE[1]; m.tz = POSE[2]; m.th = POSE[3];
         if (m.snap) { m.x = m.tx; m.z = m.tz; m.h = m.th; m.snap = false; }
         m.x += (m.tx - m.x) * k; m.z += (m.tz - m.z) * k; m.y = m.ty;
         let dh = m.th - m.h; dh -= Math.round(dh / 6.283185) * 6.283185; m.h += dh * k;
     }
 }
 
-// a car on its street at m.s (m.dir the way it goes), lane m off the centre line (to its right): m.tx, ty, tz, th
-export function poseOnRoad(m, lane) {
-    const r = m.road, p = r.p, n = p.length / 3;
+// a car on street r at distance s going way dir (+1 / -1), lane off the centre line (to its right): POSE = x, y, z, heading.
+// (Written into one typed array, not into the caller's object: cars, police cars and probes are objects of different shapes,
+// and storing numbers into many shapes from one place makes V8 box every number: garbage each frame.)
+export const POSE = new Float32Array(4), PIN = new Float32Array(2);
+export function poseAt(r, s, dir, lane) { PIN[0] = s; PIN[1] = lane; poseIn(r, dir); }
+// the same with s and lane in PIN (the per-car path: numbers passed as arguments are boxed when the call is not inlined)
+export function poseIn(r, dir) {
+    const s = PIN[0], lane = PIN[1], p = r.p, n = p.length / 3;
     let acc = 0;
     for (let q = 1; q < n; q++) {
         const x0 = p[q * 3 - 3], z0 = p[q * 3 - 1], x1 = p[q * 3], z1 = p[q * 3 + 2];
         const l = Math.hypot(x1 - x0, z1 - z0);
-        if (acc + l >= m.s || q === n - 1) {
-            const t = l > 0 ? Math.max(0, Math.min(1, (m.s - acc) / l)) : 0, dx = (x1 - x0) / (l || 1) * m.dir, dz = (z1 - z0) / (l || 1) * m.dir;
-            m.tx = x0 + (x1 - x0) * t - dz * lane; m.tz = z0 + (z1 - z0) * t + dx * lane;
-            m.ty = p[q * 3 - 2] + (p[q * 3 + 1] - p[q * 3 - 2]) * t; m.th = Math.atan2(dx, dz);
+        if (acc + l >= s || q === n - 1) {
+            const t = l > 0 ? Math.max(0, Math.min(1, (s - acc) / l)) : 0, dx = (x1 - x0) / (l || 1) * dir, dz = (z1 - z0) / (l || 1) * dir;
+            POSE[0] = x0 + (x1 - x0) * t - dz * lane; POSE[2] = z0 + (z1 - z0) * t + dx * lane;
+            POSE[1] = p[q * 3 - 2] + (p[q * 3 + 1] - p[q * 3 - 2]) * t; POSE[3] = Math.atan2(dx, dz);
             return;
         }
         acc += l;
@@ -786,12 +797,12 @@ export async function preload(cx, cz, radius, progress) {
         plan(cx, cz, radius);
         if (active) { if (stepTile(active, performance.now(), 50)) active = null; }
         else {
-            let best = null; for (const t of world.tiles.values()) if (t.st === 2 && (!best || t.d < best.d)) best = t;
+            let best = null; for (let k = 0; k < TILES.length; k++) { const t = TILES[k]; if (t.st === 2 && (!best || t.d < best.d)) best = t; }
             if (best) startTile(best);
         }
         let want = 0, done = 0;
         const r2 = (radius + world.T * 0.71) ** 2;
-        for (const t of world.tiles.values()) if (t.d < r2) { want++; if (t.st === 4) done++; }
+        for (let k = 0; k < TILES.length; k++) { const t = TILES[k]; if (t.d < r2) { want++; if (t.st === 4) done++; } }
         progress(want ? done / want : 1);
         if (want && done === want) return;
         await new Promise(r => setTimeout(r, inFlight && !active ? 8 : 0));

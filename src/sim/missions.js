@@ -139,6 +139,12 @@ function route(dt) {
     mission.rn = Math.hypot(mission.tx - h.x, mission.tz - h.z) < 40 ? 0 : findRoute(h.x, h.z, mission.tx, mission.tz, mission.route, 512, drive.on);
 }
 
+// a side job's target (src/sim/jobs.js): the route follows mission.tx / tz
+export function routeTick(dt) {
+    if (Math.abs(mission.tx - story.rx) + Math.abs(mission.tz - story.rz) > 3) { story.rx = mission.tx; story.rz = mission.tz; story.routeT = 0; }
+    route(dt);
+}
+
 // ---------------------------------------------------------------- start, pass, fail
 // the next mission's marker (when it has one): a beam; near it (on foot within 3 m, in a car within 7 m and slow) A / OK starts
 function markers() {

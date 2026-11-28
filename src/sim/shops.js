@@ -16,7 +16,10 @@ export const SHOPS = [
     { id: 'fes', kind: 'safe', x: 60, z: 420, price: 30000, name: 'Rue de Fès' },
     { id: 'hakim', kind: 'guns', x: -1095, z: 1772, name: 'Hakim' },
     { id: 'mourad', kind: 'respray', x: 326, z: -470, price: 400, name: 'Mourad' },
-    { id: 'atlas', kind: 'respray', x: -650, z: 3240, price: 400, name: 'Atlas' }
+    { id: 'atlas', kind: 'respray', x: -650, z: 3240, price: 400, name: 'Atlas' },
+    { id: 'colis', kind: 'courier', x: 40, z: 75, name: 'Colis Rapide' },                    // side jobs (src/sim/jobs.js)
+    { id: 'corniche', kind: 'race', x: 650, z: 80, fx: 2600, fz: 900 },
+    { id: 'montagne', kind: 'race', x: -1500, z: -540, fx: 120, fz: 1100 }
 ];
 // the gun dealer's goods: weapon (index in WEAPONS) or ammo / armour, price (DH), how many rounds
 export const GOODS = [
@@ -24,6 +27,8 @@ export const GOODS = [
     { id: 'smg', w: 3, price: 4500, rounds: 60 }, { id: 'sammo', w: 3, ammo: 60, price: 300 }, { id: 'vest', armour: 100, price: 600 }
 ];
 export const shops = { near: null, owned: { home: true }, ready: false };
+let env0 = { state: () => 0 };                       // the side jobs' states (src/main.js: the export list, courier, races)
+export function setShopEnv(e) { env0 = e; }
 const TMP = new Float32Array(4);
 
 // at load: each on the pavement beside its street (a drive-in garage: on the street's edge)
@@ -32,7 +37,7 @@ export function setupShops() {
         let x = S.x, z = S.z; if (nearestRoad(x, z, TMP)) { x = TMP[0]; z = TMP[2]; }
         const h = streetHeading(x, z), sx = Math.cos(h), sz = -Math.sin(h);
         let o = 0; while (o < 14 && onStreet(x + sx * o, z + sz * o, 0)) o += 0.5;
-        const k = S.kind === 'respray' ? Math.max(0, o - 2.5) : o + 1.4;
+        const k = S.kind === 'race' ? 0 : S.kind === 'respray' ? Math.max(0, o - 2.5) : o + 1.4;
         S.px = x + sx * k; S.pz = z + sz * k; S.h = h;
     }
     shops.ready = true;
@@ -42,7 +47,7 @@ export function shopNear() {
     shops.near = null; if (!shops.ready) return null;
     for (let i = 0; i < SHOPS.length; i++) {
         const S = SHOPS[i];
-        if (S.kind === 'respray') { if (drive.on && Math.hypot(drive.veh.px - S.px, drive.veh.pz - S.pz) < 7 && drive.veh.speed < 3) shops.near = S; }
+        if (S.kind === 'respray' || S.kind === 'race') { if (drive.on && Math.hypot(drive.veh.px - S.px, drive.veh.pz - S.pz) < 7 && drive.veh.speed < 3) shops.near = S; }
         else if (player.on && Math.hypot(player.x - S.px, player.z - S.pz) < 2.5) shops.near = S;
     }
     return shops.near;
@@ -50,7 +55,9 @@ export function shopNear() {
 // the rows of a place's screen: [id, value kind]; buying / using
 export function shopRows(S) {
     if (S.kind === 'guns') return GOODS.map(g => g.id);
-    if (S.kind === 'respray') return ['respray'];
+    if (S.kind === 'respray') return S.id === 'mourad' ? ['respray', 'sell', 'w0', 'w1', 'w2'] : ['respray'];
+    if (S.kind === 'courier') return ['courier'];
+    if (S.kind === 'race') return ['race'];
     return shops.owned[S.id] ? ['save', 'sleep'] : ['buyhome'];
 }
 export function goodState(S, id) {                 // 'owned', 'full' or the price
@@ -62,11 +69,14 @@ export function goodState(S, id) {                 // 'owned', 'full' or the pri
         return g.price;
     }
     if (id === 'respray') return S.price;
+    if (id === 'sell' || (id.length === 2 && id[0] === 'w') || id === 'courier' || id === 'race') return env0.state(S, id);
     if (id === 'buyhome') return S.price;
     return 0;
 }
 // returns the message key (and does it): bought, noMoney, owned, saved, slept, resprayed, notWanted
 export function useGood(S, id, env) {
+    if (id === 'sell' || id === 'courier' || id === 'race') return env.job(S, id);     // side jobs: paid by them, not paying
+    if (id.length === 2 && id[0] === 'w') return '';                                    // the export list: information only
     const st = goodState(S, id);
     if (st === 'owned' || st === 'full' || st === 'need') return st;
     const price = typeof st === 'number' ? st : 0;

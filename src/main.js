@@ -28,7 +28,8 @@ import { initPlay, playFrame, mission } from './ui/play.js';
 import { story, loadStory, missionStep, nearStart, startNear, fail, missionTitle, setStory } from './sim/missions.js';
 import { saveGame, loadGame, clearSave } from './sim/save.js';
 import { bigmap, initBigmap, openBigmap, bigmapInput, bigmapPad, bigmapButton } from './ui/bigmap.js';
-import { SHOPS, GOODS, shops, setupShops, shopNear, shopRows, goodState, useGood } from './sim/shops.js';
+import { SHOPS, GOODS, shops, setupShops, shopNear, shopRows, goodState, useGood, setShopEnv } from './sim/shops.js';
+import { jobs, initJobs, jobStep, cancelJob, wantedMatch, wantedText, sellCar, startCourier, startRace } from './sim/jobs.js';
 
 const VERSION = __VERSION__;
 const V = '?v=' + VERSION;
@@ -267,7 +268,8 @@ function update(dt) {
     updateAgents(dt);
     policeStep(dt, PLANES);
     if (crowd.hits !== sndHits0) { sndHits0 = crowd.hits; crime(world.pcar.x, world.pcar.z, 1); }   // someone knocked down by his car
-    if (!B.on && !BR.on) missionStep(dt);
+    if (jobs.kind) jobStep(dt, t); else if (!B.on && !BR.on) missionStep(dt);
+    if (jobs.msg) jobEnded();
     if (story.toast) { toast(story.toast, 3500); story.toast = null; }
     if (story.done) { story.done = null; saveGame(tod); if (MyPC.submitScore) MyPC.submitScore(game.rep); MyPC.announce(t.mPassed); }
     if (mission.bannerKind === 'start' && mission.bannerT > 3.4) { mission.bannerT = 3.39; MyPC.announce(mission.banner); }
@@ -310,26 +312,55 @@ function heatBlocks() { return heat.level > 0 && shops.near && shops.near.kind !
 // the shops' screen (src/ui/menu.js 'shop'): titles, rows, prices, what buying does
 const shopEnv = { save: () => saveGame(tod), loseHeat, newPaint: (p) => { let q = p; for (let i = 0; i < 8 && q === p; i++) q = PAINTS[Math.floor(Math.random() * PAINTS.length)]; return q; },
     sleep: () => { tod = todNow = (tod + 1) % 3; hudText(); } };
-function shopTitle() { const S = shops.near; if (!S) return ''; return S.kind === 'guns' ? t.sh_guns : S.kind === 'respray' ? (S.id === 'mourad' ? t.sh_mourad : t.sh_atlas) : S.id === 'home' ? t.sh_home : t.sh_fes; }
-function goodName(id) { const g = GOODS.find(q => q.id === id); return g && g.w !== undefined && !g.ammo ? t.weapons[g.w] : t['n_' + id] || id; }
+function shopTitle() { const S = shops.near; if (!S) return ''; return S.kind === 'guns' ? t.sh_guns : S.kind === 'respray' ? (S.id === 'mourad' ? t.sh_mourad : t.sh_atlas) : S.kind === 'courier' ? t.sh_colis : S.kind === 'race' ? t['sh_' + S.id] : S.id === 'home' ? t.sh_home : t.sh_fes; }
+function goodName(id) {
+    if (id.length === 2 && id[0] === 'w') return t.n_wanted + ': ' + wantedText(+id[1], t);
+    const g = GOODS.find(q => q.id === id); return g && g.w !== undefined && !g.ammo ? t.weapons[g.w] : t['n_' + id] || id;
+}
+// the side jobs on the shop screens: their state, and what OK does (src/sim/jobs.js)
+function fmtTime(s) { const m = Math.floor(s / 60), r = s - m * 60; return m + ':' + (r < 10 ? '0' : '') + r.toFixed(1); }
+setShopEnv({ state: (S, id) => {
+    if (id === 'sell') { const i = wantedMatch(); return i < 0 ? 'notWanted' : jobs.wanted[i].price; }
+    if (id[0] === 'w') return jobs.wanted[+id[1]].price;
+    if (story.cur) return 'story';
+    if (jobs.kind) return 'busy';
+    return id === 'race' ? 'race' : 'courier';
+} });
+shopEnv.job = (S, id) => {
+    if (id === 'sell') { if (wantedMatch() < 0) return 'notWanted'; const r = sellCar({ placeOut: (x, z, h) => { placePlayer(x, z, h); camMode = 5; hudText(); } }); saveGame(tod); openMenu(false); return r; }
+    if (story.cur || jobs.kind) return 'busy';
+    if (id === 'courier') { if (!startCourier(S)) return 'busy'; openMenu(false); return 'courierGo'; }
+    if (!drive.on) return 'needCar';
+    if (!startRace(S)) return 'busy';
+    openMenu(false); return 'raceGo';
+};
+function jobEnded() {
+    const m = jobs.msg; jobs.msg = '';
+    if (m.startsWith('medal')) { mission.banner = t['medal' + m[5]]; mission.bannerSub = '+' + jobs.msgPay + ' DH  ·  ' + fmtTime(jobs.msgT); mission.bannerT = 5; mission.bannerKind = 'pass'; MyPC.announce(mission.banner); }
+    else toast((t['msg_' + m] || m).replace('%d', jobs.msgPay).replace('%t', fmtTime(jobs.msgT || 0)), 4000);
+    if (jobs.msgPay) { saveGame(tod); if (MyPC.submitScore) MyPC.submitScore(game.rep); }
+}
 function goodValue(id) {
     const S = shops.near; if (!S) return '';
     const st = goodState(S, id);
+    if (st === 'notWanted' || st === 'busy' || st === 'story') return t['st_' + st];
+    if (st === 'courier') return t.st_courier;
+    if (st === 'race') { const b = jobs.best[S.id]; return b ? t.st_best + ' ' + fmtTime(b) : t.st_race; }
     return st === 'owned' ? t.st_owned : st === 'full' ? t.st_full : st === 'need' ? t.st_need : st ? st + ' DH' : '';
 }
-function goodText(id) { return (t['p_' + id] || '') + '   ·   ' + t.st_money + ': ' + game.money + ' DH'; }
+function goodText(id) { return (id.length === 2 && id[0] === 'w' ? t.p_wanted : t['p_' + id] || '') + '   ·   ' + t.st_money + ': ' + game.money + ' DH'; }
 function goodUse(id) {
     const S = shops.near; if (!S) return;
     const r = useGood(S, id, shopEnv);
     if (r) { toast(t['msg_' + r] || r, 2500); if (r === 'bought' || r === 'resprayed' || r === 'slept' || r === 'saved') uiSound('ok'); }
 }
 // pins over the doors within 60 m (green: safehouse, red: the gun dealer, blue: a respray garage)
-const PIN = { safe: [0.3, 1.4, 0.55], guns: [1.5, 0.35, 0.25], respray: [0.35, 0.7, 1.6] };
+const PIN = { safe: [0.3, 1.4, 0.55], guns: [1.5, 0.35, 0.25], respray: [0.35, 0.7, 1.6], courier: [1.6, 1.15, 0.2], race: [1.5, 1.5, 1.5] };   // (+ courier: gold, race: white)
 function shopPins() {
     let n = 0; const B = fx.pins;
     if (shops.ready) for (let i = 0; i < SHOPS.length; i++) {
         const S = SHOPS[i]; if (n >= 8 || (S.px - eye[0]) ** 2 + (S.pz - eye[2]) ** 2 > 3600) continue;
-        const c = PIN[S.kind], o = n * 8; B[o] = S.px; B[o + 1] = heightAt(S.px, S.pz) + (S.kind === 'respray' ? 3.2 : 2.6); B[o + 2] = S.pz; B[o + 3] = 0.16;
+        const c = PIN[S.kind], o = n * 8; B[o] = S.px; B[o + 1] = heightAt(S.px, S.pz) + (S.kind === 'respray' || S.kind === 'race' ? 3.2 : 2.6); B[o + 2] = S.pz; B[o + 3] = 0.16;
         B[o + 4] = c[0]; B[o + 5] = c[1]; B[o + 6] = c[2]; n++;
     }
     fx.pinN = n;
@@ -356,6 +387,7 @@ function respawn() {
     placePlayer(x, z, h + Math.PI / 2);
     player.hp = 100; player.dead = false; player.act = null; player.hurtT = 0; camMode = 5; hudText();
     if (story.cur) fail(dead ? 'down' : 'busted');
+    cancelJob();
     saveGame(tod);
 }
 function frame(ts) {
@@ -1070,7 +1102,7 @@ MyPC.init({
                 .concat(['400', '500', '600'].map(w => document.fonts.load(w + ' 20px Inter', 'Ab')), ['400', '700'].map(w => document.fonts.load(w + ' 20px Cairo', 'طنجة')))), new Promise(r => setTimeout(r, 3000))]).catch(() => {});
             carBuffers();
             peopleTex = await loadArray('assets/people/people.ktx2' + V, false);
-            await loadPeople('assets/people/', V); setupCrowd(world.area, 777, onStreet); makePlayer(); initAgents(); initPolice(); setupShops(); MyPC.progress(0.95);
+            await loadPeople('assets/people/', V); setupCrowd(world.area, 777, onStreet); makePlayer(); initAgents(); initPolice(); setupShops(); initJobs(); MyPC.progress(0.95);
             // viewpoints: down the boulevard from Place de France, over the bay, above the boulevard
             const T = world.tour;
             if (T) {
@@ -1119,13 +1151,13 @@ MyPC.init({
         if (/[?&]nopvs\b/.test(location.search)) G.pvs = false;          // dev: no visibility table
         if (/[?&]route=(\d+)/.test(location.search)) { BR_SEG = +RegExp.$1; setTimeout(startRoute, 300); }   // dev: the benchmark, N s a stretch
         if (/[?&]dev\b/.test(location.search)) window.SK = { world, G, get S() { return S; }, stats, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
-            agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, weaponPose, carCount, kw: () => KEY_WPN, openBigmap, bigmapInput, weather, SHOPS, shops, hold: (v) => { hold = v; }, eye, look,
+            agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, weaponPose, carCount, kw: () => KEY_WPN, openBigmap, bigmapInput, weather, SHOPS, shops, jobs, PAINTS, hold: (v) => { hold = v; }, eye, look,
             at: (x, z, h) => { camMode = 1; if (nearestRoad(x, z, tmp4)) { x = tmp4[0]; z = tmp4[2]; } camPos[0] = x; camPos[2] = z; camPos[1] = heightAt(x, z) + h; freeYaw = streetHeading(x, z); freePitch = -0.03; hudText(); } };      // for the browser checks
         if (/[?&]bench=(\d+)/.test(location.search)) { BENCH_SECONDS = +RegExp.$1; BENCH_WARM = 1; }
         if (MyPC.gamepad && MyPC.gamepad.on) MyPC.gamepad.on('button', onButton);
         MyPC.ready();
     },
-    onStart: function () { startSound(V); startLoop(); MyPC.announce('Strait Kings. ' + placeText()); },
+    onStart: function () { if (!/[?&]nosound\b/.test(location.search)) startSound(V); startLoop(); MyPC.announce('Strait Kings. ' + placeText()); },
     onPause: function () { stopLoop(); pauseSound(); },
     onResume: function () { resumeSound(); startLoop(); },
     onDestroy: function () {

@@ -922,8 +922,18 @@ late frame; Detailed 30 28.9 FPS (7 % late) by day at the automatic resolution, 
   Fictional businesses at real streets, snapped at load onto the pavement (or the street for a drive-in); A / OK at the door;
   pins over the doors within 60 m, marks on the minimap and the city map (H / G / R); owned safehouses saved. No shopping while
   an officer watches. Next: the doors on the buildings' fronts with signs.
-- Still to do in Phase 3: two-wheelers and more vehicles, more weapons, side activities (export list, courier, races, fight
-  club), the rest of Act 1, the weather set, the city bot (docs/TODO.md).
+- **Side jobs (0.4.6, `src/sim/jobs.js`):** Mourad's export list (three wanted cars, body + colour, shown at his garage; drive one
+  in and sell it, 1,000-2,400 DH, he keeps the car), courier runs (Colis Rapide at Place de France: a parcel to a named street
+  0.9-2.2 km away against the clock, 150 DH + 0.3 DH a metre), two street races (the Corniche, the mountain road: checkpoints
+  every ~160 m along the GPS route, gold / silver / bronze against a target time, best times saved). One at a time, never during
+  a story mission; a timer on the HUD; cancelled by a fate. Places on the minimap / city map (C courier, F race).
+- **Zero garbage, rechecked (0.4.6):** the game's thread allocates nothing standing still. `tests/gc.mjs` counts only the page's
+  main thread now: the engine's AudioWorklet runs on its own thread, where the browser makes fresh arrays for every block of
+  samples (~2 small collections a second there, never on a frame). Fixed on the way: numbers boxed in per-car / per-person calls
+  (positions through `POSE` / `PIN`, the light state inline), every field of cars, police cars and people declared at creation
+  (one shape), no iterator over the tiles, no closure in `frustum`.
+- Still to do in Phase 3: two-wheelers and more vehicles, more weapons, the fight club, the rest of Act 1, the weather set, the
+  city bot (docs/TODO.md).
 
 ## 19. Shader rules learned from the TV test
 

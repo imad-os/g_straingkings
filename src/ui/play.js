@@ -14,9 +14,9 @@ import { SHOPS, shops } from '../sim/shops.js';
 
 const TILE = 256, MMPX = 300, MMR = 150, VIEW = 150;            // the minimap: 300 px canvas, 150 m from the centre to the rim
 export const mission = { on: false, tx: 0, tz: 0, target: false, obj: '', sub: '', subT: 0, route: new Float32Array(1024), rn: 0, title: '',
-    banner: '', bannerSub: '', bannerT: 0, bannerKind: '' };   // the banner: a mission starting, passed or failed (src/sim/missions.js)
+    banner: '', bannerSub: '', bannerT: 0, bannerKind: '', timer: -1 };   // timer: a job's clock (s), -1 none   // the banner: a mission starting, passed or failed (src/sim/missions.js)
 let root = null, E = {}, mm = null, mmc = null, mmT = 0, uiT = 0, tiles = new Map(), want = [];
-const shown = { banner: null, money: -1, hp: -1, ar: -1, heat: -1, seen: null, wpn: -1, mag: -1, ammo: -1, obj: null, sub: null, where: null, fate: '', hurt: -1, show: null };
+const shown = { timer: null, banner: null, money: -1, hp: -1, ar: -1, heat: -1, seen: null, wpn: -1, mag: -1, ammo: -1, obj: null, sub: null, where: null, fate: '', hurt: -1, show: null };
 
 function el(tag, cls, text, parent) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; }
 const ICON = {                                                    // weapon silhouettes (24 x 24)
@@ -42,7 +42,7 @@ export function initPlay(hud, env) {
     E.icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); E.icon.setAttribute('viewBox', '0 0 24 24'); w.appendChild(E.icon);
     E.path = document.createElementNS('http://www.w3.org/2000/svg', 'path'); E.icon.appendChild(E.path);
     const wt = el('div', 'wt', null, w); E.wname = el('span', null, '', wt); E.ammo = el('b', null, '', wt);
-    E.obj = el('div', 'obj', '', root); E.sub = el('div', 'sub', '', root);
+    E.obj = el('div', 'obj', '', root); E.timer = el('div', 'jtimer', '', root); E.sub = el('div', 'sub', '', root);
     E.hurt = el('div', 'hurt', null, root);
     E.ban = el('div', 'mban', null, root); E.banK = el('small', null, '', E.ban); E.banT = el('b', null, '', E.ban); E.banS = el('span', null, '', E.ban);
     E.fate = el('div', 'fate', null, root); E.fateT = el('b', null, '', E.fate); E.fateS = el('span', null, '', E.fate);
@@ -78,6 +78,8 @@ function texts(t, where) {
     const W = WEAPONS[arms.cur], mag = W.melee ? -1 : arms.mag[arms.cur], am = W.melee ? -1 : arms.ammo[arms.cur];
     if (arms.cur !== shown.wpn) { shown.wpn = arms.cur; E.path.setAttribute('d', ICON[W.id]); E.wname.textContent = t.weapons[arms.cur]; }
     if (mag !== shown.mag || am !== shown.ammo) { shown.mag = mag; shown.ammo = am; E.ammo.textContent = mag < 0 ? '' : mag + ' / ' + am; E.ammo.classList.toggle('low', mag >= 0 && mag <= 3); }
+    const tm = mission.timer >= 0 ? Math.floor(mission.timer / 60) + ':' + ((mission.timer % 60) < 10 ? '0' : '') + (mission.timer % 60).toFixed(1) : '';
+    if (tm !== shown.timer) { shown.timer = tm; E.timer.textContent = tm; E.timer.style.display = tm ? 'block' : 'none'; }
     if (mission.obj !== shown.obj) { shown.obj = mission.obj; E.obj.textContent = mission.obj; E.obj.style.display = mission.obj ? 'block' : 'none'; }
     if (mission.subT > 0) mission.subT -= 0.1; else if (mission.sub) mission.sub = '';
     if (mission.sub !== shown.sub) { shown.sub = mission.sub; E.sub.textContent = mission.sub; E.sub.style.display = mission.sub ? 'block' : 'none'; }
@@ -154,7 +156,7 @@ function drawMinimap(eye, yaw) {
     // shops, safehouses, garages: a coloured house / gun / spray mark
     if (shops.ready) for (let i = 0; i < SHOPS.length; i++) {
         const S = SHOPS[i]; if (Math.abs(S.px - px) > VIEW * 1.5 || Math.abs(S.pz - pz) > VIEW * 1.5) continue;
-        c.beginPath(); c.arc(S.px, S.pz, 6.5 / k, 0, 6.2832); c.fillStyle = S.kind === 'safe' ? '#3fbf62' : S.kind === 'guns' ? '#e0483a' : '#3f7fe0'; c.fill();
+        c.beginPath(); c.arc(S.px, S.pz, 6.5 / k, 0, 6.2832); c.fillStyle = S.kind === 'safe' ? '#3fbf62' : S.kind === 'guns' ? '#e0483a' : S.kind === 'courier' ? '#f3c14e' : S.kind === 'race' ? '#e8e8e8' : '#3f7fe0'; c.fill();
         c.lineWidth = 2 / k; c.strokeStyle = '#060a11'; c.stroke();
     }
     // police cars (flashing), officers (blue), enemies (red)

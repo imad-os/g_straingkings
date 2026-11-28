@@ -4,7 +4,7 @@
 // the street graph toward him (the turn that gets closest), siren and light bar on; near his car and in sight they leave the
 // lanes and ram it; near him on foot they stop and the two officers get out (and back in when he drives off). Heat is lost
 // by staying out of sight and out of the search circle (around where he was last seen) for a while. No allocation per step.
-import { world, driveRoadAt, poseOnRoad, heightAt, sightBlocked, insideLot, onStreet, roadsNear } from '../world/world.js';
+import { world, driveRoadAt, poseAt, poseIn, PIN, POSE, heightAt, sightBlocked, insideLot, onStreet, roadsNear } from '../world/world.js';
 import { agents, spawnAgent, freeAgent, setHostile } from './agents.js';
 import { arms } from './combat.js';
 import { player } from './player.js';
@@ -20,8 +20,11 @@ export const heat = { level: 0, unseen: 0, cx: 0, cz: 0, r: 0, seen: false, pend
     siren: 1e9, flash: 0, event: '', calls: 0 };
 const CARS = [];
 const TMP = new Float32Array(2), T = new Float32Array(4);
+// the street pose of a police car / a probe (one shape each: no boxed numbers)
+function poseC(c, lane) { PIN[0] = c.s; PIN[1] = lane; poseIn(c.road, c.dir); c.tx = POSE[0]; c.ty = POSE[1]; c.tz = POSE[2]; c.th = POSE[3]; }
+function poseP(q, lane) { poseAt(q.road, q.s, q.dir, lane); q.tx = POSE[0]; q.ty = POSE[1]; q.tz = POSE[2]; q.th = POSE[3]; }
 function car() {
-    return { style: 'police', si: 3, c: POLICE, lights: 2, x: 1e9, y: 0, z: 1e9, h: 0, v: 0, on: false, mode: 0, road: null, s: 0, dir: 1, tx: 0, ty: 0, tz: 0, th: 0,
+    return { style: 'police', si: 3, c: POLICE, lights: 2, x: 1e9, y: 0.5, z: 1e9, h: 0.5, v: 0.5, on: false, mode: 0, road: null, s: 0.5, dir: 1, tx: 0.5, ty: 0.5, tz: 0.5, th: 0.5,
         crew: [null, null], crewN: 0, boarding: false, boardT: 0, banT: 0, slowT: 0, seeT: 0, sees: false, lostT: 0, farT: 0, near: 1e9, stuckT: 0, hitT: 0, lane: 0, kin: true, blockSide: 0 };
 }
 export function initPolice() { for (let i = 0; i < MAXC; i++) { const c = car(); CARS.push(c); world.cars.police.push(c); } }
@@ -100,12 +103,12 @@ function dispatch(planes) {
     const near = roadsNear(T[0], T[2], NR);
     for (let tries = 0; tries < 30; tries++) {
         const r = near[Math.floor(R() * near.length)]; if (!r || !r.conn || !r.len || r.cls > 3) continue;
-        const s = R() * r.len; c.road = r; c.s = s; c.dir = 1; poseOnRoad(c, 0);
+        const s = R() * r.len; c.road = r; c.s = s; c.dir = 1; poseC(c, 0);
         const d = Math.hypot(c.tx - T[0], c.tz - T[2]); if (d < 140 || d > 260) continue;
         if (tries < 24 && sphereVisible(planes, c.tx, c.ty + 1, c.tz, 3)) continue;
         // the way that heads toward him
-        const e = Math.min(r.len, s + 10); c.s = e; poseOnRoad(c, 0); const d2 = Math.hypot(c.tx - T[0], c.tz - T[2]); c.s = s;
-        c.dir = d2 < d ? 1 : -1; poseOnRoad(c, r.hw * 0.4);
+        const e = Math.min(r.len, s + 10); c.s = e; poseC(c, 0); const d2 = Math.hypot(c.tx - T[0], c.tz - T[2]); c.s = s;
+        c.dir = d2 < d ? 1 : -1; poseC(c, r.hw * 0.4);
         c.x = c.tx; c.y = c.ty; c.z = c.tz; c.h = c.th; c.v = 10; c.mode = 1; c.on = true; c.crewN = 2; c.crew[0] = c.crew[1] = null;
         c.lostT = 0; c.farT = 0; c.stuckT = 0; c.seeT = 0; c.sees = false;
         return;
@@ -116,7 +119,7 @@ function roadblock() {
     const v = drive.veh, r0 = driveRoadAt(v.px, v.pz, TMP); if (!r0) return;
     const hx = v.vx / (v.speed || 1), hz = v.vz / (v.speed || 1);
     let r = r0, s = TMP[0], dir = 1;
-    const probe = { road: r, s: Math.min(r.len, s + 5), dir: 1, tx: 0, ty: 0, tz: 0, th: 0 }; poseOnRoad(probe, 0);
+    const probe = { road: r, s: Math.min(r.len, s + 5), dir: 1, tx: 0, ty: 0, tz: 0, th: 0 }; poseP(probe, 0);
     if (Math.sin(probe.th) * hx + Math.cos(probe.th) * hz < 0) dir = -1;
     let left = 140;                                       // walk the streets ahead: the one that goes on straightest
     while (left > 0) {
@@ -124,9 +127,9 @@ function roadblock() {
         if (rest > left) { s += left * dir; left = 0; break; }
         left -= rest;
         const c = r.conn[dir > 0 ? 1 : 0]; let best = -1, bd = -2;
-        probe.road = r; probe.s = dir > 0 ? r.len : 0; probe.dir = dir; poseOnRoad(probe, 0); const ax = Math.sin(probe.th), az = Math.cos(probe.th);
+        probe.road = r; probe.s = dir > 0 ? r.len : 0; probe.dir = dir; poseP(probe, 0); const ax = Math.sin(probe.th), az = Math.cos(probe.th);
         for (let i = 0; i < c.length; i += 2) {
-            const q = c[i], f = c[i + 1]; probe.road = q; probe.dir = f === 0 ? 1 : -1; probe.s = f === 0 ? Math.min(q.len, 8) : Math.max(0, q.len - 8); poseOnRoad(probe, 0);
+            const q = c[i], f = c[i + 1]; probe.road = q; probe.dir = f === 0 ? 1 : -1; probe.s = f === 0 ? Math.min(q.len, 8) : Math.max(0, q.len - 8); poseP(probe, 0);
             const dd = Math.sin(probe.th) * ax + Math.cos(probe.th) * az; if (dd > bd) { bd = dd; best = i; }
         }
         if (best < 0 || bd < 0.3) return;                 // no straight way on: no roadblock
@@ -135,7 +138,7 @@ function roadblock() {
     let made = 0;
     for (let i = 0; i < CARS.length && made < 2; i++) {
         const c = CARS[i]; if (c.mode) continue;
-        c.road = r; c.s = s + made * 2.5 * dir; c.dir = dir; poseOnRoad(c, (made ? -1 : 1) * r.hw * 0.42);
+        c.road = r; c.s = s + made * 2.5 * dir; c.dir = dir; poseC(c, (made ? -1 : 1) * r.hw * 0.42);
         c.x = c.tx; c.y = c.ty; c.z = c.tz; c.h = c.th + (made ? -1.25 : 1.25); c.v = 0; c.mode = 5; c.on = true; c.crewN = 0; c.crew[0] = c.crew[1] = null;
         const A = spawnAgent(0, heat.level >= 3 && R() < 0.5 ? 3 : 2, c.x - Math.sin(c.th) * 3, c.z - Math.cos(c.th) * 3, c.th + Math.PI);
         if (A) { A.car = c; c.crew[0] = A; setHostile(A, true); A.arrest = false; }
@@ -183,7 +186,7 @@ function stepCar(c, dt, planes, on) {
                 c.boarding = false; c.crewN = n;
                 if (!n) { c.mode = 6; return; }                    // nobody left: an empty police car (he can take it)
                 const r = driveRoadAt(c.x, c.z, TMP); if (!r) { offCar(c); return; }
-                c.road = r; c.s = TMP[0]; c.dir = 1; poseOnRoad(c, 0); if (Math.sin(c.th) * Math.sin(c.h) + Math.cos(c.th) * Math.cos(c.h) < 0) c.dir = -1;
+                c.road = r; c.s = TMP[0]; c.dir = 1; poseC(c, 0); if (Math.sin(c.th) * Math.sin(c.h) + Math.cos(c.th) * Math.cos(c.h) < 0) c.dir = -1;
                 c.mode = heat.level > 0 ? 1 : 4; c.v = 2;
             }
         } else if (heat.level > 0 && drive.on && d > 45) board(c);
@@ -216,7 +219,7 @@ function stepCar(c, dt, planes, on) {
     const M = world.cars.moving;
     for (let i = 0; i < M.length; i++) { const m = M[i]; if (m.road === c.road && m.dir === c.dir && (m.s - c.s) * c.dir > 0 && (m.s - c.s) * c.dir < 18) { lane = -lane; break; } }
     c.lane += (lane - c.lane) * Math.min(1, dt * 2);
-    poseOnRoad(c, c.lane);
+    poseC(c, c.lane);
     const k = 1 - Math.exp(-dt * 6);
     c.x += (c.tx - c.x) * k; c.z += (c.tz - c.z) * k; c.y = c.ty;
     let dh = c.th - c.h; dh -= Math.round(dh / 6.283185) * 6.283185; c.h += dh * k;
@@ -258,7 +261,7 @@ function direct(c, dt, d) {
     if (c.sees) c.lostT = 0; else c.lostT += dt;
     if (d > 60 || c.lostT > 3 || c.stuckT > 1.2 || !drive.on || heat.level === 0) {
         const r = driveRoadAt(c.x, c.z, TMP); if (!r) { offCar(c); return; }
-        c.road = r; c.s = TMP[0]; c.dir = 1; poseOnRoad(c, 0);
+        c.road = r; c.s = TMP[0]; c.dir = 1; poseC(c, 0);
         if (Math.sin(c.th) * Math.sin(c.h) + Math.cos(c.th) * Math.cos(c.h) < 0) c.dir = -1;
         c.mode = heat.level > 0 ? 1 : 4; c.lane = 0; c.stuckT = 0; c.banT = 4;
     }

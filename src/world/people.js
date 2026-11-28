@@ -68,7 +68,8 @@ function blobQuad() {
 }
 function person() {
     return { on: false, body: 0, x: 0, y: 0, z: 0, h: 0, rx: 0, rz: 0, rh: 0, road: -1, s: 0, dir: 1, side: 1, lane: 0.5, speed: 1, rate: 1,
-        clip: null, frame: 0, clip2: null, frame2: 0, w2: 0, stand: false, free: 0, ox: 0, oz: 0, vx: 0, vz: 0, down: 0, fear: 0, base: null, seatArr: null, seatI: 0, hp: 100, threat: false, onHurt: null, onDeath: null, extraLife: 0, col: new Uint8Array(24), scale: 1 };
+        clip: null, frame: 0, clip2: null, frame2: 0, w2: 0, stand: false, free: 0, ox: 0, oz: 0, vx: 0, vz: 0, down: 0, fear: 0, base: null, seatArr: null, seatI: 0, hp: 100, threat: false, onHurt: null, onDeath: null, extraLife: 0, col: new Uint8Array(24), scale: 1,
+        hurtT: 0.5, headShot: false, agent: null, blockT: 0.5 };   // (every field from the start: one shape)
 }
 
 // ---------------------------------------------------------------- the sidewalks: every street but roundabouts, as polylines
@@ -356,7 +357,7 @@ export function updateCrowd(dt, eyeX, eyeZ, planes) {
             P.h = Math.atan2(OUT[3] * P.dir, OUT[4] * P.dir);
         }
         // the player: they make room for him on foot, and jump clear of his car when it comes at them (or are hit)
-        if (!P.seatArr) avoid(P, dt);                                   // (seated people stay in their chair)
+        if (!P.seatArr) { AV[0] = dt; avoid(P); }                       // (seated people stay in their chair)
         if (!P.on || P.down > 0 || P.free > 0) continue;
         // smoothed position and heading (corners, a new street's sidewalk), plus the step aside
         P.rx += (P.x + P.ox - P.rx) * k; P.rz += (P.z + P.oz - P.rz) * k;
@@ -369,7 +370,9 @@ export function updateCrowd(dt, eyeX, eyeZ, planes) {
 
 // making room: a step aside from someone on foot close in front (pushed apart when touching); a car coming at them over
 // 4 m/s within 9 m: a jump aside (the step grows fast); a car that reaches them anyway knocks them down. The step decays.
-function avoid(P, dt) {
+const AV = new Float32Array(1);                      // (dt for avoid: a number argument per person would be boxed)
+function avoid(P) {
+    const dt = AV[0];
     const W = world.walker, C = world.pcar;
     let tx = 0, tz = 0;
     if (W.on) {

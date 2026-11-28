@@ -36,7 +36,10 @@ for (const [name, q] of [['still', 'dev&cam=1&gfx=2&res=5'], ['drive', 'dev&cam=
     await page.waitForTimeout(8000);
     const cdp = await page.context().newCDPSession(page);
     const gcs = [];
-    cdp.on('Tracing.dataCollected', e => { for (const ev of e.value) if (/^(MinorGC|MajorGC|V8\.GC_SCAVENGER|V8\.GC_MARK_COMPACTOR|V8\.GCScavenger|V8\.GCFinalizeMC)$/.test(ev.name) && ev.ph !== 'E') gcs.push(ev.name); });
+    // only the page's main thread (the game's loop): the sound's AudioWorklet runs on its own thread with its own heap, where the
+    // browser makes fresh arrays for every block of samples; its collections never hold up a frame
+    const names = new Map(), raw = [];
+    cdp.on('Tracing.dataCollected', e => { for (const ev of e.value) { if (ev.ph === 'M' && ev.name === 'thread_name') names.set(ev.pid + ':' + ev.tid, ev.args && ev.args.name); else if (/^(MinorGC|MajorGC|V8\.GC_SCAVENGER|V8\.GC_MARK_COMPACTOR|V8\.GCScavenger|V8\.GCFinalizeMC)$/.test(ev.name) && ev.ph !== 'E') raw.push(ev); } });
     const done = new Promise(r => cdp.once('Tracing.tracingComplete', r));
     await cdp.send('HeapProfiler.enable');
     await cdp.send('HeapProfiler.startSampling', { samplingInterval: 256, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true });
@@ -49,7 +52,9 @@ for (const [name, q] of [['still', 'dev&cam=1&gfx=2&res=5'], ['drive', 'dev&cam=
     const sites = new Map();
     (function walk(n) { const f = n.callFrame; if (n.selfSize && f.url && /game\.js/.test(f.url)) { const k = (f.functionName || '(anon)') + ':' + f.lineNumber + ':' + f.columnNumber; sites.set(k, (sites.get(k) || 0) + n.selfSize); } for (const c of n.children || []) walk(c); })(prof.head);
     const top = [...sites].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => k + ' ' + (v / 1024).toFixed(0) + ' KB');
+    let other = 0; for (const ev of raw) { if (names.get(ev.pid + ':' + ev.tid) === 'CrRendererMain') gcs.push(ev.name); else other++; }
     const minor = gcs.filter(g => /Minor|SCAVENGER|Scavenger/.test(g)).length, major = gcs.length - minor;
+    if (other) console.log('  (other threads, e.g. the sound\'s worklet:', other, 'collections, not counted)');
     console.log(name, 'garbage collections in', SECONDS, 's:', minor, 'minor,', major, 'major');
     console.log('  allocations by site (sampled):', top.join(' | ') || 'none');
     // steady state (the city around built, people and traffic moving): none allowed. Driving builds new streets and
