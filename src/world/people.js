@@ -66,7 +66,9 @@ function person() {
 }
 
 // ---------------------------------------------------------------- the sidewalks: every street but roundabouts, as polylines
-export function setupCrowd(area, seed) {
+// onStreet(x, z, margin): is that point on some street's asphalt (a sidewalk line of one road can run on its neighbour's)
+export function setupCrowd(area, seed, onStreet) {
+    crowd.onStreet = onStreet;
     const R = [];
     for (const r of area.roads) {
         if (r.ra || r.cls > 5 || r.p.length < 6) continue;
@@ -77,19 +79,31 @@ export function setupCrowd(area, seed) {
         for (let i = 0; i < n; i++) { cx += r.p[i * 3]; cz += r.p[i * 3 + 2]; }
         cx /= n; cz /= n;
         let rad = 0; for (let i = 0; i < n; i++) rad = Math.max(rad, Math.hypot(r.p[i * 3] - cx, r.p[i * 3 + 2] - cz));
-        R.push({ p: r.p, n, cum, len: l, hw: r.hw, pave: PAVE[r.cls] || 3, cx, cz, rad, next: [[], []], busy: /pasteur|france/i.test(r.name || '') ? 12 : r.cls <= 3 ? 2 : 1 });
+        R.push({ p: r.p, n, cum, len: l, hw: r.hw, pave: PAVE[r.cls] || 3, cx, cz, rad, next: [[], []], ok: [0, 0], busy: /pasteur|france/i.test(r.name || '') ? 12 : r.cls <= 3 ? 2 : 1 });
     }
-    // streets picked by length x how busy they are (the boulevard and the square most)
-    let tot = 0; crowd.wsum = new Float32Array(R.length);
-    for (let i = 0; i < R.length; i++) { tot += R[i].len * R[i].busy; crowd.wsum[i] = tot; }
-    // which streets continue each end (within 7 m): a walker reaching the end goes on along one of them
+    // which streets continue each end (within 7 m): a walker reaching the end goes on along one of them (ends in 8 m cells)
+    const ends = new Map(), key = (x, z) => Math.floor(x / 8) * 65536 + Math.floor(z / 8);
+    for (let a = 0; a < R.length; a++) for (let e = 0; e < 2; e++) {
+        const r = R[a], x = e ? r.p[(r.n - 1) * 3] : r.p[0], z = e ? r.p[(r.n - 1) * 3 + 2] : r.p[2], k = key(x, z);
+        let l = ends.get(k); if (!l) ends.set(k, l = []); l.push(a * 2 + e, x, z);
+    }
     for (let a = 0; a < R.length; a++) for (let e = 0; e < 2; e++) {
         const ra = R[a], ex = e ? ra.p[(ra.n - 1) * 3] : ra.p[0], ez = e ? ra.p[(ra.n - 1) * 3 + 2] : ra.p[2];
-        for (let b = 0; b < R.length; b++) if (b !== a) for (let f = 0; f < 2; f++) {
-            const rb = R[b], fx = f ? rb.p[(rb.n - 1) * 3] : rb.p[0], fz = f ? rb.p[(rb.n - 1) * 3 + 2] : rb.p[2];
-            if ((ex - fx) ** 2 + (ez - fz) ** 2 < 49) ra.next[e].push(b * 2 + f);
+        const ci = Math.floor(ex / 8), cj = Math.floor(ez / 8);
+        for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) {
+            const l = ends.get((ci + u) * 65536 + cj + v); if (!l) continue;
+            for (let q = 0; q < l.length; q += 3) if ((l[q] >> 1) !== a && (ex - l[q + 1]) ** 2 + (ez - l[q + 2]) ** 2 < 49) ra.next[e].push(l[q]);
         }
     }
+    // the streets in 128 m cells: people appear on streets near the camera, picked by length x how busy they are
+    const grid = new Map();
+    for (let a = 0; a < R.length; a++) {
+        const r = R[a];
+        for (let j = Math.floor((r.cz - r.rad) / 128); j <= Math.floor((r.cz + r.rad) / 128); j++) for (let i = Math.floor((r.cx - r.rad) / 128); i <= Math.floor((r.cx + r.rad) / 128); i++) {
+            const k = i * 65536 + j; let l = grid.get(k); if (!l) grid.set(k, l = []); l.push(a);
+        }
+    }
+    crowd.grid = grid; crowd.stamp = new Int32Array(R.length); crowd.near = new Int32Array(R.length); crowd.nearW = new Float32Array(R.length); crowd.nearN = 0;
     crowd.roads = R; crowd.rand = rng(seed || 777);
 }
 
@@ -154,14 +168,44 @@ function dress(P, R) {
 
 // ---------------------------------------------------------------- spawning and walking
 function clip(name) { return crowd.J.clips[name]; }
+let nearX = 1e9, nearZ = 1e9, nearStamp = 0;
+function refreshNear(eyeX, eyeZ, maxD) {           // the streets within reach of the camera, with their running weights
+    if ((eyeX - nearX) ** 2 + (eyeZ - nearZ) ** 2 < 900 && crowd.nearN) return;
+    nearX = eyeX; nearZ = eyeZ; nearStamp++;
+    const RD = crowd.roads, g = crowd.grid, st = crowd.stamp, N = crowd.near, W = crowd.nearW, c = Math.ceil(maxD / 128);
+    let n = 0, tot = 0;
+    const ci = Math.floor(eyeX / 128), cj = Math.floor(eyeZ / 128);
+    for (let u = -c; u <= c; u++) for (let v = -c; v <= c; v++) {
+        const l = g.get((ci + u) * 65536 + cj + v); if (!l) continue;
+        for (let k = 0; k < l.length; k++) {
+            const a = l[k]; if (st[a] === nearStamp) continue; st[a] = nearStamp;
+            const r = RD[a]; if (Math.hypot(r.cx - eyeX, r.cz - eyeZ) - r.rad > maxD) continue;
+            tot += r.len * r.busy; N[n] = a; W[n] = tot; n++;
+        }
+    }
+    crowd.nearN = n;
+}
+// a side of a street is walkable when its sidewalk line keeps off every street's asphalt (checked once, every 15 m)
+function sideOk(r, side) {
+    const k = side > 0 ? 1 : 0;
+    if (!r.ok[k]) {
+        let bad = 0, n = 0;
+        for (let s = 5; s < r.len; s += 15) { roadAt(r, s, side * (r.hw + r.pave * 0.55)); n++; if (crowd.onStreet && crowd.onStreet(OUT[0], OUT[2], 0.3)) bad++; }
+        r.ok[k] = bad * 4 <= n ? 1 : 2;
+    }
+    return r.ok[k] === 1;
+}
 function place(P, eyeX, eyeZ, minD, maxD, planes) {
     const R = crowd.rand, RD = crowd.roads;
+    refreshNear(eyeX, eyeZ, maxD);
+    const n = crowd.nearN; if (!n) return false;
     for (let tries = 0; tries < 40; tries++) {
-        const W = crowd.wsum, u = R() * W[W.length - 1];
-        let lo = 0, hi = W.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (W[m] < u) lo = m + 1; else hi = m; }
-        const ri = lo, r = RD[ri];
+        const W = crowd.nearW, u = R() * W[n - 1];
+        let lo = 0, hi = n - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (W[m] < u) lo = m + 1; else hi = m; }
+        const ri = crowd.near[lo], r = RD[ri];
         if (Math.hypot(r.cx - eyeX, r.cz - eyeZ) - r.rad > maxD) continue;
         const s = R() * r.len, side = R() < 0.5 ? 1 : -1, lane = 0.35 + R() * 0.4;
+        if (!sideOk(r, side)) continue;
         roadAt(r, s, side * (r.hw + r.pave * lane));
         const d = Math.hypot(OUT[0] - eyeX, OUT[2] - eyeZ);
         if (d < minD || d > maxD) continue;
@@ -228,8 +272,8 @@ export function updateCrowd(dt, eyeX, eyeZ, planes) {
             P.s += P.speed * dt * P.dir;
             if (P.s < 0 || P.s > r.len) {                           // end of the street: go on along another, or turn back
                 const end = P.s > r.len ? 1 : 0, nx = r.next[end];
-                if (nx.length) {
-                    const pick = nx[Math.floor(crowd.rand() * nx.length)], nr = pick >> 1, nf = pick & 1;
+                const pick = nx.length ? nx[Math.floor(crowd.rand() * nx.length)] : -1, nr = pick >> 1, nf = pick & 1;
+                if (pick >= 0 && sideOk(RD[nr], P.side * P.dir * (nf ? -1 : 1))) {
                     const over = end ? P.s - r.len : -P.s;
                     const rel = P.side * P.dir;                     // keep to the same side of the walk
                     P.road = nr; r = RD[nr]; P.dir = nf ? -1 : 1; P.side = rel * P.dir;

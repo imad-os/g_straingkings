@@ -1,6 +1,10 @@
-// The look-test street (DESIGN.md 11b): one real area of Tangier built from assets/area/<name>.json.
-// 64 m chunks; each has a base mesh (ground, curbs, road paint, lamps, palms: always drawn), a simple building mesh
-// (LOD1, built at load) and a detailed one (LOD0, built near the camera a few at a time, dropped when far).
+// The city (Phase 1, DESIGN.md 4.1): built by tools/build-city.mjs into 256 m tiles (assets/city/t/<i>_<j>.bin) and
+// streamed around the camera. A loaded tile is cut into 64 m chunks; each has a base mesh (ground, curbs, road paint,
+// lamps, palms), the pools of lamp light, a simple building mesh (LOD1) and, near the camera, a detailed one (LOD0, built
+// a few lots per frame, dropped when far). Beyond the loaded tiles: the skyline (one hull per block at its average height)
+// and the hills, per tile, in 1 km groups (a loaded tile's part is skipped); the sea. Tiles are fetched, then built one
+// small step at a time within a few milliseconds a frame, and freed when far. Coordinates: the game's frame (origin
+// Boulevard Pasteur, metres, x east, z south, y up from the origin's ground).
 import { Builder, mesh, freeMesh } from '../engine/gl.js';
 import { rng } from '../engine/math.js';
 import { L, K } from './materials.js';
@@ -9,67 +13,399 @@ import { lamp, palm } from './props.js';
 import { buildCar, PAINTS, TAXI } from './car.js';
 
 export const CH = 64;
-export const world = { area: null, chunks: [], far: [], glow: null, cars: null, tour: null, half: 0 };
+export const world = { I: null, area: null, chunks: [], farGroups: [], terrainRing: null, sea: null, cars: null, tour: null, half: 0, tiles: new Map(),
+    T: 256, bx: 0, bz: 0, NX: 0, NZ: 0, loadedTiles: 0, building: 0 };
 
-export async function loadArea(url, progress) {
-    const A = await (await fetch(url)).json();
-    world.area = A; world.half = A.half;
-    const n = Math.ceil(A.half * 2 / CH);
-    const chunks = [];
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-        const cx = -A.half + (i + 0.5) * CH, cz = -A.half + (j + 0.5) * CH;
-        chunks.push({ i, j, cx, cz, lots: [], base: new Builder(2048), baseA: new Builder(512), lod1: null, m0: null, m0a: null, mBase: null, mBaseA: null, has0: false });
-    }
-    const at = (x, z) => chunks[Math.max(0, Math.min(n - 1, Math.floor((z + A.half) / CH))) * n + Math.max(0, Math.min(n - 1, Math.floor((x + A.half) / CH)))];
-    world.chunks = chunks; world.n = n; world.at = at;
-    // ground: asphalt, sidewalks, yards (cut in 16 m cells by tools/build-area.mjs: small UVs)
-    const ground = (G, layer, col) => {
-        for (let t = 0; t < G.idx.length; t += 3) {
-            const a = G.idx[t], c = G.idx[t + 1], d = G.idx[t + 2];
-            const ch = at((G.pos[a * 3] + G.pos[c * 3] + G.pos[d * 3]) / 3, (G.pos[a * 3 + 2] + G.pos[c * 3 + 2] + G.pos[d * 3 + 2]) / 3);
-            const b = ch.base, i0 = b.n;
-            for (const k of [a, c, d]) b.v(G.pos[k * 3], G.pos[k * 3 + 1], G.pos[k * 3 + 2], 0, 1, 0, G.uv[k * 2], G.uv[k * 2 + 1], col[0], col[1], col[2], 245, layer, K.tex, 0, 0);
-            b.tri(i0, i0 + 1, i0 + 2);
-        }
-    };
-    ground(A.asphalt, L.asphalt, [150, 150, 152]); ground(A.sidewalk, L.paving, [222, 216, 204]); ground(A.yard, L.curb, [176, 170, 160]);
+// ---------------------------------------------------------------- loading: the index, roads, skyline, terrain
+export async function loadCity(base, V, progress) {
+    const I = await (await fetch(base + 'index.json' + V)).json();
+    const [rb, fb, tb] = await Promise.all(['roads.bin', 'far.bin', 'terrain.bin'].map(f => fetch(base + f + V).then(r => r.arrayBuffer())));
+    world.I = I; world.base = base; world.V = V; world.T = I.T;
+    [world.bx, world.bz, world.NX, world.NZ] = I.box;
+    world.half = Math.max(Math.abs(world.bx), Math.abs(world.bx + world.NX * I.T), Math.abs(world.bz), Math.abs(world.bz + world.NZ * I.T));
+    for (const t of I.tiles) world.tiles.set(t[0] * 1000 + t[1], { ti: t[0], tj: t[1], bytes: t[2], st: 0, buf: null, chunks: [], parked: [], job: null, d: 0 });
     progress(0.2);
-    // curbs: a 15 cm step from the asphalt (on its left) up to the sidewalk
-    const C = A.curbs;
-    for (let k = 0; k < C.length; k += 6) {
-        const ax = C[k], ay = C[k + 1], az = C[k + 2], bx = C[k + 3], by = C[k + 4], bz = C[k + 5];
-        const l = Math.hypot(bx - ax, bz - az) || 1, nx = -(bz - az) / l, nz = (bx - ax) / l;
-        const b = at((ax + bx) / 2, (az + bz) / 2).base, u = l / 2;
-        const i0 = b.v(ax, ay, az, nx, 0, nz, 0, 0, 200, 198, 192, 170, L.curb, K.tex, 0, 0), i1 = b.v(bx, by, bz, nx, 0, nz, u, 0, 200, 198, 192, 170, L.curb, K.tex, 0, 0);
-        const i2 = b.v(bx, by + 0.16, bz, nx, 0, nz, u, 0.08, 214, 212, 206, 235, L.curb, K.tex, 0, 0), i3 = b.v(ax, ay + 0.16, az, nx, 0, nz, 0, 0.08, 214, 212, 206, 235, L.curb, K.tex, 0, 0);
-        b.quad(i0, i1, i2, i3);
+    // roads (people, traffic, road paint, heights)
+    const dv = new DataView(rb), roads = [];
+    let o = 4;
+    for (let r = 0, nr = dv.getUint32(0, true); r < nr; r++) {
+        const n = dv.getUint16(o, true), cls = dv.getUint8(o + 2), hw = dv.getUint8(o + 3) / 10, fl = dv.getUint8(o + 4), nm = dv.getUint16(o + 5, true);
+        o += 7;
+        const p = new Float32Array(rb.slice(o, o + n * 12)); o += n * 12;
+        let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
+        for (let k = 0; k < p.length; k += 3) { if (p[k] < x0) x0 = p[k]; if (p[k] > x1) x1 = p[k]; if (p[k + 2] < z0) z0 = p[k + 2]; if (p[k + 2] > z1) z1 = p[k + 2]; }
+        const name = I.names[nm] ? I.names[nm][0] : '';
+        roads.push({ p, hw, cls, one: fl & 1, ra: (fl >> 1) & 1, name, x0, z0, x1, z1, idx: r });
     }
-    roadPaint(A, at);
-    // lamps and palms
-    const glow = [];
-    for (const p of A.lamps) lamp(at(p[0], p[2]).base, p[0], p[1], p[2], p[3], p[4], glow);
-    for (let k = 0; k < A.palms.length; k++) { const p = A.palms[k]; const ch = at(p[0], p[2]); palm(ch.base, ch.baseA, p[0], p[1], p[2], k + 1); }
-    world.glow = glowMesh(glow);
-    // buildings: lots by their centre
-    for (const l of A.lots) { let x = 0, z = 0; const nv = l.p.length / 2; for (let i = 0; i < nv; i++) { x += l.p[i * 2]; z += l.p[i * 2 + 1]; } at(x / nv, z / nv).lots.push(l); }
+    world.area = { roads, junctions: [], seaY: I.seaY, origin: I.origin, parked: [], half: world.half };
+    roadGrid(roads);
     progress(0.35);
-    let done = 0;
-    for (const ch of chunks) {
-        ch.mBase = mesh(ch.base); ch.mBaseA = mesh(ch.baseA); ch.base = ch.baseA = null;
-        const b = new Builder(4096);
-        for (const l of ch.lots) buildLot(b, null, l, 1);
-        ch.lod1 = mesh(b);
-        if (++done % 12 === 0) { progress(0.35 + 0.35 * done / chunks.length); await new Promise(r => setTimeout(r, 0)); }
-    }
-    farCity(A);
-    progress(0.8);
-    cars(A);
-    world.tour = tourPath(A);
-    return world;
+    terrain(tb, I.seaY);
+    skyline(fb);
+    progress(0.5);
+    cars(world.area);
+    world.tour = tourPath(world.area);
 }
 
-// detailed buildings near the camera: built a few lots per frame (time-sliced), dropped when far. No allocation
-// once the shared builders have grown (they are reused for every chunk).
+// road samples in 32 m cells (heights for the free camera, roads near a chunk for its paint, near the camera for people)
+const RG = new Map(), RC = 256, SG = new Map(), SC = 32;
+function roadGrid(roads) {
+    for (const r of roads) {
+        for (let j = Math.floor(r.z0 / RC); j <= Math.floor(r.z1 / RC); j++) for (let i = Math.floor(r.x0 / RC); i <= Math.floor(r.x1 / RC); i++) {
+            const k = i * 4096 + j; if (!RG.has(k)) RG.set(k, []); RG.get(k).push(r);
+        }
+        for (let k = 0; k < r.p.length; k += 3) {
+            const key = Math.floor(r.p[k] / SC) * 8192 + Math.floor(r.p[k + 2] / SC);
+            let a = SG.get(key); if (!a) SG.set(key, a = []); a.push(r.p[k], r.p[k + 1], r.p[k + 2]);
+        }
+    }
+}
+export function roadsNear(x, z, out) {           // roads whose box meets the 256 m cell of (x, z) and its 8 neighbours
+    out.length = 0;
+    const ci = Math.floor(x / RC), cj = Math.floor(z / RC);
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+        const l = RG.get((ci + a) * 4096 + cj + b); if (!l) continue;
+        for (let k = 0; k < l.length; k++) if (out.indexOf(l[k]) < 0) out.push(l[k]);
+    }
+    return out;
+}
+export function nearestRoad(x, z, out) {          // the nearest road sample (x, y, z) within 100 m, into out; false if none
+    const ci = Math.floor(x / SC), cj = Math.floor(z / SC);
+    let best = 1e9;
+    for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) {
+        const l = SG.get((ci + a) * 8192 + cj + b); if (!l) continue;
+        for (let k = 0; k < l.length; k += 3) { const d = (l[k] - x) ** 2 + (l[k + 2] - z) ** 2; if (d < best) { best = d; out[0] = l[k]; out[1] = l[k + 1]; out[2] = l[k + 2]; } }
+    }
+    return best < 1e9;
+}
+const ONS = [];
+export function onStreet(x, z, margin) {           // inside some street's asphalt (+ margin)?
+    const near = roadsNear(x, z, ONS);
+    for (let k = 0; k < near.length; k++) {
+        const r = near[k], p = r.p, w = r.hw + margin;
+        if (x < r.x0 - w || x > r.x1 + w || z < r.z0 - w || z > r.z1 + w) continue;
+        for (let i = 3; i < p.length; i += 3) {
+            const ax = p[i - 3], az = p[i - 1], dx = p[i] - ax, dz = p[i + 2] - az, l2 = dx * dx + dz * dz || 1;
+            const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)), ex = ax + dx * t - x, ez = az + dz * t - z;
+            if (ex * ex + ez * ez < w * w) return true;
+        }
+    }
+    return false;
+}
+export function heightAt(x, z) {                  // the street's height near (x, z), else the terrain's
+    const ci = Math.floor(x / SC), cj = Math.floor(z / SC);
+    let best = 1e9, y = 0;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+        const l = SG.get((ci + a) * 8192 + cj + b); if (!l) continue;
+        for (let k = 0; k < l.length; k += 3) { const d = (l[k] - x) ** 2 + (l[k + 2] - z) ** 2; if (d < best) { best = d; y = l[k + 1]; } }
+    }
+    return best < 1e9 ? y : terrainAt(x, z);
+}
+let TER = null;
+function terrainAt(x, z) {
+    const t = TER; if (!t) return 0;
+    const fx = (x - t.x0) / t.step, fz = (z - t.z0) / t.step;
+    const i = Math.max(0, Math.min(t.nx - 2, Math.floor(fx))), j = Math.max(0, Math.min(t.nz - 2, Math.floor(fz)));
+    const a = Math.max(0, Math.min(1, fx - i)), b = Math.max(0, Math.min(1, fz - j)), h = t.h;
+    return ((h[j * t.nx + i] * (1 - a) + h[j * t.nx + i + 1] * a) * (1 - b) + (h[(j + 1) * t.nx + i] * (1 - a) + h[(j + 1) * t.nx + i + 1] * a) * b) / 10;
+}
+const tileKeyAt = (x, z) => Math.floor((x - world.bx) / world.T) * 1000 + Math.floor((z - world.bz) / world.T);
+
+// ---------------------------------------------------------------- the far view: skyline + hills per tile, in 4 x 4 tile groups
+function groupOf(key) {
+    const gi = Math.floor(Math.floor(key / 1000) / 4), gj = Math.floor((key % 1000) / 4), gk = gi * 1000 + gj;
+    let g = world.farGroups.find(q => q.key === gk);
+    if (!g) world.farGroups.push(g = { key: gk, b: new Builder(4096), parts: new Map(), mesh: null, runs: null });
+    return g;
+}
+function part(g, key) { let p = g.parts.get(key); if (!p) g.parts.set(key, p = { key, w: [], t: [] }); return p; }
+function terrain(buf, sea) {
+    const dv = new DataView(buf), x0 = dv.getFloat32(0, true), z0 = dv.getFloat32(4, true), step = dv.getFloat32(8, true), nx = dv.getUint16(12, true), nz = dv.getUint16(14, true);
+    const h = new Int16Array(buf.slice(16, 16 + nx * nz * 2));
+    TER = { x0, z0, step, nx, nz, h };
+    const ring = new Builder(8192), T = world.T, bx = world.bx, bz = world.bz, ex = bx + world.NX * T, ez = bz + world.NZ * T;
+    const vtx = (b, i, j, sink) => {
+        const x = x0 + i * step, z = z0 + j * step;
+        let y = h[j * nx + i] / 10; if (y < sea + 0.6) y = sea - 4;
+        const green = Math.max(0, Math.min(1, (y - sea) / 60));
+        return b.v(x, y - sink, z, 0, 1, 0, x / 400, z / 400, 150 + 40 * (1 - green) | 0, 150 + 10 * green | 0, 120, 230, 0, K.far, 0, 0);
+    };
+    // cells in the city's box go with their tile (drawn while it is not loaded, a little lower than its streets); the rest is the ring
+    // cells of 2 x 2 samples (80 m); cells all under the sea are left to the sea plane
+    const wet = (i, j) => h[Math.min(nz - 1, j) * nx + Math.min(nx - 1, i)] / 10 < sea + 0.6;
+    for (let j = 0; j < nz - 2; j += 2) for (let i = 0; i < nx - 2; i += 2) {
+        if (wet(i, j) && wet(i + 2, j) && wet(i, j + 2) && wet(i + 2, j + 2) && wet(i + 1, j + 1)) continue;
+        const cx = x0 + (i + 1) * step, cz = z0 + (j + 1) * step;
+        if (cx > bx && cx < ex && cz > bz && cz < ez) {
+            const key = tileKeyAt(cx, cz), g = groupOf(key), b = g.b, p = part(g, key);
+            const a = vtx(b, i, j, 3), c = vtx(b, i, j + 2, 3), d = vtx(b, i + 2, j + 2, 3), e = vtx(b, i + 2, j, 3);
+            p.t.push(a, c, d, a, d, e);
+        } else { const a = vtx(ring, i, j, 0), c = vtx(ring, i, j + 2, 0), d = vtx(ring, i + 2, j + 2, 0), e = vtx(ring, i + 2, j, 0); ring.quad(a, c, d, e); }
+    }
+    world.terrainRing = mesh(ring);
+    const sb = new Builder(8), S = 9000;
+    const s0 = sb.v(-S, sea, -S, 0, 1, 0, -S / 50, -S / 50, 255, 255, 255, 255, 0, K.sea, 0, 0), s1 = sb.v(S, sea, -S, 0, 1, 0, S / 50, -S / 50, 255, 255, 255, 255, 0, K.sea, 0, 0);
+    const s2 = sb.v(S, sea, S, 0, 1, 0, S / 50, S / 50, 255, 255, 255, 255, 0, K.sea, 0, 0), s3 = sb.v(-S, sea, S, 0, 1, 0, -S / 50, S / 50, 255, 255, 255, 255, 0, K.sea, 0, 0);
+    sb.quad(s0, s3, s2, s1);
+    world.sea = mesh(sb);
+}
+function skyline(buf) {
+    const dv = new DataView(buf), n = dv.getUint32(0, true), R = rng(99);
+    let o = 4;
+    for (let k = 0; k < n; k++) {
+        const ti = dv.getUint16(o, true), tj = dv.getUint16(o + 2, true), np = dv.getUint8(o + 4), h = dv.getUint8(o + 5), y = dv.getInt16(o + 6, true) / 10;
+        o += 9;
+        const pts = new Float32Array(buf.slice(o, o + np * 8)); o += np * 8;
+        const nt = dv.getUint8(o), roof = new Uint8Array(buf, o + 1, nt * 3); o += 1 + nt * 3;
+        const key = ti * 1000 + tj, g = groupOf(key), b = g.b, p = part(g, key);
+        let area = 0; for (let i = 0; i < np; i++) { const j = (i + 1) % np; area += pts[i * 2] * pts[j * 2 + 1] - pts[j * 2] * pts[i * 2 + 1]; }
+        const ccw = area > 0, top = y + h;
+        const tone = 205 + R() * 45 | 0, col = [tone, tone - 8 - R() * 20 | 0, tone - 20 - R() * 40 | 0];
+        for (let i = 0; i < np; i++) {
+            const ax = pts[i * 2], az = pts[i * 2 + 1], cx = pts[((i + 1) % np) * 2], cz = pts[((i + 1) % np) * 2 + 1];
+            const l = Math.hypot(cx - ax, cz - az); if (l < 0.3) continue;
+            let nx = (cz - az) / l, nz = -(cx - ax) / l; if (!ccw) { nx = -nx; nz = -nz; }
+            const i0 = b.v(ax, y, az, nx, 0, nz, 0, 0, col[0], col[1], col[2], 220, L.plaster, K.winwall, i & 255, 1);
+            const i1 = b.v(cx, y, cz, nx, 0, nz, l / 2, 0, col[0], col[1], col[2], 220, L.plaster, K.winwall, i & 255, 1);
+            const i2 = b.v(cx, top, cz, nx, 0, nz, l / 2, h / 2, col[0], col[1], col[2], 245, L.plaster, K.winwall, i & 255, 1);
+            const i3 = b.v(ax, top, az, nx, 0, nz, 0, h / 2, col[0], col[1], col[2], 245, L.plaster, K.winwall, i & 255, 1);
+            p.w.push(i0, i1, i2, i0, i2, i3);
+        }
+        const base = b.n;
+        for (let i = 0; i < np; i++) b.v(pts[i * 2], top, pts[i * 2 + 1], 0, 1, 0, 0, 0, 190, 186, 178, 230, L.roof, K.tex, 0, 0);
+        for (let i = 0; i < roof.length; i += 3) p.w.push(base + roof[i], base + roof[i + 2], base + roof[i + 1]);
+    }
+    // each group: walls and roofs (group 0) then hills (group 2), tile by tile, so a tile's part is one range in each
+    for (const g of world.farGroups) {
+        const b = g.b, keys = [...g.parts.keys()].sort((a, c) => a - c);
+        g.tiles = [];
+        let s0 = 0, s2 = 0;
+        for (const key of keys) {
+            const p = g.parts.get(key);
+            for (let i = 0; i < p.w.length; i += 3) b.tri(p.w[i], p.w[i + 1], p.w[i + 2]);
+            for (let i = 0; i < p.t.length; i += 3) b.tri(p.t[i], p.t[i + 1], p.t[i + 2]);
+            g.tiles.push({ key, tile: world.tiles.get(key) || null, s0, n0: p.w.length, s2, n2: p.t.length });
+            s0 += p.w.length; s2 += p.t.length;
+        }
+        g.mesh = mesh(b); g.b = null; g.parts = null;
+    }
+    world.farGroups = world.farGroups.filter(g => g.mesh);
+}
+
+// ---------------------------------------------------------------- streaming: which tiles, fetching, building in small steps
+const sb = new Builder(16384), sbA = new Builder(4096), sbL = new Builder(16384), glowB = new Builder(256), GLOW = [];
+let frameCount = 0, inFlight = 0, active = null;
+const NEAR = [];
+// called every frame: radius = how far tiles are loaded (m); budgetMs = time for building this frame
+export function updateStreaming(cx, cz, radius, budgetMs, busy) {
+    const t0 = performance.now();
+    if (busy) return;                                                   // the shadow map is being drawn from the chunk list
+    if (++frameCount % 15 === 0) plan(cx, cz, radius);
+    while (performance.now() - t0 < budgetMs) {
+        if (!active) {
+            let best = null;
+            for (const t of world.tiles.values()) if (t.st === 2 && (!best || t.d < best.d)) best = t;
+            if (!best) return;
+            startTile(best);
+        }
+        if (stepTile(active, t0, budgetMs)) active = null;
+    }
+}
+function plan(cx, cz, radius) {
+    const T = world.T, r2 = (radius + T * 0.71) ** 2, drop2 = (radius + 200 + T * 0.71) ** 2;
+    const i0 = Math.floor((cx - radius - world.bx) / T) - 1, i1 = Math.floor((cx + radius - world.bx) / T) + 1;
+    const j0 = Math.floor((cz - radius - world.bz) / T) - 1, j1 = Math.floor((cz + radius - world.bz) / T) + 1;
+    for (const t of world.tiles.values()) {
+        const dx = world.bx + (t.ti + 0.5) * T - cx, dz = world.bz + (t.tj + 0.5) * T - cz, d2 = dx * dx + dz * dz;
+        t.d = d2;
+        if (t.st > 0 && d2 > drop2) unloadTile(t);
+    }
+    // fetch the nearest wanted tiles (3 at a time)
+    for (let pass = 0; pass < 3 && inFlight < 3; pass++) {
+        let best = null;
+        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+            const t = world.tiles.get(i * 1000 + j);
+            if (t && t.st === 0 && t.d < r2 && (!best || t.d < best.d)) best = t;
+        }
+        if (!best) break;
+        fetchTile(best);
+    }
+}
+function fetchTile(t) {
+    t.st = 1; inFlight++;
+    fetch(world.base + 't/' + t.ti + '_' + t.tj + '.bin' + world.V).then(r => r.arrayBuffer()).then(b => { inFlight--; if (t.st === 1) { t.buf = b; t.st = 2; } }, () => { inFlight--; t.st = 0; });
+}
+function unloadTile(t) {
+    if (active === t) active = null;
+    for (const ch of t.chunks) {
+        freeMesh(ch.mBase); freeMesh(ch.mBaseA); freeMesh(ch.mGlow); freeMesh(ch.lod1); freeMesh(ch.m0); freeMesh(ch.m0a);
+        const k = world.chunks.indexOf(ch); if (k >= 0) world.chunks.splice(k, 1);
+        if (pend === ch) pend = null;
+    }
+    t.chunks.length = 0;
+    if (t.parked.length) { const P = world.cars.parked; for (const c of t.parked) { const k = P.indexOf(c); if (k >= 0) P.splice(k, 1); } t.parked.length = 0; }
+    if (t.st === 4) world.loadedTiles--;
+    t.st = 0; t.buf = null; t.job = null;
+}
+// a tile's data, read once into arrays per chunk
+function startTile(t) {
+    const dv = new DataView(t.buf), T = world.T;
+    let o = 8;
+    const cx = dv.getFloat32(o, true), cz = dv.getFloat32(o + 4, true); o = 16;
+    const x0 = cx - T / 2, z0 = cz - T / 2, cell = (x, z) => Math.max(0, Math.min(3, Math.floor((x - x0) / CH))) + Math.max(0, Math.min(3, Math.floor((z - z0) / CH))) * 4;
+    const job = { t, cx, cz, x0, z0, ch: [], step: 0, k: 0 };
+    for (let c = 0; c < 16; c++) job.ch.push({ tris: [], curbs: [], lamps: [], palms: [], lots: [] });
+    // ground: asphalt, sidewalks, block floors
+    job.ground = [];
+    for (let m = 0; m < 3; m++) {
+        const nv = dv.getUint32(o, true), ni = dv.getUint32(o + 4, true); o += 8;
+        const pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2);
+        for (let i = 0; i < nv; i++, o += 10) {
+            pos[i * 3] = cx + dv.getInt16(o, true) / 100; pos[i * 3 + 1] = dv.getInt16(o + 2, true) / 100; pos[i * 3 + 2] = cz + dv.getInt16(o + 4, true) / 100;
+            uv[i * 2] = dv.getUint16(o + 6, true) / 4096; uv[i * 2 + 1] = dv.getUint16(o + 8, true) / 4096;
+        }
+        const idx = new Uint16Array(t.buf.slice(o, o + ni * 2)); o += ni * 2;
+        job.ground.push({ pos, uv, idx });
+        for (let i = 0; i < ni; i += 3) {
+            const a = idx[i] * 3, b = idx[i + 1] * 3, c = idx[i + 2] * 3;
+            job.ch[cell((pos[a] + pos[b] + pos[c]) / 3, (pos[a + 2] + pos[b + 2] + pos[c + 2]) / 3)].tris.push(m, i);
+        }
+    }
+    const nc = dv.getUint32(o, true); o += 4;
+    for (let k = 0; k < nc; k++, o += 12) {
+        const v = [0, 1, 2, 3, 4, 5].map(q => dv.getInt16(o + q * 2, true) / 100);
+        v[0] += cx; v[2] += cz; v[3] += cx; v[5] += cz;
+        job.ch[cell((v[0] + v[3]) / 2, (v[2] + v[5]) / 2)].curbs.push(v);
+    }
+    const nl = dv.getUint32(o, true); o += 4;
+    for (let k = 0; k < nl; k++) {
+        const np = dv.getUint8(o), nf = dv.getUint8(o + 1); o += 2;
+        const p = [];
+        let lx = 0, lz = 0;
+        for (let q = 0; q < np; q++, o += 4) { const x = cx + dv.getInt16(o, true) / 100, z = cz + dv.getInt16(o + 2, true) / 100; p.push(x, z); lx += x; lz += z; }
+        const f = [], fy = [];
+        for (let q = 0; q < nf; q++, o += 3) { f.push(dv.getUint8(o)); fy.push(dv.getInt16(o + 1, true) / 100); }
+        const n = dv.getUint8(o), y = dv.getInt16(o + 1, true) / 100, fl = dv.getUint8(o + 3), seed = dv.getUint32(o + 4, true), blk = dv.getUint16(o + 8, true);
+        o += 12;
+        job.ch[cell(lx / np, lz / np)].lots.push({ p, f, fy, n, y, s: fl & 1, c: (fl >> 1) & 7, d: fl >> 4, k: seed, b: blk });
+    }
+    const nlamp = dv.getUint32(o, true); o += 4;
+    for (let k = 0; k < nlamp; k++, o += 8) { const x = cx + dv.getInt16(o, true) / 100, y = dv.getInt16(o + 2, true) / 100, z = cz + dv.getInt16(o + 4, true) / 100; job.ch[cell(x, z)].lamps.push([x, y, z, dv.getInt8(o + 6) / 127, dv.getInt8(o + 7) / 127]); }
+    const npalm = dv.getUint32(o, true); o += 4;
+    for (let k = 0; k < npalm; k++, o += 7) { const x = cx + dv.getInt16(o, true) / 100, y = dv.getInt16(o + 2, true) / 100, z = cz + dv.getInt16(o + 4, true) / 100; job.ch[cell(x, z)].palms.push([x, y, z, dv.getUint8(o + 6) / 40]); }
+    const npark = dv.getUint32(o, true); o += 4;
+    const R = rng(t.ti * 31 + t.tj * 977 + 7), C = world.cars;
+    for (let k = 0; k < npark; k++, o += 8) {
+        const st = R() < 0.48 ? 0 : R() < 0.85 ? 1 : 2, taxi = st === 0 && R() < 0.22;
+        const car = { style: C.styles[st], si: st, x: cx + dv.getInt16(o, true) / 100, y: dv.getInt16(o + 2, true) / 100, z: cz + dv.getInt16(o + 4, true) / 100, h: dv.getInt16(o + 6, true) / 1000,
+            c: taxi ? TAXI : PAINTS[Math.floor(R() * PAINTS.length)], lights: 0 };
+        t.parked.push(car); C.parked.push(car);
+    }
+    t.buf = null; t.st = 3; t.job = job; active = t; world.building++;
+}
+// one chunk in small steps: ground, curbs, paint, props -> base meshes; then its buildings (simple) -> LOD1
+const COL = [[150, 150, 152, L.asphalt], [222, 216, 204, L.paving], [176, 170, 160, L.curb]];
+const NEARR = [];
+function stepTile(t, t0, budget) {
+    const job = t.job;
+    while (job.k < 16) {
+        if (performance.now() - t0 > budget) return false;
+        const d = job.ch[job.k], ccx = job.x0 + (job.k % 4 + 0.5) * CH, ccz = job.z0 + (Math.floor(job.k / 4) + 0.5) * CH;
+        if (job.step === 0) {                                           // ground, curbs, paint, lamps, palms
+            sb.reset(); sbA.reset(); GLOW.length = 0;
+            for (let q = 0; q < d.tris.length; q += 2) {
+                const g = job.ground[d.tris[q]], i = d.tris[q + 1], c = COL[d.tris[q]];
+                const a = sb.n;
+                for (let e = 0; e < 3; e++) { const v = g.idx[i + e]; sb.v(g.pos[v * 3], g.pos[v * 3 + 1], g.pos[v * 3 + 2], 0, 1, 0, g.uv[v * 2], g.uv[v * 2 + 1], c[0], c[1], c[2], 245, c[3], K.tex, 0, 0); }
+                sb.tri(a, a + 1, a + 2);
+            }
+            for (const v of d.curbs) {
+                const l = Math.hypot(v[3] - v[0], v[5] - v[2]) || 1, nx = -(v[5] - v[2]) / l, nz = (v[3] - v[0]) / l, u = l / 2;
+                const i0 = sb.v(v[0], v[1], v[2], nx, 0, nz, 0, 0, 200, 198, 192, 170, L.curb, K.tex, 0, 0), i1 = sb.v(v[3], v[4], v[5], nx, 0, nz, u, 0, 200, 198, 192, 170, L.curb, K.tex, 0, 0);
+                const i2 = sb.v(v[3], v[4] + 0.16, v[5], nx, 0, nz, u, 0.08, 214, 212, 206, 235, L.curb, K.tex, 0, 0), i3 = sb.v(v[0], v[1] + 0.16, v[2], nx, 0, nz, 0, 0.08, 214, 212, 206, 235, L.curb, K.tex, 0, 0);
+                sb.quad(i0, i1, i2, i3);
+            }
+            roadPaint(sb, ccx, ccz);
+            for (const p of d.lamps) lamp(sb, p[0], p[1], p[2], p[3], p[4], GLOW);
+            for (let k = 0; k < d.palms.length; k++) { const p = d.palms[k]; palm(sb, sbA, p[0], p[1], p[2], (p[0] * 7 + p[2] * 13) | 0); }
+            glowB.reset();
+            for (let k = 0; k < GLOW.length; k += 7) {
+                const x = GLOW[k], y = GLOW[k + 1], z = GLOW[k + 2], r = GLOW[k + 3];
+                const i0 = glowB.v(x - r, y + 0.04, z - r, 0, 1, 0, -1, -1, GLOW[k + 4], GLOW[k + 5], GLOW[k + 6], 255, 0, 0, 0, 0), i1 = glowB.v(x + r, y + 0.04, z - r, 0, 1, 0, 1, -1, GLOW[k + 4], GLOW[k + 5], GLOW[k + 6], 255, 0, 0, 0, 0);
+                const i2 = glowB.v(x + r, y + 0.04, z + r, 0, 1, 0, 1, 1, GLOW[k + 4], GLOW[k + 5], GLOW[k + 6], 255, 0, 0, 0, 0), i3 = glowB.v(x - r, y + 0.04, z + r, 0, 1, 0, -1, 1, GLOW[k + 4], GLOW[k + 5], GLOW[k + 6], 255, 0, 0, 0, 0);
+                glowB.quad(i0, i3, i2, i1);
+            }
+            d.chunk = { tile: t, cx: ccx, cz: ccz, lots: d.lots, mBase: mesh(sb), mBaseA: mesh(sbA), mGlow: mesh(glowB), lod1: null, m0: null, m0a: null, has0: false };
+            job.step = 1; job.lot = 0; sbL.reset();
+            continue;
+        }
+        while (job.lot < d.lots.length) {                               // its buildings, simple
+            if (performance.now() - t0 > budget) return false;
+            buildLot(sbL, null, d.lots[job.lot++], 1);
+        }
+        d.chunk.lod1 = mesh(sbL);
+        if (d.chunk.mBase || d.chunk.lod1 || d.lots.length) { t.chunks.push(d.chunk); world.chunks.push(d.chunk); }
+        job.k++; job.step = 0;
+    }
+    t.st = 4; t.job = null; world.loadedTiles++; world.building--;
+    return true;
+}
+export function tileReady(t) { return !!t && t.st === 4; }
+export function streamingBusy() { return world.building > 0 || inFlight > 0; }
+
+// road paint on the asphalt of one chunk: centre dashes, edge lines on main streets, zebra crossings before junctions
+const PW = [236, 234, 226];
+function stripe(b, x0, y0, z0, x1, y1, z1, w) {
+    const l = Math.hypot(x1 - x0, z1 - z0) || 1, px = -(z1 - z0) / l * w / 2, pz = (x1 - x0) / l * w / 2;
+    const i0 = b.v(x0 - px, y0 + 0.025, z0 - pz, 0, 1, 0, 0, 0, PW[0], PW[1], PW[2], 235, 0, K.mark, 0, 0), i1 = b.v(x0 + px, y0 + 0.025, z0 + pz, 0, 1, 0, 0, 0, PW[0], PW[1], PW[2], 235, 0, K.mark, 0, 0);
+    const i2 = b.v(x1 + px, y1 + 0.025, z1 + pz, 0, 1, 0, 0, 0, PW[0], PW[1], PW[2], 235, 0, K.mark, 0, 0), i3 = b.v(x1 - px, y1 + 0.025, z1 - pz, 0, 1, 0, 0, 0, PW[0], PW[1], PW[2], 235, 0, K.mark, 0, 0);
+    b.quad(i0, i3, i2, i1);
+}
+function roadPaint(b, ccx, ccz) {
+    const h = CH / 2, inside = (x, z) => Math.abs(x - ccx) < h && Math.abs(z - ccz) < h;
+    const roads = roadsNear(ccx, ccz, NEARR);
+    const nearEnd = (x, z, m) => {                       // near another street's end (a junction)
+        for (const r of roads) { const p = r.p, n = p.length / 3; for (const k of [0, n - 1]) if ((p[k * 3] - x) ** 2 + (p[k * 3 + 2] - z) ** 2 < (r.hw + m) ** 2) return true; }
+        return false;
+    };
+    for (const r of roads) {
+        if (r.x1 < ccx - h - 10 || r.x0 > ccx + h + 10 || r.z1 < ccz - h - 10 || r.z0 > ccz + h + 10) continue;
+        const p = r.p, n = p.length / 3;
+        let acc = 0;
+        for (let i = 1; i < n; i++) {
+            const x0 = p[i * 3 - 3], y0 = p[i * 3 - 2], z0 = p[i * 3 - 1], x1 = p[i * 3], y1 = p[i * 3 + 1], z1 = p[i * 3 + 2];
+            const l = Math.hypot(x1 - x0, z1 - z0);
+            if (l < 0.01) continue;
+            if (Math.max(x0, x1) < ccx - h - 12 || Math.min(x0, x1) > ccx + h + 12 || Math.max(z0, z1) < ccz - h - 12 || Math.min(z0, z1) > ccz + h + 12) { acc += l; continue; }
+            const dx = (x1 - x0) / l, dz = (z1 - z0) / l;
+            for (let s = 0; s < l; s += 1) {
+                const a = acc + s, on = (a % 8) < 3;
+                const xa = x0 + dx * s, za = z0 + dz * s, ya = y0 + (y1 - y0) * s / l;
+                const sl = Math.min(1, l - s), xb = xa + dx * sl, zb = za + dz * sl, yb = ya + (y1 - y0) * sl / l;
+                if (!inside(xa, za) || ((i < 3 || i > n - 3) && nearEnd(xa, za, 4))) continue;
+                if (!r.one && r.hw >= 3.5 && on) stripe(b, xa, ya, za, xb, yb, zb, 0.12);
+                if (r.cls <= 3 && r.hw >= 4.5) for (let sg = -1; sg <= 1; sg += 2) {
+                    const o = (r.hw - 0.45) * sg;
+                    stripe(b, xa - dz * o, ya, za + dx * o, xb - dz * o, yb, zb + dx * o, 0.12);
+                }
+            }
+            acc += l;
+        }
+        if (r.cls <= 3 && r.hw >= 2.5) for (let end = 0; end < 2; end++) {   // zebra crossings at both ends of main streets
+            const k = end ? n - 1 : 0, k2 = end ? n - 2 : 1; if (k2 < 0 || k2 >= n) continue;
+            const ex = p[k * 3], ez = p[k * 3 + 2], ey = p[k * 3 + 1];
+            let dx = p[k2 * 3] - ex, dz = p[k2 * 3 + 2] - ez; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+            const cx = ex + dx * 9, cz = ez + dz * 9;
+            if (!inside(cx, cz)) continue;
+            let clash = false;
+            for (const q of roads) { if (q === r || clash) continue; const qp = q.p; for (let m = 0; m < qp.length; m += 3) { const ddx = qp[m] - cx, ddz = qp[m + 2] - cz; if (ddx * ddx + ddz * ddz < (q.hw + r.hw + 1.5) ** 2 && Math.abs(ddx * dx + ddz * dz) < 3) { clash = true; break; } } }
+            if (clash) continue;
+            for (let o = -r.hw + 0.6; o < r.hw - 0.5; o += 1.0) { const sx = cx - dz * o, sz = cz + dx * o; stripe(b, sx - dx * 1.5, ey, sz - dz * 1.5, sx + dx * 1.5, ey, sz + dz * 1.5, 0.5); }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- detailed buildings near the camera (LOD0), a few lots per frame
 const shared = new Builder(65536), sharedA = new Builder(8192);
 let pend = null, pendI = 0;
 export function updateDetail(cx, cz, near, far, budgetMs) {
@@ -92,147 +428,41 @@ export function updateDetail(cx, cz, near, far, budgetMs) {
     }
 }
 
-function roadPaint(A, at) {
-    const J = A.junctions;
-    const nearJ = (x, z, m) => { for (const j of J) if ((j[0] - x) ** 2 + (j[2] - z) ** 2 < (j[3] + m) ** 2) return true; return false; };
-    const W = [236, 234, 226];
-    const stripe = (x0, y0, z0, x1, y1, z1, w) => {
-        const l = Math.hypot(x1 - x0, z1 - z0) || 1, px = -(z1 - z0) / l * w / 2, pz = (x1 - x0) / l * w / 2;
-        const b = at((x0 + x1) / 2, (z0 + z1) / 2).base;
-        const i0 = b.v(x0 - px, y0 + 0.025, z0 - pz, 0, 1, 0, 0, 0, W[0], W[1], W[2], 235, 0, K.mark, 0, 0), i1 = b.v(x0 + px, y0 + 0.025, z0 + pz, 0, 1, 0, 0, 0, W[0], W[1], W[2], 235, 0, K.mark, 0, 0);
-        const i2 = b.v(x1 + px, y1 + 0.025, z1 + pz, 0, 1, 0, 0, 0, W[0], W[1], W[2], 235, 0, K.mark, 0, 0), i3 = b.v(x1 - px, y1 + 0.025, z1 - pz, 0, 1, 0, 0, 0, W[0], W[1], W[2], 235, 0, K.mark, 0, 0);
-        b.quad(i0, i3, i2, i1);
-    };
-    const inside = (x, z) => Math.abs(x) < A.half - 1 && Math.abs(z) < A.half - 1;
-    for (const r of A.roads) {
-        const p = r.p, n = p.length / 3;
-        let acc = 0;
-        for (let i = 1; i < n; i++) {
-            const x0 = p[i * 3 - 3], y0 = p[i * 3 - 2], z0 = p[i * 3 - 1], x1 = p[i * 3], y1 = p[i * 3 + 1], z1 = p[i * 3 + 2];
-            const l = Math.hypot(x1 - x0, z1 - z0); if (l < 0.01) continue;
-            const dx = (x1 - x0) / l, dz = (z1 - z0) / l;
-            for (let s = 0; s < l; s += 1) {               // dashes: 3 m on, 5 m off (centre line of two-way streets)
-                const a = acc + s, on = (a % 8) < 3;
-                const xa = x0 + dx * s, za = z0 + dz * s, ya = y0 + (y1 - y0) * s / l;
-                const sl = Math.min(1, l - s), xb = xa + dx * sl, zb = za + dz * sl, yb = ya + (y1 - y0) * sl / l;
-                if (!inside(xa, za) || nearJ(xa, za, 2)) continue;
-                if (!r.one && r.hw >= 3.5 && on) stripe(xa, ya, za, xb, yb, zb, 0.12);
-                if (r.cls <= 3 && r.hw >= 4.5) for (const sg of [1, -1]) {     // edge lines on the main streets
-                    const o = (r.hw - 0.45) * sg;
-                    stripe(xa - dz * o, ya, za + dx * o, xb - dz * o, yb, zb + dx * o, 0.12);
-                }
-            }
-            acc += l;
-        }
-        // zebra crossings at both ends of main streets, before the junction
-        if (r.cls <= 3) for (const end of [0, 1]) {
-            const k = end ? n - 1 : 0, k2 = end ? n - 2 : 1; if (k2 < 0 || k2 >= n) continue;
-            let jr = 6; for (const j of J) if ((j[0] - p[k * 3]) ** 2 + (j[2] - p[k * 3 + 2]) ** 2 < 4) jr = j[3];
-            const ex = p[k * 3], ez = p[k * 3 + 2], ey = p[k * 3 + 1];
-            let dx = p[k2 * 3] - ex, dz = p[k2 * 3 + 2] - ez; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
-            const cx = ex + dx * (jr + 3), cz = ez + dz * (jr + 3);
-            if (!inside(cx, cz) || nearJ(cx, cz, -0.5) || r.hw < 2.5) continue;
-            // no crossing where another street's asphalt is (crowded junctions): it would overlap
-            let clash = false;
-            for (const o of A.roads) { if (o === r || clash) continue; const q = o.p; for (let m = 0; m < q.length; m += 3) { const ddx = q[m] - cx, ddz = q[m + 2] - cz; if (ddx * ddx + ddz * ddz < (o.hw + r.hw + 1.5) ** 2 && Math.abs(ddx * dx + ddz * dz) < 3) { clash = true; break; } } }
-            if (clash) continue;
-            for (let o = -r.hw + 0.6; o < r.hw - 0.5; o += 1.0) {
-                const sx = cx - dz * o, sz = cz + dx * o;
-                stripe(sx - dx * 1.5, ey, sz - dz * 1.5, sx + dx * 1.5, ey, sz + dz * 1.5, 0.5);
-            }
-        }
-    }
-}
-
-// the pools of light under street lamps at night (additive quads on the ground)
-function glowMesh(list) {
-    const b = new Builder(list.length / 7 * 4 + 4);
-    for (let k = 0; k < list.length; k += 7) {
-        const x = list[k], y = list[k + 1], z = list[k + 2], r = list[k + 3];
-        const i0 = b.v(x - r, y + 0.04, z - r, 0, 1, 0, -1, -1, list[k + 4], list[k + 5], list[k + 6], 255, 0, 0, 0, 0);
-        const i1 = b.v(x + r, y + 0.04, z - r, 0, 1, 0, 1, -1, list[k + 4], list[k + 5], list[k + 6], 255, 0, 0, 0, 0);
-        const i2 = b.v(x + r, y + 0.04, z + r, 0, 1, 0, 1, 1, list[k + 4], list[k + 5], list[k + 6], 255, 0, 0, 0, 0);
-        const i3 = b.v(x - r, y + 0.04, z + r, 0, 1, 0, -1, 1, list[k + 4], list[k + 5], list[k + 6], 255, 0, 0, 0, 0);
-        b.quad(i0, i3, i2, i1);
-    }
-    return mesh(b);
-}
-
-// beyond the area: the rest of the city as simple hulls (windows drawn by the shader), the hills and the sea
-function farCity(A) {
-    const groups = new Map();
-    const R = rng(99);
-    for (const f of A.far) {
-        const p = f.p, key = Math.floor(p[0][0] / 250) + ',' + Math.floor(p[0][1] / 250);     // 250 m groups: skipped when out of view or range
-        if (!groups.has(key)) groups.set(key, new Builder(8192));
-        const b = groups.get(key), n = p.length;
-        let area = 0; for (let i = 0; i < n; i++) { const a = p[i], c = p[(i + 1) % n]; area += a[0] * c[1] - c[0] * a[1]; }
-        const ccw = area > 0, top = f.y + f.h;
-        const tone = 205 + R() * 45 | 0, col = [tone, tone - 8 - R() * 20 | 0, tone - 20 - R() * 40 | 0];
-        for (let i = 0; i < n; i++) {
-            const a = p[i], c = p[(i + 1) % n];
-            const l = Math.hypot(c[0] - a[0], c[1] - a[1]); if (l < 0.3) continue;
-            let nx = (c[1] - a[1]) / l, nz = -(c[0] - a[0]) / l; if (!ccw) { nx = -nx; nz = -nz; }
-            const i0 = b.v(a[0], f.y, a[1], nx, 0, nz, 0, 0, col[0], col[1], col[2], 220, L.plaster, K.winwall, i & 255, 1);
-            const i1 = b.v(c[0], f.y, c[1], nx, 0, nz, l / 2, 0, col[0], col[1], col[2], 220, L.plaster, K.winwall, i & 255, 1);
-            const i2 = b.v(c[0], top, c[1], nx, 0, nz, l / 2, f.h / 2, col[0], col[1], col[2], 245, L.plaster, K.winwall, i & 255, 1);
-            const i3 = b.v(a[0], top, a[1], nx, 0, nz, 0, f.h / 2, col[0], col[1], col[2], 245, L.plaster, K.winwall, i & 255, 1);
-            b.quad(i0, i1, i2, i3);
-        }
-        const base = b.n;
-        for (let i = 0; i < n; i++) b.v(p[i][0], top, p[i][1], 0, 1, 0, 0, 0, 190, 186, 178, 230, L.roof, K.tex, 0, 0);
-        for (let i = 1; i < n - 1; i++) b.tri(base, base + i + 1, base + i);
-    }
-    for (const b of groups.values()) world.far.push(mesh(b));
-    // terrain (every other point of the 40 m grid: 80 m), skipping the area itself; below the sea it sinks so the sea plane stays clean
-    const T0 = A.terrain, tb = new Builder(T0.n * T0.n), sea = A.seaY;
-    const T = { n: Math.floor((T0.n - 1) / 2) + 1, step: T0.step * 2, x0: T0.x0 };
-    for (let j = 0; j < T.n; j++) for (let i = 0; i < T.n; i++) {
-        const x = T.x0 + i * T.step, z = T.x0 + j * T.step;
-        let h = T0.h[(j * 2) * T0.n + i * 2]; if (h < sea + 0.6) h = sea - 4;
-        const green = Math.max(0, Math.min(1, (h - sea) / 60));
-        tb.v(x, h - (Math.abs(x) < A.half - 30 && Math.abs(z) < A.half - 30 ? 6 : 0), z, 0, 1, 0, x / 400, z / 400, 150 + 40 * (1 - green) | 0, 150 + 10 * green | 0, 120 | 0, 230, 0, K.far, 0, 0);
-    }
-    for (let j = 0; j < T.n - 1; j++) for (let i = 0; i < T.n - 1; i++) { const a = j * T.n + i; tb.quad(a, a + T.n, a + T.n + 1, a + 1); }
-    world.far.push(mesh(tb));
-    const sb = new Builder(8), S = 6000;
-    const s0 = sb.v(-S, sea, -S, 0, 1, 0, -S / 50, -S / 50, 255, 255, 255, 255, 0, K.sea, 0, 0), s1 = sb.v(S, sea, -S, 0, 1, 0, S / 50, -S / 50, 255, 255, 255, 255, 0, K.sea, 0, 0);
-    const s2 = sb.v(S, sea, S, 0, 1, 0, S / 50, S / 50, 255, 255, 255, 255, 0, K.sea, 0, 0), s3 = sb.v(-S, sea, S, 0, 1, 0, -S / 50, S / 50, 255, 255, 255, 255, 0, K.sea, 0, 0);
-    sb.quad(s0, s3, s2, s1);
-    world.far.push(mesh(sb));
-}
-
-// cars: parked along the curbs, and a few driving on the main streets
+// ---------------------------------------------------------------- cars: parked (from the tiles), and some driving near the camera
 function cars(A) {
     const R = rng(4242);
     const styles = ['hatch', 'sedan', 'van'];
-    const C = { styles, meshes: {}, parked: [], moving: [] };
+    const C = { styles, meshes: {}, parked: [], moving: [], R };
     for (const s of styles) C.meshes[s] = [buildCar(s, 0), buildCar(s, 1), buildCar(s, 2)];
-    for (const p of A.parked) {
-        const st = R() < 0.48 ? 'hatch' : R() < 0.85 ? 'sedan' : 'van';
-        const taxi = st === 'hatch' && R() < 0.22, c = taxi ? TAXI : PAINTS[Math.floor(R() * PAINTS.length)];
-        C.parked.push({ style: st, si: styles.indexOf(st), x: p[0], y: p[1], z: p[2], h: p[3], c, lights: 0 });
-    }
-    const main = A.roads.filter(r => r.cls <= 3 && r.p.length >= 6);
+    const main = A.roads.filter(r => r.cls <= 3 && r.p.length >= 6 && !r.ra);
+    for (const r of main) { let l = 0; for (let i = 3; i < r.p.length; i += 3) l += Math.hypot(r.p[i] - r.p[i - 3], r.p[i + 2] - r.p[i - 1]); r.len = l; }
     for (let k = 0; k < 26 && main.length; k++) {
         const st = R() < 0.55 ? 'hatch' : R() < 0.9 ? 'sedan' : 'van';
         const taxi = st === 'hatch' && R() < 0.45;
-        C.moving.push({ style: st, si: styles.indexOf(st), road: Math.floor(R() * main.length), s: R() * 100, dir: R() < 0.5 ? 1 : -1, v: 7 + R() * 5,
-            c: taxi ? TAXI : PAINTS[Math.floor(R() * PAINTS.length)], x: 0, y: 0, z: 0, h: 0, lights: 1 });
+        C.moving.push({ style: st, si: styles.indexOf(st), road: main[0], s: R() * 100, dir: 1, v: 7 + R() * 5, c: taxi ? TAXI : PAINTS[Math.floor(R() * PAINTS.length)], x: 1e9, y: 0, z: 1e9, h: 0, lights: 1, far: true });
     }
     C.main = main;
-    // road lengths
-    for (const r of main) { let l = 0; for (let i = 3; i < r.p.length; i += 3) l += Math.hypot(r.p[i] - r.p[i - 3], r.p[i + 2] - r.p[i - 1]); r.len = l; }
     world.cars = C;
 }
-// moving cars along their street, on the right; at the end, another main street
-export function updateCars(dt) {
+const CARN = [];
+function placeCar(m, ex, ez) {                     // on a main street near the camera
+    const near = roadsNear(ex, ez, CARN);
+    for (let tries = 0; tries < 12; tries++) {
+        const r = near[Math.floor(world.cars.R() * near.length)];
+        if (!r || r.cls > 3 || r.ra || !r.len) continue;
+        m.road = r; m.s = world.cars.R() * r.len; m.dir = r.one ? 1 : (world.cars.R() < 0.5 ? 1 : -1); m.far = false;
+        return;
+    }
+}
+// moving cars along their street, on the right; at the end, another main street near the camera
+export function updateCars(dt, ex, ez) {
     const C = world.cars; if (!C) return;
     for (let k = 0; k < C.moving.length; k++) {
         const m = C.moving[k];
-        let r = C.main[m.road];
+        if (m.far || (m.x - ex) ** 2 + (m.z - ez) ** 2 > 420 * 420) { placeCar(m, ex, ez); if (m.far) continue; }
+        let r = m.road;
         m.s += m.v * dt;
-        if (m.s > r.len) { m.road = (m.road * 7 + 3) % C.main.length; r = C.main[m.road]; m.s = 0; m.dir = (m.road & 1) ? 1 : -1; if (r.one) m.dir = 1; }
+        if (m.s > r.len) { placeCar(m, ex, ez); r = m.road; m.s = 0; }
         const p = r.p, n = p.length / 3;
         let s = m.dir > 0 ? m.s : r.len - m.s, acc = 0;
         for (let i = 1; i < n; i++) {
@@ -251,7 +481,7 @@ export function updateCars(dt) {
     }
 }
 
-// the tour: along Boulevard Pasteur from Place de France and back: its street pieces chained end to end
+// ---------------------------------------------------------------- the tour: along Boulevard Pasteur from Place de France and back
 function tourPath(A) {
     const segs = A.roads.filter(r => /pasteur/i.test(r.name)).map(r => { const q = []; for (let i = 0; i < r.p.length; i += 3) q.push([r.p[i], r.p[i + 1], r.p[i + 2]]); return q; });
     if (!segs.length) return null;
@@ -271,7 +501,6 @@ function tourPath(A) {
         }
     }
     if (path[0][0] > path[path.length - 1][0]) path.reverse();          // Place de France (west) first
-    // smooth the corners a little
     const sm = path.map((p, i) => { if (i === 0 || i === path.length - 1) return p; const a = path[i - 1], c = path[i + 1]; return [(a[0] + p[0] * 2 + c[0]) / 4, (a[1] + p[1] * 2 + c[1]) / 4, (a[2] + p[2] * 2 + c[2]) / 4]; });
     let len = 0; const cum = [0];
     for (let i = 1; i < sm.length; i++) { len += Math.hypot(sm[i][0] - sm[i - 1][0], sm[i][2] - sm[i - 1][2]); cum.push(len); }
@@ -283,4 +512,22 @@ export function tourAt(T, s, out) {          // position on the tour at distance
     const a = T.path[i - 1], b = T.path[i], t = (d - T.cum[i - 1]) / ((T.cum[i] - T.cum[i - 1]) || 1);
     out[0] = a[0] + (b[0] - a[0]) * t; out[1] = a[1] + (b[1] - a[1]) * t; out[2] = a[2] + (b[2] - a[2]) * t;
     out[3] = m < L ? 1 : -1;
+}
+// load the tiles around a place now (start-up): resolves when they are built
+export async function preload(cx, cz, radius, progress) {
+    plan(cx, cz, radius);
+    for (let guard = 0; guard < 4000; guard++) {
+        plan(cx, cz, radius);
+        if (active) { if (stepTile(active, performance.now(), 50)) active = null; }
+        else {
+            let best = null; for (const t of world.tiles.values()) if (t.st === 2 && (!best || t.d < best.d)) best = t;
+            if (best) startTile(best);
+        }
+        let want = 0, done = 0;
+        const r2 = (radius + world.T * 0.71) ** 2;
+        for (const t of world.tiles.values()) if (t.d < r2) { want++; if (t.st === 4) done++; }
+        progress(want ? done / want : 1);
+        if (want && done === want) return;
+        await new Promise(r => setTimeout(r, inFlight && !active ? 8 : 0));
+    }
 }

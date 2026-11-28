@@ -4,7 +4,7 @@
 import { gl, caps, createContext, program, loadArray, initBasis, canvasTexture, shadowTarget } from './engine/gl.js';
 import { WORLD_VS, TEX_FS, GLASS_FS, PLAIN_FS, SEA_FS, CUT_FS, DEPTH_VS, DEPTH_FS, SKY_VS, SKY_FS, CAR_VS, CAR_FS, CAR_DEPTH_VS, GLOW_VS, GLOW_FS, BLOB_VS, BLOB_FS, PEOPLE_VS, PEOPLE_FS } from './engine/shaders.js';
 import { mat4, perspective, ortho, lookAt, mul, invert, frustum, sphereVisible } from './engine/math.js';
-import { world, loadArea, updateDetail, updateCars, tourAt } from './world/world.js';
+import { world, loadCity, preload, updateStreaming, updateDetail, updateCars, tourAt, heightAt, nearestRoad, onStreet, tileReady } from './world/world.js';
 import { crowd, loadPeople, setupCrowd, startCrowd, setCrowdSize, updateCrowd, fillCrowd, drawCrowd, drawCrowdBlobs, lineup } from './world/people.js';
 import { TEXT } from './i18n.js';
 import { RES, OPTS, CUSTOM, applyPreset, defaults, clean, step, derive, valueText, modeText, code } from './settings.js';
@@ -19,7 +19,7 @@ let t = TEXT.en, info = null, canvas = null, hud = null;
 // TV 0.1.5 (DESIGN.md 18.9): Detailed holds a steady 30 (960x540 by day), Light 60 at ~75k triangles.
 // automatic resolution: when frames come late the picture gets smaller (the TV stretches it), sharper again when there is room
 let S = null;
-const G = { fps: 30, shadow: true, nmap: true, lod: 100, ppl: 56, pplL: null, carL: null, far: 3000, cut: 500, base: 1300, res: -1, r0: 0 };
+const G = { fps: 30, shadow: true, nmap: true, lod: 100, ppl: 56, pplL: null, carL: null, far: 3000, cut: 500, base: 580, load: 500, res: -1, r0: 0 };
 let resIdx = 0, resGood = 0, resBadT = 0, resBadIdx = -1;
 let camMode = 0, tod = 0, todNow = 0, showHud = true;
 const TOD = [   // day (early afternoon), sunset, night: sun direction, colours (linear, before tone mapping)
@@ -105,14 +105,10 @@ let carKeys = 0, blobQuad = null;
 const blobVao = [];
 
 // ---------------------------------------------------------------- camera
-let tourS = 0, freeYaw = 0, freePitch = -0.05, viewIdx = 0;
+let tourS = 0, freeYaw = 0, freePitch = -0.05, viewIdx = 0, camAt = null;
 const camPos = new Float32Array(3), camYaw = new Float32Array(1), tp = new Float32Array(4), tq = new Float32Array(4);
 const VIEWS = [];     // set after loading: [eye x, y, z, target x, y, z]
-function roadHeight(x, z) {
-    let best = 1e9, y = 0; const R = world.area.roads;
-    for (let r = 0; r < R.length; r++) { const p = R[r].p; for (let i = 0; i < p.length; i += 9) { const d = (p[i] - x) * (p[i] - x) + (p[i + 2] - z) * (p[i + 2] - z); if (d < best) { best = d; y = p[i + 1]; } } }
-    return y;
-}
+function roadHeight(x, z) { return heightAt(x, z); }
 function updateCamera(dt) {
     const T = world.tour;
     if (camMode === 0 && T) {
@@ -130,7 +126,7 @@ function updateCamera(dt) {
         const sp = 9 * dt, cy = Math.cos(freeYaw), sy = Math.sin(freeYaw);
         camPos[0] += (sy * fwd + cy * str) * sp; camPos[2] += (cy * fwd - sy * str) * sp;
         const lim = world.half + 300; camPos[0] = Math.max(-lim, Math.min(lim, camPos[0])); camPos[2] = Math.max(-lim, Math.min(lim, camPos[2]));
-        camPos[1] = Math.max(camPos[1] - 0.4 * dt, roadHeight(camPos[0], camPos[2]) + 1.7);
+        camPos[1] = Math.max(camPos[1], roadHeight(camPos[0], camPos[2]) + 1.7);           // keeps its height, never under the street
         if (MyPC.gamepad && MyPC.gamepad.pressed(5)) camPos[1] += 6 * dt;            // R: up, L: down
         if (MyPC.gamepad && MyPC.gamepad.pressed(4)) camPos[1] -= 6 * dt;
         eye[0] = camPos[0]; eye[1] = camPos[1]; eye[2] = camPos[2];
@@ -158,7 +154,7 @@ function update(dt) {
     todNow += Math.max(-dt * 0.6, Math.min(dt * 0.6, tod - todNow));
     blendLight();
     updateCamera(dt);
-    updateCars(dt);
+    updateCars(dt, eye[0], eye[2]);
     updateCrowd(dt, eye[0], eye[2], PLANES);
 }
 function frame(ts) {
@@ -171,7 +167,8 @@ function frame(ts) {
     if (G.fps === 30 && lastDraw && ts - lastDraw < 29) return;       // locked 30: every other screen refresh
     if (lastDraw) { const d = ts - lastDraw; stats.lateN++; if (d > (G.fps === 30 ? 40 : 22)) stats.late++; }
     lastDraw = ts;
-    updateDetail(eye[0], eye[2], G.lod + 50, G.lod + 110, G.fps === 30 ? 5 : 2.5);
+    updateStreaming(eye[0], eye[2], G.load, G.fps === 30 ? 4 : 2, SJOB.on);          // the city's tiles around the camera
+    updateDetail(eye[0], eye[2], G.lod + 50, G.lod + 110, G.fps === 30 ? 4 : 2);
     render(G);
     cpuMs = performance.now() - c0; frameUpd = updMs; updMs = 0;  // this frame's JavaScript + WebGL calls (the chip works after)
     if (wantBug) { wantBug = false; sendBug('bug', null); }         // read the picture right after drawing it
@@ -201,6 +198,23 @@ function setLight(p) {
 }
 function drawMesh(m) { if (!m) return; gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_INT, 0); stats.draws++; stats.tris += m.tris; stats.tc[tcat] += m.tris; }
 function farOk(m, G) { const dx = m.x - eye[0], dz = m.z - eye[2]; return Math.sqrt(dx * dx + dz * dz) - m.r < G.far || m.r > 2000; }   // the terrain and the sea always
+// the far city: per 1 km group, the parts of the tiles that are not loaded (next to each other = one draw)
+function drawFar(G, g) {
+    const FG = world.farGroups;
+    for (let i = 0; i < FG.length; i++) {
+        const F = FG[i], m = F.mesh;
+        if (!farOk(m, G) || !sphereVisible(PLANES, m.x, m.y, m.z, m.r)) continue;
+        const base = m.ranges[g * 2], tl = F.tiles;
+        let s = -1, n = 0;
+        for (let k = 0; k < tl.length; k++) {
+            const T = tl[k], ts = g ? T.s2 : T.s0, tn = g ? T.n2 : T.n0;
+            if (!tn || tileReady(T.tile)) { if (n) { drawSub(m, base + s, n); n = 0; } continue; }
+            if (n && s + n === ts) n += tn; else { if (n) drawSub(m, base + s, n); s = ts; n = tn; }
+        }
+        if (n) drawSub(m, base + s, n);
+    }
+}
+function drawSub(m, start, count) { gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, start * 4); stats.draws++; stats.tris += count / 3; stats.tc[tcat] += count / 3; }
 function drawRange(m, g) { if (!m) return; const n = m.ranges[g * 2 + 1]; if (!n) return; gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, m.ranges[g * 2] * 4); stats.draws++; stats.tris += n / 3; stats.tc[tcat] += n / 3; }
 
 // visible chunks, nearest first (the chip skips the hidden pixels of what is drawn later)
@@ -271,21 +285,21 @@ function render(G) {
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, albedo.tex);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY, normals.tex);
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, shadow ? shadow.tex : null);
-    const ch = world.chunks, F = world.far;
+    const ch = world.chunks;
     // 1 photo materials: walls and ground, front to back
     worldProgram(useShadow ? (G.nmap ? P.texQ : P.texS) : P.texP);
     for (let k = 0; k < nVis; k++) { const c = ch[VIS[k]], d = VISD[k] < lod && c.m0; tcat = 0; drawRange(c.mBase, 0); tcat = d ? 1 : 2; drawRange(d ? c.m0 : c.lod1, 0); }
-    tcat = 3; for (let i = 0; i < F.length; i++) { const m = F[i]; if (m && farOk(m, G) && sphereVisible(PLANES, m.x, m.y, m.z, m.r)) drawRange(m, 0); }
+    tcat = 3; drawFar(G, 0);
     // 2 plain: paint, lamps, signs, awnings, trunks, road paint, the far ground
     worldProgram(useShadow ? P.plainS : P.plainP);
     for (let k = 0; k < nVis; k++) { const c = ch[VIS[k]]; tcat = 0; drawRange(c.mBase, 2); tcat = 1; if (VISD[k] < lod && c.m0) drawRange(c.m0, 2); }
-    tcat = 3; for (let i = 0; i < F.length; i++) { const m = F[i]; if (m && farOk(m, G) && sphereVisible(PLANES, m.x, m.y, m.z, m.r)) drawRange(m, 2); }
+    tcat = 3; drawFar(G, 2); drawRange(world.terrainRing, 2);
     // 3 glass (near buildings only)
     worldProgram(useShadow ? P.glassS : P.glassP);
     tcat = 1; for (let k = 0; k < nVis; k++) { const c = ch[VIS[k]]; if (VISD[k] < lod && c.m0) drawRange(c.m0, 1); }
     // 4 the sea
     worldProgram(P.sea);
-    for (let i = 0; i < F.length; i++) { const m = F[i]; if (m && sphereVisible(PLANES, m.x, m.y, m.z, m.r)) drawRange(m, 3); }
+    drawRange(world.sea, 3);
     // 5 cars, then their soft shadows on the ground
     const pc = useShadow ? P.cQ : P.cP;
     gl.useProgram(pc.p); gl.uniformMatrix4fv(pc.u.u_vp, false, VP); gl.uniform3fv(pc.u.u_eye, eye); setLight(pc);
@@ -313,11 +327,11 @@ function render(G) {
     gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, clouds); gl.uniform1i(P.sky.u.u_clouds, 3);
     gl.depthMask(false); gl.bindVertexArray(emptyVao); gl.drawArrays(gl.TRIANGLES, 0, 3); stats.draws++;
     // 9 light pools at night
-    if (L.night > 0.2 && world.glow) {
+    if (L.night > 0.2) {
         gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
         gl.useProgram(P.glow.p); gl.uniformMatrix4fv(P.glow.u.u_vp, false, VP); gl.uniform3fv(P.glow.u.u_eye, eye);
         gl.uniform1f(P.glow.u.u_night, L.night); gl.uniform1f(P.glow.u.u_fogDen, L.den);
-        drawMesh(world.glow);
+        for (let k = 0; k < nVis; k++) { const c = ch[VIS[k]]; if (c.mGlow && VISD[k] < 400) drawMesh(c.mGlow); }
         gl.disable(gl.BLEND);
     }
     gl.depthMask(true);
@@ -400,12 +414,16 @@ function hudStats() {
 // ---------------------------------------------------------------- the menu (OK on the remote, + on a controller)
 // Main list, and the graphics settings screen (every option: ◀▶ changes it, Back returns and saves).
 let menuOpen = false, menuEl = null, menuTitle = null, menuBox = null, menuHint = null, menuItems = [], menuFocus = 0, menuList = null;
-const MENU = ['camera', 'time', 'preset', 'settings', 'measure', 'bug', 'hide', 'close'];
+const MENU = ['camera', 'time', 'goto', 'height', 'preset', 'settings', 'measure', 'bug', 'hide', 'close'];
+const HEIGHTS = [1.7, 40, 160];
+let placeIdx = 0, heightIdx = 0;
 const GSET = OPTS.concat(['back']);
 function menuValue(id) {
     if (id === 'camera') return t.cams[camMode] + (camMode === 2 ? ' ' + (viewIdx % VIEWS.length + 1) : '');
     if (id === 'time') return t.tods[tod];
     if (id === 'hide') return showHud ? t.hide : t.show;
+    if (id === 'goto') { const P = world.I.places[placeIdx]; return (info && info.lang === 'ar' && P[1]) ? P[1] : P[0]; }
+    if (id === 'height') return t.heights[heightIdx];
     if (menuList === GSET && id !== 'back') return valueText(S, id, t);
     if (id === 'preset') return valueText(S, 'preset', t);
     return '';
@@ -444,8 +462,18 @@ function menuChange(dir) {                             // left / right (or OK) o
     if (menuList === GSET) { if (id !== 'back') { step(S, id, dir); applySettings(id === 'fps' || id === 'res'); } }
     else if (id === 'camera') { if (dir > 0) nextCam(); else { camMode = (camMode + 2) % 3; viewIdx = 0; } }
     else if (id === 'time') tod = (tod + (dir > 0 ? 1 : 2)) % 3;
+    else if (id === 'goto') { const n = world.I.places.length; placeIdx = (placeIdx + (dir > 0 ? 1 : n - 1)) % n; goTo(); }
+    else if (id === 'height') { heightIdx = (heightIdx + (dir > 0 ? 1 : 2)) % 3; goTo(); }
     else if (id === 'preset') { step(S, 'preset', dir); applySettings(false); saveSettings(); }
     hudText(); paintMenu();
+}
+// the free camera at a named place of the city, at street level, over the rooftops or high in the sky
+function goTo() {
+    const P = world.I.places[placeIdx], hgt = HEIGHTS[heightIdx];
+    camMode = 1; camPos[0] = P[2]; camPos[2] = P[3];
+    if (hgt < 5 && nearestRoad(camPos[0], camPos[2], tmp4)) { camPos[0] = tmp4[0]; camPos[2] = tmp4[2]; }
+    camPos[1] = heightAt(camPos[0], camPos[2]) + hgt; freePitch = hgt > 100 ? -0.45 : hgt > 20 ? -0.25 : -0.05;
+    toast(t.m_goto + ': ' + menuValue('goto'), 3000);
 }
 function menuBack() {                                  // Back: from the settings to the menu, from the menu to the game
     if (menuList === GSET) { saveSettings(); setList(MENU, MENU.indexOf('settings')); }
@@ -590,6 +618,9 @@ MyPC.init({
         derive(S, G);
         if (/[?&]tod=(\d)/.test(location.search)) tod = todNow = +RegExp.$1;
         if (/[?&]cam=(\d)/.test(location.search)) camMode = +RegExp.$1;
+        if (/[?&]at=(-?[\d.]+),(-?[\d.]+),(-?[\d.]+),(-?[\d.]+)/.test(location.search)) {   // dev: free camera at x, z, height above the street, heading (deg)
+            camMode = 1; camPos[0] = +RegExp.$1; camPos[2] = +RegExp.$2; camAt = +RegExp.$3; freeYaw = +RegExp.$4 * Math.PI / 180;
+        }
         if (/[?&]res=(\d)/.test(location.search)) resLock = +RegExp.$1;
         resIdx = resLock >= 0 ? resLock : G.res >= 0 ? G.res : G.r0; canvas.width = RES[resIdx][0]; canvas.height = RES[resIdx][1];
         try {
@@ -600,10 +631,10 @@ MyPC.init({
             albedo = await loadArray('assets/tex/albedo.ktx2' + V, false); MyPC.progress(0.25);
             normals = await loadArray('assets/tex/normal.ktx2' + V, true); MyPC.progress(0.3);
             clouds = cloudTexture(); shadow = shadowTarget(1024); shadowBack = shadowTarget(1024); if (!shadowBack) shadow = null; emptyVao = gl.createVertexArray();
-            await loadArea('assets/area/pasteur.json' + V, p => MyPC.progress(0.3 + p * 0.6));
+            await loadCity('assets/city/', V, p => MyPC.progress(0.3 + p * 0.15));
             carBuffers();
             peopleTex = await loadArray('assets/people/people.ktx2' + V, false);
-            await loadPeople('assets/people/', V); setupCrowd(world.area, 777); MyPC.progress(0.95);
+            await loadPeople('assets/people/', V); setupCrowd(world.area, 777, onStreet); MyPC.progress(0.95);
             // viewpoints: down the boulevard from Place de France, over the bay, above the boulevard
             const T = world.tour;
             if (T) {
@@ -618,7 +649,12 @@ MyPC.init({
                 lineup(cx, a[1] + 0.02, cz, dx, dz, name, 7);
                 VIEWS.push([a[0], a[1] + 1.45, a[2], cx, a[1] + 1.0, cz]); camMode = 2; viewIdx = VIEWS.length - 1;
             }
+            if (camAt !== null) {                       // a street-level start snaps onto the nearest street
+                if (camAt < 5 && nearestRoad(camPos[0], camPos[2], tmp4)) { camPos[0] = tmp4[0]; camPos[2] = tmp4[2]; }
+                camPos[1] = heightAt(camPos[0], camPos[2]) + camAt; freePitch = camAt > 30 ? -0.35 : -0.05;
+            }
             updateCamera(0); blendLight();
+            await preload(eye[0], eye[2], G.load, p => MyPC.progress(0.5 + p * 0.4));     // the tiles around the start
             if (!crowd.frozen) startCrowd(G.ppl, eye[0], eye[2]);
             updateDetail(eye[0], eye[2], G.lod + 50, G.lod + 110, 1e9);
             MyPC.progress(1);

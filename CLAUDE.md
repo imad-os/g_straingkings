@@ -126,8 +126,15 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   rate separately, resolution, sun shadows, surface detail, detailed buildings, view distance, people, car detail, numbers on
   screen; `S` saved with `MyPC.save('gfx')`, `derive(S, G)` -> what the renderer reads). Menu > Graphics settings (Back returns).
   `?gfx=0|1|2` (dev) = Detailed 30 / Detailed 60 / Light 60, not saved. Measure: 14 runs (`BENCH_RUNS` with preset `p`).
-- Next: Phase 1's whole city (DESIGN.md 14): city pipeline for all of g_taxi's map, streaming tiles, free camera / test car,
-  debug overlay, benchmark route.
+- **0.2.0 = the whole city, streamed** (Phase 1, DESIGN.md 18.10): **`node tools/build-city.mjs`** (~5 min, 4 worker threads)
+  -> `assets/city/` (`index.json`, `t/<i>_<j>.bin` 717 tiles of 256 m, `far.bin` skyline, `terrain.bin`, `roads.bin`); city
+  blocks from all streets at once, lots per block by district (`DIST`, `districtAt`). Runtime `src/world/world.js`
+  (`loadCity`, `preload`, `updateStreaming` time-sliced tile building, `drawFar` in main, `heightAt`, `nearestRoad`,
+  `roadsNear`); load radius `G.load` by view distance. Menu: Go to (24 places) + Height. `?dev&at=x,z,height,headingDeg`
+  = free camera there (street level snaps onto a street). The look-test area (`tools/build-area.mjs`, `assets/area/`) is
+  retired. `tools/people.mjs` and the crowd now use the whole city's streets (grids).
+- Next (DESIGN.md 18.10): add OSM's unnamed streets and lanes + the coastline (fills the empty blocks, the medina), ground
+  without 16 m cells, then the test car, debug overlay, benchmark route.
 
 ### Build and checks
 

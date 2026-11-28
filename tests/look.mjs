@@ -61,7 +61,10 @@ if (!ONLY.length || ONLY.includes('menu')) {
     await page.waitForSelector('#hud .title', { timeout: 240000 });
     await page.keyboard.press('Enter');
     await page.waitForSelector('.menu .mitem.f', { timeout: 5000 });
-    await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowRight');   // Picture -> Light
+    await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowRight');   // Go to -> the next place
+    await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowRight');             // Height -> rooftops
+    const went = await page.textContent('.menu .mitem.f');
+    await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowRight');             // Picture -> Light
     await page.waitForTimeout(300);
     const g = await page.textContent('.menu .mitem.f');
     await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');                  // Graphics settings
@@ -82,7 +85,7 @@ if (!ONLY.length || ONLY.includes('menu')) {
     await page.waitForTimeout(500);
     await page.screenshot({ path: path.join(OUT, 'measured.png') });
     const toastText = await page.textContent('#hud .toast');
-    const ok = runs && runs.every(r => r.fps > 0) && !errors.length && /Light/.test(g) && setOk && /Graphics settings/.test(back) && S.fps === 60 && S.res === 1 && S.preset === 1;
+    const ok = runs && runs.every(r => r.fps > 0) && !errors.length && /Light/.test(g) && /Rooftops/.test(went) && setOk && /Graphics settings/.test(back) && S.fps === 60 && S.res === 1 && S.preset === 1;
     console.log((ok ? 'ok   ' : 'FAIL ') + 'menu + measure  ' + g + '  |  ' + set.join(' / ') + '  |  back: ' + back + ' ' + JSON.stringify(S) + '  |  ' + (runs ? runs.map(r => r.mode + '/' + r.tod + (r.cut ? '[' + r.cut + ']' : '') + ' ' + r.fps + 'fps ' + r.res + ' ' + r.cpu + 'ms ' + r.people + 'p').join(', ') : 'no runs') + '  |  ' + toastText + (errors.length ? '  ' + errors.join(' | ') : ''));
     if (!ok) fails++;
     await page.close();

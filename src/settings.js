@@ -11,9 +11,9 @@ const PRESETS = [
 ];
 export const CUSTOM = 2;
 // per level: detailed buildings within (m); people's detail levels and how far they are drawn (m); cars the same;
-// the far city, palm fronds and street pieces within (m) by view distance
-const LOD = [55, 75, 100], PPL = [0, 16, 32, 56], PPL_L = [[9, 26, 70], [12, 34, 90], [14, 42, 110]];
-const CAR_L = [[26, 65, 140], [40, 95, 180], [55, 120, 220]], FAR = [1100, 2000, 3000], CUT = [220, 350, 500], BASE = [650, 1000, 1300];
+// the far city, palm fronds and street pieces within (m) by view distance; the city's tiles are loaded within LOAD (m)
+const LOD = [45, 70, 100], PPL = [0, 16, 32, 56], PPL_L = [[9, 26, 70], [12, 34, 90], [14, 42, 110]];
+const CAR_L = [[26, 65, 130], [38, 85, 160], [48, 100, 180]], FAR = [1100, 2000, 3000], CUT = [140, 190, 240], BASE = [320, 400, 460], LOAD = [260, 330, 400];
 
 export function applyPreset(S, p) { const P = PRESETS[p]; for (const k in P) S[k] = P[k]; S.preset = p; return S; }
 export function presetOf(S) {
@@ -46,7 +46,7 @@ export function step(S, k, dir) {
 export function derive(S, G) {
     G.fps = S.fps; G.shadow = !!S.shadows; G.nmap = !!S.surface;
     G.lod = LOD[S.build]; G.pplL = PPL_L[S.build]; G.ppl = PPL[S.people]; G.carL = CAR_L[S.cars];
-    G.far = FAR[S.view]; G.cut = CUT[S.view]; G.base = BASE[S.view];
+    G.far = FAR[S.view]; G.cut = CUT[S.view]; G.base = BASE[S.view]; G.load = LOAD[S.view];
     G.res = S.res ? S.res - 1 : -1;                  // a fixed resolution, or -1 = automatic
     G.r0 = S.fps === 60 ? 3 : 0;                     // where automatic starts: 960x540 at 60, 1280x720 at 30
     return G;

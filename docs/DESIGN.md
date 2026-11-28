@@ -723,6 +723,30 @@ shadows** (the redraws: 13 in 10 s, each a whole frame's work).
   pixel (sun shadows and/or surface detail: 0.1.6 measures them apart).
 - Quality 60 never reaches 60 on this TV. Owner 2026-11-28: instead of fixed modes, flexible settings (0.1.6, section 10).
 
+## 18.10 Phase 1: the whole city, streamed (0.2.0)
+
+- **`node tools/build-city.mjs`** (~5 min on 4 cores, worker threads) builds the whole map from `data/taxi` into
+  `assets/city/`: the streets of the whole city are merged once (Clipper, 4 s) and the box minus the streets gives **1,310
+  city blocks**; each block -> street-facing lots (deterministic per block, heights by **district**: the nearest named area
+  of `city.json` + anchors for the centre and the corniche, rules of section 2.1), **36,679 lots**; then **717 tiles of
+  256 m** (binary, positions in cm from the tile's centre): asphalt and sidewalks in 16 m cells, block floors in 32 m cells,
+  curbs, lamps, palms on the avenues, parked cars, and the lots whose centre is in the tile. Plus `far.bin` (the skyline: one
+  simplified hull per block, roof triangulated, 87 KB), `terrain.bin` (40 m, the box + 800 m), `roads.bin` (every street, for
+  people, traffic, paint and heights), `index.json` (tiles, names, 24 places). 26 MB in all (18.5 MB gzipped); only the tiles
+  near the camera are downloaded.
+- **Runtime (`src/world/world.js`):** tiles within 260 / 330 / 400 m (view distance short / medium / far) are fetched (3 at a
+  time) and built a small step at a time (2–4 ms a frame: one 64 m chunk's ground, curbs, paint, lamps, palms, then its simple
+  buildings one by one), and freed 200 m further out. Beyond: the skyline and the hills of the tiles that are not loaded, in
+  1 km groups (contiguous tiles = one draw); the hills around the box (80 m, no cells under the sea) and the sea. Streaming
+  waits while a shadow map is being drawn from the chunk list. People and moving cars pick streets near the camera (grids).
+- Measured in the browser on the Pasteur drive: Light ~88k triangles / 150 draws, Detailed ~190k / 250 (the TV held 60 at
+  ~75k and a steady 30 at ~185k).
+- Menu: **Go to** (24 named places of Tangier) and **Height** (street, rooftops, sky) put the free camera there.
+- Known gaps (next): g_taxi kept only the main and named streets (455 km), so the medina and many neighbourhoods are giant
+  blocks with empty middles. Next: add the unnamed residential streets and lanes from the raw OpenStreetMap extract
+  (`osm/roads.json` in g_taxi: 1,556 km residential, 58 km living streets) and the coastline; ground without 16 m cells (UVs
+  in `highp` from the chunk's corner) so the data stays small; then the test car, debug overlay and benchmark route.
+
 ## 19. Shader rules learned from the TV test
 
 - **TVs run `mediump` as 16-bit floats.** Anything a fragment shader computes with must stay small: UVs in metres from
