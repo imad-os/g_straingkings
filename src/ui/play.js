@@ -1,0 +1,162 @@
+// The play HUD (Phase 2, DESIGN.md 7): the minimap (bottom left: the streets around him turned with the camera, police cars
+// and officers, enemies, the mission's target and its route, the search circle while wanted), health and armour bars under
+// it with the street's name above, money and the heat (top right), the weapon and its ammo, the objective line, subtitles, a
+// red edge when hurt, and the full-screen fate card (hospital / arrested). DOM written only when a value changes; the minimap
+// is a small 2D canvas redrawn 15 times a second from map tiles (256 m, 1 px a metre) drawn once each, one per frame at most.
+import { player } from '../sim/player.js';
+import { drive } from '../sim/drive.js';
+import { arms, WEAPONS } from '../sim/combat.js';
+import { heat, policeCars } from '../sim/police.js';
+import { agents } from '../sim/agents.js';
+import { game } from '../sim/state.js';
+import { world, roadsNear, heightAt } from '../world/world.js';
+
+const TILE = 256, MMPX = 300, MMR = 150, VIEW = 150;            // the minimap: 300 px canvas, 150 m from the centre to the rim
+export const mission = { on: false, tx: 0, tz: 0, target: false, obj: '', sub: '', subT: 0, route: new Float32Array(1024), rn: 0, title: '' };
+let root = null, E = {}, mm = null, mmc = null, mmT = 0, uiT = 0, tiles = new Map(), want = [];
+const shown = { money: -1, hp: -1, ar: -1, heat: -1, seen: null, wpn: -1, mag: -1, ammo: -1, obj: null, sub: null, where: null, fate: '', hurt: -1, show: null };
+
+function el(tag, cls, text, parent) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; }
+const ICON = {                                                    // weapon silhouettes (24 x 24)
+    fists: 'M7 10V6.5a1.5 1.5 0 013 0V9h.5V5.5a1.5 1.5 0 013 0V9h.5V6a1.5 1.5 0 013 0v3.5h.4V8a1.4 1.4 0 012.8 0v5.5c0 3.6-2.6 6.5-6.2 6.5h-1.6C9.2 20 7 17.5 6 15l-1.6-3.3a1.4 1.4 0 012.4-1.5z',
+    bat: 'M3.2 19.4l1.4 1.4 2.5-2.1 12.6-12.2c1.3-1.3 1.4-3 .4-4s-2.7-.9-4 .4L4 15.5l-.1 1.4-1.2 1.2z',
+    pistol: 'M3 7h15l1-1h2v4h-2.5l-.5.8V12h-5.5l-.8 1.4.6 4.6a1 1 0 01-1 1.1H8.6a1 1 0 01-1-1.2l.8-5.1L7.5 11H3z',
+    smg: 'M2 8h15V7h2v1h3v3h-3.5v1H15l-1 1.5V20h-2.5l-.6-5.2-1-.8H8.6l-.9 3.6-2.4-.4.9-4.2H4.5L2 11.5z'
+};
+export function initPlay(hud, env) {
+    E = env;
+    root = el('div', 'ply', null, hud);
+    const left = el('div', 'ply-l', null, root);
+    E.where = el('div', 'ply-where', '', left);
+    const map = el('div', 'mm', null, left);
+    mm = el('canvas', null, null, map); mm.width = MMPX; mm.height = MMPX; mmc = mm.getContext('2d');
+    el('i', 'mm-ring', null, map);
+    const vit = el('div', 'vit', null, left);
+    E.hp = el('i', null, null, el('div', 'hp', null, vit)); E.ar = el('i', null, null, el('div', 'ar', null, vit));
+    const right = el('div', 'ply-r', null, root);
+    E.money = el('div', 'cash', '', right);
+    E.heat = el('div', 'heat', null, right); E.stars = []; for (let k = 0; k < 3; k++) E.stars.push(el('i', null, null, E.heat));
+    const w = el('div', 'wpn', null, right);
+    E.icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); E.icon.setAttribute('viewBox', '0 0 24 24'); w.appendChild(E.icon);
+    E.path = document.createElementNS('http://www.w3.org/2000/svg', 'path'); E.icon.appendChild(E.path);
+    const wt = el('div', 'wt', null, w); E.wname = el('span', null, '', wt); E.ammo = el('b', null, '', wt);
+    E.obj = el('div', 'obj', '', root); E.sub = el('div', 'sub', '', root);
+    E.hurt = el('div', 'hurt', null, root);
+    E.fate = el('div', 'fate', null, root); E.fateT = el('b', null, '', E.fate); E.fateS = el('span', null, '', E.fate);
+    for (const k in shown) shown[k] = k === 'fate' ? '' : null;
+}
+function money(n) { const s = String(Math.max(0, Math.round(n))); let o = ''; for (let i = 0; i < s.length; i++) { if (i && (s.length - i) % 3 === 0) o += ' '; o += s[i]; } return o; }
+
+// every frame (cheap: a few comparisons; text at 10 Hz, the minimap at 15 Hz). show: the play HUD is on (on foot or driving)
+export function playFrame(dt, t, eye, yaw, show, where) {
+    if (!root) return;
+    if (show !== shown.show) { shown.show = show; root.style.display = show ? 'block' : 'none'; }
+    // the fate card fades in and out over the picture (also while the rest is hidden)
+    const f = game.over && game.overT > 1.2 ? game.over : '';
+    if (f !== shown.fate) {
+        shown.fate = f; E.fate.classList.toggle('on', !!f);
+        if (f) { E.fateT.textContent = f === 'dead' ? t.fateDead : t.fateBusted; E.fateS.textContent = (f === 'dead' ? t.fateDeadSub : t.fateBustedSub) + (game.lost ? '   −' + money(game.lost) + ' DH' : ''); }
+    }
+    if (!show) return;
+    const hurt = player.hurtT > 0 ? 1 : 0; if (hurt !== shown.hurt) { shown.hurt = hurt; E.hurt.classList.toggle('on', !!hurt); }
+    if ((uiT -= dt) <= 0) { uiT = 0.1; texts(t, where); }
+    if ((mmT -= dt) <= 0) { mmT = 1 / 15; drawMinimap(eye, yaw); }
+    if (want.length) makeTile();
+}
+function texts(t, where) {
+    const hp = Math.round(Math.max(0, player.hp)); if (hp !== shown.hp) { shown.hp = hp; E.hp.style.transform = 'scaleX(' + hp / 100 + ')'; E.hp.parentNode.classList.toggle('low', hp < 30); }
+    const ar = Math.round(player.armour || 0); if (ar !== shown.ar) { shown.ar = ar; E.ar.style.transform = 'scaleX(' + ar / 100 + ')'; E.ar.parentNode.style.opacity = ar > 0 ? 1 : 0.35; }
+    if (game.money !== shown.money) { shown.money = game.money; E.money.textContent = money(game.money) + ' DH'; }
+    const seen = heat.seen; if (heat.level !== shown.heat || seen !== shown.seen) {
+        shown.heat = heat.level; shown.seen = seen;
+        for (let k = 0; k < 3; k++) E.stars[k].className = k < heat.level ? (seen ? 'on seen' : 'on') : '';
+        E.heat.style.visibility = heat.level ? 'visible' : 'hidden';
+    }
+    const W = WEAPONS[arms.cur], mag = W.melee ? -1 : arms.mag[arms.cur], am = W.melee ? -1 : arms.ammo[arms.cur];
+    if (arms.cur !== shown.wpn) { shown.wpn = arms.cur; E.path.setAttribute('d', ICON[W.id]); E.wname.textContent = t.weapons[arms.cur]; }
+    if (mag !== shown.mag || am !== shown.ammo) { shown.mag = mag; shown.ammo = am; E.ammo.textContent = mag < 0 ? '' : mag + ' / ' + am; E.ammo.classList.toggle('low', mag >= 0 && mag <= 3); }
+    if (mission.obj !== shown.obj) { shown.obj = mission.obj; E.obj.textContent = mission.obj; E.obj.style.display = mission.obj ? 'block' : 'none'; }
+    if (mission.subT > 0) mission.subT -= 0.1; else if (mission.sub) mission.sub = '';
+    if (mission.sub !== shown.sub) { shown.sub = mission.sub; E.sub.textContent = mission.sub; E.sub.style.display = mission.sub ? 'block' : 'none'; }
+    if (where !== shown.where) { shown.where = where; E.where.textContent = where; }
+}
+
+// ---------------------------------------------------------------- the minimap
+function tileKey(i, j) { return i * 4096 + j; }
+const NR = [];
+// one map tile: land / sea from the terrain (8 m cells), then every street in it (the pavement edge, then the asphalt)
+function makeTile() {
+    const k = want.pop(), T = tiles.get(k); if (!T || T.ready) return;
+    const i = Math.floor(k / 4096), j = k - i * 4096, x0 = (i - 2048) * TILE, z0 = (j - 2048) * TILE;
+    const cv = document.createElement('canvas'); cv.width = cv.height = TILE; const c = cv.getContext('2d');
+    c.fillStyle = '#0d2236'; c.fillRect(0, 0, TILE, TILE);
+    c.fillStyle = '#1d2530'; const sea = world.I.seaY + 0.6;
+    for (let z = 0; z < TILE; z += 8) for (let x = 0; x < TILE; x += 8) if (heightAt(x0 + x + 4, z0 + z + 4) > sea) c.fillRect(x, z, 8, 8);
+    const near = roadsNear(x0 + TILE / 2, z0 + TILE / 2, NR);
+    c.lineCap = c.lineJoin = 'round';
+    for (let pass = 0; pass < 2; pass++) for (let n = 0; n < near.length; n++) {
+        const r = near[n], p = r.p;
+        let inside = false; for (let q = 0; q < p.length && !inside; q += 3) if (p[q] > x0 - 40 && p[q] < x0 + TILE + 40 && p[q + 2] > z0 - 40 && p[q + 2] < z0 + TILE + 40) inside = true;
+        if (!inside) continue;
+        const w = r.lane ? Math.max(1.6, r.hw * 1.2) : Math.max(2.5, r.hw * 2);
+        c.lineWidth = pass ? w : w + 3.5; c.strokeStyle = pass ? (r.lane ? '#4a5263' : r.cls <= 2 ? '#a59a82' : '#69748a') : '#121820';
+        c.beginPath();
+        for (let q = 0; q < p.length; q += 3) { const x = p[q] - x0, z = p[q + 2] - z0; if (q) c.lineTo(x, z); else c.moveTo(x, z); }
+        c.stroke();
+    }
+    T.cv = cv; T.ready = true;
+}
+let oldK = -1, oldT = 0;
+function oldest(T, k) { if (T.ready && T.used < oldT) { oldT = T.used; oldK = k; } }
+function needTile(i, j) {
+    const k = tileKey(i, j); let T = tiles.get(k);
+    if (!T) { T = { cv: null, ready: false, used: 0, x0: (i - 2048) * TILE, z0: (j - 2048) * TILE }; tiles.set(k, T); want.push(k); }
+    T.used = performance.now();
+    return T;
+}
+function drawMinimap(eye, yaw) {
+    const c = mmc, cx = MMPX / 2, k = MMR / VIEW;
+    const px = player.on ? player.x : drive.on ? drive.veh.px : eye[0], pz = player.on ? player.z : drive.on ? drive.veh.pz : eye[2];
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.fillStyle = '#0d2236'; c.fillRect(0, 0, MMPX, MMPX);
+    c.save();
+    c.beginPath(); c.arc(cx, cx, MMR - 1, 0, 6.2832); c.clip();
+    c.translate(cx, cx); c.rotate(yaw - Math.PI); c.scale(k, k); c.translate(-px, -pz);   // the camera's way up
+    const i0 = Math.floor((px - VIEW) / TILE) + 2048, i1 = Math.floor((px + VIEW) / TILE) + 2048, j0 = Math.floor((pz - VIEW) / TILE) + 2048, j1 = Math.floor((pz + VIEW) / TILE) + 2048;
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const T = needTile(i, j); if (T.ready) c.drawImage(T.cv, T.x0, T.z0); }
+    if (tiles.size > 24) { oldK = -1; oldT = performance.now() - 20000; tiles.forEach(oldest); if (oldK >= 0) tiles.delete(oldK); }   // the oldest unused goes
+    // the search circle (wanted, out of sight): red and blue in turn
+    if (heat.level > 0 && !heat.seen) {
+        c.beginPath(); c.arc(heat.cx, heat.cz, heat.r, 0, 6.2832);
+        c.fillStyle = heat.flash < 0.5 ? 'rgba(220,40,40,0.16)' : 'rgba(40,90,230,0.16)'; c.fill();
+        c.lineWidth = 2 / k; c.strokeStyle = heat.flash < 0.5 ? 'rgba(255,80,80,0.7)' : 'rgba(90,140,255,0.7)'; c.stroke();
+    }
+    // the mission's route and its target
+    if (mission.on && mission.rn > 1) {
+        const R = mission.route; c.lineWidth = 5 / k; c.strokeStyle = 'rgba(243,193,78,0.9)'; c.lineCap = c.lineJoin = 'round';
+        c.beginPath(); c.moveTo(R[0], R[1]); for (let q = 2; q < mission.rn * 2; q += 2) c.lineTo(R[q], R[q + 1]); c.stroke();
+    }
+    // police cars (flashing), officers (blue), enemies (red)
+    const PC = policeCars();
+    for (let i = 0; i < PC.length; i++) { const m = PC[i]; if (!m.mode) continue; c.fillStyle = heat.flash < 0.5 ? '#ff4040' : '#4a7dff'; c.fillRect(m.x - 4 / k, m.z - 4 / k, 8 / k, 8 / k); }
+    const A = agents.list;
+    for (let i = 0; i < A.length; i++) {
+        const a = A[i]; if (!a.on || a.inCar || a.P.hp <= 0 || (!a.hostile && a.role !== 0)) continue;
+        c.beginPath(); c.arc(a.x, a.z, 4 / k, 0, 6.2832); c.fillStyle = a.role === 0 ? '#5d8cff' : '#ff4d4d'; c.fill();
+    }
+    c.restore();
+    // the target: on the map, or an arrow on the rim
+    if (mission.on && mission.target) {
+        const dx = mission.tx - px, dz = mission.tz - pz, a = yaw - Math.PI, sx = (dx * Math.cos(a) - dz * Math.sin(a)) * k, sz = (dx * Math.sin(a) + dz * Math.cos(a)) * k, d = Math.hypot(sx, sz);
+        const lim = MMR - 14, f = d > lim ? lim / d : 1;
+        c.beginPath(); c.arc(cx + sx * f, cx + sz * f, d > lim ? 8 : 10, 0, 6.2832); c.fillStyle = '#f3c14e'; c.fill(); c.lineWidth = 3; c.strokeStyle = '#1a1405'; c.stroke();
+    }
+    // him: a white arrow (the way he faces, against the camera's)
+    c.save(); c.translate(cx, cx); c.rotate(yaw - (player.on ? player.h : drive.on ? drive.veh.yaw() : yaw));
+    c.beginPath(); c.moveTo(0, -11); c.lineTo(8, 9); c.lineTo(0, 4); c.lineTo(-8, 9); c.closePath();
+    c.fillStyle = '#ffffff'; c.fill(); c.lineWidth = 2.5; c.strokeStyle = '#0b0f18'; c.stroke(); c.restore();
+    // north on the rim
+    const na = yaw - Math.PI, nx = cx + Math.sin(na) * (MMR - 16), nz = cx - Math.cos(na) * (MMR - 16);
+    c.beginPath(); c.arc(nx, nz, 13, 0, 6.2832); c.fillStyle = 'rgba(6,10,18,0.85)'; c.fill();
+    c.font = '700 18px "Barlow Condensed", Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#f3c14e'; c.fillText('N', nx, nz + 1);
+}

@@ -1,0 +1,243 @@
+// People who fight (Phase 2, DESIGN.md 5 and 16b): police officers and gang members, from one fixed pool of 14 drawn by the
+// crowd's renderer (crowd.extra). They see him (a line of sight 4 times a second), run to where they last saw him, keep a
+// distance that suits their weapon, step aside now and then, fire in bursts (less often on target when he runs, drives or is
+// far), strike when close, flinch when hit, fall when killed (the body stays). An officer on a first offence (heat 1) tries to
+// arrest him instead: close in, hold him for a moment (he can run). Officers also get back into their car (src/sim/police.js).
+// No allocation per step.
+import { crowd, newPerson, clipOf, alarm } from '../world/people.js';
+import { world, sightBlocked, heightAt, onStreet } from '../world/world.js';
+import { player, collideBody } from './player.js';
+import { drive } from './drive.js';
+import { spawnFx } from '../world/fx.js';
+import { gunshot, impact } from '../audio/sound.js';
+import { rng } from '../engine/math.js';
+import { arms, hurt, crime } from './combat.js';
+import { game, fate } from './state.js';
+
+const MAXA = 14, R = rng(5150);
+// their weapons: 0 fists, 1 bat, 2 pistol, 3 SMG (bursts, then a pause; accuracy before distance, his speed, his car)
+const AWP = [
+    { melee: true, reach: 1.35, dmg: 7, rate: 0.95, clip: 'jab', hitAt: 0.4, range: 1.4, burst: 1, pause: 0, acc: 1, size: 0 },
+    { melee: true, reach: 1.9, dmg: 15, rate: 1.35, clip: 'swing', hitAt: 0.45, range: 2, burst: 1, pause: 0, acc: 1, size: 0 },
+    { melee: false, reach: 0, dmg: 8, rate: 0.5, clip: '', hitAt: 0, range: 34, burst: 3, pause: 1.5, acc: 0.5, size: 0.85 },
+    { melee: false, reach: 0, dmg: 5, rate: 0.11, clip: '', hitAt: 0, range: 28, burst: 7, pause: 1.9, acc: 0.3, size: 0.62 }
+];
+const LOCO = [['idle', 0], ['walk', 1.35], ['jog', 3.3], ['run', 6.2]];
+export const agents = { list: [], seen: false, armedSeen: false };
+
+function agent() {
+    return { on: false, P: null, role: 0, w: 2, hostile: false, mode: 0, arrest: false, t: 0, cool: 0, burst: 0, seeT: 0, sees: false, seenT: 0,
+        lx: 0, lz: 0, x: 0, y: 0, z: 0, h: 0, speed: 0, phase: 0, idleT: 0, act: 0, actT: 0, actHit: false, hitT: 0, strafeT: 0, side: 1,
+        arrestT: 0, dist: 1e9, stuckT: 0, px: 0, pz: 0, car: null, inCar: false, wanderT: 0, gx: 0, gz: 0, aggro: 0, tag: '', onDeath: null };
+}
+export function initAgents() {
+    for (let i = 0; i < MAXA; i++) {
+        const A = agent(); A.P = newPerson(); A.P.on = false; A.P.agent = A;
+        crowd.extra.push(A.P); agents.list.push(A);
+    }
+}
+
+// ---------------------------------------------------------------- looks: officers in navy, the crews in street clothes
+function col(c, k, r, g, b, a) { c[k * 4] = r; c[k * 4 + 1] = g; c[k * 4 + 2] = b; c[k * 4 + 3] = a; }
+const GTOP = [[22, 22, 24], [118, 24, 26], [96, 96, 102], [68, 76, 50], [230, 230, 226], [30, 44, 80]], GBOT = [[24, 24, 28], [42, 56, 92], [70, 70, 74], [30, 30, 34]];
+function outfit(A, role) {
+    const P = A.P, c = P.col, female = role === 0 && R() < 0.15;
+    P.body = female ? 1 : 0; P.scale = 0.97 + R() * 0.07;
+    const t = Math.pow(R(), 1.3);
+    col(c, 0, Math.round(255 - 97 * t), Math.round(230 - 113 * t), Math.round(209 - 117 * t), Math.round((P.scale - 0.9) / 0.2 * 255));
+    if (role === 0) {                                   // a police officer: navy shirt and trousers, black shoes
+        col(c, 1, 26, 36, 70, 1 | (!female && R() < 0.3 ? 8 : 0)); col(c, 2, 20, 26, 46, female ? 2 : 1); col(c, 3, 14, 14, 16, 0);
+        col(c, 4, 20, 16, 14, 0); col(c, 5, 26, 36, 70, 0);
+    } else {                                            // a crew member: a dark jacket, a red or grey tracksuit, trainers
+        const tp = GTOP[Math.floor(R() * GTOP.length)], bt = GBOT[Math.floor(R() * GBOT.length)];
+        col(c, 1, tp[0], tp[1], tp[2], (R() < 0.6 ? 1 : 0) | (R() < 0.55 ? 8 : 0)); col(c, 2, bt[0], bt[1], bt[2], R() < 0.5 ? 1 : 2);
+        col(c, 3, R() < 0.6 ? 232 : 30, R() < 0.6 ? 232 : 30, R() < 0.6 ? 228 : 32, 0); col(c, 4, 18, 14, 12, 0); col(c, 5, 40, 40, 44, 0);
+    }
+}
+
+// ---------------------------------------------------------------- the pool
+// a fighter: role 0 police, 1 gang; weapon index (AWP); at (x, z) facing h. Null when the pool is full of people in view.
+export function spawnAgent(role, w, x, z, h) {
+    let A = null, far = -1;
+    for (let i = 0; i < agents.list.length; i++) { const a = agents.list[i]; if (!a.on) { A = a; break; } }
+    if (!A) for (let i = 0; i < agents.list.length; i++) {             // the oldest body, else the farthest calm one
+        const a = agents.list[i], d = a.dist + (a.P.hp <= 0 ? 1e6 : a.hostile ? -1e6 : 0);
+        if (d > far && !a.tag) { far = d; A = a; }
+    }
+    if (!A || (A.hostile && A.P.hp > 0)) return null;
+    const P = A.P;
+    outfit(A, role);
+    A.on = true; A.role = role; A.w = w; A.hostile = false; A.mode = 0; A.arrest = false; A.t = 0; A.cool = 0.6 + R(); A.burst = 0; A.seeT = R() * 0.2;
+    A.sees = false; A.seenT = 0; A.x = A.px = A.lx = A.gx = x; A.z = A.pz = A.lz = A.gz = z; A.h = h; A.y = surfY(x, z); A.speed = 0; A.act = 0; A.hitT = 0;
+    A.strafeT = 0; A.arrestT = 0; A.stuckT = 0; A.car = null; A.inCar = false; A.wanderT = 0; A.aggro = 0; A.tag = ''; A.onDeath = null; A.dist = 1e9;
+    P.on = true; P.hp = role === 0 ? 100 : 85; P.down = 0; P.threat = false; P.extraLife = 30; P.onHurt = onHurtA; P.onDeath = onDeathA;
+    P.x = P.rx = x; P.z = P.rz = z; P.y = A.y; P.h = P.rh = h; P.clip = clipOf('idle'); P.frame = R() * P.clip.n; P.w2 = 0; P.rate = 1; P.stand = true;
+    return A;
+}
+export function freeAgent(A) { A.on = false; A.P.on = false; A.car = null; A.inCar = false; A.tag = ''; A.onDeath = null; A.hostile = false; A.P.threat = false; }
+export function clearAgents() { for (let i = 0; i < agents.list.length; i++) freeAgent(agents.list[i]); }
+export function setHostile(A, on) { A.hostile = on; A.P.threat = on; if (on) { A.mode = 1; A.lx = TGT[0]; A.lz = TGT[2]; } }
+function surfY(x, z) { return heightAt(x, z) + (onStreet(x, z, 0) ? 0 : 0.15); }
+
+function onHurtA(P, fx, fz) {                     // shot or struck (and still standing): flinch, and fight back
+    const A = P.agent; A.hitT = 0.34; A.act = 0; A.strafeT = 0;
+    if (!A.hostile) setHostile(A, true);
+    A.arrest = false;
+    if (A.role === 0) crime(P.rx, P.rz, 4);         // an attack on an officer
+    const dx = P.rx - fx, dz = P.rz - fz, d = Math.hypot(dx, dz) || 1; A.x += dx / d * 0.25; A.z += dz / d * 0.25;
+}
+function onDeathA(P) {
+    const A = P.agent; A.hostile = false; P.threat = false; A.act = 0;
+    game.kills++;
+    if (A.role === 0) crime(P.rx, P.rz, 5);
+    if (A.onDeath) A.onDeath(A);
+}
+
+// ---------------------------------------------------------------- the player takes damage
+export function hurtPlayer(dmg, fx, fz) {
+    const p = player; if (p.dead || game.over) return;
+    p.hp -= dmg * (drive.on ? 0.55 : 1) * game.dmgK; p.hurtT = 0.45; p.calmT = 0;
+    if (p.on && arms.blood) {
+        const dx = p.x - fx, dz = p.z - fz, d = Math.hypot(dx, dz) || 1;
+        for (let k = 0; k < 4; k++) spawnFx(1, p.x, p.y + 1.25 + R() * 0.25, p.z, dx / d * 1.4 + (R() - 0.5) * 2, R() * 1.4, dz / d * 1.4 + (R() - 0.5) * 2, 0.5, 0.07, 0.15, 0.45, 0.05, 0.04, 8);
+    }
+    if (p.hp <= 0) { p.hp = 0; fate('dead'); }
+}
+
+// ---------------------------------------------------------------- one step for every fighter
+// the target: him on foot, or his car (written each step into TGT: x, y, z, speed)
+const TGT = new Float32Array(4);
+export function updateAgents(dt) {
+    const L = agents.list;
+    const on = player.on || drive.on;
+    if (player.on) { TGT[0] = player.x; TGT[1] = player.y; TGT[2] = player.z; TGT[3] = player.speed; }
+    else if (drive.on) { const v = drive.veh; TGT[0] = v.px; TGT[1] = v.py - 0.5; TGT[2] = v.pz; TGT[3] = v.speed; }
+    agents.seen = false;
+    for (let i = 0; i < L.length; i++) {
+        const A = L[i]; if (!A.on || A.inCar) continue;
+        const P = A.P;
+        if (P.down > 0) {                                           // dead: the fall plays out, the body lies there a while
+            P.frame = Math.min(P.clip.n - 1.01, P.frame + dt * 30 * 1.2);
+            const k = Math.exp(-dt * 3); P.vx *= k; P.vz *= k; A.x += P.vx * dt; A.z += P.vz * dt; P.rx = A.x; P.rz = A.z;
+            P.down -= dt; if (P.down <= 0) freeAgent(A);
+            continue;
+        }
+        const dx = TGT[0] - A.x, dz = TGT[2] - A.z, d = Math.hypot(dx, dz); A.dist = d;
+        if (on && (A.seeT -= dt) <= 0) {                             // a look at him, 4 times a second
+            A.seeT = 0.22 + R() * 0.08;
+            A.sees = d < 80 && (d < 2 || !sightBlocked(A.x, A.y + 1.6, A.z, TGT[0], TGT[1] + 1.3, TGT[2]));
+            if (A.sees) { A.lx = TGT[0]; A.lz = TGT[2]; A.seenT = 0; }
+        }
+        if (!on) A.sees = false;
+        A.seenT += dt;
+        if (A.hostile && A.sees && A.role === 0) agents.seen = true;
+        if (!A.hostile && A.aggro > 0 && A.sees && d < A.aggro) setHostile(A, true);   // a crew on guard: too close
+        runOver(A, P);
+        if (P.down > 0) continue;
+        A.t += dt; A.cool -= dt;
+        let want = 0, mh = A.h, face = -99;
+        if (A.hitT > 0) A.hitT -= dt;
+        else if (A.mode === 2 && A.car) {                           // back to the car (src/sim/police.js counts them in)
+            const cx = A.car.x - A.x, cz = A.car.z - A.z, cd = Math.hypot(cx, cz);
+            want = 4.4; mh = Math.atan2(cx, cz); if (cd < 1.8) { A.inCar = true; P.on = false; A.mode = 0; }
+        } else if (A.mode === 3) {                                  // leaving: walk away from him
+            want = 1.4; mh = Math.atan2(-dx, -dz) + Math.sin(A.t * 0.3) * 0.6;
+        } else if (A.hostile && on) {
+            const W = AWP[A.w];
+            if (A.arrest && player.on) {                            // first offence: arrest him
+                want = d > 1.3 ? (d > 4 ? 4.6 : 2.2) : 0; mh = Math.atan2(dx, dz);
+                if (d < 1.6 && player.speed < 2.4 && !seqBusy()) { A.arrestT += dt; face = mh; if (A.arrestT > 1.4) { fate('busted'); A.arrestT = 0; } }
+                else A.arrestT = Math.max(0, A.arrestT - dt);
+            } else if (W.melee) {                                   // close in and strike
+                if (A.act) { face = Math.atan2(dx, dz); }
+                else if (d > W.reach * 0.85) { want = d > 6 ? 4.6 : 3.2; mh = A.sees ? Math.atan2(dx, dz) : Math.atan2(A.lx - A.x, A.lz - A.z); }
+                else if (A.cool <= 0 && player.on) { A.act = 1; A.actT = 0; A.actHit = false; A.cool = W.rate * (0.8 + R() * 0.5); face = Math.atan2(dx, dz); }
+                else face = Math.atan2(dx, dz);
+            } else if (A.sees && d < W.range) {                     // in sight: keep a distance, step aside now and then, fire
+                face = Math.atan2(dx, dz);
+                if (A.strafeT > 0) { A.strafeT -= dt; want = 2.6; mh = face + 1.57 * A.side; face = -99; }
+                else if (d < 5) { want = 2.4; mh = face + Math.PI; face = -99; }
+                else {
+                    if (R() < dt * 0.22) { A.strafeT = 0.7 + R() * 0.8; A.side = R() < 0.5 ? -1 : 1; }
+                    if (A.cool <= 0 && Math.abs(angle(face - A.h)) < 0.35) {
+                        fire(A, W, d);
+                        if (++A.burst >= W.burst) { A.burst = 0; A.cool = W.pause * (0.7 + R() * 0.6); } else A.cool = W.rate;
+                    }
+                }
+            } else {                                                // out of sight: to where he was last seen, then look around
+                const lx = A.lx - A.x, lz = A.lz - A.z, ld = Math.hypot(lx, lz);
+                if (ld > 2.5 && A.seenT < 25) { want = 4.6; mh = Math.atan2(lx, lz); }
+                else { if ((A.wanderT -= dt) <= 0) { A.wanderT = 2 + R() * 2; A.gx = A.lx + (R() - 0.5) * 24; A.gz = A.lz + (R() - 0.5) * 24; } const gx = A.gx - A.x, gz = A.gz - A.z; if (Math.hypot(gx, gz) > 1) { want = 2.2; mh = Math.atan2(gx, gz); } }
+            }
+        }
+        // turn, move, walls; the others' elbows
+        const th = face > -98 ? face : mh;
+        A.h += clamp(angle(th - A.h), -dt * 7, dt * 7);
+        A.speed += clamp(want - A.speed, -dt * 10, dt * 6);
+        if (A.speed > 0.05) { const mv = face > -98 && want > 0 ? mh : A.h; A.x += Math.sin(mv) * A.speed * dt; A.z += Math.cos(mv) * A.speed * dt; }
+        for (let j = 0; j < L.length; j++) {
+            const B = L[j]; if (B === A || !B.on || B.inCar || B.P.down > 0) continue;
+            const ex = A.x - B.x, ez = A.z - B.z, e2 = ex * ex + ez * ez; if (e2 > 0.49 || e2 < 1e-6) continue;
+            const e = Math.sqrt(e2), k = (0.7 - e) * 0.5 / e; A.x += ex * k; A.z += ez * k;
+        }
+        if (on && player.on && d < 0.7 && d > 1e-3) { A.x -= dx / d * (0.7 - d); A.z -= dz / d * (0.7 - d); }
+        if (d < 150) collideBody(A, 0.3);
+        // stuck against something while running: a side step
+        const moved = Math.hypot(A.x - A.px, A.z - A.pz); A.px = A.x; A.pz = A.z;
+        if (want > 2 && moved < want * dt * 0.3) { if ((A.stuckT += dt) > 0.8) { A.strafeT = 0.9; A.side = -A.side; A.stuckT = 0; } } else A.stuckT = 0;
+        const ty = surfY(A.x, A.z); A.y += (ty - A.y) * Math.min(1, dt * 14);
+        if (A.act) melee(A, AWP[A.w], dt, d);
+        animate(A, P, dt);
+    }
+}
+function seqBusy() { return !player.on; }
+function angle(a) { return a - Math.round(a / 6.283185) * 6.283185; }
+function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+
+// hit by his car: thrown, hurt by the speed (killed above ~8 m/s)
+function runOver(A, P) {
+    const C = world.pcar; if (!C.on || C.speed < 4) return;
+    const dx = A.x - C.x, dz = A.z - C.z; if (dx * dx + dz * dz > 9) return;
+    const fx = C.vx / C.speed, fz = C.vz / C.speed, ahead = dx * fx + dz * fz, side = dx * fz - dz * fx;
+    if (Math.abs(side) > 1.25 || ahead < -2.2 || ahead > 2.5) return;
+    hurt(P, C.speed * 7.5, C.x - fx * 3, C.z - fz * 3, false);
+    impact(Math.min(1, C.speed / 14)); crime(A.x, A.z, A.role === 0 ? 4 : 1); alarm(A.x, A.z, 25);
+    if (P.down > 0) { P.vx = C.vx * 0.8; P.vz = C.vz * 0.8; }
+    else { const s = side >= 0 ? 1 : -1; A.x += fz * s * 1.6; A.z -= fx * s * 1.6; A.hitT = 0.8; }
+}
+// a shot at him: the muzzle flash, the sound (quieter far away), everyone near runs; a hit, or a spark near him
+function fire(A, W, d) {
+    const hx = Math.sin(A.h), hz = Math.cos(A.h), gx = A.x + hx * 0.55 - hz * 0.18, gy = A.y + 1.38, gz = A.z + hz * 0.55 + hx * 0.18;
+    spawnFx(0, gx + hx * 0.12, gy, gz + hz * 0.12, 0, 0, 0, 0.06, 0.2, 0.3, 2.4, 1.7, 0.7, 0);
+    const att = 1 - Math.min(1, d / 110); if (att > 0.05) gunshot(W.size * att);
+    alarm(A.x, A.z, 40);
+    A.act = 2; A.actT = 0;
+    const moving = player.on ? Math.min(1, player.speed / 6) : 0;
+    const p = W.acc * Math.max(0.15, 1 - d / W.range * 0.75) * (1 - moving * 0.5) * (drive.on ? 0.6 : 1);
+    if (R() < p) hurtPlayer(W.dmg, A.x, A.z);
+    else spawnFx(0, TGT[0] + (R() - 0.5) * 2, TGT[1] + 0.1 + R() * 1.4, TGT[2] + (R() - 0.5) * 2, (R() - 0.5) * 3, R() * 2.5, (R() - 0.5) * 3, 0.2, 0.04, 0.02, 1.8, 1.4, 0.8, 9);
+}
+// a punch or a swing at its moment: still within reach, he is hit
+function melee(A, W, dt, d) {
+    A.actT += dt;
+    if (A.act === 1) {
+        const c = clipOf(W.clip), dur = c ? c.n / 30 * 0.8 : 0.6;
+        if (!A.actHit && A.actT >= dur * W.hitAt) { A.actHit = true; if (player.on && d < W.reach + 0.45) { hurtPlayer(W.dmg, A.x, A.z); impact(A.w === 1 ? 0.5 : 0.25); } }
+        if (A.actT >= dur) A.act = 0;
+    } else if (A.actT > 0.12) A.act = 0;                        // a shot's recoil pose
+}
+// the clips: walk / jog / run blended by speed (one phase, as his), the gun up, a strike, a flinch, holding him
+function animate(A, P, dt) {
+    P.x = P.rx = A.x; P.z = P.rz = A.z; P.y = A.y; P.h = P.rh = A.h; P.w2 = 0;
+    if (A.hitT > 0) { const c = clipOf('hit'); P.clip = c; P.frame = Math.min(c.n - 1, (0.34 - A.hitT) * 30); return; }
+    if (A.act === 1) { const c = clipOf(AWP[A.w].clip); P.clip = c; P.frame = Math.min(c.n - 1, A.actT * 30 / 0.8); return; }
+    if (A.arrestT > 0.05) { const c = clipOf('interact'); P.clip = c; P.frame = Math.min(c.n - 1, A.arrestT * 30); return; }
+    const v = A.speed, gun = A.hostile && !AWP[A.w].melee && A.sees && !A.arrest;
+    if (gun && v < 0.5) { const c = clipOf('aim'); P.clip = c; P.frame = Math.min(c.n - 1, A.act === 2 ? 9 : 8); return; }
+    let a = 0; while (a < LOCO.length - 2 && v > LOCO[a + 1][1]) a++;
+    const ca = clipOf(LOCO[a][0]), cb = clipOf(LOCO[a + 1][0]), w = clamp((v - LOCO[a][1]) / (LOCO[a + 1][1] - LOCO[a][1]), 0, 1);
+    const dur = a === 0 ? cb.dur : ca.dur + (cb.dur - ca.dur) * w;
+    A.phase = (A.phase + dt / dur) % 1; A.idleT = (A.idleT + dt * 30) % clipOf('idle').n;
+    P.clip = ca; P.frame = a === 0 ? A.idleT : A.phase * ca.n; P.clip2 = cb; P.frame2 = A.phase * cb.n; P.w2 = w;
+    if (gun) { P.clip = w > 0.5 ? cb : ca; P.frame = A.phase * P.clip.n; P.clip2 = clipOf('aim'); P.frame2 = 8; P.w2 = 0.6; }
+}

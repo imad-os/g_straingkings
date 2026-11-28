@@ -42,8 +42,10 @@ export const TEXT = {
         b_title: 'Benchmark results', b_avg: 'Average', b_low: '1 % low', b_worst: 'Worst frame', b_hitch: 'Hitches', b_draws: 'Draws', b_tris: 'Triangles', b_heap: 'Memory', b_send: 'Send to developer', b_close: 'Close', benching: 'Benchmark',
         dbg: ['FPS', '1% low', 'worst', 'hitches', 'draws', 'triangles', 'tiles', 'building', 'people', 'cars', 'memory', 'JS', 'chunks hidden'],
         osm: 'Map data © OpenStreetMap contributors (ODbL)',
-        hintFootPad: '+ menu  ·  stick walk (all the way: jog)  ·  B sprint  ·  right stick camera  ·  A get in a car', hintFootRemote: '▲ walk (hold: jog)  ·  ◀▶ turn  ·  ▼ turn round  ·  OK get in a car / menu  ·  Back menu',
+        hintFootPad: '+ menu  ·  stick walk  ·  B sprint  ·  ZL aim  ·  ZR fire  ·  Y strike  ·  L / R weapon  ·  A get in a car', hintFootRemote: '▲ walk (hold: jog)  ·  ◀▶ turn  ·  ▼ turn round  ·  OK get in / fight back / menu  ·  Back menu',
         getIn: 'Get in', takeCar: 'Take the car', getOut: 'Get out',
+        weapons: ['Fists', 'Bat', 'Pistol', 'SMG'], fateDead: 'Hospital', fateDeadSub: 'You were taken to hospital', fateBusted: 'Arrested', fateBustedSub: 'A night at the police station · your guns are gone',
+        heatWanted: 'The police are after you', heatUp: 'More police are coming', heatCalled: 'Someone called the police', heatLost: 'You lost the police',
         hintRemote: 'OK menu  ·  ▲▼ day / night  ·  ◀▶ graphics  ·  Back quit',
         hintPad: '+ menu  ·  A camera  ·  X day / night  ·  Y graphics  ·  sticks move  ·  R / L up / down  ·  Capture: report a bug'
     },
@@ -89,8 +91,10 @@ export const TEXT = {
         b_title: 'Résultats du banc d’essai', b_avg: 'Moyenne', b_low: '1 % bas', b_worst: 'Pire image', b_hitch: 'À-coups', b_draws: 'Appels', b_tris: 'Triangles', b_heap: 'Mémoire', b_send: 'Envoyer au développeur', b_close: 'Fermer', benching: 'Banc d’essai',
         dbg: ['IPS', '1 % bas', 'pire', 'à-coups', 'appels', 'triangles', 'tuiles', 'construction', 'passants', 'voitures', 'mémoire', 'JS', 'blocs cachés'],
         osm: 'Données cartographiques © les contributeurs d’OpenStreetMap (ODbL)',
-        hintFootPad: '+ menu  ·  stick marcher (à fond : courir)  ·  B sprinter  ·  stick droit caméra  ·  A monter en voiture', hintFootRemote: '▲ marcher (maintenu : courir)  ·  ◀▶ tourner  ·  ▼ demi-tour  ·  OK monter en voiture / menu  ·  Retour menu',
+        hintFootPad: '+ menu  ·  stick marcher  ·  B sprinter  ·  ZL viser  ·  ZR tirer  ·  Y frapper  ·  L / R arme  ·  A monter en voiture', hintFootRemote: '▲ marcher (maintenu : courir)  ·  ◀▶ tourner  ·  ▼ demi-tour  ·  OK monter / riposter / menu  ·  Retour menu',
         getIn: 'Monter', takeCar: 'Prendre la voiture', getOut: 'Descendre',
+        weapons: ['Poings', 'Batte', 'Pistolet', 'Mitraillette'], fateDead: 'Hôpital', fateDeadSub: 'On vous a emmené à l’hôpital', fateBusted: 'Arrêté', fateBustedSub: 'Une nuit au commissariat · vos armes sont confisquées',
+        heatWanted: 'La police est à vos trousses', heatUp: 'Des renforts arrivent', heatCalled: 'Quelqu’un a appelé la police', heatLost: 'Vous avez semé la police',
         hintRemote: 'OK menu  ·  ▲▼ jour / nuit  ·  ◀▶ graphismes  ·  Retour quitter',
         hintPad: '+ menu  ·  A caméra  ·  X jour / nuit  ·  Y graphismes  ·  sticks bouger  ·  R / L monter / descendre  ·  Capture : signaler un bug'
     },
@@ -136,8 +140,10 @@ export const TEXT = {
         b_title: 'Resultados de la prueba', b_avg: 'Media', b_low: '1 % bajo', b_worst: 'Peor fotograma', b_hitch: 'Tirones', b_draws: 'Llamadas', b_tris: 'Triángulos', b_heap: 'Memoria', b_send: 'Enviar al desarrollador', b_close: 'Cerrar', benching: 'Prueba de rendimiento',
         dbg: ['FPS', '1 % bajo', 'peor', 'tirones', 'llamadas', 'triángulos', 'teselas', 'construyendo', 'gente', 'coches', 'memoria', 'JS', 'bloques ocultos'],
         osm: 'Datos del mapa © colaboradores de OpenStreetMap (ODbL)',
-        hintFootPad: '+ menú  ·  stick andar (a fondo: trotar)  ·  B esprintar  ·  stick derecho cámara  ·  A subir a un coche', hintFootRemote: '▲ andar (mantener: trotar)  ·  ◀▶ girar  ·  ▼ media vuelta  ·  OK subir a un coche / menú  ·  Atrás menú',
+        hintFootPad: '+ menú  ·  stick andar  ·  B esprintar  ·  ZL apuntar  ·  ZR disparar  ·  Y golpear  ·  L / R arma  ·  A subir a un coche', hintFootRemote: '▲ andar (mantener: trotar)  ·  ◀▶ girar  ·  ▼ media vuelta  ·  OK subir / defenderte / menú  ·  Atrás menú',
         getIn: 'Subir', takeCar: 'Quitar el coche', getOut: 'Bajar',
+        weapons: ['Puños', 'Bate', 'Pistola', 'Subfusil'], fateDead: 'Hospital', fateDeadSub: 'Te llevaron al hospital', fateBusted: 'Detenido', fateBustedSub: 'Una noche en comisaría · te quitaron las armas',
+        heatWanted: 'La policía te persigue', heatUp: 'Llegan más policías', heatCalled: 'Alguien llamó a la policía', heatLost: 'Has despistado a la policía',
         hintRemote: 'OK menú  ·  ▲▼ día / noche  ·  ◀▶ gráficos  ·  Atrás salir',
         hintPad: '+ menú  ·  A cámara  ·  X día / noche  ·  Y gráficos  ·  sticks mover  ·  R / L subir / bajar  ·  Captura: informar de un fallo'
     },
@@ -185,8 +191,10 @@ export const TEXT = {
         b_title: 'نتائج اختبار الأداء', b_avg: 'المتوسط', b_low: 'أدنى 1 %', b_worst: 'أسوأ إطار', b_hitch: 'تقطّعات', b_draws: 'نداءات', b_tris: 'مثلثات', b_heap: 'الذاكرة', b_send: 'إرسال إلى المطوّر', b_close: 'إغلاق', benching: 'اختبار الأداء',
         dbg: ['إطار/ث', 'أدنى 1 %', 'الأسوأ', 'تقطّعات', 'نداءات', 'مثلثات', 'مربعات', 'قيد البناء', 'مارّة', 'سيارات', 'الذاكرة', 'JS', 'أجزاء مخفية'],
         osm: 'بيانات الخريطة © مساهمو OpenStreetMap ‏(ODbL)',
-        hintFootPad: '+ القائمة  ·  العصا للمشي (إلى الآخر: هرولة)  ·  B ركض سريع  ·  العصا اليمنى الكاميرا  ·  A ركوب سيارة', hintFootRemote: '▲ مشي (مع الضغط: هرولة)  ·  ◀▶ استدارة  ·  ▼ رجوع للخلف  ·  OK ركوب سيارة / القائمة  ·  رجوع القائمة',
+        hintFootPad: '+ القائمة  ·  العصا للمشي  ·  B ركض  ·  ZL تصويب  ·  ZR إطلاق  ·  Y ضربة  ·  L / R السلاح  ·  A ركوب سيارة', hintFootRemote: '▲ مشي (مع الضغط: هرولة)  ·  ◀▶ استدارة  ·  ▼ رجوع للخلف  ·  OK ركوب / الرد / القائمة  ·  رجوع القائمة',
         getIn: 'اركب', takeCar: 'خذ السيارة', getOut: 'انزل',
+        weapons: ['القبضتان', 'مضرب', 'مسدس', 'رشاش'], fateDead: 'المستشفى', fateDeadSub: 'نُقلت إلى المستشفى', fateBusted: 'اعتقال', fateBustedSub: 'ليلة في مركز الشرطة · صودرت أسلحتك',
+        heatWanted: 'الشرطة تطاردك', heatUp: 'مزيد من الشرطة في الطريق', heatCalled: 'أحدهم اتصل بالشرطة', heatLost: 'أفلتّ من الشرطة',
         hintRemote: 'OK القائمة  ·  ▲▼ نهار / ليل  ·  ◀▶ الرسوم  ·  رجوع للخروج',
         hintPad: '+ القائمة  ·  A الكاميرا  ·  X نهار / ليل  ·  Y الرسوم  ·  العصا للحركة  ·  R / L صعود / نزول  ·  زر الالتقاط: الإبلاغ عن خلل'
     }

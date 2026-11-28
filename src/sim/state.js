@@ -1,0 +1,13 @@
+// The run's state (Phase 2): money, how hard the fights are, the player's fate (down / arrested) while its screen plays, and
+// the counters a save keeps (src/sim/save.js). Plain numbers only: saved with MyPC.save.
+export const game = {
+    money: 350,                 // dirhams (DH)
+    rep: 0,                     // reputation (the score: MyPC.submitScore after a mission)
+    deaths: 0, arrests: 0, kills: 0,
+    dmgK: 1,                    // damage taken (Easy controls on the remote: less)
+    over: '', overT: 0,         // 'dead' / 'busted' while its screen plays (src/main.js), '' in play
+    lost: 0,                    // what the last fate cost (shown on its screen)
+    msg: ''
+};
+// the player is down or arrested: the screen fades, then he is back at a hospital / outside a police station (main.js)
+export function fate(kind) { if (game.over) return; game.over = kind; game.overT = 0; }

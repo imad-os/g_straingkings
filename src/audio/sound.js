@@ -7,7 +7,7 @@
 const SFX = ['impactMetal_heavy_000', 'impactMetal_heavy_001', 'impactMetal_heavy_002', 'impactMetal_light_000', 'impactGlass_heavy_000',
     'impactPlate_heavy_000', 'select_001', 'confirmation_001', 'back_001', 'switch_001'];
 
-export const snd = { ctx: null, master: null, buf: {}, noise: null, ok: false, car: null, traffic: null, horn: null, hum: null, steps: null, lastStep: 0, lastHit: 0, V: '' };
+export const snd = { ctx: null, master: null, buf: {}, noise: null, ok: false, car: null, traffic: null, horn: null, hum: null, steps: null, siren: null, sirenTone: -1, lastStep: 0, lastHit: 0, V: '' };
 
 export function startSound(V) {
     if (snd.ctx) return;
@@ -26,6 +26,11 @@ export function startSound(V) {
     const bf = c.createBiquadFilter(); bf.type = 'bandpass'; bf.frequency.value = 900; bf.Q.value = 1.2;
     const og = c.createGain(); og.gain.value = 0; o1.connect(bf); o2.connect(bf); bf.connect(og); og.connect(snd.master); o1.start(); o2.start();
     snd.horn = { g: og };
+    // the police siren: a two-tone (hi-lo) square through a band pass, the nearest chasing car
+    const so = c.createOscillator(); so.type = 'square'; so.frequency.value = 440;
+    const sb = c.createBiquadFilter(); sb.type = 'bandpass'; sb.frequency.value = 1100; sb.Q.value = 0.8;
+    const sgn = c.createGain(); sgn.gain.value = 0; so.connect(sb); sb.connect(sgn); sgn.connect(snd.master); so.start();
+    snd.siren = { o: so, g: sgn };
     // footsteps: a noise burst shaped per step
     const s = noiseSrc(), sf = c.createBiquadFilter(); sf.type = 'bandpass'; sf.frequency.value = 1400; sf.Q.value = 0.9;
     const sg = c.createGain(); sg.gain.value = 0; s.connect(sf); sf.connect(sg); sg.connect(snd.master); s.start();
@@ -66,7 +71,7 @@ function setEngine(v, rpm, load, speed, gain, t) {
 }
 
 // every frame (cheap: a few parameter changes). S: { car (Vehicle or null), traffic: nearest moving car {d, v} or null,
-// honk: distance to the nearest honking car (1e9: none), foot: { speed, phase } or null, night (0..1), lane (in the medina) }
+// honk: distance to the nearest honking car (1e9: none), siren: to the nearest chasing police car, foot: { speed, phase } or null, night (0..1), lane (in the medina) }
 export function updateSound(S) {
     const c = snd.ctx; if (!c || c.state !== 'running' && c.state !== 'suspended') return;
     const t = c.currentTime;
@@ -84,6 +89,11 @@ export function updateSound(S) {
     if (T && T.d < 45) setEngine(snd.traffic, 900 + T.v * 180, Math.min(1, T.v / 8), 0, 0.32 * (1 - T.d / 45), t);
     else setEngine(snd.traffic, 800, 0, 0, 0, t);
     snd.horn.g.gain.setTargetAtTime(S.honk < 50 ? 0.09 * (1 - S.honk / 50) : 0, t, 0.02);
+    if (S.siren < 130) {                                             // hi-lo, 0.55 s each
+        const tone = Math.floor(t / 0.55) % 2;
+        if (tone !== snd.sirenTone) { snd.sirenTone = tone; snd.siren.o.frequency.setValueAtTime(tone ? 590 : 440, t); }
+        snd.siren.g.gain.setTargetAtTime(0.07 * (1 - S.siren / 130), t, 0.05);
+    } else snd.siren.g.gain.setTargetAtTime(0, t, 0.1);
     const hum = (0.05 + 0.05 * (1 - S.night)) * (S.lane ? 0.45 : 1);
     snd.hum.g.gain.setTargetAtTime(hum, t, 0.5);
     // a step each time a foot lands (twice per walk cycle)

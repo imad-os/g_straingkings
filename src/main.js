@@ -5,20 +5,24 @@ import { gl, caps, createContext, program, loadArray, initBasis, canvasTexture, 
 import { WORLD_VS, TEX_FS, GLASS_FS, PLAIN_FS, SEA_FS, CUT_FS, DEPTH_VS, DEPTH_FS, SKY_VS, SKY_FS, CAR_VS, CAR_FS, CAR_DEPTH_VS, GLOW_VS, GLOW_FS, BLOB_VS, BLOB_FS, PEOPLE_VS, PEOPLE_FS } from './engine/shaders.js';
 import { mat4, perspective, ortho, lookAt, mul, invert, frustum, sphereVisible, rng } from './engine/math.js';
 import { world, loadCity, preload, updateStreaming, updateDetail, updateCars, tourAt, heightAt, nearestRoad, onStreet, streetAt, tileReady, streetHeading, streamingBusy, pvsAt, pvsSees } from './world/world.js';
-import { crowd, loadPeople, setupCrowd, startCrowd, setCrowdSize, updateCrowd, fillCrowd, drawCrowd, drawCrowdBlobs, lineup } from './world/people.js';
+import { crowd, loadPeople, setupCrowd, startCrowd, setCrowdSize, updateCrowd, fillCrowd, drawCrowd, drawCrowdBlobs, lineup, clipOf } from './world/people.js';
 import { TEXT } from './i18n.js';
 import { RES, RES_W, COUNT, applyPreset, presetOf, defaults, clean, step, derive, modeText, code } from './settings.js';
 import { initMenu, openMenu, menuInput, menuRefresh, menuState } from './ui/menu.js';
 import { drive, enterCar, leaveCar, stepCar, carCamera, carOrigin } from './sim/drive.js';
 import { player, makePlayer, placePlayer, hidePlayer, stepPlayer, playerCamera, syncPlayer } from './sim/player.js';
 import { seq, carNear, startEnter, stepEnter, startExit, stepExit } from './sim/enter.js';
-import { arms, WEAPONS, combatStep, nextWeapon, pickTarget } from './sim/combat.js';
+import { arms, WEAPONS, combatStep, nextWeapon, pickTarget, crime } from './sim/combat.js';
 import { fx, initFx, updateFx, drawFx } from './world/fx.js';
 import { dbg, initDebug, setDebug, debugFrame, drawDebug, debugText } from './ui/debug.js';
 import { makeFollower, startFollow, stepFollow } from './sim/follow.js';
 import { buildCar, buildWheel, TAXI } from './world/car.js';
 import { initSignals, drawSignals } from './world/signals.js';
 import { snd, startSound, updateSound, impact, uiSound, pauseSound, resumeSound, closeSound } from './audio/sound.js';
+import { agents, initAgents, updateAgents, spawnAgent, setHostile, clearAgents } from './sim/agents.js';
+import { heat, initPolice, policeStep, resetPolice, policeFlash } from './sim/police.js';
+import { game } from './sim/state.js';
+import { initPlay, playFrame, mission } from './ui/play.js';
 
 const VERSION = __VERSION__;
 const V = '?v=' + VERSION;
@@ -200,6 +204,7 @@ function footInput(dt) {
     const aim = gp ? gp.value(6) > 0.3 : false, fire = gp ? gp.value(7) > 0.3 : false;
     const fireHit = fire && !fireWas; fireWas = fire;
     const easy = easyT > 0; if (easyT > 0) easyT -= dt;
+    game.dmgK = pads ? 1 : 0.6;                                     // the remote alone (Easy controls): hits hurt less
     combatStep(dt, aim, fire, fireHit, strikeHit, easy); strikeHit = false;
     player.aimPose = arms.aim && !WEAPONS[arms.cur].melee;
     stepPlayer(dt, pad(0), -pad(1), gp && gp.pressed(1) && !aim, pad(2), -pad(3), held.up, turn, pads > 0 && !held.up && !turn);
@@ -235,19 +240,61 @@ function update(dt) {
     if (seq.on) {                                                   // getting in / out of a car
         if (seq.kind === 0) { if (stepEnter(dt)) { camMode = 3; drive.camInit = false; hudText(); } else syncPlayer(dt); }
         else { if (drive.on) stepCar(dt, 0, 0, 1, 0); if (stepExit(dt) || (!drive.on && camMode === 3)) { camMode = 5; hudText(); } if (player.on) syncPlayer(dt); }
-    } else if (camMode === 5 && player.on) footInput(dt);
+    } else if (game.over) fateStep(dt);
+    else if (camMode === 5 && player.on) footInput(dt);
+    if (player.hurtT > 0) player.hurtT -= dt;
+    if ((player.calmT = (player.calmT || 0) + dt) > 6 && player.hp < 40 && !player.dead) player.hp = Math.min(40, player.hp + dt * 2);   // a slow mend, up to 40
+    updateAgents(dt);
+    policeStep(dt, PLANES);
+    if (crowd.hits !== sndHits0) { sndHits0 = crowd.hits; crime(world.pcar.x, world.pcar.z, 1); }   // someone knocked down by his car
+    if (heat.event) { const e = heat.event; heat.event = ''; toast(e === 'lost' ? t.heatLost : e === 'called' ? t.heatCalled : e === 'up' ? t.heatUp : t.heatWanted, 3500); if (e !== 'up') MyPC.announce(e === 'lost' ? t.heatLost : t.heatWanted); }
     world.walker.on = player.on; world.walker.x = player.x; world.walker.z = player.z; world.time = time;
     world.pcar.on = drive.on;
     if (drive.on) { const v = drive.veh; world.pcar.x = v.px; world.pcar.z = v.pz; world.pcar.vx = v.vx; world.pcar.vz = v.vz; world.pcar.speed = Math.hypot(v.vx, v.vz); }
     crowd.density = 1 - 0.55 * L.night;                                // the streets empty out at night
     if ((promptT -= dt) <= 0) { promptT = 0.2; hudPromptUpdate(); }
-    if (camMode === 3 && drive.on && !seq.on) {
+    if (camMode === 3 && drive.on && !seq.on && !game.over) {
         carInput(dt);
         if ((speedT -= dt) <= 0 && hudSpeedN) { speedT = 0.2; const k = Math.round(drive.kmh); if (k !== hudSpeedV) { hudSpeedV = k; hudSpeedN.textContent = k; } }
     }
     updateCamera(dt);
     updateCars(dt, eye[0], eye[2]);
     updateCrowd(dt, eye[0], eye[2], PLANES);
+}
+// down or arrested (src/sim/state.js fate): he falls (or is held), the card fades in, he is back at a hospital / outside a
+// police station with what it cost, the card fades out once the streets there are loaded
+let sndHits0 = 0, respawned = false;
+const HOSP = [[-180, 520], [-690, -600], [-600, 3050], [-2880, 1180], [2850, 3420], [3700, 1100]];
+function fateStep(dt) {
+    game.overT += dt;
+    if (drive.on) stepCar(dt, 0, 0, 1, 0);
+    if (respawned) {                                                // back on his feet: the card fades out once the streets are there
+        if (player.on) syncPlayer(dt);
+        if (game.overT > 5 && (!streamingBusy() || game.overT > 12)) { game.over = ''; respawned = false; hudText(); }
+        return;
+    }
+    if (player.on && game.over === 'dead') { const c = clipOf('die'), P = player.P; player.act = 'dead'; player.dead = true; P.clip = c; P.frame = Math.min(c.n - 1.01, game.overT * 30); P.w2 = 0; }
+    else if (player.on) { const c = clipOf('idle'), P = player.P; player.act = 'held'; P.clip = c; P.frame = 0; P.w2 = 0; }
+    arms.aim = false; arms.target = null; fx.marker.on = false; player.speed = 0;
+    if (game.overT > 3.2 && !respawned) { respawned = true; respawn(); }
+}
+function respawn() {
+    const dead = game.over === 'dead';
+    const cost = Math.min(game.money, (dead ? 150 : 250) + Math.round(game.money * 0.1)); game.money -= cost; game.lost = cost;
+    if (dead) game.deaths++; else { game.arrests++; arms.have[2] = arms.have[3] = false; if (arms.cur >= 2) arms.cur = 0; }
+    resetPolice(); arms.reloadT = 0; arms.act = 0;
+    const px = drive.on ? drive.veh.px : player.x, pz = drive.on ? drive.veh.pz : player.z;
+    if (drive.on) leaveCar();
+    seq.on = false;
+    let best = HOSP[0], bd = 1e18;
+    for (let i = 0; i < HOSP.length; i++) { const d = (HOSP[i][0] - px) ** 2 + (HOSP[i][1] - pz) ** 2 + (dead ? 0 : 1e5 * ((i + 1) % 2)); if (d < bd) { bd = d; best = HOSP[i]; } }
+    let x = best[0] + (dead ? 0 : 60), z = best[1] + (dead ? 0 : 40); if (nearestRoad(x, z, tmp4)) { x = tmp4[0]; z = tmp4[2]; }
+    const h = streetHeading(x, z), sx = Math.cos(h), sz = -Math.sin(h);           // out of the street, onto its pavement
+    for (let o = 0; o < 14 && onStreet(x, z, 0); o += 0.5) { x += sx * 0.5; z += sz * 0.5; }
+    x += sx * 1.2; z += sz * 1.2;
+    placePlayer(x, z, h + Math.PI / 2);
+    player.hp = 100; player.dead = false; player.act = null; player.hurtT = 0; camMode = 5; hudText();
+    if (mission.on && mission.onFate) mission.onFate();
 }
 function frame(ts) {
     raf = requestAnimationFrame(frame);
@@ -270,6 +317,7 @@ function frame(ts) {
     }
     render(G);
     soundFrame();
+    playFrame(lastFrameD ? lastFrameD / 1000 : 0.016, t, eye, Math.atan2(look[0] - eye[0], look[2] - eye[2]), showHud && !menuState.open && (camMode === 3 || camMode === 5) && !B.on && !BR.on, playWhere());
     if (dbg.on) { drawDebug(); DBGI.fps = stats.fps; DBGI.draws = stats.draws; DBGI.tris = stats.tris; DBGI.tiles = world.loadedTiles; DBGI.building = world.building;
         DBGI.people = crowd.drawn; let nc = 0; for (let k = 0; k < carKeys; k++) nc += carCount[k]; DBGI.cars = nc; DBGI.cpu = cpuMs; DBGI.hidden = stats.pvsCut; DBGI.labels = t.dbg; debugText(ts / 1000, DBGI); }
     cpuMs = performance.now() - c0; frameUpd = updMs; updMs = 0;  // this frame's JavaScript + WebGL calls (the chip works after)
@@ -285,7 +333,7 @@ function frame(ts) {
 let menuLive = 0;
 // the sound's state this frame (one object, filled in place): the driven car, the nearest traffic car, the nearest horn,
 // footsteps, night; and the knocks (a car's hit, someone knocked down)
-const SND = { car: null, traffic: { d: 1e9, v: 0 }, honk: 1e9, foot: { speed: 0, phase: 0, lane: false }, night: 0, lane: false };
+const SND = { car: null, traffic: { d: 1e9, v: 0 }, honk: 1e9, siren: 1e9, foot: { speed: 0, phase: 0, lane: false }, night: 0, lane: false };
 let sndHit = 0, sndHits = 0;
 function soundFrame() {
     const open = menuState.open;
@@ -294,7 +342,7 @@ function soundFrame() {
     let bd = 1e18, bv = 0, hd = 1e18;
     const M = world.cars ? world.cars.moving : null, ex = eye[0], ez = eye[2];
     if (M && !open) for (let i = 0; i < M.length; i++) { const m = M[i]; if (m.far) continue; const d = (m.x - ex) ** 2 + (m.z - ez) ** 2; if (d < bd) { bd = d; bv = m.v; } if (m.honk && d < hd) hd = d; }
-    SND.traffic.d = Math.sqrt(bd); SND.traffic.v = bv; SND.honk = Math.sqrt(hd);
+    SND.traffic.d = Math.sqrt(bd); SND.traffic.v = bv; SND.honk = Math.sqrt(hd); SND.siren = open ? 1e9 : heat.siren;
     SND.foot.speed = camMode === 5 && player.on && !open ? player.speed : 0; SND.foot.phase = player.phase;
     updateSound(SND);
     if (drive.hit > sndHit + 0.12) impact(drive.hit);                // a knock: as hard as the car's hit
@@ -433,6 +481,7 @@ function render(G) {
     const pc = useShadow ? P.cQ : P.cP;
     gl.useProgram(pc.p); gl.uniformMatrix4fv(pc.u.u_vp, false, VP); gl.uniform3fv(pc.u.u_eye, eye); setLight(pc);
     if (useShadow) { gl.uniformMatrix4fv(pc.u.u_shadowVP, false, SVP); gl.uniform1i(pc.u.u_shadow, 2); }
+    if (pc.u.u_flash) gl.uniform1f(pc.u.u_flash, policeFlash());          // the police light bars' phase
     if (DIAG.cars) drawCars(); else for (let k = 0; k < carKeys; k++) carCount[k] = 0;
     // 6 people (skinned on the GPU), then the soft shadows of cars and people on the ground
     crowd.drawn = 0;
@@ -457,7 +506,7 @@ function render(G) {
     gl.depthMask(false); gl.bindVertexArray(emptyVao); gl.drawArrays(gl.TRIANGLES, 0, 3); stats.draws++;
     // 8b traffic lights' lamps (and their halos at night); the effects (blood, flashes, sparks, the lock-on marker)
     drawSignals(world.time, eye, PLANES, VP, L.fog, L.den, L.night, stats);
-    drawFx(VP, VIEW, stats);
+    fx.night = L.night; drawFx(VP, VIEW, stats);
     // 9 light pools at night
     if (L.night > 0.2) {
         gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
@@ -492,7 +541,7 @@ function worldProgram(p) {
 function drawCars() {
     const C = world.cars; if (!C) return;
     for (let k = 0; k < carKeys; k++) carCount[k] = 0;
-    fillCars(C.parked, G.carL); fillCars(C.moving, G.carL); fillCars(C.left, G.carL);
+    fillCars(C.parked, G.carL); fillCars(C.moving, G.carL); fillCars(C.left, G.carL); fillCars(C.police, G.carL);
     if (drive.on) fillDriven();
     for (let k = 0; k < carKeys; k++) { if (!carCount[k]) continue; gl.bindBuffer(gl.ARRAY_BUFFER, carInst[k]); gl.bufferSubData(gl.ARRAY_BUFFER, 0, carData[k], 0, carCount[k] * INST); }
     for (let k = 0; k < carKeys; k++) {
@@ -518,7 +567,7 @@ function fillDriven() {
     const v = drive.veh, R = v.R; carOrigin(ORG);
     const kb = KEY_BODY + drive.si, kw = KEY_WHEEL + drive.si, P = drive.paint, DW = drive.dims.wheels;
     let d = carData[kb];
-    d[0] = ORG[0]; d[1] = ORG[1]; d[2] = ORG[2]; d[3] = v.yaw(); d[4] = P[0]; d[5] = P[1]; d[6] = P[2]; d[7] = L.night > 0.3 ? 1 : 0;
+    d[0] = ORG[0]; d[1] = ORG[1]; d[2] = ORG[2]; d[3] = v.yaw(); d[4] = P[0]; d[5] = P[1]; d[6] = P[2]; d[7] = (L.night > 0.3 ? 1 : 0) + (drive.si === 3 ? 2 : 0);
     d[8] = v.qx; d[9] = v.qy; d[10] = v.qz; d[11] = v.qw; carCount[kb] = 1;
     d = carData[kw];
     for (let k = 0; k < 4; k++) {
@@ -572,6 +621,11 @@ function placeText() {
     const sn = hudStreet ? (ar ? hudStreet.nameAr : hudStreet.name) : '';
     return (sn ? sn + '  ·  ' : '') + (an && an !== sn ? an + (ar ? '، ' : ', ') : '') + t.city;
 }
+let whereS = '', whereSt = null, whereAr = -2;
+function playWhere() {                                     // the street and the area above the minimap (kept until one changes)
+    if (hudStreet !== whereSt || hudArea !== whereAr) { whereSt = hudStreet; whereAr = hudArea; whereS = placeText(); }
+    return whereS;
+}
 function hudWhere() {
     if (!hudPlace || !world.I) return;
     const st = streetAt(eye[0], eye[2], 30), ar = nearestArea();
@@ -580,7 +634,7 @@ function hudWhere() {
 }
 function hudText() {
     if (!hudMode) return;
-    hud.style.display = 'block';
+    hud.style.display = 'block'; hud.classList.toggle('play', camMode === 3 || camMode === 5);
     for (let k = 0; k < hud.children.length; k++) {           // the menu hides the title box and the hints; the code (toast) always shows
         const c = hud.children[k]; if (c === hudToast || c === dbg.el) continue;
         c.style.visibility = showHud && !menuState.open && (c !== hudStat || S.numbers) && (c !== hudSpeed || camMode === 3) ? 'visible' : 'hidden';
@@ -850,6 +904,7 @@ function onInput(action, pressed, repeat, dev) {
         return true;
     }
     if (menuState.open) return menuInput(action);
+    if (game.over) return true;                                                        // the fate card: nothing until he is back
     const pad = dev && /^pad/.test(dev);
     if (seq.on) return true;                                                           // getting in / out: wait
     if (action === 'confirm' && camMode === 5 && carNear()) startEnter();              // A / OK next to a car: get in
@@ -869,7 +924,7 @@ function onInput(action, pressed, repeat, dev) {
 }
 function endBenchCancel() { B.on = false; diagOff(); const Bs = B.saved; tod = todNow = Bs.tod; camMode = Bs.cam; hudText(); toast(t.cancelled); }
 function onButton(i, pressed) {
-    if (!pressed || menuState.open || B.on) return;
+    if (!pressed || menuState.open || B.on || game.over) return;
     if (i >= 17) { wantBug = true; return; }                        // Capture: send a bug report with a picture
     if ((i === 10 || i === 11) && MyPC.gamepad.pressed(10) && MyPC.gamepad.pressed(11)) { setDebug(!dbg.on); return; }   // both sticks: the debug overlay
     if (i === 2) { if (camMode !== 5) { tod = (tod + 1) % 3; hudText(); } }   // X: day / sunset / night (on foot: kept for jumping)
@@ -923,7 +978,7 @@ MyPC.init({
                 .concat(['400', '500', '600'].map(w => document.fonts.load(w + ' 20px Inter', 'Ab')), ['400', '700'].map(w => document.fonts.load(w + ' 20px Cairo', 'طنجة')))), new Promise(r => setTimeout(r, 3000))]).catch(() => {});
             carBuffers();
             peopleTex = await loadArray('assets/people/people.ktx2' + V, false);
-            await loadPeople('assets/people/', V); setupCrowd(world.area, 777, onStreet); makePlayer(); MyPC.progress(0.95);
+            await loadPeople('assets/people/', V); setupCrowd(world.area, 777, onStreet); makePlayer(); initAgents(); initPolice(); MyPC.progress(0.95);
             // viewpoints: down the boulevard from Place de France, over the bay, above the boulevard
             const T = world.tour;
             if (T) {
@@ -954,13 +1009,15 @@ MyPC.init({
             updateDetail(eye[0], eye[2], G.lod + 50, G.lod + 110, 1e9);
             MyPC.progress(1);
         } catch (e) { MyPC.report(e, { where: 'load' }); MyPC.fail(String(e && e.message || e).slice(0, 200)); return; }
-        initDebug(hud); initSignals(); initFx(); buildHud();
+        initDebug(hud); initSignals(); initFx(); buildHud(); initPlay(hud, {});
         arms.blood = !(info && info.config && info.config.blood === false);       // app_config.blood (on by default)
-        if (/[?&]arms\b/.test(location.search)) { arms.have.fill(true); arms.cur = 2; }   // dev: every weapon initMenu(menuEnvCache = menuEnv());
+        if (/[?&]arms\b/.test(location.search)) { arms.have.fill(true); arms.cur = 2; }   // dev: every weapon
+        initMenu(menuEnvCache = menuEnv());
         if (/[?&]debug\b/.test(location.search)) setDebug(true);       // dev: start with the debug overlay
         if (/[?&]nopvs\b/.test(location.search)) G.pvs = false;          // dev: no visibility table
         if (/[?&]route=(\d+)/.test(location.search)) { BR_SEG = +RegExp.$1; setTimeout(startRoute, 300); }   // dev: the benchmark, N s a stretch
-        if (/[?&]dev\b/.test(location.search)) window.SK = { world, G, get S() { return S; }, stats, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode, hold: (v) => { hold = v; }, eye, look,
+        if (/[?&]dev\b/.test(location.search)) window.SK = { world, G, get S() { return S; }, stats, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
+            agents, spawnAgent, setHostile, heat, game, mission, crime, hold: (v) => { hold = v; }, eye, look,
             at: (x, z, h) => { camMode = 1; if (nearestRoad(x, z, tmp4)) { x = tmp4[0]; z = tmp4[2]; } camPos[0] = x; camPos[2] = z; camPos[1] = heightAt(x, z) + h; freeYaw = streetHeading(x, z); freePitch = -0.03; hudText(); } };      // for the browser checks
         if (/[?&]bench=(\d+)/.test(location.search)) { BENCH_SECONDS = +RegExp.$1; BENCH_WARM = 1; }
         if (MyPC.gamepad && MyPC.gamepad.on) MyPC.gamepad.on('button', onButton);

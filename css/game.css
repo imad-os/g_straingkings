@@ -29,6 +29,53 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
 #hud .toast { position: absolute; bottom: 12vh; left: 50%; transform: translateX(-50%); font: 700 3.2vh var(--text); padding: 1.2vh 2vw; background: rgba(0, 0, 0, 0.7); border-radius: 1vh; color: #b6f5c0; unicode-bidi: plaintext; white-space: nowrap; }
 
 
+/* ---------------------------------------------------------------- the play HUD (src/ui/play.js): the world's side stays left to right */
+#hud .ply { position: absolute; inset: 0; display: none; }
+.ply-l { position: absolute; left: 5vw; bottom: 5vh; width: 27vh; direction: ltr; }
+.ply-where { font: 700 2.9vh/1.15 var(--display); letter-spacing: 0.15vh; color: var(--ink); text-shadow: 0 0.3vh 0.8vh #000; margin-bottom: 1vh; unicode-bidi: plaintext; text-transform: uppercase;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 60vh; }
+.mm { position: relative; width: 27vh; height: 27vh; }
+.mm canvas { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; }
+.mm-ring { position: absolute; inset: -0.5vh; border-radius: 50%; border: 0.5vh solid rgba(6, 10, 18, 0.8); box-shadow: inset 0 0 0 0.25vh rgba(243, 193, 78, 0.55), 0 0.6vh 2vh rgba(0, 0, 0, 0.55); }
+.vit { margin-top: 1.4vh; }
+.vit > div { height: 1.1vh; border-radius: 0.6vh; background: rgba(6, 10, 18, 0.75); overflow: hidden; margin-top: 0.6vh; box-shadow: 0 0 0 0.15vh rgba(255, 255, 255, 0.12); }
+.vit i { display: block; height: 100%; transform-origin: 0 50%; transition: transform 0.25s ease-out; }
+.vit .hp i { background: linear-gradient(90deg, #3fbf62, #7fe28f); }
+.vit .hp.low i { background: linear-gradient(90deg, #c8332a, #ff6b52); animation: lowhp 0.9s ease-in-out infinite alternate; }
+.vit .ar i { background: linear-gradient(90deg, #3a7bd5, #8ab8ff); }
+@keyframes lowhp { from { opacity: 1; } to { opacity: 0.55; } }
+.ply-r { position: absolute; right: 5vw; top: 5vh; text-align: right; direction: ltr; }
+.cash { font: 800 5.2vh/1 var(--display); letter-spacing: 0.25vh; color: #9ff0b0; text-shadow: 0 0.35vh 0 #0a2b14, 0 0.6vh 1.6vh rgba(0, 0, 0, 0.6); }
+.heat { margin-top: 1vh; height: 3.6vh; visibility: hidden; }
+.heat i { display: inline-block; width: 3.4vh; height: 3.4vh; margin-left: 0.7vh; clip-path: polygon(50% 0, 100% 22%, 92% 70%, 50% 100%, 8% 70%, 0 22%); background: rgba(10, 14, 22, 0.7);
+    box-shadow: inset 0 0 0 0.3vh rgba(255, 255, 255, 0.2); }
+.heat i.on { background: linear-gradient(180deg, #e9edf5, #8e9ab0); }
+.heat i.on.seen { animation: heatflash 0.55s steps(1) infinite; }
+.heat i.on.seen:nth-child(2) { animation-delay: -0.275s; }
+@keyframes heatflash { 0% { background: #ff3b3b; } 50% { background: #3d74ff; } }
+.wpn { margin-top: 1.6vh; display: inline-flex; align-items: center; gap: 1.2vh; padding: 1vh 1.6vh; border-radius: 1.2vh; background: rgba(6, 10, 18, 0.62); box-shadow: 0 0 0 0.15vh rgba(243, 193, 78, 0.28); }
+.wpn svg { width: 5.2vh; height: 5.2vh; fill: var(--ink); filter: drop-shadow(0 0.2vh 0.3vh #000); }
+.wpn .wt { text-align: left; }
+.wpn .wt span { display: block; font: 700 2.6vh/1 var(--display); letter-spacing: 0.2vh; color: var(--gold); text-transform: uppercase; unicode-bidi: plaintext; }
+.wpn .wt b { display: block; font: 800 3.6vh/1.1 var(--display); color: var(--ink); }
+.wpn .wt b.low { color: var(--bad); }
+.wpn .wt b:empty { display: none; }
+#hud .ply .obj { position: absolute; top: 5vh; left: 50%; transform: translateX(-50%); max-width: 56vw; padding: 1.2vh 2.2vw; border-radius: 1.2vh; background: rgba(6, 10, 18, 0.66);
+    font: 600 3.2vh/1.25 var(--text); color: var(--ink); text-align: center; border-bottom: 0.35vh solid var(--gold); display: none; unicode-bidi: plaintext; }
+#hud .ply .sub { position: absolute; bottom: 17vh; left: 50%; transform: translateX(-50%); max-width: 62vw; padding: 1vh 1.8vw; border-radius: 1vh; background: rgba(0, 0, 0, 0.62);
+    font: 500 3.3vh/1.3 var(--text); color: #fff; text-align: center; display: none; unicode-bidi: plaintext; }
+.hurt { position: absolute; inset: 0; opacity: 0; transition: opacity 0.35s ease-out; background: radial-gradient(ellipse at center, transparent 55%, rgba(170, 0, 0, 0.55) 100%); }
+.hurt.on { opacity: 1; transition: opacity 0.05s; }
+.fate { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; opacity: 0; transition: opacity 0.9s ease-in-out;
+    background: radial-gradient(ellipse at center, rgba(20, 4, 4, 0.55) 0%, rgba(0, 0, 0, 0.92) 75%); pointer-events: none; }
+.fate.on { opacity: 1; }
+.fate b { font: 800 11vh/1 var(--display); letter-spacing: 1.4vh; color: #f4efe6; text-transform: uppercase; text-shadow: 0 0.6vh 0 #5a0b0b, 0 1vh 3vh rgba(0, 0, 0, 0.8); }
+.fate span { margin-top: 2.4vh; font: 600 3.4vh var(--text); color: #e6c9a8; letter-spacing: 0.2vh; unicode-bidi: plaintext; }
+#hud.play .top { display: none; }
+#hud.play .stat { inset-inline-end: auto; left: 5vw; }
+#hud.play .hint { left: calc(5vw + 32vh); right: calc(5vw + 22vh); }
+#hud.play .speed { bottom: 5vh; }
+
 /* ---------------------------------------------------------------- the game menu (a full-screen pause screen) */
 .gm { position: fixed; inset: 0; opacity: 0; transition: opacity 0.18s ease-out; color: var(--ink); font-family: var(--text); }
 .gm.on { opacity: 1; }

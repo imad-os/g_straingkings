@@ -8,7 +8,8 @@ const MAX = 384;
 export const fx = { p: null, vao: null, inst: null, n: 0, x: new Float32Array(MAX), y: new Float32Array(MAX), z: new Float32Array(MAX),
     vx: new Float32Array(MAX), vy: new Float32Array(MAX), vz: new Float32Array(MAX), life: new Float32Array(MAX), age: new Float32Array(MAX),
     s0: new Float32Array(MAX), s1: new Float32Array(MAX), r: new Float32Array(MAX), g: new Float32Array(MAX), b: new Float32Array(MAX),
-    kind: new Uint8Array(MAX), grav: new Float32Array(MAX), data: new Float32Array(MAX * 8), marker: { on: false, x: 0, y: 0, z: 0, t: 0 } };
+    kind: new Uint8Array(MAX), grav: new Float32Array(MAX), data: new Float32Array((MAX + 20) * 8), marker: { on: false, x: 0, y: 0, z: 0, t: 0 },
+    bd: new Float32Array(16 * 8), bn: 0, night: 0 };   // bd / bn: the police light bars' halos (src/sim/police.js: x, y, z, lit, r, g, b)
 // kinds: 0 added light (flash, spark), 1 darkening (blood), 2 a flat decal on the ground (darkening)
 export function spawnFx(kind, x, y, z, vx, vy, vz, life, s0, s1, r, g, b, grav) {
     let i = fx.n < MAX ? fx.n++ : -1;
@@ -55,7 +56,7 @@ export function initFx() {
     fx.vao = gl.createVertexArray(); gl.bindVertexArray(fx.vao);
     const q = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, q); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 8, 0);
-    fx.inst = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, fx.inst); gl.bufferData(gl.ARRAY_BUFFER, fx.data.byteLength, gl.DYNAMIC_DRAW);
+    fx.inst = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, fx.inst); gl.bufferData(gl.ARRAY_BUFFER, fx.data.byteLength, gl.DYNAMIC_DRAW);   // (+ 20: the marker and the halos)
     gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 32, 0); gl.vertexAttribDivisor(1, 1);
     gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 32, 16); gl.vertexAttribDivisor(2, 1);
     gl.bindVertexArray(null);
@@ -63,7 +64,7 @@ export function initFx() {
 const RIGHT = new Float32Array(3), UP = new Float32Array(3);
 // after the opaque world: the darkening ones first (multiplied), then the light (added); view = the camera's view matrix
 export function drawFx(vp, view, stats) {
-    if (!fx.p || (!fx.n && !fx.marker.on)) return;
+    if (!fx.p || (!fx.n && !fx.marker.on && !fx.bn)) return;
     RIGHT[0] = view[0]; RIGHT[1] = view[4]; RIGHT[2] = view[8]; UP[0] = view[1]; UP[1] = view[5]; UP[2] = view[9];
     gl.useProgram(fx.p.p); gl.uniformMatrix4fv(fx.p.u.u_vp, false, vp); gl.uniform3fv(fx.p.u.u_right, RIGHT); gl.uniform3fv(fx.p.u.u_up, UP);
     gl.bindVertexArray(fx.vao); gl.depthMask(false); gl.enable(gl.BLEND);
@@ -80,6 +81,11 @@ export function drawFx(vp, view, stats) {
         if (mode === 0 && fx.marker.on) {                                  // the lock-on marker: a pulsing amber dot over the target
             const o = n * 8, M = fx.marker, k = 0.75 + 0.25 * Math.sin(M.t * 9);
             d[o] = M.x; d[o + 1] = M.y; d[o + 2] = M.z; d[o + 3] = 0.11; d[o + 4] = 1.6 * k; d[o + 5] = 0.85 * k; d[o + 6] = 0.15 * k; d[o + 7] = 0; n++;
+        }
+        if (mode === 0) for (let i = 0; i < fx.bn; i++) {                  // the light bars' halos: small by day, wide at night
+            const B = fx.bd, q = i * 8; if (!B[q + 3]) continue;
+            const o = n * 8, s = 0.3 + 1.1 * fx.night, k = 0.6 + 0.9 * fx.night;
+            d[o] = B[q]; d[o + 1] = B[q + 1]; d[o + 2] = B[q + 2]; d[o + 3] = s; d[o + 4] = B[q + 4] * k; d[o + 5] = B[q + 5] * k; d[o + 6] = B[q + 6] * k; d[o + 7] = 0; n++;
         }
         if (!n) continue;
         gl.bindBuffer(gl.ARRAY_BUFFER, fx.inst); gl.bufferSubData(gl.ARRAY_BUFFER, 0, d, 0, n * 8);

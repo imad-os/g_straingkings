@@ -595,10 +595,12 @@ export function updateDetail(cx, cz, near, far, budgetMs) {
 // the car ahead, and is smoothed through the junction. Cars that fall far behind the camera come back near it.
 function cars(A) {
     const R = rng(4242);
-    const styles = ['hatch', 'sedan', 'van'];
-    const C = { styles, meshes: {}, parked: [], moving: [], left: [], R };   // left: cars the player got out of (they stay where they are)
+    const styles = ['hatch', 'sedan', 'van', 'police'];
+    // left: cars the player got out of (they stay where they are); police: the police cars (src/sim/police.js moves them)
+    const C = { styles, meshes: {}, parked: [], moving: [], left: [], police: [], drive: null, R };
     for (const s of styles) C.meshes[s] = [buildCar(s, 0), buildCar(s, 1), buildCar(s, 2)];
     const drive = A.roads.filter(r => r.cls <= 4 && r.p.length >= 6);
+    C.drive = drive;
     for (const r of drive) {
         let l = 0; for (let i = 3; i < r.p.length; i += 3) l += Math.hypot(r.p[i] - r.p[i - 3], r.p[i + 2] - r.p[i - 1]);
         r.len = l; r.conn = [[], []];
@@ -690,24 +692,49 @@ export function updateCars(dt, ex, ez) {
             if (!nextRoad(m)) { placeCar(m, ex, ez, 140); continue; }
             m.s += over * m.dir;
         }
-        const r = m.road, p = r.p, n = p.length / 3;
-        let acc = 0;
-        for (let q = 1; q < n; q++) {
-            const x0 = p[q * 3 - 3], z0 = p[q * 3 - 1], x1 = p[q * 3], z1 = p[q * 3 + 2];
-            const l = Math.hypot(x1 - x0, z1 - z0);
-            if (acc + l >= m.s || q === n - 1) {
-                const t = l > 0 ? Math.max(0, Math.min(1, (m.s - acc) / l)) : 0, dx = (x1 - x0) / (l || 1) * m.dir, dz = (z1 - z0) / (l || 1) * m.dir;
-                const lane = r.one ? (r.hw >= 5 ? r.hw * 0.3 : 0) : r.hw * 0.48;        // on the right
-                m.tx = x0 + (x1 - x0) * t - dz * lane; m.tz = z0 + (z1 - z0) * t + dx * lane;
-                m.ty = p[q * 3 - 2] + (p[q * 3 + 1] - p[q * 3 - 2]) * t; m.th = Math.atan2(dx, dz);
-                break;
-            }
-            acc += l;
-        }
+        poseOnRoad(m, m.road.one ? (m.road.hw >= 5 ? m.road.hw * 0.3 : 0) : m.road.hw * 0.48);   // on the right
         if (m.snap) { m.x = m.tx; m.z = m.tz; m.h = m.th; m.snap = false; }
         m.x += (m.tx - m.x) * k; m.z += (m.tz - m.z) * k; m.y = m.ty;
         let dh = m.th - m.h; dh -= Math.round(dh / 6.283185) * 6.283185; m.h += dh * k;
     }
+}
+
+// a car on its street at m.s (m.dir the way it goes), lane m off the centre line (to its right): m.tx, ty, tz, th
+export function poseOnRoad(m, lane) {
+    const r = m.road, p = r.p, n = p.length / 3;
+    let acc = 0;
+    for (let q = 1; q < n; q++) {
+        const x0 = p[q * 3 - 3], z0 = p[q * 3 - 1], x1 = p[q * 3], z1 = p[q * 3 + 2];
+        const l = Math.hypot(x1 - x0, z1 - z0);
+        if (acc + l >= m.s || q === n - 1) {
+            const t = l > 0 ? Math.max(0, Math.min(1, (m.s - acc) / l)) : 0, dx = (x1 - x0) / (l || 1) * m.dir, dz = (z1 - z0) / (l || 1) * m.dir;
+            m.tx = x0 + (x1 - x0) * t - dz * lane; m.tz = z0 + (z1 - z0) * t + dx * lane;
+            m.ty = p[q * 3 - 2] + (p[q * 3 + 1] - p[q * 3 - 2]) * t; m.th = Math.atan2(dx, dz);
+            return;
+        }
+        acc += l;
+    }
+}
+// the drivable street nearest (x, z) within ~250 m and the distance along it: into out [s, distance], returns the road or null
+const DRN = [];
+export function driveRoadAt(x, z, out) {
+    const near = roadsNear(x, z, DRN);
+    let best = null, bd = 1e18, bs = 0;
+    for (let i = 0; i < near.length; i++) {
+        const r = near[i]; if (!r.conn || !r.len) continue;
+        const p = r.p; let acc = 0;
+        for (let q = 3; q < p.length; q += 3) {
+            const ax = p[q - 3], az = p[q - 1], ex = p[q] - ax, ez = p[q + 2] - az, l2 = ex * ex + ez * ez, l = Math.sqrt(l2) || 1e-6;
+            const t = l2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / l2)) : 0, dx = ax + ex * t - x, dz = az + ez * t - z, d = dx * dx + dz * dz;
+            if (d < bd) { bd = d; best = r; bs = acc + l * t; }
+            acc += l;
+        }
+    }
+    out[0] = bs; out[1] = Math.sqrt(bd);
+    return best;
+}
+export function insideLot(x, z) {                   // in a building (the lots of the chunk there)?
+    const c = chunkAt(x, z); return !!c && inLots(c.lots, x, z);
 }
 
 // ---------------------------------------------------------------- the tour: along Boulevard Pasteur from Place de France and back

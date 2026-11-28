@@ -14,7 +14,7 @@ const WALK = 1.35, JOG = 3.3, SPRINT = 6.2, R0 = 0.3;
 const LOCO = [['idle', 0], ['walk', WALK], ['jog', JOG], ['run', SPRINT]];
 
 export const player = { on: false, P: null, x: 0, y: 0, z: 0, h: 0, vx: 0, vz: 0, speed: 0, want: 0, wantH: 0, phase: 0, idleT: 0,
-    aimPose: false, hp: 100, camYaw: 0, camPitch: 0.18, camDist: 3.6, lookT: 9, eye: new Float32Array(3), look: new Float32Array(3), camInit: false, upT: 0, turnT: 0, act: null, actT: 0 };
+    aimPose: false, hp: 100, dead: false, hurtT: 0, camYaw: 0, camPitch: 0.18, camDist: 3.6, lookT: 9, eye: new Float32Array(3), look: new Float32Array(3), camInit: false, upT: 0, turnT: 0, act: null, actT: 0 };
 
 export function makePlayer() {
     const P = newPerson(), R = rng(1977);
@@ -72,7 +72,7 @@ export function stepPlayer(dt, mx, mz, sprint, cx, cy, fwd, turn, pad) {
     const hx = Math.sin(p.h), hz = Math.cos(p.h);
     p.vx = hx * p.speed; p.vz = hz * p.speed;
     p.x += p.vx * dt; p.z += p.vz * dt;
-    collide(p);
+    collideBody(p, R0);
     const ty = surfY(p.x, p.z);
     p.y += (ty - p.y) * Math.min(1, dt * (ty > p.y ? 18 : 10));    // up a kerb quickly, down a little softer
     if (!pad && !fwd && p.lookT > 0) p.lookT = 9;                   // the remote: the camera always follows
@@ -85,8 +85,8 @@ export function stepPlayer(dt, mx, mz, sprint, cx, cy, fwd, turn, pad) {
     syncPerson(dt);
 }
 
-// walls and parked cars: a circle of 0.3 m pushed out of every building near him (the lots of the chunks within 40 m)
-function collide(p) {
+// walls and parked cars: a circle of radius rad pushed out of every building near o (o.x, o.z: him, an officer, a gang member)
+export function collideBody(p, rad) {
     const C = world.chunks;
     for (let c = 0; c < C.length; c++) {
         const ch = C[c], ddx = ch.cx - p.x, ddz = ch.cz - p.z;
@@ -101,12 +101,16 @@ function collide(p) {
                 const t = Math.max(0, Math.min(1, ((p.x - ax) * ex + (p.z - az) * ez) / l2)), qx = ax + ex * t - p.x, qz = az + ez * t - p.z, d = Math.sqrt(qx * qx + qz * qz);
                 if (d < best) { best = d; nx = qx / (d || 1); nz = qz / (d || 1); }
             }
-            if (inside) { p.x += nx * (best + R0); p.z += nz * (best + R0); }
-            else if (best < R0) { p.x -= nx * (R0 - best); p.z -= nz * (R0 - best); }
+            if (inside) { p.x += nx * (best + rad); p.z += nz * (best + rad); }
+            else if (best < rad) { p.x -= nx * (rad - best); p.z -= nz * (rad - best); }
         }
     }
-    const P = world.cars && world.cars.parked;
-    if (P) for (let i = 0; i < P.length; i++) {
+    const W = world.cars; if (!W) return;
+    boxes(p, W.parked, rad); boxes(p, W.left, rad); boxes(p, W.police, rad);
+}
+// cars standing still (parked, left, police): each a box 1.84 x 4.2; o pushed out of it
+function boxes(p, P, rad) {
+    for (let i = 0; i < P.length; i++) {
         const o = P[i], dx = o.x - p.x, dz = o.z - p.z; if (dx * dx + dz * dz > 25) continue;
         // the car as a box 1.84 x 4.2 in its own frame (across = (oz, -ox), along = (ox, oz)): him pushed out of it
         const ox = Math.sin(o.h), oz = Math.cos(o.h), rx = -dx, rz = -dz;
@@ -114,11 +118,11 @@ function collide(p) {
         let mx = 0, mz = 0;
         if (Math.abs(lx) < HX && Math.abs(lz) < HZ) {                         // inside: out through the nearest side
             const px = HX - Math.abs(lx), pz = HZ - Math.abs(lz);
-            if (px < pz) mx = Math.sign(lx || 1) * (px + R0); else mz = Math.sign(lz || 1) * (pz + R0);
+            if (px < pz) mx = Math.sign(lx || 1) * (px + rad); else mz = Math.sign(lz || 1) * (pz + rad);
         } else {
             const cx = Math.max(-HX, Math.min(HX, lx)), cz = Math.max(-HZ, Math.min(HZ, lz)), ex = lx - cx, ez = lz - cz, d = Math.hypot(ex, ez);
-            if (d >= R0) continue;
-            mx = ex / d * (R0 - d); mz = ez / d * (R0 - d);
+            if (d >= rad) continue;
+            mx = ex / d * (rad - d); mz = ez / d * (rad - d);
         }
         p.x += oz * mx + ox * mz; p.z += -ox * mx + oz * mz;
     }

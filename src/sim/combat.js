@@ -17,7 +17,7 @@ export const WEAPONS = [
     { id: 'smg', melee: false, range: 35, dmg: 19, rate: 0.085, mag: 30, reload: 2.0, auto: true, spread: 0.045 }
 ];
 export const arms = { have: [true, false, false, false], ammo: [0, 0, 36, 90], mag: [0, 0, 12, 30], cur: 0, cool: 0, reloadT: 0, aim: false, target: null,
-    act: 0, actT: 0, actDur: 0, actHit: false, combo: 0, blood: true, crimes: 0, lastCrimeX: 0, lastCrimeZ: 0, kills: 0, shots: 0 };
+    act: 0, actT: 0, actDur: 0, actHit: false, combo: 0, blood: true, crimes: 0, crimeW: 0, lastCrimeX: 0, lastCrimeZ: 0, kills: 0, shots: 0 };
 
 // every person who can be hit: the extra people (police, gangs, mission people; not the player) and the crowd's pool:
 // for (let k = -crowd.extra.length; k < crowd.active; k++) { const P = personAt(k); if (!P) continue; ... }
@@ -153,4 +153,5 @@ export function hurt(P, dmg, fx0, fz0, shot) {
     P.free = 4 + Math.random() * 3; P.h = P.rh = Math.atan2(dx, dz); P.speed = 4.8; P.clip = clipOf('run'); P.frame = 0; P.w2 = 0; P.stand = false;
 }
 // a crime seen by someone (the police decide: src/sim/police.js reads arms.crimes)
-function crime(x, z, weight) { arms.crimes += weight; arms.lastCrimeX = x; arms.lastCrimeZ = z; }
+// weights: 1 a fight, 2 a shot, 3 a death, 4 an attack on the police (src/sim/police.js); the worst since police.js last looked
+export function crime(x, z, weight) { arms.crimes += weight; if (weight >= arms.crimeW) { arms.crimeW = weight; arms.lastCrimeX = x; arms.lastCrimeZ = z; } }

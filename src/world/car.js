@@ -11,6 +11,8 @@ export const STYLES = {
     sedan: { L: 4.55, W: 1.78, H: 1.44, wb: 2.70, r: 0.31, zh: 1.05, zf: 0.38, zr: -0.95, zt: -1.62, belt: 0.86, hood: 0.84, deck: 0.98 },
     van:   { L: 4.38, W: 1.81, H: 1.82, wb: 2.75, r: 0.31, zh: 1.35, zf: 0.82, zr: -1.98, zt: -2.12, belt: 0.98, hood: 1.0, deck: 1.75 }
 };
+// the police saloon (fictional livery: white, a dark blue lower body, a light bar on the roof): the saloon's body
+STYLES.police = Object.assign({}, STYLES.sedan, { bar: true });
 
 function smoothstep(a, b, x) { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
 
@@ -116,6 +118,11 @@ export function buildCar(style, lod, noWheels) {   // lod 0 near (~1.4k triangle
     quadZ(b, -W2 * 0.36, W2 * 0.36, hy - 0.05, hy + 0.1, fz - 0.015, 1, [26, 28, 30], 3);
     const ty = S.deck - 0.28;
     quadZ(b, -W2 * 0.86, -W2 * 0.5, ty, ty + 0.14, rz + 0.02, -1, [255, 255, 255], 5); quadZ(b, W2 * 0.5, W2 * 0.86, ty, ty + 0.14, rz + 0.02, -1, [255, 255, 255], 5);
+    if (S.bar) {                                 // the light bar: a dark base, two lenses (part 8: red on the left, blue on the right)
+        const bz = (S.zf + S.zr) / 2 + 0.1, by = S.H + 0.035;
+        boxPart(b, 0, by, bz, 0.56, 0.035, 0.13, 3);
+        if (lod < 2) for (const sg of [1, -1]) boxPart(b, sg * 0.29, by + 0.06, bz, 0.25, 0.035, 0.11, 8);
+    }
     if (lod) { for (const az of [axF, axR]) for (const sg of [1, -1]) wheel(b, sg * (W2 - 0.12), S.r, az, S.r, sg, lod === 2 ? 6 : 8); return b; }
     plate(fz, 1, 0.3); plate(rz, -1, 0.46);
     // the interior: a dark cabin shape seen through the glass
@@ -176,3 +183,4 @@ function wheel(b, x, y, z, r, sg, n) {
 export const PAINTS = [[0.92, 0.92, 0.9], [0.93, 0.93, 0.92], [0.7, 0.71, 0.72], [0.45, 0.46, 0.48], [0.06, 0.06, 0.07], [0.12, 0.2, 0.36],
     [0.55, 0.08, 0.07], [0.78, 0.72, 0.6], [0.2, 0.3, 0.24], [0.88, 0.88, 0.86]];
 export const TAXI = [0.16, 0.55, 0.66];          // Tangier's petit taxis
+export const POLICE = [0.94, 0.94, 0.93];        // the police livery's white (the blue lower body is in CAR_FS)

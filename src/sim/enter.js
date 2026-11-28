@@ -7,8 +7,10 @@ import { world } from '../world/world.js';
 import { ejectPerson, clipOf } from '../world/people.js';
 import { player, placePlayer, hidePlayer } from './player.js';
 import { drive, enterCar, leaveCar, carOrigin } from './drive.js';
+import { takePoliceCar } from './police.js';
 
-const STYLES = ['hatch', 'sedan', 'van'];
+const STYLES = ['hatch', 'sedan', 'van', 'police'];
+const LISTS = [];
 export const seq = { on: false, kind: 0, list: null, car: null, t: 0, phase: 0, dx: 0, dz: 0, steal: false, near: null, nearList: null };
 const ORG = new Float32Array(3);
 
@@ -17,9 +19,13 @@ export function carNear() {
     seq.near = null; seq.nearList = null;
     const C = world.cars; if (!C || !player.on) return null;
     let best = 3.4 * 3.4;
-    for (const list of [C.parked, C.left, C.moving]) for (let i = 0; i < list.length; i++) {
-        const c = list[i], dx = c.x - player.x, dz = c.z - player.z, d = dx * dx + dz * dz;
-        if (d < best && (list !== C.moving || c.v < 1.5)) { best = d; seq.near = c; seq.nearList = list; }
+    if (!LISTS.length) LISTS.push(C.parked, C.left, C.moving, C.police);
+    for (let l = 0; l < LISTS.length; l++) {
+        const list = LISTS[l];
+        for (let i = 0; i < list.length; i++) {
+            const c = list[i], dx = c.x - player.x, dz = c.z - player.z, d = dx * dx + dz * dz;
+            if (d < best && (list === C.parked || list === C.left || c.v < 1.5 && (list === C.moving || c.mode >= 3 && c.mode !== 4))) { best = d; seq.near = c; seq.nearList = list; }
+        }
     }
     return seq.near;
 }
@@ -60,10 +66,12 @@ export function stepEnter(dt) {
         act('sitEnter', seq.t * 1.6);
         if (seq.t > 0.65) {
             const list = seq.list, i = list.indexOf(c);
+            const cx = c.x, cz = c.z, ch = c.h, cs = c.si, cc = c.c;
             if (list === world.cars.moving) { c.far = true; c.x = 1e9; c.road = null; }      // its slot drives on somewhere else later
+            else if (list === world.cars.police) takePoliceCar(c);                         // (its record goes back to the pool)
             else if (i >= 0) list.splice(i, 1);
             if (list === world.cars.parked && c.tile) { const k = c.tile.parked.indexOf(c); if (k >= 0) c.tile.parked.splice(k, 1); }
-            enterCar(c.x, c.z, c.h, STYLES[c.si] || 'hatch', c.c, false);
+            enterCar(cx, cz, ch, STYLES[cs] || 'hatch', cc, false);
             p.act = null; hidePlayer(); seq.on = false;
             return true;
         }
@@ -84,7 +92,7 @@ export function stepExit(dt) {
         if (Math.abs(v.fwdSpeed) < 1.2 || seq.t > 3) {
             carOrigin(ORG);
             const yaw = v.yaw(), C = world.cars;
-            C.left.push({ style: STYLES[drive.si], si: drive.si, x: ORG[0], y: ORG[1], z: ORG[2], h: yaw, c: drive.paint, lights: 0 });
+            C.left.push({ style: STYLES[drive.si], si: drive.si, x: ORG[0], y: ORG[1], z: ORG[2], h: yaw, c: drive.paint, lights: drive.si === 3 ? 2 : 0 });
             if (C.left.length > 8) C.left.shift();
             leaveCar();
             placePlayer(ORG[0] + R[0] * 1.25, ORG[2] + R[2] * 1.25, yaw - Math.PI / 2);

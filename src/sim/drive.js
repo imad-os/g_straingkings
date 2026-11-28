@@ -19,8 +19,10 @@ const CITY = { cl: 0, nitro: 0, drive: 'f', turbo: 1, cyl: 4, diesel: 1, shift: 
 const CAR_SPECS = {
     hatch: Object.assign({ model: 'hatch', cls: 'T', mass: 1180, power: 66, torque: 200, rpm: 4600, gears: [3.73, 2.05, 1.32, 0.97, 0.76], final: 4.21, cda: 0.68, mu: 1.0, steer: 0.7 }, CITY),
     sedan: Object.assign({ model: 'sedan', cls: 'T', mass: 1340, power: 85, torque: 250, rpm: 4500, gears: [3.73, 2.05, 1.32, 0.97, 0.78, 0.64], final: 4.07, cda: 0.66, mu: 1.0, steer: 0.66 }, CITY),
-    van: Object.assign({ model: 'van', cls: 'T', mass: 1720, power: 75, torque: 250, rpm: 4200, gears: [4.0, 2.2, 1.4, 1.0, 0.8], final: 4.3, cda: 0.92, mu: 0.96, steer: 0.6 }, CITY)
+    van: Object.assign({ model: 'van', cls: 'T', mass: 1720, power: 75, torque: 250, rpm: 4200, gears: [4.0, 2.2, 1.4, 1.0, 0.8], final: 4.3, cda: 0.92, mu: 0.96, steer: 0.6 }, CITY),
+    police: Object.assign({ model: 'police', cls: 'T', mass: 1390, power: 110, torque: 300, rpm: 4600, gears: [3.73, 2.05, 1.32, 0.97, 0.78, 0.64], final: 4.07, cda: 0.68, mu: 1.04, steer: 0.68 }, CITY)
 };
+const STYLE_NAMES = ['hatch', 'sedan', 'van', 'police'];
 for (const k in CAR_SPECS) SPECS['strait_' + k] = CAR_SPECS[k];
 let DIMS = dimsOf('hatch');
 
@@ -48,7 +50,7 @@ const Q = { y: 0, nx: 0, ny: 1, nz: 0, i: 0, s: 0, d: 0, off: 0 };
 export function enterCar(x, z, heading, style, paint, snap) {
     style = style || 'hatch';
     if (!drive.vehs[style]) { drive.vehs[style] = new Vehicle(CAR_SPECS[style], dimsOf(style)); drive.vehs[style].hint = 0; }
-    drive.veh = drive.vehs[style]; drive.style = style; drive.si = ['hatch', 'sedan', 'van'].indexOf(style); drive.dims = DIMS = drive.veh.dims || (drive.veh.dims = dimsOf(style));
+    drive.veh = drive.vehs[style]; drive.style = style; drive.si = STYLE_NAMES.indexOf(style); drive.dims = DIMS = drive.veh.dims || (drive.veh.dims = dimsOf(style));
     if (paint) drive.paint = paint;
     if (snap !== false && nearestRoad(x, z, TMP)) { x = TMP[0]; z = TMP[2]; }
     const v = drive.veh;
@@ -109,7 +111,7 @@ function walls(v) {
                     const t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / l2)), qx = ax + ex * t - x, qz = az + ez * t - z, d = Math.sqrt(qx * qx + qz * qz);
                     if (d < best) { best = d; nx = qx / (d || 1); nz = qz / (d || 1); }
                 }
-                push(v, x, z, nx, nz, best + 0.01, 0.15);
+                OV[0] = OV[1] = 0; push(v, x, z, nx, nz, best + 0.01, 0.15);
             }
         }
     }
@@ -117,7 +119,7 @@ function walls(v) {
 // parked cars: three circles along each car (theirs and ours), pushed apart
 function parkedCars(v) {
     if (!world.cars) return;
-    against(v, world.cars.parked); against(v, world.cars.left); against(v, world.cars.moving);
+    against(v, world.cars.parked); against(v, world.cars.left); against(v, world.cars.moving); against(v, world.cars.police);
 }
 function against(v, P) {
     if (!P) return;
@@ -131,15 +133,19 @@ function against(v, P) {
             const px = cx + fx * 1.3 * a, pz = cz + fz * 1.3 * a, qx = o.x + ox * 1.3 * b, qz = o.z + oz * 1.3 * b;
             const ex = px - qx, ez = pz - qz, d = Math.sqrt(ex * ex + ez * ez);
             if (d >= 2 * r || d < 1e-4) continue;
+            const ov = o.v || 0;                                           // a moving car's own speed along its heading
+            OV[0] = ox * ov; OV[1] = oz * ov;
             push(v, px - ex / d * r, pz - ez / d * r, ex / d, ez / d, 2 * r - d, 0.25);
+            if (ov) { o.hitT = 0.5; o.v *= 0.97; }
         }
     }
 }
 // move the car out by depth along (nx, nz) and take the speed into that wall out with an impulse at the touching point
+const OV = new Float32Array(2);                     // the velocity of what we touch (a moving car), else 0
 function push(v, x, z, nx, nz, depth, bounce) {
     v.px += nx * depth; v.pz += nz * depth;
     const rx = x - v.px, ry = 0, rz = z - v.pz;
-    const pvx = v.vx + (v.wy * rz - v.wz * ry), pvz = v.vz + (v.wx * ry - v.wy * rx);
+    const pvx = v.vx + (v.wy * rz - v.wz * ry) - OV[0], pvz = v.vz + (v.wx * ry - v.wy * rx) - OV[1];
     const vn = pvx * nx + pvz * nz;
     if (vn >= 0) return;
     const im = v.invMassAt(rx, ry, rz, nx, 0, nz), j = -(1 + bounce) * vn / im;
