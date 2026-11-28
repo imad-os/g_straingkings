@@ -1,0 +1,51 @@
+# To do (kept for later)
+
+The owner's notes and plans that wait while the game is made playable first (owner 2026-11-28: "now focus to make the game
+playable"). Each item says what it is for, how it should work and how we know it is done.
+
+## 1. The city bot: scan the whole city, write a report, fix, scan again
+
+**Why (owner 2026-11-28, after Phase 1 on the TV):** "some places are uneven and the car jumps around in those spots",
+trees and street lights must never stand on the asphalt, the pedestrian crossings' white bars must cross the street from
+one kerb to the other (not half of it or a part), "and there are many issues". One tool should find them all over the city,
+so they are fixed from a list instead of being found one by one while playing.
+
+**What it finds (every finding: type, severity, x / z, the street's name, a picture, the dev URL to stand there):**
+- **Uneven driving:** along every street, both lanes, every 0.5 m: the surface the car drives on (`heightAt` + kerbs) and
+  the surface that is drawn (a ray on the ground meshes). Flags: a step over 6 cm, a bump (second difference over 8 cm in
+  1 m), a cross-slope over 8 %, drawn vs driven over 5 cm, junction plazas that tilt or sit above / below their streets.
+- **The car jumping (driving):** the test car driven by itself along the streets (a `?dev&bot` mode, as g_taxi's road bot):
+  a wheel leaving the ground, the body's vertical speed or pitch / roll jumping, the car stopping against nothing, turns
+  that leave the asphalt, stuck spots. Each with a picture.
+- **Things on the asphalt:** every street lamp, tree, palm, traffic-light pole, café table and chair, parked car (and later
+  benches, bins, signs) checked against every street's asphalt (with a margin): none may stand on it. Also: inside a
+  building, on another prop, floating or sunk (base not at the ground's height).
+- **Pedestrian crossings:** each crossing's bars must reach both edges of the asphalt at that point (± 0.3 m), lie across
+  the street (not along it), and not run into a building or a junction plaza's edge.
+- **Streets and routes:** streets cut off from the network, one-way streets that lead nowhere, U-turn traps, detours much
+  longer than the straight distance (junction to junction), traffic that gets stuck in the same place, crossings without a
+  pavement on one side.
+- **Everything else the walk / drive meets:** gaps where the sea or the sky shows through the ground (the kerb slits of
+  0.3.0), buildings on a street, pavements narrower than a person, people walking on the asphalt, lanes with no way out.
+
+**How:**
+- `tools/citybot.mjs` (Node, minutes): the static checks straight from `assets/city/` (tiles, roads, index). The surface code
+  the game uses (`heightAt`, `onStreet`, junction planes) moves into one module both the game and the tool import, so the
+  tool measures exactly what the game drives on.
+- `?dev&bot` + `tools/citybot-drive.mjs` (browser, long): the car drives itself street after street (or a sample that covers
+  every district), logs the physics problems, takes a picture of each.
+- The report: `bot_log/<run>/report.md` (counts by type and district, then each finding), `report.json`, `map.png` (the city
+  with numbered markers by type), `shots/`. Two runs kept in the repository: `bot_log/before` and `bot_log/after`.
+- The fixing loop: fix the cause in the generator (`tools/build-city.mjs`: placement rules, crossings, kerbs, plazas) or the
+  runtime surface, rebuild (`build-city`, `build-pvs`), run the bot again; done when every count is zero (or each remaining
+  one is explained in the report).
+
+**Done when:** the whole city scans with zero findings in every category, the drive bot covers every district without a
+jump, and the owner drives the old problem spots on the TV and finds them fixed.
+
+## 2. Other notes for later
+- Detailed 30 FPS on the owner's TV (Phase 1 measurement `zmsmocblisy6fvhl5uw2`): 28.9 FPS with 7 % late frames by day at
+  the automatic resolution (854 x 480), 24.5 FPS at 1280 x 720 with sun shadows, 29.4 FPS without them: the sun shadows are
+  the cost to cut next (cheaper redraws, or off on this TV's tier in the Detailed preset).
+- Weapons: a hand grip pose per weapon (the hand now holds them from the animation's own pose); people knocked down by a car
+  get up again.

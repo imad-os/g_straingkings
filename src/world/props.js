@@ -32,7 +32,9 @@ export function lamp(b, x, y, z, dx, dz, glow) {
     tube(b, lx, ly + 0.05, lz, lx, ly - 0.12, lz, 0.05, 0.32, 6, IRON, 240, 230, K.paint);
     tube(b, lx, ly - 0.12, lz, lx, ly - 0.6, lz, 0.26, 0.16, 6, [255, 214, 150], 255, 255, K.light);
     tube(b, lx, ly - 0.6, lz, lx, ly - 0.7, lz, 0.16, 0.05, 6, IRON, 200, 200, K.paint);
-    if (glow) glow.push(lx, y + 0.05, lz, 7.5, 255, 190, 120);                               // the pool of light at night
+    // at night (owner 2026-11-28 on the TV: "the streets are very dark, the lights very dim"): a wide pool of light on the
+    // ground, and a soft halo round the lantern; x, y, z, radius, colour, how strong (0..255), kind (0 pool, 1 halo)
+    if (glow) glow.push(lx, y + 0.05, lz, 11.5, 255, 196, 128, 150, 0, lx, ly - 0.38, lz, 1.4, 255, 205, 150, 95, 1);
 }
 
 export function palm(b, bA, x, y, z, seed) {

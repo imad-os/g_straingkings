@@ -442,11 +442,18 @@ function stepTile(t, t0, budget) {
             for (let k = 0; k < d.palms.length; k++) { const p = d.palms[k]; palm(sb, sbA, p[0], p[1], p[2], (p[0] * 7 + p[2] * 13) | 0); }
             for (let k = 0; k < d.trees.length; k++) { const p = d.trees[k]; tree(sb, sbA, p[0], p[1], p[2], p[3] + ((p[0] * 3) | 0), p[4]); }
             glowB.reset();
-            for (let k = 0; k < GLOW.length; k += 7) {
-                const x = GLOW[k], y = GLOW[k + 1], z = GLOW[k + 2], r = GLOW[k + 3];
-                const i0 = glowB.v(x - r, y + 0.04, z - r, 0, 1, 0, -1, -1, GLOW[k + 4], GLOW[k + 5], GLOW[k + 6], 255, 0, 0, 0, 0), i1 = glowB.v(x + r, y + 0.04, z - r, 0, 1, 0, 1, -1, GLOW[k + 4], GLOW[k + 5], GLOW[k + 6], 255, 0, 0, 0, 0);
-                const i2 = glowB.v(x + r, y + 0.04, z + r, 0, 1, 0, 1, 1, GLOW[k + 4], GLOW[k + 5], GLOW[k + 6], 255, 0, 0, 0, 0), i3 = glowB.v(x - r, y + 0.04, z + r, 0, 1, 0, -1, 1, GLOW[k + 4], GLOW[k + 5], GLOW[k + 6], 255, 0, 0, 0, 0);
-                glowB.quad(i0, i3, i2, i1);
+            for (let k = 0; k < GLOW.length; k += 9) {
+                const x = GLOW[k], y = GLOW[k + 1], z = GLOW[k + 2], r = GLOW[k + 3], R = GLOW[k + 4], G = GLOW[k + 5], B = GLOW[k + 6], A = GLOW[k + 7];
+                if (GLOW[k + 8] === 0) {                                   // a pool on the ground
+                    const i0 = glowB.v(x - r, y + 0.04, z - r, 0, 1, 0, -1, -1, R, G, B, A, 0, 0, 0, 0), i1 = glowB.v(x + r, y + 0.04, z - r, 0, 1, 0, 1, -1, R, G, B, A, 0, 0, 0, 0);
+                    const i2 = glowB.v(x + r, y + 0.04, z + r, 0, 1, 0, 1, 1, R, G, B, A, 0, 0, 0, 0), i3 = glowB.v(x - r, y + 0.04, z + r, 0, 1, 0, -1, 1, R, G, B, A, 0, 0, 0, 0);
+                    glowB.quad(i0, i3, i2, i1);
+                } else for (let q = 0; q < 2; q++) {                       // a halo: two upright quads crossed
+                    const ax = q ? r : 0, az = q ? 0 : r;
+                    const i0 = glowB.v(x - ax, y - r, z - az, 0, 0, 1, -1, -1, R, G, B, A, 0, 0, 0, 0), i1 = glowB.v(x + ax, y - r, z + az, 0, 0, 1, 1, -1, R, G, B, A, 0, 0, 0, 0);
+                    const i2 = glowB.v(x + ax, y + r, z + az, 0, 0, 1, 1, 1, R, G, B, A, 0, 0, 0, 0), i3 = glowB.v(x - ax, y + r, z - az, 0, 0, 1, -1, 1, R, G, B, A, 0, 0, 0, 0);
+                    glowB.quad(i0, i1, i2, i3); glowB.quad(i0, i3, i2, i1);   // (both faces: no culling, but either way round)
+                }
             }
             d.chunk = { tile: t, cx: ccx, cz: ccz, seats: d.seats, gi: Math.floor((ccx - world.bx) / CH), gj: Math.floor((ccz - world.bz) / CH), lots: d.lots, mBase: mesh(sb), mBaseA: mesh(sbA), mGlow: mesh(glowB), lod1: null, m0: null, m0a: null, has0: false };
             job.step = 1; job.lot = 0; sbL.reset();

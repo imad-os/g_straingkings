@@ -340,7 +340,7 @@ uniform mat4 u_vp; uniform vec3 u_eye; out vec2 v_uv; out vec4 v_col; out float 
 void main() { v_uv = a_uv; v_col = a_col; v_d = length(u_eye - a_pos); gl_Position = u_vp * vec4(a_pos, 1.0); }`;
 export const GLOW_FS = `
 precision mediump float; uniform float u_night, u_fogDen; in vec2 v_uv; in vec4 v_col; in float v_d; out vec4 o;
-void main() { float d = max(1.0 - dot(v_uv, v_uv), 0.0); o = vec4(v_col.rgb * d * d * d * 0.32 * u_night * exp(-v_d * u_fogDen), 1.0); }`;
+void main() { float d = max(1.0 - dot(v_uv, v_uv), 0.0); o = vec4(v_col.rgb * d * d * (v_col.a * 1.35) * u_night * exp(-v_d * u_fogDen), 1.0); }`;   // (alpha: how strong)
 
 // soft shadows under cars (the cached sun shadow map has buildings only): a dark oval multiplied on the ground
 export const BLOB_VS = `
