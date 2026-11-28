@@ -23,6 +23,9 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
 #hud .dbg { position: absolute; left: 4vw; bottom: 36vh; direction: ltr; unicode-bidi: isolate; white-space: pre; font: 600 2.3vh/1.45 var(--text); color: #e8ecf4;
     background: rgba(6, 10, 18, 0.62); padding: 1vh 1.2vw; border-radius: 0.8vh; border-left: 0.4vh solid #ffd23f; }
 [dir=rtl] #hud .dbg { unicode-bidi: plaintext; text-align: right; border-left: none; border-right: 0.4vh solid #ffd23f; }   /* each line reads right to left */
+#hud .prompt { position: absolute; bottom: 11vh; left: 50%; transform: translateX(-50%); display: none; padding: 1vh 1.6vw 1vh 1vw; border-radius: 1vh; background: rgba(6, 10, 18, 0.7);
+    font: 700 3vh var(--text); color: #fff; white-space: nowrap; border: 0.15vh solid rgba(255, 210, 63, 0.4); }
+#hud .prompt .key { display: inline-block; min-width: 3.6vh; padding: 0.1vh 0.7vh; margin-inline-end: 0.8vw; border-radius: 0.6vh; background: #4ade80; color: #0b0f18; text-align: center; font-weight: 800; }
 #hud .toast { position: absolute; bottom: 12vh; left: 50%; transform: translateX(-50%); font: 700 3.2vh var(--text); padding: 1.2vh 2vw; background: rgba(0, 0, 0, 0.7); border-radius: 1vh; color: #b6f5c0; unicode-bidi: plaintext; white-space: nowrap; }
 
 

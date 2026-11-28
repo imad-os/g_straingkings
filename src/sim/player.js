@@ -125,6 +125,7 @@ function collide(p) {
 }
 
 // the animation: two locomotion clips blended by his speed, sharing one phase (the feet stay in step); idle on its own
+export function syncPlayer(dt) { const p = player; p.y += (heightAt(p.x, p.z) + (onStreet(p.x, p.z, 0) ? 0 : 0.15) - p.y) * Math.min(1, dt * 12); syncPerson(dt); }
 function syncPerson(dt) {
     const p = player, P = p.P, v = p.speed;
     P.x = P.rx = p.x; P.y = p.y; P.z = P.rz = p.z; P.h = P.rh = p.h;

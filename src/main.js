@@ -10,7 +10,8 @@ import { TEXT } from './i18n.js';
 import { RES, RES_W, COUNT, applyPreset, presetOf, defaults, clean, step, derive, modeText, code } from './settings.js';
 import { initMenu, openMenu, menuInput, menuRefresh, menuState } from './ui/menu.js';
 import { drive, enterCar, leaveCar, stepCar, carCamera, carOrigin } from './sim/drive.js';
-import { player, makePlayer, placePlayer, hidePlayer, stepPlayer, playerCamera } from './sim/player.js';
+import { player, makePlayer, placePlayer, hidePlayer, stepPlayer, playerCamera, syncPlayer } from './sim/player.js';
+import { seq, carNear, startEnter, stepEnter, startExit, stepExit } from './sim/enter.js';
 import { dbg, initDebug, setDebug, debugFrame, drawDebug, debugText } from './ui/debug.js';
 import { makeFollower, startFollow, stepFollow } from './sim/follow.js';
 import { buildCar, buildWheel, TAXI } from './world/car.js';
@@ -87,7 +88,8 @@ let KEY_BODY = 0, KEY_WHEEL = 0;
 function carBuffers() {
     const C = world.cars, list = [];
     for (let si = 0; si < C.styles.length; si++) for (let lod = 0; lod < 3; lod++) list.push(C.meshes[C.styles[si]][lod]);
-    KEY_BODY = list.length; list.push(buildCar('hatch', 0, true)); KEY_WHEEL = list.length; list.push(buildWheel('hatch'));
+    KEY_BODY = list.length; for (const st of C.styles) list.push(buildCar(st, 0, true));          // the driven car's body, per style
+    KEY_WHEEL = list.length; for (const st of C.styles) list.push(buildWheel(st));
     for (let key = 0; key < list.length; key++) {
         const b = list[key];
         const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
@@ -170,12 +172,19 @@ function getIn() {                                         // the test car on th
     enterCar(eye[0], eye[2], h);
     camMode = 3; hudText();
 }
-function getOut() {                                        // on foot at the driver's door (the car's left: Morocco drives on the right)
-    if (!drive.on) return;
-    const v = drive.veh, R = v.R; carOrigin(tmp4);
-    leaveCar();
-    placePlayer(tmp4[0] + R[0] * 1.45, tmp4[2] + R[2] * 1.45, v.yaw() + Math.PI / 2);
-    camMode = 5; hudText();
+function getOut() { if (drive.on) startExit(); }             // the car stops, he gets out at the driver's door (src/sim/enter.js)
+// the prompt over the hints: what A / OK does here (get into the car next to him, get out)
+function hudPromptUpdate() {
+    if (!hudPrompt) return;
+    const pads = MyPC.gamepad && MyPC.gamepad.pads ? MyPC.gamepad.pads().length : 0, key = pads ? 'A' : 'OK';
+    let k = '';
+    if (!menuState.open && !seq.on && camMode === 5 && player.on && carNear()) k = (seq.nearList === world.cars.moving ? 'take' : 'in') + key;
+    else if (!menuState.open && !seq.on && camMode === 3 && drive.on) k = 'out' + key;
+    if (k === promptK) return;
+    promptK = k; hudPrompt.textContent = '';
+    if (!k) { hudPrompt.style.display = 'none'; return; }
+    hudPrompt.style.display = 'block';
+    el('span', 'key', key, hudPrompt); hudPrompt.appendChild(document.createTextNode(k[0] === 't' ? t.takeCar : k[0] === 'i' ? t.getIn : t.getOut));
 }
 // on foot: the left stick (camera-relative) or the remote's arrows; B sprints; the right stick turns the camera
 function footInput(dt) {
@@ -208,8 +217,13 @@ function update(dt) {
     if (menuState.open) return;                          // the world waits behind the menu
     if ((whereT -= dt) <= 0) { whereT = 0.5; hudWhere(); }
     time += dt;
-    if (camMode === 5 && player.on) footInput(dt);
-    if (camMode === 3 && drive.on) {
+    if (seq.on) {                                                   // getting in / out of a car
+        if (seq.kind === 0) { if (stepEnter(dt)) { camMode = 3; drive.camInit = false; hudText(); } else syncPlayer(dt); }
+        else { if (drive.on) stepCar(dt, 0, 0, 1, 0); if (stepExit(dt) || (!drive.on && camMode === 3)) { camMode = 5; hudText(); } if (player.on) syncPlayer(dt); }
+    } else if (camMode === 5 && player.on) footInput(dt);
+    world.walker.on = player.on; world.walker.x = player.x; world.walker.z = player.z;
+    if ((promptT -= dt) <= 0) { promptT = 0.2; hudPromptUpdate(); }
+    if (camMode === 3 && drive.on && !seq.on) {
         carInput(dt);
         if ((speedT -= dt) <= 0 && hudSpeedN) { speedT = 0.2; const k = Math.round(drive.kmh); if (k !== hudSpeedV) { hudSpeedV = k; hudSpeedN.textContent = k; } }
     }
@@ -393,7 +407,7 @@ function render(G) {
     }
     gl.enable(gl.BLEND); gl.blendFunc(gl.DST_COLOR, gl.ZERO); gl.depthMask(false);
     gl.useProgram(P.blob.p); gl.uniformMatrix4fv(P.blob.u.u_vp, false, VP); gl.uniform1f(P.blob.u.u_strength, 0.55 * (1 - L.night * 0.5)); gl.uniform2f(P.blob.u.u_blob, 1.15, 2.55);
-    for (let k = 0; k < carKeys; k++) if (carCount[k] && k !== KEY_WHEEL) { gl.bindVertexArray(blobVao[k]); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, carCount[k]); stats.draws++; }
+    for (let k = 0; k < carKeys; k++) if (carCount[k] && k < KEY_WHEEL) { gl.bindVertexArray(blobVao[k]); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, carCount[k]); stats.draws++; }
     if (crowd.ready) { gl.uniform2f(P.blob.u.u_blob, 0.42, 0.42); gl.uniform1f(P.blob.u.u_strength, 0.5 * (1 - L.night * 0.5)); drawCrowdBlobs(stats); }
     gl.disable(gl.BLEND); gl.depthMask(true);
     // 7 cut-outs: palm fronds, railings
@@ -437,7 +451,7 @@ function worldProgram(p) {
 function drawCars() {
     const C = world.cars; if (!C) return;
     for (let k = 0; k < carKeys; k++) carCount[k] = 0;
-    fillCars(C.parked, G.carL); fillCars(C.moving, G.carL);
+    fillCars(C.parked, G.carL); fillCars(C.moving, G.carL); fillCars(C.left, G.carL);
     if (drive.on) fillDriven();
     for (let k = 0; k < carKeys; k++) { if (!carCount[k]) continue; gl.bindBuffer(gl.ARRAY_BUFFER, carInst[k]); gl.bufferSubData(gl.ARRAY_BUFFER, 0, carData[k], 0, carCount[k] * INST); }
     for (let k = 0; k < carKeys; k++) {
@@ -461,17 +475,18 @@ function fillCars(list, D) {
 const ORG = new Float32Array(3);
 function fillDriven() {
     const v = drive.veh, R = v.R; carOrigin(ORG);
-    let d = carData[KEY_BODY];
-    d[0] = ORG[0]; d[1] = ORG[1]; d[2] = ORG[2]; d[3] = v.yaw(); d[4] = TAXI[0]; d[5] = TAXI[1]; d[6] = TAXI[2]; d[7] = L.night > 0.3 ? 1 : 0;
-    d[8] = v.qx; d[9] = v.qy; d[10] = v.qz; d[11] = v.qw; carCount[KEY_BODY] = 1;
-    d = carData[KEY_WHEEL];
+    const kb = KEY_BODY + drive.si, kw = KEY_WHEEL + drive.si, P = drive.paint, DW = drive.dims.wheels;
+    let d = carData[kb];
+    d[0] = ORG[0]; d[1] = ORG[1]; d[2] = ORG[2]; d[3] = v.yaw(); d[4] = P[0]; d[5] = P[1]; d[6] = P[2]; d[7] = L.night > 0.3 ? 1 : 0;
+    d[8] = v.qx; d[9] = v.qy; d[10] = v.qz; d[11] = v.qw; carCount[kb] = 1;
+    d = carData[kw];
     for (let k = 0; k < 4; k++) {
-        const w = v.wheels[k], b = DRIVEN_WHEELS[k], o = k * INST;
-        const lift = (0.1 - (w.contact ? w.travel - 0.25 : 0.12)) * 0.6, x = b[0], y = b[1] + lift, z = b[2];
+        const w = v.wheels[k], b = DW[k], o = k * INST;
+        const lift = (0.1 - (w.contact ? w.travel - 0.25 : 0.12)) * 0.6, x = b.x, y = b.y + lift, z = b.z;
         d[o] = ORG[0] + R[0] * x + R[3] * y + R[6] * z; d[o + 1] = ORG[1] + R[1] * x + R[4] * y + R[7] * z; d[o + 2] = ORG[2] + R[2] * x + R[5] * y + R[8] * z; d[o + 3] = 0;
         d[o + 4] = 1; d[o + 5] = 1; d[o + 6] = 1; d[o + 7] = 0;
         // the wheel's turn: the body's, then the steering (front) about up, then the spin about the axle; the right wheels face out (-x)
-        const st = w.front ? v.steerNow : 0, side = b[0] < 0 ? 1 : 0, sp = w.spinAngle * (side ? -1 : 1);
+        const st = w.front ? v.steerNow : 0, side = b.x < 0 ? 1 : 0, sp = w.spinAngle * (side ? -1 : 1);
         let qx = 0, qy = Math.sin(st * 0.5), qz = 0, qw = Math.cos(st * 0.5);
         if (side) { const ax = qx, ay = qy, az = qz, aw = qw; qx = -az; qy = aw; qz = ax; qw = -ay; }          // x 180° about up
         const sx = Math.sin(sp * 0.5), sw = Math.cos(sp * 0.5);                 // x spin about local x
@@ -479,13 +494,12 @@ function fillDriven() {
         d[o + 8] = v.qw * rx + v.qx * rw + v.qy * rz - v.qz * ry; d[o + 9] = v.qw * ry - v.qx * rz + v.qy * rw + v.qz * rx;
         d[o + 10] = v.qw * rz + v.qx * ry - v.qy * rx + v.qz * rw; d[o + 11] = v.qw * rw - v.qx * rx - v.qy * ry - v.qz * rz;
     }
-    carCount[KEY_WHEEL] = 4;
+    carCount[kw] = 4;
 }
-const DRIVEN_WHEELS = [[0.74, 0.3, 1.19], [-0.74, 0.3, 1.19], [0.74, 0.3, -1.29], [-0.74, 0.3, -1.29]];
 
 // ---------------------------------------------------------------- HUD (DOM, written only when something changes)
 function el(tag, cls, text, parent) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; }
-let hudSpeed = null, hudSpeedN = null, hudSpeedV = -1, speedT = 0;
+let hudSpeed = null, hudSpeedN = null, hudSpeedV = -1, speedT = 0, hudPrompt = null, promptK = '', promptT = 0;
 let hudMode = null, hudStat = null, hudHint = null, hudToast = null, hudPlace = null, hudStreet = null, hudArea = -1, whereT = 0;
 function buildHud() {
     hud.innerHTML = '';
@@ -496,6 +510,7 @@ function buildHud() {
     hudStat = el('div', 'stat', '', hud);
     hudHint = el('div', 'hint', '', hud);
     hudToast = el('div', 'toast', '', hud); hudToast.style.display = 'none';
+    hudPrompt = el('div', 'prompt', null, hud); promptK = '';
     hudSpeed = el('div', 'speed', null, hud); hudSpeedN = el('b', null, '0', hudSpeed); el('small', null, t.kmh, hudSpeed); hudSpeedV = -1;
     if (dbg.el) hud.appendChild(dbg.el);
     hudText();
@@ -795,8 +810,11 @@ function onInput(action, pressed, repeat, dev) {
     }
     if (menuState.open) return menuInput(action);
     const pad = dev && /^pad/.test(dev);
-    if (action === 'menu' || (action === 'confirm' && !pad)) openMenu(true);       // + on a controller, OK on the remote
-    else if (action === 'confirm') { if (camMode === 3) getOut(); else if (camMode !== 5) nextCam(); }   // A on a controller (in the car: get out)
+    if (seq.on) return true;                                                           // getting in / out: wait
+    if (action === 'confirm' && camMode === 5 && carNear()) startEnter();              // A / OK next to a car: get in
+    else if (action === 'confirm' && camMode === 3) startExit();                       // A / OK in the car: stop and get out
+    else if (action === 'menu' || (action === 'confirm' && !pad)) openMenu(true);       // + on a controller, OK on the remote
+    else if (action === 'confirm') { if (camMode !== 5) nextCam(); }                   // A on a controller
     else if (camMode === 3) { if (action === 'cancel') openMenu(true); }                // the arrows drive the car (held.*); Back: the menu
     else if (camMode === 5) {                                                          // on foot: the arrows walk (held.*); ▼ turns him round
         if (action === 'down' && !pad) player.wantH += Math.PI;
@@ -897,7 +915,7 @@ MyPC.init({
         if (/[?&]debug\b/.test(location.search)) setDebug(true);       // dev: start with the debug overlay
         if (/[?&]nopvs\b/.test(location.search)) G.pvs = false;          // dev: no visibility table
         if (/[?&]route=(\d+)/.test(location.search)) { BR_SEG = +RegExp.$1; setTimeout(startRoute, 300); }   // dev: the benchmark, N s a stretch
-        if (/[?&]dev\b/.test(location.search)) window.SK = { world, G, get S() { return S; }, stats, B, BR, crowd, TC_NAMES, drive, dbg, player, hold: (v) => { hold = v; }, eye, look,
+        if (/[?&]dev\b/.test(location.search)) window.SK = { world, G, get S() { return S; }, stats, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, placePlayer, cam: () => camMode, hold: (v) => { hold = v; }, eye, look,
             at: (x, z, h) => { camMode = 1; if (nearestRoad(x, z, tmp4)) { x = tmp4[0]; z = tmp4[2]; } camPos[0] = x; camPos[2] = z; camPos[1] = heightAt(x, z) + h; freeYaw = streetHeading(x, z); freePitch = -0.03; hudText(); } };      // for the browser checks
         if (/[?&]bench=(\d+)/.test(location.search)) { BENCH_SECONDS = +RegExp.$1; BENCH_WARM = 1; }
         if (MyPC.gamepad && MyPC.gamepad.on) MyPC.gamepad.on('button', onButton);

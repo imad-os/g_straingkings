@@ -13,7 +13,7 @@ import { lamp, palm, tree } from './props.js';
 import { buildCar, PAINTS, TAXI } from './car.js';
 
 export const CH = 64;
-export const world = { I: null, area: null, chunks: [], farGroups: [], terrainRing: null, sea: null, cars: null, tour: null, half: 0, tiles: new Map(), pvs: null,
+export const world = { walker: { on: false, x: 0, z: 0 }, I: null, area: null, chunks: [], farGroups: [], terrainRing: null, sea: null, cars: null, tour: null, half: 0, tiles: new Map(), pvs: null,
     T: 256, bx: 0, bz: 0, NX: 0, NZ: 0, loadedTiles: 0, building: 0 };
 
 // ---------------------------------------------------------------- loading: the index, roads, skyline, terrain
@@ -560,7 +560,7 @@ export function updateDetail(cx, cz, near, far, budgetMs) {
 function cars(A) {
     const R = rng(4242);
     const styles = ['hatch', 'sedan', 'van'];
-    const C = { styles, meshes: {}, parked: [], moving: [], R };
+    const C = { styles, meshes: {}, parked: [], moving: [], left: [], R };   // left: cars the player got out of (they stay where they are)
     for (const s of styles) C.meshes[s] = [buildCar(s, 0), buildCar(s, 1), buildCar(s, 2)];
     const drive = A.roads.filter(r => r.cls <= 4 && r.p.length >= 6);
     for (const r of drive) {
@@ -629,6 +629,12 @@ export function updateCars(dt, ex, ez) {
         for (let j = 0; j < M.length; j++) {
             const o = M[j]; if (o === m || o.road !== m.road || o.dir !== m.dir) continue;
             const d = (o.s - m.s) * m.dir; if (d > 0 && d < gap) gap = d;
+        }
+        // someone on foot ahead in its lane (the player): it brakes and waits
+        const W = world.walker;
+        if (W.on) {
+            const hx = Math.sin(m.h), hz = Math.cos(m.h), rx = W.x - m.x, rz = W.z - m.z, ahead = rx * hx + rz * hz, side = Math.abs(rx * hz - rz * hx);
+            if (ahead > 0 && ahead < 26 && side < 1.6) gap = Math.min(gap, ahead + 1.5);
         }
         const want = gap < 7 ? 0 : gap < 22 ? m.vMax * (gap - 7) / 15 : m.vMax;
         m.v += Math.max(-8 * dt, Math.min(3 * dt, want - m.v));

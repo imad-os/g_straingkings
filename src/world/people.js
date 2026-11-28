@@ -67,7 +67,7 @@ function blobQuad() {
 }
 function person() {
     return { on: false, body: 0, x: 0, y: 0, z: 0, h: 0, rx: 0, rz: 0, rh: 0, road: -1, s: 0, dir: 1, side: 1, lane: 0.5, speed: 1, rate: 1,
-        clip: null, frame: 0, clip2: null, frame2: 0, w2: 0, stand: false, col: new Uint8Array(24), scale: 1 };
+        clip: null, frame: 0, clip2: null, frame2: 0, w2: 0, stand: false, free: 0, col: new Uint8Array(24), scale: 1 };
 }
 
 // ---------------------------------------------------------------- the sidewalks: every street but roundabouts, as polylines
@@ -227,7 +227,7 @@ function spawn(P, eyeX, eyeZ, minD, maxD, planes) {
     const R = crowd.rand;
     if (!place(P, eyeX, eyeZ, minD, maxD, planes)) { P.on = false; return; }
     dress(P, R);
-    P.on = true;
+    P.on = true; P.free = 0; P.w2 = 0;
     P.stand = R() < 0.22;
     const c = P.stand ? clip(R() < 0.6 ? 'talk' : 'idle') : clip(R() < 0.8 ? 'walk' : 'walk2');
     P.clip = c; P.frame = R() * c.n;
@@ -266,6 +266,17 @@ export function setCrowdSize(count, eyeX, eyeZ) {
     crowd.active = n;
 }
 
+// someone thrown out of a car (its driver when the player takes it): runs away from (fx, fz) for a few seconds, then leaves
+export function ejectPerson(x, y, z, fx, fz) {
+    let P = null, far = -1;
+    for (let i = 0; i < crowd.active; i++) { const Q = crowd.list[i]; if (!Q.on) { P = Q; break; } const d = (Q.rx - x) ** 2 + (Q.rz - z) ** 2; if (d > far) { far = d; P = Q; } }
+    if (!P) return null;
+    dress(P, crowd.rand);
+    const h = Math.atan2(x - fx, z - fz);
+    P.on = true; P.stand = false; P.free = 5; P.road = -1; P.x = P.rx = x; P.y = y; P.z = P.rz = z; P.h = P.rh = h;
+    P.clip = clip('run'); P.frame = 0; P.rate = 1; P.speed = 5.2; P.w2 = 0;
+    return P;
+}
 export function updateCrowd(dt, eyeX, eyeZ, planes) {
     if (!crowd.ready) return;
     const RD = crowd.roads, k = 1 - Math.exp(-dt * 5);
@@ -274,6 +285,11 @@ export function updateCrowd(dt, eyeX, eyeZ, planes) {
         if (!P.on) { if (!crowd.frozen) spawn(P, eyeX, eyeZ, 40, 110, planes); continue; }
         const c = P.clip;
         P.frame += dt * 30 * P.rate; if (P.frame >= c.n) P.frame -= c.n;
+        if (P.free > 0) {                                               // running free (away from danger), then gone
+            P.free -= dt; P.x += Math.sin(P.h) * P.speed * dt; P.z += Math.cos(P.h) * P.speed * dt; P.rx = P.x; P.rz = P.z;
+            if (P.free <= 0) P.on = false;
+            continue;
+        }
         if (!P.stand) {
             let r = RD[P.road];
             P.s += P.speed * dt * P.dir;

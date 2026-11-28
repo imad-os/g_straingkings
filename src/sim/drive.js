@@ -8,17 +8,23 @@ import { Vehicle, SPECS } from './vehicle.js';
 import { STYLES } from '../world/car.js';
 import { world, heightAt, onStreet, nearestRoad } from '../world/world.js';
 
-const ST = STYLES.hatch, W2 = ST.W / 2, WB = ST.wb;
-const DIMS = { w: ST.W, l: ST.L, h: ST.H, cg: Math.min(0.62, ST.H * 0.38), front: ST.L / 2, back: -ST.L / 2,
-    wheels: [{ x: W2 - 0.12, y: ST.r, z: WB / 2 - 0.05, r: ST.r }, { x: -(W2 - 0.12), y: ST.r, z: WB / 2 - 0.05, r: ST.r },
-        { x: W2 - 0.12, y: ST.r, z: -WB / 2 - 0.05, r: ST.r }, { x: -(W2 - 0.12), y: ST.r, z: -WB / 2 - 0.05, r: ST.r }] };
-// the petit taxi: a 1.5 l diesel city saloon (66 kW, 200 Nm, 5 gears), with Tangier TAXI's city steering
-const SPEC = { model: 'taxi', cls: 'T', mass: 1180, power: 66, torque: 200, rpm: 4600, gears: [3.73, 2.05, 1.32, 0.97, 0.76], final: 4.21,
-    cda: 0.68, cl: 0, mu: 1.0, steer: 0.7, nitro: 0, drive: 'f', turbo: 1, cyl: 4, diesel: 1, shift: 0.4,
-    steerFade: 0.02, steerSlack: 0.03, steerCatch: 0, steerRate: 3.6 };
-SPECS.strait_taxi = SPEC;
+// each body style: its size and wheels (src/world/car.js STYLES) and an everyday engine (real numbers, Tangier TAXI's city
+// steering): the petit taxi / hatchback (1.5 diesel), the saloon (1.6 diesel), the van (1.9 diesel)
+function dimsOf(style) {
+    const ST = STYLES[style], W2 = ST.W / 2, WB = ST.wb, zf = WB / 2 - 0.05 + (style === 'van' ? 0.1 : 0), zr = -WB / 2 - 0.05;
+    return { w: ST.W, l: ST.L, h: ST.H, cg: Math.min(0.62, ST.H * 0.38), front: ST.L / 2, back: -ST.L / 2,
+        wheels: [{ x: W2 - 0.12, y: ST.r, z: zf, r: ST.r }, { x: -(W2 - 0.12), y: ST.r, z: zf, r: ST.r }, { x: W2 - 0.12, y: ST.r, z: zr, r: ST.r }, { x: -(W2 - 0.12), y: ST.r, z: zr, r: ST.r }] };
+}
+const CITY = { cl: 0, nitro: 0, drive: 'f', turbo: 1, cyl: 4, diesel: 1, shift: 0.4, steerFade: 0.02, steerSlack: 0.03, steerCatch: 0, steerRate: 3.6 };
+const CAR_SPECS = {
+    hatch: Object.assign({ model: 'hatch', cls: 'T', mass: 1180, power: 66, torque: 200, rpm: 4600, gears: [3.73, 2.05, 1.32, 0.97, 0.76], final: 4.21, cda: 0.68, mu: 1.0, steer: 0.7 }, CITY),
+    sedan: Object.assign({ model: 'sedan', cls: 'T', mass: 1340, power: 85, torque: 250, rpm: 4500, gears: [3.73, 2.05, 1.32, 0.97, 0.78, 0.64], final: 4.07, cda: 0.66, mu: 1.0, steer: 0.66 }, CITY),
+    van: Object.assign({ model: 'van', cls: 'T', mass: 1720, power: 75, torque: 250, rpm: 4200, gears: [4.0, 2.2, 1.4, 1.0, 0.8], final: 4.3, cda: 0.92, mu: 0.96, steer: 0.6 }, CITY)
+};
+for (const k in CAR_SPECS) SPECS['strait_' + k] = CAR_SPECS[k];
+let DIMS = dimsOf('hatch');
 
-export const drive = { on: false, veh: null, view: 0, steerNow: 0, hit: 0, eye: new Float32Array(3), look: new Float32Array(3), dir: new Float32Array(2),
+export const drive = { on: false, veh: null, vehs: {}, style: 'hatch', si: 0, dims: DIMS, paint: [0.16, 0.55, 0.66], view: 0, steerNow: 0, hit: 0, eye: new Float32Array(3), look: new Float32Array(3), dir: new Float32Array(2),
     camInit: false, model: new Float32Array(3), stuckT: 0, kmh: 0 };
 const TMP = new Float32Array(3);
 
@@ -38,9 +44,13 @@ const track = {
 const Q = { y: 0, nx: 0, ny: 1, nz: 0, i: 0, s: 0, d: 0, off: 0 };
 
 // ---------------------------------------------------------------- get in, get out
-export function enterCar(x, z, heading) {
-    if (!drive.veh) { drive.veh = new Vehicle(SPEC, DIMS); drive.veh.hint = 0; }
-    if (nearestRoad(x, z, TMP)) { x = TMP[0]; z = TMP[2]; }
+// the car of a style (hatch / sedan / van) at (x, z) facing heading; snap: onto the nearest street first (the test car)
+export function enterCar(x, z, heading, style, paint, snap) {
+    style = style || 'hatch';
+    if (!drive.vehs[style]) { drive.vehs[style] = new Vehicle(CAR_SPECS[style], dimsOf(style)); drive.vehs[style].hint = 0; }
+    drive.veh = drive.vehs[style]; drive.style = style; drive.si = ['hatch', 'sedan', 'van'].indexOf(style); drive.dims = DIMS = drive.veh.dims || (drive.veh.dims = dimsOf(style));
+    if (paint) drive.paint = paint;
+    if (snap !== false && nearestRoad(x, z, TMP)) { x = TMP[0]; z = TMP[2]; }
     const v = drive.veh;
     v.setPose(x, surfY(x, z) + DIMS.cg + 0.35, z, heading);
     for (let i = 0; i < 30; i++) v.step(1 / 60, track, Q);              // settle on its springs
@@ -60,7 +70,7 @@ export function stepCar(dt, steer, throttle, brake, handbrake) {
     parkedCars(v);
     drive.kmh = Math.abs(v.fwdSpeed) * 3.6;
     // in the sea or far under the street: back on the nearest street
-    if (v.py < world.I.seaY - 2 || v.py < heightAt(v.px, v.pz) - 6) enterCar(v.px, v.pz, v.yaw());
+    if (v.py < world.I.seaY - 2 || v.py < heightAt(v.px, v.pz) - 6) enterCar(v.px, v.pz, v.yaw(), drive.style, null, true);
 }
 
 // the car's footprint: 4 corners + the middle of each end and side, against every building near it (lots of the chunks
@@ -106,7 +116,11 @@ function walls(v) {
 }
 // parked cars: three circles along each car (theirs and ours), pushed apart
 function parkedCars(v) {
-    const P = world.cars && world.cars.parked; if (!P) return;
+    if (!world.cars) return;
+    against(v, world.cars.parked); against(v, world.cars.left); against(v, world.cars.moving);
+}
+function against(v, P) {
+    if (!P) return;
     const R = v.R; let fx = R[6], fz = R[8]; const fl = Math.hypot(fx, fz) || 1; fx /= fl; fz /= fl;
     const cx = v.px - R[6] * v.cgZ, cz = v.pz - R[8] * v.cgZ, r = 0.93;
     for (let i = 0; i < P.length; i++) {
