@@ -241,6 +241,10 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   Corniche after Act 1 (`setShopEnv` `act`), Café Zarqa, Café Nejma; safes filling with play time, takings, two improvements
   each, signs + doors, $ on the maps, save `bz`); the vehicle smoke reworked (owner: small at first, growing, grey, max ~80 %).
   Shop screen rows rebuild after a purchase (`src/ui/menu.js`). Check: `SDK=... node tests/business.mjs <out>`.
+- **0.7.3**: **how weapons are held** (owner: knife ≠ gun, big guns two-handed): hammer grip for knife / bat / bottle
+  (`weaponPose(P, out, w)`), two-handed long guns by arm IK into live animation rows (`holdPose`, `twoHanded`, `LIVE` rows after
+  the baked clips, `P.live`, `uploadLive`; main.js `livePoses()` before drawing). Check: `SDK=... node tests/grip.mjs <out>`
+  (`W=6,5` only some weapons).
 - Next (the plan of every phase: DESIGN.md section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the TV gate for Phase 3; Phase 4 = Act 2 (weapons first when the owner says).
 
 ### Build and checks
@@ -254,6 +258,7 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   night: minimap, walking, the browser's memory flat), `SDK=... node tests/ring.mjs <out>` (the fight club: crowd, screen, a win,
   a knockout, a forfeit, closed by day), `SDK=... node tests/bike.mjs <out>` (two-wheelers: on, ride, lean, off, a crash, night; `?dev&inputlog` keeps every input in `SK_INPUT`),
   `SDK=... node tests/weather.mjs <out>` (each kind of weather: sky, fog, the Weather row),
+  `SDK=... node tests/grip.mjs <out>` (each weapon held, standing and aiming, from the side; long guns get a live pose),
   `SDK=... node tests/business.mjs <out>` (the club and the cafés: locked, bought, takings, improvement, fronts, save),
   `SDK=... node tests/wreck.mjs <out>` (vehicle condition: a crash, haze, smoke, fire, getting out, the tank, death inside, shells),
   `SDK=... node tests/controls.mjs <out>` (a fake controller: the stick on foot and in the car, B, the right stick, Settings > Controls and its button panel, Missions + the GPS, en / ar),

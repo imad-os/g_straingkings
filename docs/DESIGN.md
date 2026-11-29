@@ -562,6 +562,16 @@ to test on the TV, and does not start the next until its **gate** passes (or the
   (`bz`: id, cash, improvements). Next: the club's interior behind a fade (the office with the safe, the bar, the dance floor).
 - **Vehicle smoke** (owner 2026-11-29 after 0.7.1): from 60 % a few thin grey wisps that grow with the damage (size, rate,
   greyer), the largest ~80 % of 0.7.1's; real car smoke, never pitch black (each darkening puff has a faint light twin).
+- **How weapons are held** — **done in 0.7.3** (owner 2026-11-29: "they can't hold the weapons correctly; a knife is not held
+  like a gun, the bigger guns with two hands"; `src/world/weapons.js`, `tests/grip.mjs`): the knife, the bat and the bottle in
+  the fist (a hammer grip out of the thumb's side: the knife's edge forward, the bottle's neck up); the pistol as the clips hold
+  it (down at the side, both hands when raised); the SMG, the shotgun and the rifle in both hands: the animation library has
+  pistol clips only, so their pose is built each frame (`holdPose`): the clip, then both arms put on the gun by two-bone IK
+  (shoulder, elbow, wrist; the elbow toward a pole), the right hand on the grip, the left on the pump / handguard / under the
+  receiver turned as the aim clip's left hand is on the pistol; aiming: the stock in the right shoulder's pocket, the barrel
+  ahead (pitched with the camera); carried: across the body, the muzzle low and to the left. Written as one-frame clips into
+  LIVE (12) extra rows of the animation texture (`src/world/people.js uploadLive`), him and the nearest armed fighters. Limit:
+  the hands have no finger bones, so the fingers stay open.
 - **Act 2 story** (section 13.1 outline): ~17 missions in `assets/missions/act2*.json`, written and agreed with the owner first.
 - **Heists with prep jobs:** a heist = a board of prep steps (each a small mission) then the job; new step types: stealth
   (vision cones, guards on routes, an alarm with a timer), a disguise, a lock / safe minigame on the remote, splitting the take.

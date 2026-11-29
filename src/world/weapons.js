@@ -6,7 +6,7 @@
 // two clips blended as in PEOPLE_VS), turned and scaled like the person. The weapon's frame in the hand is set from the 'aim'
 // pose: there the gun points straight ahead. No allocation per frame.
 import { Builder } from '../engine/gl.js';
-import { crowd, clipOf } from './people.js';
+import { crowd, clipOf, LIVE } from './people.js';
 import { loft, tube, grid } from './bike.js';
 
 export const WEAPON_MESH = ['bat', 'pistol', 'smg', 'knife', 'shotgun', 'rifle', 'molotov'];   // mesh index by weapon id - 1 (fists: none)
@@ -88,21 +88,23 @@ export const WEAPON_TIP = [0.8, 0.152, 0.3, 0.236, 0.74, 0.725, 0.215];
 const HAND = 13;                                             // hand_r in layout.bones
 const MA = new Float32Array(12), MB = new Float32Array(12), REST = new Float32Array(6), PALM = new Float32Array(3);
 let ready = false;
-function boneRow(clip, frame, body, out) {                    // the bone's 3x4 matrix at this frame (as PEOPLE_VS reads it)
+function boneRow(clip, frame, body, out) { boneAt(clip, frame, body, HAND, out, 0); }
+function boneAt(clip, frame, body, bone, out, oo) {             // a bone's 3x4 matrix at this frame (as PEOPLE_VS reads it), into out at oo
     const A = crowd.J.anim, W = A.width, I = crowd.animI, n = clip.n;
     const f0 = Math.floor(frame), f = frame - f0; let f1 = f0 + 1; if (f1 >= n) f1 = clip.loop ? 0 : n - 1;
     const b0 = clip.row + body * A.rows, r0 = b0 + Math.min(n - 1, f0), r1 = b0 + f1;
     for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) {
-        const o0 = (r0 * W + HAND * 3 + r) * 4 + c, o1 = (r1 * W + HAND * 3 + r) * 4 + c, k = c === 3 ? 4 / 32767 : 1 / 32767;
-        out[r * 4 + c] = (I[o0] + (I[o1] - I[o0]) * f) * k;
+        const o0 = (r0 * W + bone * 3 + r) * 4 + c, o1 = (r1 * W + bone * 3 + r) * 4 + c, k = c === 3 ? 4 / 32767 : 1 / 32767;
+        out[oo + r * 4 + c] = (I[o0] + (I[o1] - I[o0]) * f) * k;
     }
 }
-function pose(P, out) {                                       // the person's current hand matrix (two clips blended)
+function pose(P, out) {                                       // the person's current hand matrix (two clips blended, or his live pose)
+    if (P.live >= 0) { const o = (P.live * NB + HAND) * 12, L = LF; for (let i = 0; i < 12; i++) out[i] = L[o + i]; return; }
     boneRow(P.clip, P.frame, P.body, out);
     if (P.clip2 && P.w2 > 0.001) { boneRow(P.clip2, P.frame2, P.body, MB); for (let i = 0; i < 12; i++) out[i] += (MB[i] - out[i]) * P.w2; }
 }
 // the weapon's frame in the rest pose (from the aim pose, where it points ahead): rest barrel / up, per body
-const RB = new Float32Array(6), RU = new Float32Array(6);
+const RB = new Float32Array(6), RU = new Float32Array(6), LRB = new Float32Array(6), LRU = new Float32Array(6);
 function setup() {
     const aim = clipOf('aim'); if (!aim || !crowd.animI || !crowd.J.rest) return false;
     for (let body = 0; body < 2; body++) {
@@ -111,11 +113,17 @@ function setup() {
         RB[body * 3] = MA[8]; RB[body * 3 + 1] = MA[9]; RB[body * 3 + 2] = MA[10];
         RU[body * 3] = MA[4]; RU[body * 3 + 1] = MA[5]; RU[body * 3 + 2] = MA[6];
         const r = crowd.J.rest[body][HAND]; REST[body * 3] = r[0]; REST[body * 3 + 1] = r[1]; REST[body * 3 + 2] = r[2];
+        // the left hand in the same pose (the clip holds the pistol in both hands): its rest directions along the gun (0.7.3)
+        boneAt(aim, 8, body, 9, MB, 0);
+        LRB[body * 3] = MB[8]; LRB[body * 3 + 1] = MB[9]; LRB[body * 3 + 2] = MB[10];
+        LRU[body * 3] = MB[4]; LRU[body * 3 + 1] = MB[5]; LRU[body * 3 + 2] = MB[6];
     }
     return true;
 }
-// where a weapon held by P goes: position (x, y, z) and rotation (quaternion) into out[0..6]
-export function weaponPose(P, out) {
+// where a weapon held by P goes: position (x, y, z) and rotation (quaternion) into out[0..6]. w: the weapon (WEAPONS index):
+// the knife, the bat and the bottle are held in the fist (a hammer grip: out of the thumb's side, the knife's edge forward,
+// tilted a little ahead), the guns in the shooting grip (their frame from the aim pose)
+export function weaponPose(P, out, w) {
     if (!ready) { ready = setup(); if (!ready) return false; }
     const M = MA, b = P.body * 3; pose(P, M);
     const rx = REST[b], ry = REST[b + 1], rz = REST[b + 2];
@@ -127,18 +135,162 @@ export function weaponPose(P, out) {
     const sc = 0.9 + P.col[3] / 255 * 0.2, c = Math.cos(P.rh), s = Math.sin(P.rh);
     const t1 = c * zx + s * zz, t2 = -s * zx + c * zz; zx = t1; zz = t2;
     const u1 = c * yx + s * yz, u2 = -s * yx + c * yz; yx = u1; yz = u2;
-    let zl = Math.hypot(zx, zy, zz) || 1; zx /= zl; zy /= zl; zz /= zl;
+    let zl = Math.sqrt(zx * zx + zy * zy + zz * zz) || 1; zx /= zl; zy /= zl; zz /= zl;
     const dd = yx * zx + yy * zy + yz * zz; yx -= zx * dd; yy -= zy * dd; yz -= zz * dd;
-    const yl = Math.hypot(yx, yy, yz) || 1; yx /= yl; yy /= yl; yz /= yl;
-    const xx = yy * zz - yz * zy, xy = yz * zx - yx * zz, xz = yx * zy - yy * zx;   // x = y × z
+    const yl = Math.sqrt(yx * yx + yy * yy + yz * yz) || 1; yx /= yl; yy /= yl; yz /= yl;
     // the palm sits a little ahead of the wrist joint, along the barrel, and below it
     const px = (c * hx + s * hz) * sc, py = hy * sc, pz = (-s * hx + c * hz) * sc;
     out[0] = P.rx + px + zx * 0.07 - yx * 0.035; out[1] = P.y + py + zy * 0.07 - yy * 0.035; out[2] = P.rz + pz + zz * 0.07 - yz * 0.035;
+    const fist = w === 1 || w === 4 || w === 7;
+    if (fist) {                                                      // the hammer grip: the new barrel out of the thumb's side
+        const t = w === 4 ? 0.42 : w === 1 ? 0.22 : -1.05, ct = Math.cos(t), st = Math.sin(t);   // (the bottle: its neck back up the forearm, held round its body)
+        const nzx = yx * ct + zx * st, nzy = yy * ct + zy * st, nzz = yz * ct + zz * st;          // up, tilted ahead
+        const nyx = -zx * ct + yx * st, nyy = -zy * ct + yy * st, nyz = -zz * ct + yz * st;       // the edge forward (the spine back)
+        const g = w === 7 ? -0.01 : w === 1 ? 0.05 : 0.012;                                        // (the fist round the handle's middle)
+        out[0] = P.rx + px + zx * 0.075 - yx * 0.01 - nzx * g; out[1] = P.y + py + zy * 0.075 - yy * 0.01 - nzy * g; out[2] = P.rz + pz + zz * 0.075 - yz * 0.01 - nzz * g;
+        zx = nzx; zy = nzy; zz = nzz; yx = nyx; yy = nyy; yz = nyz;
+    }
+    const xx = yy * zz - yz * zy, xy = yz * zx - yx * zz, xz = yx * zy - yy * zx;   // x = y × z
     // the rotation matrix [x y z] as a quaternion
     const tr = xx + yy + zz;
     if (tr > 0) { const S = Math.sqrt(tr + 1) * 2; out[6] = 0.25 * S; out[3] = (yz - zy) / S; out[4] = (zx - xz) / S; out[5] = (xy - yx) / S; }
     else if (xx > yy && xx > zz) { const S = Math.sqrt(1 + xx - yy - zz) * 2; out[6] = (yz - zy) / S; out[3] = 0.25 * S; out[4] = (yx + xy) / S; out[5] = (zx + xz) / S; }
     else if (yy > zz) { const S = Math.sqrt(1 + yy - xx - zz) * 2; out[6] = (zx - xz) / S; out[3] = (yx + xy) / S; out[4] = 0.25 * S; out[5] = (zy + yz) / S; }
     else { const S = Math.sqrt(1 + zz - xx - yy) * 2; out[6] = (xy - yx) / S; out[3] = (zx + xz) / S; out[4] = (zy + yz) / S; out[5] = 0.25 * S; }
+    return true;
+}
+
+// ---------------------------------------------------------------- holding a gun with both hands (0.7.3, owner 2026-11-29: "they
+// can't hold the weapons correctly; a knife is not held like a gun, the bigger guns with two hands")
+// The animation library has pistol clips only, so for the SMG, the shotgun and the rifle (and a pistol raised to aim) the pose
+// is built here each frame: the clip as usual, then both arms put on the gun by two-bone IK (shoulder - elbow - wrist, the elbow
+// toward a pole) and the hands turned to grip it. Aiming: the stock in the right shoulder's pocket, the barrel ahead; carried:
+// across the body, the muzzle low and to the left. The left hand on the pump / the handguard / under the receiver; with a
+// pistol raised, cupped under the right hand. Written as a one-frame clip into the live rows of the animation texture
+// (src/world/people.js uploadLive). Up to LIVE people a frame; nothing is allocated.
+const NB = 22, UA = [11, 7], LA = [12, 8], HA = [13, 9];           // upper arm, forearm, hand (right, left)
+const LF = new Float32Array(LIVE * NB * 12);                         // the live poses' matrices (floats)
+// per gun: the butt's point and the support hand's point in the gun's frame (grip at the origin, barrel +z, up +y)
+const BUTT = { 3: [0, 0.02, -0.3], 5: [0, -0.035, -0.424], 6: [0, 0.026, -0.425] }, FORE = { 3: [0, 0.0, 0.17], 5: [0, 0.017, 0.39], 6: [0, 0.023, 0.32] };
+const V = new Float32Array(48);                                       // scratch vectors
+const R3 = new Float32Array(9);
+let AIM = null, SHOOT = null, RELOAD = null;
+function jointPos(o, bone, body, out, oo) {                           // the joint of a bone in the live pose (model space)
+    const r = crowd.J.rest[body][bone], M = LF, k = o + bone * 12;
+    out[oo] = M[k] * r[0] + M[k + 1] * r[1] + M[k + 2] * r[2] + M[k + 3];
+    out[oo + 1] = M[k + 4] * r[0] + M[k + 5] * r[1] + M[k + 6] * r[2] + M[k + 7];
+    out[oo + 2] = M[k + 8] * r[0] + M[k + 9] * r[1] + M[k + 10] * r[2] + M[k + 11];
+}
+// R3 = the rotation taking direction a to direction b (both from V at ia, ib)
+function rotBetween(ia, ib) {
+    let ax = V[ia], ay = V[ia + 1], az = V[ia + 2], bx = V[ib], by = V[ib + 1], bz = V[ib + 2];
+    let l = Math.sqrt(ax * ax + ay * ay + az * az) || 1; ax /= l; ay /= l; az /= l;
+    l = Math.sqrt(bx * bx + by * by + bz * bz) || 1; bx /= l; by /= l; bz /= l;
+    let kx = ay * bz - az * by, ky = az * bx - ax * bz, kz = ax * by - ay * bx; const sn = Math.sqrt(kx * kx + ky * ky + kz * kz), cs = ax * bx + ay * by + az * bz;
+    if (sn < 1e-6) { R3[0] = R3[4] = R3[8] = 1; R3[1] = R3[2] = R3[3] = R3[5] = R3[6] = R3[7] = 0; return; }
+    kx /= sn; ky /= sn; kz /= sn; const t = 1 - cs;
+    R3[0] = cs + kx * kx * t; R3[1] = kx * ky * t - kz * sn; R3[2] = kx * kz * t + ky * sn;
+    R3[3] = ky * kx * t + kz * sn; R3[4] = cs + ky * ky * t; R3[5] = ky * kz * t - kx * sn;
+    R3[6] = kz * kx * t - ky * sn; R3[7] = kz * ky * t + kx * sn; R3[8] = cs + kz * kz * t;
+}
+function applyR(o, bone, qx, qy, qz) {                               // turn a bone's matrix by R3 about the point q
+    const M = LF, k = o + bone * 12;
+    for (let c = 0; c < 3; c++) {
+        const a = M[k + c], b = M[k + 4 + c], d = M[k + 8 + c];
+        M[k + c] = R3[0] * a + R3[1] * b + R3[2] * d; M[k + 4 + c] = R3[3] * a + R3[4] * b + R3[5] * d; M[k + 8 + c] = R3[6] * a + R3[7] * b + R3[8] * d;
+    }
+    const tx = M[k + 3] - qx, ty = M[k + 7] - qy, tz = M[k + 11] - qz;
+    M[k + 3] = R3[0] * tx + R3[1] * ty + R3[2] * tz + qx; M[k + 7] = R3[3] * tx + R3[4] * ty + R3[5] * tz + qy; M[k + 11] = R3[6] * tx + R3[7] * ty + R3[8] * tz + qz;
+}
+// two-bone IK of arm s (0 right, 1 left) to the wrist target V[24..26], the elbow toward the pole V[27..29]
+function armIK(o, body, s) {
+    const u = UA[s], l = LA[s], h = HA[s];
+    jointPos(o, u, body, V, 0); jointPos(o, l, body, V, 3); jointPos(o, h, body, V, 6);
+    const Sx = V[0], Sy = V[1], Sz = V[2];
+    const a = Math.sqrt((V[3] - Sx) * (V[3] - Sx) + (V[4] - Sy) * (V[4] - Sy) + (V[5] - Sz) * (V[5] - Sz)), b = Math.sqrt((V[6] - V[3]) * (V[6] - V[3]) + (V[7] - V[4]) * (V[7] - V[4]) + (V[8] - V[5]) * (V[8] - V[5]));
+    let dx = V[24] - Sx, dy = V[25] - Sy, dz = V[26] - Sz; const dl = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1; dx /= dl; dy /= dl; dz /= dl;
+    const d = Math.max(Math.abs(a - b) + 0.01, Math.min((a + b) * 0.995, dl));
+    let px = V[27], py = V[28], pz = V[29]; const pd = px * dx + py * dy + pz * dz; px -= dx * pd; py -= dy * pd; pz -= dz * pd;
+    const pl = Math.sqrt(px * px + py * py + pz * pz) || 1; px /= pl; py /= pl; pz /= pl;
+    const ca = Math.max(-1, Math.min(1, (a * a + d * d - b * b) / (2 * a * d))), sa = Math.sqrt(1 - ca * ca);
+    const Ex = Sx + dx * a * ca + px * a * sa, Ey = Sy + dy * a * ca + py * a * sa, Ez = Sz + dz * a * ca + pz * a * sa;
+    V[9] = V[3] - Sx; V[10] = V[4] - Sy; V[11] = V[5] - Sz; V[12] = Ex - Sx; V[13] = Ey - Sy; V[14] = Ez - Sz;
+    rotBetween(9, 12); applyR(o, u, Sx, Sy, Sz); applyR(o, l, Sx, Sy, Sz); applyR(o, h, Sx, Sy, Sz);
+    jointPos(o, h, body, V, 6);
+    V[9] = V[6] - Ex; V[10] = V[7] - Ey; V[11] = V[8] - Ez; V[12] = Sx + dx * d - Ex; V[13] = Sy + dy * d - Ey; V[14] = Sz + dz * d - Ez;
+    rotBetween(9, 12); applyR(o, l, Ex, Ey, Ez); applyR(o, h, Ex, Ey, Ez);
+    V[30] = Ex; V[31] = Ey; V[32] = Ez;                              // (the elbow, for the hand's turn)
+}
+// set hand s's turn so that its rest directions rb, ru (the right hand's from the aim pose; the left's mirrored) point along
+// V[ib], V[iu]; it stays on its wrist
+function handTo(o, body, s, ib, iu) {
+    const h = HA[s], k = o + h * 12, M = LF, b3 = body * 3;
+    jointPos(o, h, body, V, 6);
+    const sc = Math.sqrt(M[k] * M[k] + (M[k + 4]) * (M[k + 4]) + (M[k + 8]) * (M[k + 8])) || 1;            // (the bones may be scaled: the people's proportions)
+    // orthonormal target frame z (ib), y (iu), x = y × z; rest frame: RB, RU (mirrored in x for the left hand)
+    let zx = V[ib], zy = V[ib + 1], zz = V[ib + 2]; let l = Math.sqrt(zx * zx + zy * zy + zz * zz) || 1; zx /= l; zy /= l; zz /= l;
+    let yx = V[iu], yy = V[iu + 1], yz = V[iu + 2]; const dd = yx * zx + yy * zy + yz * zz; yx -= zx * dd; yy -= zy * dd; yz -= zz * dd;
+    l = Math.sqrt(yx * yx + yy * yy + yz * yz) || 1; yx /= l; yy /= l; yz /= l;
+    const xx = yy * zz - yz * zy, xy = yz * zx - yx * zz, xz = yx * zy - yy * zx;
+    const RBs = s ? LRB : RB, RUs = s ? LRU : RU;                      // (the left hand: its grip under the pistol in the aim clip)
+    let bx = RBs[b3], by = RBs[b3 + 1], bz = RBs[b3 + 2], ux = RUs[b3], uy = RUs[b3 + 1], uz = RUs[b3 + 2];
+    l = Math.sqrt(bx * bx + by * by + bz * bz) || 1; bx /= l; by /= l; bz /= l;
+    const e = ux * bx + uy * by + uz * bz; ux -= bx * e; uy -= by * e; uz -= bz * e; l = Math.sqrt(ux * ux + uy * uy + uz * uz) || 1; ux /= l; uy /= l; uz /= l;
+    const rx = uy * bz - uz * by, ry = uz * bx - ux * bz, rz = ux * by - uy * bx;
+    // M3 = [x y z] [r u b]^T * sc
+    M[k] = (xx * rx + yx * ux + zx * bx) * sc; M[k + 1] = (xx * ry + yx * uy + zx * by) * sc; M[k + 2] = (xx * rz + yx * uz + zx * bz) * sc;
+    M[k + 4] = (xy * rx + yy * ux + zy * bx) * sc; M[k + 5] = (xy * ry + yy * uy + zy * by) * sc; M[k + 6] = (xy * rz + yy * uz + zy * bz) * sc;
+    M[k + 8] = (xz * rx + yz * ux + zz * bx) * sc; M[k + 9] = (xz * ry + yz * uy + zz * by) * sc; M[k + 10] = (xz * rz + yz * uz + zz * bz) * sc;
+    const r = crowd.J.rest[body][h];
+    M[k + 3] = V[6] - (M[k] * r[0] + M[k + 1] * r[1] + M[k + 2] * r[2]); M[k + 7] = V[7] - (M[k + 4] * r[0] + M[k + 5] * r[1] + M[k + 6] * r[2]);
+    M[k + 11] = V[8] - (M[k + 8] * r[0] + M[k + 9] * r[1] + M[k + 10] * r[2]);
+}
+// is P's pose one to build? w: the weapon; aim: the gun raised
+export function twoHanded(P, w) {
+    if (!AIM) { AIM = clipOf('aim'); SHOOT = clipOf('shoot'); RELOAD = clipOf('reload'); }
+    if (P.down > 0 || P.clip === RELOAD || P.rider) return false;
+    if (w === 3 || w === 5 || w === 6) return true;
+    return false;                                                    // (the pistol: the aim clip already holds it in both hands)
+}
+// build P's pose into live row `slot` (twoHanded first); pitch: the aim's up / down (rad)
+export function holdPose(P, w, slot, pitch) {
+    if (!ready) { ready = setup(); if (!ready) return false; }
+    const o = slot * NB * 12, body = P.body, b3 = body * 3;
+    for (let bn = 0; bn < NB; bn++) {
+        boneAt(P.clip, P.frame, body, bn, LF, o + bn * 12);
+        if (P.clip2 && P.w2 > 0.001) { boneAt(P.clip2, P.frame2, body, bn, MB, 0); const k = o + bn * 12, t = P.w2; for (let i = 0; i < 12; i++) LF[k + i] += (MB[i] - LF[k + i]) * t; }
+    }
+    const aim = P.clip === AIM || P.clip === SHOOT || (P.clip2 === AIM && P.w2 > 0.3);
+    {
+        // the gun's frame in model space (he faces +z, his right is -x): Z the barrel, Y up, X = Y × Z
+        jointPos(o, UA[0], body, V, 33);                             // the right shoulder
+        let Zx, Zy, Zz, Bx, By, Bz;
+        if (aim) { const cp = Math.cos(pitch), sp = Math.sin(pitch); Zx = 0; Zy = sp; Zz = cp; Bx = V[33] + 0.06; By = V[34] - 0.035; Bz = V[35] + 0.06; }
+        else { Zx = 0.42; Zy = -0.24; Zz = 0.86; Bx = V[33] + 0.02; By = V[34] - 0.24; Bz = V[35] + 0.1; }
+        let l = Math.sqrt(Zx * Zx + Zy * Zy + Zz * Zz); Zx /= l; Zy /= l; Zz /= l;
+        let Yx = -Zx * Zy, Yy = 1 - Zy * Zy, Yz = -Zz * Zy; l = Math.sqrt(Yx * Yx + Yy * Yy + Yz * Yz) || 1; Yx /= l; Yy /= l; Yz /= l;
+        if (!aim) { const c = 0.82, s2 = 0.57; const Xx = Yy * Zz - Yz * Zy, Xy = Yz * Zx - Yx * Zz, Xz = Yx * Zy - Yy * Zx; Yx = Yx * c - Xx * s2; Yy = Yy * c - Xy * s2; Yz = Yz * c - Xz * s2; }   // (carried: canted, the top toward him)
+        const Xx = Yy * Zz - Yz * Zy, Xy = Yz * Zx - Yx * Zz, Xz = Yx * Zy - Yy * Zx;
+        const bt = BUTT[w], fo = FORE[w];
+        const Ox = Bx - (Xx * bt[0] + Yx * bt[1] + Zx * bt[2]), Oy = By - (Xy * bt[0] + Yy * bt[1] + Zy * bt[2]), Oz = Bz - (Xz * bt[0] + Yz * bt[1] + Zz * bt[2]);
+        V[15] = Zx; V[16] = Zy; V[17] = Zz; V[18] = Yx; V[19] = Yy; V[20] = Yz;
+        // the right hand on the grip: the wrist behind and above the palm (weaponPose puts the grip 0.07 ahead, 0.035 below)
+        V[24] = Ox - Zx * 0.07 + Yx * 0.035; V[25] = Oy - Zy * 0.07 + Yy * 0.035; V[26] = Oz - Zz * 0.07 + Yz * 0.035;
+        V[27] = -0.6; V[28] = -1; V[29] = -0.25;
+        armIK(o, body, 0); handTo(o, body, 0, 15, 18);
+        // the left hand under the fore end: the wrist below and to the left, the fingers round it, the thumb along the barrel
+        const Fx = Ox + Xx * fo[0] + Yx * fo[1] + Zx * fo[2], Fy = Oy + Xy * fo[0] + Yy * fo[1] + Zy * fo[2], Fz = Oz + Xz * fo[0] + Yz * fo[1] + Zz * fo[2];
+        V[24] = Fx - Yx * 0.045 + Xx * 0.035 - Zx * 0.05; V[25] = Fy - Yy * 0.045 + Xy * 0.035 - Zy * 0.05; V[26] = Fz - Yz * 0.045 + Xz * 0.035 - Zz * 0.05;
+        V[27] = 0.35; V[28] = -1; V[29] = -0.1;
+        armIK(o, body, 1);
+        handTo(o, body, 1, 15, 18);                                   // (turned on the gun as the clip's left hand is on the pistol)
+    }
+    // into the texture's integers (rotation / 32767, translation 4 / 32767)
+    const A = crowd.J.anim, D = crowd.live, W = A.width;
+    for (let bn = 0; bn < NB; bn++) for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) {
+        const v = LF[o + bn * 12 + r * 4 + c] * (c === 3 ? 32767 / 4 : 32767);
+        D[(slot * W + bn * 3 + r) * 4 + c] = v > 32767 ? 32767 : v < -32767 ? -32767 : Math.round(v);
+    }
+    P.live = slot;
     return true;
 }

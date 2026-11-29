@@ -48,7 +48,11 @@ export async function loadPeople(base, V) {
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     crowd.animI = new Int16Array(bin, A.off, A.width * A.rows * A.bodies * 4);          // (kept: the hands' poses on the CPU, src/world/weapons.js)
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16I, A.width, A.rows * A.bodies, 0, gl.RGBA_INTEGER, gl.SHORT, crowd.animI);
+    // + LIVE rows after the baked clips: poses built on the CPU each frame for whoever holds a gun in both hands (0.7.3,
+    // src/world/weapons.js holdPose: the arms on the weapon), drawn as a one-frame clip
+    crowd.liveRow0 = A.rows * A.bodies; crowd.live = new Int16Array(LIVE * A.width * 4);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16I, A.width, A.rows * A.bodies + LIVE, 0, gl.RGBA_INTEGER, gl.SHORT, null);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, A.width, A.rows * A.bodies, gl.RGBA_INTEGER, gl.SHORT, crowd.animI);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     crowd.anim = tex;
@@ -69,7 +73,7 @@ function blobQuad() {
 function person() {
     const p = { on: false, body: 0, x: 0, y: 0, z: 0, h: 0, rx: 0, rz: 0, rh: 0, road: -1, s: 0, dir: 1, side: 1, lane: 0.5, speed: 1, rate: 1,
         clip: null, frame: 0, clip2: null, frame2: 0, w2: 0, stand: false, free: 0, ox: 0, oz: 0, vx: 0, vz: 0, down: 0, fear: 0, base: null, seatArr: null, seatI: 0, hp: 100, threat: false, onHurt: null, onDeath: null, extraLife: 0, col: new Uint8Array(24), scale: 1,
-        hurtT: 0.5, headShot: false, agent: null, blockT: 0.5, block: -0.5, lean: 0.5, rider: false, burn: 0.5 };   // (every field from the start: one shape;
+        hurtT: 0.5, headShot: false, agent: null, blockT: 0.5, block: -0.5, lean: 0.5, rider: false, burn: 0.5, live: -1 };   // (every field from the start: one shape;
     p.lean = 0; p.burn = 0; return p;          // block: a boxer's chance to block a punch, none below 0; lean: a rider's roll with his bike, rad; burn: seconds on fire left, src/sim/fire.js)
 }
 
@@ -392,7 +396,15 @@ function avoid(P) {
     P.ox += (tx - P.ox) * k; P.oz += (tz - P.oz) * k;
 }
 
+export const LIVE = 12;
 // ---------------------------------------------------------------- drawing: fill one instance buffer per body and level
+// the live poses written this frame (rows 0 .. n - 1): uploaded once, before the crowd is drawn
+export function uploadLive(n) {
+    if (!n) return;
+    const A = crowd.J.anim;
+    gl.bindTexture(gl.TEXTURE_2D, crowd.anim);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, crowd.liveRow0, A.width, n, gl.RGBA_INTEGER, gl.SHORT, crowd.live);
+}
 export function fillCrowd(eye, planes, D) {          // D: [detail 0 within, detail 1 within, drawn within] (m)
     crowd.drawn = 0; crowd.tris = 0;
     const G = crowd.groups, nl = crowd.J.bodies[0].lods.length;
@@ -407,9 +419,11 @@ export function fillCrowd(eye, planes, D) {          // D: [detail 0 within, det
         const gr = G[P.body * nl + l], n = gr.n, o = n * (IST / 4);
         const f = gr.f;
         f[o] = P.rx; f[o + 1] = P.y; f[o + 2] = P.rz; f[o + 3] = P.rh;
-        f[o + 4] = P.clip.row + P.body * crowd.J.anim.rows; f[o + 5] = P.frame; f[o + 6] = P.clip.n;
-        f[o + 7] = (P.clip.loop ? 1 : 0) + (P.lean !== 0 ? 4 * Math.round((P.lean + 1.5) * 1000) : 0);   // + a rider's lean (the shader: k / 4)
-        if (P.clip2 && P.w2 > 0.001) { f[o + 8] = P.clip2.row + P.body * crowd.J.anim.rows; f[o + 9] = P.frame2; f[o + 10] = P.clip2.loop ? -P.clip2.n : P.clip2.n; f[o + 11] = P.w2; }
+        if (P.live >= 0) { f[o + 4] = crowd.liveRow0 + P.live; f[o + 5] = 0; f[o + 6] = 1; f[o + 7] = 0; f[o + 11] = 0; }   // (his pose built this frame)
+        else { f[o + 4] = P.clip.row + P.body * crowd.J.anim.rows; f[o + 5] = P.frame; f[o + 6] = P.clip.n; }
+        if (P.live < 0) f[o + 7] = (P.clip.loop ? 1 : 0) + (P.lean !== 0 ? 4 * Math.round((P.lean + 1.5) * 1000) : 0);   // + a rider's lean (the shader: k / 4)
+        if (P.live >= 0) { /* one frame, no blend */ }
+        else if (P.clip2 && P.w2 > 0.001) { f[o + 8] = P.clip2.row + P.body * crowd.J.anim.rows; f[o + 9] = P.frame2; f[o + 10] = P.clip2.loop ? -P.clip2.n : P.clip2.n; f[o + 11] = P.w2; }
         else f[o + 11] = 0;
         gr.u8.set(P.col, n * IST + 48);
         gr.n = n + 1;

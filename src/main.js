@@ -7,7 +7,7 @@ import { WORLD_VS, TEX_FS, GLASS_FS, PLAIN_FS, SEA_FS, CUT_FS, DEPTH_VS, DEPTH_F
 import { fronts, updateShopFronts } from './world/shopfront.js';
 import { mat4, perspective, ortho, lookAt, mul, invert, frustum, sphereVisible, rng } from './engine/math.js';
 import { world, isBike, loadCity, preload, updateStreaming, updateDetail, updateCars, tourAt, heightAt, nearestRoad, onStreet, streetAt, tileReady, streetHeading, streamingBusy, pvsAt, pvsSees, insideLot , inPlaza, crossingPlace, roadsNear } from './world/world.js';
-import { crowd, loadPeople, setupCrowd, startCrowd, setCrowdSize, updateCrowd, fillCrowd, drawCrowd, drawCrowdBlobs, lineup, clipOf, newPerson, dress } from './world/people.js';
+import { crowd, loadPeople, setupCrowd, startCrowd, setCrowdSize, updateCrowd, fillCrowd, drawCrowd, drawCrowdBlobs, lineup, clipOf, newPerson, dress, uploadLive, LIVE } from './world/people.js';
 import { TEXT } from './i18n.js';
 import { RES, RES_W, COUNT, applyPreset, presetOf, defaults, clean, step, derive, modeText, code } from './settings.js';
 import { initMenu, openMenu, openShop, menuInput, menuRefresh, menuState } from './ui/menu.js';
@@ -22,7 +22,7 @@ import { dbg, initDebug, setDebug, debugFrame, drawDebug, debugText } from './ui
 import { makeFollower, startFollow, stepFollow } from './sim/follow.js';
 import { buildCar, buildWheel, TAXI, PAINTS } from './world/car.js';
 import { initSignals, drawSignals } from './world/signals.js';
-import { buildWeapon, weaponPose, WEAPON_MESH, WEAPON_TIP } from './world/weapons.js';
+import { buildWeapon, weaponPose, WEAPON_MESH, WEAPON_TIP, twoHanded, holdPose } from './world/weapons.js';
 import { weather, KINDS, setWeather, initRain, updateWeather, drawRain } from './world/rain.js';
 import { snd, startSound, updateSound, impact, uiSound, pauseSound, resumeSound, closeSound } from './audio/sound.js';
 import { agents, initAgents, updateAgents, spawnAgent, setHostile, clearAgents } from './sim/agents.js';
@@ -697,6 +697,7 @@ function render(G) {
     gl.useProgram(pc.p); gl.uniformMatrix4fv(pc.u.u_vp, false, VP); gl.uniform3fv(pc.u.u_eye, eye); setLight(pc);
     if (useShadow) { gl.uniformMatrix4fv(pc.u.u_shadowVP, false, SVP); gl.uniform1i(pc.u.u_shadow, 2); }
     if (pc.u.u_flash) gl.uniform1f(pc.u.u_flash, policeFlash());          // the police light bars' phase
+    if (crowd.ready) livePoses();
     if (DIAG.cars) drawCars(); else for (let k = 0; k < carKeys; k++) carCount[k] = 0;
     // 6 people (skinned on the GPU), then the soft shadows of cars and people on the ground
     crowd.drawn = 0;
@@ -785,13 +786,30 @@ function fillCars(list, D) {
         carCount[k] = n + 1;
     }
 }
+// the poses built this frame (src/world/weapons.js holdPose): him and the nearest fighters holding a gun in both hands (a long
+// gun, a pistol raised); the rest keep their clips
+const LIVE_P = [];
+function livePoses() {
+    for (let i = 0; i < LIVE_P.length; i++) LIVE_P[i].live = -1;
+    LIVE_P.length = 0;
+    let n = 0;
+    const P = player.P;
+    if (P && player.on && !player.dead && !seq.on && twoHanded(P, arms.cur) && holdPose(P, arms.cur, n, arms.aim ? Math.max(-0.5, Math.min(0.5, (player.camPitch - 0.18) * 0.8)) : 0)) LIVE_P[n++] = P;
+    const A = agents.list;
+    for (let i = 0; i < A.length && n < LIVE; i++) {
+        const a = A[i]; if (!a.on || a.inCar || !(a.hostile || a.role === 1)) continue;
+        const Q = a.P, dx = Q.rx - eye[0], dz = Q.rz - eye[2]; if (dx * dx + dz * dz > 45 * 45 || !Q.on) continue;
+        if (twoHanded(Q, a.w) && holdPose(Q, a.w, n, 0)) LIVE_P[n++] = Q;
+    }
+    uploadLive(n);
+}
 // weapons in hands: his (the one he holds) and those of the fighters near the camera, at their right hands; petrol bombs in
 // flight (the bottle's mesh, tumbling). His lit bottle: where its rag is, for the flame (src/sim/fire.js)
 const WP = new Float32Array(7);
 function weaponAt(P, w, mine) {
     if (w < 1 || !P.on || P.down > 0) return;
     const dx = P.rx - eye[0], dz = P.rz - eye[2]; if (dx * dx + dz * dz > 55 * 55 || !sphereVisible(PLANES, P.rx, P.y + 1.2, P.rz, 1)) return;
-    if (!weaponPose(P, WP)) return;
+    if (!weaponPose(P, WP, w)) return;
     if (mine && w === 7) {                                    // the rag: along the bottle's +z (the quaternion turns (0, 0, 1))
         const x = WP[3], y = WP[4], z = WP[5], q = WP[6], L = WEAPON_TIP[6], T = fire.tip;
         T[0] = WP[0] + 2 * (x * z + q * y) * L; T[1] = WP[1] + 2 * (y * z - q * x) * L; T[2] = WP[2] + (1 - 2 * (x * x + y * y)) * L; fire.tipOn = true;
@@ -1411,7 +1429,7 @@ MyPC.init({
         if (/[?&]debug\b/.test(location.search)) setDebug(true);       // dev: start with the debug overlay
         if (/[?&]nopvs\b/.test(location.search)) G.pvs = false;          // dev: no visibility table
         if (/[?&]route=(\d+)/.test(location.search)) { BR_SEG = +RegExp.$1; setTimeout(startRoute, 300); }   // dev: the benchmark, N s a stretch
-        if (/[?&]dev\b/.test(location.search)) window.SK = { openBigmap, BIZ, bizStep, wreck, damageCar, setCondition, resetPolice, streetHeading, ctl, menuState, bigmap, fire, saveGame: () => saveGame(tod), loadGame, GOODS, openShop: () => padInteract(), world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
+        if (/[?&]dev\b/.test(location.search)) window.SK = { twoHanded, BIZ, bizStep, wreck, damageCar, setCondition, resetPolice, streetHeading, ctl, menuState, bigmap, fire, saveGame: () => saveGame(tod), loadGame, GOODS, openShop: () => padInteract(), world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
             agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, weaponPose, carCount, kw: () => KEY_WPN, openBigmap, bigmapInput, weather, SHOPS, shops, jobs, PAINTS, hold: (v) => { hold = v; }, eye, look, ride, camMode: () => camMode, heightAt, onStreet, insideLot, startFight, FIGHTERS, setWeather, KINDS, nearestRoad, streetAt, cine, getOut,
             inPlaza, crossingPlace, roadsNear, bot, botStart: () => { bot.on = true; world.onTileData = tileData; world.noTraffic = true; crowd.frozen = true; }, botRoads: scanRoads, botCross: scanCrossings, botNet: scanNetwork,   // (the city bot: tools/citybot.mjs)
             lookAt: (x, z) => { freeYaw = Math.atan2(x - camPos[0], z - camPos[2]); }, busy: () => streamingBusy(),
