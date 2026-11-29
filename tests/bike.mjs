@@ -67,11 +67,13 @@ const state = (page) => page.evaluate(() => { const K = window.SK, v = K.drive.v
     const S2 = await state(page);
     await shot(page, 'bike-turn');
     await page.keyboard.up('ArrowLeft'); await page.keyboard.up('ArrowUp');
+    await page.evaluate(() => { const v = window.SK.drive.veh, h = Math.atan2(142, 90), sp = Math.max(0, v.fwdSpeed);   // (the lean is measured: pointed down the avenue again
+        v.yawA = h; v.wTurn = v.wHit = 0; v.vx = Math.sin(h) * sp; v.vz = Math.cos(h) * sp; });                          // to brake and stop clear of the kerbs and buildings)
     check('ride', S1.kmh >= 15 && S2.lean < -8, S1.kmh + ' km/h ahead, leaning ' + S2.lean + '° in the turn at ' + S2.kmh + ' km/h');
     await page.keyboard.down('ArrowDown'); await wait(page, () => window.SK.drive.veh.fwdSpeed < 1, 20000); await page.keyboard.up('ArrowDown');
     await page.keyboard.press('Enter');
     const off = await wait(page, () => window.SK.player.on && !window.SK.drive.on && !window.SK.seq.on, 30000);
-    if (!off) console.log('  inputs:', JSON.stringify(await page.evaluate(() => (window.SK_INPUT || []).slice(-10))));
+    if (!off) console.log('  inputs:', JSON.stringify(await page.evaluate(() => (window.SK_INPUT || []).slice(-10))), 'last knock', JSON.stringify(await page.evaluate(() => { const d = window.SK.drive; return [d.hitN, Math.round(d.hitX), Math.round(d.hitZ), Math.round(d.veh.px), Math.round(d.veh.pz)]; })));
     await page.waitForTimeout(1500);
     await page.evaluate(() => { window.SK.world.noTraffic = false; });
     const left = await page.evaluate(() => { const L = window.SK.world.cars.left, c = L[L.length - 1]; return c ? { si: c.si, lean: +(c.lean || 0).toFixed(2), n: L.length, style: c.style } : null; });

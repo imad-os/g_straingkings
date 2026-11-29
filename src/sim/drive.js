@@ -8,7 +8,7 @@ import { Vehicle, SPECS } from './vehicle.js';
 import { Bike, BIKE_SPECS } from './bike.js';
 import { STYLES } from '../world/car.js';
 import { BIKES } from '../world/bike.js';
-import { world, heightAt, onStreet, nearestRoad, COLL_R, COLL_S } from '../world/world.js';
+import { world, heightAt, GQ, groundQ, onStreet, nearestRoad, COLL_R, COLL_S } from '../world/world.js';
 
 // each body style: its size and wheels (src/world/car.js STYLES) and an everyday engine (real numbers, Tangier TAXI's city
 // steering): the petit taxi / hatchback (1.5 diesel), the saloon (1.6 diesel), the van (1.9 diesel)
@@ -35,7 +35,7 @@ for (const k in CAR_SPECS) SPECS['strait_' + k] = CAR_SPECS[k];
 let DIMS = dimsOf('hatch');
 
 export const drive = { on: false, veh: null, vehs: {}, style: 'hatch', si: 0, dims: DIMS, paint: [0.16, 0.55, 0.66], view: 0, steerNow: 0, hit: 0, eye: new Float32Array(3), look: new Float32Array(3), dir: new Float32Array(2),
-    camInit: false, model: new Float32Array(3), stuckT: 0, kmh: 0, crash: 0 };   // crash: a two-wheeler's hardest hit this step (m/s into it: he comes off above ~6)
+    camInit: false, model: new Float32Array(3), stuckT: 0, kmh: 0, crash: 0, hitX: 0.5, hitZ: 0.5, hitN: 0 };   // crash: a two-wheeler's hardest hit this step (m/s into it: he comes off above ~6)
 const TMP = new Float32Array(3);
 
 // ---------------------------------------------------------------- the ground under a wheel (what src/sim/vehicle.js asks)
@@ -47,10 +47,13 @@ const track = {
 };
 function queryQ(q) {
     {
-        const x = TQ[0], z = TQ[1], e = 0.7, h0 = heightAt(x, z), on = onStreet(x, z, 0);
-        const gx = (heightAt(x + e, z) - heightAt(x - e, z)) / (2 * e), gz = (heightAt(x, z + e) - heightAt(x, z - e)) / (2 * e);
+        // the ground as drawn (src/world/world.js groundAt: the asphalt and the kerbs on screen); its slope from four points around
+        const x = TQ[0], z = TQ[1], e = 0.7, on = onStreet(x, z, 0);
+        GQ[0] = x; GQ[1] = z; const h0 = groundQ();
+        GQ[0] = x + e; const ge = groundQ(); GQ[0] = x - e; const gw = groundQ(); GQ[0] = x; GQ[1] = z + e; const gs = groundQ(); GQ[1] = z - e; const gn = groundQ();
+        const gx = (ge - gw) / (2 * e), gz = (gs - gn) / (2 * e);
         const l = Math.sqrt(gx * gx + 1 + gz * gz);
-        q.y = h0 + (on ? 0 : 0.15); q.nx = -gx / l; q.ny = 1 / l; q.nz = -gz / l;
+        q.y = h0; q.nx = -gx / l; q.ny = 1 / l; q.nz = -gz / l;
         q.i = 0; q.s = 0; q.d = 0; q.off = on ? 0 : 1;
         return q;
     }
@@ -165,6 +168,7 @@ function push(v, x, z, nx, nz, depth, bounce) {
     const tx = pvx - nx * vn, tz = pvz - nz * vn, tl = Math.sqrt(tx * tx + tz * tz);   // scraping along the wall
     if (tl > 0.05) { const jt = Math.min(j * 0.35, tl / im); v.impulse(-tx / tl * jt, 0, -tz / tl * jt, rx, ry, rz); }
     drive.hit = Math.max(drive.hit, Math.min(1, -vn / 8)); if (DIMS.bike) drive.crash = Math.max(drive.crash, -vn);
+    if (-vn > 4) { drive.hitX = x; drive.hitZ = z; drive.hitN = OV[0] || OV[1] ? 2 : 1; }   // (where the last hard knock was: 1 a wall, 2 a moving car; the checks print it)
 }
 
 // ---------------------------------------------------------------- chase camera (Tangier TAXI's): near, far, bonnet

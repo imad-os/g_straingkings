@@ -20,6 +20,9 @@ const TILES = [];                                    // every tile, to loop over
 export const world = { walker: { on: false, x: 0, z: 0 }, pcar: { on: false, x: 0, z: 0, vx: 0, vz: 0, speed: 0 }, time: 0, I: null, area: null, chunks: [], farGroups: [], terrainRing: null, sea: null, cars: null, tour: null, half: 0, tiles: new Map(), pvs: null,
     T: 256, bx: 0, bz: 0, NX: 0, NZ: 0, loadedTiles: 0, building: 0, onTileData: null, noTraffic: false };   // (dev: onTileData the city bot; noTraffic the checks that need empty streets)
 
+import { surfaceGrid, surfaceAt } from './surface.js';
+let SURFG = null; const SIO = new Float64Array(4);            // the street surface (src/world/surface.js): the same the city was built on
+
 // ---------------------------------------------------------------- loading: the index, roads, skyline, terrain
 // our binary files are stored gzipped (GitHub Pages does not compress .bin): unpacked by the browser (DecompressionStream)
 export function unpack(buf) {
@@ -62,8 +65,12 @@ export async function loadCity(base, V, progress) {
             const key = a * 8192 + b; let l = PLZ.get(key); if (!l) PLZ.set(key, l = []); l.push(x, z, r);
         }
     }
+    // then every junction (x, z, radius, height: the street surface's flat circles; roads.bin from 0.6.1)
+    const JS = []; const nj = o + 4 <= rb.byteLength ? dv.getUint32(o, true) : 0; o += 4;
+    for (let k = 0; k < nj; k++, o += 11) JS.push(dv.getFloat32(o, true), dv.getFloat32(o + 4, true), dv.getUint8(o + 8) / 10, dv.getInt16(o + 9, true) / 100);
     world.area = { roads, junctions: [], seaY: I.seaY, origin: I.origin, parked: [], half: world.half };
     roadGrid(roads);
+    SURFG = surfaceGrid(roads, JS);
     setupSignals(I, roads, world.bx, world.bz, CH);                    // traffic lights: poles, phases, roads' stop lines
     progress(0.35);
     terrain(tb, I.seaY);
@@ -159,6 +166,11 @@ export function nearestRoad(x, z, out) {          // the nearest point on a stre
 const ONS = [];
 const PLZ = new Map();
 const OQ = new Float64Array(3);
+export function inPlaza(x, z) {                    // inside a big junction's plaza (its asphalt circle)?
+    const pl = PLZ.get(Math.floor(x / SC) * 8192 + Math.floor(z / SC));
+    if (pl) for (let k = 0; k < pl.length; k += 3) { const dx = pl[k] - x, dz = pl[k + 1] - z; if (dx * dx + dz * dz < pl[k + 2] * pl[k + 2]) return true; }
+    return false;
+}
 export function onStreet(x, z, margin) { OQ[0] = x; OQ[1] = z; OQ[2] = margin; return onStreetQ(); }   // inside some street's asphalt (+ margin)? (the medina's lanes are not asphalt)
 function onStreetQ() {
     const x = OQ[0], z = OQ[1], margin = OQ[2];
@@ -206,19 +218,65 @@ export function streetAt(x, z, maxD) {             // the nearest named street w
     }
     return out;
 }
-export function heightAt(x, z) {                  // the street's height near (x, z), else the terrain's
-    PQ[0] = x; PQ[1] = z; nearestSegQ(1, NSO);
-    if (PQ[2] < 1e9) return NSO[1];
-    terrainQ(); return PQ[3];
+export function heightAt(x, z) {                  // the street surface near (x, z) (src/world/surface.js: as the city was built), else the terrain
+    SIO[0] = x; SIO[1] = z;
+    if (SURFG && surfaceAt(SURFG, SIO)) return SIO[2];
+    PQ[0] = x; PQ[1] = z; terrainQ(); return PQ[3];
 }
 let TER = null;
-function terrainAt(x, z) { PQ[0] = x; PQ[1] = z; terrainQ(); return PQ[3]; }
+export function terrainAt(x, z) { PQ[0] = x; PQ[1] = z; terrainQ(); return PQ[3]; }
 function terrainQ() {
     const x = PQ[0], z = PQ[1], t = TER; if (!t) { PQ[3] = 0; return; }
     const fx = (x - t.x0) / t.step, fz = (z - t.z0) / t.step;
     const i = Math.max(0, Math.min(t.nx - 2, Math.floor(fx))), j = Math.max(0, Math.min(t.nz - 2, Math.floor(fz)));
     const a = Math.max(0, Math.min(1, fx - i)), b = Math.max(0, Math.min(1, fz - j)), h = t.h;
     PQ[3] = ((h[j * t.nx + i] * (1 - a) + h[j * t.nx + i + 1] * a) * (1 - b) + (h[(j + 1) * t.nx + i] * (1 - a) + h[(j + 1) * t.nx + i + 1] * a) * b) / 10;
+}
+// ---------------------------------------------------------------- the ground as drawn (the car drives on it: what you see)
+// each loaded tile keeps its ground triangles (asphalt, pavements, squares, lawns, sand, quays: ~1,400 a tile) in 8 m cells;
+// groundAt gives the height of the drawn triangle under (x, z) nearest the street surface there (bridges: the right layer),
+// so the wheels touch exactly the asphalt and kerbs on screen; where nothing is drawn, the street surface (+ a kerb off it)
+function groundIndex(G, x0, z0) {                      // x0, z0: the tile's corner; a 34 x 34 grid of 8 m cells from 8 m before it
+    let n = 0; for (const g of G) n += g.idx.length / 3;
+    const tri = new Float32Array(n * 9), NC = 34, gx = x0 - 8, gz = z0 - 8, cnt = new Int32Array(NC * NC + 1);
+    let k = 0;
+    for (const g of G) { const P = g.pos, I = g.idx;
+        for (let i = 0; i < I.length; i += 3, k++) for (let v = 0; v < 3; v++) { const q = I[i + v] * 3, o = k * 9 + v * 3; tri[o] = P[q]; tri[o + 1] = P[q + 1]; tri[o + 2] = P[q + 2]; } }
+    const span = (o, pass, list) => {                     // the cells a triangle's box covers (counted, then filled)
+        const a0 = Math.max(0, Math.floor((Math.min(tri[o], tri[o + 3], tri[o + 6]) - gx) / 8)), a1 = Math.min(NC - 1, Math.floor((Math.max(tri[o], tri[o + 3], tri[o + 6]) - gx) / 8));
+        const b0 = Math.max(0, Math.floor((Math.min(tri[o + 2], tri[o + 5], tri[o + 8]) - gz) / 8)), b1 = Math.min(NC - 1, Math.floor((Math.max(tri[o + 2], tri[o + 5], tri[o + 8]) - gz) / 8));
+        for (let a = a0; a <= a1; a++) for (let b = b0; b <= b1; b++) { const c = b * NC + a; if (pass) list[cnt[c]++] = o / 9; else cnt[c + 1]++; }
+    };
+    for (let t = 0; t < n; t++) span(t * 9, 0, null);
+    for (let c = 0; c < NC * NC; c++) cnt[c + 1] += cnt[c];
+    const start = cnt.slice(), list = new Int32Array(cnt[NC * NC]);
+    for (let t = 0; t < n; t++) span(t * 9, 1, list);
+    return { tri, start, list, gx, gz, NC };                // (cell c's triangles: list[start[c] .. start[c + 1]))
+}
+export const GQ = new Float64Array(3);                            // (the per-step callers write x, z here and call groundQ: no number boxed)
+export function groundAt(x, z) { GQ[0] = x; GQ[1] = z; return groundQ(); }
+export function groundQ() {
+    const x = GQ[0], z = GQ[1];
+    SIO[0] = x; SIO[1] = z;                                          // (the height it would have, kept in a typed array: never boxed)
+    if (SURFG && surfaceAt(SURFG, SIO)) GQ[2] = SIO[2]; else { PQ[0] = x; PQ[1] = z; terrainQ(); GQ[2] = PQ[3]; }
+    const hint = GQ[2];
+    const t = world.tiles.get(Math.floor((x - world.bx) / world.T) * 1000 + Math.floor((z - world.bz) / world.T)), g = t && t.gnd;
+    if (g) {
+        const ca = Math.floor((x - g.gx) / 8), cb = Math.floor((z - g.gz) / 8);
+        if (ca >= 0 && cb >= 0 && ca < g.NC && cb < g.NC) {
+            const T = g.tri, c = cb * g.NC + ca, L = g.list, q1 = g.start[c + 1]; let best = 1e9, by = 0.5;
+            for (let q = g.start[c]; q < q1; q++) {
+                const o = L[q] * 9, ax = T[o], az = T[o + 2], bx = T[o + 3], bz = T[o + 5], cx = T[o + 6], cz = T[o + 8];
+                const d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz); if (d > -1e-9 && d < 1e-9) continue;
+                const u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d, v = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d, w = 1 - u - v;
+                if (u < -1e-4 || v < -1e-4 || w < -1e-4) continue;
+                const y = T[o + 1] * u + T[o + 4] * v + T[o + 7] * w, e = y > hint ? y - hint : hint - y;
+                if (e < best) { best = e; by = y; }
+            }
+            if (best < 3) return by;
+        }
+    }
+    OQ[0] = x; OQ[1] = z; OQ[2] = 0; return hint + (onStreetQ() ? 0 : 0.15);
 }
 const tileKeyAt = (x, z) => Math.floor((x - world.bx) / world.T) * 1000 + Math.floor((z - world.bz) / world.T);
 
@@ -354,7 +412,7 @@ function unloadTile(t) {
         if (CHM.get(ch.gi * 4096 + ch.gj) === ch) CHM.delete(ch.gi * 4096 + ch.gj);
         if (pend === ch) pend = null;
     }
-    t.chunks.length = 0;
+    t.chunks.length = 0; t.gnd = null;
     if (t.parked.length) { const P = world.cars.parked; for (const c of t.parked) { const k = P.indexOf(c); if (k >= 0) P.splice(k, 1); } t.parked.length = 0; }
     if (t.st === 4) world.loadedTiles--;
     t.st = 0; t.buf = null; t.job = null;
@@ -429,6 +487,7 @@ function startTile(t) {
         v[0] += cx; v[2] += cz; v[3] += cx; v[5] += cz;
         job.ch[cell((v[0] + v[3]) / 2, (v[2] + v[5]) / 2)].walls.push(v);
     }
+    t.gnd = groundIndex(job.ground, job.x0, job.z0);                                    // (the drawn ground, for the car: groundAt)
     if (world.onTileData) world.onTileData(job);                       // (dev: the city bot looks at every tile's props, src/sim/citybot.js)
     t.buf = null; t.st = 3; t.job = job; active = t; world.building++;
 }
@@ -564,6 +623,7 @@ function stripe(b, x0, y0, z0, x1, y1, z1, w) {
     b.quad(i0, i3, i2, i1);
 }
 function roadPaint(b, ccx, ccz) {
+    XN = 0;
     const h = CH / 2, inside = (x, z) => Math.abs(x - ccx) < h && Math.abs(z - ccz) < h;
     const roads = roadsNear(ccx, ccz, NEARR);
     const nearEnd = (x, z, m) => {                       // near another street's end (a junction)
@@ -585,26 +645,60 @@ function roadPaint(b, ccx, ccz) {
                 const xa = x0 + dx * s, za = z0 + dz * s, ya = y0 + (y1 - y0) * s / l;
                 const sl = Math.min(1, l - s), xb = xa + dx * sl, zb = za + dz * sl, yb = ya + (y1 - y0) * sl / l;
                 if (!inside(xa, za) || ((i < 3 || i > n - 3) && nearEnd(xa, za, 4))) continue;
-                if (!r.one && r.hw >= 3.5 && on) stripe(b, xa, ya, za, xb, yb, zb, 0.12);
+                if (!r.one && r.hw >= 3.5 && on) stripe(b, xa, groundAt(xa, za), za, xb, groundAt(xb, zb), zb, 0.12);   // (on the asphalt drawn)
                 if (r.cls <= 3 && r.hw >= 4.5) for (let sg = -1; sg <= 1; sg += 2) {
-                    const o = (r.hw - 0.45) * sg;
-                    stripe(b, xa - dz * o, ya, za + dx * o, xb - dz * o, yb, zb + dx * o, 0.12);
+                    const o = (r.hw - 0.45) * sg, x2 = xa - dz * o, z2 = za + dx * o, x3 = xb - dz * o, z3 = zb + dx * o;
+                    stripe(b, x2, groundAt(x2, z2), z2, x3, groundAt(x3, z3), z3, 0.12);
                 }
             }
             acc += l;
         }
         if (r.cls <= 3 && r.hw >= 2.5) for (let end = 0; end < 2; end++) {   // zebra crossings at both ends of main streets
-            const k = end ? n - 1 : 0, k2 = end ? n - 2 : 1; if (k2 < 0 || k2 >= n) continue;
-            const ex = p[k * 3], ez = p[k * 3 + 2], ey = p[k * 3 + 1];
-            let dx = p[k2 * 3] - ex, dz = p[k2 * 3 + 2] - ez; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
-            const cx = ex + dx * 9, cz = ez + dz * 9;
+            if (!crossingPlace(r, end, roads, CX)) continue;
+            const cx = CX[0], cz = CX[1], dx = CX[2], dz = CX[3], wa = CX[4], wb = CX[5];
             if (!inside(cx, cz)) continue;
-            let clash = false;
-            for (const q of roads) { if (q === r || clash) continue; const qp = q.p; for (let m = 0; m < qp.length; m += 3) { const ddx = qp[m] - cx, ddz = qp[m + 2] - cz; if (ddx * ddx + ddz * ddz < (q.hw + r.hw + 1.5) ** 2 && Math.abs(ddx * dx + ddz * dz) < 3) { clash = true; break; } } }
-            if (clash) continue;
-            for (let o = -r.hw + 0.6; o < r.hw - 0.5; o += 1.0) { const sx = cx - dz * o, sz = cz + dx * o; stripe(b, sx - dx * 1.5, ey, sz - dz * 1.5, sx + dx * 1.5, ey, sz + dz * 1.5, 0.5); }
+            let twice = false;                                            // (two carriageways side by side: one crossing for both)
+            for (let q = 0; q < XN; q += 2) if ((XS[q] - cx) ** 2 + (XS[q + 1] - cz) ** 2 < 49) twice = true;
+            if (twice) continue;
+            if (XN < XS.length) { XS[XN++] = cx; XS[XN++] = cz; }
+            // the bars from kerb to kerb across the asphalt there, each on the street's surface where it lies
+            for (let o = -wb + 0.45; o < wa - 0.4; o += 1.0) {          // (each bar in two halves on the drawn asphalt: it follows a bend)
+                const sx = cx - dz * o, sz = cz + dx * o, x0 = sx - dx * 1.5, z0 = sz - dz * 1.5, x1 = sx + dx * 1.5, z1 = sz + dz * 1.5, ym = groundAt(sx, sz);
+                stripe(b, x0, groundAt(x0, z0), z0, sx, ym, sz, 0.5); stripe(b, sx, ym, sz, x1, groundAt(x1, z1), z1, 0.5);
+            }
         }
     }
+}
+// where a main street's zebra crossing goes at one end (end 0 / 1): 9 m in from the junction, or further in (up to 21 m)
+// where the asphalt across is still the junction's (much wider than the street); across, how far the asphalt reaches each
+// way (the kerbs). out: x, z, along (dx, dz), asphalt to the left a, to the right b. false: no place for one (another
+// street crosses there, or the street is too short). Shared with the city bot (src/sim/citybot.js).
+const CX = new Float32Array(6), XS = new Float32Array(64); let XN = 0;
+export function crossingPlace(r, end, roads, out) {
+    const p = r.p, n = p.length / 3, k = end ? n - 1 : 0, k2 = end ? n - 2 : 1; if (k2 < 0 || k2 >= n) return false;
+    const ex = p[k * 3], ez = p[k * 3 + 2];
+    let dx = p[k2 * 3] - ex, dz = p[k2 * 3 + 2] - ez; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+    for (let d = 9; d <= 21; d += 3) {
+        const cx = ex + dx * d, cz = ez + dz * d;
+        let clash = false;
+        for (const q of roads) {                                           // another street there (not one running alongside: an avenue's other half)
+            if (q === r || clash) continue; const qp = q.p;
+            for (let m = 0; m < qp.length; m += 3) {
+                const ddx = qp[m] - cx, ddz = qp[m + 2] - cz; if (ddx * ddx + ddz * ddz >= (q.hw + r.hw + 1.5) ** 2 || Math.abs(ddx * dx + ddz * dz) >= 3) continue;
+                const m2 = m + 3 < qp.length ? m + 3 : m - 3; let qx = qp[m2] - qp[m], qz = qp[m2 + 2] - qp[m + 2]; const ql = Math.hypot(qx, qz) || 1;
+                if (Math.abs((qx * dx + qz * dz) / ql) > 0.85) continue;
+                clash = true; break;
+            }
+        }
+        if (clash) continue;
+        let a = 0, b = 0;
+        while (a < 24 && onStreet(cx + dz * (a + 0.25), cz - dx * (a + 0.25), 0)) a += 0.25;
+        while (b < 24 && onStreet(cx - dz * (b + 0.25), cz + dx * (b + 0.25), 0)) b += 0.25;
+        if (inPlaza(cx, cz) || a + b < 2 * r.hw - 1.5 || a + b > 2 * r.hw + 15) continue;   // (the junction's plaza, or not this street: further in; both carriageways of an avenue: across both)
+        out[0] = cx; out[1] = cz; out[2] = dx; out[3] = dz; out[4] = a; out[5] = b;
+        return true;
+    }
+    return false;
 }
 
 // ---------------------------------------------------------------- detailed buildings near the camera (LOD0), a few lots per frame
@@ -769,6 +863,7 @@ export function poseIn(r, dir) {
             const t = l > 0 ? Math.max(0, Math.min(1, (s - acc) / l)) : 0, dx = (x1 - x0) / (l || 1) * dir, dz = (z1 - z0) / (l || 1) * dir;
             POSE[0] = x0 + (x1 - x0) * t - dz * lane; POSE[2] = z0 + (z1 - z0) * t + dx * lane;
             POSE[1] = p[q * 3 - 2] + (p[q * 3 + 1] - p[q * 3 - 2]) * t; POSE[3] = Math.atan2(dx, dz);
+            SIO[0] = POSE[0]; SIO[1] = POSE[2]; if (SURFG && surfaceAt(SURFG, SIO)) POSE[1] = SIO[2];   // (on the surface it is drawn on: junctions, merges)
             return;
         }
         acc += l;

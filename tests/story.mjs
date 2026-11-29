@@ -138,8 +138,9 @@ check('m4 ended', ended, 'no mission running after m4 (an OK meant for its last 
     const il = await actor('ilyas');
     if (il) await carAt(il.x + 3, il.z, 0);
     const ride = await wait(() => !!window.SK.story.ride, null, 40000);
-    await carAt(-663, -834, 0, 'ride');
-    const end = await skip('story-m10-home');
+    if (!ride) console.log('  no pickup:', JSON.stringify(await page.evaluate(() => { const K = window.SK, S = K.story, v = K.drive.veh; return { step: S.cur && S.cur.steps[S.step], t: +S.t.toFixed(1), sub: S.sub, il: K.agents.list.filter(a => a.on && a.tag).map(a => [a.tag, a.mode, Math.round(a.x), Math.round(a.z)]), car: K.drive.on ? [Math.round(v.px), Math.round(v.pz), +v.speed.toFixed(2)] : null }; })));
+    if (ride) await carAt(-663, -834, 0, 'ride');
+    const end = ride && await skip('story-m10-home');
     const done = await wait(() => window.SK.story.idx === 10 && !window.SK.story.cur, null, 30000);
     check('m10 chase', stopped && cut && ride && end && done, 'rammed ' + rams + ' times until it stopped, the kidnappers down, Ilyas picked up and home');
 }

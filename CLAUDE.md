@@ -193,7 +193,12 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   (`actor`, dressed by `looks`), passengers (`pickup` / `drop`), `timer`, `hold` (a robbery), cars driven by the story (`npccar`,
   `tail`, `chase`), `cargo`, title cards (`card`, can set the time). Dev: `SK.drv(x, z, h, paint)` in a car there, `SK.walkTo(x, z, h)`;
   `?story=N` starts at mission N + 1. `tests/story.mjs`.
-- Next: the city bot (docs/TODO.md), then the TV gate for Phase 3.
+  **0.6.1** the city bot (`SDK=... node tools/citybot.mjs <run> [--tiles N] [--shots N]`, ~25 min: `bot_log/<run>/report.md`,
+  `report.json`, `map.png`, `shots/`; kept: `bot_log/before`, `bot_log/after`) and its fixes: one street surface for the builder
+  and the game (`src/world/surface.js`; roads.bin carries every junction's height), the car drives on the ground as drawn
+  (`world.js groundAt`), crossings kerb to kerb on the drawn asphalt, props on the ground drawn under them. City data rebuilt
+  (`node tools/build-city.mjs && node tools/build-pvs.mjs`). Dev: `world.noTraffic`, `SK.bot*`.
+- Next: the city bot's drive mode, then the TV gate for Phase 3.
 
 ### Build and checks
 

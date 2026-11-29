@@ -1008,7 +1008,31 @@ late frame; Detailed 30 28.9 FPS (7 % late) by day at the automatic resolution, 
   mission's car breaks some of the load: the bar), `goto` snapped to the street (on foot: the pavement), `spawn` by a car.
   Cars driven along a route: slower before corners and behind traffic, in the right-hand lane. Fail reasons: one of your people
   down, the time, seen tailing, lost him, they got away, the cargo ruined. `tests/story.mjs`.
-- Still to do in Phase 3: the city bot (docs/TODO.md), then the TV gate; the weapons when the owner wants them.
+- **The city bot (0.6.1, docs/TODO.md 1):** `node tools/citybot.mjs <run>` flies the free camera over all 745 tiles and checks the
+  city with the game's own code (`src/sim/citybot.js`, dev only): lamps / palms / trees on the asphalt, in a building's lot,
+  floating or sunk against the ground actually drawn under them; along every street (both lanes, every 0.5 m, on the ground
+  the car's wheels query) steps against the street's own slope, bumps, cross-slope; where the car drives off the asphalt drawn;
+  zebra crossings (kerb to kerb, the bars on the asphalt); streets cut off, one-way dead ends. Report: `bot_log/<run>/report.md`
+  (counts, by district, each finding with its street and dev address), `report.json`, `map.png`, `shots/*.jpg`. Kept:
+  `bot_log/before` (0.6.0's city) and `bot_log/after`.
+- **What it found and what was fixed (0.6.1):** the car drove on the nearest street's height alone (a step wherever the nearest
+  street changed, and across every junction's drawn plaza it followed the street, not the plaza), while the builder drew the
+  asphalt from street samples of its own: in 18 % of the asphalt the car was over 8 cm above or below the road on screen (53,472
+  places), 22,016 bumps and 3,472 steps. Now one street surface (`src/world/surface.js`: flat junction circles easing into the
+  streets over a 6 m rim, streets that meet blended) is used by the builder for everything on the ground and by the game for
+  heights, and **the car drives on the ground as drawn** (`groundAt`: each loaded tile keeps its ~1,400 ground triangles in 8 m
+  cells; the triangle under each wheel, the asphalt and kerbs on screen). Road paint and the zebra crossings lie on the drawn
+  asphalt (each bar in two halves); crossings reach kerb to kerb (the asphalt measured across; past the junction's plaza; across
+  both halves of an avenue; once). Lawns follow the terrain away from the streets; every lamp, palm, tree and parked car stands
+  on the triangle drawn under it. Traffic and police cars ride the same surface.
+- **After (`bot_log/after`):** the car off the asphalt drawn in 7 places (from 53,472); props floating or sunk 38 (from 11,632).
+  Left (measured now on the ground the car drives, the drawn triangles): 16,638 bumps (median 10 cm in 1 m) and 1,590 steps
+  (median 7 cm), mostly on the steep streets of Dradeb, Sidi Amar, Moujahidine (the asphalt is drawn in 16 m cells: kinks where
+  the slope changes), 719 cross-slopes, 554 crossings on a bend, 136 lamps within 0.3 m of a kerb (none on the asphalt), 22
+  streets cut off and 9 one-way dead ends from the map data. Next: finer asphalt where the street bends up or down (a triangle
+  budget question on the TV), the drive mode.
+- Still to do in Phase 3: the city bot's drive mode (the car driving itself street after street: docs/TODO.md), then the TV
+  gate; the weapons when the owner wants them.
 
 ## 19. Shader rules learned from the TV test
 

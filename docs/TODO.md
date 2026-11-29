@@ -5,6 +5,11 @@ playable"). Each item says what it is for, how it should work and how we know it
 
 ## 1. The city bot: scan the whole city, write a report, fix, scan again
 
+**Status (0.6.1):** the static scan is built (`tools/citybot.mjs`, `src/sim/citybot.js`) and its first findings fixed (the street
+surface, the car on the drawn ground, crossings, props): `bot_log/before` and `bot_log/after`. Still to do from the list below:
+the drive mode (`?dev&bot`: the car driving itself, wheels leaving the ground, stuck spots), people walking on the asphalt,
+traffic stuck, crossings without a pavement, and the remaining counts in `bot_log/after` (each fixed or explained).
+
 **Why (owner 2026-11-28, after Phase 1 on the TV):** "some places are uneven and the car jumps around in those spots",
 trees and street lights must never stand on the asphalt, the pedestrian crossings' white bars must cross the street from
 one kerb to the other (not half of it or a part), "and there are many issues". One tool should find them all over the city,
@@ -69,3 +74,9 @@ after `heap_number_map`), likely inside the four-wheel loop (3 x 4 ~ 12 numbers 
 conversions (`--trace-turbo` on `step`); the same look at the two-wheeler's step (`src/sim/bike.js`: also ~3 small
 collections in 30 s standing), then make the check fail again for 'car' and 'ride'. Cost meanwhile: one small
 collection a minute or two while driving (~1 ms), not a frame problem.
+- **0.6.1:** the car's ground query now reads the drawn triangles (`world.js groundQ`, 20 a step): the sampled allocations in the
+  car's step went from ~0.8 to ~2.7 MB per 30 s (no collection in the 30 s check: 'still', 'ride' and 'car' 0, 'drive' 3 small
+  ones while streaming, as in 0.6.0). The traffic path (`updateCars` / `poseIn`, ~3 MB per 30 s) was already there in 0.6.0.
+  The surface function itself allocates nothing once optimised (Node: 1 collection in 2 million calls). Next: the same debug
+  look (`--trace-turbo`) at `groundQ` and `poseIn`.
+

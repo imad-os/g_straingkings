@@ -18,6 +18,7 @@ import zlib from 'node:zlib';
 import C from 'clipper-lib';
 import earcut from 'earcut';
 import { ORIGIN, toXY, DIST, DIST_IDS, districts } from './lib/city-common.mjs';
+import { surfaceGrid, surfaceAt } from '../src/world/surface.js';
 
 const OUT = 'assets/city', T = 256;                     // tile size
 const S = 100;                                           // Clipper: centimetres
@@ -50,6 +51,27 @@ const ROADS = city.edges.map(e => {
     return { id, pts, hw, cls, one, ra, nm, name: nameOf(nm), ja, jb, pv: pv ?? PAVE[cls], fl: fl || 0, lane: cls === 7, x0, z0, x1, z1 };
 });
 const JUNCS = city.junctions.map(J => ({ x: J[0] - ORIGIN[0], z: J[1] - ORIGIN[1], y: J[3] - Y0, r: J[2] }));
+// the street surface (src/world/surface.js, the same function the game drives on), built from exactly what roads.bin carries:
+// each street's centre line simplified and rounded as written (x, z in dm, the first point f32, heights in cm), and every
+// junction (x, z f32, radius dm, height cm). Everything on the ground takes its height from it, so the drawn is the driven.
+const SURF_ROADS = ROADS.map(r => { const q = rdp3(r.pts, 0.25, 0.12), p = [];
+    q.forEach((pt, i) => { p.push(Math.round(pt[0] * 10) / 10, i ? Math.round(pt[1] * 100) / 100 : Math.fround(pt[1]), Math.round(pt[2] * 10) / 10); });
+    return { p, hw: Math.round(r.hw * 10) / 10 }; });
+const SURF_J = []; for (const J of JUNCS) SURF_J.push(Math.fround(J.x), Math.fround(J.z), Math.min(255, Math.round(J.r * 10)) / 10, Math.round(J.y * 100) / 100);
+const SURF = surfaceGrid(SURF_ROADS, SURF_J);
+// the terrain as the game draws and reads it (terrain.bin: 40 m, dm), for what stands away from the streets
+const TBIN = { G: 40, x0: 0, z0: 0, nx: 0, h: null };
+function terrainBin(x, z) {                                // game coordinates
+    if (!TBIN.h) {
+        TBIN.x0 = BOX.x0 - 800; TBIN.z0 = BOX.z0 - 800; TBIN.nx = Math.ceil((BOX.x1 - BOX.x0 + 1600) / 40) + 1; const nz = Math.ceil((BOX.z1 - BOX.z0 + 1600) / 40) + 1;
+        TBIN.h = new Float64Array(TBIN.nx * nz); TBIN.nz = nz;
+        for (let j = 0; j < nz; j++) for (let i = 0; i < TBIN.nx; i++) TBIN.h[j * TBIN.nx + i] = Math.round((groundAbs(TBIN.x0 + i * 40, TBIN.z0 + j * 40) - Y0) * 10);
+    }
+    const fx = (x + ORIGIN[0] - TBIN.x0) / 40, fz = (z + ORIGIN[1] - TBIN.z0) / 40, nx = TBIN.nx, h = TBIN.h;
+    const i = Math.max(0, Math.min(nx - 2, Math.floor(fx))), j = Math.max(0, Math.min(TBIN.nz - 2, Math.floor(fz))), a = Math.max(0, Math.min(1, fx - i)), b = Math.max(0, Math.min(1, fz - j));
+    return ((h[j * nx + i] * (1 - a) + h[j * nx + i + 1] * a) * (1 - b) + (h[(j + 1) * nx + i] * (1 - a) + h[(j + 1) * nx + i + 1] * a) * b) / 10;
+}
+const SIO = new Float64Array(4);
 
 // ---------------------------------------------------------------- land and sea, parks, beaches, squares (OpenStreetMap)
 const extra = JSON.parse(fs.readFileSync('data/osm/extra.json', 'utf8'));
@@ -112,24 +134,19 @@ function frame(cx, cz, x0, z0, x1, z1) {
     const JL = Object.values(junctions);
     const SG = new Map(), SC = 24;
     for (const r of roads) for (const p of r.pts) { const k = Math.floor(p[0] / SC) + ',' + Math.floor(p[2] / SC); if (!SG.has(k)) SG.set(k, []); SG.get(k).push(p); }
-    function roadY(x, z) {                       // the street surface's height near (x, z); off the streets, the terrain
-        for (const J of JL) if ((J.x - x) ** 2 + (J.z - z) ** 2 < (J.r + 1) ** 2) return J.y;
-        let best = 1e9, y = null;
-        const ci = Math.floor(x / SC), cj = Math.floor(z / SC);
-        for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) {
-            const l = SG.get((ci + a) + ',' + (cj + b)); if (!l) continue;
-            for (const p of l) { const d = (p[0] - x) ** 2 + (p[2] - z) ** 2; if (d < best) { best = d; y = p[1]; } }
-        }
-        return y == null ? groundAbs(x + cx + ORIGIN[0], z + cz + ORIGIN[1]) - Y0 : y;
+    function roadY(x, z) {                       // the street surface's height near (x, z) (src/world/surface.js); off the streets, the terrain
+        SIO[0] = x + cx; SIO[1] = z + cz;
+        return surfaceAt(SURF, SIO) ? SIO[2] : terrainBin(x + cx, z + cz);
     }
-    function roadYD(x, z) {                      // [height, distance to the nearest street sample (99: none within 48 m)]
-        let best = 1e9, y = null;
-        const ci = Math.floor(x / SC), cj = Math.floor(z / SC);
-        for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) {
-            const l = SG.get((ci + a) + ',' + (cj + b)); if (!l) continue;
-            for (const p of l) { const d = (p[0] - x) ** 2 + (p[2] - z) ** 2; if (d < best) { best = d; y = p[1]; } }
-        }
-        return y == null ? [groundAbs(x + cx + ORIGIN[0], z + cz + ORIGIN[1]) - Y0, 99] : [y, Math.sqrt(best)];
+    function roadYD(x, z) {                      // [height, distance to the nearest street's centre line (99: none near)]
+        SIO[0] = x + cx; SIO[1] = z + cz;
+        return surfaceAt(SURF, SIO) ? [SIO[2], SIO[3]] : [terrainBin(x + cx, z + cz), 99];
+    }
+    function greenY(x, z) {                      // lawns, parks, woods: the street's height by it, the terrain's away from it (8-30 m)
+        SIO[0] = x + cx; SIO[1] = z + cz;
+        const t = terrainBin(x + cx, z + cz); if (!surfaceAt(SURF, SIO)) return t;
+        const k = Math.max(0, Math.min(1, (SIO[3] - 8) / 22)), w = k * k * (3 - 2 * k);
+        return (SIO[2] + 0.17) * (1 - w) + t * w;
     }
     // street segments in 16 m cells: the nearest street and how far its kerb is (lots face streets, not the sea or the box edge)
     const GC2 = 16, GG = new Map();
@@ -155,7 +172,7 @@ function frame(cx, cz, x0, z0, x1, z1) {
         const n = nearestStreet(x, z, 4);
         return n ? { cls: n[0].cls, nm: n[0].nm, name: n[0].name } : { cls: 5, nm: 0, name: '' };
     }
-    return { roads, JL, roadY, roadYD, streetNear, nearestStreet };
+    return { roads, JL, roadY, roadYD, greenY, streetNear, nearestStreet };
 }
 const signedArea = (pts) => { let s = 0; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; s += a[0] * b[1] - b[0] * a[1]; } return s / 2; };
 const distToSeg = (p, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1; const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l2)); return Math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dz * t); };
@@ -280,7 +297,7 @@ function buildTile(ti, tj, lotPolys) {
     const TX0 = BOX.x0 + ti * T - ORIGIN[0], TZ0 = BOX.z0 + tj * T - ORIGIN[1];
     const CX = TX0 + T / 2, CZ = TZ0 + T / 2, H = T / 2, MG = 70;
     const F = frame(CX, CZ, TX0 - MG, TZ0 - MG, TX0 + T + MG, TZ0 + T + MG);
-    const { roads, JL, roadY } = F;
+    const { roads, JL, roadY, greenY } = F;
     const inTile = (x, z) => Math.abs(x) < H && Math.abs(z) < H;
     const TILE = [box(-H, -H, H, H)];
     const land = shift(clip(C.ClipType.ctIntersection, LAND, [box(TX0, TZ0, TX0 + T, TZ0 + T)]), -CX, -CZ);
@@ -317,7 +334,7 @@ function buildTile(ti, tj, lotPolys) {
     const QUAY = SEA + 2.0;
     const sandY = (x, z) => { const [y, d] = F.roadYD(x, z); const k = Math.max(0, Math.min(1, (d - 6) / 35)), s = k * k * (3 - 2 * k); return Math.max(SEA + 0.08, (y + 0.15) * (1 - s) + (SEA + 0.08) * s); };
     const yOf = { asphalt: (x, z) => roadY(x, z), pave: (x, z) => roadY(x, z) + 0.15, lane: (x, z) => roadY(x, z) + 0.15, yard: (x, z) => roadY(x, z) + 0.15,
-        green: (x, z) => roadY(x, z) + 0.17, square: (x, z) => roadY(x, z) + 0.15, sand: sandY, quay: () => QUAY };
+        green: greenY, square: (x, z) => roadY(x, z) + 0.15, sand: sandY, quay: () => QUAY };
     const CELLS = { asphalt: 16, pave: 16, lane: 16, square: 16, yard: 32, green: 32, sand: 32, quay: 32 };
     function cellMesh(paths, yf, CELL) {
         const pos = [], idx = [];
@@ -340,6 +357,28 @@ function buildTile(ti, tj, lotPolys) {
     }
     const meshes = [];
     for (const k of Object.keys(GK)) if (surf[k] && surf[k].length) { const m = cellMesh(surf[k], yOf[k], CELLS[k]); if (m.idx.length) meshes.push({ kind: GK[k], ...m }); }
+    // the ground as drawn, for what stands on it: lamps, palms, trees and parked cars go exactly on the triangle under them
+    // (the one nearest the height they would have: bridges), else that height (the game's terrain there)
+    const DG = new Map();
+    meshes.forEach((m, mi) => { const P = m.pos, I = m.idx;
+        for (let i = 0; i < I.length; i += 3) {
+            const xs = [P[I[i] * 3], P[I[i + 1] * 3], P[I[i + 2] * 3]], zs = [P[I[i] * 3 + 2], P[I[i + 1] * 3 + 2], P[I[i + 2] * 3 + 2]];
+            for (let a = Math.floor(Math.min(...xs) / 8); a <= Math.floor(Math.max(...xs) / 8); a++) for (let b = Math.floor(Math.min(...zs) / 8); b <= Math.floor(Math.max(...zs) / 8); b++) {
+                const k = a * 65536 + b; let L = DG.get(k); if (!L) DG.set(k, L = []); L.push(mi, i);
+            }
+        } });
+    function drawnAt(x, z, hint) {
+        const L = DG.get(Math.floor(x / 8) * 65536 + Math.floor(z / 8)); if (!L) return hint;
+        let best = 3, by = hint;
+        for (let q = 0; q < L.length; q += 2) {
+            const P = meshes[L[q]].pos, I = meshes[L[q]].idx, i = L[q + 1], a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3;
+            const d = (P[b + 2] - P[c + 2]) * (P[a] - P[c]) + (P[c] - P[b]) * (P[a + 2] - P[c + 2]); if (Math.abs(d) < 1e-9) continue;
+            const u = ((P[b + 2] - P[c + 2]) * (x - P[c]) + (P[c] - P[b]) * (z - P[c + 2])) / d, v = ((P[c + 2] - P[a + 2]) * (x - P[c]) + (P[a] - P[c]) * (z - P[c + 2])) / d, w = 1 - u - v;
+            if (u < -1e-4 || v < -1e-4 || w < -1e-4) continue;
+            const y = P[a + 1] * u + P[b + 1] * v + P[c + 1] * w; if (Math.abs(y - hint) < best) { best = Math.abs(y - hint); by = y; }
+        }
+        return by;
+    }
     // an edge cut where it crosses the 16 m cells' lines: its pieces then share their ends with the ground's own vertices
     // (same heights), so a kerb or a wall follows the street up and down the hills with no slit (outlines are simplified:
     // one edge can run along a whole street)
@@ -450,17 +489,17 @@ function buildTile(ti, tj, lotPolys) {
         if (r.cls <= 3) along(r, 26, (x, y, z, dx, dz) => {
             for (const s of [1, -1]) {
                 const o = r.hw + 0.6, px = x - dz * o * s, pz = z + dx * o * s;
-                if (inTile(px, pz) && !nearJunction(px, pz, 3) && isFree(lamps, px, pz, 12) && !onAsphalt(px, pz, 0.3) && lotDist(px, pz) > 0.5) lamps.push([px, y + 0.15, pz, dz * s, -dx * s]);
+                if (inTile(px, pz) && !nearJunction(px, pz, 3) && isFree(lamps, px, pz, 12) && !onAsphalt(px, pz, 0.3) && lotDist(px, pz) > 0.5) lamps.push([px, drawnAt(px, pz, roadY(px, pz) + 0.15), pz, dz * s, -dx * s]);
             }
         });
         else if (r.cls <= 6 && r.pv >= 0.9) along(r, 34, (x, y, z, dx, dz) => {            // smaller streets: one side, further apart
             const s = (r.id & 1) ? 1 : -1, o = r.hw + Math.min(0.5, r.pv * 0.5), px = x - dz * o * s, pz = z + dx * o * s;
-            if (inTile(px, pz) && !nearJunction(px, pz, 2) && isFree(lamps, px, pz, 16) && !onAsphalt(px, pz, 0.25) && lotDist(px, pz) > 0.35) lamps.push([px, y + 0.15, pz, dz * s, -dx * s]);
+            if (inTile(px, pz) && !nearJunction(px, pz, 2) && isFree(lamps, px, pz, 16) && !onAsphalt(px, pz, 0.25) && lotDist(px, pz) > 0.35) lamps.push([px, drawnAt(px, pz, roadY(px, pz) + 0.15), pz, dz * s, -dx * s]);
         });
         if (avenue) along(r, 13, (x, y, z, dx, dz) => {
             for (const s of [1, -1]) {
                 const o = r.hw + 1.4, px = x - dz * o * s, pz = z + dx * o * s;
-                if (inTile(px, pz) && !nearJunction(px, pz, 4) && isFree(lamps, px, pz, 4) && isFree(palms, px, pz, 9) && !onAsphalt(px, pz, 0.9) && lotDist(px, pz) > 1.2) palms.push([px, y + 0.15, pz, rnd() * 6.28]);
+                if (inTile(px, pz) && !nearJunction(px, pz, 4) && isFree(lamps, px, pz, 4) && isFree(palms, px, pz, 9) && !onAsphalt(px, pz, 0.9) && lotDist(px, pz) > 1.2) palms.push([px, drawnAt(px, pz, roadY(px, pz) + 0.15), pz, rnd() * 6.28]);
             }
         });
         if (r.cls >= 2 && r.cls <= 6 && !r.ra && r.hw >= 3.0) along(r, 6.2, (x, y, z, dx, dz) => {
@@ -472,7 +511,7 @@ function buildTile(ti, tj, lotPolys) {
                 if (!inTile(px, pz) || nearJunction(px, pz, 9) || !isFree(parked, px, pz, 5.6)) continue;
                 // the whole car (both ends) clear of every other street and of buildings
                 if (onAsphalt(px + dx * 2.2, pz + dz * 2.2, 0.4, r) || onAsphalt(px - dx * 2.2, pz - dz * 2.2, 0.4, r) || lotDist(px, pz) < 1.2) continue;
-                parked.push([px, y, pz, Math.atan2(dx * s, dz * s)]);
+                parked.push([px, drawnAt(px, pz, roadY(px, pz)), pz, Math.atan2(dx * s, dz * s)]);
             }
         });
     }
@@ -490,7 +529,7 @@ function buildTile(ti, tj, lotPolys) {
                 if (nearJunction(px, pz, 6) || !isFree(lamps, px, pz, 3.5) || !isFree(palms, px, pz, 6) || !isFree(trees, px, pz, 9)) continue;
                 if (onAsphalt(px, pz, 1.0)) continue;
                 const room = lotDist(px, pz); if (room < 1.6) continue;
-                trees.push([px, y + 0.15, pz, Math.floor(rnd() * 255), Math.min(2.8, room + 0.7)]);
+                trees.push([px, drawnAt(px, pz, roadY(px, pz) + 0.15), pz, Math.floor(rnd() * 255), Math.min(2.8, room + 0.7)]);
             }
         });
     }
@@ -503,8 +542,8 @@ function buildTile(ti, tj, lotPolys) {
             if (!inTile(px, pz) || !pip(a.q, px + CX, pz + CZ) || !onLand(px + CX, pz + CZ)) continue;
             if (onAsphalt(px, pz, 2.2) || !isFree(trees, px, pz, step * 0.55) || !isFree(lamps, px, pz, 3)) continue;
             const room = lotDist(px, pz); if (room < 3) continue;
-            if (rnd() < 0.15 && a.kind !== 'wood' && a.kind !== 'forest') { if (isFree(palms, px, pz, 6)) palms.push([px, roadY(px, pz) + 0.17, pz, rnd() * 6.28]); continue; }
-            trees.push([px, roadY(px, pz) + 0.17, pz, Math.floor(rnd() * 255), Math.min(3.6, 1.8 + rnd() * 1.6, room)]);
+            if (rnd() < 0.15 && a.kind !== 'wood' && a.kind !== 'forest') { if (isFree(palms, px, pz, 6)) palms.push([px, drawnAt(px, pz, greenY(px, pz)), pz, rnd() * 6.28]); continue; }
+            trees.push([px, drawnAt(px, pz, greenY(px, pz)), pz, Math.floor(rnd() * 255), Math.min(3.6, 1.8 + rnd() * 1.6, room)]);
         }
     }
     return { ti, tj, cx: CX, cz: CZ, meshes, curbs, walls, lamps, palms, parked, trees };
@@ -693,6 +732,8 @@ if (!isMainThread) {
     // then the junction plazas (asphalt circles of big junctions): u32 count, per plaza x, z (f32) and radius (u8 dm)
     const PL = JUNCS.filter(J => J.r > 4);
     rw.u32(PL.length); for (const J of PL) { rw.f32(J.x); rw.f32(J.z); rw.u8(Math.round(J.r * 10)); }
+    // then every junction for the street surface (src/world/surface.js): u32 count, per junction x, z (f32), radius (u8 dm), height (i16 cm)
+    rw.u32(JUNCS.length); for (const J of JUNCS) { rw.f32(J.x); rw.f32(J.z); rw.u8(Math.min(255, Math.round(J.r * 10))); rw.i16(J.y * 100); }
     fs.writeFileSync(path.join(OUT, 'roads.bin'), zlib.gzipSync(rw.done(), { level: 9 }));
     console.log('road points', npts, 'of', ROADS.reduce((s, r) => s + r.pts.length, 0));
     fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify({
