@@ -152,7 +152,10 @@ export function scanNetwork() {
     bot.components = size.size;
     D.forEach((r, i) => {
         const c = find(i); if (c === bigC) return;
-        const p = r.p, m = (p.length / 3 >> 1) * 3; add('cutOff', size.get(c) > 3 ? 3 : 2, p[m], p[m + 2], 'a street cut off from the network (' + size.get(c) + ' streets in its group)');
+        const p = r.p, m = (p.length / 3 >> 1) * 3, n = p.length / 3;
+        let gap = 1e9, gi = -1;                                    // the nearest point of the main network to either end: how far, which street
+        for (const k of [0, n - 1]) for (let j = 0; j < D.length; j++) { if (find(j) !== bigC) continue; const q = D[j].p; for (let u = 0; u < q.length; u += 3) { const d = Math.hypot(q[u] - p[k * 3], q[u + 2] - p[k * 3 + 2]); if (d < gap) { gap = d; gi = j; } } }
+        add('cutOff', size.get(c) > 3 ? 3 : 2, p[m], p[m + 2], 'a street cut off from the network (' + size.get(c) + ' streets in its group; ' + gap.toFixed(1) + ' m from the main network' + (gi >= 0 ? ', street ' + D[gi].id : '') + '; one-way ' + (r.one ? 'yes' : 'no') + ')');
     });
     // a one-way street whose far end meets no street it may drive on
     for (const [q, L] of nodes) {
