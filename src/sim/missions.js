@@ -1,21 +1,36 @@
-// The story (Phase 2: the first three missions of Act 1, DESIGN.md 13.1). Missions are data (assets/missions/act1.json:
-// steps run in order; texts in act1.<lang>.json, only the player's language is loaded). A mission starts by itself or at
-// its marker (a gold beam: walk or drive into it, A / OK). Steps: say (a subtitle line), obj (the objective line), goto (a
-// place: the target beam, the GPS route), anycar / enter / deliver (get into a car, that car, bring it somewhere and stop),
-// car (a car for the mission), spawn / kill (a crew, wait for them to fall), heat / lose (the police), give, pay, wait, end.
-// Fails when he is down or arrested, or the mission's car is lost; he can start it again at its marker.
-import { world, nearestRoad, streetHeading, onStreet, heightAt } from '../world/world.js';
+// The story (Phase 2: the first three missions of Act 1; Phase 3 0.6.0: all sixteen, DESIGN.md 13.1). Missions are data
+// (assets/missions/act1.json: steps run in order; texts in act1.<lang>.json, only the player's language is loaded). A mission
+// starts by itself or at its marker (a gold beam: walk or drive into it, A / OK). Steps:
+//  - say (a subtitle line; the speaker talks), obj (the objective line), card (a title over the picture: "That night"; can set
+//    the time of day), wait, pay (money and reputation; less money for a cut), give / armour, end
+//  - goto (a place: the target beam, the GPS route; "stop" in a car, "foot" on foot), anycar / enter / deliver (get into a car,
+//    that car, bring it somewhere and stop), car (a parked car for the mission), cargo (that car's load breaks when it is hit)
+//  - actor (one of the story's people on the pavement, dressed as himself), walk (he walks somewhere), pickup / drop (he gets
+//    into his car, out of it at a place)
+//  - shot / cutend: a cutscene in the engine: camera shots on the people talking (a two-shot, over a shoulder, a close-up, a
+//    high wide view), black bars, no control; OK / Back skips to its end
+//  - spawn / kill (a crew, wait for them to fall), heat / lose (the police)
+//  - npccar (a car driven by someone), tail (follow it to where it goes: not too close, not too far), chase (it flees: ram it
+//    until it stops), timer (a clock: fail at zero), hold (stay in a place while the clock runs: a robbery)
+// Fails when he is down or arrested, the mission's car is lost, one of his people falls, the clock runs out, the car he
+// tails sees him or gets away, the load breaks; he can start it again at its marker.
+import { world, nearestRoad, streetHeading, onStreet, heightAt, sightBlocked, HIT } from '../world/world.js';
 import { player } from './player.js';
 import { drive } from './drive.js';
 import { arms, WEAPONS } from './combat.js';
-import { agents, spawnAgent, freeAgent, setHostile } from './agents.js';
+import { agents, spawnAgent, freeAgent, setHostile, dressAgent, walkAgent } from './agents.js';
+import { spawnFx } from '../world/fx.js';
+import { impact } from '../audio/sound.js';
 import { heat } from './police.js';
 import { game } from './state.js';
 import { mission } from '../ui/play.js';
 import { fx } from '../world/fx.js';
 import { findRoute } from './route.js';
 
-export const story = { data: null, text: null, idx: 0, cur: null, step: 0, t: 0, entered: false, cars: {}, near: -1, toast: null, done: null, routeT: 0, rx: 1e9, rz: 1e9, lastX: 0, lastZ: 0 };
+export const story = { data: null, text: null, idx: 0, cur: null, step: 0, t: 0, entered: false, cars: {}, near: -1, toast: null, done: null, routeT: 0, rx: 1e9, rz: 1e9, lastX: 0, lastZ: 0,
+    sub: 0, skip: false, tod: -1, clock: -1, hold: 0, warn: 0, closeT: 0, farT: 0, hitT: 0, cargo: -1, cargoCar: '', lastHit: 0, ride: null, npc: {} };
+// the cutscene's camera (src/main.js follows it): from (e0, l0) to (e1, l1) over dur seconds
+export const cine = { on: false, t: 0, dur: 1, e0: new Float32Array(3), e1: new Float32Array(3), l0: new Float32Array(3), l1: new Float32Array(3) };
 const TMP = new Float32Array(4);
 
 export async function loadStory(lang, V) {
@@ -34,18 +49,115 @@ function here() { return player.on ? player : drive.on ? { x: drive.veh.px, z: d
 export function missionStep(dt) {
     const D = story.data; if (!D) return;
     if (!story.cur) { markers(); route(dt); return; }
-    const M = story.cur, S = M.steps[story.step]; if (!S) { pass(); return; }
+    const M = story.cur;
+    if (story.skip) {                                           // OK / Back in a cutscene: on to its end (other steps still run)
+        while (M.steps[story.step] && SKIP[M.steps[story.step][0]]) story.step++;
+        const E = M.steps[story.step]; if (!E || E[0] === 'cutend') story.skip = false;
+        story.t = 0; story.entered = false; mission.sub = ''; mission.subT = 0;
+    }
+    const S = M.steps[story.step]; if (!S) { pass(); return; }
     const first = !story.entered; story.entered = true; story.t += dt;
     const h = here();
+    if (story.clock >= 0) { story.clock -= dt; mission.timer = Math.max(0, story.clock); if (story.clock <= 0) { story.clock = -1; mission.timer = -1; fail('time'); return; } }
+    if (story.cargo >= 0 && carRec(story.cargoCar) === IN) {     // the load: every hard knock breaks some of it
+        if (drive.hit > story.lastHit + 0.12) story.cargo -= (drive.hit - story.lastHit) * 70;
+        story.lastHit = drive.hit; mission.foe = Math.max(0, story.cargo) / 100;
+        if (story.cargo <= 0) { fail('cargo'); return; }
+    }
+    if (story.hitT > 0) story.hitT -= dt;
+    for (let i = 0; i < agents.list.length; i++) { const A = agents.list[i]; if (A.on && A.friend && A.P.hp <= 0) { fail('friendDown'); return; } }
     switch (S[0]) {
         case 'wait': if (story.t > S[1]) next(); break;
         case 'say': if (first) say(S[1], S[2], S[3]); if (story.t > S[3]) next(); break;
+        case 'card': {                                  // a title over the picture ("That night, the port"); the time of day with it
+            if (first) { mission.banner = tx(S[1]); mission.bannerSub = ''; mission.bannerT = S[2]; mission.bannerKind = 'card'; if (S[3] !== undefined) story.tod = S[3]; }
+            if (story.t > S[2]) next(); break;
+        }
+        case 'shot': shot(S[1], S[2], S[3], S[4]); next(); break;
+        case 'cutend': cine.on = false; mission.cine = false; mission.sub = ''; next(); break;
+        case 'actor': {                                 // one of the story's people: on the pavement by (x, z), turned to the street
+            if (!curb(S[2], S[3], TMP)) { TMP[0] = S[2]; TMP[2] = S[3]; TMP[3] = 0; }
+            const A = spawnAgent(S[4] || 1, 0, TMP[0], TMP[2], TMP[3]); if (!A) break;   // (the pool is busy: again next step)
+            A.tag = S[1]; A.mode = 4; A.friend = S[5] !== 'enemy'; A.P.threat = false;
+            const L = story.data.looks && story.data.looks[S[1]]; if (L) dressAgent(A, L);
+            next(); break;
+        }
+        case 'walk': {
+            const A = actor(S[1]); if (!A) { next(); break; }
+            if (first) walkAgent(A, S[2], S[3], S[4]);
+            if (A.mode === 4 || story.t > 20) next(); break;
+        }
+        case 'pickup': {                                // he stops by him in a car: he walks to the passenger's door and gets in
+            const A = actor(S[1]); if (!A) { fail('friendDown'); break; }
+            goal(true, A.x, A.z);
+            if (!drive.on) break;
+            const v = drive.veh, yw = v.yaw(), dx = v.px - Math.cos(yw) * 1.4, dz = v.pz + Math.sin(yw) * 1.4;   // (the right side)
+            if (!story.sub) { if (Math.hypot(v.px - A.x, v.pz - A.z) < 10 && v.speed < 1.2) { story.sub = 1; walkAgent(A, dx, dz, 1.7); } }
+            else if (Math.hypot(A.x - dx, A.z - dz) < 0.9 || A.mode === 4 || story.t > 12) {
+                story.ride = { tag: S[1], role: A.role, col: A.P.col.slice(), body: A.P.body }; story.cars._ride = { c: drive.paint, x: v.px, z: v.pz };
+                A.tag = ''; freeAgent(A); next();
+            }
+            break;
+        }
+        case 'drop': {                                  // to (x, z) with him on board; stopped there, he gets out
+            const c = carRec('_ride');
+            if (c !== IN) { if (!c) { fail('lost'); break; } goal(true, c.x, c.z); break; }
+            goal(true, S[2], S[3]);
+            if (Math.hypot(h.x - S[2], h.z - S[3]) < S[4] && drive.veh.speed < 1.5) {
+                const R = story.ride, v = drive.veh, yw = v.yaw(), A = spawnAgent(R.role, 0, v.px - Math.cos(yw) * 1.6, v.pz + Math.sin(yw) * 1.6, yw - 1.57);
+                if (!A) break;
+                A.tag = R.tag; A.mode = 4; A.friend = true; A.P.col.set(R.col); A.P.body = R.body; story.ride = null; next();
+            }
+            break;
+        }
+        case 'timer': story.clock = S[1] > 0 ? S[1] : -1; mission.timer = story.clock; next(); break;
+        case 'hold': {                                  // stay within r of (x, z) for the time (a robbery: the clock shows it)
+            if (first) { story.hold = S[4]; if (S[5]) mission.obj = tx(S[5]); }
+            goal(true, S[1], S[2]);
+            const d = Math.hypot(h.x - S[1], h.z - S[2]);
+            if (d < S[3]) story.hold -= dt; else if (d > S[3] * 4) { fail('left'); break; }
+            mission.timer = Math.max(0, story.hold);
+            if (story.hold <= 0) { mission.timer = -1; next(); }
+            break;
+        }
+        case 'npccar': npcCar(S[1], S[2], S[3], S[4], S[5]); next(); break;
+        case 'tail': {                                  // it drives to (x, z): he follows, not closer than near, not further than far
+            const N = story.npc[S[1]]; if (!N) { next(); break; }
+            if (first) { npcRoute(N, S[2], S[3]); story.closeT = story.farT = 0; story.warn = -1; }
+            const arrived = npcDrive(N, dt, S[6] || 11);
+            const d = Math.hypot(h.x - N.c.x, h.z - N.c.z);
+            story.closeT = d < S[4] ? story.closeT + dt : Math.max(0, story.closeT - dt * 0.5);
+            story.farT = d > S[5] ? story.farT + dt : 0;
+            const w = story.closeT > 0.4 ? 1 : story.farT > 0.4 ? 2 : 0;
+            if (w !== story.warn) { story.warn = w; mission.sub = w ? tx(w === 1 ? 'gen.close' : 'gen.far') : ''; mission.subT = w ? 99 : 0; }
+            if (story.closeT > 3) { mission.sub = ''; fail('spotted'); break; }
+            if (story.farT > 7) { mission.sub = ''; fail('lostTail'); break; }
+            goal(true, N.c.x, N.c.z);
+            if (arrived) { mission.sub = ''; mission.subT = 0; next(); }
+            break;
+        }
+        case 'chase': {                                 // it flees to (x, z): he rams it until it stops
+            const N = story.npc[S[1]]; if (!N) { next(); break; }
+            if (first) { npcRoute(N, S[2], S[3]); story.farT = 0; mission.foeName = tx(S[1] + '.name'); }
+            if (N.hp > 0) {
+                const arrived = npcDrive(N, dt, S[4] || 17);
+                if (arrived) { fail('escaped'); break; }
+                ram(N);
+            } else { N.v = Math.max(0, N.v - dt * 9); npcMove(N, dt); if (Math.random() < dt * 8) spawnFx(1, N.c.x, N.c.y + 1.3, N.c.z, (Math.random() - 0.5) * 0.6, 1.2, (Math.random() - 0.5) * 0.6, 2.2, 0.5, 1.8, 0.45, 0.44, 0.44, -0.1); }
+            mission.foe = Math.max(0, N.hp) / 100;
+            const d = Math.hypot(h.x - N.c.x, h.z - N.c.z);
+            story.farT = d > 240 ? story.farT + dt : 0; if (story.farT > 5) { fail('escaped'); break; }
+            goal(true, N.c.x, N.c.z);
+            if (N.hp <= 0 && N.v < 0.3) { mission.foe = -1; next(); }
+            break;
+        }
+        case 'cargo': if (S[1]) { story.cargo = 100; story.cargoCar = S[1]; story.lastHit = drive.hit; mission.foe = 1; mission.foeName = tx('gen.cargo'); } else { story.cargo = -1; mission.foe = -1; } next(); break;
         case 'obj': mission.obj = tx(S[1]); next(); break;
         case 'anycar': goal(false); if (drive.on) next(); break;
         case 'goto': {
             goal(true, S[1], S[2]);
             const d = Math.hypot(h.x - S[1], h.z - S[2]);
-            if (d < S[3] && (S[4] !== 'stop' || !drive.on || drive.veh.speed < 2.5)) next();
+            if (d < S[3] && (S[4] !== 'stop' || !drive.on || drive.veh.speed < 2.5) && (S[4] !== 'foot' || player.on)) next();
             break;
         }
         case 'car': {                                   // a parked car for the mission: at the kerb of the street nearest (x, z)
@@ -87,10 +199,10 @@ export function missionStep(dt) {
             if (w > arms.cur) arms.cur = w;
             if (S[3]) toast(tx(S[3])); next(); break;
         }
-        case 'spawn': {                                 // a crew standing in a ring around (x, z), on guard (aggro: m)
-            const W = S[3], n = W.length;
+        case 'spawn': {                                 // a crew standing in a ring around (x, z) (or by a car: its id), on guard (aggro: m)
+            const W = S[3], n = W.length, N = typeof S[4] === 'string' ? story.npc[S[4]] : null, cx = N ? N.c.x : S[4], cz = N ? N.c.z : S[5];
             for (let i = 0; i < n; i++) {
-                const a = i / n * 6.2832, x = S[4] + Math.sin(a) * (2 + (i % 2) * 2.5), z = S[5] + Math.cos(a) * (2 + (i % 2) * 2.5);
+                const a = i / n * 6.2832, x = cx + Math.sin(a) * (2 + (i % 2) * 2.5), z = cz + Math.cos(a) * (2 + (i % 2) * 2.5);
                 const A = spawnAgent(S[2], W[i], x, z, a + Math.PI); if (!A) continue;
                 A.tag = S[1]; A.aggro = S[6];
             }
@@ -106,7 +218,7 @@ export function missionStep(dt) {
             break;
         }
         case 'armour': player.armour = Math.min(100, (player.armour || 0) + S[1]); if (S[2]) toast(tx(S[2])); next(); break;
-        case 'pay': game.money += S[1]; game.rep += S[2]; story.reward = S[1]; next(); break;
+        case 'pay': game.money = Math.max(0, game.money + S[1]); game.rep += S[2]; story.reward += S[1]; next(); break;   // (a cut: less)
         case 'end': pass(); break;
         default: next();
     }
@@ -120,8 +232,102 @@ function carRec(id) {
     const L = world.cars.left; for (let i = 0; i < L.length; i++) if (L[i].c === c.c) { story.cars[id] = L[i]; return L[i]; }
     return null;
 }
-function next() { story.step++; story.t = 0; story.entered = false; }
-function say(who, key, sec) { const N = story.text && story.text.names; mission.sub = (N && N[who] ? N[who] + ':  ' : '') + tx(key); mission.subT = sec + 0.3; }
+function next() { story.step++; story.t = 0; story.entered = false; story.sub = 0; }
+const SKIP = { say: 1, wait: 1, shot: 1 };                 // what OK skips in a cutscene
+function say(who, key, sec) {
+    const N = story.text && story.text.names; mission.sub = (N && N[who] ? N[who] + ':  ' : '') + tx(key); mission.subT = sec + 0.3;
+    const A = actor(who); if (A) { A.talk = sec; if (player.on && cine.on) player.wantH = Math.atan2(A.x - player.x, A.z - player.z); }   // the speaker talks; he turns to him
+}
+function actor(tag) { for (let i = 0; i < agents.list.length; i++) { const A = agents.list[i]; if (A.on && A.tag === tag) return A; } return null; }
+// a place on the pavement by (x, z): out = x, y, z, the heading that faces the street; false when no street is near
+function curb(x, z, out) {
+    if (!nearestRoad(x, z, out)) return false;
+    const rx = out[0], rz = out[2], hd = streetHeading(rx, rz); let sx = Math.cos(hd), sz = -Math.sin(hd);
+    if ((x - rx) * sx + (z - rz) * sz < 0) { sx = -sx; sz = -sz; }          // the side (x, z) is on
+    let o = 0; while (o < 14 && onStreet(rx + sx * o, rz + sz * o, 0)) o += 0.5;
+    out[0] = rx + sx * (o + 1.1); out[2] = rz + sz * (o + 1.1); out[3] = Math.atan2(-sx, -sz);
+    return true;
+}
+// ---------------------------------------------------------------- cutscenes: shots worked out from where the people stand
+// a: who the shot is on, b: who he talks to ('me': Rayan, on foot or in his car); kind 0 a two-shot from the street's side,
+// 1 over a's shoulder onto b, 2 a close-up of a, 3 a high wide view; the camera drifts a little; never inside a wall
+const PA = new Float32Array(3), PB = new Float32Array(3);
+function who(tag, out) {
+    if (tag === 'me') { if (drive.on) { out[0] = drive.veh.px; out[1] = drive.veh.py - 0.6; out[2] = drive.veh.pz; } else { out[0] = player.x; out[1] = player.y; out[2] = player.z; } return true; }
+    const A = actor(tag); if (!A) return false; out[0] = A.x; out[1] = A.y; out[2] = A.z; return true;
+}
+function shot(a, b, dur, kind) {
+    if (!who(a, PA)) return; if (!b || !who(b, PB)) { PB[0] = PA[0] + 1; PB[1] = PA[1]; PB[2] = PA[2]; }
+    const mx = (PA[0] + PB[0]) / 2, my = (PA[1] + PB[1]) / 2, mz = (PA[2] + PB[2]) / 2;
+    let ax = PB[0] - PA[0], az = PB[2] - PA[2]; const ad = Math.hypot(ax, az) || 1; ax /= ad; az /= ad;
+    let px = -az, pz = ax;                                    // across the line between them, toward the open street
+    if (nearestRoad(mx, mz, TMP) && (TMP[0] - mx) * px + (TMP[2] - mz) * pz < 0) { px = -px; pz = -pz; }
+    const E0 = cine.e0, E1 = cine.e1, L0 = cine.l0, L1 = cine.l1;
+    if (kind === 1) { E0[0] = PA[0] - ax * 1.1 + px * 0.6; E0[1] = PA[1] + 1.72; E0[2] = PA[2] - az * 1.1 + pz * 0.6; L0[0] = PB[0]; L0[1] = PB[1] + 1.5; L0[2] = PB[2]; }
+    else if (kind === 2) { E0[0] = PA[0] + ax * 1.5 + px * 0.55; E0[1] = PA[1] + 1.6; E0[2] = PA[2] + az * 1.5 + pz * 0.55; L0[0] = PA[0]; L0[1] = PA[1] + 1.55; L0[2] = PA[2]; }
+    else if (kind === 3) { E0[0] = mx + px * 13 - ax * 4; E0[1] = my + 7; E0[2] = mz + pz * 13 - az * 4; L0[0] = mx; L0[1] = my + 1; L0[2] = mz; }
+    else { const k = 2.4 + ad * 0.8; E0[0] = mx + px * k; E0[1] = my + 1.65; E0[2] = mz + pz * k; L0[0] = mx; L0[1] = my + 1.4; L0[2] = mz; }
+    const dr = kind === 3 ? 4 : kind === 0 ? 0.9 : 0.35;     // the drift: along them (a push-in for a close-up)
+    for (let i = 0; i < 3; i++) { E1[i] = E0[i]; L1[i] = L0[i]; }
+    if (kind === 2) { E1[0] += (L0[0] - E0[0]) * 0.2; E1[2] += (L0[2] - E0[2]) * 0.2; } else { E1[0] += ax * dr; E1[2] += az * dr; L1[0] += ax * dr * 0.5; L1[2] += az * dr * 0.5; if (kind === 3) E1[1] += 2; }
+    for (let k = 0; k < 2; k++) {                             // a wall between: the camera comes in front of it
+        const E = k ? E1 : E0, L = k ? L1 : L0;
+        if (sightBlocked(L[0], L[1], L[2], E[0], E[1], E[2])) { const dx = L[0] - HIT[0], dz = L[2] - HIT[2], dd = Math.hypot(dx, dz) || 1; E[0] = HIT[0] + dx / dd * 0.4; E[2] = HIT[2] + dz / dd * 0.4; }
+        E[1] = Math.max(E[1], heightAt(E[0], E[2]) + 0.6);
+    }
+    cine.on = true; mission.cine = true; cine.t = 0; cine.dur = dur;
+}
+// ---------------------------------------------------------------- cars driven by the story's people
+// on the street by (x, z), in its right-hand lane; drawn with the cars left in the street (world.cars.left), not enterable
+function npcCar(id, style, x, z, paint) {
+    if (nearestRoad(x, z, TMP)) { x = TMP[0]; z = TMP[2]; }
+    const hd = streetHeading(x, z), c = { style, si: world.cars.styles.indexOf(style), x: x - Math.cos(hd) * 1.7, y: heightAt(x, z), z: z + Math.sin(hd) * 1.7, h: hd, c: paint.slice(), lights: 1, lean: 0, mission: id, fixed: true, npc: true };
+    world.cars.left.push(c);
+    story.npc[id] = { c, R: new Float32Array(1024), n: 0, i: 0, s: 0, v: 0, hp: 100 };
+}
+function npcRoute(N, x, z) {
+    N.n = findRoute(N.c.x, N.c.z, x, z, N.R, 512, true); N.i = 0; N.s = 0;
+    if (N.n < 2) { N.R[0] = N.c.x; N.R[1] = N.c.z; N.R[2] = x; N.R[3] = z; N.n = 2; }
+}
+// along its route: slower before corners and behind traffic; true once there and stopped
+function npcDrive(N, dt, vmax) {
+    const R = N.R, c = N.c;
+    if (N.i >= N.n - 1) { N.v = Math.max(0, N.v - dt * 7); npcMove(N, dt); return N.v < 0.3; }
+    const i = N.i, ax = R[i * 2], az = R[i * 2 + 1], bx = R[i * 2 + 2], bz = R[i * 2 + 3], L = Math.hypot(bx - ax, bz - az) || 1, left = L - N.s;
+    let vt = vmax;
+    if (i + 2 < N.n) {                                         // the next corner: how sharp, how far
+        const cx = R[i * 2 + 4], cz = R[i * 2 + 5], t = Math.abs(ang(Math.atan2(cx - bx, cz - bz) - Math.atan2(bx - ax, bz - az)));
+        if (t > 0.3) vt = Math.min(vt, 5 + (vmax - 5) * Math.max(0, 1 - t / 1.4) + left * 0.45);
+    } else vt = Math.min(vt, 2 + left * 0.5);                  // the end: slowing to a stop
+    const fx = Math.sin(c.h), fz = Math.cos(c.h), M = world.cars.moving;
+    for (let k = 0; k < M.length; k++) {                        // traffic ahead in its lane
+        const m = M[k], dx = m.x - c.x, dz = m.z - c.z, ah = dx * fx + dz * fz; if (ah < 0 || ah > 16) continue;
+        if (Math.abs(dx * fz - dz * fx) < 2.2 && Math.cos(m.h - c.h) > 0.3) vt = Math.min(vt, Math.max(0, m.v * 0.9 + (ah - 7) * 0.6));
+    }
+    N.v += Math.max(-dt * 7, Math.min(dt * 3.5, vt - N.v));
+    npcMove(N, dt);
+    return false;
+}
+function npcMove(N, dt) {
+    const R = N.R, c = N.c;
+    N.s += N.v * dt;
+    while (N.i < N.n - 1) { const i = N.i, L = Math.hypot(R[i * 2 + 2] - R[i * 2], R[i * 2 + 3] - R[i * 2 + 1]); if (N.s < L) break; N.s -= L; N.i++; }
+    const i = Math.min(N.i, N.n - 2), ax = R[i * 2], az = R[i * 2 + 1], bx = R[i * 2 + 2], bz = R[i * 2 + 3], L = Math.hypot(bx - ax, bz - az) || 1, t = Math.min(1, N.s / L);
+    const hd = Math.atan2(bx - ax, bz - az);
+    if (N.v > 0.2) c.h += ang(hd - c.h) * Math.min(1, dt * 5);
+    const x = ax + (bx - ax) * t - Math.cos(c.h) * 1.7, z = az + (bz - az) * t + Math.sin(c.h) * 1.7;   // (the right-hand lane)
+    c.x += (x - c.x) * Math.min(1, dt * 8); c.z += (z - c.z) * Math.min(1, dt * 8); c.y = heightAt(c.x, c.z);
+}
+// his car into it: the closing speed hurts it (a cooldown between knocks), it slows
+function ram(N) {
+    if (!drive.on || story.hitT > 0) return;
+    const v = drive.veh, c = N.c, dx = c.x - v.px, dz = c.z - v.pz, d = Math.hypot(dx, dz); if (d > 3.6 || d < 0.01) return;
+    const close = (v.vx - Math.sin(c.h) * N.v) * dx / d + (v.vz - Math.cos(c.h) * N.v) * dz / d;
+    if (close < 1.2) return;
+    N.hp -= close * 9; N.v *= 0.55; story.hitT = 0.6; impact(Math.min(1, close / 10));
+    for (let k = 0; k < 6; k++) spawnFx(0, v.px + dx * 0.5, v.py + 0.3, v.pz + dz * 0.5, (Math.random() - 0.5) * 4, Math.random() * 2.5, (Math.random() - 0.5) * 4, 0.3, 0.05, 0.02, 1.8, 1.4, 0.8, 9);
+}
+function ang(a) { return a - Math.round(a / 6.283185) * 6.283185; }
 function toast(s) { story.toast = s; }
 // the target: a beam over it, the route on the minimap (recomputed every 3 s, or when he has moved away)
 function goal(on, x, z) {
@@ -162,6 +368,7 @@ export function startNear() { if (story.near >= 0 && !story.cur) { begin(story.n
 function begin(i) {
     const M = story.data.missions[i];
     story.cur = M; story.step = 0; story.t = 0; story.entered = false; story.cars = {}; story.reward = 0; story.rx = 1e9;
+    story.sub = 0; story.skip = false; story.clock = -1; story.cargo = -1; story.ride = null; story.npc = {}; mission.timer = -1; mission.foe = -1;
     mission.on = true; mission.obj = ''; mission.sub = ''; mission.target = false; mission.rn = 0; mission.title = tx(M.id + '.title');
     fx.start.on = false; fx.goal.on = false;
     mission.banner = mission.title; mission.bannerSub = ''; mission.bannerT = 3.5; mission.bannerKind = 'start';
@@ -179,7 +386,10 @@ export function fail(why) {
 }
 function clear() {
     mission.obj = ''; mission.target = false; mission.rn = 0; fx.goal.on = false;
-    for (let i = 0; i < agents.list.length; i++) { const A = agents.list[i]; if (A.on && A.tag && A.tag !== 'keep') { A.tag = ''; A.aggro = 0; if (!A.hostile) freeAgent(A); } }
+    cine.on = false; mission.cine = false; story.skip = false; story.clock = -1; story.cargo = -1; mission.timer = -1; mission.foe = -1; story.ride = null;
+    for (const id in story.npc) { const c = story.npc[id].c, L = world.cars.left, k = L.indexOf(c); if (k >= 0) L.splice(k, 1); }   // (the story's cars go)
+    story.npc = {};
+    for (let i = 0; i < agents.list.length; i++) { const A = agents.list[i]; if (A.on && A.tag && A.tag !== 'keep') { A.tag = ''; A.aggro = 0; A.friend = false; if (!A.hostile) freeAgent(A); } }
 }
 // from a save: the next mission's index
 export function setStory(i) { story.idx = Math.max(0, Math.min(i | 0, story.data ? story.data.missions.length : 99)); story.cur = null; }

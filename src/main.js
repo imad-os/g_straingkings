@@ -20,13 +20,13 @@ import { makeFollower, startFollow, stepFollow } from './sim/follow.js';
 import { buildCar, buildWheel, TAXI, PAINTS } from './world/car.js';
 import { initSignals, drawSignals } from './world/signals.js';
 import { buildWeapon, weaponPose, WEAPON_MESH } from './world/weapons.js';
-import { weather, initRain, updateWeather, drawRain } from './world/rain.js';
+import { weather, KINDS, setWeather, initRain, updateWeather, drawRain } from './world/rain.js';
 import { snd, startSound, updateSound, impact, uiSound, pauseSound, resumeSound, closeSound } from './audio/sound.js';
 import { agents, initAgents, updateAgents, spawnAgent, setHostile, clearAgents } from './sim/agents.js';
 import { heat, initPolice, policeStep, resetPolice, policeFlash, loseHeat } from './sim/police.js';
 import { game } from './sim/state.js';
 import { initPlay, playFrame, drawMinimapGL, mission } from './ui/play.js';
-import { story, loadStory, missionStep, nearStart, startNear, fail, missionTitle, setStory } from './sim/missions.js';
+import { story, cine, loadStory, missionStep, nearStart, startNear, fail, missionTitle, setStory } from './sim/missions.js';
 import { saveGame, loadGame, clearSave } from './sim/save.js';
 import { bigmap, initBigmap, openBigmap, bigmapInput, bigmapPad, bigmapButton } from './ui/bigmap.js';
 import { SHOPS, GOODS, shops, setupShops, shopNear, shopRows, goodState, useGood, setShopEnv } from './sim/shops.js';
@@ -57,16 +57,21 @@ function blendLight() {
     for (let k = 0; k < LK.length; k++) { const key = LK[k], o = L[key], x = A[key], y = B[key]; for (let i = 0; i < 3; i++) o[i] = x[i] + (y[i] - x[i]) * f; }
     const sl = Math.sqrt(L.sun[0] * L.sun[0] + L.sun[1] * L.sun[1] + L.sun[2] * L.sun[2]); L.sun[0] /= sl; L.sun[1] /= sl; L.sun[2] /= sl;
     L.den = A.den + (B.den - A.den) * f; L.night = A.night + (B.night - A.night) * f; L.lit = A.lit + (B.lit - A.lit) * f;
-    const w = weather.rain;                                         // rain: the sun behind clouds, a grey sky, a closer haze
-    if (w > 0.01) {
-        const g = 0.62 * (1 - L.night * 0.8);
+    // the weather (src/world/rain.js): clouds dim the sun (softer shadows) and grey the sky; rain more so, with a closer haze;
+    // the sea fog: a pale (by night a dark, city-lit) dense haze that the sky, the sea and the far city fade into
+    const w = weather.rain, c = Math.max(weather.cloud - 0.12, 0) / 0.88, fg0 = weather.fog;
+    if (w > 0.01 || c > 0.01 || fg0 > 0.01) {
+        const g = (0.62 - 0.14 * c) * (1 - L.night * 0.8), k = Math.min(1, c * 0.85 + w * 0.5), sun = (1 - 0.62 * c) * (1 - 0.45 * w) * (1 - 0.6 * fg0);
         for (let i = 0; i < 3; i++) {
-            L.sunCol[i] *= 1 - 0.7 * w; L.sky[i] += (g * 0.5 - L.sky[i]) * 0.45 * w;
-            L.hor[i] += (g - L.hor[i]) * 0.55 * w; L.zen[i] += (g * 0.75 - L.zen[i]) * 0.6 * w; L.fog[i] += (g * 0.85 - L.fog[i]) * 0.5 * w;
+            L.sunCol[i] *= sun; L.sky[i] += (g * 0.5 - L.sky[i]) * 0.45 * k;
+            L.hor[i] += (g - L.hor[i]) * 0.55 * k; L.zen[i] += (g * 0.75 - L.zen[i]) * 0.6 * k; L.fog[i] += (g * 0.85 - L.fog[i]) * 0.5 * k;
+            const fg = FOGC[i] + (FOGN[i] - FOGC[i]) * L.night;
+            L.fog[i] += (fg - L.fog[i]) * 0.9 * fg0; L.hor[i] += (fg - L.hor[i]) * 0.65 * fg0; L.zen[i] += (fg * 0.9 - L.zen[i]) * 0.45 * fg0; L.sky[i] += (fg * 0.6 - L.sky[i]) * 0.3 * fg0;
         }
-        L.den *= 1 + 1.6 * w;
+        L.den *= (1 + 1.6 * w) * (1 + 0.25 * c) * (1 + 8 * fg0);
     }
 }
+const FOGC = [0.74, 0.77, 0.8], FOGN = [0.15, 0.155, 0.17];     // the sea fog's colour by day and by night
 
 // ---------------------------------------------------------------- GPU state
 let P = {}, albedo = null, normals = null, clouds = null, shadow = null, shadowBack = null, peopleTex = null;
@@ -153,7 +158,10 @@ const VIEWS = [];     // set after loading: [eye x, y, z, target x, y, z]
 function roadHeight(x, z) { return heightAt(x, z); }
 function updateCamera(dt) {
     const T = world.tour;
-    if (camMode === 4 && BR.on) benchCam(dt);
+    if (cine.on) {                                              // a story cutscene (src/sim/missions.js shot): a slow drift, eased
+        cine.t = Math.min(cine.dur, cine.t + dt); const k = cine.t / cine.dur, e = k * k * (3 - 2 * k);
+        for (let i = 0; i < 3; i++) { eye[i] = cine.e0[i] + (cine.e1[i] - cine.e0[i]) * e; look[i] = cine.l0[i] + (cine.l1[i] - cine.l0[i]) * e; }
+    } else if (camMode === 4 && BR.on) benchCam(dt);
     else if (camMode === 5 && player.on) playerCamera(dt, eye, look);
     else if (camMode === 3 && drive.on) carCamera(dt, eye, look);
     else if (camMode === 0 && T) {
@@ -287,7 +295,7 @@ function update(dt) {
         if (seq.kind === 0) { if (stepEnter(dt)) { camMode = 3; drive.camInit = false; hudText(); } else syncPlayer(dt); }
         else { if (drive.on) { stepCar(dt, 0, 0, 1, 0); rider(); } if (stepExit(dt) || (!drive.on && camMode === 3)) { camMode = 5; hudText(); } if (player.on) syncPlayer(dt); }
     } else if (game.over) fateStep(dt);
-    else if (camMode === 5 && player.on) { if (!koStep(dt) && !stepKnock(dt)) footInput(dt); }   // (knocked out in the ring, thrown off a bike: he gets up first)
+    else if (camMode === 5 && player.on) { if (cine.on) stepPlayer(dt, 0, 0, false, 0, 0, false, 0, false); else if (!koStep(dt) && !stepKnock(dt)) footInput(dt); }   // (a cutscene: he stands)   // (knocked out in the ring, thrown off a bike: he gets up first)
     if (player.hurtT > 0) player.hurtT -= dt;
     if ((player.calmT = (player.calmT || 0) + dt) > 6 && player.hp < 40 && !player.dead) player.hp = Math.min(40, player.hp + dt * 2);   // a slow mend, up to 40
     updateAgents(dt);
@@ -297,6 +305,7 @@ function update(dt) {
     if (jobs.kind) jobStep(dt, t); else if (!B.on && !BR.on) missionStep(dt);
     if (jobs.msg) jobEnded();
     if (story.toast) { toast(story.toast, 3500); story.toast = null; }
+    if (story.tod >= 0) { tod = todNow = story.tod; story.tod = -1; hudText(); }   // a mission's title card moves the time ("That night")
     if (story.done) { story.done = null; saveGame(tod); if (MyPC.submitScore) MyPC.submitScore(game.rep); MyPC.announce(t.mPassed); }
     if (mission.bannerKind === 'start' && mission.bannerT > 3.4) { mission.bannerT = 3.39; MyPC.announce(mission.banner); }
     if (game.deliver) { game.deliver = false; if (drive.on) startExit(); }        // the car stays at the garage: he gets out
@@ -305,11 +314,12 @@ function update(dt) {
     world.walker.on = player.on; world.walker.x = player.x; world.walker.z = player.z; world.time = time;
     world.pcar.on = drive.on;
     if (drive.on) { const v = drive.veh; world.pcar.x = v.px; world.pcar.z = v.pz; world.pcar.vx = v.vx; world.pcar.vz = v.vz; world.pcar.speed = Math.hypot(v.vx, v.vz); }
-    updateWeather(dt, wR);
-    crowd.density = (1 - 0.55 * L.night) * (1 - 0.45 * weather.rain);   // the streets empty out at night and in the rain
+    updateWeather(dt, wR, L.night);
+    crowd.density = (1 - 0.55 * L.night) * (1 - 0.45 * weather.rain) * (1 - 0.15 * weather.wind) * (1 - 0.12 * weather.fog);   // the streets empty out at night, in the rain, a little in the wind and the fog
     if ((promptT -= dt) <= 0) { promptT = 0.2; hudPromptUpdate(); }
     if (camMode === 3 && drive.on && !seq.on && !game.over) {
-        carInput(dt); rider();
+        if (cine.on) stepCar(dt, 0, 0, 1, 0); else carInput(dt);   // (a cutscene: the car brakes, no control)
+        rider();
         if (drive.crash > 6.5) { bailOut(drive.crash); camMode = 5; hudText(); }      // thrown off the bike by a hard hit
         if ((speedT -= dt) <= 0 && hudSpeedN) { speedT = 0.2; const k = Math.round(drive.kmh); if (k !== hudSpeedV) { hudSpeedV = k; hudSpeedN.textContent = k; } }
     }
@@ -469,7 +479,7 @@ function frame(ts) {
 let menuLive = 0;
 // the sound's state this frame (one object, filled in place): the driven car, the nearest traffic car, the nearest horn,
 // footsteps, night; and the knocks (a car's hit, someone knocked down)
-const SND = { car: null, traffic: { d: 1e9, v: 0 }, honk: 1e9, siren: 1e9, rain: 0, foot: { speed: 0, phase: 0, lane: false }, night: 0, lane: false };
+const SND = { car: null, traffic: { d: 1e9, v: 0 }, honk: 1e9, siren: 1e9, rain: 0, wind: 0, foot: { speed: 0, phase: 0, lane: false }, night: 0, lane: false };
 let sndHit = 0, sndHits = 0;
 function soundFrame() {
     const open = menuState.open;
@@ -478,7 +488,7 @@ function soundFrame() {
     let bd = 1e18, bv = 0, hd = 1e18;
     const M = world.cars ? world.cars.moving : null, ex = eye[0], ez = eye[2];
     if (M && !open) for (let i = 0; i < M.length; i++) { const m = M[i]; if (m.far) continue; const d = (m.x - ex) ** 2 + (m.z - ez) ** 2; if (d < bd) { bd = d; bv = m.v; } if (m.honk && d < hd) hd = d; }
-    SND.traffic.d = Math.sqrt(bd); SND.traffic.v = bv; SND.honk = Math.sqrt(hd); SND.siren = open ? 1e9 : heat.siren; SND.rain = weather.rain;
+    SND.traffic.d = Math.sqrt(bd); SND.traffic.v = bv; SND.honk = Math.sqrt(hd); SND.siren = open ? 1e9 : heat.siren; SND.rain = weather.rain; SND.wind = weather.wind;
     SND.foot.speed = camMode === 5 && player.on && !open ? player.speed : 0; SND.foot.phase = player.phase;
     updateSound(SND);
     if (drive.hit > sndHit + 0.12) impact(drive.hit);                // a knock: as hard as the car's hit
@@ -505,6 +515,7 @@ function setLight(p) {
     gl.uniform3fv(p.u.u_sunDir, L.sun); gl.uniform3fv(p.u.u_sunCol, L.sunCol); gl.uniform3fv(p.u.u_skyCol, L.sky);
     gl.uniform3fv(p.u.u_gndCol, L.gnd); gl.uniform3fv(p.u.u_fogCol, L.fog); gl.uniform3fv(p.u.u_horizon, L.hor); gl.uniform3fv(p.u.u_zenith, L.zen);
     gl.uniform1f(p.u.u_night, L.night); gl.uniform1f(p.u.u_fogDen, L.den); if (p.u.u_wet) gl.uniform1f(p.u.u_wet, weather.rain); if (p.u.u_litRatio) gl.uniform1f(p.u.u_litRatio, L.lit); if (p.u.u_time) gl.uniform1f(p.u.u_time, time);
+    if (p.u.u_wind) { gl.uniform1f(p.u.u_wind, weather.wind); gl.uniform2f(p.u.u_windDir, weather.dirX, weather.dirZ); }
 }
 function drawMesh(m) { if (!m) return; gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_INT, 0); stats.draws++; stats.tris += m.tris; stats.tc[tcat] += m.tris; }
 function farOk(m, G) { const dx = m.x - eye[0], dz = m.z - eye[2]; return Math.sqrt(dx * dx + dz * dz) - m.r < G.far || m.r > 2000; }   // the terrain and the sea always
@@ -641,6 +652,7 @@ function render(G) {
     // 8 the sky where nothing was drawn
     gl.useProgram(P.sky.p); gl.uniformMatrix4fv(P.sky.u.u_invVP, false, INV); setLight(P.sky);
     gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, clouds); gl.uniform1i(P.sky.u.u_clouds, 3);
+    gl.uniform1f(P.sky.u.u_cover, Math.max(weather.cloud, weather.rain)); gl.uniform1f(P.sky.u.u_veil, Math.min(1, weather.fog * 1.1)); gl.uniform2f(P.sky.u.u_cloudOff, weather.cloudX, weather.cloudZ);
     gl.depthMask(false); gl.bindVertexArray(emptyVao); gl.drawArrays(gl.TRIANGLES, 0, 3); stats.draws++;
     // 8b traffic lights' lamps (and their halos at night); the effects (blood, flashes, sparks, the lock-on marker)
     drawSignals(world.time, eye, PLANES, VP, L.fog, L.den, L.night, stats);
@@ -858,6 +870,7 @@ function menuEnv() {
         camStep: (d) => { liveFor(1500); if (d > 0) nextCam(); else if (camMode === 5) getIn(); else if (camMode === 3) { leaveCar(); camMode = 2; viewIdx = 0; hudText(); } else if (camMode === 0) onFoot(); else { camMode = (camMode + 3) % 4; viewIdx = 0; hudText(); } },
         driving: () => drive.on, car: () => { liveFor(1500); if (drive.on) getOut(); else getIn(); },
         todStep: (d) => { liveFor(2500); tod = (tod + (d > 0 ? 1 : 2)) % 3; hudText(); },
+        weatherText: () => t.weathers[weather.kind], weatherStep: (d) => { liveFor(2500); setWeather((weather.kind + d + KINDS.length) % KINDS.length, true); weather.t = 300; },   // (then the weather goes on changing by itself)
         camXZ: () => [eye[0], eye[2], Math.atan2(look[0] - eye[0], look[2] - eye[2])],
         drawCity, changed: (resetRes) => { liveFor(3000); applySettings(resetRes); }, save: saveSettings,
         reset: () => { const r = defaults(tier); for (const k in r) S[k] = r[k]; },
@@ -1109,6 +1122,7 @@ function onInput(action, pressed, repeat, dev) {
     if (game.over) return true;                                                        // the fate card: nothing until he is back
     const pad = dev && /^pad/.test(dev);
     if (seq.on) return true;                                                           // getting in / out: wait
+    if (cine.on && (action === 'confirm' || action === 'cancel' || action === 'jump')) { if (action !== 'jump') story.skip = true; return true; }   // a cutscene: OK / Back skips it
     if (action === 'confirm' && (camMode === 5 || camMode === 3) && nearStart()) startNear();   // A / OK at a mission's marker: start it
     else if (action === 'confirm' && (camMode === 5 || camMode === 3) && jobs.kind !== 'fight' && !heatBlocks() && shopNear()) openShop();   // at a shop / safehouse / garage door
     else if (action === 'confirm' && camMode === 5 && player.knockT > 0) {}                    // (down on the ground: getting up first)
@@ -1145,6 +1159,7 @@ function stopLoop() { if (raf) cancelAnimationFrame(raf); raf = 0; }
 
 MyPC.init({
     ownMenu: true,
+    uses: [],                                            // (API 26: none of My PC's photo / video / music apps to prepare)
     onInit: async function (inf) {
         info = inf; t = TEXT[inf.lang] || TEXT.en;
         document.documentElement.lang = TEXT[inf.lang] ? inf.lang : 'en';
@@ -1220,7 +1235,8 @@ MyPC.init({
             MyPC.progress(1);
         } catch (e) { MyPC.report(e, { where: 'load' }); MyPC.fail(String(e && e.message || e).slice(0, 200)); return; }
         initDebug(hud); initSignals(); initFx(); initRain(); buildHud();
-        if (/[?&]rain\b/.test(location.search)) { weather.rain = weather.want = 1; weather.t = 1e9; }   // dev: rain
+        if (/[?&]rain\b/.test(location.search)) { setWeather(2, true); weather.rain = weather.want = 1; weather.held = true; }   // dev: rain
+        if (/[?&]weather=(\w+)/.test(location.search) && KINDS.indexOf(RegExp.$1) >= 0) { setWeather(KINDS.indexOf(RegExp.$1), true); weather.held = true; }   // dev: one kind, held
         initPlay(hud, {});
         initBigmap({ t: () => t, pads: () => (MyPC.gamepad && MyPC.gamepad.pads ? MyPC.gamepad.pads().length : 0), placeName: placeLabel,
             me: () => player.on ? [player.x, player.z, player.h] : drive.on ? [drive.veh.px, drive.veh.pz, drive.veh.yaw()] : [eye[0], eye[2], Math.atan2(look[0] - eye[0], look[2] - eye[2])],
@@ -1233,8 +1249,8 @@ MyPC.init({
         if (/[?&]nopvs\b/.test(location.search)) G.pvs = false;          // dev: no visibility table
         if (/[?&]route=(\d+)/.test(location.search)) { BR_SEG = +RegExp.$1; setTimeout(startRoute, 300); }   // dev: the benchmark, N s a stretch
         if (/[?&]dev\b/.test(location.search)) window.SK = { world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
-            agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, weaponPose, carCount, kw: () => KEY_WPN, openBigmap, bigmapInput, weather, SHOPS, shops, jobs, PAINTS, hold: (v) => { hold = v; }, eye, look, ride, camMode: () => camMode, heightAt, onStreet, insideLot, startFight, FIGHTERS, setTod: (v) => { tod = todNow = v; hudText(); },
-            at: (x, z, h) => { camMode = 1; if (nearestRoad(x, z, tmp4)) { x = tmp4[0]; z = tmp4[2]; } camPos[0] = x; camPos[2] = z; camPos[1] = heightAt(x, z) + h; freeYaw = streetHeading(x, z); freePitch = -0.03; hudText(); } };      // for the browser checks
+            agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, weaponPose, carCount, kw: () => KEY_WPN, openBigmap, bigmapInput, weather, SHOPS, shops, jobs, PAINTS, hold: (v) => { hold = v; }, eye, look, ride, camMode: () => camMode, heightAt, onStreet, insideLot, startFight, FIGHTERS, setWeather, KINDS, nearestRoad, streetAt, setTod: (v) => { tod = todNow = v; hudText(); },
+            at: (x, z, h, p) => { camMode = 1; if (nearestRoad(x, z, tmp4)) { x = tmp4[0]; z = tmp4[2]; } camPos[0] = x; camPos[2] = z; camPos[1] = heightAt(x, z) + h; freeYaw = streetHeading(x, z); freePitch = p === undefined ? -0.03 : p; hudText(); } };      // for the browser checks
         if (/[?&]bench=(\d+)/.test(location.search)) { BENCH_SECONDS = +RegExp.$1; BENCH_WARM = 1; }
         if (MyPC.gamepad && MyPC.gamepad.on) MyPC.gamepad.on('button', onButton);
         MyPC.ready();

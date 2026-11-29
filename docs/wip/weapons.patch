@@ -1,0 +1,835 @@
+diff --git a/src/engine/shaders.js b/src/engine/shaders.js
+index 0e9938d..b2d5f01 100644
+--- a/src/engine/shaders.js
++++ b/src/engine/shaders.js
+@@ -321,6 +321,12 @@ void main() {
+         vec3 lc = left ? vec3(1.0, 0.06, 0.04) : vec3(0.08, 0.25, 1.0);
+         float on = bar > 0.5 ? step(0.5, fract(u_flash + (left ? 0.0 : 0.5))) : 0.0;
+         c = lc * (0.12 + on * 5.0) + env * 0.15 + u_sunCol * sh * pow(nh, 120.0);
++    } else if (part == 9) {                 // tinted glass (a bottle): its colour, the sky at grazing angles, a sharp glint
++        float fr = 0.08 + 0.92 * pow(1.0 - nv, 4.0);
++        c = mix(v_col.rgb * v_col.rgb * (u_sunCol * nl * sh * 0.6 + amb * 0.8), env, fr) + u_sunCol * sh * pow(nh, 200.0) * 2.5;
++    } else if (part == 10) {                // blued gun metal: dark, a soft sheen of the sky, a tight highlight
++        float fr = 0.05 + 0.5 * pow(1.0 - nv, 4.0);
++        c = v_col.rgb * v_col.rgb * (u_sunCol * nl * sh + amb) + env * fr * 0.35 + u_sunCol * sh * (pow(nh, 60.0) * 0.5 + pow(nh, 8.0) * 0.04);
+     } else {                                // rubber, plastic, interior, plate
+         vec3 base = v_col.rgb * v_col.rgb;
+         c = base * (u_sunCol * nl * sh + amb) + u_sunCol * sh * 0.05 * pow(nh, 20.0);
+diff --git a/src/main.js b/src/main.js
+index 4c115b3..86634f4 100644
+--- a/src/main.js
++++ b/src/main.js
+@@ -13,13 +13,14 @@ import { initMenu, openMenu, openShop, menuInput, menuRefresh, menuState } from
+ import { drive, enterCar, leaveCar, stepCar, carCamera, carOrigin } from './sim/drive.js';
+ import { player, makePlayer, placePlayer, hidePlayer, stepPlayer, playerCamera, syncPlayer, stepKnock, rideSync } from './sim/player.js';
+ import { seq, carNear, startEnter, stepEnter, startExit, stepExit, bailOut } from './sim/enter.js';
+-import { arms, WEAPONS, combatStep, nextWeapon, pickTarget, crime, hurt } from './sim/combat.js';
++import { arms, WEAPONS, GUNS, combatStep, nextWeapon, pickTarget, crime, hurt } from './sim/combat.js';
++import { fire, initFire, fireStep, clearFire, bottlePose } from './sim/fire.js';
+ import { fx, initFx, updateFx, drawFx } from './world/fx.js';
+ import { dbg, initDebug, setDebug, debugFrame, drawDebug, debugText } from './ui/debug.js';
+ import { makeFollower, startFollow, stepFollow } from './sim/follow.js';
+ import { buildCar, buildWheel, TAXI, PAINTS } from './world/car.js';
+ import { initSignals, drawSignals } from './world/signals.js';
+-import { buildWeapon, weaponPose, WEAPON_MESH } from './world/weapons.js';
++import { buildWeapon, weaponPose, WEAPON_MESH, WEAPON_TIP } from './world/weapons.js';
+ import { weather, initRain, updateWeather, drawRain } from './world/rain.js';
+ import { snd, startSound, updateSound, impact, uiSound, pauseSound, resumeSound, closeSound } from './audio/sound.js';
+ import { agents, initAgents, updateAgents, spawnAgent, setHostile, clearAgents } from './sim/agents.js';
+@@ -291,6 +292,7 @@ function update(dt) {
+     if (player.hurtT > 0) player.hurtT -= dt;
+     if ((player.calmT = (player.calmT || 0) + dt) > 6 && player.hp < 40 && !player.dead) player.hp = Math.min(40, player.hp + dt * 2);   // a slow mend, up to 40
+     updateAgents(dt);
++    fireStep(dt);                                                   // petrol bombs in flight, fires, people burning (src/sim/fire.js)
+     policeStep(dt, PLANES);
+     if (crowd.hits !== sndHits0) { sndHits0 = crowd.hits; crime(world.pcar.x, world.pcar.z, 1); }   // someone knocked down by his car
+     ringTick(todNow >= 0.95);                                         // the fight club's crowd at night
+@@ -409,7 +411,8 @@ function startPlace() {                                    // Place de France, l
+ function respawn() {
+     const dead = game.over === 'dead';
+     const cost = Math.min(game.money, (dead ? 150 : 250) + Math.round(game.money * 0.1)); game.money -= cost; game.lost = cost;
+-    if (dead) game.deaths++; else { game.arrests++; arms.have[2] = arms.have[3] = false; if (arms.cur >= 2) arms.cur = 0; }
++    if (dead) game.deaths++; else { game.arrests++; for (let i = 0; i < GUNS.length; i++) arms.have[GUNS[i]] = false; arms.ammo[7] = 0; }   // (arrested: the guns and the bottles are gone)
++    if (!arms.have[arms.cur]) arms.cur = 0; fire.playerBurn = 0;
+     resetPolice(); arms.reloadT = 0; arms.act = 0;
+     const px = drive.on ? drive.veh.px : player.x, pz = drive.on ? drive.veh.pz : player.z;
+     if (drive.on) leaveCar();
+@@ -704,22 +707,32 @@ function fillCars(list, D) {
+         carCount[k] = n + 1;
+     }
+ }
+-// weapons in hands: his (the one he holds) and those of the fighters near the camera, at their right hands
++// weapons in hands: his (the one he holds) and those of the fighters near the camera, at their right hands; petrol bombs in
++// flight (the bottle's mesh, tumbling). His lit bottle: where its rag is, for the flame (src/sim/fire.js)
+ const WP = new Float32Array(7);
+-function weaponAt(P, w) {
++function weaponAt(P, w, mine) {
+     if (w < 1 || !P.on || P.down > 0) return;
+     const dx = P.rx - eye[0], dz = P.rz - eye[2]; if (dx * dx + dz * dz > 55 * 55 || !sphereVisible(PLANES, P.rx, P.y + 1.2, P.rz, 1)) return;
+     if (!weaponPose(P, WP)) return;
+-    const k = KEY_WPN + w - 1, n = carCount[k]; if (n >= CAR_MAX) return;
++    if (mine && w === 7) {                                    // the rag: along the bottle's +z (the quaternion turns (0, 0, 1))
++        const x = WP[3], y = WP[4], z = WP[5], q = WP[6], L = WEAPON_TIP[6], T = fire.tip;
++        T[0] = WP[0] + 2 * (x * z + q * y) * L; T[1] = WP[1] + 2 * (y * z - q * x) * L; T[2] = WP[2] + (1 - 2 * (x * x + y * y)) * L; fire.tipOn = true;
++    }
++    wpnInst(KEY_WPN + w - 1);
++}
++function wpnInst(k) {
++    const n = carCount[k]; if (n >= CAR_MAX) return;
+     const d = carData[k], o = n * INST;
+     d[o] = WP[0]; d[o + 1] = WP[1]; d[o + 2] = WP[2]; d[o + 3] = 0; d[o + 4] = 1; d[o + 5] = 1; d[o + 6] = 1; d[o + 7] = 0;
+     d[o + 8] = WP[3]; d[o + 9] = WP[4]; d[o + 10] = WP[5]; d[o + 11] = WP[6]; carCount[k] = n + 1;
+ }
+ function fillWeapons() {
+     if (!crowd.ready) return;
+-    if (player.on && !player.dead && !seq.on) weaponAt(player.P, arms.cur);
++    fire.tipOn = false;
++    if (player.on && !player.dead && !seq.on && !(arms.cur === 7 && arms.act === 3 && arms.actHit)) weaponAt(player.P, arms.cur, true);   // (the bottle he just threw: in the air)
+     const A = agents.list;
+-    for (let i = 0; i < A.length; i++) { const a = A[i]; if (a.on && !a.inCar && (a.hostile || a.role === 1)) weaponAt(a.P, a.w); }
++    for (let i = 0; i < A.length; i++) { const a = A[i]; if (a.on && !a.inCar && (a.hostile || a.role === 1)) weaponAt(a.P, a.w, false); }
++    for (let i = 0; i < fire.bottles.length; i++) if (bottlePose(i, WP)) wpnInst(KEY_WPN + 6);
+ }
+ // the driven car: its body turned by the physics (pitch and roll too), and four wheels that steer, spin and follow the springs
+ const ORG = new Float32Array(3);
+@@ -870,7 +883,7 @@ function menuEnv() {
+             hudText(); toast(t.n_goto + ':  ' + menuEnvCache.placeName(pi), 3000);
+         },
+         storyText: () => story.cur ? missionTitle(story.data.missions.indexOf(story.cur)) : missionTitle(story.idx) || t.storyEnd,
+-        newGame: () => { liveFor(1500); resetPolice(); clearAgents(); if (story.cur) fail('left'); mission.bannerT = 0; clearSave(); if (drive.on) leaveCar(); seq.on = false; startPlace(); player.hp = 100; camMode = 5; hudText(); },
++        newGame: () => { liveFor(1500); resetPolice(); clearAgents(); clearFire(); if (story.cur) fail('left'); mission.bannerT = 0; clearSave(); if (drive.on) leaveCar(); seq.on = false; startPlace(); player.hp = 100; camMode = 5; hudText(); },
+         openMap: () => openBigmap(true),
+         shopTitle, shopRows: () => shops.near ? shopRows(shops.near) : [], goodName, goodValue, goodText, goodUse,
+         measure: () => startBench(), bench: () => startRoute(), bug: () => { wantBug = true; }, ui: uiSound,
+@@ -1120,6 +1133,7 @@ function onInput(action, pressed, repeat, dev) {
+     else if (camMode === 3) { if (action === 'cancel') openMenu(true); }                // the arrows drive the car (held.*); Back: the menu
+     else if (camMode === 5) {                                                          // on foot: the arrows walk (held.*); ▼ turns him round
+         if (action === 'down' && !pad) player.wantH += Math.PI;
++        else if (action === 'pageUp' || action === 'pageDown') nextWeapon(action === 'pageUp' ? 1 : -1);   // CH + / CH -: the weapon
+         else if (action === 'cancel') openMenu(true);                                   // Back: the game's menu (twice quickly: My PC's)
+     }
+     else if (camMode !== 1 && (action === 'up' || action === 'down')) { tod = (tod + (action === 'up' ? 1 : 2)) % 3; hudText(); }
+@@ -1145,6 +1159,8 @@ function stopLoop() { if (raf) cancelAnimationFrame(raf); raf = 0; }
+ 
+ MyPC.init({
+     ownMenu: true,
++    keys: ['channel'],                                   // CH + / CH - on the remote: the next / previous weapon on foot
++    uses: [],                                            // (API 26: none of My PC's photo / video / music apps)
+     onInit: async function (inf) {
+         info = inf; t = TEXT[inf.lang] || TEXT.en;
+         document.documentElement.lang = TEXT[inf.lang] ? inf.lang : 'en';
+@@ -1219,7 +1235,7 @@ MyPC.init({
+             updateDetail(eye[0], eye[2], G.lod + 50, G.lod + 110, 1e9);
+             MyPC.progress(1);
+         } catch (e) { MyPC.report(e, { where: 'load' }); MyPC.fail(String(e && e.message || e).slice(0, 200)); return; }
+-        initDebug(hud); initSignals(); initFx(); initRain(); buildHud();
++        initDebug(hud); initSignals(); initFx(); initFire(); initRain(); buildHud();
+         if (/[?&]rain\b/.test(location.search)) { weather.rain = weather.want = 1; weather.t = 1e9; }   // dev: rain
+         initPlay(hud, {});
+         initBigmap({ t: () => t, pads: () => (MyPC.gamepad && MyPC.gamepad.pads ? MyPC.gamepad.pads().length : 0), placeName: placeLabel,
+@@ -1227,13 +1243,13 @@ MyPC.init({
+             onOpen: (on) => { hudText(); if (MyPC.apiLevel >= 17) MyPC.back(on); held.up = held.down = held.left = held.right = false; if (!on) liveFor(300); } });
+         arms.blood = !(info && info.config && info.config.blood === false);       // app_config.blood (on by default)
+         { const o = MyPC.load('opts', null); if (o && typeof o.blood === 'boolean') arms.blood = o.blood; }   // the player's own choice (Settings)
+-        if (/[?&]arms\b/.test(location.search)) { arms.have.fill(true); arms.cur = 2; arms.mag[2] = 12; arms.ammo[2] = 36; arms.mag[3] = 30; arms.ammo[3] = 90; }   // dev: every weapon
++        if (/[?&]arms\b/.test(location.search)) { arms.have.fill(true); arms.cur = 2; arms.mag[2] = 12; arms.ammo[2] = 36; arms.mag[3] = 30; arms.ammo[3] = 90; arms.mag[5] = 6; arms.ammo[5] = 18; arms.mag[6] = 30; arms.ammo[6] = 90; arms.ammo[7] = 5; }   // dev: every weapon
+         initMenu(menuEnvCache = menuEnv());
+         if (/[?&]debug\b/.test(location.search)) setDebug(true);       // dev: start with the debug overlay
+         if (/[?&]nopvs\b/.test(location.search)) G.pvs = false;          // dev: no visibility table
+         if (/[?&]route=(\d+)/.test(location.search)) { BR_SEG = +RegExp.$1; setTimeout(startRoute, 300); }   // dev: the benchmark, N s a stretch
+         if (/[?&]dev\b/.test(location.search)) window.SK = { world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
+-            agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, weaponPose, carCount, kw: () => KEY_WPN, openBigmap, bigmapInput, weather, SHOPS, shops, jobs, PAINTS, hold: (v) => { hold = v; }, eye, look, ride, camMode: () => camMode, heightAt, onStreet, insideLot, startFight, FIGHTERS, setTod: (v) => { tod = todNow = v; hudText(); },
++            agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, weaponPose, carCount, kw: () => KEY_WPN, openBigmap, bigmapInput, weather, SHOPS, shops, jobs, PAINTS, hold: (v) => { hold = v; }, eye, look, ride, camMode: () => camMode, heightAt, onStreet, insideLot, startFight, FIGHTERS, clipOf, fire, nextWeapon, WEAPONS, setTod: (v) => { tod = todNow = v; hudText(); },
+             at: (x, z, h) => { camMode = 1; if (nearestRoad(x, z, tmp4)) { x = tmp4[0]; z = tmp4[2]; } camPos[0] = x; camPos[2] = z; camPos[1] = heightAt(x, z) + h; freeYaw = streetHeading(x, z); freePitch = -0.03; hudText(); } };      // for the browser checks
+         if (/[?&]bench=(\d+)/.test(location.search)) { BENCH_SECONDS = +RegExp.$1; BENCH_WARM = 1; }
+         if (MyPC.gamepad && MyPC.gamepad.on) MyPC.gamepad.on('button', onButton);
+diff --git a/src/sim/agents.js b/src/sim/agents.js
+index 35bcfad..29e376d 100644
+--- a/src/sim/agents.js
++++ b/src/sim/agents.js
+@@ -15,12 +15,18 @@ import { arms, hurt, crime } from './combat.js';
+ import { game, fate } from './state.js';
+ 
+ const MAXA = 14, R = rng(5150);
+-// their weapons: 0 fists, 1 bat, 2 pistol, 3 SMG (bursts, then a pause; accuracy before distance, his speed, his car)
++// their weapons (the same index as WEAPONS): 0 fists, 1 bat, 2 pistol, 3 SMG, 4 knife, 5 shotgun (deadly close, weak far:
++// fall), 6 assault rifle (bursts, then a pause; accuracy before distance, his speed, his car); 7 a bottle (not thrown by them
++// yet: they fight with their fists)
+ const AWP = [
+     { melee: true, reach: 1.35, dmg: 7, rate: 0.95, clip: 'jab', hitAt: 0.4, range: 1.4, burst: 1, pause: 0, acc: 1, size: 0 },
+     { melee: true, reach: 1.9, dmg: 15, rate: 1.35, clip: 'swing', hitAt: 0.45, range: 2, burst: 1, pause: 0, acc: 1, size: 0 },
+     { melee: false, reach: 0, dmg: 8, rate: 0.5, clip: '', hitAt: 0, range: 34, burst: 3, pause: 1.5, acc: 0.5, size: 0.85 },
+-    { melee: false, reach: 0, dmg: 5, rate: 0.11, clip: '', hitAt: 0, range: 28, burst: 7, pause: 1.9, acc: 0.3, size: 0.62 }
++    { melee: false, reach: 0, dmg: 5, rate: 0.11, clip: '', hitAt: 0, range: 28, burst: 7, pause: 1.9, acc: 0.3, size: 0.62 },
++    { melee: true, reach: 1.45, dmg: 14, rate: 0.75, clip: 'cross', hitAt: 0.38, range: 1.5, burst: 1, pause: 0, acc: 1, size: 0 },
++    { melee: false, reach: 0, dmg: 24, rate: 1.1, clip: '', hitAt: 0, range: 20, burst: 1, pause: 1.5, acc: 0.8, size: 1.3, fall: true },
++    { melee: false, reach: 0, dmg: 9, rate: 0.12, clip: '', hitAt: 0, range: 50, burst: 5, pause: 1.4, acc: 0.42, size: 1.1 },
++    { melee: true, reach: 1.35, dmg: 7, rate: 0.95, clip: 'jab', hitAt: 0.4, range: 1.4, burst: 1, pause: 0, acc: 1, size: 0 }
+ ];
+ const LOCO = [['idle', 0], ['walk', 1.35], ['jog', 3.3], ['run', 6.2]];
+ export const agents = { list: [], seen: false, armedSeen: false };
+@@ -52,7 +58,8 @@ function outfit(A, role) {
+     } else {                                            // a crew member: a dark jacket, a red or grey tracksuit, trainers
+         const tp = GTOP[Math.floor(R() * GTOP.length)], bt = GBOT[Math.floor(R() * GBOT.length)];
+         col(c, 1, tp[0], tp[1], tp[2], (R() < 0.6 ? 1 : 0) | (R() < 0.55 ? 8 : 0)); col(c, 2, bt[0], bt[1], bt[2], R() < 0.5 ? 1 : 2);
+-        const wt = R() < 0.6; col(c, 3, wt ? 232 : 30, wt ? 232 : 30, wt ? 228 : 32, 0);   // white or black trainers (one pick, not per channel) col(c, 4, 18, 14, 12, 0); col(c, 5, 40, 40, 44, 0);
++        const wt = R() < 0.6; col(c, 3, wt ? 232 : 30, wt ? 232 : 30, wt ? 228 : 32, 0);   // white or black trainers (one pick, not per channel)
++        col(c, 4, 18, 14, 12, 0); col(c, 5, 40, 40, 44, 0);
+     }
+ }
+ 
+@@ -71,7 +78,7 @@ export function spawnAgent(role, w, x, z, h) {
+     A.on = true; A.role = role; A.w = w; A.hostile = false; A.mode = 0; A.arrest = false; A.t = 0; A.cool = 0.6 + R(); A.burst = 0; A.seeT = R() * 0.2;
+     A.sees = false; A.seenT = 0; A.x = A.px = A.lx = A.gx = x; A.z = A.pz = A.lz = A.gz = z; A.h = h; A.y = surfY(x, z); A.speed = 0; A.act = 0; A.hitT = 0;
+     A.strafeT = 0; A.arrestT = 0; A.stuckT = 0; A.car = null; A.inCar = false; A.wanderT = 0; A.aggro = 0; A.tag = ''; A.onDeath = null; A.dist = 1e9;
+-    A.dmgK = 1; A.rateK = 1; A.ring = false; A.cheer = 0; P.block = -0.5;
++    A.dmgK = 1; A.rateK = 1; A.ring = false; A.cheer = 0; P.block = -0.5; P.burn = 0;
+     P.on = true; P.hp = role === 0 ? 100 : 85; P.down = 0; P.threat = false; P.extraLife = 30; P.onHurt = onHurtA; P.onDeath = onDeathA;
+     P.x = P.rx = x; P.z = P.rz = z; P.y = A.y; P.h = P.rh = h; P.clip = clipOf('idle'); P.frame = R() * P.clip.n; P.w2 = 0; P.rate = 1; P.stand = true;
+     return A;
+@@ -96,12 +103,12 @@ function onDeathA(P) {
+ }
+ 
+ // ---------------------------------------------------------------- the player takes damage
+-export function hurtPlayer(dmg, fx, fz) {
++export function hurtPlayer(dmg, fx, fz, burn) {          // (burn: fire, src/sim/fire.js: the vest does not help, no blood)
+     const p = player; if (p.dead || game.over) return;
+     dmg *= (drive.on ? 0.55 : 1) * game.dmgK;
+-    if (p.armour > 0) { const a = Math.min(p.armour, dmg * 0.7); p.armour -= a; dmg -= a; }   // the vest takes most of it
++    if (p.armour > 0 && !burn) { const a = Math.min(p.armour, dmg * 0.7); p.armour -= a; dmg -= a; }   // the vest takes most of it
+     p.hp -= dmg; p.hurtT = 0.45; p.calmT = 0;
+-    if (p.on && arms.blood) {
++    if (p.on && arms.blood && !burn) {
+         const dx = p.x - fx, dz = p.z - fz, d = Math.hypot(dx, dz) || 1;
+         for (let k = 0; k < 4; k++) spawnFx(1, p.x, p.y + 1.25 + R() * 0.25, p.z, dx / d * 1.4 + (R() - 0.5) * 2, R() * 1.4, dz / d * 1.4 + (R() - 0.5) * 2, 0.5, 0.07, 0.15, 0.45, 0.05, 0.04, 8);
+     }
+@@ -224,7 +231,7 @@ function fire(A, W, d) {
+     A.act = 2; A.actT = 0;
+     const moving = player.on ? Math.min(1, player.speed / 6) : 0;
+     const p = W.acc * (A.role ? 0.75 : 1) * Math.max(0.15, 1 - d / W.range * 0.75) * (1 - moving * 0.5) * (drive.on ? 0.6 : 1);   // crews aim worse than officers
+-    if (R() < p) hurtPlayer(W.dmg, A.x, A.z);
++    if (R() < p) hurtPlayer(W.fall ? W.dmg * Math.max(0.3, 1.3 - d / W.range) : W.dmg, A.x, A.z);
+     else spawnFx(0, TGT[0] + (R() - 0.5) * 2, TGT[1] + 0.1 + R() * 1.4, TGT[2] + (R() - 0.5) * 2, (R() - 0.5) * 3, R() * 2.5, (R() - 0.5) * 3, 0.2, 0.04, 0.02, 1.8, 1.4, 0.8, 9);
+ }
+ // a punch or a swing at its moment: still within reach, he is hit
+@@ -232,7 +239,7 @@ function melee(A, W, dt, d) {
+     A.actT += dt;
+     if (A.act === 1) {
+         const c = clipOf(W.clip), dur = c ? c.n / 30 * 0.8 : 0.6;
+-        if (!A.actHit && A.actT >= dur * W.hitAt) { A.actHit = true; if (player.on && d < W.reach + 0.45) { hurtPlayer(W.dmg * A.dmgK, A.x, A.z); punch(A.w === 1); } }
++        if (!A.actHit && A.actT >= dur * W.hitAt) { A.actHit = true; if (player.on && d < W.reach + 0.45) { hurtPlayer(W.dmg * A.dmgK, A.x, A.z); punch(A.w === 1); } }   // (a knife: a stab, the same sound)
+         if (A.actT >= dur) A.act = 0;
+     } else if (A.actT > 0.12) A.act = 0;                        // a shot's recoil pose
+ }
+diff --git a/src/sim/combat.js b/src/sim/combat.js
+index 4b3583b..9e8e026 100644
+--- a/src/sim/combat.js
++++ b/src/sim/combat.js
+@@ -1,24 +1,36 @@
+-// Combat (Phase 2, DESIGN.md 5): fists, a bat, a pistol and an SMG. ZL (held) locks onto the best target in front (angle,
+-// distance, a clear line of sight; the right stick's flick moves to the next one) and turns him to it; ZR fires or
+-// strikes; Y strikes; L / R change weapon; reloading is automatic. Remote (Easy controls): OK attacks the nearest threat
+-// within 25 m with full aim. Hits are instant (a line from the gun through people, stopped by buildings), the head counts
+-// more; people hit fall back or die (blood on the ground when app_config.blood is on); everyone around runs. Every shot
+-// and every hit in view of someone is a crime for the police (crimes, read by src/sim/police.js). No allocation per step.
++// Combat (Phase 2, Phase 3 0.5.0; DESIGN.md 5): fists, a bat, a knife, a pistol, an SMG, a pump shotgun, an assault rifle and
++// petrol bombs. ZL (held) locks onto the best target in front (angle, distance, a clear line of sight; the right stick's flick
++// moves to the next one) and turns him to it; ZR fires, strikes or throws; Y strikes / throws; L / R (the remote's CH + / CH -)
++// change weapon; reloading is automatic. Remote (Easy controls): OK attacks the nearest threat within 25 m with full aim.
++// Hits are instant (a line from the gun through people, stopped by buildings; the shotgun fires 8 pellets that lose their
++// bite with distance and throw people back), the head counts more; people hit fall back or die (blood on the ground when
++// app_config.blood is on); everyone around runs (a knife is quiet: only those right there). A petrol bomb flies in an arc and
++// bursts into a fire where it lands (src/sim/fire.js). Every shot and every hit in view of someone is a crime for the police
++// (crimes, read by src/sim/police.js). No allocation per step.
+ import { crowd, alarm, clipOf } from '../world/people.js';
+ import { world, sightBlocked, HIT } from '../world/world.js';
+ import { player } from './player.js';
+ import { spawnFx, fx } from '../world/fx.js';
+ import { gunshot, punch, ricochet } from '../audio/sound.js';
+ 
++// spd: how fast each clip plays (1 = as baked x 0.8); hitAt: when in the clip it lands (one per clip, or one for all);
++// pellets / push: the shotgun's shot and how hard it throws a body; long: a long gun (the muzzle further out); thrown: a bottle
+ export const WEAPONS = [
+     { id: 'fists', melee: true, reach: 1.35, dmg: 18, rate: 0.5, clips: ['jab', 'cross'], hitAt: 0.38 },
+     { id: 'bat', melee: true, reach: 2.0, dmg: 48, rate: 0.8, clips: ['swing'], hitAt: 0.45 },
+     { id: 'pistol', melee: false, range: 45, dmg: 34, rate: 0.26, mag: 12, reload: 1.5, auto: false, spread: 0.015 },
+-    { id: 'smg', melee: false, range: 35, dmg: 19, rate: 0.085, mag: 30, reload: 2.0, auto: true, spread: 0.045 }
++    { id: 'smg', melee: false, range: 35, dmg: 19, rate: 0.085, mag: 30, reload: 2.0, auto: true, spread: 0.045, loud: 0.7 },
++    { id: 'knife', melee: true, reach: 1.5, dmg: 46, rate: 0.42, clips: ['cross', 'swing'], spd: [1.2, 1.8], hitAt: [0.38, 0.4], blade: true },
++    { id: 'shotgun', melee: false, range: 26, dmg: 17, rate: 0.95, mag: 6, reload: 2.6, auto: false, spread: 0.075, pellets: 8, push: 5.5, long: true, loud: 1.35 },
++    { id: 'rifle', melee: false, range: 70, dmg: 31, rate: 0.105, mag: 30, reload: 2.3, auto: true, spread: 0.02, long: true, loud: 1.15 },
++    { id: 'molotov', thrown: true, range: 26, rate: 1.0, clips: ['swing'], spd: [1.35], hitAt: 0.27, max: 10 }
+ ];
+-export const arms = { have: [true, false, false, false], ammo: [0, 0, 0, 0], mag: [0, 0, 0, 0], cur: 0, cool: 0, reloadT: 0, aim: false, target: null,
++export const ORDER = [0, 4, 1, 2, 5, 3, 6, 7];             // the order L / R step through: the fist to the bottle
++export const GUNS = [2, 3, 5, 6, 7];                        // what the police take away (an arrest)
++export const arms = { have: [true, false, false, false, false, false, false, false], ammo: [0, 0, 0, 0, 0, 0, 0, 0], mag: [0, 0, 0, 0, 0, 0, 0, 0], cur: 0, cool: 0, reloadT: 0, aim: false, target: null,
+     act: 0, actT: 0, actDur: 0, actHit: false, combo: 0, blood: true, crimes: 0, crimeW: 0, lastCrimeX: 0, lastCrimeZ: 0, kills: 0, shots: 0,
+     ring: false };              // a fight in the ring (src/sim/jobs.js): fists only, nobody calls the police, nobody runs
++export const hooks = { throwAt: null };                     // src/sim/fire.js: a bottle leaves his hand (x, y, z, aim x, y, z)
+ 
+ // every person who can be hit: the extra people (police, gangs, mission people; not the player) and the crowd's pool:
+ // for (let k = -crowd.extra.length; k < crowd.active; k++) { const P = personAt(k); if (!P) continue; ... }
+@@ -56,17 +68,19 @@ export function combatStep(dt, aimHeld, fire, fireHit, strike, easy) {
+     fx.marker.on = !!T;
+     if (T) { fx.marker.x = T.rx; fx.marker.y = T.y + 2.05; fx.marker.z = T.rz; }
+     // an attack under way: strike at its moment
+-    if (A.act) {
++    if (A.act && W.clips) {
+         A.actT += dt;
+-        const c = clipOf(A.act === 1 ? W.clips[A.combo % W.clips.length] : 'shoot');
+-        if (A.act === 1 && !A.actHit && A.actT >= A.actDur * W.hitAt) { A.actHit = true; melee(W); }
+-        if (A.actT >= A.actDur) { A.act = 0; player.act = null; }
++        const ci = A.combo % W.clips.length, c = clipOf(W.clips[ci]);
++        if (!A.actHit && A.actT >= A.actDur * (typeof W.hitAt === 'number' ? W.hitAt : W.hitAt[ci])) { A.actHit = true; if (A.act === 3) release(W, T); else melee(W); }
++        if (A.actT >= A.actDur) { A.act = 0; player.act = null; if (W.thrown && A.ammo[A.cur] <= 0) { A.have[A.cur] = false; nextWeapon(-1); } }
+         else if (c) { player.act = 'fight'; const P = player.P; P.clip = c; P.frame = Math.min(c.n - 1, A.actT / A.actDur * (c.n - 1)); P.w2 = 0; }
+     }
+     if (A.cool > 0) return;
+-    if (W.melee) {
+-        if ((strike || fireHit || (easy && T && Math.hypot(T.rx - player.x, T.rz - player.z) < W.reach + 0.6)) && !A.act) {
+-            A.act = 1; A.actT = 0; A.actHit = false; A.combo++; const c = clipOf(W.clips[A.combo % W.clips.length]); A.actDur = c ? c.n / 30 * 0.8 : 0.6; A.cool = W.rate;
++    if (W.melee || W.thrown) {
++        const go = W.melee ? strike || fireHit || (easy && T && Math.hypot(T.rx - player.x, T.rz - player.z) < W.reach + 0.6) : (strike || fireHit || (easy && T)) && A.ammo[A.cur] > 0;
++        if (go && !A.act) {
++            A.act = W.thrown ? 3 : 1; A.actT = 0; A.actHit = false; A.combo++; const ci = A.combo % W.clips.length, c = clipOf(W.clips[ci]);
++            A.actDur = (c ? c.n / 30 * 0.8 : 0.6) / (W.spd ? W.spd[ci] : 1); A.cool = W.rate;
+         }
+         return;
+     }
+@@ -87,43 +101,60 @@ function finishReload() {
+ }
+ export function nextWeapon(d) {
+     const A = arms; if (A.ring) return;                              // fists only in the ring
+-    let i = A.cur;
+-    for (let k = 0; k < 4; k++) { i = (i + d + 4) % 4; if (A.have[i]) break; }
+-    A.cur = i; A.reloadT = 0; A.act = 0; player.act = null; A.target = null;
++    const n = ORDER.length; let o = 0; while (o < n && ORDER[o] !== A.cur) o++;
++    for (let k = 0; k < n; k++) { o = (o + d + n) % n; if (A.have[ORDER[o]]) break; }
++    A.cur = ORDER[o]; A.reloadT = 0; A.act = 0; player.act = null; A.target = null;
++}
++// a petrol bomb leaves his hand at the top of the throw: toward the locked target, else 18 m ahead (src/sim/fire.js flies it)
++function release(W, T) {
++    const A = arms, p = player, hx = Math.sin(p.h), hz = Math.cos(p.h);
++    A.ammo[A.cur]--;
++    let tx, ty, tz;
++    if (T) { tx = T.rx; ty = T.y + 0.9; tz = T.rz; }
++    else { tx = p.x + hx * 18; ty = p.y; tz = p.z + hz * 18; }
++    if (hooks.throwAt) hooks.throwAt(p.x + hx * 0.2 - hz * 0.22, p.y + 1.85, p.z + hz * 0.2 + hx * 0.22, tx, ty, tz);
+ }
+ // a shot: from the gun, toward the target's chest (sometimes the head, closer = more often) or straight ahead; the first
+-// person on the line within 0.45 m is hit, unless a building is in the way first
+-const HX = new Float32Array(3);
++// person on the line within 0.45 m is hit, unless a building is in the way first. A shotgun: 8 such lines in a cone, the
++// damage of the pellets that hit one person added up (one hit, one spray of blood), less with distance, a hard push.
++const HITP = [null, null, null, null], HITD = new Float32Array(4);
+ function shoot(W) {
+     const A = arms, p = player, T = A.target;
+     A.mag[A.cur]--; A.shots++;
+-    const hx = Math.sin(p.h), hz = Math.cos(p.h), gx = p.x + hx * 0.55 - hz * 0.18, gy = p.y + 1.38, gz = p.z + hz * 0.55 + hx * 0.18;
+-    let tx, ty, tz;
+-    if (T) { const d = Math.hypot(T.rx - p.x, T.rz - p.z), head = Math.random() < Math.max(0.08, 0.35 - d * 0.02); tx = T.rx; ty = T.y + (head ? 1.62 : 1.25); tz = T.rz; T.headShot = head; }
++    const hx = Math.sin(p.h), hz = Math.cos(p.h), out = W.long ? 0.8 : 0.55, gx = p.x + hx * out - hz * 0.18, gy = p.y + 1.38, gz = p.z + hz * out + hx * 0.18;
++    let tx, ty, tz, head = false;
++    if (T) { const d = Math.hypot(T.rx - p.x, T.rz - p.z); head = !W.pellets && Math.random() < Math.max(0.08, 0.35 - d * 0.02); tx = T.rx; ty = T.y + (head ? 1.62 : 1.25); tz = T.rz; }
+     else { tx = gx + hx * W.range; ty = gy - 0.15; tz = gz + hz * W.range; }
+-    // spread: wider for the SMG and when moving
+-    const sp = W.spread * (1 + p.speed * 0.25), d = Math.hypot(tx - gx, tz - gz) || 1;
+-    tx += (Math.random() - 0.5) * sp * d * 2; tz += (Math.random() - 0.5) * sp * d * 2; ty += (Math.random() - 0.5) * sp * d;
+-    // the muzzle flash and the sound; everyone near runs
+-    spawnFx(0, gx + hx * 0.15, gy, gz + hz * 0.15, 0, 0, 0, 0.06, 0.22, 0.32, 2.4, 1.7, 0.7, 0);
+-    gunshot(W.id === 'smg' ? 0.7 : 1);
+-    alarm(p.x, p.z, 45); crime(p.x, p.z, 2);
+-    // who is on the line (the nearest), and is a building before him?
+-    let hitP = null, hitT = 1;
+-    const lx = tx - gx, ly = ty - gy, lz = tz - gz, l2 = lx * lx + ly * ly + lz * lz;
+-    for (let k = -crowd.extra.length; k < crowd.active; k++) {
+-        const P = personAt(k); if (!P || (P.down > 0 && P.hp <= 0)) continue;
+-        const cy = P.y + (P.down > 0 ? 0.3 : 1.1), t = Math.max(0, Math.min(1, ((P.rx - gx) * lx + (cy - gy) * ly + (P.rz - gz) * lz) / l2));
+-        const ex = gx + lx * t - P.rx, ey = gy + ly * t - cy, ez = gz + lz * t - P.rz;
+-        if (ex * ex + ez * ez < 0.45 * 0.45 && Math.abs(ey) < 0.95 && t < hitT) { hitT = t; hitP = P; }
+-    }
+-    const ex = gx + lx * hitT, ey = gy + ly * hitT, ez = gz + lz * hitT;
+-    if (sightBlocked(gx, gy, gz, ex, ey, ez)) {                         // the wall first: sparks and dust where it struck
+-        for (let k = 0; k < 5; k++) spawnFx(0, HIT[0], HIT[1], HIT[2], (Math.random() - 0.5) * 4, Math.random() * 3, (Math.random() - 0.5) * 4, 0.25, 0.05, 0.02, 1.8, 1.4, 0.8, 9);
+-        ricochet(0.5);
+-        return;
++    // the muzzle flash (bigger for the long guns) and the sound; everyone near runs
++    const fl = W.pellets ? 1.6 : W.long ? 1.3 : 1;
++    spawnFx(0, gx + hx * 0.15, gy, gz + hz * 0.15, 0, 0, 0, 0.06, 0.22 * fl, 0.32 * fl, 2.4, 1.7, 0.7, 0);
++    gunshot(W.loud || 1);
++    alarm(p.x, p.z, W.pellets ? 60 : 45); crime(p.x, p.z, 2);
++    const n = W.pellets || 1, sp = W.spread * (1 + p.speed * 0.25), d0 = Math.hypot(tx - gx, tz - gz) || 1;
++    let nh = 0, sparks = 0;
++    for (let k = 0; k < n; k++) {
++        const ax = tx + (Math.random() - 0.5) * sp * d0 * 2, az = tz + (Math.random() - 0.5) * sp * d0 * 2, ay = ty + (Math.random() - 0.5) * sp * d0;
++        // who is on the line (the nearest), and is a building before him?
++        let hitP = null, hitT = 1;
++        const lx = ax - gx, ly = ay - gy, lz = az - gz, l2 = lx * lx + ly * ly + lz * lz;
++        for (let j = -crowd.extra.length; j < crowd.active; j++) {
++            const P = personAt(j); if (!P || (P.down > 0 && P.hp <= 0)) continue;
++            const cy = P.y + (P.down > 0 ? 0.3 : 1.1), t = Math.max(0, Math.min(1, ((P.rx - gx) * lx + (cy - gy) * ly + (P.rz - gz) * lz) / l2));
++            const ex = gx + lx * t - P.rx, ey = gy + ly * t - cy, ez = gz + lz * t - P.rz;
++            if (ex * ex + ez * ez < 0.45 * 0.45 && Math.abs(ey) < 0.95 && t < hitT) { hitT = t; hitP = P; }
++        }
++        const ex = gx + lx * hitT, ey = gy + ly * hitT, ez = gz + lz * hitT;
++        if (sightBlocked(gx, gy, gz, ex, ey, ez)) {                     // the wall first: sparks and dust where it struck
++            if (sparks < 8) for (let q = 0; q < (n > 1 ? 2 : 5); q++, sparks++) spawnFx(0, HIT[0], HIT[1], HIT[2], (Math.random() - 0.5) * 4, Math.random() * 3, (Math.random() - 0.5) * 4, 0.25, 0.05, 0.02, 1.8, 1.4, 0.8, 9);
++            if (k === 0) ricochet(0.5);
++            continue;
++        }
++        if (!hitP) continue;
++        const dd = Math.sqrt(l2) * hitT, dmg = W.dmg * (W.pellets ? Math.max(0.25, 1.3 - dd / W.range) : hitP === T && head ? 2.6 : 1);
++        let q = 0; while (q < nh && HITP[q] !== hitP) q++;
++        if (q < nh) HITD[q] += dmg; else if (nh < 4) { HITP[nh] = hitP; HITD[nh] = dmg; nh++; }
+     }
+-    if (hitP) hurt(hitP, W.dmg * (hitP === T && T.headShot ? 2.6 : 1), gx, gz, true);
++    for (let q = 0; q < nh; q++) { hurt(HITP[q], HITD[q], gx, gz, true, W.push || 0); HITP[q] = null; }
+ }
+ // a punch or a swing: everyone within reach in front (60 degrees) is struck
+ function melee(W) {
+@@ -133,21 +164,22 @@ function melee(W) {
+         const P = personAt(k); if (!P || P.down > 0) continue;
+         const dx = P.rx - p.x, dz = P.rz - p.z, d = Math.hypot(dx, dz); if (d > W.reach || d < 0.05) continue;
+         if ((dx * hx + dz * hz) / d < 0.5) continue;
+-        hurt(P, W.dmg, p.x, p.z, false); any = true;
++        hurt(P, W.dmg, p.x, p.z, !!W.blade); any = true;
+     }
+-    if (any) { punch(W.id === 'bat'); if (!arms.ring) { alarm(p.x, p.z, 25); crime(p.x, p.z, 1); } }
++    if (any) { punch(W.id === 'bat'); if (!arms.ring) { alarm(p.x, p.z, W.blade ? 9 : 25); crime(p.x, p.z, 1); } }
+ }
+ // damage to a person: falls back (hit), runs; or dies (the body stays a while, blood when allowed)
+-export function hurt(P, dmg, fx0, fz0, shot) {
++export function hurt(P, dmg, fx0, fz0, shot, push, burn) {    // (burn: fire, src/sim/fire.js: no blood)
+     if (P.hp === undefined) P.hp = 100;
+     if (!shot && P.block > 0 && Math.random() < P.block) { dmg *= 0.2; }   // a boxer's guard (the fight club)
+     P.hp -= dmg; P.hurtT = 0.4;
+     const dx = P.rx - fx0, dz = P.rz - fz0, d = Math.hypot(dx, dz) || 1;
+-    if (arms.blood) for (let k = 0; k < (shot ? 6 : 3); k++) spawnFx(1, P.rx, P.y + 1.2 + Math.random() * 0.3, P.rz, dx / d * 1.5 + (Math.random() - 0.5) * 2, Math.random() * 1.5, dz / d * 1.5 + (Math.random() - 0.5) * 2, 0.5, 0.08, 0.16, 0.45, 0.05, 0.04, 8);
++    if (arms.blood && !burn) for (let k = 0; k < (shot ? 6 : 3); k++) spawnFx(1, P.rx, P.y + 1.2 + Math.random() * 0.3, P.rz, dx / d * 1.5 + (Math.random() - 0.5) * 2, Math.random() * 1.5, dz / d * 1.5 + (Math.random() - 0.5) * 2, 0.5, 0.08, 0.16, 0.45, 0.05, 0.04, 8);
+     if (P.hp <= 0) {
+-        P.down = P.extraLife || 40; P.free = 0; P.fear = 0; P.vx = dx / d * (shot ? 1.5 : 3); P.vz = dz / d * (shot ? 1.5 : 3);
++        const k = push || (shot ? 1.5 : 3);
++        P.down = P.extraLife || 40; P.free = 0; P.fear = 0; P.vx = dx / d * k; P.vz = dz / d * k;
+         P.clip = clipOf('die'); P.frame = 0; P.rate = 1.2; P.w2 = 0; P.stand = true; P.speed = 0; P.h = P.rh = Math.atan2(-dx, -dz);
+-        if (arms.blood && !arms.ring) spawnFx(2, P.rx + dx / d * 0.9, P.y + 0.02, P.rz + dz / d * 0.9, 0, 0, 0, 40, 0.3, 1.1, 0.42, 0.04, 0.04, 0);
++        if (arms.blood && !arms.ring && !burn) spawnFx(2, P.rx + dx / d * 0.9, P.y + 0.02, P.rz + dz / d * 0.9, 0, 0, 0, 40, 0.3, 1.1, 0.42, 0.04, 0.04, 0);
+         if (!arms.ring) { arms.kills++; crime(P.rx, P.rz, 3); }        // (a knockout in the ring: no pool of blood, no crime)
+         if (P.onDeath) P.onDeath(P);
+         return;
+diff --git a/src/sim/fire.js b/src/sim/fire.js
+new file mode 100644
+index 0000000..8b2ff3f
+--- /dev/null
++++ b/src/sim/fire.js
+@@ -0,0 +1,148 @@
++// Fire (Phase 3, 0.5.0): petrol bombs and what they set alight. A bottle leaves his hand at the top of the throw
++// (src/sim/combat.js release), flies in an arc (gravity, a tumble) and bursts where it strikes: the ground, a wall, a person.
++// The burst: breaking glass, a flash, a pool of fire ~2.8 m across that burns 9-12 s (tongues of flame rising and shrinking,
++// embers, dark smoke, an orange glow on the ground that lights the street at night, a scorch mark left behind). Whoever stands
++// in it catches fire: a burning civilian runs blind, a fighter fights on, both burn for a few seconds after leaving it (20 a
++// second) and may die of it (no blood). He burns too if he walks into it on foot (a car keeps him out of it). Everyone near
++// runs; a bomb thrown is a crime as a shot is. Fixed pools, no allocation per step.
++import { crowd, alarm } from '../world/people.js';
++import { sightBlocked, HIT, heightAt, onStreet } from '../world/world.js';
++import { player } from './player.js';
++import { spawnFx, fx } from '../world/fx.js';
++import { hooks, hurt, crime } from './combat.js';
++import { hurtPlayer } from './agents.js';
++import { playSfx } from '../audio/sound.js';
++
++const G = 9.81, NB = 4, NF = 6, NBURN = 16;
++export const fire = { bottles: [], fires: [], burnN: 0, burnP: [], tip: new Float32Array(3), tipOn: false, playerBurn: 0, lit: 0, fires0: 0 };
++let tickT = 0, flameAcc = 0;
++export function initFire() {
++    for (let i = 0; i < NB; i++) fire.bottles.push({ on: false, x: 0.5, y: 0.5, z: 0.5, vx: 0.5, vy: 0.5, vz: 0.5, t: 0.5, spin: 0.5 });
++    for (let i = 0; i < NF; i++) fire.fires.push({ on: false, x: 0.5, y: 0.5, z: 0.5, t: 0.5, life: 0.5, r: 0.5, acc: 0.5, sm: 0.5 });
++    for (let i = 0; i < NBURN; i++) fire.burnP.push(null);
++    hooks.throwAt = launch;
++}
++export function clearFire() {
++    for (const B of fire.bottles) B.on = false;
++    for (const F of fire.fires) F.on = false;
++    for (let i = 0; i < fire.burnN; i++) { fire.burnP[i].burn = 0; fire.burnP[i] = null; }
++    fire.burnN = 0; fire.playerBurn = 0; fx.glowN = 0;
++}
++// a bottle thrown from (x, y, z) toward (tx, ty, tz): the flight time grows with the distance, the arc reaches the point
++function launch(x, y, z, tx, ty, tz) {
++    let B = null; for (let i = 0; i < NB; i++) if (!fire.bottles[i].on) { B = fire.bottles[i]; break; }
++    if (!B) B = fire.bottles[0];
++    const dx = tx - x, dz = tz - z, D = Math.sqrt(dx * dx + dz * dz), T = Math.max(0.45, Math.min(1.5, D / 15));
++    B.on = true; B.x = x; B.y = y; B.z = z; B.vx = dx / T; B.vz = dz / T; B.vy = (ty - y + 0.5 * G * T * T) / T; B.t = 0;
++    B.spin = 0;                                                    // it tumbles end over end about its side axis
++    fire.lit++;
++}
++// where a bottle is and how it is turned (for the renderer): position and quaternion into out[0..6]; false when not flying
++export function bottlePose(i, out) {
++    const B = fire.bottles[i]; if (!B.on) return false;
++    const s = Math.sin(B.spin * 0.5), c = Math.cos(B.spin * 0.5), h = Math.atan2(B.vx, B.vz), sh = Math.sin(h * 0.5), ch = Math.cos(h * 0.5);
++    out[0] = B.x; out[1] = B.y; out[2] = B.z;
++    // q = yaw(h) * pitch(spin): the bottle along its flight, turning over
++    out[3] = ch * s; out[4] = sh * c; out[5] = -sh * s; out[6] = ch * c;
++    return true;
++}
++function groundY(x, z) { return heightAt(x, z) + (onStreet(x, z, 0) ? 0 : 0.15); }
++// the bottle breaks at (x, z): glass, a flash, a fire
++function burst(x, y, z) {
++    playSfx('impactGlass_heavy_000', 0.85, 0.95 + Math.random() * 0.15);
++    const gy = groundY(x, z);
++    spawnFx(0, x, gy + 0.6, z, 0, 0, 0, 0.18, 1.2, 2.6, 2.6, 1.3, 0.35, 0);               // the whoosh of the petrol catching
++    for (let k = 0; k < 10; k++) spawnFx(0, x, y, z, (Math.random() - 0.5) * 5, 1 + Math.random() * 3, (Math.random() - 0.5) * 5, 0.35, 0.05, 0.02, 1.8, 1.6, 1.2, 9);   // glass
++    let F = null, old = 0;
++    for (let i = 0; i < NF; i++) { const f = fire.fires[i]; if (!f.on) { F = f; break; } if (f.t / f.life > old) { old = f.t / f.life; F = f; } }
++    F.on = true; F.x = x; F.y = gy; F.z = z; F.t = 0; F.life = 9 + Math.random() * 3; F.r = 2.8; F.acc = 0; F.sm = 0;
++    spawnFx(2, x, gy, z, 0, 0, 0, 50, 2.3, 2.5, 0.42, 0.38, 0.34, 0);                     // the scorch mark it leaves
++    alarm(x, z, 35); crime(x, z, 2);
++}
++// a person catches fire (or burns on): on the list, a fright the first time
++function ignite(P, fx0, fz0) {
++    if (P.burn > 0) { P.burn = Math.max(P.burn, 3.2); return; }
++    if (fire.burnN >= NBURN || P.down > 0) return;
++    P.burn = 3.2; fire.burnP[fire.burnN++] = P;
++    hurt(P, 6, fx0, fz0, false, 0, true);                       // runs (a civilian), turns on him (a fighter)
++}
++const R2 = 0.55 * 0.55;
++export function fireStep(dt) {
++    // ---- bottles in flight
++    for (let i = 0; i < NB; i++) {
++        const B = fire.bottles[i]; if (!B.on) continue;
++        const px = B.x, py = B.y, pz = B.z;
++        B.vy -= G * dt; B.x += B.vx * dt; B.y += B.vy * dt; B.z += B.vz * dt; B.t += dt; B.spin += dt * 11;
++        if (B.t > 0.12 && sightBlocked(px, py, pz, B.x, B.y, B.z)) {                     // a wall: it breaks at its foot, just in front
++            const v = Math.sqrt(B.vx * B.vx + B.vz * B.vz) || 1; B.on = false; burst(HIT[0] - B.vx / v * 0.5, HIT[1], HIT[2] - B.vz / v * 0.5); continue;
++        }
++        let hitP = null;                                                                  // a person in its way
++        for (let k = -crowd.extra.length; k < crowd.active && B.t > 0.15; k++) {
++            const P = k < 0 ? crowd.extra[k + crowd.extra.length] : crowd.list[k];
++            if (!P.on || P === player.P || P.down > 0) continue;
++            const dx = B.x - P.rx, dz = B.z - P.rz; if (dx * dx + dz * dz < R2 && B.y > P.y && B.y < P.y + 1.9) { hitP = P; break; }
++        }
++        if (hitP) { B.on = false; burst(hitP.rx, B.y, hitP.rz); ignite(hitP, B.x - B.vx, B.z - B.vz); continue; }
++        const gy = groundY(B.x, B.z);
++        if (B.y <= gy + 0.05 || B.t > 4) { B.on = false; burst(B.x, Math.max(B.y, gy + 0.1), B.z); }
++    }
++    // ---- the lit rag of the bottle in his hand (src/main.js writes where it is)
++    if (fire.tipOn) {
++        flameAcc += dt * 30;
++        while (flameAcc >= 1) { flameAcc -= 1; const T = fire.tip; spawnFx(0, T[0] + (Math.random() - 0.5) * 0.03, T[1], T[2] + (Math.random() - 0.5) * 0.03, (Math.random() - 0.5) * 0.2, 0.55 + Math.random() * 0.4, (Math.random() - 0.5) * 0.2, 0.22, 0.075, 0.02, 2.2, 1.0, 0.28, 0); }
++    }
++    // ---- fires: tongues of flame, embers, smoke, the glow; who stands in them burns
++    fx.glowN = 0; fire.fires0 = 0;
++    const tick = (tickT -= dt) <= 0; if (tick) tickT += 0.25;
++    for (let i = 0; i < NF; i++) {
++        const F = fire.fires[i]; if (!F.on) continue;
++        F.t += dt; if (F.t >= F.life) { F.on = false; continue; }
++        fire.fires0++;
++        const k = Math.min(1, F.t / 0.25) * Math.min(1, (F.life - F.t) / 2.5), r = F.r * (0.55 + 0.45 * Math.min(1, F.t / 0.6));
++        F.acc += dt * 30 * k;
++        while (F.acc >= 1) {
++            F.acc -= 1;
++            const a = Math.random() * 6.2832, d = Math.sqrt(Math.random()) * r * 0.8, x = F.x + Math.sin(a) * d, z = F.z + Math.cos(a) * d, edge = 1 - d / r;
++            const s = (0.32 + Math.random() * 0.3) * (0.6 + edge * 0.6);
++            spawnFx(0, x, F.y + 0.12, z, (Math.random() - 0.5) * 0.4, 1.1 + Math.random() * 1.2 * (0.5 + edge), (Math.random() - 0.5) * 0.4, 0.5 + Math.random() * 0.4, s, s * 0.25, 2.1, 0.82 + Math.random() * 0.25, 0.22, -0.6);
++            if (Math.random() < 0.08) spawnFx(0, x, F.y + 0.5, z, (Math.random() - 0.5) * 1.2, 2.5 + Math.random() * 2, (Math.random() - 0.5) * 1.2, 1 + Math.random(), 0.035, 0.015, 2.4, 1.2, 0.3, 0.8);   // an ember
++        }
++        F.sm += dt * 5 * k;
++        while (F.sm >= 1) { F.sm -= 1; spawnFx(1, F.x + (Math.random() - 0.5) * r, F.y + 1.3 + Math.random() * 0.5, F.z + (Math.random() - 0.5) * r, (Math.random() - 0.5) * 0.5, 1.2 + Math.random() * 0.6, (Math.random() - 0.5) * 0.5, 2.6 + Math.random(), 0.6, 2.3, 0.52, 0.5, 0.5, -0.1); }
++        if (fx.glowN < 8) {                                                               // the glow on the ground, flickering
++            const o = fx.glowN * 8, fl = 0.8 + 0.2 * Math.sin(F.t * 23 + i) * Math.sin(F.t * 7.3), g = k * fl * (0.3 + 0.9 * fx.night);
++            fx.glow[o] = F.x; fx.glow[o + 1] = F.y; fx.glow[o + 2] = F.z; fx.glow[o + 3] = r * 2.2; fx.glow[o + 4] = 1.5 * g; fx.glow[o + 5] = 0.62 * g; fx.glow[o + 6] = 0.16 * g; fx.glowN++;
++        }
++        if (k < 0.3) continue;
++        const rr = r * r * 0.8;
++        for (let j = -crowd.extra.length; j < crowd.active; j++) {                        // people standing in it
++            const P = j < 0 ? crowd.extra[j + crowd.extra.length] : crowd.list[j];
++            if (!P.on || P === player.P || P.down > 0) continue;
++            const dx = P.rx - F.x, dz = P.rz - F.z; if (dx * dx + dz * dz < rr && Math.abs(P.y - F.y) < 1.5) ignite(P, F.x, F.z);
++        }
++        if (player.on && !player.dead) { const dx = player.x - F.x, dz = player.z - F.z; if (dx * dx + dz * dz < rr && Math.abs(player.y - F.y) < 1.5) fire.playerBurn = Math.max(fire.playerBurn, 2.2); }
++    }
++    // ---- people on fire: flames on them, the burn; a civilian runs blind until it goes out
++    for (let i = 0; i < fire.burnN; i++) {
++        const P = fire.burnP[i];
++        if (!P.on || P.burn <= 0 || P.hp <= 0) { P.burn = 0; fire.burnP[i] = fire.burnP[--fire.burnN]; fire.burnP[fire.burnN] = null; i--; continue; }
++        P.burn -= dt;
++        if (Math.random() < dt * 22) spawnFx(0, P.rx + (Math.random() - 0.5) * 0.4, P.y + 0.3 + Math.random() * 1.4, P.rz + (Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.3, 1.3 + Math.random(), (Math.random() - 0.5) * 0.3, 0.4 + Math.random() * 0.25, 0.28, 0.06, 2.1, 0.8, 0.2, -0.5);
++        if (!P.onHurt && P.free > 0) { if (P.free < 1.5) P.free = 1.5; P.h += (Math.random() - 0.5) * dt * 4; P.rh = P.h; }
++        if (tick) { if (P.hp <= 5) hurt(P, 5, P.rx - Math.sin(P.h), P.rz - Math.cos(P.h), false, 0, true); else P.hp -= 5; }
++    }
++    // ---- him on fire (on foot)
++    if (fire.playerBurn > 0) {
++        if (!player.on || player.dead) fire.playerBurn = 0;
++        else {
++            fire.playerBurn -= dt;
++            if (Math.random() < dt * 22) spawnFx(0, player.x + (Math.random() - 0.5) * 0.4, player.y + 0.3 + Math.random() * 1.4, player.z + (Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.3, 1.3 + Math.random(), (Math.random() - 0.5) * 0.3, 0.4 + Math.random() * 0.25, 0.28, 0.06, 2.1, 0.8, 0.2, -0.5);
++            if (tick) hurtPlayer(4, player.x, player.z, true);
++        }
++    }
++}
++// is there a fire near (x, z) within r? (people avoid it, the HUD's test)
++export function fireNear(x, z, r) {
++    for (let i = 0; i < NF; i++) { const F = fire.fires[i]; if (F.on && (F.x - x) * (F.x - x) + (F.z - z) * (F.z - z) < r * r) return true; }
++    return false;
++}
+diff --git a/src/sim/police.js b/src/sim/police.js
+index 63a277d..68bce1b 100644
+--- a/src/sim/police.js
++++ b/src/sim/police.js
+@@ -140,7 +140,7 @@ function roadblock() {
+         const c = CARS[i]; if (c.mode) continue;
+         c.road = r; c.s = s + made * 2.5 * dir; c.dir = dir; poseC(c, (made ? -1 : 1) * r.hw * 0.42);
+         c.x = c.tx; c.y = c.ty; c.z = c.tz; c.h = c.th + (made ? -1.25 : 1.25); c.v = 0; c.mode = 5; c.on = true; c.crewN = 0; c.crew[0] = c.crew[1] = null;
+-        const A = spawnAgent(0, heat.level >= 3 && R() < 0.5 ? 3 : 2, c.x - Math.sin(c.th) * 3, c.z - Math.cos(c.th) * 3, c.th + Math.PI);
++        const q = R(), A = spawnAgent(0, heat.level >= 3 ? (q < 0.4 ? 6 : q < 0.7 ? 5 : 2) : 2, c.x - Math.sin(c.th) * 3, c.z - Math.cos(c.th) * 3, c.th + Math.PI);
+         if (A) { A.car = c; c.crew[0] = A; setHostile(A, true); A.arrest = false; }
+         made++;
+     }
+@@ -151,7 +151,7 @@ function deploy(c) {
+     const rx = Math.cos(c.h), rz = -Math.sin(c.h);
+     for (let k = 0; k < 2; k++) {
+         if (k >= c.crewN) { c.crew[k] = null; continue; }
+-        const sg = k ? -1 : 1, w = heat.level >= 3 && k === 1 ? 3 : 2;
++        const sg = k ? -1 : 1, q = R(), w = k !== 1 ? 2 : heat.level >= 3 ? (q < 0.5 ? 6 : 3) : heat.level === 2 && q < 0.35 ? 5 : 2;   // (the second officer: a shotgun at heat 2, a rifle or an SMG at 3)
+         const A = spawnAgent(0, w, c.x + rx * 1.4 * sg, c.z + rz * 1.4 * sg, c.h + 1.57 * sg);
+         c.crew[k] = A; if (!A) continue;
+         A.car = c; setHostile(A, true); A.arrest = heat.level === 1 && !agents.armedSeen;
+diff --git a/src/world/bike.js b/src/world/bike.js
+index 6e6ef52..9a91774 100644
+--- a/src/world/bike.js
++++ b/src/world/bike.js
+@@ -18,7 +18,7 @@ const PAINT = [255, 255, 255], DARK = [32, 32, 34], METAL = [96, 98, 104], ENGIN
+ 
+ // ---------------------------------------------------------------- shapes
+ // a body lofted along z through rounded sections S = [[z, centre y, half height, half width, roundness 2..4, centre x], ...]
+-function loft(b, S, n, col, pt, ao, caps) {
++export function loft(b, S, n, col, pt, ao, caps) {
+     const P = [];
+     for (const s of S) {
+         const ring = [], e = 2 / (s[4] || 2.6), cx = s[5] || 0;
+@@ -31,7 +31,7 @@ function loft(b, S, n, col, pt, ao, caps) {
+     grid(b, P, n, col, pt, ao, true, caps);
+ }
+ // a tube along a path: pts [[x, y, z], ...], radius (a number or one per point); frames carried along (no twist)
+-function tube(b, pts, rad, n, col, pt, ao, caps) {
++export function tube(b, pts, rad, n, col, pt, ao, caps) {
+     const P = []; let ux = 0, uy = 1, uz = 0;
+     for (let i = 0; i < pts.length; i++) {
+         const a = pts[Math.max(0, i - 1)], c = pts[Math.min(pts.length - 1, i + 1)];
+@@ -47,7 +47,7 @@ function tube(b, pts, rad, n, col, pt, ao, caps) {
+     grid(b, P, n, col, pt, ao, true, caps);
+ }
+ // a closed grid of rings: smooth normals (pointing away from each ring's middle), quads between rings, optional end fans
+-function grid(b, P, n, col, pt, ao, closed, caps) {
++export function grid(b, P, n, col, pt, ao, closed, caps) {
+     const NS = P.length, I = [];
+     for (let i = 0; i < NS; i++) {
+         let mx = 0, my = 0, mz = 0; for (let k = 0; k < n; k++) { mx += P[i][k][0]; my += P[i][k][1]; mz += P[i][k][2]; } mx /= n; my /= n; mz /= n;
+@@ -71,7 +71,7 @@ function grid(b, P, n, col, pt, ao, closed, caps) {
+     }
+ }
+ // a flat disc (a lens, a brake disc) facing (nx, ny, nz) around (x, y, z)
+-function disc(b, x, y, z, r, nx, ny, nz, n, col, pt) {
++export function disc(b, x, y, z, r, nx, ny, nz, n, col, pt) {
+     let ux = Math.abs(ny) < 0.9 ? 0 : 1, uy = Math.abs(ny) < 0.9 ? 1 : 0, uz = 0;
+     let vx = ny * uz - nz * uy, vy = nz * ux - nx * uz, vz = nx * uy - ny * ux; const vl = Math.hypot(vx, vy, vz); vx /= vl; vy /= vl; vz /= vl;
+     ux = vy * nz - vz * ny; uy = vz * nx - vx * nz; uz = vx * ny - vy * nx;
+diff --git a/src/world/fx.js b/src/world/fx.js
+index 73b6828..ad100eb 100644
+--- a/src/world/fx.js
++++ b/src/world/fx.js
+@@ -8,10 +8,11 @@ const MAX = 384;
+ export const fx = { p: null, vao: null, inst: null, n: 0, x: new Float32Array(MAX), y: new Float32Array(MAX), z: new Float32Array(MAX),
+     vx: new Float32Array(MAX), vy: new Float32Array(MAX), vz: new Float32Array(MAX), life: new Float32Array(MAX), age: new Float32Array(MAX),
+     s0: new Float32Array(MAX), s1: new Float32Array(MAX), r: new Float32Array(MAX), g: new Float32Array(MAX), b: new Float32Array(MAX),
+-    kind: new Uint8Array(MAX), grav: new Float32Array(MAX), data: new Float32Array((MAX + 28) * 8), marker: { on: false, x: 0, y: 0, z: 0, t: 0 },
++    kind: new Uint8Array(MAX), grav: new Float32Array(MAX), data: new Float32Array((MAX + 36) * 8), marker: { on: false, x: 0, y: 0, z: 0, t: 0 },
+     bd: new Float32Array(16 * 8), bn: 0, night: 0,                 // bd / bn: the police light bars' halos (src/sim/police.js: x, y, z, lit, r, g, b)
+     goal: { on: false, x: 0, y: 0, z: 0 }, start: { on: false, x: 0, y: 0, z: 0 },
+-    pins: new Float32Array(8 * 8), pinN: 0 };   // pins over shop doors (x, y, z, size, r, g, b, -): src/main.js   // the mission's target and the next mission's marker: beams of light
++    pins: new Float32Array(8 * 8), pinN: 0,        // pins over shop doors (x, y, z, size, r, g, b, -): src/main.js; goal / start: the mission's target and the next mission's marker (beams of light)
++    glow: new Float32Array(8 * 8), glowN: 0 };     // fires' glow on the ground (src/sim/fire.js: x, y, z, size, r, g, b, -)
+ // kinds: 0 added light (flash, spark), 1 darkening (blood), 2 a flat decal on the ground (darkening)
+ export function spawnFx(kind, x, y, z, vx, vy, vz, life, s0, s1, r, g, b, grav) {
+     let i = fx.n < MAX ? fx.n++ : -1;
+@@ -68,7 +69,7 @@ export function initFx() {
+ const RIGHT = new Float32Array(3), UP = new Float32Array(3);
+ // after the opaque world: the darkening ones first (multiplied), then the light (added); view = the camera's view matrix
+ export function drawFx(vp, view, stats) {
+-    if (!fx.p || (!fx.n && !fx.marker.on && !fx.bn && !fx.goal.on && !fx.start.on && !fx.pinN)) return;
++    if (!fx.p || (!fx.n && !fx.marker.on && !fx.bn && !fx.goal.on && !fx.start.on && !fx.pinN && !fx.glowN)) return;
+     RIGHT[0] = view[0]; RIGHT[1] = view[4]; RIGHT[2] = view[8]; UP[0] = view[1]; UP[1] = view[5]; UP[2] = view[9];
+     gl.useProgram(fx.p.p); gl.uniformMatrix4fv(fx.p.u.u_vp, false, vp); gl.uniform3fv(fx.p.u.u_right, RIGHT); gl.uniform3fv(fx.p.u.u_up, UP);
+     gl.bindVertexArray(fx.vao); gl.depthMask(false); gl.enable(gl.BLEND);
+@@ -97,6 +98,11 @@ export function drawFx(vp, view, stats) {
+             for (let j = 0; j < 8; j++) d[o + j] = fx.pins[q + j];
+             d[o + 4] *= k; d[o + 5] *= k; d[o + 6] *= k; d[o + 7] = 0; n++;
+         }
++        if (mode === 0) for (let i = 0; i < fx.glowN; i++) {              // the fires' glow: flat on the ground, added light
++            const o = n * 8, q = i * 8;
++            for (let j = 0; j < 7; j++) d[o + j] = fx.glow[q + j];
++            d[o + 7] = 2; n++;
++        }
+         if (mode === 0) for (let i = 0; i < fx.bn; i++) {                  // the light bars' halos: small by day, wide at night
+             const B = fx.bd, q = i * 8; if (!B[q + 3]) continue;
+             const o = n * 8, s = 0.3 + 1.1 * fx.night, k = 0.6 + 0.9 * fx.night;
+diff --git a/src/world/people.js b/src/world/people.js
+index 51dc0be..eb2b1c5 100644
+--- a/src/world/people.js
++++ b/src/world/people.js
+@@ -69,8 +69,8 @@ function blobQuad() {
+ function person() {
+     const p = { on: false, body: 0, x: 0, y: 0, z: 0, h: 0, rx: 0, rz: 0, rh: 0, road: -1, s: 0, dir: 1, side: 1, lane: 0.5, speed: 1, rate: 1,
+         clip: null, frame: 0, clip2: null, frame2: 0, w2: 0, stand: false, free: 0, ox: 0, oz: 0, vx: 0, vz: 0, down: 0, fear: 0, base: null, seatArr: null, seatI: 0, hp: 100, threat: false, onHurt: null, onDeath: null, extraLife: 0, col: new Uint8Array(24), scale: 1,
+-        hurtT: 0.5, headShot: false, agent: null, blockT: 0.5, block: -0.5, lean: 0.5, rider: false };   // (every field from the start: one shape; block: a boxer's chance to block a punch, none below 0;
+-    p.lean = 0; return p;                                                                // lean: a rider's roll with his bike, rad)
++        hurtT: 0.5, headShot: false, agent: null, blockT: 0.5, block: -0.5, lean: 0.5, rider: false, burn: 0.5 };   // (every field from the start: one shape;
++    p.lean = 0; p.burn = 0; return p;          // block: a boxer's chance to block a punch, none below 0; lean: a rider's roll with his bike, rad; burn: seconds on fire left, src/sim/fire.js)
+ }
+ 
+ // ---------------------------------------------------------------- the sidewalks: every street but roundabouts, as polylines
+@@ -244,7 +244,7 @@ function seat(P, eyeX, eyeZ, minD, maxD, planes) {
+     if (!arr) return false;
+     dress(P, R);
+     arr[idx + 4] = 1; P.seatArr = arr; P.seatI = idx;
+-    P.on = true; P.stand = true; P.free = 0; P.w2 = 0; P.ox = P.oz = P.vx = P.vz = 0; P.down = 0; P.fear = 0; P.road = -1; P.speed = 0;
++    P.on = true; P.stand = true; P.free = 0; P.w2 = 0; P.ox = P.oz = P.vx = P.vz = 0; P.down = 0; P.fear = 0; P.road = -1; P.speed = 0; P.burn = 0;
+     P.x = P.rx = arr[idx]; P.y = arr[idx + 1]; P.z = P.rz = arr[idx + 2]; P.h = P.rh = arr[idx + 3];
+     P.clip = clip(R() < 0.65 ? 'sitTalk' : 'sit'); P.frame = R() * P.clip.n; P.rate = 0.9 + R() * 0.2;
+     return true;
+@@ -255,7 +255,7 @@ function spawn(P, eyeX, eyeZ, minD, maxD, planes) {
+     if (R() < 0.16 && seat(P, eyeX, eyeZ, minD, maxD, planes)) return;      // some sit at a café terrace
+     if (!place(P, eyeX, eyeZ, minD, maxD, planes)) { P.on = false; return; }
+     dress(P, R);
+-    P.on = true; P.free = 0; P.w2 = 0; P.ox = P.oz = P.vx = P.vz = 0; P.down = 0; P.fear = 0;
++    P.on = true; P.free = 0; P.w2 = 0; P.ox = P.oz = P.vx = P.vz = 0; P.down = 0; P.fear = 0; P.burn = 0;
+     P.stand = R() < 0.22;
+     const c = P.stand ? clip(R() < 0.6 ? 'talk' : 'idle') : clip(R() < 0.8 ? 'walk' : 'walk2');
+     P.clip = c; P.frame = R() * c.n;
+diff --git a/src/world/weapons.js b/src/world/weapons.js
+index e57909e..b978f55 100644
+--- a/src/world/weapons.js
++++ b/src/world/weapons.js
+@@ -1,48 +1,88 @@
+-// Weapons in hands (Phase 2, DESIGN.md 16b: nothing cheap): a pistol, an SMG and a bat, modelled here in the cars' vertex
+-// format and drawn with the cars' shader (one instanced mesh each). Each is placed at the right hand of whoever holds one:
+-// the hand bone's pose comes from the same baked animation the GPU skins with (crowd.animI: the two clips blended as in
+-// PEOPLE_VS), turned and scaled like the person. The weapon's frame in the hand is set from the 'aim' pose: there the gun
+-// points straight ahead. No allocation per frame.
++// Weapons in hands (Phase 2, Phase 3 0.5.0; DESIGN.md 16b: nothing cheap): a bat, a pistol, an SMG, a knife, a pump shotgun,
++// an assault rifle and a petrol bomb, modelled here in the cars' vertex format (smooth lofted and swept shapes, the helpers of
++// src/world/bike.js) and drawn with the cars' shader (one instanced mesh each; parts: 2 polished steel, 3 wood / polymer /
++// rubber by vertex colour, 9 tinted glass, 10 blued gun metal). Original shapes, no real makes. Each is placed at the right
++// hand of whoever holds one: the hand bone's pose comes from the same baked animation the GPU skins with (crowd.animI: the
++// two clips blended as in PEOPLE_VS), turned and scaled like the person. The weapon's frame in the hand is set from the 'aim'
++// pose: there the gun points straight ahead. No allocation per frame.
+ import { Builder } from '../engine/gl.js';
+ import { crowd, clipOf } from './people.js';
++import { loft, tube, grid } from './bike.js';
+ 
+-export const WEAPON_MESH = ['bat', 'pistol', 'smg'];        // mesh index by weapon id - 1 (fists: none)
+-const DARK = [34, 35, 38], STEEL = [70, 72, 76], GRIP = [24, 22, 20], WOOD = [150, 104, 62], TAPE = [30, 30, 32];
+-function box(b, x0, x1, y0, y1, z0, z1, col, part) {         // an axis-aligned box in the weapon's frame (x right, y up, z ahead)
+-    const F = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+-    for (const [nx, ny, nz] of F) {
+-        const P = [];
+-        for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
+-            let x, y, z;
+-            if (nx) { x = nx > 0 ? x1 : x0; y = y0 + (y1 - y0) * u; z = z0 + (z1 - z0) * v; if (nx < 0) z = z1 - (z1 - z0) * v; }
+-            else if (ny) { y = ny > 0 ? y1 : y0; z = z0 + (z1 - z0) * u; x = x0 + (x1 - x0) * v; if (ny < 0) x = x1 - (x1 - x0) * v; }
+-            else { z = nz > 0 ? z1 : z0; x = x0 + (x1 - x0) * u; y = y0 + (y1 - y0) * v; if (nz < 0) y = y1 - (y1 - y0) * v; }
+-            P.push(b.v(x, y, z, nx, ny, nz, 0, 0, col[0], col[1], col[2], 235, 0, part, 0, 0));
++export const WEAPON_MESH = ['bat', 'pistol', 'smg', 'knife', 'shotgun', 'rifle', 'molotov'];   // mesh index by weapon id - 1 (fists: none)
++const GUN = [40, 42, 46], STEEL = [150, 152, 158], GRIP = [26, 24, 22], WOOD = [138, 88, 50], DWOOD = [96, 58, 32], TAPE = [30, 30, 32],
++    POLY = [34, 34, 33], RUBBER = [22, 22, 22], GLASS = [70, 92, 46], RAG = [196, 184, 156], SOOT = [70, 62, 52];
++// a body swept along a path with rounded sections: half sizes a (along u: the first axis, from the hint u0 kept square to the
++// path) and c (across), per point or one number; p the roundness (2 round, 1 a diamond, 4+ boxy)
++function sweep(b, pts, a, c, p, n, col, pt, ao, caps, u0) {
++    const P = []; let ux = u0[0], uy = u0[1], uz = u0[2]; const e = 2 / p;
++    for (let i = 0; i < pts.length; i++) {
++        const q0 = pts[Math.max(0, i - 1)], q1 = pts[Math.min(pts.length - 1, i + 1)];
++        let tx = q1[0] - q0[0], ty = q1[1] - q0[1], tz = q1[2] - q0[2]; const tl = Math.hypot(tx, ty, tz) || 1; tx /= tl; ty /= tl; tz /= tl;
++        const d = ux * tx + uy * ty + uz * tz; ux -= tx * d; uy -= ty * d; uz -= tz * d; const ul = Math.hypot(ux, uy, uz) || 1; ux /= ul; uy /= ul; uz /= ul;
++        const vx = ty * uz - tz * uy, vy = tz * ux - tx * uz, vz = tx * uy - ty * ux, ra = Array.isArray(a) ? a[i] : a, rc = Array.isArray(c) ? c[i] : c, ring = [];
++        for (let k = 0; k < n; k++) {
++            const an = k / n * 6.2832, co = Math.cos(an), si = Math.sin(an), A = Math.sign(co) * Math.pow(Math.abs(co), e) * ra, C = Math.sign(si) * Math.pow(Math.abs(si), e) * rc;
++            ring.push([pts[i][0] + ux * A + vx * C, pts[i][1] + uy * A + vy * C, pts[i][2] + uz * A + vz * C]);
+         }
+-        b.quad(P[0], P[1], P[2], P[3]);
++        P.push(ring);
+     }
++    grid(b, P, n, col, pt, ao, true, caps);
+ }
+-// the meshes, grip at the origin (the palm), the barrel along +z
++const Z = [0, 0, 1];
++// the meshes: the grip at the origin (the top of a pistol grip, the wrist of a stock, the middle of a handle), the barrel / blade
++// along +z, up +y. Loft sections: [z, centre y, half height, half width, roundness]
+ export function buildWeapon(kind) {
+-    const b = new Builder(512);
+-    if (kind === 'pistol') {
+-        box(b, -0.014, 0.014, 0.012, 0.046, -0.04, 0.15, DARK, 3);      // the slide
+-        box(b, -0.012, 0.012, -0.005, 0.014, -0.03, 0.12, STEEL, 2);   // the frame
+-        box(b, -0.013, 0.013, -0.1, 0.0, -0.045, -0.005, GRIP, 3);     // the grip
+-        box(b, -0.004, 0.004, -0.03, -0.005, 0.0, 0.03, DARK, 3);       // the trigger guard
+-    } else if (kind === 'smg') {
+-        box(b, -0.02, 0.02, 0.0, 0.065, -0.09, 0.2, DARK, 3);           // the body
+-        box(b, -0.008, 0.008, 0.022, 0.04, 0.2, 0.3, STEEL, 2);         // the barrel
+-        box(b, -0.014, 0.014, -0.17, 0.0, 0.03, 0.065, GRIP, 3);        // the magazine
+-        box(b, -0.013, 0.013, -0.09, 0.0, -0.04, 0.0, GRIP, 3);         // the grip
+-        box(b, -0.01, 0.01, 0.01, 0.04, -0.3, -0.09, DARK, 3);          // the stock
+-    } else {                                                          // the bat: on from the fist the way a gun points (hanging down at
+-        box(b, -0.017, 0.017, -0.017, 0.017, -0.06, 0.2, TAPE, 3);      // rest), a taped handle, the barrel thicker
+-        box(b, -0.026, 0.026, -0.026, 0.026, 0.2, 0.52, WOOD, 3);
+-        box(b, -0.034, 0.034, -0.034, 0.034, 0.52, 0.8, WOOD, 3);
++    const b = new Builder(2048);
++    if (kind === 'pistol') {                                        // a 9 mm: a squared slide over a polymer frame
++        loft(b, [[-0.045, 0.03, 0.017, 0.0135, 5], [0.148, 0.03, 0.017, 0.0135, 5], [0.152, 0.03, 0.015, 0.012, 4]], 12, GUN, 10, 235, true);
++        loft(b, [[-0.035, 0.006, 0.009, 0.012, 4], [0.12, 0.006, 0.009, 0.012, 4]], 10, POLY, 3, 225, true);
++        sweep(b, [[0, 0.004, -0.018], [0, -0.05, -0.03], [0, -0.1, -0.044]], [0.026, 0.027, 0.025], 0.0135, 4, 12, POLY, 3, 220, true, Z);
++        tube(b, [[0, 0.0, 0.02], [0, -0.018, 0.026], [0, -0.022, 0.05], [0, -0.004, 0.075]], 0.0035, 5, POLY, 3, 220, false);
++        loft(b, [[0.142, 0.042, 0.004, 0.0025, 3], [0.15, 0.042, 0.004, 0.0025, 3]], 6, GUN, 10, 230, true);         // the front sight
++    } else if (kind === 'smg') {                                    // a compact SMG: a long receiver, a short barrel, a straight magazine, a folded wire stock
++        loft(b, [[-0.1, 0.035, 0.03, 0.019, 5], [0.19, 0.035, 0.03, 0.019, 5], [0.2, 0.035, 0.026, 0.017, 4]], 12, GUN, 10, 235, true);
++        tube(b, [[0, 0.04, 0.2], [0, 0.04, 0.3]], 0.0095, 10, GUN, 10, 235, true);
++        sweep(b, [[0, 0.005, 0.07], [0, -0.17, 0.075]], 0.017, 0.0125, 5, 10, POLY, 3, 215, true, Z);   // the magazine (in the grip's front)
++        sweep(b, [[0, 0.005, 0.0], [0, -0.05, -0.012], [0, -0.095, -0.026]], 0.022, 0.013, 4, 12, POLY, 3, 220, true, Z);
++        tube(b, [[0.016, 0.03, -0.1], [0.016, 0.02, -0.3], [-0.016, 0.02, -0.3], [-0.016, 0.03, -0.1]], 0.0045, 5, GUN, 10, 225, false);
++    } else if (kind === 'knife') {                                  // a fixed blade: a black grooved handle, a steel guard, a clip-point blade
++        loft(b, [[-0.068, 0, 0.011, 0.0095, 3], [-0.058, 0, 0.0145, 0.011, 3], [-0.025, 0, 0.0125, 0.0105, 3], [0.005, 0, 0.0145, 0.011, 3], [0.042, 0, 0.0125, 0.01, 3]], 12, GRIP, 3, 225, true);
++        loft(b, [[0.042, 0.001, 0.023, 0.011, 4], [0.05, 0.001, 0.023, 0.011, 4]], 10, STEEL, 2, 235, true);
++        loft(b, [[0.05, 0.003, 0.015, 0.0028, 1.3], [0.13, 0.003, 0.0155, 0.0025, 1.3], [0.185, 0.006, 0.0125, 0.0021, 1.3], [0.217, 0.009, 0.0075, 0.0016, 1.3], [0.236, 0.012, 0.0012, 0.0008, 1.3]], 8, STEEL, 2, 240, true);
++    } else if (kind === 'shotgun') {                                // a pump shotgun: a wooden stock and pump, a long barrel over its tube magazine
++        loft(b, [[-0.4, -0.034, 0.057, 0.021, 3], [-0.3, -0.022, 0.05, 0.02, 2.6], [-0.16, -0.006, 0.036, 0.018, 2.6], [-0.05, 0.003, 0.022, 0.016, 2.6], [0.002, 0.008, 0.02, 0.016, 2.6]], 14, WOOD, 3, 225, true);
++        loft(b, [[-0.424, -0.035, 0.059, 0.022, 3], [-0.4, -0.034, 0.058, 0.0215, 3]], 14, RUBBER, 3, 210, true);   // the recoil pad
++        loft(b, [[-0.006, 0.046, 0.031, 0.0175, 5], [0.19, 0.046, 0.031, 0.0175, 5]], 12, GUN, 10, 235, true);      // the receiver
++        tube(b, [[0, 0.016, -0.004], [0, -0.01, 0.006], [0, -0.016, 0.036], [0, 0.016, 0.056]], 0.0035, 5, GUN, 10, 225, false);   // the trigger guard
++        tube(b, [[0, 0.065, 0.19], [0, 0.065, 0.74]], 0.0115, 12, GUN, 10, 235, true);
++        tube(b, [[0, 0.034, 0.19], [0, 0.034, 0.665]], 0.0105, 10, GUN, 10, 230, true);
++        loft(b, [[0.3, 0.039, 0.019, 0.02, 2.4], [0.308, 0.039, 0.0225, 0.0235, 2.4], [0.472, 0.039, 0.0225, 0.0235, 2.4], [0.48, 0.039, 0.019, 0.02, 2.4]], 14, DWOOD, 3, 225, true);   // the pump
++        loft(b, [[0.726, 0.079, 0.0035, 0.003, 2], [0.734, 0.079, 0.0035, 0.003, 2]], 6, STEEL, 2, 240, true);      // the bead
++    } else if (kind === 'rifle') {                                  // an assault rifle: polymer furniture, a ribbed handguard, a curved magazine
++        sweep(b, [[0, 0.012, 0.012], [0, -0.04, -0.002], [0, -0.1, -0.022]], [0.017, 0.018, 0.016], [0.012, 0.012, 0.0115], 3, 12, POLY, 3, 220, true, Z);   // the pistol grip
++        loft(b, [[-0.1, 0.049, 0.036, 0.018, 5], [0.205, 0.049, 0.036, 0.018, 5]], 12, GUN, 10, 235, true);         // the receiver
++        loft(b, [[-0.08, 0.089, 0.0055, 0.011, 6], [0.43, 0.089, 0.0055, 0.011, 6]], 8, GUN, 10, 230, true);       // the top rail
++        const hg = []; for (let k = 0; k <= 8; k++) { const z = 0.205 + k * 0.03; hg.push([z, 0.053, k % 2 ? 0.031 : 0.0285, k % 2 ? 0.0235 : 0.0215, 3.2]); }
++        loft(b, hg, 14, POLY, 3, 220, true);                                                                        // the handguard, ribbed
++        tube(b, [[0, 0.058, 0.445], [0, 0.058, 0.665]], 0.0085, 10, GUN, 10, 235, true);
++        tube(b, [[0, 0.058, 0.665], [0, 0.058, 0.725]], 0.0128, 10, GUN, 10, 235, true);                           // the muzzle brake
++        loft(b, [[0.43, 0.095, 0.022, 0.006, 4], [0.445, 0.095, 0.022, 0.006, 4]], 6, GUN, 10, 230, true);         // the front sight
++        sweep(b, [[0, 0.02, 0.105], [0, -0.06, 0.118], [0, -0.13, 0.142], [0, -0.19, 0.178]], 0.034, 0.0125, 4, 12, POLY, 3, 215, true, Z);   // the magazine
++        tube(b, [[0, 0.014, 0.0], [0, -0.012, 0.012], [0, -0.016, 0.048], [0, 0.014, 0.07]], 0.0035, 5, GUN, 10, 225, false);
++        loft(b, [[-0.425, 0.026, 0.06, 0.0205, 3.5], [-0.41, 0.027, 0.059, 0.02, 3.5], [-0.3, 0.038, 0.046, 0.019, 3], [-0.18, 0.046, 0.036, 0.018, 3], [-0.1, 0.049, 0.033, 0.0175, 3]], 14, POLY, 3, 220, true);   // the stock
++    } else if (kind === 'molotov') {                                // a petrol bomb: a brown-green bottle held round its body, a rag stuffed in its neck
++        loft(b, [[-0.088, 0, 0.03, 0.03, 2], [-0.082, 0, 0.0345, 0.0345, 2], [0.058, 0, 0.0345, 0.0345, 2], [0.084, 0, 0.027, 0.027, 2], [0.104, 0, 0.0135, 0.0135, 2], [0.15, 0, 0.0108, 0.0108, 2], [0.153, 0, 0.0125, 0.0125, 2], [0.16, 0, 0.012, 0.012, 2]], 14, GLASS, 9, 235, true);
++        tube(b, [[0, 0, 0.15], [0.002, 0.003, 0.172], [-0.004, 0.002, 0.19], [0.006, -0.004, 0.205], [0.012, -0.012, 0.215]], [0.0095, 0.0145, 0.013, 0.01, 0.005], 8, RAG, 3, 220, true);
++        tube(b, [[0, 0.004, 0.185], [0.012, 0.016, 0.198], [0.02, 0.02, 0.218]], [0.008, 0.006, 0.003], 6, SOOT, 3, 210, true);   // a scorched flap
++    } else {                                                          // the bat: round, a knob, a taped handle, the barrel swelling out
++        loft(b, [[-0.078, 0, 0.02, 0.02, 2], [-0.066, 0, 0.022, 0.022, 2], [-0.058, 0, 0.0145, 0.0145, 2], [0.2, 0, 0.0165, 0.0165, 2]], 12, TAPE, 3, 220, true);
++        loft(b, [[0.2, 0, 0.0165, 0.0165, 2], [0.38, 0, 0.025, 0.025, 2], [0.6, 0, 0.0325, 0.0325, 2], [0.78, 0, 0.034, 0.034, 2], [0.796, 0, 0.03, 0.03, 2], [0.8, 0, 0.02, 0.02, 2]], 14, WOOD, 3, 230, true);
+     }
+     return b;
+ }
++// where the business end is, along +z from the grip (the muzzle; the molotov's rag): for flashes and the flame
++export const WEAPON_TIP = [0.8, 0.152, 0.3, 0.236, 0.74, 0.725, 0.215];
+ 
+ // ---------------------------------------------------------------- the right hand's pose
+ const HAND = 13;                                             // hand_r in layout.bones

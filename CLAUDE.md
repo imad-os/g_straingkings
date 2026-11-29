@@ -185,8 +185,10 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   **0.4.9** a pickup, an SUV (parked, traffic, drivable, on the export list) and city buses (traffic only); per-style sizes in
   `world.js` (`HALF_L`, `COLL_R`, `COLL_S`, `BOX_W`, `isBike`). Styles: hatch 0, sedan 1, van 2, police 3, scooter 4, moto 5,
   pickup 6, suv 7, bus 8. `SK.ride(style)` for any of them.
-- Next: more weapons (knife, shotgun, rifle, molotov), the rest of Act 1, the weather set; the city bot (docs/TODO.md) when the
-  game is playable.
+  **0.5.0** the weather set (`src/world/rain.js`): clear, cloudy, rain, sea fog, wind, fading into each other every few minutes;
+  Developer tools > Weather; `?weather=clear|cloudy|rain|fog|wind` holds one; `tests/weather.mjs`. Weapons parked on the owner's
+  word (2026-11-29: "skip weapons and do the rest"): the half-built knife / shotgun / rifle / petrol bombs are in `docs/wip/weapons.patch`.
+- Next: the rest of Act 1 (missions 4-16), then the city bot (docs/TODO.md).
 
 ### Build and checks
 
@@ -198,6 +200,7 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   `SDK=... node tests/gc.mjs` (no garbage collection in steady state), `SDK=... node tests/play.mjs <out>` (on foot by day and
   night: minimap, walking, the browser's memory flat), `SDK=... node tests/ring.mjs <out>` (the fight club: crowd, screen, a win,
   a knockout, a forfeit, closed by day), `SDK=... node tests/bike.mjs <out>` (two-wheelers: on, ride, lean, off, a crash, night; `?dev&inputlog` keeps every input in `SK_INPUT`),
+  `SDK=... node tests/weather.mjs <out>` (each kind of weather: sky, fog, the Weather row),
   `SDK=... node tests/pvs.mjs <out>` (the visibility
   table hides nothing that shows), `SDK=/path/mypc-sdk.js node tests/probe.mjs <out folder>`
   (a short `?quick` run: title, start, pause / resume, results, send, Back, Arabic; must print "all passed";

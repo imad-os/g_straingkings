@@ -44,6 +44,13 @@ so they are fixed from a list instead of being found one by one while playing.
 jump, and the owner drives the old problem spots on the TV and finds them fixed.
 
 ## 2. Other notes for later
+- **Weapons (parked, owner 2026-11-29):** a knife, a pump shotgun, an assault rifle and petrol bombs that start fires. Half built
+  in `docs/wip/weapons.patch` (apply with `git apply -3`): smooth models (`src/world/weapons.js`, gun-metal and tinted-glass parts
+  in `CAR_FS`), the combat rules (8 pellets with fall-off and a push, the knife quiet, the throw at the top of the sword-swing clip),
+  `src/sim/fire.js` (the bottle's arc, the burst, pools of fire with flames / embers / smoke / a ground glow, people catching fire),
+  enemies with knives / shotguns / rifles (police at heat 2-3). Left: the shop rows, the HUD icons, the strings in 4 languages, the
+  remote's CH + / CH - for the weapon (`keys: ['channel']`), saves of 8 weapons, a browser check. The patch also holds the two
+  small fixes already in 0.5.0 (the gangs' outfit colours, `uses: []`), so `-3` is needed.
 - Detailed 30 FPS on the owner's TV (Phase 1 measurement `zmsmocblisy6fvhl5uw2`): 28.9 FPS with 7 % late frames by day at
   the automatic resolution (854 x 480), 24.5 FPS at 1280 x 720 with sun shadows, 29.4 FPS without them: the sun shadows are
   the cost to cut next (cheaper redraws, or off on this TV's tier in the Detailed preset).

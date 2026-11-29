@@ -900,7 +900,7 @@ late frame; Detailed 30 28.9 FPS (7 % late) by day at the automatic resolution, 
 - **Save (`src/sim/save.js`):** one autosave slot (`MyPC.save('auto')`): story, money, reputation, weapons, armour, place,
   time of day; reputation to `MyPC.submitScore` after a mission. Pause > Story: OK twice starts over.
 - **Weather (`src/world/rain.js`):** rain about a fifth of the time, fading in and out: GPU-moved streaks around the camera
-  (one draw), a grey sky and closer haze, wet darker streets (`u_wet` in `lightIt`), the sound, fewer people.
+  (one draw), a grey sky and closer haze, wet darker streets (`u_wet` in `lightIt`), the sound, fewer people. (0.5.0: the whole set, section 18.14.)
 - **Fixed on the way:** slits along the kerbs where the simplified outlines left gaps (the city and the visibility table
   rebuilt; the same bug is in 0.3.0 on `main`); the car meshes' instance counter was too small for the police style.
 - **Pause menu (0.4.4, owner: "too long, it needs submenus"):** Resume, Story, City map, Settings ›, Report a bug, Developer
@@ -973,7 +973,21 @@ late frame; Detailed 30 28.9 FPS (7 % late) by day at the automatic resolution, 
   Pickups and SUVs park and drive in traffic, can be taken (their own engines: a 2.4 and a 2.0 diesel) and are on Mourad's export
   list (1,900 / 2,400 DH). Per-style sizes (`world.js` `HALF_L`, `COLL_R` / `COLL_S`, `BOX_W`): collisions, the box people walk
   round, and traffic keeping its distance bumper to bumper (a car stops behind a bus, not inside it). 9 body styles now.
-- Still to do in Phase 3: more weapons, the rest of Act 1, the weather set, the city bot (docs/TODO.md).
+- **The weather set (0.5.0):** five kinds that fade into each other over about a minute, a new one every 3-7 minutes
+  (`src/world/rain.js`): clear (40 %), cloudy (20 %), rain (16 %), the Strait's sea fog (10 %, twice as likely at night) and
+  the wind (14 %, the Levante from the east or the west wind). Each sets four amounts the game reads: **cloud** (the sky
+  closes up into a grey overcast with darker thick patches, the sun dimmed to ~40 %: soft light, weak shadows), **rain** (as
+  before, under a full overcast), **fog** (a dense pale haze, by night a dark one the street lamps glow in: the far city, the
+  sea and the sky fade into it, ~90 % gone at 200 m; no stars) and **wind** (palm fronds bend and flutter from base to tip and
+  the trees' leaves move: `WORLD_VS` under `CUT`; the rain slants; the sea gets a chop and whitecaps; the clouds run). The
+  light is blended in `blendLight`, the shaders read `u_wind` / `u_windDir` and the sky `u_cover`, `u_veil`, `u_cloudOff` (the
+  clouds' and the rain's drift are summed on the CPU, so a change of wind never jumps). People: fewer out in rain, wind and
+  fog; police and gangs see less far in fog (35 m) and rain. A recorded wind loop plays when there is one (none yet: owner
+  rule, no generated audio). Developer tools > Weather (◀ ▶) shows each one at once, then it changes by itself again;
+  `?weather=clear|cloudy|rain|fog|wind` holds one. `tests/weather.mjs`.
+- **Weapons parked (owner 2026-11-29: "skip weapons and do the rest"):** the knife, pump shotgun, assault rifle and petrol
+  bombs with fire were half built; the work is kept as `docs/wip/weapons.patch` (models, combat, `src/sim/fire.js`) for later.
+- Still to do in Phase 3: the rest of Act 1, the city bot (docs/TODO.md); the weapons when the owner wants them.
 
 ## 19. Shader rules learned from the TV test
 

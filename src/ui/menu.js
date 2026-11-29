@@ -17,7 +17,7 @@ export const menuState = { open: false, map: false };   // map: the city map is 
 // owner 2026-11-28: a short pause menu, everything else in submenus (Settings, Developer tools)
 const MAIN = ['resume', 'story', 'map', 'settings', 'bug', 'dev'];
 const SETTINGS = ['graphics', 'hud', 'blood'];
-const DEV = ['camera', 'time', 'goto', 'car', 'bench', 'measure', 'debug'];
+const DEV = ['camera', 'time', 'goto', 'car', 'bench', 'measure', 'debug', 'weather'];
 const LISTS = { main: MAIN, settings: SETTINGS, dev: DEV };
 const PARENT = { settings: 'main', dev: 'main', graphics: 'settings', goto: 'dev' };       // Back goes one level up
 const GROWS = ['preset', 'S:display', 'fps', 'res', 'numbers', 'S:detail', 'shadows', 'surface', 'build', 'view', 'people', 'cars', 'reset'];
@@ -130,7 +130,7 @@ function buildFoot() {
 function setText(e, s) { if (e && e.textContent !== s) e.textContent = s; }
 function paint() {
     const t = E.t(), S = E.S();
-    setText(elWhere, E.where()); setText(elWhereSub, t.tods[E.tod()] + '  ·  ' + modeText(S, t));
+    setText(elWhere, E.where()); setText(elWhereSub, t.tods[E.tod()] + '  ·  ' + E.weatherText() + '  ·  ' + modeText(S, t));
     if (screen === 'shop') {
         for (let k = 0; k < rows.length; k++) { const r = rows[k]; r.el.classList.toggle('f', k === focus); setText(r.el.lastChild, E.goodValue(r.id)); }
         const id = rows[focus].id;
@@ -142,7 +142,7 @@ function paint() {
         for (let k = 0; k < rows.length; k++) {
             const r = rows[k], id = r.id;
             r.el.classList.toggle('f', k === focus);
-            const v = id === 'goto' ? E.placeName(placeIdx) + '  ·  ' + t.heights[heightIdx] : id === 'camera' ? '◀  ' + E.camText() + '  ▶' : id === 'time' ? '◀  ' + t.tods[E.tod()] + '  ▶'
+            const v = id === 'goto' ? E.placeName(placeIdx) + '  ·  ' + t.heights[heightIdx] : id === 'camera' ? '◀  ' + E.camText() + '  ▶' : id === 'time' ? '◀  ' + t.tods[E.tod()] + '  ▶' : id === 'weather' ? '◀  ' + E.weatherText() + '  ▶'
                 : id === 'graphics' ? modeText(S, t) : id === 'hud' ? (E.hud() ? t.on : t.off) : id === 'blood' ? (E.blood() ? t.on : t.off)
                 : id === 'story' ? (newT > performance.now() ? t.newConfirm : E.storyText()) : id === 'settings' ? modeText(S, t) : t['v_' + id] || '';
             if (!NOV[id]) setText(r.el.lastChild, id === 'debug' ? (E.debug() ? t.on : t.off) : v);
@@ -150,7 +150,7 @@ function paint() {
         }
         const id = rows[focus].id;
         setText(R.h, id === 'car' && E.driving() ? t.n_carOut : t['n_' + id]); setText(R.p, t['p_' + id]);
-        setText(R.big, id === 'camera' ? E.camText() : id === 'time' ? t.tods[E.tod()] : id === 'graphics' ? t.presets[S.preset] : id === 'hud' ? (E.hud() ? t.on : t.off)
+        setText(R.big, id === 'camera' ? E.camText() : id === 'time' ? t.tods[E.tod()] : id === 'weather' ? E.weatherText() : id === 'graphics' ? t.presets[S.preset] : id === 'hud' ? (E.hud() ? t.on : t.off)
             : id === 'blood' ? (E.blood() ? t.on : t.off) : '');
         R.big.style.display = R.big.textContent ? '' : 'none';
         if (R.map) {
@@ -259,7 +259,7 @@ export function menuInput(action) {
     if (LISTS[screen]) {
         const id = rows[focus].id;
         if (d) {
-            if (id === 'camera') E.camStep(d); else if (id === 'time') E.todStep(d);
+            if (id === 'camera') E.camStep(d); else if (id === 'time') E.todStep(d); else if (id === 'weather') E.weatherStep(d);
             else if (id === 'hud') E.hudToggle(); else if (id === 'blood') E.bloodToggle();
             else if (id === 'goto') { const m = E.places().length; placeIdx = (placeIdx + d + m) % m; }
             else if (id === 'graphics') { step(S, 'preset', d); E.changed(false); E.save(); }
@@ -281,6 +281,7 @@ export function menuInput(action) {
             else if (id === 'story') { if (newT > performance.now()) { newT = 0; openMenu(false); E.newGame(); } else { newT = performance.now() + 4000; paint(); } }
             else if (id === 'camera') { E.camStep(1); paint(); }
             else if (id === 'time') { E.todStep(1); paint(); }
+            else if (id === 'weather') { E.weatherStep(1); paint(); }
         }
         return true;
     }

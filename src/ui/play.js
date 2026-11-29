@@ -18,10 +18,10 @@ import { gl, program } from '../engine/gl.js';
 
 const TILE = 256, MMPX = 300, MMR = 150, VIEW = 150;            // the minimap: 300 px canvas, 150 m from the centre to the rim
 export const mission = { on: false, tx: 0, tz: 0, target: false, obj: '', sub: '', subT: 0, route: new Float32Array(1024), rn: 0, title: '',
-    banner: '', bannerSub: '', bannerT: 0, bannerKind: '', bannerHead: '', timer: -1, foe: -1, foeName: '' };   // bannerKind jobpass / jobfail: a side job's result (its own title)   // foe: the fight club's opponent's health (0-1), -1 none   // timer: a job's clock (s), -1 none   // the banner: a mission starting, passed or failed (src/sim/missions.js)
+    banner: '', bannerSub: '', bannerT: 0, bannerKind: '', bannerHead: '', timer: -1, foe: -1, foeName: '', cine: false };   // cine: a story cutscene (black bars, the HUD hidden)   // bannerKind jobpass / jobfail: a side job's result (its own title)   // foe: the fight club's opponent's health (0-1), -1 none   // timer: a job's clock (s), -1 none   // the banner: a mission starting, passed or failed (src/sim/missions.js)
 let root = null, E = {}, mm = null, mmc = null, mmT = 0, uiT = 0, tiles = new Map(), want = [], mmBox = null, mmGL = null, mmDirty = false;
 const MMF = new Float32Array(4);                                  // the minimap's place on the game canvas (fractions: left, bottom, w, h)
-const shown = { foe: null, foeName: null, timer: null, banner: null, money: -1, hp: -1, ar: -1, heat: -1, seen: null, wpn: -1, mag: -1, ammo: -1, obj: null, sub: null, where: null, fate: '', hurt: -1, show: null };
+const shown = { cine: null, foe: null, foeName: null, timer: null, banner: null, money: -1, hp: -1, ar: -1, heat: -1, seen: null, wpn: -1, mag: -1, ammo: -1, obj: null, sub: null, where: null, fate: '', hurt: -1, show: null };
 
 function el(tag, cls, text, parent) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; }
 const ICON = {                                                    // weapon silhouettes (24 x 24)
@@ -33,6 +33,7 @@ const ICON = {                                                    // weapon silh
 export function initPlay(hud, env) {
     E = env;
     root = el('div', 'ply', null, hud);
+    el('div', 'lb t', null, root); el('div', 'lb b', null, root);                // a cutscene's black bars
     const left = el('div', 'ply-l', null, root);
     E.where = el('div', 'ply-where', '', left);
     mmBox = el('div', 'mm', null, left);
@@ -83,6 +84,7 @@ function texts(t, where) {
         for (let k = 0; k < 3; k++) E.stars[k].className = k < heat.level ? (seen ? 'on seen' : 'on') : '';
         E.heat.style.visibility = heat.level ? 'visible' : 'hidden';
     }
+    if (mission.cine !== shown.cine) { shown.cine = mission.cine; root.classList.toggle('cine', mission.cine); }
     const W = WEAPONS[arms.cur], mag = W.melee ? -1 : arms.mag[arms.cur], am = W.melee ? -1 : arms.ammo[arms.cur];
     if (arms.cur !== shown.wpn) { shown.wpn = arms.cur; E.path.setAttribute('d', ICON[W.id]); E.wname.textContent = t.weapons[arms.cur]; }
     if (mag !== shown.mag || am !== shown.ammo) { shown.mag = mag; shown.ammo = am; E.ammo.textContent = mag < 0 ? '' : mag + ' / ' + am; E.ammo.classList.toggle('low', mag >= 0 && mag <= 3); }
@@ -133,7 +135,7 @@ export function playLayout() {
 }
 // after the picture is drawn: the minimap over it (the HUD's ring is the page's, above)
 export function drawMinimapGL() {
-    if (!mmGL || !shown.show || MMF[2] <= 0) return;
+    if (!mmGL || !shown.show || mission.cine || MMF[2] <= 0) return;   // (not in a cutscene)
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, mmGL.tex);
     if (mmDirty) { mmDirty = false; gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, mm); gl.generateMipmap(gl.TEXTURE_2D); }
     const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, w = Math.round(MMF[2] * W), h = Math.round(MMF[3] * H);

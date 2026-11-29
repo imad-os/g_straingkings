@@ -3,7 +3,7 @@
 // closed in onDestroy (the guide's rule), suspended while My PC pauses the app.
 //  - one-shots (assets/audio/sfx): footsteps on concrete (5 takes), punches, bullet hits, car impacts, the menu's clicks
 //    (Kenney, CC0)
-//  - loops (assets/audio/loop: rain, the city's background, the siren, a car horn) and gunshots: played when their
+//  - loops (assets/audio/loop: rain, the wind, the city's background, the siren, a car horn) and gunshots: played when their
 //    recordings are in the game (LOOPS / SHOTS below list what is there; a missing one stays silent)
 //  - the driven car's engine: the AudioWorklet of Tangier TAXI / Asphalt (to be confirmed with the owner)
 const SFX = ['impactMetal_heavy_000', 'impactMetal_heavy_001', 'impactMetal_heavy_002', 'impactMetal_light_000', 'impactGlass_heavy_000',
@@ -11,7 +11,7 @@ const SFX = ['impactMetal_heavy_000', 'impactMetal_heavy_001', 'impactMetal_heav
     'footstep_concrete_000', 'footstep_concrete_001', 'footstep_concrete_002', 'footstep_concrete_003', 'footstep_concrete_004',
     'impactPunch_medium_000', 'impactPunch_medium_001', 'impactPunch_medium_002', 'impactPunch_heavy_000', 'impactPunch_heavy_001',
     'impactGeneric_light_000', 'impactGeneric_light_001', 'impactGeneric_light_002'];
-const LOOPS = [];                     // recorded loops in the game (names in assets/audio/loop/<name>.ogg): rain, city, siren, horn
+const LOOPS = [];                     // recorded loops in the game (names in assets/audio/loop/<name>.ogg): rain, wind, city, siren, horn
 const SHOTS = [];                     // recorded gunshots (assets/audio/sfx/<name>.ogg): pistol_0.., smg_0..
 
 export const snd = { ctx: null, master: null, buf: {}, ok: false, car: null, traffic: null, loop: {}, lastStep: 0, lastHit: 0, stepK: 0, V: '' };
@@ -65,6 +65,7 @@ export function updateSound(S) {
     loopGain('horn', S.honk < 50 ? 0.5 * (1 - S.honk / 50) : 0, t, 0.02);
     loopGain('siren', S.siren < 130 ? 0.45 * (1 - S.siren / 130) : 0, t, 0.1);
     loopGain('rain', 0.7 * S.rain, t, 0.6);
+    loopGain('wind', 0.6 * Math.max(0, S.wind - 0.2) / 0.8, t, 1.2);
     loopGain('city', (0.25 + 0.25 * (1 - S.night)) * (S.lane ? 0.45 : 1) * (1 - 0.4 * S.rain), t, 0.5);
     // a recorded footstep each time a foot lands (twice per walk cycle), one of five takes, a little varied
     const F = S.foot;

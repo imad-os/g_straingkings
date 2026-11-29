@@ -1,24 +1,34 @@
-// Rain (Phase 2, DESIGN.md 5): streaks falling in a 36 x 18 x 36 m box that wraps around the camera, one instanced draw of
-// up to 900 thin quads (the count follows how hard it rains). Their places are fixed random seeds: the vertex shader moves
-// them (falling, wind slant, the wrap), so nothing is updated on the CPU. The rest of the weather (a grey sky, denser fog,
-// the wet streets' darker sheen, fewer people out) is in src/main.js blendLight and LIGHT's u_wet; its sound is a recorded
-// loop (src/audio/sound.js, owner rule: no generated audio).
+// The weather (Phase 2 rain; Phase 3 0.5.0 the whole set, DESIGN.md 5 and 14): clear, cloudy, rain, sea fog and the wind
+// (Tangier's Chergui and Levante). Each kind sets four amounts the rest of the game reads, and the weather fades from one to
+// the next over a minute: cloud (the sky's cover, the sun dimmed: softer shadows), rain (the streaks here, wet streets,
+// fewer people), fog (the Strait's sea fog: a dense pale haze, the sky veiled, people and police see less far) and wind (palm
+// fronds and leaves moving, the rain slanted, a rougher sea, the clouds running). The light is blended in src/main.js
+// blendLight; the shaders read u_wind / u_windDir (src/engine/shaders.js). Its sound is a recorded loop (src/audio/sound.js,
+// owner rule: no generated audio). Rain: streaks falling in a 36 x 18 x 36 m box that wraps around the camera, one instanced
+// draw of up to 900 thin quads; their places are fixed random seeds and the vertex shader moves them (nothing on the CPU).
+// Dev: ?weather=clear|cloudy|rain|fog|wind (held), ?rain (= rain), Developer tools > Weather. No allocation per frame.
 import { gl, program } from '../engine/gl.js';
 import { rng } from '../engine/math.js';
 
 const N = 900;
-export const weather = { rain: 0, want: 0, t: 150, p: null, vao: null };
+// the kinds: [cloud, rain, fog, wind] and how often each comes (sea fog more at night)
+export const KINDS = ['clear', 'cloudy', 'rain', 'fog', 'wind'];
+const AIM = [[0.12, 0, 0, 0.15], [0.85, 0, 0.04, 0.3], [1, 0.8, 0.1, 0.45], [0.35, 0, 1, 0.04], [0.3, 0, 0, 1]];
+const ODDS = [0.4, 0.2, 0.16, 0.1, 0.14];
+export const weather = { kind: 0, rain: 0, cloud: 0.12, fog: 0, wind: 0.15, want: 0, wantC: 0.12, wantF: 0, wantW: 0.15, t: 150, held: false,
+    dirA: 0.5, dirX: 0.5, dirZ: 0.5, cloudX: 0.5, cloudZ: 0.5, rainX: 0.5, rainZ: 0.5, p: null, vao: null };
+weather.dirA = 1.2; weather.dirX = Math.sin(weather.dirA); weather.dirZ = Math.cos(weather.dirA); weather.cloudX = weather.cloudZ = weather.rainX = weather.rainZ = 0;
 const VS = `
 precision highp float;
 layout(location=0) in vec2 a_q; layout(location=1) in vec3 i_s;
-uniform mat4 u_vp; uniform vec3 u_eye, u_right; uniform float u_t;
+uniform mat4 u_vp; uniform vec3 u_eye, u_right, u_slant; uniform vec2 u_drift; uniform float u_t;
 out vec2 v_q; out float v_f;
 const vec3 BOX = vec3(36.0, 18.0, 36.0);
 void main() {
-    vec3 p = i_s * BOX + vec3(u_t * 1.3, -u_t * 11.0 * (0.85 + i_s.x * 0.3), 0.0);       // falling, a little wind
+    vec3 p = i_s * BOX + vec3(u_drift.x, -u_t * 11.0 * (0.85 + i_s.x * 0.3), u_drift.y);   // falling, carried by the wind
     p = mod(p - u_eye + BOX * 0.5, BOX) + u_eye - BOX * 0.5;                              // around the camera
     vec3 r = normalize(vec3(u_right.x, 0.0, u_right.z));
-    p += r * a_q.x * 0.011 + vec3(0.11, 1.0, 0.0) * a_q.y * 0.32;
+    p += r * a_q.x * 0.011 + u_slant * a_q.y * 0.32;
     v_q = a_q; v_f = clamp(1.0 - length(p - u_eye) / 20.0, 0.0, 1.0);
     gl_Position = u_vp * vec4(p, 1.0);
 }`;
@@ -36,18 +46,43 @@ export function initRain() {
     gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 12, 0); gl.vertexAttribDivisor(1, 1);
     gl.bindVertexArray(null);
 }
-// the weather changes now and then (about a fifth of the time it rains), fading in and out over half a minute
-export function updateWeather(dt, R) {
-    if ((weather.t -= dt) <= 0) { weather.t = 180 + R() * 240; weather.want = R() < 0.22 ? 0.6 + R() * 0.4 : 0; }
-    weather.rain += Math.max(-dt / 30, Math.min(dt / 30, weather.want - weather.rain));
+// a kind from now on: its four amounts are where the weather heads (now: at once, for the developer's menu and the checks)
+export function setWeather(k, now) {
+    const A = AIM[k]; weather.kind = k;
+    weather.wantC = A[0]; weather.want = A[1] > 0 ? A[1] * (0.75 + Math.random() * 0.25) : 0; weather.wantF = A[2]; weather.wantW = A[3];
+    if (now) { weather.cloud = weather.wantC; weather.rain = weather.want; weather.fog = weather.wantF; weather.wind = weather.wantW; }
 }
-const RIGHT = new Float32Array(3), COL = new Float32Array(3);
+// the weather changes every 3-7 minutes, fading over about a minute; the wind turns slowly
+export function updateWeather(dt, R, night) {
+    if (!weather.held && (weather.t -= dt) <= 0) {
+        weather.t = 180 + R() * 240;
+        let r = R() * (1 + ODDS[3] * night), k = 0;                    // (the sea fog comes twice as often at night)
+        for (; k < KINDS.length - 1; k++) { r -= ODDS[k] * (k === 3 ? 1 + night : 1); if (r < 0) break; }
+        setWeather(k, false);
+        if (k === 4 || R() < 0.3) weather.dirA = R() < 0.5 ? 1.57 + (R() - 0.5) * 0.6 : -1.57 + (R() - 0.5) * 0.6;   // the Levante (from the east) or the west wind
+    }
+    const f = dt / 30;
+    weather.rain += Math.max(-f, Math.min(f, weather.want - weather.rain));
+    weather.cloud += Math.max(-f, Math.min(f, weather.wantC - weather.cloud));
+    weather.fog += Math.max(-f * 0.7, Math.min(f * 0.7, weather.wantF - weather.fog));
+    weather.wind += Math.max(-f, Math.min(f, weather.wantW - weather.wind));
+    // the direction the wind blows toward (x, z), turning slowly; the clouds and the rain carried along (summed: no jumps)
+    const a = Math.atan2(weather.dirX, weather.dirZ), d = weather.dirA - a, dd = d - Math.round(d / 6.2832) * 6.2832;
+    const na = a + Math.max(-dt * 0.02, Math.min(dt * 0.02, dd)); weather.dirX = Math.sin(na); weather.dirZ = Math.cos(na);
+    const cs = 0.004 + 0.02 * weather.wind, rs = 1.3 + 6 * weather.wind;
+    weather.cloudX += weather.dirX * cs * dt; weather.cloudZ += weather.dirZ * cs * dt; weather.cloudX %= 1000; weather.cloudZ %= 1000;
+    weather.rainX += weather.dirX * rs * dt; weather.rainZ += weather.dirZ * rs * dt; weather.rainX %= 36; weather.rainZ %= 36;
+}
+const RIGHT = new Float32Array(3), COL = new Float32Array(3), SLANT = new Float32Array(3);
 export function drawRain(vp, view, eye, t, night, stats) {
     if (!weather.p || weather.rain < 0.02) return;
     RIGHT[0] = view[0]; RIGHT[1] = view[4]; RIGHT[2] = view[8];
     const k = 0.27 * (1 - night * 0.55); COL[0] = k; COL[1] = k * 1.05; COL[2] = k * 1.12;
-    gl.useProgram(weather.p.p); gl.uniformMatrix4fv(weather.p.u.u_vp, false, vp); gl.uniform3fv(weather.p.u.u_eye, eye); gl.uniform3fv(weather.p.u.u_right, RIGHT);
-    gl.uniform1f(weather.p.u.u_t, t % 1000); gl.uniform3fv(weather.p.u.u_col, COL);
+    const s = (1.3 + 6 * weather.wind) / 11; SLANT[0] = weather.dirX * s; SLANT[1] = 1; SLANT[2] = weather.dirZ * s;
+    const sl = Math.sqrt(1 + s * s); SLANT[0] /= sl; SLANT[1] /= sl; SLANT[2] /= sl;
+    const u = weather.p.u;
+    gl.useProgram(weather.p.p); gl.uniformMatrix4fv(u.u_vp, false, vp); gl.uniform3fv(u.u_eye, eye); gl.uniform3fv(u.u_right, RIGHT);
+    gl.uniform1f(u.u_t, t % 1000); gl.uniform3fv(u.u_col, COL); gl.uniform3fv(u.u_slant, SLANT); gl.uniform2f(u.u_drift, weather.rainX, weather.rainZ);
     gl.bindVertexArray(weather.vao); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false);
     gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, Math.round(N * weather.rain)); stats.draws++;
     gl.disable(gl.BLEND); gl.depthMask(true);

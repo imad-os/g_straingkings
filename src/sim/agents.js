@@ -13,6 +13,7 @@ import { gunshot, impact, punch } from '../audio/sound.js';
 import { rng } from '../engine/math.js';
 import { arms, hurt, crime } from './combat.js';
 import { game, fate } from './state.js';
+import { weather } from '../world/rain.js';
 
 const MAXA = 14, R = rng(5150);
 // their weapons: 0 fists, 1 bat, 2 pistol, 3 SMG (bursts, then a pause; accuracy before distance, his speed, his car)
@@ -29,7 +30,8 @@ function agent() {
     return { on: false, P: null, role: 0, w: 2, hostile: false, mode: 0, arrest: false, t: 0, cool: 0, burst: 0, seeT: 0, sees: false, seenT: 0,
         lx: 0, lz: 0, x: 0, y: 0, z: 0, h: 0, speed: 0, phase: 0, idleT: 0, act: 0, actT: 0, actHit: false, hitT: 0, strafeT: 0, side: 1,
         arrestT: 0, dist: 1e9, stuckT: 0, px: 0, pz: 0, car: null, inCar: false, wanderT: 0, gx: 0, gz: 0, aggro: 0, tag: '', onDeath: null,
-        dmgK: 1.5, rateK: 1.5, ring: false, cheer: 0 };   // the fight club (src/sim/jobs.js): damage and pace, a fighter in the ring, a spectator's way of watching
+        dmgK: 1.5, rateK: 1.5, ring: false, cheer: 0,     // the fight club (src/sim/jobs.js): damage and pace, a fighter in the ring, a spectator's way of watching
+        friend: false, talk: 0, walkV: 1.4 };             // the story's people (src/sim/missions.js): on his side; talking (seconds left)
 }
 export function initAgents() {
     for (let i = 0; i < MAXA; i++) {
@@ -52,9 +54,18 @@ function outfit(A, role) {
     } else {                                            // a crew member: a dark jacket, a red or grey tracksuit, trainers
         const tp = GTOP[Math.floor(R() * GTOP.length)], bt = GBOT[Math.floor(R() * GBOT.length)];
         col(c, 1, tp[0], tp[1], tp[2], (R() < 0.6 ? 1 : 0) | (R() < 0.55 ? 8 : 0)); col(c, 2, bt[0], bt[1], bt[2], R() < 0.5 ? 1 : 2);
-        const wt = R() < 0.6; col(c, 3, wt ? 232 : 30, wt ? 232 : 30, wt ? 228 : 32, 0);   // white or black trainers (one pick, not per channel) col(c, 4, 18, 14, 12, 0); col(c, 5, 40, 40, 44, 0);
+        const wt = R() < 0.6; col(c, 3, wt ? 232 : 30, wt ? 232 : 30, wt ? 228 : 32, 0);   // white or black trainers (one pick, not per channel)
+        col(c, 4, 18, 14, 12, 0); col(c, 5, 40, 40, 44, 0);
     }
 }
+
+// the story's people dress as themselves: top, trousers, shoes (r, g, b each), long sleeves / a collar, a woman
+export function dressAgent(A, L) {
+    const c = A.P.col; A.P.body = L[9] ? 1 : 0;
+    col(c, 1, L[0], L[1], L[2], (L[10] & 1 ? 1 : 0) | (L[10] & 2 ? 8 : 0)); col(c, 2, L[3], L[4], L[5], 1); col(c, 3, L[6], L[7], L[8], 0);
+}
+// walk (or run) to (x, z), then stand there turned to him (mode 5 -> 4)
+export function walkAgent(A, x, z, speed) { A.mode = 5; A.gx = x; A.gz = z; A.walkV = speed || 1.4; }
 
 // ---------------------------------------------------------------- the pool
 // a fighter: role 0 police, 1 gang; weapon index (AWP); at (x, z) facing h. Null when the pool is full of people in view.
@@ -71,7 +82,7 @@ export function spawnAgent(role, w, x, z, h) {
     A.on = true; A.role = role; A.w = w; A.hostile = false; A.mode = 0; A.arrest = false; A.t = 0; A.cool = 0.6 + R(); A.burst = 0; A.seeT = R() * 0.2;
     A.sees = false; A.seenT = 0; A.x = A.px = A.lx = A.gx = x; A.z = A.pz = A.lz = A.gz = z; A.h = h; A.y = surfY(x, z); A.speed = 0; A.act = 0; A.hitT = 0;
     A.strafeT = 0; A.arrestT = 0; A.stuckT = 0; A.car = null; A.inCar = false; A.wanderT = 0; A.aggro = 0; A.tag = ''; A.onDeath = null; A.dist = 1e9;
-    A.dmgK = 1; A.rateK = 1; A.ring = false; A.cheer = 0; P.block = -0.5;
+    A.dmgK = 1; A.rateK = 1; A.ring = false; A.cheer = 0; A.friend = false; A.talk = 0; A.walkV = 1.4; P.block = -0.5;
     P.on = true; P.hp = role === 0 ? 100 : 85; P.down = 0; P.threat = false; P.extraLife = 30; P.onHurt = onHurtA; P.onDeath = onDeathA;
     P.x = P.rx = x; P.z = P.rz = z; P.y = A.y; P.h = P.rh = h; P.clip = clipOf('idle'); P.frame = R() * P.clip.n; P.w2 = 0; P.rate = 1; P.stand = true;
     return A;
@@ -83,7 +94,7 @@ function surfY(x, z) { return heightAt(x, z) + (onStreet(x, z, 0) ? 0 : 0.15); }
 
 function onHurtA(P, fx, fz) {                     // shot or struck (and still standing): flinch, and fight back
     const A = P.agent; A.hitT = 0.34; A.act = 0; A.strafeT = 0;
-    if (!A.hostile) setHostile(A, true);
+    if (!A.hostile && !A.friend) setHostile(A, true);     // (one of his people hit by mistake: no fight with him)
     A.arrest = false;
     if (A.role === 0) crime(P.rx, P.rz, 4);         // an attack on an officer
     const dx = P.rx - fx, dz = P.rz - fz, d = Math.hypot(dx, dz) || 1; A.x += dx / d * 0.25; A.z += dz / d * 0.25;
@@ -129,7 +140,7 @@ export function updateAgents(dt) {
         const dx = TGT[0] - A.x, dz = TGT[2] - A.z, d = Math.hypot(dx, dz); A.dist = d;
         if (on && (A.seeT -= dt) <= 0) {                             // a look at him, 4 times a second
             A.seeT = 0.22 + R() * 0.08;
-            A.sees = d < 80 && (d < 2 || !sightBlocked(A.x, A.y + 1.6, A.z, TGT[0], TGT[1] + 1.3, TGT[2]));
+            A.sees = d < 80 - 45 * weather.fog - 12 * weather.rain && (d < 2 || !sightBlocked(A.x, A.y + 1.6, A.z, TGT[0], TGT[1] + 1.3, TGT[2]));   // (less far in the sea fog, the rain)
             if (A.sees) { A.lx = TGT[0]; A.lz = TGT[2]; A.seenT = 0; }
         }
         if (!on) A.sees = false;
@@ -146,6 +157,9 @@ export function updateAgents(dt) {
             want = 4.4; mh = Math.atan2(cx, cz); if (cd < 1.8) { A.inCar = true; P.on = false; A.mode = 0; }
         } else if (A.mode === 4) {                                  // watching (the fight club's crowd): turned to him
             face = Math.atan2(dx, dz);
+        } else if (A.mode === 5) {                                  // walking somewhere (the story's people)
+            const gx = A.gx - A.x, gz = A.gz - A.z, gd = Math.hypot(gx, gz);
+            if (gd < 0.5) A.mode = 4; else { want = gd < 1.5 ? Math.min(A.walkV, 0.9) : A.walkV; mh = Math.atan2(gx, gz); }
         } else if (A.mode === 3) {                                  // leaving: walk away from him
             want = 1.4; mh = Math.atan2(-dx, -dz) + Math.sin(A.t * 0.3) * 0.6;
         } else if (A.hostile && on) {
@@ -242,7 +256,8 @@ function animate(A, P, dt) {
     if (A.hitT > 0) { const c = clipOf('hit'); P.clip = c; P.frame = Math.min(c.n - 1, (0.34 - A.hitT) * 30); return; }
     if (A.act === 1) { const c = clipOf(AWP[A.w].clip); P.clip = c; P.frame = Math.min(c.n - 1, A.actT * 30 / 0.8); return; }
     if (A.arrestT > 0.05) { const c = clipOf('interact'); P.clip = c; P.frame = Math.min(c.n - 1, A.arrestT * 30); return; }
-    if (A.mode === 4 && A.speed < 0.3) { const c = clipOf(A.cheer ? 'talk' : 'idle'); A.idleT = (A.idleT + dt * 30 * (A.cheer ? 1.25 : 1)) % c.n; P.clip = c; P.frame = A.idleT; P.w2 = 0; return; }   // watching: gesturing or standing
+    if (A.talk > 0) A.talk -= dt;
+    if (A.mode === 4 && A.speed < 0.3) { const tk = A.cheer || A.talk > 0, c = clipOf(tk ? 'talk' : 'idle'); A.idleT = (A.idleT + dt * 30 * (A.cheer ? 1.25 : 1)) % c.n; P.clip = c; P.frame = A.idleT; P.w2 = 0; return; }   // watching: gesturing or standing
     const v = A.speed, gun = A.hostile && !AWP[A.w].melee && A.sees && !A.arrest;
     if (gun && v < 0.5) { const c = clipOf('aim'); P.clip = c; P.frame = Math.min(c.n - 1, A.act === 2 ? 9 : 8); return; }
     let a = 0; while (a < LOCO.length - 2 && v > LOCO[a + 1][1]) a++;

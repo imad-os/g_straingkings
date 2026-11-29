@@ -7,7 +7,7 @@
 // uniforms shared by vertex and fragment shaders: same precision on both sides (mediump)
 const UNI = `
 uniform mediump vec3 u_sunDir, u_sunCol, u_skyCol, u_gndCol, u_fogCol, u_horizon, u_zenith;
-uniform mediump float u_night, u_fogDen, u_litRatio, u_time, u_wet;`;
+uniform mediump float u_night, u_fogDen, u_litRatio, u_time, u_wet, u_wind; uniform mediump vec2 u_windDir;`;   // (wind: 0..1, toward x / z)
 const SKYFN = `
 vec3 skyColor(vec3 r) {                      // the sky seen in a direction (what the sky, glass and the sea show)
     float h = clamp(r.y, -0.2, 1.0);
@@ -49,7 +49,15 @@ out float v_spec;
 #endif
 ${SKYFN}
 void main() {
-    vec3 view = u_eye - a_pos; float d = length(view); vec3 V = view / max(d, 0.01);
+    vec3 pos = a_pos;
+#ifdef CUT
+    if (a_mat.w > 1.5) {                     // palm fronds (2: the tip moves, the base holds) and leaf cards (3) in the wind: a sway
+        float k = a_mat.w < 2.5 ? a_uv.x * a_uv.x : 0.3;   // that leans with the gusts and a flutter running along the frond
+        float ph = dot(a_pos.xz, vec2(0.071, 0.053)), gust = u_wind * (0.6 + 0.4 * sin(u_time * 0.55 + ph * 0.3));
+        pos += (vec3(u_windDir.x, -0.15, u_windDir.y) * gust * 0.55 + vec3(sin(u_time * 2.3 + ph), 0.5 * sin(u_time * 3.1 + ph * 1.3), cos(u_time * 2.7 + ph)) * (0.03 + 0.13 * u_wind)) * k;
+    }
+#endif
+    vec3 view = u_eye - pos; float d = length(view); vec3 V = view / max(d, 0.01);
     v_n = a_nrm; v_uv = a_uv; v_col = a_col; v_mat = a_mat;
     v_fog = 1.0 - exp(-d * u_fogDen);
 #if defined(NORMALMAP) || defined(SEA)
@@ -69,9 +77,9 @@ void main() {
     v_spec = (abs(k - 2.0) < 0.5 ? 0.25 * n32 * n32 : abs(k - 9.0) < 0.5 ? 0.18 * n32 : 0.0) * max(dot(a_nrm, u_sunDir), 0.0);
 #endif
 #ifdef SHADOW
-    vec4 sp = u_shadowVP * vec4(a_pos + a_nrm * 0.12, 1.0); v_sh = sp.xyz * 0.5 + 0.5;
+    vec4 sp = u_shadowVP * vec4(pos + a_nrm * 0.12, 1.0); v_sh = sp.xyz * 0.5 + 0.5;
 #endif
-    gl_Position = u_vp * vec4(a_pos, 1.0);
+    gl_Position = u_vp * vec4(pos, 1.0);
 }`;
 
 const FS_HEAD = `
@@ -175,14 +183,19 @@ void main() {
 export const SEA_FS = FS_HEAD + SKYFN + `
 void main() {
     vec3 V = normalize(v_view);
-    vec2 w = v_uv * 6.0 + vec2(u_time * 0.07, u_time * 0.05);
-    vec3 n2 = normalize(vec3(sin(w.x) * 0.06 + sin(w.y * 1.7 + 1.3) * 0.04, 1.0, cos(w.y) * 0.06 + sin(w.x * 1.3) * 0.04));
+    vec2 w = v_uv * 6.0 + vec2(u_time * 0.07, u_time * 0.05), w2 = v_uv * 23.0 + vec2(u_time * 0.21, -u_time * 0.17);   // the swell; a chop the wind raises
+    float A = 1.0 + u_wind * 1.4, C = u_wind * 0.05;
+    vec3 n2 = normalize(vec3((sin(w.x) * 0.06 + sin(w.y * 1.7 + 1.3) * 0.04) * A + sin(w2.x + w2.y * 0.6) * C, 1.0, (cos(w.y) * 0.06 + sin(w.x * 1.3) * 0.04) * A + cos(w2.y - w2.x * 0.4) * C));
     vec3 R = reflect(-V, n2);
     // the Strait's own deep blue shows out to the horizon (a calmer reflection than glass), lit by the sky, darker at night
     float q = 1.0 - max(dot(n2, V), 0.0), q2 = q * q, fr = 0.025 + 0.62 * q2 * q2 * q;
     float s = max(dot(R, u_sunDir), 0.0), s2 = s * s, s4 = s2 * s2, s8 = s4 * s4, s32 = s8 * s8; s32 *= s32;
     vec3 deep = vec3(0.02, 0.105, 0.17) * (u_skyCol * 1.6 + u_sunCol * 0.06 * max(u_sunDir.y, 0.0));
     vec3 c = mix(deep, skyColor(R) * vec3(0.8, 0.9, 1.0), fr) + u_sunCol * s32 * s32 * s32 * 3.0 * (1.0 - u_night);
+    if (u_wind > 0.3) {                      // whitecaps where the swell and the chop crest together
+        float cap = smoothstep(0.82, 1.0, sin(w.x * 1.1 + w.y * 0.7) * 0.6 + sin(w2.x * 0.9 - w2.y * 1.2) * 0.4) * (u_wind - 0.3) * 1.4;
+        c += (u_skyCol + u_sunCol * 0.12) * cap * 0.5;
+    }
     float fog = 1.0 - exp(-length(v_view) * u_fogDen);                  // per pixel: the sea is one quad 9 km out (its corners' fog is ~1)
     o = vec4(tonemap(mix(c, u_fogCol, fog * 0.8)), 1.0);
 }`;
@@ -238,21 +251,24 @@ void main() {
     gl_Position = vec4(p, 1.0, 1.0);
 }`;
 export const SKY_FS = `
-precision mediump float; uniform sampler2D u_clouds; in vec3 v_dir; out vec4 o;
+precision mediump float; uniform sampler2D u_clouds; uniform float u_cover, u_veil; uniform vec2 u_cloudOff; in vec3 v_dir; out vec4 o;
 ${LIGHT}
 void main() {
     vec3 d = normalize(v_dir);
     vec3 c = skyColor(d) + u_sunCol * pow(max(dot(d, u_sunDir), 0.0), 600.0) * 4.0 * (1.0 - u_night);
-    if (d.y > 0.01) {                       // clouds on a high layer, drifting
-        vec2 cp = d.xz / (d.y + 0.08) * 0.22 + vec2(u_time * 0.004, u_time * 0.0015);
-        float cl = texture(u_clouds, cp).r; cl = smoothstep(0.45, 0.85, cl) * smoothstep(0.01, 0.25, d.y);
+    if (d.y > 0.01) {                       // clouds on a high layer, drifting with the wind; cloudy: they close up and grey
+        vec2 cp = d.xz / (d.y + 0.08) * 0.22 + u_cloudOff;
+        float n = texture(u_clouds, cp).r, cl = smoothstep(0.45 - 0.38 * u_cover, 0.85 - 0.3 * u_cover, n) * smoothstep(0.01, 0.25 - 0.15 * u_cover, d.y);
         vec3 cc = mix(u_horizon * 1.15 + u_sunCol * 0.25, vec3(0.08, 0.09, 0.12), u_night * 0.85);
-        c = mix(c, cc, cl * 0.85);
+        float thick = n * 0.55 + texture(u_clouds, cp * 2.3 + 0.37).r * 0.45;                    // overcast: grey undersides, darker where thick
+        cc = mix(cc, u_horizon * (1.2 - thick) + u_sunCol * 0.06, u_cover * 0.85);
+        c = mix(c, cc, cl * (0.85 + 0.13 * u_cover));
     }
+    c = mix(c, u_fogCol, u_veil * (1.0 - 0.45 * smoothstep(0.0, 0.7, d.y)));   // the sea fog: the sky goes white
     if (u_night > 0.5) {                    // a few stars
         vec2 g = floor(d.xz / max(d.y, 0.05) * 160.0);
         float s = fract(sin(dot(g, vec2(12.9898, 78.233))) * 43758.5453);
-        c += step(0.9985, s) * (u_night - 0.5) * 2.0 * smoothstep(0.1, 0.4, d.y) * 1.5;
+        c += step(0.9985, s) * (u_night - 0.5) * 2.0 * smoothstep(0.1, 0.4, d.y) * 1.5 * (1.0 - u_cover) * (1.0 - u_veil);   // (none through clouds or fog)
     }
     o = vec4(tonemap(c), 1.0);
 }`;

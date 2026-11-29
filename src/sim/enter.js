@@ -28,7 +28,7 @@ export function carNear() {
         const list = LISTS[l];
         for (let i = 0; i < list.length; i++) {
             const c = list[i], dx = c.x - player.x, dz = c.z - player.z, d = dx * dx + dz * dz;
-            if (d < best && c.si !== 8 && (list === C.parked || list === C.left || c.v < 1.5 && (list === C.moving || c.mode >= 3 && c.mode !== 4))) { best = d; seq.near = c; seq.nearList = list; }
+            if (d < best && c.si !== 8 && !c.npc && (list === C.parked || list === C.left || c.v < 1.5 && (list === C.moving || c.mode >= 3 && c.mode !== 4))) { best = d; seq.near = c; seq.nearList = list; }
         }
     }
     return seq.near;
