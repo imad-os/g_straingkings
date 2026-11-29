@@ -495,8 +495,8 @@ to test on the TV, and does not start the next until its **gate** passes (or the
 | 0. The plan and the TV tests | done | 0.0.1-0.0.3 | sections 17-18.2 |
 | 1. Engine, look test, the city | **done**, tried on the TV (Light holds 30 and 60; Detailed 30 held back by the sun shadows) | 0.1.0-0.3.0 | 18.3-18.12 |
 | 2. Vertical slice | **done**, tried on the TV; the owner moved on to Phase 3 | 0.4.0 | 18.13 |
-| 3. Whole city + Act 1 | **nearly done**: the drive bot, hills, the TV gate left; weapons parked | 0.4.4-0.6.1 | 18.14 |
-| 4. Act 2 | next | | below |
+| 3. Whole city + Act 1 | **nearly done**: the drive bot, the bot's counts on the hills, the TV gate left | 0.4.4-0.6.7 | 18.14 |
+| 4. Act 2 | **started**: weapons done; Act 2's story waits for the owner's approval | 0.7.0 | below |
 | 5. Act 3 and 1.0 | | | below |
 
 **Phase 1: Engine, the look test, and the city on the TV (technical foundation)** — **done** (0.3.0, section 18.12).
@@ -527,9 +527,9 @@ to test on the TV, and does not start the next until its **gate** passes (or the
      steps: cut the 16 m cells only where the slope changes, within a triangle budget measured on the TV), crossings on bends
      (554), cross-slopes (719), the 22 streets cut off and 9 one-way dead ends (`data/road-edits.json`), lamps kept 0.5 m from
      kerbs. Done when every count is zero or explained in the report.
-  3. **Detailed 30 steady on the TV:** cheaper sun-shadow redraws (or off in Detailed on this TV's tier); zero garbage while
-     driving (the car's step and `groundQ` / `poseIn`, docs/TODO.md).
-  4. Smaller items: the shops' doors on the buildings' fronts with signs; Act 1 balance after the owner plays it.
+  3. **Detailed 30 steady on the TV:** shadow redraws budgeted and less garbage in 0.6.7; to confirm with "Measure and send" on
+     the TV; `updateCars` still allocates (docs/TODO.md).
+  4. Smaller items: shop fronts done in 0.6.7 (Mourad's and Atlas's garages have none yet); Act 1 balance after the owner plays it.
 - **Sound (0.6.2, done):** rain, wind, city, police siren, car horn (loops) and pistol / SMG shots, Freesound CC0 (credits in
   `assets/LICENSES/freesound.txt`). **Owner inputs that wait:** listen on the TV (levels, replace any recording he dislikes);
   how the engines sound (a recording per vehicle, pitched by revs; better recordings of an engine revving through its range would sound more real).
