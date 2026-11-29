@@ -11,8 +11,9 @@ const SFX = ['impactMetal_heavy_000', 'impactMetal_heavy_001', 'impactMetal_heav
     'footstep_concrete_000', 'footstep_concrete_001', 'footstep_concrete_002', 'footstep_concrete_003', 'footstep_concrete_004',
     'impactPunch_medium_000', 'impactPunch_medium_001', 'impactPunch_medium_002', 'impactPunch_heavy_000', 'impactPunch_heavy_001',
     'impactGeneric_light_000', 'impactGeneric_light_001', 'impactGeneric_light_002'];
-const LOOPS = [];                     // recorded loops in the game (names in assets/audio/loop/<name>.ogg): rain, wind, city, siren, horn
-const SHOTS = [];                     // recorded gunshots (assets/audio/sfx/<name>.ogg): pistol_0.., smg_0..
+const LOOPS = ['rain', 'wind', 'city', 'siren', 'horn'];   // recorded loops (assets/audio/loop/<name>.ogg, credited in assets/LICENSES/freesound.txt)
+const PISTOL = ['pistol_0', 'pistol_1', 'pistol_2'], SMG = ['smg_0', 'smg_1', 'smg_2'];
+const SHOTS = PISTOL.concat(SMG);     // recorded gunshots (assets/audio/sfx/<name>.ogg)
 
 export const snd = { ctx: null, master: null, buf: {}, ok: false, car: null, traffic: null, loop: {}, lastStep: 0, lastHit: 0, stepK: 0, V: '' };
 
@@ -90,9 +91,8 @@ export function impact(strength) {                                  // a car hit
 }
 // a gunshot: a recorded one when the game has them (SHOTS), else nothing (no synthesised stand-in)
 let shotK = 0;
-export function gunshot(size) {
-    if (!SHOTS.length) return;
-    shotK = (shotK + 1) % SHOTS.length; playSfx(SHOTS[shotK], 0.9 * size, 0.96 + Math.random() * 0.08);
+export function gunshot(size, smg) {
+    shotK = (shotK + 1) % 3; playSfx(smg ? SMG[shotK] : PISTOL[shotK], 0.9 * size, 0.96 + Math.random() * 0.08);
 }
 // a punch or a bat landing (recorded), a bullet striking a wall
 export function punch(heavy) { playSfx(heavy ? 'impactPunch_heavy_00' + ((Math.random() * 2) | 0) : 'impactPunch_medium_00' + ((Math.random() * 3) | 0), heavy ? 0.9 : 0.75, 0.95 + Math.random() * 0.1); }

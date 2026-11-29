@@ -501,8 +501,9 @@ to test on the TV, and does not start the next until its **gate** passes (or the
   3. **Detailed 30 steady on the TV:** cheaper sun-shadow redraws (or off in Detailed on this TV's tier); zero garbage while
      driving (the car's step and `groundQ` / `poseIn`, docs/TODO.md).
   4. Smaller items: the shops' doors on the buildings' fronts with signs; Act 1 balance after the owner plays it.
-- **Owner inputs that wait:** the sound recordings (rain, the city, police siren, car horn, gunshots: Freesound CC0 through its
-  API key or a pack uploaded to a GitHub Release); yes / no on keeping the AudioWorklet engine.
+- **Sound (0.6.2, done):** rain, wind, city, police siren, car horn (loops) and pistol / SMG shots, Freesound CC0 (credits in
+  `assets/LICENSES/freesound.txt`). **Owner inputs that wait:** listen on the TV (levels, replace any recording he dislikes);
+  yes / no on keeping the AudioWorklet engine.
 - **Gate:** the owner plays Act 1 and the side jobs on the TV; "Measure and send" shows Quality 30 steady by day and night
   and Performance near 60; the old problem junctions fixed; memory flat over a 30-minute play.
 

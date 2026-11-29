@@ -43,8 +43,10 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   low-end Samsung TVs (Tizen 8+, Chromium 108 as the baseline).
 - **Owner rule (2026-11-28): no generated audio.** Every sound is a professionally made recording (CC0 or licensed, credited in
   `assets/LICENSES/`); nothing synthesised from noise or oscillators, no MIDI. `src/audio/sound.js` lists the recordings in the
-  game (`SFX`, `LOOPS`, `SHOTS`); a sound without its recording stays silent. Still to get: rain, the city's background, a
-  police siren, a car horn, gunshots (Freesound CC0 via its API key, or a pack the owner uploads to a GitHub Release). The car
+  game (`SFX`, `LOOPS`, `SHOTS`); a sound without its recording stays silent. **0.6.2:** rain, wind, the city's background, a
+  police siren, a car horn, 3 pistol and 3 SMG shots are in (Freesound CC0 through the API, credited in
+  `assets/LICENSES/freesound.txt`; the key is a network secret of the cloud environment). Still to get: the owner's ear on them
+  (levels, which recording), a knife / shotgun / rifle / bomb with the weapons, the radio. The car
   engine is still the AudioWorklet of Tangier TAXI (to confirm with the owner).
 - **Priority order:** (1) the My PC guide's MUSTs, (2) steady frame pacing in the chosen mode, (3) gameplay and **very high
   visual quality** (both essential, owner 2026-11-27).

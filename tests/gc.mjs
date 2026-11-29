@@ -39,6 +39,8 @@ for (const [name, q] of [['still', 'dev&cam=1&gfx=2&res=5'], ['ride', 'dev&fresh
         await page.waitForTimeout(3000);
         await page.waitForFunction(() => window.SK && SK.world.building === 0, null, { polling: 1000, timeout: 120000 }).catch(() => {});
     }
+    // the sound's recordings are decoded once, at the start (big arrays on the main thread): not steady state, wait for them
+    await page.waitForFunction(() => !SK.snd.ctx || Object.keys(SK.snd.loop).length >= 5, null, { polling: 500, timeout: 60000 }).catch(() => {});
     await page.waitForTimeout(8000);
     const cdp = await page.context().newCDPSession(page);
     const gcs = [];

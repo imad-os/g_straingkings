@@ -1,0 +1,12 @@
+Recordings from Freesound (https://freesound.org), all CC0 1.0 (public domain), fetched through the official API.
+Trimmed, looped (cross-faded), levelled and encoded to Ogg Vorbis mono; no audio is generated.
+
+loop/rain:   "Rain Loop 1" by richwise, https://freesound.org/s/584945/
+loop/city:   "CITY AMBIENCE for CLEAN LOOP" by ListenTonyBoy, https://freesound.org/s/325506/
+loop/wind:   "Wind Through Leaves" by craigsmith, https://freesound.org/s/817192/
+loop/siren:  "Martinshorn (Siren) 2" by TitanKaempfer, https://freesound.org/s/811916/
+loop/horn:   "Car Horn" by yfjesse, https://freesound.org/s/734253/
+sfx/pistol_0: "Glock 19X" by areniporgen, https://freesound.org/s/828786/
+sfx/pistol_1: "Gunshot.wav" by Cloud-10, https://freesound.org/s/632821/
+sfx/pistol_2: "Makarov Shoot.wav" by coolabc, https://freesound.org/s/569174/
+sfx/smg_0..2: "FNP90 burst.mp3" by CraftyIndividual, https://freesound.org/s/418431/ (three single shots cut from the burst)

@@ -106,7 +106,7 @@ function shoot(W) {
     tx += (Math.random() - 0.5) * sp * d * 2; tz += (Math.random() - 0.5) * sp * d * 2; ty += (Math.random() - 0.5) * sp * d;
     // the muzzle flash and the sound; everyone near runs
     spawnFx(0, gx + hx * 0.15, gy, gz + hz * 0.15, 0, 0, 0, 0.06, 0.22, 0.32, 2.4, 1.7, 0.7, 0);
-    gunshot(W.id === 'smg' ? 0.7 : 1);
+    gunshot(W.id === 'smg' ? 0.7 : 1, W.id === 'smg');
     alarm(p.x, p.z, 45); crime(p.x, p.z, 2);
     // who is on the line (the nearest), and is a building before him?
     let hitP = null, hitT = 1;
