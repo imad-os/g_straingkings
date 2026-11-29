@@ -2,3 +2,4 @@ node_modules/
 raw/
 results/
 shots/
+!bot_log/*/shots/
