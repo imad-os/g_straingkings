@@ -1,4 +1,9 @@
-# Open-world crime game for My PC: plan and technical design (Phase 0)
+# Strait Kings: plan and technical design
+
+**Where we are (2026-11-29, version 0.6.1):** Phases 0, 1 and 2 built and tried on the owner's TV; Phase 3 nearly done
+(the whole city, economy, side jobs, two-wheelers and more cars, the weather, Act 1's sixteen missions, the city bot). Left in
+Phase 3: the city bot's drive mode, the hills' finer asphalt, then the Phase 3 TV gate. Weapons beyond fists / bat / pistol /
+SMG are parked (owner 2026-11-29). The status and plan of every phase: **section 14**; what each version did: **section 18**.
 
 **Strait Kings** (id `strait-kings`, repo `imad-os/g_straingkings`): a brutal open-world crime game set in **Tangier**,
 on its real streets, with real district and street names. Every person, gang, police unit, business and brand in the
@@ -6,9 +11,8 @@ story is fictional (a "work of fiction" line on the title screen). Owner decisio
 
 Priority order whenever two things conflict:
 1. the My PC guide's MUST rules
-2. a steady 60 FPS on low-end Tizen 8 TVs
-3. gameplay quality
-4. visual quality
+2. steady frame pacing in the chosen mode (Quality = locked 30 FPS, Performance = 60 FPS; owner 2026-11-27)
+3. gameplay and **very high visual quality** (both essential, owner 2026-11-27), at the AAA bar of section 16b
 
 A higher priority is never broken to serve a lower one.
 
@@ -93,7 +97,7 @@ corniche, as in a real city.
 | Data | Typed arrays, structure of arrays, fixed-capacity pools, generation-tagged ids | No `new` in the loop; cache friendly |
 | City | Generated on the TV from compact roads + blocks + districts (section 2.2) | A whole city as meshes would not fit; generating its layout leaves the download for models, materials and sound |
 | Compression | Our binary files are stored gzipped and unpacked with `DecompressionStream` (Chromium 80+) | GitHub Pages does not compress `.bin`; also works in the USB copy |
-| Audio | Mostly synthesised (engines in an AudioWorklet as in g_taxi, guns, impacts, footsteps, ambience); music for the radio as small compressed files streamed through `<audio>` | Download size, no big decode spikes on the TV |
+| Audio | **Recordings only** (owner rule 2026-11-28: no generated audio): professionally made CC0 / licensed recordings, credited in `assets/LICENSES/`, listed in `src/audio/sound.js` (`SFX`, `LOOPS`, `SHOTS`; a sound without its recording stays silent); one AudioContext. The car engine is still g_taxi's AudioWorklet (to confirm with the owner). Radio music as small compressed files streamed through `<audio>` | The owner's quality bar; download size, no big decode spikes on the TV |
 | Text | DOM for HUD text, menus and subtitles (the browser shapes Arabic correctly); WebGL for the world, minimap and big map | Arabic shaping for free; DOM written only when a value changes |
 
 ## 4. Rendering design
@@ -410,15 +414,23 @@ Four powers fight over the city (all fictional):
 
 | Act | Districts | Missions | Summary |
 |---|---|---|---|
-| 1. Back in town | Medina & Kasbah, Centre-ville, Port | ~16 (the first 3 are the vertical slice) | Driving jobs, the first car export, the first robbery, a deal that goes wrong and Brigade Nine taking the cut |
+| 1. Back in town | Medina & Kasbah, Centre-ville, Port | **16, built (0.6.0)** | Driving jobs, the first car export, the first robbery, a deal that goes wrong and Brigade Nine taking the cut (section 18.14) |
 | 2. Nights on the Corniche | + Corniche & Malabata, Mghogha, Marshan & La Montagne | ~17 | A club as a front, heists with prep jobs, playing the factions against each other, the mentor's betrayal |
 | 3. The Strait | Whole city | ~14 | Open war, chases, the final heist on a cargo ship; two endings (leave by sea with the money, or stay and run the city) |
 
 **Mission types:** chase, escape (lose heat), tail without being seen, shootout, stealth (vision cones), heist (prep +
 execution), race, escort / defend, timed delivery, boat runs across the bay (Act 2+). Missions are **data**
-(`data/missions/*.json`): steps, triggers, spawns and text in 4 languages, run by a small script interpreter. Content can
-grow without engine changes. Cutscenes run in the engine with camera paths and subtitles; voices are short synthesised
-"voice blips" per character, not recorded speech.
+(`assets/missions/act<N>.json` + `act<N>.<lang>.json`): steps, triggers, spawns and text in 4 languages, run by the step
+interpreter in `src/sim/missions.js`. Content can grow without engine changes. Cutscenes run in the engine (camera shots worked
+out from where the people stand, black bars, subtitles). No generated voices (owner rule 2026-11-28): subtitles only, until
+recorded voices exist.
+
+**Act 2 outline (draft for the owner, Phase 4; ~17 missions, ~3.5 h):** Rayan, still owing Brigade Nine, runs a club on the
+Corniche as the Harbour Union's front (the first business). Prep jobs and three heists (a jeweller's in the Centre-ville, a
+Consortium site office's safe, a night cargo off the trucks at Mghogha), each with its own prep (a getaway car, a uniform, a
+layout photographed, a guard bought). Boat runs across the bay at night. Rayan plays the Consortium and Saha against each other;
+the mentor (Mourad) is revealed to have sold him to Brigade Nine; the act ends with Mourad's garage burning and Rayan on the
+run at heat 5, the helicopter overhead. To be written mission by mission when Phase 4 starts, then confirmed by the owner.
 
 **Content (owner decision 2026-11-27: "brutal", the player is an adult):** brutal combat. Blood and gore **on by
 default** (`app_config.blood: true`, also a setting): blood spray and pools, bodies that stay (pooled, the oldest
@@ -431,10 +443,12 @@ never battlegrounds, no real person or real organisation is depicted, and the ti
 - **Side activities:** street races, the car export list (steal the listed cars, deliver to the port), courier jobs,
   a fight club, a shooting range, stunt jumps, 100 hidden collectibles, businesses to buy (cafés, a club, a garage) that
   pay income.
-- **Progression:** money buys weapons (8 in total: fists, bat, knife, pistol, SMG, shotgun, rifle, molotov), vehicles
+- **Progression:** money buys weapons (8 in total: fists, bat, knife, pistol, SMG, shotgun, rifle, molotov; in the game now:
+  fists, bat, pistol, SMG; the other four parked in `docs/wip/weapons.patch`, owner 2026-11-29), vehicles
   stored in garages, safehouses (save points), upgrades and respray. Skills (driving, shooting, stamina) improve with use.
 - **Vehicles (~20 by the end):** hatchback, small city car, saloon, van, pickup, truck, scooter, motorbike, SUV,
-  sports car, police car and van, bus (traffic only), speedboat (Act 2). All original designs, no real brands. The CC0
+  sports car, police car and van, bus (traffic only), speedboat (Act 2). Built so far (0.4.9): hatch, sedan, van, police car,
+  scooter, motorbike, pickup, SUV, bus (9 body styles, shaped in code). All original designs, no real brands. The CC0
   Kenney Car Kit (already used by g_taxi) is a possible base; the final models are reduced to ≤ 2k triangles near and
   ≤ 300 far.
 - **Interiors only where missions need them,** each a small separate scene behind a fade: safehouse (one template, used
@@ -445,47 +459,77 @@ never battlegrounds, no real person or real organisation is depicted, and the ti
 ## 14. Phases
 
 Phase 0 is this document. Then **5 build phases**. Each phase ends with a version published on GitHub Pages for the owner
-to test on the TV, and does not start the next until its **gate** passes.
+to test on the TV, and does not start the next until its **gate** passes (or the owner says to go on).
 
-**Phase 1: Engine, the look test, and the city on the TV (technical foundation)** — built (0.3.0, section 18.12); its gate
-(the TV benchmark, the owner's look) is next.
-- TV probe (published first): 0.0.1 and 0.0.2 run on the owner's TV (section 18): a low-latency canvas removes the 50 FPS
-  cap and locked 30 is perfectly steady. **0.0.3** checks the low-latency canvas with the city scene, the HUD on top, an
-  upscale to the screen, and tearing (a 1-minute "smoothness test").
-- New repo with the My PC template (`CLAUDE.md`, `.nojekyll`); lifecycle, input layer, i18n, settings, saves, presets.
-- WebGL 2 renderer; time of day, sky, sea, fog; KTX2 / Basis textures; the two graphics modes (section 10).
-- **Look test** (section 11b): one real street at final quality, approved by the owner on the TV before the rest.
-- City pipeline: import the roads, road edits, blocks, lots, districts, the building generator, roads and junctions,
-  props. Streaming, levels of detail, the visibility table.
-- Free camera and a test car to drive around. Debug overlay and benchmark.
-- **Gate:** benchmark on the TV: Quality holds a steady 30 FPS (no late frame on the route), Performance aims for 60 within
-  what an empty screen reaches on that TV; zero GC in play; the owner approves the look.
+| Phase | Status (2026-11-29) | Versions | Details |
+|---|---|---|---|
+| 0. The plan and the TV tests | done | 0.0.1-0.0.3 | sections 17-18.2 |
+| 1. Engine, look test, the city | **done**, tried on the TV (Light holds 30 and 60; Detailed 30 held back by the sun shadows) | 0.1.0-0.3.0 | 18.3-18.12 |
+| 2. Vertical slice | **done**, tried on the TV; the owner moved on to Phase 3 | 0.4.0 | 18.13 |
+| 3. Whole city + Act 1 | **nearly done**: the drive bot, hills, the TV gate left; weapons parked | 0.4.4-0.6.1 | 18.14 |
+| 4. Act 2 | next | | below |
+| 5. Act 3 and 1.0 | | | below |
 
-**Phase 2: Vertical slice (Medina & Kasbah + Centre-ville at final quality)** — built (0.4.0, section 18.13), on the
-owner's TV for testing.
-- On foot, camera, animations, crowd.
-- Enter / exit / steal cars, driving feel, traffic, pedestrians.
-- Melee + shooting with aim assist (fists, bat, pistol, SMG); heat 1–3 with police on foot and in cars.
-- Day and night, rain. HUD, minimap, big map, pause, save / load, presets.
-- **3 story missions;** a remote-only pass and a phone pass.
-- **Gate:** it is fun (the owner decides) and passes the TV performance gate.
+**Phase 1: Engine, the look test, and the city on the TV (technical foundation)** — **done** (0.3.0, section 18.12).
+- TV probe, the repo and its lifecycle, input, i18n, settings, saves; the WebGL 2 renderer (time of day, sky, sea, fog, KTX2
+  textures, presets Light / Detailed / Ultra and the frame rate apart); the look test; the city pipeline (our own street
+  network, blocks, lots, districts, buildings, props, streaming, levels of detail, the visibility table); free camera, test
+  car, debug overlay, benchmark, "Measure and send to developer".
+- **Gate result** (benchmark `ov60qfvwqe2jfvmjddyp`, measurement `zmsmocblisy6fvhl5uw2`): Light 30 and Light 60 hold, no hitch,
+  memory flat; **Detailed 30 not yet steady** (24.5 FPS at 1280 x 720 with sun shadows, 29.4 without): carried into Phase 3's
+  gate below. Zero GC standing still; a small residual while driving (docs/TODO.md).
 
-**Phase 3: The whole city + Act 1 (~3.5 h)**
-- Seamless streaming of every district, all building types, district checkpoints.
-- Economy: shops, garages, safehouses. More vehicles (scooters, motorbikes) and weapons.
-- Weather set: clear, cloudy, rain, sea fog, wind.
-- Side activities set 1: races, car export, courier, fight club. Act 1 complete.
+**Phase 2: Vertical slice (Medina & Kasbah + Centre-ville at final quality)** — **done** (0.4.0, section 18.13).
+- On foot, camera, animations, crowd; enter / exit / steal cars, traffic and people who react; fists, bat, pistol, SMG with aim
+  assist; heat 1-3 with police on foot and in cars; day / night, rain; HUD, minimap, city map, pause, autosave; the first three
+  story missions.
+
+**Phase 3: The whole city + Act 1 (~3.5 h)** — **nearly done** (0.4.4-0.6.1, section 18.14).
+- Done: the whole city streamed; the short pause menu; economy (safehouses, gun dealer, respray garages); side activities set 1
+  (export list, courier, two street races, the fight club); scooters, motorbikes, pickup, SUV, buses; the weather set (clear,
+  cloudy, rain, sea fog, wind); **Act 1: sixteen missions with cutscenes in the engine**; frames in flight held in memory; the
+  city bot (static scan) and its fixes (one street surface, the car on the drawn ground, crossings kerb to kerb, props on the
+  ground drawn).
+- **Left, in this order:**
+  1. **The city bot's drive mode** (`?dev&bot` + `tools/citybot-drive.mjs`, docs/TODO.md 1): the test car driving itself street
+     after street over every district: wheels leaving the ground, the body's pitch / roll or vertical speed jumping, stops
+     against nothing, turns off the asphalt, stuck spots; people on the asphalt, traffic stuck; each with a picture. Fix, run again.
+  2. **The bot's remaining counts** (`bot_log/after`): finer asphalt where steep streets bend up or down (16,638 bumps, 1,590
+     steps: cut the 16 m cells only where the slope changes, within a triangle budget measured on the TV), crossings on bends
+     (554), cross-slopes (719), the 22 streets cut off and 9 one-way dead ends (`data/road-edits.json`), lamps kept 0.5 m from
+     kerbs. Done when every count is zero or explained in the report.
+  3. **Detailed 30 steady on the TV:** cheaper sun-shadow redraws (or off in Detailed on this TV's tier); zero garbage while
+     driving (the car's step and `groundQ` / `poseIn`, docs/TODO.md).
+  4. Smaller items: the shops' doors on the buildings' fronts with signs; Act 1 balance after the owner plays it.
+- **Owner inputs that wait:** the sound recordings (rain, the city, police siren, car horn, gunshots: Freesound CC0 through its
+  API key or a pack uploaded to a GitHub Release); yes / no on keeping the AudioWorklet engine.
+- **Gate:** the owner plays Act 1 and the side jobs on the TV; "Measure and send" shows Quality 30 steady by day and night
+  and Performance near 60; the old problem junctions fixed; memory flat over a 30-minute play.
 
 **Phase 4: Act 2 (~3.5 h)**
-- Heists with prep jobs, stealth, interiors.
-- Boats on the bay; heat 4–5 with the helicopter; businesses.
-- Side activities set 2: range, stunt jumps, collectibles. Storm weather. Act 2 complete.
+- **Weapons first** (when the owner says): apply `docs/wip/weapons.patch` (knife, pump shotgun, assault rifle, petrol bombs and
+  fire), then the shop rows, HUD icons, strings in 4 languages, CH + / CH - on the remote, saves for 8 weapons, a browser check.
+- **Act 2 story** (section 13.1 outline): ~17 missions in `assets/missions/act2*.json`, written and agreed with the owner first.
+- **Heists with prep jobs:** a heist = a board of prep steps (each a small mission) then the job; new step types: stealth
+  (vision cones, guards on routes, an alarm with a timer), a disguise, a lock / safe minigame on the remote, splitting the take.
+- **Interiors** behind a fade, each a small scene with its own budget: the club, a jeweller's, a warehouse, the safehouse
+  template (section 13.2).
+- **Boats on the bay:** a speedboat (shaped in code), water physics on the sea plane, the port's slips and the coves; night runs.
+- **Heat 4-5:** roadblocks, the police van, the helicopter (spotlight at night, a search circle).
+- **Businesses:** buy cafés, the club, a garage; income each day; the money's sinks balanced.
+- **Side activities set 2:** a shooting range, stunt jumps, 100 hidden collectibles; **storm** weather (wind + rain + lightning).
+- **Smart NPCs, the next step** (section 16b): people with routines (work, café, shop, home by the time of day), drivers that
+  honk, queue and give way, witnesses that remember the player's car.
+- **Gate:** Act 2 played through on the TV; heists and boats hold the frame rate; saves load from Act 1 into Act 2.
 
 **Phase 5: Act 3 and finishing (~3 h)**
-- Final act and both endings; balance of the economy and difficulty.
-- Polish of animation, sound mix and radio. Translation review (fr / es / ar).
-- A 2-hour soak test (memory flat, no crash). A performance pass on all presets.
-- Guide checklist (section 11) ticked; **publish 1.0.**
+- Act 3 (~14 missions): open war, chases, the final heist on a cargo ship; two endings (leave by sea, or stay and run the city).
+- Balance of the economy and difficulty over the whole story; Reputation scores (`MyPC.submitScore`).
+- Polish: animation (hand grips per weapon, people knocked down getting up), the sound mix and the radio (recordings only),
+  menus and screens at the AAA bar; the translation review (fr / es / ar) by a speaker.
+- A 2-hour soak test (memory flat, no crash); a performance pass on every preset on the owner's TV; the remote-only and phone
+  passes again.
+- The guide's checklist ticked; **publish 1.0**. Later (not 1.0): `MyPC.multiplayer`, the garage upgrades.
 
 ## 15. Risks and how we handle them
 
@@ -504,20 +548,20 @@ owner's TV for testing.
 ## 16. Repository layout
 
 ```
-index.html  mypc-app.json  icon.svg  .nojekyll  CLAUDE.md  README.md
-src/platform/   My PC lifecycle, input (gamepad, remote, touch), saves, i18n
-src/engine/     maths, GL wrapper, buffer pool, shaders, renderer, culling, visibility table
-src/world/      roads, blocks, lots, building generator (also used by tools/), streaming, props
-src/sim/        physics 2.5D, vehicles, characters, traffic, people, police, combat
-src/game/       missions interpreter, story, economy, heat, saves format
-src/ui/         HUD, menus, big map, minimap, debug overlay, benchmark
-src/audio/      synth voices, engine worklet, radio
-data/           districts.json, landmarks.json, road-edits.json, missions/, text/
-tools/          import-taxi, build-city, build-pvs, pack-models, pack-anims, budget check, read-bugs
-assets/         packed binaries (.bin.gz), music, licences
+index.html  mypc-app.json  icon.svg  .nojekyll  CLAUDE.md
+src/main.js  src/settings.js  src/i18n.js   the My PC lifecycle and the loop, graphics settings, strings in 4 languages
+src/engine/     GL wrapper (low-latency context, frames in flight), maths, shaders
+src/world/      streaming tiles, the street surface, facades, cars and bikes shaped in code, people, props, weather, signals
+src/sim/        player, cars and bikes, entering cars, traffic agents, combat, police, missions, jobs, shops, route, saves, bots
+src/ui/         play HUD + minimap, game menu, city map, debug overlay
+src/audio/      sound.js (the recordings), assets/audio/engine-worklet.js
+assets/         city/ (tiles, roads, far city, visibility table), people/, tex/ (KTX2), fonts/, audio/, missions/, LICENSES/
+data/           taxi/ (the one-time copy of g_taxi), city/ (our street network), osm/, road-edits.json
+tools/          import-roads, build-city, build-pvs, people, assets, citybot, results, stamp, build
+tests/          Playwright: look, gc, play, ring, bike, weather, story, pvs, probe, stats
+bot_log/        the city bot's kept runs (before / after)
+docs/           DESIGN.md (this), TODO.md, wip/ (parked work: weapons.patch)
 dist/game.js    built by esbuild, committed (Pages serves it as is)
-tests/          Playwright: boot + lifecycle, zero-GC run, remote-only run, benchmark smoke, road bot
-docs/           DESIGN.md (this), MISSIONS.md, PERF.md (TV results per version)
 ```
 
 `app_config` keys (owner-changeable, defaults in code): `dayMinutes` (48), `blood` (true), `trafficScale` (1),
@@ -532,7 +576,7 @@ a world that makes sense (every tree, lamp and parked car on a pavement or a par
 building; pavements continuous; streets connected); graphics presets **Light / Detailed / Ultra** (Ultra for stronger,
 newer devices: 1080p, sharper shadows, the farthest view and the most people).
 
-## 17. Owner decisions (2026-11-27)
+## 17. Owner decisions (2026-11-27, later ones dated)
 
 | Question | Decision |
 |---|---|
@@ -546,6 +590,11 @@ newer devices: 1080p, sharper shadows, the farthest view and the most people).
 | Download | **Up to ~60 MB in total**, playable after ~10 MB (section 9) |
 | Frame rate | **Two modes:** Quality = locked 30 FPS with full detail (default on TVs), Performance = 60 FPS (section 10) |
 | Quality | **Very high visual quality is essential**; no boxy shapes |
+| Graphics (2026-11-28) | Flexible settings: presets Light / Detailed / Ultra, the frame rate apart (section 10) |
+| Quality bar (2026-11-28) | **AAA in everything**, without being reminded (section 16b) |
+| Audio (2026-11-28) | **No generated audio**: professional recordings only (section 3) |
+| Tools (2026-11-28) | "Measure and send to developer" and "Report a bug" stay in the game for good |
+| Weapons (2026-11-29) | Skip the new weapons for now and do the rest; kept in `docs/wip/weapons.patch` |
 
 ## 18. The owner's TV (TV test 0.0.1, 2026-11-27, report `117tbqbk23iul01focau`)
 
@@ -1031,8 +1080,8 @@ late frame; Detailed 30 28.9 FPS (7 % late) by day at the automatic resolution, 
   the slope changes), 719 cross-slopes, 554 crossings on a bend, 136 lamps within 0.3 m of a kerb (none on the asphalt), 22
   streets cut off and 9 one-way dead ends from the map data. Next: finer asphalt where the street bends up or down (a triangle
   budget question on the TV), the drive mode.
-- Still to do in Phase 3: the city bot's drive mode (the car driving itself street after street: docs/TODO.md), then the TV
-  gate; the weapons when the owner wants them.
+- Still to do in Phase 3 (section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the
+  Phase 3 TV gate; the weapons when the owner wants them (Phase 4).
 
 ## 19. Shader rules learned from the TV test
 

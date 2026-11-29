@@ -198,7 +198,7 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   and the game (`src/world/surface.js`; roads.bin carries every junction's height), the car drives on the ground as drawn
   (`world.js groundAt`), crossings kerb to kerb on the drawn asphalt, props on the ground drawn under them. City data rebuilt
   (`node tools/build-city.mjs && node tools/build-pvs.mjs`). Dev: `world.noTraffic`, `SK.bot*`.
-- Next: the city bot's drive mode, then the TV gate for Phase 3.
+- Next (the plan of every phase: DESIGN.md section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the TV gate for Phase 3; Phase 4 = Act 2 (weapons first when the owner says).
 
 ### Build and checks
 
