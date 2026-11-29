@@ -250,6 +250,26 @@ on screen with `MyPC.gamepad.label()` names.
 | D-pad left / right | Radio station |
 | D-pad up / down | Phone / skip a dialogue line |
 
+**As built (0.6.4) and the player's own buttons (owner request 2026-11-29: "an advanced button mapping: each action on any
+button, the D-pad too").** The tables above are the plan; what the game does now is `src/controls.js`: two sets of actions,
+on foot (get in · talk · shop A, sprint B, strike Y, aim ZL, fire ZR, previous / next weapon L / R, city map −, walk
+▲ ▼ ◀ ▶) and at the wheel (gas ZR, brake / reverse ZL, handbrake B, get out A, steer ◀ ▶, change view Y, horn L3, city map
+−); X, R3 are free. Pause menu > Settings > **Controls** lists them with their buttons; OK opens a panel with every button of
+the standard layout (A B X Y, L R ZL ZR, −, L3 R3, the D-pad, or none) and a button already in use **swaps** with the old
+one, so no action is lost. Also: invert the camera's up / down, camera speed (5 steps), the default buttons. Saved with
+`MyPC.save('pad')` (`{ v: 1, f: [12], d: [9], iy, cs }`). Fixed: the sticks (left moves / steers, right turns the camera),
++ (the menu), Home (My PC's), Capture (bug report), both sticks (the debug overlay). The HUD's controls line and the "A Get
+in" prompt follow the player's buttons. In menus A / B stay OK / Back (owner rule).
+- **The left stick (0.6.4 fix, owner: "the left stick is not correct, make it as games do"):** My PC (and the SDK when
+  standalone) also turns a pushed stick and the D-pad into the remote's arrows; the game took those as the remote's walk
+  controls (turn on the spot, ▲ ahead), so past half a push he stopped following the stick, and in a car the steering
+  jumped to full lock. Now a controller's arrows / A / B are ignored in play (only `menu` passes): its buttons come through
+  `MyPC.gamepad` and the mapping. The stick: a round dead zone (0.17) rescaled to the rim, camera-relative direction,
+  speed from the push (walk up to half, then jog; sprint on its button); the camera drifts behind him only while he walks
+  away from it (never while walking across or toward it, so a sideways push is a straight line, not a circle). The right
+  stick: up = look up (was inverted). The car: analog steering with a 0.12 dead zone, the stick always wins over arrows.
+  B no longer opens the pause menu (it came as Back too). Sticks are read from the pad last moved (`pads.dev`).
+
 **TV remote alone (arrows + OK), also used for My PC's touch pad:** the "Easy controls" setting, switched on by itself
 when a player uses the remote.
 - **On foot:** the arrows move and the camera turns behind you by itself. OK runs the action the screen shows (enter,
@@ -1081,6 +1101,13 @@ late frame; Detailed 30 28.9 FPS (7 % late) by day at the automatic resolution, 
   the slope changes), 719 cross-slopes, 554 crossings on a bend, 136 lamps within 0.3 m of a kerb (none on the asphalt), 22
   streets cut off and 9 one-way dead ends from the map data. Next: finer asphalt where the street bends up or down (a triangle
   budget question on the TV), the drive mode.
+- **0.6.4 (owner 2026-11-29): controls and the Missions screen.** The left stick fixed and the player's own buttons (section 6,
+  "As built"; `src/controls.js`, Settings > Controls with the button panel; `tests/controls.mjs`). Pause menu > **Missions**:
+  every mission of the act (done, available, running, locked: the title of a locked one stays hidden), a briefing in 4 languages
+  (`mN.brief` in `act1.<lang>.json`), where it starts (street, area, distance), the reward, the objectives so far (the running
+  one) or all of them (done ones), a map around him and the place with the GPS route; OK puts the next mission on the GPS or
+  takes it off (`story.track`, saved as `trk`). Fixed on the way: the GPS route to the next mission's marker was cleared every
+  frame (`markers()` set `mission.rn = 0`), so it showed for one frame every three seconds.
 - Still to do in Phase 3 (section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the
   Phase 3 TV gate; the weapons when the owner wants them (Phase 4).
 

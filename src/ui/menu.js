@@ -3,25 +3,37 @@
 //  - main: Resume, Go to, Camera, Time of day, Graphics, Measure & send, Report a bug, Hide the HUD; the right panel tells
 //    what the focused entry does (Go to shows the city map, Graphics a summary with the load meter)
 //  - goto: Tangier's places on the left, the city map on the right, the height as chips (◀▶), OK goes there
+//  - missions (0.6.4): every mission of the act, its state, what to do and where, the reward, the objectives so far, a map;
+//    OK puts the next one on the GPS (or takes it off)
+//  - controls (0.6.4): every action on foot and at the wheel with its button; OK opens a panel with every button of the
+//    controller (the D-pad too) to choose from; the camera's options; the defaults
 //  - graphics: preset cards (Light / Detailed / Ultra, Custom when changed), display and detail options with bars,
 //    the focused option explained on the right with its cost, and how heavy everything is for this device
 // The DOM is built once per screen; moving the focus only toggles classes (animated with transform / opacity).
 import { RES, OPTS, CUSTOM, step, pips, valueText, load, modeText } from '../settings.js';
+import { FOOT, DRIVE, ACTS, ctl, CAM_SPEEDS, bindTo, resetControls, isDefault, glyph, saveControls } from '../controls.js';
 
 let E = null, root = null, elTitle = null, elScroll = null, elList = null, elRight = null, elFoot = null, elWhere = null, elWhereSub = null;
 let listY = 0, elBar = null, elThumb = null;               // how far the list is scrolled (px, by transform); its scrollbar
 let newT = 0;                                              // 'start over' asked once: a second OK before then confirms
 let hideT = 0, screen = 'main', focus = 0, rows = [], mapBase = null, mapCv = null, placeIdx = 0, heightIdx = 0;
+let MS = [];                                               // the Missions screen's list (E.missions(), when it opens)
+const pick = { open: false, c: 0, a: 0, f: 0, el: null, title: null, sub: null, grid: null, tiles: [] };   // the button panel
 export const menuState = { open: false, map: false };   // map: the city map is on the card (main.js: no live frames then)
 
 // owner 2026-11-28: a short pause menu, everything else in submenus (Settings, Developer tools)
-const MAIN = ['resume', 'story', 'map', 'settings', 'bug', 'dev'];
-const SETTINGS = ['graphics', 'hud', 'blood'];
+const MAIN = ['resume', 'missions', 'story', 'map', 'settings', 'bug', 'dev'];
+const SETTINGS = ['controls', 'graphics', 'hud', 'blood'];
 const DEV = ['camera', 'time', 'goto', 'car', 'bench', 'measure', 'debug', 'weather'];
 const LISTS = { main: MAIN, settings: SETTINGS, dev: DEV };
-const PARENT = { settings: 'main', dev: 'main', graphics: 'settings', goto: 'dev' };       // Back goes one level up
+const PARENT = { settings: 'main', dev: 'main', graphics: 'settings', goto: 'dev', controls: 'settings', missions: 'main' };
+const SUBS = { settings: 1, dev: 1, graphics: 1, goto: 1, controls: 1, missions: 1 };
+// the panel's buttons, four to a row: the face buttons, the shoulders and triggers, − and the stick clicks (and none), the D-pad
+const PICK_ORDER = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, -1, 12, 13, 14, 15];       // Back goes one level up
 const GROWS = ['preset', 'S:display', 'fps', 'res', 'numbers', 'S:detail', 'shadows', 'surface', 'build', 'view', 'people', 'cars', 'reset'];
-const NOV = { resume: 1, map: 1, car: 1, measure: 1, bug: 1, bench: 1 };    // main entries with no value line (the card on the right explains them)
+const NOV = { resume: 1, map: 1, car: 1, measure: 1, bug: 1, bench: 1 };
+function shape(b) { return b < 0 ? 'gn' : b < 4 ? 'gf' : b < 8 ? 'gs' : b < 10 ? 'gx' : b < 12 ? 'gk' : 'gd'; }   // a button's chip: face, shoulder, small, stick, D-pad, none
+function chip(b, parent, big) { const c = el('span', 'bg ' + shape(b) + (big ? ' big' : ''), glyph(b), parent); return c; }    // main entries with no value line (the card on the right explains them)
 const IMPACT = { preset: 3, fps: 3, res: 3, numbers: 0, shadows: 3, surface: 2, build: 3, view: 2, people: 2, cars: 1, reset: 0 };
 
 function el(tag, cls, text, parent) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; }
@@ -41,6 +53,12 @@ export function initMenu(env) {
     elBar = el('div', 'gm-bar', null, elScroll); elThumb = el('i', null, null, elBar);
     elRight = el('div', 'gm-right', null, root);
     elFoot = el('div', 'gm-foot', null, root);
+    // the button panel (Controls): over the menu, every button of the controller to choose from
+    pick.el = el('div', 'gm-pick', null, root);
+    const box = el('div', 'pk-box', null, pick.el);
+    pick.title = el('div', 'pk-t', '', box); pick.sub = el('div', 'pk-s', '', box);
+    pick.grid = el('div', 'pk-grid', null, box);
+    pick.note = el('div', 'pk-n', '', box);
 }
 
 // a shop's screen over the city (from play: A / OK at its door)
@@ -49,6 +67,7 @@ export function openMenu(on) {
     if (on === menuState.open) return;
     menuState.open = on;
     if (!on && screen === 'graphics') E.save();
+    if (!on) pickClose();
     // closed, the menu is out of the page (display: none): nothing hidden keeps asking for fonts or layout
     clearTimeout(hideT);
     if (on) { root.style.display = 'block'; show('main', 0); void root.offsetWidth; root.classList.add('on'); }
@@ -60,7 +79,8 @@ export function openMenu(on) {
 function show(name, f) {
     screen = name; focus = f || 0;
     const t = E.t();
-    root.classList.toggle('wide', name === 'graphics');
+    root.classList.toggle('wide', name === 'graphics' || name === 'controls');
+    pickClose();
     elList.className = 'gm-list' + (name === 'goto' ? ' go-list' : '');
     elList.textContent = ''; rows = []; listY = -1;
     elTitle.textContent = name === 'main' ? t.n_pause : name === 'goto' ? t.n_goto : name === 'graphics' ? t.n_graphics : name === 'shop' ? E.shopTitle() : t['n_' + name];
@@ -68,8 +88,36 @@ function show(name, f) {
         for (const id of E.shopRows()) { const r = el('div', 'gm-item', null, elList); el('div', 'l', E.goodName(id), r); el('div', 'v', '', r); rows.push({ id, el: r }); }
     } else if (LISTS[name]) {
         for (const id of LISTS[name]) {
-            const r = el('div', 'gm-item' + (id === 'settings' || id === 'dev' || id === 'graphics' || id === 'goto' ? ' sub' : ''), null, elList);
+            const r = el('div', 'gm-item' + (SUBS[id] ? ' sub' : ''), null, elList);
             el('div', 'l', t['n_' + id] || id, r); if (!NOV[id]) el('div', 'v', '', r); rows.push({ id, el: r });
+        }
+    } else if (name === 'missions') {
+        MS = E.missions();
+        el('div', 'gs-sec', t.ms_act, elList);
+        for (const m of MS) {
+            const r = el('div', 'gm-item ms s' + m.st, null, elList);
+            const l = el('div', 'l', null, r); el('i', 'dot', null, l);
+            l.appendChild(document.createTextNode(m.st === 3 ? t.ms_mission + ' ' + (m.i + 1) : m.title));
+            el('div', 'v', '', r); rows.push({ id: 'm' + m.i, el: r, m });
+        }
+        if (!MS.length) { const r = el('div', 'gm-item', null, elList); el('div', 'l', t.storyEnd, r); rows.push({ id: 'none', el: r }); }
+    } else if (name === 'controls') {
+        const t2 = t;
+        for (let c = 0; c < 2; c++) {
+            el('div', 'gs-sec', c ? t2.c_drive : t2.c_foot, elList);
+            for (let a = 0; a < ACTS[c].length; a++) {
+                const r = el('div', 'gs-row ck', null, elList);
+                el('div', 'n', t2['a_' + ACTS[c][a]], r); const v = el('div', 'val', null, r);
+                rows.push({ id: 'b', c, a, el: r, v, chipB: -2 });
+            }
+        }
+        el('div', 'gs-sec', t2.c_cam, elList);
+        for (const id of ['invy', 'camspd', 'creset']) {
+            const r = el('div', 'gs-row', null, elList);
+            el('div', 'n', t2['c_' + id.replace('creset', 'reset')], r);
+            const v = el('div', 'val', null, r), vt = el('div', 'vt', '', v), bar = el('div', 'bar', null, v);
+            if (id === 'camspd') for (let q = 0; q < CAM_SPEEDS.length; q++) el('i', null, null, bar); else bar.style.display = 'none';
+            rows.push({ id, el: r, vt, bar });
         }
     } else if (name === 'goto') {
         for (let k = 0, n = E.places().length; k < n; k++) { const r = el('div', 'gm-item', null, elList); el('div', 'l', E.placeName(k), r); el('div', 'v', '', r); rows.push({ id: 'p' + k, el: r }); }
@@ -89,6 +137,10 @@ function show(name, f) {
             rows.push({ id, el: r, vt, bar, nb: -1 });
         }
     }
+    if (focus < 0) {                                          // the Missions screen opens on the mission to play now
+        focus = 0;
+        for (let k = 0; k < rows.length; k++) if (rows[k].m && (rows[k].m.st === 1 || rows[k].m.st === 2)) { focus = k; break; } else if (rows[k].m && rows[k].m.st === 0) focus = k;
+    }
     buildRight(); buildFoot(); paint();
 }
 let R = {};
@@ -107,6 +159,22 @@ function buildRight() {
         R.mode = el('p', null, '', ld); R.mode.style.marginTop = '1vh';
         return;
     }
+    if (screen === 'controls') {
+        R.big = el('div', 'ck-big', null, card);
+        R.p = el('p', null, '', card);
+        R.pad = el('div', 'ck-pad', null, card); R.pad.innerHTML = PAD_SVG; R.padB = {};
+        const B = R.pad.querySelectorAll('[data-b]'); for (let k = 0; k < B.length; k++) R.padB[B[k].getAttribute('data-b')] = B[k];
+        R.note = el('div', 'ck-note', E.t().c_sticks, card);
+        return;
+    }
+    if (screen === 'missions') {
+        R.tag = el('div', 'ms-tag', '', card);
+        R.p = el('p', null, '', card);
+        R.info = el('div', 'ms-info', null, card);
+        R.objs = el('div', 'ms-objs', null, card);
+        R.map = el('canvas', 'gm-map ms-map', null, card); R.map.width = 960; R.map.height = 280;
+        return;
+    }
     R.big = el('div', 'gm-big', '', card);
     R.p = el('p', null, '', card);
     if (screen === 'goto' || screen === 'dev') {
@@ -119,9 +187,13 @@ function buildFoot() {
     const t = E.t(), pad = E.pads() > 0;
     elFoot.textContent = '';
     const hint = (key, cls, text) => { const s = el('span', null, null, elFoot); el('span', 'k ' + (cls || ''), key, s); s.appendChild(document.createTextNode(text)); };
-    hint(pad ? 'A' : 'OK', 'a', screen === 'goto' ? t.f_go : screen === 'shop' ? t.f_take : t.f_select);
-    hint(pad ? 'B' : '↩', 'b', screen === 'main' ? t.f_resume : screen === 'shop' ? t.f_leave : t.f_back);
+    let a = screen === 'goto' ? t.f_go : screen === 'shop' ? t.f_take : t.f_select;
+    if (screen === 'missions') { const m = rows[focus] && rows[focus].m; a = m && m.st === 1 && !m.auto ? (m.tracked ? t.f_untrack : t.f_track) : m && m.st === 2 ? t.f_track : t.f_select; }
+    if (pick.open) a = t.f_assign;
+    hint(pad ? 'A' : 'OK', 'a', a);
+    hint(pad ? 'B' : '↩', 'b', screen === 'main' ? t.f_resume : screen === 'shop' ? t.f_leave : pick.open ? t.f_cancel : t.f_back);
     if (screen === 'shop') { hint('▲ ▼', '', t.f_choose); return; }
+    if (screen === 'missions' || screen === 'controls') { hint('▲ ▼', '', t.f_choose); return; }
     hint('◀ ▶', '', screen === 'goto' ? t.go_height : t.f_change);
     hint('▲ ▼', '', t.f_choose);
 }
@@ -138,13 +210,16 @@ function paint() {
         if (R.map) R.map.style.display = R.chips.style.display = 'none';
         menuState.map = false; return;
     }
+    if (screen === 'missions') { paintMissions(t); follow(); return; }
+    if (screen === 'controls') { paintControls(t); follow(); return; }
     if (LISTS[screen]) {
         for (let k = 0; k < rows.length; k++) {
             const r = rows[k], id = r.id;
             r.el.classList.toggle('f', k === focus);
             const v = id === 'goto' ? E.placeName(placeIdx) + '  ·  ' + t.heights[heightIdx] : id === 'camera' ? '◀  ' + E.camText() + '  ▶' : id === 'time' ? '◀  ' + t.tods[E.tod()] + '  ▶' : id === 'weather' ? '◀  ' + E.weatherText() + '  ▶'
                 : id === 'graphics' ? modeText(S, t) : id === 'hud' ? (E.hud() ? t.on : t.off) : id === 'blood' ? (E.blood() ? t.on : t.off)
-                : id === 'story' ? (newT > performance.now() ? t.newConfirm : E.storyText()) : id === 'settings' ? modeText(S, t) : t['v_' + id] || '';
+                : id === 'story' ? (newT > performance.now() ? t.newConfirm : E.storyText()) : id === 'settings' ? modeText(S, t)
+                : id === 'controls' ? (isDefault(FOOT) && isDefault(DRIVE) && !ctl.invY && ctl.cam === 2 ? t.c_default : t.c_custom) : id === 'missions' ? E.storyText() : t['v_' + id] || '';
             if (!NOV[id]) setText(r.el.lastChild, id === 'debug' ? (E.debug() ? t.on : t.off) : v);
             if (id === 'car') setText(r.el.firstChild, E.driving() ? t.n_carOut : t.n_car);
         }
@@ -215,6 +290,141 @@ function follow() {
     if (max > 0) { const h = vh * vh / total; elThumb.style.height = Math.round(h) + 'px'; elThumb.style.transform = 'translateY(' + Math.round(y / max * (vh - h)) + 'px)'; }
 }
 
+
+// ---------------------------------------------------------------- Missions (0.6.4)
+function km(d) { return d < 0 ? '' : d < 950 ? Math.max(10, Math.round(d / 10) * 10) + ' m' : (Math.round(d / 100) / 10) + ' ' + E.t().km; }
+function placeOf(m) { return m.street && m.area && m.area !== m.street ? m.street + ' · ' + m.area : m.street || m.area || E.t().city; }
+function infoRow(parent, k, v) { const r = el('div', 'ir', null, parent); el('span', 'k', k, r); el('span', 'v', v, r); }
+let msBase = null;
+function paintMissions(t) {
+    for (let k = 0; k < rows.length; k++) {
+        const r = rows[k], m = r.m; r.el.classList.toggle('f', k === focus); if (!m) continue;
+        r.el.classList.toggle('trk', m.tracked);
+        const now = m.st === 2 && m.objs.length ? m.objs[m.objs.length - 1].t : '';
+        setText(r.el.lastChild, m.st === 0 ? t.ms_done : m.st === 3 ? t.ms_locked : m.st === 2 ? t.ms_active + (now ? '  ·  ' + now : '')
+            : m.auto ? t.ms_auto : placeOf(m) + '  ·  ' + km(m.dist));
+    }
+    const r = rows[focus], m = r && r.m;
+    if (!m) { setText(R.h, t.storyEnd); setText(R.tag, ''); setText(R.p, ''); R.info.textContent = ''; R.objs.textContent = ''; R.map.style.display = 'none'; return; }
+    setText(R.h, m.st === 3 ? t.ms_mission + ' ' + (m.i + 1) : m.title);
+    R.tag.className = 'ms-tag s' + m.st + (m.tracked ? ' trk' : '');
+    setText(R.tag, [t.ms_done, t.ms_avail, t.ms_active, t.ms_locked][m.st] + (m.st === 1 || m.st === 2 ? '  ·  ' + (m.tracked ? t.ms_tracking : m.auto ? t.ms_auto : t.ms_notrack) : ''));
+    setText(R.p, m.st === 3 ? t.ms_lockedP : m.brief);
+    R.info.textContent = '';
+    if (m.st !== 3) {
+        infoRow(R.info, t.ms_where, m.auto && m.x === null ? t.ms_auto : placeOf(m) + (m.dist >= 0 ? '  ·  ' + km(m.dist) : ''));
+        if (m.pay || m.rep) infoRow(R.info, m.pay < 0 ? t.ms_pay : t.ms_reward, (m.pay > 0 ? '+' + m.pay + ' DH' : m.pay < 0 ? -m.pay + ' DH' : '') + (m.rep ? (m.pay ? '  ·  ' : '') + '+' + m.rep + ' ' + t.ms_rep : ''));
+    }
+    R.objs.textContent = '';
+    if (m.objs.length) {
+        el('div', 'oh', t.ms_objs, R.objs);
+        for (const o of m.objs) { const q = el('div', 'o' + (o.done ? ' done' : o.now ? ' now' : ''), null, R.objs); el('i', null, o.done ? '✓' : '▸', q); q.appendChild(document.createTextNode(o.t)); }
+    }
+    const showMap = m.x !== null && (m.st === 1 || m.st === 2);       // (where to go: the next one, the running one's target)
+    R.map.style.display = showMap ? '' : 'none'; menuState.map = showMap;
+    if (showMap) drawMissionMap(m);
+    buildFoot();
+}
+// the map around him and the place (the whole city drawn once, large, then the part that holds both, with a margin)
+function drawMissionMap(m) {
+    if (!msBase) msBase = E.drawCity(1920, 840);
+    const c = R.map.getContext('2d'), W = R.map.width, H = R.map.height, BX = msBase.X, BZ = msBase.Z, me = E.camXZ();
+    let x0 = Math.min(me[0], m.x), x1 = Math.max(me[0], m.x), z0 = Math.min(me[1], m.z), z1 = Math.max(me[1], m.z);
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    let w = Math.max(1400, (x1 - x0) * 1.35 + 300), h = Math.max(w * H / W, (z1 - z0) * 1.35 + 300); w = Math.max(w, h * W / H); h = w * H / W;
+    x0 = cx - w / 2; z0 = cz - h / 2;
+    const k = W / w, X = (x) => (x - x0) * k, Z = (z) => (z - z0) * k;
+    c.fillStyle = '#071220'; c.fillRect(0, 0, W, H);
+    const sx = BX(x0), sz = BZ(z0), sw = BX(x0 + w) - sx, sh = BZ(z0 + h) - sz;
+    c.drawImage(msBase.cv, sx, sz, sw, sh, 0, 0, W, H);
+    const x = X(m.x), z = Z(m.z), px = X(me[0]), pz = Z(me[1]);
+    const G = m.tracked ? E.gps() : null;
+    if (G && Math.abs(G.tx - m.x) + Math.abs(G.tz - m.z) < 2) {        // the GPS route itself (gold), as on the minimap
+        const Rt = G.route; c.lineWidth = 6; c.lineCap = c.lineJoin = 'round'; c.strokeStyle = 'rgba(243,193,78,0.95)';
+        c.beginPath(); c.moveTo(X(Rt[0]), Z(Rt[1])); for (let q = 2; q < G.rn * 2; q += 2) c.lineTo(X(Rt[q]), Z(Rt[q + 1])); c.stroke();
+    } else {                                                         // not on the GPS: a dashed line from him to it
+        c.setLineDash([12, 9]); c.lineWidth = 3; c.strokeStyle = 'rgba(243,193,78,0.6)';
+        c.beginPath(); c.moveTo(px, pz); c.lineTo(x, z); c.stroke(); c.setLineDash([]);
+    }
+    c.beginPath(); c.arc(x, z, 26, 0, 6.2832); c.fillStyle = 'rgba(243,193,78,0.22)'; c.fill();
+    c.beginPath(); c.arc(x, z, 11, 0, 6.2832); c.fillStyle = '#f3c14e'; c.fill(); c.lineWidth = 3; c.strokeStyle = '#060a11'; c.stroke();
+    c.save(); c.translate(px, pz); c.rotate(-me[2]);
+    c.beginPath(); c.moveTo(0, 13); c.lineTo(9, -9); c.lineTo(0, -3); c.lineTo(-9, -9); c.closePath();
+    c.fillStyle = '#7fe28f'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#060a11'; c.stroke(); c.restore();
+    const rtl = document.documentElement.dir === 'rtl';
+    c.font = '500 17px Inter, Cairo, Arial'; c.fillStyle = 'rgba(220,226,238,0.72)'; c.textAlign = rtl ? 'left' : 'right'; c.direction = rtl ? 'rtl' : 'ltr';
+    c.fillText(E.t().osm, rtl ? 12 : W - 12, H - 10);
+}
+
+// ---------------------------------------------------------------- Controls (0.6.4)
+// a generic controller drawn for the card (an original shape): the focused action's button lights up in gold, the buttons
+// used by the set show white, the free ones grey; + (the menu) is fixed
+const PAD_SVG = '<svg viewBox="0 0 420 250" xmlns="http://www.w3.org/2000/svg">'
+    + '<path class="pb" d="M62 76 Q72 44 124 42 L296 42 Q348 44 358 76 L402 192 Q412 238 366 241 Q334 243 310 204 L292 176 L128 176 L110 204 Q86 243 54 241 Q8 238 18 192 Z"/>'
+    + '<g data-b="6"><rect class="k" x="88" y="4" width="66" height="17" rx="7"/><text x="121" y="17">ZL</text></g>'
+    + '<g data-b="4"><rect class="k" x="80" y="24" width="82" height="16" rx="8"/><text x="121" y="37">L</text></g>'
+    + '<g data-b="7"><rect class="k" x="266" y="4" width="66" height="17" rx="7"/><text x="299" y="17">ZR</text></g>'
+    + '<g data-b="5"><rect class="k" x="258" y="24" width="82" height="16" rx="8"/><text x="299" y="37">R</text></g>'
+    + '<g data-b="10"><circle class="k" cx="124" cy="96" r="27"/><circle class="kr" cx="124" cy="96" r="17"/><text x="124" y="101">L3</text></g>'
+    + '<g data-b="11"><circle class="k" cx="256" cy="142" r="25"/><circle class="kr" cx="256" cy="142" r="16"/><text x="256" y="147">R3</text></g>'
+    + '<g data-b="12"><rect class="k" x="155" y="113" width="22" height="22" rx="4"/><text x="166" y="129">▲</text></g>'
+    + '<g data-b="13"><rect class="k" x="155" y="149" width="22" height="22" rx="4"/><text x="166" y="165">▼</text></g>'
+    + '<g data-b="14"><rect class="k" x="135" y="131" width="22" height="22" rx="4"/><text x="146" y="147">◀</text></g>'
+    + '<g data-b="15"><rect class="k" x="175" y="131" width="22" height="22" rx="4"/><text x="186" y="147">▶</text></g>'
+    + '<g data-b="2"><circle class="k" cx="306" cy="66" r="15"/><text x="306" y="72">X</text></g>'
+    + '<g data-b="0"><circle class="k" cx="334" cy="94" r="15"/><text x="334" y="100">A</text></g>'
+    + '<g data-b="1"><circle class="k" cx="306" cy="122" r="15"/><text x="306" y="128">B</text></g>'
+    + '<g data-b="3"><circle class="k" cx="278" cy="94" r="15"/><text x="278" y="100">Y</text></g>'
+    + '<g data-b="8"><circle class="k" cx="184" cy="74" r="10"/><text x="184" y="79">−</text></g>'
+    + '<g class="fixed"><circle class="k" cx="236" cy="74" r="10"/><text x="236" y="79">+</text></g>'
+    + '</svg>';
+function aname(c, a) { return E.t()['a_' + ACTS[c][a]]; }
+function paintControls(t) {
+    for (let k = 0; k < rows.length; k++) {
+        const r = rows[k]; r.el.classList.toggle('f', k === focus);
+        if (r.id === 'b') { const b = ctl.b[r.c][r.a]; if (r.chipB !== b) { r.v.textContent = ''; chip(b, r.v); r.chipB = b; } }
+        else if (r.id === 'invy') setText(r.vt, ctl.invY ? t.on : t.off);
+        else if (r.id === 'camspd') { setText(r.vt, t.camSpdV[ctl.cam]); for (let q = 0; q < r.bar.children.length; q++) r.bar.children[q].classList.toggle('on', q <= ctl.cam); }
+        else if (r.id === 'creset') setText(r.vt, t.go);
+    }
+    const r = rows[focus], c = r.id === 'b' ? r.c : -1, lit = r.id === 'b' ? ctl.b[r.c][r.a] : r.id === 'invy' || r.id === 'camspd' ? 11 : -1;
+    setText(R.h, r.id === 'b' ? aname(r.c, r.a) : r.id === 'creset' ? t.c_reset : t['c_' + r.id]);
+    R.big.textContent = '';
+    if (r.id === 'b') { chip(lit, R.big, true); el('span', 'ctx', c ? t.c_drive : t.c_foot, R.big); }
+    setText(R.p, r.id === 'b' ? (c ? t.c_driveP : t.c_footP) : t['c_' + (r.id === 'creset' ? 'reset' : r.id) + 'P']);
+    for (const k in R.padB) { const b = +k, g = R.padB[k]; g.classList.toggle('on', b === lit); g.classList.toggle('used', c >= 0 && ctl.rev[c][b] >= 0 && b !== lit); }
+}
+// the panel of every button: OK gives the action that button (a button already in use swaps), Back closes it
+function pickOpen(c, a) {
+    pick.open = true; pick.c = c; pick.a = a; pick.f = Math.max(0, PICK_ORDER.indexOf(ctl.b[c][a]));
+    pick.grid.textContent = ''; pick.tiles = [];
+    for (const b of PICK_ORDER) { const tl = el('div', 'pk-tile', null, pick.grid); chip(b, tl, true); el('div', 'u', '', tl); pick.tiles.push(tl); }
+    pick.el.style.display = 'flex'; void pick.el.offsetWidth; pick.el.classList.add('on');
+    paintPick(); buildFoot();
+}
+function pickClose() { if (!pick.el) return; pick.open = false; pick.el.classList.remove('on'); pick.el.style.display = 'none'; }
+function paintPick() {
+    const t = E.t(), c = pick.c, cur = ctl.b[c][pick.a];
+    setText(pick.title, t.c_pick); setText(pick.sub, aname(c, pick.a) + '  ·  ' + (c ? t.c_drive : t.c_foot)); setText(pick.note, t.c_pickP);
+    for (let k = 0; k < PICK_ORDER.length; k++) {
+        const b = PICK_ORDER[k], tl = pick.tiles[k], o = b >= 0 ? ctl.rev[c][b] : -1;
+        tl.classList.toggle('f', k === pick.f); tl.classList.toggle('cur', b === cur); tl.classList.toggle('used', o >= 0 && b !== cur);
+        setText(tl.lastChild, b === cur ? t.c_now : o >= 0 ? aname(c, o) : b < 0 ? t.c_none : t.c_free);
+    }
+}
+function pickInput(action) {
+    if (action === 'cancel' || action === 'menu') { pickClose(); buildFoot(); paint(); return true; }
+    const rtl = document.documentElement.dir === 'rtl', n = PICK_ORDER.length;
+    if (action === 'left' || action === 'right') { const d = (action === 'right' ? 1 : -1) * (rtl ? -1 : 1), row = pick.f - pick.f % 4; pick.f = row + (pick.f % 4 + d + 4) % 4; paintPick(); return true; }
+    if (action === 'up' || action === 'down') { pick.f = (pick.f + (action === 'down' ? 4 : n - 4)) % n; paintPick(); return true; }
+    if (action !== 'confirm') return true;
+    const c = pick.c, a = pick.a, b = PICK_ORDER[pick.f], was = ctl.b[c][a], other = b >= 0 ? ctl.rev[c][b] : -1;
+    bindTo(c, a, b); pickClose(); E.controlsChanged();
+    E.toast(aname(c, a) + '  ' + glyph(b) + (other >= 0 && other !== a ? '   ·   ' + aname(c, other) + '  ' + glyph(was) : ''));
+    buildFoot(); paint();
+    return true;
+}
+
 // ---------------------------------------------------------------- the city map (drawn once, then the markers)
 function drawMap(sel) {
     if (!mapBase) mapBase = E.drawCity(960, 560);
@@ -245,6 +455,7 @@ export function menuInput(action) {
     if (!menuState.open) return false;
     if (E.ui) E.ui(action === 'confirm' ? 'ok' : action === 'cancel' || action === 'menu' ? 'back' : action === 'left' || action === 'right' ? 'switch' : 'select');
     const t = E.t(), S = E.S();
+    if (pick.open) return pickInput(action);
     if (action === 'menu') { openMenu(false); return true; }
     if (action === 'cancel') {
         if (screen === 'main' || screen === 'shop') openMenu(false);
@@ -254,6 +465,24 @@ export function menuInput(action) {
     const n = screen === 'goto' ? E.places().length : rows.length;
     if (action === 'up' || action === 'down') { focus = (focus + (action === 'down' ? 1 : n - 1)) % n; paint(); return true; }
     if (screen === 'shop') { if (action === 'confirm') { E.goodUse(rows[focus].id); paint(); } return true; }
+    if (screen === 'missions') {
+        const m = rows[focus] && rows[focus].m;
+        if (action === 'confirm' && m) {
+            const r = E.missionGo(m.i);
+            if (r === 'set' || r === 'active') { openMenu(false); E.toast(t.ms_set + '  ·  ' + m.title + (m.dist >= 0 ? '  ·  ' + km(m.dist) : '')); return true; }
+            if (r === 'off') E.toast(t.ms_off); else if (r === 'job') E.toast(t.ms_job);
+            const f = focus; show('missions', f);
+        }
+        return true;
+    }
+    if (screen === 'controls') {
+        const r = rows[focus], dir2 = action === 'right' ? 1 : action === 'left' ? -1 : 0, d2 = document.documentElement.dir === 'rtl' ? -dir2 : dir2;
+        if (r.id === 'b') { if (action === 'confirm') pickOpen(r.c, r.a); return true; }
+        if (r.id === 'invy' && (d2 || action === 'confirm')) { ctl.invY = !ctl.invY; saveControls(); }
+        else if (r.id === 'camspd' && (d2 || action === 'confirm')) { ctl.cam = d2 ? Math.max(0, Math.min(CAM_SPEEDS.length - 1, ctl.cam + d2)) : (ctl.cam + 1) % CAM_SPEEDS.length; saveControls(); }
+        else if (r.id === 'creset' && action === 'confirm') { resetControls(); E.controlsChanged(); E.toast(t.c_resetDone); }
+        paint(); return true;
+    }
     const dir = action === 'right' ? 1 : action === 'left' ? -1 : 0;
     const rtl = document.documentElement.dir === 'rtl', d = rtl ? -dir : dir;
     if (LISTS[screen]) {
@@ -267,7 +496,8 @@ export function menuInput(action) {
         }
         if (action === 'confirm') {
             if (id === 'resume') openMenu(false);
-            else if (id === 'settings' || id === 'dev') show(id, 0);
+            else if (id === 'settings' || id === 'dev' || id === 'controls') show(id, 0);
+            else if (id === 'missions') show('missions', -1);
             else if (id === 'blood') { E.bloodToggle(); paint(); }
             else if (id === 'goto') show('goto', placeIdx);
             else if (id === 'graphics') show('graphics', 0);

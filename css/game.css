@@ -1,11 +1,11 @@
-@font-face { font-family: 'Barlow Condensed'; font-weight: 600; src: url(../assets/fonts/barlow-condensed-latin-600-normal.woff2?v=0.6.3) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Barlow Condensed'; font-weight: 700; src: url(../assets/fonts/barlow-condensed-latin-700-normal.woff2?v=0.6.3) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Barlow Condensed'; font-weight: 800; src: url(../assets/fonts/barlow-condensed-latin-800-normal.woff2?v=0.6.3) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Inter'; font-weight: 400; src: url(../assets/fonts/inter-latin-400-normal.woff2?v=0.6.3) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Inter'; font-weight: 500; src: url(../assets/fonts/inter-latin-500-normal.woff2?v=0.6.3) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Inter'; font-weight: 600; src: url(../assets/fonts/inter-latin-600-normal.woff2?v=0.6.3) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Cairo'; font-weight: 400; src: url(../assets/fonts/cairo-arabic-400-normal.woff2?v=0.6.3) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
-@font-face { font-family: 'Cairo'; font-weight: 700; src: url(../assets/fonts/cairo-arabic-700-normal.woff2?v=0.6.3) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 600; src: url(../assets/fonts/barlow-condensed-latin-600-normal.woff2?v=0.6.4) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 700; src: url(../assets/fonts/barlow-condensed-latin-700-normal.woff2?v=0.6.4) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 800; src: url(../assets/fonts/barlow-condensed-latin-800-normal.woff2?v=0.6.4) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Inter'; font-weight: 400; src: url(../assets/fonts/inter-latin-400-normal.woff2?v=0.6.4) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Inter'; font-weight: 500; src: url(../assets/fonts/inter-latin-500-normal.woff2?v=0.6.4) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Inter'; font-weight: 600; src: url(../assets/fonts/inter-latin-600-normal.woff2?v=0.6.4) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Cairo'; font-weight: 400; src: url(../assets/fonts/cairo-arabic-400-normal.woff2?v=0.6.4) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
+@font-face { font-family: 'Cairo'; font-weight: 700; src: url(../assets/fonts/cairo-arabic-700-normal.woff2?v=0.6.4) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
 :root { --gold: #f3c14e; --ink: #f4efe6; --mute: #8f9bb0; --deep: #060a11; --ok: #7fe28f; --warn: #ffc457; --bad: #ff6b52;
     --display: 'Barlow Condensed', 'Cairo', Arial, sans-serif; --text: 'Inter', 'Cairo', Arial, sans-serif; }
 html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: var(--text); color: #fff; }
@@ -226,3 +226,83 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
 .bres .foot { margin-top: 3vh; display: flex; gap: 3vw; font: 600 2.6vh var(--text); }
 .bres .foot .key { display: inline-block; min-width: 3.4vh; padding: 0.2vh 0.7vh; margin-inline-end: 0.8vw; border-radius: 0.6vh; text-align: center; font-weight: 800; color: #0b0f18; background: #eef2fb; }
 .bres .foot .key.a { background: #4ade80; } .bres .foot .key.b { background: #f87171; }
+
+/* ---------------------------------------------------------------- 0.6.4: button chips (Controls, the HUD's prompt) */
+.bg { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 4.6vh; height: 4.6vh; padding: 0 1vh;
+    font: 800 2.6vh/1 var(--display); letter-spacing: 0; color: var(--ink); background: rgba(255, 255, 255, 0.1); border: 0.25vh solid rgba(255, 255, 255, 0.42); unicode-bidi: isolate; }
+.bg.gf { border-radius: 50%; width: 4.6vh; padding: 0; }
+.bg.gs { border-radius: 2.3vh; min-width: 6.4vh; }
+.bg.gx { border-radius: 50%; width: 4.6vh; padding: 0; font-size: 3vh; }
+.bg.gk { border-radius: 50%; width: 4.6vh; padding: 0; font-size: 2.1vh; box-shadow: inset 0 0 0 0.6vh rgba(0, 0, 0, 0.35); }
+.bg.gd { border-radius: 0.8vh; width: 4.6vh; padding: 0; font-size: 2.2vh; }
+.bg.gn { border-style: dashed; color: var(--mute); border-color: rgba(255, 255, 255, 0.22); background: none; min-width: 6.4vh; border-radius: 2.3vh; }
+.bg.big { min-width: 7.6vh; height: 7.6vh; font-size: 4.2vh; border-width: 0.35vh; }
+.bg.big.gf, .bg.big.gx, .bg.big.gk, .bg.big.gd { width: 7.6vh; }
+.bg.big.gs, .bg.big.gn { min-width: 10.5vh; border-radius: 3.8vh; }
+.gs-row.ck .val { min-width: 0; flex-direction: row; justify-content: flex-end; }
+.gs-row.ck.f .bg { border-color: var(--gold); color: var(--deep); background: var(--gold); }
+/* the Controls card: the chip, the controller */
+.ck-big { display: flex; align-items: center; gap: 1.6vw; margin: 0.4vh 0 2vh; }
+.ck-big .ctx { font: 700 3vh var(--display); letter-spacing: 0.5vh; text-transform: uppercase; color: var(--mute); }
+.ck-big .bg { border-color: var(--gold); color: var(--deep); background: var(--gold); }
+.ck-pad { margin: 0.6vh auto 0; width: 80%; }
+.ck-pad svg { display: block; width: 100%; height: auto; }
+.ck-pad .pb { fill: rgba(255, 255, 255, 0.06); stroke: rgba(255, 255, 255, 0.28); stroke-width: 2; }
+.ck-pad .k { fill: rgba(10, 16, 26, 0.9); stroke: rgba(255, 255, 255, 0.2); stroke-width: 2; }
+.ck-pad .kr { fill: none; stroke: rgba(255, 255, 255, 0.12); stroke-width: 2; }
+.ck-pad text { fill: rgba(244, 239, 230, 0.35); font: 800 15px 'Barlow Condensed', Arial, sans-serif; text-anchor: middle; }
+.ck-pad .used .k { stroke: rgba(244, 239, 230, 0.75); }
+.ck-pad .used text { fill: rgba(244, 239, 230, 0.85); }
+.ck-pad .on .k { fill: var(--gold); stroke: #fff2c8; stroke-width: 3; }
+.ck-pad .on .kr { stroke: rgba(6, 10, 17, 0.4); }
+.ck-pad .on text { fill: var(--deep); }
+.ck-pad .fixed text { fill: rgba(244, 239, 230, 0.6); }
+.ck-note { margin-top: 1.2vh; font: 500 2.3vh/1.35 var(--text); color: var(--mute); text-align: center; unicode-bidi: plaintext; }
+/* the button panel: every button of the controller, four to a row */
+.gm-pick { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(3, 5, 9, 0.72); opacity: 0; transition: opacity 0.16s ease-out; }
+.gm-pick.on { opacity: 1; }
+.pk-box { width: 66vw; box-sizing: border-box; padding: 3.4vh 2.6vw 3vh; border-radius: 1.6vh; background: #0b1220; border: 0.25vh solid rgba(243, 193, 78, 0.55);
+    box-shadow: 0 3vh 8vh rgba(0, 0, 0, 0.6); transform: translateY(2vh) scale(0.98); transition: transform 0.18s ease-out; }
+.gm-pick.on .pk-box { transform: none; }
+.pk-t { font: 800 5vh/1 var(--display); letter-spacing: 0.4vh; text-transform: uppercase; color: var(--ink); }
+.pk-s { margin-top: 0.8vh; font: 700 3vh var(--display); letter-spacing: 0.4vh; text-transform: uppercase; color: var(--gold); unicode-bidi: plaintext; }
+.pk-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.2vh 1vw; margin-top: 2.6vh; }
+.pk-tile { position: relative; display: flex; align-items: center; gap: 0.8vw; padding: 1.1vh 0.8vw; min-width: 0; border-radius: 1vh; background: rgba(255, 255, 255, 0.04);
+    border: 0.25vh solid rgba(255, 255, 255, 0.08); transition: transform 0.12s ease-out; }
+.pk-tile .bg.big { flex: none; min-width: 6.2vh; height: 6.2vh; font-size: 3.4vh; }
+.pk-tile .bg.big.gf, .pk-tile .bg.big.gx, .pk-tile .bg.big.gk, .pk-tile .bg.big.gd { width: 6.2vh; }
+.pk-tile .bg.big.gs, .pk-tile .bg.big.gn { min-width: 8vh; }
+.pk-tile .u { min-width: 0; font: 600 2.4vh/1.2 var(--text); color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; unicode-bidi: plaintext; }
+.pk-tile.used .u { color: #c9d1de; }
+.pk-tile.cur { border-color: rgba(243, 193, 78, 0.45); }
+.pk-tile.cur .u { color: var(--gold); }
+.pk-tile.f { transform: scale(1.05); border-color: var(--gold); background: rgba(243, 193, 78, 0.16); }
+.pk-tile.f .bg { border-color: var(--gold); color: var(--deep); background: var(--gold); }
+.pk-tile.f .u { color: var(--ink); }
+.pk-n { margin-top: 2.4vh; font: 500 2.5vh/1.4 var(--text); color: var(--mute); unicode-bidi: plaintext; }
+/* ---------------------------------------------------------------- 0.6.4: the Missions screen */
+.gm-item.ms .l { display: flex; align-items: center; gap: 1.2vw; font-size: 3.5vh; }
+.gm-item.ms .dot { flex: none; width: 1.5vh; height: 1.5vh; border-radius: 50%; border: 0.3vh solid rgba(255, 255, 255, 0.35); box-sizing: border-box; }
+.gm-item.ms.s0 .dot { background: var(--ok); border-color: var(--ok); }
+.gm-item.ms.s1 .dot, .gm-item.ms.s2 .dot { background: var(--gold); border-color: var(--gold); box-shadow: 0 0 1.4vh rgba(243, 193, 78, 0.7); }
+.gm-item.ms.s3 .l { color: rgba(244, 239, 230, 0.32); }
+.gm-item.ms.s3.f .l { color: rgba(244, 239, 230, 0.6); }
+.gm-item.ms.s0 .v { color: rgba(127, 226, 143, 0.75); }
+.gm-item.ms.trk .l::after { content: 'GPS'; margin-inline-start: auto; padding: 0.2vh 0.8vh; border-radius: 0.6vh; font: 800 1.9vh/1.2 var(--display); letter-spacing: 0.3vh; color: var(--deep); background: var(--gold); }
+.ms-tag { display: inline-block; margin: 0 0 1.6vh; padding: 0.5vh 1.2vh; border-radius: 0.7vh; font: 700 2.4vh var(--display); letter-spacing: 0.4vh; text-transform: uppercase;
+    color: var(--mute); border: 0.2vh solid rgba(255, 255, 255, 0.2); unicode-bidi: plaintext; }
+.ms-tag.s0 { color: var(--ok); border-color: rgba(127, 226, 143, 0.5); }
+.ms-tag.s1, .ms-tag.s2 { color: var(--gold); border-color: rgba(243, 193, 78, 0.6); }
+.ms-tag.trk { color: var(--deep); background: var(--gold); border-color: var(--gold); }
+.ms-info { display: flex; flex-direction: column; gap: 0.7vh; margin-bottom: 1.4vh; }
+.ms-info .ir { display: flex; gap: 1.2vw; font: 500 2.6vh/1.3 var(--text); color: var(--ink); }
+.ms-info .k { flex: none; min-width: 9vw; font: 700 2.4vh/1.4 var(--display); letter-spacing: 0.4vh; text-transform: uppercase; color: var(--mute); }
+.ms-info .v { unicode-bidi: plaintext; }
+.ms-objs .oh { font: 700 2.4vh var(--display); letter-spacing: 0.4vh; text-transform: uppercase; color: var(--mute); margin-bottom: 0.6vh; }
+.ms-objs .o { display: flex; gap: 0.9vw; font: 500 2.5vh/1.35 var(--text); color: var(--ink); margin: 0.3vh 0; unicode-bidi: plaintext; }
+.ms-objs .o i { flex: none; font-style: normal; color: var(--gold); width: 2vh; }
+.ms-objs .o.done { color: var(--mute); }
+.ms-objs .o.done i { color: var(--ok); }
+.ms-map { margin-top: 1.4vh; }
+.gm-card .ms-tag + p { font-size: 2.75vh; line-height: 1.42; }
+.gm-card .ck-big + p { font-size: 2.6vh; line-height: 1.4; margin-bottom: 1vh; }

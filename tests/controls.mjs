@@ -1,0 +1,188 @@
+// The controller (0.6.4): a fake standard gamepad (navigator.getGamepads, read by the SDK standalone) checks that the left stick
+// walks the way it points from the camera (a sideways push walks a straight line, not a circle; a gentle push walks, a full one
+// jogs), that B sprints without opening the menu, that the stick steers the car in proportion; then the menu: Settings >
+// Controls (screenshots, the button panel, a new button that works in play, the swap, saved, the defaults back) and the
+// Missions screen (screenshots, the GPS route to the next mission, taken off and put back). English and Arabic.
+// Must print "all passed".
+//   SDK=/path/to/mypc-sdk.js node tests/controls.mjs <out folder>
+import { createRequire } from 'node:module';
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+const req = createRequire(import.meta.url);
+const { chromium } = req('playwright');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const OUT = path.resolve(process.argv[2] || 'shots');
+const SDK = process.env.SDK || path.resolve(ROOT, '../g/sdk/mypc-sdk.js');
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.woff2': 'font/woff2' };
+fs.mkdirSync(OUT, { recursive: true });
+const server = await new Promise(res => {
+    const s = http.createServer((q, r) => {
+        const u = decodeURIComponent(q.url.split('?')[0]), f = path.join(ROOT, u === '/' ? 'index.html' : u);
+        if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); r.end(); return; }
+        r.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r);
+    }).listen(0, () => res(s));
+});
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+let fails = 0;
+function check(name, ok, info) { console.log((ok ? 'ok   ' : 'FAIL ') + name.padEnd(26) + ' ' + (info || '')); if (!ok) fails++; }
+
+// a fake Xbox-style pad (standard mapping) the page can move: window.__pad.axes / buttons
+const FAKE = `(() => {
+    const B = []; for (let i = 0; i < 18; i++) B.push({ pressed: false, touched: false, value: 0 });
+    const pad = { id: 'Fake pad (STANDARD GAMEPAD Vendor: 045e Product: 028e)', index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: B, timestamp: 0 };
+    window.__pad = pad;
+    window.__press = (i, on) => { B[i].pressed = on; B[i].value = on ? 1 : 0; pad.timestamp++; };
+    Object.defineProperty(navigator, 'getGamepads', { configurable: true, writable: true, value: () => [pad, null, null, null] });
+})();`;
+
+async function open(locale, q) {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1, locale });
+    const page = await ctx.newPage();
+    await page.addInitScript(FAKE);
+    await page.route('**/mypc-sdk.js', r => r.fulfill({ path: SDK, contentType: 'text/javascript' }));
+    page.errors = [];
+    page.on('pageerror', e => page.errors.push(e.message));
+    await page.goto(`http://localhost:${server.address().port}/index.html?${q}`);
+    await page.waitForFunction(() => !!document.querySelector('#hud .title') && window.SK && window.SK.player.on, null, { polling: 1000, timeout: 300000 });
+    await page.waitForTimeout(2500);
+    return { page, ctx };
+}
+const axes = (page, a) => page.evaluate((a) => { window.__pad.axes = a; window.__pad.timestamp++; }, a);
+const press = async (page, i, ms) => { await page.evaluate((i) => window.__press(i, true), i); await page.waitForTimeout(ms || 150); await page.evaluate((i) => window.__press(i, false), i); await page.waitForTimeout(200); };
+const key = async (page, k, n) => { for (let i = 0; i < (n || 1); i++) { await page.keyboard.press(k); await page.waitForTimeout(120); } };
+// the menu: focus the row whose text matches, then OK
+async function choose(page, re) {
+    for (let i = 0; i < 30; i++) {
+        const t = await page.evaluate(() => { const f = document.querySelector('.gm-list .f'); return f ? f.textContent : ''; });
+        if (re.test(t)) { await key(page, 'Enter'); await page.waitForTimeout(400); return true; }
+        await key(page, 'ArrowDown');
+    }
+    return false;
+}
+const st = (page) => page.evaluate(() => { const p = window.SK.player; return { x: p.x, z: p.z, h: p.h, cy: p.camYaw, sp: p.speed, menu: window.SK.menuState.open }; });
+
+// ---------------------------------------------------------------- 1. on foot and in the car (English)
+{
+    const { page, ctx } = await open('en-GB', 'dev&fresh&gfx=2&res=5&tod=0&nosound');
+    await page.mouse.click(640, 360).catch(() => {});
+    // a sideways push: he walks to the camera's right, in a straight line, and the camera does not swing round after him
+    let a = await st(page);
+    await axes(page, [1, 0, 0, 0]); await page.waitForTimeout(3500);
+    let b = await st(page);
+    const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), rx = -Math.cos(a.cy), rz = Math.sin(a.cy), along = (dx * rx + dz * rz) / (d || 1);
+    check('stick right: camera right', d > 1.5 && along > 0.9, d.toFixed(1) + ' m, ' + (along * 100).toFixed(0) + ' % along the camera\'s right; camera turned ' + (Math.abs(b.cy - a.cy) * 57.3).toFixed(0) + '°');
+    check('stick right: no circling', Math.abs(b.cy - a.cy) < 0.25, 'camera yaw ' + (a.cy * 57.3).toFixed(0) + '° -> ' + (b.cy * 57.3).toFixed(0) + '°');
+    // a gentle push walks, a full one jogs (a pushed stick used to turn into the remote's turn-on-the-spot controls)
+    await axes(page, [0, -0.45, 0, 0]); await page.waitForTimeout(2000); const slow = (await st(page)).sp;
+    await axes(page, [0, -1, 0, 0]); await page.waitForTimeout(2000); const full = (await st(page)).sp;
+    check('stick: speed by push', slow > 0.4 && slow < 1.6 && full > 2.8, 'gentle ' + slow.toFixed(2) + ' m/s, full ' + full.toFixed(2) + ' m/s');
+    // diagonal (up-right): heading 45° off the camera
+    a = await st(page); await axes(page, [0.7, -0.7, 0, 0]); await page.waitForTimeout(1500); b = await st(page);
+    let off = b.h - b.cy; off -= Math.round(off / 6.2832) * 6.2832;
+    check('stick diagonal', Math.abs(Math.abs(off) - 0.785) < 0.2, 'heading ' + (off * 57.3).toFixed(0) + '° from the camera (45° expected)');
+    // B sprints, and does not open the menu any more
+    await axes(page, [0, -1, 0, 0]); await page.evaluate(() => window.__press(1, true)); await page.waitForTimeout(1800);
+    b = await st(page); await page.evaluate(() => window.__press(1, false)); await page.waitForTimeout(300);
+    check('B sprints, no menu', b.sp > 5 && !b.menu && !(await st(page)).menu, 'speed ' + b.sp.toFixed(2) + ' m/s, menu ' + (b.menu ? 'opened' : 'closed'));
+    await axes(page, [0, 0, 0, 0]); await page.waitForTimeout(800);
+    // the right stick: up looks up (the camera goes lower), as in most games
+    const p0 = await page.evaluate(() => window.SK.player.camPitch);
+    await axes(page, [0, 0, 0, -1]); await page.waitForTimeout(500); await axes(page, [0, 0, 0, 0]);
+    const p1 = await page.evaluate(() => window.SK.player.camPitch);
+    check('right stick up: look up', p1 < p0 - 0.1, 'pitch ' + p0.toFixed(2) + ' -> ' + p1.toFixed(2));
+    await page.screenshot({ path: path.join(OUT, 'foot-pad.png') });
+    // the car: half a push steers about half (it used to jump to the arrows' full lock past half way)
+    await page.evaluate(() => { const p = window.SK.player; window.SK.drv(p.x, p.z, p.h); window.SK.world.noTraffic = true; });
+    await page.waitForTimeout(1500);
+    await page.evaluate(() => window.__press(7, true)); await page.waitForTimeout(2500);
+    await axes(page, [0.6, 0, 0, 0]); await page.waitForTimeout(400);
+    const steer = await page.evaluate(() => { const v = window.SK.drive.veh; return [v.input ? v.input.steer : NaN, window.SK.drive.kmh]; });
+    await axes(page, [0, 0, 0, 0]); await page.evaluate(() => window.__press(7, false));
+    const menuC = await page.evaluate(() => window.SK.menuState.open);
+    check('car: stick steers', !menuC && steer[1] > 0.5 && Math.abs(Math.abs(steer[0]) - Math.pow(0.6 * 0.88 / 0.88 - 0.12 / 0.88 * 1, 1)) < 0.6 && Math.abs(steer[0]) > 0.2 && Math.abs(steer[0]) < 0.8, 'steer ' + (isNaN(steer[0]) ? '(no field)' : steer[0].toFixed(2)) + ', ' + steer[1].toFixed(0) + ' km/h');
+    await press(page, 1, 400);                                                  // B (handbrake): no menu
+    check('car: B is the handbrake', !(await page.evaluate(() => window.SK.menuState.open)), 'menu stays closed');
+    await page.screenshot({ path: path.join(OUT, 'car-pad.png') });
+    // the hints name the buttons the player chose
+    const hint = await page.evaluate(() => (document.querySelector('#hud .hint') || {}).textContent || '');
+    check('car hint', /ZR/.test(hint) && /ZL/.test(hint), hint);
+    check('page errors', !page.errors.length, page.errors.slice(0, 3).join(' | '));
+    await ctx.close();
+}
+
+// ---------------------------------------------------------------- 2. the menus (English, then Arabic)
+for (const [lang, tag] of [['en-GB', 'en'], ['ar', 'ar']]) {
+    const { page, ctx } = await open(lang, 'dev&fresh&story=1&gfx=2&res=5&tod=1&nosound');
+    await page.mouse.click(640, 360).catch(() => {});
+    // + opens the menu; Settings > Controls with the remote's keys
+    await press(page, 9, 120);
+    await page.waitForFunction(() => window.SK.menuState.open, null, { polling: 200, timeout: 10000 }).catch(() => {});
+    check(tag + ': + opens the menu', await page.evaluate(() => window.SK.menuState.open));
+    const titles = () => page.evaluate(() => [...document.querySelectorAll('.gm-list .gm-item .l, .gm-list .gs-row .n')].map(e => e.textContent));
+    const mainRows = await titles();
+    const iSet = mainRows.findIndex(s => /Settings|الإعدادات/.test(s)), iMis = mainRows.findIndex(s => /^Missions$|^المهام$/.test(s));
+    check(tag + ': main menu rows', iSet > 0 && iMis === 1, mainRows.join(' | '));
+    // Missions
+    await key(page, 'ArrowDown', iMis); await key(page, 'Enter'); await page.waitForTimeout(600);
+    const mrows = await page.evaluate(() => document.querySelectorAll('.gm-list .gm-item.ms').length);
+    const card = await page.evaluate(() => document.querySelector('.gm-card h2').textContent + ' / ' + document.querySelector('.ms-tag').textContent);
+    check(tag + ': missions screen', mrows === 16, mrows + ' missions, focused: ' + card);
+    await page.screenshot({ path: path.join(OUT, 'missions-' + tag + '.png') });
+    await key(page, 'ArrowUp'); await page.waitForTimeout(300);
+    await page.screenshot({ path: path.join(OUT, 'missions-done-' + tag + '.png') });
+    await key(page, 'Escape'); await page.waitForTimeout(300);
+    // Settings > Controls
+    await choose(page, /Settings|الإعدادات/);
+    const srows = await titles();
+    check(tag + ': settings rows', /Controls|التحكم/.test(srows[0]), srows.join(' | '));
+    await choose(page, /Controls|التحكم/); await page.waitForTimeout(300);
+    const crow = await page.evaluate(() => document.querySelectorAll('.gs-row.ck').length);
+    check(tag + ': controls screen', crow === 21, crow + ' actions');
+    await key(page, 'ArrowDown'); await page.waitForTimeout(300);           // Sprint
+    await page.screenshot({ path: path.join(OUT, 'controls-' + tag + '.png') });
+    await key(page, 'Enter'); await page.waitForTimeout(500);                // the button panel
+    const tiles = await page.evaluate(() => document.querySelectorAll('.pk-tile').length);
+    check(tag + ': button panel', tiles === 16, tiles + ' buttons');
+    await key(page, tag === 'ar' ? 'ArrowLeft' : 'ArrowRight'); await page.waitForTimeout(250);   // from B to X (the panel is mirrored in Arabic)
+    await page.screenshot({ path: path.join(OUT, 'controls-pick-' + tag + '.png') });
+    await key(page, 'Enter'); await page.waitForTimeout(400);
+    const b = await page.evaluate(() => [Array.from(window.SK.ctl.b[0]), MyPC.load('pad', null)]);
+    check(tag + ': sprint on X', b[0][1] === 2 && b[0].indexOf(1) < 0 && b[1] && b[1].f[1] === 2, 'foot ' + b[0].join(',') + ' (saved ' + (b[1] ? b[1].f.join(',') : 'nothing') + ')');
+    await page.screenshot({ path: path.join(OUT, 'controls-after-' + tag + '.png') });
+    if (tag === 'en') {
+        // in play X now sprints and B does nothing
+        await key(page, 'Escape'); await key(page, 'Escape'); await press(page, 9, 120);
+        await page.waitForFunction(() => !window.SK.menuState.open, null, { polling: 200, timeout: 5000 }).catch(() => {});
+        await axes(page, [0, -1, 0, 0]); await page.evaluate(() => window.__press(2, true)); await page.waitForTimeout(1800);
+        const sx = (await st(page)).sp; await page.evaluate(() => window.__press(2, false));
+        await page.evaluate(() => window.__press(1, true)); await page.waitForTimeout(1500);
+        const sb = (await st(page)).sp; await page.evaluate(() => window.__press(1, false)); await axes(page, [0, 0, 0, 0]);
+        check('X sprints, B jogs', sx > 5 && sb < 4, 'X ' + sx.toFixed(2) + ' m/s, B ' + sb.toFixed(2) + ' m/s');
+        const hint = await page.evaluate(() => (document.querySelector('#hud .hint') || {}).textContent || '');
+        check('foot hint follows', /X\sSprint/.test(hint), hint);
+        // the GPS: the route to the next mission is drawn, it can be taken off and put back
+        await page.waitForTimeout(3500);
+        const rn0 = await page.evaluate(() => window.SK.mission.rn);
+        await press(page, 9, 120); await choose(page, /^Missions/);
+        await key(page, 'Enter'); await page.waitForTimeout(400);           // off
+        const off = await page.evaluate(() => [window.SK.story.track, window.SK.mission.target, window.SK.menuState.open]);
+        await key(page, 'Enter'); await page.waitForTimeout(400);           // on again: the menu closes
+        const on = await page.evaluate(() => [window.SK.story.track, window.SK.menuState.open]);
+        await page.waitForTimeout(3500);
+        const rn1 = await page.evaluate(() => window.SK.mission.rn);
+        check('GPS to the next mission', rn0 > 1 && rn1 > 1 && !off[0] && !off[1] && on[0] && !on[1], 'route ' + rn0 + ' points, off: track ' + off[0] + ' target ' + off[1] + ', on again: ' + on[0] + ', route ' + rn1 + ' points');
+        await page.screenshot({ path: path.join(OUT, 'gps-' + tag + '.png') });
+        // the defaults come back
+        await press(page, 9, 120); await choose(page, /^Settings/); await choose(page, /^Controls/);
+        await key(page, 'ArrowUp'); await key(page, 'Enter'); await page.waitForTimeout(300);     // (the last row: Default buttons)
+        const d = await page.evaluate(() => Array.from(window.SK.ctl.b[0]).join(','));
+        check('default buttons', d === '0,1,3,6,7,4,5,8,12,13,14,15', d);
+    }
+    check(tag + ': page errors', !page.errors.length, page.errors.slice(0, 3).join(' | '));
+    await ctx.close();
+}
+await browser.close(); server.close();
+console.log(fails ? fails + ' failed' : 'all passed');
+process.exit(fails ? 1 : 0);

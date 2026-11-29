@@ -28,7 +28,7 @@ import { fx } from '../world/fx.js';
 import { findRoute } from './route.js';
 
 export const story = { data: null, text: null, idx: 0, cur: null, step: 0, t: 0, entered: false, cars: {}, near: -1, toast: null, done: null, routeT: 0, rx: 1e9, rz: 1e9, lastX: 0, lastZ: 0,
-    sub: 0, gx: 0, gz: 0, skip: false, tod: -1, coolT: 0, clock: -1, hold: 0, warn: 0, closeT: 0, farT: 0, hitT: 0, cargo: -1, cargoCar: '', lastHit: 0, ride: null, npc: {} };
+    sub: 0, gx: 0, gz: 0, skip: false, track: true, tod: -1, coolT: 0, clock: -1, hold: 0, warn: 0, closeT: 0, farT: 0, hitT: 0, cargo: -1, cargoCar: '', lastHit: 0, ride: null, npc: {} };
 // the cutscene's camera (src/main.js follows it): from (e0, l0) to (e1, l1) over dur seconds
 export const cine = { on: false, t: 0, dur: 1, e0: new Float32Array(3), e1: new Float32Array(3), l0: new Float32Array(3), l1: new Float32Array(3) };
 const TMP = new Float32Array(4);
@@ -43,6 +43,23 @@ export async function loadStory(lang, V) {
 }
 function tx(k) { return (story.text && story.text[k]) || ''; }
 export function missionTitle(i) { const M = story.data && story.data.missions[i]; return M ? tx(M.id + '.title') : ''; }
+export function missionBrief(i) { const M = story.data && story.data.missions[i]; return M ? tx(M.id + '.brief') : ''; }
+// the objectives of mission i for the Missions screen (0.6.4): all of them once it is done; while it runs, the ones met so far
+// (done) and the one now; none before it starts (no spoilers)
+export function missionObjs(i) {
+    const M = story.data && story.data.missions[i], out = []; if (!M) return out;
+    const act = story.cur === M, done = !act && i < story.idx;
+    if (!act && !done) return out;
+    let cur = -1; if (act) for (let k = 0; k <= story.step && k < M.steps.length; k++) if (M.steps[k][0] === 'obj') cur = k;
+    for (let k = 0; k < M.steps.length; k++) {
+        const S = M.steps[k]; if (S[0] !== 'obj') continue;
+        if (act && k > cur) break;
+        out.push({ t: tx(S[1]), done: done || k < cur, now: act && k === cur });
+    }
+    return out;
+}
+// the next mission's marker on the GPS or not (the Missions screen; a running mission is always on it)
+export function trackStory(on) { story.track = !!on; if (!story.cur && !on) { mission.target = false; mission.rn = 0; } }
 function here() { return player.on ? player : drive.on ? { x: drive.veh.px, z: drive.veh.pz } : player; }
 
 // ---------------------------------------------------------------- every step
@@ -379,7 +396,11 @@ function markers() {
     if (!M || game.over) return;
     if (M.start === 'auto') { if (!heat.level) begin(story.idx); return; }
     fx.start.on = true; fx.start.x = M.start[0]; fx.start.z = M.start[1]; fx.start.y = heightAt(M.start[0], M.start[1]);
-    mission.on = true; mission.target = true; mission.tx = M.start[0]; mission.tz = M.start[1]; mission.rn = 0; mission.obj = '';
+    mission.on = true; mission.obj = '';
+    // the GPS to the marker (0.6.4: the route was cleared here every frame, so it showed one frame in three seconds); found again
+    // when the target changes, else every 3 s or 25 m (route())
+    if (story.track) { if (!mission.target || mission.tx !== M.start[0] || mission.tz !== M.start[1]) { mission.target = true; mission.tx = M.start[0]; mission.tz = M.start[1]; mission.rn = 0; story.routeT = 0; } }
+    else if (mission.target) { mission.target = false; mission.rn = 0; }
     const h = here(), d = Math.hypot(h.x - M.start[0], h.z - M.start[1]);
     if ((player.on && d < 3.5) || (drive.on && d < 8 && drive.veh.speed < 3)) story.near = story.idx;
 }

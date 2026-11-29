@@ -1,3 +1,4 @@
+import { MORE } from './i18n-more.js';
 // Every text of the game in English, French, Spanish and Arabic (fallback English; Arabic mirrors menus only).
 export const TEXT = {
     en: { city: 'Tangier', km: 'km', cams: ['Boulevard tour', 'Free camera', 'View', 'Driving', 'Benchmark', 'On foot'], tods: ['Day', 'Sunset', 'Night'], weathers: ['Clear', 'Cloudy', 'Rain', 'Sea fog', 'Windy'],
@@ -311,3 +312,4 @@ export const TEXT = {
         hintPad: '+ القائمة  ·  A الكاميرا  ·  X نهار / ليل  ·  Y الرسوم  ·  العصا للحركة  ·  R / L صعود / نزول  ·  زر الالتقاط: الإبلاغ عن خلل'
     }
 };
+for (const l in MORE) Object.assign(TEXT[l], MORE[l]);     // 0.6.4: Controls and Missions (src/i18n-more.js)

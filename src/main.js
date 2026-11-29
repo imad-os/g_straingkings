@@ -27,8 +27,9 @@ import { heat, initPolice, policeStep, resetPolice, policeFlash, loseHeat } from
 import { game } from './sim/state.js';
 import { initPlay, playFrame, drawMinimapGL, mission } from './ui/play.js';
 import { bot, tileData, scanRoads, scanCrossings, scanNetwork } from './sim/citybot.js';
-import { story, cine, loadStory, missionStep, nearStart, startNear, fail, missionTitle, setStory } from './sim/missions.js';
+import { story, cine, loadStory, missionStep, nearStart, startNear, fail, missionTitle, setStory, missionBrief, missionObjs, trackStory } from './sim/missions.js';
 import { saveGame, loadGame, clearSave } from './sim/save.js';
+import { FOOT, DRIVE, F, D, ACTS, ctl, CAM_SPEEDS, loadControls, val, down, actAt, btnOf, glyph, stick, pads as PADS } from './controls.js';
 import { bigmap, initBigmap, openBigmap, bigmapInput, bigmapPad, bigmapButton } from './ui/bigmap.js';
 import { SHOPS, GOODS, shops, setupShops, shopNear, shopRows, goodState, useGood, setShopEnv } from './sim/shops.js';
 import { jobs, initJobs, jobStep, cancelJob, wantedMatch, wantedText, sellCar, startCourier, startRace, startFight, ringTick, koStep, ringTier, FIGHTERS } from './sim/jobs.js';
@@ -178,7 +179,7 @@ function updateCamera(dt) {
         freePitch = Math.max(-1.2, Math.min(0.9, freePitch - ry * dt * 1.2));
         const fwd = -ay + (held.up ? 1 : 0) - (held.down ? 1 : 0), str = ax;
         const sp = 9 * dt, cy = Math.cos(freeYaw), sy = Math.sin(freeYaw);
-        camPos[0] += (sy * fwd + cy * str) * sp; camPos[2] += (cy * fwd - sy * str) * sp;
+        camPos[0] += (sy * fwd - cy * str) * sp; camPos[2] += (cy * fwd + sy * str) * sp;        // (right = (-cos, sin) for a camera looking along (sin, cos))
         const lim = world.half + 300; camPos[0] = Math.max(-lim, Math.min(lim, camPos[0])); camPos[2] = Math.max(-lim, Math.min(lim, camPos[2]));
         camPos[1] = Math.max(camPos[1], roadHeight(camPos[0], camPos[2]) + 1.7);           // keeps its height, never under the street
         if (MyPC.gamepad && MyPC.gamepad.pressed(5)) camPos[1] += 6 * dt;            // R: up, L: down
@@ -190,17 +191,22 @@ function updateCamera(dt) {
         eye[0] = v[0] + sway; eye[1] = v[1]; eye[2] = v[2]; look[0] = v[3]; look[1] = v[4]; look[2] = v[5];
     }
 }
-function pad(i) { if (!MyPC.gamepad) return 0; const v = MyPC.gamepad.axis(i); return Math.abs(v) < 0.15 ? 0 : v; }
-// the test car's controls: left stick steer (a gentle curve), ZR gas, ZL brake / reverse, B handbrake; the remote's arrows:
-// ▲ gas, ▼ brake / reverse, ◀ ▶ steer (ramped in, so a tap is a small turn)
+function pad(i) { if (!MyPC.gamepad) return 0; const v = MyPC.gamepad.axis(i, PADS.dev); return Math.abs(v) < 0.15 ? 0 : v; }
+// the car's controls (0.6.4): the left stick steers (analog, a round dead zone, finer near the middle), the triggers or the
+// buttons the player chose (Settings > Controls) for gas / brake / handbrake; the remote's arrows: ▲ gas, ▼ brake / reverse,
+// ◀ ▶ steer (ramped in, so a tap is a small turn). A controller's stick always wins over arrows (a TV can mirror its D-pad as keys).
 let carSteerD = 0;
 function carInput(dt) {
-    const gp = MyPC.gamepad, ax = pad(0), digital = (held.left ? 1 : 0) - (held.right ? 1 : 0);
-    let steer;
-    if (digital) { carSteerD += (digital - carSteerD) * Math.min(1, dt * 9); steer = carSteerD; }
-    else { carSteerD = 0; steer = -Math.sign(ax) * Math.pow(Math.abs(ax), 1.2); }
-    const thr = Math.max(gp ? gp.value(7) : 0, held.up ? 1 : 0), brk = Math.max(gp ? gp.value(6) : 0, held.down ? 1 : 0);
-    stepCar(dt, steer, thr, brk, gp && gp.pressed(1) ? 1 : 0);
+    const gp = MyPC.gamepad;
+    let ax = 0;
+    if (gp) { const x = gp.axis(0, PADS.dev), a = Math.abs(x); if (a > 0.12) ax = Math.sign(x) * (Math.min(1, a) - 0.12) / 0.88; }
+    const digital = Math.max(-1, Math.min(1, (held.left ? 1 : 0) - (held.right ? 1 : 0) + (down(DRIVE, D.left) ? 1 : 0) - (down(DRIVE, D.right) ? 1 : 0)));
+    let steer = 0;
+    if (ax) { carSteerD = 0; steer = -Math.sign(ax) * Math.pow(Math.abs(ax), 1.25); }
+    else if (digital) { carSteerD += (digital - carSteerD) * Math.min(1, dt * 9); steer = carSteerD; }
+    else carSteerD = 0;
+    const thr = Math.max(val(DRIVE, D.accel), held.up ? 1 : 0), brk = Math.max(val(DRIVE, D.brake), held.down ? 1 : 0);
+    stepCar(dt, steer, thr, brk, down(DRIVE, D.hand) ? 1 : 0);
 }
 function getIn() {                                         // the test car on the street nearest the camera, along it, the way it looks
     const want = Math.atan2(look[0] - eye[0], look[2] - eye[2]);
@@ -237,9 +243,16 @@ function threatNear() {                                     // someone hostile w
     return false;
 }             // the car stops, he gets out at the driver's door (src/sim/enter.js)
 // the prompt over the hints: what A / OK does here (get into the car next to him, get out)
+// the controls line for a controller, from the player's own buttons (Settings > Controls)
+function padHint(c, bike) {
+    const B = (a) => btnOf(c, a), it = (a, s) => B(a) >= 0 ? '  ·  ' + glyph(B(a)) + '\u00a0' + s.replace(/ /g, '\u00a0') : '';
+    if (c === FOOT) return '+ ' + t.h_menu + '  ·  ' + t.h_walk + it(F.sprint, t.a_sprint) + it(F.aim, t.a_aim) + it(F.fire, t.a_fire) + it(F.attack, t.a_attack)
+        + (B(F.wprev) >= 0 && B(F.wnext) >= 0 ? '  ·  ' + glyph(B(F.wprev)) + '\u00a0/\u00a0' + glyph(B(F.wnext)) + '\u00a0' + t.h_weapon : it(F.wprev, t.a_wprev) + it(F.wnext, t.a_wnext)) + it(F.interact, t.h_interact);
+    return '+ ' + t.h_menu + it(D.accel, bike ? t.b_accel : t.a_accel) + it(D.brake, bike ? t.b_brake : t.a_brake) + it(D.hand, bike ? t.b_handbrake : t.a_handbrake) + it(D.cam, t.a_camera) + it(D.exit, bike ? t.b_exit : t.a_exit);
+}
 function hudPromptUpdate() {
     if (!hudPrompt) return;
-    const pads = MyPC.gamepad && MyPC.gamepad.pads ? MyPC.gamepad.pads().length : 0, key = pads ? 'A' : 'OK';
+    const pads = PADS.n, key = pads ? glyph(camMode === 3 ? btnOf(DRIVE, D.exit) : btnOf(FOOT, F.interact)) : 'OK';
     let k = '';
     const ms = !menuState.open && !seq.on && (camMode === 5 || camMode === 3) ? nearStart() : '';
     const sh = !ms && !menuState.open && !seq.on && jobs.kind !== 'fight' && (camMode === 5 || camMode === 3) ? shopNear() : null;
@@ -253,16 +266,25 @@ function hudPromptUpdate() {
     hudPrompt.style.display = 'block';
     el('span', 'key', key, hudPrompt); hudPrompt.appendChild(document.createTextNode(k[0] === 'm' ? t.startMission + ':  ' + k.slice(1 + key.length) : k[0] === 's' ? t['pr_' + k.slice(1 + key.length)] : k[0] === 't' ? t.takeCar : k[0] === 'i' ? t.getIn : k[0] === 'r' ? t.ride : k[1] === 'f' ? t.getOff : t.getOut));
 }
-// on foot: the left stick (camera-relative) or the remote's arrows; B sprints; the right stick turns the camera
+// on foot (0.6.4, owner: "the left stick is not correct, make it as games do"): the left stick walks the way it points from the
+// camera (a round dead zone, the speed from how far it is pushed), the D-pad too (Settings > Controls); the right stick turns the
+// camera (up = look up unless inverted). The remote's arrows keep their own walk-and-turn controls. Before 0.6.4 a controller's
+// stick also arrived as the remote's arrows, which switched him to those (turning on the spot, digital) whenever it was pushed far.
+const STK = new Float32Array(3), STR = new Float32Array(3);
 function footInput(dt) {
-    const gp = MyPC.gamepad, pads = gp && gp.pads ? gp.pads().length : 0, turn = (held.left ? 1 : 0) - (held.right ? 1 : 0);
-    const aim = gp ? gp.value(6) > 0.3 : false, fire = gp ? gp.value(7) > 0.3 : false;
+    const pads = PADS.n, turn = (held.left ? 1 : 0) - (held.right ? 1 : 0);
+    const aim = val(FOOT, F.aim) > 0.3, fire = val(FOOT, F.fire) > 0.3;
     const fireHit = fire && !fireWas; fireWas = fire;
     const easy = easyT > 0; if (easyT > 0) easyT -= dt;
     game.dmgK = pads ? 1 : 0.6;                                     // the remote alone (Easy controls): hits hurt less
     combatStep(dt, aim, fire, fireHit, strikeHit, easy); strikeHit = false;
     player.aimPose = arms.aim && !WEAPONS[arms.cur].melee;
-    stepPlayer(dt, pad(0), -pad(1), gp && gp.pressed(1) && !aim, pad(2), -pad(3), held.up, turn, pads > 0 && !held.up && !turn);
+    stick(0, 1, STK); stick(2, 3, STR);
+    let mx = STK[0] + (down(FOOT, F.right) ? 1 : 0) - (down(FOOT, F.left) ? 1 : 0), mz = STK[1] + (down(FOOT, F.up) ? 1 : 0) - (down(FOOT, F.down) ? 1 : 0);
+    const ml = Math.sqrt(mx * mx + mz * mz); if (ml > 1) { mx /= ml; mz /= ml; }
+    const cs = CAM_SPEEDS[ctl.cam], cx = STR[0] * cs, cy = (ctl.invY ? STR[1] : -STR[1]) * cs;
+    const padMode = pads > 0 && (ml > 0.01 || (!held.up && !turn));
+    stepPlayer(dt, mx, mz, down(FOOT, F.sprint) && !aim, cx, cy, held.up, turn, padMode);
 }
 let fireWas = false, strikeHit = false, easyT = 0;
 function onFoot() {                                        // from another camera: on foot on the street nearest the camera
@@ -490,7 +512,8 @@ function soundFrame() {
     let bd = 1e18, bv = 0, hd = 1e18;
     const M = world.cars ? world.cars.moving : null, ex = eye[0], ez = eye[2];
     if (M && !open) for (let i = 0; i < M.length; i++) { const m = M[i]; if (m.far) continue; const d = (m.x - ex) ** 2 + (m.z - ez) ** 2; if (d < bd) { bd = d; bv = m.v; } if (m.honk && d < hd) hd = d; }
-    SND.traffic.d = Math.sqrt(bd); SND.traffic.v = bv; SND.honk = Math.sqrt(hd); SND.siren = open ? 1e9 : heat.siren; SND.rain = weather.rain; SND.wind = weather.wind;
+    SND.traffic.d = Math.sqrt(bd); SND.traffic.v = bv; SND.siren = open ? 1e9 : heat.siren; SND.rain = weather.rain; SND.wind = weather.wind;
+    SND.honk = drive.on && !open && camMode === 3 && !seq.on && down(DRIVE, D.horn) ? 0 : Math.sqrt(hd);   // (his own horn too: Settings > Controls)
     SND.foot.speed = camMode === 5 && player.on && !open ? player.speed : 0; SND.foot.phase = player.phase;
     updateSound(SND);
     if (drive.hit > sndHit + 0.12) impact(drive.hit);                // a knock: as hard as the car's hit
@@ -849,7 +872,7 @@ function hudText() {
     }
     hudMode.textContent = (camMode === 4 ? t.benching : t.cams[camMode]) + (camMode === 2 ? ' ' + (viewIdx % VIEWS.length + 1) : '') + '  ·  ' + t.tods[tod] + '  ·  ' + modeText(S, t);
     const pads = MyPC.gamepad && MyPC.gamepad.pads ? MyPC.gamepad.pads().length : 0;
-    hudHint.textContent = camMode === 3 ? (drive.on && drive.veh.bike ? (pads ? t.hintBikePad : t.hintBikeRemote) : pads ? t.hintCarPad : t.hintCarRemote) : camMode === 5 ? (pads ? t.hintFootPad : t.hintFootRemote) : pads ? t.hintPad : t.hintRemote;
+    hudHint.textContent = camMode === 3 ? (pads ? padHint(DRIVE, drive.on && drive.veh.bike) : drive.on && drive.veh.bike ? t.hintBikeRemote : t.hintCarRemote) : camMode === 5 ? (pads ? padHint(FOOT, false) : t.hintFootRemote) : pads ? t.hintPad : t.hintRemote;
 }
 function hudStats() {
     if (!hudStat || !showHud || !S.numbers) return;
@@ -887,6 +910,7 @@ function menuEnv() {
         storyText: () => story.cur ? missionTitle(story.data.missions.indexOf(story.cur)) : missionTitle(story.idx) || t.storyEnd,
         newGame: () => { liveFor(1500); resetPolice(); clearAgents(); if (story.cur) fail('left'); mission.bannerT = 0; clearSave(); if (drive.on) leaveCar(); seq.on = false; startPlace(); player.hp = 100; camMode = 5; hudText(); },
         openMap: () => openBigmap(true),
+        missions: missionList, missionGo, gps: () => (mission.target && mission.rn > 1 ? mission : null), toast: (s) => toast(s, 3500), controlsChanged: () => { promptK = '#'; hudText(); },
         shopTitle, shopRows: () => shops.near ? shopRows(shops.near) : [], goodName, goodValue, goodText, goodUse,
         measure: () => startBench(), bench: () => startRoute(), bug: () => { wantBug = true; }, ui: uiSound,
         hudToggle: () => { showHud = !showHud; hudText(); },
@@ -896,6 +920,40 @@ function menuEnv() {
     };
 }
 let menuEnvCache = null;
+// the Missions screen (0.6.4): every mission of the act with its state (0 done, 1 available, 2 running, 3 locked), where it starts
+// (or where the running one's target is), the reward, the objectives so far; built when the screen opens
+function areaAt(x, z) {
+    const P = world.I.places; let best = -1, bd = 1e18;
+    for (let i = 1; i < P.length; i++) { const d = (P[i][2] - x) ** 2 + (P[i][3] - z) ** 2; if (d < bd) { bd = d; best = i; } }
+    return bd < 2500 * 2500 ? placeLabel(best) : '';
+}
+function missionList() {
+    const Dm = story.data; if (!Dm) return [];
+    const ar = info && info.lang === 'ar', me = player.on ? [player.x, player.z] : drive.on ? [drive.veh.px, drive.veh.pz] : [eye[0], eye[2]];
+    return Dm.missions.map((M, i) => {
+        const st = story.cur === M ? 2 : i < story.idx ? 0 : i === story.idx ? 1 : 3;
+        let x = null, z = null;
+        if (st === 2) { if (mission.target) { x = mission.tx; z = mission.tz; } }
+        else if (Array.isArray(M.start)) { x = M.start[0]; z = M.start[1]; }
+        let pay = 0, rep = 0; for (const S of M.steps) if (S[0] === 'pay') { pay += S[1]; rep += S[2]; }
+        const sn = x !== null ? streetAt(x, z, 40) : null;
+        return { i, st, title: missionTitle(i), brief: missionBrief(i), x, z, street: sn ? (ar ? sn.nameAr : sn.name) : '', area: x !== null ? areaAt(x, z) : '',
+            dist: x !== null ? Math.hypot(x - me[0], z - me[1]) : -1, pay, rep, auto: M.start === 'auto', objs: missionObjs(i), tracked: st === 2 || (st === 1 && story.track && M.start !== 'auto') };
+    });
+}
+// OK on a mission: the next one goes on the GPS (or off it again); a running one is on it already
+function missionGo(i) {
+    const Dm = story.data; if (!Dm) return 'none';
+    const M = Dm.missions[i];
+    if (story.cur === M) return 'active';
+    if (i < story.idx) return 'done';
+    if (i > story.idx) return 'locked';
+    if (M.start === 'auto') return 'auto';
+    if (jobs.kind) return 'job';
+    trackStory(!story.track);
+    saveGame(tod);
+    return story.track ? 'set' : 'off';
+}
 // the city map for the menu: land, sea and every street, drawn once on a canvas
 function drawCity(w, h) {
     const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
@@ -1110,7 +1168,11 @@ function quickPreset() { step(S, 'preset', 1); applySettings(false); saveSetting
 const INPUTLOG = /[?&]dev\b/.test(location.search) && /[?&]inputlog\b/.test(location.search) ? (window.SK_INPUT = []) : null;   // dev: every input and the state it met
 function onInput(action, pressed, repeat, dev) {
     if (INPUTLOG) INPUTLOG.push(action + (pressed ? '+' : '-') + (repeat ? 'r' : '') + ' cam' + camMode + (seq.on ? ' seq' : '') + (menuState.open ? ' menu' : '') + (drive.on ? ' kmh' + Math.round(drive.kmh) : '') + (shops.near ? ' shop:' + shops.near.id : '') + (story.near >= 0 ? ' start' : ''));
-    if (action === 'up' || action === 'down' || action === 'left' || action === 'right') held[action] = pressed && !menuState.open;
+    const pad = dev && /^pad/.test(dev);
+    // the remote's / keyboard's / touch pad's arrows drive and walk (held.*); a controller's stick and D-pad are read from MyPC.gamepad
+    // (0.6.4: they used to land here too and turned his walk into the remote's turn-on-the-spot controls)
+    if (action === 'up' || action === 'down' || action === 'left' || action === 'right') { if (!pad) held[action] = pressed && !menuState.open; }
+    if (pad && action === 'menu' && lastMenuBtn === 8) return true;   // (− alone also comes as 'menu' when let go: it is the city map's button)
     if (!pressed) return action === 'cancel' ? menuState.open || B.on || camMode === 3 || camMode === 5 : true;
     if (B.on) { if (action === 'cancel') { B.i = BENCH_RUNS.length; endBenchCancel(); return true; } return true; }
     if (BR.on) { if (action === 'cancel') cancelRoute(); return true; }
@@ -1120,11 +1182,13 @@ function onInput(action, pressed, repeat, dev) {
         return true;
     }
     if (bigmap.open) return bigmapInput(action);
-    if (menuState.open) return menuInput(action);
+    if (menuState.open) { if (pad && action === 'confirm' && performance.now() - padMenuT < 400) return true; return menuInput(action); }
     if (game.over) return true;                                                        // the fate card: nothing until he is back
-    const pad = dev && /^pad/.test(dev);
     if (seq.on) return true;                                                           // getting in / out: wait
     if (cine.on && (action === 'confirm' || action === 'cancel' || action === 'jump')) { if (action !== 'jump') story.skip = true; return true; }   // a cutscene: OK / Back skips it
+    // in play a controller's buttons do what Settings > Controls says (onButton); only + (the menu) comes through as an action
+    // (before 0.6.4 B, the sprint and the handbrake, also arrived as Back and opened the menu)
+    if (pad && (camMode === 5 || camMode === 3) && action !== 'menu') return true;
     if (action === 'confirm' && (camMode === 5 || camMode === 3) && nearStart()) startNear();   // A / OK at a mission's marker: start it
     else if (action === 'confirm' && (camMode === 5 || camMode === 3) && jobs.kind !== 'fight' && !heatBlocks() && shopNear()) openShop();   // at a shop / safehouse / garage door
     else if (action === 'confirm' && camMode === 5 && player.knockT > 0) {}                    // (down on the ground: getting up first)
@@ -1144,15 +1208,43 @@ function onInput(action, pressed, repeat, dev) {
     return true;
 }
 function endBenchCancel() { B.on = false; diagOff(); const Bs = B.saved; tod = todNow = Bs.tod; camMode = Bs.cam; hudText(); toast(t.cancelled); }
+// a controller's buttons (MyPC.gamepad): in play the player's own mapping (src/controls.js, Settings > Controls); in the other
+// cameras (developer tools) X day / sunset / night, Y Detailed / Light, − hides the text
+let lastMenuBtn = -1, padMenuT = 0;
+function playCtx() { return camMode === 3 && drive.on ? DRIVE : camMode === 5 && player.on ? FOOT : -1; }
 function onButton(i, pressed) {
+    if (pressed && (i === 8 || i === 9)) lastMenuBtn = i;
     if (!pressed || menuState.open || B.on || game.over) return;
-    if (bigmapButton(i)) return;
     if (i >= 17) { wantBug = true; return; }                        // Capture: send a bug report with a picture
     if ((i === 10 || i === 11) && MyPC.gamepad.pressed(10) && MyPC.gamepad.pressed(11)) { setDebug(!dbg.on); return; }   // both sticks: the debug overlay
-    if (i === 2) { if (camMode !== 5) { tod = (tod + 1) % 3; hudText(); } }   // X: day / sunset / night (on foot: kept for jumping)
-    else if (i === 3) { if (camMode === 3) drive.view = (drive.view + 1) % 3; else if (camMode === 5) strikeHit = true; else quickPreset(); }   // Y: the car's view / a strike / Detailed or Light
-    else if ((i === 4 || i === 5) && camMode === 5) nextWeapon(i === 5 ? 1 : -1);  // L / R: the weapon
-    else if (i === 8) { if (camMode === 3 || camMode === 5) openBigmap(true); else { showHud = !showHud; hudText(); } }   // −: the city map (in play), else hide the text
+    const c = playCtx();
+    if (bigmap.open) { if (c >= 0 && actAt(c, i) === (c === DRIVE ? D.map : F.map)) openBigmap(false); else bigmapButton(i); return; }
+    if (BR.on || BR.shown) return;
+    if (c >= 0) {
+        if (seq.on || cine.on) return;
+        const a = actAt(c, i);
+        if (c === FOOT) {
+            if (a === F.interact) padInteract();
+            else if (a === F.attack) strikeHit = true;
+            else if (a === F.wprev || a === F.wnext) nextWeapon(a === F.wnext ? 1 : -1);
+            else if (a === F.map) openBigmap(true);
+        } else {
+            if (a === D.exit) padInteract();
+            else if (a === D.cam) drive.view = (drive.view + 1) % 3;
+            else if (a === D.map) openBigmap(true);
+        }
+        return;
+    }
+    if (i === 2) { tod = (tod + 1) % 3; hudText(); }                  // X: day / sunset / night
+    else if (i === 3) quickPreset();                                 // Y: Detailed or Light
+    else if (i === 8) { showHud = !showHud; hudText(); }             // −: hide the text
+}
+// the interact button (A by default): a mission's marker, a shop's door, a car next to him, or out of the car
+function padInteract() {
+    if (nearStart()) startNear();
+    else if (jobs.kind !== 'fight' && !heatBlocks() && shopNear()) { padMenuT = performance.now(); openShop(); }
+    else if (camMode === 5) { if (player.knockT <= 0 && carNear()) startEnter(); }
+    else if (camMode === 3) startExit();
 }
 
 // ---------------------------------------------------------------- lifecycle
@@ -1169,6 +1261,7 @@ MyPC.init({
         canvas = document.getElementById('c'); hud = document.getElementById('hud');
         tier = inf.quality && inf.quality.tier || 'mid';
         S = clean(MyPC.load('gfx', null), tier);          // the profile's graphics settings
+        loadControls();                                   // the profile's controller buttons (Settings > Controls)
         if (/[?&]gfx=(\d)/.test(location.search)) {      // dev: 0 Detailed 30, 1 Detailed 60, 2 Light 60, 3 Ultra 60 (not saved)
             const g = +RegExp.$1; devGfx = true; S = applyPreset(defaults(tier), g === 2 ? 0 : g === 3 ? 2 : 1); S.fps = g ? 60 : 30;
         }
@@ -1250,7 +1343,7 @@ MyPC.init({
         if (/[?&]debug\b/.test(location.search)) setDebug(true);       // dev: start with the debug overlay
         if (/[?&]nopvs\b/.test(location.search)) G.pvs = false;          // dev: no visibility table
         if (/[?&]route=(\d+)/.test(location.search)) { BR_SEG = +RegExp.$1; setTimeout(startRoute, 300); }   // dev: the benchmark, N s a stretch
-        if (/[?&]dev\b/.test(location.search)) window.SK = { world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
+        if (/[?&]dev\b/.test(location.search)) window.SK = { ctl, mission, menuState, bigmap, world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
             agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, weaponPose, carCount, kw: () => KEY_WPN, openBigmap, bigmapInput, weather, SHOPS, shops, jobs, PAINTS, hold: (v) => { hold = v; }, eye, look, ride, camMode: () => camMode, heightAt, onStreet, insideLot, startFight, FIGHTERS, setWeather, KINDS, nearestRoad, streetAt, cine, getOut,
             inPlaza, crossingPlace, roadsNear, bot, botStart: () => { bot.on = true; world.onTileData = tileData; world.noTraffic = true; crowd.frozen = true; }, botRoads: scanRoads, botCross: scanCrossings, botNet: scanNetwork,   // (the city bot: tools/citybot.mjs)
             lookAt: (x, z) => { freeYaw = Math.atan2(x - camPos[0], z - camPos[2]); }, busy: () => streamingBusy(),

@@ -201,6 +201,14 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   and the game (`src/world/surface.js`; roads.bin carries every junction's height), the car drives on the ground as drawn
   (`world.js groundAt`), crossings kerb to kerb on the drawn asphalt, props on the ground drawn under them. City data rebuilt
   (`node tools/build-city.mjs && node tools/build-pvs.mjs`). Dev: `world.noTraffic`, `SK.bot*`.
+- **0.6.4** (owner 2026-11-29): **the left stick fixed** (a controller's stick / D-pad / A / B also come as the remote's actions:
+  the game took them as the remote's walk controls and B as Back = the menu; now a pad's actions are ignored in play except
+  `menu`, its buttons go through `MyPC.gamepad`), **the player's own buttons** (`src/controls.js`: sets FOOT / DRIVE, `ctl.b`,
+  `bindTo` swaps, `MyPC.save('pad')`; Settings > Controls + the button panel in `src/ui/menu.js`; the HUD hints and prompt follow
+  them; the horn on L3 in a car), **Pause menu > Missions** (states, briefings `mN.brief`, where, reward, objectives, map with the
+  GPS route; OK = the next mission on / off the GPS, `story.track`), the GPS to the next marker fixed (DESIGN.md 6 and 18.14).
+  New strings: `src/i18n-more.js`. Dev: `SK.ctl`, `SK.mission`, `SK.menuState`. Check: `SDK=... node tests/controls.mjs <out>`
+  (a fake standard pad through `navigator.getGamepads`).
 - Next (the plan of every phase: DESIGN.md section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the TV gate for Phase 3; Phase 4 = Act 2 (weapons first when the owner says).
 
 ### Build and checks
@@ -214,6 +222,7 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   night: minimap, walking, the browser's memory flat), `SDK=... node tests/ring.mjs <out>` (the fight club: crowd, screen, a win,
   a knockout, a forfeit, closed by day), `SDK=... node tests/bike.mjs <out>` (two-wheelers: on, ride, lean, off, a crash, night; `?dev&inputlog` keeps every input in `SK_INPUT`),
   `SDK=... node tests/weather.mjs <out>` (each kind of weather: sky, fog, the Weather row),
+  `SDK=... node tests/controls.mjs <out>` (a fake controller: the stick on foot and in the car, B, the right stick, Settings > Controls and its button panel, Missions + the GPS, en / ar),
   `SDK=... node tests/story.mjs <out>` (Act 1: texts in 4 languages, places on the streets, m4 / m6 / m10 / m12 played: cutscene, pickup, tail, chase, robbery),
   `SDK=... node tests/pvs.mjs <out>` (the visibility
   table hides nothing that shows), `SDK=/path/mypc-sdk.js node tests/probe.mjs <out folder>`

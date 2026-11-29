@@ -73,10 +73,11 @@ export function stepPlayer(dt, mx, mz, sprint, cx, cy, fwd, turn, pad) {
     if (Math.abs(cx) > 0.01 || Math.abs(cy) > 0.01) { p.camYaw -= cx * dt * 2.6; p.camPitch = Math.max(-0.35, Math.min(0.75, p.camPitch + cy * dt * 1.6)); p.lookT = 0; }
     else p.lookT += dt;
     let ws = 0, wx = 0, wz = 0;
-    if (pad && (mx * mx + mz * mz) > 0.02) {                       // the stick: a direction from the camera, a speed from how far
-        const m = Math.min(1, Math.hypot(mx, mz)), cy2 = Math.cos(p.camYaw), sy2 = Math.sin(p.camYaw);
+    if (pad && (mx * mx + mz * mz) > 0.0004) {                     // the stick (dead zone already applied): a direction from the camera, a speed from how far
+        const m = Math.min(1, Math.sqrt(mx * mx + mz * mz)), cy2 = Math.cos(p.camYaw), sy2 = Math.sin(p.camYaw);
         wx = (sy2 * mz - cy2 * mx) / m; wz = (cy2 * mz + sy2 * mx) / m;
-        ws = sprint ? SPRINT : m > 0.8 ? JOG : WALK * Math.max(0.35, m / 0.8);
+        // a gentle push walks (slower the gentler), past half way he jogs, all the way he jogs; the sprint button runs
+        ws = sprint ? SPRINT : m < 0.55 ? WALK * Math.max(0.4, m / 0.55) : WALK + (JOG - WALK) * Math.min(1, (m - 0.55) / 0.35);
         p.wantH = Math.atan2(wx, wz);
     } else if (!pad) {                                              // the remote: turn on the spot or while walking, ▲ walks ahead
         if (turn) p.wantH += turn * dt * 2.4;
@@ -85,7 +86,7 @@ export function stepPlayer(dt, mx, mz, sprint, cx, cy, fwd, turn, pad) {
     }
     // turn toward where he goes (quicker when slow), then speed up / slow down
     let dh = p.wantH - p.h; dh -= Math.round(dh / 6.283185) * 6.283185;
-    const tr = (p.speed < 2 ? 9 : 6) * dt; p.h += Math.max(-tr, Math.min(tr, dh));
+    const tr = (p.speed < 2 ? 12 : p.speed > 5 ? 6.5 : 8.5) * dt; p.h += Math.max(-tr, Math.min(tr, dh));
     p.h -= Math.round(p.h / 6.283185) * 6.283185; p.wantH -= Math.round((p.wantH - p.h) / 6.283185) * 6.283185;
     const acc = ws > p.speed ? (p.speed < WALK ? 6 : 4.5) : 9;
     p.speed += Math.max(-acc * dt, Math.min(acc * dt, ws - p.speed));
@@ -97,11 +98,16 @@ export function stepPlayer(dt, mx, mz, sprint, cx, cy, fwd, turn, pad) {
     const ty = surfY(p.x, p.z);
     p.y += (ty - p.y) * Math.min(1, dt * (ty > p.y ? 18 : 10));    // up a kerb quickly, down a little softer
     if (!pad && !fwd && p.lookT > 0) p.lookT = 9;                   // the remote: the camera always follows
-    if (p.lookT > 1.2 || !pad) {
+    if (!pad) {
         let dy = p.h - p.camYaw; dy -= Math.round(dy / 6.283185) * 6.283185;
-        const k = (pad ? 1.4 : 3) * dt * Math.min(1, 0.25 + p.speed / 2);
-        p.camYaw += dy * Math.min(1, k);
+        p.camYaw += dy * Math.min(1, 3 * dt * Math.min(1, 0.25 + p.speed / 2));
         p.camPitch += (0.18 - p.camPitch) * Math.min(1, dt * 0.8);
+    } else if (p.lookT > 1.5 && p.speed > 0.6) {
+        // a controller: the camera drifts in behind him only while he walks away from it (as in most third-person games), never
+        // while he walks across or toward it, so a sideways push walks a straight line instead of a circle; standing still it stays
+        let dy = p.h - p.camYaw; dy -= Math.round(dy / 6.283185) * 6.283185;
+        const ahead = Math.cos(dy);
+        if (ahead > 0.4) { p.camYaw += dy * Math.min(1, dt * 0.9 * (ahead - 0.4) / 0.6 * Math.min(1, p.speed / 3)); p.camPitch += (0.18 - p.camPitch) * Math.min(1, dt * 0.5); }
     }
     syncPerson(dt);
 }

@@ -1,0 +1,97 @@
+// The controller's buttons (0.6.4, owner 2026-11-29: "an advanced button mapping: each action on any button of the controller,
+// the D-pad too"). Two sets, one on foot and one at the wheel: every action is bound to one button of the standard layout
+// (MyPC.gamepad indices; + stays the menu, Home stays My PC's), or to none. Saved on the profile with MyPC.save('pad').
+// The sticks are not mapped: the left one moves / steers, the right one turns the camera (invert and speed are options).
+// Reading a binding allocates nothing (typed arrays, numbers in, numbers out).
+export const FOOT = 0, DRIVE = 1;
+// action ids (strings for the menu and its texts, an index each for the game)
+export const ACTS = [
+    ['interact', 'sprint', 'attack', 'aim', 'fire', 'wprev', 'wnext', 'map', 'mup', 'mdown', 'mleft', 'mright'],
+    ['accel', 'brake', 'handbrake', 'exit', 'sleft', 'sright', 'camera', 'horn', 'map']
+];
+export const F = { interact: 0, sprint: 1, attack: 2, aim: 3, fire: 4, wprev: 5, wnext: 6, map: 7, up: 8, down: 9, left: 10, right: 11 };
+export const D = { accel: 0, brake: 1, hand: 2, exit: 3, left: 4, right: 5, cam: 6, horn: 7, map: 8 };
+// the defaults (as the game was): A get in / out, B sprint / handbrake, Y strike / view, ZL aim / brake, ZR fire / gas,
+// L R weapons, − the city map, the D-pad walks / steers, L3 the horn (as in most open-world games)
+export const DEF = [[0, 1, 3, 6, 7, 4, 5, 8, 12, 13, 14, 15], [7, 6, 1, 0, 14, 15, 3, 10, 8]];
+// the buttons a player may choose (the standard layout without + and Home)
+export const PICK = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15];
+const NAMES = ['A', 'B', 'X', 'Y', 'L', 'R', 'ZL', 'ZR', '−', '+', 'L3', 'R3', '▲', '▼', '◀', '▶'];
+export const CAM_SPEEDS = [0.6, 0.8, 1, 1.25, 1.55];
+
+export const ctl = {
+    b: [Int8Array.from(DEF[0]), Int8Array.from(DEF[1])],                        // action -> button (-1: none)
+    rev: [new Int8Array(20).fill(-1), new Int8Array(20).fill(-1)],               // button -> action (-1: none)
+    invY: false, cam: 2                                                          // the right stick: inverted up / down, speed (index of CAM_SPEEDS)
+};
+function rebuild() {
+    for (let c = 0; c < 2; c++) { const R = ctl.rev[c], B = ctl.b[c]; R.fill(-1); for (let a = 0; a < B.length; a++) if (B[a] >= 0) R[B[a]] = a; }
+}
+rebuild();
+
+// the controllers: how many, and the one the player moved last (its sticks are read; MyPC.gamepad.axis without a device only
+// follows the last pad whose BUTTON changed, so a stick moved before any button press read 0 when standalone). Kept from the
+// SDK's events, so nothing is asked (or allocated) per frame.
+export const pads = { n: 0, dev: undefined };
+let hooked = false;
+function hook() {
+    const gp = MyPC.gamepad; if (hooked || !gp || !gp.on) return; hooked = true;
+    const set = (l) => { pads.n = l.length; if (!l.some(p => p.dev === pads.dev)) pads.dev = l.length ? l[0].dev : undefined; };
+    if (gp.pads) set(gp.pads());
+    gp.on('pads', set);
+    gp.on('axes', (a, dev) => { if (dev && (Math.abs(a[0]) > 0.3 || Math.abs(a[1]) > 0.3 || Math.abs(a[2]) > 0.3 || Math.abs(a[3]) > 0.3)) pads.dev = dev; });
+    gp.on('button', (i, p, v, dev) => { if (p && dev) pads.dev = dev; });
+}
+export function loadControls() {
+    hook();
+    let s = null; try { s = MyPC.load('pad', null); } catch (e) { s = null; }
+    if (!s || typeof s !== 'object' || s.v !== 1) { rebuild(); return; }
+    const sets = [s.f, s.d];
+    for (let c = 0; c < 2; c++) {
+        const L = sets[c]; if (!Array.isArray(L) || L.length !== DEF[c].length) continue;
+        const B = ctl.b[c], used = {};
+        let ok = true;
+        for (let a = 0; a < L.length; a++) { const v = L[a] | 0; if (v !== -1 && (PICK.indexOf(v) < 0 || used[v])) { ok = false; break; } used[v] = 1; }
+        if (ok) for (let a = 0; a < L.length; a++) B[a] = L[a] | 0;
+    }
+    ctl.invY = !!s.iy; ctl.cam = s.cs >= 0 && s.cs < CAM_SPEEDS.length ? s.cs | 0 : 2;
+    rebuild();
+}
+export function saveControls() { try { MyPC.save('pad', { v: 1, f: Array.from(ctl.b[0]), d: Array.from(ctl.b[1]), iy: ctl.invY ? 1 : 0, cs: ctl.cam }); } catch (e) { /* standalone without storage */ } }
+export function resetControls() { for (let c = 0; c < 2; c++) ctl.b[c].set(DEF[c]); ctl.invY = false; ctl.cam = 2; rebuild(); saveControls(); }
+// bind action a of set c to button btn (-1: none); the action that had btn gets a's old button (a swap), so nothing is lost
+export function bindTo(c, a, btn) {
+    const B = ctl.b[c], old = B[a];
+    if (btn >= 0) { const o = ctl.rev[c][btn]; if (o >= 0 && o !== a) B[o] = old; }
+    B[a] = btn; rebuild(); saveControls();
+}
+export function isDefault(c) { const B = ctl.b[c], d = DEF[c]; for (let a = 0; a < B.length; a++) if (B[a] !== d[a]) return false; return true; }
+// how far the button of action a is held (0..1: the triggers are analog), on any controller
+export function val(c, a) {
+    const b = ctl.b[c][a], gp = MyPC.gamepad; if (b < 0 || !gp) return 0;
+    const v = gp.value(b); return v > 0 ? v : gp.pressed(b) ? 1 : 0;
+}
+export function down(c, a) { return val(c, a) > 0.3; }
+// the action of set c on button i (-1: none)
+export function actAt(c, i) { return i >= 0 && i < 20 ? ctl.rev[c][i] : -1; }
+export function btnOf(c, a) { return ctl.b[c][a]; }
+// the name of a button as printed on the player's controller (A B X Y by letter; ✕ ○ … on a PlayStation pad), else the
+// Nintendo names the game uses everywhere
+export function glyph(i) {
+    if (i < 0) return '—';
+    if (i < 4 && MyPC.gamepad && MyPC.gamepad.label) { try { const s = MyPC.gamepad.label(i); if (s && s.length <= 2) return s; } catch (e) { /* older SDK */ } }
+    return NAMES[i] || 'B' + i;
+}
+
+// the left stick with a round dead zone, rescaled so movement starts smoothly at its edge (as games do: no snapping to the
+// axes, full speed before the rim). out[0] = x (right +), out[1] = y (up +), out[2] = how far (0..1)
+const DZ = 0.17;
+export function stick(ix, iy, out) {
+    const gp = MyPC.gamepad;
+    if (!gp) { out[0] = out[1] = out[2] = 0; return out; }
+    const x = gp.axis(ix, pads.dev), y = -gp.axis(iy, pads.dev), m = Math.sqrt(x * x + y * y);
+    if (m < DZ) { out[0] = out[1] = out[2] = 0; return out; }
+    const k = Math.min(1, (Math.min(1, m) - DZ) / (1 - DZ)), s = k / m;
+    out[0] = x * s; out[1] = y * s; out[2] = k;
+    return out;
+}
