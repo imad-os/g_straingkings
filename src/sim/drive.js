@@ -35,7 +35,8 @@ for (const k in CAR_SPECS) SPECS['strait_' + k] = CAR_SPECS[k];
 let DIMS = dimsOf('hatch');
 
 export const drive = { on: false, veh: null, vehs: {}, style: 'hatch', si: 0, dims: DIMS, paint: [0.16, 0.55, 0.66], view: 0, steerNow: 0, hit: 0, eye: new Float32Array(3), look: new Float32Array(3), dir: new Float32Array(2),
-    camInit: false, model: new Float32Array(3), stuckT: 0, kmh: 0, crash: 0, hitX: 0.5, hitZ: 0.5, hitN: 0 };   // crash: a two-wheeler's hardest hit this step (m/s into it: he comes off above ~6)
+    camInit: false, model: new Float32Array(3), stuckT: 0, kmh: 0, crash: 0, hitX: 0.5, hitZ: 0.5, hitN: 0,
+    hp: 100, dmg: 0, knockV: 0, knockT: 0, pull: 0, coughT: 0.5, coughOn: 0, t: 0, fireT: -1, lastDmg: 0 };   // crash: a two-wheeler's hardest hit this step (m/s into it: he comes off above ~6)
 const TMP = new Float32Array(3);
 
 // ---------------------------------------------------------------- the ground under a wheel (what src/sim/vehicle.js asks)
@@ -62,7 +63,7 @@ const Q = { y: 0.5, nx: 0.5, ny: 1, nz: 0.5, i: 0, s: 0, d: 0, off: 0 };   // (n
 
 // ---------------------------------------------------------------- get in, get out
 // the car of a style (hatch / sedan / van) at (x, z) facing heading; snap: onto the nearest street first (the test car)
-export function enterCar(x, z, heading, style, paint, snap) {
+export function enterCar(x, z, heading, style, paint, snap, keep) {
     style = style || 'hatch';
     if (!drive.vehs[style]) { drive.vehs[style] = BIKES[style] ? new Bike(BIKE_SPECS[style], dimsOf(style)) : new Vehicle(CAR_SPECS[style], dimsOf(style)); drive.vehs[style].hint = 0; }
     drive.veh = drive.vehs[style]; drive.style = style; drive.si = STYLE_NAMES.indexOf(style); drive.dims = DIMS = drive.veh.dims || (drive.veh.dims = dimsOf(style));
@@ -73,6 +74,51 @@ export function enterCar(x, z, heading, style, paint, snap) {
     for (let i = 0; i < 30; i++) v.step(1 / 60, track, Q);              // settle on its springs
     v.vx = v.vz = 0;
     drive.on = true; drive.camInit = false; drive.stuckT = 0; drive.steerNow = 0;
+    if (!keep) setCondition(100);
+}
+// ---------------------------------------------------------------- the vehicle's condition (0.7.1, owner 2026-11-29: "health
+// points: it loses speed and control as it gets worse, smoke at 30 %, it catches fire at 0 %, side effects in between")
+// 100 .. 0, lost in knocks harder than ~15 km/h (the speed into the wall or the other car; a heavy vehicle takes less), in
+// gunfire (src/sim/agents.js hurtPlayer) and while it burns. What it does, from 100 down:
+//   below 70 the engine is tired: less pull, a lower top speed (151 km/h at 70, ~80 at 30, ~50 at 10)
+//   below 50 the steering pulls to one side (a bent track rod) as soon as it moves
+//   at 60 a little white steam from the bonnet; at 30 thick grey smoke, the engine coughs (the pedal cuts out for a moment,
+//   more often the worse it gets) and the car wanders
+//   at 0 the engine dies and catches fire: 9 s to get out before the tank goes (src/sim/wreck.js)
+// Mended at the respray garages (src/sim/shops.js); a car he gets into keeps the condition he left it in.
+const TOUGH = { hatch: 1, sedan: 1.05, van: 1.25, police: 1.15, scooter: 0.85, moto: 0.9, pickup: 1.35, suv: 1.3, bus: 2.2 };
+export function setCondition(hp) {
+    drive.hp = hp; drive.fireT = hp > 0 ? -1 : 0; drive.coughOn = 0; drive.coughT = 0.5; drive.dmg = 0;
+    drive.pull = Math.random() < 0.5 ? -1 : 1;
+    if (drive.veh) { drive.veh.fuelCut = hp <= 0; drive.veh.stalled = false; }
+}
+// d points off (no lower than 0); returns what it took
+export function damageCar(d) {
+    if (!drive.on || drive.hp <= 0 || !(d > 0)) return 0;
+    d = Math.min(drive.hp, d / (TOUGH[drive.style] || 1));
+    drive.hp -= d; drive.lastDmg = d;
+    if (drive.hp < 0.5) { drive.hp = 0; drive.fireT = 0; drive.veh.fuelCut = true; }
+    return d;
+}
+// the pedal and the wheel as the damage lets them through (written into throttle / steer before the physics step)
+const IN = new Float32Array(2);
+function conditionInput(dt, v, steer, throttle) {
+    const hp = drive.hp, sp = Math.abs(v.fwdSpeed);
+    drive.t += dt;
+    if (hp <= 0) { IN[0] = steer; IN[1] = 0; return; }
+    if (hp < 70) {
+        const f = hp / 70, vmax = 12 + 30 * Math.pow(f, 1.3);
+        throttle *= 0.35 + 0.65 * f;
+        if (sp > vmax) throttle *= Math.max(0, 1 - (sp - vmax) / 3);
+    }
+    if (hp < 50) steer += drive.pull * (50 - hp) / 50 * 0.13 * Math.min(1, sp / 8);
+    if (hp < 30) {
+        const k = (30 - hp) / 30, t = drive.t;
+        steer += Math.sin(t * 7.3) * Math.sin(t * 2.9 + 1) * k * 0.1 * Math.min(1, sp / 6);
+        if (drive.coughOn > 0) { drive.coughOn -= dt; throttle *= 0.08; }
+        else if ((drive.coughT -= dt) <= 0) { drive.coughOn = 0.18 + Math.random() * 0.25 * (0.5 + k); drive.coughT = 0.6 + Math.random() * (1 + 3.5 * (1 - k)); }
+    }
+    IN[0] = Math.max(-1, Math.min(1, steer)); IN[1] = throttle;
 }
 export function leaveCar() { drive.on = false; }
 
@@ -80,14 +126,20 @@ export function leaveCar() { drive.on = false; }
 // input: steer (+ left), throttle, brake (0..1), handbrake (0 / 1)
 export function stepCar(dt, steer, throttle, brake, handbrake) {
     const v = drive.veh; if (!v) return;
-    v.input.steer = steer; v.input.throttle = throttle; v.input.brake = brake; v.input.handbrake = handbrake; v.input.nitro = 0;
+    conditionInput(dt, v, steer, throttle);
+    v.input.steer = IN[0]; v.input.throttle = IN[1]; v.input.brake = brake; v.input.handbrake = handbrake; v.input.nitro = 0;
     v.step(dt, track, Q);
     drive.hit = Math.max(0, drive.hit - dt * 2); drive.crash = 0;
+    drive.dmg = 0;
     walls(v);
     parkedCars(v);
+    // the hardest knock this step (m/s into it, over ~15 km/h); one crash lasts a few steps: within 0.4 s only what is harder
+    // than the knock already counted adds to it
+    if ((drive.knockT -= dt) <= 0) drive.knockV = 0;
+    if (drive.dmg > 4 && drive.dmg > drive.knockV) { damageCar((drive.dmg - Math.max(4, drive.knockV)) * 3.2); drive.knockV = drive.dmg; drive.knockT = 0.4; }
     drive.kmh = Math.abs(v.fwdSpeed) * 3.6;
     // in the sea or far under the street: back on the nearest street
-    if (v.py < world.I.seaY - 2 || v.py < heightAt(v.px, v.pz) - 6) enterCar(v.px, v.pz, v.yaw(), drive.style, null, true);
+    if (v.py < world.I.seaY - 2 || v.py < heightAt(v.px, v.pz) - 6) enterCar(v.px, v.pz, v.yaw(), drive.style, null, true, true);
 }
 
 // the car's footprint: 4 corners + the middle of each end and side, against every building near it (lots of the chunks
@@ -168,6 +220,7 @@ function push(v, x, z, nx, nz, depth, bounce) {
     const tx = pvx - nx * vn, tz = pvz - nz * vn, tl = Math.sqrt(tx * tx + tz * tz);   // scraping along the wall
     if (tl > 0.05) { const jt = Math.min(j * 0.35, tl / im); v.impulse(-tx / tl * jt, 0, -tz / tl * jt, rx, ry, rz); }
     drive.hit = Math.max(drive.hit, Math.min(1, -vn / 8)); if (DIMS.bike) drive.crash = Math.max(drive.crash, -vn);
+    if (-vn > drive.dmg) drive.dmg = -vn;
     if (-vn > 4) { drive.hitX = x; drive.hitZ = z; drive.hitN = OV[0] || OV[1] ? 2 : 1; }   // (where the last hard knock was: 1 a wall, 2 a moving car; the checks print it)
 }
 

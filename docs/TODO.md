@@ -85,3 +85,12 @@ collection a minute or two while driving (~1 ms), not a frame problem.
   fields generalised over 14-16 maps: likely megamorphic stores boxing doubles; next: give every moving car one shape from
   birth, `--trace-deopt` showed no deopt) and `updateCrowd`.
 
+
+## Vehicle condition, what is left (0.7.1)
+
+- **Traffic and police cars** have no condition yet: rammed or shot they drive on. Next: the same `hp` on their records (a
+  fixed field), smoke / fire from `src/sim/wreck.js` for the few nearest, a burnt-out police car ends the chase from it.
+- **Chain reactions:** a car going up next to another does not set it alight.
+- **Recordings wanted** (owner rule: no generated audio): an explosion (the tank plays three recorded impacts lowered until
+  then), a fire's crackle loop; the police siren the owner wants (he says the current one sounds like an ambulance).
+- **The body's look:** soot only darkens the paint; dents and broken glass would need per-vertex damage in the car shader.

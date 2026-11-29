@@ -9,7 +9,8 @@ import { world, isBike } from '../world/world.js';
 import { ejectPerson, clipOf } from '../world/people.js';
 import { player, placePlayer, hidePlayer, knockDown } from './player.js';
 import { hurtPlayer } from './agents.js';
-import { drive, enterCar, leaveCar, carOrigin } from './drive.js';
+import { drive, enterCar, leaveCar, carOrigin, setCondition } from './drive.js';
+import { leftCar, wreck } from './wreck.js';
 import { takePoliceCar } from './police.js';
 import { crime } from './combat.js';
 
@@ -28,7 +29,7 @@ export function carNear() {
         const list = LISTS[l];
         for (let i = 0; i < list.length; i++) {
             const c = list[i], dx = c.x - player.x, dz = c.z - player.z, d = dx * dx + dz * dz;
-            if (d < best && c.si !== 8 && !c.npc && (list === C.parked || list === C.left || c.v < 1.5 && (list === C.moving || c.mode >= 3 && c.mode !== 4))) { best = d; seq.near = c; seq.nearList = list; }
+            if (d < best && c.si !== 8 && !c.npc && !c.wreck && c !== wreck.rec && (list === C.parked || list === C.left || c.v < 1.5 && (list === C.moving || c.mode >= 3 && c.mode !== 4))) { best = d; seq.near = c; seq.nearList = list; }
         }
     }
     return seq.near;
@@ -74,12 +75,13 @@ export function stepEnter(dt) {
         act('sitEnter', seq.t * (bike ? 2.4 : 1.6));
         if (seq.t > (bike ? 0.42 : 0.65)) {
             const list = seq.list, i = list.indexOf(c);
-            const cx = c.x, cz = c.z, ch = c.h, cs = c.si, cc = c.c;
+            const cx = c.x, cz = c.z, ch = c.h, cs = c.si, cc = c.c, chp = c.hp;
             if (list === world.cars.moving) { c.far = true; c.x = 1e9; c.road = null; }      // its slot drives on somewhere else later
             else if (list === world.cars.police) takePoliceCar(c);                         // (its record goes back to the pool)
             else if (i >= 0) list.splice(i, 1);
             if (list === world.cars.parked && c.tile) { const k = c.tile.parked.indexOf(c); if (k >= 0) c.tile.parked.splice(k, 1); }
             enterCar(cx, cz, ch, STYLES[cs] || 'hatch', cc, false);
+            if (chp != null && list === world.cars.left) setCondition(chp);   // (the condition he left it in)
             p.act = null; hidePlayer(); if (bike) player.P.on = true;          // (on a bike he stays in sight: main.js rideSync)
             seq.on = false;
             return true;
@@ -101,7 +103,8 @@ export function stepExit(dt) {
         if (Math.abs(v.fwdSpeed) < 1.2 || seq.t > 3) {
             carOrigin(ORG);
             const yaw = v.yaw(), C = world.cars, bike = isBike(drive.si);
-            C.left.push({ style: STYLES[drive.si], si: drive.si, x: ORG[0], y: ORG[1], z: ORG[2], h: yaw, c: drive.paint, lights: drive.si === 3 ? 2 : 0, lean: bike ? -0.13 : 0 });
+            const rec = { style: STYLES[drive.si], si: drive.si, x: ORG[0], y: ORG[1], z: ORG[2], h: yaw, c: drive.paint, lights: drive.si === 3 && drive.hp > 0 ? 2 : 0, lean: bike ? -0.13 : 0, hp: 100, dk: 0, wreck: false, fireT: 0 };
+            C.left.push(rec); leftCar(rec);
             let n = 0; for (let i = 0; i < C.left.length; i++) if (!C.left[i].fixed) n++;
             if (n > 8) for (let i = 0; i < C.left.length; i++) if (!C.left[i].fixed) { C.left.splice(i, 1); break; }   // the oldest he left (not the fight club's)
             leaveCar();
@@ -120,7 +123,8 @@ export function bailOut(v, quiet) {                                  // quiet: t
     if (!drive.on || !isBike(drive.si)) return;
     const b = drive.veh, R = b.R, C = world.cars; carOrigin(ORG);
     const yaw = b.yaw(), fx = Math.sin(yaw), fz = Math.cos(yaw), side = b.lean > 0 ? 1 : -1;
-    C.left.push({ style: STYLES[drive.si], si: drive.si, x: ORG[0], y: ORG[1], z: ORG[2], h: yaw, c: drive.paint, lights: 0, lean: side * 1.42 });
+    const rec = { style: STYLES[drive.si], si: drive.si, x: ORG[0], y: ORG[1], z: ORG[2], h: yaw, c: drive.paint, lights: 0, lean: side * 1.42, hp: 100, dk: 0, wreck: false, fireT: 0 };
+    C.left.push(rec); leftCar(rec);
     let n = 0; for (let i = 0; i < C.left.length; i++) if (!C.left[i].fixed) n++;
     if (n > 8) for (let i = 0; i < C.left.length; i++) if (!C.left[i].fixed) { C.left.splice(i, 1); break; }
     leaveCar();

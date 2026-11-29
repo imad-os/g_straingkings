@@ -7,7 +7,7 @@
 import { crowd, newPerson, clipOf, alarm } from '../world/people.js';
 import { world, sightBlocked, heightAt, onStreet } from '../world/world.js';
 import { player, collideBody } from './player.js';
-import { drive } from './drive.js';
+import { drive, damageCar } from './drive.js';
 import { spawnFx } from '../world/fx.js';
 import { gunshot, impact, punch } from '../audio/sound.js';
 import { rng } from '../engine/math.js';
@@ -115,6 +115,7 @@ function onDeathA(P) {
 // ---------------------------------------------------------------- the player takes damage
 export function hurtPlayer(dmg, fx, fz, burn) {          // (burn: fire, src/sim/fire.js: the vest does not help, no blood)
     const p = player; if (p.dead || game.over) return;
+    if (drive.on && !burn) damageCar(dmg * 0.9 * game.dmgK);     // the bullets that hit him in a car hit the car too (src/sim/drive.js)
     dmg *= (drive.on ? 0.55 : 1) * game.dmgK;
     if (p.armour > 0 && !burn) { const a = Math.min(p.armour, dmg * 0.7); p.armour -= a; dmg -= a; }   // the vest takes most of it
     p.hp -= dmg; p.hurtT = 0.45; p.calmT = 0;

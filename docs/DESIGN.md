@@ -496,7 +496,7 @@ to test on the TV, and does not start the next until its **gate** passes (or the
 | 1. Engine, look test, the city | **done**, tried on the TV (Light holds 30 and 60; Detailed 30 held back by the sun shadows) | 0.1.0-0.3.0 | 18.3-18.12 |
 | 2. Vertical slice | **done**, tried on the TV; the owner moved on to Phase 3 | 0.4.0 | 18.13 |
 | 3. Whole city + Act 1 | **nearly done**: the drive bot, the bot's counts on the hills, the TV gate left | 0.4.4-0.6.7 | 18.14 |
-| 4. Act 2 | **started**: weapons done; Act 2's story waits for the owner's approval | 0.7.0 | below |
+| 4. Act 2 | **started**: weapons, vehicle condition done; the club as a business next | 0.7.0–0.7.1 | below |
 | 5. Act 3 and 1.0 | | | below |
 
 **Phase 1: Engine, the look test, and the city on the TV (technical foundation)** — **done** (0.3.0, section 18.12).
@@ -539,6 +539,19 @@ to test on the TV, and does not start the next until its **gate** passes (or the
 **Phase 4: Act 2 (~3.5 h)** — **started** 2026-11-29 (0.7.0)
 - **Weapons first** — **done in 0.7.0** (owner: "start next phase"; `tests/weapons.mjs`): apply `docs/wip/weapons.patch` (knife, pump shotgun, assault rifle, petrol bombs and
   fire), then the shop rows, HUD icons, strings in 4 languages, CH + / CH - on the remote, saves for 8 weapons, a browser check.
+- **Vehicle condition** — **done in 0.7.1** (owner 2026-11-29: "health points: it loses speed and control as it gets worse, smoke
+  at 30 %, it catches fire at 0 %, side effects in between"; `src/sim/drive.js` `damageCar` / `setCondition`, `src/sim/wreck.js`,
+  `tests/wreck.mjs`): 100 → 0, lost in knocks harder than ~15 km/h ((m/s into it − 4) × 3.2, one crash counted once within
+  0.4 s, heavier vehicles tougher: bus ×2.2, pickup ×1.35, SUV ×1.3, van ×1.25, police ×1.15, scooter ×0.85), in gunfire at him
+  in it (0.9 × the hit) and while it burns. Below 70 less pull and a lower top speed (151 km/h at 70, ~80 at 30, ~50 at 10);
+  below 50 the steering pulls to one side; at 60 a light grey haze from the bonnet; at 30 thick grey smoke, the engine coughs
+  (the pedal cuts out for a moment, more often the worse it is) and the car wanders; at 0 the engine dies, flames and black smoke
+  ("The car is on fire: get out!"), and 9 s later the tank goes: a fireball, burning debris, a pool of fire ~14 s, people
+  within 7 m hurt or thrown, him killed if inside, a crime; the burnt-out shell stays (soot black, no lights) and smoulders a
+  minute, it cannot be taken; a car he left keeps its condition, one he left burning burns on and goes up. HUD: a condition bar
+  under the speed (green / amber / red pulsing / burning). Respray garages also mend the body ("Respray and repair").
+  **Owner inputs:** a recording of an explosion (the tank plays the recorded heavy metal impacts and glass, lowered, until then);
+  traffic and police cars have no condition yet.
 - **Act 2 story** (section 13.1 outline): ~17 missions in `assets/missions/act2*.json`, written and agreed with the owner first.
 - **Heists with prep jobs:** a heist = a board of prep steps (each a small mission) then the job; new step types: stealth
   (vision cones, guards on routes, an alarm with a timer), a disguise, a lock / safe minigame on the remote, splitting the take.

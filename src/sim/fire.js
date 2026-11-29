@@ -59,6 +59,12 @@ function burst(x, y, z) {
     spawnFx(2, x, gy, z, 0, 0, 0, 50, 2.3, 2.5, 0.42, 0.38, 0.34, 0);                     // the scorch mark it leaves
     alarm(x, z, 35); crime(x, z, 2);
 }
+// a fire of radius r for life seconds at (x, y, z) (a car burning out: src/sim/wreck.js)
+export function blaze(x, y, z, r, life) {
+    let F = null, old = 0;
+    for (let i = 0; i < NF; i++) { const f = fire.fires[i]; if (!f.on) { F = f; break; } if (f.t / f.life > old) { old = f.t / f.life; F = f; } }
+    F.on = true; F.x = x; F.y = y; F.z = z; F.t = 0; F.life = life; F.r = r; F.acc = 0; F.sm = 0;
+}
 // a person catches fire (or burns on): on the list, a fright the first time
 function ignite(P, fx0, fz0) {
     if (P.burn > 0) { P.burn = Math.max(P.burn, 3.2); return; }

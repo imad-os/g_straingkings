@@ -11,11 +11,12 @@ import { crowd, loadPeople, setupCrowd, startCrowd, setCrowdSize, updateCrowd, f
 import { TEXT } from './i18n.js';
 import { RES, RES_W, COUNT, applyPreset, presetOf, defaults, clean, step, derive, modeText, code } from './settings.js';
 import { initMenu, openMenu, openShop, menuInput, menuRefresh, menuState } from './ui/menu.js';
-import { drive, enterCar, leaveCar, stepCar, carCamera, carOrigin } from './sim/drive.js';
+import { drive, enterCar, leaveCar, stepCar, carCamera, carOrigin, damageCar, setCondition } from './sim/drive.js';
 import { player, makePlayer, placePlayer, hidePlayer, stepPlayer, playerCamera, syncPlayer, stepKnock, rideSync } from './sim/player.js';
 import { seq, carNear, startEnter, stepEnter, startExit, stepExit, bailOut } from './sim/enter.js';
 import { arms, WEAPONS, GUNS, combatStep, nextWeapon, pickTarget, crime, hurt } from './sim/combat.js';
 import { fire, initFire, fireStep, clearFire, bottlePose } from './sim/fire.js';
+import { wreck, wreckStep, clearWreck, dropDriven, drivenSoot } from './sim/wreck.js';
 import { fx, initFx, updateFx, drawFx } from './world/fx.js';
 import { dbg, initDebug, setDebug, debugFrame, drawDebug, debugText } from './ui/debug.js';
 import { makeFollower, startFollow, stepFollow } from './sim/follow.js';
@@ -333,6 +334,8 @@ function update(dt) {
     if ((player.calmT = (player.calmT || 0) + dt) > 6 && player.hp < 40 && !player.dead) player.hp = Math.min(40, player.hp + dt * 2);   // a slow mend, up to 40
     updateAgents(dt);
     fireStep(dt);                                                   // petrol bombs in flight, fires, people burning (src/sim/fire.js)
+    wreckStep(dt);                                                  // his vehicle's smoke and fire, the tank going up (src/sim/wreck.js)
+    if (wreck.toast) { toast(t[wreck.toast], wreck.toast === 'carFire' ? 5000 : 3500); MyPC.announce(t[wreck.toast]); wreck.toast = ''; }
     policeStep(dt, PLANES);
     if (crowd.hits !== sndHits0) { sndHits0 = crowd.hits; crime(world.pcar.x, world.pcar.z, 1); }   // someone knocked down by his car
     ringTick(todNow >= 0.95);                                         // the fight club's crowd at night
@@ -355,7 +358,7 @@ function update(dt) {
         if (cine.on) stepCar(dt, 0, 0, 1, 0); else carInput(dt);   // (a cutscene: the car brakes, no control)
         rider();
         if (drive.crash > 6.5) { bailOut(drive.crash); camMode = 5; hudText(); }      // thrown off the bike by a hard hit
-        if ((speedT -= dt) <= 0 && hudSpeedN) { speedT = 0.2; const k = Math.round(drive.kmh); if (k !== hudSpeedV) { hudSpeedV = k; hudSpeedN.textContent = k; } }
+        if ((speedT -= dt) <= 0 && hudSpeedN) { speedT = 0.2; const k = Math.round(drive.kmh); if (k !== hudSpeedV) { hudSpeedV = k; hudSpeedN.textContent = k; } condHud(); }
     }
     updateCamera(dt);
     updateCars(dt, eye[0], eye[2]); seatRiders();
@@ -457,6 +460,7 @@ function respawn() {
     if (!arms.have[arms.cur]) arms.cur = 0; fire.playerBurn = 0;
     resetPolice(); arms.reloadT = 0; arms.act = 0;
     const px = drive.on ? drive.veh.px : player.x, pz = drive.on ? drive.veh.pz : player.z;
+    dropDriven();                                                   // (burnt out with him inside: its shell stays in the street)
     if (drive.on) leaveCar();
     seq.on = false;
     let best = HOSP[0], bd = 1e18;
@@ -761,7 +765,8 @@ function fillCars(list, D) {
         if (d2 > D[2] * D[2] || !sphereVisible(PLANES, c.x, c.y + 0.7, c.z, 3) || !pvsSees(Math.floor((c.x - world.bx) / 64), Math.floor((c.z - world.bz) / 64))) continue;
         const k = c.si * 3 + (d2 < D[0] * D[0] ? 0 : d2 < D[1] * D[1] ? 1 : 2), n = carCount[k]; if (n >= CAR_MAX) continue;
         const d = carData[k], o = n * INST;
-        d[o] = c.x; d[o + 1] = c.y; d[o + 2] = c.z; d[o + 3] = c.h; d[o + 4] = c.c[0]; d[o + 5] = c.c[1]; d[o + 6] = c.c[2]; d[o + 7] = c.lights;
+        const sk = 1 - (c.dk || 0);                                   // (soot: a damaged or burnt-out car he left, src/sim/wreck.js)
+        d[o] = c.x; d[o + 1] = c.y; d[o + 2] = c.z; d[o + 3] = c.h; d[o + 4] = c.c[0] * sk; d[o + 5] = c.c[1] * sk; d[o + 6] = c.c[2] * sk; d[o + 7] = c.lights;
         const sy = Math.sin(c.h * 0.5), cy = Math.cos(c.h * 0.5);
         if (c.si === 4 || c.si === 5) { const sl = Math.sin(c.lean * 0.5), cl = Math.cos(c.lean * 0.5); d[o + 8] = sy * sl; d[o + 9] = sy * cl; d[o + 10] = cy * sl; d[o + 11] = cy * cl; }   // a bike on its stand (or on its side)
         else { d[o + 8] = 0; d[o + 9] = sy; d[o + 10] = 0; d[o + 11] = cy; }
@@ -802,7 +807,8 @@ function fillDriven() {
     const v = drive.veh, R = v.R; carOrigin(ORG);
     const kb = KEY_BODY + drive.si, kw = KEY_WHEEL + drive.si, P = drive.paint, DW = drive.dims.wheels;
     let d = carData[kb];
-    d[0] = ORG[0]; d[1] = ORG[1]; d[2] = ORG[2]; d[3] = v.yaw(); d[4] = P[0]; d[5] = P[1]; d[6] = P[2]; d[7] = (L.night > 0.3 ? 1 : 0) + (drive.si === 3 ? 2 : 0);
+    const sk = 1 - drivenSoot(), lit = drive.hp > 0 || drive.fireT >= 0;
+    d[0] = ORG[0]; d[1] = ORG[1]; d[2] = ORG[2]; d[3] = v.yaw(); d[4] = P[0] * sk; d[5] = P[1] * sk; d[6] = P[2] * sk; d[7] = lit ? (L.night > 0.3 ? 1 : 0) + (drive.si === 3 ? 2 : 0) : 0;
     d[8] = v.qx; d[9] = v.qy; d[10] = v.qz; d[11] = v.qw; carCount[kb] = 1;
     d = carData[kw];
     for (let k = 0; k < 4; k++) {
@@ -825,9 +831,9 @@ function fillDriven() {
 // the ridden two-wheeler: its body, its front turned about the raked steering axis, two spinning wheels (the front one steered)
 function fillBike() {
     const v = drive.veh, R = v.R, B = BIKES[drive.style], P = drive.paint; carOrigin(ORG);
-    const kb = KEY_BODY + drive.si, kf = KEY_FRONT + drive.si - 4, kw = KEY_WHEEL + drive.si, fl = L.night > 0.3 ? 1 : 0;
+    const kb = KEY_BODY + drive.si, kf = KEY_FRONT + drive.si - 4, kw = KEY_WHEEL + drive.si, fl = L.night > 0.3 && drive.hp > 0 ? 1 : 0, sk = 1 - drivenSoot();
     let d = carData[kb];
-    d[0] = ORG[0]; d[1] = ORG[1]; d[2] = ORG[2]; d[3] = v.yaw(); d[4] = P[0]; d[5] = P[1]; d[6] = P[2]; d[7] = fl;
+    d[0] = ORG[0]; d[1] = ORG[1]; d[2] = ORG[2]; d[3] = v.yaw(); d[4] = P[0] * sk; d[5] = P[1] * sk; d[6] = P[2] * sk; d[7] = fl;
     d[8] = v.qx; d[9] = v.qy; d[10] = v.qz; d[11] = v.qw; carCount[kb] = 1;
     // the steering: about the axis through the head, leaning back by the rake
     const st = v.steerNow * 0.5, ss = Math.sin(st), sc = Math.cos(st), ca = Math.cos(B.rake), sa = Math.sin(B.rake);
@@ -836,7 +842,7 @@ function fillBike() {
     const fz = v.qw * sz + v.qx * sy - v.qy * sx + v.qz * sw, fw = v.qw * sw - v.qx * sx - v.qy * sy - v.qz * sz;
     d = carData[kf];
     d[0] = ORG[0] + R[3] * B.hy + R[6] * B.hz; d[1] = ORG[1] + R[4] * B.hy + R[7] * B.hz; d[2] = ORG[2] + R[5] * B.hy + R[8] * B.hz; d[3] = 0;
-    d[4] = P[0]; d[5] = P[1]; d[6] = P[2]; d[7] = fl; d[8] = fx; d[9] = fy; d[10] = fz; d[11] = fw; carCount[kf] = 1;
+    d[4] = P[0] * sk; d[5] = P[1] * sk; d[6] = P[2] * sk; d[7] = fl; d[8] = fx; d[9] = fy; d[10] = fz; d[11] = fw; carCount[kf] = 1;
     // the front axle: the head + the steered offset down to the axle; the rear axle on the body
     const ay = B.r - B.hy, az = B.wb / 2 - B.hz;                                          // head -> axle, local
     // rotate (0, ay, az) by the steer quaternion (about the raked axis)
@@ -857,8 +863,17 @@ function fillBike() {
 
 // ---------------------------------------------------------------- HUD (DOM, written only when something changes)
 function el(tag, cls, text, parent) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; }
+let hudCond = null, hudCondF = null, hudCondV = -1;
 let hudSpeed = null, hudSpeedN = null, hudSpeedV = -1, speedT = 0, hudPrompt = null, promptK = '', promptT = 0;
 let hudMode = null, hudStat = null, hudHint = null, hudToast = null, hudPlace = null, hudStreet = null, hudArea = -1, whereT = 0;
+// the vehicle's condition under the speed (0.7.1): a bar, green -> amber -> red, pulsing below 30 %, burning at 0
+function condHud() {
+    if (!hudCond) return;
+    const v = Math.ceil(drive.hp);
+    if (v === hudCondV) return; hudCondV = v;
+    hudCondF.style.width = v + '%';
+    hudCond.className = 'cond' + (v <= 0 ? ' fire' : v < 30 ? ' low' : v < 60 ? ' mid' : '');
+}
 function buildHud() {
     hud.innerHTML = '';
     const top = el('div', 'top', null, hud);
@@ -870,6 +885,7 @@ function buildHud() {
     hudToast = el('div', 'toast', '', hud); hudToast.style.display = 'none';
     hudPrompt = el('div', 'prompt', null, hud); promptK = '';
     hudSpeed = el('div', 'speed', null, hud); hudSpeedN = el('b', null, '0', hudSpeed); el('small', null, t.kmh, hudSpeed); hudSpeedV = -1;
+    hudCond = el('div', 'cond', null, hudSpeed); el('span', null, t.cond, hudCond); hudCondF = el('i', null, null, el('u', null, null, hudCond)); hudCondV = -1;
     if (dbg.el) hud.appendChild(dbg.el);
     hudText();
 }
@@ -945,7 +961,7 @@ function menuEnv() {
             hudText(); toast(t.n_goto + ':  ' + menuEnvCache.placeName(pi), 3000);
         },
         storyText: () => story.cur ? missionTitle(story.data.missions.indexOf(story.cur)) : missionTitle(story.idx) || t.storyEnd,
-        newGame: () => { liveFor(1500); resetPolice(); clearAgents(); clearFire(); if (story.cur) fail('left'); mission.bannerT = 0; clearSave(); if (drive.on) leaveCar(); seq.on = false; startPlace(); player.hp = 100; camMode = 5; hudText(); },
+        newGame: () => { liveFor(1500); resetPolice(); clearAgents(); clearFire(); clearWreck(); if (story.cur) fail('left'); mission.bannerT = 0; clearSave(); if (drive.on) leaveCar(); seq.on = false; startPlace(); player.hp = 100; camMode = 5; hudText(); },
         openMap: () => openBigmap(true),
         missions: missionList, missionGo, gps: () => (mission.target && mission.rn > 1 ? mission : null), toast: (s) => toast(s, 3500), controlsChanged: () => { promptK = '#'; hudText(); },
         shopTitle, shopRows: () => shops.near ? shopRows(shops.near) : [], goodName, goodValue, goodText, goodUse,
@@ -1383,7 +1399,7 @@ MyPC.init({
         if (/[?&]debug\b/.test(location.search)) setDebug(true);       // dev: start with the debug overlay
         if (/[?&]nopvs\b/.test(location.search)) G.pvs = false;          // dev: no visibility table
         if (/[?&]route=(\d+)/.test(location.search)) { BR_SEG = +RegExp.$1; setTimeout(startRoute, 300); }   // dev: the benchmark, N s a stretch
-        if (/[?&]dev\b/.test(location.search)) window.SK = { ctl, mission, menuState, bigmap, fire, saveGame: () => saveGame(tod), loadGame, GOODS, openShop: () => padInteract(), world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
+        if (/[?&]dev\b/.test(location.search)) window.SK = { wreck, damageCar, setCondition, resetPolice, ctl, menuState, bigmap, fire, saveGame: () => saveGame(tod), loadGame, GOODS, openShop: () => padInteract(), world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
             agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, weaponPose, carCount, kw: () => KEY_WPN, openBigmap, bigmapInput, weather, SHOPS, shops, jobs, PAINTS, hold: (v) => { hold = v; }, eye, look, ride, camMode: () => camMode, heightAt, onStreet, insideLot, startFight, FIGHTERS, setWeather, KINDS, nearestRoad, streetAt, cine, getOut,
             inPlaza, crossingPlace, roadsNear, bot, botStart: () => { bot.on = true; world.onTileData = tileData; world.noTraffic = true; crowd.frozen = true; }, botRoads: scanRoads, botCross: scanCrossings, botNet: scanNetwork,   // (the city bot: tools/citybot.mjs)
             lookAt: (x, z) => { freeYaw = Math.atan2(x - camPos[0], z - camPos[2]); }, busy: () => streamingBusy(),

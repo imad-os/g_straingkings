@@ -6,7 +6,7 @@
 import { world, nearestRoad, streetHeading, onStreet, heightAt } from '../world/world.js';
 import { PAINTS } from '../world/car.js';
 import { player } from './player.js';
-import { drive } from './drive.js';
+import { drive, setCondition } from './drive.js';
 import { arms, WEAPONS } from './combat.js';
 import { heat } from './police.js';
 import { game } from './state.js';
@@ -119,6 +119,7 @@ export function useGood(S, id, env) {
     if (id === 'respray') {
         game.money -= price;
         drive.paint = env.newPaint(drive.paint);
+        if (drive.hp > 0) setCondition(100);                         // a new colour and the body mended (0.7.1)
         if (heat.level && !heat.seen) env.loseHeat();
         env.save(); return 'resprayed';
     }

@@ -255,7 +255,7 @@ const IN = { x: 0, z: 0 };
 function carRec(id) {
     const c = story.cars[id]; if (!c) return null;
     if (drive.on && drive.paint === c.c) return IN;
-    const L = world.cars.left; for (let i = 0; i < L.length; i++) if (L[i].c === c.c) { story.cars[id] = L[i]; return L[i]; }
+    const L = world.cars.left; for (let i = 0; i < L.length; i++) if (L[i].c === c.c && !L[i].wreck) { story.cars[id] = L[i]; return L[i]; }   // (burnt out: gone, src/sim/wreck.js)
     return null;
 }
 function next() { story.step++; story.t = 0; story.entered = false; story.sub = 0; }

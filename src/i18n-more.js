@@ -1,6 +1,8 @@
 // 0.6.4: the texts of the Controls screen (button mapping) and the Missions screen, in the four languages (merged into TEXT).
 export const MORE = {
     en: {
+        n_respray: 'Respray and repair', p_respray: 'New paint and the body mended in minutes. If the police did not see you come in, they lose you.',
+        carSmoke: 'The engine is smoking: it will not last much longer', carFire: 'The car is on fire: get out!', cond: 'Condition',
         weapons: ['Fists', 'Bat', 'Pistol', 'SMG', 'Knife', 'Pump shotgun', 'Assault rifle', 'Petrol bomb'],
         n_shells: 'Shotgun shells ×12', n_rammo: 'Rifle rounds ×60', n_molotov: 'Petrol bombs ×3',
         p_knife: 'A folding blade. Silent: nobody hears it, few see it.', p_shotgun: 'Eight pellets a shot: brutal up close, useless far away. Six in the tube, 18 shells with it.',
@@ -30,6 +32,8 @@ export const MORE = {
         ms_job: 'Finish the side job first', ms_away: 'away', ms_allDone: 'Act 1 complete'
     },
     fr: {
+        n_respray: 'Repeindre et réparer', p_respray: 'Une nouvelle peinture et la carrosserie réparée en quelques minutes. Si la police ne vous a pas vu entrer, elle vous perd.',
+        carSmoke: 'Le moteur fume : il ne tiendra plus longtemps', carFire: 'La voiture est en feu : sortez !', cond: 'État',
         weapons: ['Poings', 'Batte', 'Pistolet', 'Mitraillette', 'Couteau', 'Fusil à pompe', 'Fusil d’assaut', 'Cocktail Molotov'],
         n_shells: 'Cartouches ×12', n_rammo: 'Munitions de fusil ×60', n_molotov: 'Cocktails Molotov ×3',
         p_knife: 'Une lame pliante. Silencieuse : personne ne l’entend, peu la voient.', p_shotgun: 'Huit plombs par tir : brutal de près, inutile de loin. Six dans le magasin, 18 cartouches avec.',
@@ -59,6 +63,8 @@ export const MORE = {
         ms_job: 'Terminez d’abord le petit boulot', ms_away: '', ms_allDone: 'Acte 1 terminé'
     },
     es: {
+        n_respray: 'Repintar y reparar', p_respray: 'Pintura nueva y la carrocería arreglada en minutos. Si la policía no te vio entrar, te pierde.',
+        carSmoke: 'El motor echa humo: no aguantará mucho más', carFire: 'El coche está ardiendo: ¡sal!', cond: 'Estado',
         weapons: ['Puños', 'Bate', 'Pistola', 'Subfusil', 'Cuchillo', 'Escopeta de corredera', 'Fusil de asalto', 'Cóctel molotov'],
         n_shells: 'Cartuchos ×12', n_rammo: 'Balas de fusil ×60', n_molotov: 'Cócteles molotov ×3',
         p_knife: 'Una navaja. Silenciosa: nadie la oye, pocos la ven.', p_shotgun: 'Ocho perdigones por disparo: brutal de cerca, inútil de lejos. Seis en el tubo, 18 cartuchos con ella.',
@@ -88,6 +94,8 @@ export const MORE = {
         ms_job: 'Termina antes el trabajo extra', ms_away: '', ms_allDone: 'Acto 1 completado'
     },
     ar: {
+        n_respray: 'إعادة الطلاء والإصلاح', p_respray: 'طلاء جديد وهيكل مُصلَح في دقائق. إذا لم تَرَك الشرطة تدخل، فستفقد أثرك.',
+        carSmoke: 'المحرك يُدخّن: لن يصمد طويلاً', carFire: 'السيارة تحترق: اخرج منها!', cond: 'الحالة',
         weapons: ['القبضتان', 'مضرب', 'مسدس', 'رشاش', 'سكين', 'بندقية مضخية', 'بندقية هجومية', 'زجاجة حارقة'],
         n_shells: 'خراطيش ×12', n_rammo: 'ذخيرة البندقية ×60', n_molotov: 'زجاجات حارقة ×3',
         p_knife: 'نصل قابل للطي. صامت: لا أحد يسمعه، وقليلون يرونه.', p_shotgun: 'ثماني كريات في كل طلقة: قاتلة عن قرب، بلا فائدة من بعيد. ست في الأنبوب، و18 خرطوشة معها.',
