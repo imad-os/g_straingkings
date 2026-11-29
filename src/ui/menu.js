@@ -12,6 +12,7 @@
 // The DOM is built once per screen; moving the focus only toggles classes (animated with transform / opacity).
 import { RES, OPTS, CUSTOM, step, pips, valueText, load, modeText } from '../settings.js';
 import { FOOT, DRIVE, ACTS, ctl, CAM_SPEEDS, bindTo, resetControls, isDefault, glyph, saveControls } from '../controls.js';
+import { strokeRoute } from './gps.js';
 
 let E = null, root = null, elTitle = null, elScroll = null, elList = null, elRight = null, elFoot = null, elWhere = null, elWhereSub = null;
 let listY = 0, elBar = null, elThumb = null;               // how far the list is scrolled (px, by transform); its scrollbar
@@ -340,10 +341,9 @@ function drawMissionMap(m) {
     const x = X(m.x), z = Z(m.z), px = X(me[0]), pz = Z(me[1]);
     const G = m.tracked ? E.gps() : null;
     if (G && Math.abs(G.tx - m.x) + Math.abs(G.tz - m.z) < 2) {        // the GPS route itself (gold), as on the minimap
-        const Rt = G.route; c.lineWidth = 6; c.lineCap = c.lineJoin = 'round'; c.strokeStyle = 'rgba(243,193,78,0.95)';
-        c.beginPath(); c.moveTo(X(Rt[0]), Z(Rt[1])); for (let q = 2; q < G.rn * 2; q += 2) c.lineTo(X(Rt[q]), Z(Rt[q + 1])); c.stroke();
+        strokeRoute(c, G.route, G.rn, X, Z, 6);
     } else {                                                         // not on the GPS: a dashed line from him to it
-        c.setLineDash([12, 9]); c.lineWidth = 3; c.strokeStyle = 'rgba(243,193,78,0.6)';
+        c.setLineDash([12, 9]); c.lineWidth = 3; c.strokeStyle = 'rgba(31,168,116,0.75)';
         c.beginPath(); c.moveTo(px, pz); c.lineTo(x, z); c.stroke(); c.setLineDash([]);
     }
     c.beginPath(); c.arc(x, z, 26, 0, 6.2832); c.fillStyle = 'rgba(243,193,78,0.22)'; c.fill();

@@ -8,6 +8,7 @@ import { mission } from './play.js';
 import { heat, policeCars } from '../sim/police.js';
 import { story } from '../sim/missions.js';
 import { SHOPS, shops } from '../sim/shops.js';
+import { strokeRoute } from './gps.js';
 
 const W = 1600, H = 900;
 export const bigmap = { open: false };
@@ -85,8 +86,7 @@ function draw() {
     }
     // the route, the target, the next mission, the police
     if (mission.target && mission.rn > 1) {
-        const Rt = mission.route; c.lineWidth = Math.max(4, 7 / m); c.strokeStyle = 'rgba(243,193,78,0.95)';
-        c.beginPath(); c.moveTo(SX(Rt[0]), SZ(Rt[1])); for (let q = 2; q < mission.rn * 2; q += 2) c.lineTo(SX(Rt[q]), SZ(Rt[q + 1])); c.stroke();
+        strokeRoute(c, mission.route, mission.rn, SX, SZ, Math.max(4, 7 / m));
     }
     if (mission.target) flag(SX(mission.tx), SZ(mission.tz), story.cur ? '#f3c14e' : '#ffd86b');
     if (heat.level) {

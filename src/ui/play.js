@@ -15,6 +15,7 @@ import { game } from '../sim/state.js';
 import { world, roadsNear, heightAt } from '../world/world.js';
 import { SHOPS, shops } from '../sim/shops.js';
 import { gl, program } from '../engine/gl.js';
+import { strokeRoute } from './gps.js';
 
 const TILE = 256, MMPX = 300, MMR = 150, VIEW = 150;            // the minimap: 300 px canvas, 150 m from the centre to the rim
 export const mission = { on: false, tx: 0, tz: 0, target: false, obj: '', sub: '', subT: 0, route: new Float32Array(1024), rn: 0, title: '',
@@ -196,8 +197,7 @@ function drawMinimap(eye, yaw) {
     }
     // the mission's route and its target
     if (mission.on && mission.rn > 1) {
-        const R = mission.route; c.lineWidth = 5 / k; c.strokeStyle = 'rgba(243,193,78,0.9)'; c.lineCap = c.lineJoin = 'round';
-        c.beginPath(); c.moveTo(R[0], R[1]); for (let q = 2; q < mission.rn * 2; q += 2) c.lineTo(R[q], R[q + 1]); c.stroke();
+        strokeRoute(c, mission.route, mission.rn, null, null, 5 / k);
     }
     // shops, safehouses, garages: a coloured house / gun / spray mark
     if (shops.ready) for (let i = 0; i < SHOPS.length; i++) {
