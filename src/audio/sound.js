@@ -5,26 +5,27 @@
 //    (Kenney, CC0)
 //  - loops (assets/audio/loop: rain, the wind, the city's background, the siren, a car horn) and gunshots: played when their
 //    recordings are in the game (LOOPS / SHOTS below list what is there; a missing one stays silent)
-//  - the driven car's engine: the AudioWorklet of Tangier TAXI / Asphalt (to be confirmed with the owner)
+//  - the engines: a recording per kind of vehicle (car, diesel van / pickup / SUV, bus, scooter, motorbike), looped, its speed
+//    following the revs (owner 2026-11-29: one synthesised engine for every vehicle was not good enough)
 const SFX = ['impactMetal_heavy_000', 'impactMetal_heavy_001', 'impactMetal_heavy_002', 'impactMetal_light_000', 'impactGlass_heavy_000',
     'impactPlate_heavy_000', 'select_001', 'confirmation_001', 'back_001', 'switch_001',
     'footstep_concrete_000', 'footstep_concrete_001', 'footstep_concrete_002', 'footstep_concrete_003', 'footstep_concrete_004',
     'impactPunch_medium_000', 'impactPunch_medium_001', 'impactPunch_medium_002', 'impactPunch_heavy_000', 'impactPunch_heavy_001',
     'impactGeneric_light_000', 'impactGeneric_light_001', 'impactGeneric_light_002'];
-const LOOPS = ['rain', 'wind', 'city', 'siren', 'horn'];   // recorded loops (assets/audio/loop/<name>.ogg, credited in assets/LICENSES/freesound.txt)
+const ENG = ['eng_car', 'eng_diesel', 'eng_bus', 'eng_scooter', 'eng_moto'];     // one recorded engine per kind of vehicle, its pitch follows the revs
+const ENG_OF = { hatch: 0, sedan: 0, police: 0, van: 1, pickup: 1, suv: 1, bus: 2, scooter: 3, moto: 4 };
+const ENG_RATE = [0.8, 0.75, 0.7, 0.8, 0.75];                                       // playback speed at idle (x1.0 = as recorded)
+const LOOPS = ['rain', 'wind', 'city', 'siren', 'horn'].concat(ENG);   // recorded loops (assets/audio/loop/<name>.ogg, credited in assets/LICENSES/freesound.txt)
 const PISTOL = ['pistol_0', 'pistol_1', 'pistol_2'], SMG = ['smg_0', 'smg_1', 'smg_2'];
 const SHOTS = PISTOL.concat(SMG);     // recorded gunshots (assets/audio/sfx/<name>.ogg)
 
-export const snd = { ctx: null, master: null, buf: {}, ok: false, car: null, traffic: null, loop: {}, lastStep: 0, lastHit: 0, stepK: 0, V: '' };
+export const snd = { ctx: null, master: null, buf: {}, loop: {}, src: {}, tsrc: null, tg: null, lastStep: 0, lastHit: 0, stepK: 0, V: '' };
 
 export function startSound(V) {
     if (snd.ctx) return;
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     const c = snd.ctx = new AC(); snd.V = V;
     snd.master = c.createGain(); snd.master.gain.value = 0.85; snd.master.connect(c.destination);
-    // the engines: the worklet if the TV has it
-    const ready = c.audioWorklet ? c.audioWorklet.addModule('assets/audio/engine-worklet.js' + V).then(() => true).catch(() => false) : Promise.resolve(false);
-    ready.then(ok => { snd.ok = ok; if (!snd.ctx || !ok) return; snd.car = engineVoice(1, { cyl: 4, turbo: 1, diesel: 1, rpm: 4600 }); snd.traffic = engineVoice(2, { cyl: 4, turbo: 0, diesel: 0, rpm: 6000 }); });
     (async () => {
         for (const n of SFX.concat(SHOTS)) {
             try { const r = await fetch('assets/audio/sfx/' + n + '.ogg' + V); if (!r.ok || !snd.ctx) continue; snd.buf[n] = await c.decodeAudioData(await r.arrayBuffer()); } catch (e) { /* a missing sample only stays silent */ }
@@ -34,20 +35,10 @@ export function startSound(V) {
                 const r = await fetch('assets/audio/loop/' + n + '.ogg' + V); if (!r.ok || !snd.ctx) continue;
                 const b = await c.decodeAudioData(await r.arrayBuffer()), src = c.createBufferSource(), g = c.createGain();
                 src.buffer = b; src.loop = true; g.gain.value = 0; src.connect(g); g.connect(snd.master); src.start(0, Math.random() * b.duration);
-                snd.loop[n] = g;
+                snd.loop[n] = g; snd.src[n] = src; if (n === 'eng_car') { const t2 = c.createBufferSource(), g2 = c.createGain(); t2.buffer = b; t2.loop = true; g2.gain.value = 0; t2.connect(g2); g2.connect(snd.master); t2.start(0, Math.random() * b.duration); snd.tsrc = t2; snd.tg = g2; }
             } catch (e) { /* stays silent */ }
         }
     })();
-}
-function engineVoice(seed, spec) {
-    const c = snd.ctx, out = c.createGain(); out.gain.value = 1; out.connect(snd.master);
-    const node = new AudioWorkletNode(c, 'engine', { numberOfInputs: 0, outputChannelCount: [1], processorOptions: { cyl: spec.cyl, turbo: !!spec.turbo, ev: false, diesel: !!spec.diesel, rpmMax: spec.rpm, seed } });
-    const P = node.parameters; node.connect(out);
-    return { wk: { rpm: P.get('rpm'), load: P.get('load'), speed: P.get('speed'), gain: P.get('gain') } };
-}
-function setEngine(v, rpm, load, speed, gain, t) {
-    if (!v) return;
-    v.wk.rpm.setValueAtTime(rpm, t); v.wk.load.setValueAtTime(load, t); v.wk.speed.setValueAtTime(speed, t); v.wk.gain.setTargetAtTime(gain, t, 0.05);
 }
 function loopGain(n, g, t, tc) { const L = snd.loop[n]; if (L) L.gain.setTargetAtTime(g, t, tc); }
 // every frame (cheap: a few parameter changes). S: { car (Vehicle or null), traffic: nearest moving car {d, v}, honk: distance to
@@ -57,11 +48,20 @@ export function updateSound(S) {
     const c = snd.ctx; if (!c || c.state !== 'running' && c.state !== 'suspended') return;
     const t = c.currentTime;
     const v = S.car;
-    if (v) { const load = v.shiftT > 0 ? 0.04 : v.input.throttle; setEngine(snd.car, v.bike ? v.rpm * 0.5 : v.rpm, load, v.speed, (v.bike ? 0.4 : 0.55) + 0.25 * load, t); }   // (a two-wheeler's revs into the engine's range)
-    else setEngine(snd.car, 800, 0, 0, 0, t);
+    // the driven vehicle's engine: the recording of its kind, pitched by its revs, louder under load; off when stalled / dead
+    const k = v ? ENG_OF[S.style] | 0 : -1;
+    for (let i = 0; i < 5; i++) {
+        const L = snd.loop[ENG[i]]; if (!L) continue;
+        if (i !== k) { L.gain.setTargetAtTime(0, t, 0.08); continue; }
+        const mx = (v.spec && v.spec.rpm) || 7000, r = Math.max(0, Math.min(1.2, (v.rpm - 800) / (mx - 800))), load = v.shiftT > 0 ? 0.04 : v.input.throttle;
+        snd.src[ENG[i]].playbackRate.setTargetAtTime(ENG_RATE[i] * (1 + 1.5 * r), t, 0.06);
+        L.gain.setTargetAtTime(v.stalled || v.rpm < 150 ? 0 : (i >= 3 ? 0.55 : 0.5) + 0.3 * load, t, 0.05);
+    }
     const T = S.traffic;                                             // the nearest traffic car: its revs from its speed
-    if (T && T.d < 45) setEngine(snd.traffic, 900 + T.v * 180, Math.min(1, T.v / 8), 0, 0.32 * (1 - T.d / 45), t);
-    else setEngine(snd.traffic, 800, 0, 0, 0, t);
+    if (snd.tsrc) {
+        if (T && T.d < 45) { snd.tsrc.playbackRate.setTargetAtTime(0.8 * (1 + 0.09 * T.v), t, 0.1); snd.tg.gain.setTargetAtTime(0.3 * (1 - T.d / 45), t, 0.1); }
+        else snd.tg.gain.setTargetAtTime(0, t, 0.1);
+    }
     // the recorded loops (silent until their files are in the game)
     loopGain('horn', S.honk < 50 ? 0.5 * (1 - S.honk / 50) : 0, t, 0.02);
     loopGain('siren', S.siren < 130 ? 0.45 * (1 - S.siren / 130) : 0, t, 0.1);

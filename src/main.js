@@ -480,11 +480,12 @@ function frame(ts) {
 let menuLive = 0;
 // the sound's state this frame (one object, filled in place): the driven car, the nearest traffic car, the nearest horn,
 // footsteps, night; and the knocks (a car's hit, someone knocked down)
-const SND = { car: null, traffic: { d: 1e9, v: 0 }, honk: 1e9, siren: 1e9, rain: 0, wind: 0, foot: { speed: 0, phase: 0, lane: false }, night: 0, lane: false };
+const SND = { car: null, style: 'hatch', traffic: { d: 1e9, v: 0 }, honk: 1e9, siren: 1e9, rain: 0, wind: 0, foot: { speed: 0, phase: 0, lane: false }, night: 0, lane: false };
 let sndHit = 0, sndHits = 0;
 function soundFrame() {
     const open = menuState.open;
     SND.car = drive.on && !open ? drive.veh : null;
+    SND.style = drive.style;
     SND.night = L.night;
     let bd = 1e18, bv = 0, hd = 1e18;
     const M = world.cars ? world.cars.moving : null, ex = eye[0], ez = eye[2];

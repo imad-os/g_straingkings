@@ -97,7 +97,7 @@ corniche, as in a real city.
 | Data | Typed arrays, structure of arrays, fixed-capacity pools, generation-tagged ids | No `new` in the loop; cache friendly |
 | City | Generated on the TV from compact roads + blocks + districts (section 2.2) | A whole city as meshes would not fit; generating its layout leaves the download for models, materials and sound |
 | Compression | Our binary files are stored gzipped and unpacked with `DecompressionStream` (Chromium 80+) | GitHub Pages does not compress `.bin`; also works in the USB copy |
-| Audio | **Recordings only** (owner rule 2026-11-28: no generated audio): professionally made CC0 / licensed recordings, credited in `assets/LICENSES/`, listed in `src/audio/sound.js` (`SFX`, `LOOPS`, `SHOTS`; a sound without its recording stays silent); one AudioContext. The car engine is still g_taxi's AudioWorklet (to confirm with the owner). Radio music as small compressed files streamed through `<audio>` | The owner's quality bar; download size, no big decode spikes on the TV |
+| Audio | **Recordings only** (owner rule 2026-11-28: no generated audio): professionally made CC0 / licensed recordings, credited in `assets/LICENSES/`, listed in `src/audio/sound.js` (`SFX`, `LOOPS`, `SHOTS`; a sound without its recording stays silent); one AudioContext. Engines (0.6.3): a looped recording per kind of vehicle, its playback speed following the revs. Radio music as small compressed files streamed through `<audio>` | The owner's quality bar; download size, no big decode spikes on the TV |
 | Text | DOM for HUD text, menus and subtitles (the browser shapes Arabic correctly); WebGL for the world, minimap and big map | Arabic shaping for free; DOM written only when a value changes |
 
 ## 4. Rendering design
@@ -503,7 +503,7 @@ to test on the TV, and does not start the next until its **gate** passes (or the
   4. Smaller items: the shops' doors on the buildings' fronts with signs; Act 1 balance after the owner plays it.
 - **Sound (0.6.2, done):** rain, wind, city, police siren, car horn (loops) and pistol / SMG shots, Freesound CC0 (credits in
   `assets/LICENSES/freesound.txt`). **Owner inputs that wait:** listen on the TV (levels, replace any recording he dislikes);
-  yes / no on keeping the AudioWorklet engine.
+  how the engines sound (a recording per vehicle, pitched by revs; better recordings of an engine revving through its range would sound more real).
 - **Gate:** the owner plays Act 1 and the side jobs on the TV; "Measure and send" shows Quality 30 steady by day and night
   and Performance near 60; the old problem junctions fixed; memory flat over a 30-minute play.
 

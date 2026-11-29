@@ -10,3 +10,10 @@ sfx/pistol_0: "Glock 19X" by areniporgen, https://freesound.org/s/828786/
 sfx/pistol_1: "Gunshot.wav" by Cloud-10, https://freesound.org/s/632821/
 sfx/pistol_2: "Makarov Shoot.wav" by coolabc, https://freesound.org/s/569174/
 sfx/smg_0..2: "FNP90 burst.mp3" by CraftyIndividual, https://freesound.org/s/418431/ (three single shots cut from the burst)
+
+Engines (loop/eng_*), pitched by the revs in the game:
+eng_car:     "Vehicle_Car_Peugeot_308_Idle_Exterior_Loop_Mono_02" by Nox_Sound, https://freesound.org/s/522225/
+eng_diesel:  "engine idle van diesel CBC microwave truck3 winter with heat" by kyles, https://freesound.org/s/453991/
+eng_bus:     "Bus Engine Idling" by bikesnbassboi, https://freesound.org/s/540398/
+eng_moto:    "XSR700 tickover loop.wav" by richwise, https://freesound.org/s/432304/
+eng_scooter: "honda-monkey-sound-8" by jonatantevaniemi, https://freesound.org/s/773003/

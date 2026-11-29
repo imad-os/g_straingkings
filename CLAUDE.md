@@ -47,7 +47,8 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   police siren, a car horn, 3 pistol and 3 SMG shots are in (Freesound CC0 through the API, credited in
   `assets/LICENSES/freesound.txt`; the key is a network secret of the cloud environment). Still to get: the owner's ear on them
   (levels, which recording), a knife / shotgun / rifle / bomb with the weapons, the radio. The car
-  engine is still the AudioWorklet of Tangier TAXI (to confirm with the owner).
+  engine: **0.6.3** one recording per kind of vehicle (car, diesel van / pickup / SUV, bus, scooter, motorbike; `ENG` in
+  `src/audio/sound.js`, looped, the speed follows the revs), the AudioWorklet is gone; traffic uses the car recording.
 - **Priority order:** (1) the My PC guide's MUSTs, (2) steady frame pacing in the chosen mode, (3) gameplay and **very high
   visual quality** (both essential, owner 2026-11-27).
 - **Standing rule (owner 2026-11-28): AAA tier in everything, for all future work without being reminded.** The game must
