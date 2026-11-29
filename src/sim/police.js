@@ -140,7 +140,7 @@ function roadblock() {
         const c = CARS[i]; if (c.mode) continue;
         c.road = r; c.s = s + made * 2.5 * dir; c.dir = dir; poseC(c, (made ? -1 : 1) * r.hw * 0.42);
         c.x = c.tx; c.y = c.ty; c.z = c.tz; c.h = c.th + (made ? -1.25 : 1.25); c.v = 0; c.mode = 5; c.on = true; c.crewN = 0; c.crew[0] = c.crew[1] = null;
-        const A = spawnAgent(0, heat.level >= 3 && R() < 0.5 ? 3 : 2, c.x - Math.sin(c.th) * 3, c.z - Math.cos(c.th) * 3, c.th + Math.PI);
+        const q = R(), A = spawnAgent(0, heat.level >= 3 ? (q < 0.4 ? 6 : q < 0.7 ? 5 : 2) : 2, c.x - Math.sin(c.th) * 3, c.z - Math.cos(c.th) * 3, c.th + Math.PI);
         if (A) { A.car = c; c.crew[0] = A; setHostile(A, true); A.arrest = false; }
         made++;
     }
@@ -151,7 +151,7 @@ function deploy(c) {
     const rx = Math.cos(c.h), rz = -Math.sin(c.h);
     for (let k = 0; k < 2; k++) {
         if (k >= c.crewN) { c.crew[k] = null; continue; }
-        const sg = k ? -1 : 1, w = heat.level >= 3 && k === 1 ? 3 : 2;
+        const sg = k ? -1 : 1, q = R(), w = k !== 1 ? 2 : heat.level >= 3 ? (q < 0.5 ? 6 : 3) : heat.level === 2 && q < 0.35 ? 5 : 2;   // (the second officer: a shotgun at heat 2, a rifle or an SMG at 3)
         const A = spawnAgent(0, w, c.x + rx * 1.4 * sg, c.z + rz * 1.4 * sg, c.h + 1.57 * sg);
         c.crew[k] = A; if (!A) continue;
         A.car = c; setHostile(A, true); A.arrest = heat.level === 1 && !agents.armedSeen;

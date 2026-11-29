@@ -21,9 +21,10 @@ export function loadGame() {
     if (!s || typeof s !== 'object' || !(s.v >= 1)) return null;
     setStory(s.m || 0); story.track = s.trk !== 0;      // (the next mission on the GPS: Missions screen)
     game.money = s.money | 0; game.rep = s.rep | 0; game.deaths = s.d | 0; game.arrests = s.a | 0; game.kills = s.k | 0;
-    if (s.w) for (let i = 0; i < 4; i++) arms.have[i] = i === 0 || !!s.w[i];
-    if (s.ammo) for (let i = 0; i < 4; i++) arms.ammo[i] = Math.max(0, s.ammo[i] | 0);
-    if (s.mag) for (let i = 0; i < 4; i++) arms.mag[i] = Math.max(0, s.mag[i] | 0);
+    const NW = arms.have.length;                                    // (8 weapons from Phase 4; an older save has 4)
+    if (s.w) for (let i = 0; i < NW; i++) arms.have[i] = i === 0 || !!s.w[i];
+    if (s.ammo) for (let i = 0; i < NW; i++) arms.ammo[i] = Math.max(0, s.ammo[i] | 0);
+    if (s.mag) for (let i = 0; i < NW; i++) arms.mag[i] = Math.max(0, s.mag[i] | 0);
     arms.cur = arms.have[s.cur | 0] ? s.cur | 0 : 0; player.armour = Math.max(0, Math.min(100, s.ar | 0));
     if (Array.isArray(s.own)) for (const id of s.own) shops.owned[id] = true;
     jobsLoad(s.jobs);
@@ -32,6 +33,6 @@ export function loadGame() {
 export function clearSave() {
     MyPC.save('auto', null);
     setStory(0); story.track = true; game.money = 350; game.rep = 0; game.deaths = game.arrests = game.kills = 0;
-    arms.have[0] = true; arms.have[1] = arms.have[2] = arms.have[3] = false; for (let i = 0; i < 4; i++) arms.ammo[i] = arms.mag[i] = 0; arms.cur = 0; player.armour = 0;
+    for (let i = 0; i < arms.have.length; i++) { arms.have[i] = i === 0; arms.ammo[i] = arms.mag[i] = 0; } arms.cur = 0; player.armour = 0;
     for (const k in shops.owned) delete shops.owned[k]; shops.owned.home = true;
 }

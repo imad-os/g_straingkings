@@ -341,6 +341,12 @@ void main() {
         vec3 lc = left ? vec3(1.0, 0.06, 0.04) : vec3(0.08, 0.25, 1.0);
         float on = bar > 0.5 ? step(0.5, fract(u_flash + (left ? 0.0 : 0.5))) : 0.0;
         c = lc * (0.12 + on * 5.0) + env * 0.15 + u_sunCol * sh * pow(nh, 120.0);
+    } else if (part == 9) {                 // tinted glass (a bottle): its colour, the sky at grazing angles, a sharp glint
+        float fr = 0.08 + 0.92 * pow(1.0 - nv, 4.0);
+        c = mix(v_col.rgb * v_col.rgb * (u_sunCol * nl * sh * 0.6 + amb * 0.8), env, fr) + u_sunCol * sh * pow(nh, 200.0) * 2.5;
+    } else if (part == 10) {                // blued gun metal: dark, a soft sheen of the sky, a tight highlight
+        float fr = 0.05 + 0.5 * pow(1.0 - nv, 4.0);
+        c = v_col.rgb * v_col.rgb * (u_sunCol * nl * sh + amb) + env * fr * 0.35 + u_sunCol * sh * (pow(nh, 60.0) * 0.5 + pow(nh, 8.0) * 0.04);
     } else {                                // rubber, plastic, interior, plate
         vec3 base = v_col.rgb * v_col.rgb;
         c = base * (u_sunCol * nl * sh + amb) + u_sunCol * sh * 0.05 * pow(nh, 20.0);

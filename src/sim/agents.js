@@ -16,12 +16,18 @@ import { game, fate } from './state.js';
 import { weather } from '../world/rain.js';
 
 const MAXA = 14, R = rng(5150);
-// their weapons: 0 fists, 1 bat, 2 pistol, 3 SMG (bursts, then a pause; accuracy before distance, his speed, his car)
+// their weapons (the same index as WEAPONS): 0 fists, 1 bat, 2 pistol, 3 SMG, 4 knife, 5 shotgun (deadly close, weak far:
+// fall), 6 assault rifle (bursts, then a pause; accuracy before distance, his speed, his car); 7 a bottle (not thrown by them
+// yet: they fight with their fists)
 const AWP = [
     { melee: true, reach: 1.35, dmg: 7, rate: 0.95, clip: 'jab', hitAt: 0.4, range: 1.4, burst: 1, pause: 0, acc: 1, size: 0 },
     { melee: true, reach: 1.9, dmg: 15, rate: 1.35, clip: 'swing', hitAt: 0.45, range: 2, burst: 1, pause: 0, acc: 1, size: 0 },
     { melee: false, reach: 0, dmg: 8, rate: 0.5, clip: '', hitAt: 0, range: 34, burst: 3, pause: 1.5, acc: 0.5, size: 0.85 },
-    { melee: false, reach: 0, dmg: 5, rate: 0.11, clip: '', hitAt: 0, range: 28, burst: 7, pause: 1.9, acc: 0.3, size: 0.62 }
+    { melee: false, reach: 0, dmg: 5, rate: 0.11, clip: '', hitAt: 0, range: 28, burst: 7, pause: 1.9, acc: 0.3, size: 0.62 },
+    { melee: true, reach: 1.45, dmg: 14, rate: 0.75, clip: 'cross', hitAt: 0.38, range: 1.5, burst: 1, pause: 0, acc: 1, size: 0 },
+    { melee: false, reach: 0, dmg: 24, rate: 1.1, clip: '', hitAt: 0, range: 20, burst: 1, pause: 1.5, acc: 0.8, size: 1.3, fall: true },
+    { melee: false, reach: 0, dmg: 9, rate: 0.12, clip: '', hitAt: 0, range: 50, burst: 5, pause: 1.4, acc: 0.42, size: 1.1 },
+    { melee: true, reach: 1.35, dmg: 7, rate: 0.95, clip: 'jab', hitAt: 0.4, range: 1.4, burst: 1, pause: 0, acc: 1, size: 0 }
 ];
 const LOCO = [['idle', 0], ['walk', 1.35], ['jog', 3.3], ['run', 6.2]];
 export const agents = { list: [], seen: false, armedSeen: false };
@@ -82,7 +88,7 @@ export function spawnAgent(role, w, x, z, h) {
     A.on = true; A.role = role; A.w = w; A.hostile = false; A.mode = 0; A.arrest = false; A.t = 0; A.cool = 0.6 + R(); A.burst = 0; A.seeT = R() * 0.2;
     A.sees = false; A.seenT = 0; A.x = A.px = A.lx = A.gx = x; A.z = A.pz = A.lz = A.gz = z; A.h = h; A.y = surfY(x, z); A.speed = 0; A.act = 0; A.hitT = 0;
     A.strafeT = 0; A.arrestT = 0; A.stuckT = 0; A.car = null; A.inCar = false; A.wanderT = 0; A.aggro = 0; A.tag = ''; A.onDeath = null; A.dist = 1e9;
-    A.dmgK = 1; A.rateK = 1; A.ring = false; A.cheer = 0; A.friend = false; A.talk = 0; A.walkV = 1.4; P.block = -0.5;
+    A.dmgK = 1; A.rateK = 1; A.ring = false; A.cheer = 0; A.friend = false; A.talk = 0; A.walkV = 1.4; P.block = -0.5; P.burn = 0;
     P.on = true; P.hp = role === 0 ? 100 : 85; P.down = 0; P.threat = false; P.extraLife = 30; P.onHurt = onHurtA; P.onDeath = onDeathA;
     P.x = P.rx = x; P.z = P.rz = z; P.y = A.y; P.h = P.rh = h; P.clip = clipOf('idle'); P.frame = R() * P.clip.n; P.w2 = 0; P.rate = 1; P.stand = true;
     return A;
@@ -107,12 +113,12 @@ function onDeathA(P) {
 }
 
 // ---------------------------------------------------------------- the player takes damage
-export function hurtPlayer(dmg, fx, fz) {
+export function hurtPlayer(dmg, fx, fz, burn) {          // (burn: fire, src/sim/fire.js: the vest does not help, no blood)
     const p = player; if (p.dead || game.over) return;
     dmg *= (drive.on ? 0.55 : 1) * game.dmgK;
-    if (p.armour > 0) { const a = Math.min(p.armour, dmg * 0.7); p.armour -= a; dmg -= a; }   // the vest takes most of it
+    if (p.armour > 0 && !burn) { const a = Math.min(p.armour, dmg * 0.7); p.armour -= a; dmg -= a; }   // the vest takes most of it
     p.hp -= dmg; p.hurtT = 0.45; p.calmT = 0;
-    if (p.on && arms.blood) {
+    if (p.on && arms.blood && !burn) {
         const dx = p.x - fx, dz = p.z - fz, d = Math.hypot(dx, dz) || 1;
         for (let k = 0; k < 4; k++) spawnFx(1, p.x, p.y + 1.25 + R() * 0.25, p.z, dx / d * 1.4 + (R() - 0.5) * 2, R() * 1.4, dz / d * 1.4 + (R() - 0.5) * 2, 0.5, 0.07, 0.15, 0.45, 0.05, 0.04, 8);
     }
@@ -238,7 +244,7 @@ function fire(A, W, d) {
     A.act = 2; A.actT = 0;
     const moving = player.on ? Math.min(1, player.speed / 6) : 0;
     const p = W.acc * (A.role ? 0.75 : 1) * Math.max(0.15, 1 - d / W.range * 0.75) * (1 - moving * 0.5) * (drive.on ? 0.6 : 1);   // crews aim worse than officers
-    if (R() < p) hurtPlayer(W.dmg, A.x, A.z);
+    if (R() < p) hurtPlayer(W.fall ? W.dmg * Math.max(0.3, 1.3 - d / W.range) : W.dmg, A.x, A.z);
     else spawnFx(0, TGT[0] + (R() - 0.5) * 2, TGT[1] + 0.1 + R() * 1.4, TGT[2] + (R() - 0.5) * 2, (R() - 0.5) * 3, R() * 2.5, (R() - 0.5) * 3, 0.2, 0.04, 0.02, 1.8, 1.4, 0.8, 9);
 }
 // a punch or a swing at its moment: still within reach, he is hit
@@ -246,7 +252,7 @@ function melee(A, W, dt, d) {
     A.actT += dt;
     if (A.act === 1) {
         const c = clipOf(W.clip), dur = c ? c.n / 30 * 0.8 : 0.6;
-        if (!A.actHit && A.actT >= dur * W.hitAt) { A.actHit = true; if (player.on && d < W.reach + 0.45) { hurtPlayer(W.dmg * A.dmgK, A.x, A.z); punch(A.w === 1); } }
+        if (!A.actHit && A.actT >= dur * W.hitAt) { A.actHit = true; if (player.on && d < W.reach + 0.45) { hurtPlayer(W.dmg * A.dmgK, A.x, A.z); punch(A.w === 1); } }   // (a knife: a stab, the same sound)
         if (A.actT >= dur) A.act = 0;
     } else if (A.actT > 0.12) A.act = 0;                        // a shot's recoil pose
 }

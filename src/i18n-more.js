@@ -1,6 +1,11 @@
 // 0.6.4: the texts of the Controls screen (button mapping) and the Missions screen, in the four languages (merged into TEXT).
 export const MORE = {
     en: {
+        weapons: ['Fists', 'Bat', 'Pistol', 'SMG', 'Knife', 'Pump shotgun', 'Assault rifle', 'Petrol bomb'],
+        n_shells: 'Shotgun shells ×12', n_rammo: 'Rifle rounds ×60', n_molotov: 'Petrol bombs ×3',
+        p_knife: 'A folding blade. Silent: nobody hears it, few see it.', p_shotgun: 'Eight pellets a shot: brutal up close, useless far away. Six in the tube, 18 shells with it.',
+        p_shells: 'A box of buckshot.', p_rifle: 'Long reach, steady aim, 30 a magazine. Comes with 90 rounds. It says war.', p_rammo: 'Two magazines’ worth.',
+        p_molotov: 'Petrol, a bottle, a rag. Thrown with the fire button; it sets the ground and anyone in it alight. Up to 10.',
         n_controls: 'Controls', p_controls: 'Every button of your controller, on foot and at the wheel: put any action on any button, the D-pad too. Saved on your profile.',
         p_settings: 'Controls, graphics, the HUD and blood.',
         n_missions: 'Missions', p_missions: 'The story so far: every mission of the act, what to do and where. Choose one to follow it on your GPS.',
@@ -25,6 +30,11 @@ export const MORE = {
         ms_job: 'Finish the side job first', ms_away: 'away', ms_allDone: 'Act 1 complete'
     },
     fr: {
+        weapons: ['Poings', 'Batte', 'Pistolet', 'Mitraillette', 'Couteau', 'Fusil à pompe', 'Fusil d’assaut', 'Cocktail Molotov'],
+        n_shells: 'Cartouches ×12', n_rammo: 'Munitions de fusil ×60', n_molotov: 'Cocktails Molotov ×3',
+        p_knife: 'Une lame pliante. Silencieuse : personne ne l’entend, peu la voient.', p_shotgun: 'Huit plombs par tir : brutal de près, inutile de loin. Six dans le magasin, 18 cartouches avec.',
+        p_shells: 'Une boîte de chevrotines.', p_rifle: 'Longue portée, visée stable, 30 par chargeur. Livré avec 90 balles. Ça veut dire la guerre.', p_rammo: 'L’équivalent de deux chargeurs.',
+        p_molotov: 'De l’essence, une bouteille, un chiffon. Lancé avec le bouton de tir : il enflamme le sol et tous ceux qui s’y trouvent. Jusqu’à 10.',
         n_controls: 'Commandes', p_controls: 'Chaque bouton de votre manette, à pied et au volant : mettez n’importe quelle action sur n’importe quel bouton, la croix aussi. Enregistré sur votre profil.',
         p_settings: 'Commandes, graphismes, interface et sang.',
         n_missions: 'Missions', p_missions: 'L’histoire jusqu’ici : chaque mission de l’acte, quoi faire et où. Choisissez-en une pour la suivre sur votre GPS.',
@@ -49,6 +59,11 @@ export const MORE = {
         ms_job: 'Terminez d’abord le petit boulot', ms_away: '', ms_allDone: 'Acte 1 terminé'
     },
     es: {
+        weapons: ['Puños', 'Bate', 'Pistola', 'Subfusil', 'Cuchillo', 'Escopeta de corredera', 'Fusil de asalto', 'Cóctel molotov'],
+        n_shells: 'Cartuchos ×12', n_rammo: 'Balas de fusil ×60', n_molotov: 'Cócteles molotov ×3',
+        p_knife: 'Una navaja. Silenciosa: nadie la oye, pocos la ven.', p_shotgun: 'Ocho perdigones por disparo: brutal de cerca, inútil de lejos. Seis en el tubo, 18 cartuchos con ella.',
+        p_shells: 'Una caja de postas.', p_rifle: 'Largo alcance, puntería firme, 30 por cargador. Viene con 90 balas. Significa guerra.', p_rammo: 'Lo que caben en dos cargadores.',
+        p_molotov: 'Gasolina, una botella, un trapo. Se lanza con el botón de disparo: prende el suelo y a quien esté en él. Hasta 10.',
         n_controls: 'Controles', p_controls: 'Cada botón de tu mando, a pie y al volante: pon cualquier acción en cualquier botón, también la cruceta. Se guarda en tu perfil.',
         p_settings: 'Controles, gráficos, interfaz y sangre.',
         n_missions: 'Misiones', p_missions: 'La historia hasta ahora: cada misión del acto, qué hacer y dónde. Elige una para seguirla en tu GPS.',
@@ -73,6 +88,11 @@ export const MORE = {
         ms_job: 'Termina antes el trabajo extra', ms_away: '', ms_allDone: 'Acto 1 completado'
     },
     ar: {
+        weapons: ['القبضتان', 'مضرب', 'مسدس', 'رشاش', 'سكين', 'بندقية مضخية', 'بندقية هجومية', 'زجاجة حارقة'],
+        n_shells: 'خراطيش ×12', n_rammo: 'ذخيرة البندقية ×60', n_molotov: 'زجاجات حارقة ×3',
+        p_knife: 'نصل قابل للطي. صامت: لا أحد يسمعه، وقليلون يرونه.', p_shotgun: 'ثماني كريات في كل طلقة: قاتلة عن قرب، بلا فائدة من بعيد. ست في الأنبوب، و18 خرطوشة معها.',
+        p_shells: 'علبة خراطيش.', p_rifle: 'مدى بعيد وتصويب ثابت، 30 في المخزن. تأتي مع 90 رصاصة. إنها تعني الحرب.', p_rammo: 'ما يملأ مخزنين.',
+        p_molotov: 'بنزين وزجاجة وخرقة. تُرمى بزر الإطلاق: تشعل الأرض وكل من عليها. حتى 10.',
         n_controls: 'التحكم', p_controls: 'كل أزرار ذراع التحكم، مشيًا وخلف المقود: ضع أي فعل على أي زر، والأسهم أيضًا. يُحفظ في ملفك الشخصي.',
         p_settings: 'التحكم والرسومات والواجهة والدم.',
         n_missions: 'المهام', p_missions: 'القصة حتى الآن: كل مهام الفصل، ماذا تفعل وأين. اختر مهمة لتتبعها على نظام تحديد المواقع.',

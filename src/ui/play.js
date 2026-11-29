@@ -29,7 +29,11 @@ const ICON = {                                                    // weapon silh
     fists: 'M7 10V6.5a1.5 1.5 0 013 0V9h.5V5.5a1.5 1.5 0 013 0V9h.5V6a1.5 1.5 0 013 0v3.5h.4V8a1.4 1.4 0 012.8 0v5.5c0 3.6-2.6 6.5-6.2 6.5h-1.6C9.2 20 7 17.5 6 15l-1.6-3.3a1.4 1.4 0 012.4-1.5z',
     bat: 'M3.2 19.4l1.4 1.4 2.5-2.1 12.6-12.2c1.3-1.3 1.4-3 .4-4s-2.7-.9-4 .4L4 15.5l-.1 1.4-1.2 1.2z',
     pistol: 'M3 7h15l1-1h2v4h-2.5l-.5.8V12h-5.5l-.8 1.4.6 4.6a1 1 0 01-1 1.1H8.6a1 1 0 01-1-1.2l.8-5.1L7.5 11H3z',
-    smg: 'M2 8h15V7h2v1h3v3h-3.5v1H15l-1 1.5V20h-2.5l-.6-5.2-1-.8H8.6l-.9 3.6-2.4-.4.9-4.2H4.5L2 11.5z'
+    smg: 'M2 8h15V7h2v1h3v3h-3.5v1H15l-1 1.5V20h-2.5l-.6-5.2-1-.8H8.6l-.9 3.6-2.4-.4.9-4.2H4.5L2 11.5z',
+    knife: 'M2.5 14.6l11-9.6c1.6-1.4 4-1.5 5.6-.4L9.2 15.6zM9.7 16.2l1.6 1.4-4.3 4.2a1.3 1.3 0 01-1.9 0l-.9-.9a1.3 1.3 0 010-1.9z',
+    shotgun: 'M1.5 8h21v1.6h-5v1.7h-4.6V9.6h-1.6v2.3H7.6l-3.7 4.5-2.4-1.3 2.9-3.5H2.6z',
+    rifle: 'M1 9.5h4l1-1.5h11V7h2v1h3.5v2h-6.2l-1 1.1h-3l-.6 3.4-1.4 3.2-2.3-.8 1.1-3.3.3-2.5H8.2L6.2 13H1z',
+    molotov: 'M10 2.6h4v2.2l.8 1.6c1.5.9 2.2 2.4 2.2 4.1V20a2 2 0 01-2 2H9a2 2 0 01-2-2v-9.5c0-1.7.7-3.2 2.2-4.1l.8-1.6zM11.4 0c1.1 1 1.6 1.8 1.1 2.4h-1.9c-.3-.7 0-1.5.8-2.4z'
 };
 export function initPlay(hud, env) {
     E = env;
@@ -88,7 +92,7 @@ function texts(t, where) {
     if (mission.cine !== shown.cine) { shown.cine = mission.cine; root.classList.toggle('cine', mission.cine); root.parentNode.classList.toggle('cine', mission.cine); }   // (#hud too: the hints, the prompt)
     const W = WEAPONS[arms.cur], mag = W.melee ? -1 : arms.mag[arms.cur], am = W.melee ? -1 : arms.ammo[arms.cur];
     if (arms.cur !== shown.wpn) { shown.wpn = arms.cur; E.path.setAttribute('d', ICON[W.id]); E.wname.textContent = t.weapons[arms.cur]; }
-    if (mag !== shown.mag || am !== shown.ammo) { shown.mag = mag; shown.ammo = am; E.ammo.textContent = mag < 0 ? '' : mag + ' / ' + am; E.ammo.classList.toggle('low', mag >= 0 && mag <= 3); }
+    if (mag !== shown.mag || am !== shown.ammo) { shown.mag = mag; shown.ammo = am; E.ammo.textContent = mag < 0 ? '' : W.thrown ? '× ' + am : mag + ' / ' + am; E.ammo.classList.toggle('low', mag >= 0 && (W.thrown ? am <= 1 : mag <= 3)); }   // (bottles: how many)
     const tm = mission.timer >= 0 ? Math.floor(mission.timer / 60) + ':' + ((mission.timer % 60) < 10 ? '0' : '') + (mission.timer % 60).toFixed(1) : '';
     if (tm !== shown.timer) { shown.timer = tm; E.timer.textContent = tm; E.timer.style.display = tm ? 'block' : 'none'; }
     const fo = mission.foe >= 0 ? Math.round(mission.foe * 100) : -1;          // the opponent in the ring: his name, his health

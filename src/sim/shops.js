@@ -27,7 +27,10 @@ export const SHOPS = [
 // the gun dealer's goods: weapon (index in WEAPONS) or ammo / armour, price (DH), how many rounds
 export const GOODS = [
     { id: 'bat', w: 1, price: 150 }, { id: 'pistol', w: 2, price: 1200, rounds: 24 }, { id: 'pammo', w: 2, ammo: 24, price: 120 },
-    { id: 'smg', w: 3, price: 4500, rounds: 60 }, { id: 'sammo', w: 3, ammo: 60, price: 300 }, { id: 'vest', armour: 100, price: 600 }
+    { id: 'smg', w: 3, price: 4500, rounds: 60 }, { id: 'sammo', w: 3, ammo: 60, price: 300 },
+    { id: 'knife', w: 4, price: 250 }, { id: 'shotgun', w: 5, price: 6500, rounds: 18 }, { id: 'shells', w: 5, ammo: 12, price: 240 },   // Phase 4
+    { id: 'rifle', w: 6, price: 12000, rounds: 90 }, { id: 'rammo', w: 6, ammo: 60, price: 420 }, { id: 'molotov', w: 7, bottles: 3, price: 360 },
+    { id: 'vest', armour: 100, price: 600 }
 ];
 export const shops = { near: null, owned: { home: true }, ready: false };
 let env0 = { state: () => 0 };                       // the side jobs' states (src/main.js: the export list, courier, races)
@@ -82,6 +85,7 @@ export function shopRows(S) {
 export function goodState(S, id) {                 // 'owned', 'full' or the price
     if (S.kind === 'guns') {
         const g = GOODS.find(q => q.id === id);
+        if (g.bottles) return arms.ammo[g.w] + (arms.have[g.w] ? arms.mag[g.w] : 0) >= WEAPONS[g.w].max ? 'full' : g.price;   // (bottles: as many as he can carry)
         if (g.w !== undefined && g.ammo === undefined && arms.have[g.w]) return 'owned';
         if (g.ammo && !arms.have[g.w]) return 'need';
         if (g.armour && (player.armour || 0) >= 100) return 'full';
@@ -105,6 +109,7 @@ export function useGood(S, id, env) {
         game.money -= price;
         if (g.armour) player.armour = Math.min(100, (player.armour || 0) + g.armour);
         else if (g.ammo) arms.ammo[g.w] += g.ammo;
+        else if (g.bottles) { arms.have[g.w] = true; arms.ammo[g.w] = Math.min(WEAPONS[g.w].max, arms.ammo[g.w] + g.bottles); arms.cur = g.w; }
         else {
             arms.have[g.w] = true; arms.cur = g.w;
             if (g.rounds) { const mg = WEAPONS[g.w].mag, put = Math.min(mg, g.rounds); arms.mag[g.w] = put; arms.ammo[g.w] += g.rounds - put; }

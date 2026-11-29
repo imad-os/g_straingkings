@@ -69,8 +69,8 @@ function blobQuad() {
 function person() {
     const p = { on: false, body: 0, x: 0, y: 0, z: 0, h: 0, rx: 0, rz: 0, rh: 0, road: -1, s: 0, dir: 1, side: 1, lane: 0.5, speed: 1, rate: 1,
         clip: null, frame: 0, clip2: null, frame2: 0, w2: 0, stand: false, free: 0, ox: 0, oz: 0, vx: 0, vz: 0, down: 0, fear: 0, base: null, seatArr: null, seatI: 0, hp: 100, threat: false, onHurt: null, onDeath: null, extraLife: 0, col: new Uint8Array(24), scale: 1,
-        hurtT: 0.5, headShot: false, agent: null, blockT: 0.5, block: -0.5, lean: 0.5, rider: false };   // (every field from the start: one shape; block: a boxer's chance to block a punch, none below 0;
-    p.lean = 0; return p;                                                                // lean: a rider's roll with his bike, rad)
+        hurtT: 0.5, headShot: false, agent: null, blockT: 0.5, block: -0.5, lean: 0.5, rider: false, burn: 0.5 };   // (every field from the start: one shape;
+    p.lean = 0; p.burn = 0; return p;          // block: a boxer's chance to block a punch, none below 0; lean: a rider's roll with his bike, rad; burn: seconds on fire left, src/sim/fire.js)
 }
 
 // ---------------------------------------------------------------- the sidewalks: every street but roundabouts, as polylines
@@ -244,7 +244,7 @@ function seat(P, eyeX, eyeZ, minD, maxD, planes) {
     if (!arr) return false;
     dress(P, R);
     arr[idx + 4] = 1; P.seatArr = arr; P.seatI = idx;
-    P.on = true; P.stand = true; P.free = 0; P.w2 = 0; P.ox = P.oz = P.vx = P.vz = 0; P.down = 0; P.fear = 0; P.road = -1; P.speed = 0;
+    P.on = true; P.stand = true; P.free = 0; P.w2 = 0; P.ox = P.oz = P.vx = P.vz = 0; P.down = 0; P.fear = 0; P.road = -1; P.speed = 0; P.burn = 0;
     P.x = P.rx = arr[idx]; P.y = arr[idx + 1]; P.z = P.rz = arr[idx + 2]; P.h = P.rh = arr[idx + 3];
     P.clip = clip(R() < 0.65 ? 'sitTalk' : 'sit'); P.frame = R() * P.clip.n; P.rate = 0.9 + R() * 0.2;
     return true;
@@ -255,7 +255,7 @@ function spawn(P, eyeX, eyeZ, minD, maxD, planes) {
     if (R() < 0.16 && seat(P, eyeX, eyeZ, minD, maxD, planes)) return;      // some sit at a café terrace
     if (!place(P, eyeX, eyeZ, minD, maxD, planes)) { P.on = false; return; }
     dress(P, R);
-    P.on = true; P.free = 0; P.w2 = 0; P.ox = P.oz = P.vx = P.vz = 0; P.down = 0; P.fear = 0;
+    P.on = true; P.free = 0; P.w2 = 0; P.ox = P.oz = P.vx = P.vz = 0; P.down = 0; P.fear = 0; P.burn = 0;
     P.stand = R() < 0.22;
     const c = P.stand ? clip(R() < 0.6 ? 'talk' : 'idle') : clip(R() < 0.8 ? 'walk' : 'walk2');
     P.clip = c; P.frame = R() * c.n;

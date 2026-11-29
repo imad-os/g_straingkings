@@ -8,10 +8,11 @@ const MAX = 384;
 export const fx = { p: null, vao: null, inst: null, n: 0, x: new Float32Array(MAX), y: new Float32Array(MAX), z: new Float32Array(MAX),
     vx: new Float32Array(MAX), vy: new Float32Array(MAX), vz: new Float32Array(MAX), life: new Float32Array(MAX), age: new Float32Array(MAX),
     s0: new Float32Array(MAX), s1: new Float32Array(MAX), r: new Float32Array(MAX), g: new Float32Array(MAX), b: new Float32Array(MAX),
-    kind: new Uint8Array(MAX), grav: new Float32Array(MAX), data: new Float32Array((MAX + 28) * 8), marker: { on: false, x: 0, y: 0, z: 0, t: 0 },
+    kind: new Uint8Array(MAX), grav: new Float32Array(MAX), data: new Float32Array((MAX + 36) * 8), marker: { on: false, x: 0, y: 0, z: 0, t: 0 },
     bd: new Float32Array(16 * 8), bn: 0, night: 0,                 // bd / bn: the police light bars' halos (src/sim/police.js: x, y, z, lit, r, g, b)
     goal: { on: false, x: 0, y: 0, z: 0 }, start: { on: false, x: 0, y: 0, z: 0 },
-    pins: new Float32Array(8 * 8), pinN: 0 };   // pins over shop doors (x, y, z, size, r, g, b, -): src/main.js   // the mission's target and the next mission's marker: beams of light
+    pins: new Float32Array(8 * 8), pinN: 0,        // pins over shop doors (x, y, z, size, r, g, b, -): src/main.js; goal / start: the mission's target and the next mission's marker (beams of light)
+    glow: new Float32Array(8 * 8), glowN: 0 };     // fires' glow on the ground (src/sim/fire.js: x, y, z, size, r, g, b, -)
 // kinds: 0 added light (flash, spark), 1 darkening (blood), 2 a flat decal on the ground (darkening)
 export function spawnFx(kind, x, y, z, vx, vy, vz, life, s0, s1, r, g, b, grav) {
     let i = fx.n < MAX ? fx.n++ : -1;
@@ -68,7 +69,7 @@ export function initFx() {
 const RIGHT = new Float32Array(3), UP = new Float32Array(3);
 // after the opaque world: the darkening ones first (multiplied), then the light (added); view = the camera's view matrix
 export function drawFx(vp, view, stats) {
-    if (!fx.p || (!fx.n && !fx.marker.on && !fx.bn && !fx.goal.on && !fx.start.on && !fx.pinN)) return;
+    if (!fx.p || (!fx.n && !fx.marker.on && !fx.bn && !fx.goal.on && !fx.start.on && !fx.pinN && !fx.glowN)) return;
     RIGHT[0] = view[0]; RIGHT[1] = view[4]; RIGHT[2] = view[8]; UP[0] = view[1]; UP[1] = view[5]; UP[2] = view[9];
     gl.useProgram(fx.p.p); gl.uniformMatrix4fv(fx.p.u.u_vp, false, vp); gl.uniform3fv(fx.p.u.u_right, RIGHT); gl.uniform3fv(fx.p.u.u_up, UP);
     gl.bindVertexArray(fx.vao); gl.depthMask(false); gl.enable(gl.BLEND);
@@ -96,6 +97,11 @@ export function drawFx(vp, view, stats) {
             const o = n * 8, q = i * 8, k = 0.85 + 0.15 * Math.sin(fx.marker.t * 3 + i);
             for (let j = 0; j < 8; j++) d[o + j] = fx.pins[q + j];
             d[o + 4] *= k; d[o + 5] *= k; d[o + 6] *= k; d[o + 7] = 0; n++;
+        }
+        if (mode === 0) for (let i = 0; i < fx.glowN; i++) {              // the fires' glow: flat on the ground, added light
+            const o = n * 8, q = i * 8;
+            for (let j = 0; j < 7; j++) d[o + j] = fx.glow[q + j];
+            d[o + 7] = 2; n++;
         }
         if (mode === 0) for (let i = 0; i < fx.bn; i++) {                  // the light bars' halos: small by day, wide at night
             const B = fx.bd, q = i * 8; if (!B[q + 3]) continue;

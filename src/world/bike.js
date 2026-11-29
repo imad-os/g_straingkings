@@ -18,7 +18,7 @@ const PAINT = [255, 255, 255], DARK = [32, 32, 34], METAL = [96, 98, 104], ENGIN
 
 // ---------------------------------------------------------------- shapes
 // a body lofted along z through rounded sections S = [[z, centre y, half height, half width, roundness 2..4, centre x], ...]
-function loft(b, S, n, col, pt, ao, caps) {
+export function loft(b, S, n, col, pt, ao, caps) {
     const P = [];
     for (const s of S) {
         const ring = [], e = 2 / (s[4] || 2.6), cx = s[5] || 0;
@@ -31,7 +31,7 @@ function loft(b, S, n, col, pt, ao, caps) {
     grid(b, P, n, col, pt, ao, true, caps);
 }
 // a tube along a path: pts [[x, y, z], ...], radius (a number or one per point); frames carried along (no twist)
-function tube(b, pts, rad, n, col, pt, ao, caps) {
+export function tube(b, pts, rad, n, col, pt, ao, caps) {
     const P = []; let ux = 0, uy = 1, uz = 0;
     for (let i = 0; i < pts.length; i++) {
         const a = pts[Math.max(0, i - 1)], c = pts[Math.min(pts.length - 1, i + 1)];
@@ -47,7 +47,7 @@ function tube(b, pts, rad, n, col, pt, ao, caps) {
     grid(b, P, n, col, pt, ao, true, caps);
 }
 // a closed grid of rings: smooth normals (pointing away from each ring's middle), quads between rings, optional end fans
-function grid(b, P, n, col, pt, ao, closed, caps) {
+export function grid(b, P, n, col, pt, ao, closed, caps) {
     const NS = P.length, I = [];
     for (let i = 0; i < NS; i++) {
         let mx = 0, my = 0, mz = 0; for (let k = 0; k < n; k++) { mx += P[i][k][0]; my += P[i][k][1]; mz += P[i][k][2]; } mx /= n; my /= n; mz /= n;
@@ -71,7 +71,7 @@ function grid(b, P, n, col, pt, ao, closed, caps) {
     }
 }
 // a flat disc (a lens, a brake disc) facing (nx, ny, nz) around (x, y, z)
-function disc(b, x, y, z, r, nx, ny, nz, n, col, pt) {
+export function disc(b, x, y, z, r, nx, ny, nz, n, col, pt) {
     let ux = Math.abs(ny) < 0.9 ? 0 : 1, uy = Math.abs(ny) < 0.9 ? 1 : 0, uz = 0;
     let vx = ny * uz - nz * uy, vy = nz * ux - nx * uz, vz = nx * uy - ny * ux; const vl = Math.hypot(vx, vy, vz); vx /= vl; vy /= vl; vz /= vl;
     ux = vy * nz - vz * ny; uy = vz * nx - vx * nz; uz = vx * ny - vy * nx;

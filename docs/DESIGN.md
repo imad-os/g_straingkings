@@ -458,6 +458,8 @@ Consortium site office's safe, a night cargo off the trucks at Mghogha), each wi
 layout photographed, a guard bought). Boat runs across the bay at night. Rayan plays the Consortium and Saha against each other;
 the mentor (Mourad) is revealed to have sold him to Brigade Nine; the act ends with Mourad's garage burning and Rayan on the
 run at heat 5, the helicopter overhead. To be written mission by mission when Phase 4 starts, then confirmed by the owner.
+**Mission by mission (drafted 2026-11-29, waiting for the owner's approval):** https://claude.ai/artifact/ByEqr14ivLcP4VZfiaJbe4
+(missions 17-33: the club Le Phare, the jeweller's, the Consortium's site office, the Mghogha trucks, Mourad's betrayal, Heat Five).
 
 **Content (owner decision 2026-11-27: "brutal", the player is an adult):** brutal combat. Blood and gore **on by
 default** (`app_config.blood: true`, also a setting): blood spray and pools, bodies that stay (pooled, the oldest
@@ -534,8 +536,8 @@ to test on the TV, and does not start the next until its **gate** passes (or the
 - **Gate:** the owner plays Act 1 and the side jobs on the TV; "Measure and send" shows Quality 30 steady by day and night
   and Performance near 60; the old problem junctions fixed; memory flat over a 30-minute play.
 
-**Phase 4: Act 2 (~3.5 h)**
-- **Weapons first** (when the owner says): apply `docs/wip/weapons.patch` (knife, pump shotgun, assault rifle, petrol bombs and
+**Phase 4: Act 2 (~3.5 h)** — **started** 2026-11-29 (0.7.0)
+- **Weapons first** — **done in 0.7.0** (owner: "start next phase"; `tests/weapons.mjs`): apply `docs/wip/weapons.patch` (knife, pump shotgun, assault rifle, petrol bombs and
   fire), then the shop rows, HUD icons, strings in 4 languages, CH + / CH - on the remote, saves for 8 weapons, a browser check.
 - **Act 2 story** (section 13.1 outline): ~17 missions in `assets/missions/act2*.json`, written and agreed with the owner first.
 - **Heists with prep jobs:** a heist = a board of prep steps (each a small mission) then the job; new step types: stealth

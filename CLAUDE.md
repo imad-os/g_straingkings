@@ -222,6 +222,13 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   respray garages, a sign lit at night in French and Arabic from a canvas atlas, `SIGN_FS`; found on the lot outline behind the
   marker once its tiles are built, `updateShopFronts` each second). Mourad's and Atlas's garages have no building within 24 m: no
   front there yet.
+- **0.7.0 = Phase 4 starts** (owner 2026-11-29: "start next phase"): **the weapons** (`docs/wip/weapons.patch` applied and
+  finished): knife (4), pump shotgun (5, 8 pellets), assault rifle (6), petrol bombs (7, `src/sim/fire.js`: thrown with fire,
+  pools of fire, people burning); Hakim's rows (`GOODS`: knife, shotgun + shells, rifle + rounds, bottles ×3 up to 10), HUD icons
+  (`ICON` in play.js; bottles shown as a count), names / texts in 4 languages (`src/i18n-more.js` overrides `weapons`), CH + / CH -
+  on the remote, saves keep all 8 (`arms.have.length`); the long guns use the pistol / SMG recordings played lower (`pitch`) until
+  their own recordings are found (owner rule: recordings only). Check: `SDK=... node tests/weapons.mjs <out>`. Act 2's story:
+  outline drafted for the owner's approval before any mission is built (DESIGN.md 14).
 - Next (the plan of every phase: DESIGN.md section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the TV gate for Phase 3; Phase 4 = Act 2 (weapons first when the owner says).
 
 ### Build and checks

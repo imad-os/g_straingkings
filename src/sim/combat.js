@@ -1,24 +1,36 @@
-// Combat (Phase 2, DESIGN.md 5): fists, a bat, a pistol and an SMG. ZL (held) locks onto the best target in front (angle,
-// distance, a clear line of sight; the right stick's flick moves to the next one) and turns him to it; ZR fires or
-// strikes; Y strikes; L / R change weapon; reloading is automatic. Remote (Easy controls): OK attacks the nearest threat
-// within 25 m with full aim. Hits are instant (a line from the gun through people, stopped by buildings), the head counts
-// more; people hit fall back or die (blood on the ground when app_config.blood is on); everyone around runs. Every shot
-// and every hit in view of someone is a crime for the police (crimes, read by src/sim/police.js). No allocation per step.
+// Combat (Phase 2, Phase 3 0.5.0; DESIGN.md 5): fists, a bat, a knife, a pistol, an SMG, a pump shotgun, an assault rifle and
+// petrol bombs. ZL (held) locks onto the best target in front (angle, distance, a clear line of sight; the right stick's flick
+// moves to the next one) and turns him to it; ZR fires, strikes or throws; Y strikes / throws; L / R (the remote's CH + / CH -)
+// change weapon; reloading is automatic. Remote (Easy controls): OK attacks the nearest threat within 25 m with full aim.
+// Hits are instant (a line from the gun through people, stopped by buildings; the shotgun fires 8 pellets that lose their
+// bite with distance and throw people back), the head counts more; people hit fall back or die (blood on the ground when
+// app_config.blood is on); everyone around runs (a knife is quiet: only those right there). A petrol bomb flies in an arc and
+// bursts into a fire where it lands (src/sim/fire.js). Every shot and every hit in view of someone is a crime for the police
+// (crimes, read by src/sim/police.js). No allocation per step.
 import { crowd, alarm, clipOf } from '../world/people.js';
 import { world, sightBlocked, HIT } from '../world/world.js';
 import { player } from './player.js';
 import { spawnFx, fx } from '../world/fx.js';
 import { gunshot, punch, ricochet } from '../audio/sound.js';
 
+// spd: how fast each clip plays (1 = as baked x 0.8); hitAt: when in the clip it lands (one per clip, or one for all);
+// pellets / push: the shotgun's shot and how hard it throws a body; long: a long gun (the muzzle further out); thrown: a bottle
 export const WEAPONS = [
     { id: 'fists', melee: true, reach: 1.35, dmg: 18, rate: 0.5, clips: ['jab', 'cross'], hitAt: 0.38 },
     { id: 'bat', melee: true, reach: 2.0, dmg: 48, rate: 0.8, clips: ['swing'], hitAt: 0.45 },
     { id: 'pistol', melee: false, range: 45, dmg: 34, rate: 0.26, mag: 12, reload: 1.5, auto: false, spread: 0.015 },
-    { id: 'smg', melee: false, range: 35, dmg: 19, rate: 0.085, mag: 30, reload: 2.0, auto: true, spread: 0.045 }
+    { id: 'smg', melee: false, range: 35, dmg: 19, rate: 0.085, mag: 30, reload: 2.0, auto: true, spread: 0.045, loud: 0.7 },
+    { id: 'knife', melee: true, reach: 1.5, dmg: 46, rate: 0.42, clips: ['cross', 'swing'], spd: [1.2, 1.8], hitAt: [0.38, 0.4], blade: true },
+    { id: 'shotgun', melee: false, range: 26, dmg: 17, rate: 0.95, mag: 6, reload: 2.6, auto: false, spread: 0.075, pellets: 8, push: 5.5, long: true, loud: 1.35, pitch: 0.74 },
+    { id: 'rifle', melee: false, range: 70, dmg: 31, rate: 0.105, mag: 30, reload: 2.3, auto: true, spread: 0.02, long: true, loud: 1.15, pitch: 0.86 },
+    { id: 'molotov', thrown: true, range: 26, rate: 1.0, clips: ['swing'], spd: [1.35], hitAt: 0.27, max: 10 }
 ];
-export const arms = { have: [true, false, false, false], ammo: [0, 0, 0, 0], mag: [0, 0, 0, 0], cur: 0, cool: 0, reloadT: 0, aim: false, target: null,
+export const ORDER = [0, 4, 1, 2, 5, 3, 6, 7];             // the order L / R step through: the fist to the bottle
+export const GUNS = [2, 3, 5, 6, 7];                        // what the police take away (an arrest)
+export const arms = { have: [true, false, false, false, false, false, false, false], ammo: [0, 0, 0, 0, 0, 0, 0, 0], mag: [0, 0, 0, 0, 0, 0, 0, 0], cur: 0, cool: 0, reloadT: 0, aim: false, target: null,
     act: 0, actT: 0, actDur: 0, actHit: false, combo: 0, blood: true, crimes: 0, crimeW: 0, lastCrimeX: 0, lastCrimeZ: 0, kills: 0, shots: 0,
     ring: false };              // a fight in the ring (src/sim/jobs.js): fists only, nobody calls the police, nobody runs
+export const hooks = { throwAt: null };                     // src/sim/fire.js: a bottle leaves his hand (x, y, z, aim x, y, z)
 
 // every person who can be hit: the extra people (police, gangs, mission people; not the player) and the crowd's pool:
 // for (let k = -crowd.extra.length; k < crowd.active; k++) { const P = personAt(k); if (!P) continue; ... }
@@ -56,17 +68,19 @@ export function combatStep(dt, aimHeld, fire, fireHit, strike, easy) {
     fx.marker.on = !!T;
     if (T) { fx.marker.x = T.rx; fx.marker.y = T.y + 2.05; fx.marker.z = T.rz; }
     // an attack under way: strike at its moment
-    if (A.act) {
+    if (A.act && W.clips) {
         A.actT += dt;
-        const c = clipOf(A.act === 1 ? W.clips[A.combo % W.clips.length] : 'shoot');
-        if (A.act === 1 && !A.actHit && A.actT >= A.actDur * W.hitAt) { A.actHit = true; melee(W); }
-        if (A.actT >= A.actDur) { A.act = 0; player.act = null; }
+        const ci = A.combo % W.clips.length, c = clipOf(W.clips[ci]);
+        if (!A.actHit && A.actT >= A.actDur * (typeof W.hitAt === 'number' ? W.hitAt : W.hitAt[ci])) { A.actHit = true; if (A.act === 3) release(W, T); else melee(W); }
+        if (A.actT >= A.actDur) { A.act = 0; player.act = null; if (W.thrown && A.ammo[A.cur] <= 0) { A.have[A.cur] = false; nextWeapon(-1); } }
         else if (c) { player.act = 'fight'; const P = player.P; P.clip = c; P.frame = Math.min(c.n - 1, A.actT / A.actDur * (c.n - 1)); P.w2 = 0; }
     }
     if (A.cool > 0) return;
-    if (W.melee) {
-        if ((strike || fireHit || (easy && T && Math.hypot(T.rx - player.x, T.rz - player.z) < W.reach + 0.6)) && !A.act) {
-            A.act = 1; A.actT = 0; A.actHit = false; A.combo++; const c = clipOf(W.clips[A.combo % W.clips.length]); A.actDur = c ? c.n / 30 * 0.8 : 0.6; A.cool = W.rate;
+    if (W.melee || W.thrown) {
+        const go = W.melee ? strike || fireHit || (easy && T && Math.hypot(T.rx - player.x, T.rz - player.z) < W.reach + 0.6) : (strike || fireHit || (easy && T)) && A.ammo[A.cur] > 0;
+        if (go && !A.act) {
+            A.act = W.thrown ? 3 : 1; A.actT = 0; A.actHit = false; A.combo++; const ci = A.combo % W.clips.length, c = clipOf(W.clips[ci]);
+            A.actDur = (c ? c.n / 30 * 0.8 : 0.6) / (W.spd ? W.spd[ci] : 1); A.cool = W.rate;
         }
         return;
     }
@@ -87,43 +101,60 @@ function finishReload() {
 }
 export function nextWeapon(d) {
     const A = arms; if (A.ring) return;                              // fists only in the ring
-    let i = A.cur;
-    for (let k = 0; k < 4; k++) { i = (i + d + 4) % 4; if (A.have[i]) break; }
-    A.cur = i; A.reloadT = 0; A.act = 0; player.act = null; A.target = null;
+    const n = ORDER.length; let o = 0; while (o < n && ORDER[o] !== A.cur) o++;
+    for (let k = 0; k < n; k++) { o = (o + d + n) % n; if (A.have[ORDER[o]]) break; }
+    A.cur = ORDER[o]; A.reloadT = 0; A.act = 0; player.act = null; A.target = null;
+}
+// a petrol bomb leaves his hand at the top of the throw: toward the locked target, else 18 m ahead (src/sim/fire.js flies it)
+function release(W, T) {
+    const A = arms, p = player, hx = Math.sin(p.h), hz = Math.cos(p.h);
+    A.ammo[A.cur]--;
+    let tx, ty, tz;
+    if (T) { tx = T.rx; ty = T.y + 0.9; tz = T.rz; }
+    else { tx = p.x + hx * 18; ty = p.y; tz = p.z + hz * 18; }
+    if (hooks.throwAt) hooks.throwAt(p.x + hx * 0.2 - hz * 0.22, p.y + 1.85, p.z + hz * 0.2 + hx * 0.22, tx, ty, tz);
 }
 // a shot: from the gun, toward the target's chest (sometimes the head, closer = more often) or straight ahead; the first
-// person on the line within 0.45 m is hit, unless a building is in the way first
-const HX = new Float32Array(3);
+// person on the line within 0.45 m is hit, unless a building is in the way first. A shotgun: 8 such lines in a cone, the
+// damage of the pellets that hit one person added up (one hit, one spray of blood), less with distance, a hard push.
+const HITP = [null, null, null, null], HITD = new Float32Array(4);
 function shoot(W) {
     const A = arms, p = player, T = A.target;
     A.mag[A.cur]--; A.shots++;
-    const hx = Math.sin(p.h), hz = Math.cos(p.h), gx = p.x + hx * 0.55 - hz * 0.18, gy = p.y + 1.38, gz = p.z + hz * 0.55 + hx * 0.18;
-    let tx, ty, tz;
-    if (T) { const d = Math.hypot(T.rx - p.x, T.rz - p.z), head = Math.random() < Math.max(0.08, 0.35 - d * 0.02); tx = T.rx; ty = T.y + (head ? 1.62 : 1.25); tz = T.rz; T.headShot = head; }
+    const hx = Math.sin(p.h), hz = Math.cos(p.h), out = W.long ? 0.8 : 0.55, gx = p.x + hx * out - hz * 0.18, gy = p.y + 1.38, gz = p.z + hz * out + hx * 0.18;
+    let tx, ty, tz, head = false;
+    if (T) { const d = Math.hypot(T.rx - p.x, T.rz - p.z); head = !W.pellets && Math.random() < Math.max(0.08, 0.35 - d * 0.02); tx = T.rx; ty = T.y + (head ? 1.62 : 1.25); tz = T.rz; }
     else { tx = gx + hx * W.range; ty = gy - 0.15; tz = gz + hz * W.range; }
-    // spread: wider for the SMG and when moving
-    const sp = W.spread * (1 + p.speed * 0.25), d = Math.hypot(tx - gx, tz - gz) || 1;
-    tx += (Math.random() - 0.5) * sp * d * 2; tz += (Math.random() - 0.5) * sp * d * 2; ty += (Math.random() - 0.5) * sp * d;
-    // the muzzle flash and the sound; everyone near runs
-    spawnFx(0, gx + hx * 0.15, gy, gz + hz * 0.15, 0, 0, 0, 0.06, 0.22, 0.32, 2.4, 1.7, 0.7, 0);
-    gunshot(W.id === 'smg' ? 0.7 : 1, W.id === 'smg');
-    alarm(p.x, p.z, 45); crime(p.x, p.z, 2);
-    // who is on the line (the nearest), and is a building before him?
-    let hitP = null, hitT = 1;
-    const lx = tx - gx, ly = ty - gy, lz = tz - gz, l2 = lx * lx + ly * ly + lz * lz;
-    for (let k = -crowd.extra.length; k < crowd.active; k++) {
-        const P = personAt(k); if (!P || (P.down > 0 && P.hp <= 0)) continue;
-        const cy = P.y + (P.down > 0 ? 0.3 : 1.1), t = Math.max(0, Math.min(1, ((P.rx - gx) * lx + (cy - gy) * ly + (P.rz - gz) * lz) / l2));
-        const ex = gx + lx * t - P.rx, ey = gy + ly * t - cy, ez = gz + lz * t - P.rz;
-        if (ex * ex + ez * ez < 0.45 * 0.45 && Math.abs(ey) < 0.95 && t < hitT) { hitT = t; hitP = P; }
+    // the muzzle flash (bigger for the long guns) and the sound; everyone near runs
+    const fl = W.pellets ? 1.6 : W.long ? 1.3 : 1;
+    spawnFx(0, gx + hx * 0.15, gy, gz + hz * 0.15, 0, 0, 0, 0.06, 0.22 * fl, 0.32 * fl, 2.4, 1.7, 0.7, 0);
+    gunshot(W.loud || 1, W.id === 'smg' || W.id === 'rifle', W.pitch || 1);   // (recordings: the shotgun = the pistol's, lower; the rifle = the SMG's, lower)
+    alarm(p.x, p.z, W.pellets ? 60 : 45); crime(p.x, p.z, 2);
+    const n = W.pellets || 1, sp = W.spread * (1 + p.speed * 0.25), d0 = Math.hypot(tx - gx, tz - gz) || 1;
+    let nh = 0, sparks = 0;
+    for (let k = 0; k < n; k++) {
+        const ax = tx + (Math.random() - 0.5) * sp * d0 * 2, az = tz + (Math.random() - 0.5) * sp * d0 * 2, ay = ty + (Math.random() - 0.5) * sp * d0;
+        // who is on the line (the nearest), and is a building before him?
+        let hitP = null, hitT = 1;
+        const lx = ax - gx, ly = ay - gy, lz = az - gz, l2 = lx * lx + ly * ly + lz * lz;
+        for (let j = -crowd.extra.length; j < crowd.active; j++) {
+            const P = personAt(j); if (!P || (P.down > 0 && P.hp <= 0)) continue;
+            const cy = P.y + (P.down > 0 ? 0.3 : 1.1), t = Math.max(0, Math.min(1, ((P.rx - gx) * lx + (cy - gy) * ly + (P.rz - gz) * lz) / l2));
+            const ex = gx + lx * t - P.rx, ey = gy + ly * t - cy, ez = gz + lz * t - P.rz;
+            if (ex * ex + ez * ez < 0.45 * 0.45 && Math.abs(ey) < 0.95 && t < hitT) { hitT = t; hitP = P; }
+        }
+        const ex = gx + lx * hitT, ey = gy + ly * hitT, ez = gz + lz * hitT;
+        if (sightBlocked(gx, gy, gz, ex, ey, ez)) {                     // the wall first: sparks and dust where it struck
+            if (sparks < 8) for (let q = 0; q < (n > 1 ? 2 : 5); q++, sparks++) spawnFx(0, HIT[0], HIT[1], HIT[2], (Math.random() - 0.5) * 4, Math.random() * 3, (Math.random() - 0.5) * 4, 0.25, 0.05, 0.02, 1.8, 1.4, 0.8, 9);
+            if (k === 0) ricochet(0.5);
+            continue;
+        }
+        if (!hitP) continue;
+        const dd = Math.sqrt(l2) * hitT, dmg = W.dmg * (W.pellets ? Math.max(0.25, 1.3 - dd / W.range) : hitP === T && head ? 2.6 : 1);
+        let q = 0; while (q < nh && HITP[q] !== hitP) q++;
+        if (q < nh) HITD[q] += dmg; else if (nh < 4) { HITP[nh] = hitP; HITD[nh] = dmg; nh++; }
     }
-    const ex = gx + lx * hitT, ey = gy + ly * hitT, ez = gz + lz * hitT;
-    if (sightBlocked(gx, gy, gz, ex, ey, ez)) {                         // the wall first: sparks and dust where it struck
-        for (let k = 0; k < 5; k++) spawnFx(0, HIT[0], HIT[1], HIT[2], (Math.random() - 0.5) * 4, Math.random() * 3, (Math.random() - 0.5) * 4, 0.25, 0.05, 0.02, 1.8, 1.4, 0.8, 9);
-        ricochet(0.5);
-        return;
-    }
-    if (hitP) hurt(hitP, W.dmg * (hitP === T && T.headShot ? 2.6 : 1), gx, gz, true);
+    for (let q = 0; q < nh; q++) { hurt(HITP[q], HITD[q], gx, gz, true, W.push || 0); HITP[q] = null; }
 }
 // a punch or a swing: everyone within reach in front (60 degrees) is struck
 function melee(W) {
@@ -133,21 +164,22 @@ function melee(W) {
         const P = personAt(k); if (!P || P.down > 0) continue;
         const dx = P.rx - p.x, dz = P.rz - p.z, d = Math.hypot(dx, dz); if (d > W.reach || d < 0.05) continue;
         if ((dx * hx + dz * hz) / d < 0.5) continue;
-        hurt(P, W.dmg, p.x, p.z, false); any = true;
+        hurt(P, W.dmg, p.x, p.z, !!W.blade); any = true;
     }
-    if (any) { punch(W.id === 'bat'); if (!arms.ring) { alarm(p.x, p.z, 25); crime(p.x, p.z, 1); } }
+    if (any) { punch(W.id === 'bat'); if (!arms.ring) { alarm(p.x, p.z, W.blade ? 9 : 25); crime(p.x, p.z, 1); } }
 }
 // damage to a person: falls back (hit), runs; or dies (the body stays a while, blood when allowed)
-export function hurt(P, dmg, fx0, fz0, shot) {
+export function hurt(P, dmg, fx0, fz0, shot, push, burn) {    // (burn: fire, src/sim/fire.js: no blood)
     if (P.hp === undefined) P.hp = 100;
     if (!shot && P.block > 0 && Math.random() < P.block) { dmg *= 0.2; }   // a boxer's guard (the fight club)
     P.hp -= dmg; P.hurtT = 0.4;
     const dx = P.rx - fx0, dz = P.rz - fz0, d = Math.hypot(dx, dz) || 1;
-    if (arms.blood) for (let k = 0; k < (shot ? 6 : 3); k++) spawnFx(1, P.rx, P.y + 1.2 + Math.random() * 0.3, P.rz, dx / d * 1.5 + (Math.random() - 0.5) * 2, Math.random() * 1.5, dz / d * 1.5 + (Math.random() - 0.5) * 2, 0.5, 0.08, 0.16, 0.45, 0.05, 0.04, 8);
+    if (arms.blood && !burn) for (let k = 0; k < (shot ? 6 : 3); k++) spawnFx(1, P.rx, P.y + 1.2 + Math.random() * 0.3, P.rz, dx / d * 1.5 + (Math.random() - 0.5) * 2, Math.random() * 1.5, dz / d * 1.5 + (Math.random() - 0.5) * 2, 0.5, 0.08, 0.16, 0.45, 0.05, 0.04, 8);
     if (P.hp <= 0) {
-        P.down = P.extraLife || 40; P.free = 0; P.fear = 0; P.vx = dx / d * (shot ? 1.5 : 3); P.vz = dz / d * (shot ? 1.5 : 3);
+        const k = push || (shot ? 1.5 : 3);
+        P.down = P.extraLife || 40; P.free = 0; P.fear = 0; P.vx = dx / d * k; P.vz = dz / d * k;
         P.clip = clipOf('die'); P.frame = 0; P.rate = 1.2; P.w2 = 0; P.stand = true; P.speed = 0; P.h = P.rh = Math.atan2(-dx, -dz);
-        if (arms.blood && !arms.ring) spawnFx(2, P.rx + dx / d * 0.9, P.y + 0.02, P.rz + dz / d * 0.9, 0, 0, 0, 40, 0.3, 1.1, 0.42, 0.04, 0.04, 0);
+        if (arms.blood && !arms.ring && !burn) spawnFx(2, P.rx + dx / d * 0.9, P.y + 0.02, P.rz + dz / d * 0.9, 0, 0, 0, 40, 0.3, 1.1, 0.42, 0.04, 0.04, 0);
         if (!arms.ring) { arms.kills++; crime(P.rx, P.rz, 3); }        // (a knockout in the ring: no pool of blood, no crime)
         if (P.onDeath) P.onDeath(P);
         return;

@@ -91,8 +91,8 @@ export function impact(strength) {                                  // a car hit
 }
 // a gunshot: a recorded one when the game has them (SHOTS), else nothing (no synthesised stand-in)
 let shotK = 0;
-export function gunshot(size, smg) {
-    shotK = (shotK + 1) % 3; playSfx(smg ? SMG[shotK] : PISTOL[shotK], 0.9 * size, 0.96 + Math.random() * 0.08);
+export function gunshot(size, smg, pitch) {    // (pitch: the long guns play the same recordings lower, until their own are found)
+    shotK = (shotK + 1) % 3; playSfx(smg ? SMG[shotK] : PISTOL[shotK], 0.9 * size, (pitch || 1) * (0.96 + Math.random() * 0.08));
 }
 // a punch or a bat landing (recorded), a bullet striking a wall
 export function punch(heavy) { playSfx(heavy ? 'impactPunch_heavy_00' + ((Math.random() * 2) | 0) : 'impactPunch_medium_00' + ((Math.random() * 3) | 0), heavy ? 0.9 : 0.75, 0.95 + Math.random() * 0.1); }
