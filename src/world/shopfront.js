@@ -14,17 +14,22 @@ const SIGNS = {
     hakim: { row: 0, bg: ['#0e3a2c', '#0a2a20'], ink: '#e9c56a', big: 'HAKIM', small: 'QUINCAILLERIE  ·  خردوات' },
     mourad: { row: 1, bg: ['#8e1f1a', '#661511'], ink: '#fff4e2', big: 'GARAGE MOURAD', small: 'CARROSSERIE · PEINTURE  ·  مرآب مراد' },
     atlas: { row: 2, bg: ['#173f73', '#0f2c52'], ink: '#f2f5fa', big: 'GARAGE ATLAS', small: 'CARROSSERIE · PEINTURE  ·  مرآب الأطلس' },
-    colis: { row: 3, bg: ['#e7b928', '#c99a12'], ink: '#14110a', big: 'COLIS RAPIDE', small: 'LIVRAISON EXPRESS  ·  توصيل سريع' }
+    colis: { row: 3, bg: ['#e7b928', '#c99a12'], ink: '#14110a', big: 'COLIS RAPIDE', small: 'LIVRAISON EXPRESS  ·  توصيل سريع' },
+    phare: { row: 4, bg: ['#0b1626', '#060c16'], ink: '#5fe3d6', big: 'LE PHARE', small: 'CLUB · LOUNGE  ·  نادي لو فار' },                 // the businesses (0.7.2)
+    zarqa: { row: 5, bg: ['#1d5fa6', '#154a84'], ink: '#f6f1e4', big: 'CAFÉ ZARQA', small: 'THÉ · CAFÉ · PANORAMA  ·  مقهى الزرقاء' },
+    nejma: { row: 6, bg: ['#efe3c4', '#ddcca2'], ink: '#1f4a35', big: 'CAFÉ NEJMA', small: 'CAFÉ · PÂTISSERIE  ·  مقهى النجمة' }
 };
+const ROWS = 8;                                       // (the atlas: 512 x 1024, eight rows)
 // the door's colours by place (Tangier's painted doors): leaf, panels
-const DOORS = { safe: [[24, 58, 44], [32, 72, 56]], guns: [[58, 36, 22], [72, 46, 30]], courier: [[20, 42, 80], [28, 56, 102]] };
+const DOORS = { safe: [[24, 58, 44], [32, 72, 56]], guns: [[58, 36, 22], [72, 46, 30]], courier: [[20, 42, 80], [28, 56, 102]],
+    phare: [[16, 16, 20], [30, 30, 36]], zarqa: [[22, 70, 128], [30, 88, 156]], nejma: [[34, 78, 56], [44, 96, 70]] };
 const STONE = [206, 196, 176], STEP = [178, 170, 152], BRASS = [208, 168, 76], METAL = [128, 134, 140], RIB = [150, 156, 162], BOARD = [26, 26, 30];
 
 export const fronts = { list: [], tex: null, tried: 0 };
 const FAN = [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05];
 
 function signAtlas() {
-    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 512;
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128 * ROWS;
     const c = cv.getContext('2d');
     for (const id in SIGNS) {
         const S = SIGNS[id], y = S.row * 128;
@@ -77,7 +82,7 @@ function shutter(b, F, y) {
 // the sign: a dark board with the lettered face in front of it (uv: its row of the atlas)
 function sign(b, face, F, y, w, row) {
     box(b, F, -w / 2 - 0.06, w / 2 + 0.06, y - 0.06, y + w / 4 + 0.06, 0, 0.15, BOARD);
-    const P = (s, d) => [F.ax + F.tx * s + F.nx * d, F.az + F.tz * s + F.nz * d], a = P(-w / 2, 0.155), c = P(w / 2, 0.155), v0 = (row + 1) / 4 - 0.004, v1 = row / 4 + 0.004;
+    const P = (s, d) => [F.ax + F.tx * s + F.nx * d, F.az + F.tz * s + F.nz * d], a = P(-w / 2, 0.155), c = P(w / 2, 0.155), v0 = (row + 1) / ROWS - 0.002, v1 = row / ROWS + 0.002;
     const i0 = face.v(a[0], y, a[1], F.nx, 0, F.nz, 0.004, v0, 255, 255, 255, 255, 0, K.paint, 0, 0), i1 = face.v(c[0], y, c[1], F.nx, 0, F.nz, 0.996, v0, 255, 255, 255, 255, 0, K.paint, 0, 0);
     const i2 = face.v(c[0], y + w / 4, c[1], F.nx, 0, F.nz, 0.996, v1, 255, 255, 255, 255, 0, K.paint, 0, 0), i3 = face.v(a[0], y + w / 4, a[1], F.nx, 0, F.nz, 0.004, v1, 255, 255, 255, 255, 0, K.paint, 0, 0);
     face.quad(i0, i1, i2, i3);
@@ -129,8 +134,8 @@ export function updateShopFronts(SHOPS, ex, ez, busy) {
         if (!F) continue;                                                       // (its building not loaded yet, or none there: tried again next time)
         const y = heightAt(F.ax + F.nx * 0.8, F.az + F.nz * 0.8);
         const b = new Builder(1024), face = new Builder(16);
-        if (S.kind === 'respray') shutter(b, F, y); else door(b, F, y, S.kind);
-        const sg = S.kind === 'guns' ? SIGNS.hakim : S.kind === 'courier' ? SIGNS.colis : S.kind === 'respray' ? (S.id === 'mourad' ? SIGNS.mourad : SIGNS.atlas) : null;
+        if (S.kind === 'respray') shutter(b, F, y); else door(b, F, y, S.kind === 'biz' ? S.id : S.kind);
+        const sg = S.kind === 'guns' ? SIGNS.hakim : S.kind === 'courier' ? SIGNS.colis : S.kind === 'respray' ? (S.id === 'mourad' ? SIGNS.mourad : SIGNS.atlas) : S.kind === 'biz' ? SIGNS[S.id] : null;
         if (sg) sign(b, face, F, y + (S.kind === 'respray' ? 3.3 : 2.95), S.kind === 'respray' ? 3.6 : 3.0, sg.row);
         const f = { m: mesh(b), face: sg ? mesh(face) : null, x: F.ax, y: y + 1.6, z: F.az, nx: F.nx, nz: F.nz, vis: false };
         S.front = f; fronts.list.push(f);

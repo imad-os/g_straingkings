@@ -34,7 +34,7 @@ import { story, cine, loadStory, missionStep, nearStart, startNear, fail, missio
 import { saveGame, loadGame, clearSave } from './sim/save.js';
 import { FOOT, DRIVE, F, D, ACTS, ctl, CAM_SPEEDS, loadControls, val, down, actAt, btnOf, glyph, stick, isClick, pads as PADS } from './controls.js';
 import { bigmap, initBigmap, openBigmap, bigmapInput, bigmapPad, bigmapButton } from './ui/bigmap.js';
-import { SHOPS, GOODS, shops, setupShops, shopNear, shopRows, goodState, useGood, setShopEnv } from './sim/shops.js';
+import { SHOPS, GOODS, shops, setupShops, shopNear, shopRows, goodState, useGood, setShopEnv, BIZ, biz, bizStep, bizIncome } from './sim/shops.js';
 import { jobs, initJobs, jobStep, cancelJob, wantedMatch, wantedText, sellCar, startCourier, startRace, startFight, ringTick, koStep, ringTier, FIGHTERS } from './sim/jobs.js';
 
 const VERSION = __VERSION__;
@@ -261,7 +261,7 @@ function hudPromptUpdate() {
     const ms = !menuState.open && !seq.on && (camMode === 5 || camMode === 3) ? nearStart() : '';
     const sh = !ms && !menuState.open && !seq.on && jobs.kind !== 'fight' && (camMode === 5 || camMode === 3) ? shopNear() : null;
     if (ms) k = 'm' + key + ms;
-    else if (sh) k = 's' + key + sh.kind;
+    else if (sh) k = 's' + key + (sh.kind === 'biz' ? sh.id : sh.kind);
     else if (!menuState.open && !seq.on && camMode === 5 && player.on && player.knockT <= 0 && carNear()) k = (isBike(seq.near.si) ? 'ride' : seq.nearList === world.cars.moving ? 'take' : 'in') + key;
     else if (!menuState.open && !seq.on && camMode === 3 && drive.on) k = (drive.veh.bike ? 'off' : 'out') + key;
     if (k === promptK) return;
@@ -335,6 +335,8 @@ function update(dt) {
     updateAgents(dt);
     fireStep(dt);                                                   // petrol bombs in flight, fires, people burning (src/sim/fire.js)
     wreckStep(dt);                                                  // his vehicle's smoke and fire, the tank going up (src/sim/wreck.js)
+    bizStep(dt, 0);                                                 // the businesses he owns fill their safes (src/sim/shops.js)
+    if (biz.full) { toast(t.bizFull.replace('%s', t['sh_' + biz.full]), 4000); biz.full = ''; }
     if (wreck.toast) { toast(t[wreck.toast], wreck.toast === 'carFire' ? 5000 : 3500); MyPC.announce(t[wreck.toast]); wreck.toast = ''; }
     policeStep(dt, PLANES);
     if (crowd.hits !== sndHits0) { sndHits0 = crowd.hits; crime(world.pcar.x, world.pcar.z, 1); }   // someone knocked down by his car
@@ -387,9 +389,10 @@ function heatBlocks() { return heat.level > 0 && shops.near && shops.near.kind !
 // the shops' screen (src/ui/menu.js 'shop'): titles, rows, prices, what buying does
 const shopEnv = { save: () => saveGame(tod), loseHeat, newPaint: (p) => { let q = p; for (let i = 0; i < 8 && q === p; i++) q = PAINTS[Math.floor(Math.random() * PAINTS.length)]; return q; },
     sleep: () => { tod = todNow = (tod + 1) % 3; hudText(); } };
-function shopTitle() { const S = shops.near; if (!S) return ''; return S.kind === 'guns' ? t.sh_guns : S.kind === 'respray' ? (S.id === 'mourad' ? t.sh_mourad : t.sh_atlas) : S.kind === 'courier' ? t.sh_colis : S.kind === 'race' ? t['sh_' + S.id] : S.kind === 'fight' ? t.sh_ring : S.id === 'home' ? t.sh_home : t.sh_fes; }
+function shopTitle() { const S = shops.near; if (!S) return ''; return S.kind === 'guns' ? t.sh_guns : S.kind === 'respray' ? (S.id === 'mourad' ? t.sh_mourad : t.sh_atlas) : S.kind === 'courier' ? t.sh_colis : S.kind === 'race' ? t['sh_' + S.id] : S.kind === 'fight' ? t.sh_ring : S.id === 'home' ? t.sh_home : S.kind === 'biz' ? t['sh_' + S.id] : t.sh_fes; }
 function goodName(id) {
     if (id.length === 2 && id[0] === 'w') return t.n_wanted + ': ' + wantedText(+id[1], t);
+    if (id[0] === 'u' && shops.near && shops.near.kind === 'biz') return t['u_' + BIZ[shops.near.id].ups[+id[2]][0]];   // (a business's improvement)
     const g = GOODS.find(q => q.id === id); return t['n_' + id] || (g && g.w !== undefined ? t.weapons[g.w] : id);
 }
 // the side jobs on the shop screens: their state, and what OK does (src/sim/jobs.js)
@@ -401,7 +404,7 @@ setShopEnv({ state: (S, id) => {
     if (jobs.kind) return 'busy';
     if (id === 'fight') return todNow < 0.95 ? 'closed' : 'fight';
     return id === 'race' ? 'race' : 'courier';
-} });
+}, act: () => story.idx >= 16 ? 2 : 1 });                          // (Act 1 done: the club is for sale)
 shopEnv.job = (S, id) => {
     if (id === 'sell') { if (wantedMatch() < 0) return 'notWanted'; const r = sellCar({ placeOut: (x, z, h) => { placePlayer(x, z, h); camMode = 5; hudText(); } }); saveGame(tod); openMenu(false); return r; }
     if (story.cur || jobs.kind) return 'busy';
@@ -424,21 +427,30 @@ function jobEnded() {
 function goodValue(id) {
     const S = shops.near; if (!S) return '';
     const st = goodState(S, id);
-    if (st === 'notWanted' || st === 'busy' || st === 'story') return t['st_' + st];
+    if (st === 'notWanted' || st === 'busy' || st === 'story' || st === 'locked' || st === 'empty') return t['st_' + st];
+    if (st === 'cash') return Math.floor(S.cash) + ' DH';
     if (st === 'courier') return t.st_courier;
     if (st === 'closed') return t.st_closed;
     if (st === 'fight') { const k = ringTier(); return t.fighters[k] + '  ·  ' + FIGHTERS[k].purse + ' DH'; }
     if (st === 'race') { const b = jobs.best[S.id]; return b ? t.st_best + ' ' + fmtTime(b) : t.st_race; }
     return st === 'owned' ? t.st_owned : st === 'full' ? t.st_full : st === 'need' ? t.st_need : st ? st + ' DH' : '';
 }
-function goodText(id) { return (id.length === 2 && id[0] === 'w' ? t.p_wanted : t['p_' + id] || '') + '   ·   ' + t.st_money + ': ' + game.money + ' DH'; }
+function goodText(id) {
+    const S = shops.near;
+    if (S && S.kind === 'biz') {                                    // a business: what it pays, what the safe holds, what an improvement adds
+        const B = BIZ[S.id], day = bizIncome(S), up = id[0] === 'u' ? B.ups[+id[2]] : null;
+        const p = id === 'buybiz' ? (B.act > 1 ? t.p_buyclub : t.p_buybiz).replace('%d', B.day) : id === 'collect' ? t.p_collect.replace('%d', day).replace('%c', day * 3) : t['pu_' + up[0]].replace('%p', Math.round(up[2] * 100));
+        return p + '   ·   ' + t.st_money + ': ' + game.money + ' DH';
+    }
+    return (id.length === 2 && id[0] === 'w' ? t.p_wanted : t['p_' + id] || '') + '   ·   ' + t.st_money + ': ' + game.money + ' DH';
+}
 function goodUse(id) {
     const S = shops.near; if (!S) return;
     const r = useGood(S, id, shopEnv);
-    if (r) { toast(t['msg_' + r] || r, 2500); if (r === 'bought' || r === 'resprayed' || r === 'slept' || r === 'saved') uiSound('ok'); }
+    if (r) { toast((t['msg_' + r] || r).replace('%d', biz.got).replace('%s', t['sh_' + S.id] || ''), 2500); if (r === 'bought' || r === 'resprayed' || r === 'slept' || r === 'saved' || r === 'bizBought' || r === 'collected' || r === 'upgraded') uiSound('ok'); }
 }
 // pins over the doors within 60 m (green: safehouse, red: the gun dealer, blue: a respray garage)
-const PIN = { safe: [0.3, 1.4, 0.55], guns: [1.5, 0.35, 0.25], respray: [0.35, 0.7, 1.6], courier: [1.6, 1.15, 0.2], race: [1.5, 1.5, 1.5], fight: [1.2, 0.35, 1.6] };   // (+ courier: gold, race: white, fight club: violet)
+const PIN = { biz: [0.25, 1.35, 1.1], safe: [0.3, 1.4, 0.55], guns: [1.5, 0.35, 0.25], respray: [0.35, 0.7, 1.6], courier: [1.6, 1.15, 0.2], race: [1.5, 1.5, 1.5], fight: [1.2, 0.35, 1.6] };   // (+ courier: gold, race: white, fight club: violet)
 function shopPins() {
     let n = 0; const B = fx.pins;
     if (shops.ready) for (let i = 0; i < SHOPS.length; i++) {
@@ -1399,7 +1411,7 @@ MyPC.init({
         if (/[?&]debug\b/.test(location.search)) setDebug(true);       // dev: start with the debug overlay
         if (/[?&]nopvs\b/.test(location.search)) G.pvs = false;          // dev: no visibility table
         if (/[?&]route=(\d+)/.test(location.search)) { BR_SEG = +RegExp.$1; setTimeout(startRoute, 300); }   // dev: the benchmark, N s a stretch
-        if (/[?&]dev\b/.test(location.search)) window.SK = { wreck, damageCar, setCondition, resetPolice, ctl, menuState, bigmap, fire, saveGame: () => saveGame(tod), loadGame, GOODS, openShop: () => padInteract(), world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
+        if (/[?&]dev\b/.test(location.search)) window.SK = { openBigmap, BIZ, bizStep, wreck, damageCar, setCondition, resetPolice, streetHeading, ctl, menuState, bigmap, fire, saveGame: () => saveGame(tod), loadGame, GOODS, openShop: () => padInteract(), world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
             agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, weaponPose, carCount, kw: () => KEY_WPN, openBigmap, bigmapInput, weather, SHOPS, shops, jobs, PAINTS, hold: (v) => { hold = v; }, eye, look, ride, camMode: () => camMode, heightAt, onStreet, insideLot, startFight, FIGHTERS, setWeather, KINDS, nearestRoad, streetAt, cine, getOut,
             inPlaza, crossingPlace, roadsNear, bot, botStart: () => { bot.on = true; world.onTileData = tileData; world.noTraffic = true; crowd.frozen = true; }, botRoads: scanRoads, botCross: scanCrossings, botNet: scanNetwork,   // (the city bot: tools/citybot.mjs)
             lookAt: (x, z) => { freeYaw = Math.atan2(x - camPos[0], z - camPos[2]); }, busy: () => streamingBusy(),

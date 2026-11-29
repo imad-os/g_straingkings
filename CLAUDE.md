@@ -237,6 +237,10 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   **The police siren:** the owner says it sounds like an ambulance; the cloud cannot reach Freesound now (only GitHub): he uploads
   a recording (a Moroccan police car's wail / yelp, CC0) to a GitHub release of this repo, then swap `assets/audio/loop/siren.ogg`
   and credit it. An explosion recording is wanted the same way.
+- **0.7.2**: **businesses** (`src/sim/shops.js`: kind `biz`, `BIZ`, `bizStep` / `bizIncome` / `bizSave` / `bizLoad`; Le Phare on the
+  Corniche after Act 1 (`setShopEnv` `act`), Café Zarqa, Café Nejma; safes filling with play time, takings, two improvements
+  each, signs + doors, $ on the maps, save `bz`); the vehicle smoke reworked (owner: small at first, growing, grey, max ~80 %).
+  Shop screen rows rebuild after a purchase (`src/ui/menu.js`). Check: `SDK=... node tests/business.mjs <out>`.
 - Next (the plan of every phase: DESIGN.md section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the TV gate for Phase 3; Phase 4 = Act 2 (weapons first when the owner says).
 
 ### Build and checks
@@ -250,6 +254,7 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   night: minimap, walking, the browser's memory flat), `SDK=... node tests/ring.mjs <out>` (the fight club: crowd, screen, a win,
   a knockout, a forfeit, closed by day), `SDK=... node tests/bike.mjs <out>` (two-wheelers: on, ride, lean, off, a crash, night; `?dev&inputlog` keeps every input in `SK_INPUT`),
   `SDK=... node tests/weather.mjs <out>` (each kind of weather: sky, fog, the Weather row),
+  `SDK=... node tests/business.mjs <out>` (the club and the cafés: locked, bought, takings, improvement, fronts, save),
   `SDK=... node tests/wreck.mjs <out>` (vehicle condition: a crash, haze, smoke, fire, getting out, the tank, death inside, shells),
   `SDK=... node tests/controls.mjs <out>` (a fake controller: the stick on foot and in the car, B, the right stick, Settings > Controls and its button panel, Missions + the GPS, en / ar),
   `SDK=... node tests/story.mjs <out>` (Act 1: texts in 4 languages, places on the streets, m4 / m6 / m10 / m12 played: cutscene, pickup, tail, chase, robbery),

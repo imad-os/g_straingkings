@@ -496,7 +496,7 @@ to test on the TV, and does not start the next until its **gate** passes (or the
 | 1. Engine, look test, the city | **done**, tried on the TV (Light holds 30 and 60; Detailed 30 held back by the sun shadows) | 0.1.0-0.3.0 | 18.3-18.12 |
 | 2. Vertical slice | **done**, tried on the TV; the owner moved on to Phase 3 | 0.4.0 | 18.13 |
 | 3. Whole city + Act 1 | **nearly done**: the drive bot, the bot's counts on the hills, the TV gate left | 0.4.4-0.6.7 | 18.14 |
-| 4. Act 2 | **started**: weapons, vehicle condition done; the club as a business next | 0.7.0–0.7.1 | below |
+| 4. Act 2 | **started**: weapons, vehicle condition, businesses (club + 2 cafés) done; interiors next | 0.7.0–0.7.2 | below |
 | 5. Act 3 and 1.0 | | | below |
 
 **Phase 1: Engine, the look test, and the city on the TV (technical foundation)** — **done** (0.3.0, section 18.12).
@@ -552,6 +552,16 @@ to test on the TV, and does not start the next until its **gate** passes (or the
   under the speed (green / amber / red pulsing / burning). Respray garages also mend the body ("Respray and repair").
   **Owner inputs:** a recording of an explosion (the tank plays the recorded heavy metal impacts and glass, lowered, until then);
   traffic and police cars have no condition yet.
+- **Businesses** — **started in 0.7.2** (`src/sim/shops.js` `BIZ`, kind `biz`; `tests/business.mjs`): Le Phare, a club on the
+  Corniche (Avenue Mohammed VI, the side away from the sea; 12,000 DH, 900 DH a day; for sale once Act 1 is done, until
+  mission 17 gives it), Café Zarqa in Marchan (3,500 DH, 220 a day) and Café Nejma in the Centre-ville (2,800 DH, 180 a day).
+  Each pays into its safe with play time (a day = 20 minutes of play, a sleep = half a day), the safe holds three days (a
+  toast when it is full), he takes the takings at the door (A / OK: the place's screen: buy / take the takings / two
+  improvements each, +25-50 % a day: sound system, VIP lounge; terrace, espresso machine, pastry counter). A door and a lit
+  bilingual sign on each building (`src/world/shopfront.js`, atlas 8 rows), a teal $ on the minimap and the city map, saved
+  (`bz`: id, cash, improvements). Next: the club's interior behind a fade (the office with the safe, the bar, the dance floor).
+- **Vehicle smoke** (owner 2026-11-29 after 0.7.1): from 60 % a few thin grey wisps that grow with the damage (size, rate,
+  greyer), the largest ~80 % of 0.7.1's; real car smoke, never pitch black (each darkening puff has a faint light twin).
 - **Act 2 story** (section 13.1 outline): ~17 missions in `assets/missions/act2*.json`, written and agreed with the owner first.
 - **Heists with prep jobs:** a heist = a board of prep steps (each a small mission) then the job; new step types: stealth
   (vision cones, guards on routes, an alarm with a timer), a disguise, a lock / safe minigame on the remote, splitting the take.

@@ -464,7 +464,14 @@ export function menuInput(action) {
     }
     const n = screen === 'goto' ? E.places().length : rows.length;
     if (action === 'up' || action === 'down') { focus = (focus + (action === 'down' ? 1 : n - 1)) % n; paint(); return true; }
-    if (screen === 'shop') { if (action === 'confirm') { E.goodUse(rows[focus].id); paint(); } return true; }
+    if (screen === 'shop') {
+        if (action === 'confirm') {
+            E.goodUse(rows[focus].id);
+            const ids = E.shopRows();                                  // (a business bought: its rows change)
+            if (ids.length !== rows.length || ids.some((id, i) => id !== rows[i].id)) show('shop', 0); else paint();
+        }
+        return true;
+    }
     if (screen === 'missions') {
         const m = rows[focus] && rows[focus].m;
         if (action === 'confirm' && m) {

@@ -1,6 +1,6 @@
 // What a damaged vehicle shows and what happens when it is done for (0.7.1; its condition: src/sim/drive.js damageCar).
-// From the bonnet (a bike: its engine under the seat): white steam below 60 %, thick grey smoke below 30 % (darker the worse
-// it gets), at 0 % flames and black smoke, the ground lit orange at night. 9 s after it caught fire the tank goes: a fireball,
+// From the bonnet (a bike: its engine under the seat): grey smoke from 60 %, a few wisps growing thicker and larger the worse
+// it gets, at 0 % flames and dark smoke, the ground lit orange at night. 9 s after it caught fire the tank goes: a fireball,
 // burning debris, a pool of fire round the car for ~14 s (people in it burn: src/sim/fire.js), everyone within ~7 m hurt or
 // thrown, him killed if he is still inside; it is a crime as a shot is. What is left is a burnt-out shell (soot black, its
 // glass gone dark) that smoulders for a minute and can no longer be driven. He can get out of a burning car: it burns on
@@ -43,17 +43,21 @@ function recSpot(c) {
 // soot on the paint (0 clean .. 0.85 burnt out): drawn darker (src/main.js fillCars / fillDriven)
 export function sootOf(hp, burning) { return burning ? 0.55 : hp < 30 ? 0.08 + (30 - hp) / 30 * 0.22 : hp < 60 ? (60 - hp) / 30 * 0.08 : 0; }
 
-// steam, smoke, flames from the spot in P; s: 0 clean .. 3 on fire (k: how bad within the band). Smoke is drawn darkening
-// (src/world/fx.js kind 1), so the "steam" is a light grey haze
+// smoke and flames from the spot in P. s 2: smoke, k 0 (just damaged, at 60 %) .. 1 (nearly gone): it starts as a few thin
+// wisps and grows with the damage, thicker, larger and greyer (owner 2026-11-29: "very small, bigger as the health gets lower,
+// the biggest ~80 % of the first try, not all black: real car smoke"). Smoke is drawn darkening (src/world/fx.js kind 1), so
+// each puff has a faint light twin (kind 0) that gives it its pale grey; s 3: on fire.
 function emit(dt, s, k) {
     const vx = P[3] * 0.35, vz = P[5] * 0.35;
-    if (s === 1) {                                                                       // white steam, a wisp
-        wreck.smoke += dt * (3 + 4 * k);
-        while (wreck.smoke >= 1) { wreck.smoke -= 1; spawnFx(1, P[0] + (Math.random() - 0.5) * 0.4, P[1], P[2] + (Math.random() - 0.5) * 0.4, vx + (Math.random() - 0.5) * 0.3, 0.7 + Math.random() * 0.4, vz + (Math.random() - 0.5) * 0.3, 1.5 + Math.random() * 0.6, 0.28, 1.25, 0.72 - 0.08 * k, 0.72 - 0.08 * k, 0.71 - 0.08 * k, -0.2); }
-    } else if (s === 2) {                                                                // grey smoke, thicker and darker as it gets worse
-        wreck.smoke += dt * (7 + 6 * k);
-        const g = 0.5 - 0.22 * k;
-        while (wreck.smoke >= 1) { wreck.smoke -= 1; spawnFx(1, P[0] + (Math.random() - 0.5) * 0.5, P[1], P[2] + (Math.random() - 0.5) * 0.5, vx + (Math.random() - 0.5) * 0.4, 0.9 + Math.random() * 0.6, vz + (Math.random() - 0.5) * 0.4, 2 + Math.random() * 0.8, 0.32, 1.7 + k * 0.5, g, g, g, -0.15); }
+    if (s === 2) {
+        wreck.smoke += dt * (2.5 + 7 * k * k);
+        const g = 0.84 - 0.2 * k, s0 = 0.12 + 0.14 * k, s1 = 0.45 + 0.9 * k, life = 1.2 + 1.2 * k, up = 0.6 + 0.5 * k, w = 0.2 + 0.08 * k;
+        while (wreck.smoke >= 1) {
+            wreck.smoke -= 1;
+            const x = P[0] + (Math.random() - 0.5) * 0.4, z = P[2] + (Math.random() - 0.5) * 0.4, ex = vx + (Math.random() - 0.5) * 0.35, ez = vz + (Math.random() - 0.5) * 0.35, l = life + Math.random() * 0.5;
+            spawnFx(1, x, P[1], z, ex, up + Math.random() * 0.4, ez, l, s0, s1, g, g, g * 1.02, -0.15);
+            spawnFx(0, x, P[1], z, ex, up + Math.random() * 0.4, ez, l * 0.8, s0, s1 * 0.9, w, w, w, -0.15);
+        }
     } else if (s === 3) {                                                                // on fire: tongues of flame and black smoke
         wreck.flame += dt * 34;
         while (wreck.flame >= 1) {
@@ -63,7 +67,12 @@ function emit(dt, s, k) {
             if (Math.random() < 0.06) spawnFx(0, P[0], P[1] + 0.4, P[2], (Math.random() - 0.5) * 1.4, 2.5 + Math.random() * 2, (Math.random() - 0.5) * 1.4, 1 + Math.random(), 0.035, 0.015, 2.4, 1.2, 0.3, 0.8);   // an ember
         }
         wreck.smoke += dt * 8;
-        while (wreck.smoke >= 1) { wreck.smoke -= 1; spawnFx(1, P[0] + (Math.random() - 0.5) * 0.6, P[1] + 0.9 + Math.random() * 0.4, P[2] + (Math.random() - 0.5) * 0.6, vx + (Math.random() - 0.5) * 0.5, 1.3 + Math.random() * 0.6, vz + (Math.random() - 0.5) * 0.5, 2.8 + Math.random(), 0.55, 2.4, 0.16, 0.15, 0.15, -0.1); }
+        while (wreck.smoke >= 1) {
+            wreck.smoke -= 1;
+            const x = P[0] + (Math.random() - 0.5) * 0.6, y = P[1] + 0.9 + Math.random() * 0.4, z = P[2] + (Math.random() - 0.5) * 0.6, ex = vx + (Math.random() - 0.5) * 0.5, ey = 1.3 + Math.random() * 0.6, ez = vz + (Math.random() - 0.5) * 0.5, l = 2.6 + Math.random();
+            spawnFx(1, x, y, z, ex, ey, ez, l, 0.45, 1.9, 0.48, 0.47, 0.47, -0.1);                 // dark grey (a car burning), with
+            spawnFx(0, x, y, z, ex, ey, ez, l * 0.7, 0.45, 1.7, 0.1, 0.1, 0.1, -0.1);              // its faint light twin: not pitch black
+        }
         glow(P[0], P[1] - 0.6, P[2], 3.4, 1);
     }
 }
@@ -86,8 +95,7 @@ export function wreckStep(dt) {
                 drive.fireT += dt;
                 if (wreck.warned < 2) { wreck.warned = 2; wreck.toast = 'carFire'; }
                 if (drive.fireT >= BLOW_T) blowDriven();
-            } else if (hp < 30) { emit(dt, 2, (30 - hp) / 30); if (wreck.warned < 1) { wreck.warned = 1; wreck.toast = 'carSmoke'; } }
-            else emit(dt, 1, (60 - hp) / 30);
+            } else { emit(dt, 2, (60 - hp) / 60); if (hp < 30 && wreck.warned < 1) { wreck.warned = 1; wreck.toast = 'carSmoke'; } }
         } else if (wreck.warned) wreck.warned = 0;
     }
     const c = wreck.rec;
@@ -102,7 +110,7 @@ export function wreckStep(dt) {
     for (let i = 0; i < 3; i++) {                                  // shells: thin dark smoke for a minute
         const S = wreck.shells[i]; if (!S) continue;
         if ((wreck.shellT[i] -= dt) <= 0 || (S !== wreck.driven && world.cars.left.indexOf(S) < 0)) { wreck.shells[i] = null; continue; }
-        if (Math.random() < dt * 2.2 * Math.min(1, wreck.shellT[i] / 20)) { recSpot(S); spawnFx(1, P[0] + (Math.random() - 0.5) * 1.2, P[1] + 0.2, P[2] + (Math.random() - 0.5) * 1.2, (Math.random() - 0.5) * 0.3, 0.8 + Math.random() * 0.4, (Math.random() - 0.5) * 0.3, 3 + Math.random(), 0.4, 2, 0.24, 0.23, 0.22, -0.08); }
+        if (Math.random() < dt * 2.2 * Math.min(1, wreck.shellT[i] / 20)) { recSpot(S); spawnFx(1, P[0] + (Math.random() - 0.5) * 1.2, P[1] + 0.2, P[2] + (Math.random() - 0.5) * 1.2, (Math.random() - 0.5) * 0.3, 0.8 + Math.random() * 0.4, (Math.random() - 0.5) * 0.3, 3 + Math.random(), 0.35, 1.6, 0.45, 0.44, 0.43, -0.08); }
     }
 }
 // he got out (src/sim/enter.js): the record left in the street carries the condition; a burning one burns on

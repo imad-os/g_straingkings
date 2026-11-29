@@ -82,7 +82,7 @@ export function enterCar(x, z, heading, style, paint, snap, keep) {
 // gunfire (src/sim/agents.js hurtPlayer) and while it burns. What it does, from 100 down:
 //   below 70 the engine is tired: less pull, a lower top speed (151 km/h at 70, ~80 at 30, ~50 at 10)
 //   below 50 the steering pulls to one side (a bent track rod) as soon as it moves
-//   at 60 a little white steam from the bonnet; at 30 thick grey smoke, the engine coughs (the pedal cuts out for a moment,
+//   from 60 grey smoke from the bonnet, thin wisps growing with the damage; at 30 the engine coughs (the pedal cuts out for a moment,
 //   more often the worse it gets) and the car wanders
 //   at 0 the engine dies and catches fire: 9 s to get out before the tank goes (src/sim/wreck.js)
 // Mended at the respray garages (src/sim/shops.js); a car he gets into keeps the condition he left it in.
