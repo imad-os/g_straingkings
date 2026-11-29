@@ -11,9 +11,11 @@ export const ACTS = [
 ];
 export const F = { interact: 0, sprint: 1, attack: 2, aim: 3, fire: 4, wprev: 5, wnext: 6, map: 7, up: 8, down: 9, left: 10, right: 11 };
 export const D = { accel: 0, brake: 1, hand: 2, exit: 3, left: 4, right: 5, cam: 6, horn: 7, map: 8 };
-// the defaults (as the game was): A get in / out, B sprint / handbrake, Y strike / view, ZL aim / brake, ZR fire / gas,
-// L R weapons, − the city map, the D-pad walks / steers, L3 the horn (as in most open-world games)
-export const DEF = [[0, 1, 3, 6, 7, 4, 5, 8, 12, 13, 14, 15], [7, 6, 1, 0, 14, 15, 3, 10, 8]];
+// the defaults: A get in / out, L3 sprint (a click: he sprints until the stick lets go; owner 2026-11-29: "the stick alone runs
+// slow, with L3 it runs fast"), B handbrake, Y strike / view, ZL aim / brake, ZR fire / gas, L R weapons, − the city map, the
+// D-pad walks / steers, L3 the horn in a car (as in most open-world games)
+export const DEF = [[0, 10, 3, 6, 7, 4, 5, 8, 12, 13, 14, 15], [7, 6, 1, 0, 14, 15, 3, 10, 8]];
+const OLD_FOOT = '0,1,3,6,7,4,5,8,12,13,14,15';                // 0.6.4's defaults (sprint on B): taken as the new defaults
 // the buttons a player may choose (the standard layout without + and Home)
 export const PICK = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15];
 const NAMES = ['A', 'B', 'X', 'Y', 'L', 'R', 'ZL', 'ZR', '−', '+', 'L3', 'R3', '▲', '▼', '◀', '▶'];
@@ -48,7 +50,8 @@ export function loadControls() {
     if (!s || typeof s !== 'object' || s.v !== 1) { rebuild(); return; }
     const sets = [s.f, s.d];
     for (let c = 0; c < 2; c++) {
-        const L = sets[c]; if (!Array.isArray(L) || L.length !== DEF[c].length) continue;
+        let L = sets[c]; if (!Array.isArray(L) || L.length !== DEF[c].length) continue;
+        if (c === FOOT && L.join(',') === OLD_FOOT) L = DEF[FOOT];
         const B = ctl.b[c], used = {};
         let ok = true;
         for (let a = 0; a < L.length; a++) { const v = L[a] | 0; if (v !== -1 && (PICK.indexOf(v) < 0 || used[v])) { ok = false; break; } used[v] = 1; }
@@ -72,6 +75,8 @@ export function val(c, a) {
     const v = gp.value(b); return v > 0 ? v : gp.pressed(b) ? 1 : 0;
 }
 export function down(c, a) { return val(c, a) > 0.3; }
+// a stick's click works as a switch (pressed once: on until let go of in the game's own rule), any other button is held
+export function isClick(c, a) { const b = ctl.b[c][a]; return b === 10 || b === 11; }
 // the action of set c on button i (-1: none)
 export function actAt(c, i) { return i >= 0 && i < 20 ? ctl.rev[c][i] : -1; }
 export function btnOf(c, a) { return ctl.b[c][a]; }

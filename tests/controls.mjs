@@ -82,10 +82,14 @@ const st = (page) => page.evaluate(() => { const p = window.SK.player; return { 
     a = await st(page); await axes(page, [0.7, -0.7, 0, 0]); await page.waitForTimeout(1500); b = await st(page);
     let off = b.h - b.cy; off -= Math.round(off / 6.2832) * 6.2832;
     check('stick diagonal', Math.abs(Math.abs(off) - 0.785) < 0.2, 'heading ' + (off * 57.3).toFixed(0) + '° from the camera (45° expected)');
-    // B sprints, and does not open the menu any more
-    await axes(page, [0, -1, 0, 0]); await page.evaluate(() => window.__press(1, true)); await page.waitForTimeout(1800);
-    b = await st(page); await page.evaluate(() => window.__press(1, false)); await page.waitForTimeout(300);
-    check('B sprints, no menu', b.sp > 5 && !b.menu && !(await st(page)).menu, 'speed ' + b.sp.toFixed(2) + ' m/s, menu ' + (b.menu ? 'opened' : 'closed'));
+    // L3 (a click) sprints until the stick lets go; then the stick alone runs (slower); B opens no menu
+    await axes(page, [0, -1, 0, 0]); await press(page, 10, 120); await page.waitForTimeout(1800);
+    b = await st(page);
+        await axes(page, [0, 0, 0, 0]); await page.waitForTimeout(1200);
+    await axes(page, [0, -1, 0, 0]); await page.waitForTimeout(1800); const again = (await st(page)).sp;
+    check('L3 sprints, stick runs', b.sp > 6 && again > 3 && again < 4, 'L3: ' + b.sp.toFixed(2) + ' m/s, after letting go the stick alone: ' + again.toFixed(2) + ' m/s');
+    await press(page, 1, 300);
+    check('B opens no menu', !(await st(page)).menu, 'menu closed');
     await axes(page, [0, 0, 0, 0]); await page.waitForTimeout(800);
     // the right stick: up looks up (the camera goes lower), as in most games
     const p0 = await page.evaluate(() => window.SK.player.camPitch);
@@ -145,11 +149,11 @@ for (const [lang, tag] of [['en-GB', 'en'], ['ar', 'ar']]) {
     await key(page, 'Enter'); await page.waitForTimeout(500);                // the button panel
     const tiles = await page.evaluate(() => document.querySelectorAll('.pk-tile').length);
     check(tag + ': button panel', tiles === 16, tiles + ' buttons');
-    await key(page, tag === 'ar' ? 'ArrowLeft' : 'ArrowRight'); await page.waitForTimeout(250);   // from B to X (the panel is mirrored in Arabic)
+    await key(page, 'ArrowUp', 2); await key(page, tag === 'ar' ? 'ArrowLeft' : 'ArrowRight'); await page.waitForTimeout(250);   // from L3 up to B, then X (the panel is mirrored in Arabic)
     await page.screenshot({ path: path.join(OUT, 'controls-pick-' + tag + '.png') });
     await key(page, 'Enter'); await page.waitForTimeout(400);
     const b = await page.evaluate(() => [Array.from(window.SK.ctl.b[0]), MyPC.load('pad', null)]);
-    check(tag + ': sprint on X', b[0][1] === 2 && b[0].indexOf(1) < 0 && b[1] && b[1].f[1] === 2, 'foot ' + b[0].join(',') + ' (saved ' + (b[1] ? b[1].f.join(',') : 'nothing') + ')');
+    check(tag + ': sprint on X', b[0][1] === 2 && b[0].indexOf(10) < 0 && b[1] && b[1].f[1] === 2, 'foot ' + b[0].join(',') + ' (saved ' + (b[1] ? b[1].f.join(',') : 'nothing') + ')');
     await page.screenshot({ path: path.join(OUT, 'controls-after-' + tag + '.png') });
     if (tag === 'en') {
         // in play X now sprints and B does nothing
@@ -159,7 +163,7 @@ for (const [lang, tag] of [['en-GB', 'en'], ['ar', 'ar']]) {
         const sx = (await st(page)).sp; await page.evaluate(() => window.__press(2, false));
         await page.evaluate(() => window.__press(1, true)); await page.waitForTimeout(1500);
         const sb = (await st(page)).sp; await page.evaluate(() => window.__press(1, false)); await axes(page, [0, 0, 0, 0]);
-        check('X sprints, B jogs', sx > 5 && sb < 4, 'X ' + sx.toFixed(2) + ' m/s, B ' + sb.toFixed(2) + ' m/s');
+        check('X sprints, B runs', sx > 6 && sb < 4, 'X ' + sx.toFixed(2) + ' m/s, B ' + sb.toFixed(2) + ' m/s');
         const hint = await page.evaluate(() => (document.querySelector('#hud .hint') || {}).textContent || '');
         check('foot hint follows', /X\sSprint/.test(hint), hint);
         // the GPS: the route to the next mission is drawn, it can be taken off and put back
@@ -178,7 +182,7 @@ for (const [lang, tag] of [['en-GB', 'en'], ['ar', 'ar']]) {
         await press(page, 9, 120); await choose(page, /^Settings/); await choose(page, /^Controls/);
         await key(page, 'ArrowUp'); await key(page, 'Enter'); await page.waitForTimeout(300);     // (the last row: Default buttons)
         const d = await page.evaluate(() => Array.from(window.SK.ctl.b[0]).join(','));
-        check('default buttons', d === '0,1,3,6,7,4,5,8,12,13,14,15', d);
+        check('default buttons', d === '0,10,3,6,7,4,5,8,12,13,14,15', d);
     }
     check(tag + ': page errors', !page.errors.length, page.errors.slice(0, 3).join(' | '));
     await ctx.close();

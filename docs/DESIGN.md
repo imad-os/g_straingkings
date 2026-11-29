@@ -252,7 +252,7 @@ on screen with `MyPC.gamepad.label()` names.
 
 **As built (0.6.4) and the player's own buttons (owner request 2026-11-29: "an advanced button mapping: each action on any
 button, the D-pad too").** The tables above are the plan; what the game does now is `src/controls.js`: two sets of actions,
-on foot (get in · talk · shop A, sprint B, strike Y, aim ZL, fire ZR, previous / next weapon L / R, city map −, walk
+on foot (get in · talk · shop A, sprint L3 (0.6.5; B in 0.6.4), strike Y, aim ZL, fire ZR, previous / next weapon L / R, city map −, walk
 ▲ ▼ ◀ ▶) and at the wheel (gas ZR, brake / reverse ZL, handbrake B, get out A, steer ◀ ▶, change view Y, horn L3, city map
 −); X, R3 are free. Pause menu > Settings > **Controls** lists them with their buttons; OK opens a panel with every button of
 the standard layout (A B X Y, L R ZL ZR, −, L3 R3, the D-pad, or none) and a button already in use **swaps** with the old
@@ -269,6 +269,13 @@ in" prompt follow the player's buttons. In menus A / B stay OK / Back (owner rul
   away from it (never while walking across or toward it, so a sideways push is a straight line, not a circle). The right
   stick: up = look up (was inverted). The car: analog steering with a 0.12 dead zone, the stick always wins over arrows.
   B no longer opens the pause menu (it came as Back too). Sticks are read from the pad last moved (`pads.dev`).
+- **Running (0.6.5, owner: "the stick alone runs slow, with L3 it runs fast"; "fix the running animation"):** the stick alone
+  walks then runs (jog 3.6 m/s); a click of L3 sprints (6.6 m/s) until the stick is let go of (under a third of a push for a
+  quarter of a second), he aims, or L3 is clicked again. Sprint on any other button is held instead. Saved 0.6.4 defaults (sprint
+  on B) become the new ones. The animation: the locomotion clips were played at their own rate whatever his speed, and the jog
+  and run clips have long strides (their planted foot moves at ~6.1 and ~9.3 m/s, people.json `speed`), so at a jog his legs
+  pumped like a sprint and his feet slid; the rate now follows sqrt(speed / clip speed), between 0.85 and 1.25 (`syncPerson`).
+  To judge on the TV; a fully matched stride needs shorter-stride clips (the next step if it still slides).
 
 **TV remote alone (arrows + OK), also used for My PC's touch pad:** the "Easy controls" setting, switched on by itself
 when a player uses the remote.

@@ -29,7 +29,7 @@ import { initPlay, playFrame, drawMinimapGL, mission } from './ui/play.js';
 import { bot, tileData, scanRoads, scanCrossings, scanNetwork } from './sim/citybot.js';
 import { story, cine, loadStory, missionStep, nearStart, startNear, fail, missionTitle, setStory, missionBrief, missionObjs, trackStory } from './sim/missions.js';
 import { saveGame, loadGame, clearSave } from './sim/save.js';
-import { FOOT, DRIVE, F, D, ACTS, ctl, CAM_SPEEDS, loadControls, val, down, actAt, btnOf, glyph, stick, pads as PADS } from './controls.js';
+import { FOOT, DRIVE, F, D, ACTS, ctl, CAM_SPEEDS, loadControls, val, down, actAt, btnOf, glyph, stick, isClick, pads as PADS } from './controls.js';
 import { bigmap, initBigmap, openBigmap, bigmapInput, bigmapPad, bigmapButton } from './ui/bigmap.js';
 import { SHOPS, GOODS, shops, setupShops, shopNear, shopRows, goodState, useGood, setShopEnv } from './sim/shops.js';
 import { jobs, initJobs, jobStep, cancelJob, wantedMatch, wantedText, sellCar, startCourier, startRace, startFight, ringTick, koStep, ringTier, FIGHTERS } from './sim/jobs.js';
@@ -284,9 +284,15 @@ function footInput(dt) {
     const ml = Math.sqrt(mx * mx + mz * mz); if (ml > 1) { mx /= ml; mz /= ml; }
     const cs = CAM_SPEEDS[ctl.cam], cx = STR[0] * cs, cy = (ctl.invY ? STR[1] : -STR[1]) * cs;
     const padMode = pads > 0 && (ml > 0.01 || (!held.up && !turn));
-    stepPlayer(dt, mx, mz, down(FOOT, F.sprint) && !aim, cx, cy, held.up, turn, padMode);
+    // sprint: on a stick's click (L3 by default) a switch, as in most games: on with a click, off when the stick is let go of
+    // (a quarter of a second under a third of a push), when he aims, or with another click; on any other button: held
+    if (isClick(FOOT, F.sprint)) {
+        if (sprintOn && (aim || ml < 0.35)) { sprintOffT += dt; if (sprintOffT > 0.25 || aim) sprintOn = false; } else sprintOffT = 0;
+    } else sprintOn = false;
+    const sprint = (isClick(FOOT, F.sprint) ? sprintOn : down(FOOT, F.sprint)) && !aim;
+    stepPlayer(dt, mx, mz, sprint, cx, cy, held.up, turn, padMode);
 }
-let fireWas = false, strikeHit = false, easyT = 0;
+let fireWas = false, strikeHit = false, easyT = 0, sprintOn = false, sprintOffT = 0;
 function onFoot() {                                        // from another camera: on foot on the street nearest the camera
     let x = eye[0], z = eye[2];
     if (nearestRoad(x, z, tmp4)) { x = tmp4[0]; z = tmp4[2]; }
@@ -1225,6 +1231,7 @@ function onButton(i, pressed) {
         const a = actAt(c, i);
         if (c === FOOT) {
             if (a === F.interact) padInteract();
+            else if (a === F.sprint) { if (isClick(FOOT, F.sprint)) { sprintOn = !sprintOn; sprintOffT = 0; } }
             else if (a === F.attack) strikeHit = true;
             else if (a === F.wprev || a === F.wnext) nextWeapon(a === F.wnext ? 1 : -1);
             else if (a === F.map) openBigmap(true);

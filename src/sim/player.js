@@ -8,7 +8,7 @@ import { crowd, newPerson, dress, clipOf } from '../world/people.js';
 import { world, heightAt, onStreet, BOX_W, HALF_L } from '../world/world.js';
 import { rng } from '../engine/math.js';
 
-const WALK = 1.35, JOG = 3.3, SPRINT = 6.2, R0 = 0.3;
+const WALK = 1.35, JOG = 3.6, SPRINT = 6.6, R0 = 0.3;          // (0.6.5: a little quicker, nearer the clips' own strides)
 // the clips' natural speed (m/s) and loop length (s): playing a clip at another speed makes the feet slide less than
 // changing its rate would make them look hurried, so the blend follows the speed and the phase is shared
 const LOCO = [['idle', 0], ['walk', WALK], ['jog', JOG], ['run', SPRINT]];
@@ -155,6 +155,7 @@ function boxes(p, P, rad) {
     }
 }
 
+function clipSpeed(c) { const s = c.speed; return s && s.length ? s[0] : 0; }
 // the animation: two locomotion clips blended by his speed, sharing one phase (the feet stay in step); idle on its own
 export function syncPlayer(dt) { const p = player; p.y += (heightAt(p.x, p.z) + (onStreet(p.x, p.z, 0) ? 0 : 0.15) - p.y) * Math.min(1, dt * 12); syncPerson(dt); }
 function syncPerson(dt) {
@@ -166,7 +167,13 @@ function syncPerson(dt) {
     const A = LOCO[a], B = LOCO[a + 1], w = Math.max(0, Math.min(1, (v - A[1]) / (B[1] - A[1])));
     const ca = clipOf(A[0]), cb = clipOf(B[0]);
     const durA = ca.dur, durB = cb.dur, dur = a === 0 ? durB : durA + (durB - durA) * w;
-    p.phase = (p.phase + dt / dur) % 1;
+    // 0.6.5 (owner: "fix the running animation"): each clip played at its own rate whatever his speed, so at a jog (3.3 m/s) the
+    // jog clip, made for a much faster stride, pumped his legs like a sprint and his feet slid. The rate now follows his speed
+    // against the clip's own stride speed (people.json `speed`, measured from the planted foot), half way in proportion (the
+    // clips' strides are long: fully in proportion they would look like slow motion), between 0.85 and 1.25
+    const sa = a === 0 ? 0 : clipSpeed(ca), sb = clipSpeed(cb), ref = a === 0 ? sb : sa + (sb - sa) * w;
+    const rate = ref > 0 && v > 0.05 ? Math.max(0.85, Math.min(1.25, Math.sqrt(v / ref))) : 1;
+    p.phase = (p.phase + dt * rate / dur) % 1;
     p.idleT = (p.idleT + dt * 30) % clipOf('idle').n;
     P.clip = ca; P.frame = a === 0 ? p.idleT : p.phase * ca.n; P.clip2 = cb; P.frame2 = p.phase * cb.n; P.w2 = w;
     if (p.aimPose) { P.clip = w > 0.5 ? cb : ca; P.frame = p.phase * P.clip.n; P.clip2 = clipOf('aim'); P.frame2 = 8; P.w2 = 0.6; }   // walking with the gun up

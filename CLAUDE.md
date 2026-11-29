@@ -209,6 +209,9 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   GPS route; OK = the next mission on / off the GPS, `story.track`), the GPS to the next marker fixed (DESIGN.md 6 and 18.14).
   New strings: `src/i18n-more.js`. Dev: `SK.ctl`, `SK.mission`, `SK.menuState`. Check: `SDK=... node tests/controls.mjs <out>`
   (a fake standard pad through `navigator.getGamepads`).
+- **0.6.5** (owner 2026-11-29): sprint on **L3** as a switch (click: sprint until the stick lets go; `isClick`, `sprintOn` in
+  main.js), the stick alone runs (jog 3.6 m/s, sprint 6.6); the run animation's rate follows his speed against the clip's stride
+  speed (`syncPerson`, DESIGN.md 6 "Running").
 - Next (the plan of every phase: DESIGN.md section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the TV gate for Phase 3; Phase 4 = Act 2 (weapons first when the owner says).
 
 ### Build and checks
