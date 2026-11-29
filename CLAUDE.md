@@ -188,7 +188,12 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   **0.5.0** the weather set (`src/world/rain.js`): clear, cloudy, rain, sea fog, wind, fading into each other every few minutes;
   Developer tools > Weather; `?weather=clear|cloudy|rain|fog|wind` holds one; `tests/weather.mjs`. Weapons parked on the owner's
   word (2026-11-29: "skip weapons and do the rest"): the half-built knife / shotgun / rifle / petrol bombs are in `docs/wip/weapons.patch`.
-- Next: the rest of Act 1 (missions 4-16), then the city bot (docs/TODO.md).
+  **0.6.0** Act 1 complete: sixteen missions (`assets/missions/act1*.json`, the steps listed at the top of `src/sim/missions.js`):
+  cutscenes in the engine (`shot` / `cutend`: camera shots from where the people stand, black bars, OK skips), the story's people
+  (`actor`, dressed by `looks`), passengers (`pickup` / `drop`), `timer`, `hold` (a robbery), cars driven by the story (`npccar`,
+  `tail`, `chase`), `cargo`, title cards (`card`, can set the time). Dev: `SK.drv(x, z, h, paint)` in a car there, `SK.walkTo(x, z, h)`;
+  `?story=N` starts at mission N + 1. `tests/story.mjs`.
+- Next: the city bot (docs/TODO.md), then the TV gate for Phase 3.
 
 ### Build and checks
 
@@ -201,6 +206,7 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   night: minimap, walking, the browser's memory flat), `SDK=... node tests/ring.mjs <out>` (the fight club: crowd, screen, a win,
   a knockout, a forfeit, closed by day), `SDK=... node tests/bike.mjs <out>` (two-wheelers: on, ride, lean, off, a crash, night; `?dev&inputlog` keeps every input in `SK_INPUT`),
   `SDK=... node tests/weather.mjs <out>` (each kind of weather: sky, fog, the Weather row),
+  `SDK=... node tests/story.mjs <out>` (Act 1: texts in 4 languages, places on the streets, m4 / m6 / m10 / m12 played: cutscene, pickup, tail, chase, robbery),
   `SDK=... node tests/pvs.mjs <out>` (the visibility
   table hides nothing that shows), `SDK=/path/mypc-sdk.js node tests/probe.mjs <out folder>`
   (a short `?quick` run: title, start, pause / resume, results, send, Back, Arabic; must print "all passed";

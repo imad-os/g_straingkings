@@ -18,7 +18,7 @@ import { terraces } from './terrace.js';
 export const CH = 64;
 const TILES = [];                                    // every tile, to loop over without an iterator (no garbage)
 export const world = { walker: { on: false, x: 0, z: 0 }, pcar: { on: false, x: 0, z: 0, vx: 0, vz: 0, speed: 0 }, time: 0, I: null, area: null, chunks: [], farGroups: [], terrainRing: null, sea: null, cars: null, tour: null, half: 0, tiles: new Map(), pvs: null,
-    T: 256, bx: 0, bz: 0, NX: 0, NZ: 0, loadedTiles: 0, building: 0 };
+    T: 256, bx: 0, bz: 0, NX: 0, NZ: 0, loadedTiles: 0, building: 0, onTileData: null, noTraffic: false };   // (dev: onTileData the city bot; noTraffic the checks that need empty streets)
 
 // ---------------------------------------------------------------- loading: the index, roads, skyline, terrain
 // our binary files are stored gzipped (GitHub Pages does not compress .bin): unpacked by the browser (DecompressionStream)
@@ -429,6 +429,7 @@ function startTile(t) {
         v[0] += cx; v[2] += cz; v[3] += cx; v[5] += cz;
         job.ch[cell((v[0] + v[3]) / 2, (v[2] + v[5]) / 2)].walls.push(v);
     }
+    if (world.onTileData) world.onTileData(job);                       // (dev: the city bot looks at every tile's props, src/sim/citybot.js)
     t.buf = null; t.st = 3; t.job = job; active = t; world.building++;
 }
 // one chunk in small steps: ground, curbs, paint, props -> base meshes; then its buildings (simple) -> LOD1
@@ -701,6 +702,7 @@ function nextRoad(m) {
 export function updateCars(dt, ex, ez) {
     const C = world.cars; if (!C) return;
     const k = 1 - Math.exp(-dt * 6), M = C.moving;
+    if (world.noTraffic) { for (let i = 0; i < M.length; i++) { M[i].x = M[i].z = 1e9; M[i].v = 0; } return; }   // (dev)
     for (let i = 0; i < M.length; i++) {
         const m = M[i];
         if (m.far || (m.x - ex) ** 2 + (m.z - ez) ** 2 > 420 * 420) { placeCar(m, ex, ez, m.far && m.x > 1e8 ? 0 : 140); if (m.far) continue; }

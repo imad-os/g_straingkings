@@ -84,7 +84,7 @@ function texts(t, where) {
         for (let k = 0; k < 3; k++) E.stars[k].className = k < heat.level ? (seen ? 'on seen' : 'on') : '';
         E.heat.style.visibility = heat.level ? 'visible' : 'hidden';
     }
-    if (mission.cine !== shown.cine) { shown.cine = mission.cine; root.classList.toggle('cine', mission.cine); }
+    if (mission.cine !== shown.cine) { shown.cine = mission.cine; root.classList.toggle('cine', mission.cine); root.parentNode.classList.toggle('cine', mission.cine); }   // (#hud too: the hints, the prompt)
     const W = WEAPONS[arms.cur], mag = W.melee ? -1 : arms.mag[arms.cur], am = W.melee ? -1 : arms.ammo[arms.cur];
     if (arms.cur !== shown.wpn) { shown.wpn = arms.cur; E.path.setAttribute('d', ICON[W.id]); E.wname.textContent = t.weapons[arms.cur]; }
     if (mag !== shown.mag || am !== shown.ammo) { shown.mag = mag; shown.ammo = am; E.ammo.textContent = mag < 0 ? '' : mag + ' / ' + am; E.ammo.classList.toggle('low', mag >= 0 && mag <= 3); }

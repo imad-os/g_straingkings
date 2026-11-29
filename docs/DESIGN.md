@@ -895,7 +895,7 @@ late frame; Detailed 30 28.9 FPS (7 % late) by day at the automatic resolution, 
   the target), health + armour, money, heat, weapon + ammo, objective, subtitles, banners, the fate card. **City map**
   (`src/ui/bigmap.js`: − on a controller, Pause > City map): pan / zoom x1-x8, the route, the target, the police.
 - **Story (`src/sim/missions.js`, `assets/missions/act1*.json`):** missions are data run by a small interpreter; Act 1's
-  first three (Back in Town, The Export List, A Message for Saha) in 4 languages; GPS routes on the street graph
+  first three (Back in Town, The Export List, A Message for Saha; all sixteen from 0.6.0, section 18.14) in 4 languages; GPS routes on the street graph
   (`src/sim/route.js`, A*, one-way streets kept when driving).
 - **Save (`src/sim/save.js`):** one autosave slot (`MyPC.save('auto')`): story, money, reputation, weapons, armour, place,
   time of day; reputation to `MyPC.submitScore` after a mission. Pause > Story: OK twice starts over.
@@ -987,7 +987,28 @@ late frame; Detailed 30 28.9 FPS (7 % late) by day at the automatic resolution, 
   `?weather=clear|cloudy|rain|fog|wind` holds one. `tests/weather.mjs`.
 - **Weapons parked (owner 2026-11-29: "skip weapons and do the rest"):** the knife, pump shotgun, assault rifle and petrol
   bombs with fire were half built; the work is kept as `docs/wip/weapons.patch` (models, combat, `src/sim/fire.js`) for later.
-- Still to do in Phase 3: the rest of Act 1, the city bot (docs/TODO.md); the weapons when the owner wants them.
+- **Act 1 complete (0.6.0):** sixteen missions (`assets/missions/act1*.json`, 4 languages), the story of the act: Rayan drives
+  Mourad's nephew Yassine against the clock (Wheelman), steals an SUV for Antwerp (Hot Wheels), tails the Saha collector to their
+  stash (Follow the Money) and raids it at night (The Stash), meets El Haj Tarik of the Harbour Union on the quay (Harbour Talk)
+  and drives his crates to Charf without breaking them (Fragile); Saha kidnaps Ilyas: a chase, rammed until it stops (Saha's
+  Answer); Nadia the inside man (The Inside Man) and the bureau de change on Boulevard Pasteur (Cash Exchange); the marked money's
+  buyer is Brigade Nine (Bad Deal); Hamza (Hamza); Inspector Benali takes a third (The Cut); Driss and the debt (Forty Thousand,
+  "End of Act One"). Mission rewards ~23,500 DH; Brigade Nine and Driss take 15,000 back.
+- **Cutscenes in the engine:** `shot` steps work the camera out from where the people stand (a two-shot from the street's side,
+  over a shoulder, a close-up, a high wide view; a slow drift; pulled in front of any wall), black bars slide in, the HUD and the
+  minimap fade, the subtitles sit on the lower bar, the speaker gestures (the talk clip) and Rayan turns to him; no control (the car
+  brakes); OK / Back skips to the end of the scene (other steps still run). `card` steps: a title over the picture ("That night ·
+  Dradeb"), which can move the time of day.
+- **New step types** (`src/sim/missions.js`): `actor` (the story's people on the pavement, dressed as themselves: `looks` in
+  act1.json; friends fail the mission if they fall, and never turn on him), `walk`, `pickup` / `drop` (a passenger: he walks to the
+  passenger's door, or runs back from up to 70 m), `timer`, `hold` (a robbery: stay in the circle while the clock runs), `npccar`
+  (a car driven by someone: drawn with the cars left in the street, not enterable), `tail` (it drives its route to a place: too close
+  for 3 s and he sees you, too far for 7 s and he is gone; warnings in the subtitles), `chase` (it waits until he is near, then runs:
+  his car's closing speed into it hurts it, 9 per m/s; the bar shows it; smoke when it is done), `cargo` (every knock of the
+  mission's car breaks some of the load: the bar), `goto` snapped to the street (on foot: the pavement), `spawn` by a car.
+  Cars driven along a route: slower before corners and behind traffic, in the right-hand lane. Fail reasons: one of your people
+  down, the time, seen tailing, lost him, they got away, the cargo ruined. `tests/story.mjs`.
+- Still to do in Phase 3: the city bot (docs/TODO.md), then the TV gate; the weapons when the owner wants them.
 
 ## 19. Shader rules learned from the TV test
 
