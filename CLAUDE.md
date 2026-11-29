@@ -214,6 +214,14 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   speed (`syncPerson`, DESIGN.md 6 "Running").
 - **0.6.6**: the GPS route in a deep emerald on a dark casing (owner: "green, not bright, premium"), one look for the minimap, the
   city map and the Missions screen (`src/ui/gps.js` `strokeRoute`).
+- **0.6.7** (Phase 3 items): **sun-shadow redraws budgeted** (`SHADOW_BUDGET` 9k caster triangles a frame instead of a third of
+  ~60-75k, a redraw every 16 m instead of 12, road paint and lamp bulbs dropped in `DEPTH_VS`; measured: 90 % of the casters are
+  lamps / trees / palms / terrace furniture), **less garbage** (`Math.hypot` -> `Math.sqrt` in the per-frame paths: `poseIn`,
+  the crowd, the car camera, the bike step; gc check: ride 6 -> 0 collections, car 6 -> 3, drive 18 -> 12; `updateCars` still
+  allocates, docs/TODO.md), **shop fronts** (`src/world/shopfront.js`: a door in a stone frame / a ribbed shutter for the
+  respray garages, a sign lit at night in French and Arabic from a canvas atlas, `SIGN_FS`; found on the lot outline behind the
+  marker once its tiles are built, `updateShopFronts` each second). Mourad's and Atlas's garages have no building within 24 m: no
+  front there yet.
 - Next (the plan of every phase: DESIGN.md section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the TV gate for Phase 3; Phase 4 = Act 2 (weapons first when the owner says).
 
 ### Build and checks

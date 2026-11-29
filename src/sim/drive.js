@@ -95,8 +95,8 @@ export function stepCar(dt, steer, throttle, brake, handbrake) {
 const PTS = new Float32Array(16);
 function footprint(v) {
     const R = v.R, hx = DIMS.w / 2 + 0.03, hz = DIMS.l / 2;
-    let ax = R[0], az = R[2], al = Math.hypot(ax, az) || 1; ax /= al; az /= al;
-    let fx = R[6], fz = R[8], fl = Math.hypot(fx, fz) || 1; fx /= fl; fz /= fl;
+    let ax = R[0], az = R[2], al = Math.sqrt(ax * ax + az * az) || 1; ax /= al; az /= al;
+    let fx = R[6], fz = R[8], fl = Math.sqrt(fx * fx + fz * fz) || 1; fx /= fl; fz /= fl;
     const cx = v.px - R[6] * v.cgZ, cz = v.pz - R[8] * v.cgZ;           // the body's middle (the centre of mass is nearer the front)
     let k = 0;
     for (let i = 0; i < 8; i++) {
@@ -138,7 +138,7 @@ function parkedCars(v) {
 }
 function against(v, P) {
     if (!P) return;
-    const R = v.R; let fx = R[6], fz = R[8]; const fl = Math.hypot(fx, fz) || 1; fx /= fl; fz /= fl;
+    const R = v.R; let fx = R[6], fz = R[8]; const fl = Math.sqrt(fx * fx + fz * fz) || 1; fx /= fl; fz /= fl;
     const cx = v.px - R[6] * v.cgZ, cz = v.pz - R[8] * v.cgZ, r = DIMS.cr, cs = DIMS.cs;   // (a two-wheeler: smaller circles closer together)
     for (let i = 0; i < P.length; i++) {
         const o = P[i], dx = o.x - cx, dz = o.z - cz;
@@ -176,11 +176,11 @@ export function carCamera(dt, eye, look) {
     const v = drive.veh, R = v.R, sp = Math.max(0, v.fwdSpeed);
     let dx = R[6], dz = R[8];
     if (v.speed > 4 && v.fwdSpeed > 2) { const k = 0.65; dx = dx * (1 - k) + v.vx / v.speed * k; dz = dz * (1 - k) + v.vz / v.speed * k; }   // reversing: stays behind
-    const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
+    const dl = Math.sqrt(dx * dx + dz * dz) || 1; dx /= dl; dz /= dl;
     const D = drive.dir;
     if (!drive.camInit) { D[0] = dx; D[1] = dz; }
     const a = 1 - Math.exp(-dt * 7); D[0] += (dx - D[0]) * a; D[1] += (dz - D[1]) * a;
-    const fl = Math.hypot(D[0], D[1]) || 1, fx = D[0] / fl, fz = D[1] / fl;
+    const fl = Math.sqrt(D[0] * D[0] + D[1] * D[1]) || 1, fx = D[0] / fl, fz = D[1] / fl;
     let dist, height, ahead;
     if (drive.view === 1) { dist = 9 + sp * 0.03; height = 3.4; ahead = 6; }
     else if (drive.view === 2) { dist = -0.6; height = 1.05; ahead = 30; }

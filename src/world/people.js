@@ -82,11 +82,11 @@ export function setupCrowd(area, seed, onStreet) {
         if (r.ra || r.p.length < 6) continue;
         const n = r.p.length / 3, cum = new Float32Array(n);
         let l = 0, cx = 0, cz = 0;
-        for (let i = 1; i < n; i++) { l += Math.hypot(r.p[i * 3] - r.p[i * 3 - 3], r.p[i * 3 + 2] - r.p[i * 3 - 1]); cum[i] = l; }
+        for (let i = 1; i < n; i++) { l += Math.sqrt((r.p[i * 3] - r.p[i * 3 - 3]) * (r.p[i * 3] - r.p[i * 3 - 3]) + (r.p[i * 3 + 2] - r.p[i * 3 - 1]) * (r.p[i * 3 + 2] - r.p[i * 3 - 1])); cum[i] = l; }
         if (l < 12) continue;
         for (let i = 0; i < n; i++) { cx += r.p[i * 3]; cz += r.p[i * 3 + 2]; }
         cx /= n; cz /= n;
-        let rad = 0; for (let i = 0; i < n; i++) rad = Math.max(rad, Math.hypot(r.p[i * 3] - cx, r.p[i * 3 + 2] - cz));
+        let rad = 0; for (let i = 0; i < n; i++) rad = Math.max(rad, Math.sqrt((r.p[i * 3] - cx) * (r.p[i * 3] - cx) + (r.p[i * 3 + 2] - cz) * (r.p[i * 3 + 2] - cz)));
         // a street's walkers keep to its pavements (hw + pave x lane); a lane's (the medina) walk inside it, along its sides
         const lane = !!r.lane, hw = lane ? r.hw * 0.2 : r.hw, pave = lane ? r.hw * 0.55 : r.pv > 0.5 ? r.pv : PAVE[r.cls] || 3;
         R.push({ p: r.p, n, cum, len: l, hw, pave, lane, cx, cz, rad, next: [[], []], ok: [0, 0], busy: /pasteur|france/i.test(r.name || '') ? 12 : lane ? 3 : r.cls <= 3 ? 2 : r.cls >= 5 ? 0.6 : 1 });
@@ -190,7 +190,7 @@ function refreshNear(eyeX, eyeZ, maxD) {           // the streets within reach o
         const l = g.get((ci + u) * 65536 + cj + v); if (!l) continue;
         for (let k = 0; k < l.length; k++) {
             const a = l[k]; if (st[a] === nearStamp) continue; st[a] = nearStamp;
-            const r = RD[a]; if (Math.hypot(r.cx - eyeX, r.cz - eyeZ) - r.rad > maxD) continue;
+            const r = RD[a]; if (Math.sqrt((r.cx - eyeX) * (r.cx - eyeX) + (r.cz - eyeZ) * (r.cz - eyeZ)) - r.rad > maxD) continue;
             tot += r.len * r.busy; N[n] = a; W[n] = tot; n++;
         }
     }
@@ -214,11 +214,11 @@ function place(P, eyeX, eyeZ, minD, maxD, planes) {
         const W = crowd.nearW, u = R() * W[n - 1];
         let lo = 0, hi = n - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (W[m] < u) lo = m + 1; else hi = m; }
         const ri = crowd.near[lo], r = RD[ri];
-        if (Math.hypot(r.cx - eyeX, r.cz - eyeZ) - r.rad > maxD) continue;
+        if (Math.sqrt((r.cx - eyeX) * (r.cx - eyeX) + (r.cz - eyeZ) * (r.cz - eyeZ)) - r.rad > maxD) continue;
         const s = R() * r.len, side = R() < 0.5 ? 1 : -1, lane = 0.35 + R() * 0.4;
         if (!sideOk(r, side)) continue;
         roadAt(r, s, side * (r.hw + r.pave * lane));
-        const d = Math.hypot(OUT[0] - eyeX, OUT[2] - eyeZ);
+        const d = Math.sqrt((OUT[0] - eyeX) * (OUT[0] - eyeX) + (OUT[2] - eyeZ) * (OUT[2] - eyeZ));
         if (d < minD || d > maxD) continue;
         if (planes && tries < 28 && d < 70 && sphereVisible(planes, OUT[0], OUT[1] + 1, OUT[2], 1.2)) continue;   // appear out of view
         P.road = ri; P.s = s; P.side = side; P.lane = lane; P.dir = R() < 0.5 ? 1 : -1;
@@ -236,7 +236,7 @@ function seat(P, eyeX, eyeZ, minD, maxD, planes) {
         const dx = C[c].cx - eyeX, dz = C[c].cz - eyeZ; if (dx * dx + dz * dz > (maxD + 40) ** 2) continue;
         for (let k = 0; k < S.length; k += 5) {
             if (S[k + 4]) continue;
-            const d = Math.hypot(S[k] - eyeX, S[k + 2] - eyeZ); if (d < minD || d > maxD) continue;
+            const d = Math.sqrt((S[k] - eyeX) * (S[k] - eyeX) + (S[k + 2] - eyeZ) * (S[k + 2] - eyeZ)); if (d < minD || d > maxD) continue;
             if (planes && d < 60 && sphereVisible(planes, S[k], S[k + 1] + 1, S[k + 2], 1)) continue;          // sit down out of view
             if (R() * ++found < 1) { arr = S; idx = k; }
         }
@@ -298,7 +298,7 @@ export function setCrowdSize(count, eyeX, eyeZ) {
 export function alarm(x, z, r) {
     for (let i = 0; i < crowd.active; i++) {
         const P = crowd.list[i]; if (!P.on || P.down > 0) continue;
-        const dx = P.rx - x, dz = P.rz - z, d = Math.hypot(dx, dz); if (d > r) continue;
+        const dx = P.rx - x, dz = P.rz - z, d = Math.sqrt(dx * dx + dz * dz); if (d > r) continue;
         if (crowd.rand() < 0.2 && d < r * 0.5) { P.fear = 4 + crowd.rand() * 3; P.free = 0; P.stand = true; P.speed = 0; P.clip = clip('cower'); P.frame = crowd.rand() * P.clip.n; P.base = null; continue; }
         P.free = 5 + crowd.rand() * 4; P.h = P.rh = Math.atan2(dx, dz) + (crowd.rand() - 0.5) * 0.8; P.speed = 4.6 + crowd.rand() * 1.2;
         P.clip = clip('run'); P.frame = crowd.rand() * P.clip.n; P.rate = 1; P.w2 = 0; P.stand = false;

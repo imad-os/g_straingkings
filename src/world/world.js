@@ -98,7 +98,7 @@ function roadGrid(roads) {
         }
         const p = r.p;
         for (let k = 3; k < p.length; k += 3) {
-            const ax = p[k - 3], az = p[k - 1], bx = p[k], bz = p[k + 2], l = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(l / 8));
+            const ax = p[k - 3], az = p[k - 1], bx = p[k], bz = p[k + 2], l = Math.sqrt((bx - ax) * (bx - ax) + (bz - az) * (bz - az)), n = Math.max(1, Math.ceil(l / 8));
             let last = -1;
             for (let s = 0; s <= n; s++) {
                 const key = Math.floor((ax + (bx - ax) * s / n) / SC) * 8192 + Math.floor((az + (bz - az) * s / n) / SC);
@@ -332,7 +332,7 @@ function skyline(buf) {
         const tone = 205 + R() * 45 | 0, col = [tone, tone - 8 - R() * 20 | 0, tone - 20 - R() * 40 | 0];
         for (let i = 0; i < np; i++) {
             const ax = pts[i * 2], az = pts[i * 2 + 1], cx = pts[((i + 1) % np) * 2], cz = pts[((i + 1) % np) * 2 + 1];
-            const l = Math.hypot(cx - ax, cz - az); if (l < 0.3) continue;
+            const l = Math.sqrt((cx - ax) * (cx - ax) + (cz - az) * (cz - az)); if (l < 0.3) continue;
             let nx = (cz - az) / l, nz = -(cx - ax) / l; if (!ccw) { nx = -nx; nz = -nz; }
             const i0 = b.v(ax, y, az, nx, 0, nz, 0, 0, col[0], col[1], col[2], 220, L.plaster, K.winwall, i & 255, 1);
             const i1 = b.v(cx, y, cz, nx, 0, nz, l / 2, 0, col[0], col[1], col[2], 220, L.plaster, K.winwall, i & 255, 1);
@@ -512,13 +512,13 @@ function stepTile(t, t0, budget) {
             }
             const sea = world.I.seaY - 1.5;
             for (const v of d.walls) {                                  // quay and sea walls: stone, from the edge down under the water
-                const l = Math.hypot(v[3] - v[0], v[5] - v[2]) || 1, nx = (v[5] - v[2]) / l, nz = -(v[3] - v[0]) / l, u = l / 3;
+                const l = Math.sqrt((v[3] - v[0]) * (v[3] - v[0]) + (v[5] - v[2]) * (v[5] - v[2])) || 1, nx = (v[5] - v[2]) / l, nz = -(v[3] - v[0]) / l, u = l / 3;
                 const i0 = sb.v(v[0], sea, v[2], nx, 0, nz, 0, sea / 3, 200, 194, 182, 150, L.stone, K.tex, 0, 0), i1 = sb.v(v[3], sea, v[5], nx, 0, nz, u, sea / 3, 200, 194, 182, 150, L.stone, K.tex, 0, 0);
                 const i2 = sb.v(v[3], v[4], v[5], nx, 0, nz, u, v[4] / 3, 214, 208, 196, 235, L.stone, K.tex, 0, 0), i3 = sb.v(v[0], v[1], v[2], nx, 0, nz, 0, v[1] / 3, 214, 208, 196, 235, L.stone, K.tex, 0, 0);
                 sb.quad(i0, i1, i2, i3);
             }
             for (const v of d.curbs) {
-                const l = Math.hypot(v[3] - v[0], v[5] - v[2]) || 1, nx = -(v[5] - v[2]) / l, nz = (v[3] - v[0]) / l, u = l / 2;
+                const l = Math.sqrt((v[3] - v[0]) * (v[3] - v[0]) + (v[5] - v[2]) * (v[5] - v[2])) || 1, nx = -(v[5] - v[2]) / l, nz = (v[3] - v[0]) / l, u = l / 2;
                 const i0 = sb.v(v[0], v[1] - 0.12, v[2], nx, 0, nz, 0, -0.06, 200, 198, 192, 170, L.curb, K.tex, 0, 0), i1 = sb.v(v[3], v[4] - 0.12, v[5], nx, 0, nz, u, -0.06, 200, 198, 192, 170, L.curb, K.tex, 0, 0);   // a little below the road: no slit
                 const i2 = sb.v(v[3], v[4] + 0.16, v[5], nx, 0, nz, u, 0.08, 214, 212, 206, 235, L.curb, K.tex, 0, 0), i3 = sb.v(v[0], v[1] + 0.16, v[2], nx, 0, nz, 0, 0.08, 214, 212, 206, 235, L.curb, K.tex, 0, 0);
                 sb.quad(i0, i1, i2, i3);
@@ -569,7 +569,7 @@ export function tileReady(t) { return !!t && t.st === 4; }
 const CHM = new Map();
 export function chunkAt(x, z) { return CHM.get(Math.floor((x - world.bx) / CH) * 4096 + Math.floor((z - world.bz) / CH)); }
 export function sightBlocked(ax, ay, az, bx, by, bz) {
-    const L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(L / 0.8));
+    const L = Math.sqrt((bx - ax) * (bx - ax) + (bz - az) * (bz - az)), n = Math.max(1, Math.ceil(L / 0.8));
     for (let s = 1; s < n; s++) {
         const t = s / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t, y = ay + (by - ay) * t;
         const ch = chunkAt(x, z); if (!ch) continue;
@@ -617,7 +617,7 @@ export function streamingBusy() { return world.building > 0 || inFlight > 0; }
 // road paint on the asphalt of one chunk: centre dashes, edge lines on main streets, zebra crossings before junctions
 const PW = [236, 234, 226];
 function stripe(b, x0, y0, z0, x1, y1, z1, w) {
-    const l = Math.hypot(x1 - x0, z1 - z0) || 1, px = -(z1 - z0) / l * w / 2, pz = (x1 - x0) / l * w / 2;
+    const l = Math.sqrt((x1 - x0) * (x1 - x0) + (z1 - z0) * (z1 - z0)) || 1, px = -(z1 - z0) / l * w / 2, pz = (x1 - x0) / l * w / 2;
     const i0 = b.v(x0 - px, y0 + 0.025, z0 - pz, 0, 1, 0, 0, 0, PW[0], PW[1], PW[2], 235, 0, K.mark, 0, 0), i1 = b.v(x0 + px, y0 + 0.025, z0 + pz, 0, 1, 0, 0, 0, PW[0], PW[1], PW[2], 235, 0, K.mark, 0, 0);
     const i2 = b.v(x1 + px, y1 + 0.025, z1 + pz, 0, 1, 0, 0, 0, PW[0], PW[1], PW[2], 235, 0, K.mark, 0, 0), i3 = b.v(x1 - px, y1 + 0.025, z1 - pz, 0, 1, 0, 0, 0, PW[0], PW[1], PW[2], 235, 0, K.mark, 0, 0);
     b.quad(i0, i3, i2, i1);
@@ -636,7 +636,7 @@ function roadPaint(b, ccx, ccz) {
         let acc = 0;
         for (let i = 1; i < n; i++) {
             const x0 = p[i * 3 - 3], y0 = p[i * 3 - 2], z0 = p[i * 3 - 1], x1 = p[i * 3], y1 = p[i * 3 + 1], z1 = p[i * 3 + 2];
-            const l = Math.hypot(x1 - x0, z1 - z0);
+            const l = Math.sqrt((x1 - x0) * (x1 - x0) + (z1 - z0) * (z1 - z0));
             if (l < 0.01) continue;
             if (Math.max(x0, x1) < ccx - h - 12 || Math.min(x0, x1) > ccx + h + 12 || Math.max(z0, z1) < ccz - h - 12 || Math.min(z0, z1) > ccz + h + 12) { acc += l; continue; }
             const dx = (x1 - x0) / l, dz = (z1 - z0) / l;
@@ -677,7 +677,7 @@ const CX = new Float32Array(6), XS = new Float32Array(64); let XN = 0;
 export function crossingPlace(r, end, roads, out) {
     const p = r.p, n = p.length / 3, k = end ? n - 1 : 0, k2 = end ? n - 2 : 1; if (k2 < 0 || k2 >= n) return false;
     const ex = p[k * 3], ez = p[k * 3 + 2];
-    let dx = p[k2 * 3] - ex, dz = p[k2 * 3 + 2] - ez; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+    let dx = p[k2 * 3] - ex, dz = p[k2 * 3 + 2] - ez; const l = Math.sqrt(dx * dx + dz * dz) || 1; dx /= l; dz /= l;
     for (let d = 9; d <= 21; d += 3) {
         const cx = ex + dx * d, cz = ez + dz * d;
         let clash = false;
@@ -685,7 +685,7 @@ export function crossingPlace(r, end, roads, out) {
             if (q === r || clash) continue; const qp = q.p;
             for (let m = 0; m < qp.length; m += 3) {
                 const ddx = qp[m] - cx, ddz = qp[m + 2] - cz; if (ddx * ddx + ddz * ddz >= (q.hw + r.hw + 1.5) ** 2 || Math.abs(ddx * dx + ddz * dz) >= 3) continue;
-                const m2 = m + 3 < qp.length ? m + 3 : m - 3; let qx = qp[m2] - qp[m], qz = qp[m2 + 2] - qp[m + 2]; const ql = Math.hypot(qx, qz) || 1;
+                const m2 = m + 3 < qp.length ? m + 3 : m - 3; let qx = qp[m2] - qp[m], qz = qp[m2 + 2] - qp[m + 2]; const ql = Math.sqrt(qx * qx + qz * qz) || 1;
                 if (Math.abs((qx * dx + qz * dz) / ql) > 0.85) continue;
                 clash = true; break;
             }
@@ -737,7 +737,7 @@ function cars(A) {
     const drive = A.roads.filter(r => r.cls <= 4 && r.p.length >= 6);
     C.drive = drive;
     for (const r of drive) {
-        let l = 0; for (let i = 3; i < r.p.length; i += 3) l += Math.hypot(r.p[i] - r.p[i - 3], r.p[i + 2] - r.p[i - 1]);
+        let l = 0; for (let i = 3; i < r.p.length; i += 3) l += Math.sqrt((r.p[i] - r.p[i - 3]) * (r.p[i] - r.p[i - 3]) + (r.p[i + 2] - r.p[i - 1]) * (r.p[i + 2] - r.p[i - 1]));
         r.len = l; r.conn = [[], []];
     }
     // the junctions: road ends within 4 m of each other (6 m cells)
@@ -858,7 +858,7 @@ export function poseIn(r, dir) {
     let acc = 0;
     for (let q = 1; q < n; q++) {
         const x0 = p[q * 3 - 3], z0 = p[q * 3 - 1], x1 = p[q * 3], z1 = p[q * 3 + 2];
-        const l = Math.hypot(x1 - x0, z1 - z0);
+        const l = Math.sqrt((x1 - x0) * (x1 - x0) + (z1 - z0) * (z1 - z0));
         if (acc + l >= s || q === n - 1) {
             const t = l > 0 ? Math.max(0, Math.min(1, (s - acc) / l)) : 0, dx = (x1 - x0) / (l || 1) * dir, dz = (z1 - z0) / (l || 1) * dir;
             POSE[0] = x0 + (x1 - x0) * t - dz * lane; POSE[2] = z0 + (z1 - z0) * t + dx * lane;
@@ -897,7 +897,7 @@ function tourPath(A) {
     if (!segs.length) return null;
     segs.sort((a, b) => b.length - a.length);
     let path = segs.shift();
-    const close = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]) < 2;
+    const close = (a, b) => Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[2] - b[2]) * (a[2] - b[2])) < 2;
     for (let grow = true; grow;) {
         grow = false;
         for (let k = 0; k < segs.length; k++) {
@@ -913,7 +913,7 @@ function tourPath(A) {
     if (path[0][0] > path[path.length - 1][0]) path.reverse();          // Place de France (west) first
     const sm = path.map((p, i) => { if (i === 0 || i === path.length - 1) return p; const a = path[i - 1], c = path[i + 1]; return [(a[0] + p[0] * 2 + c[0]) / 4, (a[1] + p[1] * 2 + c[1]) / 4, (a[2] + p[2] * 2 + c[2]) / 4]; });
     let len = 0; const cum = [0];
-    for (let i = 1; i < sm.length; i++) { len += Math.hypot(sm[i][0] - sm[i - 1][0], sm[i][2] - sm[i - 1][2]); cum.push(len); }
+    for (let i = 1; i < sm.length; i++) { len += Math.sqrt((sm[i][0] - sm[i - 1][0]) * (sm[i][0] - sm[i - 1][0]) + (sm[i][2] - sm[i - 1][2]) * (sm[i][2] - sm[i - 1][2])); cum.push(len); }
     return { path: sm, cum, len };
 }
 export function tourAt(T, s, out) {          // position on the tour at distance s (ping-pong), smoothed

@@ -106,7 +106,7 @@ export class Bike {
         const nfx = Math.sin(this.yawA), nfz = Math.cos(this.yawA);
         this.vx = nfx * fs + nfz * ls; this.vz = nfz * fs - nfx * ls;
         this.ox += this.vx * dt; this.oz += this.vz * dt;
-        this.fwdSpeed = fs; this.speed = Math.hypot(this.vx, this.vz);
+        this.fwdSpeed = fs; this.speed = Math.sqrt(this.vx * this.vx + this.vz * this.vz);
         // the lean that balances the turn (and the bars' angle for the picture)
         const lean = this.air ? this.lean * 0.98 : -Math.atan(fs * this.wTurn / G);
         this.lean += (Math.max(-0.75, Math.min(0.75, lean)) - this.lean) * Math.min(1, dt * 7);

@@ -229,7 +229,11 @@ export const DEPTH_VS = `
 precision highp float;
 layout(location=0) in vec3 a_pos; layout(location=2) in vec2 a_uv; layout(location=4) in vec4 a_mat;
 uniform mat4 u_vp; out vec2 v_uv; flat out float v_extra;
-void main() { v_uv = a_uv; v_extra = a_mat.w; gl_Position = u_vp * vec4(a_pos, 1.0); }`;
+void main() {
+    v_uv = a_uv; v_extra = a_mat.w; gl_Position = u_vp * vec4(a_pos, 1.0);
+    float k = floor(a_mat.y + 0.5);                                 // road paint (9) and lamp bulbs (3) cast nothing worth a pixel:
+    if (k == 9.0 || k == 3.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);   // outside the map, so the chip never shades them
+}`;
 export const DEPTH_FS = `
 precision mediump float; in vec2 v_uv; flat in float v_extra; out vec4 o;
 void main() {
@@ -489,4 +493,15 @@ void main() {
     else if (v_cov.w > 0.0) a = v_top;
     else a = v_col.rgb * texture(u_alb, vec3(v_uv, v_mat.x)).rgb;                        // skin
     finish(lightIt(a, normalize(v_n), sunShadow()));
+}`;
+
+// the lettered face of a shop's sign (src/world/shopfront.js): its row of the sign atlas, lit like paint by day, lit from inside
+// at night (a backlit board)
+export const SIGN_FS = FS_HEAD + `
+uniform sampler2D u_sign;
+void main() {
+    vec3 albedo = texture(u_sign, v_uv).rgb;
+    vec3 c = lightIt(albedo, normalize(v_n), sunShadow());
+    c = mix(c, albedo * albedo * 1.7, u_night * 0.85);
+    finish(c);
 }`;

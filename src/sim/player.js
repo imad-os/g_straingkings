@@ -147,7 +147,7 @@ function boxes(p, P, rad) {
             const px = HX - Math.abs(lx), pz = HZ - Math.abs(lz);
             if (px < pz) mx = Math.sign(lx || 1) * (px + rad); else mz = Math.sign(lz || 1) * (pz + rad);
         } else {
-            const cx = Math.max(-HX, Math.min(HX, lx)), cz = Math.max(-HZ, Math.min(HZ, lz)), ex = lx - cx, ez = lz - cz, d = Math.hypot(ex, ez);
+            const cx = Math.max(-HX, Math.min(HX, lx)), cz = Math.max(-HZ, Math.min(HZ, lz)), ex = lx - cx, ez = lz - cz, d = Math.sqrt(ex * ex + ez * ez);
             if (d >= rad) continue;
             mx = ex / d * (rad - d); mz = ez / d * (rad - d);
         }

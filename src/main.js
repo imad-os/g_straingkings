@@ -3,7 +3,8 @@
 // nothing allocated per frame (pools and typed arrays made while loading).
 import { buildBike, buildBikeWheel, BIKES } from './world/bike.js';
 import { gl, caps, createContext, program, loadArray, initBasis, canvasTexture, shadowTarget, gpuBehind, gpuMark, gpu } from './engine/gl.js';
-import { WORLD_VS, TEX_FS, GLASS_FS, PLAIN_FS, SEA_FS, CUT_FS, DEPTH_VS, DEPTH_FS, SKY_VS, SKY_FS, CAR_VS, CAR_FS, CAR_DEPTH_VS, GLOW_VS, GLOW_FS, BLOB_VS, BLOB_FS, PEOPLE_VS, PEOPLE_FS } from './engine/shaders.js';
+import { WORLD_VS, TEX_FS, GLASS_FS, PLAIN_FS, SEA_FS, CUT_FS, DEPTH_VS, DEPTH_FS, SKY_VS, SKY_FS, CAR_VS, CAR_FS, CAR_DEPTH_VS, GLOW_VS, GLOW_FS, BLOB_VS, BLOB_FS, PEOPLE_VS, PEOPLE_FS, SIGN_FS } from './engine/shaders.js';
+import { fronts, updateShopFronts } from './world/shopfront.js';
 import { mat4, perspective, ortho, lookAt, mul, invert, frustum, sphereVisible, rng } from './engine/math.js';
 import { world, isBike, loadCity, preload, updateStreaming, updateDetail, updateCars, tourAt, heightAt, nearestRoad, onStreet, streetAt, tileReady, streetHeading, streamingBusy, pvsAt, pvsSees, insideLot , inPlaza, crossingPlace, roadsNear } from './world/world.js';
 import { crowd, loadPeople, setupCrowd, startCrowd, setCrowdSize, updateCrowd, fillCrowd, drawCrowd, drawCrowdBlobs, lineup, clipOf, newPerson, dress } from './world/people.js';
@@ -92,6 +93,7 @@ function programs() {          // one small shader per material group; S = with 
     P.cQ = program(CAR_VS, CAR_FS, ['SHADOW']); P.cP = program(CAR_VS, CAR_FS, []);
     P.sky = program(SKY_VS, SKY_FS, []); P.glow = program(GLOW_VS, GLOW_FS, []); P.blob = program(BLOB_VS, BLOB_FS, []);
     P.pQ = program(PEOPLE_VS, PEOPLE_FS, ['SHADOW']); P.pP = program(PEOPLE_VS, PEOPLE_FS, []);
+    P.signS = program(WORLD_VS, SIGN_FS, ['SHADOW']); P.signP = program(WORLD_VS, SIGN_FS, []);
 }
 function cloudTexture() {      // tileable value noise, 4 octaves, drawn once
     const N = 256, cv = document.createElement('canvas'); cv.width = cv.height = N;
@@ -311,13 +313,14 @@ const stats = { frames: 0, t0: 0, fps: 0, late: 0, lateN: 0, draws: 0, tris: 0, 
 const TC_NAMES = ['ground', 'detailed', 'simple', 'far', 'cars', 'people', 'cutouts', 'shadow'];
 let tcat = 0;
 
-let hold = false;                // dev: the world stands still (the visibility check compares two pictures)
+let hold = false, frontT = 0;                // dev: the world stands still (the visibility check compares two pictures)
 function update(dt) {
     if (hold) return;
     todNow += Math.max(-dt * 0.6, Math.min(dt * 0.6, tod - todNow));
     blendLight();
     if (menuState.open || bigmap.open) return;           // the world waits behind the menu and the city map
     if ((whereT -= dt) <= 0) { whereT = 0.5; hudWhere(); }
+    if ((frontT -= dt) <= 0) { frontT = 1; if (shops.ready) updateShopFronts(SHOPS, eye[0], eye[2], streamingBusy); }   // the shop fronts of the loaded buildings
     time += dt;
     updateFx(dt);
     if (seq.on) {                                                   // getting in / out of a car
@@ -342,7 +345,7 @@ function update(dt) {
     if (heat.event) { const e = heat.event; heat.event = ''; toast(e === 'lost' ? t.heatLost : e === 'called' ? t.heatCalled : e === 'up' ? t.heatUp : t.heatWanted, 3500); if (e !== 'up') MyPC.announce(e === 'lost' ? t.heatLost : t.heatWanted); }
     world.walker.on = player.on; world.walker.x = player.x; world.walker.z = player.z; world.time = time;
     world.pcar.on = drive.on;
-    if (drive.on) { const v = drive.veh; world.pcar.x = v.px; world.pcar.z = v.pz; world.pcar.vx = v.vx; world.pcar.vz = v.vz; world.pcar.speed = Math.hypot(v.vx, v.vz); }
+    if (drive.on) { const v = drive.veh; world.pcar.x = v.px; world.pcar.z = v.pz; world.pcar.vx = v.vx; world.pcar.vz = v.vz; world.pcar.speed = Math.sqrt(v.vx * v.vx + v.vz * v.vz); }
     updateWeather(dt, wR, L.night);
     crowd.density = (1 - 0.55 * L.night) * (1 - 0.45 * weather.rain) * (1 - 0.15 * weather.wind) * (1 - 0.12 * weather.fog);   // the streets empty out at night, in the rain, a little in the wind and the fog
     if ((promptT -= dt) <= 0) { promptT = 0.2; hudPromptUpdate(); }
@@ -586,18 +589,22 @@ function collect(G) {
         VIS[k] = i; VISD[k] = d;
     }
 }
-// the sun's shadow map: buildings' simple shapes, palms, lamps; redrawn only when its window has moved 12 m (cached)
-// The new map is drawn into a second one over SHADOW_STEPS frames (a third of the casters each) while the old one is
-// used, then they swap: no frame pays a whole redraw (TV 0.1.4: the redraws made Quality 30 late by day). The ground
-// casts nothing (only lamps, trunks and paint of the street pieces, the buildings, the fronds).
-const SHADOW_STEPS = 3, SVPB = mat4(), SJOB = { on: false, step: 0, n: 0, list: new Int32Array(1024), sx: 0, sz: 0, sy: 0, tod: 0 };
+// the sun's shadow map: buildings' simple shapes, palms, lamps; redrawn only when its window has moved 16 m (cached)
+// The new map is drawn into a second one over several frames while the old one is used, then they swap: no frame pays a
+// whole redraw (TV 0.1.4: the redraws made Quality 30 late by day). 0.6.7 (Phase 3, "Detailed 30 steady"): a redraw used to
+// take 3 frames of ~20-25k caster triangles each (90 % of them lamps, trees, palms, terrace furniture), a spike every 12 m
+// that the automatic resolution cannot smooth out; now each frame draws casters up to SHADOW_BUDGET triangles (a redraw
+// takes ~8 frames, a quarter of a second), the window moves 16 m before a redraw, and road paint and lamp bulbs (flat or
+// tiny) are dropped in the shadow shader. The ground casts nothing.
+const SHADOW_BUDGET = 9000, SVPB = mat4(), SJOB = { on: false, k: 0, n: 0, list: new Int32Array(1024), sx: 0, sz: 0, sy: 0, tod: 0, steps: 0 };
+function casterTris(c) { return (c.mBase ? c.mBase.ranges[5] / 3 : 0) + (c.lod1 ? c.lod1.tris : 0) + (c.mBaseA ? c.mBaseA.tris : 0); }
 function shadowPass(fx, fz, fl) {
     const cx = eye[0] + fx / fl * 40, cz = eye[2] + fz / fl * 40;
-    const sx = Math.round(cx / 12) * 12, sz = Math.round(cz / 12) * 12, sy = Math.round(eye[1] / 6) * 6;
+    const sx = Math.round(cx / 16) * 16, sz = Math.round(cz / 16) * 16, sy = Math.round(eye[1] / 6) * 6;
     const ch = world.chunks;
     if (!SJOB.on) {
         if (sx === shadowSX && sz === shadowSZ && sy === shadowSY && Math.abs(todNow - shadowTod) < 0.002) return;
-        SJOB.on = true; SJOB.step = 0; SJOB.sx = sx; SJOB.sz = sz; SJOB.sy = sy; SJOB.tod = todNow;
+        SJOB.on = true; SJOB.k = 0; SJOB.steps = 0; SJOB.sx = sx; SJOB.sz = sz; SJOB.sy = sy; SJOB.tod = todNow;
         const E = 64;
         lookAt(SVIEW, sx + L.sun[0] * 200, sy + L.sun[1] * 200, sz + L.sun[2] * 200, sx, sy, sz, 0, 1, 0);
         ortho(SPROJ, -E, E, -E, E, 20, 420); mul(SVPB, SPROJ, SVIEW); frustum(SPLANES, SVPB);
@@ -608,15 +615,17 @@ function shadowPass(fx, fz, fl) {
     const all = shadowSX === 1e9;                 // the very first map: all at once
     gl.bindFramebuffer(gl.FRAMEBUFFER, shadowBack.fb); gl.viewport(0, 0, shadowBack.size, shadowBack.size);
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3);
-    const a = all ? 0 : Math.floor(SJOB.n * SJOB.step / SHADOW_STEPS), b = all ? SJOB.n : Math.floor(SJOB.n * (SJOB.step + 1) / SHADOW_STEPS);
+    const a = SJOB.k; let b = a;
+    if (all) b = SJOB.n;
+    else for (let t = 0; b < SJOB.n && (b === a || t + casterTris(ch[SJOB.list[b]]) <= SHADOW_BUDGET); b++) t += casterTris(ch[SJOB.list[b]]);
     gl.useProgram(P.d.p); gl.uniformMatrix4fv(P.d.u.u_vp, false, SVPB);
     for (let k = a; k < b; k++) { const c = ch[SJOB.list[k]]; drawRange(c.mBase, 2); drawMesh(c.lod1); }
     gl.useProgram(P.dA.p); gl.uniformMatrix4fv(P.dA.u.u_vp, false, SVPB);
     for (let k = a; k < b; k++) drawMesh(ch[SJOB.list[k]].mBaseA);
     gl.disable(gl.POLYGON_OFFSET_FILL);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    SJOB.step = all ? SHADOW_STEPS : SJOB.step + 1;
-    if (SJOB.step >= SHADOW_STEPS) {             // done: swap
+    SJOB.k = b; SJOB.steps++;
+    if (b >= SJOB.n) {                           // done: swap
         const t = shadow; shadow = shadowBack; shadowBack = t; SVP.set(SVPB);
         shadowSX = SJOB.sx; shadowSZ = SJOB.sz; shadowSY = SJOB.sy; shadowTod = SJOB.tod; SJOB.on = false;
         stats.shadowFrames++;
@@ -649,6 +658,15 @@ function render(G) {
     worldProgram(useShadow ? P.plainS : P.plainP);
     for (let k = 0; k < nVis; k++) { const c = ch[VIS[k]]; tcat = 0; drawRange(c.mBase, 2); tcat = 1; if (VISD[k] < lod && c.m0) drawRange(c.m0, 2); }
     tcat = 3; drawFar(G, 2); drawRange(world.terrainRing, 2);
+    // 2b the shop fronts (src/world/shopfront.js): doors, shutters, sign boards, then the signs' lettered faces
+    const FL = fronts.list;
+    tcat = 0; for (let i = 0; i < FL.length; i++) { const f = FL[i]; f.vis = (f.x - eye[0]) ** 2 + (f.z - eye[2]) ** 2 < 250 * 250 && sphereVisible(PLANES, f.x, f.y, f.z, 4); if (f.vis) drawRange(f.m, 2); }
+    if (FL.length && fronts.tex) {
+        worldProgram(useShadow ? P.signS : P.signP);
+        gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, fronts.tex); gl.uniform1i((useShadow ? P.signS : P.signP).u.u_sign, 6);
+        for (let i = 0; i < FL.length; i++) if (FL[i].vis && FL[i].face) drawMesh(FL[i].face);
+        gl.activeTexture(gl.TEXTURE0);
+    }
     // 3 glass (near buildings only)
     worldProgram(useShadow ? P.glassS : P.glassP);
     tcat = 1; for (let k = 0; k < nVis; k++) { const c = ch[VIS[k]]; if (VISD[k] < lod && c.m0) drawRange(c.m0, 1); }

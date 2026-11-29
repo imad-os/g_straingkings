@@ -1115,6 +1115,10 @@ late frame; Detailed 30 28.9 FPS (7 % late) by day at the automatic resolution, 
   one) or all of them (done ones), a map around him and the place with the GPS route; OK puts the next mission on the GPS or
   takes it off (`story.track`, saved as `trk`). Fixed on the way: the GPS route to the next mission's marker was cleared every
   frame (`markers()` set `mission.rn = 0`), so it showed for one frame every three seconds.
+- **0.6.7:** Detailed 30's spikes: a shadow redraw is now spread by a triangle budget (9k a frame, ~8 frames, a redraw every 16 m;
+  road paint and lamp bulbs cast nothing) instead of 3 frames of 20-25k (to confirm with "Measure and send" on the TV). Garbage:
+  `Math.hypot` gone from the per-frame paths (gc check ride 0 collections, car 3, drive 12; what is left: `updateCars`). Shop
+  fronts with doors / shutters and lit bilingual signs (`src/world/shopfront.js`).
 - Still to do in Phase 3 (section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the
   Phase 3 TV gate; the weapons when the owner wants them (Phase 4).
 

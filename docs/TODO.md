@@ -79,4 +79,9 @@ collection a minute or two while driving (~1 ms), not a frame problem.
   ones while streaming, as in 0.6.0). The traffic path (`updateCars` / `poseIn`, ~3 MB per 30 s) was already there in 0.6.0.
   The surface function itself allocates nothing once optimised (Node: 1 collection in 2 million calls). Next: the same debug
   look (`--trace-turbo`) at `groundQ` and `poseIn`.
+- **0.6.7:** `Math.hypot` removed from the per-frame paths (it made an arguments list each call): the sampled allocations in
+  `poseIn` (840 KB / 20 s) are gone, the 30 s check now finds 0 collections riding, 3 in the car (from 6), 12 driving (from 18).
+  Left: `updateCars` (~500 KB / 20 s with `poseIn` inlined; V8's `--trace-generalization` shows the traffic cars' x / z
+  fields generalised over 14-16 maps: likely megamorphic stores boxing doubles; next: give every moving car one shape from
+  birth, `--trace-deopt` showed no deopt) and `updateCrowd`.
 
