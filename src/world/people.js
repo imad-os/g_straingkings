@@ -75,8 +75,8 @@ function person() {
     const p = { on: false, body: 0, x: 0, y: 0, z: 0, h: 0, rx: 0, rz: 0, rh: 0, road: -1, s: 0, dir: 1, side: 1, lane: 0.5, speed: 1, rate: 1,
         clip: null, frame: 0, clip2: null, frame2: 0, w2: 0, stand: false, free: 0, ox: 0, oz: 0, vx: 0, vz: 0, down: 0, fear: 0, base: null, seatArr: null, seatI: 0, hp: 100, threat: false, onHurt: null, onDeath: null, extraLife: 0, col: new Uint8Array(24), scale: 1,
         hurtT: 0.5, headShot: false, agent: null, blockT: 0.5, block: -0.5, lean: 0.5, rider: false, burn: 0.5, live: -1, inRoom: false, brave: 0.5, probeT: 0.5, watch: 0.5,
-        rag: -1, limp: 0.5, stag: 0.5, agentUp: false, dodge: true };   // (0.9.2 src/sim/ragdoll.js: its ragdoll, seconds of limping / stumbling left)   // (every field from the start: one shape;
-    p.lean = 0; p.burn = 0; p.limp = 0; p.stag = 0; return p;          // block: a boxer's chance to block a punch, none below 0; lean: a rider's roll with his bike, rad; burn: seconds on fire left, src/sim/fire.js)
+        rag: -1, limp: 0.5, stag: 0.5, agentUp: false, dodge: true, hero: false };   // (0.9.2 src/sim/ragdoll.js: its ragdoll, seconds of limping / stumbling left)   // (every field from the start: one shape;
+    p.lean = 0; p.burn = 0; p.limp = 0; p.stag = 0; p.hurtT = 0; return p;          // block: a boxer's chance to block a punch, none below 0; lean: a rider's roll with his bike, rad; burn: seconds on fire left, src/sim/fire.js)
 }
 
 // ---------------------------------------------------------------- the sidewalks: every street but roundabouts, as polylines
@@ -308,7 +308,7 @@ export function setCrowdSize(count, eyeX, eyeZ) {
 export function alarm(x, z, r) {
     const fight = r < 30;
     for (let i = 0; i < crowd.active; i++) {
-        const P = crowd.list[i]; if (!P.on || P.down > 0 || P.seatArr || P.rag >= 0 || P.stag > 0 || !P.dodge) continue;   // (!dodge: placed by a check)
+        const P = crowd.list[i]; if (!P.on || P.down > 0 || P.seatArr || P.rag >= 0 || P.stag > 0 || !P.dodge || P.hurtT >= 0.39) continue;   // (!dodge: placed by a check; hurtT: the one just hit has his own reaction)
         const dx = P.rx - x, dz = P.rz - z, d = Math.sqrt(dx * dx + dz * dz); if (d > r) continue;
         const u = crowd.rand();
         if (fight && P.brave > 0.55 && d > 3) {                         // they stop and watch it a while
@@ -367,6 +367,7 @@ export function updateCrowd(dt, eyeX, eyeZ, planes) {
         const P = crowd.list[i];
         if (!P.on) { if (!crowd.frozen && i < crowd.active * crowd.density) spawn(P, eyeX, eyeZ, 40, 110, planes); continue; }   // fewer at night
         const c = P.clip;
+        if (P.hurtT > 0) P.hurtT -= dt;
         if (P.rag >= 0) {                                               // a ragdoll (src/sim/ragdoll.js) moves him; dead: the body goes once unseen
             if (P.down > 0 && ragDead(P) && (P.down -= dt) <= 0) { if (canGo(P, eyeX, eyeZ, planes)) P.on = false; else P.down = 2; }
             continue;
@@ -388,7 +389,7 @@ export function updateCrowd(dt, eyeX, eyeZ, planes) {
             continue;
         }
         if (P.fear > 0) {                                               // cowering, then up and walking off
-            P.fear -= dt; if (P.fear <= 0) { if (canGo(P, eyeX, eyeZ, planes)) P.on = false; else flee(P, P.h + Math.PI + (crowd.rand() - 0.5), 1); }
+            P.fear -= dt; if (P.fear <= 0) { if (canGo(P, eyeX, eyeZ, planes)) P.on = false; else flee(P, P.h + Math.PI + (crowd.rand() - 0.5), 2); }   // (then off at a run, 0.9.4)
             continue;
         }
         if (P.watch > 0) {                                              // watching a fight; then on their way
@@ -486,7 +487,7 @@ export function fillCrowd(eye, planes, D) {          // D: [detail 0 within, det
         const P = i < 0 ? crowd.extra[i + NE] : crowd.list[i]; if (!P.on || (crowd.only && !P.inRoom)) continue;      // the hero and mission people first (in a room: its people only)
         const dx = P.rx - eye[0], dz = P.rz - eye[2], d2 = dx * dx + dz * dz;
         if (d2 > far2 || !sphereVisible(planes, P.rx, P.y + 0.9, P.rz, 1.1) || (i >= 0 && !pvsSees(Math.floor((P.rx - world.bx) / 64), Math.floor((P.rz - world.bz) / 64)))) continue;
-        const l = i < 0 && d2 < 900 ? 0 : d2 < l0 ? 0 : d2 < l1 ? 1 : 2;
+        const l = P.hero && d2 < 900 ? 0 : d2 < l0 ? 0 : d2 < l1 ? 1 : 2;   // (0.9.4: only he always full; fighters by distance like everyone)
         const gr = G[P.body * nl + l], n = gr.n, o = n * (IST / 4);
         const f = gr.f;
         f[o] = P.rx; f[o + 1] = P.y; f[o + 2] = P.rz; f[o + 3] = P.rh;

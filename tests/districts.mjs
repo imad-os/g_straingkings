@@ -24,7 +24,7 @@ const server = await new Promise(res => {
 });
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 // game frame (x east, z south from Boulevard Pasteur), height above the street, heading in degrees (999: along the street)
-const VIEWS = [
+const VIEWS = process.env.VIEWS ? JSON.parse(process.env.VIEWS) : [
     ['pasteur', '0,0,1.7,999'], ['corniche', '1250,150,25,30'], ['corniche-street', '1900,500,1.7,999'],
     ['iberia', '-750,-410,1.7,999'], ['dradeb', '-1600,-560,1.7,999'], ['dradeb-air', '-1500,-300,60,330'],
     ['mesnana-golf', '-3940,2040,1.7,999'], ['mesnana-golf-air', '-3800,2250,55,300'], ['malabata-villas', '3123,1051,1.7,999'],
@@ -47,7 +47,7 @@ for (const [name, at] of VIEWS) {
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text().slice(0, 300)); });
-    await page.goto(`http://localhost:${server.address().port}/index.html?dev&at=${at}&tod=0&gfx=0&res=0&weather=clear`);
+    await page.goto(`http://localhost:${server.address().port}/index.html?dev&at=${at}&tod=${process.env.TOD || 0}&gfx=0&res=0&weather=clear`);
     try { await page.waitForFunction(() => !!document.querySelector('#hud .title'), null, { polling: 1000, timeout: 300000 }); }
     catch (e) { console.log('FAIL', name, 'never ready', errors.slice(0, 3).join(' | ')); fails++; await page.close(); continue; }
     // wait until the tiles around are built (streaming done) and the detailed buildings near are made

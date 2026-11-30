@@ -31,7 +31,7 @@ export function makePlayer() {
     set(3, 232, 232, 228, 0);                                               // white trainers
     set(4, 20, 16, 14, 0);                                                  // dark hair
     set(5, 40, 40, 44, 0);
-    P.on = false; P.stand = true; P.clip = clipOf('idle'); P.frame = 0; P.rate = 1;
+    P.on = false; P.hero = true; P.stand = true; P.clip = clipOf('idle'); P.frame = 0; P.rate = 1;
     player.P = P;
     crowd.extra.push(P);
 }
@@ -148,7 +148,9 @@ export function collideBody(p, rad) {
         if (ddx * ddx + ddz * ddz > 60 * 60) continue;
         const lots = ch.lots;
         for (let l = 0; l < lots.length; l++) {
-            const q = lots[l].p, n = q.length;
+            const Lt = lots[l];
+            if (p.x < Lt.x0 - rad || p.x > Lt.x1 + rad || p.z < Lt.z0 - rad || p.z > Lt.z1 + rad) continue;   // (0.9.4: its box first: most are far)
+            const q = Lt.p, n = q.length;
             let inside = false, best = 1e9, nx = 0, nz = 0;
             for (let i = 0, j = n - 2; i < n; j = i, i += 2) {
                 const ax = q[j], az = q[j + 1], ex = q[i] - ax, ez = q[i + 1] - az, l2 = ex * ex + ez * ez || 1e-9;
@@ -161,7 +163,14 @@ export function collideBody(p, rad) {
         }
     }
     const W = world.cars; if (!W) return;
-    boxes(p, W.parked, rad); boxes(p, W.left, rad); boxes(p, W.police, rad);
+    // the parked cars: those of the tile he is on, and of the next ones when he is within 7 m of their edge (0.9.4: not every
+    // parked car in the city for each person each step)
+    const T = world.T, ti = Math.floor((p.x - world.bx) / T), tj = Math.floor((p.z - world.bz) / T), fx = p.x - world.bx - ti * T, fz = p.z - world.bz - tj * T;
+    const di = fx < 7 ? -1 : fx > T - 7 ? 1 : 0, dj = fz < 7 ? -1 : fz > T - 7 ? 1 : 0;
+    for (let a = 0; a <= (di ? 1 : 0); a++) for (let b = 0; b <= (dj ? 1 : 0); b++) {
+        const t = world.tiles.get((ti + a * di) * 1000 + tj + b * dj); if (t && t.parked.length) boxes(p, t.parked, rad);
+    }
+    boxes(p, W.left, rad); boxes(p, W.police, rad);
 }
 // cars standing still (parked, left, police): each a box 1.84 x 4.2; o pushed out of it
 function boxes(p, P, rad) {

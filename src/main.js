@@ -890,8 +890,10 @@ function render(G) {
         gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
         gl.useProgram(P.glow.p); gl.uniformMatrix4fv(P.glow.u.u_vp, false, VP); gl.uniform3fv(P.glow.u.u_eye, eye);
         gl.uniform1f(P.glow.u.u_night, L.night); gl.uniform1f(P.glow.u.u_fogDen, L.den);
-        for (let k = 0; k < nVis; k++) { const c = ch[VIS[k]]; if (c.mGlow && VISD[k] < 240) drawMesh(c.mGlow); }   // (farther: fogged away)
-        gl.disable(gl.BLEND);
+        gl.depthMask(false);                                          // (0.9.4: the signals / car lights / effects leave depth writing on: a pool
+        gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-2, -8);   //  wrote its depth and hid the parts of its neighbours behind it, in hard
+        for (let k = 0; k < nVis; k++) { const c = ch[VIS[k]]; if (c.mGlow && VISD[k] < 240) drawMesh(c.mGlow); }   //  straight shapes where lamps stand close: the Corniche)
+        gl.disable(gl.POLYGON_OFFSET_FILL); gl.disable(gl.BLEND);
     }
     gl.depthMask(true);
 }
@@ -1770,7 +1772,7 @@ MyPC.init({
             agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, weaponPose, carCount, kw: () => KEY_WPN, openBigmap, bigmapInput, weather, SHOPS, shops, jobs, PAINTS, hold: (v) => { hold = v; }, isHeld: () => hold, eye, look, ride, camMode: () => camMode, heightAt, onStreet, insideLot, startFight, FIGHTERS, setWeather, KINDS, nearestRoad, streetAt, cine, getOut,
             inPlaza, crossingPlace, roadsNear, bot, botStart: () => { bot.on = true; world.onTileData = tileData; world.noTraffic = true; crowd.frozen = true; }, botRoads: scanRoads, botCross: scanCrossings, botNet: scanNetwork,   // (the city bot: tools/citybot.mjs)
             lookAt: (x, z) => { freeYaw = Math.atan2(x - camPos[0], z - camPos[2]); }, busy: () => streamingBusy(),
-            cruise: (v) => { devCruise = v; }, cruiseV: () => devCruise, game, cine, ragClear, devThrow, HL, cycleLights, myLights, CARL, setTod: (k) => { tod = k; hudText(); },
+            cruise: (v) => { devCruise = v; }, cruiseV: () => devCruise, ragClear, devThrow, HL, cycleLights, myLights, CARL, cpu: () => [cpuMs, frameUpd],
             placePed: (x, z, h, speed) => {                          // (tests/ragdoll.mjs: someone standing / walking there)
                 // (someone not on, else the one farthest from there who is not in a ragdoll nor placed in the last seconds)
                 let P = null, bd = -1; const now = performance.now(); placed = placed.filter(q => now - q[1] < 4000);

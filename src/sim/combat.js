@@ -7,6 +7,7 @@
 // app_config.blood is on); everyone around runs (a knife is quiet: only those right there). A petrol bomb flies in an arc and
 // bursts into a fire where it lands (src/sim/fire.js). Every shot and every hit in view of someone is a crime for the police
 // (crimes, read by src/sim/police.js). No allocation per step.
+import { hitStagger } from './ragdoll.js';
 import { crowd, alarm, clipOf, flee } from '../world/people.js';
 import { world, sightBlocked, HIT } from '../world/world.js';
 import { player } from './player.js';
@@ -236,8 +237,10 @@ export function hurt(P, dmg, fx0, fz0, shot, push, burn) {    // (burn: fire, sr
     if (shot && !burn && !arms.ring) crime(P.rx, P.rz, 10);             // a passer-by shot
     // a civilian (0.8.2, owner: "make them smarter; they can fight sometimes"): struck with bare fists / a bat by a man on foot, the
     // bold ones (about one in five) hit back (src/main.js makes them a fighter); others back off walking; the rest run, as when shot
-    if (!shot && !burn && !arms.ring && P.brave > 0.78 && P.hp > 30 && hooks.fightBack && hooks.fightBack(P)) return;
-    if (!shot && !burn && P.brave > 0.45) { flee(P, Math.atan2(dx, dz), 1); return; }
+    // 0.9.4 (owner: "they do nothing when I hit them and keep walking till they die"): every blow shows (a recoil, the hit clip),
+    // the bold still healthy fight back (about 4 in 10), the others cover up a moment or run for it; shot, badly hurt or timid: run
+    if (!shot && !burn && !arms.ring && P.brave > 0.62 && P.hp > 35 && hooks.fightBack && hooks.fightBack(P)) return;
+    if (!P.agent && !P.seatArr && P.stand !== undefined) { hitStagger(P, dx / d * 2.4, dz / d * 2.4, shot || burn || P.hp < 50 || P.brave < 0.35 ? 1 : (P.brave < 0.5 ? 2 : 1)); return; }
     flee(P, Math.atan2(dx, dz), 2);
 }
 // a crime (0.8.4: every one queued, src/sim/police.js decides who saw it and what it is worth, CRIMES there): 1 a fight (a

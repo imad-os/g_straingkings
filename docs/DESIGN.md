@@ -1379,6 +1379,17 @@ late frame; Detailed 30 28.9 FPS (7 % late) by day at the automatic resolution, 
   road paint and lamp bulbs cast nothing) instead of 3 frames of 20-25k (to confirm with "Measure and send" on the TV). Garbage:
   `Math.hypot` gone from the per-frame paths (gc check ride 0 collections, car 3, drive 12; what is left: `updateCars`). Shop
   fronts with doors / shutters and lit bilingual signs (`src/world/shopfront.js`).
+- **0.9.4 (owner 2026-11-30, seen on 0.9.0):** (1) **street lights in strange shapes** (the Corniche towards Merkala): the lamp
+  pools on the ground were drawn with depth writing left on by the passes before them (traffic lights, car lights, effects), so
+  each pool hid the parts of the pools behind it in hard straight-edged shapes wherever lamps stand close together. Pools are now
+  drawn without writing depth, on a 6 x 6 grid laid on the ground as drawn (`groundAt`, up to 3 m off the street surface on the
+  Corniche), pulled towards the eye by a polygon offset. (2) **Frame rate in fights with many gunmen:** every fighter was drawn
+  at full detail within 30 m (12 of them: people 18k -> 48k triangles); now only he is, fighters by distance like everyone (35k).
+  Body collisions test a lot's bounding box first and only the parked cars of his tile (and the next one near an edge), not the
+  whole city's: the game's update with 12 hostile gunmen 6.2 -> 3.7 ms a frame on the cloud machine (1.65 with none).
+  (3) **People hit by him** no longer walk on: a hit knocks them back a step (`hitStagger` in `src/sim/ragdoll.js`), then the
+  timid run away or cower facing him, the bold (and not badly hurt) fight back (`hooks.fightBack`); shot or burning: they run.
+  Bystanders near flee at a run once their fright ends.
 - Still to do in Phase 3 (section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the
   Phase 3 TV gate; the weapons when the owner wants them (Phase 4).
 

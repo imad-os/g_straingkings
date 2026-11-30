@@ -22,7 +22,7 @@
 // Budget (Samsung TV, src/main.js): at most RAG_MAX ragdolls (the farthest / oldest at rest give their place; a new hit far
 // from the camera uses the old clip reaction), physics only near the camera (two steps a game step within 60 m, one beyond,
 // none once asleep), every array made once, no allocation per frame.
-import { crowd, clipOf, alarm } from '../world/people.js';
+import { crowd, clipOf, alarm, flee } from '../world/people.js';
 import { world, heightAt, insideBuilding } from '../world/world.js';
 import { boneMatrix } from '../world/weapons.js';
 import { STYLES } from '../world/car.js';
@@ -222,12 +222,18 @@ export function vehicleHits(P, cx, cz, fx, fz, cvx, cvz, hl, eyeX, eyeZ) {
 const EYE = new Float32Array(3);
 
 // ---------------------------------------------------------------- a stumble (no ragdoll): pushed along, a step back, the hit clip
-const STG = []; for (let i = 0; i < 10; i++) STG.push({ P: null, t: 0, vx: 0, vz: 0 });
+const STG = []; for (let i = 0; i < 10; i++) STG.push({ P: null, t: 0, vx: 0, vz: 0, next: 0 });
+// (0.9.4) a passer-by struck or shot and still standing: the same recoil, then `next`: 1 runs off, 2 covers up (crouched) and runs
+export function hitStagger(P, vx, vz, next) {
+    if (!ready) { ready = setup(); if (!ready) return; }
+    if (P.rag >= 0) return;
+    stagger(P, vx, vz); for (let k = 0; k < STG.length; k++) if (STG[k].P === P) { STG[k].next = next; P.stag = 0.55; }
+}
 function stagger(P, vx, vz) {
     let g = null; for (let k = 0; k < STG.length; k++) if (STG[k].P === P) { g = STG[k]; break; }
     if (!g) for (let k = 0; k < STG.length; k++) if (!STG[k].P) { g = STG[k]; break; }
     if (!g) return;
-    g.P = P; g.t = 0; g.vx = vx * 0.9; g.vz = vz * 0.9;
+    g.P = P; g.t = 0; g.vx = vx * 0.9; g.vz = vz * 0.9; g.next = 0;
     P.stag = 0.7; P.clip = HIT || clipOf('hit'); P.frame = 0; P.rate = 1; P.w2 = 0; P.stand = true;
     P.rh = P.h = Math.atan2(-vx, -vz) + (Math.random() - 0.5) * 0.8;  // (turned to what pushed him, roughly)
     rag.staggers++;
@@ -241,8 +247,11 @@ function stepStaggers(dt) {
         const nx = P.rx + g.vx * dt, nz = P.rz + g.vz * dt;
         if (!insideBuilding(nx, P.y + 0.8, nz)) { P.rx = P.x = nx; P.rz = P.z = nz; P.y = groundAt(nx, nz); }
         P.frame = Math.min(P.clip.n - 1.01, g.t * 30);
-        if ((P.stag -= dt) <= 0) {                                  // back on his feet: off, away from the car
-            g.P = null; P.stag = 0; P.free = 4; P.speed = 1.6; P.clip = WALK; P.frame = 0; P.stand = false; P.h = P.rh = Math.atan2(g.vx, g.vz) || P.rh;
+        if ((P.stag -= dt) <= 0) {                                  // back on his feet: off, away from the car (or from the man who hit him)
+            g.P = null; P.stag = 0; const away = Math.atan2(g.vx, g.vz) || P.rh;
+            if (g.next === 1) flee(P, away + (Math.random() - 0.5) * 0.6, 2);
+            else if (g.next === 2) { P.fear = 1.2 + Math.random() * 1.2; P.free = 0; P.stand = true; P.speed = 0; P.clip = COWER; P.frame = 0; P.h = P.rh = away + Math.PI; P.base = null; }
+            else { P.free = 4; P.speed = 1.6; P.clip = WALK; P.frame = 0; P.stand = false; P.h = P.rh = away; }
         }
     }
 }

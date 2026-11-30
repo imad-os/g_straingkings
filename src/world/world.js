@@ -540,11 +540,11 @@ function stepTile(t, t0, budget) {
             glowB.reset();
             for (let k = 0; k < GLOW.length; k += 9) {
                 const x = GLOW[k], y = GLOW[k + 1], z = GLOW[k + 2], r = GLOW[k + 3], R = GLOW[k + 4], G = GLOW[k + 5], B = GLOW[k + 6], A = GLOW[k + 7];
-                if (GLOW[k + 8] === 0) {                                   // a pool laid on the ground: a 4 x 4 grid at the surface's height
-                    const N = 4, base = glowB.n;                             // (street, pavement, slope), so no part sinks under it
-                    for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
+                if (GLOW[k + 8] === 0) {                                   // a pool laid on the ground: a 6 x 6 grid on the ground AS DRAWN
+                    const N = 6, base = glowB.n;                             // (0.9.4: the drawn ground, not the street surface: they part by up
+                    for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {   //  to 3 m on the Corniche, and the ground hid half a pool in straight lines)
                         const u = i / N * 2 - 1, w = j / N * 2 - 1, px = x + u * r, pz = z + w * r;
-                        glowB.v(px, heightAt(px, pz) + (onStreet(px, pz, 0) ? 0 : 0.15) + 0.2, pz, 0, 1, 0, u, w, R, G, B, A, 0, 0, 0, 0);
+                        glowB.v(px, groundAt(px, pz) + 0.12, pz, 0, 1, 0, u, w, R, G, B, A, 0, 0, 0, 0);
                     }
                     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a0 = base + j * (N + 1) + i; glowB.quad(a0, a0 + N + 1, a0 + N + 2, a0 + 1); }
                 } else for (let q = 0; q < 2; q++) {                       // a halo: two upright quads crossed
