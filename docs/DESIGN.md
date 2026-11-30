@@ -585,6 +585,16 @@ to test on the TV, and does not start the next until its **gate** passes (or the
   4-5, `carDoor`, `seatLocal`; `tests/door.mjs`). "An audio settings menu, a volume for each type": **Settings > Audio**
   (master, effects, vehicles, ambience, music and radio, menu sounds; 0-10, 8 = as made; every sound on its kind's bus in
   `src/audio/sound.js`, saved as `MyPC.save('audio')`; `tests/audio.mjs`).
+- **Interiors** — **started in 0.8.1 with Le Phare** (`src/world/interior.js` the room, `src/sim/club.js` in / out / people /
+  lights, `tests/club.mjs`): his club once bought, A / OK at its door fades to black and puts him inside. The room is built
+  under the city (its floor 40 m below the street, the same x / z: the streets stay loaded, coming out is instant), drawn on
+  its own (`renderRoom` in main.js: the room, its people, the effects, the room's light: warm from above, a purple fill,
+  neon), walked with its own walls (`room` in `src/sim/player.js`: floor, `roomCollide`, `roomCamera`). The hall (18 × 18 m):
+  the bar with its lit back bar and stools, a dance floor of lit tiles under moving coloured lights, the DJ's booth, speakers
+  and the club's neon sign, velvet booths with candles, columns, neon along the ceiling; the office (a desk and lamp, the
+  safe: A / OK opens the club's screen, the takings). By night 24 people (DJ, barmen, a bouncer, dancers, guests at the bar and
+  in the booths, Ilyas in the office); by day the barman and Ilyas. No fighting inside; the street is muffled; no autosave
+  inside. Still to come: music (a recording, owner rule), the other interiors (the jeweller's, the site office, the garage).
 - **Act 2 story** (section 13.1 outline): ~17 missions in `assets/missions/act2*.json`, written and agreed with the owner first.
 - **Heists with prep jobs:** a heist = a board of prep steps (each a small mission) then the job; new step types: stealth
   (vision cones, guards on routes, an alarm with a timer), a disguise, a lock / safe minigame on the remote, splitting the take.

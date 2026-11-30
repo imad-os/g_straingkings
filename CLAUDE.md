@@ -251,6 +251,10 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   `carDoor`, `seatLocal`, `seq.own` = his body placed by enter.js; he is seen seated while driving); **Settings > Audio**
   (`mix`, buses, `loadMix`, `MyPC.save('audio')`). Dev: `SK.stopWhen(fn)` holds the world the moment fn() is true (checks'
   pictures), `SK.isHeld()`. Checks: `tests/door.mjs`, `tests/audio.mjs`.
+- **0.8.1**: **Le Phare's interior** (`src/world/interior.js` `club`, `buildRoom`, `roomCollide`, `roomCamera`, `DEPTH` 40 m under
+  the street; `src/sim/club.js` `enterClub` / `leaveClub` / `clubStep` / `inside.fade`; main.js `renderRoom`, `swapLight`,
+  `shopOrClub`, `roomInteract`; `crowd.only` + `P.inRoom` draw only the room's people). Dev: `SK.room`, `SK.club`,
+  `SK.enterClub(S, night)`. Check: `SDK=... node tests/club.mjs <out>`.
 - Next (the plan of every phase: DESIGN.md section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the TV gate for Phase 3; Phase 4 = Act 2 (weapons first when the owner says).
 
 ### Build and checks
@@ -264,6 +268,7 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   night: minimap, walking, the browser's memory flat), `SDK=... node tests/ring.mjs <out>` (the fight club: crowd, screen, a win,
   a knockout, a forfeit, closed by day), `SDK=... node tests/bike.mjs <out>` (two-wheelers: on, ride, lean, off, a crash, night; `?dev&inputlog` keeps every input in `SK_INPUT`),
   `SDK=... node tests/weather.mjs <out>` (each kind of weather: sky, fog, the Weather row),
+  `SDK=... node tests/club.mjs <out>` (Le Phare inside: in at the door, the hall by night, the walls, the safe, out again),
   `SDK=... node tests/door.mjs <out>` (getting in and out through the door, seen in the seat), `SDK=... node tests/audio.mjs <out>` (Settings > Audio, en / ar),
   `SDK=... node tests/grip.mjs <out>` (each weapon held, standing and aiming, from the side; long guns get a live pose),
   `SDK=... node tests/business.mjs <out>` (the club and the cafés: locked, bought, takings, improvement, fronts, save),

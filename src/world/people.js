@@ -10,7 +10,7 @@ export const MAXP = 72;                       // pool (Quality 56, Performance 2
 const IST = 72;                               // instance: pos 16 + anim 16 + a second clip 16 + 6 colours x 4
 const PAVE = { 0: 3, 1: 4.5, 2: 5, 3: 4, 4: 3, 5: 3 };    // sidewalk width by road class (as tools/build-area.mjs)
 
-export const crowd = { ready: false, J: null, groups: [], anim: null, list: [], active: 0, roads: [], drawn: 0, tris: 0, extra: [], hits: 0, density: 1 };
+export const crowd = { only: false, ready: false, J: null, groups: [], anim: null, list: [], active: 0, roads: [], drawn: 0, tris: 0, extra: [], hits: 0, density: 1 };
 // people outside the crowd's pool (the hero, mission people): drawn first, in full detail near the camera
 export function newPerson() { return person(); }
 export { dress, clip as clipOf };
@@ -73,7 +73,7 @@ function blobQuad() {
 function person() {
     const p = { on: false, body: 0, x: 0, y: 0, z: 0, h: 0, rx: 0, rz: 0, rh: 0, road: -1, s: 0, dir: 1, side: 1, lane: 0.5, speed: 1, rate: 1,
         clip: null, frame: 0, clip2: null, frame2: 0, w2: 0, stand: false, free: 0, ox: 0, oz: 0, vx: 0, vz: 0, down: 0, fear: 0, base: null, seatArr: null, seatI: 0, hp: 100, threat: false, onHurt: null, onDeath: null, extraLife: 0, col: new Uint8Array(24), scale: 1,
-        hurtT: 0.5, headShot: false, agent: null, blockT: 0.5, block: -0.5, lean: 0.5, rider: false, burn: 0.5, live: -1 };   // (every field from the start: one shape;
+        hurtT: 0.5, headShot: false, agent: null, blockT: 0.5, block: -0.5, lean: 0.5, rider: false, burn: 0.5, live: -1, inRoom: false };   // (every field from the start: one shape;
     p.lean = 0; p.burn = 0; return p;          // block: a boxer's chance to block a punch, none below 0; lean: a rider's roll with his bike, rad; burn: seconds on fire left, src/sim/fire.js)
 }
 
@@ -412,7 +412,7 @@ export function fillCrowd(eye, planes, D) {          // D: [detail 0 within, det
     const far2 = D[2] * D[2], l0 = D[0] * D[0], l1 = D[1] * D[1];
     const NE = crowd.extra.length;
     for (let i = -NE; i < crowd.active; i++) {
-        const P = i < 0 ? crowd.extra[i + NE] : crowd.list[i]; if (!P.on) continue;      // the hero and mission people first
+        const P = i < 0 ? crowd.extra[i + NE] : crowd.list[i]; if (!P.on || (crowd.only && !P.inRoom)) continue;      // the hero and mission people first (in a room: its people only)
         const dx = P.rx - eye[0], dz = P.rz - eye[2], d2 = dx * dx + dz * dz;
         if (d2 > far2 || !sphereVisible(planes, P.rx, P.y + 0.9, P.rz, 1.1) || (i >= 0 && !pvsSees(Math.floor((P.rx - world.bx) / 64), Math.floor((P.rz - world.bz) / 64)))) continue;
         const l = i < 0 && d2 < 900 ? 0 : d2 < l0 ? 0 : d2 < l1 ? 1 : 2;

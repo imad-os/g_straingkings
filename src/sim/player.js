@@ -62,7 +62,9 @@ export function rideSync(style, o, R, yaw, lean) {
     P.x = P.rx = o[0] + R[3] * y + R[6] * z; P.y = o[1] + R[4] * y + R[7] * z; P.z = P.rz = o[2] + R[5] * y + R[8] * z; P.h = P.rh = yaw;
 }
 
-function surfY(x, z) { return heightAt(x, z) + (onStreet(x, z, 0) ? 0 : 0.15); }
+function surfY(x, z) { return room.on ? room.y : heightAt(x, z) + (onStreet(x, z, 0) ? 0 : 0.15); }
+// inside a building (0.8.1, src/world/interior.js): its floor, its walls, its camera instead of the city's
+export const room = { on: false, y: 0, collide: null, camera: null };
 
 // one fixed step. Controller: (mx, mz) the left stick (x right, z up = ahead of the camera), sprint (B held), (cx, cy) the
 // right stick. Remote: fwd (▲ held), turn (◀ ▶: +1 left), pad = a controller is in use
@@ -94,7 +96,7 @@ export function stepPlayer(dt, mx, mz, sprint, cx, cy, fwd, turn, pad) {
     const hx = Math.sin(p.h), hz = Math.cos(p.h);
     p.vx = hx * p.speed; p.vz = hz * p.speed;
     p.x += p.vx * dt; p.z += p.vz * dt;
-    collideBody(p, R0);
+    if (room.on) room.collide(p, R0); else collideBody(p, R0);
     const ty = surfY(p.x, p.z);
     p.y += (ty - p.y) * Math.min(1, dt * (ty > p.y ? 18 : 10));    // up a kerb quickly, down a little softer
     if (!pad && !fwd && p.lookT > 0) p.lookT = 9;                   // the remote: the camera always follows
@@ -157,7 +159,7 @@ function boxes(p, P, rad) {
 
 function clipSpeed(c) { const s = c.speed; return s && s.length ? s[0] : 0; }
 // the animation: two locomotion clips blended by his speed, sharing one phase (the feet stay in step); idle on its own
-export function syncPlayer(dt) { const p = player; p.y += (heightAt(p.x, p.z) + (onStreet(p.x, p.z, 0) ? 0 : 0.15) - p.y) * Math.min(1, dt * 12); syncPerson(dt); }
+export function syncPlayer(dt) { const p = player; p.y += (surfY(p.x, p.z) - p.y) * Math.min(1, dt * 12); syncPerson(dt); }
 function syncPerson(dt) {
     const p = player, P = p.P, v = p.speed;
     P.x = P.rx = p.x; P.y = p.y; P.z = P.rz = p.z; P.h = P.rh = p.h;
@@ -185,14 +187,15 @@ export function playerCamera(dt, eye, look) {
     const tx = p.x - fz * 0.38, ty = p.y + 1.55, tz = p.z + fx * 0.38;          // the target: over the right shoulder
     let dist = p.camDist + Math.min(1.2, p.speed * 0.12);
     // pull in when a building stands between him and the camera
-    for (let s = 0.5; s < dist; s += 0.25) {
+    for (let s = 0.5; s < dist && !room.on; s += 0.25) {
         const x = tx - fx * cp * s, y = ty + sp * s, z = tz - fz * cp * s;
         if (insideBuilding(x, y, z)) { dist = Math.max(0.6, s - 0.35); break; }
     }
     const ex = tx - fx * cp * dist, ey = ty + sp * dist, ez = tz - fz * cp * dist, E = p.eye;
     if (!p.camInit) { E[0] = ex; E[1] = ey; E[2] = ez; p.camInit = true; }
     else { const k = Math.min(1, dt * 14); E[0] += (ex - E[0]) * k; E[1] += (ey - E[1]) * k; E[2] += (ez - E[2]) * k; }
-    const g = heightAt(E[0], E[2]) + 0.4; if (E[1] < g) E[1] = g;
+    if (room.on) room.camera(E, tx, tz);
+    else { const g = heightAt(E[0], E[2]) + 0.4; if (E[1] < g) E[1] = g; }
     eye[0] = E[0]; eye[1] = E[1]; eye[2] = E[2];
     look[0] = tx + fx * cp * 6; look[1] = ty - sp * 1.5 + 0.1; look[2] = tz + fz * cp * 6;
 }

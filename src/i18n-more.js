@@ -1,6 +1,7 @@
 // 0.6.4: the texts of the Controls screen (button mapping) and the Missions screen, in the four languages (merged into TEXT).
 export const MORE = {
     en: {
+        clubLeave: 'Leave the club', clubSafe: 'The safe: takings',
         n_audio: 'Audio', p_audio: 'The volume of each kind of sound: effects, vehicles, the city around you, music, the menu.', s_audio: 'Volume',
         a_master: 'Master volume', a_fx: 'Effects', a_veh: 'Vehicles', a_amb: 'Ambience', a_music: 'Music and radio', a_ui: 'Menu sounds', a_areset: 'Back to the defaults', a_off: 'Off', a_resetDone: 'Audio back to the defaults',
         ad_master: 'Everything the game plays, together.', ad_fx: 'Gunshots, blows, footsteps, glass, explosions.', ad_veh: 'Engines, horns, sirens, crashes.',
@@ -48,6 +49,7 @@ export const MORE = {
         ms_job: 'Finish the side job first', ms_away: 'away', ms_allDone: 'Act 1 complete'
     },
     fr: {
+        clubLeave: 'Sortir du club', clubSafe: 'Le coffre : la recette',
         n_audio: 'Son', p_audio: 'Le volume de chaque type de son : effets, véhicules, la ville autour de vous, musique, menus.', s_audio: 'Volume',
         a_master: 'Volume général', a_fx: 'Effets', a_veh: 'Véhicules', a_amb: 'Ambiance', a_music: 'Musique et radio', a_ui: 'Sons des menus', a_areset: 'Revenir aux réglages d’origine', a_off: 'Coupé', a_resetDone: 'Son remis aux réglages d’origine',
         ad_master: 'Tout ce que le jeu fait entendre, ensemble.', ad_fx: 'Coups de feu, coups, pas, verre, explosions.', ad_veh: 'Moteurs, klaxons, sirènes, chocs.',
@@ -95,6 +97,7 @@ export const MORE = {
         ms_job: 'Terminez d’abord le petit boulot', ms_away: '', ms_allDone: 'Acte 1 terminé'
     },
     es: {
+        clubLeave: 'Salir del club', clubSafe: 'La caja fuerte: la recaudación',
         n_audio: 'Sonido', p_audio: 'El volumen de cada tipo de sonido: efectos, vehículos, la ciudad a tu alrededor, música, menús.', s_audio: 'Volumen',
         a_master: 'Volumen general', a_fx: 'Efectos', a_veh: 'Vehículos', a_amb: 'Ambiente', a_music: 'Música y radio', a_ui: 'Sonidos de los menús', a_areset: 'Volver a los valores de origen', a_off: 'Apagado', a_resetDone: 'Sonido de vuelta a los valores de origen',
         ad_master: 'Todo lo que suena en el juego, junto.', ad_fx: 'Disparos, golpes, pasos, cristales, explosiones.', ad_veh: 'Motores, bocinas, sirenas, choques.',
@@ -142,6 +145,7 @@ export const MORE = {
         ms_job: 'Termina antes el trabajo extra', ms_away: '', ms_allDone: 'Acto 1 completado'
     },
     ar: {
+        clubLeave: 'الخروج من النادي', clubSafe: 'الخزنة: المدخول',
         n_audio: 'الصوت', p_audio: 'مستوى كل نوع من الأصوات: المؤثرات، المركبات، المدينة من حولك، الموسيقى، القوائم.', s_audio: 'مستوى الصوت',
         a_master: 'مستوى الصوت العام', a_fx: 'المؤثرات', a_veh: 'المركبات', a_amb: 'الأجواء', a_music: 'الموسيقى والراديو', a_ui: 'أصوات القوائم', a_areset: 'العودة إلى الإعدادات الأصلية', a_off: 'مغلق', a_resetDone: 'عاد الصوت إلى الإعدادات الأصلية',
         ad_master: 'كل ما تُسمعه اللعبة، معًا.', ad_fx: 'إطلاق النار، الضربات، الخطوات، الزجاج، الانفجارات.', ad_veh: 'المحركات، المنبهات، صفارات الإنذار، الاصطدامات.',
