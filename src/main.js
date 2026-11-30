@@ -1622,13 +1622,13 @@ function trafficBrakes(list, dt) {
     }
 }
 // his vehicle for the lights' glow (src/world/carlights.js), and the lists of the others: made once, filled in place
-const MYL = { on: false, x: 0, y: 0, z: 0, gy: 0, fx: 0, fz: 1, style: 'hatch', head: 0, brake: false, rev: false, speed: 0 };
+const MYO = new Float32Array(3), MYL = { on: false, ox: 0, oy: 0, oz: 0, R: null, fx: 0, fz: 1, style: 'hatch', head: 0, brake: false, rev: false, speed: 0 };
 let LAMP_LISTS = null;
 function lampLists() { if (!LAMP_LISTS && world.cars) LAMP_LISTS = [world.cars.moving, world.cars.police]; return LAMP_LISTS || []; }
 function myLamps() {
     MYL.on = drive.on && camMode === 3 && drive.hp > 0; if (!MYL.on) return MYL;
     const v = drive.veh, fl = Math.sqrt(v.R[6] * v.R[6] + v.R[8] * v.R[8]) || 1;
-    MYL.x = v.px; MYL.z = v.pz; MYL.y = v.py - drive.dims.cg; MYL.gy = MYL.y; MYL.fx = v.R[6] / fl; MYL.fz = v.R[8] / fl; MYL.style = drive.style;
+    carOrigin(MYO); MYL.ox = MYO[0]; MYL.oy = MYO[1]; MYL.oz = MYO[2]; MYL.R = v.R; MYL.fx = v.R[6] / fl; MYL.fz = v.R[8] / fl; MYL.style = drive.style;   // (as the car is drawn)
     MYL.head = headOn() ? (HL.mode === 2 ? 2 : 1) : 0; MYL.brake = HL.brake; MYL.rev = HL.rev; MYL.speed = Math.abs(v.fwdSpeed || 0);
     return MYL;
 }

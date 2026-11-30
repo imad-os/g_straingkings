@@ -1399,6 +1399,11 @@ late frame; Detailed 30 28.9 FPS (7 % late) by day at the automatic resolution, 
   are a chunk mesh of their own (`mProp`), drawn within `G.cut` (140 / 190 / 240 / 330 m by view distance) instead of the
   streets' 400 m; the same picture: the Corniche on Detailed 172k -> 102k triangles, on Light 54k; Pasteur 230k -> 212k (there
   the detailed buildings, 80k, and the far city, 46k, are the rest). Bug reports also carry the triangles by kind and the CPU ms.
+- **0.9.6 (owner 2026-11-30, lights):** his lamps' glows were placed from the car's centre of mass, flat, so they stood off the
+  lamps: now every lamp point is taken through the car's own origin and rotation as drawn (`carOrigin`, `R`; tilt included);
+  the tail glows smaller (the LED segments stay seen); the light trails a thin ribbon (one camera-facing piece per frame gap,
+  `seg`, mode 2 in the shader) at about a fifth of the old width and strength; the head lights brighter and longer (dipped
+  ~24 m, high beam ~44 m; the traffic's short pools brighter too).
 - Still to do in Phase 3 (section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the
   Phase 3 TV gate; the weapons when the owner wants them (Phase 4).
 

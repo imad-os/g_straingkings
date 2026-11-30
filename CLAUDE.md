@@ -324,6 +324,8 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
 - **0.9.5** (owner: performance first): the TV draws ~4.4 M triangles / s (budget ~140k a frame at 30, ~70k at 60; DESIGN.md 18.14);
   frames in flight 6 of 8 queries (`src/engine/gl.js`, `gpu.lag*` in reports); props (lamps, poles, terraces, trunks) in `mProp`
   per chunk, drawn within `G.cut` (Corniche Detailed 172k -> 102k). Bug reports carry `tc`, `cpu`, `gpuLag`.
+- **0.9.6**: his lamps' glows through the car's drawn origin and rotation (`MYL.ox/oy/oz/R`, `lp()` in carlights.js), thin trail
+  ribbons (`seg`, mode 2), brighter / longer head light pools. Check: `tests/lights.mjs`.
 - Next (the plan of every phase: DESIGN.md section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the TV gate for Phase 3; Phase 4 = Act 2 (weapons first when the owner says).
 
 ### Build and checks
