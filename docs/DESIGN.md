@@ -572,6 +572,19 @@ to test on the TV, and does not start the next until its **gate** passes (or the
   ahead (pitched with the camera); carried: across the body, the muzzle low and to the left. Written as one-frame clips into
   LIVE (12) extra rows of the animation texture (`src/world/people.js uploadLive`), him and the nearest armed fighters. Limit:
   the hands have no finger bones, so the fingers stay open.
+- **0.8.0 (owner 2026-11-29 after playing):** "the car models are very bad, some have half wheels" — the body's sill is cut round
+  each wheel only where a station falls, and the far levels had too few: every level now has stations on the arches; a new
+  wheel (rounded tyre, bulging sidewall, recessed five-spoke alloy, cap; faces wound from their normals so both sides show).
+  **Settings > Graphics > Vehicle models** (Standard / High / Ultra, `S.carq`; Ultra preset = Ultra): more body stations, each
+  cross-section smoothed (Catmull-Rom), rounder wheels, and at High / Ultra door shut lines, chrome handles, window trims, black
+  arch lips; the meshes are rebuilt into the same buffers when it changes (`carQuality`). "The road has cuts every 2-4 m" —
+  the asphalt photo's cracks are lifted toward its blurred mean in `TEX_FS` (a quarter left), its normal map at 35 %. "He sits
+  outside the car" — getting in: the driver's door opens on its hinge (a door leaf + the dark doorway, `buildDoor` /
+  `buildDoorway`), he steps in through it turning and sits (`sitEnter`), the door shuts after him; he stays in sight in the
+  seat, hands on the wheel (`drive` clip, `rider()` in main.js); getting out the reverse (`src/sim/enter.js` phases 2-3 and
+  4-5, `carDoor`, `seatLocal`; `tests/door.mjs`). "An audio settings menu, a volume for each type": **Settings > Audio**
+  (master, effects, vehicles, ambience, music and radio, menu sounds; 0-10, 8 = as made; every sound on its kind's bus in
+  `src/audio/sound.js`, saved as `MyPC.save('audio')`; `tests/audio.mjs`).
 - **Act 2 story** (section 13.1 outline): ~17 missions in `assets/missions/act2*.json`, written and agreed with the owner first.
 - **Heists with prep jobs:** a heist = a board of prep steps (each a small mission) then the job; new step types: stealth
   (vision cones, guards on routes, an alarm with a timer), a disguise, a lock / safe minigame on the remote, splitting the take.

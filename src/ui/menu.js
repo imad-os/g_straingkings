@@ -24,18 +24,19 @@ export const menuState = { open: false, map: false };   // map: the city map is 
 
 // owner 2026-11-28: a short pause menu, everything else in submenus (Settings, Developer tools)
 const MAIN = ['resume', 'missions', 'story', 'map', 'settings', 'bug', 'dev'];
-const SETTINGS = ['controls', 'graphics', 'hud', 'blood'];
+const SETTINGS = ['controls', 'graphics', 'audio', 'hud', 'blood'];
 const DEV = ['camera', 'time', 'goto', 'car', 'bench', 'measure', 'debug', 'weather'];
 const LISTS = { main: MAIN, settings: SETTINGS, dev: DEV };
-const PARENT = { settings: 'main', dev: 'main', graphics: 'settings', goto: 'dev', controls: 'settings', missions: 'main' };
-const SUBS = { settings: 1, dev: 1, graphics: 1, goto: 1, controls: 1, missions: 1 };
+const PARENT = { settings: 'main', dev: 'main', graphics: 'settings', goto: 'dev', controls: 'settings', missions: 'main', audio: 'settings' };
+const SUBS = { settings: 1, dev: 1, graphics: 1, goto: 1, controls: 1, missions: 1, audio: 1 };
+const AROWS = ['master', 'fx', 'veh', 'amb', 'music', 'ui', 'areset'];          // Settings > Audio (0.8.0)
 // the panel's buttons, four to a row: the face buttons, the shoulders and triggers, − and the stick clicks (and none), the D-pad
 const PICK_ORDER = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, -1, 12, 13, 14, 15];       // Back goes one level up
-const GROWS = ['preset', 'S:display', 'fps', 'res', 'numbers', 'S:detail', 'shadows', 'surface', 'build', 'view', 'people', 'cars', 'reset'];
+const GROWS = ['preset', 'S:display', 'fps', 'res', 'numbers', 'S:detail', 'shadows', 'surface', 'build', 'view', 'people', 'cars', 'carq', 'reset'];
 const NOV = { resume: 1, map: 1, car: 1, measure: 1, bug: 1, bench: 1 };
 function shape(b) { return b < 0 ? 'gn' : b < 4 ? 'gf' : b < 8 ? 'gs' : b < 10 ? 'gx' : b < 12 ? 'gk' : 'gd'; }   // a button's chip: face, shoulder, small, stick, D-pad, none
 function chip(b, parent, big) { const c = el('span', 'bg ' + shape(b) + (big ? ' big' : ''), glyph(b), parent); return c; }    // main entries with no value line (the card on the right explains them)
-const IMPACT = { preset: 3, fps: 3, res: 3, numbers: 0, shadows: 3, surface: 2, build: 3, view: 2, people: 2, cars: 1, reset: 0 };
+const IMPACT = { preset: 3, fps: 3, res: 3, numbers: 0, shadows: 3, surface: 2, build: 3, view: 2, people: 2, cars: 1, carq: 2, reset: 0 };
 
 function el(tag, cls, text, parent) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; }
 
@@ -80,7 +81,7 @@ export function openMenu(on) {
 function show(name, f) {
     screen = name; focus = f || 0;
     const t = E.t();
-    root.classList.toggle('wide', name === 'graphics' || name === 'controls');
+    root.classList.toggle('wide', name === 'graphics' || name === 'controls' || name === 'audio');
     pickClose();
     elList.className = 'gm-list' + (name === 'goto' ? ' go-list' : '');
     elList.textContent = ''; rows = []; listY = -1;
@@ -118,6 +119,15 @@ function show(name, f) {
             el('div', 'n', t2['c_' + id.replace('creset', 'reset')], r);
             const v = el('div', 'val', null, r), vt = el('div', 'vt', '', v), bar = el('div', 'bar', null, v);
             if (id === 'camspd') for (let q = 0; q < CAM_SPEEDS.length; q++) el('i', null, null, bar); else bar.style.display = 'none';
+            rows.push({ id, el: r, vt, bar });
+        }
+    } else if (name === 'audio') {                              // a level for each kind of sound: a bar of ten
+        el('div', 'gs-sec', t.s_audio, elList);
+        for (const id of AROWS) {
+            const r = el('div', 'gs-row', null, elList);
+            el('div', 'n', t['a_' + id], r);
+            const v = el('div', 'val', null, r), vt = el('div', 'vt', '', v), bar = el('div', 'bar', null, v);
+            if (id === 'areset') { vt.textContent = t.go; bar.style.display = 'none'; } else for (let q = 0; q < 10; q++) el('i', null, null, bar);
             rows.push({ id, el: r, vt, bar });
         }
     } else if (name === 'goto') {
@@ -160,6 +170,7 @@ function buildRight() {
         R.mode = el('p', null, '', ld); R.mode.style.marginTop = '1vh';
         return;
     }
+    if (screen === 'audio') { R.big = el('div', 'ck-big', null, card); R.p = el('p', null, '', card); return; }
     if (screen === 'controls') {
         R.big = el('div', 'ck-big', null, card);
         R.p = el('p', null, '', card);
@@ -213,6 +224,19 @@ function paint() {
     }
     if (screen === 'missions') { paintMissions(t); follow(); return; }
     if (screen === 'controls') { paintControls(t); follow(); return; }
+    if (screen === 'audio') {
+        const M = E.mix();
+        for (let k = 0; k < rows.length; k++) {
+            const r = rows[k], id = r.id; r.el.classList.toggle('f', k === focus);
+            if (id === 'areset') continue;
+            setText(r.vt, M[id] ? M[id] * 10 + ' %' : t.a_off);
+            for (let q = 0; q < 10; q++) r.bar.children[q].classList.toggle('on', q < M[id]);
+        }
+        const id = rows[focus].id;
+        setText(R.h, t['a_' + id]); setText(R.p, t['ad_' + id]);
+        if (R.big) { setText(R.big, id === 'areset' ? '' : M[id] ? M[id] * 10 + ' %' : t.a_off); R.big.style.display = R.big.textContent ? '' : 'none'; }
+        follow(); return;
+    }
     if (LISTS[screen]) {
         for (let k = 0; k < rows.length; k++) {
             const r = rows[k], id = r.id;
@@ -220,7 +244,8 @@ function paint() {
             const v = id === 'goto' ? E.placeName(placeIdx) + '  ·  ' + t.heights[heightIdx] : id === 'camera' ? '◀  ' + E.camText() + '  ▶' : id === 'time' ? '◀  ' + t.tods[E.tod()] + '  ▶' : id === 'weather' ? '◀  ' + E.weatherText() + '  ▶'
                 : id === 'graphics' ? modeText(S, t) : id === 'hud' ? (E.hud() ? t.on : t.off) : id === 'blood' ? (E.blood() ? t.on : t.off)
                 : id === 'story' ? (newT > performance.now() ? t.newConfirm : E.storyText()) : id === 'settings' ? modeText(S, t)
-                : id === 'controls' ? (isDefault(FOOT) && isDefault(DRIVE) && !ctl.invY && ctl.cam === 2 ? t.c_default : t.c_custom) : id === 'missions' ? E.storyText() : t['v_' + id] || '';
+                : id === 'controls' ? (isDefault(FOOT) && isDefault(DRIVE) && !ctl.invY && ctl.cam === 2 ? t.c_default : t.c_custom) : id === 'missions' ? E.storyText()
+                : id === 'audio' ? t.a_master + '  ·  ' + (E.mix().master ? E.mix().master * 10 + ' %' : t.a_off) : t['v_' + id] || '';
             if (!NOV[id]) setText(r.el.lastChild, id === 'debug' ? (E.debug() ? t.on : t.off) : v);
             if (id === 'car') setText(r.el.firstChild, E.driving() ? t.n_carOut : t.n_car);
         }
@@ -482,6 +507,13 @@ export function menuInput(action) {
         }
         return true;
     }
+    if (screen === 'audio') {
+        const id = rows[focus].id, dir2 = action === 'right' ? 1 : action === 'left' ? -1 : 0, d2 = document.documentElement.dir === 'rtl' ? -dir2 : dir2, M = E.mix();
+        if (id === 'areset') { if (action === 'confirm') { E.mixReset(); E.toast(t.a_resetDone); } }
+        else if (d2) { M[id] = Math.max(0, Math.min(10, M[id] + d2)); E.mixChanged(id); }
+        else if (action === 'confirm') { M[id] = M[id] >= 10 ? 0 : M[id] + 1; E.mixChanged(id); }
+        paint(); return true;
+    }
     if (screen === 'controls') {
         const r = rows[focus], dir2 = action === 'right' ? 1 : action === 'left' ? -1 : 0, d2 = document.documentElement.dir === 'rtl' ? -dir2 : dir2;
         if (r.id === 'b') { if (action === 'confirm') pickOpen(r.c, r.a); return true; }
@@ -503,7 +535,7 @@ export function menuInput(action) {
         }
         if (action === 'confirm') {
             if (id === 'resume') openMenu(false);
-            else if (id === 'settings' || id === 'dev' || id === 'controls') show(id, 0);
+            else if (id === 'settings' || id === 'dev' || id === 'controls' || id === 'audio') show(id, 0);
             else if (id === 'missions') show('missions', -1);
             else if (id === 'blood') { E.bloodToggle(); paint(); }
             else if (id === 'goto') show('goto', placeIdx);

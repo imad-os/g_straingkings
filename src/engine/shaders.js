@@ -112,11 +112,15 @@ void main() {
     float layer = v_mat.x;
     vec3 N = v_n;
     vec3 albedo = v_col.rgb * texture(u_alb, vec3(v_uv, layer)).rgb * 1.15;
+    // the streets' asphalt (0.8.0, owner: "cuts every 2-4 m, reduce them a lot"): its photo has cracks across it every few
+    // metres; the dark lines are lifted toward the surface's own mean (a blurred sample), a quarter of them left
+    float asp = step(abs(layer - 6.0), 0.5);
+    if (asp > 0.5) { vec3 m = v_col.rgb * texture(u_alb, vec3(v_uv, layer), 5.0).rgb * 1.15; albedo = mix(albedo, max(albedo, m * 0.94), 0.75); }
 #ifdef NORMALMAP
     float dist = length(v_view);
     if (dist < 55.0) {
         vec4 nt = texture(u_nrm, vec3(v_uv, layer));
-        vec2 nxy = (vec2(nt.r, nt.a) * 2.0 - 1.0) * (0.9 - dist * 0.0164);
+        vec2 nxy = (vec2(nt.r, nt.a) * 2.0 - 1.0) * (0.9 - dist * 0.0164) * (1.0 - asp * 0.65);
         vec3 T = abs(N.y) < 0.9 ? normalize(vec3(N.z, 0.0, -N.x)) : vec3(1.0, 0.0, 0.0);
         N = normalize(N + T * nxy.x + cross(N, T) * nxy.y);
     }

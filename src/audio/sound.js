@@ -19,6 +19,29 @@ const LOOPS = ['rain', 'wind', 'city', 'siren', 'horn'].concat(ENG);   // record
 const PISTOL = ['pistol_0', 'pistol_1', 'pistol_2'], SMG = ['smg_0', 'smg_1', 'smg_2'];
 const SHOTS = PISTOL.concat(SMG);     // recorded gunshots (assets/audio/sfx/<name>.ogg)
 
+// the player's mix (0.8.0, owner: "an audio settings menu: a volume for each type: effects, ambience, music..."):
+// 0 (off) .. 10 each, 8 = as the game was made; saved with MyPC.save('audio'). Every sound goes through its kind's bus
+export const MIX_KEYS = ['master', 'fx', 'veh', 'amb', 'music', 'ui'];
+export const mix = { master: 8, fx: 8, veh: 8, amb: 8, music: 8, ui: 8 };
+const BUS = { fx: null, veh: null, amb: null, music: null, ui: null };
+const KIND = { rain: 'amb', wind: 'amb', city: 'amb' };              // (loops not named here: vehicles)
+function level(v) { return v <= 0 ? 0 : Math.pow(v / 8, 1.7); }
+export function applyMix() {
+    if (!snd.ctx || !snd.master) return;
+    const t = snd.ctx.currentTime;
+    snd.master.gain.setTargetAtTime(0.85 * level(mix.master), t, 0.04);
+    for (const k in BUS) if (BUS[k]) BUS[k].gain.setTargetAtTime(level(mix[k]), t, 0.04);
+}
+export function loadMix(v) {
+    if (v && typeof v === 'object') for (const k of MIX_KEYS) if (Number.isInteger(v[k]) && v[k] >= 0 && v[k] <= 10) mix[k] = v[k];
+    applyMix();
+}
+// a short sample of one kind, heard while its level changes (Settings > Audio)
+export function mixSample(k) {
+    if (k === 'ui') uiSound('switch');
+    else if (k === 'fx' || k === 'master') playSfx('impactPunch_medium_001', 0.7, 1);
+    else if (k === 'veh') playSfx('impactMetal_light_000', 0.6, 1, 'veh');
+}
 export const snd = { ctx: null, master: null, buf: {}, loop: {}, src: {}, tsrc: null, tg: null, lastStep: 0, lastHit: 0, stepK: 0, V: '' };
 
 export function startSound(V) {
@@ -26,6 +49,8 @@ export function startSound(V) {
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     const c = snd.ctx = new AC(); snd.V = V;
     snd.master = c.createGain(); snd.master.gain.value = 0.85; snd.master.connect(c.destination);
+    for (const k in BUS) { BUS[k] = c.createGain(); BUS[k].connect(snd.master); }
+    applyMix();
     (async () => {
         for (const n of SFX.concat(SHOTS)) {
             try { const r = await fetch('assets/audio/sfx/' + n + '.ogg' + V); if (!r.ok || !snd.ctx) continue; snd.buf[n] = await c.decodeAudioData(await r.arrayBuffer()); } catch (e) { /* a missing sample only stays silent */ }
@@ -34,8 +59,8 @@ export function startSound(V) {
             try {
                 const r = await fetch('assets/audio/loop/' + n + '.ogg' + V); if (!r.ok || !snd.ctx) continue;
                 const b = await c.decodeAudioData(await r.arrayBuffer()), src = c.createBufferSource(), g = c.createGain();
-                src.buffer = b; src.loop = true; g.gain.value = 0; src.connect(g); g.connect(snd.master); src.start(0, Math.random() * b.duration);
-                snd.loop[n] = g; snd.src[n] = src; if (n === 'eng_car') { const t2 = c.createBufferSource(), g2 = c.createGain(); t2.buffer = b; t2.loop = true; g2.gain.value = 0; t2.connect(g2); g2.connect(snd.master); t2.start(0, Math.random() * b.duration); snd.tsrc = t2; snd.tg = g2; }
+                src.buffer = b; src.loop = true; g.gain.value = 0; src.connect(g); g.connect(BUS[KIND[n] || 'veh']); src.start(0, Math.random() * b.duration);
+                snd.loop[n] = g; snd.src[n] = src; if (n === 'eng_car') { const t2 = c.createBufferSource(), g2 = c.createGain(); t2.buffer = b; t2.loop = true; g2.gain.value = 0; t2.connect(g2); g2.connect(BUS.veh); t2.start(0, Math.random() * b.duration); snd.tsrc = t2; snd.tg = g2; }
             } catch (e) { /* stays silent */ }
         }
     })();
@@ -77,17 +102,17 @@ export function updateSound(S) {
     }
 }
 const STEP = ['footstep_concrete_000', 'footstep_concrete_001', 'footstep_concrete_002', 'footstep_concrete_003', 'footstep_concrete_004'];
-export function playSfx(name, gain, rate) {
+export function playSfx(name, gain, rate, bus) {               // bus: the kind (Settings > Audio), effects by default
     const b = snd.buf[name]; if (!b || !snd.ctx) return;
     const s = snd.ctx.createBufferSource(); s.buffer = b; s.playbackRate.value = rate || 1;
     const g = snd.ctx.createGain(); g.gain.value = gain === undefined ? 1 : gain;
-    s.connect(g); g.connect(snd.master); s.start();
+    s.connect(g); g.connect(BUS[bus || 'fx'] || snd.master); s.start();
 }
 export function impact(strength) {                                  // a car hitting a wall, a car or a person (0..1)
     if (!snd.ctx || strength < 0.1) return;
     const now = snd.ctx.currentTime; if (now - snd.lastHit < 0.15) return; snd.lastHit = now;
-    playSfx(strength > 0.5 ? 'impactMetal_heavy_00' + ((Math.random() * 3) | 0) : 'impactMetal_light_000', 0.4 + strength * 0.6, 0.9 + Math.random() * 0.2);
-    if (strength > 0.8) playSfx('impactGlass_heavy_000', 0.5);
+    playSfx(strength > 0.5 ? 'impactMetal_heavy_00' + ((Math.random() * 3) | 0) : 'impactMetal_light_000', 0.4 + strength * 0.6, 0.9 + Math.random() * 0.2, 'veh');
+    if (strength > 0.8) playSfx('impactGlass_heavy_000', 0.5, 1, 'veh');
 }
 // a gunshot: a recorded one when the game has them (SHOTS), else nothing (no synthesised stand-in)
 let shotK = 0;
@@ -97,7 +122,7 @@ export function gunshot(size, smg, pitch) {    // (pitch: the long guns play the
 // a punch or a bat landing (recorded), a bullet striking a wall
 export function punch(heavy) { playSfx(heavy ? 'impactPunch_heavy_00' + ((Math.random() * 2) | 0) : 'impactPunch_medium_00' + ((Math.random() * 3) | 0), heavy ? 0.9 : 0.75, 0.95 + Math.random() * 0.1); }
 export function ricochet(gain) { playSfx('impactGeneric_light_00' + ((Math.random() * 3) | 0), gain, 1.1 + Math.random() * 0.3); }
-export function uiSound(kind) { playSfx(kind === 'ok' ? 'confirmation_001' : kind === 'back' ? 'back_001' : kind === 'switch' ? 'switch_001' : 'select_001', 0.45); }
+export function uiSound(kind) { playSfx(kind === 'ok' ? 'confirmation_001' : kind === 'back' ? 'back_001' : kind === 'switch' ? 'switch_001' : 'select_001', 0.45, 1, 'ui'); }
 export function pauseSound() { if (snd.ctx) snd.ctx.suspend(); }
 export function resumeSound() { if (snd.ctx) snd.ctx.resume(); }
 export function closeSound() { if (snd.ctx) { snd.ctx.close(); snd.ctx = null; } }

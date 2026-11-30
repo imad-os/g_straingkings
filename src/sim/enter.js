@@ -13,10 +13,31 @@ import { drive, enterCar, leaveCar, carOrigin, setCondition } from './drive.js';
 import { leftCar, wreck } from './wreck.js';
 import { takePoliceCar } from './police.js';
 import { crime } from './combat.js';
+import { doorDims } from '../world/car.js';
 
 const STYLES = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pickup', 'suv', 'bus'];
 const LISTS = [];
-export const seq = { on: false, kind: 0, list: null, car: null, t: 0, phase: 0, dx: 0, dz: 0, steal: false, near: null, nearList: null };
+export const seq = { on: false, kind: 0, list: null, car: null, t: 0, phase: 0, dx: 0, dz: 0, steal: false, near: null, nearList: null, own: false, h0: 0 };
+// the driver's door (0.8.0, owner: "he sits outside; he should open the door, get inside, then sit"): a: 0 shut .. 1 open;
+// car: the record it belongs to, or null = his car (src/main.js draws the leaf and the doorway: src/world/car.js buildDoor)
+export const carDoor = { a: 0, car: null, si: 0, close: false };
+const SEAT_Y = { hatch: -0.1, sedan: -0.12, police: -0.12, van: 0.12, pickup: 0.14, suv: 0.1 };   // his origin (the feet) when seated
+// the driver's seat in the car's frame (x toward the door, y up, z ahead)
+export function seatLocal(si, out) {
+    const st = STYLES[si], D = doorDims(st);
+    out[0] = D ? D.W2 - 0.5 : 0.35; out[1] = SEAT_Y[st] || 0.1; out[2] = D ? D.bz + 0.05 : 0;
+    return out;
+}
+export function doorStep(dt) {                                       // the door swinging shut after him
+    if (!carDoor.close) return;
+    carDoor.a -= dt / 0.35;
+    if (carDoor.a <= 0) { carDoor.a = 0; carDoor.close = false; carDoor.car = null; }
+}
+const SL = new Float32Array(3);
+function smooth(k) { k = k < 0 ? 0 : k > 1 ? 1 : k; return k * k * (3 - 2 * k); }
+function turnTo(a, b, k) { let d = b - a; while (d > Math.PI) d -= 6.2832; while (d < -Math.PI) d += 6.2832; return a + d * k; }
+// his body placed by hand (not by the walk): at (x, y, z) facing h
+function placeBody(x, y, z, h) { const P = player.P; P.on = true; P.x = P.rx = x; P.y = y; P.z = P.rz = z; P.h = P.rh = h; P.lean = 0; }
 const ORG = new Float32Array(3);
 
 // the car he could get into: within 3.4 m of him, the nearest (traffic only when stopped)
@@ -42,7 +63,7 @@ function door(c) {
 
 export function startEnter() {
     const c = carNear(); if (!c || seq.on) return false;
-    seq.on = true; seq.kind = 0; seq.car = c; seq.list = seq.nearList; seq.t = 0; seq.phase = 0; seq.steal = seq.list === world.cars.moving;
+    seq.on = true; seq.kind = 0; seq.car = c; seq.list = seq.nearList; seq.t = 0; seq.phase = 0; seq.steal = seq.list === world.cars.moving; seq.own = false;
     if (seq.steal) c.v = 0;
     door(c);
     return true;
@@ -67,13 +88,29 @@ export function stepEnter(dt) {
     }
     if (seq.phase === 1) {                                           // pull the driver out: he runs off
         act('push', seq.t);
+        if (!isBike(c.si)) { carDoor.car = c; carDoor.si = c.si; carDoor.close = false; carDoor.a = Math.min(1, seq.t / 0.35); }
         if (seq.t > 0.7) { ejectPerson(seq.dx + Math.sin(c.h) * 0.2, c.y + 0.15, seq.dz + Math.cos(c.h) * 0.2, p.x, p.z); crime(p.x, p.z, 1); seq.phase = 2; seq.t = 0; }   // a carjacking: seen, it counts
         return false;
     }
-    if (seq.phase === 2) {                                           // sit down into the seat (onto a bike: quicker)
-        const bike = isBike(c.si);
-        act('sitEnter', seq.t * (bike ? 2.4 : 1.6));
-        if (seq.t > (bike ? 0.42 : 0.65)) {
+    const bike = isBike(c.si);
+    if (seq.phase === 2 && !bike) {                                  // a car: the door opens
+        carDoor.car = c; carDoor.si = c.si; carDoor.close = false;
+        if (seq.steal) carDoor.a = 1; else { act('interact', seq.t * 1.4); carDoor.a = smooth(seq.t / 0.45); }
+        if (seq.t > (seq.steal ? 0.05 : 0.45)) { seq.phase = 3; seq.t = 0; seq.h0 = p.h; seq.own = true; }
+        return false;
+    }
+    if (seq.phase === 3) {                                           // in through the doorway, turning, down into the seat
+        const k = smooth(seq.t / 0.8), cs = Math.cos(c.h), sn = Math.sin(c.h);
+        seatLocal(c.si, SL);
+        const sx = c.x + SL[0] * cs + SL[2] * sn, sz = c.z - SL[0] * sn + SL[2] * cs;
+        const gy = p.y;
+        act('sitEnter', seq.t * 1.2);
+        placeBody(seq.dx + (sx - seq.dx) * k, gy + (c.y + SL[1] - gy) * smooth((seq.t - 0.35) / 0.45), seq.dz + (sz - seq.dz) * k, turnTo(seq.h0, c.h, smooth(seq.t / 0.6)));
+        if (seq.t <= 0.8) return false;
+    }
+    if (seq.phase === 2 || seq.phase === 3) {                        // (a bike: onto the seat, quicker)
+        if (bike) act('sitEnter', seq.t * 2.4);
+        if (!bike || seq.t > 0.42) {
             const list = seq.list, i = list.indexOf(c);
             const cx = c.x, cz = c.z, ch = c.h, cs = c.si, cc = c.c, chp = c.hp;
             if (list === world.cars.moving) { c.far = true; c.x = 1e9; c.road = null; }      // its slot drives on somewhere else later
@@ -82,8 +119,9 @@ export function stepEnter(dt) {
             if (list === world.cars.parked && c.tile) { const k = c.tile.parked.indexOf(c); if (k >= 0) c.tile.parked.splice(k, 1); }
             enterCar(cx, cz, ch, STYLES[cs] || 'hatch', cc, false);
             if (chp != null && list === world.cars.left) setCondition(chp);   // (the condition he left it in)
-            p.act = null; hidePlayer(); if (bike) player.P.on = true;          // (on a bike he stays in sight: main.js rideSync)
-            seq.on = false;
+            p.act = null; hidePlayer(); player.P.on = true;                 // (he stays in sight, in the seat: main.js rider)
+            if (!bike) { carDoor.car = null; carDoor.close = true; }                // the door shuts after him
+            seq.on = false; seq.own = false;
             return true;
         }
     }
@@ -92,15 +130,17 @@ export function stepEnter(dt) {
 // getting out: from the driver's seat at the door, standing up; the car stays where it stopped
 export function startExit() {
     if (seq.on || !drive.on) return false;
-    seq.on = true; seq.kind = 1; seq.t = 0; seq.phase = 0;
+    seq.on = true; seq.kind = 1; seq.t = 0; seq.phase = 0; seq.own = false;
     return true;
 }
+let exitRec = null;
 export function stepExit(dt) {
     const v = drive.veh, R = v.R;
     seq.t += dt;
     if (seq.phase === 0) {                                           // the car slows to a stop
         v.input.throttle = 0; v.input.brake = 1; v.input.steer = 0;
         if (Math.abs(v.fwdSpeed) < 1.2 || seq.t > 3) {
+            if (!isBike(drive.si)) { seq.phase = 4; seq.t = 0; carDoor.car = null; carDoor.si = drive.si; carDoor.close = false; return false; }   // a car: the door first
             carOrigin(ORG);
             const yaw = v.yaw(), C = world.cars, bike = isBike(drive.si);
             const rec = { style: STYLES[drive.si], si: drive.si, x: ORG[0], y: ORG[1], z: ORG[2], h: yaw, c: drive.paint, lights: drive.si === 3 && drive.hp > 0 ? 2 : 0, lean: bike ? -0.13 : 0, hp: 100, dk: 0, wreck: false, fireT: 0 };
@@ -113,6 +153,33 @@ export function stepExit(dt) {
             seq.phase = 1; seq.t = 0;
         }
         return false;
+    }
+    if (seq.phase === 4) {                                           // the door opens, he is still in his seat
+        v.input.throttle = 0; v.input.brake = 1; v.input.steer = 0;
+        carDoor.a = smooth(seq.t / 0.4);
+        if (seq.t < 0.4) return false;
+        carOrigin(ORG);
+        const yaw = v.yaw(), C = world.cars;
+        const rec = { style: STYLES[drive.si], si: drive.si, x: ORG[0], y: ORG[1], z: ORG[2], h: yaw, c: drive.paint, lights: drive.si === 3 && drive.hp > 0 ? 2 : 0, lean: 0, hp: 100, dk: 0, wreck: false, fireT: 0 };
+        C.left.push(rec); leftCar(rec);
+        let n = 0; for (let i = 0; i < C.left.length; i++) if (!C.left[i].fixed) n++;
+        if (n > 8) for (let i = 0; i < C.left.length; i++) if (!C.left[i].fixed) { C.left.splice(i, 1); break; }
+        leaveCar();
+        carDoor.car = rec; exitRec = rec;
+        const cs = Math.cos(yaw), sn = Math.sin(yaw);
+        seq.dx = ORG[0] + cs * 1.25 + sn * 0.35; seq.dz = ORG[2] - sn * 1.25 + cs * 0.35;   // where he will stand: by the door
+        placePlayer(seq.dx, seq.dz, yaw - Math.PI / 2); seq.own = true; seq.phase = 5; seq.t = 0;
+        return false;
+    }
+    if (seq.phase === 5) {                                           // out of the seat, through the doorway, standing up
+        const c = exitRec, k = smooth(seq.t / 0.8), cs = Math.cos(c.h), sn = Math.sin(c.h);
+        seatLocal(c.si, SL);
+        const sx = c.x + SL[0] * cs + SL[2] * sn, sz = c.z - SL[0] * sn + SL[2] * cs, gy = player.y;
+        act('sitExit', seq.t * 1.4);
+        placeBody(sx + (seq.dx - sx) * k, c.y + SL[1] + (gy - c.y - SL[1]) * smooth(seq.t / 0.45), sz + (seq.dz - sz) * k, turnTo(c.h, c.h - Math.PI / 2, smooth(seq.t / 0.7)));
+        if (seq.t < 0.8) return false;
+        player.x = seq.dx; player.z = seq.dz; player.h = player.wantH = c.h - Math.PI / 2; carDoor.close = true; seq.own = false;
+        player.act = null; seq.on = false; return true;
     }
     act('sitExit', seq.t * 1.5);
     if (seq.t > 0.75) { player.act = null; seq.on = false; return true; }

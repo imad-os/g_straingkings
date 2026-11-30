@@ -1,6 +1,11 @@
 // 0.6.4: the texts of the Controls screen (button mapping) and the Missions screen, in the four languages (merged into TEXT).
 export const MORE = {
     en: {
+        n_audio: 'Audio', p_audio: 'The volume of each kind of sound: effects, vehicles, the city around you, music, the menu.', s_audio: 'Volume',
+        a_master: 'Master volume', a_fx: 'Effects', a_veh: 'Vehicles', a_amb: 'Ambience', a_music: 'Music and radio', a_ui: 'Menu sounds', a_areset: 'Back to the defaults', a_off: 'Off', a_resetDone: 'Audio back to the defaults',
+        ad_master: 'Everything the game plays, together.', ad_fx: 'Gunshots, blows, footsteps, glass, explosions.', ad_veh: 'Engines, horns, sirens, crashes.',
+        ad_amb: 'The city\'s hum, the wind, the rain.', ad_music: 'Music and the car radio, when they come.', ad_ui: 'The clicks of the menus and the shop screens.', ad_areset: 'Every level back to 80 %.',
+        o_carq: 'Vehicle models', carqV: ['Standard', 'High', 'Ultra'], d_carq: 'How finely every car, van and bus is shaped: rounder bodies and wheels. Higher costs more on the TV; switch back if the picture slows down.',
         sh_phare: 'Le Phare · club', sh_zarqa: 'Café Zarqa', sh_nejma: 'Café Nejma', pr_phare: 'Le Phare · club', pr_zarqa: 'Café Zarqa', pr_nejma: 'Café Nejma',
         n_buybiz: 'Buy the business', n_collect: 'Take the takings',
         p_buybiz: 'It pays %d DH a day into its safe; come by to take it. The safe holds three days.',
@@ -43,6 +48,11 @@ export const MORE = {
         ms_job: 'Finish the side job first', ms_away: 'away', ms_allDone: 'Act 1 complete'
     },
     fr: {
+        n_audio: 'Son', p_audio: 'Le volume de chaque type de son : effets, véhicules, la ville autour de vous, musique, menus.', s_audio: 'Volume',
+        a_master: 'Volume général', a_fx: 'Effets', a_veh: 'Véhicules', a_amb: 'Ambiance', a_music: 'Musique et radio', a_ui: 'Sons des menus', a_areset: 'Revenir aux réglages d’origine', a_off: 'Coupé', a_resetDone: 'Son remis aux réglages d’origine',
+        ad_master: 'Tout ce que le jeu fait entendre, ensemble.', ad_fx: 'Coups de feu, coups, pas, verre, explosions.', ad_veh: 'Moteurs, klaxons, sirènes, chocs.',
+        ad_amb: 'La rumeur de la ville, le vent, la pluie.', ad_music: 'La musique et l’autoradio, quand ils arriveront.', ad_ui: 'Les clics des menus et des boutiques.', ad_areset: 'Chaque niveau revient à 80 %.',
+        o_carq: 'Modèles des véhicules', carqV: ['Standard', 'Élevé', 'Ultra'], d_carq: 'La finesse de chaque voiture, camionnette et bus : carrosseries et roues plus rondes. Plus haut coûte plus à la télé ; revenez en arrière si l’image ralentit.',
         sh_phare: 'Le Phare · club', sh_zarqa: 'Café Zarqa', sh_nejma: 'Café Nejma', pr_phare: 'Le Phare · club', pr_zarqa: 'Café Zarqa', pr_nejma: 'Café Nejma',
         n_buybiz: 'Acheter l’affaire', n_collect: 'Prendre la recette',
         p_buybiz: 'Elle rapporte %d DH par jour dans son coffre ; passez les prendre. Le coffre tient trois jours.',
@@ -85,6 +95,11 @@ export const MORE = {
         ms_job: 'Terminez d’abord le petit boulot', ms_away: '', ms_allDone: 'Acte 1 terminé'
     },
     es: {
+        n_audio: 'Sonido', p_audio: 'El volumen de cada tipo de sonido: efectos, vehículos, la ciudad a tu alrededor, música, menús.', s_audio: 'Volumen',
+        a_master: 'Volumen general', a_fx: 'Efectos', a_veh: 'Vehículos', a_amb: 'Ambiente', a_music: 'Música y radio', a_ui: 'Sonidos de los menús', a_areset: 'Volver a los valores de origen', a_off: 'Apagado', a_resetDone: 'Sonido de vuelta a los valores de origen',
+        ad_master: 'Todo lo que suena en el juego, junto.', ad_fx: 'Disparos, golpes, pasos, cristales, explosiones.', ad_veh: 'Motores, bocinas, sirenas, choques.',
+        ad_amb: 'El murmullo de la ciudad, el viento, la lluvia.', ad_music: 'La música y la radio del coche, cuando lleguen.', ad_ui: 'Los clics de los menús y las tiendas.', ad_areset: 'Cada nivel vuelve al 80 %.',
+        o_carq: 'Modelos de vehículos', carqV: ['Estándar', 'Alto', 'Ultra'], d_carq: 'Lo fino que está hecho cada coche, furgoneta y autobús: carrocerías y ruedas más redondas. Más alto cuesta más en la tele; vuelve atrás si la imagen se ralentiza.',
         sh_phare: 'Le Phare · club', sh_zarqa: 'Café Zarqa', sh_nejma: 'Café Nejma', pr_phare: 'Le Phare · club', pr_zarqa: 'Café Zarqa', pr_nejma: 'Café Nejma',
         n_buybiz: 'Comprar el negocio', n_collect: 'Coger la caja',
         p_buybiz: 'Deja %d DH al día en su caja fuerte; pasa a recogerlos. La caja guarda tres días.',
@@ -127,6 +142,11 @@ export const MORE = {
         ms_job: 'Termina antes el trabajo extra', ms_away: '', ms_allDone: 'Acto 1 completado'
     },
     ar: {
+        n_audio: 'الصوت', p_audio: 'مستوى كل نوع من الأصوات: المؤثرات، المركبات، المدينة من حولك، الموسيقى، القوائم.', s_audio: 'مستوى الصوت',
+        a_master: 'مستوى الصوت العام', a_fx: 'المؤثرات', a_veh: 'المركبات', a_amb: 'الأجواء', a_music: 'الموسيقى والراديو', a_ui: 'أصوات القوائم', a_areset: 'العودة إلى الإعدادات الأصلية', a_off: 'مغلق', a_resetDone: 'عاد الصوت إلى الإعدادات الأصلية',
+        ad_master: 'كل ما تُسمعه اللعبة، معًا.', ad_fx: 'إطلاق النار، الضربات، الخطوات، الزجاج، الانفجارات.', ad_veh: 'المحركات، المنبهات، صفارات الإنذار، الاصطدامات.',
+        ad_amb: 'همهمة المدينة، الريح، المطر.', ad_music: 'الموسيقى وراديو السيارة، حين يصلان.', ad_ui: 'نقرات القوائم وشاشات المتاجر.', ad_areset: 'يعود كل مستوى إلى 80 ٪.',
+        o_carq: 'نماذج المركبات', carqV: ['عادي', 'عالٍ', 'فائق'], d_carq: 'مدى دقة شكل كل سيارة وشاحنة صغيرة وحافلة: هياكل وعجلات أكثر استدارة. الأعلى يكلّف التلفاز أكثر؛ ارجع إن تباطأت الصورة.',
         sh_phare: 'لو فار · نادي', sh_zarqa: 'مقهى الزرقاء', sh_nejma: 'مقهى النجمة', pr_phare: 'لو فار · نادي', pr_zarqa: 'مقهى الزرقاء', pr_nejma: 'مقهى النجمة',
         n_buybiz: 'شراء المحل', n_collect: 'أخذ المدخول',
         p_buybiz: 'يدرّ %d درهم يومياً في خزنته؛ مُرّ لتأخذها. تتسع الخزنة لثلاثة أيام.',

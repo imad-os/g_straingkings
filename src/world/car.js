@@ -21,14 +21,25 @@ STYLES.police = Object.assign({}, STYLES.sedan, { bar: true });
 
 function smoothstep(a, b, x) { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
 
-export function buildCar(style, lod, noWheels) {   // lod 0 near (~1.4k triangles), 1 middle (~0.4k), 2 far (~0.2k); noWheels: the driven car's body
+// q: the models' quality (0.8.0, Settings > Graphics > Vehicle models: 0 standard, 1 high, 2 ultra): more stations along the
+// body, each cross-section smoothed through more points, rounder wheels
+export function buildCar(style, lod, noWheels, q) {   // lod 0 near (~1.4k triangles), 1 middle (~0.4k), 2 far (~0.2k); noWheels: the driven car's body
+    q = q || 0;
     const S = STYLES[style], b = new Builder(4000);
     const L = S.L, half = L / 2, W2 = S.W / 2;
     // stations along z (rear -> front), denser near the ends and the glass edges
     const zs = [];
-    const NST = S.bus ? (lod === 2 ? 6 : lod ? 16 : 72) : lod === 2 ? 5 : lod ? 9 : 26;
+    const NST = Math.round((S.bus ? (lod === 2 ? 6 : lod ? 16 : 72) : lod === 2 ? 5 : lod ? 9 : 26) * (lod === 2 ? 1 : [1, 1.6, 2.4][q]));
     for (let i = 0; i <= NST; i++) { const t = i / NST; zs.push(-half + L * (S.bus ? t : 0.5 - 0.5 * Math.cos(t * Math.PI))); }   // (the bus: even, for its pillars)
     const axF = S.wb / 2 - 0.05 + (style === 'van' ? 0.1 : 0), axR = -S.wb / 2 - 0.05;
+    // stations on the wheel arches (0.8.0, owner: "some have half a wheel"): the sill is cut round each wheel only where a
+    // station falls, so the arch gets its own, at every level of detail (far ones 3 a side, near ones 9)
+    {
+        const R = S.r + 0.09, K = lod === 2 ? [-0.8, 0, 0.8] : lod ? (q ? [-0.95, -0.55, 0, 0.55, 0.95] : [-0.9, 0, 0.9]) : q ? [-1.02, -0.97, -0.9, -0.8, -0.65, -0.45, -0.22, 0, 0.22, 0.45, 0.65, 0.8, 0.9, 0.97, 1.02] : [-1.02, -0.8, -0.45, 0, 0.45, 0.8, 1.02];
+        for (const a of [axF, axR]) for (const k of K) zs.push(a + k * R);
+        zs.sort((p, q) => p - q);
+        for (let i = zs.length - 1; i > 0; i--) if (zs[i] - zs[i - 1] < 0.025) zs.splice(zs[i] === half || zs[i] === -half ? i - 1 : i, 1);
+    }
     const top = (z) => {                         // the roof line / hood / deck height at z
         if (z > S.zh) return S.hood - 0.22 * smoothstep(S.zh, half, z) ** 1.6;           // bonnet, rounding down to the nose
         if (z > S.zf) return S.hood + (S.H - S.hood) * smoothstep(S.zh, S.zf, z);        // windscreen
@@ -62,8 +73,27 @@ export function buildCar(style, lod, noWheels) {   // lod 0 near (~1.4k triangle
         }
         return out;
     };
-    const NS = zs.length, NR = 9;
-    const P = []; for (const z of zs) P.push(ring(z));
+    // each cross-section through its 9 points, and SUB more between each two (Catmull-Rom) at the higher qualities; seg: the
+    // original segment of each point (what part of the car it is)
+    const SUB = lod === 2 ? 0 : lod ? (q > 1 ? 1 : 0) : q, seg = [];
+    const fine = (r) => {
+        if (!SUB) return r;
+        const o = [], n = r.length;
+        for (let j = 0; j < n - 1; j++) {
+            const a = r[Math.max(0, j - 1)], b0 = r[j], c = r[j + 1], d = r[Math.min(n - 1, j + 2)];
+            o.push(b0);
+            for (let k = 1; k <= SUB; k++) {
+                const t = k / (SUB + 1), t2 = t * t, t3 = t2 * t;
+                const f = (i) => 0.5 * (2 * b0[i] + (c[i] - a[i]) * t + (2 * a[i] - 5 * b0[i] + 4 * c[i] - d[i]) * t2 + (3 * b0[i] - a[i] - 3 * c[i] + d[i]) * t3);
+                o.push([Math.max(0, f(0)), f(1)]);
+            }
+        }
+        o.push(r[n - 1]);
+        return o;
+    };
+    const P = []; for (const z of zs) P.push(fine(ring(z)));
+    const NS = zs.length, NR = P[0].length;
+    for (let j = 0; j < NR; j++) seg.push(Math.min(7, Math.floor(j / (SUB + 1))));
     // smooth normals on the grid (both sides mirrored)
     const nrm = [];
     for (let i = 0; i < NS; i++) {
@@ -79,8 +109,8 @@ export function buildCar(style, lod, noWheels) {   // lod 0 near (~1.4k triangle
             nrm[i].push([nx, ny, nz]);
         }
     }
-    const part = (i, j) => {                    // what a quad between stations i, i+1 and ring points j, j+1 is
-        const zm = (zs[i] + zs[i + 1]) / 2;
+    const part = (i, jf) => {                   // what a quad between stations i, i+1 and ring points j, j+1 is
+        const zm = (zs[i] + zs[i + 1]) / 2, j = seg[jf];
         if (j <= 1) return 3;                    // the underside and the sills: dark
         if (S.bed && j >= 5 && zm < S.zt) return 3;                                          // the bed's cover (dark)
         if (S.bus && j === 5 && glassZone(zm)) {                                                // the bus: windows between pillars every 1.32 m
@@ -98,9 +128,41 @@ export function buildCar(style, lod, noWheels) {   // lod 0 near (~1.4k triangle
         return 0;
     };
     const PAINT = [255, 255, 255], DARK = [34, 34, 36];
+    // the higher qualities' details (q 1-2, near level): black arch lips round the wheels, the doors' shut lines, chrome handles,
+    // a black trim under the side windows
+    const details = () => {
+        const side = (z) => halfW(z) + 0.004, TRIM = [18, 18, 20], CHR = [210, 210, 214];
+        for (const sg of [1, -1]) {
+            const n = [sg, 0, 0];
+            for (const a of [axF, axR]) {                       // the arch lips
+                const R = S.r + 0.09, N = q > 1 ? 14 : 9;
+                for (let i = 0; i < N; i++) {
+                    const t0 = -0.08 + (i / N) * 3.3, t1 = -0.08 + ((i + 1) / N) * 3.3;
+                    const P = (t, r) => { const z = a + Math.cos(t) * r; return [sg * (side(z) + 0.006), S.r + Math.sin(t) * r * 0.92, z]; };
+                    face3(b, [P(t0, R), P(t1, R), P(t1, R + 0.05), P(t0, R + 0.05)], n, TRIM, 200, 3);
+                }
+            }
+            if (S.bus) continue;
+            const bpil = (S.zf + S.zr) / 2 + (style === 'van' ? 0.25 : 0);
+            const seams = style === 'van' ? [S.zf + 0.04, bpil] : S.bed ? [S.zf + 0.04, bpil, S.zr + 0.04] : [S.zf + 0.04, bpil, S.zr - 0.02];
+            for (const z of seams) {                            // shut lines, sill to belt
+                const x = sg * (side(z) + 0.007), y0 = bottom(z) + 0.05, y1 = S.belt - 0.01;
+                face3(b, [[x, y0, z - 0.006], [x, y0, z + 0.006], [x, y1, z + 0.006], [x, y1, z - 0.006]], n, TRIM, 170, 3);
+            }
+            for (let k = 0; k < seams.length - 1; k++) {        // a handle near each door's back edge
+                const z = seams[k + 1] - 0.2, x = sg * (side(z) + 0.012), y = S.belt - 0.09;
+                face3(b, [[x, y - 0.015, z - 0.07], [x, y - 0.015, z + 0.07], [x, y + 0.015, z + 0.07], [x, y + 0.015, z - 0.07]], n, CHR, 240, 2);
+            }
+            const z0 = S.zr + 0.02, z1 = S.zf - 0.02, M = 8;    // the window line's trim
+            for (let i = 0; i < M; i++) {
+                const za = z0 + (z1 - z0) * i / M, zb = z0 + (z1 - z0) * (i + 1) / M;
+                face3(b, [[sg * (side(za) + 0.003), S.belt - 0.005, za], [sg * (side(zb) + 0.003), S.belt - 0.005, zb], [sg * (side(zb) - 0.012), S.belt + 0.035, zb], [sg * (side(za) - 0.012), S.belt + 0.035, za]], [sg, 0.5, 0], TRIM, 210, 3);
+            }
+        }
+    };
     for (const sideSign of [1, -1]) {
         for (let i = 0; i < NS - 1; i++) for (let j = 0; j < NR - 1; j++) {
-            const pt = part(i, j), col = pt === 3 ? DARK : PAINT, ao = j <= 1 ? 120 : j === 2 ? 200 : 245;
+            const pt = part(i, j), col = pt === 3 ? DARK : PAINT, ao = seg[j] <= 1 ? 120 : seg[j] === 2 ? 200 : 245;
             const idx = [];
             for (const [ii, jj] of [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]]) {
                 const p = P[ii][jj], n = nrm[ii][jj];
@@ -140,7 +202,8 @@ export function buildCar(style, lod, noWheels) {   // lod 0 near (~1.4k triangle
         boxPart(b, 0, by, bz, 0.56, 0.035, 0.13, 3);
         if (lod < 2) for (const sg of [1, -1]) boxPart(b, sg * 0.29, by + 0.06, bz, 0.25, 0.035, 0.11, 8);
     }
-    if (lod) { for (const az of [axF, axR]) for (const sg of [1, -1]) wheel(b, sg * (W2 - 0.12), S.r, az, S.r, sg, lod === 2 ? 6 : 8); return b; }
+    if (lod) { for (const az of [axF, axR]) for (const sg of [1, -1]) wheel(b, sg * (W2 - 0.12), S.r, az, S.r, sg, lod === 2 ? 6 : [8, 12, 16][q], lod, q > 0); return b; }
+    if (q) details();
     plate(fz, 1, 0.3); plate(rz, -1, 0.46);
     // the interior: a dark cabin shape seen through the glass
     const iz0 = S.zr + 0.1, iz1 = S.zf - 0.05, iw = W2 - 0.18, iy0 = S.belt - 0.15, iy1 = S.belt + 0.45;
@@ -149,11 +212,11 @@ export function buildCar(style, lod, noWheels) {   // lod 0 near (~1.4k triangle
     // mirrors
     for (const sg of [1, -1]) boxPart(b, sg * (W2 + 0.07), S.belt + 0.12, S.zf - 0.1, 0.09, 0.07, 0.12, 0);
     // wheels: a tyre and an alloy rim on each corner (the driven car's turn and steer: buildWheel)
-    if (!noWheels) for (const az of [axF, axR]) for (const sg of [1, -1]) wheel(b, sg * (W2 - 0.12), S.r, az, S.r, sg, 16);
+    if (!noWheels) for (const az of [axF, axR]) for (const sg of [1, -1]) wheel(b, sg * (W2 - 0.12), S.r, az, S.r, sg, [12, 24, 32][q], 0, q > 0);
     return b;
 }
 // one wheel around its own axle (x), its outer side +x: the driven car's four wheels are drawn from it, each turned
-export function buildWheel(style) { const S = STYLES[style], b = new Builder(512); wheel(b, 0, 0, 0, S.r, 1, 16); return b; }
+export function buildWheel(style, q) { const S = STYLES[style], b = new Builder(2048); wheel(b, 0, 0, 0, S.r, 1, [12, 24, 32][q || 0], 0, q > 0); return b; }
 function quadZ(b, x0, x1, y0, y1, z, dir, col, pt) {        // a quad facing +z (dir 1) or -z
     const i0 = b.v(x0, y0, z, 0, 0, dir, 0, 0, col[0], col[1], col[2], 240, 0, pt, 0, 0), i1 = b.v(x1, y0, z, 0, 0, dir, 1, 0, col[0], col[1], col[2], 240, 0, pt, 0, 0);
     const i2 = b.v(x1, y1, z, 0, 0, dir, 1, 1, col[0], col[1], col[2], 240, 0, pt, 0, 0), i3 = b.v(x0, y1, z, 0, 0, dir, 0, 1, col[0], col[1], col[2], 240, 0, pt, 0, 0);
@@ -175,25 +238,63 @@ function boxPart(b, cx, cy, cz, hx, hy, hz, pt) {
         b.quad(i0, i1, i2, i3);
     }
 }
-function wheel(b, x, y, z, r, sg, n) {
-    const tw = 0.2, rubber = [28, 28, 30], rim = [200, 200, 205];
-    const xo = x + sg * tw / 2, xi = x - sg * tw / 2;
+// a wheel (0.8.0): a rounded rubber tyre (tread, shoulders, a sidewall that bulges a little), a recessed alloy rim with a
+// polished lip, five spokes over a dark barrel, a centre cap; the inner side a dark disc. sg: the side its face is on (+1: +x).
+// Every face is wound from its intended normal, so both sides show. lod 1-2: tread, sidewall, a flat rim.
+function face3(b, P, n, col, ao, pt) {               // a triangle or a quad (P: 3 or 4 points) facing n
+    const e1 = [P[1][0] - P[0][0], P[1][1] - P[0][1], P[1][2] - P[0][2]], e2 = [P[2][0] - P[0][0], P[2][1] - P[0][1], P[2][2] - P[0][2]];
+    const cx = e1[1] * e2[2] - e1[2] * e2[1], cy = e1[2] * e2[0] - e1[0] * e2[2], cz = e1[0] * e2[1] - e1[1] * e2[0];
+    const flip = cx * n[0] + cy * n[1] + cz * n[2] < 0;
+    const id = P.map((p, k) => b.v(p[0], p[1], p[2], (p[3] !== undefined ? p[3] : n[0]), (p[4] !== undefined ? p[4] : n[1]), (p[5] !== undefined ? p[5] : n[2]), 0, 0, col[0], col[1], col[2], ao, 0, pt, 0, 0));
+    if (P.length === 3) { if (flip) b.tri(id[0], id[2], id[1]); else b.tri(id[0], id[1], id[2]); }
+    else if (flip) b.quad(id[0], id[3], id[2], id[1]); else b.quad(id[0], id[1], id[2], id[3]);
+}
+function wheel(b, x, y, z, r, sg, n, lod, WQ) {             // WQ: the higher qualities (shoulders, the rim's barrel)
+    const tw = 0.2, RUB = [24, 24, 26], DARKR = [14, 14, 15], RIM = [205, 206, 210], BARREL = [40, 40, 44];
+    const xo = x + sg * tw / 2, xi = x - sg * tw / 2, rr = r * 0.66, sh = 0.025;
+    const C = new Array(n + 1), S = new Array(n + 1);
+    for (let i = 0; i <= n; i++) { const a = i / n * 6.2832; C[i] = Math.cos(a); S[i] = Math.sin(a); }
+    const at = (rad, xx, i) => [xx, y + S[i] * rad, z + C[i] * rad];
     for (let i = 0; i < n; i++) {
-        const a0 = i / n * 6.2832, a1 = (i + 1) / n * 6.2832;
-        const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
-        // tread
-        const t0 = b.v(xo, y + s0 * r, z + c0 * r, 0, s0, c0, 0, 0, rubber[0], rubber[1], rubber[2], 200, 0, 3, 0, 0), t1 = b.v(xo, y + s1 * r, z + c1 * r, 0, s1, c1, 0, 0, rubber[0], rubber[1], rubber[2], 200, 0, 3, 0, 0);
-        const t2 = b.v(xi, y + s1 * r, z + c1 * r, 0, s1, c1, 0, 0, rubber[0], rubber[1], rubber[2], 200, 0, 3, 0, 0), t3 = b.v(xi, y + s0 * r, z + c0 * r, 0, s0, c0, 0, 0, rubber[0], rubber[1], rubber[2], 200, 0, 3, 0, 0);
-        b.quad(t0, t1, t2, t3);
-        // sidewall ring and the rim (chrome-ish, with five spokes made by darker sectors)
-        const ri = r * 0.68, spoke = (i % 3 === 0);
-        const w0 = b.v(xo, y + s0 * r, z + c0 * r, sg, 0, 0, 0, 0, rubber[0], rubber[1], rubber[2], 210, 0, 3, 0, 0), w1 = b.v(xo, y + s1 * r, z + c1 * r, sg, 0, 0, 0, 0, rubber[0], rubber[1], rubber[2], 210, 0, 3, 0, 0);
-        const w2 = b.v(xo + sg * 0.005, y + s1 * ri, z + c1 * ri, sg, 0, 0, 0, 0, rim[0], rim[1], rim[2], 230, 0, 2, 0, 0), w3 = b.v(xo + sg * 0.005, y + s0 * ri, z + c0 * ri, sg, 0, 0, 0, 0, rim[0], rim[1], rim[2], 230, 0, 2, 0, 0);
-        b.quad(w0, w1, w2, w3);
-        const hub = b.v(xo + sg * 0.03, y, z, sg, 0, 0, 0, 0, rim[0], rim[1], rim[2], 250, 0, spoke ? 2 : 3, 0, 0);
-        const r0 = b.v(xo + sg * 0.005, y + s0 * ri, z + c0 * ri, sg, 0, 0, 0, 0, rim[0], rim[1], rim[2], 230, 0, spoke ? 2 : 3, 0, 0);
-        const r1 = b.v(xo + sg * 0.005, y + s1 * ri, z + c1 * ri, sg, 0, 0, 0, 0, rim[0], rim[1], rim[2], 230, 0, spoke ? 2 : 3, 0, 0);
-        b.tri(hub, r0, r1);
+        const j = i + 1;
+        // the tread (between the shoulders), with its round normals
+        const T = (xx, i2) => { const p = at(r, xx, i2); p.push(0, S[i2], C[i2]); return p; };
+        face3(b, [T(xo - sg * sh, i), T(xo - sg * sh, j), T(xi + sg * sh, j), T(xi + sg * sh, i)], [0, S[i] + S[j], C[i] + C[j]], RUB, 200, 3);
+        // the shoulders: from the tread round onto the sidewalls (the higher qualities, near)
+        if (!lod && WQ) for (const [x0, x1, s0] of [[xo - sg * sh, xo, sg], [xi + sg * sh, xi, -sg]]) {
+            const A = (xx, rad, i2, k) => { const p = at(rad, xx, i2); p.push(s0 * 0.7 * k, S[i2] * (1 - 0.3 * k), C[i2] * (1 - 0.3 * k)); return p; };
+            face3(b, [A(x0, r, i, 0), A(x0, r, j, 0), A(x1, r - sh, j, 1), A(x1, r - sh, i, 1)], [s0, S[i], C[i]], RUB, 200, 3);
+        }
+        // the outer sidewall: a slight bulge between the shoulder and the rim
+        const rm = (r - sh + rr) / 2, bx = xo + sg * 0.01;
+        if (lod) face3(b, [at(r, xo, i), at(r, xo, j), at(rr, xo, j), at(rr, xo, i)], [sg, 0, 0], RUB, 205, 3);
+        else {
+            face3(b, [at(r - sh, xo, i), at(r - sh, xo, j), at(rm, bx, j), at(rm, bx, i)], [sg, 0, 0], RUB, 205, 3);
+            face3(b, [at(rm, bx, i), at(rm, bx, j), at(rr, xo, j), at(rr, xo, i)], [sg, 0, 0], RUB, 205, 3);
+        }
+        // the inner side: a dark disc (near only)
+        if (!lod) face3(b, [[xi, y, z], at(r - sh, xi, i), at(r - sh, xi, j)], [-sg, 0, 0], DARKR, 150, 3);
+        if (lod) { face3(b, [[xo, y, z], at(rr, xo, i), at(rr, xo, j)], [sg, 0, 0], RIM, 230, i % 3 === 0 ? 2 : 3); continue; }
+        // the rim: a polished lip, then recessed (the barrel dark behind the spokes), the spokes and a cap in front
+        const lip = rr * 0.9, back = xo - sg * 0.045, front = xo - sg * 0.012;
+        face3(b, [at(rr, xo, i), at(rr, xo, j), at(lip, front, j), at(lip, front, i)], [sg, 0, 0], RIM, 240, 2);
+        if (WQ) face3(b, [at(lip, front, i), at(lip, front, j), at(lip, back, j), at(lip, back, i)], [0, -S[i], -C[i]], BARREL, 140, 3);
+        face3(b, [[back, y, z], at(lip, back, i), at(lip, back, j)], [sg, 0, 0], BARREL, 120, 3);
+    }
+    if (lod) return;
+    // five spokes: a tapered bar from the hub to the lip each, raised to the front; the cap
+    for (let k = 0; k < 5; k++) {
+        const a = k / 5 * 6.2832 + 0.3, ca = Math.cos(a), sa = Math.sin(a), pa = -sa, pc = ca;     // along (sa, ca) in (y, z); across (pa, pc)
+        const r0 = rr * 0.18, r1 = rr * 0.9, w0 = rr * 0.13, w1 = rr * 0.075, fx = xo - sg * 0.008, bx = xo - sg * 0.04;
+        const Q = (rad, w, xx) => [xx, y + sa * rad + pa * w, z + ca * rad + pc * w];
+        face3(b, [Q(r0, -w0, fx), Q(r0, w0, fx), Q(r1, w1, fx), Q(r1, -w1, fx)], [sg, 0, 0], RIM, 245, 2);
+        face3(b, [Q(r0, w0, fx), Q(r0, w0, bx), Q(r1, w1, bx), Q(r1, w1, fx)], [0, pa, pc], RIM, 190, 2);
+        face3(b, [Q(r0, -w0, fx), Q(r1, -w1, fx), Q(r1, -w1, bx), Q(r0, -w0, bx)], [0, -pa, -pc], RIM, 190, 2);
+    }
+    const cr = rr * 0.22, cn = 10, cx0 = xo - sg * 0.002;
+    for (let i = 0; i < cn; i++) {
+        const a0 = i / cn * 6.2832, a1 = (i + 1) / cn * 6.2832;
+        face3(b, [[cx0 + sg * 0.01, y, z], [cx0, y + Math.sin(a0) * cr, z + Math.cos(a0) * cr], [cx0, y + Math.sin(a1) * cr, z + Math.cos(a1) * cr]], [sg, 0, 0], RIM, 250, 2);
     }
 }
 // paint colours seen on Moroccan streets (screen gamma 0..1): white, silver, grey, black, dark blue, red, beige, green
@@ -202,3 +303,35 @@ export const PAINTS = [[0.92, 0.92, 0.9], [0.93, 0.93, 0.92], [0.7, 0.71, 0.72],
 export const TAXI = [0.16, 0.55, 0.66];          // Tangier's petit taxis
 export const BUS = [0.18, 0.44, 0.38];           // the city buses (a fictional green livery)
 export const POLICE = [0.94, 0.94, 0.93];        // the police livery's white (the blue lower body is in CAR_FS)
+
+// ---------------------------------------------------------------- the driver's door (0.8.0, owner: "he sits outside; he should
+// open the door, get inside and then sit"). The body keeps its door shut; while he gets in or out a door leaf swings open on
+// its hinge and the doorway behind it is drawn dark. Both on the driver's side (+x). The leaf in its hinge's frame: the hinge
+// at the origin, the leaf back along -z, its outer face +x; the doorway in the car's frame.
+export function doorDims(style) {
+    const S = STYLES[style]; if (!S || S.bus) return null;
+    const bz = (S.zf + S.zr) / 2 + (style === 'van' ? 0.25 : 0), hz = S.zf + 0.04;
+    return { hz, bz, hx: S.W / 2 + 0.004, belt: S.belt, top: S.H - 0.09 - (style === 'van' ? 0.05 : 0), bot: 0.33, W2: S.W / 2 };
+}
+export function buildDoor(style) {
+    const b = new Builder(256), D = doorDims(style); if (!D) return b;
+    const L = D.hz - D.bz, y0 = D.bot, y1 = D.belt, y2 = D.top, t = 0.06, PAINT = [255, 255, 255], TRIM = [44, 40, 38], DARK = [20, 20, 22];
+    const out = [1, 0, 0], inn = [-1, 0, 0];
+    face3(b, [[0, y0, -L], [0, y0, 0], [0, y1, 0], [0, y1, -L]], out, PAINT, 240, 0);                       // the outer skin
+    face3(b, [[-t, y0, -L], [-t, y0, 0], [-t, y1, 0], [-t, y1, -L]], inn, TRIM, 170, 3);                    // the trim inside
+    face3(b, [[0, y1, -L], [0, y1, 0], [-t, y1, 0], [-t, y1, -L]], [0, 1, 0], PAINT, 220, 0);              // its top
+    face3(b, [[0, y0, -L], [0, y1, -L], [-t, y1, -L], [-t, y0, -L]], [0, 0, -1], PAINT, 200, 0);            // its back edge
+    face3(b, [[0, y0, -L], [0, y0, 0], [-t, y0, 0], [-t, y0, -L]], [0, -1, 0], DARK, 120, 3);               // its bottom
+    face3(b, [[-0.015, y1, -L], [-0.015, y1, 0], [-0.015, y2, -0.06], [-0.015, y2, -L + 0.03]], out, DARK, 230, 1);   // the glass
+    face3(b, [[-0.016, y1, -L], [-0.016, y1, 0], [-0.016, y2, -0.06], [-0.016, y2, -L + 0.03]], inn, DARK, 230, 1);
+    face3(b, [[0, y1, -L], [0, y2, -L + 0.03], [-0.035, y2, -L + 0.03], [-0.035, y1, -L]], [0, 0, -1], TRIM, 200, 3);   // the frame
+    face3(b, [[0, y2, -L + 0.03], [0, y2, -0.06], [-0.035, y2, -0.06], [-0.035, y2, -L + 0.03]], [0, 1, 0], TRIM, 200, 3);
+    face3(b, [[0.012, y1 - 0.1, -L + 0.12], [0.012, y1 - 0.1, -L + 0.27], [0.012, y1 - 0.07, -L + 0.27], [0.012, y1 - 0.07, -L + 0.12]], out, [210, 210, 214], 240, 2);   // the handle
+    return b;
+}
+export function buildDoorway(style) {
+    const b = new Builder(64), D = doorDims(style); if (!D) return b;
+    const x = D.hx + 0.006, z0 = D.bz + 0.02, z1 = D.hz - 0.01, c = [30, 26, 24];   // (the cabin's dim inside)
+    face3(b, [[x, D.bot + 0.02, z0], [x, D.bot + 0.02, z1], [x, D.belt - 0.005, z1], [x, D.belt - 0.005, z0]], [1, 0, 0], c, 90, 3);
+    return b;
+}

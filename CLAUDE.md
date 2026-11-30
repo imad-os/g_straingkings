@@ -245,6 +245,12 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   (`weaponPose(P, out, w)`), two-handed long guns by arm IK into live animation rows (`holdPose`, `twoHanded`, `LIVE` rows after
   the baked clips, `P.live`, `uploadLive`; main.js `livePoses()` before drawing). Check: `SDK=... node tests/grip.mjs <out>`
   (`W=6,5` only some weapons).
+- **0.8.0** (owner 2026-11-29): wheels whole in their arches at every level + a better wheel; **Vehicle models** setting
+  (`S.carq` 0-2, `buildCar(style, lod, noWheels, q)`, `carQuality(q)` rebuilds in place; details at q ≥ 1); the asphalt's cracks
+  lifted (`TEX_FS`); **getting in / out through the driver's door** (door leaf + doorway meshes `KEY_DOOR` / `KEY_WAY`,
+  `carDoor`, `seatLocal`, `seq.own` = his body placed by enter.js; he is seen seated while driving); **Settings > Audio**
+  (`mix`, buses, `loadMix`, `MyPC.save('audio')`). Dev: `SK.stopWhen(fn)` holds the world the moment fn() is true (checks'
+  pictures), `SK.isHeld()`. Checks: `tests/door.mjs`, `tests/audio.mjs`.
 - Next (the plan of every phase: DESIGN.md section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the TV gate for Phase 3; Phase 4 = Act 2 (weapons first when the owner says).
 
 ### Build and checks
@@ -258,6 +264,7 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   night: minimap, walking, the browser's memory flat), `SDK=... node tests/ring.mjs <out>` (the fight club: crowd, screen, a win,
   a knockout, a forfeit, closed by day), `SDK=... node tests/bike.mjs <out>` (two-wheelers: on, ride, lean, off, a crash, night; `?dev&inputlog` keeps every input in `SK_INPUT`),
   `SDK=... node tests/weather.mjs <out>` (each kind of weather: sky, fog, the Weather row),
+  `SDK=... node tests/door.mjs <out>` (getting in and out through the door, seen in the seat), `SDK=... node tests/audio.mjs <out>` (Settings > Audio, en / ar),
   `SDK=... node tests/grip.mjs <out>` (each weapon held, standing and aiming, from the side; long guns get a live pose),
   `SDK=... node tests/business.mjs <out>` (the club and the cafés: locked, bought, takings, improvement, fronts, save),
   `SDK=... node tests/wreck.mjs <out>` (vehicle condition: a crash, haze, smoke, fire, getting out, the tank, death inside, shells),
