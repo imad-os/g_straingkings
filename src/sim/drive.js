@@ -9,6 +9,7 @@ import { Bike, BIKE_SPECS } from './bike.js';
 import { STYLES } from '../world/car.js';
 import { BIKES } from '../world/bike.js';
 import { world, heightAt, GQ, groundQ, onStreet, nearestRoad, COLL_R, COLL_S, HALF_L, BOX_W, insideBuilding } from '../world/world.js';
+import { focusCollision } from './focus.js';
 
 // each body style: its size and wheels (src/world/car.js STYLES) and an everyday engine (real numbers, Tangier TAXI's city
 // steering): the petit taxi / hatchback (1.5 diesel), the saloon (1.6 diesel), the van (1.9 diesel)
@@ -97,7 +98,7 @@ export function setCondition(hp) {
 export function damageCar(d) {
     if (!drive.on || drive.hp <= 0 || !(d > 0)) return 0;
     d = Math.min(drive.hp, d / (TOUGH[drive.style] || 1));
-    drive.hp -= d; drive.lastDmg = d;
+    drive.hp -= d; drive.lastDmg = d; focusCollision();                   // (0.8.7 Focus: damage ends a clean drive)
     if (drive.hp < 0.5) { drive.hp = 0; drive.fireT = 0; drive.veh.fuelCut = true; }
     return d;
 }
@@ -240,6 +241,7 @@ function pushDyn(v, o, x, z, nx, nz, depth, traffic) {
         if (KN.indexOf(o) < 0) { if (KN.length >= KN_MAX) { const q = KN.shift(); q.kvx = q.kvz = q.kw = 0; } KN.push(o); }
     }
     drive.hit = Math.max(drive.hit, Math.min(1, felt / 8)); if (DIMS.bike) drive.crash = Math.max(drive.crash, felt);
+    if (felt > 1) focusCollision();                                  // (a car or a bike struck)
     if (felt > drive.dmg) drive.dmg = felt;
     if (felt > 4) { drive.hitX = x; drive.hitZ = z; drive.hitN = 2; }
 }
@@ -268,6 +270,7 @@ function push(v, x, z, nx, nz, depth, bounce) {
     const tx = pvx - nx * vn, tz = pvz - nz * vn, tl = Math.sqrt(tx * tx + tz * tz);   // scraping along the wall
     if (tl > 0.05) { const jt = Math.min(j * 0.35, tl / im); v.impulse(-tx / tl * jt, 0, -tz / tl * jt, rx, ry, rz); }
     drive.hit = Math.max(drive.hit, Math.min(1, -vn / 8)); if (DIMS.bike) drive.crash = Math.max(drive.crash, -vn);
+    if (-vn > 1) focusCollision();                                   // (a wall, a lamp, a tree, a parked car)
     if (-vn > drive.dmg) drive.dmg = -vn;
     if (-vn > 4) { drive.hitX = x; drive.hitZ = z; drive.hitN = OV[0] || OV[1] ? 2 : 1; }   // (where the last hard knock was: 1 a wall, 2 a moving car; the checks print it)
 }

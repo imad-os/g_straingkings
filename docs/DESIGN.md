@@ -675,6 +675,22 @@ to test on the TV, and does not start the next until its **gate** passes (or the
   helicopter, the army, the police driving and the team on foot). Check: `tests/wanted.mjs`.
 - **0.8.5 (owner 2026-11-30):** the HUD redrawn after his picture, Settings > HUD (size, accent colour for the HUD and every menu,
   each part on / off, street name off by default) and a title screen (Continue / New game / Settings over the city): section 7.
+- **0.8.7 Focus (owner 2026-11-30):** a permanent progression per playable character (`src/sim/focus.js`; only Rayan so far,
+  each character id has its own record) and the slow motion it buys. **Levels** (cumulative XP): 1 at 0 = 3 s, 2 at 500 = 5 s,
+  3 at 1 250 = 7 s, 4 at 2 500 = 10 s. **XP, from events the systems already raise** (never per frame): clean driving +10 per
+  60 s at the wheel moving over 5 m/s and 300 m without a collision (`focusCollision` from `push` / car-to-car / `damageCar` in
+  drive.js and a person knocked down; any collision restarts the minute), +75 a driving challenge finished clean (a race with a
+  medal, once per race; a courier delivery, the first 5); a mission passed +150 if he never died in it, +100 if he never failed
+  it (once per mission, `focusMissionPass` / `focusMissionFail` in missions.js); an encounter won +50 (enemies from
+  `setHostile` until all are down, agents.js), +30 a kill while unhurt in that encounter (`hurtPlayer`; at most 6); a headshot
+  on an enemy +15 and +20 when a streak reaches 3 (`shoot` in combat.js: a body hit or a miss ends it); a ring win +75 once per
+  fighter (`end` in jobs.js). Not enemies: civilians who hit back (`A.civ`), his people, the ring. **Never lost:** death,
+  arrest, failure, another character or a new game keep XP (saved apart: `MyPC.save('focus')`, with the dedupe); only the
+  energy resets (full after a death / arrest, `focusFate`). **Slow motion:** R3 (when no action is bound to it) or the
+  remote's Play / Pause (`keys: ['media']`); the fixed step's clock × 0.35 (`acc` in `frame`), his aim's turn rate divided by
+  it; the energy runs in real time and refills in 40 s; a vignette in the accent. **HUD:** FOCUS + level, the energy bar and an
+  XP hairline under the stars, the rewards as they come, a level-up card; Settings > HUD > Focus; Pause menu > Focus (progress,
+  how to earn). Check: `tests/focus.mjs`. `tests/ring.mjs` fails the same way on 0.8.6 (win / knockout), not from this.
 - **0.8.6 (owner 2026-11-30):** the HUD's corners 10 px from the screen's edges (owner: "as close to the corners as possible, not
   to block the view"; closer than the guide's 5 % margin, on his word) and a bigger weapon icon in its box. **Bug fixed, getting
   out "re-rendered the whole world":** while he stood up (camMode 3, no car) `updateCamera` fell through to the tour's viewpoint

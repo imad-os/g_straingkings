@@ -26,6 +26,7 @@ import { game } from './state.js';
 import { mission } from '../ui/play.js';
 import { fx } from '../world/fx.js';
 import { findRoute } from './route.js';
+import { focusMissionPass, focusMissionFail } from './focus.js';
 
 export const story = { data: null, text: null, idx: 0, cur: null, step: 0, t: 0, entered: false, cars: {}, near: -1, toast: null, done: null, routeT: 0, rx: 1e9, rz: 1e9, lastX: 0, lastZ: 0,
     sub: 0, gx: 0, gz: 0, skip: false, track: true, tod: -1, coolT: 0, clock: -1, hold: 0, warn: 0, closeT: 0, farT: 0, hitT: 0, cargo: -1, cargoCar: '', lastHit: 0, ride: null, npc: {} };
@@ -416,12 +417,14 @@ function begin(i) {
 }
 function pass() {
     const M = story.cur; story.cur = null; story.idx++; story.coolT = 2.5;
+    focusMissionPass(M.id);                                  // (0.8.7 Focus: once per mission)
     clear();
     mission.banner = 'pass'; mission.bannerSub = story.reward ? (story.reward > 0 ? '+' : '−') + Math.abs(story.reward) + ' DH' : '';   // (a cut taken: minus) mission.bannerT = 5; mission.bannerKind = 'pass';
     story.done = M.id;                                       // main.js: the score, the save, the voice
 }
 export function fail(why) {
     if (!story.cur) return;
+    focusMissionFail(story.cur.id, why);
     story.cur = null; clear();
     mission.banner = 'fail'; mission.bannerSub = why; mission.bannerT = 5; mission.bannerKind = 'fail';
 }

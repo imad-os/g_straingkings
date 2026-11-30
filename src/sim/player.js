@@ -8,6 +8,7 @@ import { crowd, newPerson, dress, clipOf } from '../world/people.js';
 import { world, heightAt, onStreet, BOX_W, HALF_L, IBQ, insideBuildingQ } from '../world/world.js';
 import { rng } from '../engine/math.js';
 import { ctl } from '../controls.js';
+import { focus } from './focus.js';
 
 const WALK = 1.35, JOG = 3.6, SPRINT = 6.6, AIM_RUN = 2.5, R0 = 0.3;          // (0.6.5: a little quicker, nearer the clips' own strides)
 // the clips' natural speed (m/s) and loop length (s): playing a clip at another speed makes the feet slide less than
@@ -85,7 +86,8 @@ export function stepPlayer(dt, mx, mz, sprint, cx, cy, fwd, turn, pad) {
     // without turning (strafing); the camera is over his shoulder, the crosshair in the middle of the screen
     // (the aim's friction grows with Settings > Controls > Aim assist, 0 = none)
     const ak = p.aimCam ? (p.assist ? 0.62 - 0.02 * ctl.assist : 0.62) : 1;
-    if (Math.abs(cx) > 0.01 || Math.abs(cy) > 0.01) { p.camYaw -= cx * dt * 2.6 * ak; p.camPitch = Math.max(p.aimCam ? -0.7 : -0.35, Math.min(p.aimCam ? 0.6 : 0.75, p.camPitch + cy * dt * 1.6 * ak)); p.lookT = 0; }
+    const fk = ak / focus.scale;                                     // (0.8.7: in Focus the world slows, his aim does not)
+    if (Math.abs(cx) > 0.01 || Math.abs(cy) > 0.01) { p.camYaw -= cx * dt * 2.6 * fk; p.camPitch = Math.max(p.aimCam ? -0.7 : -0.35, Math.min(p.aimCam ? 0.6 : 0.75, p.camPitch + cy * dt * 1.6 * fk)); p.lookT = 0; }
     else p.lookT += dt;
     p.aimK += ((p.aimCam ? 1 : 0) - p.aimK) * Math.min(1, dt * 9);
     let ws = 0, wx = 0, wz = 0;

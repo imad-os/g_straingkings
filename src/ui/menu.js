@@ -26,7 +26,7 @@ const pick = { open: false, c: 0, a: 0, f: 0, el: null, title: null, sub: null, 
 export const menuState = { open: false, map: false, title: false, top: false };   // title: the title screen (0.8.5: Continue / New game / Settings)   // map: the city map is on the card (main.js: no live frames then)
 
 // owner 2026-11-28: a short pause menu, everything else in submenus (Settings, Developer tools)
-const MAIN = ['resume', 'radio', 'missions', 'story', 'map', 'settings', 'bug', 'dev'];   // ('radio' only in a car with MyPC.music, 0.8.3)
+const MAIN = ['resume', 'radio', 'missions', 'focus', 'story', 'map', 'settings', 'bug', 'dev'];   // (focus: 0.8.7, his progression)   // ('radio' only in a car with MyPC.music, 0.8.3)
 const SETTINGS = ['controls', 'graphics', 'audio', 'hudset', 'hints', 'blood'];   // (0.8.5: HUD is its own screen)
 const DEV = ['camera', 'time', 'goto', 'car', 'bench', 'measure', 'debug', 'weather'];
 const TITLE = ['cont', 'newg', 'settings'];                                    // the title screen (0.8.5; Continue only with a save)
@@ -299,14 +299,14 @@ function paint() {
                 : id === 'graphics' ? modeText(S, t) : id === 'hud' ? (E.hud() ? t.on : t.off) : id === 'hints' ? (E.hints() ? t.on : t.off) : id === 'blood' ? (E.blood() ? t.on : t.off)
                 : id === 'story' ? (newT > performance.now() ? t.newConfirm : E.storyText()) : id === 'settings' ? modeText(S, t)
                 : id === 'controls' ? (isDefault(FOOT) && isDefault(DRIVE) && !ctl.invY && ctl.cam === 2 && ctl.assist === 5 && !ctl.xcol && ctl.xsize === 1 ? t.c_default : t.c_custom) : id === 'missions' ? E.storyText()
-                : id === 'audio' ? t.a_master + '  ·  ' + (E.mix().master ? E.mix().master * 10 + ' %' : t.a_off) : id === 'hudset' ? (hudOpt.on ? t.accents[hudOpt.acc] + '  ·  ' + t.hsizes[hudOpt.size] : t.off) : t['v_' + id] || '';
+                : id === 'audio' ? t.a_master + '  ·  ' + (E.mix().master ? E.mix().master * 10 + ' %' : t.a_off) : id === 'focus' ? E.focusText() : id === 'hudset' ? (hudOpt.on ? t.accents[hudOpt.acc] + '  ·  ' + t.hsizes[hudOpt.size] : t.off) : t['v_' + id] || '';
             if (!NOV[id]) setText(r.el.lastChild, id === 'debug' ? (E.debug() ? t.on : t.off) : v);
             if (id === 'car') setText(r.el.firstChild, E.driving() ? t.n_carOut : t.n_car);
         }
         const id = rows[focus].id;
         setText(R.h, id === 'car' && E.driving() ? t.n_carOut : t['n_' + id]); setText(R.p, t['p_' + id]);
         setText(R.big, id === 'camera' ? E.camText() : id === 'time' ? t.tods[E.tod()] : id === 'weather' ? E.weatherText() : id === 'graphics' ? t.presets[S.preset] : id === 'hud' ? (E.hud() ? t.on : t.off) : id === 'hints' ? (E.hints() ? t.on : t.off)
-            : id === 'blood' ? (E.blood() ? t.on : t.off) : '');
+            : id === 'blood' ? (E.blood() ? t.on : t.off) : id === 'focus' ? E.focusBig() : '');
         R.big.style.display = R.big.textContent ? '' : 'none';
         if (R.map) {
             const showMap = id === 'goto';
@@ -691,6 +691,8 @@ function buildPreview(card) {
     PV.hp = el('span', 'hp', null, vit); icon('M12 21.2s-7.6-4.7-9.7-9.5C.8 8.3 2.7 4.3 6.5 3.9c2.2-.2 3.9.9 5.5 2.9 1.6-2 3.3-3.1 5.5-2.9 3.8.4 5.7 4.4 4.2 7.8-2.1 4.8-9.7 9.5-9.7 9.5z', PV.hp); el('b', null, '100', PV.hp);
     PV.ar = el('span', 'ar', null, vit); icon('M12 1.8l8.4 3.1v6.2c0 5.2-3.5 9.6-8.4 11.3-4.9-1.7-8.4-6.1-8.4-11.3V4.9z', PV.ar); el('b', null, '50', PV.ar);
     PV.heat = el('div', 'heat hot', null, col); for (let k = 0; k < 5; k++) el('i', k < 2 ? 'on' : null, null, PV.heat);
+    PV.fo = el('div', 'fo', null, col); const fh = el('div', 'fo-h', null, PV.fo); el('span', 'fo-l', E.t().fo_name, fh); el('b', 'fo-lv', E.t().fo_lv + ' 2', fh);
+    el('i', null, null, el('div', 'fo-e', null, PV.fo)); el('i', null, null, el('div', 'fo-x', null, PV.fo)).style.transform = 'scaleX(0.35)';
     PV.w = el('div', 'wcol', null, r); const w = el('div', 'wpn', null, PV.w); icon(ICON.pistol, w); el('b', 'am', '12 / 36', w); el('span', 'wn', E.t().weapons[2], PV.w);
     PV.speed = el('div', 'hp-speed', null, sc); el('b', null, '64', PV.speed); el('small', null, E.t().kmh, PV.speed);
     PV.box = box; PV.w0 = 0;
@@ -701,6 +703,6 @@ function paintPreview() {
     const O = hudOpt, vis = (e, on) => { e.style.display = on ? '' : 'none'; };
     PV.box.classList.toggle('off', !O.on);
     vis(PV.where, O.street); vis(PV.mm, O.minimap); vis(PV.clock, O.clock); vis(PV.money, O.money); vis(PV.hp, O.health); vis(PV.ar, O.armour);
-    vis(PV.heat, O.wanted); vis(PV.w, O.weapon); vis(PV.speed, O.speed);
+    vis(PV.heat, O.wanted); vis(PV.fo, O.focus); vis(PV.w, O.weapon); vis(PV.speed, O.speed);
 }
 export { isDefaultHud };

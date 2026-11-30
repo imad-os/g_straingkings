@@ -14,6 +14,7 @@ import { rng } from '../engine/math.js';
 import { arms, hurt, crime } from './combat.js';
 import { game, fate } from './state.js';
 import { weather } from '../world/rain.js';
+import { encHostile, encDeath, encGone, encPlayerHurt } from './focus.js';
 
 const MAXA = 20, R = rng(5150);                     // (0.8.4: 20, the higher wanted levels' crews)
 // their weapons (the same index as WEAPONS): 0 fists, 1 bat, 2 pistol, 3 SMG, 4 knife, 5 shotgun (deadly close, weak far:
@@ -99,14 +100,14 @@ export function spawnAgent(role, w, x, z, h) {
     A.sees = false; A.seenT = 0; A.x = A.px = A.lx = A.gx = x; A.z = A.pz = A.lz = A.gz = z; A.h = h; A.y = surfY(x, z); A.speed = 0; A.act = 0; A.hitT = 0;
     A.strafeT = 0; A.arrestT = 0; A.stuckT = 0; A.car = null; A.inCar = false; A.wanderT = 0; A.aggro = 0; A.tag = ''; A.onDeath = null; A.dist = 1e9;
     A.unit = 0; A.slot = 0; A.posT = 0;
-    A.dmgK = 1; A.rateK = 1; A.ring = false; A.cheer = 0; A.friend = false; A.talk = 0; A.walkV = 1.4; P.block = -0.5; P.burn = 0;
+    A.civ = false; A.dmgK = 1; A.rateK = 1; A.ring = false; A.cheer = 0; A.friend = false; A.talk = 0; A.walkV = 1.4; P.block = -0.5; P.burn = 0;
     P.on = true; P.hp = role === 0 ? 100 : 85; P.down = 0; P.threat = false; P.extraLife = 30; P.onHurt = onHurtA; P.onDeath = onDeathA;
     P.x = P.rx = x; P.z = P.rz = z; P.y = A.y; P.h = P.rh = h; P.clip = clipOf('idle'); P.frame = R() * P.clip.n; P.w2 = 0; P.rate = 1; P.stand = true;
     return A;
 }
-export function freeAgent(A) { A.on = false; A.P.on = false; A.car = null; A.inCar = false; A.tag = ''; A.onDeath = null; A.hostile = false; A.P.threat = false; }
+export function freeAgent(A) { if (A.on) encGone(A); A.on = false; A.P.on = false; A.car = null; A.inCar = false; A.tag = ''; A.onDeath = null; A.hostile = false; A.P.threat = false; }
 export function clearAgents() { for (let i = 0; i < agents.list.length; i++) freeAgent(agents.list[i]); }
-export function setHostile(A, on) { A.hostile = on; A.P.threat = on; if (on) { A.mode = 1; A.lx = TGT[0]; A.lz = TGT[2]; } }
+export function setHostile(A, on) { A.hostile = on; A.P.threat = on; if (on) { encHostile(A); A.mode = 1; A.lx = TGT[0]; A.lz = TGT[2]; } }
 function surfY(x, z) { return heightAt(x, z) + (onStreet(x, z, 0) ? 0 : 0.15); }
 
 function onHurtA(P, fx, fz) {                     // shot or struck (and still standing): flinch, and fight back
@@ -119,6 +120,7 @@ function onHurtA(P, fx, fz) {                     // shot or struck (and still s
 function onDeathA(P) {
     const A = P.agent; A.hostile = false; P.threat = false; A.act = 0;
     if (!A.ring) game.kills++;                       // (a knockout in the ring is not a kill)
+    encDeath(A);                                     // (0.8.7 Focus: an encounter's kill)
     if (A.role === 0) crime(P.rx, P.rz, 5);
     if (A.onDeath) A.onDeath(A);
 }
@@ -129,7 +131,7 @@ export function hurtPlayer(dmg, fx, fz, burn) {          // (burn: fire, src/sim
     if (drive.on && !burn) damageCar(dmg * 0.9 * game.dmgK);     // the bullets that hit him in a car hit the car too (src/sim/drive.js)
     dmg *= (drive.on ? 0.55 : 1) * game.dmgK;
     if (p.armour > 0 && !burn) { const a = Math.min(p.armour, dmg * 0.7); p.armour -= a; dmg -= a; }   // the vest takes most of it
-    p.hp -= dmg; p.hurtT = 0.45; p.calmT = 0;
+    p.hp -= dmg; p.hurtT = 0.45; p.calmT = 0; if (dmg > 0) encPlayerHurt();
     if (p.on && arms.blood && !burn) {
         const dx = p.x - fx, dz = p.z - fz, d = Math.hypot(dx, dz) || 1;
         for (let k = 0; k < 4; k++) spawnFx(1, p.x, p.y + 1.25 + R() * 0.25, p.z, dx / d * 1.4 + (R() - 0.5) * 2, R() * 1.4, dz / d * 1.4 + (R() - 0.5) * 2, 0.5, 0.07, 0.15, 0.45, 0.05, 0.04, 8);

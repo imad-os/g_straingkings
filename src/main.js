@@ -12,6 +12,8 @@ import { TEXT } from './i18n.js';
 import { RES, RES_W, COUNT, applyPreset, presetOf, defaults, clean, step, derive, modeText, code } from './settings.js';
 import { initMenu, openMenu, openShop, openTitle, menuInput, menuRefresh, menuState } from './ui/menu.js';
 import { hudOpt, loadHud, saveHud } from './ui/theme.js';
+import * as FOCUS from './sim/focus.js';
+import { LEVEL_XP, LEVEL_SEC, focus, loadFocus, focusStep, focusDrive, focusCollision, focusLeftCar, focusFate, toggleFocus, focusDebug, setCharacter } from './sim/focus.js';
 import { drive, enterCar, leaveCar, stepCar, carCamera, carOrigin, damageCar, setCondition, knockStep, MASS } from './sim/drive.js';
 import { player, makePlayer, placePlayer, hidePlayer, stepPlayer, playerCamera, camFrom, syncPlayer, stepKnock, rideSync, room, jump } from './sim/player.js';
 import { inside, enterClub, leaveClub, clubStep } from './sim/club.js';
@@ -29,11 +31,11 @@ import { initSignals, drawSignals } from './world/signals.js';
 import { buildWeapon, weaponPose, WEAPON_MESH, WEAPON_TIP, twoHanded, holdPose } from './world/weapons.js';
 import { weather, KINDS, setWeather, initRain, updateWeather, drawRain } from './world/rain.js';
 import { snd, startSound, updateSound, impact, uiSound, pauseSound, resumeSound, closeSound, mix, MIX_KEYS, applyMix, loadMix, mixSample } from './audio/sound.js';
-import { agents, initAgents, updateAgents, spawnAgent, setHostile, clearAgents } from './sim/agents.js';
+import { agents, initAgents, updateAgents, spawnAgent, setHostile, clearAgents, hurtPlayer } from './sim/agents.js';
 import { heat, initPolice, policeStep, resetPolice, policeFlash, loseHeat, setWanted, policeCars } from './sim/police.js';
 import { heli, heliQuat } from './sim/heli.js';
 import { buildHeli, buildRotor, HELI } from './world/heli.js';
-import { game } from './sim/state.js';
+import { game, fate } from './sim/state.js';
 import { initPlay, playFrame, drawMinimapGL, mission } from './ui/play.js';
 import { radio, initRadio, readLists, closeRadio, radioAct, setRadioOpt, radioCarIn, radioCarOut } from './audio/radio.js';
 import { initRadioUI, radioFrame, wheel, openWheel, closeWheel, wheelInput } from './ui/radio.js';
@@ -398,6 +400,7 @@ function update(dt) {
     if (menuState.title) { titleCamera(dt); updateCars(dt, eye[0], eye[2]); updateCrowd(dt, eye[0], eye[2], PLANES); return; }   // the title screen: the city from the air, traffic and people going on (0.8.5)
     if (menuState.open || bigmap.open || (wheel.open && wheel.mode === 'menu')) return;   // the world waits behind the menu, the city map and the radio wheel opened from the menu
     if (clockLive() && !cine.on && !inside.dir) stepClock(dt);
+    focusStep(dt, (camMode === 5 || camMode === 3) && !cine.on && !game.over && !seq.on && !B.on && !BR.on);   // (0.8.7 Focus: the energy, the slow motion)
     if ((whereT -= dt) <= 0) { whereT = 0.5; hudWhere(); }
     if ((frontT -= dt) <= 0) { frontT = 1; if (shops.ready) updateShopFronts(SHOPS, eye[0], eye[2], streamingBusy); }   // the shop fronts of the loaded buildings
     time += dt;
@@ -420,7 +423,7 @@ function update(dt) {
     if (biz.full) { toast(t.bizFull.replace('%s', t['sh_' + biz.full]), 4000); biz.full = ''; }
     if (wreck.toast) { toast(t[wreck.toast], wreck.toast === 'carFire' ? 5000 : 3500); MyPC.announce(t[wreck.toast]); wreck.toast = ''; }
     policeStep(dt, PLANES);
-    if (crowd.hits !== sndHits0) { sndHits0 = crowd.hits; crime(world.pcar.x, world.pcar.z, world.pcar.speed > 11 ? 11 : 7); }   // someone knocked down by his car (fast: killed)
+    if (crowd.hits !== sndHits0) { sndHits0 = crowd.hits; focusCollision(); crime(world.pcar.x, world.pcar.z, world.pcar.speed > 11 ? 11 : 7); }   // someone knocked down by his car (fast: killed)
     if (drive.rams !== ramsSeen) { ramsSeen = drive.rams; crime(world.pcar.x, world.pcar.z, 8); }
     if (drive.ramCops !== ramCopsSeen) { ramCopsSeen = drive.ramCops; crime(world.pcar.x, world.pcar.z, 4); }   // a car in traffic rammed on purpose (src/sim/drive.js)
     ringTick(todNow >= 0.95);                                         // the fight club's crowd at night
@@ -441,10 +444,10 @@ function update(dt) {
     if ((promptT -= dt) <= 0) { promptT = 0.2; hudPromptUpdate(); }
     crossHud();
     const inCar = camMode === 3 && drive.on && !seq.on && !game.over && !cine.on;
-    if (inCar !== wasInCar) { wasInCar = inCar; if (radio.ok) { if (inCar) radioCarIn(); else radioCarOut(); } }   // (the radio: back on as he left it; off when he gets out if the game turned it on)
+    if (inCar !== wasInCar) { wasInCar = inCar; if (!inCar) focusLeftCar(); if (radio.ok) { if (inCar) radioCarIn(); else radioCarOut(); } }   // (the radio: back on as he left it; off when he gets out if the game turned it on)
     radioFrame(dt, inCar);
     if (camMode === 3 && drive.on && !seq.on && !game.over) {
-        if (cine.on) stepCar(dt, 0, 0, 1, 0); else carInput(dt);   // (a cutscene: the car brakes, no control)
+        if (cine.on) stepCar(dt, 0, 0, 1, 0); else { carInput(dt); focusDrive(dt, Math.abs(drive.veh.fwdSpeed)); }   // (a cutscene: the car brakes, no control)   // (0.8.7: the clean minute)
         rider();
         if (drive.crash > 6.5) { bailOut(drive.crash); camMode = 5; camFrom(eye, look); hudText(); }      // thrown off the bike by a hard hit
         if ((speedT -= dt) <= 0 && hudSpeedN) { speedT = 0.2; const k = Math.round(drive.kmh); if (k !== hudSpeedV) { hudSpeedV = k; hudSpeedN.textContent = k; } condHud(); }
@@ -557,7 +560,7 @@ function respawn() {
     const cost = Math.min(game.money, (dead ? 150 : 250) + Math.round(game.money * 0.1)); game.money -= cost; game.lost = cost;
     if (dead) game.deaths++; else { game.arrests++; for (let i = 0; i < GUNS.length; i++) arms.have[GUNS[i]] = false; arms.ammo[7] = 0; }   // (arrested: the guns and the bottles are gone)
     if (!arms.have[arms.cur]) arms.cur = 0; fire.playerBurn = 0;
-    resetPolice(); arms.reloadT = 0; arms.act = 0;
+    resetPolice(); arms.reloadT = 0; arms.act = 0; focusFate();     // (0.8.7: Focus energy full again, XP kept)
     const px = drive.on ? drive.veh.px : player.x, pz = drive.on ? drive.veh.pz : player.z;
     dropDriven();                                                   // (burnt out with him inside: its shell stays in the street)
     if (drive.on) leaveCar();
@@ -577,7 +580,7 @@ function respawn() {
 function frame(ts) {
     raf = requestAnimationFrame(frame);
     if (!last) last = ts;
-    acc += Math.min(250, ts - last); last = ts;
+    acc += Math.min(250, ts - last) * focus.scale; last = ts;        // (0.8.7 Focus: the world's clock slowed)
     const c0 = performance.now();
     while (acc >= STEP) { update(STEP / 1000); acc -= STEP; }
     updMs += performance.now() - c0;
@@ -1188,6 +1191,8 @@ function menuEnv() {
         measure: () => startBench(), bench: () => startRoute(), bug: () => { wantBug = true; }, ui: uiSound,
         hudToggle: () => { showHud = hudOpt.on = !showHud; saveHud(); hudText(); },
         hudChanged: () => { showHud = hudOpt.on; hudText(); liveFor(400); },               // Settings > HUD (0.8.5)
+        focusText: () => { const l = focus.level, top = l >= LEVEL_XP.length - 1; return t.fo_lv + ' ' + (l + 1) + '  ·  ' + moneyText(focus.xp).replace(' DH', '') + (top ? ' XP  ·  ' + t.fo_max : ' / ' + moneyText(LEVEL_XP[l + 1]).replace(' DH', '') + ' XP'); },
+        focusBig: () => t.fo_lv + ' ' + (focus.level + 1) + '  ·  ' + LEVEL_SEC[focus.level] + ' s',
         hasSave: () => hadSave, moneyText: () => moneyText(game.money), version: () => VERSION,
         back: (on) => { if (MyPC.apiLevel >= 17) MyPC.back(on); },
         titleDone: (fresh) => { if (fresh) { menuEnvCache.newGame(); hadSave = true; } else { camMode = 5; hudText(); } MyPC.announce('Strait Kings. ' + placeText()); },
@@ -1478,10 +1483,11 @@ function onInput(action, pressed, repeat, dev) {
     else if (action === 'confirm' && camMode === 3) startExit();                       // A / OK in the car: stop and get out
     else if (action === 'menu' || (action === 'confirm' && !pad)) openMenu(true);       // + on a controller, OK on the remote
     else if (action === 'confirm') { if (camMode !== 5) nextCam(); }                   // A on a controller
-    else if (camMode === 3) { if (action === 'cancel') openMenu(true); }                // the arrows drive the car (held.*); Back: the menu
+    else if (camMode === 3) { if (action === 'cancel') openMenu(true); else if (action === 'playPause') focusButton(); }                // the arrows drive the car (held.*); Back: the menu
     else if (camMode === 5) {                                                          // on foot: the arrows walk (held.*); ▼ turns him round
         if (action === 'down' && !pad) player.wantH += Math.PI;
         else if (action === 'pageUp' || action === 'pageDown') nextWeapon(action === 'pageUp' ? 1 : -1);   // CH + / CH -: the weapon
+        else if (action === 'playPause') focusButton();                                 // Play / Pause: Focus (0.8.7)
         else if (action === 'cancel') openMenu(true);                                   // Back: the game's menu (twice quickly: My PC's)
     }
     else if (camMode !== 1 && (action === 'up' || action === 'down')) { tod = (tod + (action === 'up' ? 1 : 2)) % 3; hudText(); }
@@ -1505,7 +1511,8 @@ function onButton(i, pressed) {
         return;
     }
     if (!pressed || menuState.open || B.on || game.over) return;
-    if (i >= 17) { wantBug = true; return; }                        // Capture: send a bug report with a picture
+    if (i >= 17) { wantBug = true; return; }
+    if (i === 11 && playCtx() >= 0 && actAt(playCtx(), 11) < 0) { focusButton(); return; }   // R3 (when no action of his is on it): Focus (0.8.7)                        // Capture: send a bug report with a picture
     if ((i === 10 || i === 11) && MyPC.gamepad.pressed(10) && MyPC.gamepad.pressed(11)) { setDebug(!dbg.on); return; }   // both sticks: the debug overlay
     const c = playCtx();
     if (bigmap.open) { if (c >= 0 && actAt(c, i) === (c === DRIVE ? D.map : F.map)) openBigmap(false); else bigmapButton(i); return; }
@@ -1547,10 +1554,15 @@ function padInteract() {
 
 // a passer-by he struck who hits back (0.8.2, src/sim/combat.js hurt): only against fists, a bat or a knife on foot; becomes a
 // fighter (src/sim/agents.js) dressed as he was, as hurt as he was
+// Focus (0.8.7): R3 or the remote's Play / Pause, in play only (on foot or at the wheel, not in a cutscene, getting in / out, a menu)
+function focusButton() {
+    if (!(camMode === 5 || camMode === 3) || seq.on || cine.on || game.over || menuState.open || bigmap.open || wheel.open) return;
+    if (toggleFocus()) MyPC.announce(focus.on ? t.fo_on : t.fo_off); else toast(t.fo_empty, 1500);
+}
 function fightBack(P) {
     if (!player.on || drive.on || !WEAPONS[arms.cur].melee || room.on) return false;
     const A = spawnAgent(1, 0, P.rx, P.rz, Math.atan2(player.x - P.rx, player.z - P.rz)); if (!A) return false;
-    const Q = A.P; Q.col.set(P.col); Q.body = P.body; Q.scale = P.scale; Q.hp = P.hp; Q.y = P.y;
+    A.civ = true; const Q = A.P; Q.col.set(P.col); Q.body = P.body; Q.scale = P.scale; Q.hp = P.hp; Q.y = P.y;
     setHostile(A, true); P.on = false;
     return true;
 }
@@ -1570,7 +1582,7 @@ function stopLoop() { if (raf) cancelAnimationFrame(raf); raf = 0; }
 
 MyPC.init({
     ownMenu: true,
-    keys: ['channel'],                                   // CH + / CH - on the remote: the next / previous weapon on foot
+    keys: ['channel', 'media'],                          // CH + / CH - on the remote: the next / previous weapon on foot; Play / Pause: Focus (0.8.7)
     uses: [],                                            // (API 26: none of My PC's photo / video / music apps to prepare)
     onInit: async function (inf) {
         info = inf; t = TEXT[inf.lang] || TEXT.en;
@@ -1582,7 +1594,8 @@ MyPC.init({
         loadControls();                                   // the profile's controller buttons (Settings > Controls)
         loadMix(MyPC.load('audio', null));                // the profile's sound levels (Settings > Audio)
         { const u = MyPC.load('ui', null); showHints = !!(u && u.hints); }
-        loadHud(MyPC.load('hud', null)); showHud = hudOpt.on;          // Settings > HUD: size, accent colour, parts (0.8.5)
+        loadHud(MyPC.load('hud', null)); showHud = hudOpt.on;
+        loadFocus(MyPC.load('focus', null));                            // Focus: XP and levels per character, kept apart from the story's save (0.8.7)          // Settings > HUD: size, accent colour, parts (0.8.5)
         if (/[?&]gfx=(\d)/.test(location.search)) {      // dev: 0 Detailed 30, 1 Detailed 60, 2 Light 60, 3 Ultra 60 (not saved)
             const g = +RegExp.$1; devGfx = true; S = applyPreset(defaults(tier), g === 2 ? 0 : g === 3 ? 2 : 1); S.fps = g ? 60 : 30;
         }
@@ -1668,7 +1681,7 @@ MyPC.init({
         if (/[?&]debug\b/.test(location.search)) setDebug(true);       // dev: start with the debug overlay
         if (/[?&]nopvs\b/.test(location.search)) G.pvs = false;          // dev: no visibility table
         if (/[?&]route=(\d+)/.test(location.search)) { BR_SEG = +RegExp.$1; setTimeout(startRoute, 300); }   // dev: the benchmark, N s a stretch
-        if (/[?&]dev\b/.test(location.search)) window.SK = { TITLE_CAM, openMenu, room, club, inside, enterClub, leaveClub, mixNow: () => mix, stopWhen: (f) => { stopWhen = f; }, carDoor, twoHanded, BIZ, bizStep, wreck, damageCar, setCondition, resetPolice, streetHeading, ctl, menuState, bigmap, fire, saveGame: () => saveGame(tod), loadGame, GOODS, openShop: () => padInteract(), shopScreen: () => openShop(), world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
+        if (/[?&]dev\b/.test(location.search)) window.SK = { F: FOCUS, clearAgents, hurtPlayer, fate, respawnNow: () => respawn(), focus, focusDebug, setCharacter, focusButton, TITLE_CAM, openMenu, room, club, inside, enterClub, leaveClub, mixNow: () => mix, stopWhen: (f) => { stopWhen = f; }, carDoor, twoHanded, BIZ, bizStep, wreck, damageCar, setCondition, resetPolice, streetHeading, ctl, menuState, bigmap, fire, saveGame: () => saveGame(tod), loadGame, GOODS, openShop: () => padInteract(), shopScreen: () => openShop(), world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
             agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, weaponPose, carCount, kw: () => KEY_WPN, openBigmap, bigmapInput, weather, SHOPS, shops, jobs, PAINTS, hold: (v) => { hold = v; }, isHeld: () => hold, eye, look, ride, camMode: () => camMode, heightAt, onStreet, insideLot, startFight, FIGHTERS, setWeather, KINDS, nearestRoad, streetAt, cine, getOut,
             inPlaza, crossingPlace, roadsNear, bot, botStart: () => { bot.on = true; world.onTileData = tileData; world.noTraffic = true; crowd.frozen = true; }, botRoads: scanRoads, botCross: scanCrossings, botNet: scanNetwork,   // (the city bot: tools/citybot.mjs)
             lookAt: (x, z) => { freeYaw = Math.atan2(x - camPos[0], z - camPos[2]); }, busy: () => streamingBusy(),

@@ -13,6 +13,7 @@ import { player } from './player.js';
 import { ctl } from '../controls.js';
 import { spawnFx, fx } from '../world/fx.js';
 import { gunshot, punch, ricochet } from '../audio/sound.js';
+import { focusShot, isEnemyP } from './focus.js';
 
 // spd: how fast each clip plays (1 = as baked x 0.8); hitAt: when in the clip it lands (one per clip, or one for all);
 // pellets / push: the shotgun's shot and how hard it throws a body; long: a long gun (the muzzle further out); thrown: a bottle
@@ -175,7 +176,7 @@ function shoot(W) {
     gunshot(W.loud || 1, W.id === 'smg' || W.id === 'rifle', W.pitch || 1);   // (recordings: the shotgun = the pistol's, lower; the rifle = the SMG's, lower)
     alarm(p.x, p.z, W.pellets ? 60 : 45); crime(p.x, p.z, 2);
     const n = W.pellets || 1, sp = W.spread * (1 + p.speed * 0.25), d0 = Math.hypot(tx - gx, tz - gz) || 1;
-    let nh = 0, sparks = 0;
+    let nh = 0, sparks = 0, headE = false, hitE = false;           // (0.8.7 Focus: a headshot / any hit on an enemy)
     for (let k = 0; k < n; k++) {
         const ax = tx + (Math.random() - 0.5) * sp * d0 * 2, az = tz + (Math.random() - 0.5) * sp * d0 * 2, ay = ty + (Math.random() - 0.5) * sp * d0;
         // who is on the line (the nearest), and is a building before him?
@@ -195,11 +196,13 @@ function shoot(W) {
         }
         if (!hitP) continue;
         const hy = gy + ly * hitT - hitP.y, hd = free ? hy > 1.47 && hitP.down <= 0 : hitP === T && head;   // (free aim: the head where the line meets him)
+        if (isEnemyP(hitP)) { hitE = true; if (hd && !W.pellets) headE = true; }
         const dd = Math.sqrt(l2) * hitT, dmg = W.dmg * (W.pellets ? Math.max(0.25, 1.3 - dd / W.range) : hd ? 2.6 : 1);
         let q = 0; while (q < nh && HITP[q] !== hitP) q++;
         if (q < nh) HITD[q] += dmg; else if (nh < 4) { HITP[nh] = hitP; HITD[nh] = dmg; nh++; }
     }
     for (let q = 0; q < nh; q++) { hurt(HITP[q], HITD[q], gx, gz, true, W.push || 0); HITP[q] = null; }
+    focusShot(headE, hitE);
 }
 // a punch or a swing: everyone within reach in front (60 degrees) is struck
 function melee(W) {

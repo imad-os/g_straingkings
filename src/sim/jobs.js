@@ -21,6 +21,7 @@ import { heightAt } from '../world/world.js';
 import { findRoute } from './route.js';
 import { routeTick } from './missions.js';
 import { PAINTS } from '../world/car.js';
+import { focusJobEnd, challengeStart } from './focus.js';
 
 const STYLES = ['hatch', 'sedan', 'van', 'pickup', 'suv'], BASE = [900, 1500, 1300, 1900, 2400];   // (the export list's bodies: t.bodies)
 // paint index -> colour name key (PAINTS: white, white, silver, grey, black, dark blue, red, beige, green, white)
@@ -64,7 +65,7 @@ export function startCourier(from) {
         const k = Math.floor(r.p.length / 6) * 3, x = r.p[k], z = r.p[k + 2], d = Math.hypot(x - from.x, z - from.z);
         if (d < 900 || d > 2200) continue;
         jobs.kind = 'courier'; jobs.tx = x; jobs.tz = z; jobs.dist = d; jobs.pay = courierPay(d); jobs.street = r.name;
-        jobs.limit = d * 1.45 / 8 + 30; jobs.t = 0;
+        jobs.limit = d * 1.45 / 8 + 30; jobs.t = 0; challengeStart();
         return true;
     }
     return false;
@@ -82,7 +83,7 @@ export function startRace(R) {
         if (acc >= 160 || i === n - 1) { jobs.cps[k * 2] = ROUTE[i * 2]; jobs.cps[k * 2 + 1] = ROUTE[i * 2 + 1]; k++; acc = 0; }
     }
     let len = 0; for (let i = 1; i < n; i++) len += Math.hypot(ROUTE[i * 2] - ROUTE[i * 2 - 2], ROUTE[i * 2 + 1] - ROUTE[i * 2 - 1]);
-    jobs.kind = 'race'; jobs.race = R; jobs.cpN = k; jobs.cp = 0; jobs.t = -3; jobs.limit = len / 15.5; jobs.dist = len;
+    jobs.kind = 'race'; jobs.race = R; jobs.cpN = k; jobs.cp = 0; jobs.t = -3; jobs.limit = len / 15.5; jobs.dist = len; challengeStart();
     return true;
 }
 export function raceTarget(R) { return R.target || 0; }
@@ -212,6 +213,7 @@ function fightEnd(won) {
     }
 }
 function end(msg, pay, tm) {
+    focusJobEnd(jobs.kind, msg, jobs.kind === 'race' && jobs.race ? jobs.race.id : jobs.kind === 'fight' ? jobs.tier : '');   // (0.8.7 Focus)
     jobs.kind = ''; jobs.race = null; jobs.msg = msg; jobs.msgPay = pay; jobs.msgT = tm || 0;
     mission.obj = ''; mission.timer = -1; mission.target = false; mission.rn = 0; fx.goal.on = false;
 }
