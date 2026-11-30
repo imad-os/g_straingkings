@@ -675,6 +675,8 @@ to test on the TV, and does not start the next until its **gate** passes (or the
   helicopter, the army, the police driving and the team on foot). Check: `tests/wanted.mjs`.
 - **0.8.5 (owner 2026-11-30):** the HUD redrawn after his picture, Settings > HUD (size, accent colour for the HUD and every menu,
   each part on / off, street name off by default) and a title screen (Continue / New game / Settings over the city): section 7.
+- **0.8.9 (owner: "only when needed"):** the Focus and stamina bars are hidden while full; each fades in when used or refilling
+  and out 1.5 s after it is full again (`barShow` in play.js, 10 Hz).
 - **0.8.8 Character level (owner 2026-11-30, replaces 0.8.7's four Focus levels):** ONE level per playable character, 1-20,
   from ONE XP pool (`src/sim/focus.js`). XP to the next level = round10(150 + 60 × (level − 1)^1.45): 150 for 2, 1 600 for 11,
   4 120 for 20, ~34 000 in all (`CURVE`, `setCurve`; app_config `xpBase` / `xpGrow` / `xpPow`). Every 0.8.7 reward goes into it,

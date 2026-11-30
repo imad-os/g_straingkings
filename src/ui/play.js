@@ -94,8 +94,16 @@ function applyOpts() {
     shown.ver = theme.ver; shown.arOn = null; shown.heat = null;
     const O = hudOpt, vis = (e, on) => { e.style.display = on ? '' : 'none'; };
     vis(E.where, O.street); vis(mmBox, O.minimap); vis(E.clock, O.clock); vis(E.money, O.money); vis(E.hpBox, O.health);
-    vis(E.heat, O.wanted); vis(E.wbox, O.weapon); vis(E.fo, O.focus); vis(E.feed, O.focus);
+    vis(E.heat, O.wanted); vis(E.wbox, O.weapon); vis(E.feed, O.focus);
     playLayout();
+}
+// a bar that comes and goes (called at 10 Hz): in (display, then the fade), held 1.5 s after it is no longer needed, then out
+const BV = [{ on: false, t: 0 }, { on: false, t: 0 }];
+function barShow(b, e, need) {
+    if (need) { b.t = 15; if (!b.on) { b.on = true; e.style.display = 'block'; void e.offsetWidth; e.classList.add('show'); } return; }
+    if (!b.on) return;
+    if (--b.t === 3) e.classList.remove('show');                     // (the fade: 0.3 s)
+    else if (b.t <= 0) { b.on = false; e.style.display = 'none'; }
 }
 // Focus on the HUD (0.8.7): written only when a value changes (the energy in steps of 1 %)
 function focusTexts(t) {
@@ -103,8 +111,11 @@ function focusTexts(t) {
     if (fe !== shown.fe) { shown.fe = fe; E.foE.style.transform = 'scaleX(' + fe / 100 + ')'; }
     if (focus.on !== shown.fon) { shown.fon = focus.on; E.fo.classList.toggle('on', focus.on); E.vig.classList.toggle('on', focus.on); }
     if (focus.ver !== shown.fver) { shown.fver = focus.ver; E.foL.textContent = t.fo_name; E.staL.textContent = t.st_name; }
-    const st = hudOpt.focus && (stamina.v < stamina.max - 0.05 || stamina.tired) ? Math.round(stamina.v / stamina.max * 100) : -1;   // (-1: full, hidden)
-    if (st !== shown.st) { if ((st < 0) !== (shown.st < 0)) E.sta.style.display = st < 0 ? 'none' : 'block'; shown.st = st; if (st >= 0) E.staE.style.transform = 'scaleX(' + st / 100 + ')'; E.sta.classList.toggle('tired', stamina.tired); }
+    const st = Math.round(stamina.v / stamina.max * 100);
+    if (st !== shown.st) { shown.st = st; E.staE.style.transform = 'scaleX(' + st / 100 + ')'; E.sta.classList.toggle('tired', stamina.tired); }
+    // (0.8.9, owner: "only when needed") each bar shows while it is used or refilling, and fades out 1.5 s after it is full again
+    barShow(BV[0], E.fo, hudOpt.focus && (focus.on || focus.energy < mx - 0.05));
+    barShow(BV[1], E.sta, hudOpt.focus && (stamina.tired || stamina.v < stamina.max - 0.05));
     // the last three rewards, newest first, each for 3 s
     const F = focus.feed, N = F.length; let act = 0; for (let i = 0; i < N; i++) if (F[i].t > 0) act++;
     const key = focus.feedN * 8 + act;

@@ -51,6 +51,9 @@ let page = await open(Q);
 const st = () => page.evaluate(() => ({ level: SK.focus.level, xp: SK.focus.xp, total: SK.focus.total, hp: Math.round(SK.player.hp), S: Object.assign({}, SK.F.stats), energy: +SK.focus.energy.toFixed(2), on: SK.focus.on, scale: +SK.focus.scale.toFixed(2) }));
 const gained = (fn) => page.evaluate(fn);
 let s = await st();
+await page.waitForTimeout(1500);
+let bars = await page.evaluate(() => [getComputedStyle(document.querySelector('.fo:not(.sta)')).display, getComputedStyle(document.querySelector('.fo.sta')).display]);
+check('bars hidden while full', bars[0] === 'none' && bars[1] === 'none', bars.join(', '));
 check('starts at level 1', s.level === 1 && s.xp === 0 && s.S.hp === 100 && s.S.sprint === 20 && s.S.focus === 3 && s.hp === 100 && s.energy === 3, JSON.stringify({ level: s.level, hp: s.hp, S: s.S }));
 // the curve: growing, configurable
 let r = await page.evaluate(() => { const N = Array.from(SK.F.NEXT_XP); let up = true; for (let l = 2; l < 20; l++) if (N[l] <= N[l - 1]) up = false; return { n: N.slice(1, 20), up, sum: N.reduce((a, b) => a + b, 0) }; });
@@ -138,8 +141,14 @@ await page.evaluate(() => { SK.F.stopFocus(); SK.focus.energy = SK.F.stats.focus
 await page.evaluate(() => window.__press(11, true)); await page.waitForTimeout(150); await page.evaluate(() => window.__press(11, false));
 await page.waitForTimeout(800);
 s = await st();
+bars = await page.evaluate(() => getComputedStyle(document.querySelector('.fo:not(.sta)')).display);
+check('Focus bar shown while in use', bars === 'block', bars);
 check('Focus on (R3), time slowed', s.on && s.scale < 0.5 && s.energy <= s.S.focus, 'scale ' + s.scale + ', energy ' + s.energy + ' / ' + s.S.focus.toFixed(2));
 await page.evaluate(() => SK.F.stopFocus());
+await page.evaluate(() => { SK.focus.energy = SK.F.stats.focus; SK.F.stamina.v = SK.F.stamina.max; SK.F.stamina.tired = false; });
+await page.waitForTimeout(4000);
+bars = await page.evaluate(() => [getComputedStyle(document.querySelector('.fo:not(.sta)')).display, getComputedStyle(document.querySelector('.fo.sta')).display]);
+check('bars gone again once full', bars[0] === 'none' && bars[1] === 'none', bars.join(', '));
 
 // 8. Pause menu > Character
 await page.evaluate(() => SK.openMenu(true)); await page.waitForTimeout(400);

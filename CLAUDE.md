@@ -295,6 +295,7 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   save v2 (`MyPC.save('focus')`, v1 converted); Pause menu > Character (`paintChar` in menu.js); HUD: Focus energy + stamina only.
   New XP sources: call `award(kind, n)` there (+ a `fx_<kind>` string). Dev: `SK.F.debugAward(n)`, `SK.F.debugLevel(l)`.
   Check: `SDK=... node tests/character.mjs <out>`.
+- **0.8.9**: the Focus and stamina bars only while used / refilling (fade out 1.5 s after full; `barShow` in play.js).
 - Next (the plan of every phase: DESIGN.md section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the TV gate for Phase 3; Phase 4 = Act 2 (weapons first when the owner says).
 
 ### Build and checks
