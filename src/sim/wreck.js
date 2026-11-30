@@ -19,10 +19,10 @@ import { hurtPlayer } from './agents.js';
 import { playSfx } from '../audio/sound.js';
 
 export const BLOW_T = 9;
-const NAMES = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pickup', 'suv', 'bus'];
+const NAMES = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pickup', 'suv', 'bus', 'taxi'];
 // where the engine is, in the body's frame: height, distance ahead of the middle (per style index)
-const ENG_Y = new Float32Array(9), ENG_Z = new Float32Array(9);
-for (let i = 0; i < 9; i++) {
+const ENG_Y = new Float32Array(10), ENG_Z = new Float32Array(10);
+for (let i = 0; i < NAMES.length; i++) {
     const B = BIKES[NAMES[i]], S = STYLES[NAMES[i]];
     if (B) { ENG_Y[i] = 0.5; ENG_Z[i] = 0.05; }
     else if (NAMES[i] === 'bus') { ENG_Y[i] = S.H * 0.45; ENG_Z[i] = -S.L / 2 + 0.9; }       // (a city bus: its engine at the back)
@@ -125,7 +125,7 @@ export function leftCar(c) {
 // shell is left in the street (dropDriven, src/main.js respawn)
 function blowDriven() {
     const v = drive.veh; carOrigin(P);
-    const c = { style: NAMES[drive.si], si: drive.si, x: P[0], y: P[1], z: P[2], h: v.yaw(), c: drive.paint, lights: 0, lean: drive.veh.bike ? 1.42 : 0, hp: 0, dk: 0.85, wreck: true, fireT: BLOW_T };
+    const c = { style: NAMES[drive.si], si: drive.si, kvx: 0, kvz: 0, kw: 0, x: P[0], y: P[1], z: P[2], h: v.yaw(), c: drive.paint, lights: 0, lean: drive.veh.bike ? 1.42 : 0, hp: 0, dk: 0.85, wreck: true, fireT: BLOW_T };
     wreck.driven = c;
     drivenSpot();
     drive.fireT = -100;

@@ -4,7 +4,7 @@
 // typed arrays filled in place.
 import { gl } from '../engine/gl.js';
 import { rng, sphereVisible } from '../engine/math.js';
-import { world, pvsSees, unpack } from './world.js';
+import { world, pvsSees, unpack, insideBuilding, heightAt, onStreet } from './world.js';
 
 export const MAXP = 72;                       // pool (Quality 56, Performance 28 in use: GFX[].ppl)
 const IST = 72;                               // instance: pos 16 + anim 16 + a second clip 16 + 6 colours x 4
@@ -73,7 +73,7 @@ function blobQuad() {
 function person() {
     const p = { on: false, body: 0, x: 0, y: 0, z: 0, h: 0, rx: 0, rz: 0, rh: 0, road: -1, s: 0, dir: 1, side: 1, lane: 0.5, speed: 1, rate: 1,
         clip: null, frame: 0, clip2: null, frame2: 0, w2: 0, stand: false, free: 0, ox: 0, oz: 0, vx: 0, vz: 0, down: 0, fear: 0, base: null, seatArr: null, seatI: 0, hp: 100, threat: false, onHurt: null, onDeath: null, extraLife: 0, col: new Uint8Array(24), scale: 1,
-        hurtT: 0.5, headShot: false, agent: null, blockT: 0.5, block: -0.5, lean: 0.5, rider: false, burn: 0.5, live: -1, inRoom: false };   // (every field from the start: one shape;
+        hurtT: 0.5, headShot: false, agent: null, blockT: 0.5, block: -0.5, lean: 0.5, rider: false, burn: 0.5, live: -1, inRoom: false, brave: 0.5, probeT: 0.5, watch: 0.5 };   // (every field from the start: one shape;
     p.lean = 0; p.burn = 0; return p;          // block: a boxer's chance to block a punch, none below 0; lean: a rider's roll with his bike, rad; burn: seconds on fire left, src/sim/fire.js)
 }
 
@@ -152,6 +152,7 @@ function dress(P, R) {
     P.hp = 100; P.threat = false; P.onHurt = null; P.onDeath = null; P.extraLife = 0;
     const male = R() < 0.56, c = P.col;
     P.body = male ? 0 : 1;
+    P.brave = R() * (male ? 1 : 0.7); P.watch = 0; P.probeT = R() * 0.3;            // (0.8.2: how each one reacts: src/sim/combat.js hurt, alarm)
     const t = Math.pow(R(), 1.3), s = TMP3;
     for (let i = 0; i < 3; i++) s[i] = SKIN[0][i] + (SKIN[1][i] - SKIN[0][i]) * t;
     P.scale = male ? 0.96 + R() * 0.08 : 0.95 + R() * 0.08;
@@ -224,7 +225,7 @@ function place(P, eyeX, eyeZ, minD, maxD, planes) {
         roadAt(r, s, side * (r.hw + r.pave * lane));
         const d = Math.sqrt((OUT[0] - eyeX) * (OUT[0] - eyeX) + (OUT[2] - eyeZ) * (OUT[2] - eyeZ));
         if (d < minD || d > maxD) continue;
-        if (planes && tries < 28 && d < 70 && sphereVisible(planes, OUT[0], OUT[1] + 1, OUT[2], 1.2)) continue;   // appear out of view
+        if (planes && d < 95 && sphereVisible(planes, OUT[0], OUT[1] + 1, OUT[2], 1.4)) continue;   // appear out of view (0.8.2: never in sight)
         P.road = ri; P.s = s; P.side = side; P.lane = lane; P.dir = R() < 0.5 ? 1 : -1;
         P.x = P.rx = OUT[0]; P.y = OUT[1]; P.z = P.rz = OUT[2];
         return true;
@@ -241,7 +242,7 @@ function seat(P, eyeX, eyeZ, minD, maxD, planes) {
         for (let k = 0; k < S.length; k += 5) {
             if (S[k + 4]) continue;
             const d = Math.sqrt((S[k] - eyeX) * (S[k] - eyeX) + (S[k + 2] - eyeZ) * (S[k + 2] - eyeZ)); if (d < minD || d > maxD) continue;
-            if (planes && d < 60 && sphereVisible(planes, S[k], S[k + 1] + 1, S[k + 2], 1)) continue;          // sit down out of view
+            if (planes && d < 95 && sphereVisible(planes, S[k], S[k + 1] + 1, S[k + 2], 1.2)) continue;          // sit down out of view
             if (R() * ++found < 1) { arr = S; idx = k; }
         }
     }
@@ -274,7 +275,7 @@ function partner(Q, P) {
     dress(Q, R);
     Q.on = true; Q.stand = true; Q.road = P.road; Q.side = P.side; Q.lane = P.lane; Q.dir = P.dir;
     const r = crowd.roads[Q.road];
-    Q.s = Math.min(r.len - 0.1, P.s + 0.95);
+    Q.s = P.s + 0.95 <= r.len - 0.05 ? P.s + 0.95 : Math.max(0.05, P.s - 0.95);   // (0.8.2: at a street's end the two stood inside each other)
     roadAt(r, Q.s, Q.side * (r.hw + r.pave * Q.lane));
     Q.x = Q.rx = OUT[0]; Q.y = OUT[1]; Q.z = Q.rz = OUT[2];
     const dx = P.x - Q.x, dz = P.z - Q.z;
@@ -288,7 +289,7 @@ export function startCrowd(count, eyeX, eyeZ) {
     for (let i = 0; i < crowd.active; i++) {
         const P = crowd.list[i]; if (P.on) continue;
         spawn(P, eyeX, eyeZ, 4, 95, null);
-        if (P.on && P.stand && P.road >= 0 && i + 1 < crowd.active && !crowd.list[i + 1].on && crowd.rand() < 0.75) partner(crowd.list[i + 1], P);
+        if (P.on && P.stand && P.road >= 0 && crowd.roads[P.road].len > 2.2 && i + 1 < crowd.active && !crowd.list[i + 1].on && crowd.rand() < 0.75) partner(crowd.list[i + 1], P);
     }
 }
 export function setCrowdSize(count, eyeX, eyeZ) {
@@ -299,15 +300,46 @@ export function setCrowdSize(count, eyeX, eyeZ) {
 }
 
 // danger at (x, z) (a gunshot, a crash, a fight): everyone within r runs away from it for a while, a few cower where they are
+// (0.8.2, owner: "make them smarter, not every time running"): each by temper and by what it is. A fight (r under 30): the bold
+// stop and watch it, the rest walk off, a few run; a shot or worse: most run, some cower, the boldest walk briskly away
 export function alarm(x, z, r) {
+    const fight = r < 30;
     for (let i = 0; i < crowd.active; i++) {
-        const P = crowd.list[i]; if (!P.on || P.down > 0) continue;
+        const P = crowd.list[i]; if (!P.on || P.down > 0 || P.seatArr) continue;
         const dx = P.rx - x, dz = P.rz - z, d = Math.sqrt(dx * dx + dz * dz); if (d > r) continue;
-        if (crowd.rand() < 0.2 && d < r * 0.5) { P.fear = 4 + crowd.rand() * 3; P.free = 0; P.stand = true; P.speed = 0; P.clip = clip('cower'); P.frame = crowd.rand() * P.clip.n; P.base = null; continue; }
-        P.free = 5 + crowd.rand() * 4; P.h = P.rh = Math.atan2(dx, dz) + (crowd.rand() - 0.5) * 0.8; P.speed = 4.6 + crowd.rand() * 1.2;
-        P.clip = clip('run'); P.frame = crowd.rand() * P.clip.n; P.rate = 1; P.w2 = 0; P.stand = false;
+        const u = crowd.rand();
+        if (fight && P.brave > 0.55 && d > 3) {                         // they stop and watch it a while
+            if (P.free > 0 || P.watch > 0) continue;
+            P.watch = 5 + crowd.rand() * 6; P.stand = true; P.speed = 0; P.h = P.rh = Math.atan2(-dx, -dz); P.clip = clip(u < 0.5 ? 'talk' : 'idle'); P.frame = u * P.clip.n; P.base = null;
+            continue;
+        }
+        if (!fight && u < 0.2 && d < r * 0.5) { P.fear = 4 + crowd.rand() * 3; P.free = 0; P.stand = true; P.speed = 0; P.clip = clip('cower'); P.frame = crowd.rand() * P.clip.n; P.base = null; continue; }
+        flee(P, Math.atan2(dx, dz) + (crowd.rand() - 0.5) * 0.8, fight ? (u < 0.25 ? 2 : 1) : P.brave > 0.8 ? 1 : 2);
     }
 }
+// away along heading h: kind 2 runs (then slows to a jog), 1 walks briskly
+export function flee(P, h, kind) {
+    P.watch = 0; P.free = kind === 2 ? 7 + crowd.rand() * 4 : 8 + crowd.rand() * 4; P.h = P.rh = h; P.stand = false; P.w2 = 0; P.rate = 1;
+    P.speed = kind === 2 ? 4.6 + crowd.rand() * 1.2 : 1.9; P.clip = clip(kind === 2 ? 'run' : 'walk'); P.frame = crowd.rand() * P.clip.n;
+}
+// gone only out of sight (0.8.2, owner: "they spawn and disappear in front of me")
+function canGo(P, eyeX, eyeZ, planes) {
+    const dx = P.rx - eyeX, dz = P.rz - eyeZ, d2 = dx * dx + dz * dz;
+    return d2 > 95 * 95 || !planes || !sphereVisible(planes, P.rx, P.y + 1, P.rz, 1.4);
+}
+// a step along heading h that keeps out of buildings (a probe every quarter second: the way ahead blocked, turn along the wall)
+function steer(P, dt) {
+    if ((P.probeT -= dt) > 0) return;
+    P.probeT = 0.25;
+    const ax = P.x + Math.sin(P.h) * 1.4, az = P.z + Math.cos(P.h) * 1.4;
+    if (!insideBuilding(ax, P.y + 1, az)) return;
+    for (let k = 1; k <= 4; k++) for (let s = -1; s <= 1; s += 2) {
+        const h = P.h + s * k * 0.55;
+        if (!insideBuilding(P.x + Math.sin(h) * 1.4, P.y + 1, P.z + Math.cos(h) * 1.4)) { P.h = h; return; }
+    }
+    P.h += Math.PI;
+}
+function ground(P) { P.y = heightAt(P.rx, P.rz) + (onStreet(P.rx, P.rz, 0) ? 0 : 0.15); }
 // hit by a car moving (vx, vz): thrown along it, falls and lies there, then is gone
 export function knockDown(P, vx, vz) {
     P.down = 7; P.free = 0; P.fear = 0; P.vx = vx * 0.8; P.vz = vz * 0.8; P.clip = clip('die'); P.frame = 0; P.rate = 1.4; P.w2 = 0; P.stand = true; P.speed = 0;
@@ -332,16 +364,30 @@ export function updateCrowd(dt, eyeX, eyeZ, planes) {
         if (!P.on) { if (!crowd.frozen && i < crowd.active * crowd.density) spawn(P, eyeX, eyeZ, 40, 110, planes); continue; }   // fewer at night
         const c = P.clip;
         P.frame += dt * 30 * P.rate; if (P.frame >= c.n) P.frame -= c.n;
-        if (P.down > 0) {                                               // knocked down: slides to a stop, lies there, then is gone
-            P.down -= dt; if (P.frame > c.n - 1.5) P.frame = c.n - 1.01;
-            const k2 = Math.exp(-dt * 3); P.vx *= k2; P.vz *= k2; P.rx += P.vx * dt; P.rz += P.vz * dt;
-            if (P.down <= 0) P.on = false;
+        if (P.down > 0) {                                               // knocked down: slides to a stop (not into a wall), lies there
+            if (P.frame > c.n - 1.5) P.frame = c.n - 1.01;
+            const k2 = Math.exp(-dt * 3); P.vx *= k2; P.vz *= k2;
+            if (P.vx * P.vx + P.vz * P.vz > 0.01) {
+                const nx = P.rx + P.vx * dt, nz = P.rz + P.vz * dt;
+                if (insideBuilding(nx, P.y + 0.5, nz)) { P.vx = P.vz = 0; } else { P.rx = nx; P.rz = nz; ground(P); }
+            }
+            P.down -= dt;
+            if (P.down <= 0) { if (canGo(P, eyeX, eyeZ, planes)) P.on = false; else P.down = 2; }   // (the body stays while he can see it)
             continue;
         }
-        if (P.fear > 0) { P.fear -= dt; if (P.fear <= 0) P.on = false; continue; }     // cowering, then gone
-        if (P.free > 0) {                                               // running free (away from danger), then gone
-            P.free -= dt; P.x += Math.sin(P.h) * P.speed * dt; P.z += Math.cos(P.h) * P.speed * dt; P.rx = P.x; P.rz = P.z;
-            if (P.free <= 0) P.on = false;
+        if (P.fear > 0) {                                               // cowering, then up and walking off
+            P.fear -= dt; if (P.fear <= 0) { if (canGo(P, eyeX, eyeZ, planes)) P.on = false; else flee(P, P.h + Math.PI + (crowd.rand() - 0.5), 1); }
+            continue;
+        }
+        if (P.watch > 0) {                                              // watching a fight; then on their way
+            P.watch -= dt; if (P.watch <= 0) { if (canGo(P, eyeX, eyeZ, planes)) P.on = false; else flee(P, P.h + Math.PI * 0.5 * (crowd.rand() < 0.5 ? 1 : -1), 1); }
+            continue;
+        }
+        if (P.free > 0) {                                               // away from danger: around the buildings, slowing down; gone out of sight
+            P.free -= dt; steer(P, dt);
+            if (P.speed > 3.4 && P.free < 4) { P.speed = 3.2; P.clip = clip('jog'); }   // (out of breath: a jog)
+            P.x += Math.sin(P.h) * P.speed * dt; P.z += Math.cos(P.h) * P.speed * dt; P.rx = P.x; P.rz = P.z; P.rh = P.h; ground(P);
+            if (P.free <= 0) { if (canGo(P, eyeX, eyeZ, planes)) P.on = false; else { P.free = 1.5; if (P.speed > 2) { P.speed = 1.5; P.clip = clip('walk'); } } }
             continue;
         }
         if (!P.stand) {

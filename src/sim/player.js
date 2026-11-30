@@ -5,16 +5,17 @@
 // and parked cars, and is drawn by the crowd's renderer with two clips blended: idle / walk / jog / sprint by his speed,
 // in step with his feet. Nothing is allocated per step.
 import { crowd, newPerson, dress, clipOf } from '../world/people.js';
-import { world, heightAt, onStreet, BOX_W, HALF_L } from '../world/world.js';
+import { world, heightAt, onStreet, BOX_W, HALF_L, IBQ, insideBuildingQ } from '../world/world.js';
 import { rng } from '../engine/math.js';
+import { ctl } from '../controls.js';
 
-const WALK = 1.35, JOG = 3.6, SPRINT = 6.6, R0 = 0.3;          // (0.6.5: a little quicker, nearer the clips' own strides)
+const WALK = 1.35, JOG = 3.6, SPRINT = 6.6, AIM_RUN = 2.5, R0 = 0.3;          // (0.6.5: a little quicker, nearer the clips' own strides)
 // the clips' natural speed (m/s) and loop length (s): playing a clip at another speed makes the feet slide less than
 // changing its rate would make them look hurried, so the blend follows the speed and the phase is shared
 const LOCO = [['idle', 0], ['walk', WALK], ['jog', JOG], ['run', SPRINT]];
 
 export const player = { on: false, P: null, x: 0, y: 0, z: 0, h: 0, vx: 0, vz: 0, speed: 0, want: 0, wantH: 0, phase: 0, idleT: 0,
-    aimPose: false, hp: 100, armour: 0, calmT: 0, dead: false, hurtT: 0, camYaw: 0, camPitch: 0.18, camDist: 3.6, lookT: 9, eye: new Float32Array(3), look: new Float32Array(3), camInit: false, upT: 0, turnT: 0, act: null, actT: 0,
+    aimPose: false, aimCam: false, aimK: 0, assist: false, over: false, back: false, air: false, vy: 0, airT: 0, landT: 0, hp: 100, armour: 0, calmT: 0, dead: false, hurtT: 0, camYaw: 0, camPitch: 0.18, camDist: 3.6, lookT: 9, eye: new Float32Array(3), look: new Float32Array(3), camInit: false, upT: 0, turnT: 0, act: null, actT: 0,
     knockT: 0, knockDur: 3.5 };   // knocked down (thrown off a bike): he falls, lies there, gets up (s left)
 
 export function makePlayer() {
@@ -37,7 +38,7 @@ export function makePlayer() {
 // put him at (x, z) facing heading h (on the nearest surface); the camera behind him
 export function placePlayer(x, z, h) {
     player.x = x; player.z = z; player.h = player.wantH = h; player.y = surfY(x, z);
-    player.vx = player.vz = player.speed = 0; player.camYaw = h; player.camPitch = 0.18; player.camInit = false;
+    player.vx = player.vz = player.speed = 0; player.camYaw = h; player.camPitch = 0.18; player.camInit = false; player.air = false; player.vy = 0; player.landT = 0;
     player.on = true; player.P.on = true; player.P.lean = 0; syncPerson(0);
 }
 export function hidePlayer() { player.on = false; if (player.P) player.P.on = false; }
@@ -63,6 +64,13 @@ export function rideSync(style, o, R, yaw, lean) {
 }
 
 function surfY(x, z) { return room.on ? room.y : heightAt(x, z) + (onStreet(x, z, 0) ? 0 : 0.15); }
+// a jump (0.8.2, owner: "there is no jump"): X by default (Settings > Controls); up about 0.9 m, the speed he had carried on
+// (a little steering in the air), the clips: the take-off, in the air, the landing
+export function jump() {
+    const p = player;
+    if (!p.on || p.air || p.landT > 0.12 || p.act || p.dead || p.knockT > 0) return false;
+    p.air = true; p.vy = 4.3 + Math.min(0.6, p.speed * 0.08); p.airT = 0; return true;
+}
 // inside a building (0.8.1, src/world/interior.js): its floor, its walls, its camera instead of the city's
 export const room = { on: false, y: 0, collide: null, camera: null };
 
@@ -72,8 +80,14 @@ export function stepPlayer(dt, mx, mz, sprint, cx, cy, fwd, turn, pad) {
     if (!player.on) return;
     const p = player;
     // the camera: the right stick turns it; after a moment without it (always on the remote) it comes round behind him
-    if (Math.abs(cx) > 0.01 || Math.abs(cy) > 0.01) { p.camYaw -= cx * dt * 2.6; p.camPitch = Math.max(-0.35, Math.min(0.75, p.camPitch + cy * dt * 1.6)); p.lookT = 0; }
+    // aiming a gun with a controller (0.8.2, owner: "the aim is not really aiming; make it right like real games"): the right
+    // stick moves the aim itself (slower, slower still over a target: the aim's friction), he faces where it points and walks
+    // without turning (strafing); the camera is over his shoulder, the crosshair in the middle of the screen
+    // (the aim's friction grows with Settings > Controls > Aim assist, 0 = none)
+    const ak = p.aimCam ? (p.assist ? 0.62 - 0.02 * ctl.assist : 0.62) : 1;
+    if (Math.abs(cx) > 0.01 || Math.abs(cy) > 0.01) { p.camYaw -= cx * dt * 2.6 * ak; p.camPitch = Math.max(p.aimCam ? -0.7 : -0.35, Math.min(p.aimCam ? 0.6 : 0.75, p.camPitch + cy * dt * 1.6 * ak)); p.lookT = 0; }
     else p.lookT += dt;
+    p.aimK += ((p.aimCam ? 1 : 0) - p.aimK) * Math.min(1, dt * 9);
     let ws = 0, wx = 0, wz = 0;
     if (pad && (mx * mx + mz * mz) > 0.0004) {                     // the stick (dead zone already applied): a direction from the camera, a speed from how far
         const m = Math.min(1, Math.sqrt(mx * mx + mz * mz)), cy2 = Math.cos(p.camYaw), sy2 = Math.sin(p.camYaw);
@@ -81,6 +95,10 @@ export function stepPlayer(dt, mx, mz, sprint, cx, cy, fwd, turn, pad) {
         // a gentle push walks (slower the gentler), past half way he jogs, all the way he jogs; the sprint button runs
         ws = sprint ? SPRINT : m < 0.55 ? WALK * Math.max(0.4, m / 0.55) : WALK + (JOG - WALK) * Math.min(1, (m - 0.55) / 0.35);
         p.wantH = Math.atan2(wx, wz);
+        // aiming (owner 2026-11-30: "I can walk or slow run while aiming, but not the fast run"): a walk, a light run at full push,
+        // slower backwards; never the sprint; he keeps facing the aim whichever way he goes
+        if (p.aimCam) { const back = (wx * Math.sin(p.camYaw) + wz * Math.cos(p.camYaw)) < -0.35; p.back = back; ws = Math.min(m < 0.55 ? WALK * Math.max(0.4, m / 0.55) : WALK + (AIM_RUN - WALK) * Math.min(1, (m - 0.55) / 0.35), back ? WALK * 1.15 : AIM_RUN); }
+        else p.back = false;
     } else if (!pad) {                                              // the remote: turn on the spot or while walking, ▲ walks ahead
         if (turn) p.wantH += turn * dt * 2.4;
         if (fwd) { p.upT += dt; ws = p.upT > 1.2 ? JOG : WALK; } else p.upT = 0;
@@ -90,15 +108,21 @@ export function stepPlayer(dt, mx, mz, sprint, cx, cy, fwd, turn, pad) {
     let dh = p.wantH - p.h; dh -= Math.round(dh / 6.283185) * 6.283185;
     const tr = (p.speed < 2 ? 12 : p.speed > 5 ? 6.5 : 8.5) * dt; p.h += Math.max(-tr, Math.min(tr, dh));
     p.h -= Math.round(p.h / 6.283185) * 6.283185; p.wantH -= Math.round((p.wantH - p.h) / 6.283185) * 6.283185;
-    const acc = ws > p.speed ? (p.speed < WALK ? 6 : 4.5) : 9;
+    const acc = (ws > p.speed ? (p.speed < WALK ? 6 : 4.5) : 9) * (p.air ? 0.15 : 1);   // (in the air: hardly any)
     p.speed += Math.max(-acc * dt, Math.min(acc * dt, ws - p.speed));
-    // he moves the way he faces (the turn above is quick), so the feet and the body agree
-    const hx = Math.sin(p.h), hz = Math.cos(p.h);
+    // he moves the way he faces (the turn above is quick), so the feet and the body agree; aiming: he faces the aim and moves
+    // the way the stick points
+    if (p.aimCam && pad) { p.h = p.camYaw; p.wantH = p.camYaw; }
+    const hx = p.aimCam && pad && ws > 0 ? wx : Math.sin(p.h), hz = p.aimCam && pad && ws > 0 ? wz : Math.cos(p.h);
     p.vx = hx * p.speed; p.vz = hz * p.speed;
     p.x += p.vx * dt; p.z += p.vz * dt;
     if (room.on) room.collide(p, R0); else collideBody(p, R0);
     const ty = surfY(p.x, p.z);
-    p.y += (ty - p.y) * Math.min(1, dt * (ty > p.y ? 18 : 10));    // up a kerb quickly, down a little softer
+    if (p.landT > 0) p.landT -= dt;
+    if (p.air) {                                                    // up and down under gravity, landing on whatever is below
+        p.airT += dt; p.vy -= 13 * dt; p.y += p.vy * dt;
+        if (p.y <= ty && p.vy < 0) { p.y = ty; p.air = false; p.vy = 0; p.landT = 0.32; p.speed *= 0.7; }
+    } else p.y += (ty - p.y) * Math.min(1, dt * (ty > p.y ? 18 : 10));    // up a kerb quickly, down a little softer
     if (!pad && !fwd && p.lookT > 0) p.lookT = 9;                   // the remote: the camera always follows
     if (!pad) {
         let dy = p.h - p.camYaw; dy -= Math.round(dy / 6.283185) * 6.283185;
@@ -159,11 +183,17 @@ function boxes(p, P, rad) {
 
 function clipSpeed(c) { const s = c.speed; return s && s.length ? s[0] : 0; }
 // the animation: two locomotion clips blended by his speed, sharing one phase (the feet stay in step); idle on its own
-export function syncPlayer(dt) { const p = player; p.y += (surfY(p.x, p.z) - p.y) * Math.min(1, dt * 12); syncPerson(dt); }
+export function syncPlayer(dt) { const p = player; if (!p.air) p.y += (surfY(p.x, p.z) - p.y) * Math.min(1, dt * 12); syncPerson(dt); }
 function syncPerson(dt) {
     const p = player, P = p.P, v = p.speed;
     P.x = P.rx = p.x; P.y = p.y; P.z = P.rz = p.z; P.h = P.rh = p.h;
     if (p.act) return;                                              // an action clip (an attack, getting in) plays itself
+    if (p.air || p.landT > 0) {                                     // jumping: the take-off, the air, the landing
+        const c = p.air ? (p.airT < 0.25 ? clipOf('jumpStart') : clipOf('jumpLoop')) : clipOf('jumpLand');
+        P.clip = c; P.w2 = 0;
+        P.frame = p.air ? (p.airT < 0.25 ? Math.min(c.n - 1, (p.airT / 0.25) * (c.n - 1)) : ((p.airT - 0.25) * 30) % (c.n - 1)) : Math.min(c.n - 1, (1 - p.landT / 0.32) * (c.n - 1));
+        return;
+    }
     if (p.aimPose && v < 0.4) { const c = clipOf('aim'); P.clip = c; P.frame = Math.min(c.n - 1, 8); P.w2 = 0; return; }   // the gun up
     let a = 0; while (a < LOCO.length - 2 && v > LOCO[a + 1][1]) a++;
     const A = LOCO[a], B = LOCO[a + 1], w = Math.max(0, Math.min(1, (v - A[1]) / (B[1] - A[1])));
@@ -175,7 +205,7 @@ function syncPerson(dt) {
     // clips' strides are long: fully in proportion they would look like slow motion), between 0.85 and 1.25
     const sa = a === 0 ? 0 : clipSpeed(ca), sb = clipSpeed(cb), ref = a === 0 ? sb : sa + (sb - sa) * w;
     const rate = ref > 0 && v > 0.05 ? Math.max(0.85, Math.min(1.25, Math.sqrt(v / ref))) : 1;
-    p.phase = (p.phase + dt * rate / dur) % 1;
+    p.phase = (p.phase + (p.back && p.aimCam ? 1 - dt * rate / dur : dt * rate / dur)) % 1;   // (aiming, going backwards: the steps backwards)
     p.idleT = (p.idleT + dt * 30) % clipOf('idle').n;
     P.clip = ca; P.frame = a === 0 ? p.idleT : p.phase * ca.n; P.clip2 = cb; P.frame2 = p.phase * cb.n; P.w2 = w;
     if (p.aimPose) { P.clip = w > 0.5 ? cb : ca; P.frame = p.phase * P.clip.n; P.clip2 = clipOf('aim'); P.frame2 = 8; P.w2 = 0.6; }   // walking with the gun up
@@ -183,35 +213,66 @@ function syncPerson(dt) {
 
 // the third-person camera: over his right shoulder, never inside a building (pulled in front of the wall)
 export function playerCamera(dt, eye, look) {
-    const p = player, cp = Math.cos(p.camPitch), sp = Math.sin(p.camPitch), fx = Math.sin(p.camYaw), fz = Math.cos(p.camYaw);
-    const tx = p.x - fz * 0.38, ty = p.y + 1.55, tz = p.z + fx * 0.38;          // the target: over the right shoulder
-    let dist = p.camDist + Math.min(1.2, p.speed * 0.12);
-    // pull in when a building stands between him and the camera
-    for (let s = 0.5; s < dist && !room.on; s += 0.25) {
+    const p = player, k = p.aimK, cp = Math.cos(p.camPitch), sp = Math.sin(p.camPitch), fx = Math.sin(p.camYaw), fz = Math.cos(p.camYaw);
+    // the target: over the right shoulder (aiming: further out, a little higher, the camera closer)
+    let sh = 0.38 + 0.24 * k;
+    BQ[0] = p.x; BQ[2] = p.z; gatherCars();
+    BQ[0] = p.x - fz * sh; BQ[1] = p.y + 1.55; BQ[2] = p.z + fx * sh; if (blocked()) sh = 0;   // (a wall at his right shoulder: straight behind him)
+    const tx = p.x - fz * sh, ty = p.y + 1.55 + 0.08 * k, tz = p.z + fx * sh;
+    let dist = (p.camDist + Math.min(1.2, p.speed * 0.12)) * (1 - k) + 1.75 * k;
+    // (0.8.2, owner: "near a car or a wall the camera gets inside it") pulled in before anything between him and it: the
+    // buildings and the cars round him, tested along the line and to either side of it (the screen's width near the camera)
+    const want = dist;
+    for (let s = 0.3; s < want; s += 0.2) {
         const x = tx - fx * cp * s, y = ty + sp * s, z = tz - fz * cp * s;
-        if (insideBuilding(x, y, z)) { dist = Math.max(0.6, s - 0.35); break; }
+        BQ[0] = x; BQ[1] = y; BQ[2] = z; let hit = blocked();
+        if (!hit) { BQ[0] = x - fz * 0.24; BQ[2] = z + fx * 0.24; hit = blocked(); }
+        if (!hit) { BQ[0] = x + fz * 0.24; BQ[2] = z - fx * 0.24; hit = blocked(); }
+        if (hit) { dist = Math.max(0.35, s - 0.3); break; }
     }
     const ex = tx - fx * cp * dist, ey = ty + sp * dist, ez = tz - fz * cp * dist, E = p.eye;
     if (!p.camInit) { E[0] = ex; E[1] = ey; E[2] = ez; p.camInit = true; }
-    else { const k = Math.min(1, dt * 14); E[0] += (ex - E[0]) * k; E[1] += (ey - E[1]) * k; E[2] += (ez - E[2]) * k; }
+    else {
+        const cd = Math.sqrt((E[0] - tx) * (E[0] - tx) + (E[2] - tz) * (E[2] - tz)), kk = dist < cd - 0.05 ? 1 : Math.min(1, dt * 14);   // (in at once, out smoothly)
+        E[0] += (ex - E[0]) * kk; E[1] += (ey - E[1]) * kk; E[2] += (ez - E[2]) * kk;
+    }
     if (room.on) room.camera(E, tx, tz);
     else { const g = heightAt(E[0], E[2]) + 0.4; if (E[1] < g) E[1] = g; }
     eye[0] = E[0]; eye[1] = E[1]; eye[2] = E[2];
-    look[0] = tx + fx * cp * 6; look[1] = ty - sp * 1.5 + 0.1; look[2] = tz + fz * cp * 6;
+    // where it looks: ahead of him (aiming: straight along the aim, so the middle of the screen is where the shot goes)
+    const lx = tx + fx * cp * 6, ly = ty - sp * 1.5 + 0.1, lz = tz + fz * cp * 6;
+    const ax = E[0] + fx * cp * 30, ay = E[1] - sp * 30, az = E[2] + fz * cp * 30;
+    look[0] = lx + (ax - lx) * k; look[1] = ly + (ay - ly) * k; look[2] = lz + (az - lz) * k;
 }
-function insideBuilding(x, y, z) {
-    const C = world.chunks;
-    for (let c = 0; c < C.length; c++) {
-        const ch = C[c], dx = ch.cx - x, dz = ch.cz - z;
-        if (dx * dx + dz * dz > 50 * 50) continue;
-        const lots = ch.lots;
-        for (let l = 0; l < lots.length; l++) {
-            const L = lots[l], q = L.p, n = q.length;
-            if (y > L.y + 5.3 + (L.n - 1) * 3.1) continue;                    // above its roof
-            let inside = false;
-            for (let i = 0, j = n - 2; i < n; j = i, i += 2) if ((q[i + 1] > z) !== (q[j + 1] > z) && x < (q[j] - q[i]) * (z - q[i + 1]) / (q[j + 1] - q[i + 1]) + q[i]) inside = !inside;
-            if (inside) return true;
-        }
+// is the point inside something solid: a building (its lot below the roof) or, near him, a car / a van / a bus
+// (numbers through BQ, not arguments: called ~200 times a frame, each number argument would be boxed). The cars near him are
+// read from their records every sixth step only and copied into NB (x, z, sin h, cos h, half length, half width, top): reading
+// numbers from records of many shapes boxes each one (garbage), the probes then read only the typed array
+const NB = new Float32Array(24 * 7); let nearN = 0, nearT = 0, parkN = 0, parkT = 0, parkX = 1e9, parkZ = 1e9;
+const BQ = new Float64Array(3);
+function gatherCars() {
+    if (nearT-- > 0) return;
+    nearT = 5; const C = world.cars; if (!C) { nearN = 0; return; }
+    // the parked and left cars (hundreds of records): again only once he has gone 3 m, or each second; then traffic and police
+    const mx = BQ[0] - parkX, mz = BQ[2] - parkZ;
+    if (mx * mx + mz * mz > 9 || (parkT -= 6) <= 0) { nearN = 0; gather(C.parked); gather(C.left); parkN = nearN; parkX = BQ[0]; parkZ = BQ[2]; parkT = 60; }
+    nearN = parkN; gather(C.moving); gather(C.police);
+}
+function gather(L) {
+    const x = BQ[0], z = BQ[2];
+    for (let i = 0; i < L.length && nearN < 24; i++) {
+        const c = L[i], dx = c.x - x, dz = c.z - z; if (dx * dx + dz * dz > 225 || typeof c.y !== 'number') continue;
+        const si = c.si, o = nearN++ * 7;
+        NB[o] = c.x; NB[o + 1] = c.z; NB[o + 2] = Math.sin(c.h); NB[o + 3] = Math.cos(c.h); NB[o + 4] = HALF_L[si] + 0.2; NB[o + 5] = BOX_W[si] + 0.25;
+        NB[o + 6] = c.y + (si === 8 ? 3.3 : si === 2 || si === 6 || si === 7 ? 2.0 : si === 4 || si === 5 ? 1.3 : 1.6) + 0.15;
     }
-    return false;
+}
+function blocked() {
+    const x = BQ[0], y = BQ[1], z = BQ[2];
+    for (let i = 0; i < nearN; i++) {
+        const o = i * 7, dx = x - NB[o], dz = z - NB[o + 1], sh = NB[o + 2], ch = NB[o + 3];
+        if (Math.abs(dx * sh + dz * ch) < NB[o + 4] && Math.abs(dx * ch - dz * sh) < NB[o + 5] && y < NB[o + 6]) return true;
+    }
+    if (room.on) return false;
+    IBQ[0] = x; IBQ[1] = y; IBQ[2] = z; return insideBuildingQ();
 }

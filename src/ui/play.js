@@ -6,6 +6,7 @@
 // The minimap's canvas is not on the page: it goes into a texture and is drawn inside the game's own WebGL frame (a round
 // quad, drawMinimapGL). A canvas or image layer over the low-latency game canvas made Chromium keep one full-screen image per
 // frame (0.4.7: 15 MB a second, the browser check crashed); it also saves the compositor a blended layer every frame.
+import { clock, clockText } from '../sim/clock.js';
 import { player } from '../sim/player.js';
 import { drive } from '../sim/drive.js';
 import { arms, WEAPONS } from '../sim/combat.js';
@@ -22,7 +23,7 @@ export const mission = { on: false, tx: 0, tz: 0, target: false, obj: '', sub: '
     banner: '', bannerSub: '', bannerT: 0, bannerKind: '', bannerHead: '', timer: -1, foe: -1, foeName: '', cine: false };   // cine: a story cutscene (black bars, the HUD hidden)   // bannerKind jobpass / jobfail: a side job's result (its own title)   // foe: the fight club's opponent's health (0-1), -1 none   // timer: a job's clock (s), -1 none   // the banner: a mission starting, passed or failed (src/sim/missions.js)
 let root = null, E = {}, mm = null, mmc = null, mmT = 0, uiT = 0, tiles = new Map(), want = [], mmBox = null, mmGL = null, mmDirty = false;
 const MMF = new Float32Array(4);                                  // the minimap's place on the game canvas (fractions: left, bottom, w, h)
-const shown = { cine: null, foe: null, foeName: null, timer: null, banner: null, money: -1, hp: -1, ar: -1, heat: -1, seen: null, wpn: -1, mag: -1, ammo: -1, obj: null, sub: null, where: null, fate: '', hurt: -1, show: null };
+const shown = { clk: -1, cine: null, foe: null, foeName: null, timer: null, banner: null, money: -1, hp: -1, ar: -1, heat: -1, seen: null, wpn: -1, mag: -1, ammo: -1, obj: null, sub: null, where: null, fate: '', hurt: -1, show: null };
 
 function el(tag, cls, text, parent) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; }
 const ICON = {                                                    // weapon silhouettes (24 x 24)
@@ -49,6 +50,7 @@ export function initPlay(hud, env) {
     const vit = el('div', 'vit', null, left);
     E.hp = el('i', null, null, el('div', 'hp', null, vit)); E.ar = el('i', null, null, el('div', 'ar', null, vit));
     const right = el('div', 'ply-r', null, root);
+    E.clock = el('div', 'clk', '', right);                       // the time of day (0.8.2, src/sim/clock.js)
     E.money = el('div', 'cash', '', right);
     E.heat = el('div', 'heat', null, right); E.stars = []; for (let k = 0; k < 3; k++) E.stars.push(el('i', null, null, E.heat));
     const w = el('div', 'wpn', null, right);
@@ -84,6 +86,7 @@ function texts(t, where) {
     const hp = Math.round(Math.max(0, player.hp)); if (hp !== shown.hp) { shown.hp = hp; E.hp.style.transform = 'scaleX(' + hp / 100 + ')'; E.hp.parentNode.classList.toggle('low', hp < 30); }
     const ar = Math.round(player.armour || 0); if (ar !== shown.ar) { shown.ar = ar; E.ar.style.transform = 'scaleX(' + ar / 100 + ')'; E.ar.parentNode.style.opacity = ar > 0 ? 1 : 0.35; }
     if (game.money !== shown.money) { shown.money = game.money; E.money.textContent = money(game.money) + ' DH'; }
+    const cm = Math.floor(clock.min); if (cm !== shown.clk) { shown.clk = cm; E.clock.textContent = clockText(); }
     const seen = heat.seen; if (heat.level !== shown.heat || seen !== shown.seen) {
         shown.heat = heat.level; shown.seen = seen;
         for (let k = 0; k < 3; k++) E.stars[k].className = k < heat.level ? (seen ? 'on seen' : 'on') : '';

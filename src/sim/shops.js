@@ -78,7 +78,7 @@ function ring(S, rx, rz) {
     const ST = ['sedan', 'van', 'hatch'], P = [4, 6, 2];
     for (let i = 0; i < 3; i++) {
         const a = S.a0 + (i - 1) * 0.95, x = S.cx + Math.sin(a) * 10.5, z = S.cz + Math.cos(a) * 10.5;
-        const c = { style: ST[i], si: world.cars.styles.indexOf(ST[i]), x, y: heightAt(x, z), z, h: Math.atan2(S.cx - x, S.cz - z), c: PAINTS[P[i]].slice(), lights: 0, lean: 0, mission: '', fixed: true };
+        const c = { style: ST[i], si: world.cars.styles.indexOf(ST[i]), kvx: 0, kvz: 0, kw: 0, x, y: heightAt(x, z), z, h: Math.atan2(S.cx - x, S.cz - z), c: PAINTS[P[i]].slice(), lights: 0, lean: 0, mission: '', fixed: true };
         world.cars.left.push(c); S.cars.push(c);
     }
 }

@@ -13,7 +13,7 @@ const SFX = ['impactMetal_heavy_000', 'impactMetal_heavy_001', 'impactMetal_heav
     'impactPunch_medium_000', 'impactPunch_medium_001', 'impactPunch_medium_002', 'impactPunch_heavy_000', 'impactPunch_heavy_001',
     'impactGeneric_light_000', 'impactGeneric_light_001', 'impactGeneric_light_002'];
 const ENG = ['eng_car', 'eng_diesel', 'eng_bus', 'eng_scooter', 'eng_moto'];     // one recorded engine per kind of vehicle, its pitch follows the revs
-const ENG_OF = { hatch: 0, sedan: 0, police: 0, van: 1, pickup: 1, suv: 1, bus: 2, scooter: 3, moto: 4 };
+const ENG_OF = { hatch: 0, sedan: 0, police: 0, van: 1, pickup: 1, suv: 1, bus: 2, scooter: 3, moto: 4, taxi: 0 };
 const ENG_RATE = [0.8, 0.75, 0.7, 0.8, 0.75];                                       // playback speed at idle (x1.0 = as recorded)
 const LOOPS = ['rain', 'wind', 'city', 'siren', 'horn'].concat(ENG);   // recorded loops (assets/audio/loop/<name>.ogg, credited in assets/LICENSES/freesound.txt)
 const PISTOL = ['pistol_0', 'pistol_1', 'pistol_2'], SMG = ['smg_0', 'smg_1', 'smg_2'];

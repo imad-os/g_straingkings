@@ -1,0 +1,108 @@
+// The car radio (0.8.3, owner 2026-11-30): the player's own music from My PC's MyMusic through MyPC.music (API level 27,
+// GUIDE.md section 25). My PC plays it (on the TV with the TV's own player, at the TV's volume); the game only gets JSON and
+// draws its own radio (src/ui/radio.js: the panel over the speed, the "now playing" card, the radio wheel). Two sources, as in
+// a real car: Radio (the favourite stations: next / previous = the next / previous favourite) and Playlists. Never a player,
+// a stream address or a station list of our own. Hidden completely without the bridge (standalone, an older My PC).
+// Saved (MyPC.save('radio')): the last source, playlist and station, Auto-play radio (off), Stop the music when I quit (on).
+export const radio = {
+    ok: false,                    // MyPC.music is there
+    lists: [], favs: [],          // playlists [{ id, name, kind, count }], favourite stations [{ id, name, logo, genres }]
+    read: false,                  // the lists have been read once
+    state: null,                  // the player's last state (onChange)
+    ver: 0,                       // bumped on every change (the UI redraws when it moves)
+    src: 'radio',                 // 'radio' | 'list': the source the player last chose
+    lastList: '', lastStation: '',
+    auto: false, stopQuit: true,  // settings (Settings > Audio > Radio)
+    note: '', noteArg: '', noteT: 0,   // a message on the radio's display: a key of the strings (or '' = state.error), for a while
+    mine: false,                  // the game started it in this car (it stops when he gets out, and comes back when he gets in)
+    resume: false,
+    why: ''                       // the last change's reason (the "now playing" card shows on 'track' / 'play')
+};
+let off = null;
+function save() { try { MyPC.save('radio', { v: 1, s: radio.src, l: radio.lastList, st: radio.lastStation, ap: radio.auto ? 1 : 0, sq: radio.stopQuit ? 1 : 0 }); } catch (e) { /* no storage */ } }
+function note(key, arg) { radio.note = key; radio.noteArg = arg || ''; radio.noteT = 5; radio.ver++; }
+function set(st, why) { if (!st) return; radio.state = st; radio.why = why || ''; if (st.error) { radio.note = ''; radio.noteArg = st.error; radio.noteT = 5; } radio.ver++; }
+// a call that failed: what it means for the player (GUIDE.md section 25, Errors)
+function fail(e) {
+    const c = e && e.code;
+    if (c === 'unsupported') { radio.ok = false; radio.ver++; return; }
+    if (c === 'not-found') { note('r_notFound'); readLists(); return; }
+    note(c === 'empty' ? 'r_empty' : c === 'signed-out' ? 'r_signedOut' : c === 'gone' ? 'r_gone' : c === 'network' ? 'r_network' : 'r_error');
+}
+export function initRadio() {
+    let ok = false;
+    try { const I = MyPC.info(); ok = MyPC.apiLevel >= 27 && !!(I && I.bridges && I.bridges.music) && !!MyPC.music; } catch (e) { ok = false; }
+    radio.ok = ok; if (!ok) return;
+    let s = null; try { s = MyPC.load('radio', null); } catch (e) { s = null; }
+    if (s && s.v === 1) { radio.src = s.s === 'list' ? 'list' : 'radio'; radio.lastList = s.l || ''; radio.lastStation = s.st || ''; radio.auto = !!s.ap; radio.stopQuit = s.sq !== 0; }
+    try { off = MyPC.music.onChange((st, why) => set(st, why)); } catch (e) { radio.ok = false; return; }
+    MyPC.music.state().then((st) => set(st, 'init'), fail);
+    readLists();
+}
+// the playlists and the favourite stations (again after onResume: he may have changed them in MyMusic meanwhile)
+export function readLists() {
+    if (!radio.ok) return;
+    MyPC.music.playlists().then((l) => { radio.lists = Array.isArray(l) ? l : []; radio.read = true; radio.ver++; }, fail);
+    MyPC.music.stations('favs').then((l) => { radio.favs = Array.isArray(l) ? l : []; radio.read = true; radio.ver++; }, fail);
+}
+export function closeRadio() {
+    if (!radio.ok) return;
+    if (radio.stopQuit) { try { MyPC.music.pause().catch(() => {}); } catch (e) { /* closing */ } }
+    if (off) { try { off(); } catch (e) { /* closing */ } off = null; }
+}
+export function playing() { const s = radio.state; return !!(s && s.has && s.playing); }
+export function isLive() { const s = radio.state; return !!(s && s.live); }
+// where the song is now (s), from the last state: no event every second (GUIDE.md section 25, Time)
+export function songPos() { const s = radio.state; if (!s) return 0; return s.playing && !s.loading && !s.live ? s.pos + (Date.now() - s.ts) / 1000 : s.pos; }
+
+export function tuneStation(id) {
+    if (!radio.ok || !id) return;
+    radio.src = 'radio'; radio.lastStation = id; radio.mine = true; save();
+    MyPC.music.playStation(id, { which: 'favs' }).then((st) => set(st, 'track'), fail);
+}
+export function tuneList(id) {
+    if (!radio.ok || !id) return;
+    radio.src = 'list'; radio.lastList = id; radio.mine = true; save();
+    MyPC.music.playList(id, { shuffle: true }).then((st) => set(st, 'track'), fail);
+}
+// what he chose last, in the source he chose last (or the first of it)
+export function playLast(src) {
+    src = src || radio.src;
+    if (src === 'radio') {
+        const f = radio.favs; if (!f.length) { note('r_noFavs'); return; }
+        tuneStation(f.some(s => s.id === radio.lastStation) ? radio.lastStation : f[0].id);
+    } else {
+        const l = radio.lists; if (!l.length) { note('r_noLists'); return; }
+        tuneList(l.some(p => p.id === radio.lastList) ? radio.lastList : l[0].id);
+    }
+}
+// the buttons in the car: play / pause, next, previous, the other source
+export function radioAct(op) {
+    if (!radio.ok) return;
+    const s = radio.state;
+    if (op === 'toggle') {
+        if (!s || !s.has) { playLast(); return; }
+        radio.mine = !s.playing || radio.mine;
+        MyPC.music.toggle().then((st) => set(st, st && st.playing ? 'play' : 'pause'), fail);
+    } else if (op === 'off') {
+        if (s && s.playing) MyPC.music.pause().then((st) => set(st, 'pause'), fail);
+    } else if (op === 'next' || op === 'prev') {
+        if (!s || !s.has) { playLast(); return; }
+        MyPC.music[op]().then((st) => set(st, 'track'), fail);
+    } else if (op === 'src') {
+        playLast(radio.src === 'radio' ? 'list' : 'radio');
+    }
+}
+export function setRadioOpt(k, v) { radio[k] = v; save(); radio.ver++; }
+// getting in: on again if the game had it on when he got out (or Auto-play radio); getting out: off if the game turned it on
+export function radioCarIn() {
+    if (!radio.ok) return false;
+    if (playing()) return false;
+    if (radio.resume || radio.auto) { radio.resume = false; playLast(); return false; }
+    return !!(radio.favs.length || radio.lists.length);       // (the UI offers it: "X: play the radio")
+}
+export function radioCarOut() {
+    if (!radio.ok) return;
+    if (radio.mine && playing()) { radio.resume = true; MyPC.music.pause().then((st) => set(st, 'pause'), fail); }
+    radio.mine = false;
+}

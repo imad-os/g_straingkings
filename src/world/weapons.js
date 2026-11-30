@@ -171,7 +171,7 @@ export function weaponPose(P, out, w) {
 const NB = 22, UA = [11, 7], LA = [12, 8], HA = [13, 9];           // upper arm, forearm, hand (right, left)
 const LF = new Float32Array(LIVE * NB * 12);                         // the live poses' matrices (floats)
 // per gun: the butt's point and the support hand's point in the gun's frame (grip at the origin, barrel +z, up +y)
-const BUTT = { 3: [0, 0.02, -0.3], 5: [0, -0.035, -0.424], 6: [0, 0.026, -0.425] }, FORE = { 3: [0, 0.0, 0.17], 5: [0, 0.017, 0.39], 6: [0, 0.023, 0.32] };
+const BUTT = { 2: [0, 0, 0], 3: [0, 0.02, -0.3], 5: [0, -0.035, -0.424], 6: [0, 0.026, -0.425] }, FORE = { 2: [0.035, -0.02, 0.0], 3: [0, 0.0, 0.17], 5: [0, 0.017, 0.39], 6: [0, 0.023, 0.32] };
 const V = new Float32Array(48);                                       // scratch vectors
 const R3 = new Float32Array(9);
 let AIM = null, SHOOT = null, RELOAD = null;
@@ -250,7 +250,9 @@ export function twoHanded(P, w) {
     if (!AIM) { AIM = clipOf('aim'); SHOOT = clipOf('shoot'); RELOAD = clipOf('reload'); }
     if (P.down > 0 || P.clip === RELOAD || P.rider) return false;
     if (w === 3 || w === 5 || w === 6) return true;
-    return false;                                                    // (the pistol: the aim clip already holds it in both hands)
+    // the pistol: aimed (0.8.2, owner: "real aiming like real games"), both arms out along the aim, the left hand cupping the
+    // right; held down, the clip's own pose
+    return w === 2 && (P.clip === AIM || P.clip === SHOOT || (P.clip2 === AIM && P.w2 > 0.3));
 }
 // build P's pose into live row `slot` (twoHanded first); pitch: the aim's up / down (rad)
 export function holdPose(P, w, slot, pitch) {
@@ -265,7 +267,8 @@ export function holdPose(P, w, slot, pitch) {
         // the gun's frame in model space (he faces +z, his right is -x): Z the barrel, Y up, X = Y × Z
         jointPos(o, UA[0], body, V, 33);                             // the right shoulder
         let Zx, Zy, Zz, Bx, By, Bz;
-        if (aim) { const cp = Math.cos(pitch), sp = Math.sin(pitch); Zx = 0; Zy = sp; Zz = cp; Bx = V[33] + 0.06; By = V[34] - 0.035; Bz = V[35] + 0.06; }
+        if (aim && w === 2) { const cp = Math.cos(pitch), sp = Math.sin(pitch); Zx = -0.03; Zy = sp; Zz = cp; Bx = V[33] + 0.03; By = V[34] - 0.06 + sp * 0.72; Bz = V[35] + cp * 0.72; }   // (arms out, nearly straight: the grip ~72 cm ahead of the right shoulder, seen past him over the shoulder)
+        else if (aim) { const cp = Math.cos(pitch), sp = Math.sin(pitch); Zx = 0; Zy = sp; Zz = cp; Bx = V[33] + 0.06; By = V[34] - 0.035; Bz = V[35] + 0.06; }
         else { Zx = 0.42; Zy = -0.24; Zz = 0.86; Bx = V[33] + 0.02; By = V[34] - 0.24; Bz = V[35] + 0.1; }
         let l = Math.sqrt(Zx * Zx + Zy * Zy + Zz * Zz); Zx /= l; Zy /= l; Zz /= l;
         let Yx = -Zx * Zy, Yy = 1 - Zy * Zy, Yz = -Zz * Zy; l = Math.sqrt(Yx * Yx + Yy * Yy + Yz * Yz) || 1; Yx /= l; Yy /= l; Yz /= l;

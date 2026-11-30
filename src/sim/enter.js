@@ -15,7 +15,7 @@ import { takePoliceCar } from './police.js';
 import { crime } from './combat.js';
 import { doorDims } from '../world/car.js';
 
-const STYLES = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pickup', 'suv', 'bus'];
+const STYLES = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pickup', 'suv', 'bus', 'taxi'];
 const LISTS = [];
 export const seq = { on: false, kind: 0, list: null, car: null, t: 0, phase: 0, dx: 0, dz: 0, steal: false, near: null, nearList: null, own: false, h0: 0 };
 // the driver's door (0.8.0, owner: "he sits outside; he should open the door, get inside, then sit"): a: 0 shut .. 1 open;
@@ -143,7 +143,7 @@ export function stepExit(dt) {
             if (!isBike(drive.si)) { seq.phase = 4; seq.t = 0; carDoor.car = null; carDoor.si = drive.si; carDoor.close = false; return false; }   // a car: the door first
             carOrigin(ORG);
             const yaw = v.yaw(), C = world.cars, bike = isBike(drive.si);
-            const rec = { style: STYLES[drive.si], si: drive.si, x: ORG[0], y: ORG[1], z: ORG[2], h: yaw, c: drive.paint, lights: drive.si === 3 && drive.hp > 0 ? 2 : 0, lean: bike ? -0.13 : 0, hp: 100, dk: 0, wreck: false, fireT: 0 };
+            const rec = { style: STYLES[drive.si], si: drive.si, kvx: 0, kvz: 0, kw: 0, x: ORG[0], y: ORG[1], z: ORG[2], h: yaw, c: drive.paint, lights: drive.si === 3 && drive.hp > 0 ? 2 : 0, lean: bike ? -0.13 : 0, hp: 100, dk: 0, wreck: false, fireT: 0 };
             C.left.push(rec); leftCar(rec);
             let n = 0; for (let i = 0; i < C.left.length; i++) if (!C.left[i].fixed) n++;
             if (n > 8) for (let i = 0; i < C.left.length; i++) if (!C.left[i].fixed) { C.left.splice(i, 1); break; }   // the oldest he left (not the fight club's)
@@ -160,7 +160,7 @@ export function stepExit(dt) {
         if (seq.t < 0.4) return false;
         carOrigin(ORG);
         const yaw = v.yaw(), C = world.cars;
-        const rec = { style: STYLES[drive.si], si: drive.si, x: ORG[0], y: ORG[1], z: ORG[2], h: yaw, c: drive.paint, lights: drive.si === 3 && drive.hp > 0 ? 2 : 0, lean: 0, hp: 100, dk: 0, wreck: false, fireT: 0 };
+        const rec = { style: STYLES[drive.si], si: drive.si, kvx: 0, kvz: 0, kw: 0, x: ORG[0], y: ORG[1], z: ORG[2], h: yaw, c: drive.paint, lights: drive.si === 3 && drive.hp > 0 ? 2 : 0, lean: 0, hp: 100, dk: 0, wreck: false, fireT: 0 };
         C.left.push(rec); leftCar(rec);
         let n = 0; for (let i = 0; i < C.left.length; i++) if (!C.left[i].fixed) n++;
         if (n > 8) for (let i = 0; i < C.left.length; i++) if (!C.left[i].fixed) { C.left.splice(i, 1); break; }
@@ -190,7 +190,7 @@ export function bailOut(v, quiet) {                                  // quiet: t
     if (!drive.on || !isBike(drive.si)) return;
     const b = drive.veh, R = b.R, C = world.cars; carOrigin(ORG);
     const yaw = b.yaw(), fx = Math.sin(yaw), fz = Math.cos(yaw), side = b.lean > 0 ? 1 : -1;
-    const rec = { style: STYLES[drive.si], si: drive.si, x: ORG[0], y: ORG[1], z: ORG[2], h: yaw, c: drive.paint, lights: 0, lean: side * 1.42, hp: 100, dk: 0, wreck: false, fireT: 0 };
+    const rec = { style: STYLES[drive.si], si: drive.si, kvx: 0, kvz: 0, kw: 0, x: ORG[0], y: ORG[1], z: ORG[2], h: yaw, c: drive.paint, lights: 0, lean: side * 1.42, hp: 100, dk: 0, wreck: false, fireT: 0 };
     C.left.push(rec); leftCar(rec);
     let n = 0; for (let i = 0; i < C.left.length; i++) if (!C.left[i].fixed) n++;
     if (n > 8) for (let i = 0; i < C.left.length; i++) if (!C.left[i].fixed) { C.left.splice(i, 1); break; }

@@ -143,7 +143,8 @@ for (const [lang, tag] of [['en-GB', 'en'], ['ar', 'ar']]) {
     check(tag + ': settings rows', /Controls|التحكم/.test(srows[0]), srows.join(' | '));
     await choose(page, /Controls|التحكم/); await page.waitForTimeout(300);
     const crow = await page.evaluate(() => document.querySelectorAll('.gs-row.ck').length);
-    check(tag + ': controls screen', crow === 21, crow + ' actions');
+    check(tag + ': controls screen', crow === 22,   // (0.8.2: + jump)
+          crow + ' actions');
     await key(page, 'ArrowDown'); await page.waitForTimeout(300);           // Sprint
     await page.screenshot({ path: path.join(OUT, 'controls-' + tag + '.png') });
     await key(page, 'Enter'); await page.waitForTimeout(500);                // the button panel
@@ -153,7 +154,7 @@ for (const [lang, tag] of [['en-GB', 'en'], ['ar', 'ar']]) {
     await page.screenshot({ path: path.join(OUT, 'controls-pick-' + tag + '.png') });
     await key(page, 'Enter'); await page.waitForTimeout(400);
     const b = await page.evaluate(() => [Array.from(window.SK.ctl.b[0]), MyPC.load('pad', null)]);
-    check(tag + ': sprint on X', b[0][1] === 2 && b[0].indexOf(10) < 0 && b[1] && b[1].f[1] === 2, 'foot ' + b[0].join(',') + ' (saved ' + (b[1] ? b[1].f.join(',') : 'nothing') + ')');
+    check(tag + ': sprint on X', b[0][1] === 2 && b[0][12] === 10 && b[1] && b[1].f[1] === 2, 'foot ' + b[0].join(',') + ' (saved ' + (b[1] ? b[1].f.join(',') : 'nothing') + ')');
     await page.screenshot({ path: path.join(OUT, 'controls-after-' + tag + '.png') });
     if (tag === 'en') {
         // in play X now sprints and B does nothing
@@ -182,7 +183,7 @@ for (const [lang, tag] of [['en-GB', 'en'], ['ar', 'ar']]) {
         await press(page, 9, 120); await choose(page, /^Settings/); await choose(page, /^Controls/);
         await key(page, 'ArrowUp'); await key(page, 'Enter'); await page.waitForTimeout(300);     // (the last row: Default buttons)
         const d = await page.evaluate(() => Array.from(window.SK.ctl.b[0]).join(','));
-        check('default buttons', d === '0,10,3,6,7,4,5,8,12,13,14,15', d);
+        check('default buttons', d === '0,10,3,6,7,4,5,8,12,13,14,15,2', d);
     }
     check(tag + ': page errors', !page.errors.length, page.errors.slice(0, 3).join(' | '));
     await ctx.close();

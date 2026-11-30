@@ -49,13 +49,16 @@ for (const w of (process.env.W || '4,1,7,2,3,5,6').split(',').map(Number)) {
     const live0 = await page.evaluate(() => window.SK.player.P.live);
     let live1 = -1;
     if (w === 2 || w === 3 || w === 5 || w === 6) {
-        await press(6, true); await page.waitForTimeout(1500); await side(); await page.waitForTimeout(1500);
+        // (0.8.2: ZL on a controller aims freely: he turns with the camera, so the world is held and the camera put at his side)
+        await press(6, true); await page.waitForTimeout(2500);
         live1 = await page.evaluate(() => window.SK.player.P.live);
+        await page.evaluate(() => { const K = window.SK, p = K.player; K.hold(true); const h = p.h + 2.0; K.eye[0] = p.x + Math.sin(h) * 2.1; K.eye[1] = p.y + 1.5; K.eye[2] = p.z + Math.cos(h) * 2.1; K.look[0] = p.x; K.look[1] = p.y + 1.2; K.look[2] = p.z; });
+        await page.waitForTimeout(1500);
         await page.screenshot({ path: path.join(OUT, 'grip-' + w + '-' + NAMES[w] + '-aim.png'), timeout: 120000 });
-        await press(6, false); await page.waitForTimeout(800);
+        await page.evaluate(() => window.SK.hold(false)); await press(6, false); await page.waitForTimeout(1200);
     }
     const two = w === 3 || w === 5 || w === 6;
-    check(NAMES[w], two ? live0 === 0 && live1 === 0 : live0 < 0 && live1 < 0, 'live pose: holding ' + live0 + ', aiming ' + live1);
+    check(NAMES[w], two ? live0 === 0 && live1 === 0 : w === 2 ? live0 < 0 && live1 === 0 : live0 < 0 && live1 < 0, 'live pose: holding ' + live0 + ', aiming ' + live1);   // (0.8.2: the pistol aimed: arms out, a live pose)
 }
 check('page errors', !errors.length, errors.slice(0, 3).join(' | '));
 await browser.close(); server.close();

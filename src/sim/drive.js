@@ -8,7 +8,7 @@ import { Vehicle, SPECS } from './vehicle.js';
 import { Bike, BIKE_SPECS } from './bike.js';
 import { STYLES } from '../world/car.js';
 import { BIKES } from '../world/bike.js';
-import { world, heightAt, GQ, groundQ, onStreet, nearestRoad, COLL_R, COLL_S } from '../world/world.js';
+import { world, heightAt, GQ, groundQ, onStreet, nearestRoad, COLL_R, COLL_S, HALF_L, BOX_W, insideBuilding } from '../world/world.js';
 
 // each body style: its size and wheels (src/world/car.js STYLES) and an everyday engine (real numbers, Tangier TAXI's city
 // steering): the petit taxi / hatchback (1.5 diesel), the saloon (1.6 diesel), the van (1.9 diesel)
@@ -28,9 +28,10 @@ const CAR_SPECS = {
     van: Object.assign({ model: 'van', cls: 'T', mass: 1720, power: 75, torque: 250, rpm: 4200, gears: [4.0, 2.2, 1.4, 1.0, 0.8], final: 4.3, cda: 0.92, mu: 0.96, steer: 0.6 }, CITY),
     police: Object.assign({ model: 'police', cls: 'T', mass: 1390, power: 110, torque: 300, rpm: 4600, gears: [3.73, 2.05, 1.32, 0.97, 0.78, 0.64], final: 4.07, cda: 0.68, mu: 1.04, steer: 0.68 }, CITY),
     pickup: Object.assign({ model: 'pickup', cls: 'T', mass: 1950, power: 110, torque: 350, rpm: 4000, gears: [4.2, 2.4, 1.5, 1.0, 0.8, 0.66], final: 3.9, cda: 1.02, mu: 0.98, steer: 0.58 }, CITY),   // a 2.4 diesel double cab
+    taxi: Object.assign({ model: 'taxi', cls: 'T', mass: 1180, power: 66, torque: 200, rpm: 4600, gears: [3.73, 2.05, 1.32, 0.97, 0.76], final: 4.21, cda: 0.7, mu: 1.0, steer: 0.7 }, CITY),   // (a petit taxi: the hatch's 1.5 diesel)
     suv: Object.assign({ model: 'suv', cls: 'T', mass: 1760, power: 125, torque: 320, rpm: 4800, gears: [3.8, 2.1, 1.4, 1.0, 0.8, 0.66], final: 3.9, cda: 0.95, mu: 1.0, steer: 0.62 }, CITY)   // a 2.0 diesel
 };
-const STYLE_NAMES = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pickup', 'suv', 'bus'];
+const STYLE_NAMES = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pickup', 'suv', 'bus', 'taxi'];
 for (const k in CAR_SPECS) SPECS['strait_' + k] = CAR_SPECS[k];
 let DIMS = dimsOf('hatch');
 
@@ -201,10 +202,54 @@ function against(v, P) {
             const ex = px - qx, ez = pz - qz, d = Math.sqrt(ex * ex + ez * ez);
             if (d >= r + r2 || d < 1e-4) continue;
             const ov = o.v || 0;                                           // a moving car's own speed along its heading
-            OV[0] = ox * ov; OV[1] = oz * ov;
-            push(v, px - ex / d * r, pz - ez / d * r, ex / d, ez / d, r + r2 - d, 0.25);
-            if (ov) { o.hitT = 0.5; o.v *= 0.97; }
+            OV[0] = ox * ov + o.kvx; OV[1] = oz * ov + o.kvz;
+            pushDyn(v, o, px - ex / d * r, pz - ez / d * r, ex / d, ez / d, r + r2 - d, P === world.cars.moving || P === world.cars.police);
         }
+    }
+}
+// (0.8.2, owner: "hitting a scooter is the same as hitting a wall; each object its own weight"): another vehicle is not a wall.
+// The impulse at the touching point is shared by the two masses (kg below): a scooter is flung, spun and knocked over and his
+// car hardly slows; a parked car is shoved and turned, his car loses as much as it gives; a bus barely moves. What was hit
+// slides on, turning, and stops with the tyres' grip (knockStep); a car in traffic loses its speed and stops. His damage is
+// the knock as felt: a light thing hit hard hurts his car little. The pushing out of the overlap is shared the same way.
+export const MASS = new Float32Array([1150, 1350, 1900, 1450, 130, 210, 2000, 2100, 11500, 1150]);
+const KN = []; const KN_MAX = 12;                     // what is sliding after a knock (records with kvx, kvz, kw)
+function pushDyn(v, o, x, z, nx, nz, depth, traffic) {
+    const mo = MASS[o.si], ms = MASS[drive.si], share = mo / (ms + mo);
+    v.px += nx * depth * share; v.pz += nz * depth * share;
+    if (!traffic) { o.x -= nx * depth * (1 - share); o.z -= nz * depth * (1 - share); }
+    const rx = x - v.px, ry = 0, rz = z - v.pz;
+    const pvx = v.vx + (v.wy * rz - v.wz * ry) - OV[0], pvz = v.vz + (v.wx * ry - v.wy * rx) - OV[1];
+    const vn = pvx * nx + pvz * nz;
+    if (vn >= 0) return;
+    const im = v.invMassAt(rx, ry, rz, nx, 0, nz), j = -(1 + 0.2) * vn / (im + 1 / mo);
+    v.impulse(nx * j, 0, nz * j, rx, ry, rz);
+    const tx = pvx - nx * vn, tz = pvz - nz * vn, tl = Math.sqrt(tx * tx + tz * tz);   // scraping along it
+    let jt = 0; if (tl > 0.05) { jt = Math.min(j * 0.3, tl / (im + 1 / mo)); v.impulse(-tx / tl * jt, 0, -tz / tl * jt, rx, ry, rz); }
+    // the other: shoved along -n (and dragged along the scrape), turned by where it was struck
+    const Fx = -nx * j + (tl > 0.05 ? tx / tl * jt : 0), Fz = -nz * j + (tl > 0.05 ? tz / tl * jt : 0);
+    const felt = -vn * Math.min(1, 2 * share);                       // (the knock his car feels)
+    if (traffic) { o.hitT = 0.5; const dv = (Fx * Math.sin(o.h) + Fz * Math.cos(o.h)) / mo; o.v = Math.max(0, (o.v || 0) + dv - Math.abs(-vn) * (1 - share) * 0.5); }
+    else {
+        const L = HALF_L[o.si], W = BOX_W[o.si], I = mo * (4 * L * L + 4 * W * W) / 12, cx = x - o.x, cz = z - o.z;
+        o.kvx += Fx / mo; o.kvz += Fz / mo; o.kw += (cz * Fx - cx * Fz) / I;
+        if ((o.si === 4 || o.si === 5) && Math.abs(-vn) > 2 && Math.abs(o.lean) < 1) o.lean = (cx * Math.cos(o.h) - cz * Math.sin(o.h)) > 0 ? -1.42 : 1.42;   // (a bike goes over)
+        if (KN.indexOf(o) < 0) { if (KN.length >= KN_MAX) { const q = KN.shift(); q.kvx = q.kvz = q.kw = 0; } KN.push(o); }
+    }
+    drive.hit = Math.max(drive.hit, Math.min(1, felt / 8)); if (DIMS.bike) drive.crash = Math.max(drive.crash, felt);
+    if (felt > drive.dmg) drive.dmg = felt;
+    if (felt > 4) { drive.hitX = x; drive.hitZ = z; drive.hitN = 2; }
+}
+// each step: what was knocked slides on and turns, the tyres' grip (a bike on its side: its body) stopping it; not into buildings
+export function knockStep(dt) {
+    for (let i = KN.length - 1; i >= 0; i--) {
+        const o = KN[i], sp = Math.sqrt(o.kvx * o.kvx + o.kvz * o.kvz), dec = (o.si === 4 || o.si === 5 ? 7 : 6.5) * dt;
+        if (sp > dec) { o.kvx -= o.kvx / sp * dec; o.kvz -= o.kvz / sp * dec; } else { o.kvx = 0; o.kvz = 0; }
+        o.kw *= Math.exp(-dt * 2.5);
+        const nx = o.x + o.kvx * dt, nz = o.z + o.kvz * dt;
+        if (insideBuilding(nx, o.y + 0.6, nz)) { o.kvx *= -0.2; o.kvz *= -0.2; } else { o.x = nx; o.z = nz; }
+        o.h += o.kw * dt; o.y = heightAt(o.x, o.z);
+        if (sp < 0.05 && Math.abs(o.kw) < 0.02) { o.kvx = o.kvz = o.kw = 0; KN.splice(i, 1); }
     }
 }
 // move the car out by depth along (nx, nz) and take the speed into that wall out with an impulse at the touching point

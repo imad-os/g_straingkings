@@ -255,6 +255,21 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   the street; `src/sim/club.js` `enterClub` / `leaveClub` / `clubStep` / `inside.fade`; main.js `renderRoom`, `swapLight`,
   `shopOrClub`, `roomInteract`; `crowd.only` + `P.inRoom` draw only the room's people). Dev: `SK.room`, `SK.club`,
   `SK.enterClub(S, night)`. Check: `SDK=... node tests/club.mjs <out>`.
+- **0.8.2** (owner 2026-11-30): **free aim** with a controller (ZL: over the shoulder, crosshair, the right stick aims, he faces
+  the aim and strafes, no sprint; `aimRay` in `src/sim/combat.js`), Settings > Controls > Aiming (**aim assist 0-10**, crosshair
+  colour / size; `ctl.assist / xcol / xsize`), **the clock** (`src/sim/clock.js`, 1 game minute a second, HUD clock), camera
+  collision (`playerCamera`, `insideBuildingQ` + `IBQ` in world.js), **jump** (X), people's tempers (`brave`, fight back via
+  `hooks.fightBack`, `flee`), **crashes by mass** (`MASS`, `pushDyn`, `knockStep`), **petit taxi** style 9, button hints off by
+  default. Fixed: weapons in hands invisible since 0.8.0 (`carCount` was 64 long). Checks: `tests/aim.mjs` (`ONLY=aim,jump,
+  camera,clock,npc,crash,menu`), `tests/taxi.mjs`. **Browser checks in the cloud: run them with `CHROMIUM_WEBGL_RENDERER=
+  CHROMIUM_KEEP_GL_SWITCHES=1`** (the image's default lavapipe renderer stalls on this game after a few frames; these two put
+  SwiftShader back). `tests/gc.mjs` fails here in this environment even on 0.8.1 (car records of many shapes: reading their numbers
+  boxes them); the new code adds little (the camera reads the cars into a typed array every sixth step).
+- **0.8.3** (owner 2026-11-30): **the car radio** through `MyPC.music` (API 27, GUIDE.md 25): `src/audio/radio.js` (state, lists,
+  errors, save `radio`), `src/ui/radio.js` (panel, now-playing card, the GTA-style **radio wheel**: hold L + right stick, or Pause
+  menu > Radio with the remote), DRIVE actions `radio rnext rprev rsrc rwheel` (X, R, D-down, D-up, L; `RADIO_ACTS` hidden without
+  the bridge), Settings > Audio > Car radio (Auto-play radio, Stop the music when I quit). Dev: `SK.radio`, `SK.wheel`. Check:
+  `tests/radio.mjs` (fake `MyPC.music` appended to the SDK).
 - Next (the plan of every phase: DESIGN.md section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the TV gate for Phase 3; Phase 4 = Act 2 (weapons first when the owner says).
 
 ### Build and checks

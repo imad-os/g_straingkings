@@ -11,7 +11,7 @@
 //    the focused option explained on the right with its cost, and how heavy everything is for this device
 // The DOM is built once per screen; moving the focus only toggles classes (animated with transform / opacity).
 import { RES, OPTS, CUSTOM, step, pips, valueText, load, modeText } from '../settings.js';
-import { FOOT, DRIVE, ACTS, ctl, CAM_SPEEDS, bindTo, resetControls, isDefault, glyph, saveControls } from '../controls.js';
+import { FOOT, DRIVE, ACTS, RADIO_ACTS, ctl, CAM_SPEEDS, XCOLS, XSIZES, bindTo, resetControls, isDefault, glyph, saveControls } from '../controls.js';
 import { strokeRoute } from './gps.js';
 
 let E = null, root = null, elTitle = null, elScroll = null, elList = null, elRight = null, elFoot = null, elWhere = null, elWhereSub = null;
@@ -23,17 +23,18 @@ const pick = { open: false, c: 0, a: 0, f: 0, el: null, title: null, sub: null, 
 export const menuState = { open: false, map: false };   // map: the city map is on the card (main.js: no live frames then)
 
 // owner 2026-11-28: a short pause menu, everything else in submenus (Settings, Developer tools)
-const MAIN = ['resume', 'missions', 'story', 'map', 'settings', 'bug', 'dev'];
-const SETTINGS = ['controls', 'graphics', 'audio', 'hud', 'blood'];
+const MAIN = ['resume', 'radio', 'missions', 'story', 'map', 'settings', 'bug', 'dev'];   // ('radio' only in a car with MyPC.music, 0.8.3)
+const SETTINGS = ['controls', 'graphics', 'audio', 'hud', 'hints', 'blood'];
 const DEV = ['camera', 'time', 'goto', 'car', 'bench', 'measure', 'debug', 'weather'];
 const LISTS = { main: MAIN, settings: SETTINGS, dev: DEV };
 const PARENT = { settings: 'main', dev: 'main', graphics: 'settings', goto: 'dev', controls: 'settings', missions: 'main', audio: 'settings' };
 const SUBS = { settings: 1, dev: 1, graphics: 1, goto: 1, controls: 1, missions: 1, audio: 1 };
 const AROWS = ['master', 'fx', 'veh', 'amb', 'music', 'ui', 'areset'];          // Settings > Audio (0.8.0)
+const RROWS = ['rauto', 'rstop'];                                                // + the car radio's (0.8.3, with MyPC.music)
 // the panel's buttons, four to a row: the face buttons, the shoulders and triggers, − and the stick clicks (and none), the D-pad
 const PICK_ORDER = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, -1, 12, 13, 14, 15];       // Back goes one level up
 const GROWS = ['preset', 'S:display', 'fps', 'res', 'numbers', 'S:detail', 'shadows', 'surface', 'build', 'view', 'people', 'cars', 'carq', 'reset'];
-const NOV = { resume: 1, map: 1, car: 1, measure: 1, bug: 1, bench: 1 };
+const NOV = { resume: 1, map: 1, car: 1, measure: 1, bug: 1, bench: 1, radio: 1 };
 function shape(b) { return b < 0 ? 'gn' : b < 4 ? 'gf' : b < 8 ? 'gs' : b < 10 ? 'gx' : b < 12 ? 'gk' : 'gd'; }   // a button's chip: face, shoulder, small, stick, D-pad, none
 function chip(b, parent, big) { const c = el('span', 'bg ' + shape(b) + (big ? ' big' : ''), glyph(b), parent); return c; }    // main entries with no value line (the card on the right explains them)
 const IMPACT = { preset: 3, fps: 3, res: 3, numbers: 0, shadows: 3, surface: 2, build: 3, view: 2, people: 2, cars: 1, carq: 2, reset: 0 };
@@ -90,6 +91,7 @@ function show(name, f) {
         for (const id of E.shopRows()) { const r = el('div', 'gm-item', null, elList); el('div', 'l', E.goodName(id), r); el('div', 'v', '', r); rows.push({ id, el: r }); }
     } else if (LISTS[name]) {
         for (const id of LISTS[name]) {
+            if (id === 'radio' && !(E.radioOk() && E.driving())) continue;
             const r = el('div', 'gm-item' + (SUBS[id] ? ' sub' : ''), null, elList);
             el('div', 'l', t['n_' + id] || id, r); if (!NOV[id]) el('div', 'v', '', r); rows.push({ id, el: r });
         }
@@ -108,17 +110,22 @@ function show(name, f) {
         for (let c = 0; c < 2; c++) {
             el('div', 'gs-sec', c ? t2.c_drive : t2.c_foot, elList);
             for (let a = 0; a < ACTS[c].length; a++) {
+                if (c === DRIVE && RADIO_ACTS.indexOf(a) >= 0 && !E.radioOk()) continue;   // (the car radio: only with MyPC.music)
                 const r = el('div', 'gs-row ck', null, elList);
                 el('div', 'n', t2['a_' + ACTS[c][a]], r); const v = el('div', 'val', null, r);
                 rows.push({ id: 'b', c, a, el: r, v, chipB: -2 });
             }
         }
-        el('div', 'gs-sec', t2.c_cam, elList);
-        for (const id of ['invy', 'camspd', 'creset']) {
+        for (const id of ['invy', 'camspd', 'assist', 'xcol', 'xsize', 'creset']) {
+            if (id === 'invy') el('div', 'gs-sec', t2.c_cam, elList);
+            if (id === 'assist') el('div', 'gs-sec', t2.c_aim, elList);              // (0.8.2: the free aim's assist and crosshair)
+            if (id === 'creset') el('div', 'gs-sec', '', elList);
             const r = el('div', 'gs-row', null, elList);
             el('div', 'n', t2['c_' + id.replace('creset', 'reset')], r);
             const v = el('div', 'val', null, r), vt = el('div', 'vt', '', v), bar = el('div', 'bar', null, v);
-            if (id === 'camspd') for (let q = 0; q < CAM_SPEEDS.length; q++) el('i', null, null, bar); else bar.style.display = 'none';
+            const n = id === 'camspd' ? CAM_SPEEDS.length : id === 'assist' ? 10 : id === 'xsize' ? XSIZES.length : 0;
+            if (id === 'xcol') { bar.classList.add('sw'); for (let q = 0; q < XCOLS.length; q++) { const i = el('i', null, null, bar); i.style.background = XCOLS[q][0]; } }
+            else if (n) for (let q = 0; q < n; q++) el('i', null, null, bar); else bar.style.display = 'none';
             rows.push({ id, el: r, vt, bar });
         }
     } else if (name === 'audio') {                              // a level for each kind of sound: a bar of ten
@@ -129,6 +136,10 @@ function show(name, f) {
             const v = el('div', 'val', null, r), vt = el('div', 'vt', '', v), bar = el('div', 'bar', null, v);
             if (id === 'areset') { vt.textContent = t.go; bar.style.display = 'none'; } else for (let q = 0; q < 10; q++) el('i', null, null, bar);
             rows.push({ id, el: r, vt, bar });
+        }
+        if (E.radioOk()) {
+            el('div', 'gs-sec', t.s_radio, elList);
+            for (const id of RROWS) { const r = el('div', 'gs-row', null, elList); el('div', 'n', t['a_' + id], r); const v = el('div', 'val', null, r), vt = el('div', 'vt', '', v); rows.push({ id, el: r, vt }); }
         }
     } else if (name === 'goto') {
         for (let k = 0, n = E.places().length; k < n; k++) { const r = el('div', 'gm-item', null, elList); el('div', 'l', E.placeName(k), r); el('div', 'v', '', r); rows.push({ id: 'p' + k, el: r }); }
@@ -229,12 +240,13 @@ function paint() {
         for (let k = 0; k < rows.length; k++) {
             const r = rows[k], id = r.id; r.el.classList.toggle('f', k === focus);
             if (id === 'areset') continue;
+            if (id === 'rauto' || id === 'rstop') { setText(r.vt, '◀  ' + (E.radioOpt(id) ? t.on : t.off) + '  ▶'); continue; }
             setText(r.vt, M[id] ? M[id] * 10 + ' %' : t.a_off);
             for (let q = 0; q < 10; q++) r.bar.children[q].classList.toggle('on', q < M[id]);
         }
         const id = rows[focus].id;
         setText(R.h, t['a_' + id]); setText(R.p, t['ad_' + id]);
-        if (R.big) { setText(R.big, id === 'areset' ? '' : M[id] ? M[id] * 10 + ' %' : t.a_off); R.big.style.display = R.big.textContent ? '' : 'none'; }
+        if (R.big) { setText(R.big, id === 'areset' ? '' : id === 'rauto' || id === 'rstop' ? (E.radioOpt(id) ? t.on : t.off) : M[id] ? M[id] * 10 + ' %' : t.a_off); R.big.style.display = R.big.textContent ? '' : 'none'; }
         follow(); return;
     }
     if (LISTS[screen]) {
@@ -242,16 +254,16 @@ function paint() {
             const r = rows[k], id = r.id;
             r.el.classList.toggle('f', k === focus);
             const v = id === 'goto' ? E.placeName(placeIdx) + '  ·  ' + t.heights[heightIdx] : id === 'camera' ? '◀  ' + E.camText() + '  ▶' : id === 'time' ? '◀  ' + t.tods[E.tod()] + '  ▶' : id === 'weather' ? '◀  ' + E.weatherText() + '  ▶'
-                : id === 'graphics' ? modeText(S, t) : id === 'hud' ? (E.hud() ? t.on : t.off) : id === 'blood' ? (E.blood() ? t.on : t.off)
+                : id === 'graphics' ? modeText(S, t) : id === 'hud' ? (E.hud() ? t.on : t.off) : id === 'hints' ? (E.hints() ? t.on : t.off) : id === 'blood' ? (E.blood() ? t.on : t.off)
                 : id === 'story' ? (newT > performance.now() ? t.newConfirm : E.storyText()) : id === 'settings' ? modeText(S, t)
-                : id === 'controls' ? (isDefault(FOOT) && isDefault(DRIVE) && !ctl.invY && ctl.cam === 2 ? t.c_default : t.c_custom) : id === 'missions' ? E.storyText()
+                : id === 'controls' ? (isDefault(FOOT) && isDefault(DRIVE) && !ctl.invY && ctl.cam === 2 && ctl.assist === 5 && !ctl.xcol && ctl.xsize === 1 ? t.c_default : t.c_custom) : id === 'missions' ? E.storyText()
                 : id === 'audio' ? t.a_master + '  ·  ' + (E.mix().master ? E.mix().master * 10 + ' %' : t.a_off) : t['v_' + id] || '';
             if (!NOV[id]) setText(r.el.lastChild, id === 'debug' ? (E.debug() ? t.on : t.off) : v);
             if (id === 'car') setText(r.el.firstChild, E.driving() ? t.n_carOut : t.n_car);
         }
         const id = rows[focus].id;
         setText(R.h, id === 'car' && E.driving() ? t.n_carOut : t['n_' + id]); setText(R.p, t['p_' + id]);
-        setText(R.big, id === 'camera' ? E.camText() : id === 'time' ? t.tods[E.tod()] : id === 'weather' ? E.weatherText() : id === 'graphics' ? t.presets[S.preset] : id === 'hud' ? (E.hud() ? t.on : t.off)
+        setText(R.big, id === 'camera' ? E.camText() : id === 'time' ? t.tods[E.tod()] : id === 'weather' ? E.weatherText() : id === 'graphics' ? t.presets[S.preset] : id === 'hud' ? (E.hud() ? t.on : t.off) : id === 'hints' ? (E.hints() ? t.on : t.off)
             : id === 'blood' ? (E.blood() ? t.on : t.off) : '');
         R.big.style.display = R.big.textContent ? '' : 'none';
         if (R.map) {
@@ -410,12 +422,18 @@ function paintControls(t) {
         if (r.id === 'b') { const b = ctl.b[r.c][r.a]; if (r.chipB !== b) { r.v.textContent = ''; chip(b, r.v); r.chipB = b; } }
         else if (r.id === 'invy') setText(r.vt, ctl.invY ? t.on : t.off);
         else if (r.id === 'camspd') { setText(r.vt, t.camSpdV[ctl.cam]); for (let q = 0; q < r.bar.children.length; q++) r.bar.children[q].classList.toggle('on', q <= ctl.cam); }
+        else if (r.id === 'assist') { setText(r.vt, ctl.assist ? '\u2066' + ctl.assist + ' / 10\u2069' : t.a_off); for (let q = 0; q < 10; q++) r.bar.children[q].classList.toggle('on', q < ctl.assist); }   // (the number isolated left-to-right: in Arabic it read "10 / 3")
+        else if (r.id === 'xcol') { setText(r.vt, t.xcolV[ctl.xcol]); for (let q = 0; q < r.bar.children.length; q++) r.bar.children[q].classList.toggle('on', q === ctl.xcol); }
+        else if (r.id === 'xsize') { setText(r.vt, t.xsizeV[ctl.xsize]); for (let q = 0; q < r.bar.children.length; q++) r.bar.children[q].classList.toggle('on', q <= ctl.xsize); }
         else if (r.id === 'creset') setText(r.vt, t.go);
     }
-    const r = rows[focus], c = r.id === 'b' ? r.c : -1, lit = r.id === 'b' ? ctl.b[r.c][r.a] : r.id === 'invy' || r.id === 'camspd' ? 11 : -1;
+    const r = rows[focus], c = r.id === 'b' ? r.c : -1, lit = r.id === 'b' ? ctl.b[r.c][r.a] : r.id === 'invy' || r.id === 'camspd' ? 11 : r.id === 'assist' || r.id === 'xcol' || r.id === 'xsize' ? 6 : -1;
     setText(R.h, r.id === 'b' ? aname(r.c, r.a) : r.id === 'creset' ? t.c_reset : t['c_' + r.id]);
     R.big.textContent = '';
     if (r.id === 'b') { chip(lit, R.big, true); el('span', 'ctx', c ? t.c_drive : t.c_foot, R.big); }
+    else if (r.id === 'xcol' || r.id === 'xsize') {                    // the crosshair as it will look (and over a target, red)
+        for (let h = 0; h < 2; h++) { const x = el('div', 'xhair on prev' + (h ? ' hit' : ''), null, R.big); x.style.setProperty('--xc', XCOLS[ctl.xcol][0]); x.style.setProperty('--xh', XCOLS[ctl.xcol][1]); x.style.setProperty('--xs', XSIZES[ctl.xsize]); for (let k = 0; k < 5; k++) el('i', null, null, x); }
+    }
     setText(R.p, r.id === 'b' ? (c ? t.c_driveP : t.c_footP) : t['c_' + (r.id === 'creset' ? 'reset' : r.id) + 'P']);
     for (const k in R.padB) { const b = +k, g = R.padB[k]; g.classList.toggle('on', b === lit); g.classList.toggle('used', c >= 0 && ctl.rev[c][b] >= 0 && b !== lit); }
 }
@@ -510,6 +528,7 @@ export function menuInput(action) {
     if (screen === 'audio') {
         const id = rows[focus].id, dir2 = action === 'right' ? 1 : action === 'left' ? -1 : 0, d2 = document.documentElement.dir === 'rtl' ? -dir2 : dir2, M = E.mix();
         if (id === 'areset') { if (action === 'confirm') { E.mixReset(); E.toast(t.a_resetDone); } }
+        else if (id === 'rauto' || id === 'rstop') { if (d2 || action === 'confirm') E.radioOptToggle(id); }
         else if (d2) { M[id] = Math.max(0, Math.min(10, M[id] + d2)); E.mixChanged(id); }
         else if (action === 'confirm') { M[id] = M[id] >= 10 ? 0 : M[id] + 1; E.mixChanged(id); }
         paint(); return true;
@@ -519,6 +538,9 @@ export function menuInput(action) {
         if (r.id === 'b') { if (action === 'confirm') pickOpen(r.c, r.a); return true; }
         if (r.id === 'invy' && (d2 || action === 'confirm')) { ctl.invY = !ctl.invY; saveControls(); }
         else if (r.id === 'camspd' && (d2 || action === 'confirm')) { ctl.cam = d2 ? Math.max(0, Math.min(CAM_SPEEDS.length - 1, ctl.cam + d2)) : (ctl.cam + 1) % CAM_SPEEDS.length; saveControls(); }
+        else if (r.id === 'assist' && (d2 || action === 'confirm')) { ctl.assist = d2 ? Math.max(0, Math.min(10, ctl.assist + d2)) : (ctl.assist + 1) % 11; saveControls(); }
+        else if (r.id === 'xcol' && (d2 || action === 'confirm')) { ctl.xcol = (ctl.xcol + (d2 || 1) + XCOLS.length) % XCOLS.length; saveControls(); }
+        else if (r.id === 'xsize' && (d2 || action === 'confirm')) { ctl.xsize = d2 ? Math.max(0, Math.min(XSIZES.length - 1, ctl.xsize + d2)) : (ctl.xsize + 1) % XSIZES.length; saveControls(); }
         else if (r.id === 'creset' && action === 'confirm') { resetControls(); E.controlsChanged(); E.toast(t.c_resetDone); }
         paint(); return true;
     }
@@ -528,13 +550,14 @@ export function menuInput(action) {
         const id = rows[focus].id;
         if (d) {
             if (id === 'camera') E.camStep(d); else if (id === 'time') E.todStep(d); else if (id === 'weather') E.weatherStep(d);
-            else if (id === 'hud') E.hudToggle(); else if (id === 'blood') E.bloodToggle();
+            else if (id === 'hud') E.hudToggle(); else if (id === 'hints') E.hintsToggle(); else if (id === 'blood') E.bloodToggle();
             else if (id === 'goto') { const m = E.places().length; placeIdx = (placeIdx + d + m) % m; }
             else if (id === 'graphics') { step(S, 'preset', d); E.changed(false); E.save(); }
             paint(); return true;
         }
         if (action === 'confirm') {
             if (id === 'resume') openMenu(false);
+            else if (id === 'radio') { openMenu(false); E.radioWheel(); }
             else if (id === 'settings' || id === 'dev' || id === 'controls' || id === 'audio') show(id, 0);
             else if (id === 'missions') show('missions', -1);
             else if (id === 'blood') { E.bloodToggle(); paint(); }
@@ -547,6 +570,7 @@ export function menuInput(action) {
             else if (id === 'debug') { E.debugToggle(); paint(); }
             else if (id === 'bug') { openMenu(false); E.bug(); }
             else if (id === 'hud') { E.hudToggle(); paint(); }
+            else if (id === 'hints') { E.hintsToggle(); paint(); }
             else if (id === 'story') { if (newT > performance.now()) { newT = 0; openMenu(false); E.newGame(); } else { newT = performance.now() + 4000; paint(); } }
             else if (id === 'camera') { E.camStep(1); paint(); }
             else if (id === 'time') { E.todStep(1); paint(); }

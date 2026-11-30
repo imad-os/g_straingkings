@@ -595,6 +595,49 @@ to test on the TV, and does not start the next until its **gate** passes (or the
   safe: A / OK opens the club's screen, the takings). By night 24 people (DJ, barmen, a bouncer, dancers, guests at the bar and
   in the booths, Ilyas in the office); by day the barman and Ilyas. No fighting inside; the street is muffled; no autosave
   inside. Still to come: music (a recording, owner rule), the other interiors (the jeweller's, the site office, the garage).
+- **0.8.2 (owner 2026-11-30 after playing):** the free aim, time, the camera, the jump, people, crashes, a taxi (`tests/aim.mjs`,
+  `tests/taxi.mjs`). **Aiming with a controller** (ZL with a gun or a bottle): the camera goes over his right shoulder, a
+  crosshair in the middle of the screen; the right stick moves the camera and the aim together, he always faces the aim and
+  walks / runs lightly the way the stick points (strafing; backwards a little slower; never the sprint: 2.5 m/s at full push);
+  the shot goes along the line through the crosshair (`aimRay`); a head shot where the line meets the head. The remote (Easy)
+  and the melee weapons keep the lock-on. The pistol aimed: both arms out along the aim (IK like the long guns). **Settings >
+  Controls > Aiming:** Aim assist 0-10 (0: nothing, the shot exactly along the line; 1-10: a cone of 0.009 × level rad: the aim
+  slows over someone (0.62 - 0.02 × level), is drawn toward him (0.05 × level rad/s) and the shot bends onto him), the
+  crosshair's colour (6) and size (4) with a preview; saved with the buttons (`as`, `xc`, `xs`). **Time passes**
+  (`src/sim/clock.js`): a game minute each real second while he plays (a day = 24 minutes, the night 21:00-5:00 ~8), the light
+  follows it (day 7:30-17:30, sunset to 19:00, night by 20:15, dawn 5:15-7:30), the clock on the HUD over the money, saved
+  (`clk`); sleeping, the title cards and the Time setting move it. **The camera** is pulled in before anything between him and
+  it (the buildings, a parked / moving car, tested along the line and to either side), in at once, out smoothly. **Jump** on X
+  (the clips jumpStart / jumpLoop / jumpLand; saved button sets of 12 get it on X when free). **People** never appear or vanish
+  in sight (spawned out of view or beyond 95 m; gone only out of sight); the fallen stay where they fell (sliding stops at
+  walls) while he can see them; each has a temper (`brave`): hit with fists or a bat, about one in five hits back (becomes a
+  fighter), others back off walking, the rest run; around a fight the bold stop and watch, after a shot most run, some cower;
+  running people steer round buildings. **Crashes by weight** (`MASS`, `pushDyn` in `src/sim/drive.js`): the impulse at the
+  touching point shared by the two masses (scooter 130 kg, motorbike 210, hatch 1,150, saloon 1,350, van 1,900, bus 11,500): a
+  scooter is flung, spun and knocked over and his car hardly slows; a parked car is shoved and turned; what was hit slides on
+  and stops with the tyres' grip (`knockStep`), never into a building; his damage is the knock as felt. Measured at 50 km/h:
+  speed lost scooter 1.7 m/s, parked car 10.1, wall 10.3. **Tangier's petit taxi** (style 9 `taxi`): the hatch in the city's
+  light blue with a yellow band and a roof sign lit at night (`CAR_FS` flag 8), 22 % of parked hatches and ~45 % of traffic
+  hatches. **Button hints** at the bottom are off by default (Settings > Button hints). Fixed: since 0.8.0 the weapons in hands
+  were not drawn (the instance counts held 64 keys, there are 79 now); the talking pairs at a street's end stood inside each
+  other. Car models from free assets: the CC0 ones reachable from here (Kenney, Quaternius) are flat-shaded low-poly toys, below
+  our coded cars; nicer ones (Sketchfab CC-BY etc.) need the owner to upload them to a release, as for the people.
+- **0.8.3 the car radio (owner 2026-11-30; GUIDE.md section 25, `MyPC.music`, API 27):** the player's own MyMusic playlists and
+  favourite stations, played by My PC (the TV's player, the TV's volume); the game only gets JSON and draws its own radio
+  (`src/audio/radio.js`, `src/ui/radio.js`; never a MyMusic screen, a player or a station list of our own). Only when
+  `MyPC.apiLevel >= 27 && MyPC.info().bridges.music`: otherwise no panel, no menu row, no radio buttons in Settings > Controls.
+  In a car: a panel over the speed (logo or initials, source, station / song, artist, the song's progress from `pos + (now - ts)`
+  four times a second or LIVE, play icon, its buttons), a "now playing" card at the top on a change, and the **radio wheel**
+  (owner: "like GTA 6"): hold **L**, the right stick points at a station (Radio off at the top), letting go tunes it; one ring per
+  source, the other with D-pad up, pages of 11 with D-pad up / down when there are more; the remote: Pause menu > Radio
+  (arrows, OK, Back; the world waits). Buttons (Settings > Controls, driving): X play / pause, R next, D-pad down previous,
+  D-pad up Radio / Playlists, L the wheel (saved sets of 9 get them where free). Errors by `e.code` on the display
+  (`not-found` reads the lists again, `empty`, `signed-out` "Sign in to Google Drive in Control Panel > Google Drive",
+  `gone` "USB drive unplugged", `unsupported` hides it) and `state.error` for 5 s; empty lists say where to make them.
+  Remembered (`MyPC.save('radio')`): the last source, playlist, station. Getting in: the panel offers "X: play <the last>"
+  (it starts by itself only with Settings > Audio > **Auto-play radio**); getting out stops what the game turned on and getting
+  back in brings it back. **Stop the music when I quit** (on): `MyPC.music.pause()` in `onDestroy`; `onResume` reads the lists
+  again. Check: `tests/radio.mjs` (a fake `MyPC.music` added to the SDK).
 - **Act 2 story** (section 13.1 outline): ~17 missions in `assets/missions/act2*.json`, written and agreed with the owner first.
 - **Heists with prep jobs:** a heist = a board of prep steps (each a small mission) then the job; new step types: stealth
   (vision cones, guards on routes, an alarm with a timer), a disguise, a lock / safe minigame on the remote, splitting the take.

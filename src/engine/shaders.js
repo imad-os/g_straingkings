@@ -302,7 +302,7 @@ void main() {
 #endif
     gl_Position = u_vp * vec4(p, 1.0);
 }`;
-// i_col.a packs flags: + 1 lights on (night), + 2 the police livery, + 4 its light bar flashing (u_flash: the bar's phase)
+// i_col.a packs flags: + 1 lights on (night), + 2 the police livery, + 4 its light bar flashing (u_flash: the bar's phase), + 8 the taxi's band
 // car parts (a_mat.y): 0 paint, 1 glass, 2 chrome, 3 rubber / plastic, 4 head lights, 5 tail lights, 6 interior, 7 plate
 export const CAR_FS = `
 precision mediump float; precision mediump sampler2DShadow;
@@ -315,7 +315,7 @@ out vec4 o;
 ${LIGHT}
 void main() {
     int part = int(v_mat.y + 0.5);
-    float fl = v_paint.a, lit = mod(fl, 2.0), cop = mod(floor(fl * 0.5 + 0.01), 2.0), bar = floor(fl * 0.25 + 0.01);
+    float fl = v_paint.a, lit = mod(fl, 2.0), cop = mod(floor(fl * 0.5 + 0.01), 2.0), bar = mod(floor(fl * 0.25 + 0.01), 2.0), taxi = floor(fl * 0.125 + 0.01);
     vec3 N = normalize(v_n), V = normalize(v_view); float dist = length(v_view);
     float sh = 1.0;
 #ifdef SHADOW
@@ -328,6 +328,7 @@ void main() {
     vec3 c;
     if (part == 0) {                        // paint with a clear coat: colour + sharp reflection, brighter at grazing angles
         vec3 base = v_paint.rgb * v_paint.rgb;
+        if (taxi > 0.5 && v_loc.y > 0.7 && v_loc.y < 0.79) base = vec3(0.92, 0.62, 0.04);       // the taxi's yellow band
         if (cop > 0.5 && v_loc.y < 0.66) base = v_loc.y > 0.62 ? vec3(0.6) : vec3(0.012, 0.03, 0.12);   // the dark blue lower body, a silver line
         float fr = 0.04 + 0.96 * pow(1.0 - nv, 5.0);
         c = base * (u_sunCol * nl * sh + amb) * (1.0 - fr) + env * (0.08 + fr * 0.9) * mix(1.0, 0.55, 1.0 - N.y * 0.5 - 0.5)

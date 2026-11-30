@@ -18,6 +18,9 @@ export const STYLES = {
 };
 // the police saloon (fictional livery: white, a dark blue lower body, a light bar on the roof): the saloon's body
 STYLES.police = Object.assign({}, STYLES.sedan, { bar: true });
+// Tangier's petit taxi (0.8.2): the small hatch in the city's light blue with a yellow band (src/engine/shaders.js CAR_FS, flag 8),
+// the sign on its roof lit at night
+STYLES.taxi = Object.assign({}, STYLES.hatch, { sign: true });
 
 function smoothstep(a, b, x) { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
 
@@ -197,6 +200,11 @@ export function buildCar(style, lod, noWheels, q) {   // lod 0 near (~1.4k trian
         quadZ(b, -W2 * 0.55, W2 * 0.2, S.H - 0.36, S.H - 0.2, half + 0.016, 1, [255, 255, 255], 4);
         for (const dz of [half - 1.25, -0.6]) { const x = -W2 - 0.006; b.quad(b.v(x, 0.35, dz - 0.55, -1, 0, 0, 0, 0, 26, 28, 30, 220, 0, 1, 0, 0), b.v(x, 0.35, dz + 0.55, -1, 0, 0, 0, 0, 26, 28, 30, 220, 0, 1, 0, 0), b.v(x, S.H - 0.35, dz + 0.55, -1, 0, 0, 0, 0, 26, 28, 30, 220, 0, 1, 0, 0), b.v(x, S.H - 0.35, dz - 0.55, -1, 0, 0, 0, 0, 26, 28, 30, 220, 0, 1, 0, 0)); }
     }
+    if (S.sign) {                                // the taxi's roof sign: a dark rack, a white box across the roof
+        const bz = (S.zf + S.zr) / 2 + 0.12, by = S.H + 0.02;
+        boxPart(b, 0, by, bz, 0.5, 0.02, 0.16, 3);
+        boxPart(b, 0, by + 0.11, bz, 0.42, 0.09, 0.07, 4);
+    }
     if (S.bar) {                                 // the light bar: a dark base, two lenses (part 8: red on the left, blue on the right)
         const bz = (S.zf + S.zr) / 2 + 0.1, by = S.H + 0.035;
         boxPart(b, 0, by, bz, 0.56, 0.035, 0.13, 3);
@@ -300,7 +308,7 @@ function wheel(b, x, y, z, r, sg, n, lod, WQ) {             // WQ: the higher qu
 // paint colours seen on Moroccan streets (screen gamma 0..1): white, silver, grey, black, dark blue, red, beige, green
 export const PAINTS = [[0.92, 0.92, 0.9], [0.93, 0.93, 0.92], [0.7, 0.71, 0.72], [0.45, 0.46, 0.48], [0.06, 0.06, 0.07], [0.12, 0.2, 0.36],
     [0.55, 0.08, 0.07], [0.78, 0.72, 0.6], [0.2, 0.3, 0.24], [0.88, 0.88, 0.86]];
-export const TAXI = [0.16, 0.55, 0.66];          // Tangier's petit taxis
+export const TAXI = [0.4, 0.71, 0.83];           // Tangier's petit taxis: light blue (a yellow band: the taxi style)
 export const BUS = [0.18, 0.44, 0.38];           // the city buses (a fictional green livery)
 export const POLICE = [0.94, 0.94, 0.93];        // the police livery's white (the blue lower body is in CAR_FS)
 

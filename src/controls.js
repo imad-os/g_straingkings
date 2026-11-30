@@ -6,15 +6,16 @@
 export const FOOT = 0, DRIVE = 1;
 // action ids (strings for the menu and its texts, an index each for the game)
 export const ACTS = [
-    ['interact', 'sprint', 'attack', 'aim', 'fire', 'wprev', 'wnext', 'map', 'mup', 'mdown', 'mleft', 'mright'],
-    ['accel', 'brake', 'handbrake', 'exit', 'sleft', 'sright', 'camera', 'horn', 'map']
+    ['interact', 'sprint', 'attack', 'aim', 'fire', 'wprev', 'wnext', 'map', 'mup', 'mdown', 'mleft', 'mright', 'jump'],
+    ['accel', 'brake', 'handbrake', 'exit', 'sleft', 'sright', 'camera', 'horn', 'map', 'radio', 'rnext', 'rprev', 'rsrc', 'rwheel']
 ];
-export const F = { interact: 0, sprint: 1, attack: 2, aim: 3, fire: 4, wprev: 5, wnext: 6, map: 7, up: 8, down: 9, left: 10, right: 11 };
-export const D = { accel: 0, brake: 1, hand: 2, exit: 3, left: 4, right: 5, cam: 6, horn: 7, map: 8 };
+export const F = { interact: 0, sprint: 1, attack: 2, aim: 3, fire: 4, wprev: 5, wnext: 6, map: 7, up: 8, down: 9, left: 10, right: 11, jump: 12 };
+export const D = { accel: 0, brake: 1, hand: 2, exit: 3, left: 4, right: 5, cam: 6, horn: 7, map: 8, radio: 9, rnext: 10, rprev: 11, rsrc: 12, rwheel: 13 };
+export const RADIO_ACTS = [9, 10, 11, 12, 13];               // (the car radio's: hidden where My PC has no MyPC.music)
 // the defaults: A get in / out, L3 sprint (a click: he sprints until the stick lets go; owner 2026-11-29: "the stick alone runs
 // slow, with L3 it runs fast"), B handbrake, Y strike / view, ZL aim / brake, ZR fire / gas, L R weapons, − the city map, the
 // D-pad walks / steers, L3 the horn in a car (as in most open-world games)
-export const DEF = [[0, 10, 3, 6, 7, 4, 5, 8, 12, 13, 14, 15], [7, 6, 1, 0, 14, 15, 3, 10, 8]];
+export const DEF = [[0, 10, 3, 6, 7, 4, 5, 8, 12, 13, 14, 15, 2], [7, 6, 1, 0, 14, 15, 3, 10, 8, 2, 5, 13, 12, 4]];   // (0.8.2: jump on X; 0.8.3 the car radio: X play / pause, R next, D-pad down previous, D-pad up Radio / Playlists, L held the radio wheel)
 const OLD_FOOT = '0,1,3,6,7,4,5,8,12,13,14,15';                // 0.6.4's defaults (sprint on B): taken as the new defaults
 // the buttons a player may choose (the standard layout without + and Home)
 export const PICK = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15];
@@ -24,8 +25,12 @@ export const CAM_SPEEDS = [0.6, 0.8, 1, 1.25, 1.55];
 export const ctl = {
     b: [Int8Array.from(DEF[0]), Int8Array.from(DEF[1])],                        // action -> button (-1: none)
     rev: [new Int8Array(20).fill(-1), new Int8Array(20).fill(-1)],               // button -> action (-1: none)
-    invY: false, cam: 2                                                          // the right stick: inverted up / down, speed (index of CAM_SPEEDS)
+    invY: false, cam: 2,                                                         // the right stick: inverted up / down, speed (index of CAM_SPEEDS)
+    assist: 5, xcol: 0, xsize: 1, ver: 0                                         // (0.8.2) aim assist 0 (off) .. 10, the crosshair's colour and size (XCOLS, XSIZES); ver: bumped on each change
 };
+// the crosshair (Settings > Controls > Aiming): its colours (the second: over a target) and sizes
+export const XCOLS = [['#ffffff', '#ff4a3d'], ['#5cff7a', '#ff4a3d'], ['#ff4a3d', '#ffd23d'], ['#ffd23d', '#ff4a3d'], ['#4ae3ff', '#ff4a3d'], ['#ff5ce1', '#ffd23d']];
+export const XSIZES = [0.7, 1, 1.3, 1.65];
 function rebuild() {
     for (let c = 0; c < 2; c++) { const R = ctl.rev[c], B = ctl.b[c]; R.fill(-1); for (let a = 0; a < B.length; a++) if (B[a] >= 0) R[B[a]] = a; }
 }
@@ -50,18 +55,22 @@ export function loadControls() {
     if (!s || typeof s !== 'object' || s.v !== 1) { rebuild(); return; }
     const sets = [s.f, s.d];
     for (let c = 0; c < 2; c++) {
-        let L = sets[c]; if (!Array.isArray(L) || L.length !== DEF[c].length) continue;
-        if (c === FOOT && L.join(',') === OLD_FOOT) L = DEF[FOOT];
+        let L = sets[c]; if (!Array.isArray(L)) continue;
+        if (c === FOOT && L.length === 12) { L = L.slice(); L.push(L.indexOf(2) < 0 ? 2 : -1); }   // (saved before 0.8.2: jump added, on X when free)
+        if (c === DRIVE && L.length === 9) { L = L.slice(); for (let k = 9; k < DEF[DRIVE].length; k++) L.push(L.indexOf(DEF[DRIVE][k]) < 0 ? DEF[DRIVE][k] : -1); }   // (before 0.8.3: the radio's, where free)
+        if (L.length !== DEF[c].length) continue;
+        if (c === FOOT && L.slice(0, 12).join(',') === OLD_FOOT) L = DEF[FOOT];
         const B = ctl.b[c], used = {};
         let ok = true;
         for (let a = 0; a < L.length; a++) { const v = L[a] | 0; if (v !== -1 && (PICK.indexOf(v) < 0 || used[v])) { ok = false; break; } used[v] = 1; }
         if (ok) for (let a = 0; a < L.length; a++) B[a] = L[a] | 0;
     }
     ctl.invY = !!s.iy; ctl.cam = s.cs >= 0 && s.cs < CAM_SPEEDS.length ? s.cs | 0 : 2;
+    ctl.assist = s.as >= 0 && s.as <= 10 ? s.as | 0 : 5; ctl.xcol = s.xc >= 0 && s.xc < XCOLS.length ? s.xc | 0 : 0; ctl.xsize = s.xs >= 0 && s.xs < XSIZES.length ? s.xs | 0 : 1; ctl.ver++;
     rebuild();
 }
-export function saveControls() { try { MyPC.save('pad', { v: 1, f: Array.from(ctl.b[0]), d: Array.from(ctl.b[1]), iy: ctl.invY ? 1 : 0, cs: ctl.cam }); } catch (e) { /* standalone without storage */ } }
-export function resetControls() { for (let c = 0; c < 2; c++) ctl.b[c].set(DEF[c]); ctl.invY = false; ctl.cam = 2; rebuild(); saveControls(); }
+export function saveControls() { ctl.ver++; try { MyPC.save('pad', { v: 1, f: Array.from(ctl.b[0]), d: Array.from(ctl.b[1]), iy: ctl.invY ? 1 : 0, cs: ctl.cam, as: ctl.assist, xc: ctl.xcol, xs: ctl.xsize }); } catch (e) { /* standalone without storage */ } }
+export function resetControls() { for (let c = 0; c < 2; c++) ctl.b[c].set(DEF[c]); ctl.invY = false; ctl.cam = 2; ctl.assist = 5; ctl.xcol = 0; ctl.xsize = 1; rebuild(); saveControls(); }
 // bind action a of set c to button btn (-1: none); the action that had btn gets a's old button (a swap), so nothing is lost
 export function bindTo(c, a, btn) {
     const B = ctl.b[c], old = B[a];

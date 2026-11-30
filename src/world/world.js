@@ -115,10 +115,10 @@ function roadGrid(roads) {
 // 0.4.8), each road found once (a stamp); the cells are whole numbers, so no number is boxed on the way
 let RSTAMP = 1;
 // per style (world.cars.styles): half length, collision circle radius and spacing (3 circles along it), the box people walk round
-export const HALF_L = new Float32Array([1.98, 2.28, 2.19, 2.28, 0.92, 1.02, 2.58, 2.31, 5.6]);
-export const COLL_R = new Float32Array([0.93, 0.93, 0.93, 0.93, 0.42, 0.42, 0.95, 0.95, 1.28]);
-export const COLL_S = new Float32Array([1.3, 1.3, 1.3, 1.3, 0.5, 0.5, 1.65, 1.4, 4.3]);
-export const BOX_W = new Float32Array([0.92, 0.92, 0.92, 0.92, 0.32, 0.32, 0.95, 0.95, 1.28]);
+export const HALF_L = new Float32Array([1.98, 2.28, 2.19, 2.28, 0.92, 1.02, 2.58, 2.31, 5.6, 1.98]);
+export const COLL_R = new Float32Array([0.93, 0.93, 0.93, 0.93, 0.42, 0.42, 0.95, 0.95, 1.28, 0.93]);
+export const COLL_S = new Float32Array([1.3, 1.3, 1.3, 1.3, 0.5, 0.5, 1.65, 1.4, 4.3, 1.3]);
+export const BOX_W = new Float32Array([0.92, 0.92, 0.92, 0.92, 0.32, 0.32, 0.95, 0.95, 1.28, 0.92]);
 export function isBike(si) { return si === 4 || si === 5; }
 export function roadsNearN(x, z, out) { return roadsNearC(Math.floor(x / RC), Math.floor(z / RC), out); }
 function roadsNearC(ci, cj, out) {
@@ -450,13 +450,13 @@ function startTile(t) {
     for (let k = 0; k < nl; k++) {
         const np = dv.getUint8(o), nf = dv.getUint8(o + 1); o += 2;
         const p = [];
-        let lx = 0, lz = 0;
-        for (let q = 0; q < np; q++, o += 4) { const x = cx + dv.getInt16(o, true) / 100, z = cz + dv.getInt16(o + 2, true) / 100; p.push(x, z); lx += x; lz += z; }
+        let lx = 0, lz = 0, x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
+        for (let q = 0; q < np; q++, o += 4) { const x = cx + dv.getInt16(o, true) / 100, z = cz + dv.getInt16(o + 2, true) / 100; p.push(x, z); lx += x; lz += z; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
         const f = [], fy = [];
         for (let q = 0; q < nf; q++, o += 3) { f.push(dv.getUint8(o)); fy.push(dv.getInt16(o + 1, true) / 100); }
         const n = dv.getUint8(o), y = dv.getInt16(o + 1, true) / 100, fl = dv.getUint8(o + 3), seed = dv.getUint32(o + 4, true), blk = dv.getUint16(o + 8, true);
         o += 12;
-        job.ch[cell(lx / np, lz / np)].lots.push({ p, f, fy, n, y, s: fl & 1, c: (fl >> 1) & 7, d: fl >> 4, k: seed, b: blk });
+        job.ch[cell(lx / np, lz / np)].lots.push({ p, f, fy, n, y, s: fl & 1, c: (fl >> 1) & 7, d: fl >> 4, k: seed, b: blk, x0, z0, x1, z1 });   // (x0..z1: its box, for insideBuilding)
     }
     const nlamp = dv.getUint32(o, true); o += 4;
     for (let k = 0; k < nlamp; k++, o += 8) { const x = cx + dv.getInt16(o, true) / 100, y = dv.getInt16(o + 2, true) / 100, z = cz + dv.getInt16(o + 4, true) / 100; job.ch[cell(x, z)].lamps.push([x, y, z, dv.getInt8(o + 6) / 127, dv.getInt8(o + 7) / 127]); }
@@ -465,14 +465,14 @@ function startTile(t) {
     const npark = dv.getUint32(o, true); o += 4;
     const R = rng(t.ti * 31 + t.tj * 977 + 7), C = world.cars;
     for (let k = 0; k < npark; k++, o += 8) {
-        const rs = R(), st = rs < 0.42 ? 0 : rs < 0.72 ? 1 : rs < 0.84 ? 2 : rs < 0.92 ? 6 : 7, taxi = st === 0 && R() < 0.22;   // (6 pickup, 7 SUV)
-        const car = { style: C.styles[st], si: st, x: cx + dv.getInt16(o, true) / 100, y: dv.getInt16(o + 2, true) / 100, z: cz + dv.getInt16(o + 4, true) / 100, h: dv.getInt16(o + 6, true) / 1000,
+        const rs = R(), st0 = rs < 0.42 ? 0 : rs < 0.72 ? 1 : rs < 0.84 ? 2 : rs < 0.92 ? 6 : 7, taxi = st0 === 0 && R() < 0.22, st = taxi ? 9 : st0;   // (6 pickup, 7 SUV, 9 a petit taxi)
+        const car = { style: C.styles[st], si: st, kvx: 0, kvz: 0, kw: 0, x: cx + dv.getInt16(o, true) / 100, y: dv.getInt16(o + 2, true) / 100, z: cz + dv.getInt16(o + 4, true) / 100, h: dv.getInt16(o + 6, true) / 1000,
             c: taxi ? TAXI : PAINTS[Math.floor(R() * PAINTS.length)], lights: 0, lean: 0 };
         if (R() < 0.2) {                                // a car's place taken by two or three two-wheelers on their stands, angled to the kerb
             const nb = R() < 0.6 ? 2 : 3, hx = Math.sin(car.h), hz = Math.cos(car.h);
             for (let q = 0; q < nb; q++) {
                 const bs = R() < 0.7 ? 4 : 5, off = (q - (nb - 1) / 2) * 1.05, h = car.h + 1.15 * (R() < 0.5 ? 1 : -1) + (R() - 0.5) * 0.3;
-                const bk = { style: C.styles[bs], si: bs, x: car.x + hx * off, y: car.y, z: car.z + hz * off, h, c: PAINTS[Math.floor(R() * PAINTS.length)], lights: 0, lean: -0.13 };
+                const bk = { style: C.styles[bs], si: bs, kvx: 0, kvz: 0, kw: 0, x: car.x + hx * off, y: car.y, z: car.z + hz * off, h, c: PAINTS[Math.floor(R() * PAINTS.length)], lights: 0, lean: -0.13 };
                 t.parked.push(bk); C.parked.push(bk);
             }
             continue;
@@ -730,7 +730,7 @@ export function updateDetail(cx, cz, near, far, budgetMs) {
 // the car ahead, and is smoothed through the junction. Cars that fall far behind the camera come back near it.
 function cars(A) {
     const R = rng(4242);
-    const styles = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pickup', 'suv', 'bus'];   // (4, 5: two-wheelers, src/world/bike.js; 8: buses, traffic only)
+    const styles = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pickup', 'suv', 'bus', 'taxi'];   // (4, 5: two-wheelers, src/world/bike.js; 8: buses, traffic only)
     // left: cars the player got out of (they stay where they are); police: the police cars (src/sim/police.js moves them)
     const C = { styles, meshes: {}, parked: [], moving: [], left: [], police: [], drive: null, R };
     for (const s of styles) C.meshes[s] = s === 'scooter' || s === 'moto' ? [buildBike(s, 0, 0), buildBike(s, 1, 0), buildBike(s, 2, 0)] : [buildCar(s, 0), buildCar(s, 1), buildCar(s, 2)];
@@ -755,9 +755,10 @@ function cars(A) {
     }
     for (let k = 0; k < 26; k++) {
         // about one in four a two-wheeler (Tangier's scooters, a few motorbikes): ridden (main.js seats a rider on the near ones)
-        const rs = R(), st = k === 5 || k === 18 ? 'bus' : k % 4 === 3 ? (R() < 0.75 ? 'scooter' : 'moto') : rs < 0.5 ? 'hatch' : rs < 0.76 ? 'sedan' : rs < 0.86 ? 'van' : rs < 0.93 ? 'pickup' : 'suv';
-        const taxi = st === 'hatch' && R() < 0.45, si = styles.indexOf(st);
-        const m = { style: st, si, road: null, s: 0, dir: 1, v: 0, vMax: st === 'moto' ? 11.5 : st === 'bus' ? 8.5 : 10, c: st === 'bus' ? BUS : taxi ? TAXI : PAINTS[Math.floor(R() * PAINTS.length)],
+        const rs = R(); let st = k === 5 || k === 18 ? 'bus' : k % 4 === 3 ? (R() < 0.75 ? 'scooter' : 'moto') : rs < 0.5 ? 'hatch' : rs < 0.76 ? 'sedan' : rs < 0.86 ? 'van' : rs < 0.93 ? 'pickup' : 'suv';
+        const taxi = st === 'hatch' && R() < 0.45; if (taxi) st = 'taxi';        // (0.8.2: Tangier's petit taxis, their own style: the band, the roof sign)
+        const si = styles.indexOf(st);
+        const m = { style: st, si, kvx: 0, kvz: 0, kw: 0, road: null, s: 0, dir: 1, v: 0, vMax: st === 'moto' ? 11.5 : st === 'bus' ? 8.5 : 10, c: st === 'bus' ? BUS : taxi ? TAXI : PAINTS[Math.floor(R() * PAINTS.length)],
             x: 1e9, y: 0.5, z: 1e9, h: 0.5, tx: 0.5, ty: 0.5, tz: 0.5, th: 0.5, lights: 1, far: true, snap: false, blockT: 0.5, honk: false, hitT: 0.5, lean: 0.5, hl: 0.5 };
         m.lean = 0; m.hl = HALF_L[si]; C.moving.push(m);
     }
@@ -941,3 +942,26 @@ export async function preload(cx, cz, radius, progress) {
         await new Promise(r => setTimeout(r, inFlight && !active ? 8 : 0));
     }
 }
+
+// is (x, y, z) inside a building (its lot, below its roof)? (the camera, people running or thrown: src/sim/player.js, people.js)
+// (0.8.2) is a point inside a building (its lot, below its roof)? The chunks round it (a lot belongs to the chunk of its middle,
+// so the 3 x 3 round the point), each lot's box first. The point comes in IBQ: called with numbers from a hot loop (the camera's
+// probes, ~200 a frame) the arguments would be boxed each call; insideBuilding(x, y, z) for the rest.
+export const IBQ = new Float64Array(3);
+export function insideBuildingQ() {
+    const x = IBQ[0], y = IBQ[1], z = IBQ[2], gi = Math.floor((x - world.bx) / CH), gj = Math.floor((z - world.bz) / CH);
+    for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
+        const ch = CHM.get((gi + di) * 4096 + gj + dj); if (!ch) continue;
+        const lots = ch.lots;
+        for (let l = 0; l < lots.length; l++) {
+            const L = lots[l];
+            if (x < L.x0 || x > L.x1 || z < L.z0 || z > L.z1 || y > L.y + 5.3 + (L.n - 1) * 3.1) continue;   // outside its box, above its roof
+            const q = L.p, n = q.length;
+            let inside = false;
+            for (let i = 0, j = n - 2; i < n; j = i, i += 2) if ((q[i + 1] > z) !== (q[j + 1] > z) && x < (q[j] - q[i]) * (z - q[i + 1]) / (q[j + 1] - q[i + 1]) + q[i]) inside = !inside;
+            if (inside) return true;
+        }
+    }
+    return false;
+}
+export function insideBuilding(x, y, z) { IBQ[0] = x; IBQ[1] = y; IBQ[2] = z; return insideBuildingQ(); }
