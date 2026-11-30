@@ -6,7 +6,7 @@ import { gl, caps, createContext, program, loadArray, initBasis, canvasTexture, 
 import { WORLD_VS, TEX_FS, GLASS_FS, PLAIN_FS, SEA_FS, CUT_FS, DEPTH_VS, DEPTH_FS, SKY_VS, SKY_FS, CAR_VS, CAR_FS, CAR_DEPTH_VS, GLOW_VS, GLOW_FS, BLOB_VS, BLOB_FS, PEOPLE_VS, PEOPLE_FS, SIGN_FS } from './engine/shaders.js';
 import { fronts, updateShopFronts } from './world/shopfront.js';
 import { mat4, perspective, ortho, lookAt, mul, invert, frustum, sphereVisible, rng } from './engine/math.js';
-import { world, isBike, loadCity, preload, updateStreaming, updateDetail, updateCars, tourAt, heightAt, nearestRoad, onStreet, streetAt, tileReady, streetHeading, streamingBusy, pvsAt, pvsSees, insideLot , inPlaza, crossingPlace, roadsNear, insideBuilding } from './world/world.js';
+import { world, isBike, loadCity, preload, updateStreaming, updateDetail, updateCars, tourAt, heightAt, nearestRoad, onStreet, streetAt, tileReady, streetHeading, streamingBusy, pvsAt, pvsSees, insideLot , inPlaza, crossingPlace, roadsNear, insideBuilding, onBuiltLand } from './world/world.js';
 import { crowd, loadPeople, setupCrowd, startCrowd, setCrowdSize, updateCrowd, fillCrowd, drawCrowd, drawCrowdBlobs, lineup, clipOf, newPerson, dress, uploadLive, LIVE } from './world/people.js';
 import { TEXT } from './i18n.js';
 import { RES, RES_W, COUNT, applyPreset, presetOf, defaults, clean, step, derive, modeText, code } from './settings.js';
@@ -1248,7 +1248,7 @@ function drawCity(w, h) {
     const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#0b1a2a'); g.addColorStop(1, '#071220');
     c.fillStyle = g; c.fillRect(0, 0, w, h);
     c.fillStyle = '#1b2230';
-    for (let z = z0; z < z0 + hh; z += 80) for (let x = x0; x < x0 + ww; x += 80) if (heightAt(x, z) > I.seaY + 1) c.fillRect(X(x), Z(z), 80 * k + 1, 80 * k + 1);
+    for (let z = z0; z < z0 + hh; z += 80) for (let x = x0; x < x0 + ww; x += 80) if (onBuiltLand(x, z) && heightAt(x, z) > I.seaY + 1) c.fillRect(X(x), Z(z), 80 * k + 1, 80 * k + 1);
     const R = world.area.roads;
     for (let pass = 0; pass < 2; pass++) {
         c.strokeStyle = pass ? '#c9b48a' : '#4a5468'; c.lineWidth = pass ? 2.2 : 1.2; c.lineCap = 'round';
@@ -1685,7 +1685,7 @@ MyPC.init({
         if (/[?&]debug\b/.test(location.search)) setDebug(true);       // dev: start with the debug overlay
         if (/[?&]nopvs\b/.test(location.search)) G.pvs = false;          // dev: no visibility table
         if (/[?&]route=(\d+)/.test(location.search)) { BR_SEG = +RegExp.$1; setTimeout(startRoute, 300); }   // dev: the benchmark, N s a stretch
-        if (/[?&]dev\b/.test(location.search)) window.SK = { F: FOCUS, clearAgents, hurtPlayer, fate, respawnNow: () => respawn(), focus, focusDebug, setCharacter, focusButton, TITLE_CAM, openMenu, room, club, inside, enterClub, leaveClub, mixNow: () => mix, stopWhen: (f) => { stopWhen = f; }, carDoor, twoHanded, BIZ, bizStep, wreck, damageCar, setCondition, resetPolice, streetHeading, ctl, menuState, bigmap, fire, saveGame: () => saveGame(tod), loadGame, GOODS, openShop: () => padInteract(), shopScreen: () => openShop(), world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
+        if (/[?&]dev\b/.test(location.search)) window.SK = { streamingBusy, lotsNear: (r) => { let n = 0; for (const c of world.chunks) if (Math.hypot(c.cx - eye[0], c.cz - eye[2]) < r) n += c.lots.length; return n; }, F: FOCUS, clearAgents, hurtPlayer, fate, respawnNow: () => respawn(), focus, focusDebug, setCharacter, focusButton, TITLE_CAM, openMenu, room, club, inside, enterClub, leaveClub, mixNow: () => mix, stopWhen: (f) => { stopWhen = f; }, carDoor, twoHanded, BIZ, bizStep, wreck, damageCar, setCondition, resetPolice, streetHeading, ctl, menuState, bigmap, fire, saveGame: () => saveGame(tod), loadGame, GOODS, openShop: () => padInteract(), shopScreen: () => openShop(), world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
             agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, weaponPose, carCount, kw: () => KEY_WPN, openBigmap, bigmapInput, weather, SHOPS, shops, jobs, PAINTS, hold: (v) => { hold = v; }, isHeld: () => hold, eye, look, ride, camMode: () => camMode, heightAt, onStreet, insideLot, startFight, FIGHTERS, setWeather, KINDS, nearestRoad, streetAt, cine, getOut,
             inPlaza, crossingPlace, roadsNear, bot, botStart: () => { bot.on = true; world.onTileData = tileData; world.noTraffic = true; crowd.frozen = true; }, botRoads: scanRoads, botCross: scanCrossings, botNet: scanNetwork,   // (the city bot: tools/citybot.mjs)
             lookAt: (x, z) => { freeYaw = Math.atan2(x - camPos[0], z - camPos[2]); }, busy: () => streamingBusy(),

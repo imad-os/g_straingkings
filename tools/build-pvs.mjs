@@ -12,6 +12,7 @@ import fs from 'node:fs';
 import zlib from 'node:zlib';
 import os from 'node:os';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
+import { loadGround } from './lib/city-common.mjs';
 
 const CH = 64, R = 6, W = 2 * R + 1, NB = Math.ceil(W * W / 8), HC = 2, GRID = 16, EYE = 3.5, RANGE = (R + 0.5) * CH, RAYS = 540, STEP = 2;
 
@@ -21,15 +22,9 @@ if (isMainThread) {
     const [bx, bz, NXT, NZT] = I.box, T = I.T, COLS = NXT * T / CH, ROWS = NZT * T / CH;
     const HX = Math.ceil(NXT * T / HC), HZ = Math.ceil(NZT * T / HC);
     // the ground: g_taxi's 12 m grid (carved under the streets), in the game frame
-    const gb = fs.readFileSync('data/taxi/ground.bin'), gh = new Float32Array(gb.buffer.slice(gb.byteOffset, gb.byteOffset + 20));
-    const GX0 = gh[0], GZ0 = gh[1], GC = gh[2], GNX = gh[3] | 0, GNZ = gh[4] | 0, GI = new Int16Array(gb.buffer.slice(gb.byteOffset + 20, gb.byteOffset + 20 + GNX * GNZ * 2));
+    const GA = loadGround(fs);                                 // 0.9.0: g_taxi's ground + the south-west (city-common)
     const [OX, Y0, OZ] = I.origin;
-    const ground = (x, z) => {
-        const fx = (x + OX - GX0) / GC, fz = (z + OZ - GZ0) / GC;
-        const i = Math.max(0, Math.min(GNX - 2, Math.floor(fx))), j = Math.max(0, Math.min(GNZ - 2, Math.floor(fz)));
-        const a = Math.max(0, Math.min(1, fx - i)), b = Math.max(0, Math.min(1, fz - j)), g = (ii, jj) => GI[jj * GNX + ii] / 10;
-        return Math.max(I.seaY, (g(i, j) * (1 - a) + g(i + 1, j) * a) * (1 - b) + (g(i, j + 1) * (1 - a) + g(i + 1, j + 1) * a) * b - Y0);
-    };
+    const ground = (x, z) => Math.max(I.seaY, GA(x + OX, z + OZ) - Y0);
     const sab = new SharedArrayBuffer(HX * HZ * 4), H = new Float32Array(sab), sabB = new SharedArrayBuffer(HX * HZ), BLD = new Uint8Array(sabB);
     for (let j = 0; j < HZ; j++) for (let i = 0; i < HX; i++) H[j * HX + i] = ground(bx + (i + 0.5) * HC, bz + (j + 0.5) * HC);
     // every building: its footprint filled at the height of its floors (simple shapes are a little lower than drawn: safe)

@@ -17,7 +17,7 @@ import { Worker, isMainThread, parentPort, workerData } from 'node:worker_thread
 import zlib from 'node:zlib';
 import C from 'clipper-lib';
 import earcut from 'earcut';
-import { ORIGIN, toXY, DIST, DIST_IDS, districts } from './lib/city-common.mjs';
+import { ORIGIN, toXY, DIST, DIST_IDS, districts, loadGround, lookAt, setIndustry, LAND_RECTS, OLD_BOX, BOX_WEST, NEW_PLACES, MANZEL } from './lib/city-common.mjs';
 import { surfaceGrid, surfaceAt } from '../src/world/surface.js';
 
 const OUT = 'assets/city', T = 256;                     // tile size
@@ -27,16 +27,7 @@ const PAVE = { 0: 3, 1: 4.5, 2: 5, 3: 4, 4: 3, 5: 3, 6: 1, 7: 0 };
 // ---------------------------------------------------------------- data shared by the main thread and the workers
 const city = JSON.parse(fs.readFileSync('data/city/net.json', 'utf8'));
 const nb = fs.readFileSync('data/city/net.bin'), netF = new Float32Array(nb.buffer.slice(nb.byteOffset, nb.byteOffset + nb.length));
-const gb = fs.readFileSync('data/taxi/ground.bin');
-const gh = new Float32Array(gb.buffer.slice(gb.byteOffset, gb.byteOffset + 20));
-const GR = { x0: gh[0], z0: gh[1], c: gh[2], nx: gh[3] | 0, nz: gh[4] | 0, h: new Int16Array(gb.buffer.slice(gb.byteOffset + 20, gb.byteOffset + 20 + (gh[3] | 0) * (gh[4] | 0) * 2)) };
-function groundAbs(x, z) {
-    const fx = (x - GR.x0) / GR.c, fz = (z - GR.z0) / GR.c;
-    const i = Math.max(0, Math.min(GR.nx - 2, Math.floor(fx))), j = Math.max(0, Math.min(GR.nz - 2, Math.floor(fz)));
-    const a = Math.max(0, Math.min(1, fx - i)), b = Math.max(0, Math.min(1, fz - j));
-    const g = (ii, jj) => GR.h[jj * GR.nx + ii] / 10;
-    return (g(i, j) * (1 - a) + g(i + 1, j) * a) * (1 - b) + (g(i, j + 1) * (1 - a) + g(i + 1, j + 1) * a) * b;
-}
+const groundAbs = loadGround(fs);                         // g_taxi's ground, the south-west's outside it (city-common)
 const Y0 = Math.round(groundAbs(ORIGIN[0], ORIGIN[1]));
 const SEA = 1.4 - Y0;                                    // the water's surface in the game frame
 const nameOf = i => { const n = city.names[i]; return Array.isArray(n) ? n[0] : (n || ''); };
@@ -61,9 +52,11 @@ const SURF_J = []; for (const J of JUNCS) SURF_J.push(Math.fround(J.x), Math.fro
 const SURF = surfaceGrid(SURF_ROADS, SURF_J);
 // the terrain as the game draws and reads it (terrain.bin: 40 m, dm), for what stands away from the streets
 const TBIN = { G: 40, x0: 0, z0: 0, nx: 0, h: null };
+// (its grid stays on the old one's 40 m points: the old box's terrain samples are the same numbers)
+const TX0G = (OLD_BOX.x0 - 800) - Math.ceil((OLD_BOX.x0 - BOX.x0) / 40) * 40;
 function terrainBin(x, z) {                                // game coordinates
     if (!TBIN.h) {
-        TBIN.x0 = BOX.x0 - 800; TBIN.z0 = BOX.z0 - 800; TBIN.nx = Math.ceil((BOX.x1 - BOX.x0 + 1600) / 40) + 1; const nz = Math.ceil((BOX.z1 - BOX.z0 + 1600) / 40) + 1;
+        TBIN.x0 = TX0G; TBIN.z0 = BOX.z0 - 800; TBIN.nx = Math.ceil((BOX.x1 + 800 - TX0G) / 40) + 1; const nz = Math.ceil((BOX.z1 - BOX.z0 + 1600) / 40) + 1;
         TBIN.h = new Float64Array(TBIN.nx * nz); TBIN.nz = nz;
         for (let j = 0; j < nz; j++) for (let i = 0; i < TBIN.nx; i++) TBIN.h[j * TBIN.nx + i] = Math.round((groundAbs(TBIN.x0 + i * 40, TBIN.z0 + j * 40) - Y0) * 10);
     }
@@ -97,7 +90,7 @@ function tree(type, a, b) { const c = new C.Clipper(); c.AddPaths(a, C.PolyType.
 const union = (a) => clip(C.ClipType.ctUnion, a, []);
 const area = (p) => Math.abs(C.Clipper.Area(p)) / (S * S);
 const box = (x0, z0, x1, z1) => P([[x0, z0], [x1, z0], [x1, z1], [x0, z1]]);
-const BOXP = [box(BOX.x0 - ORIGIN[0], BOX.z0 - ORIGIN[1], BOX.x1 - ORIGIN[0], BOX.z1 - ORIGIN[1])];
+const BOXP = union(LAND_RECTS.map(r => box(r[0] - ORIGIN[0], r[1] - ORIGIN[1], r[2] - ORIGIN[0], r[3] - ORIGIN[1])));   // 0.9.0: + the south-west
 const SEAP = [P(seaPolygon())];
 const LAND = clip(C.ClipType.ctDifference, BOXP, SEAP);
 // areas: kind 0 green (lawn), 1 beach (sand), 2 square (paving); no building stands in one
@@ -120,7 +113,9 @@ const onLand = (x, z) => !pip(seaQ, x, z);
 const PIERS = extra.coast.filter(c => c.k !== 'coastline').map(c => ({ q: gp(c.g), k: c.k, a: c.a }));
 
 // ---------------------------------------------------------------- districts (DESIGN.md 2.1): nearest named area (tools/lib/city-common.mjs)
-const districtAt = districts(city);
+const districtAt0 = districts(city);
+setIndustry(extra.areas);
+const districtAt = (x, z) => lookAt(x, z, districtAt0(x, z));          // 0.9.0: the studied areas' looks (city-common LOOKS)
 
 // ---------------------------------------------------------------- a working frame around (cx, cz): roads, heights, polygons
 function frame(cx, cz, x0, z0, x1, z1) {
@@ -217,7 +212,7 @@ function buildBlock(id, rings) {                    // rings: [outer, ...holes] 
     let bx = 0, bz = 0; for (const p of outline) { bx += p[0]; bz += p[1]; } bx /= outline.length; bz /= outline.length;
     const dname = districtAt(bx + cx, bz + cz), D = DIST[dname], di = DIST_IDS.indexOf(dname);
     const ccw = signedArea(outline) > 0;
-    const depth = (dname === 'marshan' ? 10 : dname === 'medina' ? 9 : 13) + rnd() * 4;
+    const depth = (dname === 'marshan' ? 10 : dname === 'medina' ? 9 : dname === 'industrial' ? 24 : dname === 'dradeb' ? 10 : 13) + rnd() * 4;
     const ring = clip(C.ClipType.ctDifference, Bk, offsetClosed(Bk, -depth));
     const onOutline = (p) => { for (const o of local) for (let i = 0; i < o.length; i++) if (distToSeg(p, o[i], o[(i + 1) % o.length]) < 0.35) return true; return false; };
     let taken = [];
@@ -230,7 +225,7 @@ function buildBlock(id, rings) {                    // rings: [outer, ...holes] 
         for (const t of [0.2, 0.5, 0.8]) { const n = F.nearestStreet(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, 1); if (n && n[1] < 2.5) facing++; }
         if (facing < 2) continue;
         const nx = ccw ? -dz : dz, nz = ccw ? dx : -dx;
-        const k = Math.max(1, Math.round(len / ((dname === 'medina' ? 7 : 11) + rnd() * 8)));
+        const k = Math.max(1, Math.round(len / ((dname === 'medina' ? 7 : dname === 'dradeb' ? 7.5 : dname === 'industrial' ? 30 : dname === 'villa' ? 16 : 11) + rnd() * 8)));
         for (let s = 0; s < k; s++) {
             const t0 = s / k, t1 = (s + 1) / k;
             const p0 = [a[0] + dx * len * t0, a[1] + dz * len * t0], p1 = [a[0] + dx * len * t1, a[1] + dz * len * t1];
@@ -266,6 +261,8 @@ function buildBlock(id, rings) {                    // rings: [outer, ...holes] 
         lots.push({ poly: poly.map(p => [p[0] + cx, p[1] + cz]), cx: lx + cx, cz: lz + cz, fronts, fy, floors, y0: y0 - 0.6, shop, cls: st.cls, nm: st.nm, dist: di,
             seed: Math.floor(rnd() * 1e6), block: id, max: dname === 'centre' ? 24 : D.max, min: D.min });
     }
+    if (Math.hypot(Math.max(x0, Math.min(x1, MANZEL.c[0])) - MANZEL.c[0], Math.max(z0, Math.min(z1, MANZEL.c[1])) - MANZEL.c[1]) < MANZEL.r)
+        manzelFill(lots, local, outline, sides, cx, cz, F, rnd, DIST_IDS.indexOf('manzel'), id, open);
     for (let pass = 0; pass < 2; pass++) for (let i = 1; i < lots.length; i++) if (lots[i].floors < 15) lots[i].floors = Math.max(lots[i - 1].floors - 3, Math.min(lots[i - 1].floors + 3, lots[i].floors));
     let fsum = 0, ymin = 1e9;
     for (const l of lots) { l.floors = Math.max(l.min, Math.min(l.max, l.floors)); fsum += l.floors; ymin = Math.min(ymin, l.y0); }
@@ -288,11 +285,33 @@ function buildBlock(id, rings) {                    // rings: [outer, ...holes] 
     return { lots, hulls };
 }
 
+// 0.9.0: Résidence Al Manzel 2 (a gated residence whose inner paths OpenStreetMap does not have): its block, within the
+// residence, gets rows of 6-floor blocks (40 x 14 m, 16 m apart) along its longest side, clear of the street-front lots
+function manzelFill(lots, local, outline, sides, cx, cz, F, rnd, di, id, open) {
+    let best = 0, ax = 1, az = 0;
+    for (let i = 0; i < sides.length; i++) { const a = sides[i], b = sides[(i + 1) % sides.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l > best) { best = l; ax = (b[0] - a[0]) / l; az = (b[1] - a[1]) / l; } }
+    const inside = (x, z) => pip(outline, x, z) && !local.slice(1).some(h => pip(h, x, z));
+    const clear = (x, z) => { for (const o of local) for (let i = 0; i < o.length; i++) if (distToSeg([x, z], o[i], o[(i + 1) % o.length]) < 24) return false; return true; };
+    const W = 40, D = 14, SX = 52, SZ = 30, ox = MANZEL.c[0] - cx, oz = MANZEL.c[1] - cz;   // (rows as on the owner's satellite view)
+    let n = 0;
+    for (let v = -MANZEL.r; v <= MANZEL.r; v += SZ) for (let u = -MANZEL.r; u <= MANZEL.r; u += SX) {
+        const mx = ox + ax * u - az * v, mz = oz + az * u + ax * v;          // the building's middle (block frame)
+        if (Math.hypot(mx + cx - MANZEL.c[0], mz + cz - MANZEL.c[1]) > MANZEL.r) continue;
+        const pts = [[-W / 2, -D / 2], [W / 2, -D / 2], [W / 2, D / 2], [-W / 2, D / 2]].map(p => [mx + ax * p[0] - az * p[1], mz + az * p[0] + ax * p[1]]);
+        if (!pts.every(p => inside(p[0], p[1]) && clear(p[0], p[1])) || (open.length && inArea(open, mx + cx, mz + cz))) continue;
+        if (signedArea(pts) < 0) pts.reverse();
+        let y = -1e9; for (const p of pts) y = Math.max(y, F.roadY(p[0], p[1]));
+        lots.push({ poly: pts.map(p => [p[0] + cx, p[1] + cz]), cx: mx + cx, cz: mz + cz, fronts: [0, 1, 2, 3], fy: [y + 0.15, y + 0.15, y + 0.15, y + 0.15], floors: 6,
+            y0: y - 0.6, shop: 0, cls: 5, nm: 0, dist: di, seed: Math.floor(rnd() * 1e6), block: id, max: 6, min: 6 }); n++;
+    }
+    if (n) console.log('  Résidence Al Manzel 2:', n, 'buildings in block', id);
+}
+
 // ---------------------------------------------------------------- one tile: ground, curbs, props (the lots come from the blocks)
 // ground kinds (src/world/world.js GROUND): 0 asphalt, 1 pavement, 2 block floor, 3 lane (cobbles), 4 lawn, 5 sand, 6 square, 7 quay
 const GK = { asphalt: 0, pave: 1, yard: 2, lane: 3, green: 4, sand: 5, square: 6, quay: 7 };
 function buildTile(ti, tj, lotPolys) {
-    let seed = (ti * 7919 + tj * 104729 + 12345) >>> 0 || 1;
+    let seed = ((ti - BOX_WEST) * 7919 + tj * 104729 + 12345) >>> 0 || 1;     // (the old grid's numbers: 0.9.0 grew it west)
     const rnd = () => { seed ^= seed << 13; seed >>>= 0; seed ^= seed >> 17; seed ^= seed << 5; seed >>>= 0; return seed / 4294967296; };
     const TX0 = BOX.x0 + ti * T - ORIGIN[0], TZ0 = BOX.z0 + tj * T - ORIGIN[1];
     const CX = TX0 + T / 2, CZ = TZ0 + T / 2, H = T / 2, MG = 70;
@@ -669,6 +688,16 @@ if (!isMainThread) {
         const bt = tree(C.ClipType.ctDifference, LAND, streets);
         const blockJobs = [];
         (function walk(n) { for (const ch of n.Childs()) { if (!ch.IsHole() && area(ch.Contour()) >= 60) blockJobs.push({ type: 'block', id: blockJobs.length, a: area(ch.Contour()), rings: [U(ch.Contour())].concat(ch.Childs().filter(h => h.IsHole()).map(h => U(h.Contour()))) }); walk(ch); } })(bt);
+        // 0.9.0: every block that was there keeps its id (its seed: the same lots and heights); new ones get new ids
+        if (!args.includes('--dump-blocks') && fs.existsSync('data/city/blocks-ref.json')) {
+            const ref = new Map(); let next = 0;
+            for (const r of JSON.parse(fs.readFileSync('data/city/blocks-ref.json', 'utf8'))) { ref.set(Math.round(r[0]) + ',' + Math.round(r[1]) + ',' + r[2], r[3]); next = Math.max(next, r[3] + 1); }
+            let kept = 0;
+            for (const b of blockJobs) { let x = 0, z = 0; for (const p of b.rings[0]) { x += p[0]; z += p[1]; }
+                const k = Math.round(Math.round(x / b.rings[0].length * 10) / 10) + ',' + Math.round(Math.round(z / b.rings[0].length * 10) / 10) + ',' + Math.round(b.a);
+                if (ref.has(k)) { b.id = ref.get(k); ref.delete(k); kept++; } else b.id = next++; }
+            console.log('blocks kept', kept, 'new', blockJobs.length - kept);
+        }
         blockJobs.sort((a, b) => b.a - a.a);
         if (args.includes('--dump-blocks')) {                  // the blocks' ids as built now (kept by later builds: tools/lib/city-common.mjs)
             const ref = blockJobs.map((b, i) => { let x = 0, z = 0; for (const p of b.rings[0]) { x += p[0]; z += p[1]; } return [Math.round(x / b.rings[0].length * 10) / 10, Math.round(z / b.rings[0].length * 10) / 10, Math.round(b.a), b.id]; });
@@ -715,7 +744,7 @@ if (!isMainThread) {
         }
         fs.writeFileSync(path.join(OUT, 'far.bin'), zlib.gzipSync(fw.done(), { level: 9 }));
     }
-    const TG = 40, tx0 = BOX.x0 - 800, tz0 = BOX.z0 - 800, tnx = Math.ceil((BOX.x1 - BOX.x0 + 1600) / TG) + 1, tnz = Math.ceil((BOX.z1 - BOX.z0 + 1600) / TG) + 1;
+    const TG = 40, tx0 = TX0G, tz0 = BOX.z0 - 800, tnx = Math.ceil((BOX.x1 + 800 - TX0G) / TG) + 1, tnz = Math.ceil((BOX.z1 - BOX.z0 + 1600) / TG) + 1;
     const tw = new W(); tw.f32(tx0 - ORIGIN[0]); tw.f32(tz0 - ORIGIN[1]); tw.f32(TG); tw.u16(tnx); tw.u16(tnz);
     for (let j = 0; j < tnz; j++) for (let i = 0; i < tnx; i++) tw.i16(Math.round((groundAbs(tx0 + i * TG, tz0 + j * TG) - Y0) * 10));
     fs.writeFileSync(path.join(OUT, 'terrain.bin'), zlib.gzipSync(tw.done(), { level: 9 }));
@@ -746,7 +775,10 @@ if (!isMainThread) {
         tiles: tiles.sort((a, b) => a[1] - b[1] || a[0] - b[0]), names: city.names.map(n => Array.isArray(n) ? n : [n || '', '']),
         // places to go to (menu): Boulevard Pasteur, then the named areas west to east [name, Arabic name, x, z]
         lights: trafficLights(),
-        places: [['Boulevard Pasteur', 'شارع باستور', 0, 0]].concat(city.areas.map(a => { const n = city.names[a[2]]; return [Array.isArray(n) ? n[0] : n, Array.isArray(n) ? n[1] : '', a[0] - ORIGIN[0], a[1] - ORIGIN[1]]; }).sort((a, b) => a[2] - b[2]))
+        places: [['Boulevard Pasteur', 'شارع باستور', 0, 0]].concat(city.areas.map(a => { const n = city.names[a[2]]; return [Array.isArray(n) ? n[0] : n, Array.isArray(n) ? n[1] : '', a[0] - ORIGIN[0], a[1] - ORIGIN[1]]; })
+            .concat(NEW_PLACES.map(p => [p[0], p[1], Math.round(p[2] - ORIGIN[0]), Math.round(p[3] - ORIGIN[1])])).sort((a, b) => a[2] - b[2])),
+        west: BOX_WEST,                // 0.9.0: tiles the box grew west by (the game keeps its far groups as before)
+        land: LAND_RECTS.map(r => [r[0] - ORIGIN[0], r[1] - ORIGIN[1], r[2] - ORIGIN[0], r[3] - ORIGIN[1]])     // 0.9.0: the built land (the terrain beyond it is not drawn)
     }));
     console.log('done', ((Date.now() - t0) / 1000).toFixed(0) + ' s', 'far', (fs.statSync(path.join(OUT, 'far.bin')).size / 1024).toFixed(0) + ' KB',
         'terrain', (fs.statSync(path.join(OUT, 'terrain.bin')).size / 1024).toFixed(0) + ' KB', 'roads', (fs.statSync(path.join(OUT, 'roads.bin')).size / 1024).toFixed(0) + ' KB');

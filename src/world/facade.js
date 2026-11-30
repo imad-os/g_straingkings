@@ -15,6 +15,22 @@ const SHUTTERS = [[64, 116, 150], [70, 120, 92], [232, 230, 222], [120, 82, 56],
 const AWNINGS = [[170, 40, 36], [36, 96, 60], [32, 70, 130], [190, 120, 30], [120, 30, 60]];
 const SIGNS = [[255, 205, 120], [130, 220, 255], [255, 120, 160], [160, 255, 170], [255, 240, 200]];
 const FRAMES = [[236, 234, 228], [92, 64, 44], [40, 44, 48]];
+// 0.9.0 (DESIGN.md 2.1): the looks of the studied areas, from street photos (district ids from tools/lib/city-common.mjs):
+// 7 Mesnana Golf: new residences, cream / white / pale yellow, a few maroon; 8 Boukhalef / Route de Rabat: residence blocks,
+// one colour per block (white, cream, beige, salmon); 9 Résidence Al Manzel 2: one gated residence, one cream for all;
+// 10 Malabata's villas: ochre, peach, white behind hedges, terracotta caps; 11 the Free Zone / Gzenaya: sheds in metal
+// cladding on a plaster base, roller doors; 12 Dradeb: dense houses in pastels (sky blue, yellow, pink) on tiled bases;
+// 13 Iberia: white 1950s apartment buildings
+const LOOK = {
+    7: [[242, 238, 226], [236, 228, 206], [238, 224, 172], [246, 244, 238], [228, 216, 192], [236, 230, 214], [150, 64, 58]],
+    8: [[240, 236, 224], [234, 222, 198], [226, 208, 178], [234, 196, 166], [246, 242, 234]],
+    9: [[244, 244, 240]],                                                // (white; red and ochre panels per bay: facade)
+    10: [[232, 198, 152], [240, 212, 172], [246, 242, 234], [228, 184, 144], [236, 220, 190]],
+    11: [[216, 218, 216], [200, 204, 206], [232, 232, 228], [180, 190, 200], [222, 214, 196]],
+    12: [[156, 200, 228], [238, 216, 136], [240, 230, 206], [228, 186, 184], [246, 244, 238], [214, 184, 132], [176, 214, 196]],
+    13: [[246, 244, 238], [240, 238, 232], [234, 232, 224], [238, 228, 208]]
+};
+const BLOCK_COLOUR = { 8: 1, 9: 1 };                     // residences: one colour for the whole block
 const FLOOR = 3.1, GROUND = 4.3, PARAPET = 1.0;
 
 export function buildingHeight(lot) { return GROUND + (lot.n - 1) * FLOOR + PARAPET; }
@@ -86,11 +102,13 @@ export function buildLot(b, bA, lot, lod) {
     const poly = lot.p, nv = poly.length / 2;
     const top = (lot.fy && lot.fy.length ? Math.max.apply(null, lot.fy) : lot.y + 0.75);   // floors start above every street they face
     const H = top + buildingHeight(lot), roofY = H - PARAPET;
-    const col = lot.d === 0 ? MEDINA[Math.floor(R() * MEDINA.length)] : WALLS[Math.floor(R() * WALLS.length)];
+    const pick = R(), pal = lot.d === 0 ? MEDINA : LOOK[lot.d] || WALLS;
+    const col = pal[Math.floor((BLOCK_COLOUR[lot.d] ? rng(lot.b * 7 + 3)() : pick) * pal.length)];
     const dim = 0.9 + R() * 0.1, wc = [col[0] * dim | 0, col[1] * dim | 0, col[2] * dim | 0];
     const shutter = SHUTTERS[Math.floor(R() * SHUTTERS.length)], fcol = FRAMES[Math.floor(R() * FRAMES.length)];
     const fronts = {}; for (let k = 0; k < lot.f.length; k++) fronts[lot.f[k]] = lot.fy ? lot.fy[k] : top;
 
+    if (lot.d === 11) { shed(b, lot, R, poly, top, H, wc, fronts, lod); roof(b, lot, R, poly, H, roofY, wc, lod, true); return; }
     for (let i = 0; i < nv; i++) {
         const F = frame(poly, i, lot.y);
         if (F.w < 0.5) continue;
@@ -100,6 +118,7 @@ export function buildLot(b, bA, lot, lod) {
             continue;
         }
         facade(b, bA, F, lot, R, top, H, wc, shutter, fcol, fronts[i]);
+        if (lot.d === 10) hedge(b, F, fronts[i]);                           // Malabata's villas: behind a clipped hedge
     }
     roof(b, lot, R, poly, H, roofY, wc, lod);
 }
@@ -110,7 +129,7 @@ function facade(b, bA, F, lot, R, top, H, wc, shutter, fcol, streetY) {
     // ---- ground floor
     const g0 = lot.y, g1 = top + GROUND;
     const med = lot.d === 0, BASE = med ? L.plaster : L.stone;             // the medina: whitewash to the ground, a little greyer low down
-    const stone = med ? [wc[0] * 0.93 | 0, wc[1] * 0.93 | 0, wc[2] * 0.92 | 0] : [Math.min(255, wc[0] * 0.95 + 20) | 0, Math.min(255, wc[1] * 0.92 + 15) | 0, Math.min(255, wc[2] * 0.85 + 10) | 0];
+    const stone = med ? [wc[0] * 0.93 | 0, wc[1] * 0.93 | 0, wc[2] * 0.92 | 0] : lot.d === 12 ? [196, 150, 122] : lot.d === 9 ? [172, 172, 170] : [Math.min(255, wc[0] * 0.95 + 20) | 0, Math.min(255, wc[1] * 0.92 + 15) | 0, Math.min(255, wc[2] * 0.85 + 10) | 0];
     wall(b, F, 0, F.w, g0, streetY + 0.05, 0, stone, 200, BASE, 0, 0, 0);       // base below the sidewalk level
     const door = Math.floor(R() * nb);
     for (let k = 0; k < nb; k++) {
@@ -120,7 +139,7 @@ function facade(b, bA, F, lot, R, top, H, wc, shutter, fcol, streetY) {
         side(b, F, s0 + p, streetY, g1, 0.04, 0, 1, stone, 200, BASE, 0); side(b, F, s1 - p, streetY, g1, 0.04, 0, -1, stone, 200, BASE, 0);
         const a = s0 + p, c = s1 - p;
         if (shop) {
-            const kind = k === door ? 'door' : R() < 0.22 ? 'rolling' : 'glass';
+            const kind = k === door ? 'door' : R() < (lot.d === 2 ? 0.05 : 0.22) ? 'rolling' : 'glass';     // (the Corniche: bars and cafés, open late)
             const gTop = g1 - 1.25, gGlass = Math.min(gTop, streetY + 3.4);    // on a slope the shop window stays a shop window
             wall(b, F, a, c, streetY, streetY + 0.4, 0, stone, 220, BASE, 0, 0, 0);          // stall riser
             if (kind === 'rolling') wall(b, F, a, c, streetY + 0.4, gGlass, -0.12, [190, 190, 186], 230, L.rolling, 0, 0, 0);
@@ -133,7 +152,7 @@ function facade(b, bA, F, lot, R, top, H, wc, shutter, fcol, streetY) {
             wall(b, F, a, c, gTop, gTop + 0.75, 0.02, [24, 26, 30], 255, 0, 2, 0, 0);
             wall(b, F, a + 0.15, c - 0.15, gTop + 0.18, gTop + 0.58, 0.05, sc, 255, 0, 3, 0, 0);
             wall(b, F, a, c, gTop + 0.75, g1, 0, stone, 240, BASE, 0, 0, 0);
-            if (R() < 0.45 && kind !== 'rolling') awning(b, F, a - 0.1, c + 0.1, gTop + 0.72, AWNINGS[Math.floor(R() * AWNINGS.length)]);
+            if (R() < (lot.d === 2 ? 0.2 : 0.45) && kind !== 'rolling') awning(b, F, a - 0.1, c + 0.1, gTop + 0.72, AWNINGS[Math.floor(R() * AWNINGS.length)]);
         } else {
             if (k === door) {
                 wall(b, F, a + 0.4, c - 0.4, streetY + 0.02, streetY + 2.7, -0.3, [70, 48, 34], 220, 0, 2, 0, 0);
@@ -158,7 +177,8 @@ function facade(b, bA, F, lot, R, top, H, wc, shutter, fcol, streetY) {
             const op = balc ? [m - ww / 2, m + ww / 2, h0 + 0.05, h0 + 2.35] : [m - ww / 2, m + ww / 2, h0 + 0.85, h0 + 2.4];
             ops.push(op); wins.push(balc);
         }
-        wallWithOpenings(b, F, 0, F.w, h0, h1, ops, 0.24, wc, L.plaster);
+        if (lot.d === 9) for (let k = 0; k < nb; k++) wallWithOpenings(b, F, k * bw, (k + 1) * bw, h0, h1, [ops[k]], 0.24, manzelBay(lot, k, wc), L.plaster);
+        else wallWithOpenings(b, F, 0, F.w, h0, h1, ops, 0.24, wc, L.plaster);
         for (let k = 0; k < nb; k++) {
             window(b, bA, F, ops[k], 0.24, fcol, shutter, R, f, wins[k]);
             if (wins[k]) balcony(b, bA, F, ops[k][0] - 0.35, ops[k][1] + 0.35, h0, wc);
@@ -219,7 +239,7 @@ function awning(b, F, s0, s1, h, col) {
     const j = b.n - 4; for (let k = 0; k < 4; k++) b.f[(j + k) * 8 + 4] = (k === 0 || k === 3 ? s0 : s1);   // stripes continue on the valance
 }
 
-function roof(b, lot, R, poly, H, roofY, wc, lod) {
+function roof(b, lot, R, poly, H, roofY, wc, lod, bare) {
     const nv = poly.length / 2;
     const tri = earcut(poly, null, 2);
     const rc = [196, 192, 184];
@@ -236,8 +256,9 @@ function roof(b, lot, R, poly, H, roofY, wc, lod) {
         if (F.w < 0.4) continue;
         const I = { ax: F.ax, az: F.az, tx: F.tx, tz: F.tz, nx: -F.nx, nz: -F.nz, w: F.w, base: F.base };
         wall(b, I, 0, F.w, roofY, H, 0.25, wc, 190, L.plaster, 0, 0, 0);
-        flat(b, F, 0, F.w, -0.25, 0.02, H, true, [220, 216, 206], 235, L.curb, 0);
+        flat(b, F, 0, F.w, -0.25, 0.02, H, true, lot.d === 10 ? [176, 90, 62] : [220, 216, 206], 235, L.curb, 0);
     }
+    if (bare) return;
     // on the roof: a stair house, a water tank, satellite dishes
     let cx = 0, cz = 0; for (let i = 0; i < nv; i++) { cx += poly[i * 2]; cz += poly[i * 2 + 1]; } cx /= nv; cz /= nv;
     if (R() < 0.7) box(b, cx - 1.3 + R() * 1.5, roofY, cz - 1.2 + R() * 1.5, 2.6, 2.5, 2.4, wc, L.plaster);
@@ -291,3 +312,38 @@ function dish(b, x, y, z, a) {          // a satellite dish: a tilted disc on a 
     const p2 = b.v(x + 0.05, cy, z, 1, 0, 0, 0, 0, 70, 70, 70, 200, 0, 2, 0, 0), p3 = b.v(x, cy, z, 1, 0, 0, 0, 0, 70, 70, 70, 200, 0, 2, 0, 0);
     b.quad(p0, p1, p2, p3);
 }
+
+// ---- 0.9.0: a shed (the Free Zone, Gzenaya): a plaster base, metal cladding above, roller doors every ~20 m on the street
+// sides, a strip of high windows; far away one plain wall per side. Far fewer triangles than a facade.
+function shed(b, lot, R, poly, top, H, wc, fronts, lod) {
+    const nv = poly.length / 2, clad = [wc[0] * 0.92 | 0, wc[1] * 0.93 | 0, wc[2] * 0.95 | 0], base = [wc[0] * 0.8 | 0, wc[1] * 0.8 | 0, wc[2] * 0.78 | 0];
+    for (let i = 0; i < nv; i++) {
+        const F = frame(poly, i, lot.y);
+        if (F.w < 0.5) continue;
+        const front = fronts[i] !== undefined, y0 = lot.y, yb = (front ? fronts[i] : top) + 1.2;
+        if (lod > 0) { wall(b, F, 0, F.w, y0, H, 0, clad, 225, L.rolling, 0, 0, 0); continue; }
+        wall(b, F, 0, F.w, y0, yb, 0, base, 215, L.plaster, 0, 0, 0);
+        if (!front || F.w < 9) { wall(b, F, 0, F.w, yb, H, 0, clad, 230, L.rolling, 0, 0, 0); continue; }
+        const sy = front ? fronts[i] : top, nd = Math.max(1, Math.floor(F.w / 20)), dw = 4.2, dh = Math.min(4.6, H - sy - 1.6);
+        let s = 0;
+        for (let k = 0; k < nd; k++) {
+            const m = (k + 0.5) * F.w / nd, a = m - dw / 2, c = m + dw / 2;
+            wall(b, F, s, a, yb, H, 0, clad, 230, L.rolling, 0, 0, 0);
+            wall(b, F, a, c, sy + dh, H, 0, clad, 230, L.rolling, 0, 0, 0);
+            wall(b, F, a, c, sy, sy + dh, -0.25, [150, 154, 158], 220, L.rolling, 0, 0, 0);          // the roller door, set in
+            side(b, F, a, sy, sy + dh, 0, -0.25, 1, base, 160, L.plaster, 0); side(b, F, c, sy, sy + dh, 0, -0.25, -1, base, 160, L.plaster, 0);
+            s = c;
+        }
+        wall(b, F, s, F.w, yb, H, 0, clad, 230, L.rolling, 0, 0, 0);
+        if (H - sy > 7) wall(b, F, 1, F.w - 1, H - 2.2, H - 1.4, 0.02, [60, 70, 80], 255, 0, 1, (R() * 255) | 0, 0, 1);   // high windows
+    }
+}
+// ---- 0.9.0: a clipped hedge in front of a villa's ground floor (Malabata): one face and its top
+function hedge(b, F, y) {
+    wall(b, F, 0.2, F.w - 0.2, y, y + 1.8, 0.75, [62, 92, 52], 200, L.grass, 0, 0, 0);
+    flat(b, F, 0.2, F.w - 0.2, 0, 0.75, y + 1.8, true, [74, 108, 60], 230, L.grass, 0);
+}
+
+// ---- 0.9.0: Résidence Al Manzel 2 (the owner's picture): white blocks, the bays in deep red or ochre panels up the floors
+const MZ_RED = [154, 36, 44], MZ_OCHRE = [196, 146, 56];
+function manzelBay(lot, k, wc) { const q = (k + lot.k) % 5; return q === 1 || q === 3 ? MZ_RED : q === 4 && k % 2 === 0 ? MZ_OCHRE : wc; }

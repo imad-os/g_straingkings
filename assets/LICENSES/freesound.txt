@@ -4,7 +4,6 @@ Trimmed, looped (cross-faded), levelled and encoded to Ogg Vorbis mono; no audio
 loop/rain:   "Rain Loop 1" by richwise, https://freesound.org/s/584945/
 loop/city:   "CITY AMBIENCE for CLEAN LOOP" by ListenTonyBoy, https://freesound.org/s/325506/
 loop/wind:   "Wind Through Leaves" by craigsmith, https://freesound.org/s/817192/
-loop/siren:  "Martinshorn (Siren) 2" by TitanKaempfer, https://freesound.org/s/811916/
 loop/horn:   "Car Horn" by yfjesse, https://freesound.org/s/734253/
 sfx/pistol_0: "Glock 19X" by areniporgen, https://freesound.org/s/828786/
 sfx/pistol_1: "Gunshot.wav" by Cloud-10, https://freesound.org/s/632821/
@@ -17,3 +16,8 @@ eng_diesel:  "engine idle van diesel CBC microwave truck3 winter with heat" by k
 eng_bus:     "Bus Engine Idling" by bikesnbassboi, https://freesound.org/s/540398/
 eng_moto:    "XSR700 tickover loop.wav" by richwise, https://freesound.org/s/432304/
 eng_scooter: "honda-monkey-sound-8" by jonatantevaniemi, https://freesound.org/s/773003/
+
+Provided by the game's owner (2026-11-30), recordings of a Moroccan police car's siren (not generated), trimmed, looped
+(cross-faded), levelled and encoded to Ogg Vorbis mono:
+loop/siren:      "police-sirin-loop" (the long wail, during chases)
+sfx/siren_yelp:  "police-sirin-hong" (the short yelp, when a unit closes in)

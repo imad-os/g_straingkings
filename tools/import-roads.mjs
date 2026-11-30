@@ -11,7 +11,7 @@
 // cls 0 trunk .. 5 residential, 6 living street, 7 lane (no cars: paved, no kerb); pv = pavement width each side (m);
 // fl: 1 steps, 2 lane, 4 new (not in g_taxi), 8 attached at its start, 16 attached at its end.
 import fs from 'node:fs';
-import { toXY, ORIGIN, districts } from './lib/city-common.mjs';
+import { toXY, ORIGIN, districts, inLand, CITY_BOX, loadGround } from './lib/city-common.mjs';
 
 const t0 = Date.now();
 const base = JSON.parse(fs.readFileSync('data/taxi/city.json', 'utf8'));
@@ -21,14 +21,14 @@ const extra = JSON.parse(fs.readFileSync('data/osm/extra.json', 'utf8'));
 const edits = fs.existsSync('data/road-edits.json') ? JSON.parse(fs.readFileSync('data/road-edits.json', 'utf8')) : {};
 const districtAt = districts(base);                                   // game frame
 const dist = (x, z) => districtAt(x - ORIGIN[0], z - ORIGIN[1]);
-const BOX = base.box;
-const inBox = (x, z, m) => x > BOX.x0 + m && x < BOX.x1 - m && z > BOX.z0 + m && z < BOX.z1 - m;
+const BOX = CITY_BOX;                                                  // 0.9.0: g_taxi's box + the south-west (city-common LAND_RECTS)
+const inBox = (x, z, m) => inLand(x, z, m);
 const PAVE_BASE = { 0: 3, 1: 4.5, 2: 5, 3: 4, 4: 3, 5: 3 };
 const TOL = 3.5;                                                       // within this of a known street = the same street
 
 // ---------------------------------------------------------------- the height field: the ground (12 m) blurred, the sea at 1.2 m
 const gb = fs.readFileSync('data/taxi/ground.bin'), gh = new Float32Array(gb.buffer.slice(gb.byteOffset, gb.byteOffset + 20));
-const GX0 = gh[0], GZ0 = gh[1], GC = gh[2], GNX = gh[3] | 0, GNZ = gh[4] | 0;
+const GX0 = gh[0], GZ0 = gh[1], GC = gh[2]; let GNX = gh[3] | 0, GNZ = gh[4] | 0;
 const GI = new Int16Array(gb.buffer.slice(gb.byteOffset + 20, gb.byteOffset + 20 + GNX * GNZ * 2));
 let HF = new Float32Array(GNX * GNZ);
 for (let i = 0; i < HF.length; i++) HF[i] = Math.max(1.2, GI[i] / 10);
@@ -41,7 +41,11 @@ function blur(src, r) {
     return o;
 }
 HF = blur(blur(HF, 3), 2);
+// outside g_taxi's grid: the south-west grid, blurred the same way (city-common loadGround); inside it exactly as before
+const blurG = (G) => { const sv = [GNX, GNZ]; GNX = G.nx; GNZ = G.nz; const o = blur(blur(G.h, 3), 2); [GNX, GNZ] = sv; return o; };
+const fieldSW = loadGround(fs, v => Math.max(1.2, v), blurG);
 function field(x, z) {
+    if (x < GX0 || z < GZ0 || x > GX0 + (GNX - 1) * GC || z > GZ0 + (GNZ - 1) * GC) return fieldSW(x, z);
     const fx = (x - GX0) / GC, fz = (z - GZ0) / GC;
     const i = Math.max(0, Math.min(GNX - 2, Math.floor(fx))), j = Math.max(0, Math.min(GNZ - 2, Math.floor(fz)));
     const a = Math.max(0, Math.min(1, fx - i)), b = Math.max(0, Math.min(1, fz - j)), g = (ii, jj) => HF[jj * GNX + ii];
@@ -274,6 +278,25 @@ for (const e of parts) {
 for (const j of J) if (j.edges) {
     const st = j.edges.map(i => E[i]).filter(e => e.cls !== 7);
     j.r = j.edges.length >= 3 && st.length ? Math.max(...st.map(e => e.hw)) + 1.2 : 0;
+}
+
+// 0.9.0: the streets that were there keep their order and ids (data/city/edges-ref.json, the network before the south-west):
+// the city's props are placed street by street with one random sequence per tile, so the order is part of the layout
+if (fs.existsSync('data/city/edges-ref.json')) {
+    const f = v => Math.round(Math.fround(+v.toFixed(2)) * 10) / 10, key = e => { const p = e.pts, q = p[p.length - 1]; return f(p[0].x) + ',' + f(p[0].z) + ',' + f(q.x) + ',' + f(q.z) + ',' + p.length; };
+    const list = JSON.parse(fs.readFileSync('data/city/edges-ref.json', 'utf8')), ref = new Map();
+    list.forEach((k, i) => { if (!ref.has(k)) ref.set(k, []); ref.get(k).push(i); });       // (a few streets share their ends: in turn)
+    const at = new Array(list.length).fill(null), rest = [];
+    for (const e of E) { const q = ref.get(key(e)); if (q && q.length) at[q.shift()] = e; else rest.push(e); }
+    const kept = at.filter(Boolean).length, order = new Map();
+    // (an old street that is gone leaves its place empty: filled by the first new ones, so no id moves)
+    const out = []; for (const e of at) out.push(e || rest.shift() || null);
+    while (out.length && !out[out.length - 1]) out.pop();
+    const all = out.concat(rest).filter(Boolean);
+    all.forEach((e, i) => order.set(e, i));
+    for (const j of J) if (j.edges) j.edges = j.edges.map(i => order.get(E[i]));
+    E.length = 0; E.push(...all);
+    console.log('streets kept in place', kept, 'of', list.length, '; new', all.length - kept);
 }
 
 // ---------------------------------------------------------------- write

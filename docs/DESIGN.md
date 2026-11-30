@@ -64,6 +64,37 @@ g_taxi, rewritten here) drives every route and reports holes, height jumps and d
 Districts open up through the story: police checkpoints with barriers at district borders, lifted by missions. This is
 also how streaming and difficulty are controlled.
 
+### 2.1b The studied areas and the south-west (0.9.0, owner 2026-11-30)
+
+Owner: update the buildings' look and the neighbourhoods' character from real street imagery, keep the layout, roads and
+performance; add Boukhalef, the Tangier Free Zone, the industrial zone and Résidence Al Manzel 2. Sources: Mapillary street
+photos (3 per area, 5 for Mesnana Golf and Al Manzel 2; the newest are from 2017-2023, so building sites in them are taken
+as finished, lived-in buildings, owner) and OpenStreetMap's buildings (kinds, levels, footprint sizes; `data/osm/south.json`
+from `tools/osm-south.mjs`, a GitHub Action). Each studied area is a **look** (`LOOKS` / zones in `tools/lib/city-common.mjs`,
+district ids 7-13 after the original seven, which keep theirs; colours and forms in `src/world/facade.js` `LOOK`):
+
+| Area | Seen | Look in the game |
+|---|---|---|
+| **Mesnana Golf** (bus stop "Mesnana Golf", by the Royal golf) | New 4-7 floor residences, cream / white / pale yellow, a few maroon; ornate steel garage doors on tiled bases; wide new avenues with young trees | `golf`: 4-7 floors, those colours, few shops |
+| **Route de Rabat** (Boulevard Moulay Rachid, Mesnana to Boukhalef) | 5-8 floor residence blocks set back along a wide boulevard with a planted median | `residence` along it (170 m) |
+| **Malabata** | Villas behind walls and clipped hedges (ochre, peach, white), terracotta; towers and hotels on the seafront (OSM 8-14 floors) | the hills `villa` (2-3 floors, hedge, terracotta caps); the seafront stays `corniche` |
+| **Iberia** | White 1950s apartment buildings 5-8 floors, cafés with glass terraces, the church | `iberia`: 3-8 floors, white |
+| **Corniche** | Hotel and apartment towers (OSM: 8-9 floors most), the promenade; cafés, bars, clubs | `corniche` kept; more shop fronts (0.75), lit glass fronts open late, fewer awnings and shutters (nightlife) |
+| **Dradeb** | Dense hillside houses 3-5 floors on small plots (OSM footprints < 30 m), sky blue / yellow / pink / cream, tiled bases, garage doors | `dradeb`: 2-5 floors, 7.5 m lots, pastels, tiled base |
+| **Boukhalef** | Uniform residence blocks 5 floors (white, cream, beige, salmon), shops below, walls round the residences | `residence`: one colour per block |
+| **Résidence Al Manzel 2** (35.7205 N, 5.8948 W, owner's map link; on the N1 / Route de Rabat, the Free Zone across it) | The owner's satellite view and picture: rows of 6-floor blocks (ground + 5), white with deep-red and ochre panels up the bays, a grey glazed ground floor with shops | `manzel`: 6 floors, white + red / ochre bays (`manzelBay`), shops on the streets; its inner paths are not on OpenStreetMap, so its block is filled with rows of 40 x 14 m blocks (`manzelFill`) |
+| **Tangier Free Zone, Zone Industrielle Gzenaya** | Large sheds and factories (OSM footprints 60-120 m+), white / grey cladding, blank walls, palms and poplars on wide roads | `industrial` inside OSM's industrial areas: 2-3 floor-high sheds, metal cladding on a plaster base, roller doors, high windows |
+
+**The south-west** (Boukhalef, the Free Zone, Gzenaya, Al Manzel 2): the streets were already in our OpenStreetMap extract
+(`data/osm/roads.json`), only outside g_taxi's box. The city is built on `LAND_RECTS` (g_taxi's box + a corridor down Route
+de Rabat + the airport area), the box grown west by 22 tiles (`CITY_BOX`, every old tile keeps its place; tile seeds use the
+old numbers), the ground from AWS Terrain Tiles for the new part (`data/osm/ground-sw.bin`, met to g_taxi's at its edge).
+**The old city's layout is kept**: the streets keep their order and ids (`data/city/edges-ref.json`), the blocks their ids
+and seeds (`data/city/blocks-ref.json`), the terrain grid its 40 m points; only the studied areas' looks change. The terrain
+is drawn only within 800 m of the built land (`index.json land`), as around the old box before; the maps darken the
+countryside outside it. New places in the Go to menu: Mesnana Golf, Route de Rabat, Malabata, Boukhalef, Tanger Free Zone,
+Zone Industrielle Gzenaya, Résidence Al Manzel 2.
+
 ### 2.2 Taller, logical buildings (the generator)
 
 Built offline in Node **and** again at run time from the same code, so both always agree:

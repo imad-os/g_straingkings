@@ -11,7 +11,7 @@ const SFX = ['impactMetal_heavy_000', 'impactMetal_heavy_001', 'impactMetal_heav
     'impactPlate_heavy_000', 'select_001', 'confirmation_001', 'back_001', 'switch_001',
     'footstep_concrete_000', 'footstep_concrete_001', 'footstep_concrete_002', 'footstep_concrete_003', 'footstep_concrete_004',
     'impactPunch_medium_000', 'impactPunch_medium_001', 'impactPunch_medium_002', 'impactPunch_heavy_000', 'impactPunch_heavy_001',
-    'impactGeneric_light_000', 'impactGeneric_light_001', 'impactGeneric_light_002'];
+    'impactGeneric_light_000', 'impactGeneric_light_001', 'impactGeneric_light_002', 'siren_yelp'];
 const ENG = ['eng_car', 'eng_diesel', 'eng_bus', 'eng_scooter', 'eng_moto'];     // one recorded engine per kind of vehicle, its pitch follows the revs
 const ENG_OF = { hatch: 0, sedan: 0, police: 0, van: 1, pickup: 1, suv: 1, bus: 2, scooter: 3, moto: 4, taxi: 0 };
 const ENG_RATE = [0.8, 0.75, 0.7, 0.8, 0.75];                                       // playback speed at idle (x1.0 = as recorded)
@@ -42,7 +42,7 @@ export function mixSample(k) {
     else if (k === 'fx' || k === 'master') playSfx('impactPunch_medium_001', 0.7, 1);
     else if (k === 'veh') playSfx('impactMetal_light_000', 0.6, 1, 'veh');
 }
-export const snd = { ctx: null, master: null, buf: {}, loop: {}, src: {}, tsrc: null, tg: null, lastStep: 0, lastHit: 0, stepK: 0, V: '' };
+export const snd = { ctx: null, master: null, buf: {}, loop: {}, src: {}, tsrc: null, tg: null, lastStep: 0, lastHit: 0, stepK: 0, V: '', yelpAt: -100, sirenFar: true };
 
 export function startSound(V) {
     if (snd.ctx) return;
@@ -89,7 +89,11 @@ export function updateSound(S) {
     }
     // the recorded loops (silent until their files are in the game)
     loopGain('horn', S.honk < 50 ? 0.5 * (1 - S.honk / 50) : 0, t, 0.02);
-    loopGain('siren', S.siren < 130 ? 0.45 * (1 - S.siren / 130) : 0, t, 0.1);
+    // the police (0.9.0, the owner's recordings of a Moroccan police car): a short yelp when a unit first closes in on him
+    // (once per approach, at most every 20 s), then the long wail while it chases, starting as the yelp ends
+    if (S.siren < 110 && snd.sirenFar && t - snd.yelpAt > 20) { snd.yelpAt = t; playSfx('siren_yelp', 0.25 + 0.55 * (1 - S.siren / 110), 1, 'veh'); }
+    snd.sirenFar = S.siren >= 130;
+    loopGain('siren', S.siren < 130 && t - snd.yelpAt > 2.2 ? 0.45 * (1 - S.siren / 130) : 0, t, t - snd.yelpAt < 3 ? 0.4 : 0.1);
     loopGain('rain', 0.7 * S.rain, t, 0.6);
     loopGain('wind', 0.6 * Math.max(0, S.wind - 0.2) / 0.8, t, 1.2);
     loopGain('city', (0.25 + 0.25 * (1 - S.night)) * (S.lane ? 0.45 : 1) * (1 - 0.4 * S.rain), t, 0.5);

@@ -234,9 +234,8 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   top speed below 70, a pull to one side below 50, haze at 60, smoke + coughing + wandering at 30, fire at 0 and 9 s later the
   explosion (fire pool via `blaze` in `src/sim/fire.js`); HUD bar under the speed; respray also repairs. Dev: `SK.damageCar(n)`,
   `SK.setCondition(hp)`, `SK.wreck`, `SK.resetPolice`. Check: `SDK=... node tests/wreck.mjs <out>` (`TOD=2` at night).
-  **The police siren:** the owner says it sounds like an ambulance; the cloud cannot reach Freesound now (only GitHub): he uploads
-  a recording (a Moroccan police car's wail / yelp, CC0) to a GitHub release of this repo, then swap `assets/audio/loop/siren.ogg`
-  and credit it. An explosion recording is wanted the same way.
+  **The police siren:** 0.9.0 the owner's own recordings of a Moroccan police car: `loop/siren.ogg` (the wail, chases) and
+  `sfx/siren_yelp.ogg` (a short yelp when a unit first closes in, then the wail; `updateSound` in sound.js). An explosion recording is wanted the same way.
 - **0.7.2**: **businesses** (`src/sim/shops.js`: kind `biz`, `BIZ`, `bizStep` / `bizIncome` / `bizSave` / `bizLoad`; Le Phare on the
   Corniche after Act 1 (`setShopEnv` `act`), Café Zarqa, Café Nejma; safes filling with play time, takings, two improvements
   each, signs + doors, $ on the maps, save `bz`); the vehicle smoke reworked (owner: small at first, growing, grey, max ~80 %).
@@ -296,6 +295,15 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   New XP sources: call `award(kind, n)` there (+ a `fx_<kind>` string). Dev: `SK.F.debugAward(n)`, `SK.F.debugLevel(l)`.
   Check: `SDK=... node tests/character.mjs <out>`.
 - **0.8.9**: the Focus and stamina bars only while used / refilling (fade out 1.5 s after full; `barShow` in play.js).
+- **0.9.0 the districts' looks + the south-west** (owner 2026-11-30, DESIGN.md 2.1b): street photos (Mapillary, through the cloud
+  environment `g_straingkings`: its network secret for graph.mapillary.com + the photo host) and OSM buildings (`tools/osm-south.mjs`,
+  GitHub Action -> `data/osm/south.json`, `data/osm/ground-sw.bin`) -> looks per area (`LOOKS` / zones / `lookAt` in
+  `tools/lib/city-common.mjs`, district ids 7-13; colours, sheds, hedges in `src/world/facade.js`). The city now also covers
+  Boukhalef, the Free Zone, Gzenaya and Résidence Al Manzel 2 (`LAND_RECTS`, `CITY_BOX` 22 tiles further west). **Keeping the
+  old layout:** `data/city/edges-ref.json` (street order + ids) and `data/city/blocks-ref.json` (block ids = seeds) must stay;
+  tile seeds use the old tile numbers (`BOX_WEST`). Check: `SDK=... node tests/districts.mjs <out>` (ROOT=<old checkout> for
+  the numbers before). Résidence Al Manzel 2: its block is filled with rows of its buildings (`manzelFill`, `MANZEL`), white with
+  red / ochre bays (`manzelBay`) after the owner's picture.
 - Next (the plan of every phase: DESIGN.md section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the TV gate for Phase 3; Phase 4 = Act 2 (weapons first when the owner says).
 
 ### Build and checks

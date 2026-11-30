@@ -33,7 +33,7 @@ export function unpack(buf) {
 export async function loadCity(base, V, progress) {
     const I = await (await fetch(base + 'index.json' + V)).json();
     const [rb, fb, tb] = await Promise.all(['roads.bin', 'far.bin', 'terrain.bin'].map(f => fetch(base + f + V).then(r => r.arrayBuffer()).then(unpack)));
-    world.I = I; world.base = base; world.V = V; world.T = I.T;
+    world.I = I; world.base = base; world.V = V; world.T = I.T; GSH = I.west || 0;
     [world.bx, world.bz, world.NX, world.NZ] = I.box;
     world.half = Math.max(Math.abs(world.bx), Math.abs(world.bx + world.NX * I.T), Math.abs(world.bz), Math.abs(world.bz + world.NZ * I.T));
     for (const t of I.tiles) { const o = { ti: t[0], tj: t[1], bytes: t[2], st: 0, buf: null, chunks: [], parked: [], job: null, d: 0.5 }; world.tiles.set(t[0] * 1000 + t[1], o); TILES.push(o); }
@@ -281,8 +281,9 @@ export function groundQ() {
 const tileKeyAt = (x, z) => Math.floor((x - world.bx) / world.T) * 1000 + Math.floor((z - world.bz) / world.T);
 
 // ---------------------------------------------------------------- the far view: skyline + hills per tile, in 4 x 4 tile groups
+let GSH = 0;
 function groupOf(key) {
-    const gi = Math.floor(Math.floor(key / 1000) / 4), gj = Math.floor((key % 1000) / 4), gk = gi * 1000 + gj;
+    const gi = Math.floor((Math.floor(key / 1000) - GSH) / 4), gj = Math.floor((key % 1000) / 4), gk = gi * 1000 + gj;   // (GSH: the far groups as before the city grew west)
     let g = world.farGroups.find(q => q.key === gk);
     if (!g) world.farGroups.push(g = { key: gk, b: new Builder(4096), parts: new Map(), mesh: null, runs: null });
     return g;
@@ -292,6 +293,7 @@ function terrain(buf, sea) {
     const dv = new DataView(buf), x0 = dv.getFloat32(0, true), z0 = dv.getFloat32(4, true), step = dv.getFloat32(8, true), nx = dv.getUint16(12, true), nz = dv.getUint16(14, true);
     const h = new Int16Array(buf.slice(16, 16 + nx * nz * 2));
     TER = { x0, z0, step, nx, nz, h };
+    const LR = world.I && world.I.land;
     const ring = new Builder(8192), T = world.T, bx = world.bx, bz = world.bz, ex = bx + world.NX * T, ez = bz + world.NZ * T;
     const vtx = (b, i, j, sink) => {
         const x = x0 + i * step, z = z0 + j * step;
@@ -305,6 +307,7 @@ function terrain(buf, sea) {
     for (let j = 0; j < nz - 2; j += 2) for (let i = 0; i < nx - 2; i += 2) {
         if (wet(i, j) && wet(i + 2, j) && wet(i, j + 2) && wet(i + 2, j + 2) && wet(i + 1, j + 1)) continue;
         const cx = x0 + (i + 1) * step, cz = z0 + (j + 1) * step;
+        if (LR && !nearLand(LR, cx, cz)) continue;          // 0.9.0: only within 800 m of the built land (as before around the old box)
         if (cx > bx && cx < ex && cz > bz && cz < ez) {
             const key = tileKeyAt(cx, cz), g = groupOf(key), b = g.b, p = part(g, key);
             const a = vtx(b, i, j, 3), c = vtx(b, i, j + 2, 3), d = vtx(b, i + 2, j + 2, 3), e = vtx(b, i + 2, j, 3);
@@ -318,6 +321,9 @@ function terrain(buf, sea) {
     sb.quad(s0, s3, s2, s1);
     world.sea = mesh(sb);
 }
+// 0.9.0: is (x, z) on the land the city is built on (the old box + the south-west, index.json land)? (maps)
+export function onBuiltLand(x, z) { const LR = world.I && world.I.land; if (!LR) return true; for (let k = 0; k < LR.length; k++) { const r = LR[k]; if (x > r[0] && x < r[2] && z > r[1] && z < r[3]) return true; } return false; }
+function nearLand(LR, x, z) { for (let k = 0; k < LR.length; k++) { const r = LR[k]; if (x > r[0] - 800 && x < r[2] + 800 && z > r[1] - 800 && z < r[3] + 800) return true; } return false; }
 function skyline(buf) {
     const dv = new DataView(buf), n = dv.getUint32(0, true), R = rng(99);
     let o = 4;

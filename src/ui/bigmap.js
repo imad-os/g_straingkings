@@ -3,7 +3,7 @@
 // mission's marker, the police while he is wanted. Remote: the arrows move, OK zooms in (x1, x2, x4, x8, then the whole city
 // again), Back closes; controller: the left stick moves, R / L zoom, Y back on him, − or B closes. The world waits while it
 // is open. Drawn only when something changes (the land once; the streets again after a move or a zoom).
-import { world, heightAt } from '../world/world.js';
+import { world, heightAt, onBuiltLand } from '../world/world.js';
 import { mission } from './play.js';
 import { heat, policeCars } from '../sim/police.js';
 import { story } from '../sim/missions.js';
@@ -43,7 +43,10 @@ function makeLand() {
     const cvL = document.createElement('canvas'); cvL.width = Math.ceil(X.w * k); cvL.height = Math.ceil(X.h * k);
     const g = cvL.getContext('2d'); g.fillStyle = '#0b2033'; g.fillRect(0, 0, cvL.width, cvL.height);
     g.fillStyle = '#1b2431'; const sea = world.I.seaY + 0.6;
-    for (let z = 0; z < X.h; z += 20) for (let x = 0; x < X.w; x += 20) if (heightAt(X.x0 + x + 10, X.z0 + z + 10) > sea) g.fillRect(x * k, z * k, 20 * k + 0.6, 20 * k + 0.6);
+    for (let z = 0; z < X.h; z += 20) for (let x = 0; x < X.w; x += 20) if (heightAt(X.x0 + x + 10, X.z0 + z + 10) > sea) {
+        g.fillStyle = onBuiltLand(X.x0 + x + 10, X.z0 + z + 10) ? '#1b2431' : '#131a25';      // (0.9.0: the countryside around the city darker)
+        g.fillRect(x * k, z * k, 20 * k + 0.6, 20 * k + 0.6);
+    }
     land = { cv: cvL, k };
 }
 function draw() {
