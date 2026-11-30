@@ -11,7 +11,7 @@
 //    the focused option explained on the right with its cost, and how heavy everything is for this device
 // The DOM is built once per screen; moving the focus only toggles classes (animated with transform / opacity).
 import { RES, OPTS, CUSTOM, step, pips, valueText, load, modeText } from '../settings.js';
-import { FOOT, DRIVE, ACTS, RADIO_ACTS, ctl, CAM_SPEEDS, XCOLS, XSIZES, bindTo, resetControls, isDefault, glyph, saveControls } from '../controls.js';
+import { FOOT, DRIVE, ACTS, RADIO_ACTS, MOVE_ACTS, ctl, CAM_SPEEDS, XCOLS, XSIZES, bindTo, resetControls, isDefault, glyph, saveControls } from '../controls.js';
 import { strokeRoute } from './gps.js';
 import { ACCENTS, HUD_SIZES, HUD_PARTS, hudOpt, applyTheme, saveHud, resetHud, isDefaultHud } from './theme.js';
 import { ICON } from './play.js';
@@ -130,6 +130,7 @@ function show(name, f) {
             el('div', 'gs-sec', c ? t2.c_drive : t2.c_foot, elList);
             for (let a = 0; a < ACTS[c].length; a++) {
                 if (c === DRIVE && RADIO_ACTS.indexOf(a) >= 0 && !E.radioOk()) continue;   // (the car radio: only with MyPC.music)
+                if (MOVE_ACTS[c].indexOf(a) >= 0) continue;                                  // (0.9.0: the D-pad is shortcuts, not walking)
                 const r = el('div', 'gs-row ck', null, elList);
                 el('div', 'n', t2['a_' + ACTS[c][a]], r); const v = el('div', 'val', null, r);
                 rows.push({ id: 'b', c, a, el: r, v, chipB: -2 });

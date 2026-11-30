@@ -1529,6 +1529,8 @@ function onButton(i, pressed) {
             else if (a === F.jump && !room.on) jump();                     // (0.8.2, src/sim/player.js)
             else if (a === F.wprev || a === F.wnext) nextWeapon(a === F.wnext ? 1 : -1);
             else if (a === F.map) openBigmap(true);
+            else if (a === F.focus) focusButton();                          // (0.9.0: the D-pad's shortcuts)
+            else if (a === F.gps) gpsButton();
         } else {
             if (a === D.exit) padInteract();
             else if (a === D.cam) drive.view = (drive.view + 1) % 3;
@@ -1538,6 +1540,8 @@ function onButton(i, pressed) {
             else if (radio.ok && a === D.rprev) radioAct('prev');
             else if (radio.ok && a === D.rsrc) radioAct('src');
             else if (radio.ok && a === D.rwheel) openWheel('hold');
+            else if (a === D.focus) focusButton();
+            else if (a === D.gps) gpsButton();
         }
         return;
     }
@@ -1557,6 +1561,11 @@ function padInteract() {
 // a passer-by he struck who hits back (0.8.2, src/sim/combat.js hurt): only against fists, a bat or a knife on foot; becomes a
 // fighter (src/sim/agents.js) dressed as he was, as hurt as he was
 // Focus (0.8.7): R3 or the remote's Play / Pause, in play only (on foot or at the wheel, not in a cutscene, getting in / out, a menu)
+// the next story mission on / off the GPS (0.9.0, a D-pad shortcut; as OK on it in Pause menu > Missions)
+function gpsButton() {
+    if (story.cur || !story.data) return;
+    trackStory(!story.track); saveGame(tod); toast(story.track ? t.ms_tracking : t.ms_notrack, 1500);
+}
 function focusButton() {
     if (!(camMode === 5 || camMode === 3) || seq.on || cine.on || game.over || menuState.open || bigmap.open || wheel.open) return;
     if (toggleFocus()) MyPC.announce(focus.on ? t.fo_on : t.fo_off); else toast(t.fo_empty, 1500);

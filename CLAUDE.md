@@ -304,6 +304,10 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   tile seeds use the old tile numbers (`BOX_WEST`). Check: `SDK=... node tests/districts.mjs <out>` (ROOT=<old checkout> for
   the numbers before). Résidence Al Manzel 2: its block is filled with rows of its buildings (`manzelFill`, `MANZEL`), white with
   red / ochre bays (`manzelBay`) after the owner's picture.
+- **0.9.1** (owner 2026-11-30): **the D-pad is shortcuts, not walking** (`MOVE_ACTS` in src/controls.js: the foot set's walk and the car's
+  steer actions are never bound nor listed; the left stick walks / steers, the TV remote's arrows still do); new actions **Focus** and
+  **GPS** (the next mission on / off; `gpsButton` in main.js): defaults on foot ▲ Focus, ▼ GPS, ◀ ▶ free; at the wheel ▲ ▼ the
+  radio, ◀ Focus, ▶ GPS; older saves converted. Check: `tests/controls.mjs` ("D-pad: shortcuts, no walking").
 - Next (the plan of every phase: DESIGN.md section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the TV gate for Phase 3; Phase 4 = Act 2 (weapons first when the owner says).
 
 ### Build and checks

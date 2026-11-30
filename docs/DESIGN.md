@@ -299,6 +299,11 @@ on screen with `MyPC.gamepad.label()` names.
 | D-pad left / right | Radio station |
 | D-pad up / down | Phone / skip a dialogue line |
 
+**0.9.1 (owner 2026-11-30): the D-pad is for shortcuts, not walking.** The walk (▲ ▼ ◀ ▶) and steer (◀ ▶) actions below are no
+longer bound or listed (`MOVE_ACTS`): the left stick walks and steers, the TV remote's arrows still do. New actions Focus and
+GPS (next mission on / off); D-pad defaults on foot ▲ Focus, ▼ GPS, ◀ ▶ free for the player; at the wheel ▲ ▼ the radio, ◀ Focus,
+▶ GPS. Any action can still go on any D-pad direction.
+
 **As built (0.6.4) and the player's own buttons (owner request 2026-11-29: "an advanced button mapping: each action on any
 button, the D-pad too").** The tables above are the plan; what the game does now is `src/controls.js`: two sets of actions,
 on foot (get in · talk · shop A, sprint L3 (0.6.5; B in 0.6.4), strike Y, aim ZL, fire ZR, previous / next weapon L / R, city map −, walk

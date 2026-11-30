@@ -28,6 +28,7 @@ const FAKE = `(() => {
     const B = []; for (let i = 0; i < 18; i++) B.push({ pressed: false, touched: false, value: 0 });
     const pad = { id: 'Fake pad (STANDARD GAMEPAD Vendor: 045e Product: 028e)', index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: B, timestamp: 0 };
     window.__press = (i, on) => { B[i].pressed = on; B[i].value = on ? 1 : 0; pad.timestamp++; };
+    window.__pad = pad;
     Object.defineProperty(navigator, 'getGamepads', { configurable: true, writable: true, value: () => [pad, null, null, null] });
 })();`;
 const ctx = await browser.newContext({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 1, locale: 'en-GB' });
@@ -59,7 +60,7 @@ await at(1, 4, 0, 4.2, 0.12); await page.waitForTimeout(2500); await shot('2-dan
 await at(-5.5, 9, -1.2, 3, 0.1); await page.waitForTimeout(2500); await shot('3-bar');
 await at(4.5, 9, 0.55, 3.4, 0.15); await page.waitForTimeout(2500); await shot('4-dj');
 // walls hold: walking at the back wall from the dance floor stops at it
-await at(0.5, 12, 0, 3); await page.evaluate(() => window.__press(12, true)); await page.waitForTimeout(4000); await page.evaluate(() => window.__press(12, false));
+await at(0.5, 12, 0, 3); await page.evaluate(() => { window.__pad.axes = [0, -1, 0, 0]; window.__pad.timestamp++; }); await page.waitForTimeout(4000); await page.evaluate(() => { window.__pad.axes = [0, 0, 0, 0]; window.__pad.timestamp++; });   // (the stick: 0.9.1 the D-pad does not walk)
 const wall = await page.evaluate(() => { const K = window.SK, c = K.club, dx = K.player.x - c.ox, dz = K.player.z - c.oz; return [dx * c.ax + dz * c.az, dx * c.zx + dz * c.zz].map(v => Math.round(v * 10) / 10); });
 check('walls hold', wall[1] < 15.6 && wall[1] > 13, 'he stopped at ' + wall.join(', ') + ' (the DJ riser starts at z 15.5)');
 // the office: the safe
