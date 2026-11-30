@@ -675,6 +675,19 @@ to test on the TV, and does not start the next until its **gate** passes (or the
   helicopter, the army, the police driving and the team on foot). Check: `tests/wanted.mjs`.
 - **0.8.5 (owner 2026-11-30):** the HUD redrawn after his picture, Settings > HUD (size, accent colour for the HUD and every menu,
   each part on / off, street name off by default) and a title screen (Continue / New game / Settings over the city): section 7.
+- **0.8.8 Character level (owner 2026-11-30, replaces 0.8.7's four Focus levels):** ONE level per playable character, 1-20,
+  from ONE XP pool (`src/sim/focus.js`). XP to the next level = round10(150 + 60 × (level − 1)^1.45): 150 for 2, 1 600 for 11,
+  4 120 for 20, ~34 000 in all (`CURVE`, `setCurve`; app_config `xpBase` / `xpGrow` / `xpPow`). Every 0.8.7 reward goes into it,
+  plus **+10 a full sprint** (sprinting without a break from ≥ 90 % until out of breath, once per emptying) and +10 a full swim
+  (`swimStep`, ready: no swimming yet). **Abilities follow the level, straight from level 1 to 20** (`ABIL`, `abilityAt`, `stats`):
+  max HP 100 → 150 (≤ 3 a level; a new level heals what it adds), melee damage ×1.00 → ×1.30 (`melee` in combat.js), sprint
+  20 → 55 s, swimming 25 → 60 s, stamina recovery 4 → 8 % a second, Focus 3 → 10 s. **Stamina is new** (sprint was unlimited):
+  `sprintStep` in `footInput`; out of breath, he jogs until 25 %. **Death / arrest:** the XP toward the next level goes to 0
+  (`focusFate(n)` once per fate, n = deaths × 4096 + arrests), the level and its gains stay, the old costs (money, guns) too; a
+  toast says what was lost. A 0.8.7 save (one total) is turned into levels. **No progression on the HUD** (the Focus energy bar
+  stays, a stamina bar shows only while it is not full); **Pause menu > Character**: the level (badge, XP bar, what is left,
+  MAX LEVEL at 20, the three headline values) apart from the abilities (Strength, Stamina, Focus: each value, a bar from level 1
+  to 20, what the next level adds). Check: `tests/character.mjs` (was tests/focus.mjs).
 - **0.8.7 Focus (owner 2026-11-30):** a permanent progression per playable character (`src/sim/focus.js`; only Rayan so far,
   each character id has its own record) and the slow motion it buys. **Levels** (cumulative XP): 1 at 0 = 3 s, 2 at 500 = 5 s,
   3 at 1 250 = 7 s, 4 at 2 500 = 10 s. **XP, from events the systems already raise** (never per frame): clean driving +10 per

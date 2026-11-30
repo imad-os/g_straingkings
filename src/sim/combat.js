@@ -13,7 +13,7 @@ import { player } from './player.js';
 import { ctl } from '../controls.js';
 import { spawnFx, fx } from '../world/fx.js';
 import { gunshot, punch, ricochet } from '../audio/sound.js';
-import { focusShot, isEnemyP } from './focus.js';
+import { focusShot, isEnemyP, stats } from './focus.js';
 
 // spd: how fast each clip plays (1 = as baked x 0.8); hitAt: when in the clip it lands (one per clip, or one for all);
 // pellets / push: the shotgun's shot and how hard it throws a body; long: a long gun (the muzzle further out); thrown: a bottle
@@ -212,7 +212,7 @@ function melee(W) {
         const P = personAt(k); if (!P || P.down > 0) continue;
         const dx = P.rx - p.x, dz = P.rz - p.z, d = Math.hypot(dx, dz); if (d > W.reach || d < 0.05) continue;
         if ((dx * hx + dz * hz) / d < 0.5) continue;
-        hurt(P, W.dmg, p.x, p.z, !!W.blade); any = true;
+        hurt(P, W.dmg * stats.melee, p.x, p.z, !!W.blade); any = true;   // (0.8.8: stronger with his level)
     }
     if (any) { punch(W.id === 'bat'); if (!arms.ring) { alarm(p.x, p.z, W.blade ? 9 : 25); crime(p.x, p.z, 1); } }
 }

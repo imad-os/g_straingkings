@@ -10,6 +10,7 @@ import { drive, setCondition } from './drive.js';
 import { arms, WEAPONS } from './combat.js';
 import { heat } from './police.js';
 import { game } from './state.js';
+import { stats } from './focus.js';
 
 // kind: safe / guns / respray; x, z: near where it stands; price: a safehouse to buy (0: his from the start)
 const RING_X = 410, RING_Z = -852;                                   // the fight club's ring (an empty lot behind the port's gate)
@@ -154,7 +155,7 @@ export function useGood(S, id, env) {
     if (id === 'buybiz') { game.money -= price; shops.owned[S.id] = true; S.cash = 0; S.up = 0; env.save(); return 'bizBought'; }
     if (S.kind === 'biz' && id[0] === 'u') { game.money -= price; S.up |= 1 << +id[2]; env.save(); return 'upgraded'; }
     if (id === 'save') { env.save(); return 'saved'; }
-    if (id === 'sleep') { player.hp = 100; env.sleep(); bizStep(0, 0.5); env.save(); return 'slept'; }   // (half a day's takings)
+    if (id === 'sleep') { player.hp = stats.hp; env.sleep(); bizStep(0, 0.5); env.save(); return 'slept'; }   // (half a day's takings)
     return '';
 }
 

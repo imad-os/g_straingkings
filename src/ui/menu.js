@@ -15,6 +15,7 @@ import { FOOT, DRIVE, ACTS, RADIO_ACTS, ctl, CAM_SPEEDS, XCOLS, XSIZES, bindTo, 
 import { strokeRoute } from './gps.js';
 import { ACCENTS, HUD_SIZES, HUD_PARTS, hudOpt, applyTheme, saveHud, resetHud, isDefaultHud } from './theme.js';
 import { ICON } from './play.js';
+import { focus as FO, NEXT_XP, MAX_LEVEL, abilityAt, ABIL } from '../sim/focus.js';
 
 let elTitleSub = null, elTitleVer = null;
 let E = null, root = null, elTitle = null, elScroll = null, elList = null, elRight = null, elFoot = null, elWhere = null, elWhereSub = null;
@@ -26,13 +27,13 @@ const pick = { open: false, c: 0, a: 0, f: 0, el: null, title: null, sub: null, 
 export const menuState = { open: false, map: false, title: false, top: false };   // title: the title screen (0.8.5: Continue / New game / Settings)   // map: the city map is on the card (main.js: no live frames then)
 
 // owner 2026-11-28: a short pause menu, everything else in submenus (Settings, Developer tools)
-const MAIN = ['resume', 'radio', 'missions', 'focus', 'story', 'map', 'settings', 'bug', 'dev'];   // (focus: 0.8.7, his progression)   // ('radio' only in a car with MyPC.music, 0.8.3)
+const MAIN = ['resume', 'radio', 'missions', 'character', 'story', 'map', 'settings', 'bug', 'dev'];   // (character: 0.8.8, his level and abilities)   // ('radio' only in a car with MyPC.music, 0.8.3)
 const SETTINGS = ['controls', 'graphics', 'audio', 'hudset', 'hints', 'blood'];   // (0.8.5: HUD is its own screen)
 const DEV = ['camera', 'time', 'goto', 'car', 'bench', 'measure', 'debug', 'weather'];
 const TITLE = ['cont', 'newg', 'settings'];                                    // the title screen (0.8.5; Continue only with a save)
 const LISTS = { main: MAIN, settings: SETTINGS, dev: DEV, title: TITLE };
-const PARENT = { settings: 'main', dev: 'main', graphics: 'settings', goto: 'dev', controls: 'settings', missions: 'main', audio: 'settings', hudset: 'settings' };
-const SUBS = { settings: 1, dev: 1, graphics: 1, goto: 1, controls: 1, missions: 1, audio: 1, hudset: 1 };
+const PARENT = { settings: 'main', dev: 'main', graphics: 'settings', goto: 'dev', controls: 'settings', missions: 'main', audio: 'settings', hudset: 'settings', character: 'main' };
+const SUBS = { settings: 1, dev: 1, graphics: 1, goto: 1, controls: 1, missions: 1, audio: 1, hudset: 1, character: 1 };
 const AROWS = ['master', 'fx', 'veh', 'amb', 'music', 'ui', 'areset'];          // Settings > Audio (0.8.0)
 const RROWS = ['rauto', 'rstop'];
 // Settings > HUD (0.8.5): on / off, size, the accent colour (menus and HUD), then each part of the HUD, then the defaults
@@ -159,6 +160,11 @@ function show(name, f) {
             el('div', 'gs-sec', t.s_radio, elList);
             for (const id of RROWS) { const r = el('div', 'gs-row', null, elList); el('div', 'n', t['a_' + id], r); const v = el('div', 'val', null, r), vt = el('div', 'vt', '', v); rows.push({ id, el: r, vt }); }
         }
+    } else if (name === 'character') {                        // (0.8.8) the level on its own, then the three abilities it raises
+        for (const id of CROWS) {
+            if (id.startsWith('S:')) { el('div', 'gs-sec', t[id.slice(2)], elList); continue; }
+            const r = el('div', 'gm-item ch-row ' + id, null, elList); el('div', 'l', t['ch_' + id], r); el('div', 'v', '', r); rows.push({ id, el: r });
+        }
     } else if (name === 'hudset') {
         for (const id of HROWS) {
             if (id.startsWith('S:')) { el('div', 'gs-sec', t['s_' + id.slice(2)] || '', elList); continue; }
@@ -213,6 +219,7 @@ function buildRight() {
     }
     if (screen === 'audio') { R.big = el('div', 'ck-big', null, card); R.p = el('p', null, '', card); return; }
     if (screen === 'hudset') { R.p = el('p', null, '', card); buildPreview(card); return; }
+    if (screen === 'character') { card.classList.add('ch-card'); R.body = el('div', 'ch-body', null, card); R.cur = ''; return; }
     if (screen === 'title') { elRight.textContent = ''; return; }
     if (screen === 'controls') {
         R.big = el('div', 'ck-big', null, card);
@@ -245,6 +252,7 @@ function buildFoot() {
     let a = screen === 'goto' ? t.f_go : screen === 'shop' ? t.f_take : t.f_select;
     if (screen === 'missions') { const m = rows[focus] && rows[focus].m; a = m && m.st === 1 && !m.auto ? (m.tracked ? t.f_untrack : t.f_track) : m && m.st === 2 ? t.f_track : t.f_select; }
     if (pick.open) a = t.f_assign;
+    if (screen === 'character') { hint(pad ? 'B' : '↩', 'b', t.f_back); hint('▲ ▼', '', t.f_choose); return; }   // (only to look)
     hint(pad ? 'A' : 'OK', 'a', a);
     if (screen === 'title') { hint('▲ ▼', '', t.f_choose); return; }
     hint(pad ? 'B' : '↩', 'b', screen === 'main' ? t.f_resume : screen === 'shop' ? t.f_leave : pick.open ? t.f_cancel : t.f_back);
@@ -283,6 +291,7 @@ function paint() {
         follow(); return;
     }
     if (screen === 'hudset') { paintHud(t); follow(); return; }
+    if (screen === 'character') { paintChar(t); follow(); return; }
     if (screen === 'title') {
         for (let k = 0; k < rows.length; k++) {
             const r = rows[k], id = r.id; r.el.classList.toggle('f', k === focus);
@@ -299,14 +308,14 @@ function paint() {
                 : id === 'graphics' ? modeText(S, t) : id === 'hud' ? (E.hud() ? t.on : t.off) : id === 'hints' ? (E.hints() ? t.on : t.off) : id === 'blood' ? (E.blood() ? t.on : t.off)
                 : id === 'story' ? (newT > performance.now() ? t.newConfirm : E.storyText()) : id === 'settings' ? modeText(S, t)
                 : id === 'controls' ? (isDefault(FOOT) && isDefault(DRIVE) && !ctl.invY && ctl.cam === 2 && ctl.assist === 5 && !ctl.xcol && ctl.xsize === 1 ? t.c_default : t.c_custom) : id === 'missions' ? E.storyText()
-                : id === 'audio' ? t.a_master + '  ·  ' + (E.mix().master ? E.mix().master * 10 + ' %' : t.a_off) : id === 'focus' ? E.focusText() : id === 'hudset' ? (hudOpt.on ? t.accents[hudOpt.acc] + '  ·  ' + t.hsizes[hudOpt.size] : t.off) : t['v_' + id] || '';
+                : id === 'audio' ? t.a_master + '  ·  ' + (E.mix().master ? E.mix().master * 10 + ' %' : t.a_off) : id === 'character' ? charLine(t) : id === 'hudset' ? (hudOpt.on ? t.accents[hudOpt.acc] + '  ·  ' + t.hsizes[hudOpt.size] : t.off) : t['v_' + id] || '';
             if (!NOV[id]) setText(r.el.lastChild, id === 'debug' ? (E.debug() ? t.on : t.off) : v);
             if (id === 'car') setText(r.el.firstChild, E.driving() ? t.n_carOut : t.n_car);
         }
         const id = rows[focus].id;
         setText(R.h, id === 'car' && E.driving() ? t.n_carOut : t['n_' + id]); setText(R.p, t['p_' + id]);
         setText(R.big, id === 'camera' ? E.camText() : id === 'time' ? t.tods[E.tod()] : id === 'weather' ? E.weatherText() : id === 'graphics' ? t.presets[S.preset] : id === 'hud' ? (E.hud() ? t.on : t.off) : id === 'hints' ? (E.hints() ? t.on : t.off)
-            : id === 'blood' ? (E.blood() ? t.on : t.off) : id === 'focus' ? E.focusBig() : '');
+            : id === 'blood' ? (E.blood() ? t.on : t.off) : id === 'character' ? t.ch_level + ' ' + FO.level : '');
         R.big.style.display = R.big.textContent ? '' : 'none';
         if (R.map) {
             const showMap = id === 'goto';
@@ -581,6 +590,7 @@ export function menuInput(action) {
         paint(); return true;
     }
     if (screen === 'hudset') { hudInput(action); paint(); return true; }
+    if (screen === 'character') return true;                  // (only to look: ▲ ▼ choose, B back)
     if (screen === 'controls') {
         const r = rows[focus], dir2 = action === 'right' ? 1 : action === 'left' ? -1 : 0, d2 = document.documentElement.dir === 'rtl' ? -dir2 : dir2;
         if (r.id === 'b') { if (action === 'confirm') pickOpen(r.c, r.a); return true; }
@@ -606,7 +616,7 @@ export function menuInput(action) {
         if (action === 'confirm') {
             if (id === 'resume') openMenu(false);
             else if (id === 'radio') { openMenu(false); E.radioWheel(); }
-            else if (id === 'settings' || id === 'dev' || id === 'controls' || id === 'audio' || id === 'hudset') show(id, 0);
+            else if (id === 'settings' || id === 'dev' || id === 'controls' || id === 'audio' || id === 'hudset' || id === 'character') show(id, 0);
             else if (id === 'missions') show('missions', -1);
             else if (id === 'blood') { E.bloodToggle(); paint(); }
             else if (id === 'goto') show('goto', placeIdx);
@@ -643,7 +653,7 @@ export function menuInput(action) {
 export function menuRefresh() { if (menuState.open) paint(); }
 
 // ---------------------------------------------------------------- the title screen and Settings > HUD (0.8.5)
-function rowsOf(name) { return name === 'title' ? TITLE.filter(id => id !== 'cont' || E.hasSave()) : LISTS[name]; }
+function rowsOf(name) { return name === 'title' ? TITLE.filter(id => id !== 'cont' || E.hasSave()) : name === 'main' ? MAIN.filter(id => id !== 'radio' || (E.radioOk() && E.driving())) : LISTS[name]; }   // (as show() lists them: Back lands on the row it came from)
 function titleInput(action) {
     const t = E.t(), n = rows.length;
     if (action === 'cancel') return false;                        // the first screen: Back is My PC's (guide, section 11)
@@ -691,8 +701,8 @@ function buildPreview(card) {
     PV.hp = el('span', 'hp', null, vit); icon('M12 21.2s-7.6-4.7-9.7-9.5C.8 8.3 2.7 4.3 6.5 3.9c2.2-.2 3.9.9 5.5 2.9 1.6-2 3.3-3.1 5.5-2.9 3.8.4 5.7 4.4 4.2 7.8-2.1 4.8-9.7 9.5-9.7 9.5z', PV.hp); el('b', null, '100', PV.hp);
     PV.ar = el('span', 'ar', null, vit); icon('M12 1.8l8.4 3.1v6.2c0 5.2-3.5 9.6-8.4 11.3-4.9-1.7-8.4-6.1-8.4-11.3V4.9z', PV.ar); el('b', null, '50', PV.ar);
     PV.heat = el('div', 'heat hot', null, col); for (let k = 0; k < 5; k++) el('i', k < 2 ? 'on' : null, null, PV.heat);
-    PV.fo = el('div', 'fo', null, col); const fh = el('div', 'fo-h', null, PV.fo); el('span', 'fo-l', E.t().fo_name, fh); el('b', 'fo-lv', E.t().fo_lv + ' 2', fh);
-    el('i', null, null, el('div', 'fo-e', null, PV.fo)); el('i', null, null, el('div', 'fo-x', null, PV.fo)).style.transform = 'scaleX(0.35)';
+    PV.fo = el('div', 'fo', null, col); const fh = el('div', 'fo-h', null, PV.fo); el('span', 'fo-l', E.t().fo_name, fh);
+    el('i', null, null, el('div', 'fo-e', null, PV.fo)).style.transform = 'scaleX(0.7)';
     PV.w = el('div', 'wcol', null, r); const w = el('div', 'wpn', null, PV.w); icon(ICON.pistol, w); el('b', 'am', '12 / 36', w); el('span', 'wn', E.t().weapons[2], PV.w);
     PV.speed = el('div', 'hp-speed', null, sc); el('b', null, '64', PV.speed); el('small', null, E.t().kmh, PV.speed);
     PV.box = box; PV.w0 = 0;
@@ -706,3 +716,48 @@ function paintPreview() {
     vis(PV.heat, O.wanted); vis(PV.fo, O.focus); vis(PV.w, O.weapon); vis(PV.speed, O.speed);
 }
 export { isDefaultHud };
+
+// ---------------------------------------------------------------- Pause menu > Character (0.8.8): his level, then what it gives
+const CROWS = ['S:ch_secLevel', 'level', 'S:ch_secAbil', 'str', 'sta', 'foc'];
+const CSTATS = { str: ['hp', 'melee'], sta: ['sprint', 'swim', 'recov'], foc: ['focus'] };
+function num(n) { return E.num ? E.num(n) : String(n); }
+function statText(k, v) { return k === 'hp' ? String(Math.round(v)) : k === 'melee' ? '+' + Math.round((v - 1) * 100) + ' %' : k === 'recov' ? v.toFixed(1) + ' % / s' : v.toFixed(1) + ' s'; }
+function gainText(k, d) { return k === 'hp' ? '+' + Math.round(d) + ' HP' : k === 'melee' ? '+' + (d * 100).toFixed(1) + ' %' : k === 'recov' ? '+' + d.toFixed(2) + ' % / s' : '+' + d.toFixed(1) + ' s'; }
+function charLine(t) { const L = FO.level; return t.ch_level + ' ' + L + '  ·  ' + (L >= MAX_LEVEL ? t.ch_max : num(FO.xp) + ' / ' + num(NEXT_XP[L]) + ' XP'); }
+function rowValue(t, id) {
+    const L = FO.level;
+    if (id === 'level') return L >= MAX_LEVEL ? t.ch_max : num(FO.xp) + ' / ' + num(NEXT_XP[L]) + ' XP';
+    if (id === 'str') return statText('hp', abilityAt('hp', L)) + ' HP  ·  ' + t.s_melee + ' ' + statText('melee', abilityAt('melee', L));
+    if (id === 'sta') return t.s_sprint + ' ' + statText('sprint', abilityAt('sprint', L)) + '  ·  ' + t.s_swim + ' ' + statText('swim', abilityAt('swim', L));
+    return statText('focus', abilityAt('focus', L)) + ' · ' + t.s_slow;
+}
+function paintChar(t) {
+    for (let k = 0; k < rows.length; k++) { const r = rows[k]; r.el.classList.toggle('f', k === focus); setText(r.el.lastChild, rowValue(t, r.id)); }
+    const id = rows[focus].id, L = FO.level, key = id + L + ':' + FO.xp;
+    setText(R.h, id === 'level' ? t.ch_level : t['ch_' + id]);
+    if (R.cur === key) return; R.cur = key;
+    const B = R.body; B.textContent = '';
+    if (id === 'level') {
+        const top = L >= MAX_LEVEL, row = el('div', 'ch-top', null, B);
+        const bd = el('div', 'ch-badge' + (top ? ' max' : ''), null, row); el('small', null, t.ch_lv, bd); el('b', null, String(L), bd); el('span', null, top ? t.ch_max : t.ch_of, bd);
+        const xp = el('div', 'ch-xp', null, row);
+        el('div', 'ch-xpt', top ? t.ch_max : num(FO.xp) + ' / ' + num(NEXT_XP[L]) + ' XP', xp);
+        const bar = el('i', null, null, el('div', 'ch-bar', null, xp)); bar.style.transform = 'scaleX(' + (top ? 1 : FO.xp / NEXT_XP[L]).toFixed(3) + ')';
+        el('div', 'ch-next', top ? t.ch_allMax : t.ch_toNext.replace('%x', num(NEXT_XP[L] - FO.xp)).replace('%n', L + 1), xp);
+        const tiles = el('div', 'ch-tiles', null, B);
+        for (const [k, s, lab] of [['str', 'hp', t.s_hp], ['sta', 'sprint', t.s_sprint], ['foc', 'focus', t.s_focus]]) {
+            const tl = el('div', 'ch-tile', null, tiles); el('small', null, t['ch_' + k], tl); el('b', null, statText(s, abilityAt(s, L)), tl); el('span', null, lab, tl);
+        }
+        el('p', null, t.ch_how, B);
+        return;
+    }
+    for (const k of CSTATS[id]) {
+        const v = abilityAt(k, L), A = ABIL[k], st = el('div', 'ch-stat', null, B), hd = el('div', 'ch-sh', null, st);
+        el('span', 'ch-sn', t['s_' + k], hd); el('b', 'ch-sv', statText(k, v), hd);
+        const bar = el('i', null, null, el('div', 'ch-bar', null, st)); bar.style.transform = 'scaleX(' + Math.max(0.03, (v - A[0]) / (A[1] - A[0])).toFixed(3) + ')';
+        const ft = el('div', 'ch-sf', null, st);
+        el('span', null, t.ch_range.replace('%a', statText(k, A[0])).replace('%b', statText(k, A[1])), ft);
+        el('b', null, L >= MAX_LEVEL ? t.ch_max : t.ch_gain.replace('%v', gainText(k, abilityAt(k, L + 1) - v)).replace('%n', L + 1), ft);
+    }
+    el('p', null, t['ch_d_' + id], B);
+}

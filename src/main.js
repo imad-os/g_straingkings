@@ -13,7 +13,7 @@ import { RES, RES_W, COUNT, applyPreset, presetOf, defaults, clean, step, derive
 import { initMenu, openMenu, openShop, openTitle, menuInput, menuRefresh, menuState } from './ui/menu.js';
 import { hudOpt, loadHud, saveHud } from './ui/theme.js';
 import * as FOCUS from './sim/focus.js';
-import { LEVEL_XP, LEVEL_SEC, focus, loadFocus, focusStep, focusDrive, focusCollision, focusLeftCar, focusFate, toggleFocus, focusDebug, setCharacter } from './sim/focus.js';
+import { NEXT_XP, MAX_LEVEL, stats as CS, stamina, sprintStep, setCurve, abilityAt, focus, loadFocus, focusStep, focusDrive, focusCollision, focusLeftCar, focusFate, toggleFocus, focusDebug, setCharacter } from './sim/focus.js';
 import { drive, enterCar, leaveCar, stepCar, carCamera, carOrigin, damageCar, setCondition, knockStep, MASS } from './sim/drive.js';
 import { player, makePlayer, placePlayer, hidePlayer, stepPlayer, playerCamera, camFrom, syncPlayer, stepKnock, rideSync, room, jump } from './sim/player.js';
 import { inside, enterClub, leaveClub, clubStep } from './sim/club.js';
@@ -356,7 +356,9 @@ function footInput(dt) {
     if (isClick(FOOT, F.sprint)) {
         if (sprintOn && (aim || ml < 0.35)) { sprintOffT += dt; if (sprintOffT > 0.25 || aim) sprintOn = false; } else sprintOffT = 0;
     } else sprintOn = false;
-    const sprint = (isClick(FOOT, F.sprint) ? sprintOn : down(FOOT, F.sprint)) && !aim;
+    const want = (isClick(FOOT, F.sprint) ? sprintOn : down(FOOT, F.sprint)) && !aim && ml > 0.35;
+    const sprint = sprintStep(dt, want);                             // (0.8.8: the stamina; out of breath: a jog until it is back)
+    if (want && !sprint && stamina.tired) sprintOn = false;
     stepPlayer(dt, mx, mz, sprint, cx, cy, held.up, turn, padMode);
 }
 let fireWas = false, strikeHit = false, easyT = 0, sprintOn = false, sprintOffT = 0;
@@ -400,6 +402,7 @@ function update(dt) {
     if (menuState.title) { titleCamera(dt); updateCars(dt, eye[0], eye[2]); updateCrowd(dt, eye[0], eye[2], PLANES); return; }   // the title screen: the city from the air, traffic and people going on (0.8.5)
     if (menuState.open || bigmap.open || (wheel.open && wheel.mode === 'menu')) return;   // the world waits behind the menu, the city map and the radio wheel opened from the menu
     if (clockLive() && !cine.on && !inside.dir) stepClock(dt);
+    if (CS.hpGain) { player.hp = Math.min(CS.hp, player.hp + CS.hpGain); CS.hpGain = 0; }   // (a new level: the new HP at once)
     focusStep(dt, (camMode === 5 || camMode === 3) && !cine.on && !game.over && !seq.on && !B.on && !BR.on);   // (0.8.7 Focus: the energy, the slow motion)
     if ((whereT -= dt) <= 0) { whereT = 0.5; hudWhere(); }
     if ((frontT -= dt) <= 0) { frontT = 1; if (shops.ready) updateShopFronts(SHOPS, eye[0], eye[2], streamingBusy); }   // the shop fronts of the loaded buildings
@@ -560,7 +563,7 @@ function respawn() {
     const cost = Math.min(game.money, (dead ? 150 : 250) + Math.round(game.money * 0.1)); game.money -= cost; game.lost = cost;
     if (dead) game.deaths++; else { game.arrests++; for (let i = 0; i < GUNS.length; i++) arms.have[GUNS[i]] = false; arms.ammo[7] = 0; }   // (arrested: the guns and the bottles are gone)
     if (!arms.have[arms.cur]) arms.cur = 0; fire.playerBurn = 0;
-    resetPolice(); arms.reloadT = 0; arms.act = 0; focusFate();     // (0.8.7: Focus energy full again, XP kept)
+    resetPolice(); arms.reloadT = 0; arms.act = 0; focusFate(game.deaths * 4096 + game.arrests); if (focus.lost > 0) toast(t.ch_lost.replace('%x', moneyText(focus.lost).replace(' DH', '')).replace('%n', focus.level + 1), 6000);   // (0.8.8: the XP toward the next level lost, once per fate; the level kept)
     const px = drive.on ? drive.veh.px : player.x, pz = drive.on ? drive.veh.pz : player.z;
     dropDriven();                                                   // (burnt out with him inside: its shell stays in the street)
     if (drive.on) leaveCar();
@@ -572,7 +575,7 @@ function respawn() {
     for (let o = 0; o < 14 && onStreet(x, z, 0); o += 0.5) { x += sx * 0.5; z += sz * 0.5; }
     x += sx * 1.2; z += sz * 1.2;
     placePlayer(x, z, h + Math.PI / 2);
-    player.hp = 100; player.dead = false; player.act = null; player.hurtT = 0; camMode = 5; hudText();
+    player.hp = CS.hp; player.dead = false; player.act = null; player.hurtT = 0; camMode = 5; hudText();   // (0.8.8: his level's maximum)
     if (story.cur) fail(dead ? 'down' : 'busted');
     cancelJob();
     saveGame(tod);
@@ -1183,7 +1186,7 @@ function menuEnv() {
             hudText(); toast(t.n_goto + ':  ' + menuEnvCache.placeName(pi), 3000);
         },
         storyText: () => story.cur ? missionTitle(story.data.missions.indexOf(story.cur)) : missionTitle(story.idx) || t.storyEnd,
-        newGame: () => { liveFor(1500); resetPolice(); clearAgents(); clearFire(); clearWreck(); if (story.cur) fail('left'); mission.bannerT = 0; clearSave(); if (drive.on) leaveCar(); seq.on = false; startPlace(); player.hp = 100; camMode = 5; hudText(); },
+        newGame: () => { liveFor(1500); resetPolice(); clearAgents(); clearFire(); clearWreck(); if (story.cur) fail('left'); mission.bannerT = 0; clearSave(); if (drive.on) leaveCar(); seq.on = false; startPlace(); player.hp = CS.hp; camMode = 5; hudText(); },
         openMap: () => openBigmap(true),
         mix: () => mix, mixChanged: (k) => { applyMix(); MyPC.save('audio', Object.assign({}, mix)); mixSample(k); }, mixReset: () => { for (const k of MIX_KEYS) mix[k] = 8; applyMix(); MyPC.save('audio', Object.assign({}, mix)); },
         missions: missionList, missionGo, gps: () => (mission.target && mission.rn > 1 ? mission : null), toast: (s) => toast(s, 3500), controlsChanged: () => { promptK = '#'; hudText(); },
@@ -1191,8 +1194,7 @@ function menuEnv() {
         measure: () => startBench(), bench: () => startRoute(), bug: () => { wantBug = true; }, ui: uiSound,
         hudToggle: () => { showHud = hudOpt.on = !showHud; saveHud(); hudText(); },
         hudChanged: () => { showHud = hudOpt.on; hudText(); liveFor(400); },               // Settings > HUD (0.8.5)
-        focusText: () => { const l = focus.level, top = l >= LEVEL_XP.length - 1; return t.fo_lv + ' ' + (l + 1) + '  ·  ' + moneyText(focus.xp).replace(' DH', '') + (top ? ' XP  ·  ' + t.fo_max : ' / ' + moneyText(LEVEL_XP[l + 1]).replace(' DH', '') + ' XP'); },
-        focusBig: () => t.fo_lv + ' ' + (focus.level + 1) + '  ·  ' + LEVEL_SEC[focus.level] + ' s',
+        num: (n) => moneyText(n).replace(' DH', ''),
         hasSave: () => hadSave, moneyText: () => moneyText(game.money), version: () => VERSION,
         back: (on) => { if (MyPC.apiLevel >= 17) MyPC.back(on); },
         titleDone: (fresh) => { if (fresh) { menuEnvCache.newGame(); hadSave = true; } else { camMode = 5; hudText(); } MyPC.announce('Strait Kings. ' + placeText()); },
@@ -1595,6 +1597,7 @@ MyPC.init({
         loadMix(MyPC.load('audio', null));                // the profile's sound levels (Settings > Audio)
         { const u = MyPC.load('ui', null); showHints = !!(u && u.hints); }
         loadHud(MyPC.load('hud', null)); showHud = hudOpt.on;
+        { const c = inf.config || {}; setCurve(c.xpBase, c.xpGrow, c.xpPow); }   // (app_config: the XP curve, src/sim/focus.js CURVE)
         loadFocus(MyPC.load('focus', null));                            // Focus: XP and levels per character, kept apart from the story's save (0.8.7)          // Settings > HUD: size, accent colour, parts (0.8.5)
         if (/[?&]gfx=(\d)/.test(location.search)) {      // dev: 0 Detailed 30, 1 Detailed 60, 2 Light 60, 3 Ultra 60 (not saved)
             const g = +RegExp.$1; devGfx = true; S = applyPreset(defaults(tier), g === 2 ? 0 : g === 3 ? 2 : 1); S.fps = g ? 60 : 30;
@@ -1650,6 +1653,7 @@ MyPC.init({
             }
             await loadStory(TEXT[inf.lang] ? inf.lang : 'en', V);
             const sv = /[?&]fresh\b/.test(location.search) ? null : loadGame();        // the saved run (dev ?fresh: a new one)
+            player.hp = CS.hp;                                           // (0.8.8: the character level's maximum HP)
             hadSave = !!sv; wantTitle = startFoot && !!T && (!/[?&]dev\b/.test(location.search) || /[?&]title\b/.test(location.search));   // the title screen: a normal start (dev: ?title)
             if (/[?&]story=(\d)/.test(location.search)) setStory(+RegExp.$1);            // dev: the story from mission N
             if (startFoot && T) {                                 // a new story starts on foot at Place de France, looking down the boulevard

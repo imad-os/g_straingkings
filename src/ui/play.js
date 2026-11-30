@@ -19,14 +19,14 @@ import { SHOPS, shops } from '../sim/shops.js';
 import { gl, program } from '../engine/gl.js';
 import { strokeRoute } from './gps.js';
 import { hudOpt, theme } from './theme.js';
-import { focus, focusMax, LEVEL_XP, LEVEL_SEC } from '../sim/focus.js';
+import { focus, focusMax, stamina, abilityAt } from '../sim/focus.js';
 
 const TILE = 256, MMPX = 300, MMR = 150, VIEW = 150;            // the minimap: 300 px canvas, 150 m from the centre to the rim
 export const mission = { on: false, tx: 0, tz: 0, target: false, obj: '', sub: '', subT: 0, route: new Float32Array(1024), rn: 0, title: '',
     banner: '', bannerSub: '', bannerT: 0, bannerKind: '', bannerHead: '', timer: -1, foe: -1, foeName: '', cine: false };   // cine: a story cutscene (black bars, the HUD hidden)   // bannerKind jobpass / jobfail: a side job's result (its own title)   // foe: the fight club's opponent's health (0-1), -1 none   // timer: a job's clock (s), -1 none   // the banner: a mission starting, passed or failed (src/sim/missions.js)
 let root = null, E = {}, mm = null, mmc = null, mmT = 0, uiT = 0, tiles = new Map(), want = [], mmBox = null, mmGL = null, mmDirty = false;
 const MMF = new Float32Array(4);                                  // the minimap's place on the game canvas (fractions: left, bottom, w, h)
-const shown = { fe: -1, fon: null, fver: -1, feed: -1, up: null, ver: -1, arOn: null, clk: -1, cine: null, foe: null, foeName: null, timer: null, banner: null, money: -1, hp: -1, ar: -1, heat: -1, seen: null, wpn: -1, mag: -1, ammo: -1, obj: null, sub: null, where: null, fate: '', hurt: -1, show: null };
+const shown = { st: -1, fe: -1, fon: null, fver: -1, feed: -1, up: null, ver: -1, arOn: null, clk: -1, cine: null, foe: null, foeName: null, timer: null, banner: null, money: -1, hp: -1, ar: -1, heat: -1, seen: null, wpn: -1, mag: -1, ammo: -1, obj: null, sub: null, where: null, fate: '', hurt: -1, show: null };
 
 function el(tag, cls, text, parent) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; }
 export const ICON = {                                                  // weapon silhouettes (24 x 24)
@@ -68,10 +68,12 @@ export function initPlay(hud, env) {
     E.hpBox = el('span', 'hp', null, vit); svgIcon(HEART, E.hpBox); E.hp = el('b', null, '', E.hpBox);
     E.arBox = el('span', 'ar', null, vit); svgIcon(SHIELD, E.arBox); E.ar = el('b', null, '', E.arBox);
     E.heat = el('div', 'heat', null, col); E.stars = []; for (let k = 0; k < 5; k++) E.stars.push(el('i', null, null, E.heat));   // (0.8.4: five stars)
-    // Focus (0.8.7): the level, the energy (the seconds of slow motion left) and the way to the next level; the XP as it comes
+    // Focus (0.8.7): the energy (the seconds of slow motion left); 0.8.8: no level or XP on the HUD (Pause menu > Character), and
+    // the stamina under it while it is not full (sprinting, getting his breath back)
     E.fo = el('div', 'fo', null, col); const fh = el('div', 'fo-h', null, E.fo);
-    E.foL = el('span', 'fo-l', '', fh); E.foLv = el('b', 'fo-lv', '', fh);
-    E.foE = el('i', null, null, el('div', 'fo-e', null, E.fo)); E.foX = el('i', null, null, el('div', 'fo-x', null, E.fo));
+    E.foL = el('span', 'fo-l', '', fh);
+    E.foE = el('i', null, null, el('div', 'fo-e', null, E.fo));
+    E.sta = el('div', 'fo sta', null, col); E.staL = el('span', 'fo-l', '', el('div', 'fo-h', null, E.sta)); E.staE = el('i', null, null, el('div', 'fo-e', null, E.sta));
     E.feed = el('div', 'fo-feed', null, col); E.feedL = []; for (let k = 0; k < 3; k++) { const d = el('div', null, null, E.feed); E.feedL.push([d, el('b', null, '', d), el('span', null, '', d)]); }
     const wcol = el('div', 'wcol', null, right); E.wbox = wcol;
     const w = el('div', 'wpn', null, wcol);
@@ -100,12 +102,9 @@ function focusTexts(t) {
     const mx = focusMax(), fe = Math.round(focus.energy / mx * 100);
     if (fe !== shown.fe) { shown.fe = fe; E.foE.style.transform = 'scaleX(' + fe / 100 + ')'; }
     if (focus.on !== shown.fon) { shown.fon = focus.on; E.fo.classList.toggle('on', focus.on); E.vig.classList.toggle('on', focus.on); }
-    if (focus.ver !== shown.fver) {
-        shown.fver = focus.ver; const l = focus.level, top = l >= LEVEL_XP.length - 1;
-        E.foL.textContent = t.fo_name; E.foLv.textContent = t.fo_lv + ' ' + (l + 1);
-        E.foX.style.transform = 'scaleX(' + (top ? 1 : (focus.xp - LEVEL_XP[l]) / (LEVEL_XP[l + 1] - LEVEL_XP[l])).toFixed(3) + ')';
-        E.fo.classList.toggle('max', top);
-    }
+    if (focus.ver !== shown.fver) { shown.fver = focus.ver; E.foL.textContent = t.fo_name; E.staL.textContent = t.st_name; }
+    const st = hudOpt.focus && (stamina.v < stamina.max - 0.05 || stamina.tired) ? Math.round(stamina.v / stamina.max * 100) : -1;   // (-1: full, hidden)
+    if (st !== shown.st) { if ((st < 0) !== (shown.st < 0)) E.sta.style.display = st < 0 ? 'none' : 'block'; shown.st = st; if (st >= 0) E.staE.style.transform = 'scaleX(' + st / 100 + ')'; E.sta.classList.toggle('tired', stamina.tired); }
     // the last three rewards, newest first, each for 3 s
     const F = focus.feed, N = F.length; let act = 0; for (let i = 0; i < N; i++) if (F[i].t > 0) act++;
     const key = focus.feedN * 8 + act;
@@ -120,7 +119,7 @@ function focusTexts(t) {
     const up = focus.upT > 0;
     if (up !== shown.up) {
         shown.up = up; E.up.classList.toggle('on', up);
-        if (up) { E.upK.textContent = t.fo_name; E.upT.textContent = t.fo_up.replace('%n', focus.upLevel + 1); E.upS.textContent = t.fo_upSub.replace('%s', LEVEL_SEC[focus.upLevel]); }
+        if (up) { const L = focus.upLevel; E.upK.textContent = t.ch_level; E.upT.textContent = L >= 20 ? t.ch_max : t.lv_up.replace('%n', L); E.upS.textContent = abilityAt('hp', L) + ' HP  ·  ' + t.st_sprint + ' ' + Math.round(abilityAt('sprint', L)) + ' s  ·  ' + t.fo_name + ' ' + abilityAt('focus', L).toFixed(1) + ' s'; }
     }
 }
 function money(n) { const s = String(Math.max(0, Math.round(n))); let o = ''; for (let i = 0; i < s.length; i++) { if (i && (s.length - i) % 3 === 0) o += ' '; o += s[i]; } return o; }

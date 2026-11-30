@@ -288,7 +288,13 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   `focusJobEnd`, `focusMissionPass/Fail`, `encHostile/encDeath/encGone/encPlayerHurt`, `focusShot`), levels 0/500/1250/2500 =
   3/5/7/10 s of slow motion (R3 / Play-Pause; `focus.scale` on the fixed step), dedupe + `MyPC.save('focus')`, never lost; HUD block
   under the stars, Pause menu > Focus, Settings > HUD > Focus. Dev: `SK.F` (the module), `SK.focus`, `SK.focusDebug()`,
-  `SK.setCharacter(id)`. Check: `SDK=... node tests/focus.mjs <out>`.
+  `SK.setCharacter(id)`. (Its check is now tests/character.mjs.)
+- **0.8.8 Character level** (owner 2026-11-30, DESIGN.md 7): one level 1-20 per character in `src/sim/focus.js` (`MAX_LEVEL`, `NEXT_XP`,
+  `CURVE` / `setCurve` + app_config `xpBase/xpGrow/xpPow`, `ABIL` / `abilityAt` / `stats`: HP, melee, sprint, swim, recovery, Focus);
+  stamina (`sprintStep`, `stamina`; `swimStep` ready), +10 full sprint; death / arrest = progress to 0 once per fate (`focusFate(n)`);
+  save v2 (`MyPC.save('focus')`, v1 converted); Pause menu > Character (`paintChar` in menu.js); HUD: Focus energy + stamina only.
+  New XP sources: call `award(kind, n)` there (+ a `fx_<kind>` string). Dev: `SK.F.debugAward(n)`, `SK.F.debugLevel(l)`.
+  Check: `SDK=... node tests/character.mjs <out>`.
 - Next (the plan of every phase: DESIGN.md section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the TV gate for Phase 3; Phase 4 = Act 2 (weapons first when the owner says).
 
 ### Build and checks

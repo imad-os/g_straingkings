@@ -1,6 +1,16 @@
 // 0.8.5: the title screen and Settings > HUD, in the four languages (merged into TEXT after src/i18n-more.js).
 export const HUDTXT = {
     en: {
+        n_character: 'Character', p_character: 'Rayan\'s level, 1 to 20, and what it gives his strength, his stamina and his Focus.',
+        ch_level: 'Character level', ch_secLevel: 'Character', ch_secAbil: 'Abilities', ch_str: 'Strength', ch_sta: 'Stamina', ch_foc: 'Focus',
+        ch_lv: 'Level', ch_of: 'of 20', ch_max: 'Max level', ch_allMax: 'Every ability at its best', ch_toNext: '%x XP to level %n',
+        ch_range: 'Level 1: %a  ·  Level 20: %b', ch_gain: '%v at level %n', ch_lost: '−%x XP: the progress toward level %n is lost',
+        ch_how: 'XP: clean driving, missions, fights won, clean kills, headshots, the ring, full sprints. Each level raises every ability a little. Dying or being arrested loses the XP toward the next level; the level stays.',
+        ch_d_str: 'More health to take hits, and harder punches, swings and stabs. A new level heals the HP it adds.',
+        ch_d_sta: 'How long he can sprint, and swim once the sea is open to him, and how fast his breath comes back. A full sprint until he is out of breath: +10 XP.',
+        ch_d_foc: 'How long time slows when you trigger Focus (R3 on a controller, Play / Pause on the remote). His aim stays fast.',
+        s_hp: 'Maximum HP', s_melee: 'Melee damage', s_sprint: 'Sprint', s_swim: 'Swimming', s_recov: 'Stamina recovery', s_focus: 'Focus', s_slow: 'slow motion',
+        lv_up: 'Level %n', st_name: 'Stamina', st_sprint: 'Sprint', fx_sprint: 'Full sprint', fx_swim: 'Full swim',
         fo_name: 'Focus', fo_lv: 'Lv', fo_on: 'Focus', fo_off: 'Focus off', fo_empty: 'Focus is recharging', fo_up: 'Level %n', fo_upSub: '%s seconds of slow motion', fo_max: 'top level',
         fx_drive: 'Clean driving', fx_driveChal: 'Clean challenge', fx_mission: 'Mission', fx_encounter: 'Fight won', fx_cleanKill: 'Clean kill', fx_head: 'Headshot', fx_headStreak: 'Headshot streak', fx_combatChal: 'Ring win',
         n_focus: 'Focus', h_focus: 'Focus', hd_focus: 'Your Focus level, the slow motion left and the XP as you earn it.',
@@ -23,6 +33,16 @@ export const HUDTXT = {
         accents: ['Gold', 'Emerald', 'Teal', 'Azure', 'Violet', 'Rose', 'Crimson', 'Amber', 'Ice']
     },
     fr: {
+        n_character: 'Personnage', p_character: 'Le niveau de Rayan, de 1 à 20, et ce qu’il donne à sa force, son endurance et son Focus.',
+        ch_level: 'Niveau du personnage', ch_secLevel: 'Personnage', ch_secAbil: 'Capacités', ch_str: 'Force', ch_sta: 'Endurance', ch_foc: 'Focus',
+        ch_lv: 'Niveau', ch_of: 'sur 20', ch_max: 'Niveau max', ch_allMax: 'Toutes les capacités au maximum', ch_toNext: '%x XP avant le niveau %n',
+        ch_range: 'Niveau 1 : %a  ·  Niveau 20 : %b', ch_gain: '%v au niveau %n', ch_lost: '−%x XP : la progression vers le niveau %n est perdue',
+        ch_how: 'XP : conduite propre, missions, combats gagnés, éliminations nettes, tirs à la tête, le ring, sprints complets. Chaque niveau améliore un peu chaque capacité. Mourir ou être arrêté fait perdre l’XP vers le niveau suivant ; le niveau reste.',
+        ch_d_str: 'Plus de santé pour encaisser, des coups de poing, de batte et de couteau plus forts. Un nouveau niveau soigne les PV qu’il ajoute.',
+        ch_d_sta: 'Combien de temps il sprinte, et nage quand la mer lui sera ouverte, et à quelle vitesse il reprend son souffle. Un sprint complet jusqu’à l’essoufflement : +10 XP.',
+        ch_d_foc: 'Combien de temps le temps ralentit avec le Focus (R3 sur la manette, Lecture / Pause sur la télécommande). Sa visée reste rapide.',
+        s_hp: 'PV maximum', s_melee: 'Dégâts au corps à corps', s_sprint: 'Sprint', s_swim: 'Nage', s_recov: 'Récupération', s_focus: 'Focus', s_slow: 'ralenti',
+        lv_up: 'Niveau %n', st_name: 'Endurance', st_sprint: 'Sprint', fx_sprint: 'Sprint complet', fx_swim: 'Nage complète',
         fo_name: 'Focus', fo_lv: 'Niv.', fo_on: 'Focus', fo_off: 'Focus coupé', fo_empty: 'Le Focus se recharge', fo_up: 'Niveau %n', fo_upSub: '%s secondes de ralenti', fo_max: 'niveau max',
         fx_drive: 'Conduite propre', fx_driveChal: 'Défi sans accroc', fx_mission: 'Mission', fx_encounter: 'Combat gagné', fx_cleanKill: 'Élimination nette', fx_head: 'Tir à la tête', fx_headStreak: 'Série de tirs à la tête', fx_combatChal: 'Victoire au ring',
         n_focus: 'Focus', h_focus: 'Focus', hd_focus: 'Votre niveau de Focus, le ralenti qui reste et l’XP gagnée.',
@@ -45,6 +65,16 @@ export const HUDTXT = {
         accents: ['Or', 'Émeraude', 'Turquoise', 'Azur', 'Violet', 'Rose', 'Carmin', 'Ambre', 'Glace']
     },
     es: {
+        n_character: 'Personaje', p_character: 'El nivel de Rayan, de 1 a 20, y lo que da a su fuerza, su resistencia y su Focus.',
+        ch_level: 'Nivel del personaje', ch_secLevel: 'Personaje', ch_secAbil: 'Habilidades', ch_str: 'Fuerza', ch_sta: 'Resistencia', ch_foc: 'Focus',
+        ch_lv: 'Nivel', ch_of: 'de 20', ch_max: 'Nivel máximo', ch_allMax: 'Todas las habilidades al máximo', ch_toNext: '%x XP para el nivel %n',
+        ch_range: 'Nivel 1: %a  ·  Nivel 20: %b', ch_gain: '%v en el nivel %n', ch_lost: '−%x XP: se pierde el progreso hacia el nivel %n',
+        ch_how: 'XP: conducción limpia, misiones, peleas ganadas, bajas limpias, disparos a la cabeza, el ring, sprints completos. Cada nivel mejora un poco cada habilidad. Morir o ser arrestado hace perder la XP hacia el siguiente nivel; el nivel se queda.',
+        ch_d_str: 'Más salud para aguantar golpes, y puñetazos, batazos y cuchilladas más fuertes. Un nivel nuevo cura los PV que añade.',
+        ch_d_sta: 'Cuánto tiempo puede esprintar, y nadar cuando el mar esté abierto, y lo rápido que recupera el aliento. Un sprint completo hasta quedarse sin aliento: +10 XP.',
+        ch_d_foc: 'Cuánto se ralentiza el tiempo con el Focus (R3 en el mando, Reproducir / Pausa en el mando a distancia). Su puntería sigue rápida.',
+        s_hp: 'PV máximos', s_melee: 'Daño cuerpo a cuerpo', s_sprint: 'Sprint', s_swim: 'Natación', s_recov: 'Recuperación', s_focus: 'Focus', s_slow: 'cámara lenta',
+        lv_up: 'Nivel %n', st_name: 'Resistencia', st_sprint: 'Sprint', fx_sprint: 'Sprint completo', fx_swim: 'Nado completo',
         fo_name: 'Focus', fo_lv: 'Niv.', fo_on: 'Focus', fo_off: 'Focus apagado', fo_empty: 'El Focus se está recargando', fo_up: 'Nivel %n', fo_upSub: '%s segundos de cámara lenta', fo_max: 'nivel máximo',
         fx_drive: 'Conducción limpia', fx_driveChal: 'Desafío limpio', fx_mission: 'Misión', fx_encounter: 'Pelea ganada', fx_cleanKill: 'Baja limpia', fx_head: 'Disparo a la cabeza', fx_headStreak: 'Racha a la cabeza', fx_combatChal: 'Victoria en el ring',
         n_focus: 'Focus', h_focus: 'Focus', hd_focus: 'Tu nivel de Focus, la cámara lenta que queda y la XP que ganas.',
@@ -67,6 +97,16 @@ export const HUDTXT = {
         accents: ['Oro', 'Esmeralda', 'Turquesa', 'Azur', 'Violeta', 'Rosa', 'Carmesí', 'Ámbar', 'Hielo']
     },
     ar: {
+        n_character: 'الشخصية', p_character: 'مستوى ريان من 1 إلى 20، وما يمنحه لقوته وتحمّله وتركيزه.',
+        ch_level: 'مستوى الشخصية', ch_secLevel: 'الشخصية', ch_secAbil: 'القدرات', ch_str: 'القوة', ch_sta: 'التحمّل', ch_foc: 'التركيز',
+        ch_lv: 'المستوى', ch_of: 'من 20', ch_max: 'أعلى مستوى', ch_allMax: 'كل القدرات في أقصاها', ch_toNext: '%x XP حتى المستوى %n',
+        ch_range: 'المستوى 1: %a  ·  المستوى 20: %b', ch_gain: '%v في المستوى %n', ch_lost: '−%x XP: ضاع التقدّم نحو المستوى %n',
+        ch_how: 'الخبرة: القيادة النظيفة، المهمات، المعارك الرابحة، القتل النظيف، الطلقات في الرأس، الحلبة، الركض الكامل. كل مستوى يحسّن كل قدرة قليلاً. الموت أو الاعتقال يُضيع الخبرة نحو المستوى التالي؛ ويبقى المستوى.',
+        ch_d_str: 'صحة أكثر لتحمّل الضربات، ولكمات وضربات وطعنات أقوى. المستوى الجديد يشفي نقاط الصحة التي يضيفها.',
+        ch_d_sta: 'كم يستطيع أن يركض بأقصى سرعة، وأن يسبح حين يُفتح له البحر، وكم يسترجع أنفاسه بسرعة. ركض كامل حتى ينقطع النفس: +10 XP.',
+        ch_d_foc: 'كم يتباطأ الزمن عند تفعيل التركيز (R3 في وحدة التحكم، تشغيل / إيقاف مؤقت في جهاز التحكم عن بُعد). يبقى تصويبه سريعاً.',
+        s_hp: 'أقصى صحة', s_melee: 'ضرر الالتحام', s_sprint: 'الركض السريع', s_swim: 'السباحة', s_recov: 'استعادة التحمّل', s_focus: 'التركيز', s_slow: 'حركة بطيئة',
+        lv_up: 'المستوى %n', st_name: 'التحمّل', st_sprint: 'الركض', fx_sprint: 'ركض كامل', fx_swim: 'سباحة كاملة',
         fo_name: 'التركيز', fo_lv: 'مستوى', fo_on: 'التركيز', fo_off: 'إيقاف التركيز', fo_empty: 'التركيز يُعاد شحنه', fo_up: 'المستوى %n', fo_upSub: '%s ثوانٍ من الحركة البطيئة', fo_max: 'أعلى مستوى',
         fx_drive: 'قيادة نظيفة', fx_driveChal: 'تحدٍّ نظيف', fx_mission: 'مهمة', fx_encounter: 'معركة رابحة', fx_cleanKill: 'إصابة نظيفة', fx_head: 'طلقة في الرأس', fx_headStreak: 'سلسلة طلقات في الرأس', fx_combatChal: 'فوز في الحلبة',
         n_focus: 'التركيز', h_focus: 'التركيز', hd_focus: 'مستوى التركيز، والحركة البطيئة المتبقية، ونقاط الخبرة عند كسبها.',
