@@ -17,7 +17,7 @@ await page.waitForFunction(() => window.SK && window.SK.world.chunks.length, nul
 await page.waitForTimeout(3000);
 const r = await page.evaluate(() => {
     const w = window.SK.world, o = { base: 0, baseA: 0, lod1: 0, m0: 0, m0a: 0, m0chunks: 0, far: 0, chunks: w.chunks.length, lots: 0 };
-    for (const c of w.chunks) { o.base += c.mBase ? c.mBase.tris : 0; o.baseA += c.mBaseA ? c.mBaseA.tris : 0; o.lod1 += c.lod1 ? c.lod1.tris : 0; if (c.m0) { o.m0 += c.m0.tris; o.m0chunks++; o.lots += c.lots.length; } o.m0a += c.m0a ? c.m0a.tris : 0; }
+    for (const c of w.chunks) { o.base += (c.mBase ? c.mBase.tris : 0) + (c.mProp ? c.mProp.tris : 0); o.baseA += c.mBaseA ? c.mBaseA.tris : 0; o.lod1 += c.lod1 ? c.lod1.tris : 0; if (c.m0) { o.m0 += c.m0.tris; o.m0chunks++; o.lots += c.lots.length; } o.m0a += c.m0a ? c.m0a.tris : 0; }
     for (const m of w.far) o.far += m ? m.tris : 0;
     o.perLotLOD0 = Math.round(o.m0 / Math.max(1, o.lots)); o.perChunkBase = Math.round(o.base / o.chunks);
     return o;

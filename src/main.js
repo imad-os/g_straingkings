@@ -724,7 +724,7 @@ function collect(G) {
 // takes ~8 frames, a quarter of a second), the window moves 16 m before a redraw, and road paint and lamp bulbs (flat or
 // tiny) are dropped in the shadow shader. The ground casts nothing.
 const SHADOW_BUDGET = 9000, SVPB = mat4(), SJOB = { on: false, k: 0, n: 0, list: new Int32Array(1024), sx: 0, sz: 0, sy: 0, tod: 0, steps: 0 };
-function casterTris(c) { return (c.mBase ? c.mBase.ranges[5] / 3 : 0) + (c.lod1 ? c.lod1.tris : 0) + (c.mBaseA ? c.mBaseA.tris : 0); }
+function casterTris(c) { return (c.mBase ? c.mBase.ranges[5] / 3 : 0) + (c.mProp ? c.mProp.ranges[5] / 3 : 0) + (c.lod1 ? c.lod1.tris : 0) + (c.mBaseA ? c.mBaseA.tris : 0); }
 function shadowPass(fx, fz, fl) {
     const cx = eye[0] + fx / fl * 40, cz = eye[2] + fz / fl * 40;
     const sx = Math.round(cx / 16) * 16, sz = Math.round(cz / 16) * 16, sy = Math.round(eye[1] / 6) * 6;
@@ -746,7 +746,7 @@ function shadowPass(fx, fz, fl) {
     if (all) b = SJOB.n;
     else for (let t = 0; b < SJOB.n && (b === a || t + casterTris(ch[SJOB.list[b]]) <= SHADOW_BUDGET); b++) t += casterTris(ch[SJOB.list[b]]);
     gl.useProgram(P.d.p); gl.uniformMatrix4fv(P.d.u.u_vp, false, SVPB);
-    for (let k = a; k < b; k++) { const c = ch[SJOB.list[k]]; drawRange(c.mBase, 2); drawMesh(c.lod1); }
+    for (let k = a; k < b; k++) { const c = ch[SJOB.list[k]]; drawRange(c.mBase, 2); drawRange(c.mProp, 2); drawMesh(c.lod1); }
     gl.useProgram(P.dA.p); gl.uniformMatrix4fv(P.dA.u.u_vp, false, SVPB);
     for (let k = a; k < b; k++) drawMesh(ch[SJOB.list[k]].mBaseA);
     gl.disable(gl.POLYGON_OFFSET_FILL);
@@ -827,11 +827,11 @@ function render(G) {
     const ch = world.chunks;
     // 1 photo materials: walls and ground, front to back
     worldProgram(useShadow ? (G.nmap ? P.texQ : P.texS) : P.texP);
-    for (let k = 0; k < nVis; k++) { const c = ch[VIS[k]], d = VISD[k] < lod && c.m0; tcat = 0; drawRange(c.mBase, 0); tcat = d ? 1 : 2; drawRange(d ? c.m0 : c.lod1, 0); }
+    for (let k = 0; k < nVis; k++) { const c = ch[VIS[k]], d = VISD[k] < lod && c.m0; tcat = 0; drawRange(c.mBase, 0); if (VISD[k] < G.cut) drawRange(c.mProp, 0); tcat = d ? 1 : 2; drawRange(d ? c.m0 : c.lod1, 0); }
     tcat = 3; drawFar(G, 0);
     // 2 plain: paint, lamps, signs, awnings, trunks, road paint, the far ground
     worldProgram(useShadow ? P.plainS : P.plainP);
-    for (let k = 0; k < nVis; k++) { const c = ch[VIS[k]]; tcat = 0; drawRange(c.mBase, 2); tcat = 1; if (VISD[k] < lod && c.m0) drawRange(c.m0, 2); }
+    for (let k = 0; k < nVis; k++) { const c = ch[VIS[k]]; tcat = 0; drawRange(c.mBase, 2); if (VISD[k] < G.cut) drawRange(c.mProp, 2); tcat = 1; if (VISD[k] < lod && c.m0) drawRange(c.m0, 2); }
     tcat = 3; drawFar(G, 2); drawRange(world.terrainRing, 2);
     // 2b the shop fronts (src/world/shopfront.js): doors, shutters, sign boards, then the signs' lettered faces
     const FL = fronts.list;
@@ -904,7 +904,7 @@ function sendBug(kind, extra) {
     shotCanvas.getContext('2d').drawImage(canvas, 0, 0, 960, 540);
     const img = shotCanvas.toDataURL('image/jpeg', 0.7);
     const data = { v: VERSION, mode: modeText(S, TEXT.en), settings: code(S), tod, cam: camMode, view: viewIdx, eye: Array.from(eye, v => +v.toFixed(2)), look: Array.from(look, v => +v.toFixed(2)),
-        fps: +stats.fps.toFixed(1), draws: stats.draws, tris: Math.round(stats.tris), people: crowd.drawn, w: RES[resIdx][0], h: RES[resIdx][1], late: +stats.lateShown.toFixed(3), desync: caps.desync, astc: caps.astc,
+        fps: +stats.fps.toFixed(1), draws: stats.draws, tris: Math.round(stats.tris), people: crowd.drawn, w: RES[resIdx][0], h: RES[resIdx][1], late: +stats.lateShown.toFixed(3), cpu: +cpuMs.toFixed(2), upd: +frameUpd.toFixed(2), tc: Array.from(stats.tc, v => +(v / 1000).toFixed(1)), gpuWaits: gpu.waits, gpuLag: gpu.lagN ? +(gpu.lagSum / gpu.lagN).toFixed(2) : 0, gpuLagMax: gpu.lagMax, gpuOff: gpu.off, desync: caps.desync, astc: caps.astc,
         tier: info && info.quality ? info.quality.tier : '?', ua: navigator.userAgent.slice(0, 160), kind, extra };
     if (info && info.standalone) { toast(t.bugStandalone + (kind === 'measure' ? '  ·  ' + extra.runs.map(r => Math.round(r.fps)).join(' / ') + ' FPS' : '')); return; }
     if (!(MyPC.apiLevel >= 22) || !MyPC.bug) { toast(t.bugFail + 'old My PC'); return; }
@@ -1331,7 +1331,7 @@ function nextRun(ts) {
     B.lockRes = r.res ? RES_W.indexOf(r.res) : -1;
     applySettings(true); tod = todNow = r.tod; camMode = 0; tourS = 0; shadowTod = -1; SJOB.on = false;
     if (B.lockRes >= 0) resIdx = B.lockRes;
-    B.t0 = ts; B.prev = 0; B.n = 0; B.sum = 0; B.late = 0; B.worst = 0; B.draws = 0; B.tris = 0; B.ppl = 0; B.cpu = 0; B.upd = 0; B.tc.fill(0); B.shadows = stats.shadowFrames; B.waits = gpu.waits;
+    B.t0 = ts; B.prev = 0; B.n = 0; B.sum = 0; B.late = 0; B.worst = 0; B.draws = 0; B.tris = 0; B.ppl = 0; B.cpu = 0; B.upd = 0; B.tc.fill(0); B.shadows = stats.shadowFrames; B.waits = gpu.waits; B.lagS = gpu.lagSum; B.lagN = gpu.lagN; gpu.lagMax = 0;
     toast(t.measuring + ' ' + (B.i + 1) + ' / ' + BENCH_RUNS.length + '  ·  ' + modeText(S, t) + '  ·  ' + t.tods[r.tod] + (r.cut ? '  ·  ' + t.costTest : ''));
 }
 function benchFrame(ts) {                               // called after each drawn frame
@@ -1347,7 +1347,7 @@ function benchFrame(ts) {                               // called after each dra
         const r = BENCH_RUNS[B.i];
         B.runs.push({ mode: modeText(S, TEXT.en).replace(/  ·  /g, ' '), settings: code(S), tod: r.tod, cut: r.cut || '', cpu: B.n ? +(B.cpu / B.n).toFixed(2) : 0, upd: B.n ? +(B.upd / B.n).toFixed(2) : 0, fps: B.n ? +(1000 * B.n / B.sum).toFixed(1) : 0, late: B.n ? +(B.late / B.n).toFixed(3) : 1,
             worst: +B.worst.toFixed(1), res: RES[resIdx][0] + 'x' + RES[resIdx][1], draws: B.n ? Math.round(B.draws / B.n) : 0, tris: B.n ? Math.round(B.tris / B.n) : 0,
-            shadowRedraws: stats.shadowFrames - B.shadows, gpuWaits: gpu.waits - B.waits, people: B.n ? Math.round(B.ppl / B.n) : 0, tc: Array.from(B.tc, v => B.n ? +(v / B.n / 1000).toFixed(1) : 0) });
+            shadowRedraws: stats.shadowFrames - B.shadows, gpuWaits: gpu.waits - B.waits, gpuLag: gpu.lagN > B.lagN ? +((gpu.lagSum - B.lagS) / (gpu.lagN - B.lagN)).toFixed(2) : 0, gpuLagMax: gpu.lagMax, people: B.n ? Math.round(B.ppl / B.n) : 0, tc: Array.from(B.tc, v => B.n ? +(v / B.n / 1000).toFixed(1) : 0) });
         nextRun(ts);
     }
 }

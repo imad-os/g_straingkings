@@ -321,6 +321,9 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
 - **0.9.4** (owner 2026-11-30, from 0.9.0 on the TV): the lamp pools' hard shapes fixed (drawn without depth writes, on the drawn
   ground), fights with many gunmen cheaper (only the hero forced to full detail, `P.hero`; `collideBody` lot boxes + per-tile parked
   cars), people hit by him stagger then run / cower / fight back (`hitStagger`, `P.hurtT`). Dev: `SK.cpu()` = [ms a frame, update ms].
+- **0.9.5** (owner: performance first): the TV draws ~4.4 M triangles / s (budget ~140k a frame at 30, ~70k at 60; DESIGN.md 18.14);
+  frames in flight 6 of 8 queries (`src/engine/gl.js`, `gpu.lag*` in reports); props (lamps, poles, terraces, trunks) in `mProp`
+  per chunk, drawn within `G.cut` (Corniche Detailed 172k -> 102k). Bug reports carry `tc`, `cpu`, `gpuLag`.
 - Next (the plan of every phase: DESIGN.md section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the TV gate for Phase 3; Phase 4 = Act 2 (weapons first when the owner says).
 
 ### Build and checks

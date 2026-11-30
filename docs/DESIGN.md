@@ -1390,6 +1390,15 @@ late frame; Detailed 30 28.9 FPS (7 % late) by day at the automatic resolution, 
   (3) **People hit by him** no longer walk on: a hit knocks them back a step (`hitStagger` in `src/sim/ragdoll.js`), then the
   timid run away or cower facing him, the bold (and not badly hurt) fight back (`hooks.fightBack`); shot or burning: they run.
   Bystanders near flee at a run once their fright ends.
+- **0.9.5 (owner 2026-11-30: "my biggest issue now is performance"):** read from the TV's reports (0.7.0 and 0.9.1 measurements):
+  the chip draws about **4.4 M triangles a second** whatever the scene (140k a frame at 30, ~70k at 60: Detailed's 175-200k gave
+  19-20 FPS), and at 60 FPS the frames-in-flight limit (0.4.7) held back 10-15 frames a second even in light scenes (Light 60
+  ~40 FPS, held 60 in 0.4.0). (1) **The limit:** 8 queries, a frame waits only with 6 in flight (was: the query from 4 frames
+  ago); measurements and bug reports now carry `gpuLag` / `gpuLagMax` (frames in flight seen) to tell a chip that is behind from
+  one that answers late. (2) **Props drawn as far as their leaves:** lamps, signal poles, café terraces, palm and tree trunks
+  are a chunk mesh of their own (`mProp`), drawn within `G.cut` (140 / 190 / 240 / 330 m by view distance) instead of the
+  streets' 400 m; the same picture: the Corniche on Detailed 172k -> 102k triangles, on Light 54k; Pasteur 230k -> 212k (there
+  the detailed buildings, 80k, and the far city, 46k, are the rest). Bug reports also carry the triangles by kind and the CPU ms.
 - Still to do in Phase 3 (section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the
   Phase 3 TV gate; the weapons when the owner wants them (Phase 4).
 

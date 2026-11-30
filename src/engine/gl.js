@@ -24,23 +24,33 @@ export function createContext(canvas, lowLatency) {
 // A low-latency canvas has no back-pressure of its own: where the chip falls behind (the browser check's software GPU),
 // every rAF still hands over a frame and they pile up in memory (one full-screen image each, 15 MB a second, until the
 // page crashed). So each drawn frame ends with an empty occlusion query (4 reused objects, nothing allocated); a new frame
-// is drawn only once the query from 4 frames ago has come back, i.e. at most 4 frames in flight; a slow chip that still answers
+// is drawn only while fewer than LIMIT queries are out, i.e. a bounded number of frames in flight; a slow chip that still answers
 // is waited for. A driver that answers nothing for 2 s (some never do) turns the limit off for the session (gpu.off), so it
 // can never hold frames back for nothing. gpu.waits: frames held back (the reports).
-export const gpu = { waits: 0, answerT: 0, off: false };
-const GQ = [], GQB = [false, false, false, false];
+// 0.9.4: the owner's TV answers late (reports: at 60 FPS 10-15 frames a second held back even in light scenes, Light 60 down
+// from 60 to ~40 since 0.4.7), so the ring is 8 queries and a frame waits only with 6 in flight; gpu.lag / lagMax: frames in
+// flight seen (the reports), to tell a chip that is truly behind from one that only answers late.
+export const gpu = { waits: 0, answerT: 0, off: false, lagSum: 0, lagN: 0, lagMax: 0 };
+const NQ = 8, LIMIT = 6, GQ = [], GQB = new Uint8Array(NQ);
 let gqi = 0;
 export function gpuBehind(now) {
-    if (gpu.off || !GQB[gqi]) return false;
-    if (gl.getQueryParameter(GQ[gqi], gl.QUERY_RESULT_AVAILABLE)) { GQB[gqi] = false; gpu.answerT = now; return false; }
+    if (gpu.off || !GQ.length) return false;
+    let pend = 0;
+    for (let k = 1; k <= NQ; k++) {                       // oldest first: gqi is the oldest slot
+        const i = (gqi + k - 1) % NQ; if (!GQB[i]) continue;
+        if (gl.getQueryParameter(GQ[i], gl.QUERY_RESULT_AVAILABLE)) { GQB[i] = 0; gpu.answerT = now; } else pend++;
+    }
+    gpu.lagSum += pend; gpu.lagN++; if (pend > gpu.lagMax) gpu.lagMax = pend;
+    if (pend < LIMIT) return false;
     if (!gpu.answerT) gpu.answerT = now;
     if (now - gpu.answerT > 2000) { gpu.off = true; return false; }
     gpu.waits++; return true;
 }
 export function gpuMark() {
-    if (!GQ.length) for (let i = 0; i < 4; i++) GQ.push(gl.createQuery());
+    if (!GQ.length) for (let i = 0; i < NQ; i++) GQ.push(gl.createQuery());
+    if (GQB[gqi]) return;                                  // (still out: the slot is reused once it answers)
     gl.beginQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE, GQ[gqi]); gl.endQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE);
-    GQB[gqi] = true; gqi = (gqi + 1) % 4;
+    GQB[gqi] = 1; gqi = (gqi + 1) % NQ;
 }
 
 // ---------------------------------------------------------------- programs

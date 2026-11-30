@@ -368,7 +368,7 @@ function skyline(buf) {
 }
 
 // ---------------------------------------------------------------- streaming: which tiles, fetching, building in small steps
-const sb = new Builder(16384), sbA = new Builder(4096), sbL = new Builder(16384), glowB = new Builder(256), GLOW = [];
+const sb = new Builder(16384), sbP = new Builder(16384), sbA = new Builder(4096), sbL = new Builder(16384), glowB = new Builder(256), GLOW = [];
 let frameCount = 0, inFlight = 0, active = null;
 const NEAR = [];
 // called every frame: radius = how far tiles are loaded (m); budgetMs = time for building this frame
@@ -413,7 +413,7 @@ function fetchTile(t) {
 function unloadTile(t) {
     if (active === t) active = null;
     for (const ch of t.chunks) {
-        freeMesh(ch.mBase); freeMesh(ch.mBaseA); freeMesh(ch.mGlow); freeMesh(ch.lod1); freeMesh(ch.m0); freeMesh(ch.m0a);
+        freeMesh(ch.mBase); freeMesh(ch.mProp); freeMesh(ch.mBaseA); freeMesh(ch.mGlow); freeMesh(ch.lod1); freeMesh(ch.m0); freeMesh(ch.m0a);
         const k = world.chunks.indexOf(ch); if (k >= 0) world.chunks.splice(k, 1);
         if (CHM.get(ch.gi * 4096 + ch.gj) === ch) CHM.delete(ch.gi * 4096 + ch.gj);
         if (pend === ch) pend = null;
@@ -508,7 +508,7 @@ function stepTile(t, t0, budget) {
         if (performance.now() - t0 > budget) return false;
         const d = job.ch[job.k], ccx = job.x0 + (job.k % 4 + 0.5) * CH, ccz = job.z0 + (Math.floor(job.k / 4) + 0.5) * CH;
         if (job.step === 0) {                                           // ground, curbs, paint, lamps, palms
-            sb.reset(); sbA.reset(); GLOW.length = 0;
+            sb.reset(); sbP.reset(); sbA.reset(); GLOW.length = 0;
             const ux = ccx - CH / 2, uz = ccz - CH / 2;
             for (let q = 0; q < d.tris.length; q += 2) {
                 const g = job.ground[d.tris[q]], i = d.tris[q + 1], c = GROUND[g.kind] || GROUND[2], us = 1 / c[4];
@@ -530,13 +530,15 @@ function stepTile(t, t0, budget) {
                 sb.quad(i0, i1, i2, i3);
             }
             roadPaint(sb, ccx, ccz);
-            for (const p of d.lamps) lamp(sb, p[0], p[1], p[2], p[3], p[4], GLOW);
+            // 0.9.4: the props (lamps, signal poles, terraces, trunks) in their own mesh: drawn only as far as the leaves (G.cut);
+            // they were drawn to the end of the streets (400 m) and were most of the triangles on the TV (the Corniche: 98k of 172k)
+            for (const p of d.lamps) lamp(sbP, p[0], p[1], p[2], p[3], p[4], GLOW);
             const poles = signals.byChunk.get(Math.floor((ccx - world.bx) / CH) * 4096 + Math.floor((ccz - world.bz) / CH));
-            if (poles) for (const pl of poles) signalPole(sb, pl, K.paint);
+            if (poles) for (const pl of poles) signalPole(sbP, pl, K.paint);
             d.seats = [];                                               // café terraces in front of some shops: their chairs are seats
-            terraces(sb, d.lots, d.seats, onStreet, (x, z) => inLots(d.lots, x, z), K.paint);
-            for (let k = 0; k < d.palms.length; k++) { const p = d.palms[k]; palm(sb, sbA, p[0], p[1], p[2], (p[0] * 7 + p[2] * 13) | 0); }
-            for (let k = 0; k < d.trees.length; k++) { const p = d.trees[k]; tree(sb, sbA, p[0], p[1], p[2], p[3] + ((p[0] * 3) | 0), p[4]); }
+            terraces(sbP, d.lots, d.seats, onStreet, (x, z) => inLots(d.lots, x, z), K.paint);
+            for (let k = 0; k < d.palms.length; k++) { const p = d.palms[k]; palm(sbP, sbA, p[0], p[1], p[2], (p[0] * 7 + p[2] * 13) | 0); }
+            for (let k = 0; k < d.trees.length; k++) { const p = d.trees[k]; tree(sbP, sbA, p[0], p[1], p[2], p[3] + ((p[0] * 3) | 0), p[4]); }
             glowB.reset();
             for (let k = 0; k < GLOW.length; k += 9) {
                 const x = GLOW[k], y = GLOW[k + 1], z = GLOW[k + 2], r = GLOW[k + 3], R = GLOW[k + 4], G = GLOW[k + 5], B = GLOW[k + 6], A = GLOW[k + 7];
@@ -554,7 +556,7 @@ function stepTile(t, t0, budget) {
                     glowB.quad(i0, i1, i2, i3); glowB.quad(i0, i3, i2, i1);   // (both faces: no culling, but either way round)
                 }
             }
-            d.chunk = { tile: t, cx: ccx, cz: ccz, seats: d.seats, gi: Math.floor((ccx - world.bx) / CH), gj: Math.floor((ccz - world.bz) / CH), lots: d.lots, mBase: mesh(sb), mBaseA: mesh(sbA), mGlow: mesh(glowB), lod1: null, m0: null, m0a: null, has0: false };
+            d.chunk = { tile: t, cx: ccx, cz: ccz, seats: d.seats, gi: Math.floor((ccx - world.bx) / CH), gj: Math.floor((ccz - world.bz) / CH), lots: d.lots, mBase: mesh(sb), mProp: mesh(sbP), mBaseA: mesh(sbA), mGlow: mesh(glowB), lod1: null, m0: null, m0a: null, has0: false };
             job.step = 1; job.lot = 0; sbL.reset();
             continue;
         }
@@ -563,7 +565,7 @@ function stepTile(t, t0, budget) {
             buildLot(sbL, null, d.lots[job.lot++], 1);
         }
         d.chunk.lod1 = mesh(sbL);
-        if (d.chunk.mBase || d.chunk.lod1 || d.lots.length) { t.chunks.push(d.chunk); world.chunks.push(d.chunk); CHM.set(d.chunk.gi * 4096 + d.chunk.gj, d.chunk); }
+        if (d.chunk.mBase || d.chunk.mProp || d.chunk.lod1 || d.lots.length) { t.chunks.push(d.chunk); world.chunks.push(d.chunk); CHM.set(d.chunk.gi * 4096 + d.chunk.gj, d.chunk); }
         job.k++; job.step = 0;
     }
     t.st = 4; t.job = null; world.loadedTiles++; world.building--;
