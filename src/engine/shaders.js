@@ -302,7 +302,8 @@ void main() {
 #endif
     gl_Position = u_vp * vec4(p, 1.0);
 }`;
-// i_col.a packs flags: + 1 lights on (night), + 2 the police livery, + 4 its light bar flashing (u_flash: the bar's phase), + 8 the taxi's band
+// i_col.a packs flags: + 1 lights on (night), + 2 the police livery, + 4 its light bar flashing (u_flash: the bar's phase), + 8 the taxi's band,
+// (0.9.3) + 16 braking, + 32 reversing, + 64 high beam, + 128 his own car (its LED tail lights: segments, a sweep, the start-up)
 // car parts (a_mat.y): 0 paint, 1 glass, 2 chrome, 3 rubber / plastic, 4 head lights, 5 tail lights, 6 interior, 7 plate
 export const CAR_FS = `
 precision mediump float; precision mediump sampler2DShadow;
@@ -310,12 +311,13 @@ precision mediump float; precision mediump sampler2DShadow;
 uniform sampler2DShadow u_shadow; in vec3 v_sh;
 #endif
 in vec3 v_n; in vec2 v_uv; in vec4 v_col; flat in vec4 v_mat; in vec3 v_view; flat in vec4 v_paint; in vec2 v_loc;
-uniform float u_flash;
+uniform float u_flash, u_myT;
 out vec4 o;
 ${LIGHT}
 void main() {
     int part = int(v_mat.y + 0.5);
-    float fl = v_paint.a, lit = mod(fl, 2.0), cop = mod(floor(fl * 0.5 + 0.01), 2.0), bar = mod(floor(fl * 0.25 + 0.01), 2.0), taxi = floor(fl * 0.125 + 0.01);
+    float fl = v_paint.a, lit = mod(fl, 2.0), cop = mod(floor(fl * 0.5 + 0.01), 2.0), bar = mod(floor(fl * 0.25 + 0.01), 2.0), taxi = mod(floor(fl * 0.125 + 0.01), 2.0);
+    float brk = mod(floor(fl * 0.0625 + 0.01), 2.0), rev = mod(floor(fl * 0.03125 + 0.01), 2.0), hi = mod(floor(fl * 0.015625 + 0.01), 2.0), me = floor(fl * 0.0078125 + 0.01);
     vec3 N = normalize(v_n), V = normalize(v_view); float dist = length(v_view);
     float sh = 1.0;
 #ifdef SHADOW
@@ -338,9 +340,22 @@ void main() {
         c = mix(vec3(0.015, 0.02, 0.025), env, fr) + u_sunCol * sh * pow(nh, 220.0) * 3.0;
     } else if (part == 2) {                 // chrome
         c = env * 0.85 + u_sunCol * sh * pow(nh, 120.0) * 2.0;
-    } else if (part == 4 || part == 5) {    // lights: glass over a reflector, on at night
-        vec3 lc = part == 4 ? vec3(1.0, 0.95, 0.85) : vec3(0.9, 0.05, 0.03);
-        c = mix(env * 0.6 + lc * 0.08, lc * 3.0, u_night * lit) + u_sunCol * sh * pow(nh, 160.0) * 2.0;
+    } else if (part == 4) {                 // head lights: glass over a reflector; on at night (traffic), as he set them (his car)
+        float on = lit * max(u_night, me), k = on * (hi > 0.5 ? 5.5 : 3.0);
+        vec3 lc = hi > 0.5 ? vec3(0.9, 0.95, 1.0) : vec3(1.0, 0.95, 0.85);
+        c = mix(env * 0.6 + lc * 0.08, lc * k, min(on, 1.0)) + u_sunCol * sh * pow(nh, 160.0) * 2.0;
+    } else if (part == 5) {                 // tail lights: running (with the head lights), brighter braking; the inner third white reversing
+        float ax = abs(v_loc.x), on = lit * max(u_night, me);
+        vec3 lc = vec3(0.9, 0.05, 0.03);
+        float k = max(on * 1.1, brk * 3.6);
+        if (me > 0.5) {                     // his car: LED segments, a slow sweep across them, the start-up fill from the middle out
+            float seg = step(0.28, fract(ax * 26.0)), sweep = 0.5 + 0.5 * sin(u_time * 2.6 - ax * 11.0);
+            float boot = clamp(u_myT * 1.6 - (ax - 0.4) * 3.0, 0.0, 1.0);
+            k = max(on * (1.0 + 0.6 * sweep) * (0.45 + 0.55 * seg), brk * (4.2 + 1.6 * seg)) * boot + (1.0 - boot) * 0.05;
+            lc = mix(vec3(1.0, 0.05, 0.03), vec3(1.0, 0.42, 0.2), seg * brk * 0.5);   // (braking: white-hot cores)
+        }
+        if (rev > 0.5 && ax < 0.57) { lc = vec3(1.0, 0.98, 0.92); k = 3.2; }
+        c = mix(env * 0.6 + lc * 0.08, lc * k, min(k, 1.0)) + u_sunCol * sh * pow(nh, 160.0) * 2.0;
     } else if (part == 8) {                 // the light bar's lenses: red (left) and blue (right), flashing in turn
         bool left = v_loc.x > 0.0;
         vec3 lc = left ? vec3(1.0, 0.06, 0.04) : vec3(0.08, 0.25, 1.0);

@@ -765,7 +765,7 @@ function cars(A) {
         const taxi = st === 'hatch' && R() < 0.45; if (taxi) st = 'taxi';        // (0.8.2: Tangier's petit taxis, their own style: the band, the roof sign)
         const si = styles.indexOf(st);
         const m = { style: st, si, kvx: 0, kvz: 0, kw: 0, road: null, s: 0, dir: 1, v: 0, vMax: st === 'moto' ? 11.5 : st === 'bus' ? 8.5 : 10, c: st === 'bus' ? BUS : taxi ? TAXI : PAINTS[Math.floor(R() * PAINTS.length)],
-            x: 1e9, y: 0.5, z: 1e9, h: 0.5, tx: 0.5, ty: 0.5, tz: 0.5, th: 0.5, lights: 1, far: true, snap: false, blockT: 0.5, honk: false, hitT: 0.5, lean: 0.5, hl: 0.5 };
+            x: 1e9, y: 0.5, z: 1e9, h: 0.5, tx: 0.5, ty: 0.5, tz: 0.5, th: 0.5, lights: 1, far: true, snap: false, blockT: 0.5, honk: false, hitT: 0.5, lean: 0.5, hl: 0.5, pv: 0.5, bk: 0.5 };
         m.lean = 0; m.hl = HALF_L[si]; C.moving.push(m);
     }
     world.cars = C;

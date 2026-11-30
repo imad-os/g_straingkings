@@ -59,7 +59,7 @@ function poseP(q, lane) { poseAt(q.road, q.s, q.dir, lane); q.tx = POSE[0]; q.ty
 function car() {
     return { style: 'police', si: 3, kvx: 0, kvz: 0, kw: 0, c: POLICE, lights: 2, x: 1e9, y: 0.5, z: 1e9, h: 0.5, v: 0.5, on: false, mode: 0, road: null, s: 0.5, dir: 1, tx: 0.5, ty: 0.5, tz: 0.5, th: 0.5,
         crew: [null, null, null], crewN: 0, boarding: false, boardT: 0, banT: 0, slowT: 0, seeT: 0, sees: false, lostT: 0, farT: 0, near: 1e9, stuckT: 0, hitT: 0, lane: 0, kin: true, blockSide: 0,
-        unit: 0, role: 0, nr: null, nd: 1, gx: 0.5, gz: 0.5, goalT: 0, side: 1, turnV: 20 };
+        unit: 0, role: 0, nr: null, nd: 1, gx: 0.5, gz: 0.5, goalT: 0, side: 1, turnV: 20, pv: 0.5, bk: 0.5 };
 }
 export function initPolice() { for (let i = 0; i < MAXC; i++) { const c = car(); CARS.push(c); world.cars.police.push(c); } }
 // the modes: 0 off, 1 chase on the streets, 2 chase straight at his car, 3 stopped (the crew out), 4 leaving, 5 a roadblock,

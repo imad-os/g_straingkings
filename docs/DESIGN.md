@@ -288,6 +288,23 @@ minimap 2. About 100 in total.
   for those near, nothing allocated per frame; six at once measured at ~0.4 ms per game step on the cloud machine (no GPU work).
   Dev: `SK.rag`, `SK.cruise(v)`, `SK.placePed(x, z, h, speed)`, `SK.ragClear()`, `?nostory`. Check: `tests/ragdoll.mjs`.
 
+### 5.y Vehicles' lights (0.9.3, owner 2026-11-30: "front and back lights, night lights and high beam on a button, brake lights,
+reversing lights; my car's tail lights cool, with special effects")
+
+- **His headlights:** Auto (dipped at dusk / night) → Dipped → High beam → Off, on the DRIVE action **Headlights** (R3 by default,
+  rebindable; the remote's CH + / CH − in a car), a toast in 4 languages, saved (`MyPC.save('lights')`), and a dashboard
+  **tell-tale** over the speed (green dipped, blue high beam, dim in Auto by day).
+- **Brake lights:** his foot on the brake while rolling, or slowing harder than 3.5 m/s² (held 0.3 s: no flicker), and held
+  standing still with the brake; by day too. **Reversing lights:** the inner third of each tail cluster white while rolling back.
+  **Traffic and police:** brake lights while slowing (> 1.5 m/s²) or queued / at a red light (`trafficBrakes`, `c.bk`).
+- **Shading** (`CAR_FS` flags: + 16 braking, + 32 reversing, + 64 high beam, + 128 his car): his tail lights are LED segments with
+  a slow sweep across them, a start-up fill from the middle out when he gets in (`u_myT`), white-hot cores braking.
+- **Light** (`src/world/carlights.js`, one instanced additive draw, at dusk / night or while his brake / reversing lights are on):
+  halos on every lit lamp near the camera (strongest seen head-on), his headlights' pool on the road ahead (dipped ~16 m, high
+  beam ~34 m, warm) and short pools for the four nearest traffic cars, his tail lights' bigger breathing glow, and at speed
+  **light trails** (where his tail lamps were over the last half second, filled between frames). At most 320 small quads.
+  Dev: `SK.HL`, `SK.cycleLights(d)`, `SK.myLights()`, `SK.CARL.n`. Check: `tests/lights.mjs`.
+
 ## 6. Controls
 
 Controller first, Nintendo button places, **by letter** (owner rule: A = OK, B = Back in menus). Every control is shown

@@ -1,6 +1,7 @@
 // Strait Kings (Phase 1): the whole city of Tangier, streamed in 256 m tiles, to explore with the free camera, the drive
 // along Boulevard Pasteur and the views (DESIGN.md 18.10). My PC lifecycle, one rAF loop with a fixed 60 Hz update,
 // nothing allocated per frame (pools and typed arrays made while loading).
+import { initCarLights, drawCarLights, CL as CARL } from './world/carlights.js';
 import { ragdollStep, ragdollPoses, profileOf as carProfile, rag, ragFree, ragClear, devThrow, VIEW as RAG_VIEW } from './sim/ragdoll.js';
 import { buildBike, buildBikeWheel, BIKES } from './world/bike.js';
 import { gl, caps, createContext, program, loadArray, initBasis, canvasTexture, shadowTarget, gpuBehind, gpuMark, gpu } from './engine/gl.js';
@@ -252,6 +253,7 @@ function carInput(dt) {
     else if (digital) { carSteerD += (digital - carSteerD) * Math.min(1, dt * 9); steer = carSteerD; }
     else carSteerD = 0;
     const thr = Math.max(val(DRIVE, D.accel), held.up ? 1 : 0), brk = Math.max(val(DRIVE, D.brake), held.down ? 1 : 0);
+    HL.brkIn = brk > 0.1 || down(DRIVE, D.hand);                       // (the brake lights: his foot on the brake, 0.9.3)
     if (devCruise !== null) {                                          // (dev, tests/ragdoll.mjs: held at a speed along its nose; < 0 reversing)
         const v = drive.veh, fl = Math.sqrt(v.R[6] * v.R[6] + v.R[8] * v.R[8]) || 1; v.vx = v.R[6] / fl * devCruise; v.vz = v.R[8] / fl * devCruise; v.wy = 0;
         stepCar(dt, 0, 0, 0, 0); return;
@@ -457,16 +459,18 @@ function update(dt) {
     if ((promptT -= dt) <= 0) { promptT = 0.2; hudPromptUpdate(); }
     crossHud();
     const inCar = camMode === 3 && drive.on && !seq.on && !game.over && !cine.on;
-    if (inCar !== wasInCar) { wasInCar = inCar; if (!inCar) focusLeftCar(); if (radio.ok) { if (inCar) radioCarIn(); else radioCarOut(); } }   // (the radio: back on as he left it; off when he gets out if the game turned it on)
+    if (inCar !== wasInCar) { wasInCar = inCar; if (!inCar) { focusLeftCar(); HL.was = false; } if (radio.ok) { if (inCar) radioCarIn(); else radioCarOut(); } }   // (the radio: back on as he left it; off when he gets out if the game turned it on)
     radioFrame(dt, inCar);
     if (camMode === 3 && drive.on && !seq.on && !game.over) {
         if (cine.on) stepCar(dt, 0, 0, 1, 0); else { carInput(dt); focusDrive(dt, Math.abs(drive.veh.fwdSpeed)); }   // (a cutscene: the car brakes, no control)   // (0.8.7: the clean minute)
         rider();
         if (drive.crash > 6.5) { bailOut(drive.crash); camMode = 5; camFrom(eye, look); hudText(); }      // thrown off the bike by a hard hit
-        if ((speedT -= dt) <= 0 && hudSpeedN) { speedT = 0.2; const k = Math.round(drive.kmh); if (k !== hudSpeedV) { hudSpeedV = k; hudSpeedN.textContent = k; } condHud(); }
+        if ((speedT -= dt) <= 0 && hudSpeedN) { speedT = 0.2; const k = Math.round(drive.kmh); if (k !== hudSpeedV) { hudSpeedV = k; hudSpeedN.textContent = k; } condHud(); hlHud(); }
+        lightsStep(dt);
     }
     updateCamera(dt);
     updateCars(dt, eye[0], eye[2]); seatRiders();
+    trafficBrakes(world.cars.moving, dt); trafficBrakes(world.cars.police, dt);   // (their brake lights, 0.9.3)
     updateCrowd(dt, eye[0], eye[2], PLANES);
 }
 // down or arrested (src/sim/state.js fate): he falls (or is held), the card fades in, he is back at a hospital / outside a
@@ -849,6 +853,7 @@ function render(G) {
     gl.useProgram(pc.p); gl.uniformMatrix4fv(pc.u.u_vp, false, VP); gl.uniform3fv(pc.u.u_eye, eye); setLight(pc);
     if (useShadow) { gl.uniformMatrix4fv(pc.u.u_shadowVP, false, SVP); gl.uniform1i(pc.u.u_shadow, 2); }
     if (pc.u.u_flash) gl.uniform1f(pc.u.u_flash, policeFlash());          // the police light bars' phase
+    if (pc.u.u_myT) gl.uniform1f(pc.u.u_myT, time - HL.enterT);           // (his tail lights' start-up, 0.9.3)
     if (crowd.ready) livePoses();
     if (DIAG.cars) drawCars(); else for (let k = 0; k < carKeys; k++) carCount[k] = 0;
     // 6 people (skinned on the GPU), then the soft shadows of cars and people on the ground
@@ -877,6 +882,7 @@ function render(G) {
     gl.depthMask(false); gl.bindVertexArray(emptyVao); gl.drawArrays(gl.TRIANGLES, 0, 3); stats.draws++;
     // 8b traffic lights' lamps (and their halos at night); the effects (blood, flashes, sparks, the lock-on marker)
     drawSignals(world.time, eye, PLANES, VP, L.fog, L.den, L.night, stats);
+    if (L.night > 0.15 || (drive.on && (HL.brake || HL.rev))) drawCarLights(VP, eye, VIEW, L.den, L.night, myLamps(), lampLists(), PLANES, time, stats);   // (0.9.3)
     fx.night = L.night; shopPins(); drawFx(VP, VIEW, stats);
     drawRain(VP, VIEW, eye, time, L.night, stats);
     // 9 light pools at night
@@ -932,7 +938,7 @@ function fillCars(list, D) {
         const k = c.si * 3 + (d2 < D[0] * D[0] ? 0 : d2 < D[1] * D[1] ? 1 : 2), n = carCount[k]; if (n >= CAR_MAX) continue;
         const d = carData[k], o = n * INST;
         const sk = 1 - (c.dk || 0);                                   // (soot: a damaged or burnt-out car he left, src/sim/wreck.js)
-        d[o] = c.x; d[o + 1] = c.y; d[o + 2] = c.z; d[o + 3] = c.h; d[o + 4] = c.c[0] * sk; d[o + 5] = c.c[1] * sk; d[o + 6] = c.c[2] * sk; d[o + 7] = c.lights + (c.si === 9 ? 8 : 0);
+        d[o] = c.x; d[o + 1] = c.y; d[o + 2] = c.z; d[o + 3] = c.h; d[o + 4] = c.c[0] * sk; d[o + 5] = c.c[1] * sk; d[o + 6] = c.c[2] * sk; d[o + 7] = c.lights + (c.si === 9 ? 8 : 0) + (c.bk > 0 ? 16 : 0);
         const sy = Math.sin(c.h * 0.5), cy = Math.cos(c.h * 0.5);
         if (c.si === 4 || c.si === 5) { const sl = Math.sin(c.lean * 0.5), cl = Math.cos(c.lean * 0.5); d[o + 8] = sy * sl; d[o + 9] = sy * cl; d[o + 10] = cy * sl; d[o + 11] = cy * cl; }   // a bike on its stand (or on its side)
         else { d[o + 8] = 0; d[o + 9] = sy; d[o + 10] = 0; d[o + 11] = cy; }
@@ -1032,7 +1038,7 @@ function fillDriven() {
     const kb = KEY_BODY + drive.si, kw = KEY_WHEEL + drive.si, P = drive.paint, DW = drive.dims.wheels;
     let d = carData[kb];
     const sk = 1 - drivenSoot(), lit = drive.hp > 0 || drive.fireT >= 0;
-    d[0] = ORG[0]; d[1] = ORG[1]; d[2] = ORG[2]; d[3] = v.yaw(); d[4] = P[0] * sk; d[5] = P[1] * sk; d[6] = P[2] * sk; d[7] = lit ? (L.night > 0.3 ? 1 : 0) + (drive.si === 3 ? 2 : 0) + (drive.si === 9 ? 8 : 0) : (drive.si === 9 ? 8 : 0);
+    d[0] = ORG[0]; d[1] = ORG[1]; d[2] = ORG[2]; d[3] = v.yaw(); d[4] = P[0] * sk; d[5] = P[1] * sk; d[6] = P[2] * sk; d[7] = (drive.si === 3 ? 2 : 0) + (drive.si === 9 ? 8 : 0) + (lit ? myLights() : 0);
     d[8] = v.qx; d[9] = v.qy; d[10] = v.qz; d[11] = v.qw; carCount[kb] = 1;
     d = carData[kw];
     for (let k = 0; k < 4; k++) {
@@ -1057,7 +1063,7 @@ function fillBike() {
     const v = drive.veh, R = v.R, B = BIKES[drive.style], P = drive.paint; carOrigin(ORG);
     const kb = KEY_BODY + drive.si, kf = KEY_FRONT + drive.si - 4, kw = KEY_WHEEL + drive.si, fl = L.night > 0.3 && drive.hp > 0 ? 1 : 0, sk = 1 - drivenSoot();
     let d = carData[kb];
-    d[0] = ORG[0]; d[1] = ORG[1]; d[2] = ORG[2]; d[3] = v.yaw(); d[4] = P[0] * sk; d[5] = P[1] * sk; d[6] = P[2] * sk; d[7] = fl;
+    d[0] = ORG[0]; d[1] = ORG[1]; d[2] = ORG[2]; d[3] = v.yaw(); d[4] = P[0] * sk; d[5] = P[1] * sk; d[6] = P[2] * sk; d[7] = drive.hp > 0 ? myLights() : 0;
     d[8] = v.qx; d[9] = v.qy; d[10] = v.qz; d[11] = v.qw; carCount[kb] = 1;
     // the steering: about the axis through the head, leaning back by the rake
     const st = v.steerNow * 0.5, ss = Math.sin(st), sc = Math.cos(st), ca = Math.cos(B.rake), sa = Math.sin(B.rake);
@@ -1066,7 +1072,7 @@ function fillBike() {
     const fz = v.qw * sz + v.qx * sy - v.qy * sx + v.qz * sw, fw = v.qw * sw - v.qx * sx - v.qy * sy - v.qz * sz;
     d = carData[kf];
     d[0] = ORG[0] + R[3] * B.hy + R[6] * B.hz; d[1] = ORG[1] + R[4] * B.hy + R[7] * B.hz; d[2] = ORG[2] + R[5] * B.hy + R[8] * B.hz; d[3] = 0;
-    d[4] = P[0] * sk; d[5] = P[1] * sk; d[6] = P[2] * sk; d[7] = fl; d[8] = fx; d[9] = fy; d[10] = fz; d[11] = fw; carCount[kf] = 1;
+    d[4] = P[0] * sk; d[5] = P[1] * sk; d[6] = P[2] * sk; d[7] = drive.hp > 0 ? myLights() : 0; d[8] = fx; d[9] = fy; d[10] = fz; d[11] = fw; carCount[kf] = 1;
     // the front axle: the head + the steered offset down to the axle; the rear axle on the body
     const ay = B.r - B.hy, az = B.wb / 2 - B.hz;                                          // head -> axle, local
     // rotate (0, ay, az) by the steer quaternion (about the raked axis)
@@ -1097,6 +1103,7 @@ function crossHud() {
     if (v === hudXV) return; hudXV = v;
     hudX.className = 'xhair' + (v ? ' on' : '') + (v === 2 ? ' hit' : '');
 }
+let hudHL = null, hudHLV = -1;
 let hudSpeed = null, hudSpeedN = null, hudSpeedV = -1, speedT = 0, hudPrompt = null, promptK = '', promptT = 0;
 let showHints = false;
 let hudMode = null, hudStat = null, hudHint = null, hudToast = null, hudPlace = null, hudStreet = null, hudArea = -1, whereT = 0;
@@ -1119,6 +1126,7 @@ function buildHud() {
     hudToast = el('div', 'toast', '', hud); hudToast.style.display = 'none';
     hudPrompt = el('div', 'prompt', null, hud); promptK = '';
     hudSpeed = el('div', 'speed', null, hud); hudSpeedN = el('b', null, '0', hudSpeed); el('small', null, t.kmh, hudSpeed); hudSpeedV = -1;
+    hudHL = el('div', 'hl', null, hudSpeed); hudHL.innerHTML = HL_SVG; hudHLV = -1;   // (the headlights' tell-tale, 0.9.3)
     hudCond = el('div', 'cond', null, hudSpeed); el('span', null, t.cond, hudCond); hudCondF = el('i', null, null, el('u', null, null, hudCond)); hudCondV = -1;
     hudX = el('div', 'xhair', null, hud); for (let k = 0; k < 5; k++) el('i', null, null, hudX); hudXV = -1; hudXVer = -1;   // the crosshair (0.8.2)
     if (dbg.el) hud.appendChild(dbg.el);
@@ -1498,7 +1506,7 @@ function onInput(action, pressed, repeat, dev) {
     else if (action === 'confirm' && camMode === 3) startExit();                       // A / OK in the car: stop and get out
     else if (action === 'menu' || (action === 'confirm' && !pad)) openMenu(true);       // + on a controller, OK on the remote
     else if (action === 'confirm') { if (camMode !== 5) nextCam(); }                   // A on a controller
-    else if (camMode === 3) { if (action === 'cancel') openMenu(true); else if (action === 'playPause') focusButton(); }                // the arrows drive the car (held.*); Back: the menu
+    else if (camMode === 3) { if (action === 'cancel') openMenu(true); else if (action === 'playPause') focusButton(); else if (action === 'pageUp' || action === 'pageDown') cycleLights(action === 'pageUp' ? 1 : -1); }   // (CH + / CH - in a car: the headlights, 0.9.3)                // the arrows drive the car (held.*); Back: the menu
     else if (camMode === 5) {                                                          // on foot: the arrows walk (held.*); ▼ turns him round
         if (action === 'down' && !pad) player.wantH += Math.PI;
         else if (action === 'pageUp' || action === 'pageDown') nextWeapon(action === 'pageUp' ? 1 : -1);   // CH + / CH -: the weapon
@@ -1555,6 +1563,7 @@ function onButton(i, pressed) {
             else if (radio.ok && a === D.rwheel) openWheel('hold');
             else if (a === D.focus) focusButton();
             else if (a === D.gps) gpsButton();
+            else if (a === D.lights) cycleLights(1);
         }
         return;
     }
@@ -1578,6 +1587,54 @@ function padInteract() {
 function gpsButton() {
     if (story.cur || !story.data) return;
     trackStory(!story.track); saveGame(tod); toast(story.track ? t.ms_tracking : t.ms_notrack, 1500);
+}
+// ---------------------------------------------------------------- his vehicle's lights (0.9.3, owner: "front and back, night lights
+// and high beam on a button, the brake lights when braking, the reversing lights going backwards; his own tail lights special")
+// mode: 0 auto (dipped at night), 1 dipped, 2 high beam, 3 off; saved with MyPC.save('lights')
+const HL = { mode: 0, enterT: -9, was: false, brkIn: false, brake: false, rev: false, fwd0: 0, bT: 0 };
+const HL_SVG = '<svg viewBox="0 0 24 16"><path d="M10 2C5 2 2 5 2 8s3 6 8 6V2z" fill="currentColor"/><path d="M13 3h9M13 6.3h9M13 9.7h9M13 13h9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+function headOn() { return HL.mode === 1 || HL.mode === 2 || (HL.mode === 0 && L.night > 0.3); }
+function myLights() {                     // the flags his car's lights are drawn with (src/engine/shaders.js CAR_FS)
+    return (headOn() ? 1 : 0) + (HL.brake ? 16 : 0) + (HL.rev ? 32 : 0) + (HL.mode === 2 ? 64 : 0) + 128;
+}
+function cycleLights(d) {
+    if (!drive.on || camMode !== 3) return;
+    HL.mode = (HL.mode + d + 4) % 4; try { MyPC.save('lights', HL.mode); } catch (e) { }
+    toast(t['lt_' + HL.mode], 1600); MyPC.announce(t['lt_' + HL.mode]); hlHud();
+}
+// each step in his vehicle: braking (his foot on it while rolling forward, or slowing hard), reversing (rolling backwards)
+function lightsStep(dt) {
+    const v = drive.veh, f = v.fwdSpeed || 0;
+    if (!HL.was) { HL.was = true; HL.enterT = time; HL.fwd0 = f; }
+    const dec = (HL.fwd0 - f) / Math.max(dt, 1e-3); HL.fwd0 = f;
+    if ((HL.brkIn && f > 0.3) || (f > 0.8 && dec > 3.5) || (HL.brkIn && Math.abs(f) < 0.3 && !v.bike)) HL.bT = 0.3; else HL.bT -= dt;
+    HL.brake = HL.bT > 0;                                              // (held a moment: no flicker)
+    HL.rev = f < -0.35;
+}
+// the traffic's brake lights: slowing (over 1.5 m/s²) or held still in the traffic / at a red light (smoothed: no flicker)
+function trafficBrakes(list, dt) {
+    for (let i = 0; i < list.length; i++) {
+        const c = list[i], v = c.v || 0, dec = (c.pv - v) / Math.max(dt, 1e-3);
+        if (dec > 1.5 || (v < 0.4 && c.pv < 0.6)) c.bk = 0.35; else c.bk -= dt;
+        c.pv = v;
+    }
+}
+// his vehicle for the lights' glow (src/world/carlights.js), and the lists of the others: made once, filled in place
+const MYL = { on: false, x: 0, y: 0, z: 0, gy: 0, fx: 0, fz: 1, style: 'hatch', head: 0, brake: false, rev: false, speed: 0 };
+let LAMP_LISTS = null;
+function lampLists() { if (!LAMP_LISTS && world.cars) LAMP_LISTS = [world.cars.moving, world.cars.police]; return LAMP_LISTS || []; }
+function myLamps() {
+    MYL.on = drive.on && camMode === 3 && drive.hp > 0; if (!MYL.on) return MYL;
+    const v = drive.veh, fl = Math.sqrt(v.R[6] * v.R[6] + v.R[8] * v.R[8]) || 1;
+    MYL.x = v.px; MYL.z = v.pz; MYL.y = v.py - drive.dims.cg; MYL.gy = MYL.y; MYL.fx = v.R[6] / fl; MYL.fz = v.R[8] / fl; MYL.style = drive.style;
+    MYL.head = headOn() ? (HL.mode === 2 ? 2 : 1) : 0; MYL.brake = HL.brake; MYL.rev = HL.rev; MYL.speed = Math.abs(v.fwdSpeed || 0);
+    return MYL;
+}
+function hlHud() {
+    if (!hudHL) return;
+    const m = drive.on ? (HL.mode === 3 ? 0 : HL.mode === 2 ? 3 : headOn() ? 2 : 1) : 0;   // 0 hidden, 1 auto (off now), 2 dipped on, 3 high beam
+    if (m === hudHLV) return; hudHLV = m;
+    hudHL.className = 'hl' + (m ? ' m' + m : '');
 }
 function focusButton() {
     if (!(camMode === 5 || camMode === 3) || seq.on || cine.on || game.over || menuState.open || bigmap.open || wheel.open) return;
@@ -1616,6 +1673,7 @@ MyPC.init({
         tier = inf.quality && inf.quality.tier || 'mid';
         S = clean(MyPC.load('gfx', null), tier);          // the profile's graphics settings
         loadControls();                                   // the profile's controller buttons (Settings > Controls)
+        try { const m = MyPC.load('lights', 0); if (m >= 0 && m < 4) HL.mode = m | 0; } catch (e) { }   // (his headlights' mode, 0.9.3)
         loadMix(MyPC.load('audio', null));                // the profile's sound levels (Settings > Audio)
         { const u = MyPC.load('ui', null); showHints = !!(u && u.hints); }
         loadHud(MyPC.load('hud', null)); showHud = hudOpt.on;
@@ -1691,7 +1749,7 @@ MyPC.init({
             updateDetail(eye[0], eye[2], G.lod + 50, G.lod + 110, 1e9);
             MyPC.progress(1);
         } catch (e) { MyPC.report(e, { where: 'load' }); MyPC.fail(String(e && e.message || e).slice(0, 200)); return; }
-        initDebug(hud); initSignals(); initFx(); initFire(); initRain(); buildHud();
+        initDebug(hud); initSignals(); initCarLights(); initFx(); initFire(); initRain(); buildHud();
         initRadio();                                   // (0.8.3: the car radio, only with MyPC.music: src/audio/radio.js)
         initRadioUI(hud, { t: () => t, glyph, btn: (a) => ctl.b[DRIVE][D[a]] });
         hooks.fightBack = fightBack;
@@ -1712,7 +1770,7 @@ MyPC.init({
             agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, weaponPose, carCount, kw: () => KEY_WPN, openBigmap, bigmapInput, weather, SHOPS, shops, jobs, PAINTS, hold: (v) => { hold = v; }, isHeld: () => hold, eye, look, ride, camMode: () => camMode, heightAt, onStreet, insideLot, startFight, FIGHTERS, setWeather, KINDS, nearestRoad, streetAt, cine, getOut,
             inPlaza, crossingPlace, roadsNear, bot, botStart: () => { bot.on = true; world.onTileData = tileData; world.noTraffic = true; crowd.frozen = true; }, botRoads: scanRoads, botCross: scanCrossings, botNet: scanNetwork,   // (the city bot: tools/citybot.mjs)
             lookAt: (x, z) => { freeYaw = Math.atan2(x - camPos[0], z - camPos[2]); }, busy: () => streamingBusy(),
-            cruise: (v) => { devCruise = v; }, cruiseV: () => devCruise, game, cine, ragClear, devThrow,
+            cruise: (v) => { devCruise = v; }, cruiseV: () => devCruise, game, cine, ragClear, devThrow, HL, cycleLights, myLights, CARL, setTod: (k) => { tod = k; hudText(); },
             placePed: (x, z, h, speed) => {                          // (tests/ragdoll.mjs: someone standing / walking there)
                 // (someone not on, else the one farthest from there who is not in a ragdoll nor placed in the last seconds)
                 let P = null, bd = -1; const now = performance.now(); placed = placed.filter(q => now - q[1] < 4000);

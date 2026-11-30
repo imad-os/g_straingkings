@@ -145,7 +145,7 @@ for (const [lang, tag] of [['en-GB', 'en'], ['ar', 'ar']]) {
     check(tag + ': settings rows', /Controls|التحكم/.test(srows[0]), srows.join(' | '));
     await choose(page, /Controls|التحكم/); await page.waitForTimeout(300);
     const crow = await page.evaluate(() => document.querySelectorAll('.gs-row.ck').length);
-    check(tag + ': controls screen', crow === 20,   // (0.8.2: + jump; 0.9.0: the D-pad is shortcuts: no walk / steer rows, + Focus and GPS)
+    check(tag + ': controls screen', crow === 21,   // (0.8.2: + jump; 0.9.0: the D-pad is shortcuts: no walk / steer rows, + Focus and GPS; 0.9.3 + Headlights)
           crow + ' actions');
     await key(page, 'ArrowDown'); await page.waitForTimeout(300);           // Sprint
     await page.screenshot({ path: path.join(OUT, 'controls-' + tag + '.png') });
