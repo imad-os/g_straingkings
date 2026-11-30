@@ -282,6 +282,8 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   street name off by default; `MyPC.save('hud')`), **the title screen** (Continue / New game / Settings over the city from the air,
   `openTitle` in menu.js, `titleCamera` / `TITLE_CAM` in main.js; skipped with `?dev` unless `?title`). Strings: `src/i18n-hud.js`.
   Dev: `SK.openMenu(on)`, `SK.TITLE_CAM`. Check: `SDK=... node tests/hud.mjs <out>`.
+- **0.8.6**: HUD corners 10 px from the edges (owner), a bigger weapon icon; getting out no longer cuts to the tour's viewpoint
+  (`updateCamera` holds the car's camera while he stands up; `camFrom` hands it to the foot camera, which glides). Check: `tests/door.mjs`.
 - Next (the plan of every phase: DESIGN.md section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the TV gate for Phase 3; Phase 4 = Act 2 (weapons first when the owner says).
 
 ### Build and checks

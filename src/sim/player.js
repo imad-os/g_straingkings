@@ -15,7 +15,7 @@ const WALK = 1.35, JOG = 3.6, SPRINT = 6.6, AIM_RUN = 2.5, R0 = 0.3;          //
 const LOCO = [['idle', 0], ['walk', WALK], ['jog', JOG], ['run', SPRINT]];
 
 export const player = { on: false, P: null, x: 0, y: 0, z: 0, h: 0, vx: 0, vz: 0, speed: 0, want: 0, wantH: 0, phase: 0, idleT: 0,
-    aimPose: false, aimCam: false, aimK: 0, assist: false, over: false, back: false, air: false, vy: 0, airT: 0, landT: 0, hp: 100, armour: 0, calmT: 0, dead: false, hurtT: 0, camYaw: 0, camPitch: 0.18, camDist: 3.6, lookT: 9, eye: new Float32Array(3), look: new Float32Array(3), camInit: false, upT: 0, turnT: 0, act: null, actT: 0,
+    aimPose: false, aimCam: false, aimK: 0, assist: false, over: false, back: false, air: false, vy: 0, airT: 0, landT: 0, hp: 100, armour: 0, calmT: 0, dead: false, hurtT: 0, camBlend: 0, camYaw: 0, camPitch: 0.18, camDist: 3.6, lookT: 9, eye: new Float32Array(3), look: new Float32Array(3), camInit: false, upT: 0, turnT: 0, act: null, actT: 0,
     knockT: 0, knockDur: 3.5 };   // knocked down (thrown off a bike): he falls, lies there, gets up (s left)
 
 export function makePlayer() {
@@ -211,6 +211,13 @@ function syncPerson(dt) {
     if (p.aimPose) { P.clip = w > 0.5 ? cb : ca; P.frame = p.phase * P.clip.n; P.clip2 = clipOf('aim'); P.frame2 = 8; P.w2 = 0.6; }   // walking with the gun up
 }
 
+// out of a vehicle (0.8.6, owner: "getting out, the whole world re-renders"): the foot camera starts where the car's camera is
+// and keeps its heading, then glides behind him, instead of a cut to a new view (a sideways one: he stands by the door)
+export function camFrom(eye, look) {
+    const p = player;
+    p.camYaw = Math.atan2(look[0] - eye[0], look[2] - eye[2]); p.camPitch = 0.18;
+    p.eye[0] = eye[0]; p.eye[1] = eye[1]; p.eye[2] = eye[2]; p.camInit = true; p.camBlend = 1.2;
+}
 // the third-person camera: over his right shoulder, never inside a building (pulled in front of the wall)
 export function playerCamera(dt, eye, look) {
     const p = player, k = p.aimK, cp = Math.cos(p.camPitch), sp = Math.sin(p.camPitch), fx = Math.sin(p.camYaw), fz = Math.cos(p.camYaw);
@@ -232,7 +239,10 @@ export function playerCamera(dt, eye, look) {
     }
     const ex = tx - fx * cp * dist, ey = ty + sp * dist, ez = tz - fz * cp * dist, E = p.eye;
     if (!p.camInit) { E[0] = ex; E[1] = ey; E[2] = ez; p.camInit = true; }
-    else {
+    else if (p.camBlend > 0) {                                        // just out of a vehicle: glide from the car's camera (0.8.6)
+        p.camBlend -= dt; const kk = Math.min(1, dt * 3.2);
+        E[0] += (ex - E[0]) * kk; E[1] += (ey - E[1]) * kk; E[2] += (ez - E[2]) * kk;
+    } else {
         const cd = Math.sqrt((E[0] - tx) * (E[0] - tx) + (E[2] - tz) * (E[2] - tz)), kk = dist < cd - 0.05 ? 1 : Math.min(1, dt * 14);   // (in at once, out smoothly)
         E[0] += (ex - E[0]) * kk; E[1] += (ey - E[1]) * kk; E[2] += (ez - E[2]) * kk;
     }

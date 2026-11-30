@@ -1,11 +1,11 @@
-@font-face { font-family: 'Barlow Condensed'; font-weight: 600; src: url(../assets/fonts/barlow-condensed-latin-600-normal.woff2?v=0.8.5) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Barlow Condensed'; font-weight: 700; src: url(../assets/fonts/barlow-condensed-latin-700-normal.woff2?v=0.8.5) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Barlow Condensed'; font-weight: 800; src: url(../assets/fonts/barlow-condensed-latin-800-normal.woff2?v=0.8.5) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Inter'; font-weight: 400; src: url(../assets/fonts/inter-latin-400-normal.woff2?v=0.8.5) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Inter'; font-weight: 500; src: url(../assets/fonts/inter-latin-500-normal.woff2?v=0.8.5) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Inter'; font-weight: 600; src: url(../assets/fonts/inter-latin-600-normal.woff2?v=0.8.5) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Cairo'; font-weight: 400; src: url(../assets/fonts/cairo-arabic-400-normal.woff2?v=0.8.5) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
-@font-face { font-family: 'Cairo'; font-weight: 700; src: url(../assets/fonts/cairo-arabic-700-normal.woff2?v=0.8.5) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 600; src: url(../assets/fonts/barlow-condensed-latin-600-normal.woff2?v=0.8.6) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 700; src: url(../assets/fonts/barlow-condensed-latin-700-normal.woff2?v=0.8.6) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 800; src: url(../assets/fonts/barlow-condensed-latin-800-normal.woff2?v=0.8.6) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Inter'; font-weight: 400; src: url(../assets/fonts/inter-latin-400-normal.woff2?v=0.8.6) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Inter'; font-weight: 500; src: url(../assets/fonts/inter-latin-500-normal.woff2?v=0.8.6) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Inter'; font-weight: 600; src: url(../assets/fonts/inter-latin-600-normal.woff2?v=0.8.6) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Cairo'; font-weight: 400; src: url(../assets/fonts/cairo-arabic-400-normal.woff2?v=0.8.6) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
+@font-face { font-family: 'Cairo'; font-weight: 700; src: url(../assets/fonts/cairo-arabic-700-normal.woff2?v=0.8.6) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
 :root { --acc: 243, 193, 78; --gold: #f3c14e; --hs: 1; --ink: #f4efe6; --mute: #8f9bb0; --deep: #060a11; --ok: #7fe28f; --warn: #ffc457; --bad: #ff6b52;
     --display: 'Barlow Condensed', 'Cairo', Arial, sans-serif; --text: 'Inter', 'Cairo', Arial, sans-serif; }
 html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: var(--text); color: #fff; }
@@ -17,7 +17,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
 #hud .mode { font: 700 3vh var(--text); color: #b6f5c0; margin-top: 0.6vh; }
 #hud .stat { position: absolute; top: 5vh; inset-inline-end: 5vw; direction: ltr; unicode-bidi: isolate; font: 700 3vh var(--text); padding: 1vh 1.2vw; background: rgba(0, 0, 0, 0.42); border-radius: 1vh; }
 #hud .hint { position: absolute; bottom: 5vh; left: 5vw; right: 5vw; text-align: center; font-size: 3vh; color: #eef2fb; text-shadow: 0 0.3vh 0.6vh #000; }
-#hud .speed { position: absolute; bottom: 11vh; inset-inline-end: 5vw; direction: ltr; text-align: right; color: #fff; text-shadow: 0 0.4vh 1vh rgba(0, 0, 0, 0.7); }
+#hud .speed { position: absolute; bottom: 10px; inset-inline-end: 10px; direction: ltr; text-align: right; color: #fff; text-shadow: 0 0.4vh 1vh rgba(0, 0, 0, 0.7); }
 #hud .speed b { display: block; font: 800 10vh/0.9 var(--display); letter-spacing: 0.2vh; }
 #hud .speed small { font: 700 2.6vh var(--text); color: var(--gold); letter-spacing: 0.3vh; }
 /* the vehicle's condition (0.7.1): a slim bar under the speed, green -> amber -> red, pulsing when low, burning at 0 */
@@ -46,13 +46,13 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
 /* 0.8.5 (owner 2026-11-30): the HUD of the picture he gave. Bottom left the minimap in an accent ring; top right a column of the
    clock, the money, health / armour (icon + number) and the stars beside a square weapon box. Both corners scale with
    Settings > HUD > Size (--hs, one transform: no layout per frame); every colour of accent is var(--acc) / var(--gold). */
-.ply-l { position: absolute; left: 5vw; bottom: 5vh; width: 27vh; direction: ltr; transform: scale(var(--hs, 1)); transform-origin: 0 100%; }
+.ply-l { position: absolute; left: calc(10px + 0.6vh); bottom: calc(10px + 0.6vh); width: 27vh; direction: ltr; transform: scale(var(--hs, 1)); transform-origin: 0 100%; }
 .ply-where { font: 700 2.6vh/1.15 var(--display); letter-spacing: 0.15vh; color: var(--ink); text-shadow: 0 0.3vh 0.8vh #000; margin-bottom: 1.2vh; unicode-bidi: plaintext; text-transform: uppercase;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 60vh; }
 .mm { position: relative; width: 27vh; height: 27vh; }
 .mm canvas { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; }
-.mm-ring { position: absolute; inset: -0.7vh; border-radius: 50%; border: 0.55vh solid rgba(var(--acc), 0.95); box-shadow: inset 0 0 0 0.35vh rgba(6, 10, 18, 0.85), 0 0 0 0.25vh rgba(6, 10, 18, 0.7), 0 0.6vh 2vh rgba(0, 0, 0, 0.5); }
-.ply-r { position: absolute; right: 5vw; top: 5vh; display: flex; align-items: flex-start; gap: 1.6vh; direction: ltr; transform: scale(var(--hs, 1)); transform-origin: 100% 0; }
+.mm-ring { position: absolute; inset: -0.6vh; border-radius: 50%; border: 0.55vh solid rgba(var(--acc), 0.95); box-shadow: inset 0 0 0 0.35vh rgba(6, 10, 18, 0.85), 0 0 0 0.25vh rgba(6, 10, 18, 0.7), 0 0.6vh 2vh rgba(0, 0, 0, 0.5); }
+.ply-r { position: absolute; right: 10px; top: 10px; display: flex; align-items: flex-start; gap: 1.6vh; direction: ltr; transform: scale(var(--hs, 1)); transform-origin: 100% 0; }
 .hcol { display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
 .ply .ply-r .clk { font: 700 3.3vh/1 var(--display); letter-spacing: 0.3vh; color: var(--ink); text-shadow: 0 0.25vh 0 rgba(6, 10, 18, 0.9), 0 0.4vh 1.2vh rgba(0, 0, 0, 0.6); margin-bottom: 0.5vh; }
 .cash { font: 800 4.6vh/1 var(--display); letter-spacing: 0.25vh; color: #8ff0ae; text-shadow: 0 0.3vh 0 #0a2b14, 0 0.5vh 1.4vh rgba(0, 0, 0, 0.6); }
@@ -73,15 +73,15 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
 .heat i.on.seen:nth-child(2n) { animation-delay: -0.275s; }
 @keyframes heatflash { 0% { background: #ff3b3b; } 50% { background: #3d74ff; } }
 .wcol { display: flex; flex-direction: column; align-items: center; }
-.wpn { position: relative; width: 12vh; height: 12vh; box-sizing: border-box; border-radius: 1.6vh; display: flex; flex-direction: column; align-items: center; justify-content: center;
+.wpn { position: relative; width: 14vh; height: 14vh; box-sizing: border-box; border-radius: 1.6vh; display: flex; flex-direction: column; align-items: center; justify-content: center;
     background: linear-gradient(145deg, rgba(var(--acc), 0.55), rgba(var(--acc), 0.12) 55%, rgba(10, 16, 26, 0.78)); border: 0.3vh solid rgba(var(--acc), 0.95);
     box-shadow: inset 0 0 0 0.3vh rgba(6, 10, 18, 0.55), 0 0.5vh 1.6vh rgba(0, 0, 0, 0.5); }
-.wpn svg { width: 7vh; height: 7vh; }
+.wpn svg { width: 11.5vh; height: 11.5vh; margin: -0.8vh 0 -1.4vh; }
 .wpn path { fill: var(--ink); stroke: rgba(6, 10, 18, 0.85); stroke-width: 1.1; paint-order: stroke; }
-.wpn .am { font: 800 2.5vh/1 var(--display); letter-spacing: 0.1vh; color: var(--ink); text-shadow: 0 0.2vh 0 rgba(6, 10, 18, 0.9); margin-top: 0.2vh; }
+.wpn .am { position: relative; font: 800 2.5vh/1 var(--display); letter-spacing: 0.1vh; color: var(--ink); text-shadow: 0 0.2vh 0 rgba(6, 10, 18, 0.9); margin-top: 0.2vh; }
 .wpn .am.low { color: var(--bad); }
 .wpn .am:empty { display: none; }
-.wcol.melee .wpn svg { width: 8vh; height: 8vh; }
+.wcol.melee .wpn svg { width: 12.5vh; height: 12.5vh; margin: 0; }
 .wcol .wn { margin-top: 0.7vh; max-width: 16vh; font: 700 2vh/1 var(--display); letter-spacing: 0.25vh; color: var(--gold); text-transform: uppercase; text-shadow: 0 0.2vh 0.6vh rgba(0, 0, 0, 0.8);
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; unicode-bidi: plaintext; }
 #hud .ply .obj { position: absolute; top: 5vh; left: 50%; transform: translateX(-50%); max-width: 56vw; padding: 1.2vh 2.2vw; border-radius: 1.2vh; background: rgba(6, 10, 18, 0.66);
@@ -415,6 +415,6 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
 .hp-sc .ply { position: absolute; inset: 0; display: block; }
 .hprev.off .hp-sc { opacity: 0; }
 .hp-mm { background: radial-gradient(circle at 50% 50%, #ffffff 0 1.2vh, transparent 1.3vh), linear-gradient(90deg, transparent 44%, #69748a 44% 52%, transparent 52%), linear-gradient(0deg, transparent 60%, #a59a82 60% 66%, transparent 66%), #1d2530; border-radius: 50%; }
-.hp-speed { position: absolute; right: 5vw; bottom: 11vh; text-align: right; color: #fff; }
+.hp-speed { position: absolute; right: 10px; bottom: 10px; text-align: right; color: #fff; }
 .hp-speed b { display: block; font: 800 10vh/0.9 var(--display); }
 .hp-speed small { font: 700 2.6vh var(--text); color: var(--gold); letter-spacing: 0.3vh; }

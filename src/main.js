@@ -13,7 +13,7 @@ import { RES, RES_W, COUNT, applyPreset, presetOf, defaults, clean, step, derive
 import { initMenu, openMenu, openShop, openTitle, menuInput, menuRefresh, menuState } from './ui/menu.js';
 import { hudOpt, loadHud, saveHud } from './ui/theme.js';
 import { drive, enterCar, leaveCar, stepCar, carCamera, carOrigin, damageCar, setCondition, knockStep, MASS } from './sim/drive.js';
-import { player, makePlayer, placePlayer, hidePlayer, stepPlayer, playerCamera, syncPlayer, stepKnock, rideSync, room, jump } from './sim/player.js';
+import { player, makePlayer, placePlayer, hidePlayer, stepPlayer, playerCamera, camFrom, syncPlayer, stepKnock, rideSync, room, jump } from './sim/player.js';
 import { inside, enterClub, leaveClub, clubStep } from './sim/club.js';
 import { clock, todOf, setClock, stepClock, TOD_MIN } from './sim/clock.js';
 import { club } from './world/interior.js';
@@ -207,6 +207,8 @@ function updateCamera(dt) {
         if (R.on) { const dx = look[0] - eye[0], dy = look[1] - eye[1], dz = look[2] - eye[2], l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1; R.ox = eye[0]; R.oy = eye[1]; R.oz = eye[2]; R.dx = dx / l; R.dy = dy / l; R.dz = dz / l; }
     }
     else if (camMode === 3 && drive.on) carCamera(dt, eye, look);
+    else if (camMode === 3) {}                                 // getting out (0.8.6): the car's camera held while he stands up (it used to fall
+                                                                // through to the tour's viewpoint at Place de France: the city redrawn there and back)
     else if (camMode === 0 && T) {
         tourS += dt * 7.5;
         tourAt(T, tourS, tp); tourAt(T, tourS + 22 * tp[3], tq);
@@ -402,7 +404,7 @@ function update(dt) {
     updateFx(dt);
     if (seq.on) {                                                   // getting in / out of a car
         if (seq.kind === 0) { if (stepEnter(dt)) { camMode = 3; drive.camInit = false; rider(); hudText(); } else if (!seq.own) syncPlayer(dt); }
-        else { if (drive.on) { stepCar(dt, 0, 0, 1, 0); rider(); } if (stepExit(dt) || (!drive.on && camMode === 3 && !seq.own)) { camMode = 5; hudText(); } if (player.on && !seq.own) syncPlayer(dt); }
+        else { if (drive.on) { stepCar(dt, 0, 0, 1, 0); rider(); } if (stepExit(dt) || (!drive.on && camMode === 3 && !seq.own)) { camMode = 5; camFrom(eye, look); hudText(); } if (player.on && !seq.own) syncPlayer(dt); }
     } else if (game.over) fateStep(dt);
     else if (camMode === 5 && player.on) { if (cine.on) stepPlayer(dt, 0, 0, false, 0, 0, false, 0, false); else if (!koStep(dt) && !stepKnock(dt)) footInput(dt); }   // (a cutscene: he stands)   // (knocked out in the ring, thrown off a bike: he gets up first)
     if (player.hurtT > 0) player.hurtT -= dt;
@@ -444,7 +446,7 @@ function update(dt) {
     if (camMode === 3 && drive.on && !seq.on && !game.over) {
         if (cine.on) stepCar(dt, 0, 0, 1, 0); else carInput(dt);   // (a cutscene: the car brakes, no control)
         rider();
-        if (drive.crash > 6.5) { bailOut(drive.crash); camMode = 5; hudText(); }      // thrown off the bike by a hard hit
+        if (drive.crash > 6.5) { bailOut(drive.crash); camMode = 5; camFrom(eye, look); hudText(); }      // thrown off the bike by a hard hit
         if ((speedT -= dt) <= 0 && hudSpeedN) { speedT = 0.2; const k = Math.round(drive.kmh); if (k !== hudSpeedV) { hudSpeedV = k; hudSpeedN.textContent = k; } condHud(); }
     }
     updateCamera(dt);

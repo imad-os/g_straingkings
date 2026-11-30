@@ -675,6 +675,11 @@ to test on the TV, and does not start the next until its **gate** passes (or the
   helicopter, the army, the police driving and the team on foot). Check: `tests/wanted.mjs`.
 - **0.8.5 (owner 2026-11-30):** the HUD redrawn after his picture, Settings > HUD (size, accent colour for the HUD and every menu,
   each part on / off, street name off by default) and a title screen (Continue / New game / Settings over the city): section 7.
+- **0.8.6 (owner 2026-11-30):** the HUD's corners 10 px from the screen's edges (owner: "as close to the corners as possible, not
+  to block the view"; closer than the guide's 5 % margin, on his word) and a bigger weapon icon in its box. **Bug fixed, getting
+  out "re-rendered the whole world":** while he stood up (camMode 3, no car) `updateCamera` fell through to the tour's viewpoint
+  at Place de France for ~0.8 s, so the city around it was drawn and then the street again; now the car's camera is held, and
+  the foot camera starts from it (`camFrom` in player.js) and glides behind him.
 - **Act 2 story** (section 13.1 outline): ~17 missions in `assets/missions/act2*.json`, written and agreed with the owner first.
 - **Heists with prep jobs:** a heist = a board of prep steps (each a small mission) then the job; new step types: stealth
   (vision cones, guards on routes, an alarm with a timer), a disguise, a lock / safe minigame on the remote, splitting the take.
