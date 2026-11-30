@@ -670,6 +670,10 @@ if (!isMainThread) {
         const blockJobs = [];
         (function walk(n) { for (const ch of n.Childs()) { if (!ch.IsHole() && area(ch.Contour()) >= 60) blockJobs.push({ type: 'block', id: blockJobs.length, a: area(ch.Contour()), rings: [U(ch.Contour())].concat(ch.Childs().filter(h => h.IsHole()).map(h => U(h.Contour()))) }); walk(ch); } })(bt);
         blockJobs.sort((a, b) => b.a - a.a);
+        if (args.includes('--dump-blocks')) {                  // the blocks' ids as built now (kept by later builds: tools/lib/city-common.mjs)
+            const ref = blockJobs.map((b, i) => { let x = 0, z = 0; for (const p of b.rings[0]) { x += p[0]; z += p[1]; } return [Math.round(x / b.rings[0].length * 10) / 10, Math.round(z / b.rings[0].length * 10) / 10, Math.round(b.a), b.id]; });
+            fs.writeFileSync('data/city/blocks-ref.json', JSON.stringify(ref)); console.log('blocks-ref', ref.length); process.exit(0);
+        }
         console.log('blocks', blockJobs.length, ((Date.now() - t0) / 1000).toFixed(0) + ' s, workers', NW, 'origin', ORIGIN, 'Y0', Y0);
         const lotsBy = new Map(); hulls = [];
         let nlots = 0;
