@@ -74,7 +74,7 @@ export const TEXT = {
         mPassed: 'Mission passed', mFailed: 'Mission failed', mStory: 'Story', startMission: 'Start', fail_lost: 'The car was lost', fail_left: 'You left them behind', fail_down: 'You were taken to hospital', fail_busted: 'You were arrested', fail_friendDown: 'One of your people is down', fail_time: 'Time ran out', fail_spotted: 'He saw you following him', fail_lostTail: 'You lost him', fail_escaped: 'They got away', fail_cargo: 'The cargo is ruined',
         n_story: 'Story', p_story: 'Rayan is back in Tangier after five years in a Spanish prison, and his younger brother owes the Saha crew. Press OK twice to start the story over (money, weapons and progress go back to the start).', newConfirm: 'Press OK again to start over', storyEnd: 'More of Act 1 soon', saved: 'Saved',
         weapons: ['Fists', 'Bat', 'Pistol', 'SMG'], fateDead: 'Hospital', fateDeadSub: 'You were taken to hospital', fateBusted: 'Arrested', fateBustedSub: 'A night at the police station · your guns are gone',
-        heatWanted: 'The police are after you', heatUp: 'More police are coming', heatCalled: 'Someone called the police', heatLost: 'You lost the police',
+        heatWanted: 'The police are after you', heatUp: 'More police are coming', heatSwat: 'The intervention unit and the helicopter are coming', heatArmy: 'The army is out: get away or go down', heatCalled: 'Someone called the police', heatLost: 'You lost the police',
         hintRemote: 'OK menu  ·  ▲▼ day / night  ·  ◀▶ graphics  ·  Back quit',
         hintPad: '+ menu  ·  A camera  ·  X day / night  ·  Y graphics  ·  sticks move  ·  R / L up / down  ·  Capture: report a bug'
     },
@@ -151,7 +151,7 @@ export const TEXT = {
         mPassed: 'Mission réussie', mFailed: 'Mission échouée', mStory: 'Histoire', startMission: 'Commencer', fail_lost: 'La voiture est perdue', fail_left: 'Vous êtes parti trop loin', fail_down: 'On vous a emmené à l’hôpital', fail_busted: 'Vous avez été arrêté', fail_friendDown: 'Un des vôtres est tombé', fail_time: 'Le temps est écoulé', fail_spotted: 'Il vous a vu le suivre', fail_lostTail: 'Vous l’avez perdu', fail_escaped: 'Ils se sont enfuis', fail_cargo: 'La cargaison est détruite',
         n_story: 'Histoire', p_story: 'Rayan revient à Tanger après cinq ans dans une prison espagnole, et son petit frère doit de l’argent à la bande de Saha. Appuyez deux fois sur OK pour recommencer l’histoire (argent, armes et progression reviennent au début).', newConfirm: 'Appuyez encore sur OK pour recommencer', storyEnd: 'La suite de l’acte 1 bientôt', saved: 'Sauvegardé',
         weapons: ['Poings', 'Batte', 'Pistolet', 'Mitraillette'], fateDead: 'Hôpital', fateDeadSub: 'On vous a emmené à l’hôpital', fateBusted: 'Arrêté', fateBustedSub: 'Une nuit au commissariat · vos armes sont confisquées',
-        heatWanted: 'La police est à vos trousses', heatUp: 'Des renforts arrivent', heatCalled: 'Quelqu’un a appelé la police', heatLost: 'Vous avez semé la police',
+        heatWanted: 'La police est à vos trousses', heatUp: 'Des renforts arrivent', heatSwat: 'L’unité d’intervention et l’hélicoptère arrivent', heatArmy: 'L’armée est déployée : fuyez ou tombez', heatCalled: 'Quelqu’un a appelé la police', heatLost: 'Vous avez semé la police',
         hintRemote: 'OK menu  ·  ▲▼ jour / nuit  ·  ◀▶ graphismes  ·  Retour quitter',
         hintPad: '+ menu  ·  A caméra  ·  X jour / nuit  ·  Y graphismes  ·  sticks bouger  ·  R / L monter / descendre  ·  Capture : signaler un bug'
     },
@@ -228,7 +228,7 @@ export const TEXT = {
         mPassed: 'Misión cumplida', mFailed: 'Misión fallida', mStory: 'Historia', startMission: 'Empezar', fail_lost: 'Has perdido el coche', fail_left: 'Te has alejado demasiado', fail_down: 'Te llevaron al hospital', fail_busted: 'Te han detenido', fail_friendDown: 'Uno de los tuyos ha caído', fail_time: 'Se acabó el tiempo', fail_spotted: 'Te ha visto seguirlo', fail_lostTail: 'Lo has perdido', fail_escaped: 'Se han escapado', fail_cargo: 'La carga está destrozada',
         n_story: 'Historia', p_story: 'Rayan vuelve a Tánger tras cinco años en una cárcel española, y su hermano pequeño le debe dinero a la banda de Saha. Pulsa OK dos veces para empezar la historia de nuevo (dinero, armas y progreso vuelven al principio).', newConfirm: 'Pulsa OK otra vez para empezar de nuevo', storyEnd: 'Pronto, más del acto 1', saved: 'Guardado',
         weapons: ['Puños', 'Bate', 'Pistola', 'Subfusil'], fateDead: 'Hospital', fateDeadSub: 'Te llevaron al hospital', fateBusted: 'Detenido', fateBustedSub: 'Una noche en comisaría · te quitaron las armas',
-        heatWanted: 'La policía te persigue', heatUp: 'Llegan más policías', heatCalled: 'Alguien llamó a la policía', heatLost: 'Has despistado a la policía',
+        heatWanted: 'La policía te persigue', heatUp: 'Llegan más policías', heatSwat: 'Llegan la unidad de intervención y el helicóptero', heatArmy: 'El ejército ha salido: huye o caerás', heatCalled: 'Alguien llamó a la policía', heatLost: 'Has despistado a la policía',
         hintRemote: 'OK menú  ·  ▲▼ día / noche  ·  ◀▶ gráficos  ·  Atrás salir',
         hintPad: '+ menú  ·  A cámara  ·  X día / noche  ·  Y gráficos  ·  sticks mover  ·  R / L subir / bajar  ·  Captura: informar de un fallo'
     },
@@ -307,7 +307,7 @@ export const TEXT = {
         mPassed: 'نجحت المهمة', mFailed: 'فشلت المهمة', mStory: 'القصة', startMission: 'ابدأ', fail_lost: 'ضاعت السيارة', fail_left: 'ابتعدت كثيرًا', fail_down: 'نُقلت إلى المستشفى', fail_busted: 'تم اعتقالك', fail_friendDown: 'سقط أحد رجالك', fail_time: 'انتهى الوقت', fail_spotted: 'رآك تتبعه', fail_lostTail: 'فقدت أثره', fail_escaped: 'لقد هربوا', fail_cargo: 'الحمولة تحطمت',
         n_story: 'القصة', p_story: 'يعود ريان إلى طنجة بعد خمس سنوات في سجن إسباني، وأخوه الأصغر مدين لعصابة الساحة. اضغط OK مرتين لبدء القصة من جديد (المال والأسلحة والتقدم تعود إلى البداية).', newConfirm: 'اضغط OK مرة أخرى للبدء من جديد', storyEnd: 'المزيد من الفصل الأول قريبًا', saved: 'تم الحفظ',
         weapons: ['القبضتان', 'مضرب', 'مسدس', 'رشاش'], fateDead: 'المستشفى', fateDeadSub: 'نُقلت إلى المستشفى', fateBusted: 'اعتقال', fateBustedSub: 'ليلة في مركز الشرطة · صودرت أسلحتك',
-        heatWanted: 'الشرطة تطاردك', heatUp: 'مزيد من الشرطة في الطريق', heatCalled: 'أحدهم اتصل بالشرطة', heatLost: 'أفلتّ من الشرطة',
+        heatWanted: 'الشرطة تطاردك', heatUp: 'مزيد من الشرطة في الطريق', heatSwat: 'وحدة التدخل والمروحية في الطريق', heatArmy: 'الجيش انتشر: اهرب أو تسقط', heatCalled: 'أحدهم اتصل بالشرطة', heatLost: 'أفلتّ من الشرطة',
         hintRemote: 'OK القائمة  ·  ▲▼ نهار / ليل  ·  ◀▶ الرسوم  ·  رجوع للخروج',
         hintPad: '+ القائمة  ·  A الكاميرا  ·  X نهار / ليل  ·  Y الرسوم  ·  العصا للحركة  ·  R / L صعود / نزول  ·  زر الالتقاط: الإبلاغ عن خلل'
     }

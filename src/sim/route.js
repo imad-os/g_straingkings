@@ -86,3 +86,35 @@ function at(r, s, out, m) {                             // the point at distance
         acc += l;
     }
 }
+// (0.8.4, the police: src/sim/police.js) at end e (0 / 1) of street r, the next street to take toward (bx, bz) on the shortest
+// way (one-way streets ignored: the police use them both ways), written into NEXT: { road, dir } (dir +1: driven from its
+// first point). A bounded search (guard): false when none found in time (the caller falls back on the nearest end)
+export const NEXT = { road: null, dir: 1 };
+export function nextRoad(r, e, bx, bz, guardMax) {
+    if (!world.cars || !world.cars.drive) return false;
+    if (!D) init();
+    if (r.di === undefined) return false;
+    const r1 = driveRoadAt(bx, bz, A); if (!r1) return false; const s1 = A[0];
+    stamp++; hn = 0;
+    const T = N - 1, n0 = r.di * 2 + e;
+    mark[n0] = stamp; dist[n0] = 0; prev[n0] = -1; push(0, n0);
+    let found = false, guard = 0; const gm = guardMax || 20000;
+    while (hn > 0 && guard++ < gm) {
+        const n = pop();
+        if (n === T) { found = true; break; }
+        const d0 = dist[n], q0 = D[n >> 1], e0 = n & 1;
+        const c = q0.conn[e0];
+        for (let i = 0; i < c.length; i += 2) {
+            const q = c[i], f = c[i + 1]; if (q.di === undefined) continue;
+            if (q === r1) target(d0 + (f === 0 ? s1 : r1.len - s1), n, f);
+            relax(q.di * 2 + (1 - f), d0 + q.len, n, bx, bz);
+        }
+    }
+    if (!found) return false;
+    // walk back to the node after the start: the street travelled first
+    let n = prev[T], after = -1;
+    while (n >= 0 && n !== n0) { after = n; n = prev[n]; }
+    if (after < 0) { NEXT.road = r1; NEXT.dir = tEnd === 0 ? 1 : -1; return true; }   // (the target's street meets this end)
+    const q = D[after >> 1]; NEXT.road = q; NEXT.dir = (after & 1) === 1 ? 1 : -1;     // (arriving at its end 1 = driven from end 0)
+    return true;
+}

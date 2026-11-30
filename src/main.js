@@ -29,7 +29,9 @@ import { buildWeapon, weaponPose, WEAPON_MESH, WEAPON_TIP, twoHanded, holdPose }
 import { weather, KINDS, setWeather, initRain, updateWeather, drawRain } from './world/rain.js';
 import { snd, startSound, updateSound, impact, uiSound, pauseSound, resumeSound, closeSound, mix, MIX_KEYS, applyMix, loadMix, mixSample } from './audio/sound.js';
 import { agents, initAgents, updateAgents, spawnAgent, setHostile, clearAgents } from './sim/agents.js';
-import { heat, initPolice, policeStep, resetPolice, policeFlash, loseHeat } from './sim/police.js';
+import { heat, initPolice, policeStep, resetPolice, policeFlash, loseHeat, setWanted, policeCars } from './sim/police.js';
+import { heli, heliQuat } from './sim/heli.js';
+import { buildHeli, buildRotor, HELI } from './world/heli.js';
 import { game } from './sim/state.js';
 import { initPlay, playFrame, drawMinimapGL, mission } from './ui/play.js';
 import { radio, initRadio, readLists, closeRadio, radioAct, setRadioOpt, radioCarIn, radioCarOut } from './audio/radio.js';
@@ -128,7 +130,7 @@ function cloudTexture() {      // tileable value noise, 4 octaves, drawn once
 // one instanced mesh per car style and detail level (near / middle / far); key = style * 3 + lod; then the driven car's body
 // (KEY_BODY) and its wheels (KEY_WHEEL). Instance: x, y, z, heading | r, g, b, lights | rotation (quaternion)
 const INST = 12;
-let KEY_BODY = 0, KEY_WHEEL = 0, KEY_WPN = 0, KEY_FRONT = 0, KEY_DOOR = 0, KEY_WAY = 0;      // KEY_FRONT: a ridden two-wheeler's front (bars, forks), per bike style from 4
+let KEY_BODY = 0, KEY_WHEEL = 0, KEY_WPN = 0, KEY_FRONT = 0, KEY_DOOR = 0, KEY_WAY = 0, KEY_HELI = 0;   // KEY_HELI: the helicopter (near, far), its rotor (0.8.4)      // KEY_FRONT: a ridden two-wheeler's front (bars, forks), per bike style from 4
 function carBuffers() {
     const C = world.cars, list = [];
     for (let si = 0; si < C.styles.length; si++) for (let lod = 0; lod < 3; lod++) list.push(C.meshes[C.styles[si]][lod]);
@@ -139,6 +141,7 @@ function carBuffers() {
     KEY_DOOR = list.length; for (const st of C.styles) list.push(buildDoor(st));                  // the driver's door leaf, per style (0.8.0)
     KEY_WAY = list.length; for (const st of C.styles) list.push(buildDoorway(st));                // the doorway behind it
     KEY_WPN = list.length; for (const w of WEAPON_MESH) list.push(buildWeapon(w));               // weapons in hands (src/world/weapons.js)
+    KEY_HELI = list.length; list.push(buildHeli(0), buildHeli(1), buildRotor());                  // the police helicopter (src/world/heli.js)
     for (let key = 0; key < list.length; key++) {
         const b = list[key];
         const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
@@ -369,7 +372,7 @@ const stats = { frames: 0, t0: 0, fps: 0, late: 0, lateN: 0, draws: 0, tris: 0, 
 const TC_NAMES = ['ground', 'detailed', 'simple', 'far', 'cars', 'people', 'cutouts', 'shadow'];
 let tcat = 0;
 
-let hold = false, frontT = 0, wasInCar = false;                // dev: the world stands still (the visibility check compares two pictures)
+let hold = false, frontT = 0, wasInCar = false, ramsSeen = 0, ramCopsSeen = 0;                // dev: the world stands still (the visibility check compares two pictures)
 let stopWhen = null, fadeEl = null, fadeV = 0;                       // dev: hold the world the moment this is true (the checks' pictures)
 function update(dt) {
     if (stopWhen && stopWhen()) { hold = true; stopWhen = null; }
@@ -402,7 +405,9 @@ function update(dt) {
     if (biz.full) { toast(t.bizFull.replace('%s', t['sh_' + biz.full]), 4000); biz.full = ''; }
     if (wreck.toast) { toast(t[wreck.toast], wreck.toast === 'carFire' ? 5000 : 3500); MyPC.announce(t[wreck.toast]); wreck.toast = ''; }
     policeStep(dt, PLANES);
-    if (crowd.hits !== sndHits0) { sndHits0 = crowd.hits; crime(world.pcar.x, world.pcar.z, 1); }   // someone knocked down by his car
+    if (crowd.hits !== sndHits0) { sndHits0 = crowd.hits; crime(world.pcar.x, world.pcar.z, world.pcar.speed > 11 ? 11 : 7); }   // someone knocked down by his car (fast: killed)
+    if (drive.rams !== ramsSeen) { ramsSeen = drive.rams; crime(world.pcar.x, world.pcar.z, 8); }
+    if (drive.ramCops !== ramCopsSeen) { ramCopsSeen = drive.ramCops; crime(world.pcar.x, world.pcar.z, 4); }   // a car in traffic rammed on purpose (src/sim/drive.js)
     ringTick(todNow >= 0.95);                                         // the fight club's crowd at night
     if (jobs.kind) jobStep(dt, t); else if (!B.on && !BR.on) missionStep(dt);
     if (jobs.msg) jobEnded();
@@ -412,7 +417,7 @@ function update(dt) {
     if (mission.bannerKind === 'start' && mission.bannerT > 3.4) { mission.bannerT = 3.39; MyPC.announce(mission.banner); }
     if (game.deliver) { game.deliver = false; if (drive.on) startExit(); }        // the car stays at the garage: he gets out
     if (!story.cur && !heat.level && !game.over && !seq.on && !room.on && (saveT -= dt) <= 0) { saveT = 90; saveGame(tod); }
-    if (heat.event) { const e = heat.event; heat.event = ''; toast(e === 'lost' ? t.heatLost : e === 'called' ? t.heatCalled : e === 'up' ? t.heatUp : t.heatWanted, 3500); if (e !== 'up') MyPC.announce(e === 'lost' ? t.heatLost : t.heatWanted); }
+    if (heat.event) { const e = heat.event; heat.event = ''; toast(e === 'lost' ? t.heatLost : e === 'called' ? t.heatCalled : e === 'up' ? (heat.level === 5 ? t.heatArmy : heat.level === 4 ? t.heatSwat : t.heatUp) : t.heatWanted, 3500); if (e !== 'up') MyPC.announce(e === 'lost' ? t.heatLost : t.heatWanted); }
     world.walker.on = player.on; world.walker.x = player.x; world.walker.z = player.z; world.time = time;
     world.pcar.on = drive.on;
     if (drive.on) { const v = drive.veh; world.pcar.x = v.px; world.pcar.z = v.pz; world.pcar.vx = v.vx; world.pcar.vz = v.vz; world.pcar.speed = Math.sqrt(v.vx * v.vx + v.vz * v.vz); }
@@ -881,7 +886,7 @@ function drawCars() {
     fillCars(C.parked, G.carL); fillCars(C.moving, G.carL); fillCars(C.left, G.carL); fillCars(C.police, G.carL);
     if (drive.on) fillDriven();
     if (carDoor.a > 0.001) fillDoor();
-    fillWeapons();
+    fillWeapons(); fillHeli();
     for (let k = 0; k < carKeys; k++) { if (!carCount[k]) continue; gl.bindBuffer(gl.ARRAY_BUFFER, carInst[k]); gl.bufferSubData(gl.ARRAY_BUFFER, 0, carData[k], 0, carCount[k] * INST); }
     for (let k = 0; k < carKeys; k++) {
         const n = carCount[k]; if (!n) continue;
@@ -968,6 +973,25 @@ function fillDoor() {
 const STYLE_NAMES9 = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pickup', 'suv', 'bus', 'taxi'];
 // the driven car: its body turned by the physics (pitch and roll too), and four wheels that steer, spin and follow the springs
 const ORG = new Float32Array(3);
+// the helicopter (src/sim/heli.js): its body tilted with its flight, the rotor spinning on its mast (0.8.4)
+const HQ = new Float32Array(4);
+function fillHeli() {
+    if (!heli.on) return;
+    const dx = heli.x - eye[0], dz = heli.z - eye[2], d2 = dx * dx + dz * dz; if (d2 > 700 * 700 || !sphereVisible(PLANES, heli.x, heli.y + 1.5, heli.z, 8)) return;
+    heliQuat(HQ);
+    const kb = KEY_HELI + (d2 > 120 * 120 ? 1 : 0), kr = KEY_HELI + 2, P = heli.army ? HELI_ARMY : HELI_POL;
+    let d = carData[kb], o = carCount[kb] * INST;
+    d[o] = heli.x; d[o + 1] = heli.y; d[o + 2] = heli.z; d[o + 3] = 0; d[o + 4] = P[0]; d[o + 5] = P[1]; d[o + 6] = P[2]; d[o + 7] = L.night > 0.3 ? 1 : 0;
+    d[o + 8] = HQ[0]; d[o + 9] = HQ[1]; d[o + 10] = HQ[2]; d[o + 11] = HQ[3]; carCount[kb]++;
+    // the mast's top: the body's rotation applied to (0, mast, 0); the rotor: the body's rotation times its spin about y
+    const x = HQ[0], y = HQ[1], z = HQ[2], w = HQ[3], m = HELI.mast;
+    const ux = 2 * (x * y - w * z) * m, uy = (1 - 2 * (x * x + z * z)) * m, uz = 2 * (y * z + w * x) * m;
+    const sh = Math.sin(heli.rot * 0.5), ch = Math.cos(heli.rot * 0.5);
+    d = carData[kr]; o = carCount[kr] * INST;
+    d[o] = heli.x + ux; d[o + 1] = heli.y + uy; d[o + 2] = heli.z + uz; d[o + 3] = 0; d[o + 4] = 1; d[o + 5] = 1; d[o + 6] = 1; d[o + 7] = 0;
+    d[o + 8] = x * ch - z * sh; d[o + 9] = y * ch + w * sh; d[o + 10] = z * ch + x * sh; d[o + 11] = w * ch - y * sh; carCount[kr]++;
+}
+const HELI_POL = [0.1, 0.15, 0.3], HELI_ARMY = [0.36, 0.4, 0.26];
 function fillDriven() {
     if (drive.veh.bike) { fillBike(); return; }
     const v = drive.veh, R = v.R; carOrigin(ORG);
@@ -1629,7 +1653,7 @@ MyPC.init({
             lookAt: (x, z) => { freeYaw = Math.atan2(x - camPos[0], z - camPos[2]); }, busy: () => streamingBusy(),
             drv: (x, z, h, paint) => { if (player.on) hidePlayer(); enterCar(x, z, h, 'sedan', paint || drive.paint, true); camMode = 3; hudText(); },   // (tests/story.mjs: in a car there)
             walkTo: (x, z, h) => { if (drive.on) leaveCar(); placePlayer(x, z, h || 0); camMode = 5; hudText(); },
-            setTod: (v) => { setTodNow(v); hudText(); }, clock, setClock, aimRay, jump, insideBuilding, todNow: () => todNow, MASS, radio, wheel,
+            setTod: (v) => { setTodNow(v); hudText(); }, clock, setClock, aimRay, jump, insideBuilding, todNow: () => todNow, MASS, radio, wheel, heli, policeCars, setWanted: (l) => setWanted(l, player.on ? player.x : drive.veh.px, player.on ? player.z : drive.veh.pz),
             at: (x, z, h, p) => { camMode = 1; if (nearestRoad(x, z, tmp4)) { x = tmp4[0]; z = tmp4[2]; } camPos[0] = x; camPos[2] = z; camPos[1] = heightAt(x, z) + h; freeYaw = streetHeading(x, z); freePitch = p === undefined ? -0.03 : p; hudText(); } };      // for the browser checks
         if (/[?&]bench=(\d+)/.test(location.search)) { BENCH_SECONDS = +RegExp.$1; BENCH_WARM = 1; }
         if (MyPC.gamepad && MyPC.gamepad.on) MyPC.gamepad.on('button', onButton);

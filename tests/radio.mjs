@@ -70,7 +70,8 @@ const FAKE_MUSIC = `
         onChange: function (f) { fns.push(f); return function () {}; }
     };
 })();`;
-const press = async (page, i, ms) => { await page.evaluate((i) => window.__press(i, true), i); await page.waitForTimeout(Math.max(ms || 0, 500)); await page.evaluate((i) => window.__press(i, false), i); await page.waitForTimeout(500); };   // (frames are slow here: a short press can fall between two polls)
+const frames = (page, n) => page.evaluate((n) => new Promise(r => { let k = 0; const f = () => (++k >= n ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); }), n);
+const press = async (page, i) => { await page.evaluate((i) => window.__press(i, true), i); await frames(page, 3); await page.evaluate((i) => window.__press(i, false), i); await frames(page, 3); };   // (held for 3 frames: frames are slow here, a short press can fall between two polls)
 const axes = (page, a) => page.evaluate((a) => { window.__pad.axes = a; window.__pad.timestamp++; }, a);
 const shot = (page, f) => page.screenshot({ path: path.join(OUT, f), timeout: 120000 }).catch(e => console.log('     (no picture ' + f + ': ' + e.message.split('\\n')[0] + ')'));
 async function open(q, locale, music) {
@@ -88,7 +89,7 @@ async function open(q, locale, music) {
 }
 const Q = 'dev&fresh&story=1&gfx=2&res=5&tod=0&weather=clear&nosound';
 const T0 = Date.now();
-const radioState = (page) => page.evaluate(() => { const K = window.SK, r = K.radio, s = r.state || {}, P = document.querySelector('.rad'); return { ok: r.ok, shown: !!P && P.style.display !== 'none', title: s.title, from: s.from && s.from.id, playing: !!s.playing, live: !!s.live, text: P ? P.innerText.replace(/\\s+/g, ' ') : '', log: window.__music ? window.__music.log.slice() : [] }; });
+const radioState = (page) => page.evaluate(() => { const K = window.SK, r = K.radio, s = r.state || {}, P = document.querySelector('.rad'); return { ok: r.ok, shown: !!P && P.style.display !== 'none', title: s.title, from: s.from && s.from.id, playing: !!s.playing, live: !!s.live, cls: P ? P.className : '', text: P ? P.innerText.replace(/\\s+/g, ' ') : '', log: window.__music ? window.__music.log.slice() : [] }; });
 const inCar = (page) => page.evaluate(() => { const K = window.SK, p = K.player; K.world.noTraffic = true; K.drv(p.x, p.z, K.streetHeading(p.x, p.z)); });
 // ---------------------------------------------------------------- 1. without MyPC.music: nothing of the radio
 {
@@ -112,9 +113,10 @@ const inCar = (page) => page.evaluate(() => { const K = window.SK, p = K.player;
     await shot(page, 'radio-1-offer.png');
     await press(page, 2); await page.waitForTimeout(1300);                       // X: play the last (the first favourite)
     s = await radioState(page);
-    check('X plays the radio', s.playing && s.live && s.from === 's1' && /LIVE/.test(s.text), s.from + ' · "' + s.text + '"');
-    const card = await page.evaluate(() => document.querySelector('.rad-now').className + ' ' + document.querySelector('.rad-name').textContent);
-    check('now playing card', /on/.test(card) && /Medi Tanger/.test(card), card);
+    check('X plays the radio', s.playing && s.live && s.from === 's1' && /Medi Tanger FM/.test(s.text) && /live/.test(s.cls), s.from + ' · "' + s.text + '" ' + s.cls);
+    check('one slim line, lit up', /new/.test(s.cls) && s.shown, s.cls + ' "' + s.text + '"');
+    const box = await page.evaluate(() => { const b = document.querySelector('.rad').getBoundingClientRect(); return [Math.round(b.top), Math.round(b.height), Math.round(b.width)]; });
+    check('at the top, small', box[0] < 40 && box[1] < 40 && box[2] < 600, 'top ' + box[0] + ' px, ' + box[1] + ' px high, ' + box[2] + ' px wide');
     await shot(page, 'radio-2-playing.png');
     await press(page, 5); await page.waitForTimeout(1300);                       // R: next favourite
     s = await radioState(page);
@@ -135,8 +137,7 @@ const inCar = (page) => page.evaluate(() => { const K = window.SK, p = K.player;
     // D-pad up: Playlists (shuffled), the progress bar
     await press(page, 12); await page.waitForTimeout(1500);
     s = await radioState(page);
-    const bar = await page.evaluate(() => { const b = document.querySelector('.rad-bar'); return b.style.display !== 'none' ? getComputedStyle(b.firstChild).transform : 'hidden'; });
-    check('D-pad up: Playlists', s.from === 'p1' && !s.live && s.log.includes('playList:p1:shuffle') && bar !== 'hidden', s.from + ', bar ' + bar);
+    check('D-pad up: Playlists', s.from === 'p1' && !s.live && s.log.includes('playList:p1:shuffle') && /Song 1/.test(s.text), s.from + ', "' + s.text + '"');
     await shot(page, 'radio-4-playlist.png');
     // an error: Google asks to sign in again
     await page.evaluate(() => { window.__music.fail['playStation:' + window.SK.radio.lastStation] = 'signed-out'; });
@@ -184,7 +185,7 @@ const inCar = (page) => page.evaluate(() => { const K = window.SK, p = K.player;
     await inCar(page); await page.waitForTimeout(1500);
     await press(page, 2); await page.waitForTimeout(1300);
     const s = await radioState(page);
-    check('ar: playing, LIVE', s.playing && /مباشر/.test(s.text), '"' + s.text + '"');
+    check('ar: playing, live', s.playing && /live/.test(s.cls) && /Medi Tanger FM/.test(s.text), '"' + s.text + '" ' + s.cls);
     await shot(page, 'radio-8-ar.png');
     await page.evaluate(() => window.__press(4, true)); await page.waitForTimeout(800);
     await shot(page, 'radio-9-ar-wheel.png');

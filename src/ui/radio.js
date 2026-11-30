@@ -1,18 +1,18 @@
 // The car radio's screens (0.8.3, src/audio/radio.js for the music itself): drawn in the game's own style, never a MyMusic
-// screen. In a car: a panel over the speed (the station's logo or the playlist's disc, what plays, the song's progress or LIVE,
-// the radio's buttons), a "now playing" card at the top when it changes (as the big open-world games do), and the radio wheel
+// screen. In a car: one slim line at the top of the screen with what plays (0.8.4, owner: "smaller, at the very top, only the
+// title"; it lights up a moment on a new station / song, shows a message for a while, and offers the radio on getting in),
+// and the radio wheel
 // (owner: "like GTA 6, a button that opens a radio wheel to choose stations or playlists"): held L on a controller (the right
 // stick points at one, letting go of L tunes it), or Pause menu > Radio with the remote (arrows, OK). The wheel's ring is one
 // source at a time (Radio: the favourite stations; Playlists), with "Radio off" at the top; more than 11: pages.
 // DOM work only when something changes (radio.ver) and 4 times a second for the progress bar: nothing per frame.
-import { radio, songPos, tuneStation, tuneList, radioAct, playing } from '../audio/radio.js';
+import { radio, tuneStation, tuneList, radioAct } from '../audio/radio.js';
 
 const PER = 11;                   // items on one page of the wheel (+ "Radio off")
 let E = null, hud = null;
-let panel = null, pLogo = null, pImg = null, pIni = null, pSrc = null, pTitle = null, pSub = null, pBar = null, pFill = null, pLive = null, pIcon = null, pChips = null;
-let card = null, cLogo = null, cImg = null, cIni = null, cName = null, cTrack = null, cardT = 0;
+let pill = null, pIcon = null, pText = null, flashT = 0;
 let wEl = null, wRing = null, wName = null, wSub = null, wTabs = null, wPage = null, wHint = null;
-let seenVer = -1, barT = 0, shown = false, lastKey = '', offerT = 0;
+let seenVer = -1, shown = false, lastKey = '', offerT = 0, visible = false;
 export const wheel = { open: false, mode: 'hold', src: 'radio', sel: 0, page: 0, items: [], moved: false };
 
 function el(tag, cls, text, parent) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; }
@@ -31,84 +31,53 @@ function logoBox(cls, parent) {
 }
 export function initRadioUI(h, env) {
     E = env; hud = h;
-    panel = el('div', 'rad', null, hud); panel.style.display = 'none';
-    [pLogo, pImg, pIni] = logoBox('rad-logo', panel);
-    const tx = el('div', 'rad-tx', null, panel);
-    pSrc = el('div', 'rad-src', '', tx); pTitle = el('div', 'rad-title', '', tx); pSub = el('div', 'rad-sub', '', tx);
-    const pr = el('div', 'rad-pr', null, tx); pBar = el('div', 'rad-bar', null, pr); pFill = el('i', null, null, pBar); pLive = el('b', 'rad-live', '', pr);
-    pIcon = el('div', 'rad-icon', '', panel);
-    pChips = el('div', 'rad-chips', null, panel);
-    card = el('div', 'rad-now', null, hud);
-    [cLogo, cImg, cIni] = logoBox('rad-logo big', card);
-    const ct = el('div', 'rad-tx', null, card); cName = el('div', 'rad-name', '', ct); cTrack = el('div', 'rad-track', '', ct);
+    // (owner 2026-11-30: "the music UI is big: make it small, at the very top, only the title"): one slim line at the top
+    pill = el('div', 'rad', null, hud); pill.style.display = 'none';
+    pIcon = el('b', 'rad-icon', '', pill); pText = el('span', 'rad-title', '', pill);
     wEl = el('div', 'rwheel', null, hud); wEl.style.display = 'none';
     const disc = el('div', 'rw-disc', null, wEl); wRing = el('div', 'rw-ring', null, disc);
     const mid = el('div', 'rw-mid', null, disc);
     wTabs = el('div', 'rw-tabs', null, mid); wName = el('div', 'rw-name', '', mid); wSub = el('div', 'rw-sub', '', mid); wPage = el('div', 'rw-page', '', mid);
     wHint = el('div', 'rw-hint', '', wEl);
 }
-// the panel's buttons: [button] what, from the player's own bindings
-function chips() {
-    pChips.textContent = '';
-    for (const [a, txt] of [['radio', '⏯'], ['rprev', '⏮'], ['rnext', '⏭'], ['rwheel', '◎']]) {
-        const b = E.btn(a); if (b < 0) continue;
-        const c = el('span', 'rc', null, pChips); el('b', null, E.glyph(b), c); el('span', null, txt, c);
-    }
-}
-function stateName(s) {
-    const t = E.t();
-    if (!s || !s.has) return ['', t.r_off, ''];
-    const from = s.from || {}, live = !!s.live;
-    const src = live ? t.r_radio : from.kind === 'folder' ? t.r_folder : t.r_lists;
-    const head = live ? (s.station && s.station.name) || from.name || s.title : from.name || '';
-    return [src + (head && !live ? '  ·  ' + head : ''), live ? head || s.title : s.title || head, live ? (s.title && s.title !== head ? s.title : (s.station && s.station.genres) || '') : s.artist || ''];
+// what the line says: a message for a while, else the station's name (live) or the song's title, else the offer on getting in
+function lineText() {
+    const t = E.t(), s = radio.state;
+    if (radio.noteT > 0) return radio.note ? t[radio.note] || radio.note : radio.noteArg;
+    if (s && s.has && s.playing) return s.live ? (s.station && s.station.name) || (s.from && s.from.name) || s.title : s.title || (s.from && s.from.name) || '';
+    return offerT > 0 ? offerText() : '';
 }
 function paint() {
-    const t = E.t(), s = radio.state, [src, title, sub] = stateName(s);
-    pSrc.textContent = src || t.r_radio;
-    pTitle.textContent = title;
-    const nt = radio.noteT > 0 ? (radio.note ? t[radio.note] || radio.note : radio.noteArg) : '';
-    pSub.textContent = nt || sub || (s && s.has ? '' : offerText());
-    pSub.classList.toggle('warn', !!nt);
-    const live = !!(s && s.live), on = !!(s && s.has);
-    pLive.textContent = live ? t.r_live : ''; pLive.style.display = live ? '' : 'none';
-    pBar.style.display = on && !live ? '' : 'none';
-    pIcon.textContent = s && s.loading ? '…' : playing() ? '❚❚' : '▶';
-    pIcon.classList.toggle('on', playing());
-    setLogo(pImg, pIni, s ? s.logo : '', title, !live && on);
-    panel.classList.toggle('idle', !on || !s.playing);
-    chips();
-    // the "now playing" card when the station or the song changes (or the radio comes on)
-    const key = on ? (live ? 'L' + ((s.from && s.from.id) || '') : 'S' + s.title + '|' + s.artist) : '';
-    if (key && key !== lastKey && s.playing) {
-        cName.textContent = live ? title : (s.from && s.from.name) || t.r_lists;
-        cTrack.textContent = live ? (s.station && s.station.genres) || t.r_live : (s.title || '') + (s.artist ? '  —  ' + s.artist : '');
-        setLogo(cImg, cIni, s.logo, cName.textContent, !live);
-        cardT = 4;
-    }
+    const s = radio.state, txt = lineText();
+    pText.textContent = txt;
+    pIcon.textContent = radio.noteT > 0 ? '!' : s && s.has && s.playing ? (s.live ? '●' : '♪') : '▶';
+    pill.classList.toggle('live', !!(s && s.live && s.playing) && radio.noteT <= 0);
+    pill.classList.toggle('warn', radio.noteT > 0);
+    const key = s && s.has && s.playing ? (s.live ? 'L' + ((s.from && s.from.id) || '') : 'S' + s.title) : '';
+    if (key && key !== lastKey) flashT = 2.2;                  // a new station / song: the line lights up a moment
     if (key) lastKey = key;
+    setVis();
+}
+function setVis() {
+    const v = shown && !wheel.open && !!pText.textContent;
+    if (v !== visible) { visible = v; pill.style.display = v ? '' : 'none'; }
+    pill.classList.toggle('new', flashT > 0);
 }
 function offerText() {
     const t = E.t(), b = E.btn('radio');
     const name = radio.src === 'radio' ? (radio.favs.find(f => f.id === radio.lastStation) || radio.favs[0] || {}).name : (radio.lists.find(l => l.id === radio.lastList) || radio.lists[0] || {}).name;
-    if (!radio.read) return '';
-    if (!radio.favs.length && !radio.lists.length) return t.r_noLists;
-    return b >= 0 && name ? t.r_offer.replace('{b}', E.glyph(b)).replace('{name}', name) : '';
+    if (!radio.read || !name || b < 0) return '';
+    return t.r_offer.replace('{b}', E.glyph(b)).replace('{name}', name);
 }
 // each frame (cheap: compares two numbers, a few timers)
 export function radioFrame(dt, inCar) {
-    if (!panel) return;
+    if (!pill) return;
     const want = radio.ok && inCar;
-    if (want !== shown) { shown = want; panel.style.display = want ? '' : 'none'; if (want) seenVer = -1; else if (wheel.open && wheel.mode === 'hold') closeWheel(false); }
+    if (want !== shown) { shown = want; seenVer = -1; if (want) offerT = 5; else if (wheel.open && wheel.mode === 'hold') closeWheel(false); }
     if (radio.noteT > 0) { radio.noteT -= dt; if (radio.noteT <= 0) radio.ver++; }
+    if (offerT > 0) { offerT -= dt; if (offerT <= 0) radio.ver++; }
+    if (flashT > 0) { flashT -= dt; if (flashT <= 0) setVis(); }
     if (radio.ver !== seenVer) { seenVer = radio.ver; paint(); if (wheel.open) paintWheel(); }
-    if (cardT > 0) { cardT -= dt; card.classList.toggle('on', cardT > 0 && shown && !wheel.open); }
-    if (offerT > 0) offerT -= dt;
-    if (!shown) return;
-    if ((barT -= dt) <= 0) {                                   // the song's progress, 4 times a second
-        barT = 0.25; const s = radio.state;
-        if (s && s.has && !s.live && s.dur > 0) pFill.style.transform = 'scaleX(' + Math.max(0, Math.min(1, songPos() / s.dur)).toFixed(3) + ')';
-    }
     if (wheel.open) wheelStick();
 }
 // ---------------------------------------------------------------- the radio wheel
@@ -157,13 +126,13 @@ export function openWheel(mode) {
     const s = radio.state, id = s && s.has && s.from ? s.from.id : '', L = wheel.src === 'radio' ? radio.favs : radio.lists;
     const at = L.findIndex(x => x.id === id); if (at >= 0) wheel.page = Math.floor(at / PER);
     build(); wheel.sel = at >= 0 ? 1 + at % PER : 0; paintWheel();
-    wEl.style.display = ''; wEl.classList.toggle('menu', wheel.mode === 'menu'); card.classList.remove('on');
+    wEl.style.display = ''; wEl.classList.toggle('menu', wheel.mode === 'menu'); setVis();
     return true;
 }
 // close; tune = take the chosen one (or "Radio off")
 export function closeWheel(tune) {
     if (!wheel.open) return;
-    wheel.open = false; wEl.style.display = 'none';
+    wheel.open = false; wEl.style.display = 'none'; setVis();
     if (!tune) return;
     const it = wheel.items[wheel.sel]; if (!it) return;
     if (it.off) { radioAct('off'); return; }

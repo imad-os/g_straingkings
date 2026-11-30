@@ -270,6 +270,12 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   menu > Radio with the remote), DRIVE actions `radio rnext rprev rsrc rwheel` (X, R, D-down, D-up, L; `RADIO_ACTS` hidden without
   the bridge), Settings > Audio > Car radio (Auto-play radio, Stop the music when I quit). Dev: `SK.radio`, `SK.wheel`. Check:
   `tests/radio.mjs` (fake `MyPC.music` appended to the SDK).
+- **0.8.4** (owner 2026-11-30): the radio as one slim line at the top (`src/ui/radio.js`); **wanted 1-5 stars** (DESIGN.md 5 "Heat"):
+  crimes queued (`crime(x, z, type)` 1-12, `arms.cq`), `CRIMES` / `STAR_AT` / `SEARCH` / `CARS_AT` in `src/sim/police.js`, units
+  (`c.unit` 0 police / 1 intervention van / 2 army; `unitAgent`, `ACC_U`, `DMG_U`, `HP_U` in agents.js), car roles (follow / cut off
+  / flank), A* street choice (`nextRoad` in route.js), PIT ramming, team tactics on foot (`spot()` in agents.js), the helicopter
+  (`src/sim/heli.js`, `src/world/heli.js`, keys `KEY_HELI` in main.js), five stars on the HUD. Dev: `SK.setWanted(l)`, `SK.heli`,
+  `SK.policeCars()`, `SK.crime(x, z, type)`. Check: `tests/wanted.mjs`.
 - Next (the plan of every phase: DESIGN.md section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the TV gate for Phase 3; Phase 4 = Act 2 (weapons first when the owner says).
 
 ### Build and checks

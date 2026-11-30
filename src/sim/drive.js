@@ -35,7 +35,7 @@ const STYLE_NAMES = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pick
 for (const k in CAR_SPECS) SPECS['strait_' + k] = CAR_SPECS[k];
 let DIMS = dimsOf('hatch');
 
-export const drive = { on: false, veh: null, vehs: {}, style: 'hatch', si: 0, dims: DIMS, paint: [0.16, 0.55, 0.66], view: 0, steerNow: 0, hit: 0, eye: new Float32Array(3), look: new Float32Array(3), dir: new Float32Array(2),
+export const drive = { rams: 0, ramCops: 0, crashAt: -1e9, on: false, veh: null, vehs: {}, style: 'hatch', si: 0, dims: DIMS, paint: [0.16, 0.55, 0.66], view: 0, steerNow: 0, hit: 0, eye: new Float32Array(3), look: new Float32Array(3), dir: new Float32Array(2),
     camInit: false, model: new Float32Array(3), stuckT: 0, kmh: 0, crash: 0, hitX: 0.5, hitZ: 0.5, hitN: 0,
     hp: 100, dmg: 0, knockV: 0, knockT: 0, pull: 0, coughT: 0.5, coughOn: 0, t: 0, fireT: -1, lastDmg: 0 };   // crash: a two-wheeler's hardest hit this step (m/s into it: he comes off above ~6)
 const TMP = new Float32Array(3);
@@ -229,7 +229,10 @@ function pushDyn(v, o, x, z, nx, nz, depth, traffic) {
     // the other: shoved along -n (and dragged along the scrape), turned by where it was struck
     const Fx = -nx * j + (tl > 0.05 ? tx / tl * jt : 0), Fz = -nz * j + (tl > 0.05 ? tz / tl * jt : 0);
     const felt = -vn * Math.min(1, 2 * share);                       // (the knock his car feels)
-    if (traffic) { o.hitT = 0.5; const dv = (Fx * Math.sin(o.h) + Fz * Math.cos(o.h)) / mo; o.v = Math.max(0, (o.v || 0) + dv - Math.abs(-vn) * (1 - share) * 0.5); }
+    if (traffic) {
+        // (0.8.4) a car in traffic hit hard: once is an accident; again within 20 s is on purpose (src/sim/police.js, crime 8)
+        if (-vn > 3.5 && !(o.hitT > 0)) { if (o.crew) drive.ramCops++; else { const now = performance.now(); if (now - drive.crashAt < 20000) drive.rams++; drive.crashAt = now; } }   // (a police car rammed: an attack on officers)
+        o.hitT = 0.5; const dv = (Fx * Math.sin(o.h) + Fz * Math.cos(o.h)) / mo; o.v = Math.max(0, (o.v || 0) + dv - Math.abs(-vn) * (1 - share) * 0.5); }
     else {
         const L = HALF_L[o.si], W = BOX_W[o.si], I = mo * (4 * L * L + 4 * W * W) / 12, cx = x - o.x, cz = z - o.z;
         o.kvx += Fx / mo; o.kvz += Fz / mo; o.kw += (cz * Fx - cx * Fz) / I;

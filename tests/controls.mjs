@@ -50,7 +50,9 @@ async function open(locale, q) {
     return { page, ctx };
 }
 const axes = (page, a) => page.evaluate((a) => { window.__pad.axes = a; window.__pad.timestamp++; }, a);
-const press = async (page, i, ms) => { await page.evaluate((i) => window.__press(i, true), i); await page.waitForTimeout(ms || 150); await page.evaluate((i) => window.__press(i, false), i); await page.waitForTimeout(200); };
+const frames = (page, n) => page.evaluate((n) => new Promise(r => { let k = 0; const f = () => (++k >= n ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); }), n);
+// held at least ms and 3 frames (frames are slow here: a short press can fall between two polls of the pad)
+const press = async (page, i, ms) => { await page.evaluate((i) => window.__press(i, true), i); await Promise.all([page.waitForTimeout(ms || 150), frames(page, 3)]); await page.evaluate((i) => window.__press(i, false), i); await frames(page, 3); await page.waitForTimeout(200); };
 const key = async (page, k, n) => { for (let i = 0; i < (n || 1); i++) { await page.keyboard.press(k); await page.waitForTimeout(120); } };
 // the menu: focus the row whose text matches, then OK
 async function choose(page, re) {
@@ -160,7 +162,7 @@ for (const [lang, tag] of [['en-GB', 'en'], ['ar', 'ar']]) {
         // in play X now sprints and B does nothing
         await key(page, 'Escape'); await key(page, 'Escape'); await press(page, 9, 120);
         await page.waitForFunction(() => !window.SK.menuState.open, null, { polling: 200, timeout: 5000 }).catch(() => {});
-        await axes(page, [0, -1, 0, 0]); await page.evaluate(() => window.__press(2, true)); await page.waitForTimeout(1800);
+        await axes(page, [0, -1, 0, 0]); await page.evaluate(() => window.__press(2, true)); await page.waitForTimeout(1800); await page.waitForFunction(() => window.SK.player.speed > 6, null, { polling: 200, timeout: 10000 }).catch(() => {});   // (slow frames: up to 10 s for the sprint)
         const sx = (await st(page)).sp; await page.evaluate(() => window.__press(2, false));
         await page.evaluate(() => window.__press(1, true)); await page.waitForTimeout(1500);
         const sb = (await st(page)).sp; await page.evaluate(() => window.__press(1, false)); await axes(page, [0, 0, 0, 0]);

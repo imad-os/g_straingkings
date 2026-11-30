@@ -194,17 +194,35 @@ minimap 2. About 100 in total.
 - **Combat:** hitscan with spread and recoil; head / body zones from the capsule height. **Aim assist:** ZL locks onto the
   best target in a cone (angle, distance, threat), and a flick of the right stick switches target. Free aim has
   slow-down and magnetism near targets. Melee: light / heavy attack, dodge.
-- **Heat (wanted level, 1–5):**
+- **Heat (wanted level, 1–5)** — as built in 0.8.4 (owner 2026-11-30, `src/sim/police.js`, `src/sim/heli.js`, `src/sim/agents.js`):
 
-| Level | Response |
-|---|---|
-| 1 | One patrol checks it out |
-| 2 | More cars, ramming |
-| 3 | Roadblocks on the routes ahead (predicted on the road graph) |
-| 4 | Armed unit, helicopter with a searchlight (Phase 4) |
-| 5 | Special forces |
+| Stars | Response | Search time |
+|---|---|---|
+| 1 | One patrol car, two officers with pistols who try to arrest him | 30 s |
+| 2 | More patrol cars (2), a persistent chase; they shoot (a shotgun among them) | 45 s |
+| 3 | Three cars working together (one follows, one cuts him off ahead, one from the side), roadblocks of two ahead of his car, SMGs / shotguns / rifles | 60 s |
+| 4 | Four cars with the intervention unit's van (three in black with rifles), roadblocks of three, the helicopter with its searchlight | 75 s |
+| 5 | The army: six vehicles (olive SUVs and pickups of three soldiers each: rifles, armour, accurate, deadly), army roadblocks every 20 s, the helicopter with a marksman | 90 s |
 
-  To lose heat: break line of sight and leave the search circle on the minimap, hide, or use a respray shop.
+  Crimes (`crime(x, z, type)` in `src/sim/combat.js`, queued; `CRIMES` in police.js: points, the stars at least, how near a
+  passer-by must be): a punch 1 pt (1★), a gunshot heard 1 (1★; 2★ in front of an officer), someone killed 2.5 (2★), an attack on
+  an officer (a punch, a shot, his police car rammed) 3 (2★), an officer killed 7 (3★), a car taken from its driver 1 (1★),
+  someone knocked down by his car 1 (1★), killed by it (over 11 m/s) 2.5 (1★), cars rammed on purpose (a second hard knock into
+  traffic within 20 s; the first is an accident) 0.8 (1★), a police car taken 2 (1★; 2★ in front of an officer), someone shot
+  1.5 (1★), a parked car stolen 1 (1★, only seen from within 10 m). Speeding and an accidental crash: nothing. The points add up
+  while wanted: 1★ 1, 2★ 4, 3★ 9, 4★ 18, 5★ 32 (four punches = 2★; four pedestrians killed with the car = 3★; at 3★ two more
+  officers killed = 4★). A crime counts when an officer, a unit or the helicopter's light is near it, at once; else a passer-by
+  within reach calls and the stars come 2.5-5 s later (at once while already wanted).
+  Losing them: out of sight of every unit and of the helicopter's light for the search time (the stars flash); the units
+  search the circle round where he was last seen (cars drive to random points in it at a patrol's pace); the respray garage.
+  The cars: the shortest way on the street graph to their goal (A*, `nextRoad` in `src/sim/route.js`, two searches a step for all
+  the cars; one-way streets both ways), slowing for each corner by its angle, overtaking traffic or slowing behind it; within
+  35-45 m of his car and in sight they leave the lanes: the follower aims at his rear quarter (the PIT), the interceptor ahead
+  of him; his car stopped near them: they get out round it. On foot (2★ and up) the crew moves as a team: behind their car
+  (its far side from him) or spread round him at their weapon's distance, each at its own angle, running between spots and
+  firing from a spot. The helicopter (`src/world/heli.js` shape, `src/sim/heli.js`): comes from ~280 m, circles 36-44 m up over
+  him (known) or the search point, its light on him or sweeping (he is seen inside it, nothing between); at 5★ a marksman
+  fires bursts from it; it leaves below 4★. No sound yet (owner rule: recordings only; a helicopter recording is wanted).
 
 ## 6. Controls
 
@@ -638,6 +656,9 @@ to test on the TV, and does not start the next until its **gate** passes (or the
   (it starts by itself only with Settings > Audio > **Auto-play radio**); getting out stops what the game turned on and getting
   back in brings it back. **Stop the music when I quit** (on): `MyPC.music.pause()` in `onDestroy`; `onResume` reads the lists
   again. Check: `tests/radio.mjs` (a fake `MyPC.music` added to the SDK).
+- **0.8.4 (owner 2026-11-30):** the radio made small (one slim line at the top with the title only; the buttons as before) and the
+  **wanted level rebuilt to five stars** with the owner's crime table and search times (section 5 "Heat": the units, the
+  helicopter, the army, the police driving and the team on foot). Check: `tests/wanted.mjs`.
 - **Act 2 story** (section 13.1 outline): ~17 missions in `assets/missions/act2*.json`, written and agreed with the owner first.
 - **Heists with prep jobs:** a heist = a board of prep steps (each a small mission) then the job; new step types: stealth
   (vision cones, guards on routes, an alarm with a timer), a disguise, a lock / safe minigame on the remote, splitting the take.

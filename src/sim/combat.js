@@ -29,7 +29,7 @@ export const WEAPONS = [
 export const ORDER = [0, 4, 1, 2, 5, 3, 6, 7];             // the order L / R step through: the fist to the bottle
 export const GUNS = [2, 3, 5, 6, 7];                        // what the police take away (an arrest)
 export const arms = { have: [true, false, false, false, false, false, false, false], ammo: [0, 0, 0, 0, 0, 0, 0, 0], mag: [0, 0, 0, 0, 0, 0, 0, 0], cur: 0, cool: 0, reloadT: 0, aim: false, target: null,
-    act: 0, actT: 0, actDur: 0, actHit: false, combo: 0, blood: true, crimes: 0, crimeW: 0, lastCrimeX: 0, lastCrimeZ: 0, kills: 0, shots: 0,
+    act: 0, actT: 0, actDur: 0, actHit: false, combo: 0, blood: true, crimes: 0, cq: new Float32Array(48), cn: 0, kills: 0, shots: 0,
     ring: false };              // a fight in the ring (src/sim/jobs.js): fists only, nobody calls the police, nobody runs
 export const hooks = { throwAt: null, fightBack: null };   // fightBack: src/main.js (a civilian who hits back)                     // src/sim/fire.js: a bottle leaves his hand (x, y, z, aim x, y, z)
 // free aim (0.8.2, owner: "the aim is not really aiming, make it right like real games"; a controller, a gun or a bottle): the
@@ -225,17 +225,24 @@ export function hurt(P, dmg, fx0, fz0, shot, push, burn) {    // (burn: fire, sr
         P.down = P.extraLife || 40; P.free = 0; P.fear = 0; P.vx = dx / d * k; P.vz = dz / d * k;
         P.clip = clipOf('die'); P.frame = 0; P.rate = 1.2; P.w2 = 0; P.stand = true; P.speed = 0; P.h = P.rh = Math.atan2(-dx, -dz);
         if (arms.blood && !arms.ring && !burn) spawnFx(2, P.rx + dx / d * 0.9, P.y + 0.02, P.rz + dz / d * 0.9, 0, 0, 0, 40, 0.3, 1.1, 0.42, 0.04, 0.04, 0);
-        if (!arms.ring) { arms.kills++; crime(P.rx, P.rz, 3); }        // (a knockout in the ring: no pool of blood, no crime)
+        if (!arms.ring) { arms.kills++; if (!(P.agent && P.agent.role === 0)) crime(P.rx, P.rz, 3); }   // (a knockout in the ring: no pool of blood, no crime; an officer: src/sim/agents.js reports it)
         if (P.onDeath) P.onDeath(P);
         return;
     }
     if (P.onHurt) { P.onHurt(P, fx0, fz0); return; }                    // the police and the gangs fight back (src/sim/police.js)
+    if (shot && !burn && !arms.ring) crime(P.rx, P.rz, 10);             // a passer-by shot
     // a civilian (0.8.2, owner: "make them smarter; they can fight sometimes"): struck with bare fists / a bat by a man on foot, the
     // bold ones (about one in five) hit back (src/main.js makes them a fighter); others back off walking; the rest run, as when shot
     if (!shot && !burn && !arms.ring && P.brave > 0.78 && P.hp > 30 && hooks.fightBack && hooks.fightBack(P)) return;
     if (!shot && !burn && P.brave > 0.45) { flee(P, Math.atan2(dx, dz), 1); return; }
     flee(P, Math.atan2(dx, dz), 2);
 }
-// a crime seen by someone (the police decide: src/sim/police.js reads arms.crimes)
-// weights: 1 a fight, 2 a shot, 3 a death, 4 an attack on the police (src/sim/police.js); the worst since police.js last looked
-export function crime(x, z, weight) { arms.crimes += weight; if (weight >= arms.crimeW) { arms.crimeW = weight; arms.lastCrimeX = x; arms.lastCrimeZ = z; } }
+// a crime (0.8.4: every one queued, src/sim/police.js decides who saw it and what it is worth, CRIMES there): 1 a fight (a
+// punch, a swing), 2 a gunshot heard, 3 someone killed, 4 an attack on an officer, 5 an officer killed, 6 a car taken from its
+// driver, 7 someone knocked down by his car, 8 a car rammed on purpose, 9 a police car taken, 10 someone shot (wounded),
+// 11 someone killed by his car, 12 a parked car stolen
+export function crime(x, z, type) {
+    arms.crimes++;
+    if (arms.cn >= 16) return;
+    const o = arms.cn++ * 3; arms.cq[o] = type; arms.cq[o + 1] = x; arms.cq[o + 2] = z;
+}

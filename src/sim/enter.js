@@ -89,7 +89,7 @@ export function stepEnter(dt) {
     if (seq.phase === 1) {                                           // pull the driver out: he runs off
         act('push', seq.t);
         if (!isBike(c.si)) { carDoor.car = c; carDoor.si = c.si; carDoor.close = false; carDoor.a = Math.min(1, seq.t / 0.35); }
-        if (seq.t > 0.7) { ejectPerson(seq.dx + Math.sin(c.h) * 0.2, c.y + 0.15, seq.dz + Math.cos(c.h) * 0.2, p.x, p.z); crime(p.x, p.z, 1); seq.phase = 2; seq.t = 0; }   // a carjacking: seen, it counts
+        if (seq.t > 0.7) { ejectPerson(seq.dx + Math.sin(c.h) * 0.2, c.y + 0.15, seq.dz + Math.cos(c.h) * 0.2, p.x, p.z); crime(p.x, p.z, 6); seq.phase = 2; seq.t = 0; }   // a carjacking: seen, it counts
         return false;
     }
     const bike = isBike(c.si);
@@ -114,10 +114,11 @@ export function stepEnter(dt) {
             const list = seq.list, i = list.indexOf(c);
             const cx = c.x, cz = c.z, ch = c.h, cs = c.si, cc = c.c, chp = c.hp;
             if (list === world.cars.moving) { c.far = true; c.x = 1e9; c.road = null; }      // its slot drives on somewhere else later
-            else if (list === world.cars.police) takePoliceCar(c);                         // (its record goes back to the pool)
+            else if (list === world.cars.police) { takePoliceCar(c); crime(cx, cz, 9); }   // (its record goes back to the pool; a police car taken: src/sim/police.js)
             else if (i >= 0) list.splice(i, 1);
             if (list === world.cars.parked && c.tile) { const k = c.tile.parked.indexOf(c); if (k >= 0) c.tile.parked.splice(k, 1); }
             enterCar(cx, cz, ch, STYLES[cs] || 'hatch', cc, false);
+            if (list === world.cars.parked && !c.fixed && !c.mission) crime(cx, cz, 12);   // a parked car stolen (seen from near: src/sim/police.js)
             if (chp != null && list === world.cars.left) setCondition(chp);   // (the condition he left it in)
             p.act = null; hidePlayer(); player.P.on = true;                 // (he stays in sight, in the seat: main.js rider)
             if (!bike) { carDoor.car = null; carDoor.close = true; }                // the door shuts after him

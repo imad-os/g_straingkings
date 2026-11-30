@@ -11,6 +11,7 @@ import { player } from '../sim/player.js';
 import { drive } from '../sim/drive.js';
 import { arms, WEAPONS } from '../sim/combat.js';
 import { heat, policeCars } from '../sim/police.js';
+import { heli } from '../sim/heli.js';
 import { agents } from '../sim/agents.js';
 import { game } from '../sim/state.js';
 import { world, roadsNear, heightAt } from '../world/world.js';
@@ -52,7 +53,7 @@ export function initPlay(hud, env) {
     const right = el('div', 'ply-r', null, root);
     E.clock = el('div', 'clk', '', right);                       // the time of day (0.8.2, src/sim/clock.js)
     E.money = el('div', 'cash', '', right);
-    E.heat = el('div', 'heat', null, right); E.stars = []; for (let k = 0; k < 3; k++) E.stars.push(el('i', null, null, E.heat));
+    E.heat = el('div', 'heat', null, right); E.stars = []; for (let k = 0; k < 5; k++) E.stars.push(el('i', null, null, E.heat));   // (0.8.4: five stars)
     const w = el('div', 'wpn', null, right);
     E.icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); E.icon.setAttribute('viewBox', '0 0 24 24'); w.appendChild(E.icon);
     E.path = document.createElementNS('http://www.w3.org/2000/svg', 'path'); E.icon.appendChild(E.path);
@@ -89,7 +90,7 @@ function texts(t, where) {
     const cm = Math.floor(clock.min); if (cm !== shown.clk) { shown.clk = cm; E.clock.textContent = clockText(); }
     const seen = heat.seen; if (heat.level !== shown.heat || seen !== shown.seen) {
         shown.heat = heat.level; shown.seen = seen;
-        for (let k = 0; k < 3; k++) E.stars[k].className = k < heat.level ? (seen ? 'on seen' : 'on') : '';
+        for (let k = 0; k < 5; k++) E.stars[k].className = k < heat.level ? (seen ? 'on seen' : 'on') : '';
         E.heat.style.visibility = heat.level ? 'visible' : 'hidden';
     }
     if (mission.cine !== shown.cine) { shown.cine = mission.cine; root.classList.toggle('cine', mission.cine); root.parentNode.classList.toggle('cine', mission.cine); }   // (#hud too: the hints, the prompt)
@@ -214,7 +215,8 @@ function drawMinimap(eye, yaw) {
     }
     // police cars (flashing), officers (blue), enemies (red)
     const PC = policeCars();
-    for (let i = 0; i < PC.length; i++) { const m = PC[i]; if (!m.mode) continue; c.fillStyle = heat.flash < 0.5 ? '#ff4040' : '#4a7dff'; c.fillRect(m.x - 4 / k, m.z - 4 / k, 8 / k, 8 / k); }
+    for (let i = 0; i < PC.length; i++) { const m = PC[i]; if (!m.mode) continue; c.fillStyle = m.unit === 2 ? '#9aa86a' : heat.flash < 0.5 ? '#ff4040' : '#4a7dff'; c.fillRect(m.x - 4 / k, m.z - 4 / k, 8 / k, 8 / k); }
+    if (heli.on) { c.beginPath(); c.arc(heli.x, heli.z, 7 / k, 0, 6.2832); c.lineWidth = 2.5 / k; c.strokeStyle = heli.army ? '#b7c784' : '#7aa2ff'; c.stroke(); c.beginPath(); c.arc(heli.lx, heli.lz, 13, 0, 6.2832); c.fillStyle = 'rgba(255,250,220,0.18)'; c.fill(); }   // the helicopter and its light (0.8.4)
     const A = agents.list;
     for (let i = 0; i < A.length; i++) {
         const a = A[i]; if (!a.on || a.inCar || a.P.hp <= 0 || (!a.hostile && a.role !== 0)) continue;
