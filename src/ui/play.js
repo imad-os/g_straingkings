@@ -18,16 +18,17 @@ import { world, roadsNear, heightAt } from '../world/world.js';
 import { SHOPS, shops } from '../sim/shops.js';
 import { gl, program } from '../engine/gl.js';
 import { strokeRoute } from './gps.js';
+import { hudOpt, theme } from './theme.js';
 
 const TILE = 256, MMPX = 300, MMR = 150, VIEW = 150;            // the minimap: 300 px canvas, 150 m from the centre to the rim
 export const mission = { on: false, tx: 0, tz: 0, target: false, obj: '', sub: '', subT: 0, route: new Float32Array(1024), rn: 0, title: '',
     banner: '', bannerSub: '', bannerT: 0, bannerKind: '', bannerHead: '', timer: -1, foe: -1, foeName: '', cine: false };   // cine: a story cutscene (black bars, the HUD hidden)   // bannerKind jobpass / jobfail: a side job's result (its own title)   // foe: the fight club's opponent's health (0-1), -1 none   // timer: a job's clock (s), -1 none   // the banner: a mission starting, passed or failed (src/sim/missions.js)
 let root = null, E = {}, mm = null, mmc = null, mmT = 0, uiT = 0, tiles = new Map(), want = [], mmBox = null, mmGL = null, mmDirty = false;
 const MMF = new Float32Array(4);                                  // the minimap's place on the game canvas (fractions: left, bottom, w, h)
-const shown = { clk: -1, cine: null, foe: null, foeName: null, timer: null, banner: null, money: -1, hp: -1, ar: -1, heat: -1, seen: null, wpn: -1, mag: -1, ammo: -1, obj: null, sub: null, where: null, fate: '', hurt: -1, show: null };
+const shown = { ver: -1, arOn: null, clk: -1, cine: null, foe: null, foeName: null, timer: null, banner: null, money: -1, hp: -1, ar: -1, heat: -1, seen: null, wpn: -1, mag: -1, ammo: -1, obj: null, sub: null, where: null, fate: '', hurt: -1, show: null };
 
 function el(tag, cls, text, parent) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; }
-const ICON = {                                                    // weapon silhouettes (24 x 24)
+export const ICON = {                                                  // weapon silhouettes (24 x 24)
     fists: 'M7 10V6.5a1.5 1.5 0 013 0V9h.5V5.5a1.5 1.5 0 013 0V9h.5V6a1.5 1.5 0 013 0v3.5h.4V8a1.4 1.4 0 012.8 0v5.5c0 3.6-2.6 6.5-6.2 6.5h-1.6C9.2 20 7 17.5 6 15l-1.6-3.3a1.4 1.4 0 012.4-1.5z',
     bat: 'M3.2 19.4l1.4 1.4 2.5-2.1 12.6-12.2c1.3-1.3 1.4-3 .4-4s-2.7-.9-4 .4L4 15.5l-.1 1.4-1.2 1.2z',
     pistol: 'M3 7h15l1-1h2v4h-2.5l-.5.8V12h-5.5l-.8 1.4.6 4.6a1 1 0 01-1 1.1H8.6a1 1 0 01-1-1.2l.8-5.1L7.5 11H3z',
@@ -37,6 +38,16 @@ const ICON = {                                                    // weapon silh
     rifle: 'M1 9.5h4l1-1.5h11V7h2v1h3.5v2h-6.2l-1 1.1h-3l-.6 3.4-1.4 3.2-2.3-.8 1.1-3.3.3-2.5H8.2L6.2 13H1z',
     molotov: 'M10 2.6h4v2.2l.8 1.6c1.5.9 2.2 2.4 2.2 4.1V20a2 2 0 01-2 2H9a2 2 0 01-2-2v-9.5c0-1.7.7-3.2 2.2-4.1l.8-1.6zM11.4 0c1.1 1 1.6 1.8 1.1 2.4h-1.9c-.3-.7 0-1.5.8-2.4z'
 };
+const HEART = 'M12 21.2s-7.6-4.7-9.7-9.5C.8 8.3 2.7 4.3 6.5 3.9c2.2-.2 3.9.9 5.5 2.9 1.6-2 3.3-3.1 5.5-2.9 3.8.4 5.7 4.4 4.2 7.8-2.1 4.8-9.7 9.5-9.7 9.5z';
+const SHIELD = 'M12 1.8l8.4 3.1v6.2c0 5.2-3.5 9.6-8.4 11.3-4.9-1.7-8.4-6.1-8.4-11.3V4.9z';
+function svgIcon(d, parent) {
+    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24');
+    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); if (d) p.setAttribute('d', d); s.appendChild(p); parent.appendChild(s); return p;
+}
+// 0.8.5 (owner 2026-11-30, "like this picture"): the minimap alone bottom left in a ring of the accent colour (the street's name
+// above it only when Settings > HUD asks); top right a column (the clock, the money, health and armour as an icon and a number,
+// five wanted stars, dim until wanted) beside a square weapon box (its icon, the ammo, the name under it). Both corners are
+// scaled by one transform (--hs, Settings > HUD > Size); each part can be hidden (hudOpt, src/ui/theme.js).
 export function initPlay(hud, env) {
     E = env;
     root = el('div', 'ply', null, hud);
@@ -48,16 +59,19 @@ export function initPlay(hud, env) {
     el('i', 'mm-ring', null, mmBox);
     initMinimapGL();
     window.addEventListener('resize', playLayout);
-    const vit = el('div', 'vit', null, left);
-    E.hp = el('i', null, null, el('div', 'hp', null, vit)); E.ar = el('i', null, null, el('div', 'ar', null, vit));
     const right = el('div', 'ply-r', null, root);
-    E.clock = el('div', 'clk', '', right);                       // the time of day (0.8.2, src/sim/clock.js)
-    E.money = el('div', 'cash', '', right);
-    E.heat = el('div', 'heat', null, right); E.stars = []; for (let k = 0; k < 5; k++) E.stars.push(el('i', null, null, E.heat));   // (0.8.4: five stars)
-    const w = el('div', 'wpn', null, right);
-    E.icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); E.icon.setAttribute('viewBox', '0 0 24 24'); w.appendChild(E.icon);
-    E.path = document.createElementNS('http://www.w3.org/2000/svg', 'path'); E.icon.appendChild(E.path);
-    const wt = el('div', 'wt', null, w); E.wname = el('span', null, '', wt); E.ammo = el('b', null, '', wt);
+    const col = el('div', 'hcol', null, right);
+    E.clock = el('div', 'clk', '', col);                         // the time of day (0.8.2, src/sim/clock.js)
+    E.money = el('div', 'cash', '', col);
+    const vit = el('div', 'vit', null, col); E.vit = vit;
+    E.hpBox = el('span', 'hp', null, vit); svgIcon(HEART, E.hpBox); E.hp = el('b', null, '', E.hpBox);
+    E.arBox = el('span', 'ar', null, vit); svgIcon(SHIELD, E.arBox); E.ar = el('b', null, '', E.arBox);
+    E.heat = el('div', 'heat', null, col); E.stars = []; for (let k = 0; k < 5; k++) E.stars.push(el('i', null, null, E.heat));   // (0.8.4: five stars)
+    const wcol = el('div', 'wcol', null, right); E.wbox = wcol;
+    const w = el('div', 'wpn', null, wcol);
+    E.path = svgIcon(null, w);
+    E.ammo = el('b', 'am', '', w);
+    E.wname = el('span', 'wn', '', wcol);
     E.obj = el('div', 'obj', '', root); E.timer = el('div', 'jtimer', '', root);
     E.foe = el('div', 'foe', null, root); E.foeN = el('span', null, '', E.foe); E.foeB = el('i', null, null, el('div', 'fb', null, E.foe)); E.sub = el('div', 'sub', '', root);
     E.hurt = el('div', 'hurt', null, root);
@@ -65,12 +79,20 @@ export function initPlay(hud, env) {
     E.fate = el('div', 'fate', null, root); E.fateT = el('b', null, '', E.fate); E.fateS = el('span', null, '', E.fate);
     for (const k in shown) shown[k] = k === 'fate' ? '' : null;
 }
+// Settings > HUD changed (or the HUD appears): each part shown or not, the minimap's place on the canvas again
+function applyOpts() {
+    shown.ver = theme.ver; shown.arOn = null; shown.heat = null;
+    const O = hudOpt, vis = (e, on) => { e.style.display = on ? '' : 'none'; };
+    vis(E.where, O.street); vis(mmBox, O.minimap); vis(E.clock, O.clock); vis(E.money, O.money); vis(E.hpBox, O.health);
+    vis(E.heat, O.wanted); vis(E.wbox, O.weapon);
+    playLayout();
+}
 function money(n) { const s = String(Math.max(0, Math.round(n))); let o = ''; for (let i = 0; i < s.length; i++) { if (i && (s.length - i) % 3 === 0) o += ' '; o += s[i]; } return o; }
 
 // every frame (cheap: a few comparisons; text at 10 Hz, the minimap at 15 Hz). show: the play HUD is on (on foot or driving)
 export function playFrame(dt, t, eye, yaw, show, where) {
     if (!root) return;
-    if (show !== shown.show) { shown.show = show; root.style.display = show ? 'block' : 'none'; if (show) playLayout(); }
+    if (show !== shown.show) { shown.show = show; root.style.display = show ? 'block' : 'none'; if (show) applyOpts(); }
     // the fate card fades in and out over the picture (also while the rest is hidden)
     const f = game.over && game.overT > 1.2 ? game.over : '';
     if (f !== shown.fate) {
@@ -80,22 +102,24 @@ export function playFrame(dt, t, eye, yaw, show, where) {
     if (!show) return;
     const hurt = player.hurtT > 0 ? 1 : 0; if (hurt !== shown.hurt) { shown.hurt = hurt; E.hurt.classList.toggle('on', !!hurt); }
     if ((uiT -= dt) <= 0) { uiT = 0.1; texts(t, where); }
-    if ((mmT -= dt) <= 0) { mmT = 1 / 15; drawMinimap(eye, yaw); mmDirty = true; }
+    if (hudOpt.minimap && (mmT -= dt) <= 0) { mmT = 1 / 15; drawMinimap(eye, yaw); mmDirty = true; }
     if (want.length) makeTile();
 }
 function texts(t, where) {
-    const hp = Math.round(Math.max(0, player.hp)); if (hp !== shown.hp) { shown.hp = hp; E.hp.style.transform = 'scaleX(' + hp / 100 + ')'; E.hp.parentNode.classList.toggle('low', hp < 30); }
-    const ar = Math.round(player.armour || 0); if (ar !== shown.ar) { shown.ar = ar; E.ar.style.transform = 'scaleX(' + ar / 100 + ')'; E.ar.parentNode.style.opacity = ar > 0 ? 1 : 0.35; }
+    if (theme.ver !== shown.ver) applyOpts();
+    const hp = Math.round(Math.max(0, player.hp)); if (hp !== shown.hp) { shown.hp = hp; E.hp.textContent = hp; E.hpBox.classList.toggle('low', hp < 30); }
+    const ar = Math.round(player.armour || 0); if (ar !== shown.ar) { shown.ar = ar; E.ar.textContent = ar; }
+    const arOn = hudOpt.armour && ar > 0; if (arOn !== shown.arOn) { shown.arOn = arOn; E.arBox.style.display = arOn ? '' : 'none'; }
     if (game.money !== shown.money) { shown.money = game.money; E.money.textContent = money(game.money) + ' DH'; }
     const cm = Math.floor(clock.min); if (cm !== shown.clk) { shown.clk = cm; E.clock.textContent = clockText(); }
     const seen = heat.seen; if (heat.level !== shown.heat || seen !== shown.seen) {
         shown.heat = heat.level; shown.seen = seen;
         for (let k = 0; k < 5; k++) E.stars[k].className = k < heat.level ? (seen ? 'on seen' : 'on') : '';
-        E.heat.style.visibility = heat.level ? 'visible' : 'hidden';
+        E.heat.classList.toggle('hot', heat.level > 0);                          // (dim stars when he is not wanted, as the picture)
     }
     if (mission.cine !== shown.cine) { shown.cine = mission.cine; root.classList.toggle('cine', mission.cine); root.parentNode.classList.toggle('cine', mission.cine); }   // (#hud too: the hints, the prompt)
     const W = WEAPONS[arms.cur], mag = W.melee ? -1 : arms.mag[arms.cur], am = W.melee ? -1 : arms.ammo[arms.cur];
-    if (arms.cur !== shown.wpn) { shown.wpn = arms.cur; E.path.setAttribute('d', ICON[W.id]); E.wname.textContent = t.weapons[arms.cur]; }
+    if (arms.cur !== shown.wpn) { shown.wpn = arms.cur; E.path.setAttribute('d', ICON[W.id]); E.wname.textContent = t.weapons[arms.cur]; E.wbox.classList.toggle('melee', !!W.melee); }
     if (mag !== shown.mag || am !== shown.ammo) { shown.mag = mag; shown.ammo = am; E.ammo.textContent = mag < 0 ? '' : W.thrown ? '× ' + am : mag + ' / ' + am; E.ammo.classList.toggle('low', mag >= 0 && (W.thrown ? am <= 1 : mag <= 3)); }   // (bottles: how many)
     const tm = mission.timer >= 0 ? Math.floor(mission.timer / 60) + ':' + ((mission.timer % 60) < 10 ? '0' : '') + (mission.timer % 60).toFixed(1) : '';
     if (tm !== shown.timer) { shown.timer = tm; E.timer.textContent = tm; E.timer.style.display = tm ? 'block' : 'none'; }
@@ -144,7 +168,7 @@ export function playLayout() {
 }
 // after the picture is drawn: the minimap over it (the HUD's ring is the page's, above)
 export function drawMinimapGL() {
-    if (!mmGL || !shown.show || mission.cine || MMF[2] <= 0) return;   // (not in a cutscene)
+    if (!mmGL || !shown.show || mission.cine || !hudOpt.minimap || MMF[2] <= 0) return;   // (not in a cutscene)
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, mmGL.tex);
     if (mmDirty) { mmDirty = false; gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, mm); gl.generateMipmap(gl.TEXTURE_2D); }
     const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, w = Math.round(MMF[2] * W), h = Math.round(MMF[3] * H);
@@ -235,6 +259,6 @@ function drawMinimap(eye, yaw) {
     c.fillStyle = '#ffffff'; c.fill(); c.lineWidth = 2.5; c.strokeStyle = '#0b0f18'; c.stroke(); c.restore();
     // north on the rim
     const na = yaw - Math.PI, nx = cx + Math.sin(na) * (MMR - 16), nz = cx - Math.cos(na) * (MMR - 16);
-    c.beginPath(); c.arc(nx, nz, 13, 0, 6.2832); c.fillStyle = 'rgba(6,10,18,0.85)'; c.fill();
-    c.font = '700 18px "Barlow Condensed", Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#f3c14e'; c.fillText('N', nx, nz + 1);
+    c.beginPath(); c.arc(nx, nz, 17, 0, 6.2832); c.fillStyle = 'rgba(6,10,18,0.88)'; c.fill();
+    c.font = '800 24px "Barlow Condensed", Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = theme.hex; c.fillText('N', nx, nz + 1);
 }

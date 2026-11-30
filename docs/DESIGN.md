@@ -315,6 +315,20 @@ when a player uses the remote.
   thick yellow outline + scale-up. HUD size setting (as in g_taxi).
 - HUD: health / armour, weapon + ammo, money, heat, minimap (WebGL: a city map texture made at load, rotated, with blips
   and the GPS route), mission text, subtitles. The big city map is WebGL with zoom, pan and waypoints.
+- **0.8.5 HUD (owner 2026-11-30, from a picture he gave):** bottom left only the minimap in a ring of the accent colour (the
+  street's name above it only if Settings > HUD > Street name is on: **off by default**); top right a column (the clock, the
+  money, a heart + health and a shield + armour as numbers, five wanted stars dim until wanted) beside a square weapon box
+  (icon, ammo; the name under it). `src/ui/play.js` (`applyOpts`), `css/game.css` (`.ply-l`, `.ply-r`, `.hcol`, `.wcol`).
+- **Settings > HUD** (`src/ui/theme.js`, saved `MyPC.save('hud')`): Show the HUD, **Size** (5 steps, `--hs`: one transform on
+  each corner), **Accent colour** (9: gold, emerald, teal, azure, violet, rose, crimson, amber, ice), then each part on / off
+  (minimap, street name, clock, money, health, armour, wanted, weapon, speed), defaults. A live picture of the HUD on the card.
+  **One accent for everything:** the stylesheet uses `rgba(var(--acc), a)` / `var(--gold)` wherever it used the gold (menus'
+  highlights, rules, bars and gradients, the HUD); `applyTheme()` writes two custom properties on `<html>` when it changes:
+  nothing per frame, no new layers, no blur. Semantic colours stay (money green, mission markers yellow, health low red).
+- **Title screen (0.8.5):** after loading, **Continue** (only with a save: the mission and the money) / **New game** (with a save:
+  OK twice) / **Settings**, over the city drawn live from the air (`titleCamera` in main.js: 60 m over Place de France looking
+  over the bay, a slow sweep; traffic and people go on, the story and the police wait). Back on it goes to My PC
+  (`MyPC.back(false)`, `onInput` returns false). Dev: skipped with `?dev` unless `?title`. Check: `tests/hud.mjs`.
 - All text in `en`, `fr`, `es`, `ar` (fallback `en`). Arabic mirrors menus only; the world, numbers and minimap stay
   left to right. Story text is loaded per act and only in the player's language.
 - `MyPC.announce` reads mission titles, pass / fail and menu titles aloud for the Voice Guide.
@@ -659,6 +673,8 @@ to test on the TV, and does not start the next until its **gate** passes (or the
 - **0.8.4 (owner 2026-11-30):** the radio made small (one slim line at the top with the title only; the buttons as before) and the
   **wanted level rebuilt to five stars** with the owner's crime table and search times (section 5 "Heat": the units, the
   helicopter, the army, the police driving and the team on foot). Check: `tests/wanted.mjs`.
+- **0.8.5 (owner 2026-11-30):** the HUD redrawn after his picture, Settings > HUD (size, accent colour for the HUD and every menu,
+  each part on / off, street name off by default) and a title screen (Continue / New game / Settings over the city): section 7.
 - **Act 2 story** (section 13.1 outline): ~17 missions in `assets/missions/act2*.json`, written and agreed with the owner first.
 - **Heists with prep jobs:** a heist = a board of prep steps (each a small mission) then the job; new step types: stealth
   (vision cones, guards on routes, an alarm with a timer), a disguise, a lock / safe minigame on the remote, splitting the take.

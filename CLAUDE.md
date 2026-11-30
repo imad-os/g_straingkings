@@ -276,6 +276,12 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   / flank), A* street choice (`nextRoad` in route.js), PIT ramming, team tactics on foot (`spot()` in agents.js), the helicopter
   (`src/sim/heli.js`, `src/world/heli.js`, keys `KEY_HELI` in main.js), five stars on the HUD. Dev: `SK.setWanted(l)`, `SK.heli`,
   `SK.policeCars()`, `SK.crime(x, z, type)`. Check: `tests/wanted.mjs`.
+- **0.8.5** (owner 2026-11-30): **the HUD after his picture** (minimap alone bottom left in an accent ring; top right clock, money,
+  heart + health, shield + armour, five stars dim until wanted, a square weapon box), **Settings > HUD** (`src/ui/theme.js`: size,
+  **accent colour for the HUD and all menus** = CSS `--acc` / `--gold` on `<html>`, never a hard-coded gold in new CSS; parts on / off;
+  street name off by default; `MyPC.save('hud')`), **the title screen** (Continue / New game / Settings over the city from the air,
+  `openTitle` in menu.js, `titleCamera` / `TITLE_CAM` in main.js; skipped with `?dev` unless `?title`). Strings: `src/i18n-hud.js`.
+  Dev: `SK.openMenu(on)`, `SK.TITLE_CAM`. Check: `SDK=... node tests/hud.mjs <out>`.
 - Next (the plan of every phase: DESIGN.md section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the TV gate for Phase 3; Phase 4 = Act 2 (weapons first when the owner says).
 
 ### Build and checks

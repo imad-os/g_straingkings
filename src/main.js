@@ -10,7 +10,8 @@ import { world, isBike, loadCity, preload, updateStreaming, updateDetail, update
 import { crowd, loadPeople, setupCrowd, startCrowd, setCrowdSize, updateCrowd, fillCrowd, drawCrowd, drawCrowdBlobs, lineup, clipOf, newPerson, dress, uploadLive, LIVE } from './world/people.js';
 import { TEXT } from './i18n.js';
 import { RES, RES_W, COUNT, applyPreset, presetOf, defaults, clean, step, derive, modeText, code } from './settings.js';
-import { initMenu, openMenu, openShop, menuInput, menuRefresh, menuState } from './ui/menu.js';
+import { initMenu, openMenu, openShop, openTitle, menuInput, menuRefresh, menuState } from './ui/menu.js';
+import { hudOpt, loadHud, saveHud } from './ui/theme.js';
 import { drive, enterCar, leaveCar, stepCar, carCamera, carOrigin, damageCar, setCondition, knockStep, MASS } from './sim/drive.js';
 import { player, makePlayer, placePlayer, hidePlayer, stepPlayer, playerCamera, syncPlayer, stepKnock, rideSync, room, jump } from './sim/player.js';
 import { inside, enterClub, leaveClub, clubStep } from './sim/club.js';
@@ -56,7 +57,8 @@ let t = TEXT.en, info = null, canvas = null, hud = null;
 let S = null;
 const G = { pvs: true, fps: 30, shadow: true, shadowSize: 1024, nmap: true, lod: 100, ppl: 56, pplL: null, carL: null, far: 3000, cut: 500, base: 580, load: 500, res: -1, r0: 2, rTop: 2 };
 let resIdx = 0, resGood = 0, resBadT = 0, resBadIdx = -1;
-let camMode = 0, tod = 0, todNow = 0, showHud = true, startFoot = false;
+let camMode = 0, tod = 0, todNow = 0, showHud = true, startFoot = false, hadSave = false, wantTitle = false;
+function moneyText(n) { const s = String(Math.max(0, Math.round(n))); let o = ''; for (let i = 0; i < s.length; i++) { if (i && (s.length - i) % 3 === 0) o += ' '; o += s[i]; } return o + ' DH'; }
 function clockLive() { return (camMode === 5 || camMode === 3) && !B.on && !BR.on; }
 // a whole time of day asked for (the menu, a title card, the dev URL): the clock set to it, the light at once
 function setTodNow(v) { tod = v; setClock(TOD_MIN[v]); todNow = clockLive() ? todOf(clock.min) : v; }
@@ -374,6 +376,16 @@ let tcat = 0;
 
 let hold = false, frontT = 0, wasInCar = false, ramsSeen = 0, ramCopsSeen = 0;                // dev: the world stands still (the visibility check compares two pictures)
 let stopWhen = null, fadeEl = null, fadeV = 0;                       // dev: hold the world the moment this is true (the checks' pictures)
+// the title screen's camera (0.8.5): high over Place de France, looking over the bay toward the strait, a slow sweep and drift
+let titleT = 0;
+const TITLE_CAM = { h: 60, drop: 0.14, yaw: 0.35, swing: 0.15 };      // height over the street (m), the look's slope down, the heading's offset, the sweep (rad)
+function titleCamera(dt) {
+    titleT += dt;
+    const V = VIEWS[1] || VIEWS[0]; if (!V) return;
+    const C = TITLE_CAM, k = titleT * 0.045, a = Math.atan2(V[3] - V[0], V[5] - V[2]) + C.yaw + Math.sin(k) * C.swing;
+    eye[0] = V[0] + Math.sin(k * 0.6) * 12; eye[2] = V[2] + Math.cos(k * 0.6) * 8; eye[1] = heightAt(V[0], V[2]) + C.h + Math.sin(k * 0.8) * 3;
+    look[0] = eye[0] + Math.sin(a) * 100; look[2] = eye[2] + Math.cos(a) * 100; look[1] = eye[1] - C.drop * 100;
+}
 function update(dt) {
     if (stopWhen && stopWhen()) { hold = true; stopWhen = null; }
     if (hold) return;
@@ -381,6 +393,7 @@ function update(dt) {
     if (clockLive()) { todNow = todOf(clock.min); tod = Math.round(todNow); }
     else todNow += Math.max(-dt * 0.6, Math.min(dt * 0.6, tod - todNow));
     blendLight();
+    if (menuState.title) { titleCamera(dt); updateCars(dt, eye[0], eye[2]); updateCrowd(dt, eye[0], eye[2], PLANES); return; }   // the title screen: the city from the air, traffic and people going on (0.8.5)
     if (menuState.open || bigmap.open || (wheel.open && wheel.mode === 'menu')) return;   // the world waits behind the menu, the city map and the radio wheel opened from the menu
     if (clockLive() && !cine.on && !inside.dir) stepClock(dt);
     if ((whereT -= dt) <= 0) { whereT = 0.5; hudWhere(); }
@@ -568,7 +581,7 @@ function frame(ts) {
     updMs += performance.now() - c0;
     if (bigmap.open) bigmapPad(Math.min(0.1, (ts - last0) / 1000), pad(0), pad(1));   // the stick moves the city map
     last0 = ts;
-    if ((menuState.open && (ts > menuLive || menuState.map)) || bigmap.open) {   // the city holds still behind the menu (always while
+    if ((menuState.open && !menuState.title && (ts > menuLive || menuState.map)) || bigmap.open) {   // the city holds still behind the menu (always while
         // its map is on the card: no canvas over live frames of the low-latency canvas, src/ui/play.js); the menu gets the
         soundFrame();                                                   // (the engines go quiet)
         lastDraw = 0; stats.frames = 0; stats.t0 = ts; stats.late = stats.lateN = 0; return;   // whole chip (nothing counted)
@@ -1122,7 +1135,7 @@ function hudText() {
     hud.style.display = 'block'; hud.classList.toggle('play', camMode === 3 || camMode === 5);
     for (let k = 0; k < hud.children.length; k++) {           // the menu hides the title box and the hints; the code (toast) always shows
         const c = hud.children[k]; if (c === hudToast || c === dbg.el) continue;
-        c.style.visibility = showHud && !menuState.open && (c !== hudStat || S.numbers) && (c !== hudSpeed || camMode === 3) ? 'visible' : 'hidden';
+        c.style.visibility = showHud && !menuState.open && (c !== hudStat || S.numbers) && (c !== hudSpeed || (camMode === 3 && hudOpt.speed)) ? 'visible' : 'hidden';
     }
     hudMode.textContent = (camMode === 4 ? t.benching : t.cams[camMode]) + (camMode === 2 ? ' ' + (viewIdx % VIEWS.length + 1) : '') + '  ·  ' + t.tods[tod] + '  ·  ' + modeText(S, t);
     const pads = MyPC.gamepad && MyPC.gamepad.pads ? MyPC.gamepad.pads().length : 0;
@@ -1171,7 +1184,11 @@ function menuEnv() {
         missions: missionList, missionGo, gps: () => (mission.target && mission.rn > 1 ? mission : null), toast: (s) => toast(s, 3500), controlsChanged: () => { promptK = '#'; hudText(); },
         shopTitle, shopRows: () => shops.near ? shopRows(shops.near) : [], goodName, goodValue, goodText, goodUse,
         measure: () => startBench(), bench: () => startRoute(), bug: () => { wantBug = true; }, ui: uiSound,
-        hudToggle: () => { showHud = !showHud; hudText(); },
+        hudToggle: () => { showHud = hudOpt.on = !showHud; saveHud(); hudText(); },
+        hudChanged: () => { showHud = hudOpt.on; hudText(); liveFor(400); },               // Settings > HUD (0.8.5)
+        hasSave: () => hadSave, moneyText: () => moneyText(game.money), version: () => VERSION,
+        back: (on) => { if (MyPC.apiLevel >= 17) MyPC.back(on); },
+        titleDone: (fresh) => { if (fresh) { menuEnvCache.newGame(); hadSave = true; } else { camMode = 5; hudText(); } MyPC.announce('Strait Kings. ' + placeText()); },
         hints: () => showHints, hintsToggle: () => { showHints = !showHints; MyPC.save('ui', { hints: showHints }); hudText(); },
         blood: () => arms.blood, bloodToggle: () => { arms.blood = !arms.blood; MyPC.save('opts', { blood: arms.blood }); },
         debug: () => dbg.on, debugToggle: () => { setDebug(!dbg.on); liveFor(1500); },
@@ -1433,7 +1450,7 @@ function onInput(action, pressed, repeat, dev) {
     // (0.6.4: they used to land here too and turned his walk into the remote's turn-on-the-spot controls)
     if (action === 'up' || action === 'down' || action === 'left' || action === 'right') { if (!pad) held[action] = pressed && !menuState.open && !wheel.open; }
     if (pad && action === 'menu' && lastMenuBtn === 8) return true;   // (− alone also comes as 'menu' when let go: it is the city map's button)
-    if (!pressed) return action === 'cancel' ? menuState.open || B.on || camMode === 3 || camMode === 5 : true;
+    if (!pressed) return action === 'cancel' ? !menuState.top && (menuState.open || B.on || camMode === 3 || camMode === 5) : true;   // (top: the title screen itself, 0.8.5)
     if (B.on) { if (action === 'cancel') { B.i = BENCH_RUNS.length; endBenchCancel(); return true; } return true; }
     if (BR.on) { if (action === 'cancel') cancelRoute(); return true; }
     if (BR.shown) {                                            // the benchmark's results: A / OK sends them, B / Back closes
@@ -1563,6 +1580,7 @@ MyPC.init({
         loadControls();                                   // the profile's controller buttons (Settings > Controls)
         loadMix(MyPC.load('audio', null));                // the profile's sound levels (Settings > Audio)
         { const u = MyPC.load('ui', null); showHints = !!(u && u.hints); }
+        loadHud(MyPC.load('hud', null)); showHud = hudOpt.on;          // Settings > HUD: size, accent colour, parts (0.8.5)
         if (/[?&]gfx=(\d)/.test(location.search)) {      // dev: 0 Detailed 30, 1 Detailed 60, 2 Light 60, 3 Ultra 60 (not saved)
             const g = +RegExp.$1; devGfx = true; S = applyPreset(defaults(tier), g === 2 ? 0 : g === 3 ? 2 : 1); S.fps = g ? 60 : 30;
         }
@@ -1617,6 +1635,7 @@ MyPC.init({
             }
             await loadStory(TEXT[inf.lang] ? inf.lang : 'en', V);
             const sv = /[?&]fresh\b/.test(location.search) ? null : loadGame();        // the saved run (dev ?fresh: a new one)
+            hadSave = !!sv; wantTitle = startFoot && !!T && (!/[?&]dev\b/.test(location.search) || /[?&]title\b/.test(location.search));   // the title screen: a normal start (dev: ?title)
             if (/[?&]story=(\d)/.test(location.search)) setStory(+RegExp.$1);            // dev: the story from mission N
             if (startFoot && T) {                                 // a new story starts on foot at Place de France, looking down the boulevard
                 if (sv && sv.p) { placePlayer(sv.p[0] / 10, sv.p[1] / 10, sv.p[2] / 100); if (typeof sv.clk === 'number') { setClock(sv.clk); tod = Math.round(todOf(clock.min)); } else if (sv.tod >= 0 && sv.tod < 3) setTodNow(sv.tod); }
@@ -1647,7 +1666,7 @@ MyPC.init({
         if (/[?&]debug\b/.test(location.search)) setDebug(true);       // dev: start with the debug overlay
         if (/[?&]nopvs\b/.test(location.search)) G.pvs = false;          // dev: no visibility table
         if (/[?&]route=(\d+)/.test(location.search)) { BR_SEG = +RegExp.$1; setTimeout(startRoute, 300); }   // dev: the benchmark, N s a stretch
-        if (/[?&]dev\b/.test(location.search)) window.SK = { room, club, inside, enterClub, leaveClub, mixNow: () => mix, stopWhen: (f) => { stopWhen = f; }, carDoor, twoHanded, BIZ, bizStep, wreck, damageCar, setCondition, resetPolice, streetHeading, ctl, menuState, bigmap, fire, saveGame: () => saveGame(tod), loadGame, GOODS, openShop: () => padInteract(), shopScreen: () => openShop(), world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
+        if (/[?&]dev\b/.test(location.search)) window.SK = { TITLE_CAM, openMenu, room, club, inside, enterClub, leaveClub, mixNow: () => mix, stopWhen: (f) => { stopWhen = f; }, carDoor, twoHanded, BIZ, bizStep, wreck, damageCar, setCondition, resetPolice, streetHeading, ctl, menuState, bigmap, fire, saveGame: () => saveGame(tod), loadGame, GOODS, openShop: () => padInteract(), shopScreen: () => openShop(), world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
             agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, weaponPose, carCount, kw: () => KEY_WPN, openBigmap, bigmapInput, weather, SHOPS, shops, jobs, PAINTS, hold: (v) => { hold = v; }, isHeld: () => hold, eye, look, ride, camMode: () => camMode, heightAt, onStreet, insideLot, startFight, FIGHTERS, setWeather, KINDS, nearestRoad, streetAt, cine, getOut,
             inPlaza, crossingPlace, roadsNear, bot, botStart: () => { bot.on = true; world.onTileData = tileData; world.noTraffic = true; crowd.frozen = true; }, botRoads: scanRoads, botCross: scanCrossings, botNet: scanNetwork,   // (the city bot: tools/citybot.mjs)
             lookAt: (x, z) => { freeYaw = Math.atan2(x - camPos[0], z - camPos[2]); }, busy: () => streamingBusy(),
@@ -1657,9 +1676,10 @@ MyPC.init({
             at: (x, z, h, p) => { camMode = 1; if (nearestRoad(x, z, tmp4)) { x = tmp4[0]; z = tmp4[2]; } camPos[0] = x; camPos[2] = z; camPos[1] = heightAt(x, z) + h; freeYaw = streetHeading(x, z); freePitch = p === undefined ? -0.03 : p; hudText(); } };      // for the browser checks
         if (/[?&]bench=(\d+)/.test(location.search)) { BENCH_SECONDS = +RegExp.$1; BENCH_WARM = 1; }
         if (MyPC.gamepad && MyPC.gamepad.on) MyPC.gamepad.on('button', onButton);
+        if (wantTitle) { openTitle(); titleCamera(0); }
         MyPC.ready();
     },
-    onStart: function () { if (!/[?&]nosound\b/.test(location.search)) startSound(V); startLoop(); MyPC.announce('Strait Kings. ' + placeText()); },
+    onStart: function () { if (!/[?&]nosound\b/.test(location.search)) startSound(V); startLoop(); MyPC.announce(menuState.title ? 'Strait Kings' : 'Strait Kings. ' + placeText()); },
     onPause: function () { stopLoop(); pauseSound(); },
     onResume: function () { resumeSound(); startLoop(); readLists(); },
     onDestroy: function () {

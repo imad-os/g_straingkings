@@ -13,28 +13,34 @@
 import { RES, OPTS, CUSTOM, step, pips, valueText, load, modeText } from '../settings.js';
 import { FOOT, DRIVE, ACTS, RADIO_ACTS, ctl, CAM_SPEEDS, XCOLS, XSIZES, bindTo, resetControls, isDefault, glyph, saveControls } from '../controls.js';
 import { strokeRoute } from './gps.js';
+import { ACCENTS, HUD_SIZES, HUD_PARTS, hudOpt, applyTheme, saveHud, resetHud, isDefaultHud } from './theme.js';
+import { ICON } from './play.js';
 
+let elTitleSub = null, elTitleVer = null;
 let E = null, root = null, elTitle = null, elScroll = null, elList = null, elRight = null, elFoot = null, elWhere = null, elWhereSub = null;
 let listY = 0, elBar = null, elThumb = null;               // how far the list is scrolled (px, by transform); its scrollbar
 let newT = 0;                                              // 'start over' asked once: a second OK before then confirms
 let hideT = 0, screen = 'main', focus = 0, rows = [], mapBase = null, mapCv = null, placeIdx = 0, heightIdx = 0;
 let MS = [];                                               // the Missions screen's list (E.missions(), when it opens)
 const pick = { open: false, c: 0, a: 0, f: 0, el: null, title: null, sub: null, grid: null, tiles: [] };   // the button panel
-export const menuState = { open: false, map: false };   // map: the city map is on the card (main.js: no live frames then)
+export const menuState = { open: false, map: false, title: false, top: false };   // title: the title screen (0.8.5: Continue / New game / Settings)   // map: the city map is on the card (main.js: no live frames then)
 
 // owner 2026-11-28: a short pause menu, everything else in submenus (Settings, Developer tools)
 const MAIN = ['resume', 'radio', 'missions', 'story', 'map', 'settings', 'bug', 'dev'];   // ('radio' only in a car with MyPC.music, 0.8.3)
-const SETTINGS = ['controls', 'graphics', 'audio', 'hud', 'hints', 'blood'];
+const SETTINGS = ['controls', 'graphics', 'audio', 'hudset', 'hints', 'blood'];   // (0.8.5: HUD is its own screen)
 const DEV = ['camera', 'time', 'goto', 'car', 'bench', 'measure', 'debug', 'weather'];
-const LISTS = { main: MAIN, settings: SETTINGS, dev: DEV };
-const PARENT = { settings: 'main', dev: 'main', graphics: 'settings', goto: 'dev', controls: 'settings', missions: 'main', audio: 'settings' };
-const SUBS = { settings: 1, dev: 1, graphics: 1, goto: 1, controls: 1, missions: 1, audio: 1 };
+const TITLE = ['cont', 'newg', 'settings'];                                    // the title screen (0.8.5; Continue only with a save)
+const LISTS = { main: MAIN, settings: SETTINGS, dev: DEV, title: TITLE };
+const PARENT = { settings: 'main', dev: 'main', graphics: 'settings', goto: 'dev', controls: 'settings', missions: 'main', audio: 'settings', hudset: 'settings' };
+const SUBS = { settings: 1, dev: 1, graphics: 1, goto: 1, controls: 1, missions: 1, audio: 1, hudset: 1 };
 const AROWS = ['master', 'fx', 'veh', 'amb', 'music', 'ui', 'areset'];          // Settings > Audio (0.8.0)
-const RROWS = ['rauto', 'rstop'];                                                // + the car radio's (0.8.3, with MyPC.music)
+const RROWS = ['rauto', 'rstop'];
+// Settings > HUD (0.8.5): on / off, size, the accent colour (menus and HUD), then each part of the HUD, then the defaults
+const HROWS = ['S:hlook', 'on', 'size', 'acc', 'S:hshow'].concat(HUD_PARTS, ['S:', 'hreset']);                                                // + the car radio's (0.8.3, with MyPC.music)
 // the panel's buttons, four to a row: the face buttons, the shoulders and triggers, − and the stick clicks (and none), the D-pad
 const PICK_ORDER = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, -1, 12, 13, 14, 15];       // Back goes one level up
 const GROWS = ['preset', 'S:display', 'fps', 'res', 'numbers', 'S:detail', 'shadows', 'surface', 'build', 'view', 'people', 'cars', 'carq', 'reset'];
-const NOV = { resume: 1, map: 1, car: 1, measure: 1, bug: 1, bench: 1, radio: 1 };
+const NOV = { cont: 0, newg: 0, resume: 1, map: 1, car: 1, measure: 1, bug: 1, bench: 1, radio: 1 };
 function shape(b) { return b < 0 ? 'gn' : b < 4 ? 'gf' : b < 8 ? 'gs' : b < 10 ? 'gx' : b < 12 ? 'gk' : 'gd'; }   // a button's chip: face, shoulder, small, stick, D-pad, none
 function chip(b, parent, big) { const c = el('span', 'bg ' + shape(b) + (big ? ' big' : ''), glyph(b), parent); return c; }    // main entries with no value line (the card on the right explains them)
 const IMPACT = { preset: 3, fps: 3, res: 3, numbers: 0, shadows: 3, surface: 2, build: 3, view: 2, people: 2, cars: 1, carq: 2, reset: 0 };
@@ -50,6 +56,11 @@ export function initMenu(env) {
     logo.appendChild(document.createTextNode('Strait ')); el('b', null, 'Kings', logo); el('small', null, 'Tanger · Tangier · طنجة', logo);
     const where = el('div', 'gm-where', null, top); elWhere = el('div', null, '', where); elWhereSub = el('span', null, '', where);
     el('div', 'gm-rule', null, root);
+    // the title screen's own parts (0.8.5): the big logo over the list, the tag line, the version, the map's credit
+    const tl = el('div', 'gt-logo', null, root);
+    el('div', 'gt-k', 'Strait', tl); el('div', 'gt-k b', 'Kings', tl); elTitleSub = el('div', 'gt-sub', '', tl);
+    el('div', 'gt-line', null, tl);
+    elTitleVer = el('div', 'gt-ver', '', root);
     const left = el('div', 'gm-left', null, root);
     elTitle = el('div', 'gm-title', '', left);
     elScroll = el('div', 'gm-scroll', null, left); elList = el('div', 'gm-list', null, elScroll);
@@ -66,6 +77,9 @@ export function initMenu(env) {
 
 // a shop's screen over the city (from play: A / OK at its door)
 export function openShop() { openMenu(true); show('shop', 0); }
+// the title screen (0.8.5): over the city seen from the air, before play; closes into the game (Continue / New game)
+export function openTitle() { menuState.title = true; openMenu(true); show('title', 0); }
+function closeTitle() { menuState.title = false; menuState.top = false; openMenu(false); }
 export function openMenu(on) {
     if (on === menuState.open) return;
     menuState.open = on;
@@ -73,7 +87,7 @@ export function openMenu(on) {
     if (!on) pickClose();
     // closed, the menu is out of the page (display: none): nothing hidden keeps asking for fonts or layout
     clearTimeout(hideT);
-    if (on) { root.style.display = 'block'; show('main', 0); void root.offsetWidth; root.classList.add('on'); }
+    if (on) { root.style.display = 'block'; if (!menuState.title) show('main', 0); void root.offsetWidth; root.classList.add('on'); }
     else { root.classList.remove('on'); hideT = setTimeout(() => { root.style.display = 'none'; }, 200); }
     E.onOpen(on);
 }
@@ -81,17 +95,21 @@ export function openMenu(on) {
 // ---------------------------------------------------------------- screens
 function show(name, f) {
     screen = name; focus = f || 0;
+    menuState.top = name === 'title';
+    if (menuState.title && E.back) E.back(name !== 'title');      // the title screen: Back is My PC's (Quit)
     const t = E.t();
-    root.classList.toggle('wide', name === 'graphics' || name === 'controls' || name === 'audio');
+    root.classList.toggle('wide', name === 'graphics' || name === 'controls' || name === 'audio' || name === 'hudset');
+    root.classList.toggle('title', name === 'title');
     pickClose();
     elList.className = 'gm-list' + (name === 'goto' ? ' go-list' : '');
     elList.textContent = ''; rows = []; listY = -1;
-    elTitle.textContent = name === 'main' ? t.n_pause : name === 'goto' ? t.n_goto : name === 'graphics' ? t.n_graphics : name === 'shop' ? E.shopTitle() : t['n_' + name];
+    elTitle.textContent = name === 'title' ? '' : name === 'hudset' ? t.n_hudset : name === 'main' ? t.n_pause : name === 'goto' ? t.n_goto : name === 'graphics' ? t.n_graphics : name === 'shop' ? E.shopTitle() : t['n_' + name];
     if (name === 'shop') {                                    // a shop, a safehouse, a garage (src/sim/shops.js)
         for (const id of E.shopRows()) { const r = el('div', 'gm-item', null, elList); el('div', 'l', E.goodName(id), r); el('div', 'v', '', r); rows.push({ id, el: r }); }
     } else if (LISTS[name]) {
         for (const id of LISTS[name]) {
             if (id === 'radio' && !(E.radioOk() && E.driving())) continue;
+            if (id === 'cont' && !E.hasSave()) continue;
             const r = el('div', 'gm-item' + (SUBS[id] ? ' sub' : ''), null, elList);
             el('div', 'l', t['n_' + id] || id, r); if (!NOV[id]) el('div', 'v', '', r); rows.push({ id, el: r });
         }
@@ -141,6 +159,18 @@ function show(name, f) {
             el('div', 'gs-sec', t.s_radio, elList);
             for (const id of RROWS) { const r = el('div', 'gs-row', null, elList); el('div', 'n', t['a_' + id], r); const v = el('div', 'val', null, r), vt = el('div', 'vt', '', v); rows.push({ id, el: r, vt }); }
         }
+    } else if (name === 'hudset') {
+        for (const id of HROWS) {
+            if (id.startsWith('S:')) { el('div', 'gs-sec', t['s_' + id.slice(2)] || '', elList); continue; }
+            const r = el('div', 'gs-row', null, elList);
+            el('div', 'n', t['h_' + id], r);
+            const v = el('div', 'val', null, r), vt = el('div', 'vt', '', v), bar = el('div', 'bar', null, v);
+            if (id === 'acc') { bar.classList.add('sw'); for (let q = 0; q < ACCENTS.length; q++) { const i = el('i', null, null, bar); i.style.background = ACCENTS[q][1]; } }
+            else if (id === 'size') for (let q = 0; q < HUD_SIZES.length; q++) el('i', null, null, bar);
+            else bar.style.display = 'none';
+            if (id === 'hreset') vt.textContent = t.go;
+            rows.push({ id, el: r, vt, bar });
+        }
     } else if (name === 'goto') {
         for (let k = 0, n = E.places().length; k < n; k++) { const r = el('div', 'gm-item', null, elList); el('div', 'l', E.placeName(k), r); el('div', 'v', '', r); rows.push({ id: 'p' + k, el: r }); }
     } else {
@@ -182,6 +212,8 @@ function buildRight() {
         return;
     }
     if (screen === 'audio') { R.big = el('div', 'ck-big', null, card); R.p = el('p', null, '', card); return; }
+    if (screen === 'hudset') { R.p = el('p', null, '', card); buildPreview(card); return; }
+    if (screen === 'title') { elRight.textContent = ''; return; }
     if (screen === 'controls') {
         R.big = el('div', 'ck-big', null, card);
         R.p = el('p', null, '', card);
@@ -214,6 +246,7 @@ function buildFoot() {
     if (screen === 'missions') { const m = rows[focus] && rows[focus].m; a = m && m.st === 1 && !m.auto ? (m.tracked ? t.f_untrack : t.f_track) : m && m.st === 2 ? t.f_track : t.f_select; }
     if (pick.open) a = t.f_assign;
     hint(pad ? 'A' : 'OK', 'a', a);
+    if (screen === 'title') { hint('▲ ▼', '', t.f_choose); return; }
     hint(pad ? 'B' : '↩', 'b', screen === 'main' ? t.f_resume : screen === 'shop' ? t.f_leave : pick.open ? t.f_cancel : t.f_back);
     if (screen === 'shop') { hint('▲ ▼', '', t.f_choose); return; }
     if (screen === 'missions' || screen === 'controls') { hint('▲ ▼', '', t.f_choose); return; }
@@ -249,6 +282,15 @@ function paint() {
         if (R.big) { setText(R.big, id === 'areset' ? '' : id === 'rauto' || id === 'rstop' ? (E.radioOpt(id) ? t.on : t.off) : M[id] ? M[id] * 10 + ' %' : t.a_off); R.big.style.display = R.big.textContent ? '' : 'none'; }
         follow(); return;
     }
+    if (screen === 'hudset') { paintHud(t); follow(); return; }
+    if (screen === 'title') {
+        for (let k = 0; k < rows.length; k++) {
+            const r = rows[k], id = r.id; r.el.classList.toggle('f', k === focus);
+            setText(r.el.lastChild, id === 'cont' ? E.storyText() + '  ·  ' + E.moneyText() : id === 'newg' ? (newT > performance.now() ? t.ti_newConfirm : E.hasSave() ? t.ti_newSub : t.ti_newFirst) : id === 'settings' ? modeText(S, t) : '');
+        }
+        setText(elTitleSub, t.ti_tag); setText(elTitleVer, 'v' + E.version());
+        follow(); return;
+    }
     if (LISTS[screen]) {
         for (let k = 0; k < rows.length; k++) {
             const r = rows[k], id = r.id;
@@ -257,7 +299,7 @@ function paint() {
                 : id === 'graphics' ? modeText(S, t) : id === 'hud' ? (E.hud() ? t.on : t.off) : id === 'hints' ? (E.hints() ? t.on : t.off) : id === 'blood' ? (E.blood() ? t.on : t.off)
                 : id === 'story' ? (newT > performance.now() ? t.newConfirm : E.storyText()) : id === 'settings' ? modeText(S, t)
                 : id === 'controls' ? (isDefault(FOOT) && isDefault(DRIVE) && !ctl.invY && ctl.cam === 2 && ctl.assist === 5 && !ctl.xcol && ctl.xsize === 1 ? t.c_default : t.c_custom) : id === 'missions' ? E.storyText()
-                : id === 'audio' ? t.a_master + '  ·  ' + (E.mix().master ? E.mix().master * 10 + ' %' : t.a_off) : t['v_' + id] || '';
+                : id === 'audio' ? t.a_master + '  ·  ' + (E.mix().master ? E.mix().master * 10 + ' %' : t.a_off) : id === 'hudset' ? (hudOpt.on ? t.accents[hudOpt.acc] + '  ·  ' + t.hsizes[hudOpt.size] : t.off) : t['v_' + id] || '';
             if (!NOV[id]) setText(r.el.lastChild, id === 'debug' ? (E.debug() ? t.on : t.off) : v);
             if (id === 'car') setText(r.el.firstChild, E.driving() ? t.n_carOut : t.n_car);
         }
@@ -499,10 +541,15 @@ export function menuInput(action) {
     if (E.ui) E.ui(action === 'confirm' ? 'ok' : action === 'cancel' || action === 'menu' ? 'back' : action === 'left' || action === 'right' ? 'switch' : 'select');
     const t = E.t(), S = E.S();
     if (pick.open) return pickInput(action);
-    if (action === 'menu') { openMenu(false); return true; }
+    if (screen === 'title') return titleInput(action);
+    if (action === 'menu') { if (!menuState.title) openMenu(false); return true; }
     if (action === 'cancel') {
         if (screen === 'main' || screen === 'shop') openMenu(false);
-        else { if (screen === 'graphics') E.save(); const up = PARENT[screen]; show(up, LISTS[up].indexOf(screen)); }
+        else {
+            if (screen === 'graphics') E.save();
+            const up = screen === 'settings' && menuState.title ? 'title' : PARENT[screen];
+            show(up, Math.max(0, rowsOf(up).indexOf(screen)));
+        }
         return true;
     }
     const n = screen === 'goto' ? E.places().length : rows.length;
@@ -533,6 +580,7 @@ export function menuInput(action) {
         else if (action === 'confirm') { M[id] = M[id] >= 10 ? 0 : M[id] + 1; E.mixChanged(id); }
         paint(); return true;
     }
+    if (screen === 'hudset') { hudInput(action); paint(); return true; }
     if (screen === 'controls') {
         const r = rows[focus], dir2 = action === 'right' ? 1 : action === 'left' ? -1 : 0, d2 = document.documentElement.dir === 'rtl' ? -dir2 : dir2;
         if (r.id === 'b') { if (action === 'confirm') pickOpen(r.c, r.a); return true; }
@@ -558,7 +606,7 @@ export function menuInput(action) {
         if (action === 'confirm') {
             if (id === 'resume') openMenu(false);
             else if (id === 'radio') { openMenu(false); E.radioWheel(); }
-            else if (id === 'settings' || id === 'dev' || id === 'controls' || id === 'audio') show(id, 0);
+            else if (id === 'settings' || id === 'dev' || id === 'controls' || id === 'audio' || id === 'hudset') show(id, 0);
             else if (id === 'missions') show('missions', -1);
             else if (id === 'blood') { E.bloodToggle(); paint(); }
             else if (id === 'goto') show('goto', placeIdx);
@@ -593,3 +641,66 @@ export function menuInput(action) {
     return true;
 }
 export function menuRefresh() { if (menuState.open) paint(); }
+
+// ---------------------------------------------------------------- the title screen and Settings > HUD (0.8.5)
+function rowsOf(name) { return name === 'title' ? TITLE.filter(id => id !== 'cont' || E.hasSave()) : LISTS[name]; }
+function titleInput(action) {
+    const t = E.t(), n = rows.length;
+    if (action === 'cancel') return false;                        // the first screen: Back is My PC's (guide, section 11)
+    if (action === 'up' || action === 'down') { focus = (focus + (action === 'down' ? 1 : n - 1)) % n; newT = 0; paint(); return true; }
+    if (action !== 'confirm') return true;
+    const id = rows[focus].id;
+    if (id === 'cont') { closeTitle(); E.titleDone(false); }
+    else if (id === 'newg') {
+        if (E.hasSave() && !(newT > performance.now())) { newT = performance.now() + 4000; paint(); return true; }
+        newT = 0; closeTitle(); E.titleDone(true);
+    } else if (id === 'settings') show('settings', 0);
+    return true;
+}
+function hudInput(action) {
+    const t = E.t(), id = rows[focus].id, dir = action === 'right' ? 1 : action === 'left' ? -1 : 0, d = document.documentElement.dir === 'rtl' ? -dir : dir;
+    if (!d && action !== 'confirm') return;
+    if (id === 'hreset') { if (action === 'confirm') { resetHud(); E.hudChanged(); E.toast(t.h_resetDone); } return; }
+    if (id === 'size') hudOpt.size = d ? Math.max(0, Math.min(HUD_SIZES.length - 1, hudOpt.size + d)) : (hudOpt.size + 1) % HUD_SIZES.length;
+    else if (id === 'acc') hudOpt.acc = (hudOpt.acc + (d || 1) + ACCENTS.length) % ACCENTS.length;
+    else hudOpt[id] = !hudOpt[id];
+    applyTheme(); saveHud(); E.hudChanged();
+}
+function paintHud(t) {
+    for (let k = 0; k < rows.length; k++) {
+        const r = rows[k], id = r.id; r.el.classList.toggle('f', k === focus);
+        if (id === 'hreset') continue;
+        setText(r.vt, id === 'size' ? t.hsizes[hudOpt.size] : id === 'acc' ? t.accents[hudOpt.acc] : hudOpt[id] ? t.on : t.off);
+        if (id === 'size' || id === 'acc') for (let q = 0; q < r.bar.children.length; q++) r.bar.children[q].classList.toggle('on', id === 'acc' ? q === hudOpt.acc : q <= hudOpt.size);
+        r.el.classList.toggle('dim', id !== 'on' && id !== 'acc' && !hudOpt.on);
+    }
+    const id = rows[focus].id;
+    setText(R.h, t['h_' + id]); setText(R.p, t['hd_' + id] || '');
+    paintPreview(t);
+}
+// a small picture of the HUD on the card: the real HUD's rules, at a quarter of the screen, following every option
+const PV = { w0: 0 };
+function buildPreview(card) {
+    const box = el('div', 'hprev', null, card), sc = el('div', 'hp-sc', null, box), p = el('div', 'ply', null, sc);
+    const l = el('div', 'ply-l', null, p); PV.where = el('div', 'ply-where', 'Boulevard Pasteur', l);
+    PV.mm = el('div', 'mm hp-mm', null, l); el('i', 'mm-ring', null, PV.mm); el('b', 'hp-me', null, PV.mm);
+    const r = el('div', 'ply-r', null, p), col = el('div', 'hcol', null, r);
+    PV.clock = el('div', 'clk', '21:20', col); PV.money = el('div', 'cash', '12 500 DH', col);
+    const vit = el('div', 'vit', null, col);
+    const icon = (d, parent) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); const q = document.createElementNS('http://www.w3.org/2000/svg', 'path'); q.setAttribute('d', d); s.appendChild(q); parent.appendChild(s); };
+    PV.hp = el('span', 'hp', null, vit); icon('M12 21.2s-7.6-4.7-9.7-9.5C.8 8.3 2.7 4.3 6.5 3.9c2.2-.2 3.9.9 5.5 2.9 1.6-2 3.3-3.1 5.5-2.9 3.8.4 5.7 4.4 4.2 7.8-2.1 4.8-9.7 9.5-9.7 9.5z', PV.hp); el('b', null, '100', PV.hp);
+    PV.ar = el('span', 'ar', null, vit); icon('M12 1.8l8.4 3.1v6.2c0 5.2-3.5 9.6-8.4 11.3-4.9-1.7-8.4-6.1-8.4-11.3V4.9z', PV.ar); el('b', null, '50', PV.ar);
+    PV.heat = el('div', 'heat hot', null, col); for (let k = 0; k < 5; k++) el('i', k < 2 ? 'on' : null, null, PV.heat);
+    PV.w = el('div', 'wcol', null, r); const w = el('div', 'wpn', null, PV.w); icon(ICON.pistol, w); el('b', 'am', '12 / 36', w); el('span', 'wn', E.t().weapons[2], PV.w);
+    PV.speed = el('div', 'hp-speed', null, sc); el('b', null, '64', PV.speed); el('small', null, E.t().kmh, PV.speed);
+    PV.box = box; PV.w0 = 0;
+}
+function paintPreview() {
+    if (!PV.box) return;
+    const w = PV.box.clientWidth; if (w && w !== PV.w0) { PV.w0 = w; PV.box.firstChild.style.transform = 'scale(' + (w / window.innerWidth).toFixed(4) + ')'; }   // (the screen at the card's width)
+    const O = hudOpt, vis = (e, on) => { e.style.display = on ? '' : 'none'; };
+    PV.box.classList.toggle('off', !O.on);
+    vis(PV.where, O.street); vis(PV.mm, O.minimap); vis(PV.clock, O.clock); vis(PV.money, O.money); vis(PV.hp, O.health); vis(PV.ar, O.armour);
+    vis(PV.heat, O.wanted); vis(PV.w, O.weapon); vis(PV.speed, O.speed);
+}
+export { isDefaultHud };

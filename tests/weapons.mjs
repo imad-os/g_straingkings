@@ -57,7 +57,7 @@ for (const [w, name, d] of [[4, 'knife', 1.1], [5, 'shotgun', 6], [6, 'rifle', 1
     const h1 = await foeHp();
     await page.evaluate(() => { for (const a of window.SK.agents.list) { a.hostile = false; a.P.threat = false; } });   // (he must not shoot back between weapons)
     await page.screenshot({ path: path.join(OUT, 'weapon-' + name + '.png'), timeout: 120000 });
-    const wpn = await page.evaluate(() => document.querySelector('.wpn') ? document.querySelector('.wpn').textContent : '');
+    const wpn = await page.evaluate(() => document.querySelector('.wcol') ? document.querySelector('.wcol').textContent : '');
     check(name, h1 < h0, 'fighter ' + h0 + ' -> ' + h1 + ' hp; HUD "' + wpn.trim() + '"');
 }
 // a petrol bomb: thrown with ZR, a fire where it lands
