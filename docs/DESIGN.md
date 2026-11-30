@@ -220,8 +220,8 @@ minimap 2. About 100 in total.
 - **Pedestrians:** walk on a pavement and lane graph (pavements, crossings, old-town lanes, squares), with idle spots
   (café terraces, benches, bus stops, club queues at night). They react: flee, cower, fight back, or call the police
   (only a witness who saw the crime raises your heat).
-- **Collisions:** car vs car = oriented boxes; car vs wall = segments; people = circles. People hit by cars play a
-  knock-down animation with a slide, with no ragdoll physics.
+- **Collisions:** car vs car = oriented boxes; car vs wall = segments; people = circles. People hit by cars: since
+  0.9.2 a light ragdoll near the camera (section 5.x below), the old knock-down clip with a slide far away.
 - **Combat:** hitscan with spread and recoil; head / body zones from the capsule height. **Aim assist:** ZL locks onto the
   best target in a cone (angle, distance, threat), and a flick of the right stick switches target. Free aim has
   slow-down and magnetism near targets. Melee: light / heavy attack, dodge.
@@ -254,6 +254,39 @@ minimap 2. About 100 in total.
   firing from a spot. The helicopter (`src/world/heli.js` shape, `src/sim/heli.js`): comes from ~280 m, circles 36-44 m up over
   him (known) or the search point, its light on him or sweeping (he is seen inside it, nothing between); at 5★ a marksman
   fires bursts from it; it leaves below 4★. No sound yet (owner rule: recordings only; a helicopter recording is wanted).
+
+### 5.x People hit by vehicles (0.9.2, owner 2026-11-30: "GTA 6 / BeamNG-like, physical, never one canned animation")
+
+`src/sim/ragdoll.js`, a hybrid of animation and physics, reusing the existing skeleton, clips and live animation rows:
+
+- **Contact:** the crowd (`people.js avoid`, now also for people cowering / watching / running off) and the fighters / police on
+  foot (`agents.js runOver`) test his vehicle's real footprint in its own frame (front, rear, sides: a car reversing or sliding
+  hits too); `vehicleHits` decides from the closing speed: under ~2.4 m/s a **stumble** (pushed along, the hit clip, a step back,
+  no ragdoll); above, a **ragdoll** from the pose as drawn at that instant (clips blended or a live pose: no snap); far from
+  the camera (> 60 m) or with no place free, the old fall clip.
+- **The ragdoll:** 17 points (pelvis, chest, head, shoulders, elbows, hands, hips, knees, ankles, toes) with masses, 28 kept
+  lengths (bones + a braced torso, a soft neck), knees / elbows bending one way only, the head kept off the chest; Verlet at
+  120 Hz (two steps a game step near the camera, one beyond 60 m), 10 passes. The ground (the street surface: friction, a small
+  bounce: slides, rolls, stops), the walls (stops against them), and every **vehicle** near it as its **profile** from
+  `src/world/car.js STYLES` (nose, bonnet, windscreen slope, roof, rear window, deck; sides and ends as walls), moving with its
+  velocity and turn: legs taken by the bumper, the body folding onto the bonnet, the head finding the windscreen, a fast car
+  throwing it over the roof. The upward launch is limited by the closing speed (the bonnet / glass / body give: pelvis ~2-3 m up
+  at 70 km/h, as in pedestrian crash data); his car feels the person's mass (an impulse: a little speed lost, a turn).
+  Measured (tests/ragdoll.mjs): 16 km/h onto the bonnet, ~5-7 m; 32 km/h a bonnet ride, 9-16 m, up again limping; 68 km/h
+  airborne, 2-3 m up, 12-40 m, dead.
+- **Bones:** each bone turned by the rotation of its segment since the start (`frameOf` / `bonesNow`: the mesh never stretches),
+  written into a live row of the animation texture (`ragdollPoses`, before the guns' poses; `crowd.live`, `uploadLive`).
+- **Persistent:** at rest the body sleeps (no physics); a vehicle touching it (lying or getting up) throws it again from where
+  it is; dead above ~45 km/h (or a fighter killed by `hurt`): it lies, gone once out of sight as before; else it gets up after a
+  time growing with the hit: the bones turned by quaternions (`slerp`, joints lerped) from the body as it lies into the first
+  pose of the way up (on his back: the fall clip backwards; face down: a crouch, then standing), the clip's pelvis where his is
+  (no slide); then away, **limping** after a harder hit (`limpStep`: slower, uneven steps, the body dipping: rate, speed and
+  the whole-body lean, no extra pose).
+- **Secondary:** a body flying (> 3 m/s) into someone standing knocks him down too (a second ragdoll with half its momentum).
+  Bystanders still jump aside from a car coming at them and run from a hit (`alarm`).
+- **Budget:** at most 8 ragdolls (a resting one out of sight, else the farthest beyond 15 m, gives its place), physics only
+  for those near, nothing allocated per frame; six at once measured at ~0.4 ms per game step on the cloud machine (no GPU work).
+  Dev: `SK.rag`, `SK.cruise(v)`, `SK.placePed(x, z, h, speed)`, `SK.ragClear()`, `?nostory`. Check: `tests/ragdoll.mjs`.
 
 ## 6. Controls
 

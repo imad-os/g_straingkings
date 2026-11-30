@@ -89,6 +89,7 @@ const HAND = 13;                                             // hand_r in layout
 const MA = new Float32Array(12), MB = new Float32Array(12), REST = new Float32Array(6), PALM = new Float32Array(3);
 let ready = false;
 function boneRow(clip, frame, body, out) { boneAt(clip, frame, body, HAND, out, 0); }
+export { boneAt as boneMatrix };
 function boneAt(clip, frame, body, bone, out, oo) {             // a bone's 3x4 matrix at this frame (as PEOPLE_VS reads it), into out at oo
     const A = crowd.J.anim, W = A.width, I = crowd.animI, n = clip.n;
     const f0 = Math.floor(frame), f = frame - f0; let f1 = f0 + 1; if (f1 >= n) f1 = clip.loop ? 0 : n - 1;

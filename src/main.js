@@ -1,6 +1,7 @@
 // Strait Kings (Phase 1): the whole city of Tangier, streamed in 256 m tiles, to explore with the free camera, the drive
 // along Boulevard Pasteur and the views (DESIGN.md 18.10). My PC lifecycle, one rAF loop with a fixed 60 Hz update,
 // nothing allocated per frame (pools and typed arrays made while loading).
+import { ragdollStep, ragdollPoses, profileOf as carProfile, rag, ragFree, ragClear, devThrow, VIEW as RAG_VIEW } from './sim/ragdoll.js';
 import { buildBike, buildBikeWheel, BIKES } from './world/bike.js';
 import { gl, caps, createContext, program, loadArray, initBasis, canvasTexture, shadowTarget, gpuBehind, gpuMark, gpu } from './engine/gl.js';
 import { WORLD_VS, TEX_FS, GLASS_FS, PLAIN_FS, SEA_FS, CUT_FS, DEPTH_VS, DEPTH_FS, SKY_VS, SKY_FS, CAR_VS, CAR_FS, CAR_DEPTH_VS, GLOW_VS, GLOW_FS, BLOB_VS, BLOB_FS, PEOPLE_VS, PEOPLE_FS, SIGN_FS } from './engine/shaders.js';
@@ -251,6 +252,10 @@ function carInput(dt) {
     else if (digital) { carSteerD += (digital - carSteerD) * Math.min(1, dt * 9); steer = carSteerD; }
     else carSteerD = 0;
     const thr = Math.max(val(DRIVE, D.accel), held.up ? 1 : 0), brk = Math.max(val(DRIVE, D.brake), held.down ? 1 : 0);
+    if (devCruise !== null) {                                          // (dev, tests/ragdoll.mjs: held at a speed along its nose; < 0 reversing)
+        const v = drive.veh, fl = Math.sqrt(v.R[6] * v.R[6] + v.R[8] * v.R[8]) || 1; v.vx = v.R[6] / fl * devCruise; v.vz = v.R[8] / fl * devCruise; v.wy = 0;
+        stepCar(dt, 0, 0, 0, 0); return;
+    }
     stepCar(dt, steer, thr, brk, down(DRIVE, D.hand) ? 1 : 0);
 }
 function getIn() {                                         // the test car on the street nearest the camera, along it, the way it looks
@@ -420,6 +425,8 @@ function update(dt) {
     wreckStep(dt);                                                  // his vehicle's smoke and fire, the tank going up (src/sim/wreck.js)
     doorStep(dt);                                                   // the car door shutting after him (src/sim/enter.js)
     knockStep(dt);                                                  // cars and bikes he knocked, sliding to a stop (src/sim/drive.js)
+    RAGCAR.veh = drive.on ? drive.veh : null; RAGCAR.style = drive.style; RAGCAR.cg = drive.dims.cg;
+    ragdollStep(dt, eye[0], eye[2], RAGCAR);                        // people thrown by vehicles (src/sim/ragdoll.js, 0.9.2)
     clubStep(dt);                                                   // in / out of the club, its people and lights (src/sim/club.js)
     if (inside.fade !== fadeV) { fadeV = inside.fade; if (!fadeEl) { fadeEl = document.createElement('div'); fadeEl.style.cssText = 'position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:40'; document.body.appendChild(fadeEl); } fadeEl.style.opacity = fadeV.toFixed(3); }
     bizStep(dt, 0);                                                 // the businesses he owns fill their safes (src/sim/shops.js)
@@ -441,7 +448,10 @@ function update(dt) {
     if (heat.event) { const e = heat.event; heat.event = ''; toast(e === 'lost' ? t.heatLost : e === 'called' ? t.heatCalled : e === 'up' ? (heat.level === 5 ? t.heatArmy : heat.level === 4 ? t.heatSwat : t.heatUp) : t.heatWanted, 3500); if (e !== 'up') MyPC.announce(e === 'lost' ? t.heatLost : t.heatWanted); }
     world.walker.on = player.on; world.walker.x = player.x; world.walker.z = player.z; world.time = time;
     world.pcar.on = drive.on;
-    if (drive.on) { const v = drive.veh; world.pcar.x = v.px; world.pcar.z = v.pz; world.pcar.vx = v.vx; world.pcar.vz = v.vz; world.pcar.speed = Math.sqrt(v.vx * v.vx + v.vz * v.vz); }
+    if (drive.on) {
+        const v = drive.veh, W = world.pcar, pr = carProfile(drive.style); W.x = v.px; W.z = v.pz; W.vx = v.vx; W.vz = v.vz; W.speed = Math.sqrt(v.vx * v.vx + v.vz * v.vz);
+        const fl = Math.sqrt(v.R[6] * v.R[6] + v.R[8] * v.R[8]) || 1; W.fx = v.R[6] / fl; W.fz = v.R[8] / fl; W.hl = pr.hl; W.hw = pr.hw;   // (its frame and size: a person reached by any side, 0.9.2)
+    }
     updateWeather(dt, wR, L.night);
     crowd.density = (1 - 0.55 * L.night) * (1 - 0.45 * weather.rain) * (1 - 0.15 * weather.wind) * (1 - 0.12 * weather.fog);   // the streets empty out at night, in the rain, a little in the wind and the fog
     if ((promptT -= dt) <= 0) { promptT = 0.2; hudPromptUpdate(); }
@@ -932,17 +942,20 @@ function fillCars(list, D) {
 // the poses built this frame (src/world/weapons.js holdPose): him and the nearest fighters holding a gun in both hands (a long
 // gun, a pistol raised); the rest keep their clips
 const LIVE_P = [];
+const RAGCAR = { veh: null, style: 'hatch', cg: 0.5 };
+let devCruise = null, placed = [];
 function livePoses() {
     for (let i = 0; i < LIVE_P.length; i++) LIVE_P[i].live = -1;
     LIVE_P.length = 0;
-    let n = 0;
+    RAG_VIEW.planes = PLANES;
+    let n = ragdollPoses(0, 8, eye[0], eye[2]);                     // people thrown by vehicles first (src/sim/ragdoll.js; 4 rows left for guns)
     const P = player.P;
-    if (P && player.on && !player.dead && !seq.on && twoHanded(P, arms.cur) && holdPose(P, arms.cur, n, aimRay.on ? Math.max(-0.9, Math.min(0.9, Math.asin(aimRay.dy))) : arms.aim ? Math.max(-0.5, Math.min(0.5, (player.camPitch - 0.18) * 0.8)) : 0)) LIVE_P[n++] = P;
+    if (P && player.on && !player.dead && !seq.on && twoHanded(P, arms.cur) && holdPose(P, arms.cur, n, aimRay.on ? Math.max(-0.9, Math.min(0.9, Math.asin(aimRay.dy))) : arms.aim ? Math.max(-0.5, Math.min(0.5, (player.camPitch - 0.18) * 0.8)) : 0)) { LIVE_P.push(P); n++; };
     const A = agents.list;
     for (let i = 0; i < A.length && n < LIVE; i++) {
         const a = A[i]; if (!a.on || a.inCar || !(a.hostile || a.role === 1)) continue;
         const Q = a.P, dx = Q.rx - eye[0], dz = Q.rz - eye[2]; if (dx * dx + dz * dz > 45 * 45 || !Q.on) continue;
-        if (twoHanded(Q, a.w) && holdPose(Q, a.w, n, 0)) LIVE_P[n++] = Q;
+        if (twoHanded(Q, a.w) && holdPose(Q, a.w, n, 0)) { LIVE_P.push(Q); n++; };
     }
     uploadLive(n);
 }
@@ -1665,6 +1678,7 @@ MyPC.init({
             player.hp = CS.hp;                                           // (0.8.8: the character level's maximum HP)
             hadSave = !!sv; wantTitle = startFoot && !!T && (!/[?&]dev\b/.test(location.search) || /[?&]title\b/.test(location.search));   // the title screen: a normal start (dev: ?title)
             if (/[?&]story=(\d)/.test(location.search)) setStory(+RegExp.$1);            // dev: the story from mission N
+            if (/[?&]dev\b/.test(location.search) && /[?&]nostory\b/.test(location.search)) setStory(99);   // dev: no story (checks that drive freely: tests/ragdoll.mjs)
             if (startFoot && T) {                                 // a new story starts on foot at Place de France, looking down the boulevard
                 if (sv && sv.p) { placePlayer(sv.p[0] / 10, sv.p[1] / 10, sv.p[2] / 100); if (typeof sv.clk === 'number') { setClock(sv.clk); tod = Math.round(todOf(clock.min)); } else if (sv.tod >= 0 && sv.tod < 3) setTodNow(sv.tod); }
                 else startPlace();
@@ -1694,11 +1708,24 @@ MyPC.init({
         if (/[?&]debug\b/.test(location.search)) setDebug(true);       // dev: start with the debug overlay
         if (/[?&]nopvs\b/.test(location.search)) G.pvs = false;          // dev: no visibility table
         if (/[?&]route=(\d+)/.test(location.search)) { BR_SEG = +RegExp.$1; setTimeout(startRoute, 300); }   // dev: the benchmark, N s a stretch
-        if (/[?&]dev\b/.test(location.search)) window.SK = { streamingBusy, lotsNear: (r) => { let n = 0; for (const c of world.chunks) if (Math.hypot(c.cx - eye[0], c.cz - eye[2]) < r) n += c.lots.length; return n; }, F: FOCUS, clearAgents, hurtPlayer, fate, respawnNow: () => respawn(), focus, focusDebug, setCharacter, focusButton, TITLE_CAM, openMenu, room, club, inside, enterClub, leaveClub, mixNow: () => mix, stopWhen: (f) => { stopWhen = f; }, carDoor, twoHanded, BIZ, bizStep, wreck, damageCar, setCondition, resetPolice, streetHeading, ctl, menuState, bigmap, fire, saveGame: () => saveGame(tod), loadGame, GOODS, openShop: () => padInteract(), shopScreen: () => openShop(), world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
+        if (/[?&]dev\b/.test(location.search)) window.SK = { rag, streamingBusy, lotsNear: (r) => { let n = 0; for (const c of world.chunks) if (Math.hypot(c.cx - eye[0], c.cz - eye[2]) < r) n += c.lots.length; return n; }, F: FOCUS, clearAgents, hurtPlayer, fate, respawnNow: () => respawn(), focus, focusDebug, setCharacter, focusButton, TITLE_CAM, openMenu, room, club, inside, enterClub, leaveClub, mixNow: () => mix, stopWhen: (f) => { stopWhen = f; }, carDoor, twoHanded, BIZ, bizStep, wreck, damageCar, setCondition, resetPolice, streetHeading, ctl, menuState, bigmap, fire, saveGame: () => saveGame(tod), loadGame, GOODS, openShop: () => padInteract(), shopScreen: () => openShop(), world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
             agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, weaponPose, carCount, kw: () => KEY_WPN, openBigmap, bigmapInput, weather, SHOPS, shops, jobs, PAINTS, hold: (v) => { hold = v; }, isHeld: () => hold, eye, look, ride, camMode: () => camMode, heightAt, onStreet, insideLot, startFight, FIGHTERS, setWeather, KINDS, nearestRoad, streetAt, cine, getOut,
             inPlaza, crossingPlace, roadsNear, bot, botStart: () => { bot.on = true; world.onTileData = tileData; world.noTraffic = true; crowd.frozen = true; }, botRoads: scanRoads, botCross: scanCrossings, botNet: scanNetwork,   // (the city bot: tools/citybot.mjs)
             lookAt: (x, z) => { freeYaw = Math.atan2(x - camPos[0], z - camPos[2]); }, busy: () => streamingBusy(),
-            drv: (x, z, h, paint) => { if (player.on) hidePlayer(); enterCar(x, z, h, 'sedan', paint || drive.paint, true); camMode = 3; hudText(); },   // (tests/story.mjs: in a car there)
+            cruise: (v) => { devCruise = v; }, cruiseV: () => devCruise, game, cine, ragClear, devThrow,
+            placePed: (x, z, h, speed) => {                          // (tests/ragdoll.mjs: someone standing / walking there)
+                // (someone not on, else the one farthest from there who is not in a ragdoll nor placed in the last seconds)
+                let P = null, bd = -1; const now = performance.now(); placed = placed.filter(q => now - q[1] < 4000);
+                for (let i = 0; i < crowd.active; i++) { const Q = crowd.list[i]; if (!Q.on) { P = Q; break; } }
+                if (!P) for (let i = 0; i < crowd.active; i++) { const Q = crowd.list[i]; if (Q.rag >= 0 || placed.some(q => q[0] === Q)) continue; const d = (Q.rx - x) ** 2 + (Q.rz - z) ** 2; if (d > bd) { bd = d; P = Q; } }
+                if (!P) P = crowd.list[0];
+                placed.push([P, now]);
+                ragFree(P);
+                P.on = true; P.road = -1; P.free = speed > 0 ? 30 : 0; P.speed = speed || 0; P.stand = !speed; P.down = 0; P.fear = 0; P.watch = 0; P.seatArr = null; P.rag = -1; P.stag = 0; P.limp = 0; P.dodge = false;
+                P.x = P.rx = x; P.z = P.rz = z; P.y = heightAt(x, z); P.h = P.rh = h; P.ox = P.oz = 0; P.clip = crowd.J.clips[speed ? 'walk' : 'idle']; P.frame = 0; P.rate = 1; P.w2 = 0; P.clip2 = null;
+                return crowd.list.indexOf(P);
+            },
+            drv: (x, z, h, paint, exact) => { if (player.on) hidePlayer(); enterCar(x, z, h, 'sedan', paint || drive.paint, !exact); camMode = 3; hudText(); },   // (tests/story.mjs: in a car there)
             walkTo: (x, z, h) => { if (drive.on) leaveCar(); placePlayer(x, z, h || 0); camMode = 5; hudText(); },
             setTod: (v) => { setTodNow(v); hudText(); }, clock, setClock, aimRay, jump, insideBuilding, todNow: () => todNow, MASS, radio, wheel, heli, policeCars, setWanted: (l) => setWanted(l, player.on ? player.x : drive.veh.px, player.on ? player.z : drive.veh.pz),
             at: (x, z, h, p) => { camMode = 1; if (nearestRoad(x, z, tmp4)) { x = tmp4[0]; z = tmp4[2]; } camPos[0] = x; camPos[2] = z; camPos[1] = heightAt(x, z) + h; freeYaw = streetHeading(x, z); freePitch = p === undefined ? -0.03 : p; hudText(); } };      // for the browser checks

@@ -308,6 +308,12 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   steer actions are never bound nor listed; the left stick walks / steers, the TV remote's arrows still do); new actions **Focus** and
   **GPS** (the next mission on / off; `gpsButton` in main.js): defaults on foot ▲ Focus, ▼ GPS, ◀ ▶ free; at the wheel ▲ ▼ the
   radio, ◀ Focus, ▶ GPS; older saves converted. Check: `tests/controls.mjs` ("D-pad: shortcuts, no walking").
+- **0.9.2 people hit by vehicles** (owner 2026-11-30, DESIGN.md 5.x): `src/sim/ragdoll.js` = a 17-point Verlet ragdoll started from
+  the drawn pose (no snap), vehicles as their real profiles (`STYLES`), the ground, walls, a second person hit by a body, sleeping,
+  thrown again when touched, quaternion get-up into the fall clip backwards / a crouch, limping (`limpStep`), stumbles below ~2.4 m/s;
+  bones into live rows (`ragdollPoses` first, then the guns: 8 + 4 rows). Hooks: `people.js avoid` (vehicleHits), `agents.js runOver`,
+  main.js `ragdollStep` / `RAGCAR`. Person fields `rag`, `limp`, `stag`, `dodge`. Dev: `SK.cruise`, `SK.placePed`, `SK.ragClear`,
+  `?nostory`. Check: `SDK=... node tests/ragdoll.mjs <out>`.
 - Next (the plan of every phase: DESIGN.md section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the TV gate for Phase 3; Phase 4 = Act 2 (weapons first when the owner says).
 
 ### Build and checks

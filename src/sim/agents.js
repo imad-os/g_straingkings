@@ -4,6 +4,7 @@
 // far), strike when close, flinch when hit, fall when killed (the body stays). An officer on a first offence (heat 1) tries to
 // arrest him instead: close in, hold him for a moment (he can run). Officers also get back into their car (src/sim/police.js).
 // No allocation per step.
+import { vehicleHits } from './ragdoll.js';
 import { crowd, newPerson, clipOf, alarm } from '../world/people.js';
 import { world, sightBlocked, heightAt, onStreet, insideLot } from '../world/world.js';
 import { player, collideBody } from './player.js';
@@ -151,6 +152,12 @@ export function updateAgents(dt) {
     for (let i = 0; i < L.length; i++) {
         const A = L[i]; if (!A.on || A.inCar) continue;
         const P = A.P;
+        if (P.rag >= 0) {                                           // thrown by a car (src/sim/ragdoll.js): the body moves him; dead, it lies
+            A.x = P.rx; A.z = P.rz; A.y = P.y;
+            if (P.hp <= 0 && (P.down -= dt) <= 0) freeAgent(A);
+            continue;
+        }
+        if (P.agentUp) { P.agentUp = false; A.x = P.rx; A.z = P.rz; A.h = P.rh; A.hitT = 0.6; }   // back on his feet
         if (P.down > 0) {                                           // dead: the fall plays out, the body lies there a while
             P.frame = Math.min(P.clip.n - 1.01, P.frame + dt * 30 * 1.2);
             const k = Math.exp(-dt * 3); P.vx *= k; P.vz *= k; A.x += P.vx * dt; A.z += P.vz * dt; P.rx = A.x; P.rz = A.z;
@@ -276,6 +283,10 @@ function runOver(A, P) {
     if (Math.abs(side) > 1.25 || ahead < -2.2 || ahead > 2.5) return;
     hurt(P, C.speed * 7.5, C.x - fx * 3, C.z - fz * 3, false);
     impact(Math.min(1, C.speed / 14)); crime(A.x, A.z, A.role === 0 ? 4 : 1); alarm(A.x, A.z, 25);
+    // 0.9.2: thrown as a ragdoll (src/sim/ragdoll.js); without one, the old reaction
+    P.rx = A.x; P.rz = A.z;
+    const r = vehicleHits(P, C.x, C.z, C.fx || fx, C.fz || fz, C.vx, C.vz, C.hl || 2, TGT[0], TGT[2]);
+    if (r === 2) return;
     if (P.down > 0) { P.vx = C.vx * 0.8; P.vz = C.vz * 0.8; }
     else { const s = side >= 0 ? 1 : -1; A.x += fz * s * 1.6; A.z -= fx * s * 1.6; A.hitT = 0.8; }
 }

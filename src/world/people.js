@@ -2,6 +2,7 @@
 // Meshes, clips and the people texture come from tools/people.mjs (Quaternius CC0). One draw per body (man, woman) and
 // level of detail; the animation runs on the GPU (shaders.js PEOPLE_VS). Nothing is allocated per frame: a fixed pool,
 // typed arrays filled in place.
+import { vehicleHits, ragDead, limpStep, ragFree } from '../sim/ragdoll.js';
 import { gl } from '../engine/gl.js';
 import { rng, sphereVisible } from '../engine/math.js';
 import { world, pvsSees, unpack, insideBuilding, heightAt, onStreet } from './world.js';
@@ -73,8 +74,9 @@ function blobQuad() {
 function person() {
     const p = { on: false, body: 0, x: 0, y: 0, z: 0, h: 0, rx: 0, rz: 0, rh: 0, road: -1, s: 0, dir: 1, side: 1, lane: 0.5, speed: 1, rate: 1,
         clip: null, frame: 0, clip2: null, frame2: 0, w2: 0, stand: false, free: 0, ox: 0, oz: 0, vx: 0, vz: 0, down: 0, fear: 0, base: null, seatArr: null, seatI: 0, hp: 100, threat: false, onHurt: null, onDeath: null, extraLife: 0, col: new Uint8Array(24), scale: 1,
-        hurtT: 0.5, headShot: false, agent: null, blockT: 0.5, block: -0.5, lean: 0.5, rider: false, burn: 0.5, live: -1, inRoom: false, brave: 0.5, probeT: 0.5, watch: 0.5 };   // (every field from the start: one shape;
-    p.lean = 0; p.burn = 0; return p;          // block: a boxer's chance to block a punch, none below 0; lean: a rider's roll with his bike, rad; burn: seconds on fire left, src/sim/fire.js)
+        hurtT: 0.5, headShot: false, agent: null, blockT: 0.5, block: -0.5, lean: 0.5, rider: false, burn: 0.5, live: -1, inRoom: false, brave: 0.5, probeT: 0.5, watch: 0.5,
+        rag: -1, limp: 0.5, stag: 0.5, agentUp: false, dodge: true };   // (0.9.2 src/sim/ragdoll.js: its ragdoll, seconds of limping / stumbling left)   // (every field from the start: one shape;
+    p.lean = 0; p.burn = 0; p.limp = 0; p.stag = 0; return p;          // block: a boxer's chance to block a punch, none below 0; lean: a rider's roll with his bike, rad; burn: seconds on fire left, src/sim/fire.js)
 }
 
 // ---------------------------------------------------------------- the sidewalks: every street but roundabouts, as polylines
@@ -256,11 +258,12 @@ function seat(P, eyeX, eyeZ, minD, maxD, planes) {
 }
 function spawn(P, eyeX, eyeZ, minD, maxD, planes) {
     const R = crowd.rand;
+    if (P.rag >= 0 || P.stag > 0 || P.limp > 0) ragFree(P);              // (nothing of a ragdoll carried into the new person)
     if (P.seatArr) { P.seatArr[P.seatI + 4] = 0; P.seatArr = null; }       // the seat they had is free again
     if (R() < 0.16 && seat(P, eyeX, eyeZ, minD, maxD, planes)) return;      // some sit at a café terrace
     if (!place(P, eyeX, eyeZ, minD, maxD, planes)) { P.on = false; return; }
     dress(P, R);
-    P.on = true; P.free = 0; P.w2 = 0; P.ox = P.oz = P.vx = P.vz = 0; P.down = 0; P.fear = 0; P.burn = 0;
+    P.on = true; P.free = 0; P.w2 = 0; P.ox = P.oz = P.vx = P.vz = 0; P.down = 0; P.fear = 0; P.burn = 0; P.dodge = true;
     P.stand = R() < 0.22;
     const c = P.stand ? clip(R() < 0.6 ? 'talk' : 'idle') : clip(R() < 0.8 ? 'walk' : 'walk2');
     P.clip = c; P.frame = R() * c.n;
@@ -305,7 +308,7 @@ export function setCrowdSize(count, eyeX, eyeZ) {
 export function alarm(x, z, r) {
     const fight = r < 30;
     for (let i = 0; i < crowd.active; i++) {
-        const P = crowd.list[i]; if (!P.on || P.down > 0 || P.seatArr) continue;
+        const P = crowd.list[i]; if (!P.on || P.down > 0 || P.seatArr || P.rag >= 0 || P.stag > 0 || !P.dodge) continue;   // (!dodge: placed by a check)
         const dx = P.rx - x, dz = P.rz - z, d = Math.sqrt(dx * dx + dz * dz); if (d > r) continue;
         const u = crowd.rand();
         if (fight && P.brave > 0.55 && d > 3) {                         // they stop and watch it a while
@@ -350,6 +353,7 @@ export function ejectPerson(x, y, z, fx, fz) {
     let P = null, far = -1;
     for (let i = 0; i < crowd.active; i++) { const Q = crowd.list[i]; if (!Q.on) { P = Q; break; } const d = (Q.rx - x) ** 2 + (Q.rz - z) ** 2; if (d > far) { far = d; P = Q; } }
     if (!P) return null;
+    ragFree(P);
     dress(P, crowd.rand);
     const h = Math.atan2(x - fx, z - fz);
     P.on = true; P.stand = false; P.free = 5; P.road = -1; P.x = P.rx = x; P.y = y; P.z = P.rz = z; P.h = P.rh = h;
@@ -363,6 +367,14 @@ export function updateCrowd(dt, eyeX, eyeZ, planes) {
         const P = crowd.list[i];
         if (!P.on) { if (!crowd.frozen && i < crowd.active * crowd.density) spawn(P, eyeX, eyeZ, 40, 110, planes); continue; }   // fewer at night
         const c = P.clip;
+        if (P.rag >= 0) {                                               // a ragdoll (src/sim/ragdoll.js) moves him; dead: the body goes once unseen
+            if (P.down > 0 && ragDead(P) && (P.down -= dt) <= 0) { if (canGo(P, eyeX, eyeZ, planes)) P.on = false; else P.down = 2; }
+            continue;
+        }
+        if (P.stag > 0) continue;                                       // a stumble (src/sim/ragdoll.js)
+        if ((P.fear > 0 || P.watch > 0 || P.free > 0) && !P.seatArr && P.down <= 0) {   // (cowering, watching, running off: still hit by a car)
+            AV[0] = dt; AV[1] = eyeX; AV[2] = eyeZ; avoid(P); if (P.rag >= 0 || P.stag > 0) continue;
+        }
         P.frame += dt * 30 * P.rate; if (P.frame >= c.n) P.frame -= c.n;
         if (P.down > 0) {                                               // knocked down: slides to a stop (not into a wall), lies there
             if (P.frame > c.n - 1.5) P.frame = c.n - 1.01;
@@ -385,7 +397,8 @@ export function updateCrowd(dt, eyeX, eyeZ, planes) {
         }
         if (P.free > 0) {                                               // away from danger: around the buildings, slowing down; gone out of sight
             P.free -= dt; steer(P, dt);
-            if (P.speed > 3.4 && P.free < 4) { P.speed = 3.2; P.clip = clip('jog'); }   // (out of breath: a jog)
+            if (P.limp > 0) limpStep(P, dt);                            // hurt by a car: limping away (0.9.2)
+            else if (P.speed > 3.4 && P.free < 4) { P.speed = 3.2; P.clip = clip('jog'); }   // (out of breath: a jog)
             P.x += Math.sin(P.h) * P.speed * dt; P.z += Math.cos(P.h) * P.speed * dt; P.rx = P.x; P.rz = P.z; P.rh = P.h; ground(P);
             if (P.free <= 0) { if (canGo(P, eyeX, eyeZ, planes)) P.on = false; else { P.free = 1.5; if (P.speed > 2) { P.speed = 1.5; P.clip = clip('walk'); } } }
             continue;
@@ -408,7 +421,7 @@ export function updateCrowd(dt, eyeX, eyeZ, planes) {
             P.h = Math.atan2(OUT[3] * P.dir, OUT[4] * P.dir);
         }
         // the player: they make room for him on foot, and jump clear of his car when it comes at them (or are hit)
-        if (!P.seatArr) { AV[0] = dt; avoid(P); }                       // (seated people stay in their chair)
+        if (!P.seatArr) { AV[0] = dt; AV[1] = eyeX; AV[2] = eyeZ; avoid(P); }                       // (seated people stay in their chair)
         if (!P.on || P.down > 0 || P.free > 0) continue;
         // smoothed position and heading (corners, a new street's sidewalk), plus the step aside
         P.rx += (P.x + P.ox - P.rx) * k; P.rz += (P.z + P.oz - P.rz) * k;
@@ -421,21 +434,33 @@ export function updateCrowd(dt, eyeX, eyeZ, planes) {
 
 // making room: a step aside from someone on foot close in front (pushed apart when touching); a car coming at them over
 // 4 m/s within 9 m: a jump aside (the step grows fast); a car that reaches them anyway knocks them down. The step decays.
-const AV = new Float32Array(1);                      // (dt for avoid: a number argument per person would be boxed)
+const AV = new Float32Array(3);                      // (dt, the camera's x / z)                      // (dt for avoid: a number argument per person would be boxed)
 function avoid(P) {
     const dt = AV[0];
+    if (P.rag >= 0 || P.stag > 0) return;
     const W = world.walker, C = world.pcar;
     let tx = 0, tz = 0;
     if (W.on) {
         const dx = P.rx - W.x, dz = P.rz - W.z, d2 = dx * dx + dz * dz;
         if (d2 < 2.2 * 2.2 && d2 > 1e-4) { const d = Math.sqrt(d2), k = (2.2 - d) / d; tx += dx * k * 0.6; tz += dz * k * 0.6; }
     }
-    if (C.on && C.speed > 4) {
+    if (C.on && C.speed > 0.8) {
         const dx = P.rx - C.x, dz = P.rz - C.z, d2 = dx * dx + dz * dz;
         if (d2 < 81) {
-            const fx = C.vx / C.speed, fz = C.vz / C.speed, ahead = dx * fx + dz * fz, side = dx * fz - dz * fx;
-            if (Math.abs(side) < 1.3 && ahead > -2.2 && ahead < 2.4) { knockDown(P, C.vx, C.vz); crowd.hits++; alarm(P.rx, P.rz, 24); return; }   // the others run
-            if (ahead > 0 && Math.abs(side) < 2.5) { const s = side >= 0 ? 1 : -1; tx += fz * s * 3.2; tz += -fx * s * 3.2; }
+            // reached by its body (its own frame, length and width: a car reversing or sliding sideways too; a ragdoll from here
+            // on, src/sim/ragdoll.js 0.9.2), else the old fall when no ragdoll can be had
+            const hl = C.hl || 2, hw = C.hw || 0.9, gx = C.fx || 0, gz = C.fz || 1, m = 0.35 + C.speed * dt;
+            const al = dx * gx + dz * gz, sl = dx * gz - dz * gx;
+            if (Math.abs(sl) < hw + m && Math.abs(al) < hl + m) {
+                const r = vehicleHits(P, C.x, C.z, gx, gz, C.vx, C.vz, hl, AV[1], AV[2]);
+                if (r === 3) knockDown(P, C.vx, C.vz);
+                if (r === 1) { alarm(P.rx, P.rz, 8); return; }           // a nudge: he stumbles, the ones near step back (no crime)
+                if (r) { crowd.hits++; alarm(P.rx, P.rz, 24); return; }   // the others run
+            }
+            if (C.speed > 4 && P.dodge) {                               // coming at them: a jump aside
+                const fx = C.vx / C.speed, fz = C.vz / C.speed, ahead = dx * fx + dz * fz, side = dx * fz - dz * fx;
+                if (ahead > 0 && Math.abs(side) < 2.5) { const s = side >= 0 ? 1 : -1; tx += fz * s * 3.2; tz += -fx * s * 3.2; }
+            }
         }
     }
     const k = Math.min(1, dt * (tx || tz ? 6 : 1.2));
