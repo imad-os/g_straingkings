@@ -68,7 +68,7 @@ await shot('2-club-screen');
 await page.keyboard.press('Escape'); await page.waitForTimeout(400);
 const fill = await page.evaluate(() => { const K = window.SK, S = K.SHOPS.find(s => s.id === 'phare'); K.bizStep(0, 5); return Math.round(S.cash); });
 check('safe 3 days', fill === 2700, 'after 5 days: ' + fill + ' DH (3 x 900)');
-await page.evaluate(() => window.SK.openShop()); await page.waitForTimeout(800);
+await page.evaluate(() => window.SK.shopScreen()); await page.waitForTimeout(800);   // (0.8.1: A at an owned club's door goes in; its screen is at the safe inside)
 const m0 = await page.evaluate(() => window.SK.game.money);
 await page.keyboard.press('Enter'); await page.waitForTimeout(800);
 const m1 = await page.evaluate(() => window.SK.game.money);
