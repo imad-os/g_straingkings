@@ -17,6 +17,28 @@ const AIM = [[0.12, 0, 0, 0.15], [0.85, 0, 0.04, 0.3], [1, 0.8, 0.1, 0.45], [0.3
 // (0.10.5, owner: "the fog is too common: half as often, it costs frames; everything with its own percentage, a clear day the most
 // common") each change's chance by kind: clear 50 %, cloudy 20 %, rain 13 %, sea fog 5 % (a little more at night: 6.5 %), wind 12 %
 const ODDS = [0.5, 0.2, 0.13, 0.05, 0.12];
+// (0.14.6, owner: "a setting for the season, the four of them, each with its own chances of weather") Tangier's year: a dry
+// sunny summer with the Levante (the east wind) and the strait's sea fog, a mild wet winter (the rain comes from the Atlantic),
+// spring and autumn between. Odds of clear, cloudy, rain, sea fog, wind. Settings > Season; saved (MyPC.save('season'));
+// the first start takes the season of the date. People dress for it too (src/world/people.js dress).
+export const SEASONS = ['spring', 'summer', 'autumn', 'winter'];
+const SEASON_ODDS = [
+    [0.48, 0.2, 0.15, 0.06, 0.11],      // spring: showers now and then, morning fog off the strait
+    [0.7, 0.07, 0.02, 0.07, 0.14],      // summer: sun, the Levante blowing, sea fog on the strait, rain almost never
+    [0.45, 0.22, 0.18, 0.05, 0.1],      // autumn: the first rains, grey days
+    [0.3, 0.26, 0.31, 0.05, 0.08]];     // winter: rain fronts from the Atlantic, cloud, some bright cold days
+export const season = { v: -1 };
+export function setSeason(v, save) {
+    season.v = ((v % 4) + 4) % 4; const O = SEASON_ODDS[season.v];
+    for (let i = 0; i < 5; i++) ODDS[i] = O[i];
+    weather.q.length = 0; weather.qd.length = 0;                       // (the forecast picked again with the new odds)
+    if (save) { try { MyPC.save('season', { v: season.v }); } catch (e) { /* no storage */ } }
+}
+export function loadSeason() {
+    let s = null; try { s = MyPC.load('season', null); } catch (e) { s = null; }
+    const m = new Date().getMonth();                                    // (none saved: the season of the date, the northern one)
+    setSeason(s && s.v >= 0 && s.v <= 3 ? s.v : m >= 2 && m <= 4 ? 0 : m >= 5 && m <= 7 ? 1 : m >= 8 && m <= 10 ? 2 : 3, false);
+}
 export const weather = { kind: 0, rain: 0, cloud: 0.12, fog: 0, wind: 0.15, want: 0, wantC: 0.12, wantF: 0, wantW: 0.15, t: 150, held: false, q: [], qd: [], ver: 0,
     dirA: 0.5, dirX: 0.5, dirZ: 0.5, cloudX: 0.5, cloudZ: 0.5, rainX: 0.5, rainZ: 0.5, p: null, vao: null };
 weather.dirA = 1.2; weather.dirX = Math.sin(weather.dirA); weather.dirZ = Math.cos(weather.dirA); weather.cloudX = weather.cloudZ = weather.rainX = weather.rainZ = 0;

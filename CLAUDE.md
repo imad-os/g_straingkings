@@ -419,6 +419,9 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
 - **0.14.5**: the helicopter's searchlight laid on the ground (`fx.spot`, `spotGrid` in heli.js, `drawSpot` in fx.js: a grid
   on the ground, multiplied, soft rim; a cone at night); `fx.night` really set now (a local `fx` in `render()` hid it). Check:
   `tests/heli.mjs`. Never name a local `fx` in main.js.
+- **0.14.6** (owner): **clothes as in Tangier today** (women 50 % Western: `TOPS_W`, tight `JEANS`, no scarf; traditional under
+  10 %; men's T-shirts and shorts by season; `dress` in people.js) and **Settings > Season** (`season` / `setSeason` /
+  `loadSeason` / `SEASON_ODDS` in rain.js; saved `season`; the Weather app shows it; people dress for it). Check: `tests/season.mjs`.
 - Next (the plan of every phase: DESIGN.md section 14; the list: `todo.md`): the owner's Step 4 (Detailed 30 steady on the TV,
   garbage while driving, the city bot's counts, recordings), then the advanced NPC intelligence (`docs/npc_ai_request.md`);
   Phase 4 = Act 2 when the owner approves its outline.

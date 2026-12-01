@@ -6,6 +6,7 @@ import { vehicleHits, ragDead, limpStep, ragFree } from '../sim/ragdoll.js';
 import { gl } from '../engine/gl.js';
 import { rng, sphereVisible } from '../engine/math.js';
 import { world, pvsSees, unpack, insideBuilding, heightAt, onStreet } from './world.js';
+import { season } from './rain.js';
 
 export const MAXP = 72;                       // pool (Quality 56, Performance 28 in use: GFX[].ppl)
 const IST = 76;                               // instance: pos 16 + anim 16 + a second clip 16 + 6 colours x 4 + the ground's height 4 (0.9.7: the shadow's)
@@ -142,9 +143,12 @@ const TOPS_M = [[0.92, 0.92, 0.9], [0.55, 0.68, 0.82], [0.16, 0.2, 0.32], [0.1, 
 const TOPS_F = [[0.1, 0.1, 0.12], [0.86, 0.82, 0.76], [0.5, 0.2, 0.3], [0.25, 0.3, 0.45], [0.62, 0.55, 0.5], [0.3, 0.38, 0.3], [0.85, 0.6, 0.62], [0.55, 0.45, 0.65], [0.92, 0.9, 0.88]];
 const BOTS = [[0.2, 0.28, 0.45], [0.16, 0.22, 0.36], [0.1, 0.1, 0.11], [0.35, 0.35, 0.37], [0.7, 0.62, 0.48], [0.22, 0.2, 0.18], [0.3, 0.38, 0.55]];
 const SHOES = [[0.08, 0.07, 0.07], [0.3, 0.2, 0.13], [0.9, 0.9, 0.88], [0.4, 0.4, 0.42], [0.15, 0.12, 0.1], [0.06, 0.06, 0.07], [0.22, 0.15, 0.1]];
+const TOPS_W = [[0.95, 0.95, 0.94], [0.08, 0.08, 0.09], [0.93, 0.72, 0.76], [0.82, 0.74, 0.62], [0.72, 0.12, 0.16], [0.42, 0.46, 0.3], [0.62, 0.76, 0.9], [0.95, 0.85, 0.45], [0.55, 0.42, 0.7]];   // (0.14.6 a Western style's tops)
+const JEANS = [[0.16, 0.24, 0.42], [0.28, 0.39, 0.58], [0.4, 0.52, 0.7], [0.07, 0.07, 0.08], [0.14, 0.2, 0.33], [0.88, 0.86, 0.82]];   // denim dark / mid / light wash, black, white
+const SHOES_W = [[0.95, 0.95, 0.94], [0.08, 0.07, 0.07], [0.82, 0.72, 0.6], [0.6, 0.35, 0.25]];
 const ROBE_M = [[0.86, 0.82, 0.74], [0.55, 0.47, 0.38], [0.32, 0.28, 0.25], [0.6, 0.62, 0.64], [0.9, 0.89, 0.86], [0.25, 0.3, 0.42]];
 const ROBE_F = [[0.12, 0.12, 0.14], [0.42, 0.3, 0.42], [0.2, 0.3, 0.42], [0.62, 0.5, 0.44], [0.3, 0.36, 0.3], [0.55, 0.2, 0.25], [0.8, 0.74, 0.66]];
-const SCARF = [[0.08, 0.08, 0.1], [0.78, 0.7, 0.6], [0.16, 0.2, 0.34], [0.45, 0.14, 0.2], [0.85, 0.72, 0.74], [0.4, 0.44, 0.32], [0.55, 0.55, 0.58], [0.92, 0.9, 0.86], [0.55, 0.35, 0.25]];
+const SCARF = [[0.08, 0.08, 0.1], [0.62, 0.5, 0.36], [0.16, 0.2, 0.34], [0.45, 0.14, 0.2], [0.72, 0.42, 0.55], [0.4, 0.44, 0.32], [0.55, 0.55, 0.58], [0.92, 0.9, 0.86], [0.3, 0.42, 0.55]];   // (0.14.6: no skin-like beiges: a scarf must not read as a bald head)
 const TMP3 = new Float32Array(3);
 function pick(R, list) { return list[Math.floor(R() * list.length)]; }
 function put(col, k, c, a, jit, R) {
@@ -162,28 +166,41 @@ function dress(P, R) {
     put(c, 0, s, Math.round((P.scale - 0.9) / 0.2 * 255), 0.04, R);
     let flags = 0, hair = 0;
     const hc = R() < 0.1 ? HAIR[4] : HAIR[Math.floor(R() * 4)];
+    // (0.14.6, owner: "Tangier's people dress like Europe's and America's today: traditional clothes are under 10 % of the women;
+    // half of the women in a Western style, tight jeans; men in shorts and T-shirts too") and dressed for the season (Settings >
+    // Season): short sleeves and shorts in summer, long sleeves in winter, the djellaba mostly a winter coat.
+    const sv = season.v < 0 ? 1 : season.v, longP = [0.4, 0.15, 0.45, 0.8][sv];
+    let robe = false, robeOne = true, fit = -1, tight = false;
     if (male) {
-        if (R() < 0.45) flags |= 1;                       // long sleeves
-        if (R() < 0.07) flags |= 2;                       // shorts
+        if (R() < longP) flags |= 1;                      // long sleeves (a shirt, a sweater, a jacket)
+        if (R() < [0.12, 0.32, 0.1, 0.02][sv]) flags |= 2;   // shorts (with a T-shirt)
         if (R() < 0.38) flags |= 8;                       // beard
         hair = R() < 0.05 ? 0 : R() < 0.52 ? 1 : 2;
+        robe = R() < [0.05, 0.03, 0.06, 0.1][sv];
         put(c, 1, pick(R, TOPS_M), flags, 0.12, R);
     } else {
-        flags |= R() < 0.82 ? 1 : 0;
-        if (R() < 0.55) flags |= 4;                       // headscarf
+        const st = R();
         hair = R() < 0.5 ? 1 : R() < 0.75 ? 2 : 3;
-        put(c, 1, pick(R, TOPS_F), flags, 0.12, R);
+        if (st < 0.5) {                                   // a Western style: fitted top, tight jeans, no headscarf
+            if (R() < longP * 0.8) flags |= 1;
+            tight = true; fit = R() * 30;
+            put(c, 1, pick(R, TOPS_W), flags, 0.12, R);
+        } else if (st < 0.92) {                           // modern, more covered: long sleeves mostly, a headscarf on about half
+            if (R() < 0.55 + longP * 0.4) flags |= 1;
+            if (R() < 0.5) flags |= 4;
+            put(c, 1, pick(R, TOPS_F), flags, 0.12, R);
+        } else { robe = true; robeOne = R() < 0.6; if (R() < 0.6) flags |= 4; put(c, 1, pick(R, TOPS_F), flags, 0.12, R); }   // traditional: under one in ten
     }
-    if (R() < (male ? 0.1 : 0.3)) {                     // a long robe: djellaba (one colour) or a long skirt
+    if (robe) {                                         // a long robe: djellaba (one colour) or a long skirt
         flags |= 16 | 1;                                  // with long sleeves
-        if (male || R() < 0.6) { flags |= 64 | (R() < (male ? 0.35 : 0.2) ? 32 : 0); const rc = pick(R, male ? ROBE_M : ROBE_F); put(c, 1, rc, flags, 0.08, R); put(c, 2, rc, hair, 0.08, R); }   // (0.14.0: a djellaba, its hood up on some)
+        if (male || robeOne) { flags |= 64 | (R() < (male ? 0.35 : 0.2) ? 32 : 0); const rc = pick(R, male ? ROBE_M : ROBE_F); put(c, 1, rc, flags, 0.08, R); put(c, 2, rc, hair, 0.08, R); }   // (0.14.0: a djellaba, its hood up on some)
         else put(c, 2, pick(R, ROBE_F), hair, 0.08, R);
         c[7] = flags;
-    } else put(c, 2, pick(R, BOTS), hair, 0.1, R);
+    } else put(c, 2, pick(R, tight ? JEANS : BOTS), hair, tight ? 0.06 : 0.1, R);
     // (0.14.0) the build (shoe byte 4: 1 thin .. 128 as modelled .. 255 heavy) and the cut (hair byte 4: fitted .. loose)
     const b = R(), build = b < 0.18 ? 40 + R() * 60 : b < 0.72 ? 100 + R() * 60 : b < 0.92 ? 160 + R() * 50 : 210 + R() * 45;
-    put(c, 3, pick(R, SHOES), Math.round(build), 0.1, R);
-    put(c, 4, hc, Math.round(R() < 0.35 ? 150 + R() * 105 : R() * 90), 0.1, R);
+    put(c, 3, pick(R, tight ? SHOES_W : SHOES), Math.round(build), 0.1, R);
+    put(c, 4, hc, Math.round(fit >= 0 ? fit : R() < 0.35 ? 150 + R() * 105 : R() * 90), 0.1, R);
     put(c, 5, pick(R, SCARF), 0, 0.08, R);
 }
 

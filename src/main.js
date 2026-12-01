@@ -34,7 +34,7 @@ import { makeFollower, startFollow, stepFollow } from './sim/follow.js';
 import { buildCar, buildWheel, buildDoor, buildDoorway, doorDims, TAXI, PAINTS } from './world/car.js';
 import { initSignals, drawSignals } from './world/signals.js';
 import { buildWeapon, weaponPose, WEAPON_MESH, WEAPON_TIP, twoHanded, holdPose, phonePose, PH_OFF } from './world/weapons.js';
-import { weather, KINDS, setWeather, initRain, updateWeather, drawRain } from './world/rain.js';
+import { weather, KINDS, setWeather, initRain, updateWeather, drawRain, season, setSeason, loadSeason } from './world/rain.js';
 import { snd, playSfx, startSound, updateSound, impact, uiSound, pauseSound, resumeSound, closeSound, mix, MIX_KEYS, applyMix, loadMix, mixSample } from './audio/sound.js';
 import { agents, initAgents, updateAgents, spawnAgent, setHostile, clearAgents, hurtPlayer } from './sim/agents.js';
 import { heat, initPolice, policeStep, resetPolice, policeFlash, loseHeat, setWanted, policeCars, policeCarDown } from './sim/police.js';
@@ -1561,6 +1561,7 @@ function menuEnv() {
         titleDone: (fresh) => { if (fresh) { menuEnvCache.newGame(); hadSave = true; } else { camMode = 5; hudText(); } MyPC.announce('Strait Kings. ' + placeText()); },
         hints: () => showHints, hintsToggle: () => { showHints = !showHints; MyPC.save('ui', { hints: showHints }); hudText(); },
         blood: () => arms.blood, bloodToggle: () => { if (age.kid) return; arms.blood = bloodPref = !arms.blood; MyPC.save('opts', { blood: arms.blood }); },   // (0.13.0: no blood under 18)
+        seasonText: () => t.seasons[season.v] || '', seasonStep: (d) => { setSeason(season.v + (d || 1), true); hudText(); },   // (0.14.6)
         ageText: () => age.v === 2 ? t.age_kid : age.v === 1 ? t.age_adult : t.age_unset, ageToggle: () => { setAge(age.v === 2 ? 1 : 2); ageSave(); applyAge(); },
         debug: () => dbg.on, debugToggle: () => { setDebug(!dbg.on); liveFor(1500); },
         onOpen: (on) => { liveFor(400); hudText(); if (MyPC.apiLevel >= 17) MyPC.back(on); held.up = held.down = held.left = held.right = false; }
@@ -2076,6 +2077,7 @@ MyPC.init({
         loadControls();                                   // the profile's controller buttons (Settings > Controls)
         try { const m = MyPC.load('lights', 0); if (m >= 0 && m < 4) HL.mode = m | 0; } catch (e) { }   // (his headlights' mode, 0.9.3)
         loadMix(MyPC.load('audio', null));                // the profile's sound levels (Settings > Audio)
+        loadSeason();                                     // (0.14.6 the season: its weather odds, how people dress)
         { const u = MyPC.load('ui', null); showHints = !!(u && u.hints); }
         loadHud(MyPC.load('hud', null)); showHud = hudOpt.on;
         { const c = inf.config || {}; setCurve(c.xpBase, c.xpGrow, c.xpPow); }   // (app_config: the XP curve, src/sim/focus.js CURVE)
@@ -2199,7 +2201,7 @@ MyPC.init({
                 return { build: Math.round(build), walkMs: +(ms / Math.max(1, L.length)).toFixed(1), list: L };
             },
             storyBegin: (i) => { setStory(i); begin(i); }, foeAt: (i) => { const A = { accK: 1, dmgK: 1 }, i0 = story.idx; story.idx = i; storyFoe(A); story.idx = i0; return A; },
-            CAM, L, camOpen, camClose, camInput, photos, addBurn, carDamage, carOnLine, garage, storeCar, deliver, whereOf, ryde, rydeOrder, rydeNear, rydeBoard, rydeSkipNow: () => rydeSkipNow(), phoneHold: () => phoneHold, inBuilding: (x, y, z) => { IBQ[0] = x; IBQ[1] = y; IBQ[2] = z; return insideBuildingQ(); }, LOAD, loadShow, detailBusy: () => detailBusy(eye[0], eye[2], G.lod + 50), buildingN: () => world.building, age, setAge, ageAsk, AGEQ, applyAge, ageToggle: () => { setAge(age.v === 2 ? 1 : 2); ageSave(); applyAge(); }, phone, nav, gig, gigAccept, gigCancel, gigOffer, mg, mgState, PH_OFF, paxP: () => PAXP, setPaxY: (v) => { PAX_Y = v; }, openPhone, openAppId, fit, phoneInput, phoneButton, setWaypoint, navSet, navClear, navAlong, notify, scan, bank, wu, sn, wuAdd, wuCall, snQueue, phoneEvents, savePhone,
+            CAM, L, dress, season, setSeason, camOpen, camClose, camInput, photos, addBurn, carDamage, carOnLine, garage, storeCar, deliver, whereOf, ryde, rydeOrder, rydeNear, rydeBoard, rydeSkipNow: () => rydeSkipNow(), phoneHold: () => phoneHold, inBuilding: (x, y, z) => { IBQ[0] = x; IBQ[1] = y; IBQ[2] = z; return insideBuildingQ(); }, LOAD, loadShow, detailBusy: () => detailBusy(eye[0], eye[2], G.lod + 50), buildingN: () => world.building, age, setAge, ageAsk, AGEQ, applyAge, ageToggle: () => { setAge(age.v === 2 ? 1 : 2); ageSave(); applyAge(); }, phone, nav, gig, gigAccept, gigCancel, gigOffer, mg, mgState, PH_OFF, paxP: () => PAXP, setPaxY: (v) => { PAX_Y = v; }, openPhone, openAppId, fit, phoneInput, phoneButton, setWaypoint, navSet, navClear, navAlong, notify, scan, bank, wu, sn, wuAdd, wuCall, snQueue, phoneEvents, savePhone,
             placePed: (x, z, h, speed) => {                          // (tests/ragdoll.mjs: someone standing / walking there)
                 // (someone not on, else the one farthest from there who is not in a ragdoll nor placed in the last seconds)
                 let P = null, bd = -1; const now = performance.now(); placed = placed.filter(q => now - q[1] < 4000);

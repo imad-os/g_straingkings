@@ -1665,6 +1665,18 @@ late frame; Detailed 30 28.9 FPS (7 % late) by day at the automatic resolution, 
   in rain and fog). Found on the way: a local `fx` in `render()` hid the effects' `fx`, so `fx.night` was always 0: the
   police light bars' halos, the fires' and wrecks' glow and the police cars' headlights at night now get their night look.
   Check: `tests/heli.mjs` (pictures by night and by day).
+- **0.14.6 (owner: "today Tangier's women dress like in Europe or the USA: traditional clothes are under 10 %; make half of them
+  Western, tight jeans; men in shorts and T-shirts too"; and "a Season setting, the four, each with its weather"):**
+  - **Clothes** (`dress` in `src/world/people.js`): women 50 % Western (a fitted top from `TOPS_W`, tight jeans from `JEANS`
+    in denim washes / black / white, trainers or flats `SHOES_W`, no headscarf, the cut fitted), 42 % modern and more covered
+    (long sleeves mostly, a headscarf on about half), 8 % traditional (djellaba or a long robe); men in short sleeves and
+    shorts by the season (summer 82 % T-shirts, 31 % shorts; winter 17 % / 2 %), the djellaba 3-10 % (mostly a winter coat).
+    Headscarf colours with no skin-like beige (it read as a bald head). Measured over 4,000 people per season.
+  - **Season** (Settings > Season ◀ ▶, saved `MyPC.save('season')`, the first start takes the date's; `season`,
+    `setSeason`, `loadSeason`, `SEASON_ODDS` in `src/world/rain.js`): odds of clear / cloudy / rain / sea fog / wind — spring
+    48/20/15/6/11, summer 70/7/2/7/14 (the Levante, the strait's fog), autumn 45/22/18/5/10, winter 30/26/31/5/8; the
+    forecast is picked again at a change; the phone's Weather app shows the season; people dress for it.
+  Check: `tests/season.mjs`.
 - Still to do in Phase 3 (section 14): the city bot's remaining counts, Detailed 30 steady, then the Phase 3 TV gate (the owner's
   Step 4); Act 2 when the owner approves its outline.
 

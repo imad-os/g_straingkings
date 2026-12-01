@@ -8,7 +8,7 @@
 // Input: the remote (arrows, OK, Back), a controller (D-pad, A, B: the sticks and triggers still play when the game keeps
 // running), the keyboard, the mouse. Settings > Keep the game running: off = the world waits (main.js holds it).
 import { nav, navSet, navClear, navSave, navUnsave, navIsSaved } from '../sim/nav.js';
-import { weather, KINDS } from '../world/rain.js';
+import { weather, KINDS , season } from '../world/rain.js';
 import { clock, clockText } from '../sim/clock.js';
 import { SHOPS, BIZ, shops } from '../sim/shops.js';
 import { world, streetAt } from '../world/world.js';
@@ -460,7 +460,7 @@ function weatherMain() {
         app: 'weather', title: () => T().ap_weather,
         card: (c) => {
             const t = T();
-            el('small', null, t.w_now + '  ·  ' + clockText(), c);
+            el('small', null, t.w_now + '  ·  ' + clockText() + (season.v >= 0 && t.seasons ? '  ·  ' + t.seasons[season.v] : ''), c);   // (0.14.6 the season)
             el('b', null, t['w_' + KINDS[weather.kind]], c);
             const row = el('div', 'nums', null, c);
             el('em', null, t.w_windFrom + ' ' + Math.round(10 + weather.wind * 50) + ' km/h', row);
