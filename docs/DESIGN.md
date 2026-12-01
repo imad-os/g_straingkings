@@ -1498,6 +1498,14 @@ late frame; Detailed 30 28.9 FPS (7 % late) by day at the automatic resolution, 
     with a tenth of the blows' weight, `A.resist`), 20 % fight him for real, the rest run (`carjacked` in main.js). Nobody
     vanishes in his sight: a runner (`P.vic` in people.js) goes only past 95 m and out of view; the two who fight give up after
     4 s without him (`A.lostT`, over 38 m or out of sight) and walk off, freed past 120 m. Check: `tests/jack.mjs`.
+- **0.10.11 (owner 2026-12-01): his recordings and the screen's shake.** The knife's slash, the rifle's and the shotgun's own shots
+  (no more pitched-down pistol / SMG), a blast (a petrol bomb catching; a car's tank going up, played deeper and loudest), a
+  fire's crackle near any fire (louder the nearer). Levels on one scale (`tools/audio-level.mjs`, the loudest 400 ms: knife
+  -14 dB, pistol / SMG -10, rifle -8, shotgun -6, the blast at the ceiling and played at full gain; fire -26 LUFS).
+  Camera shake (`src/sim/shake.js`): a trauma value (falls 1.4 a second, the camera moves by its square along smooth noise)
+  and a recoil kick lifting the view; the shotgun 0.42, the rifle builds up over a burst, the pistol / SMG barely; a car's tank
+  shakes hard near (0.88 at 9 m) and little far (0.19 at 45 m), a petrol bomb within 40 m. Only the drawn camera moves (aim
+  and logic untouched). Check: `tests/impact.mjs`.
 - Still to do in Phase 3 (section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the
   Phase 3 TV gate; the weapons when the owner wants them (Phase 4).
 

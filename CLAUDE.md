@@ -46,7 +46,7 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   game (`SFX`, `LOOPS`, `SHOTS`); a sound without its recording stays silent. **0.6.2:** rain, wind, the city's background, a
   police siren, a car horn, 3 pistol and 3 SMG shots are in (Freesound CC0 through the API, credited in
   `assets/LICENSES/freesound.txt`; the key is a network secret of the cloud environment). Still to get: the owner's ear on them
-  (levels, which recording), a knife / shotgun / rifle / bomb with the weapons, the radio. The car
+  (levels, which recording); the knife / shotgun / rifle / blast / fire came from the owner in 0.10.11. The car
   engine: **0.6.3** one recording per kind of vehicle (car, diesel van / pickup / SUV, bus, scooter, motorbike; `ENG` in
   `src/audio/sound.js`, looped, the speed follows the revs), the AudioWorklet is gone; traffic uses the car recording.
 - **Priority order:** (1) the My PC guide's MUSTs, (2) steady frame pacing in the chosen mode, (3) gameplay and **very high
@@ -235,7 +235,7 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   explosion (fire pool via `blaze` in `src/sim/fire.js`); HUD bar under the speed; respray also repairs. Dev: `SK.damageCar(n)`,
   `SK.setCondition(hp)`, `SK.wreck`, `SK.resetPolice`. Check: `SDK=... node tests/wreck.mjs <out>` (`TOD=2` at night).
   **The police siren:** 0.9.0 the owner's own recordings of a Moroccan police car: `loop/siren.ogg` (the wail, chases) and
-  `sfx/siren_yelp.ogg` (a short yelp when a unit first closes in, then the wail; `updateSound` in sound.js). An explosion recording is wanted the same way.
+  `sfx/siren_yelp.ogg` (a short yelp when a unit first closes in, then the wail; `updateSound` in sound.js). The explosion: the owner's blast recording (0.10.11).
 - **0.7.2**: **businesses** (`src/sim/shops.js`: kind `biz`, `BIZ`, `bizStep` / `bizIncome` / `bizSave` / `bizLoad`; Le Phare on the
   Corniche after Act 1 (`setShopEnv` `act`), Café Zarqa, Café Nejma; safes filling with play time, takings, two improvements
   each, signs + doors, $ on the maps, save `bz`); the vehicle smoke reworked (owner: small at first, growing, grey, max ~80 %).
@@ -363,6 +363,13 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   2,714 -> 423), junction discs tilted to their streets' plane in `src/world/surface.js` (6 numbers per junction in the grid),
   city rebuilt; the drive bot drives narrow streets better and reports its own misses as `botOff`. Reports: `bot_log/drive-before`,
   `bot_log/drive` (wheels off 124 -> 72, in the air 14 -> 8, stuck 32 -> 4 per ~100 km).
+- **0.10.11** (owner's recordings): knife, rifle, shotgun, blast (petrol bomb + a car's tank, deeper) and a fire loop
+  (`assets/LICENSES/owner-audio.txt`), every gunshot levelled on one scale by **`node tools/audio-level.mjs`** (sources in
+  `raw/owner-audio/`, not committed; the old pistol / SMG copies kept in `raw/audio-orig/`); `gunshot(size, smg, pitch, id)`,
+  `knifeSound`, `blastSound`, SND `fire` (the nearest fire's crackle). **Camera shake** `src/sim/shake.js` (trauma + recoil kick,
+  applied only to the drawn camera: `shakeApply` / `shakeRestore` around `render`): shotgun hard, rifle per shot, pistol / SMG
+  slight, explosions by distance (`shakeAt`: a car's tank 1.1 within 75 m, a petrol bomb 0.55 within 40 m). Dev: `SK.shake`,
+  `SK.snd.log = []` (what played). Check: `SDK=... node tests/impact.mjs <out>`.
 - Next (the plan of every phase: DESIGN.md section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the TV gate for Phase 3; Phase 4 = Act 2 (weapons first when the owner says).
 
 ### Build and checks

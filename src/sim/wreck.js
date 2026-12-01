@@ -16,7 +16,8 @@ import { crowd, alarm } from '../world/people.js';
 import { player, knockDown } from './player.js';
 import { hurt, crime } from './combat.js';
 import { hurtPlayer } from './agents.js';
-import { playSfx } from '../audio/sound.js';
+import { playSfx, blastSound } from '../audio/sound.js';
+import { shakeAt } from './shake.js';
 
 export const BLOW_T = 9;
 const NAMES = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pickup', 'suv', 'bus', 'taxi'];
@@ -144,7 +145,8 @@ function blow(c, x, y, z) {
     c.hp = 0; c.dk = 0.85; c.wreck = true; c.lights = 0; wreck.blown++;
     if (c.si === 4 || c.si === 5) c.lean = c.lean ? c.lean : 1.42;                       // (a bike ends on its side)
     // the sound: the recorded heavy metal impacts and glass, played low (until a recording of an explosion is found)
-    playSfx('impactMetal_heavy_00' + ((Math.random() * 3) | 0), 1, 0.5); playSfx('impactPlate_heavy_000', 0.9, 0.55); playSfx('impactGlass_heavy_000', 0.8, 0.75);
+    blastSound(1, 0.86); playSfx('impactMetal_heavy_00' + ((Math.random() * 3) | 0), 0.6, 0.5); playSfx('impactGlass_heavy_000', 0.6, 0.75);   // (0.10.11: the blast recording, deep and loudest; metal and glass under it)
+    shakeAt(x, y, z, 1.1, 75);                                                         // (the screen shakes: hard near it, nothing past 75 m)
     const gy = c.y;
     spawnFx(0, x, y + 0.6, z, 0, 0, 0, 0.3, 3.2, 7.5, 2.8, 1.7, 0.6, 0);                   // the flash
     for (let k = 0; k < 26; k++) {                                                       // the fireball, rolling up and out

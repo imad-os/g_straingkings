@@ -1,0 +1,8 @@
+Recordings supplied by the game's owner (2026-12-01), used with his permission in Strait Kings:
+  assets/audio/sfx/knife.ogg      (knife.mp3: the knife's slash)
+  assets/audio/sfx/rifle.ogg      (rifl.mp3: the assault rifle's shot)
+  assets/audio/sfx/shotgun.ogg    (shotgun.mp3: the pump shotgun's shot)
+  assets/audio/sfx/blast.ogg      (petrol_bomb.mp3: a petrol bomb catching, and a car's tank going up, played deeper)
+  assets/audio/loop/fire.ogg      (fire.mp3: a fire's crackle, the first 30 s, looped)
+Earlier, also from the owner (0.9.0): assets/audio/loop/siren.ogg, assets/audio/sfx/siren_yelp.ogg (a Moroccan police car).
+Levelled by tools/audio-level.mjs (trimmed, set to one loudness scale, peaks under -1 dBFS, Ogg Vorbis).

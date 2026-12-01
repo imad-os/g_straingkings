@@ -7,13 +7,14 @@
 // app_config.blood is on); everyone around runs (a knife is quiet: only those right there). A petrol bomb flies in an arc and
 // bursts into a fire where it lands (src/sim/fire.js). Every shot and every hit in view of someone is a crime for the police
 // (crimes, read by src/sim/police.js). No allocation per step.
+import { shakeKick } from './shake.js';
 import { hitStagger } from './ragdoll.js';
 import { crowd, alarm, clipOf, flee } from '../world/people.js';
 import { world, sightBlocked, HIT } from '../world/world.js';
 import { player } from './player.js';
 import { ctl } from '../controls.js';
 import { spawnFx, fx } from '../world/fx.js';
-import { gunshot, punch, ricochet } from '../audio/sound.js';
+import { gunshot, punch, ricochet, knifeSound } from '../audio/sound.js';
 import { focusShot, isEnemyP, stats, focus } from './focus.js';
 
 // spd: how fast each clip plays (1 = as baked x 0.8); hitAt: when in the clip it lands (one per clip, or one for all);
@@ -179,7 +180,8 @@ function shoot(W) {
     // the muzzle flash (bigger for the long guns) and the sound; everyone near runs
     const fl = W.pellets ? 1.6 : W.long ? 1.3 : 1;
     spawnFx(0, gx + hx * 0.15, gy, gz + hz * 0.15, 0, 0, 0, 0.06, 0.22 * fl, 0.32 * fl, 2.4, 1.7, 0.7, 0);
-    gunshot(W.loud || 1, W.id === 'smg' || W.id === 'rifle', W.pitch || 1);   // (recordings: the shotgun = the pistol's, lower; the rifle = the SMG's, lower)
+    gunshot(W.id === 'shotgun' || W.id === 'rifle' ? 1 : W.loud || 1, W.id === 'smg' || W.id === 'rifle', W.pitch || 1, W.id);   // (0.10.11: the shotgun's and the rifle's own recordings)
+    shakeKick(W.id === 'shotgun' ? 0.045 : W.id === 'rifle' ? 0.011 : W.id === 'smg' ? 0.005 : 0.008, W.id === 'shotgun' ? 0.42 : W.id === 'rifle' ? 0.1 : W.id === 'smg' ? 0.03 : 0.05);   // (the power felt: recoil + shake)
     alarm(p.x, p.z, W.pellets ? 60 : 45); crime(p.x, p.z, 2);
     const n = W.pellets || 1, sp = W.spread * (1 + p.speed * 0.25), d0 = Math.hypot(tx - gx, tz - gz) || 1;
     let nh = 0, sparks = 0, headE = false, hitE = false;           // (0.8.7 Focus: a headshot / any hit on an enemy)
@@ -212,6 +214,7 @@ function shoot(W) {
 }
 // a punch or a swing: everyone within reach in front (60 degrees) is struck
 function melee(W) {
+    if (W.blade) knifeSound();                                         // (0.10.11: the slash, the owner's recording)
     const p = player, hx = Math.sin(p.h), hz = Math.cos(p.h);
     let any = false;
     for (let k = -crowd.extra.length; k < crowd.active; k++) {

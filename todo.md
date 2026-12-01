@@ -57,10 +57,8 @@ The one list of what is left (owner 2026-12-01: "save the to-do list in todo.md,
     - the police radio's voices;
     - a GPS voice;
     - a car alarm;
-    - an explosion;
-    - a fire's crackle;
-    - the knife, the shotgun, the rifle and the petrol bomb (the long guns now play the pistol / SMG lower).
-    - Also: the owner's ear on the levels of the ones already in.
+    - a helicopter.
+    - Also: the owner's ear on the levels (0.10.11 set them all on one scale: `tools/audio-level.mjs`).
 
 ## Frame rate and memory (the owner's TV first)
 

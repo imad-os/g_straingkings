@@ -42,6 +42,7 @@ import { initPlay, playFrame, drawMinimapGL, mission } from './ui/play.js';
 import { radio, initRadio, readLists, closeRadio, radioAct, setRadioOpt, radioCarIn, radioCarOut } from './audio/radio.js';
 import { initRadioUI, radioFrame, wheel, openWheel, closeWheel, wheelInput } from './ui/radio.js';
 import { bot, tileData, scanRoads, scanCrossings, scanNetwork } from './sim/citybot.js';
+import { shake, shakeStep, shakeApply, shakeRestore, shakeAt } from './sim/shake.js';
 import { botDrive, botDriveStart, botControls, botWatch, botReady, botHeld, botCoverage } from './sim/botdrive.js';
 import { story, cine, loadStory, missionStep, nearStart, startNear, fail, missionTitle, setStory, missionBrief, missionObjs, trackStory } from './sim/missions.js';
 import { saveGame, loadGame, clearSave } from './sim/save.js';
@@ -651,7 +652,11 @@ function frame(ts) {
         updateDetail(eye[0], eye[2], G.lod + 50, G.lod + 110, G.fps === 30 ? 4 : 2);
     }
     if (botDrive.on && botDrive.draw > 1 && ++botFrame % botDrive.draw) return;
+    if (!hold) shakeStep(lastFrameD ? Math.min(0.1, lastFrameD / 1000) : 0.016);
+    shake.eye[0] = eye[0]; shake.eye[1] = eye[1]; shake.eye[2] = eye[2];
+    shakeApply(eye, look);                                              // (0.10.11: explosions and the big guns shake the drawn camera only)
     render(G);
+    shakeRestore(eye, look);
     soundFrame();
     playFrame(lastFrameD ? lastFrameD / 1000 : 0.016, t, eye, Math.atan2(look[0] - eye[0], look[2] - eye[2]), showHud && !menuState.open && (camMode === 3 || camMode === 5) && !B.on && !BR.on, playWhere());
     drawMinimapGL();                                                  // the minimap, inside the frame (src/ui/play.js)
@@ -672,7 +677,7 @@ function frame(ts) {
 let menuLive = 0;
 // the sound's state this frame (one object, filled in place): the driven car, the nearest traffic car, the nearest horn,
 // footsteps, night; and the knocks (a car's hit, someone knocked down)
-const SND = { car: null, style: 'hatch', traffic: { d: 1e9, v: 0 }, honk: 1e9, siren: 1e9, rain: 0, wind: 0, foot: { speed: 0, phase: 0, lane: false }, night: 0, lane: false };
+const SND = { fire: 1e9, car: null, style: 'hatch', traffic: { d: 1e9, v: 0 }, honk: 1e9, siren: 1e9, rain: 0, wind: 0, foot: { speed: 0, phase: 0, lane: false }, night: 0, lane: false };
 let sndHit = 0, sndHits = 0;
 function soundFrame() {
     const open = menuState.open;
@@ -685,6 +690,9 @@ function soundFrame() {
     SND.traffic.d = Math.sqrt(bd); SND.traffic.v = bv; SND.siren = open ? 1e9 : heat.siren; SND.rain = weather.rain; SND.wind = weather.wind;
     SND.honk = drive.on && !open && camMode === 3 && !seq.on && down(DRIVE, D.horn) ? 0 : Math.sqrt(hd);   // (his own horn too: Settings > Controls)
     SND.foot.speed = camMode === 5 && player.on && !open ? player.speed : 0; SND.foot.phase = player.phase;
+    let fd = 1e18; for (let i = 0; i < fire.fires.length; i++) { const f = fire.fires[i]; if (!f.on) continue; const d = (f.x - ex) ** 2 + (f.z - ez) ** 2; if (d < fd) fd = d; }
+    if (drive.on && drive.hp <= 0 && drive.fireT >= 0) fd = 0;          // (his own car burning)
+    SND.fire = open ? 1e9 : Math.sqrt(fd);                              // (0.10.11: the nearest fire's crackle)
     if (room.on) { SND.rain = 0; SND.wind = 0; SND.traffic.d = 1e9; SND.honk = 1e9; SND.siren = 1e9; SND.lane = true; } else SND.lane = false;   // in the club: the street muffled
     updateSound(SND);
     if (drive.hit > sndHit + 0.12) impact(drive.hit);                // a knock: as hard as the car's hit
@@ -1930,7 +1938,7 @@ MyPC.init({
             agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, weaponPose, carCount, kw: () => KEY_WPN, openBigmap, bigmapInput, weather, SHOPS, shops, jobs, PAINTS, hold: (v) => { hold = v; }, isHeld: () => hold, eye, look, ride, camMode: () => camMode, heightAt, onStreet, insideLot, startFight, FIGHTERS, setWeather, KINDS, nearestRoad, streetAt, cine, getOut,
             inPlaza, crossingPlace, roadsNear, bot, botStart: () => { bot.on = true; world.onTileData = tileData; world.noTraffic = true; crowd.frozen = true; }, botRoads: scanRoads, botDrive, botCoverage, botDriveStart: (x, z, h) => { bot.on = true; setClock(720); clock.rate = 0; todNow = tod = 0; world.noTraffic = true; crowd.frozen = true; if (player.on) hidePlayer(); botDriveStart(x, z, h); camMode = 3; hudText(); }, botCross: scanCrossings, botNet: scanNetwork,   // (the city bot: tools/citybot.mjs)
             lookAt: (x, z) => { freeYaw = Math.atan2(x - camPos[0], z - camPos[2]); }, busy: () => streamingBusy(),
-            cruise: (v) => { devCruise = v; }, cruiseV: () => devCruise, ragClear, devThrow, HL, cycleLights, myLights, CARL, cpu: () => [cpuMs, frameUpd], insideBuilding, groundAt, terrainAt, parkInfo, JACK, agents, jackNear: (x, z) => { const Q = ejectPerson(x, heightAt(x, z), z, player.x, player.z); if (Q) carjacked(Q); return !!Q; }, phoneHold: () => phoneHold, phone, nav, openPhone, openAppId, fit, phoneInput, phoneButton, setWaypoint, navSet, navClear, navAlong, notify, scan, bank, wu, sn, wuAdd, wuCall, snQueue, phoneEvents, savePhone,
+            cruise: (v) => { devCruise = v; }, cruiseV: () => devCruise, ragClear, devThrow, HL, cycleLights, myLights, CARL, cpu: () => [cpuMs, frameUpd], shake, shakeAt, groundAt, terrainAt, parkInfo, JACK, jackNear: (x, z) => { const Q = ejectPerson(x, heightAt(x, z), z, player.x, player.z); if (Q) carjacked(Q); return !!Q; }, phoneHold: () => phoneHold, phone, nav, openPhone, openAppId, fit, phoneInput, phoneButton, setWaypoint, navSet, navClear, navAlong, notify, scan, bank, wu, sn, wuAdd, wuCall, snQueue, phoneEvents, savePhone,
             placePed: (x, z, h, speed) => {                          // (tests/ragdoll.mjs: someone standing / walking there)
                 // (someone not on, else the one farthest from there who is not in a ragdoll nor placed in the last seconds)
                 let P = null, bd = -1; const now = performance.now(); placed = placed.filter(q => now - q[1] < 4000);

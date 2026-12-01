@@ -306,7 +306,7 @@ function lawPause(A) { return A.role === 0 ? PAUSE_S[Math.min(5, agents.level)] 
 function fire(A, W, d) {
     const hx = Math.sin(A.h), hz = Math.cos(A.h), gx = A.x + hx * 0.55 - hz * 0.18, gy = A.y + 1.38, gz = A.z + hz * 0.55 + hx * 0.18;
     spawnFx(0, gx + hx * 0.12, gy, gz + hz * 0.12, 0, 0, 0, 0.06, 0.2, 0.3, 2.4, 1.7, 0.7, 0);
-    const att = 1 - Math.min(1, d / 110); if (att > 0.05) gunshot(W.size * att);
+    const att = 1 - Math.min(1, d / 110); if (att > 0.05) gunshot(W.size * att, A.w === 3, 1, A.w === 5 ? 'shotgun' : A.w === 6 ? 'rifle' : '');
     alarm(A.x, A.z, 40);
     A.act = 2; A.actT = 0;
     const moving = player.on ? Math.min(1, player.speed / 6) : 0;

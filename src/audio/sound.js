@@ -11,11 +11,12 @@ const SFX = ['impactMetal_heavy_000', 'impactMetal_heavy_001', 'impactMetal_heav
     'impactPlate_heavy_000', 'select_001', 'confirmation_001', 'back_001', 'switch_001',
     'footstep_concrete_000', 'footstep_concrete_001', 'footstep_concrete_002', 'footstep_concrete_003', 'footstep_concrete_004',
     'impactPunch_medium_000', 'impactPunch_medium_001', 'impactPunch_medium_002', 'impactPunch_heavy_000', 'impactPunch_heavy_001',
-    'impactGeneric_light_000', 'impactGeneric_light_001', 'impactGeneric_light_002', 'siren_yelp'];
+    'impactGeneric_light_000', 'impactGeneric_light_001', 'impactGeneric_light_002', 'siren_yelp',
+    'knife', 'rifle', 'shotgun', 'blast'];   // (0.10.11: the owner's recordings, levelled by tools/audio-level.mjs: knife -14, guns -10..-6, the blast loudest)
 const ENG = ['eng_car', 'eng_diesel', 'eng_bus', 'eng_scooter', 'eng_moto'];     // one recorded engine per kind of vehicle, its pitch follows the revs
 const ENG_OF = { hatch: 0, sedan: 0, police: 0, van: 1, pickup: 1, suv: 1, bus: 2, scooter: 3, moto: 4, taxi: 0 };
 const ENG_RATE = [0.8, 0.75, 0.7, 0.8, 0.75];                                       // playback speed at idle (x1.0 = as recorded)
-const LOOPS = ['rain', 'wind', 'city', 'siren', 'horn'].concat(ENG);   // recorded loops (assets/audio/loop/<name>.ogg, credited in assets/LICENSES/freesound.txt)
+const LOOPS = ['rain', 'wind', 'city', 'siren', 'horn', 'fire'].concat(ENG);   // recorded loops (assets/audio/loop/<name>.ogg, credited in assets/LICENSES/freesound.txt)
 const PISTOL = ['pistol_0', 'pistol_1', 'pistol_2'], SMG = ['smg_0', 'smg_1', 'smg_2'];
 const SHOTS = PISTOL.concat(SMG);     // recorded gunshots (assets/audio/sfx/<name>.ogg)
 
@@ -24,7 +25,7 @@ const SHOTS = PISTOL.concat(SMG);     // recorded gunshots (assets/audio/sfx/<na
 export const MIX_KEYS = ['master', 'fx', 'veh', 'amb', 'music', 'ui'];
 export const mix = { master: 8, fx: 8, veh: 8, amb: 8, music: 8, ui: 8 };
 const BUS = { fx: null, veh: null, amb: null, music: null, ui: null };
-const KIND = { rain: 'amb', wind: 'amb', city: 'amb' };              // (loops not named here: vehicles)
+const KIND = { rain: 'amb', wind: 'amb', city: 'amb', fire: 'fx' };              // (loops not named here: vehicles)
 function level(v) { return v <= 0 ? 0 : Math.pow(v / 8, 1.7); }
 export function applyMix() {
     if (!snd.ctx || !snd.master) return;
@@ -94,6 +95,7 @@ export function updateSound(S) {
     if (S.siren < 110 && snd.sirenFar && t - snd.yelpAt > 20) { snd.yelpAt = t; playSfx('siren_yelp', 0.25 + 0.55 * (1 - S.siren / 110), 1, 'veh'); }
     snd.sirenFar = S.siren >= 130;
     loopGain('siren', S.siren < 130 && t - snd.yelpAt > 2.2 ? 0.45 * (1 - S.siren / 130) : 0, t, t - snd.yelpAt < 3 ? 0.4 : 0.1);
+    loopGain('fire', S.fire < 40 ? 0.9 * Math.pow(1 - S.fire / 40, 1.6) : 0, t, 0.3);   // (0.10.11: the nearest fire's crackle)
     loopGain('rain', 0.7 * S.rain, t, 0.6);
     loopGain('wind', 0.6 * Math.max(0, S.wind - 0.2) / 0.8, t, 1.2);
     loopGain('city', (0.25 + 0.25 * (1 - S.night)) * (S.lane ? 0.45 : 1) * (1 - 0.4 * S.rain), t, 0.5);
@@ -108,6 +110,7 @@ export function updateSound(S) {
 const STEP = ['footstep_concrete_000', 'footstep_concrete_001', 'footstep_concrete_002', 'footstep_concrete_003', 'footstep_concrete_004'];
 export function playSfx(name, gain, rate, bus) {               // bus: the kind (Settings > Audio), effects by default
     const b = snd.buf[name]; if (!b || !snd.ctx) return;
+    if (snd.log) { snd.log.push(name); if (snd.log.length > 40) snd.log.shift(); }   // (dev checks: what played)
     const s = snd.ctx.createBufferSource(); s.buffer = b; s.playbackRate.value = rate || 1;
     const g = snd.ctx.createGain(); g.gain.value = gain === undefined ? 1 : gain;
     s.connect(g); g.connect(BUS[bus || 'fx'] || snd.master); s.start();
@@ -120,9 +123,15 @@ export function impact(strength) {                                  // a car hit
 }
 // a gunshot: a recorded one when the game has them (SHOTS), else nothing (no synthesised stand-in)
 let shotK = 0;
-export function gunshot(size, smg, pitch) {    // (pitch: the long guns play the same recordings lower, until their own are found)
-    shotK = (shotK + 1) % 3; playSfx(smg ? SMG[shotK] : PISTOL[shotK], 0.9 * size, (pitch || 1) * (0.96 + Math.random() * 0.08));
+export function gunshot(size, smg, pitch, id) {    // id 'shotgun' / 'rifle': their own recordings (0.10.11); else the pistol's / SMG's
+    const r = 0.96 + Math.random() * 0.08;
+    if (id === 'shotgun' && snd.buf.shotgun) { playSfx('shotgun', 0.8 * size, r); return; }
+    if (id === 'rifle' && snd.buf.rifle) { playSfx('rifle', 0.8 * size, r); return; }
+    shotK = (shotK + 1) % 3; playSfx(smg ? SMG[shotK] : PISTOL[shotK], 0.9 * size, (pitch || 1) * r);
 }
+// the knife's slash; an explosion (a car's tank: big, low) or a petrol bomb catching (smaller, quicker), quieter far away
+export function knifeSound() { playSfx('knife', 0.9, 0.92 + Math.random() * 0.16); }
+export function blastSound(gain, rate) { playSfx('blast', gain, rate); }
 // a punch or a bat landing (recorded), a bullet striking a wall
 export function punch(heavy) { playSfx(heavy ? 'impactPunch_heavy_00' + ((Math.random() * 2) | 0) : 'impactPunch_medium_00' + ((Math.random() * 3) | 0), heavy ? 0.9 : 0.75, 0.95 + Math.random() * 0.1); }
 export function ricochet(gain) { playSfx('impactGeneric_light_00' + ((Math.random() * 3) | 0), gain, 1.1 + Math.random() * 0.3); }

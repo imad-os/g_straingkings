@@ -11,7 +11,8 @@ import { player } from './player.js';
 import { spawnFx, fx } from '../world/fx.js';
 import { hooks, hurt, crime } from './combat.js';
 import { hurtPlayer } from './agents.js';
-import { playSfx } from '../audio/sound.js';
+import { playSfx, blastSound } from '../audio/sound.js';
+import { shakeAt } from './shake.js';
 
 const G = 9.81, NB = 4, NF = 6, NBURN = 16;
 export const fire = { bottles: [], fires: [], burnN: 0, burnP: [], tip: new Float32Array(3), tipOn: false, playerBurn: 0, lit: 0, fires0: 0 };
@@ -49,7 +50,8 @@ export function bottlePose(i, out) {
 function groundY(x, z) { return heightAt(x, z) + (onStreet(x, z, 0) ? 0 : 0.15); }
 // the bottle breaks at (x, z): glass, a flash, a fire
 function burst(x, y, z) {
-    playSfx('impactGlass_heavy_000', 0.85, 0.95 + Math.random() * 0.15);
+    playSfx('impactGlass_heavy_000', 0.85, 0.95 + Math.random() * 0.15); blastSound(0.6, 1.12 + Math.random() * 0.1);   // (the petrol catching: the owner's recording, smaller)
+    shakeAt(x, y, z, 0.55, 40);
     const gy = groundY(x, z);
     spawnFx(0, x, gy + 0.6, z, 0, 0, 0, 0.18, 1.2, 2.6, 2.6, 1.3, 0.35, 0);               // the whoosh of the petrol catching
     for (let k = 0; k < 10; k++) spawnFx(0, x, y, z, (Math.random() - 0.5) * 5, 1 + Math.random() * 3, (Math.random() - 0.5) * 5, 0.35, 0.05, 0.02, 1.8, 1.6, 1.2, 9);   // glass

@@ -66,7 +66,7 @@ export function heliStep(dt, T, onMap, seenNow, cx, cz, level, night) {
     // the army's marksman: bursts at him while seen
     if (H.army && H.sees && (H.fireT -= dt) <= 0) {
         const dd = Math.hypot(T[0] - H.x, T[1] - H.y, T[2] - H.z), moving = Math.min(1, T[3] / 8);
-        gunshot(0.9 * Math.max(0.2, 1 - dd / 120), true, 0.9);
+        gunshot(0.9 * Math.max(0.2, 1 - dd / 120), true, 0.9, 'rifle');
         spawnFx(0, H.x + Math.cos(H.h) * 1.1, H.y + 1.2, H.z - Math.sin(H.h) * 1.1, 0, 0, 0, 0.06, 0.2, 0.3, 2.4, 1.7, 0.7, 0);
         if (R() < 0.42 * (1 - moving * 0.45)) hurtPlayer(10, H.x, H.z);
         else spawnFx(0, T[0] + (R() - 0.5) * 3, T[1] + 0.05, T[2] + (R() - 0.5) * 3, (R() - 0.5) * 3, R() * 2.5, (R() - 0.5) * 3, 0.2, 0.04, 0.02, 1.8, 1.4, 0.8, 9);
