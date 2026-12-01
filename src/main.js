@@ -8,8 +8,8 @@ import { gl, caps, createContext, program, loadArray, initBasis, canvasTexture, 
 import { WORLD_VS, TEX_FS, GLASS_FS, PLAIN_FS, SEA_FS, CUT_FS, DEPTH_VS, DEPTH_FS, SKY_VS, SKY_FS, CAR_VS, CAR_FS, CAR_DEPTH_VS, GLOW_VS, GLOW_FS, BLOB_VS, BLOB_FS, PEOPLE_VS, PEOPLE_FS, SIGN_FS } from './engine/shaders.js';
 import { fronts, updateShopFronts } from './world/shopfront.js';
 import { mat4, perspective, ortho, lookAt, mul, invert, frustum, sphereVisible, rng } from './engine/math.js';
-import { world, isBike, loadCity, preload, updateStreaming, updateDetail, updateCars, tourAt, heightAt, nearestRoad, onStreet, streetAt, tileReady, streetHeading, streamingBusy, pvsAt, pvsSees, insideLot , inPlaza, crossingPlace, roadsNear, insideBuilding, onBuiltLand, sightBlocked } from './world/world.js';
-import { crowd, loadPeople, setupCrowd, startCrowd, setCrowdSize, updateCrowd, fillCrowd, drawCrowd, drawCrowdBlobs, lineup, clipOf, newPerson, dress, uploadLive, LIVE } from './world/people.js';
+import { world, isBike, loadCity, preload, updateStreaming, updateDetail, updateCars, tourAt, heightAt, nearestRoad, onStreet, streetAt, tileReady, streetHeading, streamingBusy, pvsAt, pvsSees, insideLot , inPlaza, crossingPlace, roadsNear, insideBuilding, onBuiltLand, sightBlocked, parkStep, parkInfo } from './world/world.js';
+import { crowd, loadPeople, setupCrowd, startCrowd, setCrowdSize, updateCrowd, fillCrowd, drawCrowd, drawCrowdBlobs, lineup, clipOf, newPerson, dress, uploadLive, LIVE, flee, ejectPerson } from './world/people.js';
 import { TEXT } from './i18n.js';
 import { RES, RES_W, COUNT, applyPreset, presetOf, defaults, clean, step, derive, modeText, code } from './settings.js';
 import { initMenu, openMenu, openShop, openTitle, menuInput, menuRefresh, menuState } from './ui/menu.js';
@@ -21,7 +21,7 @@ import { player, makePlayer, placePlayer, hidePlayer, stepPlayer, lookFrame, pla
 import { inside, enterClub, leaveClub, clubStep } from './sim/club.js';
 import { clock, todOf, setClock, stepClock, TOD_MIN } from './sim/clock.js';
 import { club } from './world/interior.js';
-import { seq, carNear, startEnter, stepEnter, startExit, stepExit, bailOut, carDoor, doorStep, seatLocal } from './sim/enter.js';
+import { seq, enterHooks, carNear, startEnter, stepEnter, startExit, stepExit, bailOut, carDoor, doorStep, seatLocal } from './sim/enter.js';
 import { arms, WEAPONS, GUNS, combatStep, nextWeapon, pickTarget, crime, hurt, aimRay, hooks } from './sim/combat.js';
 import { fire, initFire, fireStep, clearFire, bottlePose } from './sim/fire.js';
 import { wreck, wreckStep, clearWreck, dropDriven, drivenSoot } from './sim/wreck.js';
@@ -430,6 +430,7 @@ function update(dt) {
     phoneHold = Math.max(0, Math.min(1, phoneHold + (phone.open && player.on && camMode === 5 && !player.dead && !seq.on ? dt : -dt) * 4));   // (0.10.4: the phone raised / lowered)
     fitStep(dt, player.on && camMode === 5, player.speed || 0, player.air, drive.on, drive.on ? Math.abs(drive.veh.fwdSpeed || 0) : 0, clock.min);   // (0.10.5 Fitness)
     bankStep(game.money, clock.min);                                   // (0.10.2 BuckMe: every change of his money, with why)
+    if ((parkT -= dt) <= 0) { parkT = 0.5; const px = player.on ? player.x : drive.on ? drive.veh.px : eye[0], pz = player.on ? player.z : drive.on ? drive.veh.pz : eye[2]; parkStep(px, pz, Math.min(170, G.carL[2]), parkSeen); }   // (0.10.8: 2-4 parked vehicles near him)
     if ((phoneEvT -= dt) <= 0) { phoneEvT = 0.25; phoneEvents(); }      // (0.10.2: WhatUp / Snapmatic from what happened)
     nav.hide = !!(story.cur && mission.target);                          // (a mission's own route first)
     if (!nav.hide) navStep(dt, player.on ? player.x : drive.on ? drive.veh.px : eye[0], player.on ? player.z : drive.on ? drive.veh.pz : eye[2], drive.on);   // (0.10.0 the phone's GPS)
@@ -945,6 +946,8 @@ function whereText(x, z) {                                // "Rue de la Liberté
     return (sn ? (ar ? sn.nameAr || sn.name : sn.name) : '') + (sn && a ? (ar ? '، ' : ', ') : '') + (a || '');
 }
 // ---------------------------------------------------------------- 0.10.2: the phone's messages and feed, from what happened
+let parkT = 0;
+function parkSeen(x, y, z) { return sphereVisible(PLANES, x, y + 0.7, z, 3); }   // (a parked vehicle never appears in sight)
 let phoneEvT = 0, evIdx = -1, evWins = -1, evScan = -1, evWx = -1, evBank = -1, evLostT = -1e9;
 const evW = new Int16Array(8);
 function giverOf(M) { for (const S of M.steps) if (S[0] === 'say' && S[1] !== 'rayan') return S[1]; return ''; }
@@ -1766,6 +1769,24 @@ function fightBack(P) {
     setHostile(A, true); P.on = false;
     return true;
 }
+// (0.10.8, owner) the driver he pulls out of a car: 30 % try to stop him (follow him and the car, shove, no real blows),
+// 20 % fight him for real, the rest run; nobody vanishes in his sight (people.js `vic`, agents.js gives up after 4 s lost)
+const JACK = { n: 0, resist: 0, attack: 0, run: 0, last: '' };
+function carjacked(P) {
+    const r = crowd.rand(); JACK.n++;
+    if (r < 0.5 && !room.on) {
+        const A = spawnAgent(1, 0, P.rx, P.rz, Math.atan2(player.x - P.rx, player.z - P.rz));
+        if (A) {
+            A.civ = true; const Q = A.P; Q.col.set(P.col); Q.body = P.body; Q.scale = P.scale; Q.hp = P.hp; Q.y = P.y;
+            if (r < 0.3) { A.resist = true; A.dmgK = 0.2; A.rateK = 0.8; JACK.resist++; JACK.last = 'resist'; }
+            else { A.dmgK = 1; JACK.attack++; JACK.last = 'attack'; }
+            setHostile(A, true); P.on = false; P.vic = false;
+            return;
+        }
+    }
+    JACK.run++; JACK.last = 'run';
+    flee(P, Math.atan2(P.rx - player.x, P.rz - player.z) + (crowd.rand() - 0.5) * 0.6, 2);
+}
 // his club's door: in (0.8.1, src/sim/club.js); any other place: its screen
 function shopOrClub() {
     const S = shops.near;
@@ -1871,7 +1892,7 @@ MyPC.init({
         initDebug(hud); initSignals(); initCarLights(); initFx(); initFire(); initRain(); buildHud();
         initRadio();                                   // (0.8.3: the car radio, only with MyPC.music: src/audio/radio.js)
         initRadioUI(hud, { t: () => t, glyph, btn: (a) => ctl.b[DRIVE][D[a]] });
-        hooks.fightBack = fightBack;
+        hooks.fightBack = fightBack; enterHooks.jacked = carjacked;
         if (/[?&]rain\b/.test(location.search)) { setWeather(2, true); weather.rain = weather.want = 1; weather.held = true; }   // dev: rain
         if (/[?&]weather=(\w+)/.test(location.search) && KINDS.indexOf(RegExp.$1) >= 0) { setWeather(KINDS.indexOf(RegExp.$1), true); weather.held = true; }   // dev: one kind, held
         initPlay(hud, {});
@@ -1901,7 +1922,7 @@ MyPC.init({
             agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, weaponPose, carCount, kw: () => KEY_WPN, openBigmap, bigmapInput, weather, SHOPS, shops, jobs, PAINTS, hold: (v) => { hold = v; }, isHeld: () => hold, eye, look, ride, camMode: () => camMode, heightAt, onStreet, insideLot, startFight, FIGHTERS, setWeather, KINDS, nearestRoad, streetAt, cine, getOut,
             inPlaza, crossingPlace, roadsNear, bot, botStart: () => { bot.on = true; world.onTileData = tileData; world.noTraffic = true; crowd.frozen = true; }, botRoads: scanRoads, botCross: scanCrossings, botNet: scanNetwork,   // (the city bot: tools/citybot.mjs)
             lookAt: (x, z) => { freeYaw = Math.atan2(x - camPos[0], z - camPos[2]); }, busy: () => streamingBusy(),
-            cruise: (v) => { devCruise = v; }, cruiseV: () => devCruise, ragClear, devThrow, HL, cycleLights, myLights, CARL, cpu: () => [cpuMs, frameUpd], phoneHold: () => phoneHold, phone, nav, openPhone, openAppId, fit, phoneInput, phoneButton, setWaypoint, navSet, navClear, navAlong, notify, scan, bank, wu, sn, wuAdd, wuCall, snQueue, phoneEvents, savePhone,
+            cruise: (v) => { devCruise = v; }, cruiseV: () => devCruise, ragClear, devThrow, HL, cycleLights, myLights, CARL, cpu: () => [cpuMs, frameUpd], parkInfo, JACK, agents, jackNear: (x, z) => { const Q = ejectPerson(x, heightAt(x, z), z, player.x, player.z); if (Q) carjacked(Q); return !!Q; }, phoneHold: () => phoneHold, phone, nav, openPhone, openAppId, fit, phoneInput, phoneButton, setWaypoint, navSet, navClear, navAlong, notify, scan, bank, wu, sn, wuAdd, wuCall, snQueue, phoneEvents, savePhone,
             placePed: (x, z, h, speed) => {                          // (tests/ragdoll.mjs: someone standing / walking there)
                 // (someone not on, else the one farthest from there who is not in a ragdoll nor placed in the last seconds)
                 let P = null, bd = -1; const now = performance.now(); placed = placed.filter(q => now - q[1] < 4000);

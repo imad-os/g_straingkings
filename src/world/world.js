@@ -36,7 +36,7 @@ export async function loadCity(base, V, progress) {
     world.I = I; world.base = base; world.V = V; world.T = I.T; GSH = I.west || 0;
     [world.bx, world.bz, world.NX, world.NZ] = I.box;
     world.half = Math.max(Math.abs(world.bx), Math.abs(world.bx + world.NX * I.T), Math.abs(world.bz), Math.abs(world.bz + world.NZ * I.T));
-    for (const t of I.tiles) { const o = { ti: t[0], tj: t[1], bytes: t[2], st: 0, buf: null, chunks: [], parked: [], job: null, d: 0.5 }; world.tiles.set(t[0] * 1000 + t[1], o); TILES.push(o); }
+    for (const t of I.tiles) { const o = { ti: t[0], tj: t[1], bytes: t[2], st: 0, buf: null, chunks: [], parked: [], slots: [], job: null, d: 0.5 }; world.tiles.set(t[0] * 1000 + t[1], o); TILES.push(o); }
     progress(0.2);
     // roads (people, traffic, road paint, heights): 'SKR2' (tools/build-city.mjs): per street its class, half width, flags
     // (1 one-way, 2 roundabout, 4 steps, 8 lane), pavement, name, and its simplified centre line (first point f32, then steps
@@ -218,7 +218,46 @@ export function streetAt(x, z, maxD) {             // the nearest named street w
     }
     return out;
 }
-export const PARK_KEEP = 0.25;                    // (0.10.3) the share of the parking places with a vehicle in them
+// ---------------------------------------------------------------- the parked vehicles near him (0.10.8, owner 2026-12-01)
+// "Sometimes empty and sometimes crowded": a fixed number near him instead of a share of every parking place. Within r (the
+// distance the cars are drawn at): none where there are no buildings, 2 to 4 where there are (more buildings, more cars).
+// Vehicles appear only out of his sight (behind the camera or far off) and go once he is well away. A vehicle he took leaves
+// its place empty until the tile is loaded again. Called twice a second; nothing allocated (a scratch list of slots).
+const PCAND = [];
+export const parkInfo = { n: 0, target: 0, lots: 0 };
+export function parkStep(px, pz, r, seen) {
+    const C = world.cars; if (!C) return;
+    const P = C.parked, r2 = r * r, far2 = (r + 40) * (r + 40);
+    for (let i = P.length - 1; i >= 0; i--) {                       // gone far behind him: back to its slot
+        const c = P[i], dx = c.x - px, dz = c.z - pz; if (dx * dx + dz * dz < far2) continue;
+        P.splice(i, 1); const tp = c.tile.parked, k = tp.indexOf(c); if (k >= 0) tp.splice(k, 1); c.on = false;
+    }
+    let n = 0; for (let i = 0; i < P.length; i++) { const dx = P[i].x - px, dz = P[i].z - pz; if (dx * dx + dz * dz < r2) n++; }
+    let lots = 0; const CHS = world.chunks;                          // the buildings around him: the lots of the chunks within r
+    for (let i = 0; i < CHS.length; i++) { const ch = CHS[i], dx = ch.cx - px, dz = ch.cz - pz; if (dx * dx + dz * dz < r2) lots += ch.lots.length; }
+    const target = lots < 3 ? 0 : lots < 25 ? 2 : lots < 60 ? 3 : 4;
+    parkInfo.n = n; parkInfo.target = target; parkInfo.lots = lots;
+    if (n > target) {                                                 // one too many: the farthest one out of sight goes
+        let best = -1, bd = -1;
+        for (let i = 0; i < P.length; i++) { const c = P[i], dx = c.x - px, dz = c.z - pz, d = dx * dx + dz * dz; if (d < r2 && d > bd && !seen(c.x, c.y, c.z)) { bd = d; best = i; } }
+        if (best >= 0) { const c = P[best]; P.splice(best, 1); const tp = c.tile.parked, k = tp.indexOf(c); if (k >= 0) tp.splice(k, 1); c.on = false; }
+        return;
+    }
+    if (n >= target) return;
+    PCAND.length = 0;                                                 // a free place within r, 30 m off at least, out of his sight
+    const T = world.T, i0 = Math.floor((px - r - world.bx) / T), i1 = Math.floor((px + r - world.bx) / T), j0 = Math.floor((pz - r - world.bz) / T), j1 = Math.floor((pz + r - world.bz) / T);
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+        const t = world.tiles.get(i * 1000 + j); if (!t || !t.slots.length) continue;
+        for (let k = 0; k < t.slots.length; k++) {
+            const c = t.slots[k]; if (c.on || c.taken) continue;
+            const dx = c.x - px, dz = c.z - pz, d = dx * dx + dz * dz; if (d > r2 || d < 900 || (d < 110 * 110 && seen(c.x, c.y, c.z))) continue;
+            PCAND.push(c);
+        }
+    }
+    if (!PCAND.length) return;
+    const c = PCAND[Math.floor(Math.random() * PCAND.length)];
+    c.on = true; c.hp = 100; c.dk = 0; P.push(c); c.tile.parked.push(c);
+}
 export function heightAt(x, z) {                  // the street surface near (x, z) (src/world/surface.js: as the city was built), else the terrain
     SIO[0] = x; SIO[1] = z;
     if (SURFG && surfaceAt(SURFG, SIO)) return SIO[2];
@@ -420,7 +459,8 @@ function unloadTile(t) {
         if (pend === ch) pend = null;
     }
     t.chunks.length = 0; t.gnd = null;
-    if (t.parked.length) { const P = world.cars.parked; for (const c of t.parked) { const k = P.indexOf(c); if (k >= 0) P.splice(k, 1); } t.parked.length = 0; }
+    if (t.parked.length) { const P = world.cars.parked; for (const c of t.parked) { const k = P.indexOf(c); if (k >= 0) P.splice(k, 1); c.on = false; } t.parked.length = 0; }
+    t.slots.length = 0;
     if (t.st === 4) world.loadedTiles--;
     t.st = 0; t.buf = null; t.job = null;
 }
@@ -475,19 +515,20 @@ function startTile(t) {
         const rs = R(), st0 = rs < 0.42 ? 0 : rs < 0.72 ? 1 : rs < 0.84 ? 2 : rs < 0.92 ? 6 : 7, taxi = st0 === 0 && R() < 0.22, st = taxi ? 9 : st0;   // (6 pickup, 7 SUV, 9 a petit taxi)
         const car = { style: C.styles[st], si: st, kvx: 0, kvz: 0, kw: 0, x: cx + dv.getInt16(o, true) / 100, y: dv.getInt16(o + 2, true) / 100, z: cz + dv.getInt16(o + 4, true) / 100, h: dv.getInt16(o + 6, true) / 1000,
             c: taxi ? TAXI : PAINTS[Math.floor(R() * PAINTS.length)], lights: 0, lean: 0 };
-        // 0.10.3 (owner: "only 25 % of the parked vehicles, for performance"): one place in four kept, by its position (the same
-        // ones every time; the random numbers still drawn, so everything after stays as it was)
-        const keep = PARK_KEEP >= 1 || ((Math.sin(car.x * 12.9898 + car.z * 78.233) * 43758.5453) % 1 + 1) % 1 < PARK_KEEP;
+        // 0.10.8 (owner: "sometimes empty, sometimes crowded: at most 4 in the drawn distance, 2 where there are buildings, none
+        // without"): every parking place is kept as a slot; parkStep fills a few of them near him (the random numbers still drawn,
+        // so everything after stays as it was)
+        car.tile = t; car.on = false; car.taken = false; car.hp = 100;
         if (R() < 0.2) {                                // a car's place taken by two or three two-wheelers on their stands, angled to the kerb
             const nb = R() < 0.6 ? 2 : 3, hx = Math.sin(car.h), hz = Math.cos(car.h);
             for (let q = 0; q < nb; q++) {
                 const bs = R() < 0.7 ? 4 : 5, off = (q - (nb - 1) / 2) * 1.05, h = car.h + 1.15 * (R() < 0.5 ? 1 : -1) + (R() - 0.5) * 0.3;
                 const bk = { style: C.styles[bs], si: bs, kvx: 0, kvz: 0, kw: 0, x: car.x + hx * off, y: car.y, z: car.z + hz * off, h, c: PAINTS[Math.floor(R() * PAINTS.length)], lights: 0, lean: -0.13 };
-                if (keep) { t.parked.push(bk); C.parked.push(bk); }
+                if (q === 0) { bk.tile = t; bk.on = false; bk.taken = false; bk.hp = 100; t.slots.push(bk); }   // (one two-wheeler for the place)
             }
             continue;
         }
-        if (keep) { t.parked.push(car); C.parked.push(car); }
+        t.slots.push(car);
     }
     const ntree = dv.getUint32(o, true); o += 4;                        // trees (x, y, z, seed, crown radius)
     for (let k = 0; k < ntree; k++, o += 8) { const x = cx + dv.getInt16(o, true) / 100, y = dv.getInt16(o + 2, true) / 100, z = cz + dv.getInt16(o + 4, true) / 100; job.ch[cell(x, z)].trees.push([x, y, z, dv.getUint8(o + 6), dv.getUint8(o + 7) / 10]); }

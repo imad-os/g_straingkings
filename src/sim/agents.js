@@ -45,7 +45,8 @@ function agent() {
         arrestT: 0, warnT: 0, dist: 1e9, stuckT: 0, px: 0, pz: 0, car: null, inCar: false, wanderT: 0, gx: 0, gz: 0, aggro: 0, tag: '', onDeath: null,
         dmgK: 1.5, rateK: 1.5, ring: false, cheer: 0,     // the fight club (src/sim/jobs.js): damage and pace, a fighter in the ring, a spectator's way of watching
         friend: false, talk: 0, walkV: 1.4,             // the story's people (src/sim/missions.js): on his side; talking (seconds left)
-        unit: 0, slot: 0, posT: 0 };                     // (0.8.4) the law's unit (ACC_U), the place in the team (spread round him), a new spot in posT s
+        unit: 0, slot: 0, posT: 0,                      // (0.8.4) the law's unit (ACC_U), the place in the team (spread round him), a new spot in posT s
+        resist: false, lostT: 0 };                      // (0.10.8) a robbed driver who only tries to stop him (shoves); seconds he has lost him
 }
 export function initAgents() {
     for (let i = 0; i < MAXA; i++) {
@@ -104,7 +105,7 @@ export function spawnAgent(role, w, x, z, h) {
     A.sees = false; A.seenT = 0; A.x = A.px = A.lx = A.gx = x; A.z = A.pz = A.lz = A.gz = z; A.h = h; A.y = surfY(x, z); A.speed = 0; A.act = 0; A.hitT = 0;
     A.strafeT = 0; A.arrestT = 0; A.warnT = 0; A.stuckT = 0; A.car = null; A.inCar = false; A.wanderT = 0; A.aggro = 0; A.tag = ''; A.onDeath = null; A.dist = 1e9;
     A.unit = 0; A.slot = 0; A.posT = 0;
-    A.civ = false; A.dmgK = 1; A.rateK = 1; A.ring = false; A.cheer = 0; A.friend = false; A.talk = 0; A.walkV = 1.4; P.block = -0.5; P.burn = 0;
+    A.resist = false; A.lostT = 0; A.civ = false; A.dmgK = 1; A.rateK = 1; A.ring = false; A.cheer = 0; A.friend = false; A.talk = 0; A.walkV = 1.4; P.block = -0.5; P.burn = 0;
     P.on = true; P.hp = role === 0 ? 100 : 85; P.down = 0; P.threat = false; P.extraLife = 30; P.onHurt = onHurtA; P.onDeath = onDeathA;
     P.x = P.rx = x; P.z = P.rz = z; P.y = A.y; P.h = P.rh = h; P.clip = clipOf('idle'); P.frame = R() * P.clip.n; P.w2 = 0; P.rate = 1; P.stand = true;
     return A;
@@ -192,8 +193,13 @@ export function updateAgents(dt) {
             if (gd < 0.5) A.mode = 4; else { want = gd < 1.5 ? Math.min(A.walkV, 0.9) : A.walkV; mh = Math.atan2(gx, gz); }
         } else if (A.mode === 3) {                                  // leaving: walk away from him
             want = 1.4; mh = Math.atan2(-dx, -dz) + Math.sin(A.t * 0.3) * 0.6;
+            if (A.civ && d > 120) { freeAgent(A); continue; }         // (a passer-by who fought him: gone once far off)
         } else if (A.hostile && on) {
             const W = AWP[A.w];
+            if (A.civ && !A.ring) {                                   // (0.10.8) a passer-by after him: gives up once he has lost him for 4 s
+                if (d > 38 || !A.sees) A.lostT += dt; else A.lostT = 0;
+                if (A.lostT > 4) { setHostile(A, false); A.mode = 3; A.P.threat = false; A.talk = 2; continue; }
+            }
             if (A.arrest && player.on) {                            // first offence: arrest him
                 want = d > 1.3 ? (d > 4 ? 4.6 : 2.2) : 0; mh = Math.atan2(dx, dz);
                 if (d < 1.6 && player.speed < 2.4 && !seqBusy()) { A.arrestT += dt; face = mh; if (A.arrestT > 1.4) { fate('busted'); A.arrestT = 0; } }

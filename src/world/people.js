@@ -76,7 +76,7 @@ function person() {
     const p = { on: false, body: 0, x: 0, y: 0, z: 0, h: 0, rx: 0, rz: 0, rh: 0, road: -1, s: 0, dir: 1, side: 1, lane: 0.5, speed: 1, rate: 1,
         clip: null, frame: 0, clip2: null, frame2: 0, w2: 0, stand: false, free: 0, ox: 0, oz: 0, vx: 0, vz: 0, down: 0, fear: 0, base: null, seatArr: null, seatI: 0, hp: 100, threat: false, onHurt: null, onDeath: null, extraLife: 0, col: new Uint8Array(24), scale: 1,
         hurtT: 0.5, headShot: false, agent: null, blockT: 0.5, block: -0.5, lean: 0.5, rider: false, burn: 0.5, live: -1, inRoom: false, brave: 0.5, probeT: 0.5, watch: 0.5,
-        rag: -1, limp: 0.5, stag: 0.5, agentUp: false, dodge: true, hero: false, gy: -1e9 };   // (0.9.2 src/sim/ragdoll.js: its ragdoll, seconds of limping / stumbling left)   // (every field from the start: one shape;
+        rag: -1, limp: 0.5, stag: 0.5, agentUp: false, dodge: true, hero: false, gy: -1e9, vic: false };   // (0.9.2 src/sim/ragdoll.js: its ragdoll, seconds of limping / stumbling left)   // (every field from the start: one shape;
     p.lean = 0; p.burn = 0; p.limp = 0; p.stag = 0; p.hurtT = 0; return p;          // block: a boxer's chance to block a punch, none below 0; lean: a rider's roll with his bike, rad; burn: seconds on fire left, src/sim/fire.js)
 }
 
@@ -258,7 +258,7 @@ function seat(P, eyeX, eyeZ, minD, maxD, planes) {
     return true;
 }
 function spawn(P, eyeX, eyeZ, minD, maxD, planes) {
-    const R = crowd.rand;
+    const R = crowd.rand; P.vic = false;
     if (P.rag >= 0 || P.stag > 0 || P.limp > 0) ragFree(P);              // (nothing of a ragdoll carried into the new person)
     if (P.seatArr) { P.seatArr[P.seatI + 4] = 0; P.seatArr = null; }       // the seat they had is free again
     if (R() < 0.16 && seat(P, eyeX, eyeZ, minD, maxD, planes)) return;      // some sit at a café terrace
@@ -329,6 +329,7 @@ export function flee(P, h, kind) {
 // gone only out of sight (0.8.2, owner: "they spawn and disappear in front of me")
 function canGo(P, eyeX, eyeZ, planes) {
     const dx = P.rx - eyeX, dz = P.rz - eyeZ, d2 = dx * dx + dz * dz;
+    if (P.vic) { if (d2 < 95 * 95 || (planes && sphereVisible(planes, P.rx, P.y + 1, P.rz, 1.4))) return false; P.vic = false; return true; }   // (owner: the one robbed never just disappears)
     return d2 > 95 * 95 || !planes || !sphereVisible(planes, P.rx, P.y + 1, P.rz, 1.4);
 }
 // a step along heading h that keeps out of buildings (a probe every quarter second: the way ahead blocked, turn along the wall)
@@ -358,7 +359,7 @@ export function ejectPerson(x, y, z, fx, fz) {
     dress(P, crowd.rand);
     const h = Math.atan2(x - fx, z - fz);
     P.on = true; P.stand = false; P.free = 5; P.road = -1; P.x = P.rx = x; P.y = y; P.z = P.rz = z; P.h = P.rh = h;
-    P.clip = clip('run'); P.frame = 0; P.rate = 1; P.speed = 5.2; P.w2 = 0;
+    P.clip = clip('run'); P.frame = 0; P.rate = 1; P.speed = 5.2; P.w2 = 0; P.vic = true;   // (0.10.8: a victim: gone only far away and out of sight)
     return P;
 }
 export function updateCrowd(dt, eyeX, eyeZ, planes) {

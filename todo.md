@@ -28,6 +28,13 @@ The one list of what is left (owner 2026-12-01: "save the to-do list in todo.md,
      swim, recov, focus), and the texts that print them.
    - Also fix the check "a new level heals the HP it adds" in `tests/character.mjs`, which fails now and then.
 
+## Done, waiting for the owner's check on the TV (owner 2026-12-01; they leave this list once he is happy)
+
+17. **Parked vehicles even across the city:** at most 4 in the drawn distance, 2 where there are few buildings, none where
+    there are none (0.10.8, `parkStep` in `src/world/world.js`).
+18. **The driver he pulls out of a car never vanishes:** 30 % follow him and try to stop him, 20 % attack him, the rest run off;
+    gone only far away and out of sight (0.10.8, `carjacked` in `src/main.js`).
+
 ## The phone, Step 2 (details and status in `docs/phone_funcs.md`; vehicle theft removed by the owner: too complex)
 
 6. **Camera and gallery.**

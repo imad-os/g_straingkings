@@ -352,6 +352,10 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   (X = waypoint); the minimap's route twice as wide, bigger arrows; weather odds clear 50 / cloudy 20 / rain 13 / fog 5 (x1.3 at
   night) / wind 12 %. Owner's issues for later: `todo.md` section 0 (camera in walls / in him, GPS failures, abilities x2).
   Dev: `SK.openAppId(id)`.
+- **0.10.8** (owner): parked vehicles 2-4 in the drawn distance by its buildings, none without (`parkStep` / `parkInfo` in world.js,
+  slots per tile, `PARK_KEEP` gone); a carjacked driver resists 30 % / attacks 20 % / runs 50 % and never vanishes in sight
+  (`carjacked` + `JACK` in main.js, `enterHooks.jacked`, `P.vic`, `A.resist` / `A.lostT`). Dev: `SK.parkInfo`, `SK.JACK`,
+  `SK.jackNear(x, z)`. Check: `SDK=... node tests/jack.mjs <out>`.
 - Next (the plan of every phase: DESIGN.md section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the TV gate for Phase 3; Phase 4 = Act 2 (weapons first when the owner says).
 
 ### Build and checks

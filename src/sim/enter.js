@@ -1,6 +1,6 @@
 // Getting into cars and out of them (Phase 2, DESIGN.md 6: A / OK = enter a vehicle, exit it). On foot near a car (parked,
 // one the player left, or traffic that has stopped): he walks to the driver's door (the car's left: Morocco drives on the
-// right), pulls the driver out of a traffic car (the driver runs off), sits down and drives it away; the car keeps its
+// right), pulls the driver out of a traffic car (who then resists, attacks or runs: main.js carjacked), sits down and drives it away; the car keeps its
 // style and paint. Getting out: the car slows to a stop first, he gets up out of the seat at the door, and the car stays
 // there (world.cars.left, the 8 most recent). Two-wheelers (Phase 3): he steps to its left side and swings onto the seat,
 // rides it in sight (src/sim/player.js rideSync), gets off at a stop and leaves it on its stand; a hard hit throws him off
@@ -17,6 +17,8 @@ import { doorDims } from '../world/car.js';
 
 const STYLES = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pickup', 'suv', 'bus', 'taxi'];
 const LISTS = [];
+// (0.10.8) what the pulled-out driver does next: main.js (resist, attack, or run)
+export const enterHooks = { jacked: null };
 export const seq = { on: false, kind: 0, list: null, car: null, t: 0, phase: 0, dx: 0, dz: 0, steal: false, near: null, nearList: null, own: false, h0: 0 };
 // the driver's door (0.8.0, owner: "he sits outside; he should open the door, get inside, then sit"): a: 0 shut .. 1 open;
 // car: the record it belongs to, or null = his car (src/main.js draws the leaf and the doorway: src/world/car.js buildDoor)
@@ -89,7 +91,7 @@ export function stepEnter(dt) {
     if (seq.phase === 1) {                                           // pull the driver out: he runs off
         act('push', seq.t);
         if (!isBike(c.si)) { carDoor.car = c; carDoor.si = c.si; carDoor.close = false; carDoor.a = Math.min(1, seq.t / 0.35); }
-        if (seq.t > 0.7) { ejectPerson(seq.dx + Math.sin(c.h) * 0.2, c.y + 0.15, seq.dz + Math.cos(c.h) * 0.2, p.x, p.z); crime(p.x, p.z, 6); seq.phase = 2; seq.t = 0; }   // a carjacking: seen, it counts
+        if (seq.t > 0.7) { const Q = ejectPerson(seq.dx + Math.sin(c.h) * 0.2, c.y + 0.15, seq.dz + Math.cos(c.h) * 0.2, p.x, p.z); crime(p.x, p.z, 6); if (Q && enterHooks.jacked) enterHooks.jacked(Q); seq.phase = 2; seq.t = 0; }   // (0.10.8: the driver reacts, main.js carjacked)   // a carjacking: seen, it counts
         return false;
     }
     const bike = isBike(c.si);
@@ -116,7 +118,7 @@ export function stepEnter(dt) {
             if (list === world.cars.moving) { c.far = true; c.x = 1e9; c.road = null; }      // its slot drives on somewhere else later
             else if (list === world.cars.police) { takePoliceCar(c); crime(cx, cz, 9); }   // (its record goes back to the pool; a police car taken: src/sim/police.js)
             else if (i >= 0) list.splice(i, 1);
-            if (list === world.cars.parked && c.tile) { const k = c.tile.parked.indexOf(c); if (k >= 0) c.tile.parked.splice(k, 1); }
+            if (list === world.cars.parked && c.tile) { const k = c.tile.parked.indexOf(c); if (k >= 0) c.tile.parked.splice(k, 1); c.on = false; c.taken = true; }   // (0.10.8: its place stays empty; it was never taken off its tile before)
             enterCar(cx, cz, ch, STYLES[cs] || 'hatch', cc, false);
             if (list === world.cars.parked && !c.fixed && !c.mission) crime(cx, cz, 12);   // a parked car stolen (seen from near: src/sim/police.js)
             if (chp != null && list === world.cars.left) setCondition(chp);   // (the condition he left it in)

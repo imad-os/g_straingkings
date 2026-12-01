@@ -1453,6 +1453,16 @@ late frame; Detailed 30 28.9 FPS (7 % late) by day at the automatic resolution, 
     wind 12 %.
   - The minimap's route is wider, its arrows bigger.
   - The city map's A zooms again.
+- **0.10.8 (owner 2026-12-01):**
+  - **Parked vehicles** (owner: "sometimes empty, sometimes crowded"): one manager for the whole drawn distance
+    (`parkStep` in `src/world/world.js`, every 0.5 s, within the car distance up to 170 m). The tiles' parking places are
+    slots (`t.slots`); the count follows the buildings within that distance (`parkInfo.lots`): fewer than 3 lots none,
+    under 25 lots 2, under 60 lots 3, else 4, never more. A car comes out of sight (or past 110 m) on a free place 30 m+ away
+    and goes the same way; one he took leaves the slots for good (`c.taken`).
+  - **The driver he pulls out** (owner: "they just disappear"): 30 % try to stop him (follow him and the car, shove: a fighter
+    with a tenth of the blows' weight, `A.resist`), 20 % fight him for real, the rest run (`carjacked` in main.js). Nobody
+    vanishes in his sight: a runner (`P.vic` in people.js) goes only past 95 m and out of view; the two who fight give up after
+    4 s without him (`A.lostT`, over 38 m or out of sight) and walk off, freed past 120 m. Check: `tests/jack.mjs`.
 - Still to do in Phase 3 (section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the
   Phase 3 TV gate; the weapons when the owner wants them (Phase 4).
 
