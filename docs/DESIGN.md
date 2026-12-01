@@ -624,7 +624,7 @@ to test on the TV, and does not start the next until its **gate** passes (or the
   car, debug overlay, benchmark, "Measure and send to developer".
 - **Gate result** (benchmark `ov60qfvwqe2jfvmjddyp`, measurement `zmsmocblisy6fvhl5uw2`): Light 30 and Light 60 hold, no hitch,
   memory flat; **Detailed 30 not yet steady** (24.5 FPS at 1280 x 720 with sun shadows, 29.4 without): carried into Phase 3's
-  gate below. Zero GC standing still; a small residual while driving (docs/TODO.md).
+  gate below. Zero GC standing still; a small residual while driving (todo.md).
 
 **Phase 2: Vertical slice (Medina & Kasbah + Centre-ville at final quality)** — **done** (0.4.0, section 18.13).
 - On foot, camera, animations, crowd; enter / exit / steal cars, traffic and people who react; fists, bat, pistol, SMG with aim
@@ -638,7 +638,7 @@ to test on the TV, and does not start the next until its **gate** passes (or the
   city bot (static scan) and its fixes (one street surface, the car on the drawn ground, crossings kerb to kerb, props on the
   ground drawn).
 - **Left, in this order:**
-  1. **The city bot's drive mode** (`?dev&bot` + `tools/citybot-drive.mjs`, docs/TODO.md 1): the test car driving itself street
+  1. **The city bot's drive mode** (`?dev&bot` + `tools/citybot-drive.mjs`, todo.md 1): the test car driving itself street
      after street over every district: wheels leaving the ground, the body's pitch / roll or vertical speed jumping, stops
      against nothing, turns off the asphalt, stuck spots; people on the asphalt, traffic stuck; each with a picture. Fix, run again.
   2. **The bot's remaining counts** (`bot_log/after`): finer asphalt where steep streets bend up or down (16,638 bumps, 1,590
@@ -646,7 +646,7 @@ to test on the TV, and does not start the next until its **gate** passes (or the
      (554), cross-slopes (719), the 22 streets cut off and 9 one-way dead ends (`data/road-edits.json`), lamps kept 0.5 m from
      kerbs. Done when every count is zero or explained in the report.
   3. **Detailed 30 steady on the TV:** shadow redraws budgeted and less garbage in 0.6.7; to confirm with "Measure and send" on
-     the TV; `updateCars` still allocates (docs/TODO.md).
+     the TV; `updateCars` still allocates (todo.md).
   4. Smaller items: shop fronts done in 0.6.7 (Mourad's and Atlas's garages have none yet); Act 1 balance after the owner plays it.
 - **Sound (0.6.2, done):** rain, wind, city, police siren, car horn (loops) and pistol / SMG shots, Freesound CC0 (credits in
   `assets/LICENSES/freesound.txt`). **Owner inputs that wait:** listen on the TV (levels, replace any recording he dislikes);
@@ -848,7 +848,7 @@ data/           taxi/ (the one-time copy of g_taxi), city/ (our street network),
 tools/          import-roads, build-city, build-pvs, people, assets, citybot, results, stamp, build
 tests/          Playwright: look, gc, play, ring, bike, weather, story, pvs, probe, stats
 bot_log/        the city bot's kept runs (before / after)
-docs/           DESIGN.md (this), TODO.md, wip/ (parked work: weapons.patch)
+docs/           DESIGN.md (this), phone_funcs.md, wip/ (todo.md at the root) (parked work: weapons.patch)
 dist/game.js    built by esbuild, committed (Pages serves it as is)
 ```
 
@@ -1202,7 +1202,7 @@ the owner's look.
 **Phase 1 on the TV** (0.3.0, benchmark `ov60qfvwqe2jfvmjddyp`, measurement `zmsmocblisy6fvhl5uw2`): the benchmark route on
 Light 30 held 30 FPS by day and by night (worst frame 50 / 33 ms, no hitch, memory flat at 65 MB); Light 60 59.8 FPS with no
 late frame; Detailed 30 28.9 FPS (7 % late) by day at the automatic resolution, 24.5 FPS at 1280 x 720 with sun shadows and
-29.4 without them (the cost to cut next, docs/TODO.md); JavaScript 1.6-2.6 ms a frame. The owner found the nights too dark:
+29.4 without them (the cost to cut next, todo.md); JavaScript 1.6-2.6 ms a frame. The owner found the nights too dark:
 0.4.0 brightens them (lamp pools 11.5 m and stronger, a halo round each lantern, a lighter night sky).
 - **On foot (`src/sim/player.js`):** Rayan in the third person, walk / jog / sprint blended in step (one shared phase), the
   camera over the right shoulder that never enters a building, walls and standing cars as obstacles (`collideBody`, shared
@@ -1304,7 +1304,7 @@ late frame; Detailed 30 28.9 FPS (7 % late) by day at the automatic resolution, 
   output array (`length = 0` drops the storage; every push then allocated: 1 MB a second from the wheels' street tests), numbers
   boxed into the street and height queries (now through small typed arrays: `heightAt`, `onStreet`, the physics' ground query)
   and `Math.hypot` with 3-4 arguments in the car's step (plain square roots). Left: ~200 bytes a step in the car's physics (one
-  small collection a minute or two while driving), reported by the check, not failed yet (docs/TODO.md).
+  small collection a minute or two while driving), reported by the check, not failed yet (todo.md).
 - **More vehicles (0.4.9):** a double-cab pickup (its bed under a dark cover, rails), an SUV and the city bus (11 m, a flat front
   with its route sign, windows between pillars every 1.32 m, a green fictional livery; traffic only: two in traffic, slower).
   Pickups and SUVs park and drive in traffic, can be taken (their own engines: a 2.4 and a 2.0 diesel) and are on Mourad's export
@@ -1345,7 +1345,7 @@ late frame; Detailed 30 28.9 FPS (7 % late) by day at the automatic resolution, 
   mission's car breaks some of the load: the bar), `goto` snapped to the street (on foot: the pavement), `spawn` by a car.
   Cars driven along a route: slower before corners and behind traffic, in the right-hand lane. Fail reasons: one of your people
   down, the time, seen tailing, lost him, they got away, the cargo ruined. `tests/story.mjs`.
-- **The city bot (0.6.1, docs/TODO.md 1):** `node tools/citybot.mjs <run>` flies the free camera over all 745 tiles and checks the
+- **The city bot (0.6.1, todo.md 1):** `node tools/citybot.mjs <run>` flies the free camera over all 745 tiles and checks the
   city with the game's own code (`src/sim/citybot.js`, dev only): lamps / palms / trees on the asphalt, in a building's lot,
   floating or sunk against the ground actually drawn under them; along every street (both lanes, every 0.5 m, on the ground
   the car's wheels query) steps against the street's own slope, bumps, cross-slope; where the car drives off the asphalt drawn;

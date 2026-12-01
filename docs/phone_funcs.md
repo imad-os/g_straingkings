@@ -6,14 +6,14 @@ Split on the owner's word into two steps:
 - **Step 1: what the game already has.** The phone itself and the apps that only need to *show and use* systems
   that already exist (the street graph and its A* route, the minimap and city map, the missions and their people, the police AI
   and its events, money, shops, businesses, the export list, the vehicles' data). No new world systems, no new assets.
-- **Step 2: the big things.** New systems the game does not have yet: vehicle security and theft, a bank account apart
+- **Step 2: the big things.** New systems the game does not have yet (vehicle theft removed by the owner): a bank account apart
   from cash, ATMs in the world, pictures (camera, gallery, photos in posts and messages), recorded voices and ringtones,
   footpaths off the streets.
 
 Status keys: `todo` · `wip` · `done (version)` · `step 2` (moved there, with the reason).
 
 The owner's sections 8-10 came on 2026-12-01 (camera and gallery, more apps, the technical rules): added below.
-**Order of work (owner):** GPS, WAiNK, vehicle theft and the Cop Scanner first; then messages, banking, the social feed and
+**Order of work (owner):** GPS, WAiNK and the Cop Scanner first (vehicle theft later removed by the owner); then messages, banking, the social feed and
 the other apps. Each stage is tested in the browser before the next.
 
 ---
@@ -197,24 +197,9 @@ Rules that shape the phone (CLAUDE.md, DESIGN.md):
 
 ## Step 2: the big things (new systems)
 
-### 2.1 Vehicle security and theft: `step 2`
-- **Per vehicle** (seeded per car, by style / area / value):
-  - unlocked / locked (basic) / alarm / keyless;
-  - tracker none / standard / advanced.
-- **Gear:**
-  - **Lockpick and slim-jim:** goods at Hakim's (bought, saved).
-  - **Key cloner:** for keyless cars, bought.
-  - **Tracker jammer:** disabling an advanced tracker needs preparation, e.g. a garage visit or a jammer.
-- **Theft sequences with animations:**
-  - break a window;
-  - pick the lock (a timing game on the remote / pad);
-  - clone the key.
-- **Wrong entry:**
-  - the alarm (a recording needed);
-  - people react;
-  - a crime queued.
-- **Tracked cars:** expose his position to the police (stars / search), until the tracker is disabled.
-- **WAiNK** then shows the real security fields.
+### 2.1 Vehicle security and theft: `removed` (owner 2026-12-01: "remove the car theft from the phone's step 2: it will make it complex")
+
+WAiNK keeps reading what the game has (model, paint, condition, value, the export list, ratings); its "Security" row is gone.
 
 ### 2.2 GPS extras: `step 2`
 - Footpaths off the streets (parks, squares, steps) for walking routes: needs a walking graph from the city builder.

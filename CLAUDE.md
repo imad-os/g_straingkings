@@ -172,7 +172,7 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   three missions (`src/sim/missions.js`, data `assets/missions/act1*.json`, GPS `src/sim/route.js`), the autosave
   (`src/sim/save.js`), rain (`src/world/rain.js`), brighter nights (lamp pools + halos). Dev: `?arms`, `?fresh`,
   `?story=N`, `?rain`. Phase 1 on the TV (benchmark `ov60qfvwqe2jfvmjddyp`, measurement `zmsmocblisy6fvhl5uw2`): Light holds
-  30 and 60, the route has no hitch, memory flat; Detailed 30 is held back by the sun shadows (docs/TODO.md).
+  30 and 60, the route has no hitch, memory flat; Detailed 30 is held back by the sun shadows (todo.md).
 - **Phase 3** (owner 2026-11-28: "if phase 2 is done then let's go to phase 3"; DESIGN.md 18.14): 0.4.4 a short pause menu with
   submenus (Settings ›, Developer tools ›; owner: "too long"), 0.4.5 safehouses / gun dealer / respray (`src/sim/shops.js`), 0.4.6
   side jobs (`src/sim/jobs.js`: export list, courier, races), **0.4.7** the fight club (Le Hangar behind the port's gate, from
@@ -183,7 +183,7 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   motorbike (`src/world/bike.js` shapes, `src/sim/bike.js` physics with the car's surface; parked in a fifth of the parking places,
   a quarter of traffic with riders; ridden in sight, leaning; off at a stop on its stand, thrown off by a hard hit;
   `tests/bike.mjs`) and far less garbage while driving (the check now also stands on the scooter and in the car, reported:
-  ~200 bytes a step left in the car's physics, docs/TODO.md; `roadsNearN` fills without emptying, `heightAt` / `onStreet` / the
+  ~200 bytes a step left in the car's physics, todo.md; `roadsNearN` fills without emptying, `heightAt` / `onStreet` / the
   ground query pass numbers through typed arrays). Dev: `SK.ride('scooter'|'moto')`.
   **0.4.9** a pickup, an SUV (parked, traffic, drivable, on the export list) and city buses (traffic only); per-style sizes in
   `world.js` (`HALF_L`, `COLL_R`, `COLL_S`, `BOX_W`, `isBike`). Styles: hatch 0, sedan 1, van 2, police 3, scooter 4, moto 5,
@@ -218,7 +218,7 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   ~60-75k, a redraw every 16 m instead of 12, road paint and lamp bulbs dropped in `DEPTH_VS`; measured: 90 % of the casters are
   lamps / trees / palms / terrace furniture), **less garbage** (`Math.hypot` -> `Math.sqrt` in the per-frame paths: `poseIn`,
   the crowd, the car camera, the bike step; gc check: ride 6 -> 0 collections, car 6 -> 3, drive 18 -> 12; `updateCars` still
-  allocates, docs/TODO.md), **shop fronts** (`src/world/shopfront.js`: a door in a stone frame / a ribbed shutter for the
+  allocates, todo.md), **shop fronts** (`src/world/shopfront.js`: a door in a stone frame / a ribbed shutter for the
   respray garages, a sign lit at night in French and Arabic from a canvas atlas, `SIGN_FS`; found on the lot outline behind the
   marker once its tiles are built, `updateShopFronts` each second). Mourad's and Atlas's garages have no building within 24 m: no
   front there yet.
@@ -341,7 +341,7 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
 - **0.10.2 phone stage C (Step 1 complete)**: WhatUp (`src/sim/msgs.js` `wu` / `wuAdd` / `wuCall`), BuckMe (`src/sim/bank.js` `bank`, `why(kind,
   where)` before any change of `game.money`, `bankStep`), Snapmatic (`src/sim/social.js` `ACC`, `sn`, `snQueue`), all fed by main.js
   `phoneEvents()` (story progress, export list, safes, ring, the police radio, weather, the hour, payments). Check: `SDK=... node
-  tests/phone3.mjs <out>`. **Next: Step 2** of `docs/phone_funcs.md` (vehicle theft first, then the camera / gallery, RydeMe, Scooter Bros, the bank account).
+  tests/phone3.mjs <out>`. **Next: Step 2** of `docs/phone_funcs.md` (the camera / gallery, RydeMe, Scooter Bros, the bank account; vehicle theft removed by the owner). **The to-do list: `todo.md`.**
 - **0.10.3** (owner): parked vehicles 25 % (`PARK_KEEP`), bigger arrows (minimap, city map), the city map's land built in the background
   (`bigmapPrepare`) + streets culled by box + panning at 15 Hz, the phone in an iOS style (CSS `.ph*`, `.ph-dock`, switches `r.sw`, grouped
   rows `gs` / `ge`). **Photos (Step 2): on the USB drive with `MyPC.files` (API 28, guide section 26)**, plan in `docs/phone_funcs.md` 2.6.
@@ -350,7 +350,7 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
 - **0.10.5** (owner): pause menu = Resume, Phone (no controller only), Radio, Settings, Report a bug, Developer tools; Missions -> phone
   **Agenda**, Character -> phone **Fitness** (`src/sim/fit.js` steps / km), City map -> Maps' first row; the city map: A zooms again
   (X = waypoint); the minimap's route twice as wide, bigger arrows; weather odds clear 50 / cloudy 20 / rain 13 / fog 5 (x1.3 at
-  night) / wind 12 %. Owner's issues for later: `docs/TODO.md` section 0 (camera in walls / in him, GPS failures, abilities x2).
+  night) / wind 12 %. Owner's issues for later: `todo.md` section 0 (camera in walls / in him, GPS failures, abilities x2).
   Dev: `SK.openAppId(id)`.
 - Next (the plan of every phase: DESIGN.md section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the TV gate for Phase 3; Phase 4 = Act 2 (weapons first when the owner says).
 

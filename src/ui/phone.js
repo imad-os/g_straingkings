@@ -431,8 +431,7 @@ function winkMain() {
                 { t: t.wk_top, s: R.top + ' km/h', bar: R.r[0] / 10, r: R.r[0] + '/10' },
                 { t: t.wk_acc, s: R.acc + ' s', bar: R.r[1] / 10, r: R.r[1] + '/10' },
                 { t: t.wk_hand, bar: R.r[2] / 10, r: R.r[2] + '/10' },
-                { t: t.wk_dur, bar: R.r[3] / 10, r: R.r[3] + '/10' },
-                { t: t.wk_sec, s: t.wk_secD, cls: 'dim' }
+                { t: t.wk_dur, bar: R.r[3] / 10, r: R.r[3] + '/10' }   // (0.10.6: no security row: vehicle theft removed by the owner)
             ];
         }
     };
