@@ -268,6 +268,15 @@ Rules that shape the phone (CLAUDE.md, DESIGN.md):
 ---
 
 ## Log
+- 2026-12-01 **0.10.4** (owner: "the phone actually held by the character while walking, like the screenshot; no tapping with
+  his fingers"):
+  - A 3D phone in his right hand while it is open on foot (`buildWeapon('phone')`, `KEY_PHONE`; its screen lit by the car
+    shader's new part 11).
+  - The pose: his walk as usual, the right arm raised by IK so the phone lies in front of his chest with the screen toward
+    his eyes, and his head bowed to it (`phonePose` in `src/world/weapons.js`, a live row).
+  - Raised and lowered over a quarter of a second (`phoneHold`).
+  - His weapon is put away and he does not fight or aim while it is out.
+  - In a car the phone stays on screen only (his hands on the wheel).
 - 2026-12-01 **0.10.3** (owner):
   - The phone restyled as iOS (dark mode):
     - the navigation bar with a back link in system blue and large titles;

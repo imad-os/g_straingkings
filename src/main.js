@@ -30,7 +30,7 @@ import { dbg, initDebug, setDebug, debugFrame, drawDebug, debugText } from './ui
 import { makeFollower, startFollow, stepFollow } from './sim/follow.js';
 import { buildCar, buildWheel, buildDoor, buildDoorway, doorDims, TAXI, PAINTS } from './world/car.js';
 import { initSignals, drawSignals } from './world/signals.js';
-import { buildWeapon, weaponPose, WEAPON_MESH, WEAPON_TIP, twoHanded, holdPose } from './world/weapons.js';
+import { buildWeapon, weaponPose, WEAPON_MESH, WEAPON_TIP, twoHanded, holdPose, phonePose } from './world/weapons.js';
 import { weather, KINDS, setWeather, initRain, updateWeather, drawRain } from './world/rain.js';
 import { snd, startSound, updateSound, impact, uiSound, pauseSound, resumeSound, closeSound, mix, MIX_KEYS, applyMix, loadMix, mixSample } from './audio/sound.js';
 import { agents, initAgents, updateAgents, spawnAgent, setHostile, clearAgents, hurtPlayer } from './sim/agents.js';
@@ -142,7 +142,7 @@ function cloudTexture() {      // tileable value noise, 4 octaves, drawn once
 // one instanced mesh per car style and detail level (near / middle / far); key = style * 3 + lod; then the driven car's body
 // (KEY_BODY) and its wheels (KEY_WHEEL). Instance: x, y, z, heading | r, g, b, lights | rotation (quaternion)
 const INST = 12;
-let KEY_BODY = 0, KEY_WHEEL = 0, KEY_WPN = 0, KEY_FRONT = 0, KEY_DOOR = 0, KEY_WAY = 0, KEY_HELI = 0;   // KEY_HELI: the helicopter (near, far), its rotor (0.8.4)      // KEY_FRONT: a ridden two-wheeler's front (bars, forks), per bike style from 4
+let KEY_PHONE = 0, phoneHold = 0, KEY_BODY = 0, KEY_WHEEL = 0, KEY_WPN = 0, KEY_FRONT = 0, KEY_DOOR = 0, KEY_WAY = 0, KEY_HELI = 0;   // KEY_HELI: the helicopter (near, far), its rotor (0.8.4)      // KEY_FRONT: a ridden two-wheeler's front (bars, forks), per bike style from 4
 function carBuffers() {
     const C = world.cars, list = [];
     for (let si = 0; si < C.styles.length; si++) for (let lod = 0; lod < 3; lod++) list.push(C.meshes[C.styles[si]][lod]);
@@ -153,6 +153,7 @@ function carBuffers() {
     KEY_DOOR = list.length; for (const st of C.styles) list.push(buildDoor(st));                  // the driver's door leaf, per style (0.8.0)
     KEY_WAY = list.length; for (const st of C.styles) list.push(buildDoorway(st));                // the doorway behind it
     KEY_WPN = list.length; for (const w of WEAPON_MESH) list.push(buildWeapon(w));               // weapons in hands (src/world/weapons.js)
+    KEY_PHONE = list.length; list.push(buildWeapon('phone'));                                     // his phone in his hand (0.10.4)
     KEY_HELI = list.length; list.push(buildHeli(0), buildHeli(1), buildRotor());                  // the police helicopter (src/world/heli.js)
     for (let key = 0; key < list.length; key++) {
         const b = list[key];
@@ -358,11 +359,11 @@ function footInput(dt) {
     const fireHit = fire && !fireWas; fireWas = fire;
     const easy = easyT > 0; if (easyT > 0) easyT -= dt;
     game.dmgK = pads ? 1 : 0.6;                                     // the remote alone (Easy controls): hits hurt less
-    if (room.on) combatStep(dt, false, false, false, false, easy);   // (no fighting in the club)
+    if (room.on || phone.open) combatStep(dt, false, false, false, false, false);   // (no fighting in the club, nor with the phone in his hand: 0.10.4)
     else combatStep(dt, aim, fire, fireHit, strikeHit, easy);
     strikeHit = false;
     player.aimPose = arms.aim && !WEAPONS[arms.cur].melee;
-    player.aimCam = pads > 0 && aim && !WEAPONS[arms.cur].melee && !room.on && camMode === 5 && !seq.on;   // (a controller: free aim, 0.8.2)
+    player.aimCam = pads > 0 && aim && !WEAPONS[arms.cur].melee && !room.on && camMode === 5 && !seq.on && !phone.open;   // (a controller: free aim, 0.8.2)
     if (!player.aimCam) aimRay.on = false;
     stick(0, 1, STK); stick(2, 3, STR);
     let mx = STK[0] + (down(FOOT, F.right) ? 1 : 0) - (down(FOOT, F.left) ? 1 : 0), mz = STK[1] + (down(FOOT, F.up) ? 1 : 0) - (down(FOOT, F.down) ? 1 : 0);
@@ -425,6 +426,7 @@ function update(dt) {
     if ((whereT -= dt) <= 0) { whereT = 0.5; hudWhere(); }
     if ((frontT -= dt) <= 0) { frontT = 1; if (shops.ready) updateShopFronts(SHOPS, eye[0], eye[2], streamingBusy); }   // the shop fronts of the loaded buildings
     time += dt;
+    phoneHold = Math.max(0, Math.min(1, phoneHold + (phone.open && player.on && camMode === 5 && !player.dead && !seq.on ? dt : -dt) * 4));   // (0.10.4: the phone raised / lowered)
     bankStep(game.money, clock.min);                                   // (0.10.2 BuckMe: every change of his money, with why)
     if ((phoneEvT -= dt) <= 0) { phoneEvT = 0.25; phoneEvents(); }      // (0.10.2: WhatUp / Snapmatic from what happened)
     nav.hide = !!(story.cur && mission.target);                          // (a mission's own route first)
@@ -1065,7 +1067,8 @@ function livePoses() {
     RAG_VIEW.planes = PLANES;
     let n = ragdollPoses(0, 8, eye[0], eye[2]);                     // people thrown by vehicles first (src/sim/ragdoll.js; 4 rows left for guns)
     const P = player.P;
-    if (P && player.on && !player.dead && !seq.on && twoHanded(P, arms.cur) && holdPose(P, arms.cur, n, aimRay.on ? Math.max(-0.9, Math.min(0.9, Math.asin(aimRay.dy))) : arms.aim ? Math.max(-0.5, Math.min(0.5, (player.camPitch - 0.18) * 0.8)) : 0)) { LIVE_P.push(P); n++; };
+    if (P && player.on && !player.dead && !seq.on && phoneHold > 0.001 && phonePose(P, n, phoneHold * phoneHold * (3 - 2 * phoneHold))) { LIVE_P.push(P); n++; }   // (0.10.4: his phone in his hand)
+    else if (P && player.on && !player.dead && !seq.on && twoHanded(P, arms.cur) && holdPose(P, arms.cur, n, aimRay.on ? Math.max(-0.9, Math.min(0.9, Math.asin(aimRay.dy))) : arms.aim ? Math.max(-0.5, Math.min(0.5, (player.camPitch - 0.18) * 0.8)) : 0)) { LIVE_P.push(P); n++; };
     const A = agents.list;
     for (let i = 0; i < A.length && n < LIVE; i++) {
         const a = A[i]; if (!a.on || a.inCar || !(a.hostile || a.role === 1)) continue;
@@ -1096,7 +1099,8 @@ function wpnInst(k) {
 function fillWeapons() {
     if (!crowd.ready) return;
     fire.tipOn = false;
-    if (player.on && !player.dead && !seq.on && !(arms.cur === 7 && arms.act === 3 && arms.actHit)) weaponAt(player.P, arms.cur, true);   // (the bottle he just threw: in the air)
+    if (player.on && !player.dead && !seq.on && phoneHold > 0.35) { if (weaponPose(player.P, WP, 2)) wpnInst(KEY_PHONE); }   // (0.10.4: the phone in his hand, the weapon put away)
+    else if (player.on && !player.dead && !seq.on && !(arms.cur === 7 && arms.act === 3 && arms.actHit)) weaponAt(player.P, arms.cur, true);   // (the bottle he just threw: in the air)
     const A = agents.list;
     for (let i = 0; i < A.length; i++) { const a = A[i]; if (a.on && !a.inCar && (a.hostile || a.role === 1)) weaponAt(a.P, a.w, false); }
     for (let i = 0; i < fire.bottles.length; i++) if (bottlePose(i, WP)) wpnInst(KEY_WPN + 6);
@@ -1895,7 +1899,7 @@ MyPC.init({
             agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, weaponPose, carCount, kw: () => KEY_WPN, openBigmap, bigmapInput, weather, SHOPS, shops, jobs, PAINTS, hold: (v) => { hold = v; }, isHeld: () => hold, eye, look, ride, camMode: () => camMode, heightAt, onStreet, insideLot, startFight, FIGHTERS, setWeather, KINDS, nearestRoad, streetAt, cine, getOut,
             inPlaza, crossingPlace, roadsNear, bot, botStart: () => { bot.on = true; world.onTileData = tileData; world.noTraffic = true; crowd.frozen = true; }, botRoads: scanRoads, botCross: scanCrossings, botNet: scanNetwork,   // (the city bot: tools/citybot.mjs)
             lookAt: (x, z) => { freeYaw = Math.atan2(x - camPos[0], z - camPos[2]); }, busy: () => streamingBusy(),
-            cruise: (v) => { devCruise = v; }, cruiseV: () => devCruise, ragClear, devThrow, HL, cycleLights, myLights, CARL, cpu: () => [cpuMs, frameUpd], phone, nav, openPhone, phoneInput, phoneButton, setWaypoint, navSet, navClear, navAlong, notify, scan, bank, wu, sn, wuAdd, wuCall, snQueue, phoneEvents, savePhone,
+            cruise: (v) => { devCruise = v; }, cruiseV: () => devCruise, ragClear, devThrow, HL, cycleLights, myLights, CARL, cpu: () => [cpuMs, frameUpd], phoneHold: () => phoneHold, phone, nav, openPhone, phoneInput, phoneButton, setWaypoint, navSet, navClear, navAlong, notify, scan, bank, wu, sn, wuAdd, wuCall, snQueue, phoneEvents, savePhone,
             placePed: (x, z, h, speed) => {                          // (tests/ragdoll.mjs: someone standing / walking there)
                 // (someone not on, else the one farthest from there who is not in a ragdoll nor placed in the last seconds)
                 let P = null, bd = -1; const now = performance.now(); placed = placed.filter(q => now - q[1] < 4000);

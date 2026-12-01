@@ -11,7 +11,7 @@ import { loft, tube, grid } from './bike.js';
 
 export const WEAPON_MESH = ['bat', 'pistol', 'smg', 'knife', 'shotgun', 'rifle', 'molotov'];   // mesh index by weapon id - 1 (fists: none)
 const GUN = [40, 42, 46], STEEL = [150, 152, 158], GRIP = [26, 24, 22], WOOD = [138, 88, 50], DWOOD = [96, 58, 32], TAPE = [30, 30, 32],
-    POLY = [34, 34, 33], RUBBER = [22, 22, 22], GLASS = [70, 92, 46], RAG = [196, 184, 156], SOOT = [70, 62, 52];
+    POLY = [34, 34, 33], PHONE = [58, 60, 66], SCREEN = [70, 130, 230], RUBBER = [22, 22, 22], GLASS = [70, 92, 46], RAG = [196, 184, 156], SOOT = [70, 62, 52];
 // a body swept along a path with rounded sections: half sizes a (along u: the first axis, from the hint u0 kept square to the
 // path) and c (across), per point or one number; p the roundness (2 round, 1 a diamond, 4+ boxy)
 function sweep(b, pts, a, c, p, n, col, pt, ao, caps, u0) {
@@ -75,6 +75,10 @@ export function buildWeapon(kind) {
         loft(b, [[-0.088, 0, 0.03, 0.03, 2], [-0.082, 0, 0.0345, 0.0345, 2], [0.058, 0, 0.0345, 0.0345, 2], [0.084, 0, 0.027, 0.027, 2], [0.104, 0, 0.0135, 0.0135, 2], [0.15, 0, 0.0108, 0.0108, 2], [0.153, 0, 0.0125, 0.0125, 2], [0.16, 0, 0.012, 0.012, 2]], 14, GLASS, 9, 235, true);
         tube(b, [[0, 0, 0.15], [0.002, 0.003, 0.172], [-0.004, 0.002, 0.19], [0.006, -0.004, 0.205], [0.012, -0.012, 0.215]], [0.0095, 0.0145, 0.013, 0.01, 0.005], 8, RAG, 3, 220, true);
         tube(b, [[0, 0.004, 0.185], [0.012, 0.016, 0.198], [0.02, 0.02, 0.218]], [0.008, 0.006, 0.003], 6, SOOT, 3, 210, true);   // a scorched flap
+    } else if (kind === 'phone') {                                  // (0.10.4) his phone, held: lying along the fingers (+z), its screen on +x (away from the palm, toward his eyes)
+        loft(b, [[-0.036, 0, 0.0405, 0.005, 6], [-0.034, 0, 0.0415, 0.0052, 6], [0.132, 0, 0.0415, 0.0052, 6], [0.134, 0, 0.0405, 0.005, 6]], 16, PHONE, 2, 235, true);   // the frame (polished; a little larger than life: it reads at TV distance)
+        loft(b, [[-0.032, 0, 0.0382, 0.0009, 8, 0.0052], [0.13, 0, 0.0382, 0.0009, 8, 0.0052]], 16, SCREEN, 11, 255, true);   // the screen, lit (part 11)
+        loft(b, [[0.095, 0.018, 0.01, 0.002, 2.2, -0.0058], [0.118, 0.018, 0.01, 0.002, 2.2, -0.0058]], 10, POLY, 3, 210, true);   // the camera bump, at the back
     } else {                                                          // the bat: round, a knob, a taped handle, the barrel swelling out
         loft(b, [[-0.078, 0, 0.02, 0.02, 2], [-0.066, 0, 0.022, 0.022, 2], [-0.058, 0, 0.0145, 0.0145, 2], [0.2, 0, 0.0165, 0.0165, 2]], 12, TAPE, 3, 220, true);
         loft(b, [[0.2, 0, 0.0165, 0.0165, 2], [0.38, 0, 0.025, 0.025, 2], [0.6, 0, 0.0325, 0.0325, 2], [0.78, 0, 0.034, 0.034, 2], [0.796, 0, 0.03, 0.03, 2], [0.8, 0, 0.02, 0.02, 2]], 14, WOOD, 3, 230, true);
@@ -290,6 +294,46 @@ export function holdPose(P, w, slot, pitch) {
         handTo(o, body, 1, 15, 18);                                   // (turned on the gun as the clip's left hand is on the pistol)
     }
     // into the texture's integers (rotation / 32767, translation 4 / 32767)
+    const A = crowd.J.anim, D = crowd.live, W = A.width;
+    for (let bn = 0; bn < NB; bn++) for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) {
+        const v = LF[o + bn * 12 + r * 4 + c] * (c === 3 ? 32767 / 4 : 32767);
+        D[(slot * W + bn * 3 + r) * 4 + c] = v > 32767 ? 32767 : v < -32767 ? -32767 : Math.round(v);
+    }
+    P.live = slot;
+    return true;
+}
+
+// ---------------------------------------------------------------- holding his phone (0.10.4, owner: "the phone actually held by the
+// character while walking, like the screenshot; no tapping with his fingers"): the clip as usual (he walks on), then the right arm
+// raised by the same two-bone IK so the phone lies in front of his chest, its screen toward his eyes, and the head bowed to it.
+// k (0..1) eases it in and out: the wrist goes from where the clip has it to the phone's place. Into live row `slot`.
+export function phonePose(P, slot, k) {
+    if (!ready) { ready = setup(); if (!ready) return false; }
+    const o = slot * NB * 12, body = P.body;
+    for (let bn = 0; bn < NB; bn++) {
+        boneAt(P.clip, P.frame, body, bn, LF, o + bn * 12);
+        if (P.clip2 && P.w2 > 0.001) { boneAt(P.clip2, P.frame2, body, bn, MB, 0); const kk = o + bn * 12, t = P.w2; for (let i = 0; i < 12; i++) LF[kk + i] += (MB[i] - LF[kk + i]) * t; }
+    }
+    jointPos(o, UA[0], body, V, 33);                                   // the right shoulder (model space: he faces +z, his left is +x)
+    jointPos(o, 5, body, V, 36);                                       // the head
+    // the phone's place: in front of his chest, toward the middle; its screen (+x of the grip's frame) facing his eyes
+    const Cx = V[33] + 0.16, Cy = V[34] - 0.25, Cz = V[35] + 0.3;
+    let Xx = V[36] - Cx, Xy = V[37] + 0.06 - Cy, Xz = V[38] + 0.08 - Cz; let l = Math.sqrt(Xx * Xx + Xy * Xy + Xz * Xz) || 1; Xx /= l; Xy /= l; Xz /= l;
+    let Zx = 0.12, Zy = 0.45, Zz = 0.88; const d = Zx * Xx + Zy * Xy + Zz * Xz; Zx -= Xx * d; Zy -= Xy * d; Zz -= Xz * d;
+    l = Math.sqrt(Zx * Zx + Zy * Zy + Zz * Zz) || 1; Zx /= l; Zy /= l; Zz /= l;
+    const Yx = Zy * Xz - Zz * Xy, Yy = Zz * Xx - Zx * Xz, Yz = Zx * Xy - Zy * Xx;     // y = z × x (so x = y × z)
+    const Ox = Cx - Zx * 0.045, Oy = Cy - Zy * 0.045, Oz = Cz - Zz * 0.045;           // the grip (the palm under the phone's lower half)
+    // the wrist: as for a gun's grip (weaponPose puts the grip 0.07 ahead of it, 0.035 below), eased from where the clip has it
+    jointPos(o, HA[0], body, V, 39);
+    const wx = Ox - Zx * 0.07 + Yx * 0.035, wy = Oy - Zy * 0.07 + Yy * 0.035, wz = Oz - Zz * 0.07 + Yz * 0.035;
+    V[24] = V[39] + (wx - V[39]) * k; V[25] = V[40] + (wy - V[40]) * k; V[26] = V[41] + (wz - V[41]) * k;
+    V[27] = -0.7; V[28] = -1; V[29] = -0.3;                            // (the elbow down and out)
+    armIK(o, body, 0);
+    if (k > 0.25) { V[15] = Zx; V[16] = Zy; V[17] = Zz; V[18] = Yx; V[19] = Yy; V[20] = Yz; handTo(o, body, 0, 15, 18); }
+    // the head bowed to it (about the neck, his left-right axis)
+    const a = 0.38 * k, ca = Math.cos(a), sa = Math.sin(a);
+    R3[0] = 1; R3[1] = 0; R3[2] = 0; R3[3] = 0; R3[4] = ca; R3[5] = -sa; R3[6] = 0; R3[7] = sa; R3[8] = ca;
+    jointPos(o, 4, body, V, 42); applyR(o, 5, V[42], V[43], V[44]);
     const A = crowd.J.anim, D = crowd.live, W = A.width;
     for (let bn = 0; bn < NB; bn++) for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) {
         const v = LF[o + bn * 12 + r * 4 + c] * (c === 3 ? 32767 / 4 : 32767);

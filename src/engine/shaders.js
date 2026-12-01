@@ -364,6 +364,9 @@ void main() {
     } else if (part == 9) {                 // tinted glass (a bottle): its colour, the sky at grazing angles, a sharp glint
         float fr = 0.08 + 0.92 * pow(1.0 - nv, 4.0);
         c = mix(v_col.rgb * v_col.rgb * (u_sunCol * nl * sh * 0.6 + amb * 0.8), env, fr) + u_sunCol * sh * pow(nh, 200.0) * 2.5;
+    } else if (part == 11) {                // (0.10.4) his phone's screen: lit, a soft gradient down it, the sky's sheen on the glass
+        vec3 a = v_col.rgb * v_col.rgb; float g = clamp(v_loc.y * 12.0 + 0.5, 0.0, 1.0);
+        c = mix(a * 1.9 + 0.05, a * 0.55, g) + env * (0.03 + 0.25 * pow(1.0 - nv, 4.0));
     } else if (part == 10) {                // blued gun metal: dark, a soft sheen of the sky, a tight highlight
         float fr = 0.05 + 0.5 * pow(1.0 - nv, 4.0);
         c = v_col.rgb * v_col.rgb * (u_sunCol * nl * sh + amb) + env * fr * 0.35 + u_sunCol * sh * (pow(nh, 60.0) * 0.5 + pow(nh, 8.0) * 0.04);
