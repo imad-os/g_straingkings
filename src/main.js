@@ -109,7 +109,7 @@ function programs() {          // one small shader per material group; S = with 
     P.sea = program(WORLD_VS, SEA_FS, ['SEA']);
     P.d = program(DEPTH_VS, DEPTH_FS, []); P.dA = program(DEPTH_VS, DEPTH_FS, ['ALPHA']);
     P.cQ = program(CAR_VS, CAR_FS, ['SHADOW']); P.cP = program(CAR_VS, CAR_FS, []);
-    P.sky = program(SKY_VS, SKY_FS, []); P.glow = program(GLOW_VS, GLOW_FS, []); P.blob = program(BLOB_VS, BLOB_FS, []);
+    P.sky = program(SKY_VS, SKY_FS, []); P.glow = program(GLOW_VS, GLOW_FS, []); P.blob = program(BLOB_VS, BLOB_FS, []); P.pblob = program(BLOB_VS, BLOB_FS, ['GROUND']);
     P.pQ = program(PEOPLE_VS, PEOPLE_FS, ['SHADOW']); P.pP = program(PEOPLE_VS, PEOPLE_FS, []);
     P.signS = program(WORLD_VS, SIGN_FS, ['SHADOW']); P.signP = program(WORLD_VS, SIGN_FS, []);
 }
@@ -804,7 +804,7 @@ function renderRoom(G) {
         gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D_ARRAY, peopleTex.tex); gl.uniform1i(pp.u.u_alb, 5); gl.uniform1i(pp.u.u_anim, 4);
         fillCrowd(eye, PLANES, G.pplL); const t0 = stats.tris; drawCrowd(stats, pp); stats.tc[5] += stats.tris - t0;
         gl.enable(gl.BLEND); gl.blendFunc(gl.DST_COLOR, gl.ZERO); gl.depthMask(false);
-        gl.useProgram(P.blob.p); gl.uniformMatrix4fv(P.blob.u.u_vp, false, VP); gl.uniform2f(P.blob.u.u_blob, 0.42, 0.42); gl.uniform1f(P.blob.u.u_strength, 0.5); drawCrowdBlobs(stats);
+        gl.useProgram(P.pblob.p); gl.uniformMatrix4fv(P.pblob.u.u_vp, false, VP); gl.uniform2f(P.pblob.u.u_blob, 0.42, 0.42); gl.uniform1f(P.pblob.u.u_strength, 0.5); drawCrowdBlobs(stats);
         gl.disable(gl.BLEND); gl.depthMask(true);
     }
     gl.depthMask(false);
@@ -876,7 +876,7 @@ function render(G) {
     for (let k = 0; k < KEY_WHEEL; k++) if (carCount[k] && !bikeKey(k)) { gl.bindVertexArray(blobVao[k]); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, carCount[k]); stats.draws++; }
     gl.uniform2f(P.blob.u.u_blob, 0.42, 1.12);                                                       // two-wheelers: a narrow one
     for (let k = 0; k < KEY_WHEEL; k++) if (carCount[k] && bikeKey(k)) { gl.bindVertexArray(blobVao[k]); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, carCount[k]); stats.draws++; }
-    if (crowd.ready) { gl.uniform2f(P.blob.u.u_blob, 0.42, 0.42); gl.uniform1f(P.blob.u.u_strength, 0.5 * (1 - L.night * 0.5)); drawCrowdBlobs(stats); }
+    if (crowd.ready) { gl.useProgram(P.pblob.p); gl.uniformMatrix4fv(P.pblob.u.u_vp, false, VP); gl.uniform2f(P.pblob.u.u_blob, 0.42, 0.42); gl.uniform1f(P.pblob.u.u_strength, 0.5 * (1 - L.night * 0.5)); drawCrowdBlobs(stats); }   // (0.9.7: on the ground under them)
     gl.disable(gl.BLEND); gl.depthMask(true);
     // 7 cut-outs: palm fronds, railings
     worldProgram(useShadow ? P.cutS : P.cutP);

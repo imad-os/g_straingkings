@@ -211,7 +211,7 @@ function clipSpeed(c) { const s = c.speed; return s && s.length ? s[0] : 0; }
 export function syncPlayer(dt) { const p = player; if (!p.air) p.y += (surfY(p.x, p.z) - p.y) * Math.min(1, dt * 12); syncPerson(dt); }
 function syncPerson(dt) {
     const p = player, P = p.P, v = p.speed;
-    P.x = P.rx = p.x; P.y = p.y; P.z = P.rz = p.z; P.h = P.rh = p.h;
+    P.x = P.rx = p.x; P.y = p.y; P.z = P.rz = p.z; P.h = P.rh = p.h; P.gy = p.air ? surfY(p.x, p.z) : -1e9;   // (0.9.7: in the air his shadow stays on the ground)
     if (p.act) return;                                              // an action clip (an attack, getting in) plays itself
     if (p.air || p.landT > 0) {                                     // jumping: the take-off, the air, the landing
         const c = p.air ? (p.airT < 0.25 ? clipOf('jumpStart') : clipOf('jumpLoop')) : clipOf('jumpLand');

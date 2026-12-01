@@ -395,10 +395,18 @@ void main() {                                    // soft: bright near the lamp, 
 export const BLOB_VS = `
 precision highp float;
 layout(location=0) in vec2 a_q; layout(location=5) in vec4 i_pos;
+#ifdef GROUND
+layout(location=6) in float i_gy;                // (0.9.7, people: the ground under them; he jumps, his shadow stays down)
+#endif
 uniform mat4 u_vp; uniform vec2 u_blob; out vec2 v_q;
 void main() {
     float c = cos(i_pos.w), s = sin(i_pos.w); vec2 p = a_q * u_blob;
-    v_q = a_q; gl_Position = u_vp * vec4(vec3(c * p.x + s * p.y, 0.04, -s * p.x + c * p.y) + i_pos.xyz, 1.0);
+#ifdef GROUND
+    vec3 o = vec3(i_pos.x, i_gy, i_pos.z);
+#else
+    vec3 o = i_pos.xyz;
+#endif
+    v_q = a_q; gl_Position = u_vp * vec4(vec3(c * p.x + s * p.y, 0.04, -s * p.x + c * p.y) + o, 1.0);
 }`;
 export const BLOB_FS = `
 precision mediump float; uniform float u_strength; in vec2 v_q; out vec4 o;

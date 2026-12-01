@@ -1416,6 +1416,9 @@ late frame; Detailed 30 28.9 FPS (7 % late) by day at the automatic resolution, 
   real time (`lookFrame` in player.js, `focusLook` in main.js), the aim assist's pull too. Check: `tests/fair.mjs`.
   Known, not from this change (also on 0.9.6): `tests/aim.mjs` "crash: scooter < car < wall" and "people: others back off"
   (flaky), `tests/character.mjs` "a new level heals the HP it adds".
+- **0.9.8 (owner 2026-12-01: "when he jumps the shadow jumps with him"):** people's soft shadows read the ground's height from
+  their own instance field (`IST` 76: + `gy`; `BLOB_VS` with `GROUND`, program `P.pblob`); his is the ground under him while
+  in the air (`P.gy` from `surfY`), everyone else's their feet as before.
 - Still to do in Phase 3 (section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the
   Phase 3 TV gate; the weapons when the owner wants them (Phase 4).
 

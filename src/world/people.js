@@ -8,7 +8,7 @@ import { rng, sphereVisible } from '../engine/math.js';
 import { world, pvsSees, unpack, insideBuilding, heightAt, onStreet } from './world.js';
 
 export const MAXP = 72;                       // pool (Quality 56, Performance 28 in use: GFX[].ppl)
-const IST = 72;                               // instance: pos 16 + anim 16 + a second clip 16 + 6 colours x 4
+const IST = 76;                               // instance: pos 16 + anim 16 + a second clip 16 + 6 colours x 4 + the ground's height 4 (0.9.7: the shadow's)
 const PAVE = { 0: 3, 1: 4.5, 2: 5, 3: 4, 4: 3, 5: 3 };    // sidewalk width by road class (as tools/build-area.mjs)
 
 export const crowd = { only: false, ready: false, J: null, groups: [], anim: null, list: [], active: 0, roads: [], drawn: 0, tris: 0, extra: [], hits: 0, density: 1 };
@@ -40,6 +40,7 @@ export async function loadPeople(base, V) {
         const bv = gl.createVertexArray(); gl.bindVertexArray(bv);
         gl.bindBuffer(gl.ARRAY_BUFFER, blobQuad()); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 8, 0);
         gl.bindBuffer(gl.ARRAY_BUFFER, inst); gl.enableVertexAttribArray(5); gl.vertexAttribPointer(5, 4, gl.FLOAT, false, IST, 0); gl.vertexAttribDivisor(5, 1);
+        gl.enableVertexAttribArray(6); gl.vertexAttribPointer(6, 1, gl.FLOAT, false, IST, 72); gl.vertexAttribDivisor(6, 1);
         gl.bindVertexArray(null);
         const buf = new ArrayBuffer(MAXP * IST);
         crowd.groups.push({ body: b, lod: l, vao, blob: bv, inst, count: L.ni, tris: L.ni / 3, n: 0, f: new Float32Array(buf), u8: new Uint8Array(buf) });
@@ -75,7 +76,7 @@ function person() {
     const p = { on: false, body: 0, x: 0, y: 0, z: 0, h: 0, rx: 0, rz: 0, rh: 0, road: -1, s: 0, dir: 1, side: 1, lane: 0.5, speed: 1, rate: 1,
         clip: null, frame: 0, clip2: null, frame2: 0, w2: 0, stand: false, free: 0, ox: 0, oz: 0, vx: 0, vz: 0, down: 0, fear: 0, base: null, seatArr: null, seatI: 0, hp: 100, threat: false, onHurt: null, onDeath: null, extraLife: 0, col: new Uint8Array(24), scale: 1,
         hurtT: 0.5, headShot: false, agent: null, blockT: 0.5, block: -0.5, lean: 0.5, rider: false, burn: 0.5, live: -1, inRoom: false, brave: 0.5, probeT: 0.5, watch: 0.5,
-        rag: -1, limp: 0.5, stag: 0.5, agentUp: false, dodge: true, hero: false };   // (0.9.2 src/sim/ragdoll.js: its ragdoll, seconds of limping / stumbling left)   // (every field from the start: one shape;
+        rag: -1, limp: 0.5, stag: 0.5, agentUp: false, dodge: true, hero: false, gy: -1e9 };   // (0.9.2 src/sim/ragdoll.js: its ragdoll, seconds of limping / stumbling left)   // (every field from the start: one shape;
     p.lean = 0; p.burn = 0; p.limp = 0; p.stag = 0; p.hurtT = 0; return p;          // block: a boxer's chance to block a punch, none below 0; lean: a rider's roll with his bike, rad; burn: seconds on fire left, src/sim/fire.js)
 }
 
@@ -490,7 +491,7 @@ export function fillCrowd(eye, planes, D) {          // D: [detail 0 within, det
         const l = P.hero && d2 < 900 ? 0 : d2 < l0 ? 0 : d2 < l1 ? 1 : 2;   // (0.9.4: only he always full; fighters by distance like everyone)
         const gr = G[P.body * nl + l], n = gr.n, o = n * (IST / 4);
         const f = gr.f;
-        f[o] = P.rx; f[o + 1] = P.y; f[o + 2] = P.rz; f[o + 3] = P.rh;
+        f[o] = P.rx; f[o + 1] = P.y; f[o + 2] = P.rz; f[o + 3] = P.rh; f[o + 18] = P.gy > -1e8 ? P.gy : P.y;   // (the shadow on the ground: P.gy while in the air)
         if (P.live >= 0) { f[o + 4] = crowd.liveRow0 + P.live; f[o + 5] = 0; f[o + 6] = 1; f[o + 7] = 0; f[o + 11] = 0; }   // (his pose built this frame)
         else { f[o + 4] = P.clip.row + P.body * crowd.J.anim.rows; f[o + 5] = P.frame; f[o + 6] = P.clip.n; }
         if (P.live < 0) f[o + 7] = (P.clip.loop ? 1 : 0) + (P.lean !== 0 ? 4 * Math.round((P.lean + 1.5) * 1000) : 0);   // + a rider's lean (the shader: k / 4)
