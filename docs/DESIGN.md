@@ -1437,6 +1437,16 @@ late frame; Detailed 30 28.9 FPS (7 % late) by day at the automatic resolution, 
   - **BuckMe:** every change of his money with its reason, the takings.
   - **Snapmatic:** posts from the police radio, the weather, the hour, his businesses; likes, follows.
   - Next: Step 2 (`docs/phone_funcs.md`: vehicle theft first).
+- **0.10.3 (owner 2026-12-01):**
+  - Parked vehicles: only 25 % of the parking places are filled (`PARK_KEEP` in world.js, chosen by position, the random
+    numbers still drawn; 542 -> 132 near the start), for the frame rate.
+  - Bigger position arrows on the minimap and the city map.
+  - The city map's first opening:
+    - Its land picture (~200,000 ground samples) is now built a few rows a frame in the background (`bigmapPrepare`).
+    - Streets are culled by their bounding box.
+    - Stick panning redraws at most 15 times a second.
+    - First opening: 253 ms -> 16 ms on the cloud machine.
+  - The phone looks like iOS.
 - Still to do in Phase 3 (section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the
   Phase 3 TV gate; the weapons when the owner wants them (Phase 4).
 

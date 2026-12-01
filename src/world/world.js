@@ -218,6 +218,7 @@ export function streetAt(x, z, maxD) {             // the nearest named street w
     }
     return out;
 }
+export const PARK_KEEP = 0.25;                    // (0.10.3) the share of the parking places with a vehicle in them
 export function heightAt(x, z) {                  // the street surface near (x, z) (src/world/surface.js: as the city was built), else the terrain
     SIO[0] = x; SIO[1] = z;
     if (SURFG && surfaceAt(SURFG, SIO)) return SIO[2];
@@ -474,16 +475,19 @@ function startTile(t) {
         const rs = R(), st0 = rs < 0.42 ? 0 : rs < 0.72 ? 1 : rs < 0.84 ? 2 : rs < 0.92 ? 6 : 7, taxi = st0 === 0 && R() < 0.22, st = taxi ? 9 : st0;   // (6 pickup, 7 SUV, 9 a petit taxi)
         const car = { style: C.styles[st], si: st, kvx: 0, kvz: 0, kw: 0, x: cx + dv.getInt16(o, true) / 100, y: dv.getInt16(o + 2, true) / 100, z: cz + dv.getInt16(o + 4, true) / 100, h: dv.getInt16(o + 6, true) / 1000,
             c: taxi ? TAXI : PAINTS[Math.floor(R() * PAINTS.length)], lights: 0, lean: 0 };
+        // 0.10.3 (owner: "only 25 % of the parked vehicles, for performance"): one place in four kept, by its position (the same
+        // ones every time; the random numbers still drawn, so everything after stays as it was)
+        const keep = PARK_KEEP >= 1 || ((Math.sin(car.x * 12.9898 + car.z * 78.233) * 43758.5453) % 1 + 1) % 1 < PARK_KEEP;
         if (R() < 0.2) {                                // a car's place taken by two or three two-wheelers on their stands, angled to the kerb
             const nb = R() < 0.6 ? 2 : 3, hx = Math.sin(car.h), hz = Math.cos(car.h);
             for (let q = 0; q < nb; q++) {
                 const bs = R() < 0.7 ? 4 : 5, off = (q - (nb - 1) / 2) * 1.05, h = car.h + 1.15 * (R() < 0.5 ? 1 : -1) + (R() - 0.5) * 0.3;
                 const bk = { style: C.styles[bs], si: bs, kvx: 0, kvz: 0, kw: 0, x: car.x + hx * off, y: car.y, z: car.z + hz * off, h, c: PAINTS[Math.floor(R() * PAINTS.length)], lights: 0, lean: -0.13 };
-                t.parked.push(bk); C.parked.push(bk);
+                if (keep) { t.parked.push(bk); C.parked.push(bk); }
             }
             continue;
         }
-        t.parked.push(car); C.parked.push(car);
+        if (keep) { t.parked.push(car); C.parked.push(car); }
     }
     const ntree = dv.getUint32(o, true); o += 4;                        // trees (x, y, z, seed, crown radius)
     for (let k = 0; k < ntree; k++, o += 8) { const x = cx + dv.getInt16(o, true) / 100, y = dv.getInt16(o + 2, true) / 100, z = cz + dv.getInt16(o + 4, true) / 100; job.ch[cell(x, z)].trees.push([x, y, z, dv.getUint8(o + 6), dv.getUint8(o + 7) / 10]); }

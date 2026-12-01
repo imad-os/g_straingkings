@@ -40,18 +40,31 @@ function hints() {
     foot.textContent = pad ? t.bmPad : pick ? t.bmPick : t.bmRemote;
     title.textContent = t.bmTitle;
 }
-// the land once: a canvas of the whole city (sea / land in 40 m cells) used at every zoom
-function makeLand() {
+// the land once: a canvas of the whole city (sea / land in 20 m cells) used at every zoom. 0.10.3 (owner: "why is opening the
+// map lagging?"): ~200,000 ground samples took seconds on the TV at the first opening; now built a few rows a frame in the
+// background once the city is loaded (bigmapPrepare), and only what is left at an early opening
+let landJob = null;
+function landStart() {
     const X = extent(), k = Math.min(W / X.w, H / X.h);
     const cvL = document.createElement('canvas'); cvL.width = Math.ceil(X.w * k); cvL.height = Math.ceil(X.h * k);
     const g = cvL.getContext('2d'); g.fillStyle = '#0b2033'; g.fillRect(0, 0, cvL.width, cvL.height);
-    g.fillStyle = '#1b2431'; const sea = world.I.seaY + 0.6;
-    for (let z = 0; z < X.h; z += 20) for (let x = 0; x < X.w; x += 20) if (heightAt(X.x0 + x + 10, X.z0 + z + 10) > sea) {
-        g.fillStyle = onBuiltLand(X.x0 + x + 10, X.z0 + z + 10) ? '#1b2431' : '#131a25';      // (0.9.0: the countryside around the city darker)
-        g.fillRect(x * k, z * k, 20 * k + 0.6, 20 * k + 0.6);
-    }
-    land = { cv: cvL, k };
+    landJob = { X, k, cv: cvL, g, z: 0, sea: world.I.seaY + 0.6 };
 }
+function landRows(ms) {                                      // fills rows of 20 m for about ms milliseconds; true when done
+    if (land) return true; if (!landJob) landStart();
+    const J = landJob, X = J.X, g = J.g, k = J.k, t0 = performance.now();
+    while (J.z < X.h) {
+        for (let x = 0; x < X.w; x += 20) if (heightAt(X.x0 + x + 10, X.z0 + J.z + 10) > J.sea) {
+            g.fillStyle = onBuiltLand(X.x0 + x + 10, X.z0 + J.z + 10) ? '#1b2431' : '#131a25';      // (0.9.0: the countryside around the city darker)
+            g.fillRect(x * k, J.z * k, 20 * k + 0.6, 20 * k + 0.6);
+        }
+        J.z += 20;
+        if (performance.now() - t0 > ms) return false;
+    }
+    land = { cv: J.cv, k }; landJob = null; return true;
+}
+export function bigmapPrepare(ms) { if (land || !world.I || !world.area) return; landRows(ms); }
+function makeLand() { landRows(1e9); }
 function draw() {
     if (!land) makeLand();
     const X = extent(), m = mpp(), x0 = cx - W / 2 * m, z0 = cz - H / 2 * m;
@@ -70,9 +83,8 @@ function draw() {
             const r = R[i], main = r.cls <= 2;
             if (main !== !!pass) continue;
             if (!main && !minor && r.cls > 4) continue;
-            const p = r.p; let inView = false;
-            for (let q = 0; q < p.length && !inView; q += 9) if (p[q] > x0 - 50 && p[q] < x0 + wv + 50 && p[q + 2] > z0 - 50 && p[q + 2] < z0 + hv + 50) inView = true;
-            if (!inView) continue;
+            if (r.x1 < x0 - 20 || r.x0 > x0 + wv + 20 || r.z1 < z0 - 20 || r.z0 > z0 + hv + 20) continue;   // (its box: 0.10.3, no point-by-point test)
+            const p = r.p;
             for (let q = 0; q < p.length; q += 3) { const sx = SX(p[q]), sz = SZ(p[q + 2]); if (q) c.lineTo(sx, sz); else c.moveTo(sx, sz); }
         }
         c.stroke();
@@ -114,8 +126,8 @@ function draw() {
     // him: a white arrow
     const me = E.me(), mx = SX(me[0]), mz = SZ(me[1]);
     c.save(); c.translate(mx, mz); c.rotate(Math.PI - me[2]);
-    c.beginPath(); c.moveTo(0, -16); c.lineTo(11, 12); c.lineTo(0, 6); c.lineTo(-11, 12); c.closePath();
-    c.fillStyle = '#fff'; c.fill(); c.lineWidth = 3.5; c.strokeStyle = '#060a11'; c.stroke(); c.restore();
+    c.beginPath(); c.moveTo(0, -30); c.lineTo(21, 22); c.lineTo(0, 11); c.lineTo(-21, 22); c.closePath();   // (0.10.3, owner: bigger)
+    c.fillStyle = '#fff'; c.shadowColor = 'rgba(0,0,0,0.6)'; c.shadowBlur = 10; c.fill(); c.shadowBlur = 0; c.lineWidth = 4.5; c.strokeStyle = '#060a11'; c.stroke(); c.restore();
     // the licence and the scale
     const rtl = document.documentElement.dir === 'rtl';
     c.font = '500 18px Inter, Cairo, Arial'; c.fillStyle = 'rgba(220,226,238,0.7)'; c.textAlign = rtl ? 'left' : 'right'; c.direction = rtl ? 'rtl' : 'ltr'; c.textBaseline = 'alphabetic';
@@ -145,9 +157,11 @@ export function bigmapInput(action) {
     clampView(); draw(); return true;
 }
 // a controller: the stick moves (every frame while open), R / L zoom, Y back on him
+let padT = 0;
 export function bigmapPad(dt, ax, ay) {
     if (!bigmap.open || (!ax && !ay)) return;
-    const m = mpp(); cx += ax * W * m * dt * 0.8; cz += ay * H * m * dt * 0.8; clampView(); draw();
+    const m = mpp(); cx += ax * W * m * dt * 0.8; cz += ay * H * m * dt * 0.8; clampView();
+    const now = performance.now(); if (now - padT > 66) { padT = now; draw(); }   // (0.10.3: at most 15 drawings a second while the stick moves it)
 }
 export function bigmapButton(i) {
     if (!bigmap.open) return false;

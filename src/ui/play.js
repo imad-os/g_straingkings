@@ -312,8 +312,8 @@ function drawMinimap(eye, yaw) {
     }
     // him: a white arrow (the way he faces, against the camera's)
     c.save(); c.translate(cx, cx); c.rotate(yaw - (player.on ? player.h : drive.on ? drive.veh.yaw() : yaw));
-    c.beginPath(); c.moveTo(0, -11); c.lineTo(8, 9); c.lineTo(0, 4); c.lineTo(-8, 9); c.closePath();
-    c.fillStyle = '#ffffff'; c.fill(); c.lineWidth = 2.5; c.strokeStyle = '#0b0f18'; c.stroke(); c.restore();
+    c.beginPath(); c.moveTo(0, -19); c.lineTo(14, 15); c.lineTo(0, 7); c.lineTo(-14, 15); c.closePath();   // (0.10.3, owner: bigger)
+    c.fillStyle = '#ffffff'; c.fill(); c.lineWidth = 3.5; c.strokeStyle = '#0b0f18'; c.stroke(); c.restore();
     // north on the rim
     const na = yaw - Math.PI, nx = cx + Math.sin(na) * (MMR - 16), nz = cx - Math.cos(na) * (MMR - 16);
     c.beginPath(); c.arc(nx, nz, 17, 0, 6.2832); c.fillStyle = 'rgba(6,10,18,0.88)'; c.fill();

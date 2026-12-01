@@ -23,7 +23,8 @@ export const phone = { open: false, keep: true, size: 1, wall: 0, notif: true, v
 let E = null, root = null, body = null, homeEl = null, appEl = null, titleEl = null, cardEl = null, listEl = null, hintEl = null, clockEl = null;
 let wuVer = -1, bankVer = -1, snVer = -1, aimEl = null, scanRec = null, scanHp = -1, scanVer = -1, copT = 0;
 const RT = { top: 0, acc: 0, r: [0, 0, 0, 0] };
-let gridEl = null, wGps = null, wWx = null, noteEl = null, navEl = null, navArrow = null, navDist = null, navStreet = null, navEta = null;
+const appEls = [];
+let backEl = null, gridEl = null, wGps = null, wWx = null, noteEl = null, navEl = null, navArrow = null, navDist = null, navStreet = null, navEta = null;
 let screen = null, stack = [], sel = 0, homeSel = 0, closeT = 0, liveT = 0, noteT = 0, shownVer = -1, wxVer = -1, navShown = '', lastClock = '';
 const notes = [], badges = {};
 const WALLS = [
@@ -68,22 +69,23 @@ export function initPhone(env) {
     for (const w of [wGps, wWx]) { el('small', null, '', w); el('b', null, '', w); el('span', null, '', w); }
     wGps.onclick = () => { if (phone.open) openApp('maps'); }; wWx.onclick = () => { if (phone.open) openApp('weather'); };
     gridEl = el('div', 'ph-grid', null, homeEl);
+    const dock = el('div', 'ph-dock', null, homeEl);                   // (0.10.3, owner: "like iOS": the first row on the page, the second in the dock)
     APPS.forEach((A, i) => {
-        const b = el('div', 'ph-app', null, gridEl); b.style.setProperty('--c0', A.c0); b.style.setProperty('--c1', A.c1);
+        const b = el('div', 'ph-app', null, i < COLS ? gridEl : dock); appEls.push(b); b.style.setProperty('--c0', A.c0); b.style.setProperty('--c1', A.c1);
         const tile = el('i', 'tile', null, b); svg(A.d, tile); el('em', 'badge', '', tile); el('span', null, '', b);
         b.onclick = () => { if (phone.open) { homeSel = i; openApp(A.id); } };
     });
     // an app's screen
     appEl = el('div', 'ph-scr', null, body); appEl.style.display = 'none';
     const head = el('div', 'ph-head', null, appEl);
-    const back = el('i', 'back', '‹', head); back.onclick = () => { if (phone.open) goBack(); };
+    backEl = el('i', 'back', '‹', head); backEl.onclick = () => { if (phone.open) goBack(); };
     titleEl = el('b', null, '', head);
     cardEl = el('div', 'ph-card', null, appEl);
     const lw = el('div', 'ph-lw', null, appEl); listEl = el('div', 'ph-list', null, lw);
     hintEl = el('div', 'ph-hint', '', body);
     // the notification card (also with the phone shut) and the GPS's turn banner
     noteEl = el('div', 'ph-note', null, document.body); noteEl.style.display = 'none';
-    el('i', null, null, noteEl); const nt = el('div', null, null, noteEl); el('b', null, '', nt); el('span', null, '', nt);
+    el('i', null, null, noteEl); const nt = el('div', null, null, noteEl); el('small', null, '', nt); el('b', null, '', nt); el('span', null, '', nt);
     aimEl = el('div', 'wk-aim', null, document.body); aimEl.style.display = 'none'; el('i', null, null, aimEl); el('b', null, '', aimEl);
     navEl = el('div', 'ph-nav', null, document.body); navEl.style.display = 'none';
     navArrow = el('i', 'arw', null, navEl); svg('M12 3l7 8h-4.5v10h-5V11H5z', navArrow);
@@ -120,9 +122,8 @@ function showHome(on) { homeEl.style.display = on ? 'block' : 'none'; appEl.styl
 function paintHome() {
     const t = T(), big = homeEl.firstChild;
     big.firstChild.textContent = clockText(); big.lastChild.textContent = t.ph_today + '  ·  ' + t['w_' + KINDS[weather.kind]];
-    const apps = gridEl.children;
     for (let i = 0; i < APPS.length; i++) {
-        const b = apps[i]; b.lastChild.textContent = t['ap_' + APPS[i].id]; b.classList.toggle('f', i === homeSel);
+        const b = appEls[i]; b.lastChild.textContent = t['ap_' + APPS[i].id]; b.classList.toggle('f', i === homeSel);
         const n = badges[APPS[i].id] || 0, bd = b.firstChild.lastChild; bd.textContent = n > 9 ? '9+' : n ? '' + n : ''; bd.style.display = n ? 'block' : 'none';
     }
     widgets();
@@ -153,18 +154,22 @@ let rowsNow = [];
 function paint() {
     if (!screen) return;
     titleEl.textContent = screen.title();
+    backEl.textContent = '‹ ' + (stack.length ? stack[stack.length - 1].title() : '');
     cardEl.textContent = ''; cardEl.style.display = screen.card ? 'block' : 'none'; if (screen.card) screen.card(cardEl);
     rowsNow = screen.rows();
     if (screen.first && !screen.painted) { const i = rowsNow.findIndex(r => (r.cls || '').indexOf('reply') >= 0); sel = i >= 0 ? i : rowsNow.length - 1; }   // (a thread: on the reply, else the newest)
     screen.painted = true;
+    while (sel < rowsNow.length - 1 && isSec(rowsNow[sel])) sel++;
     if (sel >= rowsNow.length) sel = Math.max(0, rowsNow.length - 1);
     listEl.textContent = '';
+    const solo = (r) => !r || /\b(sec|bub|reply)\b/.test(r.cls || '');      // (iOS grouped lists: a section's rows in one rounded card, hairlines between)
     rowsNow.forEach((r, i) => {
-        const e = el('div', 'ph-row' + (r.cls ? ' ' + r.cls : '') + (i === sel ? ' f' : ''), null, listEl);
+        const g = solo(r) ? '' : (solo(rowsNow[i - 1]) ? ' gs' : '') + (solo(rowsNow[i + 1]) ? ' ge' : '');
+        const e = el('div', 'ph-row' + (r.cls ? ' ' + r.cls : '') + g + (i === sel ? ' f' : ''), null, listEl);
         const txt = el('div', 'tx', null, e); el('b', null, r.t, txt); if (r.s) el('span', null, r.s, txt);
         if (r.bar !== undefined) { const b = el('i', 'bar', null, e), u = el('u', null, null, b); u.style.width = Math.round(r.bar * 100) + '%'; }
-        if (r.r) el('em', null, r.r, e);
-        if (r.act) el('i', 'go', r.go || '›', e);
+        if (r.sw !== undefined) { el('i', 'sw' + (r.sw ? ' on' : ''), null, e); }
+        else { if (r.r) el('em', null, r.r, e); if (r.act) el('i', 'go', r.go === '‹ ›' ? '›' : r.go || '›', e); }
         e.onclick = () => { if (!phone.open) return; sel = i; activate(); };
     });
     follow();
@@ -177,6 +182,7 @@ function follow() {                                       // keep the focused ro
     if (top < y) y = top; else if (bot > y + h) y = bot - h;
     listEl.dataset.y = '' + (-y); listEl.style.transform = 'translateY(' + (-y) + 'px)';
 }
+function isSec(r) { return !!r && /\bsec\b/.test(r.cls || ''); }
 function focusRow(i) { const rows = listEl.children; if (rows[sel]) rows[sel].classList.remove('f'); sel = i; if (rows[sel]) rows[sel].classList.add('f'); follow(); }
 function activate() { const r = rowsNow[sel]; if (r && r.act) { E.click(); r.act(); } }
 // ---------------------------------------------------------------- input
@@ -192,8 +198,10 @@ export function phoneInput(a) {
         if (i !== homeSel) { homeSel = i; paintHome(); E.tick(); }
         return true;
     }
-    if (a === 'up' && sel > 0) { focusRow(sel - 1); E.tick(); }
-    else if (a === 'down' && sel < rowsNow.length - 1) { focusRow(sel + 1); E.tick(); }
+    if (a === 'up' || a === 'down') {                         // (section headers are not stops: iOS lists)
+        let i = sel + (a === 'up' ? -1 : 1); while (i >= 0 && i < rowsNow.length && isSec(rowsNow[i])) i += a === 'up' ? -1 : 1;
+        if (i >= 0 && i < rowsNow.length) { focusRow(i); E.tick(); }
+    }
     else if ((a === 'left' || a === 'right') && rowsNow[sel] && rowsNow[sel].side) { rowsNow[sel].side(a === 'right' ? 1 : -1); E.tick(); }
     else if ((a === 'left' || a === 'right') && screen.app === 'wink') E.turn(a === 'right' ? 1 : -1);   // (the remote: WAiNK turns him to aim)
     else if (a === 'confirm') activate();
@@ -218,7 +226,7 @@ function nextNote() {
     const n = notes.shift(); if (!n) { noteEl.classList.remove('on'); noteT = setTimeout(() => { noteEl.style.display = 'none'; noteT = 0; }, 260); return; }
     const A = APPS.find(x => x.id === n.app) || APPS[0], ic = noteEl.firstChild; ic.style.setProperty('--c0', A.c0); ic.style.setProperty('--c1', A.c1);
     ic.textContent = ''; svg(A.d, ic);
-    const tx = noteEl.lastChild; tx.firstChild.textContent = n.title; tx.lastChild.textContent = n.text || '';
+    const tx = noteEl.lastChild; tx.children[0].textContent = (n.app ? T()['ap_' + n.app] || '' : T().ap_maps) + '  ·  ' + T().sn_now; tx.children[1].textContent = n.title; tx.children[2].textContent = n.text || '';
     noteEl.style.display = 'flex'; void noteEl.offsetWidth; noteEl.classList.add('on');
     noteT = setTimeout(() => { noteEl.classList.remove('on'); noteT = setTimeout(nextNote, 320); }, 3800);
 }
@@ -505,9 +513,9 @@ function wuEvents() {                                        // a notice for eac
 function callTick(dt) {
     const c = wu.call;
     if (!c.rang) { c.rang = true; notify('msg', T().wu_calling.replace('%s', cname(c.who)), T().wu_callHint); }
-    if (phone.open && screen && screen.call) return;           // (answering: it waits)
-    c.t -= dt;
-    if (c.t <= 0) { wuAdd(c.who, { k: 'wu_missed', m: clock.min, n: 1 }); badges.msg = (badges.msg || 0) + 1; wu.call = null; E.save(); if (phone.open && screen && screen.call) goBack(); }
+    const now = E.time(); if (!c.at) c.at = now + c.t;        // (rings for c.t seconds of game time, whatever the frame rate)
+    if (phone.open && screen && screen.call) { c.at = Math.max(c.at, now + 2); return; }   // (answering: it waits)
+    if (now >= c.at) { wuAdd(c.who, { k: 'wu_missed', m: clock.min, n: 1 }); badges.msg = (badges.msg || 0) + 1; wu.call = null; E.save(); if (phone.open && screen && screen.call) goBack(); }
 }
 function callScreen() {
     return {
@@ -647,10 +655,10 @@ function settingsMain() {
         rows: () => {
             const t = T();
             return [
-                { t: t.s_keep, s: t.s_keepD, r: phone.keep ? t.s_on : t.s_off, go: '‹ ›', act: () => side(() => { phone.keep = !phone.keep; E.onOpen(true); })(1), side: side(() => { phone.keep = !phone.keep; E.onOpen(true); }) },
+                { t: t.s_keep, s: t.s_keepD, sw: phone.keep, act: () => side(() => { phone.keep = !phone.keep; E.onOpen(true); })(1), side: side(() => { phone.keep = !phone.keep; E.onOpen(true); }) },
                 { t: t.s_wall, r: t.s_walls[phone.wall], go: '‹ ›', act: () => side(() => { phone.wall = (phone.wall + 1) % WALLS.length; })(1), side: side((d) => { phone.wall = (phone.wall + d + WALLS.length) % WALLS.length; }) },
                 { t: t.s_size, r: t.s_sizes[phone.size], go: '‹ ›', act: () => side(() => { phone.size = (phone.size + 1) % 3; })(1), side: side((d) => { phone.size = Math.max(0, Math.min(2, phone.size + d)); }) },
-                { t: t.s_notif, s: t.s_notifD, r: phone.notif ? t.s_on : t.s_off, go: '‹ ›', act: () => side(() => { phone.notif = !phone.notif; })(1), side: side(() => { phone.notif = !phone.notif; }) },
+                { t: t.s_notif, s: t.s_notifD, sw: phone.notif, act: () => side(() => { phone.notif = !phone.notif; })(1), side: side(() => { phone.notif = !phone.notif; }) },
                 { t: t.s_voice, s: t.s_voiceD, cls: 'dim' }
             ];
         }

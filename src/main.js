@@ -45,7 +45,7 @@ import { bot, tileData, scanRoads, scanCrossings, scanNetwork } from './sim/city
 import { story, cine, loadStory, missionStep, nearStart, startNear, fail, missionTitle, setStory, missionBrief, missionObjs, trackStory } from './sim/missions.js';
 import { saveGame, loadGame, clearSave } from './sim/save.js';
 import { FOOT, DRIVE, F, D, ACTS, ctl, CAM_SPEEDS, XCOLS, XSIZES, loadControls, val, down, actAt, btnOf, glyph, stick, isClick, pads as PADS } from './controls.js';
-import { bigmap, initBigmap, openBigmap, bigmapInput, bigmapPad, bigmapButton } from './ui/bigmap.js';
+import { bigmap, initBigmap, openBigmap, bigmapInput, bigmapPad, bigmapButton, bigmapPrepare } from './ui/bigmap.js';
 import { phone, initPhone, openPhone, phoneInput, phoneButton, phoneTick, phoneSaveData, phoneLoad, phoneRefresh, setWaypoint, notify } from './ui/phone.js';
 import { nav, navStep, navClear, navSet, navLoad, navSaveData, navAlong } from './sim/nav.js';
 import { scan, clearScan } from './sim/scanner.js';
@@ -633,6 +633,7 @@ function frame(ts) {
     lastFrameD = 0;
     if (lastDraw) { const d = ts - lastDraw; lastFrameD = d; stats.lateN++; if (d > (G.fps === 30 ? 40 : 22)) stats.late++; if (dbg.on) debugFrame(d, ts / 1000); }
     lastDraw = ts;
+    if (!hold) bigmapPrepare(streamingBusy() ? 0.6 : 1.5);                // (0.10.3: the city map's land, a few rows a frame, ready before it is opened)
     if (!hold) {
         updateStreaming(eye[0], eye[2], G.load, G.fps === 30 ? 4 : 2, SJOB.on);      // the city's tiles around the camera
         updateDetail(eye[0], eye[2], G.lod + 50, G.lod + 110, G.fps === 30 ? 4 : 2);

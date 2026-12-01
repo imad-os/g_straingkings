@@ -242,8 +242,15 @@ Rules that shape the phone (CLAUDE.md, DESIGN.md):
   - selfie (him in front) and the back camera, zoom, the HUD hidden.
 - **The gallery:** photos with their place and time, photos received in messages, photo collectibles and mission photos
   (optional).
-- **Storage:** small JPEG thumbnails. `MyPC.save` holds 64 KB in all, so it keeps a handful at most. More needs another store
-  (`MyPC.drive`, guide section 19). **To decide with the owner.**
+- **Storage, decided (owner 2026-12-01, My PC API 28):** photos go on the USB drive through **`MyPC.files`** (the guide's section
+  26: the app's own folder `MyPC/Data/strait-kings/`, seen as `/`):
+  - `/photos/<n>.jpg` (the picture, ~60-120 KB at 960×540) and `/photos/<n>_t.jpg` (a thumbnail for the gallery);
+  - `/photos/index.json` (place, time, the shot's street).
+  - `MyPC.save` keeps only the photo count and settings.
+  - **No USB drive** (`available()` false, or `nousb` / `unsupported` errors): the camera says so; a photo is kept for the
+    session only.
+  - **The drive pulled out:** a write fails with `nousb` and the gallery shows what it still has.
+  - `MyPC.apiLevel >= 28 && MyPC.info().bridges.files` is checked first; standalone / in the browser it is unsupported.
 
 ### 2.7 RydeMe, Scooter Bros, Vehicles (owner section 9): `step 2`
 - **RydeMe:** call a petit taxi (style 9); it drives to him on the streets (the story's `npccar` driving), he gets in as a
@@ -261,6 +268,17 @@ Rules that shape the phone (CLAUDE.md, DESIGN.md):
 ---
 
 ## Log
+- 2026-12-01 **0.10.3** (owner):
+  - The phone restyled as iOS (dark mode):
+    - the navigation bar with a back link in system blue and large titles;
+    - grouped inset lists with hairline separators, grey values, chevrons and switches;
+    - a dock;
+    - iOS banners;
+    - message bubbles.
+  - Section headers are no longer focus stops.
+  - Calls ring on game time.
+  - Not phone work, same release: the parked vehicles cut to 25 % (`PARK_KEEP`), bigger position arrows on the minimap and
+    the city map, and the city map's first opening fixed (its land is built in the background).
 - 2026-12-01 **0.10.2 = stage C** (Step 1 complete):
   - **WhatUp** (`src/sim/msgs.js`, written by main.js `phoneEvents`, messages as keys so they follow the language):
     - the next mission's giver sends the briefing with its place: A sets the GPS; "On my way" / "Later";

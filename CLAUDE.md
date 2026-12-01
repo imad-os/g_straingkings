@@ -342,6 +342,9 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   where)` before any change of `game.money`, `bankStep`), Snapmatic (`src/sim/social.js` `ACC`, `sn`, `snQueue`), all fed by main.js
   `phoneEvents()` (story progress, export list, safes, ring, the police radio, weather, the hour, payments). Check: `SDK=... node
   tests/phone3.mjs <out>`. **Next: Step 2** of `docs/phone_funcs.md` (vehicle theft first, then the camera / gallery, RydeMe, Scooter Bros, the bank account).
+- **0.10.3** (owner): parked vehicles 25 % (`PARK_KEEP`), bigger arrows (minimap, city map), the city map's land built in the background
+  (`bigmapPrepare`) + streets culled by box + panning at 15 Hz, the phone in an iOS style (CSS `.ph*`, `.ph-dock`, switches `r.sw`, grouped
+  rows `gs` / `ge`). **Photos (Step 2): on the USB drive with `MyPC.files` (API 28, guide section 26)**, plan in `docs/phone_funcs.md` 2.6.
 - Next (the plan of every phase: DESIGN.md section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the TV gate for Phase 3; Phase 4 = Act 2 (weapons first when the owner says).
 
 ### Build and checks
