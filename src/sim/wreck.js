@@ -199,7 +199,7 @@ for (let i = 0; i < NS; i++) SMOKERS.push({ c: null, smoke: 0, flame: 0 });
 for (let i = 0; i < NBN; i++) BURNS.push({ c: null, smoke: 0, flame: 0 });
 export const wreckHooks = { copDown: null };                      // src/sim/police.js policeCarDown
 export function carDamage(c, d) {
-    if (!c || c.wreck || !(d > 0)) return;
+    if (!c || c.wreck || c.npc || !(d > 0)) return;                 // (a car driven by the story, a taxi, a courier: their own rules)
     if (c.hp === undefined) c.hp = 100;
     if (c.hp <= 0) return;
     c.hp = Math.max(0, c.hp - d); c.dk = sootOf(c.hp, false);

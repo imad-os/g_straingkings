@@ -1641,6 +1641,8 @@ late frame; Detailed 30 28.9 FPS (7 % late) by day at the automatic resolution, 
   in colour (A / OK green, B / Back red); a thicker focus ring on the other rows. **Pause menu > Missions** is back (the 0.6.4
   screen: every mission, what to do and where, the reward, the objectives, the map; A follows one on the GPS), the phone's
   Missions app stays. Check: `tests/phoneui.mjs`.
+- **0.14.2:** the cars the story drives (and the inDrive taxi, the Scooter Bros courier) keep their own rules: `carDamage`
+  leaves them alone (mission 10's rammed kidnappers' car caught fire before Ilyas could be picked up).
 - Still to do in Phase 3 (section 14): the city bot's remaining counts, Detailed 30 steady, then the Phase 3 TV gate (the owner's
   Step 4); Act 2 when the owner approves its outline.
 
