@@ -14,6 +14,8 @@
 // streets both ways, slowing for the corners, overtaking traffic, siren on; up close they leave the lanes to ram his car (from
 // behind its rear wheel: the PIT), cut in ahead, box him in; on foot they stop and the crew gets out, takes cover behind the
 // car and spreads round him (src/sim/agents.js). No allocation per step.
+import { copLog, scan } from './scanner.js';
+import { clock } from './clock.js';
 import { world, driveRoadAt, poseAt, poseIn, PIN, POSE, heightAt, sightBlocked, insideLot, onStreet, roadsNear } from '../world/world.js';
 import { agents, spawnAgent, freeAgent, setHostile, unitAgent } from './agents.js';
 import { arms } from './combat.js';
@@ -48,7 +50,7 @@ const CRIMES = [null,
 const PAINT_ARMY = [0.36, 0.4, 0.26], PAINT_SWAT = [0.09, 0.1, 0.13];
 // level: 0..5; pts: the crimes' points; unseen: s out of sight; (cx, cz) where he was last seen, r the search circle;
 // pend*: a passer-by's call on its way; kills: officers killed while wanted
-export const heat = { level: 0, pts: 0, unseen: 0, cx: 0, cz: 0, r: 0, seen: false, pendL: 0, pendP: 0, pendT: 0, pendX: 0, pendZ: 0, dispT: 0, blockT: 0,
+export const heat = { level: 0, pts: 0, unseen: 0, cx: 0, cz: 0, r: 0, seen: false, pendL: 0, pendP: 0, pendT: 0, pendK: 0, pendX: 0, pendZ: 0, dispT: 0, blockT: 0,
     siren: 1e9, flash: 0, event: '', calls: 0, kills: 0, left: 0, unit: '' };
 const CARS = [];
 const TMP = new Float32Array(2), T = new Float32Array(4), V = new Float32Array(2);
@@ -70,6 +72,7 @@ function starsOf(p) { let l = 0; while (l < 5 && p >= STAR_AT[l + 1]) l++; retur
 function setLevel(l, x, z) {
     const old = heat.level; l = Math.min(5, l);
     if (l <= old) return;
+    log('level', x, z, l, old);                                   // (0.10.1 the Cop Scanner)
     heat.level = l; heat.cx = x; heat.cz = z; heat.unseen = 0; heat.dispT = Math.min(heat.dispT, 1.5);
     heat.event = old ? 'up' : 'wanted'; if (l === 4) heat.unit = 'swat'; else if (l === 5) heat.unit = 'army';
     if (heat.pts < STAR_AT[l]) heat.pts = STAR_AT[l];
@@ -99,12 +102,12 @@ function report(type, x, z) {
     const C = CRIMES[type]; if (!C) return;
     const cop = copWitness(type, x, z);
     if (type === 2 || type === 3 || type === 5) agents.armedSeen = agents.armedSeen || cop;
-    if (cop) { add(type, x, z, true); if (type === 2 && heat.level === 1) setLevel(2, x, z); return; }
+    if (cop) { log('crime', x, z, type, 1); add(type, x, z, true); if (type === 2 && heat.level === 1) setLevel(2, x, z); return; }
     let n = 0;                                            // a passer-by near it calls the police
     for (let i = 0; i < crowd.active && !n; i++) { const P = crowd.list[i]; if (P.on && P.down <= 0 && (P.rx - x) ** 2 + (P.rz - z) ** 2 < C[2] * C[2]) n++; }
     if (!n) return;
-    if (heat.level > 0) { add(type, x, z, false); return; }         // already wanted: they hear at once
-    heat.pendP += C[0]; heat.pendL = Math.max(heat.pendL, C[1]); heat.pendX = x; heat.pendZ = z;
+    if (heat.level > 0) { log('crime', x, z, type, 0); add(type, x, z, false); return; }         // already wanted: they hear at once
+    heat.pendP += C[0]; heat.pendL = Math.max(heat.pendL, C[1]); heat.pendX = x; heat.pendZ = z; if (!heat.pendK || CRIMES[type][0] > CRIMES[heat.pendK][0]) heat.pendK = type;
     if (heat.pendT <= 0) heat.pendT = 2.5 + R() * 2.5;
 }
 
@@ -113,7 +116,7 @@ export function policeStep(dt, planes) {
     for (let i = 0; i < arms.cn; i++) report(arms.cq[i * 3] | 0, arms.cq[i * 3 + 1], arms.cq[i * 3 + 2]);
     arms.cn = 0;
     if (heat.pendT > 0 && (heat.pendT -= dt) <= 0) {               // the call gets through
-        heat.calls++; heat.pts += heat.pendP; setLevel(Math.max(heat.pendL, starsOf(heat.pts)), heat.pendX, heat.pendZ);
+        heat.calls++; log('crime', heat.pendX, heat.pendZ, heat.pendK || 1, 0); heat.pendK = 0; heat.pts += heat.pendP; setLevel(Math.max(heat.pendL, starsOf(heat.pts)), heat.pendX, heat.pendZ);
         heat.event = heat.event || 'called'; if (heat.event === 'wanted') heat.event = 'called'; heat.pendL = 0; heat.pendP = 0;
     }
     routeBudget = 2;                                                // (at most two street searches a step, all cars together)
@@ -125,6 +128,12 @@ export function policeStep(dt, planes) {
     for (let i = 0; i < CARS.length; i++) { const c = CARS[i]; if ((c.mode === 1 || c.mode === 2 || c.mode === 5) && c.sees && c.near < 90) seen = true; }
     if (heli.on && heli.sees) seen = true;
     heat.seen = seen && heat.level > 0; agents.level = heat.level;
+    // (the radio: 'searching' once he has been out of sight 4 s, 'spotted' when a unit sees him again after that: no chatter)
+    if (heat.level > 0) {
+        if (heat.seen) { if (scan.searching) { scan.searching = false; log('spotted', T[0], T[2], heat.level, 0); } }
+        else if (!scan.searching && heat.unseen > 4) { scan.searching = true; log('search', heat.cx, heat.cz, heat.level, 0); }
+    }
+    if (heli.on !== scan.heli) { scan.heli = heli.on; if (heli.on && heat.level > 0) log('heli', heat.cx, heat.cz, heli.army ? 1 : 0, 0); }
     if (heat.level > 0) {
         heat.r = 50 + 30 * heat.level;
         if (heat.seen) { heat.cx = T[0]; heat.cz = T[2]; heat.unseen = 0; } else heat.unseen += dt;
@@ -144,6 +153,7 @@ export function policeStep(dt, planes) {
     beacons();
 }
 export function loseHeat() {
+    if (heat.level > 0) log('lost', heat.cx, heat.cz, heat.level, 0); scan.searching = false;
     heat.level = 0; heat.pts = 0; heat.unseen = 0; heat.pendL = 0; heat.pendP = 0; heat.pendT = 0; heat.event = 'lost'; heat.kills = 0; heat.left = 0; agents.armedSeen = false;
     for (let i = 0; i < CARS.length; i++) { const c = CARS[i]; if (!c.mode) continue; if (c.mode === 3 || c.mode === 5) board(c); else if (c.mode !== 6) c.mode = 4; }
     for (let i = 0; i < agents.list.length; i++) { const A = agents.list[i]; if (A.on && A.role === 0 && !A.car && !A.inCar) { A.hostile = false; A.P.threat = false; A.mode = 3; } }
@@ -183,6 +193,7 @@ function dispatch(planes, active) {
         c.x = c.tx; c.y = c.ty; c.z = c.tz; c.h = c.th; c.v = 10; c.mode = 1; c.on = true; c.crewN = c.unit ? 3 : 2; c.crew[0] = c.crew[1] = c.crew[2] = null;
         c.role = heat.level >= 3 ? active % 3 : 0; c.side = R() < 0.5 ? 1 : -1; c.nr = null;
         c.lostT = 0; c.farT = 0; c.stuckT = 0; c.seeT = 0; c.sees = false; c.goalT = 0;
+        log('unit', c.x, c.z, c.unit, CARS.indexOf(c));
         return;
     }
 }
@@ -218,6 +229,7 @@ function roadblock() {
         if (A) { unitAgent(A, c.unit); A.car = c; c.crew[0] = A; setHostile(A, true); A.arrest = false; }
         made++;
     }
+    if (made) log('block', r.p[0], r.p[2], made, 0, r);
 }
 // the weapon of an officer: pistols at 1 star; a shotgun now and then at 2; SMGs, shotguns, rifles at 3; the unit and the
 // army: rifles (an SMG or a shotgun among them)
@@ -423,3 +435,9 @@ export function policeCars() { return CARS; }
 export function policeFlash() { return heat.flash; }
 // dev (the browser checks): wanted at once at level l where he is (0: clear)
 export function setWanted(l, x, z) { if (!l) { resetPolice(); return; } heat.pts = STAR_AT[l]; setLevel(l, x, z); heat.level = l; heat.cx = x; heat.cz = z; }
+
+// the Cop Scanner's log (0.10.1, src/sim/scanner.js): what happened, where, and how he was seen then
+function log(kind, x, z, a, b, road) {
+    const e = copLog(kind, x, z, a, b, drive.on ? drive.style : '', drive.on ? drive.paint : null, clock.min);
+    if (road) scan.log[0].road = road;
+}

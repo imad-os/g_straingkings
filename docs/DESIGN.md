@@ -1427,6 +1427,11 @@ late frame; Detailed 30 28.9 FPS (7 % late) by day at the automatic resolution, 
   - Weather = the real weather set and its forecast.
   - Settings: keep the game running, wallpaper, size, notifications.
   - Controller ◀ on foot, ▶ at the wheel; Pause menu > Phone on the remote.
+- **0.10.1 the phone, stage B:**
+  - **WAiNK** reads the vehicle in the middle of the screen off its own data (model, paint, condition, value, the export list,
+    ratings from the physics' numbers).
+  - **The Cop Scanner** writes the police AI's own events (src/sim/scanner.js) as radio messages, with street names, and
+    lists the units near him.
 - Still to do in Phase 3 (section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the
   Phase 3 TV gate; the weapons when the owner wants them (Phase 4).
 

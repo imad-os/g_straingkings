@@ -335,6 +335,9 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   Weather / Settings), `src/sim/nav.js` (`nav`, `navSet`, `navStep`, `navAlong`; mode auto / walking / driving), `src/i18n-phone.js`,
   FOOT / DRIVE action `phone` (◀ / ▶), Pause menu > Phone, the city map's waypoint (A / ▶❚❚), `fx.navb`, `weather.q` / `qd` (the forecast),
   `MyPC.save('phone')`. Dev: `SK.phone`, `SK.nav`, `SK.openPhone`, `SK.phoneInput`. Check: `SDK=... node tests/phone.mjs <out>`.
+- **0.10.1 phone stage B**: WAiNK (`src/sim/vehdata.js` `MODELS` / `ratings` / `valueOf`, `specOf` in drive.js, `exportPrice` / `paintName`
+  in jobs.js, `scanCar` in main.js, `phone.live`) and the Cop Scanner (`src/sim/scanner.js` `scan` / `copLog`, written by police.js `log()`).
+  Dev: `SK.scan`. Check: `SDK=... node tests/phone2.mjs <out>`.
 - Next (the plan of every phase: DESIGN.md section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the TV gate for Phase 3; Phase 4 = Act 2 (weapons first when the owner says).
 
 ### Build and checks

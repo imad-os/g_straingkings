@@ -8,7 +8,7 @@ import { gl, caps, createContext, program, loadArray, initBasis, canvasTexture, 
 import { WORLD_VS, TEX_FS, GLASS_FS, PLAIN_FS, SEA_FS, CUT_FS, DEPTH_VS, DEPTH_FS, SKY_VS, SKY_FS, CAR_VS, CAR_FS, CAR_DEPTH_VS, GLOW_VS, GLOW_FS, BLOB_VS, BLOB_FS, PEOPLE_VS, PEOPLE_FS, SIGN_FS } from './engine/shaders.js';
 import { fronts, updateShopFronts } from './world/shopfront.js';
 import { mat4, perspective, ortho, lookAt, mul, invert, frustum, sphereVisible, rng } from './engine/math.js';
-import { world, isBike, loadCity, preload, updateStreaming, updateDetail, updateCars, tourAt, heightAt, nearestRoad, onStreet, streetAt, tileReady, streetHeading, streamingBusy, pvsAt, pvsSees, insideLot , inPlaza, crossingPlace, roadsNear, insideBuilding, onBuiltLand } from './world/world.js';
+import { world, isBike, loadCity, preload, updateStreaming, updateDetail, updateCars, tourAt, heightAt, nearestRoad, onStreet, streetAt, tileReady, streetHeading, streamingBusy, pvsAt, pvsSees, insideLot , inPlaza, crossingPlace, roadsNear, insideBuilding, onBuiltLand, sightBlocked } from './world/world.js';
 import { crowd, loadPeople, setupCrowd, startCrowd, setCrowdSize, updateCrowd, fillCrowd, drawCrowd, drawCrowdBlobs, lineup, clipOf, newPerson, dress, uploadLive, LIVE } from './world/people.js';
 import { TEXT } from './i18n.js';
 import { RES, RES_W, COUNT, applyPreset, presetOf, defaults, clean, step, derive, modeText, code } from './settings.js';
@@ -48,6 +48,7 @@ import { FOOT, DRIVE, F, D, ACTS, ctl, CAM_SPEEDS, XCOLS, XSIZES, loadControls, 
 import { bigmap, initBigmap, openBigmap, bigmapInput, bigmapPad, bigmapButton } from './ui/bigmap.js';
 import { phone, initPhone, openPhone, phoneInput, phoneButton, phoneTick, phoneSaveData, phoneLoad, phoneRefresh, setWaypoint, notify } from './ui/phone.js';
 import { nav, navStep, navClear, navSet, navLoad, navSaveData, navAlong } from './sim/nav.js';
+import { scan, clearScan } from './sim/scanner.js';
 import { SHOPS, GOODS, shops, setupShops, shopNear, shopRows, goodState, useGood, setShopEnv, BIZ, biz, bizStep, bizIncome } from './sim/shops.js';
 import { jobs, initJobs, jobStep, cancelJob, wantedMatch, wantedText, sellCar, startCourier, startRace, startFight, ringTick, koStep, ringTier, FIGHTERS } from './sim/jobs.js';
 
@@ -414,7 +415,7 @@ function update(dt) {
     else todNow += Math.max(-dt * 0.6, Math.min(dt * 0.6, tod - todNow));
     blendLight();
     if (menuState.title) { titleCamera(dt); updateCars(dt, eye[0], eye[2]); updateCrowd(dt, eye[0], eye[2], PLANES); return; }   // the title screen: the city from the air, traffic and people going on (0.8.5)
-    if (menuState.open || bigmap.open || (wheel.open && wheel.mode === 'menu') || (phone.open && !phone.keep)) return;   // (0.10.0: the phone too, unless Settings > Keep the game running)   // the world waits behind the menu, the city map and the radio wheel opened from the menu
+    if (menuState.open || bigmap.open || (wheel.open && wheel.mode === 'menu') || (phone.open && !phone.keep && !phone.live)) return;   // (0.10.0: the phone too, unless Settings > Keep the game running)   // the world waits behind the menu, the city map and the radio wheel opened from the menu
     if (clockLive() && !cine.on && !inside.dir) stepClock(dt);
     if (CS.hpGain) { player.hp = Math.min(CS.hp, player.hp + CS.hpGain); CS.hpGain = 0; }   // (a new level: the new HP at once)
     focusStep(dt, (camMode === 5 || camMode === 3) && !cine.on && !game.over && !seq.on && !B.on && !BR.on);   // (0.8.7 Focus: the energy, the slow motion)
@@ -911,6 +912,27 @@ function render(G) {
         gl.disable(gl.POLYGON_OFFSET_FILL); gl.disable(gl.BLEND);
     }
     gl.depthMask(true);
+}
+// (0.10.1, the phone's WAiNK) the vehicle in the middle of the screen within 40 m, in sight: its record into SCAN
+const SCAN = { rec: null, d: 0, kind: '' };
+function scanList(L, kind, fx, fy, fz) {
+    for (let i = 0; i < L.length; i++) {
+        const c = L[i]; if (!c || c.x > 1e8 || (kind === 'police' && !c.mode)) continue;
+        const dx = c.x - eye[0], dy = c.y + 0.8 - eye[1], dz = c.z - eye[2], d = Math.sqrt(dx * dx + dy * dy + dz * dz); if (d > 40 || d < 1.5) continue;
+        const cs = (dx * fx + dy * fy + dz * fz) / d; if (cs < 0.975) continue;
+        const sc = (1 - cs) * 400 + d * 0.05; if (sc < SCAN.s) { SCAN.s = sc; SCAN.rec = c; SCAN.d = d; SCAN.kind = kind; }
+    }
+}
+function scanCar() {
+    const fx0 = look[0] - eye[0], fy0 = look[1] - eye[1], fz0 = look[2] - eye[2], l = Math.sqrt(fx0 * fx0 + fy0 * fy0 + fz0 * fz0) || 1, fx = fx0 / l, fy = fy0 / l, fz = fz0 / l;
+    SCAN.rec = null; SCAN.s = 1e9; const W = world.cars; if (!W) return SCAN;
+    scanList(W.moving, 'traffic', fx, fy, fz); scanList(W.parked, 'parked', fx, fy, fz); scanList(W.left, 'left', fx, fy, fz); scanList(policeCars(), 'police', fx, fy, fz);
+    if (SCAN.rec && sightBlocked(eye[0], eye[1], eye[2], SCAN.rec.x, SCAN.rec.y + 0.9, SCAN.rec.z)) SCAN.rec = null;
+    return SCAN;
+}
+function whereText(x, z) {                                // "Rue de la Liberté, Marchan" (the phone's texts)
+    const ar = info && info.lang === 'ar', sn = streetAt(x, z, 40), a = areaAt(x, z);
+    return (sn ? (ar ? sn.nameAr || sn.name : sn.name) : '') + (sn && a ? (ar ? '، ' : ', ') : '') + (a || '');
 }
 function savePhone() { try { const o = phoneSaveData(); o.g = navSaveData(); MyPC.save('phone', o); } catch (e) { /* standalone without storage */ } }
 let emptyVao = null, wantBug = false, shotCanvas = null, toastT = 0;
@@ -1792,7 +1814,7 @@ MyPC.init({
             missionOn: () => !!story.cur, trackMission: (on) => { if (story.track !== on) trackStory(on); },
             pickOnMap: () => openBigmap(true, 'pick'), hideNav: () => !!(story.cur && mission.target),
             onOpen: (on) => { held.up = held.down = held.left = held.right = false; if (on && MyPC.apiLevel >= 17) MyPC.back(true); else if (!on && MyPC.apiLevel >= 17) MyPC.back(false); if (!phone.keep && !on) liveFor(300); },
-            save: savePhone, click: () => uiSound('ok'), tick: () => uiSound('select'),
+            save: savePhone, click: () => uiSound('ok'), tick: () => uiSound('select'), scanCar, where: whereText, turn: (d) => { if (player.on) { player.h -= d * 0.22; player.wantH = player.h; player.camYaw = player.h; } }, wanted: () => heat, policeCars, driving: () => drive.on,
             keyboard: (label) => (MyPC.text && MyPC.text.keyboard && MyPC.apiLevel >= 17) ? MyPC.text.keyboard({ kind: 'search', label, value: '' }) : Promise.resolve(window.prompt(label) || null) });
         { const o = MyPC.load('phone', null); phoneLoad(o); if (o) navLoad(o.g); }   // (0.10.0 the phone's settings, the GPS's saved / recent places)
         if (/[?&]debug\b/.test(location.search)) setDebug(true);       // dev: start with the debug overlay
@@ -1802,7 +1824,7 @@ MyPC.init({
             agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, weaponPose, carCount, kw: () => KEY_WPN, openBigmap, bigmapInput, weather, SHOPS, shops, jobs, PAINTS, hold: (v) => { hold = v; }, isHeld: () => hold, eye, look, ride, camMode: () => camMode, heightAt, onStreet, insideLot, startFight, FIGHTERS, setWeather, KINDS, nearestRoad, streetAt, cine, getOut,
             inPlaza, crossingPlace, roadsNear, bot, botStart: () => { bot.on = true; world.onTileData = tileData; world.noTraffic = true; crowd.frozen = true; }, botRoads: scanRoads, botCross: scanCrossings, botNet: scanNetwork,   // (the city bot: tools/citybot.mjs)
             lookAt: (x, z) => { freeYaw = Math.atan2(x - camPos[0], z - camPos[2]); }, busy: () => streamingBusy(),
-            cruise: (v) => { devCruise = v; }, cruiseV: () => devCruise, ragClear, devThrow, HL, cycleLights, myLights, CARL, cpu: () => [cpuMs, frameUpd], phone, nav, openPhone, phoneInput, phoneButton, setWaypoint, navSet, navClear, navAlong, notify,
+            cruise: (v) => { devCruise = v; }, cruiseV: () => devCruise, ragClear, devThrow, HL, cycleLights, myLights, CARL, cpu: () => [cpuMs, frameUpd], phone, nav, openPhone, phoneInput, phoneButton, setWaypoint, navSet, navClear, navAlong, notify, scan,
             placePed: (x, z, h, speed) => {                          // (tests/ragdoll.mjs: someone standing / walking there)
                 // (someone not on, else the one farthest from there who is not in a ragdoll nor placed in the last seconds)
                 let P = null, bd = -1; const now = performance.now(); placed = placed.filter(q => now - q[1] < 4000);

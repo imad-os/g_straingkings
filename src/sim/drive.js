@@ -308,3 +308,8 @@ export function carOrigin(out) {
     out[0] = v.px - R[3] * cg - R[6] * cz; out[1] = v.py - R[4] * cg - R[7] * cz; out[2] = v.pz - R[5] * cg - R[8] * cz;
     return out;
 }
+// (0.10.1, the phone's WAiNK scanner: a style's own numbers, read only) mass kg, power kW, torque Nm, CdA, grip, steer; bikes: top m/s
+export function specOf(style) {
+    const S = CAR_SPECS[style]; if (S) return S;
+    const B = BIKE_SPECS[style]; return B ? { mass: B.mass, power: B.power, torque: 0, cda: 0.5, mu: B.grip, steer: B.steer, top: B.top } : null;
+}

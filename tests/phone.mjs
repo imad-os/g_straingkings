@@ -123,7 +123,7 @@ async function simWait(page, sec) { const t0 = await page.evaluate(() => window.
     check('Weather: forecast', s.title === 'Weather' && s.rows.length >= 1, s.rows.join(' | '));
     await shot(page, 'weather');
     // Settings: keep the game running off -> the world waits
-    await page.evaluate(() => { window.SK.phoneInput('cancel'); window.SK.phoneInput('right'); window.SK.phoneInput('confirm'); }); await page.waitForTimeout(400);
+    await page.evaluate(() => { window.SK.phoneInput('cancel'); window.SK.phoneInput('down'); window.SK.phoneInput('confirm'); }); await page.waitForTimeout(400);
     s = await ph(page); check('Settings', s.title === 'Settings', s.rows.join(' | '));
     await shot(page, 'settings');
     await page.evaluate(() => window.SK.phoneInput('confirm')); await page.waitForTimeout(300);

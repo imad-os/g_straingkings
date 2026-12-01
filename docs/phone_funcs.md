@@ -106,7 +106,7 @@ Rules that shape the phone (CLAUDE.md, DESIGN.md):
   - Search: by name over places, streets and areas, typed with the D-pad's letter grid or `MyPC.keyboard` on the TV.
 - **In the world:** the destination's marker (`fx.goal` style, a slim beam seen from afar), fading in the last 15 m.
 
-### 3. WAiNK: vehicle scanner (Step 1 part): `todo`
+### 3. WAiNK: vehicle scanner (Step 1 part): `done (0.10.1)`
 - **Scanning:** the phone held up (aim with ZL / the remote's OK); the car in the middle of the screen within 25 m is scanned.
 - **What it shows:**
   - make / model (the game's fictional names per style), category, paint;
@@ -116,7 +116,7 @@ Rules that shape the phone (CLAUDE.md, DESIGN.md):
 - **Security fields** (locked, alarm, tracker, the theft method): shown as "unknown" until Step 2 adds them. WAiNK never unlocks
   anything.
 
-### 4. Cop Scanner (Step 1 part, as text): `todo`
+### 4. Cop Scanner (Step 1 part, as text): `done (0.10.1)`
 - **A dispatch feed** written from the real police events, with real street names and real units:
   - each crime as it is queued (`crime()` type, where);
   - a unit sent (car / intervention van / army, its role);
@@ -261,6 +261,25 @@ Rules that shape the phone (CLAUDE.md, DESIGN.md):
 ---
 
 ## Log
+- 2026-12-01 **0.10.1 = stage B**:
+  - **WAiNK** (`src/sim/vehdata.js`: fictional makes and models, the category, a value; ratings from `specOf`, the numbers the
+    physics drives with).
+    - The vehicle picked in the middle of the screen within 40 m, in sight (`scanCar` in main.js).
+    - Its own paint and condition; the export list (`exportPrice` in jobs.js).
+    - The world keeps running while WAiNK is open (`phone.live`), whatever "keep running" says.
+    - The remote's ◀ ▶ turn him to aim.
+  - **Cop Scanner:** `src/sim/scanner.js` (`copLog`) is written by police.js at its real events:
+    - crimes reported (by an officer / a caller, which crime);
+    - the stars;
+    - units sent (call signs Tango-10..);
+    - roadblocks;
+    - the helicopter;
+    - "searching" after 4 s out of sight, "spotted" again after a search;
+    - the search called off.
+
+    The texts in 4 languages are written only when the app is open. Units near him are listed with their role, distance and
+    direction. Notifications go out for the search, roadblocks, the helicopter and the search called off.
+  - Check: `tests/phone2.mjs`.
 - 2026-12-01 **0.10.0 = stage A**:
   - The phone (`src/ui/phone.js`, strings in `src/i18n-phone.js`, CSS `.ph*` in `css/game.css`).
   - The GPS (`src/sim/nav.js`).

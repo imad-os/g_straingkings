@@ -226,3 +226,9 @@ export function jobsLoad(o) {
     if (o.b && typeof o.b === 'object') jobs.best = o.b;
     jobs.courierN = o.c | 0; jobs.count = o.n | 0; jobs.ring = Math.max(0, Math.min(FIGHTERS.length, o.r | 0)); jobs.wins = o.f | 0;
 }
+// (0.10.1, the phone's WAiNK) what the export garage pays today for a vehicle of this style and paint, 0 when not on the list
+export function exportPrice(style, paint) {
+    for (let i = 0; i < jobs.wanted.length; i++) { const w = jobs.wanted[i]; if (style === STYLES[w.si] && COLOR[PAINTS.indexOf(paint)] === COLOR[w.p]) return w.price; }
+    return 0;
+}
+export function paintName(paint) { const i = PAINTS.indexOf(paint); return i >= 0 ? COLOR[i] : ''; }

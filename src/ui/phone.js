@@ -12,9 +12,14 @@ import { weather, KINDS } from '../world/rain.js';
 import { clock, clockText } from '../sim/clock.js';
 import { SHOPS, BIZ, shops } from '../sim/shops.js';
 import { world, streetAt } from '../world/world.js';
+import { MODELS, ratings, valueOf } from '../sim/vehdata.js';
+import { exportPrice, paintName } from '../sim/jobs.js';
+import { scan } from '../sim/scanner.js';
 
-export const phone = { open: false, keep: true, size: 1, wall: 0, notif: true, ver: 0 };
+export const phone = { open: false, keep: true, size: 1, wall: 0, notif: true, ver: 0, live: false };   // live: an app that needs the world going (WAiNK's camera)
 let E = null, root = null, body = null, homeEl = null, appEl = null, titleEl = null, cardEl = null, listEl = null, hintEl = null, clockEl = null;
+let aimEl = null, scanRec = null, scanHp = -1, scanVer = -1, copT = 0;
+const RT = { top: 0, acc: 0, r: [0, 0, 0, 0] };
 let gridEl = null, wGps = null, wWx = null, noteEl = null, navEl = null, navArrow = null, navDist = null, navStreet = null, navEta = null;
 let screen = null, stack = [], sel = 0, homeSel = 0, closeT = 0, liveT = 0, noteT = 0, shownVer = -1, wxVer = -1, navShown = '', lastClock = '';
 const notes = [], badges = {};
@@ -30,6 +35,8 @@ const WALLS = [
 const APPS = [
     { id: 'maps', c0: '#1fa874', c1: '#0b5a3f', d: 'M12 2.5a6.5 6.5 0 00-6.5 6.5c0 4.9 6.5 12.5 6.5 12.5s6.5-7.6 6.5-12.5A6.5 6.5 0 0012 2.5zm0 9.2a2.7 2.7 0 110-5.4 2.7 2.7 0 010 5.4z' },
     { id: 'weather', c0: '#4aa3ff', c1: '#1b4f9a', d: 'M7 18.5a4.5 4.5 0 01-.6-9 6 6 0 0111.4 1.6A3.8 3.8 0 0117.5 18.5zM7.6 6.2L6.4 4.4M3.9 9.6L2 9M11.2 4.8l.2-2.1' },
+    { id: 'wink', c0: '#b26bff', c1: '#4b1f8a', d: 'M12 5c-5 0-9 4.5-10 7 1 2.5 5 7 10 7s9-4.5 10-7c-1-2.5-5-7-10-7zm0 11a4 4 0 110-8 4 4 0 010 8zm0-2.2a1.8 1.8 0 100-3.6 1.8 1.8 0 000 3.6zM2 2h5v1.6H3.6V7H2zm15 0h5v5h-1.6V3.6H17zM2 17h1.6v3.4H7V22H2zm18.4 0H22v5h-5v-1.6h3.4z' },
+    { id: 'cops', c0: '#3d6bff', c1: '#b3243a', d: 'M7 3h2v4h6V3h2v4h1a2 2 0 012 2v10a2 2 0 01-2 2H6a2 2 0 01-2-2V9a2 2 0 012-2h1zm2 8a2 2 0 100 4 2 2 0 000-4zm5 0v1.8h4V11zm0 3.2V16h4v-1.8z' },
     { id: 'settings', c0: '#8b93a3', c1: '#3c424e', d: 'M12 8.6a3.4 3.4 0 100 6.8 3.4 3.4 0 000-6.8zm8.3 4.6l1.9 1.5-2 3.4-2.3-.9a7.7 7.7 0 01-2 1.2L15.5 21h-4l-.4-2.6a7.7 7.7 0 01-2-1.2l-2.3.9-2-3.4 1.9-1.5a7.8 7.8 0 010-2.4L4.8 9.3l2-3.4 2.3.9a7.7 7.7 0 012-1.2L11.5 3h4l.4 2.6a7.7 7.7 0 012 1.2l2.3-.9 2 3.4-1.9 1.5a7.8 7.8 0 010 2.4z' }
 ];
 const COLS = 4;
@@ -71,6 +78,7 @@ export function initPhone(env) {
     // the notification card (also with the phone shut) and the GPS's turn banner
     noteEl = el('div', 'ph-note', null, document.body); noteEl.style.display = 'none';
     el('i', null, null, noteEl); const nt = el('div', null, null, noteEl); el('b', null, '', nt); el('span', null, '', nt);
+    aimEl = el('div', 'wk-aim', null, document.body); aimEl.style.display = 'none'; el('i', null, null, aimEl); el('b', null, '', aimEl);
     navEl = el('div', 'ph-nav', null, document.body); navEl.style.display = 'none';
     navArrow = el('i', 'arw', null, navEl); svg('M12 3l7 8h-4.5v10h-5V11H5z', navArrow);
     const nb = el('div', null, null, navEl); navDist = el('b', null, '', nb); navStreet = el('span', null, '', nb); navEta = el('em', null, '', navEl);
@@ -91,8 +99,14 @@ export function openPhone(on) {
         paintHome(); showHome(true); hints();
     } else {
         root.classList.remove('on'); closeT = setTimeout(() => { if (!phone.open) root.style.display = 'none'; }, 280);
+        screen = null; stack.length = 0; liveFlags();
     }
     E.onOpen(on);
+}
+function liveFlags() {                                    // WAiNK: the world goes on (its camera), the aim in the middle of the screen
+    const w = phone.open && !!screen && screen.app === 'wink';
+    if (w !== phone.live) { phone.live = w; E.onOpen(true); }
+    aimEl.style.display = w ? 'block' : 'none'; if (!w) { scanRec = null; aimEl.classList.remove('on'); }
 }
 function hints() { hintEl.textContent = E.pads() ? T().ph_hintPad : T().ph_hintRemote; }
 function showHome(on) { homeEl.style.display = on ? 'block' : 'none'; appEl.style.display = on ? 'none' : 'flex'; if (on) paintHome(); }
@@ -120,12 +134,12 @@ function arriveAt(s) { const m = Math.floor((clock.min + s) % 1440), h = Math.fl
 // ---------------------------------------------------------------- screens: { title, card(el), rows() -> [{ t, s, r, act, cls }] }
 function openApp(id) {
     badges[id] = 0;
-    stack.length = 0; push(id === 'maps' ? mapsMain() : id === 'weather' ? weatherMain() : settingsMain());
+    stack.length = 0; push(id === 'maps' ? mapsMain() : id === 'weather' ? weatherMain() : id === 'wink' ? winkMain() : id === 'cops' ? copsMain() : settingsMain());
 }
-function push(S) { if (screen) { screen.sel = sel; stack.push(screen); } screen = S; sel = S.sel || 0; showHome(false); appEl.classList.remove('in'); void appEl.offsetWidth; appEl.classList.add('in'); paint(); }
+function push(S) { if (screen) { screen.sel = sel; stack.push(screen); } screen = S; sel = S.sel || 0; liveFlags(); showHome(false); appEl.classList.remove('in'); void appEl.offsetWidth; appEl.classList.add('in'); paint(); }
 function goBack() {
-    if (stack.length) { screen = stack.pop(); sel = screen.sel || 0; paint(); return; }
-    if (screen) { screen = null; showHome(true); return; }
+    if (stack.length) { screen = stack.pop(); sel = screen.sel || 0; liveFlags(); paint(); return; }
+    if (screen) { screen = null; liveFlags(); showHome(true); return; }
     openPhone(false);
 }
 let rowsNow = [];
@@ -138,6 +152,7 @@ function paint() {
     rowsNow.forEach((r, i) => {
         const e = el('div', 'ph-row' + (r.cls ? ' ' + r.cls : '') + (i === sel ? ' f' : ''), null, listEl);
         const txt = el('div', 'tx', null, e); el('b', null, r.t, txt); if (r.s) el('span', null, r.s, txt);
+        if (r.bar !== undefined) { const b = el('i', 'bar', null, e), u = el('u', null, null, b); u.style.width = Math.round(r.bar * 100) + '%'; }
         if (r.r) el('em', null, r.r, e);
         if (r.act) el('i', 'go', r.go || '›', e);
         e.onclick = () => { if (!phone.open) return; sel = i; activate(); };
@@ -170,6 +185,7 @@ export function phoneInput(a) {
     if (a === 'up' && sel > 0) { focusRow(sel - 1); E.tick(); }
     else if (a === 'down' && sel < rowsNow.length - 1) { focusRow(sel + 1); E.tick(); }
     else if ((a === 'left' || a === 'right') && rowsNow[sel] && rowsNow[sel].side) { rowsNow[sel].side(a === 'right' ? 1 : -1); E.tick(); }
+    else if ((a === 'left' || a === 'right') && screen.app === 'wink') E.turn(a === 'right' ? 1 : -1);   // (the remote: WAiNK turns him to aim)
     else if (a === 'confirm') activate();
     return true;
 }
@@ -201,6 +217,9 @@ export function phoneTick(dt, hudOn) {
     if (!root) return;
     if (nav.arrived) { notify('maps', T().m_arrived, nav.arrived); nav.arrived = ''; }
     if (weather.ver !== wxVer && weather.ver) { wxVer = weather.ver; if (weather.kind >= 2) notify('weather', T().ap_weather, T().w_changed.replace('%s', T()['w_' + KINDS[weather.kind]])); if (phone.open && screen && screen.app === 'weather') paint(); }
+    if (scan.ver !== scanVer) copEvents();
+    if (phone.live && (copT -= dt) <= 0) { copT = 0.25; winkTick(); }
+    else if (phone.open && screen && screen.app === 'cops' && (copT -= dt) <= 0) { copT = 1; paint(); }
     liveT -= dt;
     if (liveT <= 0) {
         liveT = 0.5;
@@ -347,6 +366,109 @@ function weatherMain() {
     };
 }
 function warnOf(k) { const t = T(); return k === 2 ? t.w_warnRain : k === 3 ? t.w_warnFog : k === 4 ? t.w_warnWind : ''; }
+// ---------------------------------------------------------------- WAiNK: the vehicle in the middle of the screen, read off its own data
+function winkTick() {
+    const S = E.scanCar(), c = S.rec;
+    aimEl.classList.toggle('on', !!c);
+    if (c !== scanRec || (c && (c.hp === undefined ? 100 : c.hp) !== scanHp)) { scanRec = c; scanHp = c ? (c.hp === undefined ? 100 : c.hp) : -1; scanKind = S.kind; paint(); }
+    else if (c && screen && screen.card) { cardEl.textContent = ''; screen.card(cardEl); }
+    if (c) aimEl.lastChild.textContent = T().wk_cat[MODELS[c.style] ? MODELS[c.style][2] : 'compact'] + '  ·  ' + Math.round(S.d) + ' m';
+    else aimEl.lastChild.textContent = '';
+}
+let scanKind = '';
+function winkMain() {
+    return {
+        app: 'wink', title: () => T().ap_wink,
+        card: (cd) => {
+            const t = T(), c = scanRec;
+            if (!c) { el('b', null, t.wk_none, cd); el('span', null, t.wk_aimD, cd); return; }
+            const M = MODELS[c.style] || MODELS.hatch;
+            el('small', null, t.wk_cat[M[2]] + '  ·  ' + t.wk_state[scanKind], cd);
+            el('b', null, M[0] + ' ' + M[1], cd);
+            el('span', null, t.wk_dist.replace('%d', Math.round(E.scanCar().d)), cd);
+        },
+        rows: () => {
+            const t = T(), c = scanRec;
+            if (!c) return [{ t: t.wk_aim, s: t.wk_aimD, cls: 'dim' }];
+            const M = MODELS[c.style] || MODELS.hatch, hp = c.hp === undefined ? 100 : Math.max(0, c.hp), pn = paintName(c.c), R = ratings(c.style, hp, RT);
+            const sp = t.wk_special[c.style], ex = M[3] ? exportPrice(c.style, c.c) : 0, val = valueOf(c.style, hp);
+            return [
+                { t: t.wk_paint, r: sp || (pn ? t['col_' + pn] : '—') },
+                { t: t.wk_cond, r: Math.round(hp) + '%', bar: hp / 100 },
+                { t: t.wk_value, r: val ? val.toLocaleString('en-US') + ' DH' : t.wk_noSale },
+                { t: t.wk_resale, r: ex ? t.wk_onList.replace('%d', ex) : M[3] ? t.wk_notList : t.wk_noSale, cls: ex ? 'good' : '' },
+                { t: t.wk_top, s: R.top + ' km/h', bar: R.r[0] / 10, r: R.r[0] + '/10' },
+                { t: t.wk_acc, s: R.acc + ' s', bar: R.r[1] / 10, r: R.r[1] + '/10' },
+                { t: t.wk_hand, bar: R.r[2] / 10, r: R.r[2] + '/10' },
+                { t: t.wk_dur, bar: R.r[3] / 10, r: R.r[3] + '/10' },
+                { t: t.wk_sec, s: t.wk_secD, cls: 'dim' }
+            ];
+        }
+    };
+}
+// ---------------------------------------------------------------- Cop Scanner: the police radio (src/sim/scanner.js), units near him
+const NOTE_KINDS = { search: 1, lost: 1, block: 1, heli: 1 };
+function copEvents() {                                       // a notice for the events that matter (the new ones since last time)
+    const n = Math.min(scan.ver - Math.max(0, scanVer), scan.log.length); scanVer = scan.ver;
+    for (let i = n - 1; i >= 0; i--) { const e = scan.log[i]; if (NOTE_KINDS[e.k] && !(phone.open && screen && screen.app === 'cops')) notify('cops', T().ap_cops, copText(e)); else if (!(phone.open && screen && screen.app === 'cops')) badges.cops = (badges.cops || 0) + 1; }
+    if (phone.open && screen && screen.app === 'cops') paint();
+}
+function hhmm(m) { const h = Math.floor(m / 60) % 24, n = Math.floor(m % 60); return (h < 10 ? '0' : '') + h + ':' + (n < 10 ? '0' : '') + n; }
+function vehDesc(e) {
+    const t = T(); if (!e.v) return t.cs_foot;
+    const M = MODELS[e.v], pn = paintName(e.p), sp = t.wk_special[e.v];
+    return t.cs_car.replace('%v', M ? t.wk_cat[M[2]] : e.v).replace('%p', sp || (pn ? t['col_' + pn] : ''));
+}
+function copText(e) {
+    const t = T(), w = e.road ? (E.lang() === 'ar' ? e.road.nameAr || e.road.name : e.road.name) || E.where(e.x, e.z) : E.where(e.x, e.z);
+    switch (e.k) {
+        case 'crime': return t.cs_t_crime.replace('%c', t.cs_crime[e.a] || t.cs_crime[1]).replace('%w', w) + (e.b ? t.cs_byCop : t.cs_byCall) + ' ' + vehDesc(e);
+        case 'level': return (e.b ? t.cs_t_up : t.cs_t_level).replace('%n', e.a) + ' ' + vehDesc(e);
+        case 'unit': return t.cs_t_unit.replace('%u', t.cs_unit[e.a] || t.cs_unit[0]).replace('%s', t.cs_call.replace('%d', 10 + e.b)).replace('%w', w);
+        case 'block': return t.cs_t_block.replace('%w', w);
+        case 'heli': return (e.a ? t.cs_t_heliA : t.cs_t_heli).replace('%w', w);
+        case 'search': return t.cs_t_search.replace('%w', w);
+        case 'spotted': return t.cs_t_spot.replace('%w', w) + ' ' + vehDesc(e);
+        case 'lost': return t.cs_t_lost;
+    }
+    return '';
+}
+function bearing(dx, dz) { const a = Math.atan2(dx, -dz); return T().cs_dir[((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8]; }
+function copsMain() {
+    return {
+        app: 'cops', title: () => T().ap_cops,
+        card: (cd) => {
+            const t = T(), H = E.wanted();
+            if (!H.level) { el('b', null, t.cs_quiet, cd); el('span', null, t.cs_quietD, cd); return; }
+            el('small', null, t.cs_wanted.replace('%d', H.level) + '  ' + '★★★★★'.slice(0, H.level), cd);
+            el('b', null, H.seen ? t.cs_pursuit : t.cs_search.replace('%s', Math.ceil(H.left) + ' s'), cd);
+        },
+        rows: () => {
+            const t = T(), R = [], me = E.me(), PC = E.policeCars(); let n = 0;
+            for (let i = 0; i < PC.length; i++) if (PC[i].mode && PC[i].mode !== 4 && Math.hypot(PC[i].x - me[0], PC[i].z - me[1]) < 900) n++;
+            R.push({ t: t.cs_units, r: n ? t.cs_unitsN.replace('%d', n) : '', act: () => push(unitsScreen()) });
+            R.push({ t: t.cs_feed, cls: 'sec' });
+            if (!scan.log.length) R.push({ t: t.cs_none, cls: 'dim' });
+            for (let i = 0; i < scan.log.length; i++) { const e = scan.log[i]; R.push({ t: copText(e), r: hhmm(e.m), cls: 'msg' + (e.k === 'lost' ? ' good' : e.k === 'level' || e.k === 'block' ? ' warn' : '') }); }
+            return R;
+        }
+    };
+}
+function unitsScreen() {
+    return {
+        app: 'cops', title: () => T().cs_units,
+        rows: () => {
+            const t = T(), me = E.me(), PC = E.policeCars(), R = [];
+            for (let i = 0; i < PC.length; i++) {
+                const c = PC[i]; if (!c.mode || c.mode === 4) continue;
+                const dx = c.x - me[0], dz = c.z - me[1], d = Math.hypot(dx, dz); if (d > 900) continue;
+                R.push({ t: t.cs_unit[c.unit] + '  ·  ' + t.cs_call.replace('%d', 10 + i), s: (c.mode === 1 ? t.cs_role[c.role] : t.cs_mode[c.mode]), r: t.cs_near.replace('%d', Math.round(d / 10) * 10).replace('%s', bearing(dx, dz)), d });
+            }
+            R.sort((a, b) => a.d - b.d);
+            return R.length ? R : [{ t: t.cs_none, cls: 'dim' }];
+        }
+    };
+}
 // ---------------------------------------------------------------- Settings
 function settingsMain() {
     const t = T(), side = (f) => (d) => { f(d); applyLook(); E.save(); paint(); };
