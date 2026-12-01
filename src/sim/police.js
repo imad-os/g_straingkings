@@ -292,7 +292,7 @@ function stepCar(c, dt, planes, on) {
     if (c.mode === 5 || c.mode === 6) return;                      // a roadblock / an empty car stays
     if (c.banT > 0) c.banT -= dt;
     // up close and in sight of his car: off the lanes, at it (they ram)
-    if (c.mode === 1 && drive.on && heat.level > 0 && d < (heat.level >= 3 ? 45 : 35) && c.sees && c.banT <= 0) { c.mode = 2; c.slowT = 0; c.stuckT = 0; }
+    if (c.mode === 1 && drive.on && heat.level >= 3 && d < 45 && c.sees && c.banT <= 0)   // (0.9.7, owner: 1-2 stars overpowered: they follow, siren on, and never ram) { c.mode = 2; c.slowT = 0; c.stuckT = 0; }
     if (c.mode === 2) { direct(c, dt, d); return; }
     const chase = c.mode === 1 && heat.level > 0 && on;
     if (chase) goal(c, dt, d);

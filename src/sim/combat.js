@@ -14,7 +14,7 @@ import { player } from './player.js';
 import { ctl } from '../controls.js';
 import { spawnFx, fx } from '../world/fx.js';
 import { gunshot, punch, ricochet } from '../audio/sound.js';
-import { focusShot, isEnemyP, stats } from './focus.js';
+import { focusShot, isEnemyP, stats, focus } from './focus.js';
 
 // spd: how fast each clip plays (1 = as baked x 0.8); hitAt: when in the clip it lands (one per clip, or one for all);
 // pellets / push: the shotgun's shot and how hard it throws a body; long: a long gun (the muzzle further out); thrown: a bottle
@@ -60,7 +60,7 @@ function assistTarget(range, cone) {
 function personAt(k) { const P = k < 0 ? crowd.extra[k + crowd.extra.length] : crowd.list[k]; return P.on && P !== player.P && !P.rider ? P : null; }   // (riders in traffic: not targets yet)
 // the best target in front of him: within 35 m (melee 4 m), within 40 degrees of where he faces, alive, in sight;
 // threats first (people shooting at him), then the nearest to his aim
-let bestP = null, bestS = 1e9;
+let bestP = null, bestS = 1e9, MT = null;
 export function pickTarget(range, cone) {
     bestP = null; bestS = 1e9;
     const hx = Math.sin(player.h), hz = Math.cos(player.h), cc = Math.cos(cone);
@@ -91,7 +91,7 @@ export function combatStep(dt, aimHeld, fire, fireHit, strike, easy) {
         if (A.target) {
             const R = aimRay, vx = T.rx - R.ox, vy = T.y + 1.3 - R.oy, vz = T.rz - R.oz, d = Math.sqrt(vx * vx + vz * vz) || 1;
             let ey = Math.atan2(vx, vz) - Math.atan2(R.dx, R.dz); ey -= Math.round(ey / 6.283185) * 6.283185;
-            const ep = Math.atan2(vy, d) - Math.asin(Math.max(-1, Math.min(1, R.dy))), k = dt * 0.05 * lv;
+            const ep = Math.atan2(vy, d) - Math.asin(Math.max(-1, Math.min(1, R.dy))), k = dt / focus.scale * 0.05 * lv;   // (0.9.7: the pull in real time in Focus too)
             player.camYaw += Math.max(-k, Math.min(k, ey)); player.camPitch -= Math.max(-k, Math.min(k, ep)) * 0.6;
         }
     }
@@ -111,10 +111,15 @@ export function combatStep(dt, aimHeld, fire, fireHit, strike, easy) {
         if (A.actT >= A.actDur) { A.act = 0; player.act = null; if (W.thrown && A.ammo[A.cur] <= 0) { A.have[A.cur] = false; nextWeapon(-1); } }
         else if (c) { player.act = 'fight'; const P = player.P; P.clip = c; P.frame = Math.min(c.n - 1, A.actT / A.actDur * (c.n - 1)); P.w2 = 0; }
     }
+    // (0.9.7) a melee strike under way plants him (src/sim/player.js): a short step only toward one just out of reach, else none
+    player.strike = A.act === 1; if (!player.strike) MT = null;
+    const ST = T || MT;
+    if (player.strike) { const d = ST ? Math.hypot(ST.rx - player.x, ST.rz - player.z) : 0; player.strikeV = ST && d > W.reach * 0.8 && d < W.reach + 1.2 ? 1.2 : 0; }
     if (A.cool > 0) return;
     if (W.melee || W.thrown) {
         const go = W.melee ? strike || fireHit || (easy && T && Math.hypot(T.rx - player.x, T.rz - player.z) < W.reach + 0.6) : (strike || fireHit || (easy && T)) && A.ammo[A.cur] > 0;
         if (go && !A.act) {
+            if (W.melee && !T) { MT = pickTarget(W.reach + 1.2, 0.95); if (MT) player.wantH = player.h = Math.atan2(MT.rx - player.x, MT.rz - player.z); }   // (0.9.7: a strike turns to the one just in front)
             A.act = W.thrown ? 3 : 1; A.actT = 0; A.actHit = false; A.combo++; const ci = A.combo % W.clips.length, c = clipOf(W.clips[ci]);
             A.actDur = (c ? c.n / 30 * 0.8 : 0.6) / (W.spd ? W.spd[ci] : 1); A.cool = W.rate;
         }

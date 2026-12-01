@@ -326,6 +326,9 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   per chunk, drawn within `G.cut` (Corniche Detailed 172k -> 102k). Bug reports carry `tc`, `cpu`, `gpuLag`.
 - **0.9.6**: his lamps' glows through the car's drawn origin and rotation (`MYL.ox/oy/oz/R`, `lp()` in carlights.js), thin trail
   ribbons (`seg`, mode 2), brighter / longer head light pools. Check: `tests/lights.mjs`.
+- **0.9.7** (owner 2026-12-01): the law gentler at 1-2 stars (`ACC_S` / `DMG_S` / `PAUSE_S` / `WARN_S` in agents.js; ramming from 3
+  stars), a strike plants him (`player.strike` / `strikeV`, turns to the one in front), Focus aims in real time (`lookFrame`,
+  `focusLook`: camera + right stick per drawn frame in Focus). Check: `SDK=... node tests/fair.mjs <out>`.
 - Next (the plan of every phase: DESIGN.md section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the TV gate for Phase 3; Phase 4 = Act 2 (weapons first when the owner says).
 
 ### Build and checks

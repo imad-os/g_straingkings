@@ -1404,6 +1404,18 @@ late frame; Detailed 30 28.9 FPS (7 % late) by day at the automatic resolution, 
   the tail glows smaller (the LED segments stay seen); the light trails a thin ribbon (one camera-facing piece per frame gap,
   `seg`, mode 2 in the shader) at about a fifth of the old width and strength; the head lights brighter and longer (dipped
   ~24 m, high beam ~44 m; the traffic's short pools brighter too).
+- **0.9.7 (owner 2026-12-01: "1 and 2 stars are overpowered; when I hit he goes forward a lot and misses; in Focus the aiming is
+  slow motion too"):** (1) **the law by stars** (`ACC_S`, `DMG_S`, `PAUSE_S`, `WARN_S` in `src/sim/agents.js`): at 1 star a third
+  of the aim, 55 % of the harm, pauses 2.2 times longer and 3.5 s in sight before the first shot; at 2 stars 55 %, 75 %, 1.6x,
+  2 s; 3 stars 80 / 90 %; 4-5 as before; police cars ram only from 3 stars (at 1-2 they follow, siren on). Measured
+  (`tests/fair.mjs`, three officers 12 m away, 20 s): harm 11 / 9 / 85 per 10 s at 1 / 2 / 4 stars. (2) **a strike plants him**
+  (`player.strike`, `strikeV`): he stops at once, a short step in only toward one just out of reach, and a strike without a
+  lock turns to the one just in front (`pickTarget` within reach + 1.2 m); running 3.6 m/s -> 0.5 m/s while striking.
+  (3) **Focus: the aim in real time**: in Focus the world takes a third of the game steps, and the camera moved only on
+  those (about 21 times a second); now on foot in Focus the right stick and the camera run once per drawn frame with the
+  real time (`lookFrame` in player.js, `focusLook` in main.js), the aim assist's pull too. Check: `tests/fair.mjs`.
+  Known, not from this change (also on 0.9.6): `tests/aim.mjs` "crash: scooter < car < wall" and "people: others back off"
+  (flaky), `tests/character.mjs` "a new level heals the HP it adds".
 - Still to do in Phase 3 (section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the
   Phase 3 TV gate; the weapons when the owner wants them (Phase 4).
 

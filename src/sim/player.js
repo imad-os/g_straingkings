@@ -15,7 +15,7 @@ const WALK = 1.35, JOG = 3.6, SPRINT = 6.6, AIM_RUN = 2.5, R0 = 0.3;          //
 // changing its rate would make them look hurried, so the blend follows the speed and the phase is shared
 const LOCO = [['idle', 0], ['walk', WALK], ['jog', JOG], ['run', SPRINT]];
 
-export const player = { on: false, P: null, x: 0, y: 0, z: 0, h: 0, vx: 0, vz: 0, speed: 0, want: 0, wantH: 0, phase: 0, idleT: 0,
+export const player = { on: false, strike: false, strikeV: 0, P: null, x: 0, y: 0, z: 0, h: 0, vx: 0, vz: 0, speed: 0, want: 0, wantH: 0, phase: 0, idleT: 0,
     aimPose: false, aimCam: false, aimK: 0, assist: false, over: false, back: false, air: false, vy: 0, airT: 0, landT: 0, hp: 100, armour: 0, calmT: 0, dead: false, hurtT: 0, camBlend: 0, camYaw: 0, camPitch: 0.18, camDist: 3.6, lookT: 9, eye: new Float32Array(3), look: new Float32Array(3), camInit: false, upT: 0, turnT: 0, act: null, actT: 0,
     knockT: 0, knockDur: 3.5 };   // knocked down (thrown off a bike): he falls, lies there, gets up (s left)
 
@@ -77,6 +77,20 @@ export const room = { on: false, y: 0, collide: null, camera: null };
 
 // one fixed step. Controller: (mx, mz) the left stick (x right, z up = ahead of the camera), sprint (B held), (cx, cy) the
 // right stick. Remote: fwd (▲ held), turn (◀ ▶: +1 left), pad = a controller is in use
+// the right stick turns the camera / the aim; the over-the-shoulder blend
+function lookStep(dt, cx, cy, ak) {
+    const p = player;
+    if (Math.abs(cx) > 0.01 || Math.abs(cy) > 0.01) { p.camYaw -= cx * dt * 2.6 * ak; p.camPitch = Math.max(p.aimCam ? -0.7 : -0.35, Math.min(p.aimCam ? 0.6 : 0.75, p.camPitch + cy * dt * 1.6 * ak)); p.lookT = 0; }
+    else p.lookT += dt;
+    p.aimK += ((p.aimCam ? 1 : 0) - p.aimK) * Math.min(1, dt * 9);
+}
+// (0.9.7, owner: "in Focus the aiming became slow motion too") in Focus the world steps slowly (a third as many game steps),
+// so his look and aim move here, once per drawn frame with the real time, and the camera follows each frame (main.js)
+export function lookFrame(dt, cx, cy) {
+    const p = player; if (!p.on) return;
+    lookStep(dt, cx, cy, p.aimCam ? (p.assist ? 0.62 - 0.02 * ctl.assist : 0.62) : 1);
+    if (p.aimCam) { p.h = p.camYaw; p.wantH = p.camYaw; }
+}
 export function stepPlayer(dt, mx, mz, sprint, cx, cy, fwd, turn, pad) {
     if (!player.on) return;
     const p = player;
@@ -86,10 +100,7 @@ export function stepPlayer(dt, mx, mz, sprint, cx, cy, fwd, turn, pad) {
     // without turning (strafing); the camera is over his shoulder, the crosshair in the middle of the screen
     // (the aim's friction grows with Settings > Controls > Aim assist, 0 = none)
     const ak = p.aimCam ? (p.assist ? 0.62 - 0.02 * ctl.assist : 0.62) : 1;
-    const fk = ak / focus.scale;                                     // (0.8.7: in Focus the world slows, his aim does not)
-    if (Math.abs(cx) > 0.01 || Math.abs(cy) > 0.01) { p.camYaw -= cx * dt * 2.6 * fk; p.camPitch = Math.max(p.aimCam ? -0.7 : -0.35, Math.min(p.aimCam ? 0.6 : 0.75, p.camPitch + cy * dt * 1.6 * fk)); p.lookT = 0; }
-    else p.lookT += dt;
-    p.aimK += ((p.aimCam ? 1 : 0) - p.aimK) * Math.min(1, dt * 9);
+    if (focus.scale > 0.999) lookStep(dt, cx, cy, ak);               // (0.9.7: in Focus, lookFrame turns it each drawn frame, in real time)
     let ws = 0, wx = 0, wz = 0;
     if (pad && (mx * mx + mz * mz) > 0.0004) {                     // the stick (dead zone already applied): a direction from the camera, a speed from how far
         const m = Math.min(1, Math.sqrt(mx * mx + mz * mz)), cy2 = Math.cos(p.camYaw), sy2 = Math.sin(p.camYaw);
@@ -110,7 +121,10 @@ export function stepPlayer(dt, mx, mz, sprint, cx, cy, fwd, turn, pad) {
     let dh = p.wantH - p.h; dh -= Math.round(dh / 6.283185) * 6.283185;
     const tr = (p.speed < 2 ? 12 : p.speed > 5 ? 6.5 : 8.5) * dt; p.h += Math.max(-tr, Math.min(tr, dh));
     p.h -= Math.round(p.h / 6.283185) * 6.283185; p.wantH -= Math.round((p.wantH - p.h) / 6.283185) * 6.283185;
-    const acc = (ws > p.speed ? (p.speed < WALK ? 6 : 4.5) : 9) * (p.air ? 0.15 : 1);   // (in the air: hardly any)
+    // (0.9.7, owner: "when I hit he goes forward a lot and misses"): a punch, a swing, a stab plants his feet: he stops at once,
+    // only a short step in (a little more when the one he strikes is just out of reach)
+    if (p.strike) ws = Math.min(ws, p.strikeV);
+    const acc = (p.strike ? 22 : ws > p.speed ? (p.speed < WALK ? 6 : 4.5) : 9) * (p.air ? 0.15 : 1);   // (in the air: hardly any)
     p.speed += Math.max(-acc * dt, Math.min(acc * dt, ws - p.speed));
     // he moves the way he faces (the turn above is quick), so the feet and the body agree; aiming: he faces the aim and moves
     // the way the stick points

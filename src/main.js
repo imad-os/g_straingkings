@@ -17,7 +17,7 @@ import { hudOpt, loadHud, saveHud } from './ui/theme.js';
 import * as FOCUS from './sim/focus.js';
 import { NEXT_XP, MAX_LEVEL, stats as CS, stamina, sprintStep, setCurve, abilityAt, focus, loadFocus, focusStep, focusDrive, focusCollision, focusLeftCar, focusFate, toggleFocus, focusDebug, setCharacter } from './sim/focus.js';
 import { drive, enterCar, leaveCar, stepCar, carCamera, carOrigin, damageCar, setCondition, knockStep, MASS } from './sim/drive.js';
-import { player, makePlayer, placePlayer, hidePlayer, stepPlayer, playerCamera, camFrom, syncPlayer, stepKnock, rideSync, room, jump } from './sim/player.js';
+import { player, makePlayer, placePlayer, hidePlayer, stepPlayer, lookFrame, playerCamera, camFrom, syncPlayer, stepKnock, rideSync, room, jump } from './sim/player.js';
 import { inside, enterClub, leaveClub, clubStep } from './sim/club.js';
 import { clock, todOf, setClock, stepClock, TOD_MIN } from './sim/clock.js';
 import { club } from './world/interior.js';
@@ -341,6 +341,11 @@ function hudPromptUpdate() {
 // camera (up = look up unless inverted). The remote's arrows keep their own walk-and-turn controls. Before 0.6.4 a controller's
 // stick also arrived as the remote's arrows, which switched him to those (turning on the spot, digital) whenever it was pushed far.
 const STK = new Float32Array(3), STR = new Float32Array(3);
+// (0.9.7) in Focus on foot: the right stick and the camera each drawn frame, in real time (the world's steps are slowed)
+function focusLook(rdt) {
+    if (PADS.n && !seq.on) { stick(2, 3, STR); const cs = CAM_SPEEDS[ctl.cam]; lookFrame(rdt, STR[0] * cs, (ctl.invY ? STR[1] : -STR[1]) * cs); }
+    updateCamera(rdt);
+}
 function footInput(dt) {
     const pads = PADS.n, turn = (held.left ? 1 : 0) - (held.right ? 1 : 0);
     const aim = val(FOOT, F.aim) > 0.3, fire = val(FOOT, F.fire) > 0.3;
@@ -468,7 +473,7 @@ function update(dt) {
         if ((speedT -= dt) <= 0 && hudSpeedN) { speedT = 0.2; const k = Math.round(drive.kmh); if (k !== hudSpeedV) { hudSpeedV = k; hudSpeedN.textContent = k; } condHud(); hlHud(); }
         lightsStep(dt);
     }
-    updateCamera(dt);
+    if (!(focus.scale < 0.999 && camMode === 5 && player.on && !cine.on)) updateCamera(dt);   // (in Focus on foot: each drawn frame, below)
     updateCars(dt, eye[0], eye[2]); seatRiders();
     trafficBrakes(world.cars.moving, dt); trafficBrakes(world.cars.police, dt);   // (their brake lights, 0.9.3)
     updateCrowd(dt, eye[0], eye[2], PLANES);
@@ -600,6 +605,7 @@ function frame(ts) {
     acc += Math.min(250, ts - last) * focus.scale; last = ts;        // (0.8.7 Focus: the world's clock slowed)
     const c0 = performance.now();
     while (acc >= STEP) { update(STEP / 1000); acc -= STEP; }
+    if (focus.scale < 0.999 && camMode === 5 && player.on && !cine.on && !menuState.open && !hold) focusLook(Math.min(0.1, (ts - last0) / 1000));
     updMs += performance.now() - c0;
     if (bigmap.open) bigmapPad(Math.min(0.1, (ts - last0) / 1000), pad(0), pad(1));   // the stick moves the city map
     last0 = ts;

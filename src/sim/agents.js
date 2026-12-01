@@ -35,11 +35,14 @@ const LOCO = [['idle', 0], ['walk', 1.35], ['jog', 3.3], ['run', 6.2]];
 export const agents = { list: [], seen: false, armedSeen: false, level: 0 };   // level: the stars (src/sim/police.js sets it)
 // the law's units (0.8.4): police, the intervention unit, the army: their aim, their weapons' harm, how much they take
 const ACC_U = [1, 1.2, 1.4], DMG_U = [1, 1.25, 1.6], HP_U = [100, 150, 175];
+// (0.9.7, owner: "1 and 2 stars are overpowered") the law by stars: how well they aim, how hard it hits, how long they pause
+// between bursts; and at 1-2 stars a warning first: they hold their fire a moment after they see him
+const ACC_S = [1, 0.35, 0.55, 0.8, 1, 1], DMG_S = [1, 0.55, 0.75, 0.9, 1, 1], PAUSE_S = [1, 2.2, 1.6, 1.15, 1, 1], WARN_S = [0, 3.5, 2, 0, 0, 0];
 
 function agent() {
     return { on: false, P: null, role: 0, w: 2, hostile: false, mode: 0, arrest: false, t: 0, cool: 0, burst: 0, seeT: 0, sees: false, seenT: 0,
         lx: 0, lz: 0, x: 0, y: 0, z: 0, h: 0, speed: 0, phase: 0, idleT: 0, act: 0, actT: 0, actHit: false, hitT: 0, strafeT: 0, side: 1,
-        arrestT: 0, dist: 1e9, stuckT: 0, px: 0, pz: 0, car: null, inCar: false, wanderT: 0, gx: 0, gz: 0, aggro: 0, tag: '', onDeath: null,
+        arrestT: 0, warnT: 0, dist: 1e9, stuckT: 0, px: 0, pz: 0, car: null, inCar: false, wanderT: 0, gx: 0, gz: 0, aggro: 0, tag: '', onDeath: null,
         dmgK: 1.5, rateK: 1.5, ring: false, cheer: 0,     // the fight club (src/sim/jobs.js): damage and pace, a fighter in the ring, a spectator's way of watching
         friend: false, talk: 0, walkV: 1.4,             // the story's people (src/sim/missions.js): on his side; talking (seconds left)
         unit: 0, slot: 0, posT: 0 };                     // (0.8.4) the law's unit (ACC_U), the place in the team (spread round him), a new spot in posT s
@@ -99,7 +102,7 @@ export function spawnAgent(role, w, x, z, h) {
     outfit(A, role);
     A.on = true; A.role = role; A.w = w; A.hostile = false; A.mode = 0; A.arrest = false; A.t = 0; A.cool = 0.6 + R(); A.burst = 0; A.seeT = R() * 0.2;
     A.sees = false; A.seenT = 0; A.x = A.px = A.lx = A.gx = x; A.z = A.pz = A.lz = A.gz = z; A.h = h; A.y = surfY(x, z); A.speed = 0; A.act = 0; A.hitT = 0;
-    A.strafeT = 0; A.arrestT = 0; A.stuckT = 0; A.car = null; A.inCar = false; A.wanderT = 0; A.aggro = 0; A.tag = ''; A.onDeath = null; A.dist = 1e9;
+    A.strafeT = 0; A.arrestT = 0; A.warnT = 0; A.stuckT = 0; A.car = null; A.inCar = false; A.wanderT = 0; A.aggro = 0; A.tag = ''; A.onDeath = null; A.dist = 1e9;
     A.unit = 0; A.slot = 0; A.posT = 0;
     A.civ = false; A.dmgK = 1; A.rateK = 1; A.ring = false; A.cheer = 0; A.friend = false; A.talk = 0; A.walkV = 1.4; P.block = -0.5; P.burn = 0;
     P.on = true; P.hp = role === 0 ? 100 : 85; P.down = 0; P.threat = false; P.extraLife = 30; P.onHurt = onHurtA; P.onDeath = onDeathA;
@@ -212,9 +215,9 @@ export function updateAgents(dt) {
                 const gx = A.gx - A.x, gz = A.gz - A.z, gd = Math.hypot(gx, gz);
                 if (gd > 1.3) { want = gd > 5 ? 4.6 : 2.6; mh = Math.atan2(gx, gz); if (gd > 5) face = -99; }
                 else if (d < 4.5) { want = 2.4; mh = face + Math.PI; face = -99; }
-                else if (A.cool <= 0 && Math.abs(angle(face - A.h)) < 0.35) {
+                else if (A.cool <= 0 && Math.abs(angle(face - A.h)) < 0.35 && lawMay(A, dt)) {
                     fire(A, W, d);
-                    if (++A.burst >= W.burst) { A.burst = 0; A.cool = W.pause * (0.7 + R() * 0.6); } else A.cool = W.rate;
+                    if (++A.burst >= W.burst) { A.burst = 0; A.cool = W.pause * (0.7 + R() * 0.6) * lawPause(A); } else A.cool = W.rate;
                 }
             } else if (A.sees && d < W.range) {                     // in sight: keep a distance, step aside now and then, fire
                 face = Math.atan2(dx, dz);
@@ -222,9 +225,9 @@ export function updateAgents(dt) {
                 else if (d < 5) { want = 2.4; mh = face + Math.PI; face = -99; }
                 else {
                     if (R() < dt * 0.22) { A.strafeT = 0.7 + R() * 0.8; A.side = R() < 0.5 ? -1 : 1; }
-                    if (A.cool <= 0 && Math.abs(angle(face - A.h)) < 0.35) {
+                    if (A.cool <= 0 && Math.abs(angle(face - A.h)) < 0.35 && lawMay(A, dt)) {
                         fire(A, W, d);
-                        if (++A.burst >= W.burst) { A.burst = 0; A.cool = W.pause * (0.7 + R() * 0.6); } else A.cool = W.rate;
+                        if (++A.burst >= W.burst) { A.burst = 0; A.cool = W.pause * (0.7 + R() * 0.6) * lawPause(A); } else A.cool = W.rate;
                     }
                 }
             } else {                                                // out of sight: to where he was last seen, then look around
@@ -290,6 +293,9 @@ function runOver(A, P) {
     if (P.down > 0) { P.vx = C.vx * 0.8; P.vz = C.vz * 0.8; }
     else { const s = side >= 0 ? 1 : -1; A.x += fz * s * 1.6; A.z -= fx * s * 1.6; A.hitT = 0.8; }
 }
+// (0.9.7) the law at 1-2 stars: a warning first (in sight for WARN_S seconds before the first shot), longer pauses
+function lawMay(A, dt) { if (A.role !== 0) return true; const w = WARN_S[Math.min(5, agents.level)]; if (A.warnT < w) { A.warnT += dt; return false; } return true; }
+function lawPause(A) { return A.role === 0 ? PAUSE_S[Math.min(5, agents.level)] : 1; }
 // a shot at him: the muzzle flash, the sound (quieter far away), everyone near runs; a hit, or a spark near him
 function fire(A, W, d) {
     const hx = Math.sin(A.h), hz = Math.cos(A.h), gx = A.x + hx * 0.55 - hz * 0.18, gy = A.y + 1.38, gz = A.z + hz * 0.55 + hx * 0.18;
@@ -298,8 +304,9 @@ function fire(A, W, d) {
     alarm(A.x, A.z, 40);
     A.act = 2; A.actT = 0;
     const moving = player.on ? Math.min(1, player.speed / 6) : 0;
-    const p = W.acc * (A.role === 1 ? 0.75 : ACC_U[A.unit]) * Math.max(0.15, 1 - d / W.range * 0.75) * (1 - moving * 0.5) * (drive.on ? 0.6 : 1);   // crews aim worse than officers; the unit and the army better
-    const k = A.role === 0 ? DMG_U[A.unit] : 1;
+    const lv = A.role === 0 ? Math.min(5, agents.level) : 0;
+    const p = W.acc * (A.role === 1 ? 0.75 : ACC_U[A.unit] * ACC_S[lv]) * Math.max(0.15, 1 - d / W.range * 0.75) * (1 - moving * 0.5) * (drive.on ? 0.6 : 1);   // crews aim worse than officers; the unit and the army better
+    const k = A.role === 0 ? DMG_U[A.unit] * DMG_S[lv] : 1;
     if (R() < p) hurtPlayer((W.fall ? W.dmg * Math.max(0.3, 1.3 - d / W.range) : W.dmg) * k, A.x, A.z);
     else spawnFx(0, TGT[0] + (R() - 0.5) * 2, TGT[1] + 0.1 + R() * 1.4, TGT[2] + (R() - 0.5) * 2, (R() - 0.5) * 3, R() * 2.5, (R() - 0.5) * 3, 0.2, 0.04, 0.02, 1.8, 1.4, 0.8, 9);
 }
