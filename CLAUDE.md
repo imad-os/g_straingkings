@@ -376,6 +376,9 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   per-place sign textures (`signTexture`), strings `src/i18n-places.js`, music `assets/audio/music` (+ `tools/audio-level.mjs`).
   Dev: `SK.enterPlace(id)`, `SK.isOpen`, `SK.roomInteract()`. Check: `SDK=... node tests/places.mjs <out>`. Screenshots in the cloud
   can show a stale 256-px strip of an older frame (the page compositor and the low-latency canvas): not the game.
+- **0.11.1 zip install** (guide section 27): `"zip": true` in `mypc-app.json`; `.github/workflows/mypc-zip.yml` (copied unchanged
+  from the SDK, never edited) zips the repository's root on every push to `main` into release `v<version>` as `mypc-app.zip`.
+  After each release check that the Actions run *My PC zip* is green.
 - Next (the plan of every phase: DESIGN.md section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the TV gate for Phase 3; Phase 4 = Act 2 (weapons first when the owner says).
 
 ### Build and checks
