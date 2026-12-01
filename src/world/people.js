@@ -176,12 +176,14 @@ function dress(P, R) {
     }
     if (R() < (male ? 0.1 : 0.3)) {                     // a long robe: djellaba (one colour) or a long skirt
         flags |= 16 | 1;                                  // with long sleeves
-        if (male || R() < 0.6) { const rc = pick(R, male ? ROBE_M : ROBE_F); put(c, 1, rc, flags, 0.08, R); put(c, 2, rc, hair, 0.08, R); }
+        if (male || R() < 0.6) { flags |= 64 | (R() < (male ? 0.35 : 0.2) ? 32 : 0); const rc = pick(R, male ? ROBE_M : ROBE_F); put(c, 1, rc, flags, 0.08, R); put(c, 2, rc, hair, 0.08, R); }   // (0.14.0: a djellaba, its hood up on some)
         else put(c, 2, pick(R, ROBE_F), hair, 0.08, R);
         c[7] = flags;
     } else put(c, 2, pick(R, BOTS), hair, 0.1, R);
-    put(c, 3, pick(R, SHOES), 0, 0.1, R);
-    put(c, 4, hc, 0, 0.1, R);
+    // (0.14.0) the build (shoe byte 4: 1 thin .. 128 as modelled .. 255 heavy) and the cut (hair byte 4: fitted .. loose)
+    const b = R(), build = b < 0.18 ? 40 + R() * 60 : b < 0.72 ? 100 + R() * 60 : b < 0.92 ? 160 + R() * 50 : 210 + R() * 45;
+    put(c, 3, pick(R, SHOES), Math.round(build), 0.1, R);
+    put(c, 4, hc, Math.round(R() < 0.35 ? 150 + R() * 105 : R() * 90), 0.1, R);
     put(c, 5, pick(R, SCARF), 0, 0.08, R);
 }
 

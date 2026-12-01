@@ -64,12 +64,12 @@ function outfit(A, role) {
     const t = Math.pow(R(), 1.3);
     col(c, 0, Math.round(255 - 97 * t), Math.round(230 - 113 * t), Math.round(209 - 117 * t), Math.round((P.scale - 0.9) / 0.2 * 255));
     if (role === 0) {                                   // a police officer: navy shirt and trousers, black shoes
-        col(c, 1, 26, 36, 70, 1 | (!female && R() < 0.3 ? 8 : 0)); col(c, 2, 20, 26, 46, female ? 2 : 1); col(c, 3, 14, 14, 16, 0);
+        col(c, 1, 26, 36, 70, 1 | (!female && R() < 0.3 ? 8 : 0)); col(c, 2, 20, 26, 46, female ? 2 : 1); col(c, 3, 14, 14, 16, 100 + Math.floor(R() * 90));   // (0.14.0: shoe byte 4 = the build)
         col(c, 4, 20, 16, 14, 0); col(c, 5, 26, 36, 70, 0);
     } else {                                            // a crew member: a dark jacket, a red or grey tracksuit, trainers
         const tp = GTOP[Math.floor(R() * GTOP.length)], bt = GBOT[Math.floor(R() * GBOT.length)];
         col(c, 1, tp[0], tp[1], tp[2], (R() < 0.6 ? 1 : 0) | (R() < 0.55 ? 8 : 0)); col(c, 2, bt[0], bt[1], bt[2], R() < 0.5 ? 1 : 2);
-        const wt = R() < 0.6; col(c, 3, wt ? 232 : 30, wt ? 232 : 30, wt ? 228 : 32, 0);   // white or black trainers (one pick, not per channel)
+        const wt = R() < 0.6; col(c, 3, wt ? 232 : 30, wt ? 232 : 30, wt ? 228 : 32, 80 + Math.floor(R() * 170));   // white or black trainers (one pick, not per channel)
         col(c, 4, 18, 14, 12, 0); col(c, 5, 40, 40, 44, 0);
     }
 }

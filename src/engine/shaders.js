@@ -456,7 +456,7 @@ ${UNI}
 uniform mat4 u_shadowVP; out vec3 v_sh;
 #endif
 out vec3 v_n; out vec2 v_uv; out vec4 v_col; flat out vec4 v_mat; out float v_fog;
-out vec4 v_cov; flat out vec3 v_top, v_bot, v_shoe, v_scarf;
+out vec4 v_cov; flat out vec3 v_top, v_bot, v_shoe, v_scarf; out vec3 v_rp;
 const vec4 QS = vec4(1.0 / 32767.0, 1.0 / 32767.0, 1.0 / 32767.0, 4.0 / 32767.0);
 vec4 m0, m1, m2;
 int s0, s1; float sf, sw;                       // a second clip blended in (i_anim2: row, frame, frames (< 0: loops), weight)
@@ -473,9 +473,26 @@ void bone(float b, int r0, int r1, float f) {
 void main() {
     int reg = int(a_off.w + 0.5), fl = int(i_top.a * 255.0 + 0.5), hs = int(i_bot.a * 255.0 + 0.5);
     bool scarf = (fl & 4) != 0, robe = (fl & 16) != 0;
+    bool djl = robe && (fl & 64) != 0, hood = djl && (fl & 32) != 0;     // (0.14.0) a djellaba: its hood up over the head, or down on the back
+    if (hood) scarf = true;
     vec3 p0 = a_pos, col = i_skin.rgb, nr = a_nrm.xyz;
     float kind = 0.0;
     vec4 cov = vec4(-1.0);                  // scarf, shoes, bottom, top
+    // (0.14.0) the build (i_shoe.a: 0 as modelled, 1..255 thin..heavy): the trunk and hips wider and deeper, a belly, the legs
+    // thicker about their axes, the arms out with the shoulders; one smooth change down the body (no seam at the hips)
+    float sa = i_shoe.a * 255.0, g = sa < 0.5 ? 0.0 : (sa - 128.0) / 127.0;
+    if (reg >= 2 && reg <= 5 && abs(g) > 0.01) {
+        if (reg <= 3) p0.x += sign(p0.x) * g * 0.028 * clamp(abs(p0.x) / u_b0.x, 0.0, 1.0);
+        else {
+            float kt = 1.0 + g * (g > 0.0 ? 0.22 : 0.12), cz = u_b1.w - 0.06;
+            vec3 tr = vec3(p0.x * kt, p0.y, cz + (p0.z - cz) * kt);
+            if (g > 0.0) tr.z += g * 0.1 * exp(-pow((p0.y - u_b1.y - 0.04) / 0.15, 2.0)) * smoothstep(-0.03, 0.06, p0.z - cz);   // the belly
+            vec2 ax = vec2(sign(p0.x) * u_b3.x, u_b3.y), lg = ax + (p0.xz - ax) * (1.0 + g * 0.18);
+            float t = reg == 4 ? 1.0 : smoothstep(u_b0.z - 0.34, u_b0.z - 0.06, p0.y);
+            p0 = mix(vec3(lg.x, p0.y, lg.y), tr, t);
+        }
+    }
+    float loose = 1.0 + i_hair.a * 1.6;     // (0.14.0) the cut: 0 fitted .. 1 loose (the cloth stands further off the body)
     if (reg <= 5) {
         float armT = (abs(p0.x) - u_b0.x) / (u_b0.y - u_b0.x) * 2.0;
         float legT = (u_b0.z - p0.y) / (u_b0.z - u_b0.w) * 2.0;
@@ -483,19 +500,27 @@ void main() {
             vec2 q = vec2(p0.x / u_b2.z, (p0.y - u_b2.x) / u_b2.w);
             float fz = max(0.0, (u_b2.y - p0.z) / 0.03), e = reg == 1 ? 4.0 : dot(q, q) + fz * fz;
             if (scarf) cov.x = (e - 1.0) * 0.05;
+            if (hood && cov.x > 0.0) {      // the hood: off the head, a soft point at the top behind
+                float up = clamp((p0.y - u_b2.x) / (u_b2.w * 1.6), 0.0, 1.0), bk = clamp((u_b2.y - 0.04 - p0.z) / 0.14, 0.0, 1.0), tp = up * bk;
+                p0 += nr * 0.013 * smoothstep(0.0, 0.03, cov.x); p0.y += 0.055 * tp * tp; p0.z -= 0.075 * tp * tp;
+            }
         } else if (reg <= 3) {              // hands and arms: short or long sleeves
             cov.w = (((fl & 1) != 0 ? 1.88 : 0.62) - armT) * u_b3.z;
         } else if (reg == 4) {              // trunk: the collar (higher under a scarf), the waist
             float r = length(vec2(p0.x, (p0.z - u_b1.w) * 0.8));          // the neck opening: round, a little lower in front
             cov.w = scarf ? u_b1.x + 0.08 - p0.y : max(u_b1.x - max(0.0, p0.z - u_b1.w) * 0.5 - p0.y, r - u_b2.z * 1.1);
             cov.z = u_b1.y - p0.y;
+            if (djl && !hood) {             // the hood down: a fold of cloth across the shoulders behind
+                float yb = (u_b1.x + 0.02 - p0.y) / 0.34, bz = clamp((u_b1.w - 0.07 - p0.z) / 0.07, 0.0, 1.0), hw = 0.19 * (1.0 - yb * 0.75);
+                if (yb > 0.0 && yb < 1.0) p0.z -= 0.065 * sin(yb * 3.14159) * bz * (1.0 - smoothstep(hw - 0.05, hw, abs(p0.x)));   // (a pouch narrowing to a point)
+            }
         } else {                            // legs and feet: trousers or shorts, shoes
             cov.z = (((fl & 2) != 0 ? 1.0 : 1.94) - legT) * u_b3.w;
             cov.y = (legT - u_b1.z) * u_b3.w;
             if (robe && legT < u_b1.z - 0.1) { vec2 ax = vec2(sign(p0.x) * u_b3.x, u_b3.y); p0.xz = ax + (p0.xz - ax) * 0.55; }
         }
         float w = smoothstep(-0.004, 0.02, max(max(cov.x, cov.y), max(cov.z, cov.w)));
-        p0 += a_off.xyz * (0.0005 * w);
+        p0 += a_off.xyz * (0.0005 * w * loose);
         nr = normalize(mix(nr, a_cnrm, w));             // fabric: the smoothed surface's normal
     } else if (reg == 6) {                  // the robe
         if (!robe) { gl_Position = vec4(0.0, 0.0, -2.0, 1.0); return; }
@@ -530,8 +555,8 @@ void main() {
     float sc = 0.9 + i_skin.a * 0.2, c = cos(i_pos.w), s = sin(i_pos.w);
     vec3 wp = vec3(c * sp.x + s * sp.z, sp.y, -s * sp.x + c * sp.z) * sc + i_pos.xyz;
     v_n = normalize(vec3(c * sn.x + s * sn.z, sn.y, -s * sn.x + c * sn.z));
-    v_uv = a_uv; v_col = vec4(col, a_nrm.w); v_mat = vec4(a_bone.w, kind, 0.0, 0.0); v_cov = cov;
-    v_top = i_top.rgb; v_bot = i_bot.rgb; v_shoe = i_shoe.rgb; v_scarf = i_scarf.rgb;
+    v_uv = a_uv; v_col = vec4(col, a_nrm.w); v_mat = vec4(a_bone.w, kind, float(reg), loose); v_cov = cov; v_rp = p0;
+    v_top = i_top.rgb; v_bot = i_bot.rgb; v_shoe = i_shoe.rgb; v_scarf = hood ? i_top.rgb : i_scarf.rgb;
     v_fog = 1.0 - exp(-length(u_eye - wp) * u_fogDen);
 #ifdef SHADOW
     vec4 shp = u_shadowVP * vec4(wp + v_n * 0.06, 1.0); v_sh = shp.xyz * 0.5 + 0.5;
@@ -539,14 +564,34 @@ void main() {
     gl_Position = u_vp * vec4(wp, 1.0);
 }`;
 export const PEOPLE_FS = FS_HEAD + `
-in vec4 v_cov; flat in vec3 v_top, v_bot, v_shoe, v_scarf;
+in vec4 v_cov; flat in vec3 v_top, v_bot, v_shoe, v_scarf; in vec3 v_rp;
+uniform highp vec4 u_b0, u_b1, u_b3;
+// (0.14.0) cloth is not paint: soft folds down the trouser legs (more on a loose cut) and creases behind the knees, at the
+// elbows and above the belt; from the rest pose (v_rp: metres round the body, small numbers), no texture, no hash
+float folds(int reg) {
+    float lz = v_mat.w, f = 1.0;
+    if (reg == 5) {                                                   // a trouser leg: round its axis, the knee
+        vec2 d = vec2(abs(v_rp.x) - u_b3.x, v_rp.z - u_b3.y); float an = atan(d.y, d.x);
+        float kn = (u_b0.z + u_b0.w) * 0.5, k = exp(-(v_rp.y - kn) * (v_rp.y - kn) * 260.0);
+        f = 1.0 - (0.05 + 0.04 * lz) * (0.5 + 0.5 * sin(an * 5.0 + v_rp.y * 7.0)) - 0.12 * k * (0.5 + 0.5 * sin(v_rp.y * 120.0 + an * 2.0));
+        f -= 0.06 * smoothstep(0.08, 0.0, v_rp.y - u_b0.w) * (0.5 + 0.5 * sin(an * 7.0));   // (bunched over the shoes)
+    } else if (reg == 2 || reg == 3) {                                // a sleeve: the elbow (the T-pose: along x)
+        float el = (u_b0.x + u_b0.y) * 0.5, ax = abs(v_rp.x), k = exp(-(ax - el) * (ax - el) * 300.0);
+        f = 1.0 - 0.11 * k * (0.5 + 0.5 * sin(ax * 140.0 + v_rp.y * 30.0)) - 0.035 * lz * (0.5 + 0.5 * sin(v_rp.z * 40.0 + ax * 9.0));
+    } else if (reg == 4) {                                            // the shirt above the belt, its sides
+        float k = exp(-(v_rp.y - u_b1.y - 0.06) * (v_rp.y - u_b1.y - 0.06) * 180.0);
+        f = 1.0 - (0.07 + 0.05 * lz) * k * (0.5 + 0.5 * sin(v_rp.x * 60.0 + v_rp.y * 25.0)) - 0.03 * lz * (0.5 + 0.5 * sin(v_rp.x * 18.0));
+    }
+    return f;
+}
 void main() {
     vec3 a;
+    int reg = int(v_mat.z + 0.5);
     if (v_mat.y > 0.5) a = v_col.rgb * texture(u_alb, vec3(v_uv, v_mat.x)).rgb;          // hair, eyes
     else if (v_cov.x > 0.0) a = v_scarf;
     else if (v_cov.y > 0.0) a = v_shoe;
-    else if (v_cov.z > 0.0) a = v_bot;
-    else if (v_cov.w > 0.0) a = v_top;
+    else if (v_cov.z > 0.0) a = v_bot * folds(reg);
+    else if (v_cov.w > 0.0) a = v_top * folds(reg);
     else a = v_col.rgb * texture(u_alb, vec3(v_uv, v_mat.x)).rgb;                        // skin
     finish(lightIt(a, normalize(v_n), sunShadow()));
 }`;
