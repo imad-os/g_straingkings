@@ -1,7 +1,7 @@
 // 0.10.0: the phone (src/ui/phone.js) and its GPS (src/sim/nav.js), in the four languages (merged into TEXT after i18n-hud.js).
 export const PHONETXT = {
     en: {
-        ap_agenda: 'Agenda', ap_fit: 'Fitness', fit_health: 'Health', fit_armour: 'Armour', fit_today: 'Today', fit_total: 'All time', fit_steps: 'Steps', fit_walk: 'Walking', fit_sprint: 'Sprinting', fit_drive: 'Driving', fit_level: 'Level %n', fit_abil: 'Abilities', mp_city: 'City map', mp_cityD: 'The whole of Tangier: places, your route, the police', ag_gps: 'Put it on the GPS', ag_running: 'On your GPS now', ag_hidden: 'Not yet known', ag_next: 'Next', ag_done: 'Done', ag_brief: 'Briefing',
+        ap_agenda: 'Missions', ap_fit: 'Fitness', fit_health: 'Health', fit_armour: 'Armour', fit_today: 'Today', fit_total: 'All time', fit_steps: 'Steps', fit_walk: 'Walking', fit_sprint: 'Sprinting', fit_drive: 'Driving', fit_level: 'Level %n', fit_abil: 'Abilities', mp_city: 'City map', mp_cityD: 'The whole of Tangier: places, your route, the police', ag_gps: 'Put it on the GPS', ag_running: 'On your GPS now', ag_hidden: 'Not yet known', ag_next: 'Next', ag_done: 'Done', ag_brief: 'Briefing',
         ap_msg: 'WhatUp', ap_bank: 'BuckMe', ap_snap: 'Snapmatic',
         wu_chats: 'Chats', wu_none: 'No messages yet', wu_calling: '%s is calling', wu_callHint: 'Open the phone to answer', wu_answer: 'Answer', wu_decline: 'Decline',
         wu_missed: 'Missed call', wu_call: 'Call', wu_setGps: 'Set as GPS destination', wu_onWay: 'On my way.', wu_later: 'Later, I\'m busy.', wu_you: 'You', wu_photo: 'Photos: step 2',
@@ -58,7 +58,7 @@ export const PHONETXT = {
         bmPick: '▲ ▼ ◀ ▶ move  ·  OK set the waypoint here  ·  CH + / CH − zoom  ·  Back close'
     },
     fr: {
-        ap_agenda: 'Agenda', ap_fit: 'Forme', fit_health: 'Santé', fit_armour: 'Gilet', fit_today: 'Aujourd’hui', fit_total: 'Depuis le début', fit_steps: 'Pas', fit_walk: 'Marche', fit_sprint: 'Sprint', fit_drive: 'Conduite', fit_level: 'Niveau %n', fit_abil: 'Capacités', mp_city: 'Carte de la ville', mp_cityD: 'Tout Tanger : les lieux, votre itinéraire, la police', ag_gps: 'Mettre sur le GPS', ag_running: 'Sur votre GPS', ag_hidden: 'Pas encore connu', ag_next: 'Ensuite', ag_done: 'Fait', ag_brief: 'Briefing',
+        ap_agenda: 'Missions', ap_fit: 'Forme', fit_health: 'Santé', fit_armour: 'Gilet', fit_today: 'Aujourd’hui', fit_total: 'Depuis le début', fit_steps: 'Pas', fit_walk: 'Marche', fit_sprint: 'Sprint', fit_drive: 'Conduite', fit_level: 'Niveau %n', fit_abil: 'Capacités', mp_city: 'Carte de la ville', mp_cityD: 'Tout Tanger : les lieux, votre itinéraire, la police', ag_gps: 'Mettre sur le GPS', ag_running: 'Sur votre GPS', ag_hidden: 'Pas encore connu', ag_next: 'Ensuite', ag_done: 'Fait', ag_brief: 'Briefing',
         ap_msg: 'WhatUp', ap_bank: 'BuckMe', ap_snap: 'Snapmatic',
         wu_chats: 'Discussions', wu_none: 'Aucun message', wu_calling: '%s vous appelle', wu_callHint: 'Ouvrez le téléphone pour répondre', wu_answer: 'Répondre', wu_decline: 'Refuser',
         wu_missed: 'Appel manqué', wu_call: 'Appel', wu_setGps: 'Définir comme destination GPS', wu_onWay: 'J’arrive.', wu_later: 'Plus tard, je suis occupé.', wu_you: 'Vous', wu_photo: 'Photos : étape 2',
@@ -115,7 +115,7 @@ export const PHONETXT = {
         bmPick: '▲ ▼ ◀ ▶ déplacer  ·  OK placer le repère ici  ·  CH + / CH − zoom  ·  Retour fermer'
     },
     es: {
-        ap_agenda: 'Agenda', ap_fit: 'Forma', fit_health: 'Salud', fit_armour: 'Chaleco', fit_today: 'Hoy', fit_total: 'Desde el principio', fit_steps: 'Pasos', fit_walk: 'Caminando', fit_sprint: 'Esprintando', fit_drive: 'Conduciendo', fit_level: 'Nivel %n', fit_abil: 'Capacidades', mp_city: 'Mapa de la ciudad', mp_cityD: 'Todo Tánger: los lugares, tu ruta, la policía', ag_gps: 'Ponerlo en el GPS', ag_running: 'En tu GPS', ag_hidden: 'Aún no se sabe', ag_next: 'Después', ag_done: 'Hecho', ag_brief: 'Informe',
+        ap_agenda: 'Misiones', ap_fit: 'Forma', fit_health: 'Salud', fit_armour: 'Chaleco', fit_today: 'Hoy', fit_total: 'Desde el principio', fit_steps: 'Pasos', fit_walk: 'Caminando', fit_sprint: 'Esprintando', fit_drive: 'Conduciendo', fit_level: 'Nivel %n', fit_abil: 'Capacidades', mp_city: 'Mapa de la ciudad', mp_cityD: 'Todo Tánger: los lugares, tu ruta, la policía', ag_gps: 'Ponerlo en el GPS', ag_running: 'En tu GPS', ag_hidden: 'Aún no se sabe', ag_next: 'Después', ag_done: 'Hecho', ag_brief: 'Informe',
         ap_msg: 'WhatUp', ap_bank: 'BuckMe', ap_snap: 'Snapmatic',
         wu_chats: 'Chats', wu_none: 'Aún no hay mensajes', wu_calling: '%s te llama', wu_callHint: 'Abre el teléfono para contestar', wu_answer: 'Contestar', wu_decline: 'Rechazar',
         wu_missed: 'Llamada perdida', wu_call: 'Llamada', wu_setGps: 'Fijar como destino del GPS', wu_onWay: 'Voy para allá.', wu_later: 'Luego, estoy ocupado.', wu_you: 'Tú', wu_photo: 'Fotos: paso 2',
@@ -172,7 +172,7 @@ export const PHONETXT = {
         bmPick: '▲ ▼ ◀ ▶ mover  ·  OK poner la marca aquí  ·  CH + / CH − zoom  ·  Atrás cerrar'
     },
     ar: {
-        ap_agenda: 'المفكرة', ap_fit: 'اللياقة', fit_health: 'الصحة', fit_armour: 'الدرع', fit_today: 'اليوم', fit_total: 'منذ البداية', fit_steps: 'الخطوات', fit_walk: 'المشي', fit_sprint: 'الركض', fit_drive: 'القيادة', fit_level: 'المستوى %n', fit_abil: 'القدرات', mp_city: 'خريطة المدينة', mp_cityD: 'طنجة كلها: الأماكن، مسارك، الشرطة', ag_gps: 'ضعها على الملاحة', ag_running: 'على ملاحتك الآن', ag_hidden: 'غير معروفة بعد', ag_next: 'التالية', ag_done: 'منجزة', ag_brief: 'الإحاطة',
+        ap_agenda: 'المهام', ap_fit: 'اللياقة', fit_health: 'الصحة', fit_armour: 'الدرع', fit_today: 'اليوم', fit_total: 'منذ البداية', fit_steps: 'الخطوات', fit_walk: 'المشي', fit_sprint: 'الركض', fit_drive: 'القيادة', fit_level: 'المستوى %n', fit_abil: 'القدرات', mp_city: 'خريطة المدينة', mp_cityD: 'طنجة كلها: الأماكن، مسارك، الشرطة', ag_gps: 'ضعها على الملاحة', ag_running: 'على ملاحتك الآن', ag_hidden: 'غير معروفة بعد', ag_next: 'التالية', ag_done: 'منجزة', ag_brief: 'الإحاطة',
         ap_msg: 'WhatUp', ap_bank: 'BuckMe', ap_snap: 'Snapmatic',
         wu_chats: 'المحادثات', wu_none: 'لا رسائل بعد', wu_calling: '%s يتصل بك', wu_callHint: 'افتح الهاتف للرد', wu_answer: 'رد', wu_decline: 'رفض',
         wu_missed: 'مكالمة فائتة', wu_call: 'مكالمة', wu_setGps: 'اجعلها وجهة الملاحة', wu_onWay: 'أنا في الطريق.', wu_later: 'لاحقًا، أنا مشغول.', wu_you: 'أنت', wu_photo: 'الصور: المرحلة 2',
