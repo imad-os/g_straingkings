@@ -17,6 +17,8 @@ import { exportPrice, paintName, COLOR } from '../sim/jobs.js';
 import { bank } from '../sim/bank.js';
 import { wu, wuAdd, wuUnread, wuRead } from '../sim/msgs.js';
 import { sn, ACC, likesOf } from '../sim/social.js';
+import { fit } from '../sim/fit.js';
+import { focus as FO, stats as CS, abilityAt, NEXT_XP, MAX_LEVEL } from '../sim/focus.js';
 import { scan } from '../sim/scanner.js';
 
 export const phone = { open: false, keep: true, size: 1, wall: 0, notif: true, ver: 0, live: false };   // live: an app that needs the world going (WAiNK's camera)
@@ -41,12 +43,15 @@ const APPS = [
     { id: 'weather', c0: '#4aa3ff', c1: '#1b4f9a', d: 'M7 18.5a4.5 4.5 0 01-.6-9 6 6 0 0111.4 1.6A3.8 3.8 0 0117.5 18.5zM7.6 6.2L6.4 4.4M3.9 9.6L2 9M11.2 4.8l.2-2.1' },
     { id: 'wink', c0: '#b26bff', c1: '#4b1f8a', d: 'M12 5c-5 0-9 4.5-10 7 1 2.5 5 7 10 7s9-4.5 10-7c-1-2.5-5-7-10-7zm0 11a4 4 0 110-8 4 4 0 010 8zm0-2.2a1.8 1.8 0 100-3.6 1.8 1.8 0 000 3.6zM2 2h5v1.6H3.6V7H2zm15 0h5v5h-1.6V3.6H17zM2 17h1.6v3.4H7V22H2zm18.4 0H22v5h-5v-1.6h3.4z' },
     { id: 'cops', c0: '#3d6bff', c1: '#b3243a', d: 'M7 3h2v4h6V3h2v4h1a2 2 0 012 2v10a2 2 0 01-2 2H6a2 2 0 01-2-2V9a2 2 0 012-2h1zm2 8a2 2 0 100 4 2 2 0 000-4zm5 0v1.8h4V11zm0 3.2V16h4v-1.8z' },
-    { id: 'msg', c0: '#33d17a', c1: '#0e6b3a', d: 'M12 2.8c-5.2 0-9.4 3.8-9.4 8.5 0 2.6 1.3 4.9 3.3 6.5L5 21.4l4.2-2.1c.9.2 1.8.4 2.8.4 5.2 0 9.4-3.8 9.4-8.5S17.2 2.8 12 2.8zm-4.3 9.9a1.4 1.4 0 110-2.8 1.4 1.4 0 010 2.8zm4.3 0a1.4 1.4 0 110-2.8 1.4 1.4 0 010 2.8zm4.3 0a1.4 1.4 0 110-2.8 1.4 1.4 0 010 2.8z' },
+    { id: 'agenda', c0: '#ff6a55', c1: '#b3261e', d: 'M6 2.5h2v2h8v-2h2v2h1.5A2.5 2.5 0 0122 7v12.5a2.5 2.5 0 01-2.5 2.5h-15A2.5 2.5 0 012 19.5V7a2.5 2.5 0 012.5-2.5H6zM4 9.5v10h16v-10zm2.5 2.5h3v3h-3zm4.75 0h3v3h-3zm4.75 0h3v3h-3z' },
+    { id: 'fit', c0: '#2c2c2e', c1: '#111113', d: 'M12 20.6l-1.3-1.2C6 15.2 3 12.4 3 8.9 3 6.1 5.2 4 7.9 4c1.6 0 3.1.7 4.1 1.9C13 4.7 14.5 4 16.1 4 18.8 4 21 6.1 21 8.9c0 3.5-3 6.3-7.7 10.5zM5.5 11.5h3.2l1.3-2.6 2.4 5.2 1.6-3.2h4.5' },
     { id: 'bank', c0: '#ffb648', c1: '#a15b07', d: 'M12 2l9.5 5v2h-19V7zM4.5 10.5h3v7h-3zm6 0h3v7h-3zm6 0h3v7h-3zM2.5 19h19v2.5h-19z' },
     { id: 'snap', c0: '#ff5f8f', c1: '#7a1f9a', d: 'M8.6 4.5L10 2.8h4l1.4 1.7H19a2.5 2.5 0 012.5 2.5v10.5A2.5 2.5 0 0119 20H5a2.5 2.5 0 01-2.5-2.5V7A2.5 2.5 0 015 4.5zM12 7.5a4.6 4.6 0 100 9.2 4.6 4.6 0 000-9.2zm0 2a2.6 2.6 0 110 5.2 2.6 2.6 0 010-5.2z' },
+    { id: 'msg', c0: '#33d17a', c1: '#0e6b3a', d: 'M12 2.8c-5.2 0-9.4 3.8-9.4 8.5 0 2.6 1.3 4.9 3.3 6.5L5 21.4l4.2-2.1c.9.2 1.8.4 2.8.4 5.2 0 9.4-3.8 9.4-8.5S17.2 2.8 12 2.8zm-4.3 9.9a1.4 1.4 0 110-2.8 1.4 1.4 0 010 2.8zm4.3 0a1.4 1.4 0 110-2.8 1.4 1.4 0 010 2.8zm4.3 0a1.4 1.4 0 110-2.8 1.4 1.4 0 010 2.8z' },
     { id: 'settings', c0: '#8b93a3', c1: '#3c424e', d: 'M12 8.6a3.4 3.4 0 100 6.8 3.4 3.4 0 000-6.8zm8.3 4.6l1.9 1.5-2 3.4-2.3-.9a7.7 7.7 0 01-2 1.2L15.5 21h-4l-.4-2.6a7.7 7.7 0 01-2-1.2l-2.3.9-2-3.4 1.9-1.5a7.8 7.8 0 010-2.4L4.8 9.3l2-3.4 2.3.9a7.7 7.7 0 012-1.2L11.5 3h4l.4 2.6a7.7 7.7 0 012 1.2l2.3-.9 2 3.4-1.9 1.5a7.8 7.8 0 010 2.4z' }
 ];
-const COLS = 4;
+const COLS = 4, GRID = 8;                                   // (0.10.5: two rows of four on the page, the rest in the dock)
+const HROWS_ = [[0, 1, 2, 3], [4, 5, 6, 7], [8, 9]];
 
 function el(tag, cls, text, parent) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; }
 function svg(d, parent, cls) {
@@ -71,7 +76,7 @@ export function initPhone(env) {
     gridEl = el('div', 'ph-grid', null, homeEl);
     const dock = el('div', 'ph-dock', null, homeEl);                   // (0.10.3, owner: "like iOS": the first row on the page, the second in the dock)
     APPS.forEach((A, i) => {
-        const b = el('div', 'ph-app', null, i < COLS ? gridEl : dock); appEls.push(b); b.style.setProperty('--c0', A.c0); b.style.setProperty('--c1', A.c1);
+        const b = el('div', 'ph-app', null, i < GRID ? gridEl : dock); appEls.push(b); b.style.setProperty('--c0', A.c0); b.style.setProperty('--c1', A.c1);
         const tile = el('i', 'tile', null, b); svg(A.d, tile); el('em', 'badge', '', tile); el('span', null, '', b);
         b.onclick = () => { if (phone.open) { homeSel = i; openApp(A.id); } };
     });
@@ -142,8 +147,9 @@ function arriveAt(s) { const m = Math.floor((clock.min + s) % 1440), h = Math.fl
 // ---------------------------------------------------------------- screens: { title, card(el), rows() -> [{ t, s, r, act, cls }] }
 function openApp(id) {
     badges[id] = 0;
-    stack.length = 0; push(id === 'maps' ? mapsMain() : id === 'weather' ? weatherMain() : id === 'wink' ? winkMain() : id === 'cops' ? copsMain() : id === 'msg' ? msgMain() : id === 'bank' ? bankMain() : id === 'snap' ? snapMain() : settingsMain());
+    stack.length = 0; push(id === 'agenda' ? agendaMain() : id === 'fit' ? fitMain() : id === 'maps' ? mapsMain() : id === 'weather' ? weatherMain() : id === 'wink' ? winkMain() : id === 'cops' ? copsMain() : id === 'msg' ? msgMain() : id === 'bank' ? bankMain() : id === 'snap' ? snapMain() : settingsMain());
 }
+export function openAppId(id) { if (!phone.open) openPhone(true); const i = APPS.findIndex(A => A.id === id); if (i >= 0) { homeSel = i; openApp(id); } }   // (the checks, main.js)
 function push(S) { if (screen) { screen.sel = sel; stack.push(screen); } screen = S; sel = S.sel || 0; liveFlags(); showHome(false); appEl.classList.remove('in'); void appEl.offsetWidth; appEl.classList.add('in'); paint(); }
 function goBack() {
     if (stack.length) { screen = stack.pop(); sel = screen.sel || 0; liveFlags(); paint(); return; }
@@ -191,9 +197,11 @@ export function phoneInput(a) {
     if (a === 'cancel') { E.click(); goBack(); return true; }
     if (a === 'menu') { openPhone(false); return true; }
     if (!screen) {                                         // the home screen: a grid of apps
-        let i = homeSel;
-        if (a === 'left') i = Math.max(0, i - 1); else if (a === 'right') i = Math.min(APPS.length - 1, i + 1);
-        else if (a === 'up') i = i - COLS >= 0 ? i - COLS : i; else if (a === 'down') i = Math.min(APPS.length - 1, i + COLS);
+        let i = homeSel, r = 0; while (r < HROWS_.length - 1 && HROWS_[r].indexOf(i) < 0) r++;
+        const row = HROWS_[r], c = row.indexOf(i);
+        if (a === 'left') i = row[Math.max(0, c - 1)]; else if (a === 'right') i = row[Math.min(row.length - 1, c + 1)];
+        else if (a === 'up' && r > 0) { const R2 = HROWS_[r - 1]; i = R2[Math.min(R2.length - 1, Math.round(c * (R2.length - 1) / Math.max(1, row.length - 1)))]; }
+        else if (a === 'down' && r < HROWS_.length - 1) { const R2 = HROWS_[r + 1]; i = R2[Math.min(R2.length - 1, Math.round(c * (R2.length - 1) / Math.max(1, row.length - 1)))]; }
         else if (a === 'confirm') { E.click(); openApp(APPS[homeSel].id); return true; }
         if (i !== homeSel) { homeSel = i; paintHome(); E.tick(); }
         return true;
@@ -308,6 +316,7 @@ function mapsMain() {
                 R.push({ t: t.m_cancel, act: () => { navClear(); E.save(); paint(); }, cls: 'warn' });
                 if (!navIsSaved()) R.push({ t: t.m_save, act: () => { navSave(); E.save(); paint(); } }); else R.push({ t: t.m_savedOk, cls: 'dim' });
             }
+            R.push({ t: t.mp_city, s: t.mp_cityD, act: () => { openPhone(false); E.openMap(); } });   // (0.10.5: the city map, from the phone)
             const M = E.nextMission();
             if (M) R.push({ t: t.m_next, s: M.title, r: dist(Math.hypot(M.x - E.me()[0], M.z - E.me()[1])), act: () => go({ k: 'mission', id: '' + M.i, n: M.title, x: M.x, z: M.z }) });
             R.push({ t: t.m_route, s: t.m_modesD[nav.mode], r: t.m_modes[nav.mode], go: '‹ ›', act: () => { nav.mode = (nav.mode + 1) % 3; nav.ver++; E.save(); paint(); }, side: (d) => { nav.mode = (nav.mode + d + 3) % 3; nav.ver++; E.save(); paint(); } });
@@ -645,6 +654,68 @@ function peopleScreen() {
     return {
         app: 'snap', title: () => T().sn_following,
         rows: () => ACC.map((a, u) => ({ t: a.n, s: a.h, r: sn.follow[u] ? '✓' : '', act: () => push(profileScreen(u)) }))
+    };
+}
+// ---------------------------------------------------------------- Agenda (0.10.5, owner: "the missions in the phone, not called missions"):
+// the story's jobs as his diary: done, next (on the GPS with A), in progress, the later ones still unknown
+function agendaMain() {
+    return {
+        app: 'agenda', title: () => T().ap_agenda,
+        rows: () => {
+            const t = T(), L = E.missions(), R = [];
+            if (!L.length) return [{ t: t.wu_none, cls: 'dim' }];
+            const act = L.filter(m => m.st === 2 || m.st === 1), done = L.filter(m => m.st === 0), later = L.filter(m => m.st === 3);
+            if (act.length) { R.push({ t: t.ag_next, cls: 'sec' }); for (const m of act) R.push({ t: m.title, s: m.st === 2 ? t.ms_active : (m.area || m.street) + (m.dist >= 0 ? '  ·  ' + dist(m.dist) : ''), r: m.st === 2 ? '●' : '', cls: m.st === 2 ? 'good' : '', act: () => push(agendaItem(m.i)) }); }
+            if (later.length) { R.push({ t: t.ms_locked, cls: 'sec' }); R.push({ t: t.ag_hidden + '  ·  ' + later.length, s: t.ms_lockedP, cls: 'dim' }); }   // (one line for all the unknown ones)
+            if (done.length) { R.push({ t: t.ag_done, cls: 'sec' }); for (let k = done.length - 1; k >= 0; k--) { const m = done[k]; R.push({ t: m.title, s: m.pay ? '+' + m.pay.toLocaleString('en-US') + ' DH' : '', r: '✓', act: () => push(agendaItem(m.i)) }); } }
+            return R;
+        }
+    };
+}
+function agendaItem(i) {
+    const M = () => E.missions()[i];
+    return {
+        app: 'agenda', title: () => M().title,
+        card: (cd) => { const t = T(), m = M(); el('small', null, (m.st === 0 ? t.ms_done : m.st === 2 ? t.ms_active : m.auto ? t.ms_auto : t.ms_avail), cd); el('span', 'ptxt', m.brief, cd); },
+        rows: () => {
+            const t = T(), m = M(), R = [];
+            if (m.x !== null && m.st !== 0) R.push({ t: m.st === 2 ? t.ag_running : t.ag_gps, s: (m.street ? m.street + ', ' : '') + m.area + (m.dist >= 0 ? '  ·  ' + dist(m.dist) : ''), cls: 'good', act: m.st === 1 && !m.auto ? () => go({ k: 'mission', id: '' + m.i, n: m.title, x: m.x, z: m.z }) : null });
+            if (m.pay) R.push({ t: t.ms_reward, r: (m.pay > 0 ? '+' : '') + m.pay.toLocaleString('en-US') + ' DH  ·  ' + m.rep + ' ' + t.ms_rep });
+            if (m.objs && m.objs.length && m.st !== 1) { R.push({ t: t.ms_objs, cls: 'sec' }); for (const o of m.objs) R.push({ t: o, cls: 'msg' }); }
+            return R;
+        }
+    };
+}
+// ---------------------------------------------------------------- Fitness (0.10.5, owner: "the character screen as a fitness app"):
+// his health and armour now, his steps and distances (src/sim/fit.js), his level and what it gives (src/sim/focus.js)
+function km(m) { return (m / 1000).toFixed(m < 10000 ? 2 : 1) + ' km'; }
+function stat(k, v) { return k === 'hp' ? String(Math.round(v)) + ' HP' : k === 'melee' ? '+' + Math.round((v - 1) * 100) + ' %' : k === 'recov' ? v.toFixed(1) + ' % / s' : v.toFixed(1) + ' s'; }
+function fitMain() {
+    return {
+        app: 'fit', title: () => T().ap_fit,
+        card: (cd) => {
+            const t = T(), hp = E.hp();
+            el('small', null, t.fit_health + '  ·  ' + t.fit_level.replace('%n', FO.level), cd);
+            el('b', 'big', Math.round(hp[0]) + ' / ' + CS.hp, cd);
+            const row = el('div', 'nums', null, cd); el('em', 'in', '♥ ' + Math.round(hp[0] / CS.hp * 100) + ' %', row); if (hp[1] > 0) el('em', null, t.fit_armour + ' ' + Math.round(hp[1]), row);
+            el('em', null, FO.level >= MAX_LEVEL ? t.ch_max : FO.xp.toLocaleString('en-US') + ' / ' + NEXT_XP[FO.level].toLocaleString('en-US') + ' XP', row);
+        },
+        rows: () => {
+            const t = T(), L = FO.level;
+            return [
+                { t: t.fit_today, cls: 'sec' },
+                { t: t.fit_steps, r: Math.round(fit.dSteps).toLocaleString('en-US'), bar: Math.min(1, fit.dSteps / 10000) },
+                { t: t.fit_walk, r: km(fit.dWalk) }, { t: t.fit_sprint, r: km(fit.dSprint) }, { t: t.fit_drive, r: km(fit.dDrive) },
+                { t: t.fit_total, cls: 'sec' },
+                { t: t.fit_steps, r: Math.round(fit.steps).toLocaleString('en-US') },
+                { t: t.fit_walk, r: km(fit.walk) }, { t: t.fit_sprint, r: km(fit.sprint) }, { t: t.fit_drive, r: km(fit.drive) },
+                { t: t.fit_abil, cls: 'sec' },
+                { t: t.ch_str, s: t.s_hp + ' ' + stat('hp', abilityAt('hp', L)) + '  ·  ' + t.s_melee + ' ' + stat('melee', abilityAt('melee', L)), bar: (L - 1) / (MAX_LEVEL - 1) },
+                { t: t.ch_sta, s: t.s_sprint + ' ' + stat('sprint', abilityAt('sprint', L)) + '  ·  ' + t.s_swim + ' ' + stat('swim', abilityAt('swim', L)), bar: (L - 1) / (MAX_LEVEL - 1) },
+                { t: t.ch_foc, s: stat('focus', abilityAt('focus', L)) + '  ·  ' + t.s_slow, bar: (L - 1) / (MAX_LEVEL - 1) },
+                { t: t.ch_how, cls: 'msg dim' }
+            ];
+        }
     };
 }
 // ---------------------------------------------------------------- Settings

@@ -128,18 +128,17 @@ for (const [lang, tag] of [['en-GB', 'en'], ['ar', 'ar']]) {
     check(tag + ': + opens the menu', await page.evaluate(() => window.SK.menuState.open));
     const titles = () => page.evaluate(() => [...document.querySelectorAll('.gm-list .gm-item .l, .gm-list .gs-row .n')].map(e => e.textContent));
     const mainRows = await titles();
-    const iSet = mainRows.findIndex(s => /Settings|الإعدادات/.test(s)), iMis = mainRows.findIndex(s => /^Missions$|^المهام$/.test(s));
-    check(tag + ': main menu rows', iSet > 0 && iMis === 2,   // (0.10.0: Phone second)
+    const iSet = mainRows.findIndex(s => /Settings|الإعدادات/.test(s));
+    check(tag + ': main menu rows', iSet > 0 && !mainRows.some(s => /^Missions$|^المهام$|^Story$|^القصة$|^Phone$|^الهاتف$|^Character$|^الشخصية$/.test(s)),   // (0.10.5: Missions, Character, the city map in the phone; Story gone; Phone only without a controller)
         mainRows.join(' | '));
-    // Missions
-    await key(page, 'ArrowDown', iMis); await key(page, 'Enter'); await page.waitForTimeout(600);
-    const mrows = await page.evaluate(() => document.querySelectorAll('.gm-list .gm-item.ms').length);
-    const card = await page.evaluate(() => document.querySelector('.gm-card h2').textContent + ' / ' + document.querySelector('.ms-tag').textContent);
-    check(tag + ': missions screen', mrows === 16, mrows + ' missions, focused: ' + card);
-    await page.screenshot({ path: path.join(OUT, 'missions-' + tag + '.png') });
-    await key(page, 'ArrowUp'); await page.waitForTimeout(300);
-    await page.screenshot({ path: path.join(OUT, 'missions-done-' + tag + '.png') });
+    // the story's jobs: the phone's Agenda (0.10.5)
     await key(page, 'Escape'); await page.waitForTimeout(300);
+    await page.evaluate(() => window.SK.openAppId('agenda')); await page.waitForTimeout(500);
+    const mrows = await page.evaluate(() => Array.from(document.querySelectorAll('.ph-row')).map(e => e.textContent));
+    check(tag + ': Agenda (the missions)', mrows.length >= 4 && mrows.some(r => /Not yet known|غير معروفة/.test(r)), mrows.length + ' rows: ' + mrows.slice(0, 3).join(' | '));
+    await page.screenshot({ path: path.join(OUT, 'missions-' + tag + '.png') });
+    await page.evaluate(() => window.SK.openPhone(false)); await page.waitForTimeout(300);
+    await press(page, 9, 120); await page.waitForTimeout(300);
     // Settings > Controls
     await choose(page, /Settings|الإعدادات/);
     const srows = await titles();
@@ -182,17 +181,13 @@ for (const [lang, tag] of [['en-GB', 'en'], ['ar', 'ar']]) {
         await page.evaluate(() => window.__press(13, true)); await page.waitForTimeout(250); await page.evaluate(() => window.__press(13, false)); await page.waitForTimeout(300);
         const tr2 = await page.evaluate(() => window.SK.story.track);
         check('D-pad: shortcuts, no walking', dsp < 0.5 && fo && tr1 === !tr0 && tr2 === tr0, 'speed on ▲ ' + dsp.toFixed(2) + ' m/s, Focus on ' + fo + ', GPS ' + tr0 + ' -> ' + tr1 + ' -> ' + tr2);
-        // the GPS: the route to the next mission is drawn, it can be taken off and put back
-        await page.waitForTimeout(3500);
-        const rn0 = await page.evaluate(() => window.SK.mission.rn);
-        await press(page, 9, 120); await choose(page, /^Missions/);
-        await key(page, 'Enter'); await page.waitForTimeout(400);           // off
-        const off = await page.evaluate(() => [window.SK.story.track, window.SK.mission.target, window.SK.menuState.open]);
-        await key(page, 'Enter'); await page.waitForTimeout(400);           // on again: the menu closes
-        const on = await page.evaluate(() => [window.SK.story.track, window.SK.menuState.open]);
-        await page.waitForTimeout(3500);
-        const rn1 = await page.evaluate(() => window.SK.mission.rn);
-        check('GPS to the next mission', rn0 > 1 && rn1 > 1 && !off[0] && !off[1] && on[0] && !on[1], 'route ' + rn0 + ' points, off: track ' + off[0] + ' target ' + off[1] + ', on again: ' + on[0] + ', route ' + rn1 + ' points');
+        // the GPS from the phone's Agenda: the next job on it (0.10.5)
+        await page.evaluate(() => { const K = window.SK; K.openAppId('agenda'); for (let k = 0; k < 3; k++) K.phoneInput('up'); K.phoneInput('confirm'); }); await page.waitForTimeout(500);
+        await page.evaluate(() => window.SK.phoneInput('confirm')); await page.waitForTimeout(800);
+        const ag = await page.evaluate(() => ({ on: window.SK.nav.on, k: window.SK.nav.kind, n: window.SK.nav.name, rn: window.SK.nav.rn }));
+        await page.evaluate(() => window.SK.openPhone(false)); await page.waitForTimeout(3500);
+        const rn1 = await page.evaluate(() => window.SK.nav.rn);
+        check('GPS to the next mission (Agenda)', ag.on && ag.k === 'mission' && rn1 > 1, JSON.stringify(ag) + ', route ' + rn1 + ' points');
         await page.screenshot({ path: path.join(OUT, 'gps-' + tag + '.png') });
         // the defaults come back
         await press(page, 9, 120); await choose(page, /^Settings/); await choose(page, /^Controls/);

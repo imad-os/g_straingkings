@@ -3,6 +3,19 @@
 The owner's notes and plans that wait while the game is made playable first (owner 2026-11-28: "now focus to make the game
 playable"). Each item says what it is for, how it should work and how we know it is done.
 
+## 0. The owner's list of 2026-12-01 (kept for later)
+
+1. **The camera goes inside walls** when riding a car (the car camera has no collision with buildings: `carCamera` in
+   src/sim/drive.js; the foot camera has `insideBuildingQ`).
+2. **The camera goes inside the character** he plays (the foot camera pulled in by its collision ends up inside his body:
+   keep a minimum distance, fade him out when it must come that close).
+3. **The GPS route fails in many places** ("pathfinding is really bad, it doesn't work many times"): `findRoute` starts and
+   ends on `driveRoadAt`'s street; lanes, plazas and streets cut off in the map data (22 in bot_log/after) leave no way;
+   walking uses the drivable graph only. To do: a walking graph (lanes, squares, steps), snapping start / end to the nearest
+   connected street, a fallback to the nearest reachable point, the city bot to list the unreachable spots.
+4. **Focus, stamina and strength x2:** the base, the maximum and the steps between levels (`ABIL` in src/sim/focus.js:
+   hp, melee, sprint, swim, recov, focus), the texts that print them.
+
 ## 1. The city bot: scan the whole city, write a report, fix, scan again
 
 **Status (0.6.1):** the static scan is built (`tools/citybot.mjs`, `src/sim/citybot.js`) and its first findings fixed (the street

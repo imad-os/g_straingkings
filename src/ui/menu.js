@@ -27,7 +27,7 @@ const pick = { open: false, c: 0, a: 0, f: 0, el: null, title: null, sub: null, 
 export const menuState = { open: false, map: false, title: false, top: false };   // title: the title screen (0.8.5: Continue / New game / Settings)   // map: the city map is on the card (main.js: no live frames then)
 
 // owner 2026-11-28: a short pause menu, everything else in submenus (Settings, Developer tools)
-const MAIN = ['resume', 'phone', 'radio', 'missions', 'character', 'story', 'map', 'settings', 'bug', 'dev'];   // (character: 0.8.8, his level and abilities)   // ('radio' only in a car with MyPC.music, 0.8.3)
+const MAIN = ['resume', 'phone', 'radio', 'settings', 'bug', 'dev'];   // (0.10.5, owner: Missions, Character and the city map moved to the phone; Story gone; the phone here only without a controller)   // (character: 0.8.8, his level and abilities)   // ('radio' only in a car with MyPC.music, 0.8.3)
 const SETTINGS = ['controls', 'graphics', 'audio', 'hudset', 'hints', 'blood'];   // (0.8.5: HUD is its own screen)
 const DEV = ['camera', 'time', 'goto', 'car', 'bench', 'measure', 'debug', 'weather'];
 const TITLE = ['cont', 'newg', 'settings'];                                    // the title screen (0.8.5; Continue only with a save)
@@ -110,6 +110,7 @@ function show(name, f) {
     } else if (LISTS[name]) {
         for (const id of LISTS[name]) {
             if (id === 'radio' && !(E.radioOk() && E.driving())) continue;
+            if (id === 'phone' && E.pads() > 0) continue;               // (a controller has its own button for it)
             if (id === 'cont' && !E.hasSave()) continue;
             const r = el('div', 'gm-item' + (SUBS[id] ? ' sub' : ''), null, elList);
             el('div', 'l', t['n_' + id] || id, r); if (!NOV[id]) el('div', 'v', '', r); rows.push({ id, el: r });
@@ -655,7 +656,7 @@ export function menuInput(action) {
 export function menuRefresh() { if (menuState.open) paint(); }
 
 // ---------------------------------------------------------------- the title screen and Settings > HUD (0.8.5)
-function rowsOf(name) { return name === 'title' ? TITLE.filter(id => id !== 'cont' || E.hasSave()) : name === 'main' ? MAIN.filter(id => id !== 'radio' || (E.radioOk() && E.driving())) : LISTS[name]; }   // (as show() lists them: Back lands on the row it came from)
+function rowsOf(name) { return name === 'title' ? TITLE.filter(id => id !== 'cont' || E.hasSave()) : name === 'main' ? MAIN.filter(id => (id !== 'radio' || (E.radioOk() && E.driving())) && (id !== 'phone' || !(E.pads() > 0))) : LISTS[name]; }   // (as show() lists them: Back lands on the row it came from)
 function titleInput(action) {
     const t = E.t(), n = rows.length;
     if (action === 'cancel') return false;                        // the first screen: Back is My PC's (guide, section 11)

@@ -1,6 +1,7 @@
 // 0.10.0: the phone (src/ui/phone.js) and its GPS (src/sim/nav.js), in the four languages (merged into TEXT after i18n-hud.js).
 export const PHONETXT = {
     en: {
+        ap_agenda: 'Agenda', ap_fit: 'Fitness', fit_health: 'Health', fit_armour: 'Armour', fit_today: 'Today', fit_total: 'All time', fit_steps: 'Steps', fit_walk: 'Walking', fit_sprint: 'Sprinting', fit_drive: 'Driving', fit_level: 'Level %n', fit_abil: 'Abilities', mp_city: 'City map', mp_cityD: 'The whole of Tangier: places, your route, the police', ag_gps: 'Put it on the GPS', ag_running: 'On your GPS now', ag_hidden: 'Not yet known', ag_next: 'Next', ag_done: 'Done', ag_brief: 'Briefing',
         ap_msg: 'WhatUp', ap_bank: 'BuckMe', ap_snap: 'Snapmatic',
         wu_chats: 'Chats', wu_none: 'No messages yet', wu_calling: '%s is calling', wu_callHint: 'Open the phone to answer', wu_answer: 'Answer', wu_decline: 'Decline',
         wu_missed: 'Missed call', wu_call: 'Call', wu_setGps: 'Set as GPS destination', wu_onWay: 'On my way.', wu_later: 'Later, I\'m busy.', wu_you: 'You', wu_photo: 'Photos: step 2',
@@ -31,7 +32,7 @@ export const PHONETXT = {
         cs_t_unit: '%u %s responding, %w.', cs_t_block: 'Roadblock set on %w.', cs_t_heli: 'Air unit up over %w.', cs_t_heliA: 'Army helicopter up over %w.',
         cs_t_search: 'Visual lost near %w. Units searching the area.', cs_t_spot: 'Suspect sighted, %w.', cs_t_lost: 'Search called off. All units resume patrol.',
         cs_foot: 'Suspect on foot: dark top, jeans.', cs_car: 'Suspect in a %p %v.', cs_call: 'Tango-%d', cs_near: '%d m %s',
-        bmPad: 'Stick move  ·  A waypoint  ·  R / L zoom  ·  Y back to you  ·  − or B close', bmRemote: '▲ ▼ ◀ ▶ move  ·  OK zoom  ·  ▶❚❚ waypoint  ·  Back close',
+        bmPad: 'Stick move  ·  A zoom  ·  X waypoint  ·  R / L zoom  ·  Y back to you  ·  − or B close', bmRemote: '▲ ▼ ◀ ▶ move  ·  OK zoom  ·  ▶❚❚ waypoint  ·  Back close',
         n_phone: 'Phone', p_phone: 'Your phone: the GPS to anywhere in Tangier, the weather and its forecast, the phone\'s settings. On a controller: ◀ on the D-pad (Settings > Controls).',
         a_phone: 'Phone', ap_maps: 'Maps', ap_weather: 'Weather', ap_settings: 'Settings',
         ph_hintPad: 'A open  ·  B back', ph_hintRemote: 'OK open  ·  Back back', ph_noDest: 'No destination', ph_gps: 'GPS', ph_today: 'Tangier',
@@ -57,6 +58,7 @@ export const PHONETXT = {
         bmPick: '▲ ▼ ◀ ▶ move  ·  OK set the waypoint here  ·  CH + / CH − zoom  ·  Back close'
     },
     fr: {
+        ap_agenda: 'Agenda', ap_fit: 'Forme', fit_health: 'Santé', fit_armour: 'Gilet', fit_today: 'Aujourd’hui', fit_total: 'Depuis le début', fit_steps: 'Pas', fit_walk: 'Marche', fit_sprint: 'Sprint', fit_drive: 'Conduite', fit_level: 'Niveau %n', fit_abil: 'Capacités', mp_city: 'Carte de la ville', mp_cityD: 'Tout Tanger : les lieux, votre itinéraire, la police', ag_gps: 'Mettre sur le GPS', ag_running: 'Sur votre GPS', ag_hidden: 'Pas encore connu', ag_next: 'Ensuite', ag_done: 'Fait', ag_brief: 'Briefing',
         ap_msg: 'WhatUp', ap_bank: 'BuckMe', ap_snap: 'Snapmatic',
         wu_chats: 'Discussions', wu_none: 'Aucun message', wu_calling: '%s vous appelle', wu_callHint: 'Ouvrez le téléphone pour répondre', wu_answer: 'Répondre', wu_decline: 'Refuser',
         wu_missed: 'Appel manqué', wu_call: 'Appel', wu_setGps: 'Définir comme destination GPS', wu_onWay: 'J’arrive.', wu_later: 'Plus tard, je suis occupé.', wu_you: 'Vous', wu_photo: 'Photos : étape 2',
@@ -87,7 +89,7 @@ export const PHONETXT = {
         cs_t_unit: '%u %s en route, %w.', cs_t_block: 'Barrage en place sur %w.', cs_t_heli: 'Hélicoptère en l’air au-dessus de %w.', cs_t_heliA: 'Hélicoptère de l’armée au-dessus de %w.',
         cs_t_search: 'Contact visuel perdu près de %w. Les unités fouillent le secteur.', cs_t_spot: 'Suspect repéré, %w.', cs_t_lost: 'Recherches abandonnées. Toutes les unités reprennent la patrouille.',
         cs_foot: 'Suspect à pied : haut sombre, jean.', cs_car: 'Suspect dans un(e) %v %p.', cs_call: 'Tango-%d', cs_near: '%d m %s',
-        bmPad: 'Stick déplacer  ·  A repère  ·  R / L zoom  ·  Y revenir sur vous  ·  − ou B fermer', bmRemote: '▲ ▼ ◀ ▶ déplacer  ·  OK zoom  ·  ▶❚❚ repère  ·  Retour fermer',
+        bmPad: 'Stick déplacer  ·  A zoom  ·  X repère  ·  R / L zoom  ·  Y revenir sur vous  ·  − ou B fermer', bmRemote: '▲ ▼ ◀ ▶ déplacer  ·  OK zoom  ·  ▶❚❚ repère  ·  Retour fermer',
         n_phone: 'Téléphone', p_phone: 'Votre téléphone : le GPS partout dans Tanger, la météo et ses prévisions, les réglages du téléphone. À la manette : ◀ sur la croix (Réglages > Commandes).',
         a_phone: 'Téléphone', ap_maps: 'Plans', ap_weather: 'Météo', ap_settings: 'Réglages',
         ph_hintPad: 'A ouvrir  ·  B retour', ph_hintRemote: 'OK ouvrir  ·  Retour retour', ph_noDest: 'Aucune destination', ph_gps: 'GPS', ph_today: 'Tanger',
@@ -113,6 +115,7 @@ export const PHONETXT = {
         bmPick: '▲ ▼ ◀ ▶ déplacer  ·  OK placer le repère ici  ·  CH + / CH − zoom  ·  Retour fermer'
     },
     es: {
+        ap_agenda: 'Agenda', ap_fit: 'Forma', fit_health: 'Salud', fit_armour: 'Chaleco', fit_today: 'Hoy', fit_total: 'Desde el principio', fit_steps: 'Pasos', fit_walk: 'Caminando', fit_sprint: 'Esprintando', fit_drive: 'Conduciendo', fit_level: 'Nivel %n', fit_abil: 'Capacidades', mp_city: 'Mapa de la ciudad', mp_cityD: 'Todo Tánger: los lugares, tu ruta, la policía', ag_gps: 'Ponerlo en el GPS', ag_running: 'En tu GPS', ag_hidden: 'Aún no se sabe', ag_next: 'Después', ag_done: 'Hecho', ag_brief: 'Informe',
         ap_msg: 'WhatUp', ap_bank: 'BuckMe', ap_snap: 'Snapmatic',
         wu_chats: 'Chats', wu_none: 'Aún no hay mensajes', wu_calling: '%s te llama', wu_callHint: 'Abre el teléfono para contestar', wu_answer: 'Contestar', wu_decline: 'Rechazar',
         wu_missed: 'Llamada perdida', wu_call: 'Llamada', wu_setGps: 'Fijar como destino del GPS', wu_onWay: 'Voy para allá.', wu_later: 'Luego, estoy ocupado.', wu_you: 'Tú', wu_photo: 'Fotos: paso 2',
@@ -143,7 +146,7 @@ export const PHONETXT = {
         cs_t_unit: '%u %s en camino, %w.', cs_t_block: 'Control establecido en %w.', cs_t_heli: 'Helicóptero en el aire sobre %w.', cs_t_heliA: 'Helicóptero del ejército sobre %w.',
         cs_t_search: 'Contacto visual perdido cerca de %w. Las unidades registran la zona.', cs_t_spot: 'Sospechoso avistado, %w.', cs_t_lost: 'Búsqueda cancelada. Todas las unidades vuelven a patrullar.',
         cs_foot: 'Sospechoso a pie: camiseta oscura, vaqueros.', cs_car: 'Sospechoso en un %v %p.', cs_call: 'Tango-%d', cs_near: '%d m %s',
-        bmPad: 'Stick mover  ·  A marca  ·  R / L zoom  ·  Y volver a ti  ·  − o B cerrar', bmRemote: '▲ ▼ ◀ ▶ mover  ·  OK zoom  ·  ▶❚❚ marca  ·  Atrás cerrar',
+        bmPad: 'Stick mover  ·  A zoom  ·  X marca  ·  R / L zoom  ·  Y volver a ti  ·  − o B cerrar', bmRemote: '▲ ▼ ◀ ▶ mover  ·  OK zoom  ·  ▶❚❚ marca  ·  Atrás cerrar',
         n_phone: 'Teléfono', p_phone: 'Tu teléfono: el GPS a cualquier lugar de Tánger, el tiempo y su pronóstico, los ajustes del teléfono. Con mando: ◀ en la cruceta (Ajustes > Controles).',
         a_phone: 'Teléfono', ap_maps: 'Mapas', ap_weather: 'Tiempo', ap_settings: 'Ajustes',
         ph_hintPad: 'A abrir  ·  B volver', ph_hintRemote: 'OK abrir  ·  Atrás volver', ph_noDest: 'Sin destino', ph_gps: 'GPS', ph_today: 'Tánger',
@@ -169,6 +172,7 @@ export const PHONETXT = {
         bmPick: '▲ ▼ ◀ ▶ mover  ·  OK poner la marca aquí  ·  CH + / CH − zoom  ·  Atrás cerrar'
     },
     ar: {
+        ap_agenda: 'المفكرة', ap_fit: 'اللياقة', fit_health: 'الصحة', fit_armour: 'الدرع', fit_today: 'اليوم', fit_total: 'منذ البداية', fit_steps: 'الخطوات', fit_walk: 'المشي', fit_sprint: 'الركض', fit_drive: 'القيادة', fit_level: 'المستوى %n', fit_abil: 'القدرات', mp_city: 'خريطة المدينة', mp_cityD: 'طنجة كلها: الأماكن، مسارك، الشرطة', ag_gps: 'ضعها على الملاحة', ag_running: 'على ملاحتك الآن', ag_hidden: 'غير معروفة بعد', ag_next: 'التالية', ag_done: 'منجزة', ag_brief: 'الإحاطة',
         ap_msg: 'WhatUp', ap_bank: 'BuckMe', ap_snap: 'Snapmatic',
         wu_chats: 'المحادثات', wu_none: 'لا رسائل بعد', wu_calling: '%s يتصل بك', wu_callHint: 'افتح الهاتف للرد', wu_answer: 'رد', wu_decline: 'رفض',
         wu_missed: 'مكالمة فائتة', wu_call: 'مكالمة', wu_setGps: 'اجعلها وجهة الملاحة', wu_onWay: 'أنا في الطريق.', wu_later: 'لاحقًا، أنا مشغول.', wu_you: 'أنت', wu_photo: 'الصور: المرحلة 2',
@@ -199,7 +203,7 @@ export const PHONETXT = {
         cs_t_unit: '%u %s في الطريق، %w.', cs_t_block: 'حاجز في %w.', cs_t_heli: 'المروحية فوق %w.', cs_t_heliA: 'مروحية الجيش فوق %w.',
         cs_t_search: 'فُقد الاتصال البصري قرب %w. الوحدات تمشط المنطقة.', cs_t_spot: 'رُصد المشتبه، %w.', cs_t_lost: 'أُلغي البحث. كل الوحدات تعود إلى الدورية.',
         cs_foot: 'المشتبه راجل: قميص داكن وجينز.', cs_car: 'المشتبه في %v %p.', cs_call: 'تانغو-%d', cs_near: '%d م %s',
-        bmPad: 'العصا للتحريك  ·  A علامة  ·  R / L تكبير  ·  Y العودة إليك  ·  − أو B إغلاق', bmRemote: '▲ ▼ ◀ ▶ تحريك  ·  OK تكبير  ·  ▶❚❚ علامة  ·  رجوع إغلاق',
+        bmPad: 'العصا للتحريك  ·  A تكبير  ·  X علامة  ·  R / L تكبير  ·  Y العودة إليك  ·  − أو B إغلاق', bmRemote: '▲ ▼ ◀ ▶ تحريك  ·  OK تكبير  ·  ▶❚❚ علامة  ·  رجوع إغلاق',
         n_phone: 'الهاتف', p_phone: 'هاتفك: نظام الملاحة إلى أي مكان في طنجة، والطقس وتوقعاته، وإعدادات الهاتف. بذراع التحكم: ◀ على الأسهم (الإعدادات > التحكم).',
         a_phone: 'الهاتف', ap_maps: 'الخرائط', ap_weather: 'الطقس', ap_settings: 'الإعدادات',
         ph_hintPad: 'A فتح  ·  B رجوع', ph_hintRemote: 'OK فتح  ·  رجوع', ph_noDest: 'لا وجهة', ph_gps: 'الملاحة', ph_today: 'طنجة',

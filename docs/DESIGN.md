@@ -1447,6 +1447,12 @@ late frame; Detailed 30 28.9 FPS (7 % late) by day at the automatic resolution, 
     - Stick panning redraws at most 15 times a second.
     - First opening: 253 ms -> 16 ms on the cloud machine.
   - The phone looks like iOS.
+- **0.10.5 (owner 2026-12-01):**
+  - The pause menu is shortened: Missions -> the phone's Agenda, Character -> Fitness, the city map -> Maps; Story removed.
+  - The weather's odds: clear 50 %, cloudy 20 %, rain 13 %, sea fog 5 % (x1.3 at night; it was 10 % and twice at night),
+    wind 12 %.
+  - The minimap's route is wider, its arrows bigger.
+  - The city map's A zooms again.
 - Still to do in Phase 3 (section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the
   Phase 3 TV gate; the weapons when the owner wants them (Phase 4).
 

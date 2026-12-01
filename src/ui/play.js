@@ -277,9 +277,9 @@ function drawMinimap(eye, yaw) {
     }
     // the mission's route and its target
     const navShow = nav.on && !nav.hide;                            // (0.10.0 the phone's GPS: its route when no mission's is on)
-    if (navShow && nav.rn > 1) strokeRoute(c, nav.route, nav.rn, null, null, 5 / k);
+    if (navShow && nav.rn > 1) strokeRoute(c, nav.route, nav.rn, null, null, 9 / k);   // (0.10.5, owner: wider)
     else if (mission.on && mission.rn > 1) {
-        strokeRoute(c, mission.route, mission.rn, null, null, 5 / k);
+        strokeRoute(c, mission.route, mission.rn, null, null, 9 / k);
     }
     // shops, safehouses, garages: a coloured house / gun / spray mark
     if (shops.ready) for (let i = 0; i < SHOPS.length; i++) {
@@ -307,13 +307,13 @@ function drawMinimap(eye, yaw) {
     if (nav.on && !nav.hide) {
         const dx = nav.tx - px, dz = nav.tz - pz, a = yaw - Math.PI, sx = (dx * Math.cos(a) - dz * Math.sin(a)) * k, sz = (dx * Math.sin(a) + dz * Math.cos(a)) * k, d = Math.hypot(sx, sz);
         const lim = MMR - 14, f = d > lim ? lim / d : 1, X = cx + sx * f, Z = cx + sz * f;
-        c.beginPath(); c.arc(X, Z, d > lim ? 8 : 10, 0, 6.2832); c.fillStyle = '#2fd18f'; c.fill(); c.lineWidth = 3; c.strokeStyle = '#04160e'; c.stroke();
-        if (d > lim) { const u = sx / d, v = sz / d; c.beginPath(); c.moveTo(X + u * 13, Z + v * 13); c.lineTo(X + v * 6, Z - u * 6); c.lineTo(X - v * 6, Z + u * 6); c.closePath(); c.fillStyle = '#2fd18f'; c.fill(); }
+        c.beginPath(); c.arc(X, Z, d > lim ? 11 : 13, 0, 6.2832); c.fillStyle = '#2fd18f'; c.fill(); c.lineWidth = 3.5; c.strokeStyle = '#04160e'; c.stroke();
+        if (d > lim) { const u = sx / d, v = sz / d; c.beginPath(); c.moveTo(X + u * 19, Z + v * 19); c.lineTo(X + v * 9, Z - u * 9); c.lineTo(X - v * 9, Z + u * 9); c.closePath(); c.fillStyle = '#2fd18f'; c.fill(); }
     }
     // him: a white arrow (the way he faces, against the camera's)
     c.save(); c.translate(cx, cx); c.rotate(yaw - (player.on ? player.h : drive.on ? drive.veh.yaw() : yaw));
-    c.beginPath(); c.moveTo(0, -19); c.lineTo(14, 15); c.lineTo(0, 7); c.lineTo(-14, 15); c.closePath();   // (0.10.3, owner: bigger)
-    c.fillStyle = '#ffffff'; c.fill(); c.lineWidth = 3.5; c.strokeStyle = '#0b0f18'; c.stroke(); c.restore();
+    c.beginPath(); c.moveTo(0, -26); c.lineTo(19, 20); c.lineTo(0, 9); c.lineTo(-19, 20); c.closePath();   // (0.10.3 / 0.10.5, owner: bigger)
+    c.fillStyle = '#ffffff'; c.fill(); c.lineWidth = 4; c.strokeStyle = '#0b0f18'; c.stroke(); c.restore();
     // north on the rim
     const na = yaw - Math.PI, nx = cx + Math.sin(na) * (MMR - 16), nz = cx - Math.cos(na) * (MMR - 16);
     c.beginPath(); c.arc(nx, nz, 17, 0, 6.2832); c.fillStyle = 'rgba(6,10,18,0.88)'; c.fill();

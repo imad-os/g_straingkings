@@ -14,7 +14,9 @@ const N = 900;
 // the kinds: [cloud, rain, fog, wind] and how often each comes (sea fog more at night)
 export const KINDS = ['clear', 'cloudy', 'rain', 'fog', 'wind'];
 const AIM = [[0.12, 0, 0, 0.15], [0.85, 0, 0.04, 0.3], [1, 0.8, 0.1, 0.45], [0.35, 0, 1, 0.04], [0.3, 0, 0, 1]];
-const ODDS = [0.4, 0.2, 0.16, 0.1, 0.14];
+// (0.10.5, owner: "the fog is too common: half as often, it costs frames; everything with its own percentage, a clear day the most
+// common") each change's chance by kind: clear 50 %, cloudy 20 %, rain 13 %, sea fog 5 % (a little more at night: 6.5 %), wind 12 %
+const ODDS = [0.5, 0.2, 0.13, 0.05, 0.12];
 export const weather = { kind: 0, rain: 0, cloud: 0.12, fog: 0, wind: 0.15, want: 0, wantC: 0.12, wantF: 0, wantW: 0.15, t: 150, held: false, q: [], qd: [], ver: 0,
     dirA: 0.5, dirX: 0.5, dirZ: 0.5, cloudX: 0.5, cloudZ: 0.5, rainX: 0.5, rainZ: 0.5, p: null, vao: null };
 weather.dirA = 1.2; weather.dirX = Math.sin(weather.dirA); weather.dirZ = Math.cos(weather.dirA); weather.cloudX = weather.cloudZ = weather.rainX = weather.rainZ = 0;
@@ -55,8 +57,8 @@ export function setWeather(k, now) {
 // the weather changes every 3-7 minutes, fading over about a minute; the wind turns slowly
 export function updateWeather(dt, R, night) {
     while (weather.q.length < 2) {                                     // (0.10.0) the next two changes picked ahead: the phone's forecast is true
-        let r = R() * (1 + ODDS[3] * night), k = 0;                    // (the sea fog comes twice as often at night)
-        for (; k < KINDS.length - 1; k++) { r -= ODDS[k] * (k === 3 ? 1 + night : 1); if (r < 0) break; }
+        let r = R() * (1 + ODDS[3] * 0.3 * night), k = 0;              // (the sea fog a little more often at night: x1.3)
+        for (; k < KINDS.length - 1; k++) { r -= ODDS[k] * (k === 3 ? 1 + 0.3 * night : 1); if (r < 0) break; }
         weather.q.push(k); weather.qd.push(180 + R() * 240);
     }
     if (!weather.held && (weather.t -= dt) <= 0) {

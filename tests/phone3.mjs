@@ -30,7 +30,7 @@ const shot = (page, n) => page.screenshot({ path: path.join(OUT, n + '.png') });
 const st = (page) => page.evaluate(() => ({ title: (document.querySelector('.ph-head b') || {}).textContent || '', card: (document.querySelector('.ph-card') || {}).textContent || '',
     rows: Array.from(document.querySelectorAll('.ph-row')).map(e => e.textContent), note: (document.querySelector('.ph-note') || {}).textContent || '', open: window.SK.phone.open }));
 async function simWait(page, sec) { const t0 = await page.evaluate(() => window.SK.world.time); for (let k = 0; k < 900; k++) { await page.waitForTimeout(200); if ((await page.evaluate(() => window.SK.world.time)) - t0 >= sec) break; } }
-async function app(page, i) { await page.evaluate((i) => { const K = window.SK; if (!K.phone.open) K.openPhone(true); for (let k = 0; k < 8; k++) { K.phoneInput('cancel'); if (!K.phone.open) K.openPhone(true); } for (let k = 0; k < 8; k++) K.phoneInput('left'); K.phoneInput('up'); if (i >= 4) K.phoneInput('down'); for (let k = 0; k < i % 4; k++) K.phoneInput('right'); K.phoneInput('confirm'); }, i); await page.waitForTimeout(500); }
+async function app(page, i) { await page.evaluate((i) => window.SK.openAppId({ 4: 'msg', 5: 'bank', 6: 'snap' }[i]), i); await page.waitForTimeout(500); }
 async function pick(page, re) { for (let k = 0; k < 30; k++) await page.evaluate(() => window.SK.phoneInput('up')); for (let i = 0; i < 30; i++) { const f = await page.evaluate(() => (document.querySelector('.ph-row.f') || {}).textContent || ''); if (re.test(f)) return true; await page.evaluate(() => window.SK.phoneInput('down')); } return false; }
 
 for (const lang of ['en-US', 'ar']) {

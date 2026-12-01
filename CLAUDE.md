@@ -347,6 +347,11 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   rows `gs` / `ge`). **Photos (Step 2): on the USB drive with `MyPC.files` (API 28, guide section 26)**, plan in `docs/phone_funcs.md` 2.6.
 - **0.10.4**: his phone held in his hand on foot while it is open (`phonePose` in weapons.js: live row, arm IK + head bowed; `KEY_PHONE`
   mesh, CAR_FS part 11 = a lit screen; `phoneHold` eases it; no fighting / aiming with it out).
+- **0.10.5** (owner): pause menu = Resume, Phone (no controller only), Radio, Settings, Report a bug, Developer tools; Missions -> phone
+  **Agenda**, Character -> phone **Fitness** (`src/sim/fit.js` steps / km), City map -> Maps' first row; the city map: A zooms again
+  (X = waypoint); the minimap's route twice as wide, bigger arrows; weather odds clear 50 / cloudy 20 / rain 13 / fog 5 (x1.3 at
+  night) / wind 12 %. Owner's issues for later: `docs/TODO.md` section 0 (camera in walls / in him, GPS failures, abilities x2).
+  Dev: `SK.openAppId(id)`.
 - Next (the plan of every phase: DESIGN.md section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the TV gate for Phase 3; Phase 4 = Act 2 (weapons first when the owner says).
 
 ### Build and checks

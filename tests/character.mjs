@@ -150,32 +150,21 @@ await page.waitForTimeout(4000);
 bars = await page.evaluate(() => [getComputedStyle(document.querySelector('.fo:not(.sta)')).display, getComputedStyle(document.querySelector('.fo.sta')).display]);
 check('bars gone again once full', bars[0] === 'none' && bars[1] === 'none', bars.join(', '));
 
-// 8. Pause menu > Character
-await page.evaluate(() => SK.openMenu(true)); await page.waitForTimeout(400);
-const main = await page.evaluate(() => [...document.querySelectorAll('.gm-item .l')].map(e => e.textContent));
-for (let i = 0; i < main.indexOf('Character'); i++) { await page.keyboard.press('ArrowDown'); await page.waitForTimeout(120); }
-await page.keyboard.press('Enter'); await page.waitForTimeout(500);
-r = await page.evaluate(() => ({ title: document.querySelector('.gm-title').textContent, rows: [...document.querySelectorAll('.ch-row .l')].map(e => e.textContent), badge: (document.querySelector('.ch-badge b') || {}).textContent, xp: (document.querySelector('.ch-xpt') || {}).textContent }));
-check('Character screen', r.title === 'Character' && r.rows.length === 4 && +r.badge === s.level, JSON.stringify(r));
-await shot(page, '03-character-level.png');
-for (const [i, f] of [[1, '04-strength.png'], [2, '05-stamina.png'], [3, '06-focus.png']]) { await page.keyboard.press('ArrowDown'); await page.waitForTimeout(350); await shot(page, f); }
-r = await page.evaluate(() => [...document.querySelectorAll('.ch-stat .ch-sv')].map(e => e.textContent));
-check('Focus card shows the duration', r.length === 1 && /s$/.test(r[0]), r.join());
-await page.keyboard.press('Escape'); await page.waitForTimeout(400);
-r = await page.evaluate(() => ({ title: document.querySelector('.gm-title').textContent, f: (document.querySelector('.gm-item.f .l') || {}).textContent }));
-check('Back: the pause menu, on Character', r.f === 'Character', JSON.stringify(r));
-await page.evaluate(() => SK.openMenu(false));
+// 8. the phone's Fitness app (0.10.5: the Character screen moved there)
+await page.evaluate(() => SK.openAppId('fit')); await page.waitForTimeout(500);
+r = await page.evaluate(() => ({ title: document.querySelector('.ph-head b').textContent, card: document.querySelector('.ph-card').textContent, rows: [...document.querySelectorAll('.ph-row')].map(e => e.textContent) }));
+check('Fitness: health, steps, abilities', r.title === 'Fitness' && /Level \d+/.test(r.card) && r.rows.some(x => /Steps/.test(x)) && r.rows.some(x => /Strength/.test(x)), JSON.stringify(r).slice(0, 300));
+await shot(page, '03-fitness.png');
+await page.evaluate(() => SK.openPhone(false));
 // 9. level 20: MAX LEVEL, every ability at its top
 await page.evaluate(() => SK.F.debugAward(999999)); await page.waitForTimeout(500);
 s = await st();
 check('level 20 = max', s.level === 20 && s.xp === 0 && s.S.hp === 150 && Math.abs(s.S.sprint - 55) < 1e-6 && Math.abs(s.S.focus - 10) < 1e-6 && Math.abs(s.S.melee - 1.3) < 1e-6, JSON.stringify(s.S));
-await page.evaluate(() => SK.openMenu(true)); await page.waitForTimeout(300);
-for (let i = 0; i < main.indexOf('Character'); i++) { await page.keyboard.press('ArrowDown'); await page.waitForTimeout(120); }
-await page.keyboard.press('Enter'); await page.waitForTimeout(500);
-r = await page.evaluate(() => document.querySelector('.ch-badge span').textContent);
-check('menu: MAX LEVEL', /max/i.test(r), r);
+await page.evaluate(() => SK.openAppId('fit')); await page.waitForTimeout(500);
+r = await page.evaluate(() => document.querySelector('.ph-card').textContent);
+check('Fitness: MAX LEVEL', /max/i.test(r), r);
 await shot(page, '07-max.png');
-await page.evaluate(() => SK.openMenu(false));
+await page.evaluate(() => SK.openPhone(false));
 check('no page errors', page.errors.length === 0, page.errors.slice(0, 3).join(' | '));
 await page.close();
 // 10. a reload keeps the level, the XP and the dedupe; a 0.8.7 save becomes levels

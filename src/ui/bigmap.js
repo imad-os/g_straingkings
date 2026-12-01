@@ -165,7 +165,8 @@ export function bigmapPad(dt, ax, ay) {
 }
 export function bigmapButton(i) {
     if (!bigmap.open) return false;
-    if (i === 0) { setWaypoint(cx, cz); openBigmap(false); return true; }   // (0.10.0: A puts the GPS's waypoint under the crosshair)
+    if (i === 0) return true;                                        // (A zooms, as OK: it comes as 'confirm' too; 0.10.5, owner: "zoom is not working any more")
+    if (i === 2) { setWaypoint(cx, cz); openBigmap(false); return true; }   // (X puts the GPS's waypoint under the crosshair)
     if (i === 5 || i === 4) { zoom = Math.max(0, Math.min(ZOOMS.length - 1, zoom + (i === 5 ? 1 : -1))); clampView(); draw(); }
     else if (i === 3) { const p = E.me(); cx = p[0]; cz = p[1]; draw(); }
     else if (i === 8 || i === 1) openBigmap(false);

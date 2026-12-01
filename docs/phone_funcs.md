@@ -268,6 +268,15 @@ Rules that shape the phone (CLAUDE.md, DESIGN.md):
 ---
 
 ## Log
+- 2026-12-01 **0.10.5** (owner):
+  - **Agenda** = the story's missions in the phone (next, the later ones as one line, done; A puts the next one on the GPS),
+    a working name: the owner chooses the final one.
+  - **Fitness** = the Character screen in the phone: health, armour, level and XP, steps and km on foot / sprinting / driving
+    for today and all time (`src/sim/fit.js`), the abilities.
+  - The city map is reachable from Maps.
+  - The pause menu keeps Resume, Phone (only without a controller: the remote alone needs a way in), Radio, Settings, Report
+    a bug and Developer tools; Missions, Character, Story and City map are gone from it.
+  - The home screen: two rows of four plus WhatUp and Settings in the dock.
 - 2026-12-01 **0.10.4** (owner: "the phone actually held by the character while walking, like the screenshot; no tapping with
   his fingers"):
   - A 3D phone in his right hand while it is open on foot (`buildWeapon('phone')`, `KEY_PHONE`; its screen lit by the car

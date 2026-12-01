@@ -40,7 +40,7 @@ const shot = (page, n) => page.screenshot({ path: path.join(OUT, n + '.png') });
 const rows = (page) => page.evaluate(() => ({ title: (document.querySelector('.ph-head b') || {}).textContent, card: (document.querySelector('.ph-card') || {}).textContent || '',
     rows: Array.from(document.querySelectorAll('.ph-row')).map(e => e.textContent), aim: (document.querySelector('.wk-aim') || {}).textContent || '', note: (document.querySelector('.ph-note') || {}).textContent || '' }));
 async function simWait(page, sec) { const t0 = await page.evaluate(() => window.SK.world.time); for (let k = 0; k < 600; k++) { await page.waitForTimeout(200); if ((await page.evaluate(() => window.SK.world.time)) - t0 >= sec) break; } }
-async function app(page, i) { await page.evaluate((i) => { const K = window.SK; K.openPhone(true); for (let k = 0; k < 6; k++) K.phoneInput('left'); K.phoneInput('up'); for (let k = 0; k < i; k++) K.phoneInput('right'); K.phoneInput('confirm'); }, i); await page.waitForTimeout(500); }
+async function app(page, i) { await page.evaluate((i) => window.SK.openAppId(['maps', 'weather', 'wink', 'cops'][i]), i); await page.waitForTimeout(500); }
 
 for (const lang of ['en-US', 'ar']) {
     const { page, ctx } = await open(lang);
