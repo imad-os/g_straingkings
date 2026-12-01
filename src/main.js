@@ -49,6 +49,9 @@ import { bigmap, initBigmap, openBigmap, bigmapInput, bigmapPad, bigmapButton } 
 import { phone, initPhone, openPhone, phoneInput, phoneButton, phoneTick, phoneSaveData, phoneLoad, phoneRefresh, setWaypoint, notify } from './ui/phone.js';
 import { nav, navStep, navClear, navSet, navLoad, navSaveData, navAlong } from './sim/nav.js';
 import { scan, clearScan } from './sim/scanner.js';
+import { bank, why, bankStep, bankReset, bankLoad } from './sim/bank.js';
+import { wu, wuAdd, wuCall, wuSaveData, wuLoad } from './sim/msgs.js';
+import { sn, snQueue, snStep, snSaveData, snLoad } from './sim/social.js';
 import { SHOPS, GOODS, shops, setupShops, shopNear, shopRows, goodState, useGood, setShopEnv, BIZ, biz, bizStep, bizIncome } from './sim/shops.js';
 import { jobs, initJobs, jobStep, cancelJob, wantedMatch, wantedText, sellCar, startCourier, startRace, startFight, ringTick, koStep, ringTier, FIGHTERS } from './sim/jobs.js';
 
@@ -422,6 +425,8 @@ function update(dt) {
     if ((whereT -= dt) <= 0) { whereT = 0.5; hudWhere(); }
     if ((frontT -= dt) <= 0) { frontT = 1; if (shops.ready) updateShopFronts(SHOPS, eye[0], eye[2], streamingBusy); }   // the shop fronts of the loaded buildings
     time += dt;
+    bankStep(game.money, clock.min);                                   // (0.10.2 BuckMe: every change of his money, with why)
+    if ((phoneEvT -= dt) <= 0) { phoneEvT = 0.25; phoneEvents(); }      // (0.10.2: WhatUp / Snapmatic from what happened)
     nav.hide = !!(story.cur && mission.target);                          // (a mission's own route first)
     if (!nav.hide) navStep(dt, player.on ? player.x : drive.on ? drive.veh.px : eye[0], player.on ? player.z : drive.on ? drive.veh.pz : eye[2], drive.on);   // (0.10.0 the phone's GPS)
     { const B = fx.navb; B.on = nav.on && !nav.hide;                     // its beam in the world, fading in the last 40 m
@@ -444,7 +449,7 @@ function update(dt) {
     clubStep(dt);                                                   // in / out of the club, its people and lights (src/sim/club.js)
     if (inside.fade !== fadeV) { fadeV = inside.fade; if (!fadeEl) { fadeEl = document.createElement('div'); fadeEl.style.cssText = 'position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:40'; document.body.appendChild(fadeEl); } fadeEl.style.opacity = fadeV.toFixed(3); }
     bizStep(dt, 0);                                                 // the businesses he owns fill their safes (src/sim/shops.js)
-    if (biz.full) { toast(t.bizFull.replace('%s', t['sh_' + biz.full]), 4000); biz.full = ''; }
+    if (biz.full) { const B = SHOPS.find(q => q.id === biz.full); if (B) wuAdd(B.id, { k: 'wu_safeFull', p: B.id, x: B.px || B.x, z: B.pz || B.z, m: clock.min }); toast(t.bizFull.replace('%s', t['sh_' + biz.full]), 4000); biz.full = ''; }
     if (wreck.toast) { toast(t[wreck.toast], wreck.toast === 'carFire' ? 5000 : 3500); MyPC.announce(t[wreck.toast]); wreck.toast = ''; }
     policeStep(dt, PLANES);
     if (crowd.hits !== sndHits0) { sndHits0 = crowd.hits; focusCollision(); crime(world.pcar.x, world.pcar.z, world.pcar.speed > 11 ? 11 : 7); }   // someone knocked down by his car (fast: killed)
@@ -587,7 +592,7 @@ function startPlace() {                                    // Place de France, l
 }
 function respawn() {
     const dead = game.over === 'dead';
-    const cost = Math.min(game.money, (dead ? 150 : 250) + Math.round(game.money * 0.1)); game.money -= cost; game.lost = cost;
+    const cost = Math.min(game.money, (dead ? 150 : 250) + Math.round(game.money * 0.1)); why(dead ? 'hospital' : 'bail', ''); game.money -= cost; game.lost = cost;
     if (dead) game.deaths++; else { game.arrests++; for (let i = 0; i < GUNS.length; i++) arms.have[GUNS[i]] = false; arms.ammo[7] = 0; }   // (arrested: the guns and the bottles are gone)
     if (!arms.have[arms.cur]) arms.cur = 0; fire.playerBurn = 0;
     resetPolice(); arms.reloadT = 0; arms.act = 0; focusFate(game.deaths * 4096 + game.arrests); if (focus.lost > 0) toast(t.ch_lost.replace('%x', moneyText(focus.lost).replace(' DH', '')).replace('%n', focus.level + 1), 6000);   // (0.8.8: the XP toward the next level lost, once per fate; the level kept)
@@ -934,7 +939,70 @@ function whereText(x, z) {                                // "Rue de la Liberté
     const ar = info && info.lang === 'ar', sn = streetAt(x, z, 40), a = areaAt(x, z);
     return (sn ? (ar ? sn.nameAr || sn.name : sn.name) : '') + (sn && a ? (ar ? '، ' : ', ') : '') + (a || '');
 }
-function savePhone() { try { const o = phoneSaveData(); o.g = navSaveData(); MyPC.save('phone', o); } catch (e) { /* standalone without storage */ } }
+// ---------------------------------------------------------------- 0.10.2: the phone's messages and feed, from what happened
+let phoneEvT = 0, evIdx = -1, evWins = -1, evScan = -1, evWx = -1, evBank = -1, evLostT = -1e9;
+const evW = new Int16Array(8);
+function giverOf(M) { for (const S of M.steps) if (S[0] === 'say' && S[1] !== 'rayan') return S[1]; return ''; }
+function inviteNext(call) {
+    const D = story.data, M = D && D.missions[story.idx]; if (!M || !Array.isArray(M.start)) return;
+    const g = giverOf(M); if (!g) return;
+    wuAdd(g, { k: M.id + '.brief', st: 1, x: M.start[0], z: M.start[1], inv: story.idx, m: clock.min });
+    if (call) wuCall(g, story.idx, 18);
+}
+function passed(j) {
+    const M = story.data.missions[j], g = M && giverOf(M); if (!g) return;
+    let last = ''; for (const S of M.steps) if (S[0] === 'say' && S[1] === g) last = S[2];
+    if (last) wuAdd(g, { k: last, st: 1, m: clock.min });
+}
+function phoneEvents() {
+    const now = world.time;
+    if (story.data) {                                          // the story: the giver's last line, the next one's call and briefing
+        if (evIdx < 0) { evIdx = story.idx; if (!wu.order.length) inviteNext(false); }
+        else if (story.idx > evIdx) { for (let j = evIdx; j < story.idx; j++) passed(j); evIdx = story.idx; inviteNext(true); }
+        else if (story.idx < evIdx) evIdx = story.idx;
+    }
+    const J = jobs.wanted;                                    // the export list: a new car on it (Mourad writes)
+    for (let i = 0; i < J.length && i < 4; i++) {
+        const v = J[i].si * 16 + J[i].p;
+        if (evW[i] && evW[i] !== v + 1) { const M = SHOPS.find(q => q.id === 'mourad'); wuAdd('mourad', { k: 'wu_newList', p: [J[i].si, J[i].p], x: M ? M.px || M.x : 0, z: M ? M.pz || M.z : 0, m: clock.min }); }
+        evW[i] = v + 1;
+    }
+    if (evWins < 0) evWins = jobs.wins; else if (jobs.wins > evWins) { evWins = jobs.wins; wuAdd('ring', { k: 'wu_ring', p: ringTier(), m: clock.min }); const R = SHOPS.find(q => q.id === 'ring'); if (R) snQueue('ring', R.x, R.z, whereText(R.x, R.z), 20, now); }
+    if (evScan < 0) evScan = scan.ver;                         // the police radio's events: people post about them (never his name)
+    else if (scan.ver !== evScan) {
+        const n = Math.min(scan.ver - evScan, scan.log.length); evScan = scan.ver;
+        for (let i = n - 1; i >= 0; i--) {
+            const e = scan.log[i], w = whereText(e.x, e.z), d = 8 + Math.random() * 30;
+            if (e.k === 'crime' && (e.a === 2 || e.a === 3 || e.a === 10)) snQueue('shots', e.x, e.z, w, d, now);
+            else if (e.k === 'crime' && (e.a === 7 || e.a === 11)) snQueue('crash', e.x, e.z, w, d, now);
+            else if (e.k === 'level' && e.a >= 2) snQueue('chase', e.x, e.z, w, d, now);
+            else if (e.k === 'heli') snQueue('heli', e.x, e.z, w, d, now);
+            else if (e.k === 'block') snQueue('block', e.x, e.z, e.road ? ((info && info.lang === 'ar' ? e.road.nameAr : '') || e.road.name) : w, d, now);
+            else if (e.k === 'lost') { if (Math.random() < 0.5) snQueue('quiet', e.x, e.z, w, 30 + d, now); if (now - evLostT > 600) { evLostT = now; wuAdd('ilyas', { k: 'wu_lost', m: clock.min }); } }
+        }
+    }
+    const me = player.on ? player : drive.on ? { x: drive.veh.px, z: drive.veh.pz } : { x: eye[0], z: eye[2] };
+    if (evWx < 0) evWx = weather.ver; else if (weather.ver !== evWx) {   // the weather turning
+        evWx = weather.ver; const k = ['clear', 'clear', 'rain', 'fog', 'wind'][weather.kind];
+        if (Math.random() < 0.7) snQueue(k, me.x, me.z, areaAt(me.x, me.z) || t.city, 20 + Math.random() * 60, now);
+    }
+    const hr = Math.floor(clock.min / 60);                    // once a game hour: the time of day at a real place
+    if (sn.hour < 0) sn.hour = hr; else if (hr !== sn.hour) {
+        sn.hour = hr;
+        const k = hr >= 6 && hr < 10 ? 'morning' : hr >= 12 && hr < 14 ? 'noon' : hr >= 17 && hr < 19 ? (Math.random() < 0.6 ? 'sunset' : 'traffic') : hr >= 21 || hr < 2 ? 'night' : hr === 8 || hr === 16 ? 'traffic' : '';
+        if (k && Math.random() < 0.6) { const P = world.I.places, i = 1 + Math.floor(Math.random() * (P.length - 1)); snQueue(k, P[i][2], P[i][3], placeLabel(i), 5 + Math.random() * 40, now); }
+    }
+    if (evBank < 0) evBank = bank.ver; else if (bank.ver !== evBank) {   // his businesses, the races: the city talks
+        evBank = bank.ver; const e = bank.log[0];
+        if (e && (e.k === 'biz' || e.k === 'upgrade')) { const B = SHOPS.find(q => q.id === e.w); if (B) snQueue('cafe', B.px || B.x, B.pz || B.z, t['sh_' + B.id], 30, now); }
+        else if (e && e.k === 'race') { const B = SHOPS.find(q => q.id === e.w); if (B) snQueue('race', B.px || B.x, B.pz || B.z, whereText(B.px || B.x, B.pz || B.z), 15, now); }
+    }
+    snStep(now);
+    const v = wu.ver + bank.ver + sn.ver;                     // saved a few seconds after something changed (MyPC.save is not per frame)
+    if (v !== evSaveV && now - evSaveT > 8) { evSaveV = v; evSaveT = now; savePhone(); }
+}
+let evSaveV = 0, evSaveT = -1e9;
+function savePhone() { try { const o = phoneSaveData(); o.g = navSaveData(); o.w = wuSaveData(); o.b = bank.log; o.s = snSaveData(world.time); MyPC.save('phone', o); } catch (e) { /* standalone without storage */ } }
 let emptyVao = null, wantBug = false, shotCanvas = null, toastT = 0;
 function toast(text, ms) { if (!hudToast) return; hudToast.textContent = text; hudToast.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => { hudToast.style.display = 'none'; }, ms || 7000); }
 function sendBug(kind, extra) {
@@ -1814,9 +1882,11 @@ MyPC.init({
             missionOn: () => !!story.cur, trackMission: (on) => { if (story.track !== on) trackStory(on); },
             pickOnMap: () => openBigmap(true, 'pick'), hideNav: () => !!(story.cur && mission.target),
             onOpen: (on) => { held.up = held.down = held.left = held.right = false; if (on && MyPC.apiLevel >= 17) MyPC.back(true); else if (!on && MyPC.apiLevel >= 17) MyPC.back(false); if (!phone.keep && !on) liveFor(300); },
-            save: savePhone, click: () => uiSound('ok'), tick: () => uiSound('select'), scanCar, where: whereText, turn: (d) => { if (player.on) { player.h -= d * 0.22; player.wantH = player.h; player.camYaw = player.h; } }, wanted: () => heat, policeCars, driving: () => drive.on,
+            save: savePhone, click: () => uiSound('ok'), tick: () => uiSound('select'), scanCar, where: whereText, storyText: (k) => (story.text && story.text[k]) || '', personName: (id) => (story.text && story.text.names && story.text.names[id]) || '',
+            shopNameId: (id) => { const S = SHOPS.find(q => q.id === id); return S ? shopNameOf(S) : ''; }, missionTitle: (i) => missionTitle(i), storyIdx: () => story.cur ? -1 : story.idx,
+            money: () => game.money, time: () => world.time, turn: (d) => { if (player.on) { player.h -= d * 0.22; player.wantH = player.h; player.camYaw = player.h; } }, wanted: () => heat, policeCars, driving: () => drive.on,
             keyboard: (label) => (MyPC.text && MyPC.text.keyboard && MyPC.apiLevel >= 17) ? MyPC.text.keyboard({ kind: 'search', label, value: '' }) : Promise.resolve(window.prompt(label) || null) });
-        { const o = MyPC.load('phone', null); phoneLoad(o); if (o) navLoad(o.g); }   // (0.10.0 the phone's settings, the GPS's saved / recent places)
+        { const o = MyPC.load('phone', null); phoneLoad(o); if (o) { navLoad(o.g); wuLoad(o.w); bankLoad(o.b); snLoad(o.s, 0); } }   // (0.10.0 the phone's settings, the GPS's saved / recent places)
         if (/[?&]debug\b/.test(location.search)) setDebug(true);       // dev: start with the debug overlay
         if (/[?&]nopvs\b/.test(location.search)) G.pvs = false;          // dev: no visibility table
         if (/[?&]route=(\d+)/.test(location.search)) { BR_SEG = +RegExp.$1; setTimeout(startRoute, 300); }   // dev: the benchmark, N s a stretch
@@ -1824,7 +1894,7 @@ MyPC.init({
             agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, weaponPose, carCount, kw: () => KEY_WPN, openBigmap, bigmapInput, weather, SHOPS, shops, jobs, PAINTS, hold: (v) => { hold = v; }, isHeld: () => hold, eye, look, ride, camMode: () => camMode, heightAt, onStreet, insideLot, startFight, FIGHTERS, setWeather, KINDS, nearestRoad, streetAt, cine, getOut,
             inPlaza, crossingPlace, roadsNear, bot, botStart: () => { bot.on = true; world.onTileData = tileData; world.noTraffic = true; crowd.frozen = true; }, botRoads: scanRoads, botCross: scanCrossings, botNet: scanNetwork,   // (the city bot: tools/citybot.mjs)
             lookAt: (x, z) => { freeYaw = Math.atan2(x - camPos[0], z - camPos[2]); }, busy: () => streamingBusy(),
-            cruise: (v) => { devCruise = v; }, cruiseV: () => devCruise, ragClear, devThrow, HL, cycleLights, myLights, CARL, cpu: () => [cpuMs, frameUpd], phone, nav, openPhone, phoneInput, phoneButton, setWaypoint, navSet, navClear, navAlong, notify, scan,
+            cruise: (v) => { devCruise = v; }, cruiseV: () => devCruise, ragClear, devThrow, HL, cycleLights, myLights, CARL, cpu: () => [cpuMs, frameUpd], phone, nav, openPhone, phoneInput, phoneButton, setWaypoint, navSet, navClear, navAlong, notify, scan, bank, wu, sn, wuAdd, wuCall, snQueue, phoneEvents, savePhone,
             placePed: (x, z, h, speed) => {                          // (tests/ragdoll.mjs: someone standing / walking there)
                 // (someone not on, else the one farthest from there who is not in a ragdoll nor placed in the last seconds)
                 let P = null, bd = -1; const now = performance.now(); placed = placed.filter(q => now - q[1] < 4000);

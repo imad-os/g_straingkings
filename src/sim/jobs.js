@@ -8,6 +8,7 @@
 //    night, three cars light the ring; bare-knuckle fights against five fighters, each harder (health, punch, pace, guard),
 //    for a purse; down = knocked out (he gets up, no hospital), out of the circle = forfeit; then the title to defend
 // One job at a time, never during a story mission. The HUD shows the objective, the target (beam + route) and a timer.
+import { why } from './bank.js';
 import { world } from '../world/world.js';
 import { player, placePlayer } from './player.js';
 import { agents, spawnAgent, freeAgent, setHostile } from './agents.js';
@@ -48,7 +49,7 @@ export function wantedText(i, t) { const w = jobs.wanted[i]; return t.bodies[w.s
 // sell the car he sits in (Mourad keeps it): paid, the entry replaced; he stands beside the garage
 export function sellCar(env) {
     const i = wantedMatch(); if (i < 0) return '';
-    const w = jobs.wanted[i]; game.money += w.price; game.rep += 25; jobs.count++;
+    const w = jobs.wanted[i]; why('export', 'mourad'); game.money += w.price; game.rep += 25; jobs.count++;
     jobs.wanted[i] = newWanted();
     const v = drive.veh, R = v.R; leaveCar(); env.placeOut(v.px + R[0] * 2.5, v.pz + R[2] * 2.5, v.yaw());
     return 'sold';
@@ -98,7 +99,7 @@ export function jobStep(dt, t) {
         target(jobs.tx, jobs.tz);
         mission.obj = t.job_courier.replace('%s', jobs.street); mission.timer = Math.max(0, jobs.limit - jobs.t);
         if (Math.hypot(h.x - jobs.tx, h.z - jobs.tz) < 9) {
-            game.money += jobs.pay; game.rep += 10; jobs.courierN++; end('delivered', jobs.pay);
+            why('courier', 'colis'); game.money += jobs.pay; game.rep += 10; jobs.courierN++; end('delivered', jobs.pay);
         } else if (jobs.t > jobs.limit) end('late', 0);
         return;
     }
@@ -114,7 +115,7 @@ export function jobStep(dt, t) {
             if (jobs.cp >= jobs.cpN) {
                 const tm = jobs.t, L = jobs.limit, medal = tm <= L ? 3 : tm <= L * 1.15 ? 2 : tm <= L * 1.3 ? 1 : 0, pay = [0, 300, 600, 1000][medal];
                 const id = jobs.race.id; jobs.raceId = id; if (!jobs.best[id] || tm < jobs.best[id]) jobs.best[id] = Math.round(tm * 10) / 10;
-                game.money += pay; game.rep += medal * 15;
+                why('race', jobs.raceId || ''); game.money += pay; game.rep += medal * 15;
                 end(medal ? 'medal' + medal : 'slow', pay, tm);
             }
         }
@@ -198,7 +199,7 @@ function fightStep(dt, t) {
     if (game.ko) { jobs.koT = 4; fightEnd(false); end('ringKO', 0); return; }
     if (!A || !A.on || A.P.hp <= 0) {                                         // he won: the purse, the next fighter
         const pay = F.purse, champ = jobs.ring === FIGHTERS.length - 1;
-        game.money += pay; game.rep += 20 + jobs.tier * 10; jobs.wins++; if (jobs.ring < FIGHTERS.length) jobs.ring++;
+        why('ring', 'ring'); game.money += pay; game.rep += 20 + jobs.tier * 10; jobs.wins++; if (jobs.ring < FIGHTERS.length) jobs.ring++;
         fightEnd(true); end(champ ? 'ringChamp' : 'ringWin', pay); return;
     }
     if (!player.on || Math.hypot(h.x - S.cx, h.z - S.cz) > OUT_R) { fightEnd(false); end('ringOut', 0); }

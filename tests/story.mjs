@@ -75,6 +75,7 @@ const actor = (tag) => page.evaluate((tag) => { const A = window.SK.agents.list.
     const prompt = await page.textContent('#hud .prompt').catch(() => '');
     await page.keyboard.press('Enter');
     const c = await skip('story-m4-cutscene'), bars = await page.evaluate(() => getComputedStyle(document.querySelector('.ply .lb.t')).transform);
+    await wait(() => !!window.SK.mission.obj, null, 3000).catch(() => {});   // (the objective comes a few frames after the cutscene's end)
     const s1 = await st();
     check('m4 cutscene', /Wheelman/.test(prompt) && c && c.cine && c.sub && !s1.cine && /Yassine/.test(s1.obj), 'prompt "' + prompt + '", line "' + (c && c.sub) + '", then "' + s1.obj + '"');
     const y = await actor('yassine'); await carAt(y.x + 3, y.z, 0);

@@ -131,7 +131,7 @@ Rules that shape the phone (CLAUDE.md, DESIGN.md):
   you" while the search timer runs.
 - **Voices** (recorded dispatch lines): Step 2.
 
-### 5. WhatUp: messages and contacts (Step 1 part): `todo`
+### 5. WhatUp: messages and contacts (Step 1 part): `done (0.10.2)`
 - **Contacts:** the story's people he has met (from the missions played), the gun dealer, the garages, the club, the cafés he owns.
 - **Messages from the existing missions' data:**
   - mission invitations (the briefing text);
@@ -147,7 +147,7 @@ Rules that shape the phone (CLAUDE.md, DESIGN.md):
 - **Saved:** the last 20 messages per contact, short.
 - **Photos in messages:** Step 2.
 
-### 6. Snapmatic: social feed (Step 1 part, text and icons): `todo`
+### 6. Snapmatic: social feed (Step 1 part, text and icons): `done (0.10.2)`
 - **Procedural posts from what happened** (no AI generation, a small grammar in 4 languages):
   - a chase seen on the Corniche;
   - a crash;
@@ -161,7 +161,7 @@ Rules that shape the phone (CLAUDE.md, DESIGN.md):
 - **Reactions** to his crimes: "someone was run over on Boulevard Pasteur", with the area, never his name.
 - **Pictures in posts:** Step 2 (until then an illustrated card: the place's colour, an icon).
 
-### 7. BuckMe: banking (Step 1 part): `todo`
+### 7. BuckMe: banking (Step 1 part): `done (0.10.2)`
 - **Balance:** his real cash (`game.money`).
 - **Transaction history:** every real change (shop, sale, pay, takings, a repair, a fine).
   - Logged where `game.money` changes: one `pay(amount, kind, where)` function replaces the scattered `game.money +=`.
@@ -261,6 +261,26 @@ Rules that shape the phone (CLAUDE.md, DESIGN.md):
 ---
 
 ## Log
+- 2026-12-01 **0.10.2 = stage C** (Step 1 complete):
+  - **WhatUp** (`src/sim/msgs.js`, written by main.js `phoneEvents`, messages as keys so they follow the language):
+    - the next mission's giver sends the briefing with its place: A sets the GPS; "On my way" / "Later";
+    - a mission passed: the giver's last line, and the next giver calls (18 s; answer, decline, missed call);
+    - Mourad writes about new cars on the export list;
+    - a business's full safe;
+    - the ring's next fighter;
+    - Ilyas after the police lose him.
+  - **BuckMe** (`src/sim/bank.js`): every real change of `game.money`, with its reason set where the money moves (`why()`
+    in jobs / shops / missions / respawn; a change without a reason is shown as "Other"); the takings waiting in his
+    businesses with GPS.
+  - **Snapmatic** (`src/sim/social.js`, 12 accounts):
+    - posts from the police radio's events (shots, crashes, chases, the helicopter, roadblocks, quiet again);
+    - the weather turning;
+    - the hour at a real place;
+    - his businesses and races;
+    - likes grow with time, two comments each, like, the GPS to the post's place, profiles to follow (notifications for
+      followed accounts).
+  - **Saved** in `MyPC.save('phone')` (about 1 KB after a session; at most 12 messages a contact, 40 transactions, 25 posts).
+  - Checks: `tests/phone3.mjs`. `tests/story.mjs` now waits for m4's objective a few frames after the cutscene.
 - 2026-12-01 **0.10.1 = stage B**:
   - **WAiNK** (`src/sim/vehdata.js`: fictional makes and models, the category, a value; ratings from `specOf`, the numbers the
     physics drives with).

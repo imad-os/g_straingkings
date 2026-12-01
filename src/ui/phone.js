@@ -13,12 +13,15 @@ import { clock, clockText } from '../sim/clock.js';
 import { SHOPS, BIZ, shops } from '../sim/shops.js';
 import { world, streetAt } from '../world/world.js';
 import { MODELS, ratings, valueOf } from '../sim/vehdata.js';
-import { exportPrice, paintName } from '../sim/jobs.js';
+import { exportPrice, paintName, COLOR } from '../sim/jobs.js';
+import { bank } from '../sim/bank.js';
+import { wu, wuAdd, wuUnread, wuRead } from '../sim/msgs.js';
+import { sn, ACC, likesOf } from '../sim/social.js';
 import { scan } from '../sim/scanner.js';
 
 export const phone = { open: false, keep: true, size: 1, wall: 0, notif: true, ver: 0, live: false };   // live: an app that needs the world going (WAiNK's camera)
 let E = null, root = null, body = null, homeEl = null, appEl = null, titleEl = null, cardEl = null, listEl = null, hintEl = null, clockEl = null;
-let aimEl = null, scanRec = null, scanHp = -1, scanVer = -1, copT = 0;
+let wuVer = -1, bankVer = -1, snVer = -1, aimEl = null, scanRec = null, scanHp = -1, scanVer = -1, copT = 0;
 const RT = { top: 0, acc: 0, r: [0, 0, 0, 0] };
 let gridEl = null, wGps = null, wWx = null, noteEl = null, navEl = null, navArrow = null, navDist = null, navStreet = null, navEta = null;
 let screen = null, stack = [], sel = 0, homeSel = 0, closeT = 0, liveT = 0, noteT = 0, shownVer = -1, wxVer = -1, navShown = '', lastClock = '';
@@ -37,6 +40,9 @@ const APPS = [
     { id: 'weather', c0: '#4aa3ff', c1: '#1b4f9a', d: 'M7 18.5a4.5 4.5 0 01-.6-9 6 6 0 0111.4 1.6A3.8 3.8 0 0117.5 18.5zM7.6 6.2L6.4 4.4M3.9 9.6L2 9M11.2 4.8l.2-2.1' },
     { id: 'wink', c0: '#b26bff', c1: '#4b1f8a', d: 'M12 5c-5 0-9 4.5-10 7 1 2.5 5 7 10 7s9-4.5 10-7c-1-2.5-5-7-10-7zm0 11a4 4 0 110-8 4 4 0 010 8zm0-2.2a1.8 1.8 0 100-3.6 1.8 1.8 0 000 3.6zM2 2h5v1.6H3.6V7H2zm15 0h5v5h-1.6V3.6H17zM2 17h1.6v3.4H7V22H2zm18.4 0H22v5h-5v-1.6h3.4z' },
     { id: 'cops', c0: '#3d6bff', c1: '#b3243a', d: 'M7 3h2v4h6V3h2v4h1a2 2 0 012 2v10a2 2 0 01-2 2H6a2 2 0 01-2-2V9a2 2 0 012-2h1zm2 8a2 2 0 100 4 2 2 0 000-4zm5 0v1.8h4V11zm0 3.2V16h4v-1.8z' },
+    { id: 'msg', c0: '#33d17a', c1: '#0e6b3a', d: 'M12 2.8c-5.2 0-9.4 3.8-9.4 8.5 0 2.6 1.3 4.9 3.3 6.5L5 21.4l4.2-2.1c.9.2 1.8.4 2.8.4 5.2 0 9.4-3.8 9.4-8.5S17.2 2.8 12 2.8zm-4.3 9.9a1.4 1.4 0 110-2.8 1.4 1.4 0 010 2.8zm4.3 0a1.4 1.4 0 110-2.8 1.4 1.4 0 010 2.8zm4.3 0a1.4 1.4 0 110-2.8 1.4 1.4 0 010 2.8z' },
+    { id: 'bank', c0: '#ffb648', c1: '#a15b07', d: 'M12 2l9.5 5v2h-19V7zM4.5 10.5h3v7h-3zm6 0h3v7h-3zm6 0h3v7h-3zM2.5 19h19v2.5h-19z' },
+    { id: 'snap', c0: '#ff5f8f', c1: '#7a1f9a', d: 'M8.6 4.5L10 2.8h4l1.4 1.7H19a2.5 2.5 0 012.5 2.5v10.5A2.5 2.5 0 0119 20H5a2.5 2.5 0 01-2.5-2.5V7A2.5 2.5 0 015 4.5zM12 7.5a4.6 4.6 0 100 9.2 4.6 4.6 0 000-9.2zm0 2a2.6 2.6 0 110 5.2 2.6 2.6 0 010-5.2z' },
     { id: 'settings', c0: '#8b93a3', c1: '#3c424e', d: 'M12 8.6a3.4 3.4 0 100 6.8 3.4 3.4 0 000-6.8zm8.3 4.6l1.9 1.5-2 3.4-2.3-.9a7.7 7.7 0 01-2 1.2L15.5 21h-4l-.4-2.6a7.7 7.7 0 01-2-1.2l-2.3.9-2-3.4 1.9-1.5a7.8 7.8 0 010-2.4L4.8 9.3l2-3.4 2.3.9a7.7 7.7 0 012-1.2L11.5 3h4l.4 2.6a7.7 7.7 0 012 1.2l2.3-.9 2 3.4-1.9 1.5a7.8 7.8 0 010 2.4z' }
 ];
 const COLS = 4;
@@ -97,6 +103,7 @@ export function openPhone(on) {
         root.style.display = 'block'; void root.offsetWidth; root.classList.add('on');
         screen = null; stack.length = 0; homeSel = Math.min(homeSel, APPS.length - 1);
         paintHome(); showHome(true); hints();
+        if (wu.call) { badges.msg = 0; stack.length = 0; push(callScreen()); }
     } else {
         root.classList.remove('on'); closeT = setTimeout(() => { if (!phone.open) root.style.display = 'none'; }, 280);
         screen = null; stack.length = 0; liveFlags();
@@ -134,7 +141,7 @@ function arriveAt(s) { const m = Math.floor((clock.min + s) % 1440), h = Math.fl
 // ---------------------------------------------------------------- screens: { title, card(el), rows() -> [{ t, s, r, act, cls }] }
 function openApp(id) {
     badges[id] = 0;
-    stack.length = 0; push(id === 'maps' ? mapsMain() : id === 'weather' ? weatherMain() : id === 'wink' ? winkMain() : id === 'cops' ? copsMain() : settingsMain());
+    stack.length = 0; push(id === 'maps' ? mapsMain() : id === 'weather' ? weatherMain() : id === 'wink' ? winkMain() : id === 'cops' ? copsMain() : id === 'msg' ? msgMain() : id === 'bank' ? bankMain() : id === 'snap' ? snapMain() : settingsMain());
 }
 function push(S) { if (screen) { screen.sel = sel; stack.push(screen); } screen = S; sel = S.sel || 0; liveFlags(); showHome(false); appEl.classList.remove('in'); void appEl.offsetWidth; appEl.classList.add('in'); paint(); }
 function goBack() {
@@ -147,7 +154,10 @@ function paint() {
     if (!screen) return;
     titleEl.textContent = screen.title();
     cardEl.textContent = ''; cardEl.style.display = screen.card ? 'block' : 'none'; if (screen.card) screen.card(cardEl);
-    rowsNow = screen.rows(); if (sel >= rowsNow.length) sel = Math.max(0, rowsNow.length - 1);
+    rowsNow = screen.rows();
+    if (screen.first && !screen.painted) { const i = rowsNow.findIndex(r => (r.cls || '').indexOf('reply') >= 0); sel = i >= 0 ? i : rowsNow.length - 1; }   // (a thread: on the reply, else the newest)
+    screen.painted = true;
+    if (sel >= rowsNow.length) sel = Math.max(0, rowsNow.length - 1);
     listEl.textContent = '';
     rowsNow.forEach((r, i) => {
         const e = el('div', 'ph-row' + (r.cls ? ' ' + r.cls : '') + (i === sel ? ' f' : ''), null, listEl);
@@ -218,6 +228,10 @@ export function phoneTick(dt, hudOn) {
     if (nav.arrived) { notify('maps', T().m_arrived, nav.arrived); nav.arrived = ''; }
     if (weather.ver !== wxVer && weather.ver) { wxVer = weather.ver; if (weather.kind >= 2) notify('weather', T().ap_weather, T().w_changed.replace('%s', T()['w_' + KINDS[weather.kind]])); if (phone.open && screen && screen.app === 'weather') paint(); }
     if (scan.ver !== scanVer) copEvents();
+    if (wu.ver !== wuVer) wuEvents();
+    if (bank.ver !== bankVer) bankEvents();
+    if (sn.ver !== snVer) snEvents();
+    if (wu.call) callTick(dt);
     if (phone.live && (copT -= dt) <= 0) { copT = 0.25; winkTick(); }
     else if (phone.open && screen && screen.app === 'cops' && (copT -= dt) <= 0) { copT = 1; paint(); }
     liveT -= dt;
@@ -467,6 +481,162 @@ function unitsScreen() {
             R.sort((a, b) => a.d - b.d);
             return R.length ? R : [{ t: t.cs_none, cls: 'dim' }];
         }
+    };
+}
+// ---------------------------------------------------------------- WhatUp: his contacts' messages (src/sim/msgs.js), calls
+function cname(id) { return E.personName(id) || E.shopNameId(id) || id; }
+function msgText(m) {
+    const t = T();
+    if (m.st) return E.storyText(m.k);
+    if (m.k === 'wu_newList') return t.wu_newList.replace('%s', t.bodies[m.p[0]] + ' · ' + t['col_' + COLOR[m.p[1]]]);
+    if (m.k === 'wu_safeFull') return t.wu_safeFull.replace('%s', E.shopNameId(m.p));
+    if (m.k === 'wu_ring') return t.wu_ring.replace('%s', t.fighters[m.p] || '');
+    return t[m.k] || '';
+}
+function wuEvents() {                                        // a notice for each new message from someone (not his own)
+    wuVer = wu.ver; let unread = 0;
+    for (const who of wu.order) {
+        const L = wu.th[who]; unread += wuUnread(who);
+        for (let i = 0; i < L.length; i++) { const m = L[i]; if (m.me || m.n) continue; m.n = 1; if (!(phone.open && screen && screen.who === who)) notify('', cname(who), msgText(m).slice(0, 90)); }
+    }
+    badges.msg = unread; if (phone.open && !screen) paintHome();
+    if (phone.open && screen && screen.app === 'msg') paint();
+}
+function callTick(dt) {
+    const c = wu.call;
+    if (!c.rang) { c.rang = true; notify('msg', T().wu_calling.replace('%s', cname(c.who)), T().wu_callHint); }
+    if (phone.open && screen && screen.call) return;           // (answering: it waits)
+    c.t -= dt;
+    if (c.t <= 0) { wuAdd(c.who, { k: 'wu_missed', m: clock.min, n: 1 }); badges.msg = (badges.msg || 0) + 1; wu.call = null; E.save(); if (phone.open && screen && screen.call) goBack(); }
+}
+function callScreen() {
+    return {
+        app: 'msg', call: true, title: () => T().wu_call,
+        card: (cd) => { const c = wu.call; if (!c) return; el('small', null, T().wu_call, cd); el('b', null, cname(c.who), cd); el('span', 'ring', T().wu_calling.replace('%s', cname(c.who)), cd); },
+        rows: () => {
+            const t = T(), c = wu.call; if (!c) return [{ t: t.wu_none, cls: 'dim' }];
+            return [{ t: t.wu_answer, cls: 'good', act: () => { const who = c.who; wu.call = null; stack.length = 0; screen = null; push(msgMain()); push(thread(who)); } },
+                { t: t.wu_decline, cls: 'warn', act: () => { const who = c.who; wu.call = null; wuAdd(who, { k: 'wu_later', me: 1, m: clock.min }); E.save(); stack.length = 0; screen = null; push(msgMain()); } }];
+        }
+    };
+}
+function msgMain() {
+    return {
+        app: 'msg', title: () => T().ap_msg,
+        rows: () => {
+            const t = T(), R = [];
+            if (wu.call) R.push({ t: t.wu_calling.replace('%s', cname(wu.call.who)), cls: 'good', act: () => push(callScreen()) });
+            if (!wu.order.length) R.push({ t: t.wu_none, cls: 'dim' });
+            for (const who of wu.order) {
+                const L = wu.th[who], last = L[L.length - 1], n = wuUnread(who);
+                R.push({ t: cname(who), s: (last.me ? t.wu_you + ': ' : '') + msgText(last).slice(0, 70), r: n ? '● ' + n : hhmm(last.m || 0), cls: n ? 'unread' : '', act: () => push(thread(who)) });
+            }
+            return R;
+        }
+    };
+}
+function thread(who) {
+    return {
+        app: 'msg', who, title: () => cname(who),
+        rows: () => {
+            const t = T(), L = wu.th[who] || [], R = []; wuRead(who); badges.msg = 0; for (const w of wu.order) badges.msg += wuUnread(w);
+            for (let i = 0; i < L.length; i++) {
+                const m = L[i], txt = msgText(m), loc = m.x !== undefined && m.x !== null && (m.x || m.z);
+                R.push({ t: txt, s: loc ? E.where(m.x, m.z) : '', r: hhmm(m.m || 0), cls: 'msg bub' + (m.me ? ' me' : '') + (m.k === 'wu_missed' ? ' warn' : ''), act: loc ? () => go({ k: m.inv !== undefined ? 'mission' : 'msg', id: who + i, n: m.inv !== undefined ? E.missionTitle(m.inv) || cname(who) : E.where(m.x, m.z), x: m.x, z: m.z }) : null, go: '›' });
+            }
+            const last = L[L.length - 1];
+            if (last && !last.me && last.inv !== undefined && last.inv === E.storyIdx()) {
+                R.push({ t: t.wu_onWay, cls: 'reply', act: () => { wuAdd(who, { k: 'wu_onWay', me: 1, m: clock.min }); E.save(); go({ k: 'mission', id: '' + last.inv, n: E.missionTitle(last.inv), x: last.x, z: last.z }); } });
+                R.push({ t: t.wu_later, cls: 'reply', act: () => { wuAdd(who, { k: 'wu_later', me: 1, m: clock.min }); E.save(); paint(); } });
+            }
+            return R.length ? R : [{ t: t.wu_none, cls: 'dim' }];
+        },
+        first: true
+    };
+}
+// ---------------------------------------------------------------- BuckMe: his money and every change of it (src/sim/bank.js)
+function money(a) { return (a > 0 ? '+' : a < 0 ? '−' : '') + Math.abs(a).toLocaleString('en-US') + ' DH'; }
+function bankEvents() {
+    const n = Math.min(bank.ver - Math.max(0, bankVer), bank.log.length); bankVer = bank.ver; if (bankVer < 0) return;
+    for (let i = n - 1; i >= 0; i--) { const e = bank.log[i]; if (Math.abs(e.a) >= 50 && !(phone.open && screen && screen.app === 'bank')) notify('bank', money(e.a), T().bk_k[e.k] || T().bk_k.other); }
+    if (phone.open && screen && screen.app === 'bank') paint();
+}
+function bankMain() {
+    return {
+        app: 'bank', title: () => T().ap_bank,
+        card: (cd) => {
+            const t = T(); let inn = 0, out = 0; for (const e of bank.log) { if (e.a > 0) inn += e.a; else out -= e.a; }
+            el('small', null, t.bk_cash, cd); el('b', 'big', E.money().toLocaleString('en-US') + ' DH', cd);
+            const row = el('div', 'nums', null, cd); el('em', 'in', t.bk_in + ' ' + money(inn), row); el('em', 'out', t.bk_out + ' ' + money(-out), row);
+            el('span', null, t.bk_last.replace('%d', bank.log.length), cd);
+        },
+        rows: () => {
+            const t = T(), R = [];
+            const B = SHOPS.filter(S => S.kind === 'biz' && shops.owned[S.id]);
+            if (B.length) { R.push({ t: t.bk_takings, cls: 'sec' }); for (const S of B) R.push({ t: E.shopName(S), r: t.bk_waiting.replace('%d', Math.floor(S.cash || 0)), act: () => go({ k: 'biz', id: S.id, n: E.shopName(S), x: S.px || S.x, z: S.pz || S.z }) }); }
+            R.push({ t: t.bk_tx, cls: 'sec' });
+            if (!bank.log.length) R.push({ t: t.bk_none, cls: 'dim' });
+            for (const e of bank.log) R.push({ t: t.bk_k[e.k] || t.bk_k.other, s: (e.w && E.shopNameId(e.w) ? E.shopNameId(e.w) + '  ·  ' : '') + hhmm(e.m), r: money(e.a), cls: e.a > 0 ? 'good' : 'neg' });
+            return R;
+        }
+    };
+}
+// ---------------------------------------------------------------- Snapmatic: the city's feed (src/sim/social.js)
+function postText(P) { return (T().sn_t[P.k] || '').replace('%p', P.p); }
+function ago(P) { const s = E.time() - P.t; return s < 60 ? T().sn_now : T().sn_ago.replace('%d', Math.round(s / 60)); }
+function snEvents() {
+    snVer = sn.ver; const P = sn.fresh; sn.fresh = null;
+    if (P && sn.follow[P.u]) notify('snap', T().sn_new.replace('%s', ACC[P.u].h), postText(P).slice(0, 80));
+    else if (P && !(phone.open && screen && screen.app === 'snap')) badges.snap = (badges.snap || 0) + 1;
+    if (phone.open && screen && screen.app === 'snap' && !screen.post) paint();
+}
+function postRow(P) { const a = ACC[P.u]; return { t: postText(P), s: a.h + '  ·  ' + ago(P) + '  ·  ♥ ' + likesOf(P, E.time()), cls: 'msg post', act: () => push(postScreen(P)) }; }
+function snapMain() {
+    return {
+        app: 'snap', title: () => T().ap_snap,
+        rows: () => {
+            const t = T(), R = [], nf = Object.keys(sn.follow).filter(k => sn.follow[k]).length;
+            R.push({ t: t.sn_following, r: '' + nf, act: () => push(peopleScreen()) });
+            R.push({ t: t.sn_feed, cls: 'sec' });
+            if (!sn.posts.length) R.push({ t: t.sn_none, cls: 'dim' });
+            for (const P of sn.posts) R.push(postRow(P));
+            return R;
+        }
+    };
+}
+function postScreen(P) {
+    return {
+        app: 'snap', post: true, title: () => ACC[P.u].n,
+        card: (cd) => { const pic = el('div', 'pic k-' + P.k, null, cd); el('i', null, null, pic); el('small', null, ACC[P.u].h + '  ·  ' + ago(P), cd); el('span', 'ptxt', postText(P), cd); },
+        rows: () => {
+            const t = T(), key = P.t + ':' + P.u, liked = !!sn.liked[key];
+            return [
+                { t: liked ? t.sn_liked : t.sn_like, r: '♥ ' + likesOf(P, E.time()), cls: liked ? 'good' : '', act: () => { sn.liked[key] = !liked; paint(); } },
+                { t: t.sn_go, s: P.p, act: () => go({ k: 'post', id: key, n: P.p, x: P.x, z: P.z }) },
+                { t: t.sn_profile + '  ' + ACC[P.u].h, act: () => push(profileScreen(P.u)) },
+                { t: t.sn_comments, cls: 'sec' },
+                { t: t.sn_c[P.c[0]], s: ACC[(P.u + 3 + P.c[0]) % ACC.length].h, cls: 'msg' },
+                { t: t.sn_c[P.c[1]], s: ACC[(P.u + 7 + P.c[1]) % ACC.length].h, cls: 'msg' }
+            ];
+        }
+    };
+}
+function profileScreen(u) {
+    const a = ACC[u];
+    return {
+        app: 'snap', title: () => a.n,
+        card: (cd) => { const t = T(), n = sn.posts.filter(P => P.u === u).length; el('small', null, a.h, cd); el('b', null, a.n, cd); el('span', null, t.sn_posts.replace('%d', n) + '  ·  ' + (1200 + u * 2371 % 9000 + (sn.follow[u] ? 1 : 0)) + ' ' + t.sn_following.toLowerCase(), cd); },
+        rows: () => {
+            const t = T(), R = [{ t: sn.follow[u] ? t.sn_unfollow : t.sn_follow, cls: sn.follow[u] ? '' : 'good', act: () => { sn.follow[u] = !sn.follow[u]; E.save(); paint(); } }];
+            for (const P of sn.posts) if (P.u === u) R.push(postRow(P));
+            return R;
+        }
+    };
+}
+function peopleScreen() {
+    return {
+        app: 'snap', title: () => T().sn_following,
+        rows: () => ACC.map((a, u) => ({ t: a.n, s: a.h, r: sn.follow[u] ? '✓' : '', act: () => push(profileScreen(u)) }))
     };
 }
 // ---------------------------------------------------------------- Settings

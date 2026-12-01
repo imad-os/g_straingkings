@@ -1,6 +1,7 @@
 // The save (DESIGN.md 8): one autosave slot through MyPC.save ('auto', a few hundred bytes): the story's progress, money,
 // reputation, weapons and ammo, where he is (decimetres), the time of day and the counters. Written after a mission, after
 // a fate, and every 90 s of free play; read once at the start. A save from a later version is read as far as it goes.
+import { bankReset } from './bank.js';
 import { game } from './state.js';
 import { arms } from './combat.js';
 import { player } from './player.js';
@@ -21,7 +22,7 @@ export function loadGame() {
     const s = MyPC.load('auto', null);
     if (!s || typeof s !== 'object' || !(s.v >= 1)) return null;
     setStory(s.m || 0); story.track = s.trk !== 0;      // (the next mission on the GPS: Missions screen)
-    game.money = s.money | 0; game.rep = s.rep | 0; game.deaths = s.d | 0; game.arrests = s.a | 0; game.kills = s.k | 0;
+    bankReset(); game.money = s.money | 0; game.rep = s.rep | 0; game.deaths = s.d | 0; game.arrests = s.a | 0; game.kills = s.k | 0;
     const NW = arms.have.length;                                    // (8 weapons from Phase 4; an older save has 4)
     if (s.w) for (let i = 0; i < NW; i++) arms.have[i] = i === 0 || !!s.w[i];
     if (s.ammo) for (let i = 0; i < NW; i++) arms.ammo[i] = Math.max(0, s.ammo[i] | 0);
@@ -34,7 +35,7 @@ export function loadGame() {
 }
 export function clearSave() {
     MyPC.save('auto', null);
-    setStory(0); story.track = true; game.money = 350; game.rep = 0; game.deaths = game.arrests = game.kills = 0;
+    setStory(0); story.track = true; bankReset(); game.money = 350; game.rep = 0; game.deaths = game.arrests = game.kills = 0;
     for (let i = 0; i < arms.have.length; i++) { arms.have[i] = i === 0; arms.ammo[i] = arms.mag[i] = 0; } arms.cur = 0; player.armour = 0;
     for (const k in shops.owned) delete shops.owned[k]; shops.owned.home = true; bizLoad(null);
 }

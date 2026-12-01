@@ -1,11 +1,11 @@
-@font-face { font-family: 'Barlow Condensed'; font-weight: 600; src: url(../assets/fonts/barlow-condensed-latin-600-normal.woff2?v=0.10.1) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Barlow Condensed'; font-weight: 700; src: url(../assets/fonts/barlow-condensed-latin-700-normal.woff2?v=0.10.1) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Barlow Condensed'; font-weight: 800; src: url(../assets/fonts/barlow-condensed-latin-800-normal.woff2?v=0.10.1) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Inter'; font-weight: 400; src: url(../assets/fonts/inter-latin-400-normal.woff2?v=0.10.1) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Inter'; font-weight: 500; src: url(../assets/fonts/inter-latin-500-normal.woff2?v=0.10.1) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Inter'; font-weight: 600; src: url(../assets/fonts/inter-latin-600-normal.woff2?v=0.10.1) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Cairo'; font-weight: 400; src: url(../assets/fonts/cairo-arabic-400-normal.woff2?v=0.10.1) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
-@font-face { font-family: 'Cairo'; font-weight: 700; src: url(../assets/fonts/cairo-arabic-700-normal.woff2?v=0.10.1) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 600; src: url(../assets/fonts/barlow-condensed-latin-600-normal.woff2?v=0.10.2) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 700; src: url(../assets/fonts/barlow-condensed-latin-700-normal.woff2?v=0.10.2) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 800; src: url(../assets/fonts/barlow-condensed-latin-800-normal.woff2?v=0.10.2) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Inter'; font-weight: 400; src: url(../assets/fonts/inter-latin-400-normal.woff2?v=0.10.2) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Inter'; font-weight: 500; src: url(../assets/fonts/inter-latin-500-normal.woff2?v=0.10.2) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Inter'; font-weight: 600; src: url(../assets/fonts/inter-latin-600-normal.woff2?v=0.10.2) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Cairo'; font-weight: 400; src: url(../assets/fonts/cairo-arabic-400-normal.woff2?v=0.10.2) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
+@font-face { font-family: 'Cairo'; font-weight: 700; src: url(../assets/fonts/cairo-arabic-700-normal.woff2?v=0.10.2) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
 :root { --acc: 243, 193, 78; --gold: #f3c14e; --hs: 1; --ink: #f4efe6; --mute: #8f9bb0; --deep: #060a11; --ok: #7fe28f; --warn: #ffc457; --bad: #ff6b52;
     --display: 'Barlow Condensed', 'Cairo', Arial, sans-serif; --text: 'Inter', 'Cairo', Arial, sans-serif; }
 html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: var(--text); color: #fff; }
@@ -589,3 +589,26 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
 .ph-row.good .tx b, .ph-row.good em { color: #7fe8b8; }
 .ph-row.msg.warn .tx b { color: #ffb4a5; }
 .ph-row em { max-width: 52%; white-space: normal; text-align: end; line-height: 1.25; }
+/* 0.10.2: WhatUp bubbles, BuckMe, Snapmatic */
+.ph-row.bub { background: rgba(255, 255, 255, 0.07); border-radius: 1.6vh 1.6vh 1.6vh 0.4vh; margin-inline-end: 3vh; }
+.ph-row.bub.me { background: rgba(51, 209, 122, 0.2); border-radius: 1.6vh 1.6vh 0.4vh 1.6vh; margin-inline-end: 0; margin-inline-start: 3vh; }
+.ph-row.bub.f { border-color: rgba(var(--acc), 0.8); }
+.ph-row.reply { justify-content: center; background: rgba(51, 209, 122, 0.12); }
+.ph-row.reply .tx b { text-align: center; color: #7fe8b8; }
+.ph-row.unread .tx b { color: #fff; font-weight: 700; }
+.ph-row.unread em { color: #33d17a; }
+.ph-row.neg em { color: #ff8a73; }
+.ph-row.good em { color: #7fe8b8; }
+.ph-card .big { font-size: 4.6vh; }
+.ph-card .nums .in { color: #7fe8b8; } .ph-card .nums .out { color: #ff9a85; }
+.ph-card .ring { color: #7fe8b8; animation: phRing 1s infinite; }
+@keyframes phRing { 50% { opacity: 0.35; } }
+.ph-row.post .tx span { color: rgba(255, 140, 180, 0.85); }
+.ph-card .pic { height: 13vh; border-radius: 1.4vh; margin-bottom: 1vh; position: relative; background: linear-gradient(160deg, #ff5f8f, #7a1f9a); }
+.ph-card .pic i { position: absolute; inset: 0; background: radial-gradient(circle at 70% 30%, rgba(255, 255, 255, 0.35), transparent 45%); }
+.ph-card .pic.k-sunset, .ph-card .pic.k-clear { background: linear-gradient(170deg, #ffb35c, #d9476a 55%, #2b1840); }
+.ph-card .pic.k-night, .ph-card .pic.k-chase, .ph-card .pic.k-heli { background: linear-gradient(170deg, #1b2a5a, #0a0f22 60%, #c0233a); }
+.ph-card .pic.k-rain, .ph-card .pic.k-fog { background: linear-gradient(170deg, #8aa0b4, #3d4c5c); }
+.ph-card .pic.k-morning, .ph-card .pic.k-noon, .ph-card .pic.k-cafe { background: linear-gradient(170deg, #f7d28a, #c27a3a 60%, #5b3317); }
+.ph-card .ptxt { color: #fff; font-size: 1.75vh; }
+.ph-row .tx span, .ph-card small, .ph-card span { unicode-bidi: plaintext; }

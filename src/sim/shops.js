@@ -3,6 +3,7 @@
 // it). Every business is fictional; they stand at real streets, snapped at load onto the pavement (on foot) or the street
 // (drive-in). Near one, A / OK opens its screen (src/ui/menu.js 'shop'). Markers: a coloured pin over the door within 60 m,
 // and on the minimap / city map.
+import { why } from './bank.js';
 import { world, nearestRoad, streetHeading, onStreet, heightAt } from '../world/world.js';
 import { PAINTS } from '../world/car.js';
 import { player } from './player.js';
@@ -129,12 +130,12 @@ export function useGood(S, id, env) {
     if (id.length === 2 && id[0] === 'w') return '';                                    // the export list: information only
     const st = goodState(S, id);
     if (st === 'owned' || st === 'full' || st === 'need' || st === 'locked' || st === 'empty') return st;
-    if (st === 'cash') { const m = Math.floor(S.cash); S.cash -= m; game.money += m; biz.got = m; env.save(); return 'collected'; }
+    if (st === 'cash') { const m = Math.floor(S.cash); S.cash -= m; why('takings', S.id); game.money += m; biz.got = m; env.save(); return 'collected'; }
     const price = typeof st === 'number' ? st : 0;
     if (price > game.money) return 'noMoney';
     if (S.kind === 'guns') {
         const g = GOODS.find(q => q.id === id);
-        game.money -= price;
+        why('guns', S.id); game.money -= price;
         if (g.armour) player.armour = Math.min(100, (player.armour || 0) + g.armour);
         else if (g.ammo) arms.ammo[g.w] += g.ammo;
         else if (g.bottles) { arms.have[g.w] = true; arms.ammo[g.w] = Math.min(WEAPONS[g.w].max, arms.ammo[g.w] + g.bottles); arms.cur = g.w; }
@@ -145,15 +146,15 @@ export function useGood(S, id, env) {
         env.save(); return 'bought';
     }
     if (id === 'respray') {
-        game.money -= price;
+        why('respray', S.id); game.money -= price;
         drive.paint = env.newPaint(drive.paint);
         if (drive.hp > 0) setCondition(100);                         // a new colour and the body mended (0.7.1)
         if (heat.level && !heat.seen) env.loseHeat();
         env.save(); return 'resprayed';
     }
-    if (id === 'buyhome') { game.money -= price; shops.owned[S.id] = true; env.save(); return 'bought'; }
-    if (id === 'buybiz') { game.money -= price; shops.owned[S.id] = true; S.cash = 0; S.up = 0; env.save(); return 'bizBought'; }
-    if (S.kind === 'biz' && id[0] === 'u') { game.money -= price; S.up |= 1 << +id[2]; env.save(); return 'upgraded'; }
+    if (id === 'buyhome') { why('home', S.id); game.money -= price; shops.owned[S.id] = true; env.save(); return 'bought'; }
+    if (id === 'buybiz') { why('biz', S.id); game.money -= price; shops.owned[S.id] = true; S.cash = 0; S.up = 0; env.save(); return 'bizBought'; }
+    if (S.kind === 'biz' && id[0] === 'u') { why('upgrade', S.id); game.money -= price; S.up |= 1 << +id[2]; env.save(); return 'upgraded'; }
     if (id === 'save') { env.save(); return 'saved'; }
     if (id === 'sleep') { player.hp = stats.hp; env.sleep(); bizStep(0, 0.5); env.save(); return 'slept'; }   // (half a day's takings)
     return '';

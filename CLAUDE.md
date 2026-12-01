@@ -338,6 +338,10 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
 - **0.10.1 phone stage B**: WAiNK (`src/sim/vehdata.js` `MODELS` / `ratings` / `valueOf`, `specOf` in drive.js, `exportPrice` / `paintName`
   in jobs.js, `scanCar` in main.js, `phone.live`) and the Cop Scanner (`src/sim/scanner.js` `scan` / `copLog`, written by police.js `log()`).
   Dev: `SK.scan`. Check: `SDK=... node tests/phone2.mjs <out>`.
+- **0.10.2 phone stage C (Step 1 complete)**: WhatUp (`src/sim/msgs.js` `wu` / `wuAdd` / `wuCall`), BuckMe (`src/sim/bank.js` `bank`, `why(kind,
+  where)` before any change of `game.money`, `bankStep`), Snapmatic (`src/sim/social.js` `ACC`, `sn`, `snQueue`), all fed by main.js
+  `phoneEvents()` (story progress, export list, safes, ring, the police radio, weather, the hour, payments). Check: `SDK=... node
+  tests/phone3.mjs <out>`. **Next: Step 2** of `docs/phone_funcs.md` (vehicle theft first, then the camera / gallery, RydeMe, Scooter Bros, the bank account).
 - Next (the plan of every phase: DESIGN.md section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the TV gate for Phase 3; Phase 4 = Act 2 (weapons first when the owner says).
 
 ### Build and checks

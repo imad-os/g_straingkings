@@ -1432,6 +1432,11 @@ late frame; Detailed 30 28.9 FPS (7 % late) by day at the automatic resolution, 
     ratings from the physics' numbers).
   - **The Cop Scanner** writes the police AI's own events (src/sim/scanner.js) as radio messages, with street names, and
     lists the units near him.
+- **0.10.2 the phone, stage C (Step 1 done)**:
+  - **WhatUp:** contacts and messages from the story's own lines and real events, calls.
+  - **BuckMe:** every change of his money with its reason, the takings.
+  - **Snapmatic:** posts from the police radio, the weather, the hour, his businesses; likes, follows.
+  - Next: Step 2 (`docs/phone_funcs.md`: vehicle theft first).
 - Still to do in Phase 3 (section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the
   Phase 3 TV gate; the weapons when the owner wants them (Phase 4).
 

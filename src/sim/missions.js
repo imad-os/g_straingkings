@@ -14,6 +14,7 @@
 //    until it stops), timer (a clock: fail at zero), hold (stay in a place while the clock runs: a robbery)
 // Fails when he is down or arrested, the mission's car is lost, one of his people falls, the clock runs out, the car he
 // tails sees him or gets away, the load breaks; he can start it again at its marker.
+import { why } from './bank.js';
 import { world, nearestRoad, streetHeading, onStreet, heightAt, sightBlocked, HIT } from '../world/world.js';
 import { player } from './player.js';
 import { drive } from './drive.js';
@@ -245,7 +246,7 @@ export function missionStep(dt) {
             break;
         }
         case 'armour': player.armour = Math.min(100, (player.armour || 0) + S[1]); if (S[2]) toast(tx(S[2])); next(); break;
-        case 'pay': game.money = Math.max(0, game.money + S[1]); game.rep += S[2]; story.reward += S[1]; next(); break;   // (a cut: less)
+        case 'pay': why('mission', story.cur ? story.cur.id : ''); game.money = Math.max(0, game.money + S[1]); game.rep += S[2]; story.reward += S[1]; next(); break;   // (a cut: less)
         case 'end': pass(); break;
         default: next();
     }
