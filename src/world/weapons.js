@@ -76,9 +76,9 @@ export function buildWeapon(kind) {
         tube(b, [[0, 0, 0.15], [0.002, 0.003, 0.172], [-0.004, 0.002, 0.19], [0.006, -0.004, 0.205], [0.012, -0.012, 0.215]], [0.0095, 0.0145, 0.013, 0.01, 0.005], 8, RAG, 3, 220, true);
         tube(b, [[0, 0.004, 0.185], [0.012, 0.016, 0.198], [0.02, 0.02, 0.218]], [0.008, 0.006, 0.003], 6, SOOT, 3, 210, true);   // a scorched flap
     } else if (kind === 'phone') {                                  // (0.10.4) his phone, held: lying along the fingers (+z), its screen on +x (away from the palm, toward his eyes)
-        loft(b, [[-0.036, 0, 0.0405, 0.005, 6], [-0.034, 0, 0.0415, 0.0052, 6], [0.132, 0, 0.0415, 0.0052, 6], [0.134, 0, 0.0405, 0.005, 6]], 16, PHONE, 2, 235, true);   // the frame (polished; a little larger than life: it reads at TV distance)
-        loft(b, [[-0.032, 0, 0.0382, 0.0009, 8, 0.0052], [0.13, 0, 0.0382, 0.0009, 8, 0.0052]], 16, SCREEN, 11, 255, true);   // the screen, lit (part 11)
-        loft(b, [[0.095, 0.018, 0.01, 0.002, 2.2, -0.0058], [0.118, 0.018, 0.01, 0.002, 2.2, -0.0058]], 10, POLY, 3, 210, true);   // the camera bump, at the back
+        loft(b, [[-0.042, 0, 0.0486, 0.006, 6], [-0.04, 0, 0.0498, 0.0062, 6], [0.158, 0, 0.0498, 0.0062, 6], [0.161, 0, 0.0486, 0.006, 6]], 16, PHONE, 2, 235, true);   // the frame (polished; larger than life: it reads at TV distance; 0.12.0 x1.2)
+        loft(b, [[-0.038, 0, 0.0458, 0.0011, 8, 0.0062], [0.156, 0, 0.0458, 0.0011, 8, 0.0062]], 16, SCREEN, 11, 255, true);   // the screen, lit (part 11)
+        loft(b, [[0.114, 0.022, 0.012, 0.0024, 2.2, -0.007], [0.142, 0.022, 0.012, 0.0024, 2.2, -0.007]], 10, POLY, 3, 210, true);   // the camera bump, at the back
     } else {                                                          // the bat: round, a knob, a taped handle, the barrel swelling out
         loft(b, [[-0.078, 0, 0.02, 0.02, 2], [-0.066, 0, 0.022, 0.022, 2], [-0.058, 0, 0.0145, 0.0145, 2], [0.2, 0, 0.0165, 0.0165, 2]], 12, TAPE, 3, 220, true);
         loft(b, [[0.2, 0, 0.0165, 0.0165, 2], [0.38, 0, 0.025, 0.025, 2], [0.6, 0, 0.0325, 0.0325, 2], [0.78, 0, 0.034, 0.034, 2], [0.796, 0, 0.03, 0.03, 2], [0.8, 0, 0.02, 0.02, 2]], 14, WOOD, 3, 230, true);
@@ -307,6 +307,8 @@ export function holdPose(P, w, slot, pitch) {
 // character while walking, like the screenshot; no tapping with his fingers"): the clip as usual (he walks on), then the right arm
 // raised by the same two-bone IK so the phone lies in front of his chest, its screen toward his eyes, and the head bowed to it.
 // k (0..1) eases it in and out: the wrist goes from where the clip has it to the phone's place. Into live row `slot`.
+export const PH_OFF = new Float32Array([0.0, -0.06, 0.34]);         // (dev: SK.PH_OFF)
+const PREF = [null, null];                                         // per body: the shoulder and head of the standing pose (phonePose)
 export function phonePose(P, slot, k) {
     if (!ready) { ready = setup(); if (!ready) return false; }
     const o = slot * NB * 12, body = P.body;
@@ -314,10 +316,21 @@ export function phonePose(P, slot, k) {
         boneAt(P.clip, P.frame, body, bn, LF, o + bn * 12);
         if (P.clip2 && P.w2 > 0.001) { boneAt(P.clip2, P.frame2, body, bn, MB, 0); const kk = o + bn * 12, t = P.w2; for (let i = 0; i < 12; i++) LF[kk + i] += (MB[i] - LF[kk + i]) * t; }
     }
-    jointPos(o, UA[0], body, V, 33);                                   // the right shoulder (model space: he faces +z, his left is +x)
-    jointPos(o, 5, body, V, 36);                                       // the head
+    // (0.12.0, owner: "the phone not movable") the phone's place comes from the standing pose, not the clip of the moment: walking,
+    // it stays put in front of his chest instead of swinging with the stride (the arm follows by IK)
+    if (!PREF[body]) {
+        const ic = clipOf('idle'), R = PREF[body] = new Float32Array(6);
+        for (let bn = 0; bn < NB; bn++) boneAt(ic, 0, body, bn, LF, o + bn * 12);
+        jointPos(o, UA[0], body, V, 33); jointPos(o, 5, body, V, 36); for (let i = 0; i < 6; i++) R[i] = V[33 + i];
+        for (let bn = 0; bn < NB; bn++) {
+            boneAt(P.clip, P.frame, body, bn, LF, o + bn * 12);
+            if (P.clip2 && P.w2 > 0.001) { boneAt(P.clip2, P.frame2, body, bn, MB, 0); const kk = o + bn * 12, t = P.w2; for (let i = 0; i < 12; i++) LF[kk + i] += (MB[i] - LF[kk + i]) * t; }
+        }
+    }
+    { const R = PREF[body]; for (let i = 0; i < 6; i++) V[33 + i] = R[i]; }   // the right shoulder, the head (model space: he faces +z, his left is +x)
     // the phone's place: in front of his chest, toward the middle; its screen (+x of the grip's frame) facing his eyes
-    const Cx = V[33] + 0.16, Cy = V[34] - 0.25, Cz = V[35] + 0.3;
+    // (0.12.0: out by his right side, low, so the camera behind him sees it past his body; it was in front of his chest, hidden)
+    const Cx = V[33] + PH_OFF[0], Cy = V[34] + PH_OFF[1], Cz = V[35] + PH_OFF[2];
     let Xx = V[36] - Cx, Xy = V[37] + 0.06 - Cy, Xz = V[38] + 0.08 - Cz; let l = Math.sqrt(Xx * Xx + Xy * Xy + Xz * Xz) || 1; Xx /= l; Xy /= l; Xz /= l;
     let Zx = 0.12, Zy = 0.45, Zz = 0.88; const d = Zx * Xx + Zy * Xy + Zz * Xz; Zx -= Xx * d; Zy -= Xy * d; Zz -= Xz * d;
     l = Math.sqrt(Zx * Zx + Zy * Zy + Zz * Zz) || 1; Zx /= l; Zy /= l; Zz /= l;

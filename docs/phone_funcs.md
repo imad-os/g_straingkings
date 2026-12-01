@@ -253,6 +253,9 @@ WAiNK keeps reading what the game has (model, paint, condition, value, the expor
 ---
 
 ## Log
+- 2026-12-01 **0.12.0** (owner): the gig apps **Yummo**, **YallaGo**, **Ghost** (src/sim/gigs.js) and **Arcade** (two mini-games,
+  src/ui/minigames.js) on the home screen (three rows of four + the dock); opened on foot the phone is seen in first person,
+  in his hand, still.
 - 2026-12-01 **0.10.7**: the missions' app is named **Missions** (owner: "just keep it missions"; internally `agenda`).
 - 2026-12-01 **0.10.5** (owner):
   - **Agenda** = the story's missions in the phone (next, the later ones as one line, done; A puts the next one on the GPS),

@@ -15,7 +15,8 @@ ones, keep only what will be done"). Done work leaves this list at once; its sto
    crowd on the room's floor), 20 halls spread over the city, each its own roster of fighters and palette; the techno track is
    ready (`assets/audio/music/fight_1.ogg`).
 3. **Age question: night clubs and blood off for children.** Ask the player's age (the first start, and in Settings); under
-   18: the night clubs closed (not on the maps, doors locked) and blood off (`app_config.blood`), whatever the setting.
+   18: the night clubs closed (not on the maps, doors locked), blood off (`app_config.blood`), whatever the setting, and the
+   phone's Ghost app (contract killings, 0.12.0) hidden.
 
 ## The owner's list (2026-12-01)
 

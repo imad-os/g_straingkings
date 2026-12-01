@@ -20,12 +20,15 @@ import { sn, ACC, likesOf } from '../sim/social.js';
 import { fit } from '../sim/fit.js';
 import { focus as FO, stats as CS, abilityAt, NEXT_XP, MAX_LEVEL } from '../sim/focus.js';
 import { scan } from '../sim/scanner.js';
+import { gig, gigAccept, gigCancel, gigRating, APPS3 } from '../sim/gigs.js';
+import { mg, mgInit, mgOpen, mgClose, mgInput, mgTick } from './minigames.js';
 
-export const phone = { open: false, keep: true, size: 1, wall: 0, notif: true, ver: 0, live: false };   // live: an app that needs the world going (WAiNK's camera)
+export const phone = { open: false, keep: true, size: 1, wall: 0, notif: true, ver: 0, live: false, game: false };   // game: a mini-game is on (the world waits)   // live: an app that needs the world going (WAiNK's camera)
 let E = null, root = null, body = null, homeEl = null, appEl = null, titleEl = null, cardEl = null, listEl = null, hintEl = null, clockEl = null;
 let wuVer = -1, bankVer = -1, snVer = -1, aimEl = null, scanRec = null, scanHp = -1, scanVer = -1, copT = 0;
 const RT = { top: 0, acc: 0, r: [0, 0, 0, 0] };
 const appEls = [];
+let gameEl = null, gigVer = -1, mgVer = -1;
 let backEl = null, gridEl = null, wGps = null, wWx = null, noteEl = null, navEl = null, navArrow = null, navDist = null, navStreet = null, navEta = null;
 let screen = null, stack = [], sel = 0, homeSel = 0, closeT = 0, liveT = 0, noteT = 0, shownVer = -1, wxVer = -1, navShown = '', lastClock = '';
 const notes = [], badges = {};
@@ -47,13 +50,24 @@ const APPS = [
     { id: 'fit', c0: '#2c2c2e', c1: '#111113', d: 'M12 20.6l-1.3-1.2C6 15.2 3 12.4 3 8.9 3 6.1 5.2 4 7.9 4c1.6 0 3.1.7 4.1 1.9C13 4.7 14.5 4 16.1 4 18.8 4 21 6.1 21 8.9c0 3.5-3 6.3-7.7 10.5zM5.5 11.5h3.2l1.3-2.6 2.4 5.2 1.6-3.2h4.5' },
     { id: 'bank', c0: '#ffb648', c1: '#a15b07', d: 'M12 2l9.5 5v2h-19V7zM4.5 10.5h3v7h-3zm6 0h3v7h-3zm6 0h3v7h-3zM2.5 19h19v2.5h-19z' },
     { id: 'snap', c0: '#ff5f8f', c1: '#7a1f9a', d: 'M8.6 4.5L10 2.8h4l1.4 1.7H19a2.5 2.5 0 012.5 2.5v10.5A2.5 2.5 0 0119 20H5a2.5 2.5 0 01-2.5-2.5V7A2.5 2.5 0 015 4.5zM12 7.5a4.6 4.6 0 100 9.2 4.6 4.6 0 000-9.2zm0 2a2.6 2.6 0 110 5.2 2.6 2.6 0 010-5.2z' },
+    { id: 'yummo', c0: '#ffc244', c1: '#f2a900', ic: '#00a082', d: 'M5 8h14l-1.2 12.5H6.2zM8.5 8V7a3.5 3.5 0 017 0v1h-2V7a1.5 1.5 0 00-3 0v1zM9 12.5a3 3 0 006 0h-1.6a1.4 1.4 0 01-2.8 0z' },   // (0.12.0 the gig apps: src/sim/gigs.js)
+    { id: 'yalla', c0: '#1b1d1f', c1: '#0a0b0c', ic: '#c1f11d', d: 'M5 11l1.6-4.2A2 2 0 018.5 5.5h7a2 2 0 011.9 1.3L19 11h.5A1.5 1.5 0 0121 12.5V17h-2v1.5a1 1 0 01-2 0V17H7v1.5a1 1 0 01-2 0V17H3v-4.5A1.5 1.5 0 014.5 11zm2.2 0h9.6l-1.1-3.2a.8.8 0 00-.8-.5H8.6a.8.8 0 00-.8.5zM6.5 13a1.2 1.2 0 100 2.4 1.2 1.2 0 000-2.4zm11 0a1.2 1.2 0 100 2.4 1.2 1.2 0 000-2.4z' },
+    { id: 'ghost', c0: '#2a0c10', c1: '#050506', ic: '#ff2d3a', d: 'M12 2.5a7 7 0 00-7 7V21l2.3-1.6L9.7 21l2.3-1.6 2.3 1.6 2.4-1.6L19 21V9.5a7 7 0 00-7-7zm-2.6 6a1.4 1.4 0 110 2.8 1.4 1.4 0 010-2.8zm5.2 0a1.4 1.4 0 110 2.8 1.4 1.4 0 010-2.8z' },
+    { id: 'games', c0: '#ff7a3d', c1: '#d6246e', d: 'M7 7h10a5 5 0 014.9 6l-.8 4a2.6 2.6 0 01-4.5 1.2L14.5 16h-5l-2.1 2.2A2.6 2.6 0 012.9 17l-.8-4A5 5 0 017 7zm0 3v1.3H5.7v1.4H7V14h1.4v-1.3h1.3v-1.4H8.4V10zm8.8.2a1 1 0 100 2 1 1 0 000-2zm-2 2a1 1 0 100 2 1 1 0 000-2z' },
     { id: 'msg', c0: '#33d17a', c1: '#0e6b3a', d: 'M12 2.8c-5.2 0-9.4 3.8-9.4 8.5 0 2.6 1.3 4.9 3.3 6.5L5 21.4l4.2-2.1c.9.2 1.8.4 2.8.4 5.2 0 9.4-3.8 9.4-8.5S17.2 2.8 12 2.8zm-4.3 9.9a1.4 1.4 0 110-2.8 1.4 1.4 0 010 2.8zm4.3 0a1.4 1.4 0 110-2.8 1.4 1.4 0 010 2.8zm4.3 0a1.4 1.4 0 110-2.8 1.4 1.4 0 010 2.8z' },
     { id: 'settings', c0: '#8b93a3', c1: '#3c424e', d: 'M12 8.6a3.4 3.4 0 100 6.8 3.4 3.4 0 000-6.8zm8.3 4.6l1.9 1.5-2 3.4-2.3-.9a7.7 7.7 0 01-2 1.2L15.5 21h-4l-.4-2.6a7.7 7.7 0 01-2-1.2l-2.3.9-2-3.4 1.9-1.5a7.8 7.8 0 010-2.4L4.8 9.3l2-3.4 2.3.9a7.7 7.7 0 012-1.2L11.5 3h4l.4 2.6a7.7 7.7 0 012 1.2l2.3-.9 2 3.4-1.9 1.5a7.8 7.8 0 010 2.4z' }
 ];
-const COLS = 4, GRID = 8;                                   // (0.10.5: two rows of four on the page, the rest in the dock)
-const HROWS_ = [[0, 1, 2, 3], [4, 5, 6, 7], [8, 9]];
+const COLS = 4, GRID = 12;                                  // (0.10.5: rows of four on the page, the rest in the dock; 0.12.0: three rows)
+const HROWS_ = [[0, 1, 2, 3], [4, 5, 6, 7], [8, 9, 10, 11], [12, 13]];
 
 function el(tag, cls, text, parent) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; }
+const SVGNS = 'http://www.w3.org/2000/svg';
+let fpvOn = false;
+function fpvFlags() {                                       // first person (on foot): the phone big and still, in his hand
+    const f = phone.open && !!(E.fpv && E.fpv());
+    if (f === fpvOn) return; fpvOn = f; root.classList.toggle('fpv', f);
+    if (f) { const c = E.skin && E.skin(); if (c) root.style.setProperty('--skin', 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')'); }
+}
 function svg(d, parent, cls) {
     const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); if (cls) s.setAttribute('class', cls);
     const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', d); s.appendChild(p); parent.appendChild(s); return s;
@@ -62,8 +76,23 @@ const T = () => E.t();
 
 export function initPhone(env) {
     E = env;
+    mgInit({ t: () => E.t(), click: () => E.click(), tick: () => E.tick(), save: () => E.save(), over: () => E.tick(), stickX: () => E.stickX() });
     root = el('div', 'ph', null, document.body); root.style.display = 'none';
+    // (0.12.0, owner: first person while the phone is out) his right hand holding it: the palm and fingers behind the phone (their
+    // tips round its left edge), the thumb over its right edge; in his skin's colour (--skin); drawn once, never moved
+    const hb = document.createElementNS(SVGNS, 'svg'), hf = document.createElementNS(SVGNS, 'svg');
+    hb.setAttribute('class', 'ph-hand back'); hf.setAttribute('class', 'ph-hand front');
+    for (const h of [hb, hf]) { h.setAttribute('viewBox', '0 0 380 780'); h.setAttribute('preserveAspectRatio', 'none'); }
+    hb.innerHTML = '<defs><linearGradient id="phSh" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.16"/><stop offset="0.55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.38"/></linearGradient></defs>' +
+        '<g class="sk"><path d="M150 640C200 560 360 530 430 590L520 980L130 980Z"/><rect x="-30" y="452" width="150" height="54" rx="27"/><rect x="-36" y="514" width="160" height="58" rx="29"/><rect x="-33" y="580" width="155" height="56" rx="28"/><rect x="-24" y="643" width="140" height="50" rx="25"/></g>' +
+        '<g fill="url(#phSh)"><path d="M150 640C200 560 360 530 430 590L520 980L130 980Z"/><rect x="-30" y="452" width="150" height="54" rx="27"/><rect x="-36" y="514" width="160" height="58" rx="29"/><rect x="-33" y="580" width="155" height="56" rx="28"/><rect x="-24" y="643" width="140" height="50" rx="25"/></g>' +
+        '<g fill="none" stroke="#000" stroke-opacity="0.18" stroke-width="3"><path d="M-12 506h40M-16 572h40M-12 636h36"/></g>';
+    hf.innerHTML = '<g transform="translate(18 92)"><path class="sk" d="M470 980C440 820 420 760 372 700C340 662 322 640 330 618C338 596 366 594 388 612C420 640 452 690 490 760Z"/>' +
+        '<path fill="url(#phSh)" d="M470 980C440 820 420 760 372 700C340 662 322 640 330 618C338 596 366 594 388 612C420 640 452 690 490 760Z"/>' +
+        '<path d="M336 616C342 602 362 600 376 612C366 618 350 624 336 616Z" fill="#fff" fill-opacity="0.35"/></g>';
+    root.appendChild(hb);
     body = el('div', 'ph-body', null, root);
+    root.appendChild(hf);
     const bar = el('div', 'ph-bar', null, body); clockEl = el('b', null, '', bar); el('i', 'ph-notch', null, bar);
     const ind = el('span', 'ph-ind', null, bar); el('i', 'sig', null, ind); el('i', 'bat', null, ind);
     // the home screen
@@ -76,7 +105,7 @@ export function initPhone(env) {
     gridEl = el('div', 'ph-grid', null, homeEl);
     const dock = el('div', 'ph-dock', null, homeEl);                   // (0.10.3, owner: "like iOS": the first row on the page, the second in the dock)
     APPS.forEach((A, i) => {
-        const b = el('div', 'ph-app', null, i < GRID ? gridEl : dock); appEls.push(b); b.style.setProperty('--c0', A.c0); b.style.setProperty('--c1', A.c1);
+        const b = el('div', 'ph-app', null, i < GRID ? gridEl : dock); appEls.push(b); b.style.setProperty('--c0', A.c0); b.style.setProperty('--c1', A.c1); if (A.ic) b.style.setProperty('--ic', A.ic);
         const tile = el('i', 'tile', null, b); svg(A.d, tile); el('em', 'badge', '', tile); el('span', null, '', b);
         b.onclick = () => { if (phone.open) { homeSel = i; openApp(A.id); } };
     });
@@ -87,6 +116,7 @@ export function initPhone(env) {
     titleEl = el('b', null, '', head);
     cardEl = el('div', 'ph-card', null, appEl);
     const lw = el('div', 'ph-lw', null, appEl); listEl = el('div', 'ph-list', null, lw);
+    gameEl = el('div', 'ph-game', null, appEl); gameEl.style.display = 'none';   // (0.12.0: a mini-game's canvas, src/ui/minigames.js)
     hintEl = el('div', 'ph-hint', '', body);
     // the notification card (also with the phone shut) and the GPS's turn banner
     noteEl = el('div', 'ph-note', null, document.body); noteEl.style.display = 'none';
@@ -107,13 +137,14 @@ export function openPhone(on) {
     if (!root || on === phone.open) return;
     phone.open = on; clearTimeout(closeT);
     if (on) {
+        fpvOn = false; root.classList.remove('fpv'); fpvFlags();
         root.style.display = 'block'; void root.offsetWidth; root.classList.add('on');
         screen = null; stack.length = 0; homeSel = Math.min(homeSel, APPS.length - 1);
         paintHome(); showHome(true); hints();
         if (wu.call) { badges.msg = 0; stack.length = 0; push(callScreen()); }
     } else {
         root.classList.remove('on'); closeT = setTimeout(() => { if (!phone.open) root.style.display = 'none'; }, 280);
-        screen = null; stack.length = 0; liveFlags();
+        screen = null; stack.length = 0; liveFlags(); gameFlags();
     }
     E.onOpen(on);
 }
@@ -122,7 +153,16 @@ function liveFlags() {                                    // WAiNK: the world go
     if (w !== phone.live) { phone.live = w; E.onOpen(true); }
     aimEl.style.display = w ? 'block' : 'none'; if (!w) { scanRec = null; aimEl.classList.remove('on'); }
 }
-function hints() { hintEl.textContent = E.pads() ? T().ph_hintPad : T().ph_hintRemote; }
+function hints() { hintEl.textContent = screen && screen.game ? (screen.game === 'dood' ? T().mg_helpD : T().mg_helpS) : E.pads() ? T().ph_hintPad : T().ph_hintRemote; }
+function gameFlags() {                                     // a mini-game on screen: the canvas instead of the list, the world held
+    const g = phone.open && screen && screen.game ? screen.game : '';
+    if (g !== (phone.game || '')) {
+        if (phone.game) mgClose();
+        phone.game = g || false; gameEl.style.display = g ? 'block' : 'none'; listEl.parentNode.style.display = g ? 'none' : '';
+        if (g) { cardEl.style.display = 'none'; mgOpen(g, gameEl); }
+        hints(); E.onOpen(true);
+    }
+}
 function showHome(on) { homeEl.style.display = on ? 'block' : 'none'; appEl.style.display = on ? 'none' : 'flex'; if (on) paintHome(); }
 function paintHome() {
     const t = T(), big = homeEl.firstChild;
@@ -147,19 +187,21 @@ function arriveAt(s) { const m = Math.floor((clock.min + s) % 1440), h = Math.fl
 // ---------------------------------------------------------------- screens: { title, card(el), rows() -> [{ t, s, r, act, cls }] }
 function openApp(id) {
     badges[id] = 0;
-    stack.length = 0; push(id === 'agenda' ? agendaMain() : id === 'fit' ? fitMain() : id === 'maps' ? mapsMain() : id === 'weather' ? weatherMain() : id === 'wink' ? winkMain() : id === 'cops' ? copsMain() : id === 'msg' ? msgMain() : id === 'bank' ? bankMain() : id === 'snap' ? snapMain() : settingsMain());
+    stack.length = 0; push(APPS3.indexOf(id) >= 0 ? gigMain(id) : id === 'games' ? gamesMain() : id === 'agenda' ? agendaMain() : id === 'fit' ? fitMain() : id === 'maps' ? mapsMain() : id === 'weather' ? weatherMain() : id === 'wink' ? winkMain() : id === 'cops' ? copsMain() : id === 'msg' ? msgMain() : id === 'bank' ? bankMain() : id === 'snap' ? snapMain() : settingsMain());
 }
 export function openAppId(id) { if (!phone.open) openPhone(true); const i = APPS.findIndex(A => A.id === id); if (i >= 0) { homeSel = i; openApp(id); } }   // (the checks, main.js)
-function push(S) { if (screen) { screen.sel = sel; stack.push(screen); } screen = S; sel = S.sel || 0; liveFlags(); showHome(false); appEl.classList.remove('in'); void appEl.offsetWidth; appEl.classList.add('in'); paint(); }
+function push(S) { if (screen) { screen.sel = sel; stack.push(screen); } screen = S; sel = S.sel || 0; liveFlags(); gameFlags(); showHome(false); appEl.classList.remove('in'); void appEl.offsetWidth; appEl.classList.add('in'); paint(); }
 function goBack() {
-    if (stack.length) { screen = stack.pop(); sel = screen.sel || 0; liveFlags(); paint(); return; }
-    if (screen) { screen = null; liveFlags(); showHome(true); return; }
+    if (stack.length) { screen = stack.pop(); sel = screen.sel || 0; liveFlags(); gameFlags(); paint(); return; }
+    if (screen) { screen = null; liveFlags(); gameFlags(); showHome(true); return; }
     openPhone(false);
 }
 let rowsNow = [];
 function paint() {
     if (!screen) return;
+    appEl.dataset.app = screen.app || '';
     titleEl.textContent = screen.title();
+    if (screen.game) { backEl.textContent = '‹ ' + (stack.length ? stack[stack.length - 1].title() : ''); cardEl.style.display = 'none'; return; }
     backEl.textContent = '‹ ' + (stack.length ? stack[stack.length - 1].title() : '');
     cardEl.textContent = ''; cardEl.style.display = screen.card ? 'block' : 'none'; if (screen.card) screen.card(cardEl);
     rowsNow = screen.rows();
@@ -196,6 +238,7 @@ export function phoneInput(a) {
     if (!phone.open) return false;
     if (a === 'cancel') { E.click(); goBack(); return true; }
     if (a === 'menu') { openPhone(false); return true; }
+    if (screen && screen.game) { if (a === 'left' || a === 'right' || a === 'confirm') mgInput(a, true); return true; }   // (a mini-game: B / Back quits it)
     if (!screen) {                                         // the home screen: a grid of apps
         let i = homeSel, r = 0; while (r < HROWS_.length - 1 && HROWS_[r].indexOf(i) < 0) r++;
         const row = HROWS_[r], c = row.indexOf(i);
@@ -215,6 +258,9 @@ export function phoneInput(a) {
     else if (a === 'confirm') activate();
     return true;
 }
+// (0.12.0) a button let go while the phone is open: the mini-games' held steering / sprint
+export function phoneHeld(a, down) { if (phone.open && screen && screen.game && (a === 'left' || a === 'right' || a === 'confirm')) mgInput(a, down); }
+export function phoneButtonUp(i) { if (i === 14) phoneHeld('left', false); else if (i === 15) phoneHeld('right', false); else if (i === 0) phoneHeld('confirm', false); }
 // a controller's buttons while the phone is open: D-pad, A, B (the rest still plays)
 export function phoneButton(i) {
     if (!phone.open) return false;
@@ -248,6 +294,10 @@ export function phoneTick(dt, hudOn) {
     if (bank.ver !== bankVer) bankEvents();
     if (sn.ver !== snVer) snEvents();
     if (wu.call) callTick(dt);
+    if (gig.note) { const O = gig.note; gig.note = null; notify(O.app, T().gg_kind[O.kind], T().gg_note.replace('%s', offerTitle(O)).replace('%d', O.pay)); }
+    if (gig.ver !== gigVer) { gigVer = gig.ver; if (phone.open && screen && APPS3.indexOf(screen.app) >= 0) paint(); }
+    if (phone.game) mgTick(dt);
+    if (phone.open) fpvFlags();
     if (phone.live && (copT -= dt) <= 0) { copT = 0.25; winkTick(); }
     else if (phone.open && screen && screen.app === 'cops' && (copT -= dt) <= 0) { copT = 1; paint(); }
     liveT -= dt;
@@ -256,6 +306,7 @@ export function phoneTick(dt, hudOn) {
         if (phone.open) {
             const c = clockText(); if (c !== lastClock) { lastClock = c; clockEl.textContent = c; if (!screen) homeEl.firstChild.firstChild.textContent = c; }
             if (!screen) widgets();
+            else if (APPS3.indexOf(screen.app) >= 0 && screen.offer) { if (screen.card) { cardEl.textContent = ''; screen.card(cardEl); } }
             else if (screen.app === 'maps' && screen.live) { if (nav.ver !== shownVer) paint(); else if (screen.card) { cardEl.textContent = ''; screen.card(cardEl); } }
         }
         banner(hudOn);
@@ -717,6 +768,93 @@ function fitMain() {
         }
     };
 }
+// ---------------------------------------------------------------- the gig apps (0.12.0, src/sim/gigs.js): Yummo, YallaGo, Ghost
+function stars(v) { return '★ ' + v.toFixed(1); }
+function streetOf(O, w) { return E.lang() === 'ar' ? (w ? O.bStAr : O.aStAr) || (w ? O.bSt : O.aSt) : (w ? O.bSt : O.aSt); }
+function offerTitle(O) { const t = T(); return O.kind === 'hit' ? O.mark : O.kind === 'steal' ? t.bodies[O.si] + ' · ' + t['col_' + COLOR[O.p]] : O.kind === 'pkg' ? t.gg_kind.pkg : O.kind === 'ride' ? O.who : O.from; }
+function offerLine(O) {
+    const t = T();
+    if (O.kind === 'food' || O.kind === 'shop') return t.gg_foodD.replace('%s', O.from).replace('%c', O.who).replace('%t', streetOf(O, 1));
+    if (O.kind === 'ride') return t.gg_rideD.replace('%s', O.who).replace('%t', streetOf(O, 0)).replace('%u', streetOf(O, 1));
+    if (O.kind === 'hit') return t.gg_hitD.replace('%s', O.mark).replace('%t', streetOf(O, 0));
+    if (O.kind === 'steal') return t.gg_stealD.replace('%s', t.bodies[O.si] + ' · ' + t['col_' + COLOR[O.p]]).replace('%t', streetOf(O, 1));
+    return t.gg_pkgD.replace('%t', streetOf(O, 0)).replace('%u', streetOf(O, 1));
+}
+function gigMain(app) {
+    return {
+        app, title: () => T()['ap_' + app],
+        card: (cd) => {
+            const t = T(), S = gig.st[app];
+            el('small', null, T()['ap_' + app] + '  ·  ' + (gig.cur && gig.cur.O.app === app ? t.gg_cur : gig.on[app] ? t.gg_on : t.gg_off), cd);
+            el('b', 'big', S.earn.toLocaleString('en-US') + ' DH', cd);
+            const row = el('div', 'nums', null, cd); el('em', 'in', stars(gigRating(app)), row); el('em', null, t.gg_done.replace('%d', S.n), row);
+            if (gig.cur && gig.cur.O.app === app) el('span', 'turn', E.objective(), cd);
+        },
+        rows: () => {
+            const t = T(), R = [];
+            if (gig.cur && gig.cur.O.app === app) {
+                const O = gig.cur.O;
+                R.push({ t: t.gg_cur, cls: 'sec' });
+                R.push({ t: offerTitle(O), s: offerLine(O), r: O.pay + ' DH', cls: 'good' });
+                R.push({ t: t.gg_cancel, cls: 'warn', act: () => { gigCancel(); E.save(); paint(); } });
+                return R;
+            }
+            R.push({ t: t.gg_online, s: app === 'yalla' ? t.gg_onlineR : app === 'ghost' ? t.gg_onlineG : t.gg_onlineD, sw: gig.on[app], act: () => { gig.on[app] = !gig.on[app]; gig.nextT = Math.min(gig.nextT, 5); gig.ver++; E.save(); paint(); } });
+            R.push({ t: app === 'yalla' ? t.gg_rides : app === 'ghost' ? t.gg_jobs : t.gg_offers, cls: 'sec' });
+            const L = gig.offers.filter(O => O.app === app);
+            if (!L.length) R.push({ t: gig.on[app] ? t.gg_wait4 : t.gg_goOn, cls: 'dim' });
+            for (const O of L) R.push({ t: offerTitle(O), s: t.gg_kind[O.kind] + '  ·  ' + dist(O.d0) + (O.d ? '  ·  ' + t.gg_tripD.replace('%s', dist(O.d)) : ''), r: O.pay.toLocaleString('en-US') + ' DH', act: () => push(offerScreen(O)) });
+            return R;
+        }
+    };
+}
+function offerScreen(O) {
+    const done = (r) => {
+        const t = T();
+        if (r === '') { notify(O.app, T()['ap_' + O.app], t.gg_started); E.save(); openPhone(false); return; }
+        notify(O.app, T()['ap_' + O.app], r === 'car' ? t.gg_needCar : r === 'declined' ? t.gg_declined : t.gg_busy);
+        if (r === 'declined') goBack(); else paint();
+    };
+    return {
+        app: O.app, offer: true, title: () => T().gg_kind[O.kind],
+        card: (cd) => {
+            const t = T();
+            el('small', null, t.gg_kind[O.kind] + '  ·  ' + t.gg_expires.replace('%d', Math.max(0, Math.ceil(O.left))), cd);
+            el('b', 'big', O.pay.toLocaleString('en-US') + ' DH', cd);
+            const row = el('div', 'nums', null, cd); el('em', null, t.gg_pickupD.replace('%s', dist(O.d0)), row); if (O.d) el('em', null, t.gg_tripD.replace('%s', dist(O.d)), row);
+            el('span', null, offerLine(O), cd);
+        },
+        rows: () => {
+            const t = T();
+            if (gig.offers.indexOf(O) < 0) return [{ t: t.gg_expires.replace('%d', 0), cls: 'dim' }];
+            if (O.app === 'yalla') return [
+                { t: t.gg_acceptAt.replace('%d', O.pay), cls: 'good', act: () => done(gigAccept(O, 0)) },
+                { t: t.gg_counter.replace('%d', Math.round(O.pay * 1.15 / 5) * 5), s: t.gg_counterD, act: () => done(gigAccept(O, 1)) },
+                { t: t.gg_counter.replace('%d', Math.round(O.pay * 1.3 / 5) * 5), s: t.gg_counterD, act: () => done(gigAccept(O, 2)) },
+                { t: t.gg_decline, cls: 'warn', act: () => { gig.offers.splice(gig.offers.indexOf(O), 1); gig.ver++; goBack(); } }
+            ];
+            return [
+                { t: t.gg_accept, cls: 'good', act: () => done(gigAccept(O, 0)) },
+                { t: t.gg_decline, cls: 'warn', act: () => { const i = gig.offers.indexOf(O); if (i >= 0) gig.offers.splice(i, 1); gig.ver++; goBack(); } }
+            ];
+        }
+    };
+}
+// ---------------------------------------------------------------- Arcade (0.12.0): the two mini-games (src/ui/minigames.js)
+function gamesMain() {
+    return {
+        app: 'games', title: () => T().ap_games,
+        rows: () => {
+            const t = T();
+            return [
+                { t: t.mg_games, cls: 'sec' },
+                { t: t.mg_dood, s: t.mg_doodD, r: t.mg_best.replace('%d', mg.best.dood), act: () => push(gameScreen('dood')) },
+                { t: t.mg_stack, s: t.mg_stackD, r: t.mg_best.replace('%d', mg.best.stack), act: () => push(gameScreen('stack')) }
+            ];
+        }
+    };
+}
+function gameScreen(kind) { return { app: 'games', game: kind, title: () => kind === 'dood' ? T().mg_dood : T().mg_stack, rows: () => [] }; }
 // ---------------------------------------------------------------- Settings
 function settingsMain() {
     const t = T(), side = (f) => (d) => { f(d); applyLook(); E.save(); paint(); };
@@ -735,10 +873,11 @@ function settingsMain() {
     };
 }
 // ---------------------------------------------------------------- save
-export function phoneSaveData() { return { k: phone.keep ? 1 : 0, s: phone.size, w: phone.wall, n: phone.notif ? 1 : 0 }; }
+export function phoneSaveData() { return { k: phone.keep ? 1 : 0, s: phone.size, w: phone.wall, n: phone.notif ? 1 : 0, mg: [mg.best.dood, mg.best.stack] }; }
 export function phoneLoad(o) {
     if (!o || typeof o !== 'object') return;
     phone.keep = o.k !== 0; phone.size = o.s >= 0 && o.s <= 2 ? o.s | 0 : 1; phone.wall = o.w >= 0 && o.w < WALLS.length ? o.w | 0 : 0; phone.notif = o.n !== 0;
+    if (Array.isArray(o.mg)) { mg.best.dood = o.mg[0] | 0; mg.best.stack = o.mg[1] | 0; }
     applyLook();
 }
 export function phoneRefresh() { if (phone.open) { hints(); if (screen) paint(); else paintHome(); } }

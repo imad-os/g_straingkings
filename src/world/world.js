@@ -757,6 +757,13 @@ export function crossingPlace(r, end, roads, out) {
 // ---------------------------------------------------------------- detailed buildings near the camera (LOD0), a few lots per frame
 const shared = new Builder(65536), sharedA = new Builder(8192);
 let pend = null, pendI = 0;
+// (0.12.0, the loading cover) the detailed buildings round (cx, cz) still to build?
+export function detailBusy(cx, cz, near) {
+    if (pend) return true;
+    const C = world.chunks;
+    for (let i = 0; i < C.length; i++) { const ch = C[i]; if (ch.has0 || !ch.lots.length) continue; const dx = ch.cx - cx, dz = ch.cz - cz; if (dx * dx + dz * dz < near * near) return true; }
+    return false;
+}
 export function updateDetail(cx, cz, near, far, budgetMs) {
     const t0 = performance.now(), C = world.chunks;
     for (let i = 0; i < C.length; i++) {

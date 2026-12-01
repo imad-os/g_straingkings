@@ -24,7 +24,7 @@ import { routeTick } from './missions.js';
 import { PAINTS } from '../world/car.js';
 import { focusJobEnd, challengeStart } from './focus.js';
 
-const STYLES = ['hatch', 'sedan', 'van', 'pickup', 'suv'], BASE = [900, 1500, 1300, 1900, 2400];   // (the export list's bodies: t.bodies)
+export const STYLES = ['hatch', 'sedan', 'van', 'pickup', 'suv'], BASE = [900, 1500, 1300, 1900, 2400];   // (the export list's bodies: t.bodies)
 // paint index -> colour name key (PAINTS: white, white, silver, grey, black, dark blue, red, beige, green, white)
 export const COLOR = ['white', 'white', 'silver', 'grey', 'black', 'blue', 'red', 'beige', 'green', 'white'];
 export const jobs = { kind: '', t: 0, limit: 0, tx: 0, tz: 0, pay: 0, dist: 0, courierN: 0, wanted: [], best: {}, cps: new Float32Array(128), cpN: 0, cp: 0, race: null, msg: '', count: 0, R: null,
@@ -94,7 +94,7 @@ export function raceTarget(R) { return R.target || 0; }
 
 // ---------------------------------------------------------------- every step
 export function jobStep(dt, t) {
-    if (!jobs.kind) return;
+    if (!jobs.kind || jobs.kind === 'gig') return;
     jobs.t += dt;
     const h = here();
     if (jobs.kind === 'fight') { fightStep(dt, t); return; }
@@ -131,6 +131,7 @@ function target(x, z) {
     routeTick(DT);
 }
 const DT = 1 / 60;
+export { target as jobTarget, end as jobEnd };   // (0.12.0: the gig apps, src/sim/gigs.js)
 
 // ---------------------------------------------------------------- the fight club
 // the fighters (names in the texts: t.fighters): health, punch (x), pace (x the time between punches), guard (chance to

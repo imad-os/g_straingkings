@@ -1525,6 +1525,33 @@ late frame; Detailed 30 28.9 FPS (7 % late) by day at the automatic resolution, 
   (`assets/audio/music`, `assets/LICENSES/music.txt`, levelled and made into seamless loops by `tools/audio-level.mjs`), heard
   inside and, from the street, through an open club's walls (low-pass) within 40 m. Maps: clubs in pink (♪ on the city map).
   Check: `tests/places.mjs`. The fight clubs (×20, indoor halls) are the next release.
+- **0.11.1:** My PC's zip install (guide section 27): `"zip": true`, the SDK's workflow `.github/workflows/mypc-zip.yml` (unchanged)
+  puts the whole app in release `v<version>` as `mypc-app.zip` on every push to `main`.
+- **0.12.0 (owner 2026-12-01): gig apps, mini-games, the phone in first person, loading screens.**
+  - **Gig apps** (`src/sim/gigs.js`, phone `src/ui/phone.js`): fictional brands in the real apps' colours (the game's rule: no real
+    brand). **Yummo** (yellow / green; food and groceries): online -> orders every 15-35 s while he is free (a minute to take
+    them); accepted, the GPS to the restaurant / shop; someone comes out of the building's door with the bag; to the client's
+    street, the client comes down from home to the pavement, takes it, pays (a tip for a quick, unshaken delivery; 1-5 stars) and
+    goes back in. **YallaGo** (lime on black; rides, inDrive-style fares: take the passenger's price or ask +15 % / +30 %, which
+    they may refuse): needs a car; the passenger waits on the pavement, walks to the passenger door, sits beside him
+    (`paxSeat` in main.js, the 'sit' clip 0.28 m higher), is driven, gets out and walks off; scared out by the police or a
+    wild ride (no pay). **Ghost** (black / red; more often at night): a hit (an armed man and his guard on a street), a car to
+    bring (body + colour, as Mourad's list) to a drop, a package (a contact hands it over; 40 % the police were tipped: a star).
+    Pickup points are on the pavement (off any asphalt, never inside a lot); a building's door = the last point outside its
+    lot toward it. One gig at a time (`jobs.kind = 'gig'`); earnings, jobs done, rating and online state in the save (`gg`);
+    BuckMe lists the pay by app. Check: `tests/gigs.mjs`.
+  - **Arcade** (`src/ui/minigames.js`, a 2D canvas inside the phone, the world held): **Dood Arena** (a worm arena: eat, grow,
+    make the 7 others hit your body; ◀ ▶ / the stick steer, OK held sprints) and **Kasbah Stack** (drop each storey on the last;
+    the overhang falls; perfect drops keep the width, three in a row widen it); best scores in the phone's save.
+  - **The phone in first person** (owner): open on foot, the camera goes to his eyes (level, steady) and the phone is the
+    screen's own, larger, held by his right hand (an SVG hand in his skin colour), never moving; he walks with it (a
+    controller's stick). Closed: the third-person camera again. In a car the phone is as before. (`phoneFpv` in main.js,
+    `.ph.fpv` in the CSS; the 3D phone and its arm pose (`phonePose`, rigid from the standing pose) stay for other views.)
+  - **Loading screen** (owner: "every spawning action"): `LOAD` in main.js covers the start, any far camera jump (60 m: a
+    spawn, a teleport, the title to play), a place's door (in and out: `inside.cover`) and a respawn (hospital, police
+    station); the world waits behind it, nothing is drawn and the city builds with 14 ms a frame; it lifts when the tiles and
+    the detailed buildings round the camera are built (`detailBusy` in world.js) and three frames were drawn under it (12 s at
+    most). The name, a thin bar, a tip (`ld_tips`, 4 languages). Check: `tests/loading.mjs`.
 - Still to do in Phase 3 (section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the
   Phase 3 TV gate; the weapons when the owner wants them (Phase 4).
 

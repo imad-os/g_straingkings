@@ -11,7 +11,7 @@ import { heightAt } from '../world/world.js';
 import { fx } from '../world/fx.js';
 import { rng } from '../engine/math.js';
 
-export const inside = { fade: 0, dir: 0, then: 0, near: '', toast: '', music: '', garage: false, garageT: 0 };   // fade 0..1 (black); then: 1 in, 2 out
+export const inside = { fade: 0, dir: 0, then: 0, near: '', toast: '', music: '', garage: false, garageT: 0, cover: false };   // cover: the loading screen now (main.js)   // fade 0..1 (black); then: 1 in, 2 out
 const W2 = new Float32Array(2);
 const R = rng(9091);
 // the people of each template: [local x, z, heading (0 = into the room), clip, when (0 always, 1 night only, 2 not late), sex
@@ -58,7 +58,7 @@ export function leaveClub() { if (!inside.dir && room.on) { inside.dir = 1; insi
 export function clubStep(dt, minute) {
     if (inside.dir) {
         inside.fade += inside.dir * dt / 0.4;
-        if (inside.dir > 0 && inside.fade >= 1) { inside.fade = 1; swap(minute); inside.dir = -1; }
+        if (inside.dir > 0 && inside.fade >= 1) { inside.fade = 1; swap(minute); inside.dir = -1; inside.cover = true; }   // (0.12.0: in or out behind the loading screen)
         else if (inside.dir < 0 && inside.fade <= 0) { inside.fade = 0; inside.dir = 0; }
     }
     inside.near = '';

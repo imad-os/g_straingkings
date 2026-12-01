@@ -245,12 +245,12 @@ export function camFrom(eye, look) {
 }
 // the third-person camera: over his right shoulder, never inside a building (pulled in front of the wall)
 export function playerCamera(dt, eye, look) {
-    const p = player, k = p.aimK, cp = Math.cos(p.camPitch), sp = Math.sin(p.camPitch), fx = Math.sin(p.camYaw), fz = Math.cos(p.camYaw);
+    const p = player, k = Math.max(p.aimK, (p.phoneK || 0) * 0.75), cp = Math.cos(p.camPitch), sp = Math.sin(p.camPitch), fx = Math.sin(p.camYaw), fz = Math.cos(p.camYaw);   // (0.12.0: his phone out: over the shoulder as when aiming, to see it in his hand)
     // the target: over the right shoulder (aiming: further out, a little higher, the camera closer)
     let sh = 0.38 + 0.24 * k;
     BQ[0] = p.x; BQ[2] = p.z; gatherCars();
     BQ[0] = p.x - fz * sh; BQ[1] = p.y + 1.55; BQ[2] = p.z + fx * sh; if (blocked()) sh = 0;   // (a wall at his right shoulder: straight behind him)
-    const tx = p.x - fz * sh, ty = p.y + 1.55 + 0.08 * k, tz = p.z + fx * sh;
+    const tx = p.x - fz * sh, ty = p.y + 1.55 + 0.08 * k - 0.12 * (p.phoneK || 0), tz = p.z + fx * sh;
     let dist = (p.camDist + Math.min(1.2, p.speed * 0.12)) * (1 - k) + 1.75 * k;
     // (0.8.2, owner: "near a car or a wall the camera gets inside it") pulled in before anything between him and it: the
     // buildings and the cars round him, tested along the line and to either side of it (the screen's width near the camera)

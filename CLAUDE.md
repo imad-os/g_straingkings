@@ -379,6 +379,13 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
 - **0.11.1 zip install** (guide section 27): `"zip": true` in `mypc-app.json`; `.github/workflows/mypc-zip.yml` (copied unchanged
   from the SDK, never edited) zips the repository's root on every push to `main` into release `v<version>` as `mypc-app.zip`.
   After each release check that the Actions run *My PC zip* is green.
+- **0.12.0** (owner): gig apps **Yummo** (food / grocery delivery: the client comes down to take it), **YallaGo** (rides, fares
+  asked up, the passenger seated beside him), **Ghost** (hits, cars to bring, packages) in `src/sim/gigs.js`; **Arcade** mini-games
+  Dood Arena + Kasbah Stack (`src/ui/minigames.js`); the phone opened on foot = **first person**, the phone big and still in his
+  hand (`phoneFpv`, `.ph.fpv`); a **loading screen** on the start, every spawn / far camera jump, a place's door and a respawn
+  (`LOAD` in main.js, `detailBusy`). Strings `src/i18n-gigs.js`. Dev: `SK.gig`, `SK.gigOffer(app, kind)`, `SK.gigAccept(O, ask)`,
+  `SK.mg`, `SK.mgState()`, `SK.LOAD`, `SK.loadShow()`, `SK.setPaxY`. Checks: `tests/gigs.mjs`, `tests/loading.mjs`. Brands stay
+  fictional (the owner allowed real ones; the content rule of fictional businesses was kept, with the real apps' colours).
 - Next (the plan of every phase: DESIGN.md section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the TV gate for Phase 3; Phase 4 = Act 2 (weapons first when the owner says).
 
 ### Build and checks
