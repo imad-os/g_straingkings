@@ -43,7 +43,7 @@ export function mixSample(k) {
     else if (k === 'fx' || k === 'master') playSfx('impactPunch_medium_001', 0.7, 1);
     else if (k === 'veh') playSfx('impactMetal_light_000', 0.6, 1, 'veh');
 }
-export const snd = { ctx: null, master: null, buf: {}, loop: {}, src: {}, tsrc: null, tg: null, lastStep: 0, lastHit: 0, stepK: 0, V: '', yelpAt: -100, sirenFar: true };
+export const snd = { mus: { name: '', want: '', src: null, g: null, lp: null, buf: {}, busy: {} }, ctx: null, master: null, buf: {}, loop: {}, src: {}, tsrc: null, tg: null, lastStep: 0, lastHit: 0, stepK: 0, V: '', yelpAt: -100, sirenFar: true };
 
 export function startSound(V) {
     if (snd.ctx) return;
@@ -96,6 +96,7 @@ export function updateSound(S) {
     snd.sirenFar = S.siren >= 130;
     loopGain('siren', S.siren < 130 && t - snd.yelpAt > 2.2 ? 0.45 * (1 - S.siren / 130) : 0, t, t - snd.yelpAt < 3 ? 0.4 : 0.1);
     loopGain('fire', S.fire < 40 ? 0.9 * Math.pow(1 - S.fire / 40, 1.6) : 0, t, 0.3);   // (0.10.11: the nearest fire's crackle)
+    musicFrame(S.music || '', S.musicGain || 0, S.musicMuffle || 0, t);
     loopGain('rain', 0.7 * S.rain, t, 0.6);
     loopGain('wind', 0.6 * Math.max(0, S.wind - 0.2) / 0.8, t, 1.2);
     loopGain('city', (0.25 + 0.25 * (1 - S.night)) * (S.lane ? 0.45 : 1) * (1 - 0.4 * S.rain), t, 0.5);
@@ -108,6 +109,27 @@ export function updateSound(S) {
     }
 }
 const STEP = ['footstep_concrete_000', 'footstep_concrete_001', 'footstep_concrete_002', 'footstep_concrete_003', 'footstep_concrete_004'];
+// a place's music (0.11.0: src/sim/places.js S.music, CC0 tracks in assets/audio/music, credited in assets/LICENSES/music.txt):
+// fetched the first time it is wanted, then kept; one track at a time, through a low-pass filter (muffle 1: heard through the
+// walls of a club from the street) on the music bus (Settings > Audio). A new track fades in as the old one fades out.
+function musicFrame(name, gain, muffle, t) {
+    const M = snd.mus, c = snd.ctx;
+    if (name && !M.buf[name] && !M.busy[name]) {
+        M.busy[name] = true;
+        fetch('assets/audio/music/' + name + '.ogg' + snd.V).then(r => r.ok ? r.arrayBuffer() : null).then(a => a && snd.ctx ? snd.ctx.decodeAudioData(a) : null).then(b => { if (b) M.buf[name] = b; }).catch(() => {});
+    }
+    if (name !== M.name && (!name || M.buf[name])) {                 // switch: the old one fades out and stops, the new one starts
+        if (M.src) { const os = M.src, og = M.g; og.gain.setTargetAtTime(0, t, 0.25); os.stop(t + 1.5); M.src = null; }
+        M.name = name;
+        if (name) {
+            const s = c.createBufferSource(), g = c.createGain(), lp = c.createBiquadFilter();
+            s.buffer = M.buf[name]; s.loop = true; lp.type = 'lowpass'; lp.frequency.value = 18000; g.gain.value = 0;
+            s.connect(lp); lp.connect(g); g.connect(BUS.music || snd.master); s.start(0, Math.random() * M.buf[name].duration);
+            M.src = s; M.g = g; M.lp = lp;
+        }
+    }
+    if (M.src) { M.g.gain.setTargetAtTime(gain, t, 0.3); M.lp.frequency.setTargetAtTime(muffle > 0 ? 18000 - 17600 * muffle : 18000, t, 0.2); }
+}
 export function playSfx(name, gain, rate, bus) {               // bus: the kind (Settings > Audio), effects by default
     const b = snd.buf[name]; if (!b || !snd.ctx) return;
     if (snd.log) { snd.log.push(name); if (snd.log.length > 40) snd.log.shift(); }   // (dev checks: what played)

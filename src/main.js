@@ -18,7 +18,9 @@ import * as FOCUS from './sim/focus.js';
 import { NEXT_XP, MAX_LEVEL, stats as CS, stamina, sprintStep, setCurve, abilityAt, focus, loadFocus, focusStep, focusDrive, focusCollision, focusLeftCar, focusFate, toggleFocus, focusDebug, setCharacter } from './sim/focus.js';
 import { drive, enterCar, leaveCar, stepCar, carCamera, carOrigin, damageCar, setCondition, knockStep, MASS } from './sim/drive.js';
 import { player, makePlayer, placePlayer, hidePlayer, stepPlayer, lookFrame, playerCamera, camFrom, syncPlayer, stepKnock, rideSync, room, jump } from './sim/player.js';
-import { inside, enterClub, leaveClub, clubStep } from './sim/club.js';
+import { inside, enterClub, leaveClub, clubStep, garageView } from './sim/club.js';
+import { isOpen } from './sim/places.js';
+import { signTexture } from './world/shopfront.js';
 import { clock, todOf, setClock, stepClock, TOD_MIN } from './sim/clock.js';
 import { club } from './world/interior.js';
 import { seq, enterHooks, carNear, startEnter, stepEnter, startExit, stepExit, bailOut, carDoor, doorStep, seatLocal } from './sim/enter.js';
@@ -220,6 +222,7 @@ function updateCamera(dt) {
         const R = aimRay; R.on = player.aimCam && player.aimK > 0.8;
         if (R.on) { const dx = look[0] - eye[0], dy = look[1] - eye[1], dz = look[2] - eye[2], l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1; R.ox = eye[0]; R.oy = eye[1]; R.oz = eye[2]; R.dx = dx / l; R.dy = dy / l; R.dz = dz / l; }
     }
+    else if (camMode === 3 && drive.on && inside.garage && room.on) garageView(eye, look);   // (0.11.0: his car in the respray garage's booth)
     else if (camMode === 3 && drive.on) carCamera(dt, eye, look);
     else if (camMode === 3) {}                                 // getting out (0.8.6): the car's camera held while he stands up (it used to fall
                                                                 // through to the tour's viewpoint at Place de France: the city redrawn there and back)
@@ -333,23 +336,23 @@ function hudPromptUpdate() {
     let k = '';
     const ms = !menuState.open && !seq.on && !room.on && (camMode === 5 || camMode === 3) ? nearStart() : '';
     if (room.on) {                                                  // in the club: its door, its safe
-        const k2 = !menuState.open && inside.near ? (inside.near === 'exit' ? 'x' : 'y') + key : '';
+        const k2 = !menuState.open && inside.near && !inside.garage ? 'y' + key + inside.near : '';
         if (k2 === promptK) return;
         promptK = k2; hudPrompt.textContent = '';
         if (!k2) { hudPrompt.style.display = 'none'; return; }
-        hudPrompt.style.display = 'block'; el('span', 'key', key, hudPrompt); hudPrompt.appendChild(document.createTextNode(k2[0] === 'x' ? t.clubLeave : t.clubSafe));
+        hudPrompt.style.display = 'block'; el('span', 'key', key, hudPrompt); hudPrompt.appendChild(document.createTextNode(t['in_' + inside.near] || ''));
         return;
     }
     const sh = !ms && !menuState.open && !seq.on && jobs.kind !== 'fight' && (camMode === 5 || camMode === 3) ? shopNear() : null;
     if (ms) k = 'm' + key + ms;
-    else if (sh) k = 's' + key + (sh.kind === 'biz' ? sh.id : sh.kind);
+    else if (sh) k = 's' + key + sh.id;
     else if (!menuState.open && !seq.on && camMode === 5 && player.on && player.knockT <= 0 && carNear()) k = (isBike(seq.near.si) ? 'ride' : seq.nearList === world.cars.moving ? 'take' : 'in') + key;
     else if (!menuState.open && !seq.on && camMode === 3 && drive.on) k = (drive.veh.bike ? 'off' : 'out') + key;
     if (k === promptK) return;
     promptK = k; hudPrompt.textContent = '';
     if (!k) { hudPrompt.style.display = 'none'; return; }
     hudPrompt.style.display = 'block';
-    el('span', 'key', key, hudPrompt); hudPrompt.appendChild(document.createTextNode(k[0] === 'm' ? t.startMission + ':  ' + k.slice(1 + key.length) : k[0] === 's' ? t['pr_' + k.slice(1 + key.length)] : k[0] === 't' ? t.takeCar : k[0] === 'i' ? t.getIn : k[0] === 'r' ? t.ride : k[1] === 'f' ? t.getOff : t.getOut));
+    el('span', 'key', key, hudPrompt); hudPrompt.appendChild(document.createTextNode(k[0] === 'm' ? t.startMission + ':  ' + k.slice(1 + key.length) : k[0] === 's' ? doorText(sh) : k[0] === 't' ? t.takeCar : k[0] === 'i' ? t.getIn : k[0] === 'r' ? t.ride : k[1] === 'f' ? t.getOff : t.getOut));
 }
 // on foot (0.6.4, owner: "the left stick is not correct, make it as games do"): the left stick walks the way it points from the
 // camera (a round dead zone, the speed from how far it is pushed), the D-pad too (Settings > Controls); the right stick turns the
@@ -458,7 +461,8 @@ function update(dt) {
     knockStep(dt);                                                  // cars and bikes he knocked, sliding to a stop (src/sim/drive.js)
     RAGCAR.veh = drive.on ? drive.veh : null; RAGCAR.style = drive.style; RAGCAR.cg = drive.dims.cg;
     ragdollStep(dt, eye[0], eye[2], RAGCAR);                        // people thrown by vehicles (src/sim/ragdoll.js, 0.9.2)
-    clubStep(dt);                                                   // in / out of the club, its people and lights (src/sim/club.js)
+    clubStep(dt, clock.min);                                        // in / out of a place, its people and lights (src/sim/club.js)
+    garageStep(dt);
     if (inside.fade !== fadeV) { fadeV = inside.fade; if (!fadeEl) { fadeEl = document.createElement('div'); fadeEl.style.cssText = 'position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:40'; document.body.appendChild(fadeEl); } fadeEl.style.opacity = fadeV.toFixed(3); }
     bizStep(dt, 0);                                                 // the businesses he owns fill their safes (src/sim/shops.js)
     if (biz.full) { const B = SHOPS.find(q => q.id === biz.full); if (B) wuAdd(B.id, { k: 'wu_safeFull', p: B.id, x: B.px || B.x, z: B.pz || B.z, m: clock.min }); toast(t.bizFull.replace('%s', t['sh_' + biz.full]), 4000); biz.full = ''; }
@@ -491,7 +495,7 @@ function update(dt) {
     if (inCar !== wasInCar) { wasInCar = inCar; if (!inCar) { focusLeftCar(); HL.was = false; } if (radio.ok) { if (inCar) radioCarIn(); else radioCarOut(); } }   // (the radio: back on as he left it; off when he gets out if the game turned it on)
     radioFrame(dt, inCar);
     if (camMode === 3 && drive.on && !seq.on && !game.over) {
-        if (cine.on) stepCar(dt, 0, 0, 1, 0); else { carInput(dt); focusDrive(dt, Math.abs(drive.veh.fwdSpeed)); }   // (a cutscene: the car brakes, no control)   // (0.8.7: the clean minute)
+        if (cine.on || (inside.garage && (room.on || inside.dir))) stepCar(dt, 0, 0, 1, 0); else { carInput(dt); focusDrive(dt, Math.abs(drive.veh.fwdSpeed)); }   // (0.11.0: held in the respray garage)   // (a cutscene: the car brakes, no control)   // (0.8.7: the clean minute)
         rider();
         if (drive.crash > 6.5) { bailOut(drive.crash); camMode = 5; camFrom(eye, look); hudText(); }      // thrown off the bike by a hard hit
         if ((speedT -= dt) <= 0 && hudSpeedN) { speedT = 0.2; const k = Math.round(drive.kmh); if (k !== hudSpeedV) { hudSpeedV = k; hudSpeedN.textContent = k; } condHud(); hlHud(); }
@@ -526,7 +530,24 @@ function heatBlocks() { return heat.level > 0 && shops.near && shops.near.kind !
 const shopEnv = { save: () => saveGame(tod), loseHeat, newPaint: (p) => { let q = p; for (let i = 0; i < 8 && q === p; i++) q = PAINTS[Math.floor(Math.random() * PAINTS.length)]; return q; },
     sleep: () => { setClock(clock.min + 8 * 60); todNow = todOf(clock.min); tod = Math.round(todNow); hudText(); } };   // (eight hours)
 function shopTitle() { return shops.near ? shopNameOf(shops.near) : ''; }
-function shopNameOf(S) { return S.kind === 'guns' ? t.sh_guns : S.kind === 'respray' ? (S.id === 'mourad' ? t.sh_mourad : t.sh_atlas) : S.kind === 'courier' ? t.sh_colis : S.kind === 'race' ? t['sh_' + S.id] : S.kind === 'fight' ? t.sh_ring : S.id === 'home' ? t.sh_home : S.kind === 'biz' ? t['sh_' + S.id] : t.sh_fes; }
+// (0.11.0) the prompt at a place's door: go in (its name), or closed until its hour; races and the ring: as before
+function doorText(S) {
+    if (!S) return '';
+    if (S.kind === 'race' || S.kind === 'fight') return t['pr_' + S.kind] || shopNameOf(S);
+    if (S.tpl && !isOpen(S, clock.min)) { const h = Math.floor(S.open / 60) % 24; return shopNameOf(S) + '  ·  ' + t.pr_closed.replace('%s', (h < 10 ? '0' : '') + h + ':00'); }
+    if (S.kind === 'safe' && !shops.owned[S.id]) return t.pr_safe + ':  ' + shopNameOf(S);
+    return (S.kind === 'respray' ? t.pr_respray : t.pr_enter) + ':  ' + shopNameOf(S);
+}
+function shopNameOf(S) {
+    const N = S.name, nm = N && N.nm ? (info && info.lang === 'ar' ? N.ar : N.nm) : '';
+    if (S.kind === 'club') return t.tp_club.replace('%s', nm);
+    if (S.kind === 'biz' && nm) return t.tp_cafe.replace('%s', nm);
+    if (S.kind === 'guns' && S.id !== 'hakim') return t.tp_guns.replace('%s', nm);
+    if (S.kind === 'courier' && S.id !== 'colis') return t.tp_colis.replace('%s', areaAt(S.px || S.x, S.pz || S.z) || '');
+    if (S.kind === 'race' && !t['sh_' + S.id]) return t.tp_race.replace('%s', areaAt(S.px || S.x, S.pz || S.z) || '');
+    return shopNameOld(S);
+}
+function shopNameOld(S) { return S.kind === 'guns' ? t.sh_guns : S.kind === 'respray' ? (S.id === 'mourad' ? t.sh_mourad : t.sh_atlas) : S.kind === 'courier' ? t.sh_colis : S.kind === 'race' ? t['sh_' + S.id] : S.kind === 'fight' ? t.sh_ring : S.id === 'home' ? t.sh_home : S.kind === 'biz' ? t['sh_' + S.id] : t.sh_fes; }
 function goodName(id) {
     if (id.length === 2 && id[0] === 'w') return t.n_wanted + ': ' + wantedText(+id[1], t);
     if (id[0] === 'u' && shops.near && shops.near.kind === 'biz') return t['u_' + BIZ[shops.near.id].ups[+id[2]][0]];   // (a business's improvement)
@@ -542,11 +563,12 @@ setShopEnv({ state: (S, id) => {
     if (id === 'fight') return todNow < 0.95 ? 'closed' : 'fight';
     return id === 'race' ? 'race' : 'courier';
 }, act: () => story.idx >= 16 ? 2 : 1 });                          // (Act 1 done: the club is for sale)
-shopEnv.job = (S, id) => {
+shopEnv.ate = (id) => { if (id === 'energy' || id === 'coffee') { stamina.v = stamina.max; stamina.tired = false; } };   // (a coffee, an energy drink: breath back)
+shopEnv.job = (S, id, variant) => {
     if (id === 'sell') { if (wantedMatch() < 0) return 'notWanted'; const r = sellCar({ placeOut: (x, z, h) => { placePlayer(x, z, h); camMode = 5; hudText(); } }); saveGame(tod); openMenu(false); return r; }
     if (story.cur || jobs.kind) return 'busy';
     if (id === 'fight') { if (todNow < 0.95) return 'closed'; if (!startFight(S, todNow > 1.5)) return 'busy'; openMenu(false); return 'fightGo'; }
-    if (id === 'courier') { if (!startCourier(S)) return 'busy'; openMenu(false); return 'courierGo'; }
+    if (id === 'courier') { if (!startCourier(S, variant)) return 'busy'; openMenu(false); if (room.on) leaveClub(); return 'courierGo'; }
     if (!drive.on) return 'needCar';
     if (!startRace(S)) return 'busy';
     openMenu(false); return 'raceGo';
@@ -574,7 +596,7 @@ function goodValue(id) {
 }
 function goodText(id) {
     const S = shops.near;
-    if (S && S.kind === 'biz') {                                    // a business: what it pays, what the safe holds, what an improvement adds
+    if (S && S.kind === 'biz' && id[1] !== '_') {                    // a business: what it pays, what the safe holds, what an improvement adds
         const B = BIZ[S.id], day = bizIncome(S), up = id[0] === 'u' ? B.ups[+id[2]] : null;
         const p = id === 'buybiz' ? (B.act > 1 ? t.p_buyclub : t.p_buybiz).replace('%d', B.day) : id === 'collect' ? t.p_collect.replace('%d', day).replace('%c', day * 3) : t['pu_' + up[0]].replace('%p', Math.round(up[2] * 100));
         return p + '   ·   ' + t.st_money + ': ' + game.money + ' DH';
@@ -587,7 +609,7 @@ function goodUse(id) {
     if (r) { toast((t['msg_' + r] || r).replace('%d', biz.got).replace('%s', t['sh_' + S.id] || ''), 2500); if (r === 'bought' || r === 'resprayed' || r === 'slept' || r === 'saved' || r === 'bizBought' || r === 'collected' || r === 'upgraded') uiSound('ok'); }
 }
 // pins over the doors within 60 m (green: safehouse, red: the gun dealer, blue: a respray garage)
-const PIN = { biz: [0.25, 1.35, 1.1], safe: [0.3, 1.4, 0.55], guns: [1.5, 0.35, 0.25], respray: [0.35, 0.7, 1.6], courier: [1.6, 1.15, 0.2], race: [1.5, 1.5, 1.5], fight: [1.2, 0.35, 1.6] };   // (+ courier: gold, race: white, fight club: violet)
+const PIN = { club: [1.5, 0.3, 1.1], biz: [0.25, 1.35, 1.1], safe: [0.3, 1.4, 0.55], guns: [1.5, 0.35, 0.25], respray: [0.35, 0.7, 1.6], courier: [1.6, 1.15, 0.2], race: [1.5, 1.5, 1.5], fight: [1.2, 0.35, 1.6] };   // (+ courier: gold, race: white, fight club: violet)
 function shopPins() {
     let n = 0; const B = fx.pins;
     if (shops.ready) for (let i = 0; i < SHOPS.length; i++) {
@@ -677,7 +699,7 @@ function frame(ts) {
 let menuLive = 0;
 // the sound's state this frame (one object, filled in place): the driven car, the nearest traffic car, the nearest horn,
 // footsteps, night; and the knocks (a car's hit, someone knocked down)
-const SND = { fire: 1e9, car: null, style: 'hatch', traffic: { d: 1e9, v: 0 }, honk: 1e9, siren: 1e9, rain: 0, wind: 0, foot: { speed: 0, phase: 0, lane: false }, night: 0, lane: false };
+const SND = { music: '', musicGain: 0, musicMuffle: 0, fire: 1e9, car: null, style: 'hatch', traffic: { d: 1e9, v: 0 }, honk: 1e9, siren: 1e9, rain: 0, wind: 0, foot: { speed: 0, phase: 0, lane: false }, night: 0, lane: false };
 let sndHit = 0, sndHits = 0;
 function soundFrame() {
     const open = menuState.open;
@@ -693,6 +715,14 @@ function soundFrame() {
     let fd = 1e18; for (let i = 0; i < fire.fires.length; i++) { const f = fire.fires[i]; if (!f.on) continue; const d = (f.x - ex) ** 2 + (f.z - ez) ** 2; if (d < fd) fd = d; }
     if (drive.on && drive.hp <= 0 && drive.fireT >= 0) fd = 0;          // (his own car burning)
     SND.fire = open ? 1e9 : Math.sqrt(fd);                              // (0.10.11: the nearest fire's crackle)
+    // (0.11.0) music: the place's own inside; out in the street, an open night club's through its walls within 40 m of the door
+    SND.music = ''; SND.musicGain = 0; SND.musicMuffle = 0;
+    if (room.on && inside.music) { SND.music = inside.music; SND.musicGain = club.S && club.S.tpl === 'club' ? 0.9 : 0.55; }
+    else if (!open && shops.ready && !drive.on) {
+        let bd = 1600, B = null;
+        for (let i = 0; i < SHOPS.length; i++) { const S = SHOPS[i]; if ((S.kind !== 'club' && S.id !== 'phare') || !S.music) continue; const d = (S.px - ex) ** 2 + (S.pz - ez) ** 2; if (d < bd && isOpen(S, clock.min)) { bd = d; B = S; } }
+        if (B) { SND.music = B.music; SND.musicGain = 0.55 * (1 - Math.sqrt(bd) / 40); SND.musicMuffle = 1; }
+    }
     if (room.on) { SND.rain = 0; SND.wind = 0; SND.traffic.d = 1e9; SND.honk = 1e9; SND.siren = 1e9; SND.lane = true; } else SND.lane = false;   // in the club: the street muffled
     updateSound(SND);
     if (drive.hit > sndHit + 0.12) impact(drive.hit);                // a knock: as hard as the car's hit
@@ -808,7 +838,8 @@ const ROOM_L = { sun: new Float32Array([0.2, 0.95, 0.24]), sunCol: new Float32Ar
     hor: new Float32Array([0.02, 0.02, 0.03]), zen: new Float32Array([0.01, 0.01, 0.02]), fog: new Float32Array([0.015, 0.012, 0.02]) };
 const L_SAVE = { sun: new Float32Array(3), sunCol: new Float32Array(3), sky: new Float32Array(3), gnd: new Float32Array(3), hor: new Float32Array(3), zen: new Float32Array(3), fog: new Float32Array(3), den: 0, night: 0, lit: 0 };
 function swapLight(into) {
-    for (const k of ['sun', 'sunCol', 'sky', 'gnd', 'hor', 'zen', 'fog']) { if (into) { L_SAVE[k].set(L[k]); L[k].set(ROOM_L[k]); } else L[k].set(L_SAVE[k]); }
+    const RL = club.light || ROOM_L;                                  // (0.11.0: each room's own light, src/world/interior.js TPL)
+    for (const k of ['sun', 'sunCol', 'sky', 'gnd', 'hor', 'zen', 'fog']) { if (into) { L_SAVE[k].set(L[k]); L[k].set(RL[k]); } else L[k].set(L_SAVE[k]); }
     if (into) { L_SAVE.den = L.den; L_SAVE.night = L.night; L_SAVE.lit = L.lit; L.den = 0.004; L.night = 1; L.lit = 1; }
     else { L.den = L_SAVE.den; L.night = L_SAVE.night; L.lit = L_SAVE.lit; }
 }
@@ -827,15 +858,20 @@ function renderRoom(G) {
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY, normals.tex);
     worldProgram(P.texP); drawRange(club.m, 0);
     worldProgram(P.plainP); drawRange(club.m, 2);
-    if (fronts.tex && club.sign) {
-        worldProgram(P.signP); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, fronts.tex); gl.uniform1i(P.signP.u.u_sign, 6);
+    if (club.sign && club.S) {
+        worldProgram(P.signP); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, signTexture(club.S)); gl.uniform1i(P.signP.u.u_sign, 6);
         drawMesh(club.sign); gl.activeTexture(gl.TEXTURE0);
     }
     for (let k = 0; k < carKeys; k++) carCount[k] = 0;
+    for (let i = 0; i < club.cars.length; i++) {                     // (0.11.0: his car in the respray garage's booth, its colour live)
+        const c = club.cars[i], k = drive.si * 3, d = carData[k], o = carCount[k] * INST, sy = Math.sin(c.h * 0.5), cy = Math.cos(c.h * 0.5);
+        d[o] = c.x; d[o + 1] = c.y; d[o + 2] = c.z; d[o + 3] = c.h; d[o + 4] = c.c[0]; d[o + 5] = c.c[1]; d[o + 6] = c.c[2]; d[o + 7] = 0;
+        d[o + 8] = 0; d[o + 9] = sy; d[o + 10] = 0; d[o + 11] = cy; carCount[k]++;
+    }
     if (crowd.ready) {
         livePoses(); fillWeapons();
         const pc = P.cP; gl.useProgram(pc.p); gl.uniformMatrix4fv(pc.u.u_vp, false, VP); gl.uniform3fv(pc.u.u_eye, eye); setLight(pc);
-        for (let k = KEY_WPN; k < carKeys; k++) { if (!carCount[k]) continue; gl.bindBuffer(gl.ARRAY_BUFFER, carInst[k]); gl.bufferSubData(gl.ARRAY_BUFFER, 0, carData[k], 0, carCount[k] * INST); gl.bindVertexArray(carVao[k].vao); gl.drawElementsInstanced(gl.TRIANGLES, carVao[k].count, gl.UNSIGNED_INT, 0, carCount[k]); stats.draws++; }
+        for (let k = club.cars.length ? 0 : KEY_WPN; k < carKeys; k++) { if (!carCount[k]) continue; gl.bindBuffer(gl.ARRAY_BUFFER, carInst[k]); gl.bufferSubData(gl.ARRAY_BUFFER, 0, carData[k], 0, carCount[k] * INST); gl.bindVertexArray(carVao[k].vao); gl.drawElementsInstanced(gl.TRIANGLES, carVao[k].count, gl.UNSIGNED_INT, 0, carCount[k]); stats.draws++; }
         const pp = P.pP;
         gl.useProgram(pp.p); gl.uniformMatrix4fv(pp.u.u_vp, false, VP); gl.uniform3fv(pp.u.u_eye, eye); setLight(pp);
         gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D_ARRAY, peopleTex.tex); gl.uniform1i(pp.u.u_alb, 5); gl.uniform1i(pp.u.u_anim, 4);
@@ -879,10 +915,10 @@ function render(G) {
     // 2b the shop fronts (src/world/shopfront.js): doors, shutters, sign boards, then the signs' lettered faces
     const FL = fronts.list;
     tcat = 0; for (let i = 0; i < FL.length; i++) { const f = FL[i]; f.vis = (f.x - eye[0]) ** 2 + (f.z - eye[2]) ** 2 < 250 * 250 && sphereVisible(PLANES, f.x, f.y, f.z, 4); if (f.vis) drawRange(f.m, 2); }
-    if (FL.length && fronts.tex) {
+    if (FL.length) {
         worldProgram(useShadow ? P.signS : P.signP);
-        gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, fronts.tex); gl.uniform1i((useShadow ? P.signS : P.signP).u.u_sign, 6);
-        for (let i = 0; i < FL.length; i++) if (FL[i].vis && FL[i].face) drawMesh(FL[i].face);
+        gl.activeTexture(gl.TEXTURE6); gl.uniform1i((useShadow ? P.signS : P.signP).u.u_sign, 6);
+        for (let i = 0; i < FL.length; i++) if (FL[i].vis && FL[i].face) { gl.bindTexture(gl.TEXTURE_2D, FL[i].tex); drawMesh(FL[i].face); }   // (0.11.0: each place its own sign)
         gl.activeTexture(gl.TEXTURE0);
     }
     // 3 glass (near buildings only)
@@ -1345,7 +1381,7 @@ function menuEnv() {
         openMap: () => openBigmap(true), openPhone: () => openPhone(true),
         mix: () => mix, mixChanged: (k) => { applyMix(); MyPC.save('audio', Object.assign({}, mix)); mixSample(k); }, mixReset: () => { for (const k of MIX_KEYS) mix[k] = 8; applyMix(); MyPC.save('audio', Object.assign({}, mix)); },
         missions: missionList, missionGo, gps: () => (mission.target && mission.rn > 1 ? mission : null), toast: (s) => toast(s, 3500), controlsChanged: () => { promptK = '#'; hudText(); },
-        shopTitle, shopRows: () => shops.near ? shopRows(shops.near) : [], goodName, goodValue, goodText, goodUse,
+        shopTitle, shopRows: () => shops.near ? shopRows(shops.near, shopAt) : [], goodName, goodValue, goodText, goodUse,
         measure: () => startBench(), bench: () => startRoute(), bug: () => { wantBug = true; }, ui: uiSound,
         hudToggle: () => { showHud = hudOpt.on = !showHud; saveHud(); hudText(); },
         hudChanged: () => { showHud = hudOpt.on; hudText(); liveFor(400); },               // Settings > HUD (0.8.5)
@@ -1804,14 +1840,33 @@ function carjacked(P) {
     flee(P, Math.atan2(P.rx - player.x, P.rz - player.z) + (crowd.rand() - 0.5) * 0.6, 2);
 }
 // his club's door: in (0.8.1, src/sim/club.js); any other place: its screen
+// (0.11.0) every place has a room: in if it is open (a safehouse once his; a respray garage driven into); races and the ring:
+// their screen as before
+let shopAt = '';
 function shopOrClub() {
-    const S = shops.near;
-    if (S && S.id === 'phare' && shops.owned.phare && player.on) { enterClub(S, todNow > 0.95); liveFor(1200); return; }
-    openShop();
+    const S = shops.near; shopAt = '';
+    if (!S || !S.tpl) { openShop(); return; }
+    if (!isOpen(S, clock.min)) { toast(doorText(S), 2500); return; }
+    if (S.kind === 'safe' && !shops.owned[S.id]) { openShop(); return; }
+    if (S.tpl === 'garage') { if (!drive.on || drive.veh.bike) { openShop(); return; } }
+    else if (!player.on) return;
+    enterClub(S, todNow > 0.95); liveFor(1200);
 }
-function roomInteract() {                                          // in the club: out at the door, the club's screen at the safe
-    if (inside.near === 'exit') leaveClub();
-    else if (inside.near === 'safe') { shops.near = club.S; padMenuT = performance.now(); openShop(); }
+function roomInteract() {                                          // in a place: out at the door; its spots (src/sim/club.js uses)
+    const n = inside.near;
+    if (n === 'exit') { leaveClub(); return; }
+    if (!n) return;
+    if (n === 'save') { saveGame(tod); toast(t.msg_saved2, 2000); uiSound('ok'); return; }
+    if (n === 'sleep') { player.hp = stats.hp; shopEnv.sleep(); bizStep(0, 0.5); saveGame(tod); toast(t.msg_slept, 2500); uiSound('ok'); return; }
+    shops.near = club.S; shopAt = n; padMenuT = performance.now(); openShop();
+}
+// the respray garage (0.11.0): once in, its screen opens; closed again, he drives back out (his car's colour follows the screen)
+let garageOpen = 0;
+function garageStep(dt) {
+    if (!inside.garage || !room.on || inside.dir) { garageOpen = 0; return; }
+    if (club.cars[0]) club.cars[0].c = drive.paint;
+    if (garageOpen === 0 && inside.garageT > 1.4) { garageOpen = 1; shops.near = club.S; shopAt = ''; openShop(); }
+    else if (garageOpen === 1 && !menuState.open) { garageOpen = 2; leaveClub(); }
 }
 // ---------------------------------------------------------------- lifecycle
 function startLoop() { if (!raf) { last = 0; acc = 0; lastDraw = 0; raf = requestAnimationFrame(frame); } }
@@ -1934,11 +1989,11 @@ MyPC.init({
         if (/[?&]debug\b/.test(location.search)) setDebug(true);       // dev: start with the debug overlay
         if (/[?&]nopvs\b/.test(location.search)) G.pvs = false;          // dev: no visibility table
         if (/[?&]route=(\d+)/.test(location.search)) { BR_SEG = +RegExp.$1; setTimeout(startRoute, 300); }   // dev: the benchmark, N s a stretch
-        if (/[?&]dev\b/.test(location.search)) window.SK = { rag, streamingBusy, lotsNear: (r) => { let n = 0; for (const c of world.chunks) if (Math.hypot(c.cx - eye[0], c.cz - eye[2]) < r) n += c.lots.length; return n; }, F: FOCUS, clearAgents, hurtPlayer, fate, respawnNow: () => respawn(), focus, focusDebug, setCharacter, focusButton, TITLE_CAM, openMenu, room, club, inside, enterClub, leaveClub, mixNow: () => mix, stopWhen: (f) => { stopWhen = f; }, carDoor, twoHanded, BIZ, bizStep, wreck, damageCar, setCondition, resetPolice, streetHeading, ctl, menuState, bigmap, fire, saveGame: () => saveGame(tod), loadGame, GOODS, openShop: () => padInteract(), shopScreen: () => openShop(), world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
+        if (/[?&]dev\b/.test(location.search)) window.SK = { rag, streamingBusy, lotsNear: (r) => { let n = 0; for (const c of world.chunks) if (Math.hypot(c.cx - eye[0], c.cz - eye[2]) < r) n += c.lots.length; return n; }, F: FOCUS, clearAgents, hurtPlayer, fate, respawnNow: () => respawn(), focus, focusDebug, setCharacter, focusButton, TITLE_CAM, openMenu, room, club, inside, enterClub, leaveClub, mixNow: () => mix, stopWhen: (f) => { stopWhen = f; }, carDoor, twoHanded, BIZ, bizStep, wreck, damageCar, setCondition, resetPolice, streetHeading, ctl, menuState, bigmap, fire, saveGame: () => saveGame(tod), loadGame, GOODS, openShop: () => padInteract(), shopScreen: () => { shopAt = ''; openShop(); }, world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
             agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, weaponPose, carCount, kw: () => KEY_WPN, openBigmap, bigmapInput, weather, SHOPS, shops, jobs, PAINTS, hold: (v) => { hold = v; }, isHeld: () => hold, eye, look, ride, camMode: () => camMode, heightAt, onStreet, insideLot, startFight, FIGHTERS, setWeather, KINDS, nearestRoad, streetAt, cine, getOut,
             inPlaza, crossingPlace, roadsNear, bot, botStart: () => { bot.on = true; world.onTileData = tileData; world.noTraffic = true; crowd.frozen = true; }, botRoads: scanRoads, botDrive, botCoverage, botDriveStart: (x, z, h) => { bot.on = true; setClock(720); clock.rate = 0; todNow = tod = 0; world.noTraffic = true; crowd.frozen = true; if (player.on) hidePlayer(); botDriveStart(x, z, h); camMode = 3; hudText(); }, botCross: scanCrossings, botNet: scanNetwork,   // (the city bot: tools/citybot.mjs)
             lookAt: (x, z) => { freeYaw = Math.atan2(x - camPos[0], z - camPos[2]); }, busy: () => streamingBusy(),
-            cruise: (v) => { devCruise = v; }, cruiseV: () => devCruise, ragClear, devThrow, HL, cycleLights, myLights, CARL, cpu: () => [cpuMs, frameUpd], shake, shakeAt, groundAt, terrainAt, parkInfo, JACK, jackNear: (x, z) => { const Q = ejectPerson(x, heightAt(x, z), z, player.x, player.z); if (Q) carjacked(Q); return !!Q; }, phoneHold: () => phoneHold, phone, nav, openPhone, openAppId, fit, phoneInput, phoneButton, setWaypoint, navSet, navClear, navAlong, notify, scan, bank, wu, sn, wuAdd, wuCall, snQueue, phoneEvents, savePhone,
+            cruise: (v) => { devCruise = v; }, cruiseV: () => devCruise, ragClear, devThrow, HL, cycleLights, myLights, CARL, cpu: () => [cpuMs, frameUpd], TEXT, isOpen, enterPlace: (id) => { const S = SHOPS.find(q => q.id === id); if (!S) return false; shops.near = S; shopOrClub(); return true; }, shopAt: () => shopAt, roomInteract: () => roomInteract(), shake, shakeAt, groundAt, terrainAt, parkInfo, JACK, jackNear: (x, z) => { const Q = ejectPerson(x, heightAt(x, z), z, player.x, player.z); if (Q) carjacked(Q); return !!Q; }, phoneHold: () => phoneHold, phone, nav, openPhone, openAppId, fit, phoneInput, phoneButton, setWaypoint, navSet, navClear, navAlong, notify, scan, bank, wu, sn, wuAdd, wuCall, snQueue, phoneEvents, savePhone,
             placePed: (x, z, h, speed) => {                          // (tests/ragdoll.mjs: someone standing / walking there)
                 // (someone not on, else the one farthest from there who is not in a ragdoll nor placed in the last seconds)
                 let P = null, bd = -1; const now = performance.now(); placed = placed.filter(q => now - q[1] < 4000);

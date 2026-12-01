@@ -10,13 +10,10 @@ ones, keep only what will be done"). Done work leaves this list at once; its sto
 
 ## Places and interiors (owner 2026-12-01, under way)
 
-2. **Every place has an interior, the repeatable ones scattered over the city.** One interior model per type, each place
-   with its own settings (colours, what it offers, its people); what places of a type offer differs by one item only.
-   - Night clubs ×20 (music), fight clubs ×20 (indoor halls), businesses ×10, gun dealers ×2, side-job spots tripled
-     (couriers ×3, street races ×6), safehouses and respray garages with interiors.
-   - Music for the clubs (and cafés): real recordings (CC0). Freesound needs an API key the owner declined to give;
-     another source of CC0 music is needed (or the owner's own files).
-   - Very high graphics quality inside.
+2. **The fight clubs ×20, indoors** (0.11.0 did every other place: rooms, 20 clubs, 10 cafés, 2 dealers, 3 couriers, 6 races,
+   music). An indoor hall template (the ring, the crowd round it, the promoter), the ring fights moved into rooms (fighters and
+   crowd on the room's floor), 20 halls spread over the city, each its own roster of fighters and palette; the techno track is
+   ready (`assets/audio/music/fight_1.ogg`).
 3. **Age question: night clubs and blood off for children.** Ask the player's age (the first start, and in Settings); under
    18: the night clubs closed (not on the maps, doors locked) and blood off (`app_config.blood`), whatever the setting.
 

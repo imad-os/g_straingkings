@@ -52,14 +52,14 @@ async function goTo(id) {
 // 1. the club before Act 1 is done: locked
 await goTo('phare');
 let p = await prompt();
-await page.evaluate(() => window.SK.openShop()); await page.waitForTimeout(800);
+await page.evaluate(() => window.SK.shopScreen()); await page.waitForTimeout(800);
 let r = await rows();
 check('club locked', /Phare/.test(p) && r.length === 1 && /Act 1/.test(r[0]), 'prompt "' + p + '", rows ' + r.join(' | '));
 await shot('1-club-locked');
 await page.keyboard.press('Escape'); await page.waitForTimeout(400);
 // 2. after Act 1: bought, the safe fills, the takings taken, an improvement, the front at night
 await page.evaluate(() => { const K = window.SK; K.story.idx = 16; K.game.money = 30000; });
-await page.evaluate(() => window.SK.openShop()); await page.waitForTimeout(800);
+await page.evaluate(() => window.SK.shopScreen()); await page.waitForTimeout(800);
 await page.keyboard.press('Enter'); await page.waitForTimeout(800);
 r = await rows();
 const own = await page.evaluate(() => !!window.SK.shops.owned.phare);
@@ -86,7 +86,7 @@ await shot('4-club-front');
 for (const id of ['zarqa', 'nejma']) {
     await goTo(id);
     p = await prompt();
-    await page.evaluate(() => window.SK.openShop()); await page.waitForTimeout(800);
+    await page.evaluate(() => window.SK.shopScreen()); await page.waitForTimeout(800);
     await page.keyboard.press('Enter'); await page.waitForTimeout(800);
     const o = await page.evaluate((id) => !!window.SK.shops.owned[id], id);
     await page.keyboard.press('Escape'); await page.waitForTimeout(400);

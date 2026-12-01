@@ -53,3 +53,30 @@ for (const [src, out, target, fade, maxLen] of LIST) {
     console.log(out.padEnd(18), (loop ? 'LUFS ' : 'max RMS ') + now.toFixed(1) + ' -> ' + got.toFixed(1), '(' + len.toFixed(2) + ' s, ' + (fs.statSync('assets/audio/' + out).size / 1024).toFixed(0) + ' KB)');
 }
 fs.rmSync(tmp, { force: true });
+
+// ---------------------------------------------------------------- music (0.11.0: the clubs, the cafés, the fight halls)
+// CC0 tracks from Freesound (credited in assets/LICENSES/music.txt), in raw/music/<id>.ogg (their high-quality previews):
+// cut to a loop of `len` s from `at` (the end cross-faded over 3 s into the start: no gap, no click), -20 LUFS, ~80 kbps
+const MUSIC = [
+    ['607313', 'club_1', 0, 88], ['607314', 'club_2', 0, 88], ['607315', 'club_3', 0, 88], ['607316', 'club_4', 0, 88], ['607317', 'club_5', 0, 88],
+    ['593834', 'club_6', 0, 60], ['51252', 'club_7', 0, 75],
+    ['178443', 'cafe_1', 20, 110], ['160461', 'cafe_2', 0, 70], ['700668', 'cafe_3', 10, 90], ['629174', 'cafe_4', 0, 44], ['425990', 'cafe_5', 10, 100],
+    ['701528', 'fight_1', 0, 90],
+];
+if (fs.existsSync('raw/music')) {
+    fs.mkdirSync('assets/audio/music', { recursive: true });
+    for (const [id, out, at, len] of MUSIC) {
+        const src = 'raw/music/' + id + '.ogg'; if (!fs.existsSync(src)) { console.log('missing', src); continue; }
+        const dur = +execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', src], { encoding: 'utf8' });
+        const N = Math.min(len, dur - at - 3.2), X = 3;
+        const fc = `[0]atrim=${at}:${at + N + X},asetpts=PTS-STARTPTS,asplit=3[a][b][c];` +
+            `[a]atrim=0:${X},asetpts=PTS-STARTPTS,afade=t=in:d=${X}[h];[b]atrim=${N}:${N + X},asetpts=PTS-STARTPTS,afade=t=out:d=${X}[t];` +
+            `[h][t]amix=inputs=2:normalize=0[x];[c]atrim=${X}:${N},asetpts=PTS-STARTPTS[m];[m][x]concat=n=2:v=0:a=1[o]`;
+        ff(['-i', src, '-filter_complex', fc, '-map', '[o]', tmp]);
+        const now = lufs(tmp), gain = -20 - now;
+        ff(['-i', tmp, '-af', 'volume=' + gain.toFixed(2) + 'dB,alimiter=limit=0.89:level=disabled', '-ac', '2', '-ar', '44100', '-c:a', 'libvorbis', '-q:a', '1', 'assets/audio/music/' + out + '.ogg']);
+        const f = 'assets/audio/music/' + out + '.ogg';
+        console.log(('music/' + out).padEnd(18), 'LUFS ' + now.toFixed(1) + ' -> ' + lufs(f).toFixed(1), '(' + N.toFixed(0) + ' s loop, ' + (fs.statSync(f).size / 1024).toFixed(0) + ' KB)');
+    }
+    fs.rmSync(tmp, { force: true });
+}

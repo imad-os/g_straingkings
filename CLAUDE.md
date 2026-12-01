@@ -370,6 +370,12 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   applied only to the drawn camera: `shakeApply` / `shakeRestore` around `render`): shotgun hard, rifle per shot, pistol / SMG
   slight, explosions by distance (`shakeAt`: a car's tank 1.1 within 75 m, a petrol bomb 0.55 within 40 m). Dev: `SK.shake`,
   `SK.snd.log = []` (what played). Check: `SDK=... node tests/impact.mjs <out>`.
+- **0.11.0 places and interiors** (owner): `src/sim/places.js` (`setupPlaces`: 20 night clubs, 10 cafés, 2 gun dealers, 3 couriers,
+  6 races; palettes, names, offers as a chain differing by one, crowd, hours `isOpen`, music), `src/world/interior.js` (`TPL`: club,
+  cafe, guns, office, flat, garage; `buildRoom(S)` one room at a time), `src/sim/club.js` (`CASTS`, spots `uses`, `garageView`, music),
+  per-place sign textures (`signTexture`), strings `src/i18n-places.js`, music `assets/audio/music` (+ `tools/audio-level.mjs`).
+  Dev: `SK.enterPlace(id)`, `SK.isOpen`, `SK.roomInteract()`. Check: `SDK=... node tests/places.mjs <out>`. Screenshots in the cloud
+  can show a stale 256-px strip of an older frame (the page compositor and the low-latency canvas): not the game.
 - Next (the plan of every phase: DESIGN.md section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the TV gate for Phase 3; Phase 4 = Act 2 (weapons first when the owner says).
 
 ### Build and checks

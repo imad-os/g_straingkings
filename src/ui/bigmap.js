@@ -118,10 +118,10 @@ function draw() {
     // shops, safehouses, garages
     if (shops.ready) for (let i = 0; i < SHOPS.length; i++) {
         const S = SHOPS[i], x = SX(S.px), z = SZ(S.pz); if (x < -20 || x > W + 20 || z < -20 || z > H + 20) continue;
-        c.beginPath(); c.arc(x, z, 11, 0, 6.2832); c.fillStyle = S.kind === 'safe' ? '#3fbf62' : S.kind === 'guns' ? '#e0483a' : S.kind === 'courier' ? '#f3c14e' : S.kind === 'race' ? '#e8e8e8' : S.kind === 'fight' ? '#b14fe0' : S.kind === 'biz' ? (shops.owned[S.id] ? '#1fc7a6' : '#2f6f66') : '#3f7fe0'; c.fill();
+        c.beginPath(); c.arc(x, z, 11, 0, 6.2832); c.fillStyle = S.kind === 'safe' ? '#3fbf62' : S.kind === 'guns' ? '#e0483a' : S.kind === 'courier' ? '#f3c14e' : S.kind === 'race' ? '#e8e8e8' : S.kind === 'fight' ? '#b14fe0' : S.kind === 'club' ? '#e04fa8' : S.kind === 'biz' ? (shops.owned[S.id] ? '#1fc7a6' : '#2f6f66') : '#3f7fe0'; c.fill();
         c.lineWidth = 3; c.strokeStyle = '#060a11'; c.stroke();
         c.font = '800 14px "Barlow Condensed", Arial'; c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle';
-        c.fillStyle = S.kind === 'race' || S.kind === 'courier' ? '#111' : '#fff'; c.fillText(S.kind === 'safe' ? 'H' : S.kind === 'guns' ? 'G' : S.kind === 'courier' ? 'C' : S.kind === 'race' ? 'F' : S.kind === 'fight' ? 'B' : S.kind === 'biz' ? '$' : 'R', x, z + 1);
+        c.fillStyle = S.kind === 'race' || S.kind === 'courier' ? '#111' : '#fff'; c.fillText(S.kind === 'safe' ? 'H' : S.kind === 'guns' ? 'G' : S.kind === 'courier' ? 'C' : S.kind === 'race' ? 'F' : S.kind === 'fight' ? 'B' : S.kind === 'club' ? '♪' : S.kind === 'biz' ? '$' : 'R', x, z + 1);
     }
     // him: a white arrow
     const me = E.me(), mx = SX(me[0]), mz = SZ(me[1]);

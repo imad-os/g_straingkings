@@ -12,6 +12,7 @@ import { arms, WEAPONS } from './combat.js';
 import { heat } from './police.js';
 import { game } from './state.js';
 import { stats } from './focus.js';
+import { setupPlaces, MENU } from './places.js';
 
 // kind: safe / guns / respray; x, z: near where it stands; price: a safehouse to buy (0: his from the start)
 const RING_X = 410, RING_Z = -852;                                   // the fight club's ring (an empty lot behind the port's gate)
@@ -54,6 +55,7 @@ const TMP = new Float32Array(4);
 
 // at load: each on the pavement beside its street (a drive-in garage: on the street's edge)
 export function setupShops() {
+    setupPlaces(SHOPS, BIZ);                                          // (0.11.0: the clubs, the cafés, the second dealer, more couriers and races)
     for (const S of SHOPS) {
         let x = S.x, z = S.z; if (nearestRoad(x, z, TMP)) { x = TMP[0]; z = TMP[2]; }
         let h = streetHeading(x, z), sx = Math.cos(h), sz = -Math.sin(h);
@@ -95,8 +97,12 @@ export function shopNear() {
     return shops.near;
 }
 // the rows of a place's screen: [id, value kind]; buying / using
-export function shopRows(S) {
-    if (S.kind === 'guns') return GOODS.map(g => g.id);
+// at: the spot inside its room where A / OK was pressed (src/sim/club.js: 'menu', 'bar', 'till', 'safe', 'guns', 'job')
+export function shopRows(S, at) {
+    if (at === 'menu' || at === 'bar') return (S.offer || []).map(id => 'm_' + id);
+    if (at === 'till' || at === 'safe') return shops.owned[S.id] ? ['collect', 'up0', 'up1'] : ['buybiz'];
+    if (S.kind === 'guns') return GOODS.filter(g => !S.offer || S.offer.includes(g.id)).map(g => g.id);
+    if (S.kind === 'courier' && S.offer) return S.offer.map(k => 'c_' + k);
     if (S.kind === 'respray') return S.id === 'mourad' ? ['respray', 'sell', 'w0', 'w1', 'w2'] : ['respray'];
     if (S.kind === 'courier') return ['courier'];
     if (S.kind === 'race') return ['race'];
@@ -105,6 +111,8 @@ export function shopRows(S) {
     return shops.owned[S.id] ? ['save', 'sleep'] : ['buyhome'];
 }
 export function goodState(S, id) {                 // 'owned', 'full' or the price
+    if (id[1] === '_' && id[0] === 'm') { const m = menuItem(S, id.slice(2)); return m ? m[1] : 0; }   // (a café's / a bar's menu)
+    if (id[1] === '_' && id[0] === 'c') return env0.state(S, 'courier');
     if (S.kind === 'guns') {
         const g = GOODS.find(q => q.id === id);
         if (g.bottles) return arms.ammo[g.w] + (arms.have[g.w] ? arms.mag[g.w] : 0) >= WEAPONS[g.w].max ? 'full' : g.price;   // (bottles: as many as he can carry)
@@ -125,7 +133,14 @@ export function goodState(S, id) {                 // 'owned', 'full' or the pri
     return 0;
 }
 // returns the message key (and does it): bought, noMoney, owned, saved, slept, resprayed, notWanted
+export function menuItem(S, id) { const L = MENU[S.tpl === 'club' ? 'club' : 'cafe']; for (let i = 0; i < L.length; i++) if (L[i][0] === id) return L[i]; return null; }
 export function useGood(S, id, env) {
+    if (id[1] === '_' && id[0] === 'c') return env.job(S, 'courier', id.slice(2));                    // (a courier office: its kinds of run)
+    if (id[1] === '_' && id[0] === 'm') {                                                        // (a drink, a dish: paid, it heals)
+        const m = menuItem(S, id.slice(2)); if (!m) return '';
+        if (m[1] > game.money) return 'noMoney';
+        why('food', S.id); game.money -= m[1]; player.hp = Math.min(stats.hp, player.hp + m[2]); biz.got = m[2]; env.ate(id.slice(2)); return 'ate';
+    }
     if (id === 'sell' || id === 'courier' || id === 'race' || id === 'fight') return env.job(S, id);     // side jobs: paid by them, not paying
     if (id.length === 2 && id[0] === 'w') return '';                                    // the export list: information only
     const st = goodState(S, id);

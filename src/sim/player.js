@@ -286,6 +286,7 @@ export function playerCamera(dt, eye, look) {
 const NB = new Float32Array(24 * 7); let nearN = 0, nearT = 0, parkN = 0, parkT = 0, parkX = 1e9, parkZ = 1e9;
 const BQ = new Float64Array(3);
 function gatherCars() {
+    if (room.on) { nearN = 0; nearT = 0; parkX = 1e9; return; }    // (0.11.0: in a room under the street, the street's cars 40 m up are not in the way)
     if (nearT-- > 0) return;
     nearT = 5; const C = world.cars; if (!C) { nearN = 0; return; }
     // the parked and left cars (hundreds of records): again only once he has gone 3 m, or each second; then traffic and police

@@ -57,7 +57,8 @@ export function sellCar(env) {
 
 // ---------------------------------------------------------------- courier runs
 export function courierPay(d) { return Math.round((150 + d * 0.3) / 10) * 10; }
-export function startCourier(from) {
+// (0.11.0) kind: 'parcel', 'express' (a quarter less time, 60 % more pay) or 'fragile' (35 % more; broken if he is hurt)
+export function startCourier(from, kind) {
     if (jobs.kind) return false;
     // a street 0.9-2.2 km away (one with a name: the objective says where)
     const D = world.cars.drive;
@@ -67,6 +68,8 @@ export function startCourier(from) {
         if (d < 900 || d > 2200) continue;
         jobs.kind = 'courier'; jobs.tx = x; jobs.tz = z; jobs.dist = d; jobs.pay = courierPay(d); jobs.street = r.name;
         jobs.limit = d * 1.45 / 8 + 30; jobs.t = 0; challengeStart();
+        jobs.ck = kind || 'parcel'; jobs.hp0 = player.hp;
+        if (jobs.ck === 'express') { jobs.limit *= 0.75; jobs.pay = Math.round(jobs.pay * 1.6 / 10) * 10; } else if (jobs.ck === 'fragile') jobs.pay = Math.round(jobs.pay * 1.35 / 10) * 10;
         return true;
     }
     return false;
@@ -101,6 +104,7 @@ export function jobStep(dt, t) {
         if (Math.hypot(h.x - jobs.tx, h.z - jobs.tz) < 9) {
             why('courier', 'colis'); game.money += jobs.pay; game.rep += 10; jobs.courierN++; end('delivered', jobs.pay);
         } else if (jobs.t > jobs.limit) end('late', 0);
+        else if (jobs.ck === 'fragile' && player.hp < jobs.hp0 - 4) end('broken', 0);   // (the fragile parcel: broken when he is hurt)
         return;
     }
     if (jobs.kind === 'race') {

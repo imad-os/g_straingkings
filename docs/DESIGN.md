@@ -620,7 +620,7 @@ to test on the TV, and does not start the next until its **gate** passes (or the
 **Phase 4, what is left (2026-12-01), in the order planned:**
 1. The Act 2 story (section 13.1) approved by the owner, then its ~17 missions (`assets/missions/act2*.json`).
 2. Heists with prep jobs (stealth, guards, an alarm, a disguise, a lock / safe game on the remote, the take split).
-3. The other interiors (the jeweller's, the warehouse / site office, the garage, the safehouse).
+3. The other interiors: done in 0.11.0 for every kind of place (the fight clubs next: 20 indoor halls); still to come: the jeweller's and the warehouse for the heists.
 4. Boats on the bay (a speedboat, water physics, slips and coves).
 5. Businesses: a garage to buy; the money's sinks balanced.
 6. Side activities set 2: shooting range, stunt jumps, 100 hidden collectibles; the storm weather.
@@ -1506,6 +1506,25 @@ late frame; Detailed 30 28.9 FPS (7 % late) by day at the automatic resolution, 
   and a recoil kick lifting the view; the shotgun 0.42, the rifle builds up over a burst, the pistol / SMG barely; a car's tank
   shakes hard near (0.88 at 9 m) and little far (0.19 at 45 m), a petrol bomb within 40 m. Only the drawn camera moves (aim
   and logic untouched). Check: `tests/impact.mjs`.
+- **0.11.0 (owner 2026-12-01): every place has an interior; the repeatable ones scattered.** `src/sim/places.js` adds places to
+  `SHOPS` at load, on named streets of built-up tiles (gzip size > 18 KB), each new one the farthest from those of its kind
+  and 140 m from any other place: **20 night clubs** (Le Phare + 19), **10 cafés** (businesses: Zarqa, Nejma + 8, each its
+  price / takings / two of three improvements), **2 gun dealers** (Hakim + Driss), **3 courier offices**, **6 street races**
+  (the finish 2-3.5 km away). Every place gets a template, a palette, a fictional name (French + Arabic sign, its own sign
+  texture: `shopfront.js signTexture`), what it offers as a chain (each place one item more or less than the one before:
+  café menu of six, club bar of five, the dealers' eight products, the couriers' parcel / express / fragile), how full it gets,
+  its hours (clubs 20:00-05:00, cafés 06:00-24:00, couriers 07:00-22:00) and its music. Rooms (`src/world/interior.js TPL`, one
+  built at a time): night club (0.8.1's, now from the palette, with a mirror ball and a light rig), café (zellige lattice floor
+  and dado, carved frieze, arches with lanterns, banquettes, round brass tables with tea glasses, the counter with pastry case,
+  espresso machine and tea pots, lit shelves, the TV), gun dealer (hardware shop in front, the back room with the gun board,
+  crates, the dealer's table), courier office (dispatch desk, parcels to the ceiling, the lit route board, the loading gate),
+  safehouse flat (living room, laptop to save, bedroom: the bed sleeps), respray garage (driven into: his car in the paint booth
+  under its lights, the screen, out again). Each room its own light (`light`), people (`CASTS` in `src/sim/club.js`: staff,
+  guests by the place's crowd, by the hour), spots (`uses`: the bar, the menu, the till, the safe, the goods, a delivery, save,
+  sleep). Menus heal (+5 to +40 health; a coffee or an energy drink refills the stamina). Music: 13 CC0 tracks from Freesound
+  (`assets/audio/music`, `assets/LICENSES/music.txt`, levelled and made into seamless loops by `tools/audio-level.mjs`), heard
+  inside and, from the street, through an open club's walls (low-pass) within 40 m. Maps: clubs in pink (♪ on the city map).
+  Check: `tests/places.mjs`. The fight clubs (×20, indoor halls) are the next release.
 - Still to do in Phase 3 (section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the
   Phase 3 TV gate; the weapons when the owner wants them (Phase 4).
 
