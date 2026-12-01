@@ -19,6 +19,7 @@ import { wu, wuAdd, wuUnread, wuRead } from '../sim/msgs.js';
 import { sn, ACC, likesOf, accOf, snPost } from '../sim/social.js';
 import { ryde, rydeOrder, rydeCancel, rydeFare } from '../sim/ryde.js';
 import { garage, deliver, whereOf, DELIVER } from '../sim/garage.js';
+import { radio, musicPlay, musicAct, songPos } from '../audio/radio.js';
 import { photos, photoUrl, photoDelete, photoById, photoRelease } from '../sim/photos.js';
 import { fit } from '../sim/fit.js';
 import { focus as FO, stats as CS, abilityAt, NEXT_XP, MAX_LEVEL } from '../sim/focus.js';
@@ -32,7 +33,7 @@ let E = null, root = null, body = null, homeEl = null, appEl = null, titleEl = n
 let wuVer = -1, bankVer = -1, snVer = -1, aimEl = null, scanRec = null, scanHp = -1, scanVer = -1, copT = 0;
 const RT = { top: 0, acc: 0, r: [0, 0, 0, 0] };
 const appEls = [];
-let gameEl = null, gigVer = -1, mgVer = -1, phVer = -1, rydeVer = -1, garVer = -1;
+let gameEl = null, gigVer = -1, mgVer = -1, phVer = -1, rydeVer = -1, garVer = -1, muVer = -1, muT = 0;
 const REPLY = [];                                            // (0.14.0) a contact's answer to a photo, due at game time `at`
 let backEl = null, gridEl = null, wGps = null, wWx = null, noteEl = null, navEl = null, navArrow = null, navDist = null, navStreet = null, navEta = null;
 let screen = null, stack = [], sel = 0, homeSel = 0, closeT = 0, liveT = 0, noteT = 0, shownVer = -1, wxVer = -1, navShown = '', lastClock = '';
@@ -59,13 +60,14 @@ const APPS = [
     { id: 'yalla', c0: '#1b1d1f', c1: '#0a0b0c', ic: '#c1f11d', d: 'M5 11l1.6-4.2A2 2 0 018.5 5.5h7a2 2 0 011.9 1.3L19 11h.5A1.5 1.5 0 0121 12.5V17h-2v1.5a1 1 0 01-2 0V17H7v1.5a1 1 0 01-2 0V17H3v-4.5A1.5 1.5 0 014.5 11zm2.2 0h9.6l-1.1-3.2a.8.8 0 00-.8-.5H8.6a.8.8 0 00-.8.5zM6.5 13a1.2 1.2 0 100 2.4 1.2 1.2 0 000-2.4zm11 0a1.2 1.2 0 100 2.4 1.2 1.2 0 000-2.4z' },
     { id: 'ghost', c0: '#2a0c10', c1: '#050506', ic: '#ff2d3a', d: 'M12 2.5a7 7 0 00-7 7V21l2.3-1.6L9.7 21l2.3-1.6 2.3 1.6 2.4-1.6L19 21V9.5a7 7 0 00-7-7zm-2.6 6a1.4 1.4 0 110 2.8 1.4 1.4 0 010-2.8zm5.2 0a1.4 1.4 0 110 2.8 1.4 1.4 0 010-2.8z' },
     { id: 'games', c0: '#ff7a3d', c1: '#d6246e', d: 'M7 7h10a5 5 0 014.9 6l-.8 4a2.6 2.6 0 01-4.5 1.2L14.5 16h-5l-2.1 2.2A2.6 2.6 0 012.9 17l-.8-4A5 5 0 017 7zm0 3v1.3H5.7v1.4H7V14h1.4v-1.3h1.3v-1.4H8.4V10zm8.8.2a1 1 0 100 2 1 1 0 000-2zm-2 2a1 1 0 100 2 1 1 0 000-2z' },
+    { id: 'settings', c0: '#8b93a3', c1: '#3c424e', d: 'M12 8.6a3.4 3.4 0 100 6.8 3.4 3.4 0 000-6.8zm8.3 4.6l1.9 1.5-2 3.4-2.3-.9a7.7 7.7 0 01-2 1.2L15.5 21h-4l-.4-2.6a7.7 7.7 0 01-2-1.2l-2.3.9-2-3.4 1.9-1.5a7.8 7.8 0 010-2.4L4.8 9.3l2-3.4 2.3.9a7.7 7.7 0 012-1.2L11.5 3h4l.4 2.6a7.7 7.7 0 012 1.2l2.3-.9 2 3.4-1.9 1.5a7.8 7.8 0 010 2.4z' },
     { id: 'cam', c0: '#3a3a3c', c1: '#1c1c1e', d: 'M9 4.5L7.6 6.5H4.5A2.5 2.5 0 002 9v9a2.5 2.5 0 002.5 2.5h15A2.5 2.5 0 0022 18V9a2.5 2.5 0 00-2.5-2.5h-3.1L15 4.5zM12 9a4.3 4.3 0 110 8.6A4.3 4.3 0 0112 9zm0 2a2.3 2.3 0 100 4.6 2.3 2.3 0 000-4.6zM18 8.6a.9.9 0 110 1.8.9.9 0 010-1.8z' },   // (0.14.0 the camera, the gallery)
     { id: 'photos', c0: '#ffffff', c1: '#e9e9ee', ic: '#ff9f0a', d: 'M12 3.2a2.6 2.6 0 012.6 2.6v.2a2.6 2.6 0 014.2 3 2.6 2.6 0 01-1.5 5 2.6 2.6 0 01-4.1 3.2 2.6 2.6 0 01-4.4 0 2.6 2.6 0 01-4.1-3.2 2.6 2.6 0 01-1.5-5 2.6 2.6 0 014.2-3v-.2A2.6 2.6 0 0112 3.2zm0 6a2.8 2.8 0 100 5.6 2.8 2.8 0 000-5.6z' },
     { id: 'msg', c0: '#33d17a', c1: '#0e6b3a', d: 'M12 2.8c-5.2 0-9.4 3.8-9.4 8.5 0 2.6 1.3 4.9 3.3 6.5L5 21.4l4.2-2.1c.9.2 1.8.4 2.8.4 5.2 0 9.4-3.8 9.4-8.5S17.2 2.8 12 2.8zm-4.3 9.9a1.4 1.4 0 110-2.8 1.4 1.4 0 010 2.8zm4.3 0a1.4 1.4 0 110-2.8 1.4 1.4 0 010 2.8zm4.3 0a1.4 1.4 0 110-2.8 1.4 1.4 0 010 2.8z' },
-    { id: 'settings', c0: '#8b93a3', c1: '#3c424e', d: 'M12 8.6a3.4 3.4 0 100 6.8 3.4 3.4 0 000-6.8zm8.3 4.6l1.9 1.5-2 3.4-2.3-.9a7.7 7.7 0 01-2 1.2L15.5 21h-4l-.4-2.6a7.7 7.7 0 01-2-1.2l-2.3.9-2-3.4 1.9-1.5a7.8 7.8 0 010-2.4L4.8 9.3l2-3.4 2.3.9a7.7 7.7 0 012-1.2L11.5 3h4l.4 2.6a7.7 7.7 0 012 1.2l2.3-.9 2 3.4-1.9 1.5a7.8 7.8 0 010 2.4z' }
+    { id: 'music', c0: '#ff4e6a', c1: '#e3163c', d: 'M18.5 3.2v11.6a3 3 0 11-1.8-2.8V7.6l-7.4 1.6v7.6a3 3 0 11-1.8-2.8V6.6z' }   // (0.14.4 Music: MyPC.music, src/audio/radio.js)
 ];
-const COLS = 4, GRID = 12;                                  // (0.10.5: rows of four on the page, the rest in the dock; 0.12.0: three rows)
-let HROWS_ = [[0, 1, 2, 3], [4, 5, 6, 7], [8, 9, 10, 11], [12, 13, 14, 15]];
+const COLS = 4, GRID = 13;                                  // (0.14.4: Settings on the home screen, Music in the dock)                                  // (0.10.5: rows of four on the page, the rest in the dock; 0.12.0: three rows)
+let HROWS_ = [[0, 1, 2, 3], [4, 5, 6, 7], [8, 9, 10, 11], [12], [13, 14, 15, 16]];
 let ageShown = -1;
 function layoutApps() {                                    // (0.13.0) the apps shown (Ghost hidden under 18): the grid's rows of four, then the dock
     if (ageShown === age.v) return; ageShown = age.v;
@@ -211,7 +213,7 @@ function arriveAt(s) { const m = Math.floor((clock.min + s) % 1440), h = Math.fl
 function openApp(id) {
     badges[id] = 0;
     if (id === 'cam') { E.camera(); return; }                        // (0.14.0: the camera takes the whole screen)
-    stack.length = 0; push(APPS3.indexOf(id) >= 0 ? gigMain(id) : id === 'photos' ? photosMain() : id === 'games' ? gamesMain() : id === 'agenda' ? agendaMain() : id === 'fit' ? fitMain() : id === 'maps' ? mapsMain() : id === 'weather' ? weatherMain() : id === 'wink' ? winkMain() : id === 'cops' ? copsMain() : id === 'msg' ? msgMain() : id === 'bank' ? bankMain() : id === 'snap' ? snapMain() : settingsMain());
+    stack.length = 0; push(APPS3.indexOf(id) >= 0 ? gigMain(id) : id === 'photos' ? photosMain() : id === 'music' ? musicMain() : id === 'games' ? gamesMain() : id === 'agenda' ? agendaMain() : id === 'fit' ? fitMain() : id === 'maps' ? mapsMain() : id === 'weather' ? weatherMain() : id === 'wink' ? winkMain() : id === 'cops' ? copsMain() : id === 'msg' ? msgMain() : id === 'bank' ? bankMain() : id === 'snap' ? snapMain() : settingsMain());
 }
 export function openAppId(id) { if (id === 'ghost' && age.kid) return; if (!phone.open) openPhone(true); const i = APPS.findIndex(A => A.id === id); if (i >= 0) { homeSel = i; openApp(id); } }   // (the checks, main.js)
 function push(S) { if (screen) { screen.sel = sel; stack.push(screen); } screen = S; sel = S.sel || 0; liveFlags(); gameFlags(); showHome(false); appEl.classList.remove('in'); void appEl.offsetWidth; appEl.classList.add('in'); paint(); }
@@ -325,6 +327,8 @@ export function phoneTick(dt, hudOn) {
     if (ryde.ver !== rydeVer) { rydeVer = ryde.ver; if (phone.open && screen && screen.app === 'yalla') paint(); }
     if (gig.ver !== gigVer) { gigVer = gig.ver; if (phone.open && screen && APPS3.indexOf(screen.app) >= 0) paint(); }
     if (phone.game) mgTick(dt);
+    if (radio.ver !== muVer) { muVer = radio.ver; if (phone.open && screen && screen.app === 'music') paint(); }
+    if (phone.open && screen && screen.app === 'music' && (muT += dt) > 0.25) { muT = 0; musicProgress(); }
     if (photos.ver !== phVer) { phVer = photos.ver; if (phone.open && screen && (screen.app === 'photos' || screen.app === 'msg' || screen.app === 'snap')) paint(); }
     for (let i = REPLY.length - 1; i >= 0; i--) if (E.time() >= REPLY[i].at) { const R = REPLY[i]; REPLY.splice(i, 1); wuAdd(R.who, { k: 'wu_photoR', p: R.n, m: clock.min }); E.save(); }
     if (phone.open) fpvFlags();
@@ -915,6 +919,65 @@ function offerScreen(O) {
 // ---------------------------------------------------------------- Photos (0.14.0): the gallery (src/sim/photos.js): newest first,
 // a photo: big, where and when; sent on WhatUp (a contact answers a few seconds later), posted on Snapmatic, deleted
 function when(p) { const m = p.t | 0, h = Math.floor(m / 60) % 24, n = m % 60; return (h < 10 ? '0' : '') + h + ':' + (n < 10 ? '0' : '') + n; }
+// ---------------------------------------------------------------- Music (0.14.4, owner: "a music app, so I can hear music even
+// without a car, similar to Apple Music"): his own playlists and favourite stations from My PC's MyMusic through MyPC.music (the
+// same player as the car radio: src/audio/radio.js); Now Playing (the artwork or the station's logo, the title, the artist, the
+// progress), play / pause (a green Play), next, previous, shuffle, repeat, then Playlists and Radio. Started here, it plays on
+// foot and goes on in and out of a vehicle (the phone connects to it: main.js btLink).
+const REP = { off: 0, all: 1, one: 2 };
+function fmtT(s) { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+function musicProgress() {
+    const st = radio.state, bar = cardEl && cardEl.querySelector('.mprog u'), tm = cardEl && cardEl.querySelectorAll('.mtime i');
+    if (!st || !bar || st.live || !st.dur) return;
+    const p = Math.min(st.dur, songPos()); bar.style.width = (p / st.dur * 100).toFixed(1) + '%';
+    if (tm && tm.length === 2) { tm[0].textContent = fmtT(p); tm[1].textContent = '-' + fmtT(st.dur - p); }
+}
+function musicMain() {
+    return {
+        app: 'music', title: () => T().ap_music,
+        card: (cd) => {
+            const t = T(), st = radio.state, has = !!(st && st.has);
+            const row = el('div', 'mnow', null, cd), art = el('div', 'mart' + (has && st.playing ? ' on' : ''), null, row);
+            const logo = has && st.live ? (st.logo || (st.station && st.station.logo) || '') : '';
+            if (logo && /^https:\/\//.test(logo)) { const im = el('img', null, null, art); im.alt = ''; im.onerror = () => { im.remove(); }; im.src = logo; } else el('span', null, '♫', art);
+            const tx = el('div', 'mtx', null, row);
+            if (!radio.ok) { el('b', null, t.mu_off, tx); return; }
+            el('b', null, has ? st.title || (st.from && st.from.name) || '—' : t.mu_none, tx);
+            el('span', null, has ? st.artist || (st.live ? t.mu_live : '') : t.mu_noneD, tx);
+            if (has && st.from && st.from.name) el('small', null, t.mu_from.replace('%s', st.from.name), tx);
+            if (has && !st.live && st.dur) { const pb = el('div', 'mprog', null, cd); el('u', null, null, pb); const tm = el('div', 'mtime', null, cd); el('i', null, '', tm); el('i', null, '', tm); musicProgress(); }
+            else if (has && st.live) el('em', 'mlive', t.mu_live, cd);
+            const note = radio.noteT > 0 ? (radio.note ? t[radio.note] || '' : radio.noteArg) : st && st.error;
+            if (note) el('span', 'mwarn', note, cd);
+            el('small', 'mwhere', E.driving() ? t.mu_inCar : t.mu_onPhone, cd);
+        },
+        rows: () => {
+            const t = T(), st = radio.state, has = !!(st && st.has), R = [];
+            if (!radio.ok) return [{ t: t.mu_offD, cls: 'dim' }];
+            if (has && st.playing) R.push({ t: '❚❚  ' + t.mu_pause, act: () => musicAct('toggle') });
+            else R.push({ t: '▶  ' + t.mu_play, cls: 'good', act: () => musicAct('toggle') });
+            if (has) {
+                R.push({ t: '⏭  ' + t.mu_next, act: () => musicAct('next') });
+                R.push({ t: '⏮  ' + t.mu_prev, act: () => musicAct('prev') });
+                if (!st.live) {
+                    R.push({ t: t.mu_shuffle, sw: !!st.shuffle, act: () => musicAct('shuffle') });
+                    R.push({ t: t.mu_repeat, r: t.mu_rep[REP[st.repeat] || 0], act: () => musicAct('repeat') });
+                }
+            }
+            if (radio.read && !radio.lists.length && !radio.favs.length) { R.push({ t: t.mu_empty, cls: 'dim' }); return R; }
+            const cur = has && st.from ? st.from.id : '';
+            if (radio.lists.length) {
+                R.push({ t: t.mu_lists, cls: 'sec' });
+                for (const L of radio.lists) R.push({ t: L.name, s: L.count != null ? t.mu_songs.replace('%d', L.count) : t.mu_folder, r: L.id === cur && st.playing ? '♫' : '', cls: L.id === cur ? 'cur' : '', act: () => { musicPlay('list', L.id); paint(); } });
+            }
+            if (radio.favs.length) {
+                R.push({ t: t.mu_radio, cls: 'sec' });
+                for (const F of radio.favs) R.push({ t: F.name, s: (F.genres || '').toString().split(',').slice(0, 2).join(', '), r: F.id === cur && st.playing ? '♫' : '', cls: F.id === cur ? 'cur' : '', act: () => { musicPlay('station', F.id); paint(); } });
+            }
+            return R;
+        }
+    };
+}
 function photosMain() {
     return {
         app: 'photos', title: () => T().ap_photos,

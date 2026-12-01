@@ -93,6 +93,7 @@ if (!ONLY.length || ONLY.includes('menu')) {
     await page.keyboard.press('Escape'); await page.waitForTimeout(200);                        // Back: the pause menu (on Developer tools)
     await page.keyboard.press('ArrowUp'); await page.keyboard.press('ArrowUp'); await page.keyboard.press('Enter');   // Settings
     await page.waitForTimeout(200);
+    await page.keyboard.press('ArrowDown'); await page.waitForTimeout(150);                    // (Settings: Controls first, then Graphics)
     await page.keyboard.press('ArrowLeft');                                                      // Graphics: Detailed -> Light
     await page.waitForTimeout(300);
     await page.screenshot({ path: path.join(OUT, 'menu-main.png') });

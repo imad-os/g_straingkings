@@ -35,7 +35,7 @@ import { buildCar, buildWheel, buildDoor, buildDoorway, doorDims, TAXI, PAINTS }
 import { initSignals, drawSignals } from './world/signals.js';
 import { buildWeapon, weaponPose, WEAPON_MESH, WEAPON_TIP, twoHanded, holdPose, phonePose, PH_OFF } from './world/weapons.js';
 import { weather, KINDS, setWeather, initRain, updateWeather, drawRain } from './world/rain.js';
-import { snd, startSound, updateSound, impact, uiSound, pauseSound, resumeSound, closeSound, mix, MIX_KEYS, applyMix, loadMix, mixSample } from './audio/sound.js';
+import { snd, playSfx, startSound, updateSound, impact, uiSound, pauseSound, resumeSound, closeSound, mix, MIX_KEYS, applyMix, loadMix, mixSample } from './audio/sound.js';
 import { agents, initAgents, updateAgents, spawnAgent, setHostile, clearAgents, hurtPlayer } from './sim/agents.js';
 import { heat, initPolice, policeStep, resetPolice, policeFlash, loseHeat, setWanted, policeCars, policeCarDown } from './sim/police.js';
 import { heli, heliQuat } from './sim/heli.js';
@@ -302,6 +302,16 @@ function getIn() {                                         // the test car on th
     hidePlayer(); camMode = 3; hudText();
 }
 function getOut() { if (drive.on) startExit(); }
+// (0.14.4, owner: "when I ride a vehicle, a sound of the phone connecting to it; getting off, the disconnection"): the phone
+// pairs with every vehicle he takes (Kenney's recordings bt_on / bt_off); his music (the phone's Music app) then plays
+// through it, and goes on on the phone when he gets out. Not behind a loading screen, not after a death or an arrest.
+let btT = 0;
+function btLink(on) {
+    if (LOAD.on || game.over || performance.now() - btT < 800) return;
+    btT = performance.now();
+    playSfx(on ? 'bt_on' : 'bt_off', 0.55, 1, 'ui');
+    toast((on ? '⚡ ' : '') + (on ? t.bt_on : t.bt_off), 2200);
+}
 // riders for the two-wheelers in traffic: a pool of six people, seated each step on the nearest ridden ones within 80 m
 // (their origin above the bike's ground origin, turned by its heading and lean, as he is on his)
 const RIDERS = [], RSEAT = { scooter: [0.31, -0.2], moto: [0.33, -0.28] };
@@ -530,7 +540,7 @@ function update(dt) {
     if ((promptT -= dt) <= 0) { promptT = 0.2; hudPromptUpdate(); }
     crossHud();
     const inCar = camMode === 3 && drive.on && !seq.on && !game.over && !cine.on;
-    if (inCar !== wasInCar) { wasInCar = inCar; if (!inCar) { focusLeftCar(); HL.was = false; } if (radio.ok) { if (inCar) radioCarIn(); else radioCarOut(); } }   // (the radio: back on as he left it; off when he gets out if the game turned it on)
+    if (inCar !== wasInCar) { wasInCar = inCar; if (!inCar) { focusLeftCar(); HL.was = false; } if (radio.ok) { if (inCar) radioCarIn(); else radioCarOut(); } btLink(inCar); }   // (the radio: back on as he left it; off when he gets out if the game turned it on)
     radioFrame(dt, inCar);
     if (camMode === 3 && drive.on && !seq.on && !game.over) {
         if (cine.on || (inside.garage && (room.on || inside.dir))) stepCar(dt, 0, 0, 1, 0); else { carInput(dt); focusDrive(dt, Math.abs(drive.veh.fwdSpeed)); }   // (0.11.0: held in the respray garage)   // (a cutscene: the car brakes, no control)   // (0.8.7: the clean minute)

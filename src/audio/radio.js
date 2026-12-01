@@ -16,6 +16,7 @@ export const radio = {
     note: '', noteArg: '', noteT: 0,   // a message on the radio's display: a key of the strings (or '' = state.error), for a while
     mine: false,                  // the game started it in this car (it stops when he gets out, and comes back when he gets in)
     resume: false,
+    phone: false,                 // (0.14.4) started from the phone's Music app: it plays on foot too and goes on when he gets out
     why: ''                       // the last change's reason (the "now playing" card shows on 'track' / 'play')
 };
 let off = null;
@@ -57,12 +58,12 @@ export function songPos() { const s = radio.state; if (!s) return 0; return s.pl
 
 export function tuneStation(id) {
     if (!radio.ok || !id) return;
-    radio.src = 'radio'; radio.lastStation = id; radio.mine = true; save();
+    radio.src = 'radio'; radio.lastStation = id; radio.mine = true; radio.phone = false; save();
     MyPC.music.playStation(id, { which: 'favs' }).then((st) => set(st, 'track'), fail);
 }
 export function tuneList(id) {
     if (!radio.ok || !id) return;
-    radio.src = 'list'; radio.lastList = id; radio.mine = true; save();
+    radio.src = 'list'; radio.lastList = id; radio.mine = true; radio.phone = false; save();
     MyPC.music.playList(id, { shuffle: true }).then((st) => set(st, 'track'), fail);
 }
 // what he chose last, in the source he chose last (or the first of it)
@@ -93,6 +94,15 @@ export function radioAct(op) {
         playLast(radio.src === 'radio' ? 'list' : 'radio');
     }
 }
+// (0.14.4) the phone's Music app: the same player (one sound at a time), started from his phone
+export function musicPlay(kind, id) { if (kind === 'list') tuneList(id); else tuneStation(id); radio.phone = true; radio.mine = false; }
+export function musicAct(op) {
+    if (!radio.ok) return;
+    radio.phone = true;
+    if (op === 'shuffle') { const s = radio.state; MyPC.music.setShuffle(!(s && s.shuffle)).then((st) => set(st, 'mode'), fail); return; }
+    if (op === 'repeat') { const s = radio.state, r = s && s.repeat, n = r === 'off' || !r ? 'all' : r === 'all' ? 'one' : 'off'; MyPC.music.setRepeat(n).then((st) => set(st, 'mode'), fail); return; }
+    radioAct(op); radio.mine = false;
+}
 export function setRadioOpt(k, v) { radio[k] = v; save(); radio.ver++; }
 // getting in: on again if the game had it on when he got out (or Auto-play radio); getting out: off if the game turned it on
 export function radioCarIn() {
@@ -103,6 +113,6 @@ export function radioCarIn() {
 }
 export function radioCarOut() {
     if (!radio.ok) return;
-    if (radio.mine && playing()) { radio.resume = true; MyPC.music.pause().then((st) => set(st, 'pause'), fail); }
+    if (radio.mine && !radio.phone && playing()) { radio.resume = true; MyPC.music.pause().then((st) => set(st, 'pause'), fail); }   // (the phone's music goes on with him)
     radio.mine = false;
 }

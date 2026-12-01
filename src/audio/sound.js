@@ -12,7 +12,7 @@ const SFX = ['impactMetal_heavy_000', 'impactMetal_heavy_001', 'impactMetal_heav
     'footstep_concrete_000', 'footstep_concrete_001', 'footstep_concrete_002', 'footstep_concrete_003', 'footstep_concrete_004',
     'impactPunch_medium_000', 'impactPunch_medium_001', 'impactPunch_medium_002', 'impactPunch_heavy_000', 'impactPunch_heavy_001',
     'impactGeneric_light_000', 'impactGeneric_light_001', 'impactGeneric_light_002', 'siren_yelp',
-    'knife', 'rifle', 'shotgun', 'blast'];   // (0.10.11: the owner's recordings, levelled by tools/audio-level.mjs: knife -14, guns -10..-6, the blast loudest)
+    'knife', 'rifle', 'shotgun', 'blast', 'bt_on', 'bt_off'];   // (0.14.4 bt_on / bt_off: the phone connecting to a vehicle and leaving it, Kenney CC0)   // (0.10.11: the owner's recordings, levelled by tools/audio-level.mjs: knife -14, guns -10..-6, the blast loudest)
 const ENG = ['eng_car', 'eng_diesel', 'eng_bus', 'eng_scooter', 'eng_moto'];     // one recorded engine per kind of vehicle, its pitch follows the revs
 const ENG_OF = { hatch: 0, sedan: 0, police: 0, van: 1, pickup: 1, suv: 1, bus: 2, scooter: 3, moto: 4, taxi: 0 };
 const ENG_RATE = [0.8, 0.75, 0.7, 0.8, 0.75];                                       // playback speed at idle (x1.0 = as recorded)

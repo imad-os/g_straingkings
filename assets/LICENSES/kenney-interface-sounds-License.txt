@@ -20,3 +20,5 @@
 
 	Follow on Twitter for updates:
 	http://twitter.com/KenneyNL
+In Strait Kings (0.14.4): sfx/bt_on.ogg = maximize_006.ogg (the phone connecting to a vehicle), sfx/bt_off.ogg =
+minimize_006.ogg (disconnecting), unchanged, from Kenney's Interface Sounds 1.0 (CC0).

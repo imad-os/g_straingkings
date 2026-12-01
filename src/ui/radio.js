@@ -6,7 +6,7 @@
 // stick points at one, letting go of L tunes it), or Pause menu > Radio with the remote (arrows, OK). The wheel's ring is one
 // source at a time (Radio: the favourite stations; Playlists), with "Radio off" at the top; more than 11: pages.
 // DOM work only when something changes (radio.ver) and 4 times a second for the progress bar: nothing per frame.
-import { radio, tuneStation, tuneList, radioAct } from '../audio/radio.js';
+import { radio, tuneStation, tuneList, radioAct, playing } from '../audio/radio.js';
 
 const PER = 11;                   // items on one page of the wheel (+ "Radio off")
 let E = null, hud = null;
@@ -72,7 +72,7 @@ function offerText() {
 // each frame (cheap: compares two numbers, a few timers)
 export function radioFrame(dt, inCar) {
     if (!pill) return;
-    const want = radio.ok && inCar;
+    const want = radio.ok && (inCar || (radio.phone && playing()));   // (0.14.4: the phone's music on foot shows here too)
     if (want !== shown) { shown = want; seenVer = -1; if (want) offerT = 5; else if (wheel.open && wheel.mode === 'hold') closeWheel(false); }
     if (radio.noteT > 0) { radio.noteT -= dt; if (radio.noteT <= 0) radio.ver++; }
     if (offerT > 0) { offerT -= dt; if (offerT <= 0) radio.ver++; }
