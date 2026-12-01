@@ -232,7 +232,7 @@ function pushDyn(v, o, x, z, nx, nz, depth, traffic) {
     const Fx = -nx * j + (tl > 0.05 ? tx / tl * jt : 0), Fz = -nz * j + (tl > 0.05 ? tz / tl * jt : 0);
     const felt = -vn * Math.min(1, 2 * share);                       // (the knock his car feels)
     const feltO = -vn * Math.min(1, 2 * (1 - share)), now = performance.now();   // (0.14.0) and the other one: its condition (src/sim/wreck.js)
-    if (feltO > 4 && (o !== KO.o || now - KO.t > 450)) carDamage(o, (feltO - 4) * 3.2);
+    if (feltO > 4 && (o !== KO.o || now - KO.t > 450)) carDamage(o, (feltO - 4) * 3.2 * (o.crew ? 0.3 : 1));   // (a police car: built for ramming)
     if (feltO > 1) { KO.o = o; KO.t = now; }
     if (traffic) {
         // (0.8.4) a car in traffic hit hard: once is an accident; again within 20 s is on purpose (src/sim/police.js, crime 8)

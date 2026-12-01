@@ -1643,6 +1643,8 @@ late frame; Detailed 30 28.9 FPS (7 % late) by day at the automatic resolution, 
   Missions app stays. Check: `tests/phoneui.mjs`.
 - **0.14.2:** the cars the story drives (and the inDrive taxi, the Scooter Bros courier) keep their own rules: `carDamage`
   leaves them alone (mission 10's rammed kidnappers' car caught fire before Ilyas could be picked up).
+- **0.14.3:** a police car takes a third of the damage from a knock (built for ramming: at 3 stars their rams wrecked their
+  own cars after three hits and the chase fell apart).
 - Still to do in Phase 3 (section 14): the city bot's remaining counts, Detailed 30 steady, then the Phase 3 TV gate (the owner's
   Step 4); Act 2 when the owner approves its outline.
 
