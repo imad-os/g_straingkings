@@ -608,14 +608,27 @@ never battlegrounds, no real person or real organisation is depicted, and the ti
 Phase 0 is this document. Then **5 build phases**. Each phase ends with a version published on GitHub Pages for the owner
 to test on the TV, and does not start the next until its **gate** passes (or the owner says to go on).
 
-| Phase | Status (2026-11-29) | Versions | Details |
+| Phase | Status (2026-12-01) | Versions | Details |
 |---|---|---|---|
 | 0. The plan and the TV tests | done | 0.0.1-0.0.3 | sections 17-18.2 |
 | 1. Engine, look test, the city | **done**, tried on the TV (Light holds 30 and 60; Detailed 30 held back by the sun shadows) | 0.1.0-0.3.0 | 18.3-18.12 |
 | 2. Vertical slice | **done**, tried on the TV; the owner moved on to Phase 3 | 0.4.0 | 18.13 |
-| 3. Whole city + Act 1 | **nearly done**: the drive bot, the bot's counts on the hills, the TV gate left | 0.4.4-0.6.7 | 18.14 |
-| 4. Act 2 | **started**: weapons, vehicle condition, businesses (club + 2 cafés) done; interiors next | 0.7.0–0.7.2 | below |
-| 5. Act 3 and 1.0 | | | below |
+| 3. Whole city + Act 1 | **nearly done**: the drive bot, the bot's counts on the hills, Detailed 30 steady, the TV gate left | 0.4.4-0.6.7 | 18.14 |
+| 4. Act 2 | **started**, the systems first: weapons, vehicle condition, businesses (club + 2 cafés), Le Phare's interior, heat 1-5 with the helicopter and the army, Focus / character level, the radio, the phone (Step 1), parked cars and carjacked drivers done; **the Act 2 story waits for the owner's approval** | 0.7.0–0.10.8 | below |
+| 5. Act 3 and 1.0 | not started | | below |
+
+**Phase 4, what is left (2026-12-01), in the order planned:**
+1. The Act 2 story (section 13.1) approved by the owner, then its ~17 missions (`assets/missions/act2*.json`).
+2. Heists with prep jobs (stealth, guards, an alarm, a disguise, a lock / safe game on the remote, the take split).
+3. The other interiors (the jeweller's, the warehouse / site office, the garage, the safehouse).
+4. Boats on the bay (a speedboat, water physics, slips and coves).
+5. Businesses: a garage to buy; the money's sinks balanced.
+6. Side activities set 2: shooting range, stunt jumps, 100 hidden collectibles; the storm weather.
+7. Smart NPCs, the next step: routines by the hour, drivers who honk / queue / give way, witnesses who remember his car.
+8. The phone's Step 2 (`docs/phone_funcs.md`): camera and gallery, RydeMe, his own vehicles and Scooter Bros, the bank account.
+9. The owner's list in `todo.md` (camera in walls / in him, the GPS's walking paths and failures, abilities x2, vehicle condition
+   for traffic and police, people's clothes, recordings).
+- Gate: Act 2 played through on the TV; heists and boats hold the frame rate; saves load from Act 1 into Act 2.
 
 **Phase 1: Engine, the look test, and the city on the TV (technical foundation)** — **done** (0.3.0, section 18.12).
 - TV probe, the repo and its lifecycle, input, i18n, settings, saves; the WebGL 2 renderer (time of day, sky, sea, fog, KTX2
@@ -803,8 +816,8 @@ to test on the TV, and does not start the next until its **gate** passes (or the
 - **Interiors** behind a fade, each a small scene with its own budget: the club, a jeweller's, a warehouse, the safehouse
   template (section 13.2).
 - **Boats on the bay:** a speedboat (shaped in code), water physics on the sea plane, the port's slips and the coves; night runs.
-- **Heat 4-5:** roadblocks, the police van, the helicopter (spotlight at night, a search circle).
-- **Businesses:** buy cafés, the club, a garage; income each day; the money's sinks balanced.
+- **Heat 4-5** — **done in 0.8.4** (five stars, roadblocks, the intervention van, the helicopter with its searchlight, the army).
+- **Businesses:** cafés and the club done (0.7.2); a garage to buy; the money's sinks balanced.
 - **Side activities set 2:** a shooting range, stunt jumps, 100 hidden collectibles; **storm** weather (wind + rain + lightning).
 - **Smart NPCs, the next step** (section 16b): people with routines (work, café, shop, home by the time of day), drivers that
   honk, queue and give way, witnesses that remember the player's car.
