@@ -8,6 +8,7 @@
 // bursts into a fire where it lands (src/sim/fire.js). Every shot and every hit in view of someone is a crime for the police
 // (crimes, read by src/sim/police.js). No allocation per step.
 import { shakeKick } from './shake.js';
+import { carDamage, carOnLine, LINE } from './wreck.js';
 import { hitStagger } from './ragdoll.js';
 import { crowd, alarm, clipOf, flee } from '../world/people.js';
 import { world, sightBlocked, HIT } from '../world/world.js';
@@ -196,10 +197,16 @@ function shoot(W) {
             const ex = gx + lx * t - P.rx, ey = gy + ly * t - cy, ez = gz + lz * t - P.rz;
             if (ex * ex + ez * ez < 0.45 * 0.45 && Math.abs(ey) < 0.95 && t < hitT) { hitT = t; hitP = P; }
         }
-        const ex = gx + lx * hitT, ey = gy + ly * hitT, ez = gz + lz * hitT;
+        const car = carOnLine(gx, gy, gz, lx, ly, lz, hitT), st = car ? LINE[0] : hitT;   // (0.14.0) a vehicle before him: it takes the shot
+        const ex = gx + lx * st, ey = gy + ly * st, ez = gz + lz * st;
         if (sightBlocked(gx, gy, gz, ex, ey, ez)) {                     // the wall first: sparks and dust where it struck
             if (sparks < 8) for (let q = 0; q < (n > 1 ? 2 : 5); q++, sparks++) spawnFx(0, HIT[0], HIT[1], HIT[2], (Math.random() - 0.5) * 4, Math.random() * 3, (Math.random() - 0.5) * 4, 0.25, 0.05, 0.02, 1.8, 1.4, 0.8, 9);
             if (k === 0) ricochet(0.5);
+            continue;
+        }
+        if (car) {                                                      // (sparks off the bodywork, its condition: src/sim/wreck.js)
+            if (sparks < 8) for (let q = 0; q < (n > 1 ? 2 : 4); q++, sparks++) spawnFx(0, ex, ey, ez, (Math.random() - 0.5) * 3, Math.random() * 2.5, (Math.random() - 0.5) * 3, 0.2, 0.045, 0.02, 2.2, 1.7, 1.0, 9);
+            carDamage(car, W.dmg * (W.pellets ? 0.45 : 0.4)); if (k === 0) ricochet(0.35);
             continue;
         }
         if (!hitP) continue;

@@ -27,7 +27,7 @@ import { club } from './world/interior.js';
 import { seq, enterHooks, carNear, startEnter, stepEnter, startExit, stepExit, bailOut, carDoor, doorStep, seatLocal } from './sim/enter.js';
 import { arms, WEAPONS, GUNS, combatStep, nextWeapon, pickTarget, crime, hurt, aimRay, hooks } from './sim/combat.js';
 import { fire, initFire, fireStep, clearFire, bottlePose } from './sim/fire.js';
-import { wreck, wreckStep, clearWreck, dropDriven, drivenSoot } from './sim/wreck.js';
+import { wreck, wreckStep, clearWreck, dropDriven, drivenSoot, addBurn, carDamage, carOnLine, dentOf, wreckHooks } from './sim/wreck.js';
 import { fx, initFx, updateFx, drawFx } from './world/fx.js';
 import { dbg, initDebug, setDebug, debugFrame, drawDebug, debugText } from './ui/debug.js';
 import { makeFollower, startFollow, stepFollow } from './sim/follow.js';
@@ -37,7 +37,7 @@ import { buildWeapon, weaponPose, WEAPON_MESH, WEAPON_TIP, twoHanded, holdPose, 
 import { weather, KINDS, setWeather, initRain, updateWeather, drawRain } from './world/rain.js';
 import { snd, startSound, updateSound, impact, uiSound, pauseSound, resumeSound, closeSound, mix, MIX_KEYS, applyMix, loadMix, mixSample } from './audio/sound.js';
 import { agents, initAgents, updateAgents, spawnAgent, setHostile, clearAgents, hurtPlayer } from './sim/agents.js';
-import { heat, initPolice, policeStep, resetPolice, policeFlash, loseHeat, setWanted, policeCars } from './sim/police.js';
+import { heat, initPolice, policeStep, resetPolice, policeFlash, loseHeat, setWanted, policeCars, policeCarDown } from './sim/police.js';
 import { heli, heliQuat } from './sim/heli.js';
 import { buildHeli, buildRotor, HELI } from './world/heli.js';
 import { game, fate } from './sim/state.js';
@@ -1209,7 +1209,7 @@ function fillCars(list, D) {
         const k = c.si * 3 + (d2 < D[0] * D[0] ? 0 : d2 < D[1] * D[1] ? 1 : 2), n = carCount[k]; if (n >= CAR_MAX) continue;
         const d = carData[k], o = n * INST;
         const sk = 1 - (c.dk || 0);                                   // (soot: a damaged or burnt-out car he left, src/sim/wreck.js)
-        d[o] = c.x; d[o + 1] = c.y; d[o + 2] = c.z; d[o + 3] = c.h; d[o + 4] = c.c[0] * sk; d[o + 5] = c.c[1] * sk; d[o + 6] = c.c[2] * sk; d[o + 7] = c.lights + (c.si === 9 ? 8 : 0) + (c.bk > 0 ? 16 : 0);
+        d[o] = c.x; d[o + 1] = c.y; d[o + 2] = c.z; d[o + 3] = c.h; d[o + 4] = c.c[0] * sk; d[o + 5] = c.c[1] * sk; d[o + 6] = c.c[2] * sk; d[o + 7] = c.lights + (c.si === 9 ? 8 : 0) + (c.bk > 0 ? 16 : 0) + (c.hp < 75 || c.dk > 0 ? dentOf(c.hp === undefined ? 100 : c.hp, c.dk || 0) * 256 : 0);   // (0.14.0: dents, broken glass)
         const sy = Math.sin(c.h * 0.5), cy = Math.cos(c.h * 0.5);
         if (c.si === 4 || c.si === 5) { const sl = Math.sin(c.lean * 0.5), cl = Math.cos(c.lean * 0.5); d[o + 8] = sy * sl; d[o + 9] = sy * cl; d[o + 10] = cy * sl; d[o + 11] = cy * cl; }   // a bike on its stand (or on its side)
         else { d[o + 8] = 0; d[o + 9] = sy; d[o + 10] = 0; d[o + 11] = cy; }
@@ -1368,7 +1368,7 @@ function fillDriven() {
     const kb = KEY_BODY + drive.si, kw = KEY_WHEEL + drive.si, P = drive.paint, DW = drive.dims.wheels;
     let d = carData[kb];
     const sk = 1 - drivenSoot(), lit = drive.hp > 0 || drive.fireT >= 0;
-    d[0] = ORG[0]; d[1] = ORG[1]; d[2] = ORG[2]; d[3] = v.yaw(); d[4] = P[0] * sk; d[5] = P[1] * sk; d[6] = P[2] * sk; d[7] = (drive.si === 3 ? 2 : 0) + (drive.si === 9 ? 8 : 0) + (lit ? myLights() : 0);
+    d[0] = ORG[0]; d[1] = ORG[1]; d[2] = ORG[2]; d[3] = v.yaw(); d[4] = P[0] * sk; d[5] = P[1] * sk; d[6] = P[2] * sk; d[7] = (drive.si === 3 ? 2 : 0) + (drive.si === 9 ? 8 : 0) + (lit ? myLights() : 0) + dentOf(drive.hp, drivenSoot()) * 256;
     d[8] = v.qx; d[9] = v.qy; d[10] = v.qz; d[11] = v.qw; carCount[kb] = 1;
     d = carData[kw];
     for (let k = 0; k < 4; k++) {
@@ -1393,7 +1393,7 @@ function fillBike() {
     const v = drive.veh, R = v.R, B = BIKES[drive.style], P = drive.paint; carOrigin(ORG);
     const kb = KEY_BODY + drive.si, kf = KEY_FRONT + drive.si - 4, kw = KEY_WHEEL + drive.si, fl = L.night > 0.3 && drive.hp > 0 ? 1 : 0, sk = 1 - drivenSoot();
     let d = carData[kb];
-    d[0] = ORG[0]; d[1] = ORG[1]; d[2] = ORG[2]; d[3] = v.yaw(); d[4] = P[0] * sk; d[5] = P[1] * sk; d[6] = P[2] * sk; d[7] = drive.hp > 0 ? myLights() : 0;
+    d[0] = ORG[0]; d[1] = ORG[1]; d[2] = ORG[2]; d[3] = v.yaw(); d[4] = P[0] * sk; d[5] = P[1] * sk; d[6] = P[2] * sk; d[7] = (drive.hp > 0 ? myLights() : 0) + dentOf(drive.hp, drivenSoot()) * 256;
     d[8] = v.qx; d[9] = v.qy; d[10] = v.qz; d[11] = v.qw; carCount[kb] = 1;
     // the steering: about the axis through the head, leaning back by the rake
     const st = v.steerNow * 0.5, ss = Math.sin(st), sc = Math.cos(st), ca = Math.cos(B.rake), sa = Math.sin(B.rake);
@@ -1402,7 +1402,7 @@ function fillBike() {
     const fz = v.qw * sz + v.qx * sy - v.qy * sx + v.qz * sw, fw = v.qw * sw - v.qx * sx - v.qy * sy - v.qz * sz;
     d = carData[kf];
     d[0] = ORG[0] + R[3] * B.hy + R[6] * B.hz; d[1] = ORG[1] + R[4] * B.hy + R[7] * B.hz; d[2] = ORG[2] + R[5] * B.hy + R[8] * B.hz; d[3] = 0;
-    d[4] = P[0] * sk; d[5] = P[1] * sk; d[6] = P[2] * sk; d[7] = drive.hp > 0 ? myLights() : 0; d[8] = fx; d[9] = fy; d[10] = fz; d[11] = fw; carCount[kf] = 1;
+    d[4] = P[0] * sk; d[5] = P[1] * sk; d[6] = P[2] * sk; d[7] = (drive.hp > 0 ? myLights() : 0) + dentOf(drive.hp, drivenSoot()) * 256; d[8] = fx; d[9] = fy; d[10] = fz; d[11] = fw; carCount[kf] = 1;
     // the front axle: the head + the steered offset down to the axle; the rear axle on the body
     const ay = B.r - B.hy, az = B.wb / 2 - B.hz;                                          // head -> axle, local
     // rotate (0, ay, az) by the steer quaternion (about the raked axis)
@@ -2143,7 +2143,7 @@ MyPC.init({
         initDebug(hud); initSignals(); initCarLights(); initFx(); initFire(); initRain(); buildHud();
         initRadio();                                   // (0.8.3: the car radio, only with MyPC.music: src/audio/radio.js)
         initRadioUI(hud, { t: () => t, glyph, btn: (a) => ctl.b[DRIVE][D[a]] });
-        hooks.fightBack = fightBack; enterHooks.jacked = carjacked;
+        hooks.fightBack = fightBack; enterHooks.jacked = carjacked; wreckHooks.copDown = policeCarDown;
         if (/[?&]rain\b/.test(location.search)) { setWeather(2, true); weather.rain = weather.want = 1; weather.held = true; }   // dev: rain
         if (/[?&]weather=(\w+)/.test(location.search) && KINDS.indexOf(RegExp.$1) >= 0) { setWeather(KINDS.indexOf(RegExp.$1), true); weather.held = true; }   // dev: one kind, held
         initPlay(hud, {});
@@ -2189,7 +2189,7 @@ MyPC.init({
                 return { build: Math.round(build), walkMs: +(ms / Math.max(1, L.length)).toFixed(1), list: L };
             },
             storyBegin: (i) => { setStory(i); begin(i); }, foeAt: (i) => { const A = { accK: 1, dmgK: 1 }, i0 = story.idx; story.idx = i; storyFoe(A); story.idx = i0; return A; },
-            CAM, camOpen, camClose, camInput, photos, garage, storeCar, deliver, whereOf, ryde, rydeOrder, rydeNear, rydeBoard, rydeSkipNow: () => rydeSkipNow(), phoneHold: () => phoneHold, inBuilding: (x, y, z) => { IBQ[0] = x; IBQ[1] = y; IBQ[2] = z; return insideBuildingQ(); }, LOAD, loadShow, detailBusy: () => detailBusy(eye[0], eye[2], G.lod + 50), buildingN: () => world.building, age, setAge, ageAsk, AGEQ, applyAge, ageToggle: () => { setAge(age.v === 2 ? 1 : 2); ageSave(); applyAge(); }, phone, nav, gig, gigAccept, gigCancel, gigOffer, mg, mgState, PH_OFF, paxP: () => PAXP, setPaxY: (v) => { PAX_Y = v; }, openPhone, openAppId, fit, phoneInput, phoneButton, setWaypoint, navSet, navClear, navAlong, notify, scan, bank, wu, sn, wuAdd, wuCall, snQueue, phoneEvents, savePhone,
+            CAM, camOpen, camClose, camInput, photos, addBurn, carDamage, carOnLine, garage, storeCar, deliver, whereOf, ryde, rydeOrder, rydeNear, rydeBoard, rydeSkipNow: () => rydeSkipNow(), phoneHold: () => phoneHold, inBuilding: (x, y, z) => { IBQ[0] = x; IBQ[1] = y; IBQ[2] = z; return insideBuildingQ(); }, LOAD, loadShow, detailBusy: () => detailBusy(eye[0], eye[2], G.lod + 50), buildingN: () => world.building, age, setAge, ageAsk, AGEQ, applyAge, ageToggle: () => { setAge(age.v === 2 ? 1 : 2); ageSave(); applyAge(); }, phone, nav, gig, gigAccept, gigCancel, gigOffer, mg, mgState, PH_OFF, paxP: () => PAXP, setPaxY: (v) => { PAX_Y = v; }, openPhone, openAppId, fit, phoneInput, phoneButton, setWaypoint, navSet, navClear, navAlong, notify, scan, bank, wu, sn, wuAdd, wuCall, snQueue, phoneEvents, savePhone,
             placePed: (x, z, h, speed) => {                          // (tests/ragdoll.mjs: someone standing / walking there)
                 // (someone not on, else the one farthest from there who is not in a ragdoll nor placed in the last seconds)
                 let P = null, bd = -1; const now = performance.now(); placed = placed.filter(q => now - q[1] < 4000);

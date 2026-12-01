@@ -88,7 +88,7 @@ async function blowAt(d, shot) {
     await reset();
     await page.evaluate((d) => { const K = window.SK, p = K.player, C = K.world.cars;
         const x = p.x + Math.sin(p.h) * d, z = p.z + Math.cos(p.h) * d, c = { style: 'sedan', si: 1, x, y: K.heightAt(x, z), z, h: p.h + 1.2, c: K.PAINTS[3], lights: 0, lean: 0, kvx: 0, kvz: 0, kw: 0, hp: 0, dk: 0.55, wreck: false, fireT: 7.5 };
-        C.left.push(c); K.wreck.rec = c; K.player.hp = 100; }, d);
+        C.left.push(c); K.addBurn(c); K.player.hp = 100; }, d);
     if (shot) await picture('impact-explosion-' + d + 'm', 'K.shake.trauma > 0.5');
     await page.waitForTimeout(3500);
     return got();

@@ -819,7 +819,7 @@ function cars(A) {
         const taxi = st === 'hatch' && R() < 0.45; if (taxi) st = 'taxi';        // (0.8.2: Tangier's petit taxis, their own style: the band, the roof sign)
         const si = styles.indexOf(st);
         const m = { style: st, si, kvx: 0, kvz: 0, kw: 0, road: null, s: 0, dir: 1, v: 0, vMax: st === 'moto' ? 11.5 : st === 'bus' ? 8.5 : 10, c: st === 'bus' ? BUS : taxi ? TAXI : PAINTS[Math.floor(R() * PAINTS.length)],
-            x: 1e9, y: 0.5, z: 1e9, h: 0.5, tx: 0.5, ty: 0.5, tz: 0.5, th: 0.5, lights: 1, far: true, snap: false, blockT: 0.5, honk: false, hitT: 0.5, lean: 0.5, hl: 0.5, pv: 0.5, bk: 0.5 };
+            x: 1e9, y: 0.5, z: 1e9, h: 0.5, tx: 0.5, ty: 0.5, tz: 0.5, th: 0.5, lights: 1, far: true, snap: false, blockT: 0.5, honk: false, hitT: 0.5, lean: 0.5, hl: 0.5, pv: 0.5, bk: 0.5, hp: 100, dk: 0 };
         m.lean = 0; m.hl = HALF_L[si]; C.moving.push(m);
     }
     world.cars = C;
@@ -833,7 +833,7 @@ function placeCar(m, ex, ez, minD) {                // on a main street near the
         const s = R() * r.len, k = Math.min(r.p.length / 3 - 1, Math.floor(s / r.len * (r.p.length / 3))) * 3;
         const d2 = (r.p[k] - ex) ** 2 + (r.p[k + 2] - ez) ** 2;
         if (d2 < minD * minD && tries < 12) continue;
-        m.road = r; m.s = s; m.dir = r.one ? 1 : (R() < 0.5 ? 1 : -1); m.far = false;
+        m.road = r; m.s = s; m.dir = r.one ? 1 : (R() < 0.5 ? 1 : -1); m.far = false; m.hp = 100; m.dk = 0;   // (0.14.0: a fresh car)
         m.vMax = (r.cls <= 2 ? 11 : 9) + R() * 3; m.v = m.vMax * 0.8; m.snap = true;
         return;
     }
@@ -886,7 +886,7 @@ export function updateCars(dt, ex, ez) {
         }
         m.blockT = blocked && m.v < 0.6 ? (m.blockT || 0) + dt : 0;
         m.honk = m.blockT > 1.6 && (m.blockT % 2.5) < 0.5;
-        const want = gap < 7 ? 0 : gap < 22 ? m.vMax * (gap - 7) / 15 : m.vMax;
+        const want = (gap < 7 ? 0 : gap < 22 ? m.vMax * (gap - 7) / 15 : m.vMax) * (m.hp < 30 ? 0.55 : 1);   // (0.14.0: badly damaged, it limps on)
         m.v += Math.max(-8 * dt, Math.min(3 * dt, want - m.v));
         m.s += m.v * dt * m.dir;
         const r0 = m.road;

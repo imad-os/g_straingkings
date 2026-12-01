@@ -563,6 +563,7 @@ function copText(e) {
         case 'search': return t.cs_t_search.replace('%w', w);
         case 'spotted': return t.cs_t_spot.replace('%w', w) + ' ' + vehDesc(e);
         case 'lost': return t.cs_t_lost;
+        case 'down': return t.cs_t_down.replace('%w', w);
     }
     return '';
 }

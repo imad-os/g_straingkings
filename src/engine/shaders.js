@@ -291,33 +291,44 @@ uniform mat4 u_vp; uniform vec3 u_eye;
 #ifdef SHADOW
 uniform mat4 u_shadowVP; out vec3 v_sh;
 #endif
-out vec3 v_n; out vec2 v_uv; out vec4 v_col; flat out vec4 v_mat; out vec3 v_view; flat out vec4 v_paint; out vec2 v_loc;
+out vec3 v_n; out vec2 v_uv; out vec4 v_col; flat out vec4 v_mat; out vec3 v_view; flat out vec4 v_paint; out vec2 v_loc; out float v_lz;
 vec3 qrot(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }   // the instance's rotation (a quaternion)
 void main() {
-    vec3 p = qrot(i_rot, a_pos) + i_pos.xyz;
-    v_n = qrot(i_rot, a_nrm);
-    v_uv = a_uv; v_col = a_col; v_mat = a_mat; v_view = u_eye - p; v_paint = i_col; v_loc = a_pos.xy;
+    vec3 lp = a_pos, ln = a_nrm;
+    float dl = floor(i_col.a / 256.0 + 0.01);                     // (0.14.0) the damage level 0-3: the body dented, more at its ends
+    if (dl > 0.5 && a_mat.y < 1.5) {                              // (paint and glass; moved toward the middle, the same for every
+        float w = sin(a_pos.x * 7.3 + a_pos.z * 3.1 + i_pos.w) * sin(a_pos.z * 5.7 - a_pos.y * 4.3) * sin(a_pos.y * 6.1 + a_pos.x * 2.9);   // vertex at a point: no cracks)
+        float ends = 0.35 + smoothstep(0.45, 1.0, abs(a_pos.z) / 2.4);
+        vec3 inw = normalize(vec3(a_pos.x, (a_pos.y - 0.75) * 0.6, a_pos.z * 0.35) + 1e-4);
+        float dent = max(w - 0.15, 0.0) * 1.2;                    // (pockets, not a ripple all over)
+        lp -= inw * dl * 0.05 * ends * dent;
+        ln = normalize(ln + dl * 0.4 * ends * dent * vec3(sin(a_pos.z * 9.0 + a_pos.y * 5.0), sin(a_pos.x * 7.0 + a_pos.z * 4.0) * 0.6, cos(a_pos.y * 8.0 + a_pos.x * 6.0)));
+    }
+    vec3 p = qrot(i_rot, lp) + i_pos.xyz;
+    v_n = qrot(i_rot, ln);
+    v_uv = a_uv; v_col = a_col; v_mat = a_mat; v_view = u_eye - p; v_paint = i_col; v_loc = a_pos.xy; v_lz = a_pos.z;
 #ifdef SHADOW
     vec4 sp = u_shadowVP * vec4(p + v_n * 0.08, 1.0); v_sh = sp.xyz * 0.5 + 0.5;
 #endif
     gl_Position = u_vp * vec4(p, 1.0);
 }`;
 // i_col.a packs flags: + 1 lights on (night), + 2 the police livery, + 4 its light bar flashing (u_flash: the bar's phase), + 8 the taxi's band,
-// (0.9.3) + 16 braking, + 32 reversing, + 64 high beam, + 128 his own car (its LED tail lights: segments, a sweep, the start-up)
+// (0.9.3) + 16 braking, + 32 reversing, + 64 high beam, + 128 his own car (its LED tail lights: segments, a sweep, the start-up),
+// (0.14.0) + 256 x the damage level 0-3 (src/sim/wreck.js dentOf): dents (CAR_VS), a duller coat, at 3 the glass shattered
 // car parts (a_mat.y): 0 paint, 1 glass, 2 chrome, 3 rubber / plastic, 4 head lights, 5 tail lights, 6 interior, 7 plate
 export const CAR_FS = `
 precision mediump float; precision mediump sampler2DShadow;
 #ifdef SHADOW
 uniform sampler2DShadow u_shadow; in vec3 v_sh;
 #endif
-in vec3 v_n; in vec2 v_uv; in vec4 v_col; flat in vec4 v_mat; in vec3 v_view; flat in vec4 v_paint; in vec2 v_loc;
+in vec3 v_n; in vec2 v_uv; in vec4 v_col; flat in vec4 v_mat; in vec3 v_view; flat in vec4 v_paint; in vec2 v_loc; in float v_lz;
 uniform float u_flash, u_myT;
 out vec4 o;
 ${LIGHT}
 void main() {
     int part = int(v_mat.y + 0.5);
     float fl = v_paint.a, lit = mod(fl, 2.0), cop = mod(floor(fl * 0.5 + 0.01), 2.0), bar = mod(floor(fl * 0.25 + 0.01), 2.0), taxi = mod(floor(fl * 0.125 + 0.01), 2.0);
-    float brk = mod(floor(fl * 0.0625 + 0.01), 2.0), rev = mod(floor(fl * 0.03125 + 0.01), 2.0), hi = mod(floor(fl * 0.015625 + 0.01), 2.0), me = floor(fl * 0.0078125 + 0.01);
+    float brk = mod(floor(fl * 0.0625 + 0.01), 2.0), rev = mod(floor(fl * 0.03125 + 0.01), 2.0), hi = mod(floor(fl * 0.015625 + 0.01), 2.0), me = mod(floor(fl * 0.0078125 + 0.01), 2.0), dl = floor(fl * 0.00390625 + 0.01);
     vec3 N = normalize(v_n), V = normalize(v_view); float dist = length(v_view);
     float sh = 1.0;
 #ifdef SHADOW
@@ -332,12 +343,20 @@ void main() {
         vec3 base = v_paint.rgb * v_paint.rgb;
         if (taxi > 0.5 && v_loc.y > 0.7 && v_loc.y < 0.79) base = vec3(0.92, 0.62, 0.04);       // the taxi's yellow band
         if (cop > 0.5 && v_loc.y < 0.66) base = v_loc.y > 0.62 ? vec3(0.6) : vec3(0.012, 0.03, 0.12);   // the dark blue lower body, a silver line
-        float fr = 0.04 + 0.96 * pow(1.0 - nv, 5.0);
-        c = base * (u_sunCol * nl * sh + amb) * (1.0 - fr) + env * (0.08 + fr * 0.9) * mix(1.0, 0.55, 1.0 - N.y * 0.5 - 0.5)
-          + u_sunCol * sh * (pow(nh, 180.0) * 3.0 + pow(nh, 16.0) * 0.12);
+        float fr = 0.04 + 0.96 * pow(1.0 - nv, 5.0), coat = 1.0 - dl * 0.18;   // (damaged: the coat scuffed, duller)
+        c = base * (u_sunCol * nl * sh + amb) * (1.0 - fr) + env * (0.08 + fr * 0.9) * mix(1.0, 0.55, 1.0 - N.y * 0.5 - 0.5) * coat
+          + u_sunCol * sh * (pow(nh, 180.0) * 3.0 * coat + pow(nh, 16.0) * 0.12);
     } else if (part == 1) {                 // glass: dark, reflective
         float fr = 0.12 + 0.88 * pow(1.0 - nv, 4.0);
         c = mix(vec3(0.015, 0.02, 0.025), env, fr) + u_sunCol * sh * pow(nh, 220.0) * 3.0;
+        if (dl > 2.5) {                     // (0.14.0) shattered: a web of cracks catching the light, the panes clouded
+            vec2 q = vec2(v_lz + v_loc.x, v_loc.y) * 1.6, f = fract(q) - 0.5;   // (a web round an impact in each 60 cm cell:
+            float r = max(length(f), 0.02), an = atan(f.y, f.x), cell = floor(q.x) * 1.7 + floor(q.y) * 2.3;   // floor of a varying: constant per cell)
+            float rad = 1.0 - smoothstep(0.0, 0.012 / r + 0.02, abs(sin(an * 4.5 + cell)));
+            float ring = (1.0 - smoothstep(0.0, 0.12, abs(sin(r * 24.0 + cell)))) * step(r, 0.32);
+            float web = max(rad * step(r, 0.5), ring * 0.7);
+            c = mix(c * 0.6 + vec3(0.04), vec3(0.7, 0.72, 0.74) * (amb + u_sunCol * sh * 0.5), web * 0.85 + 0.25 * max(0.0, 1.0 - r * 4.0));
+        }
     } else if (part == 2) {                 // chrome
         c = env * 0.85 + u_sunCol * sh * pow(nh, 120.0) * 2.0;
     } else if (part == 4) {                 // head lights: glass over a reflector; on at night (traffic), as he set them (his car)

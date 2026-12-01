@@ -10,6 +10,7 @@ import { STYLES } from '../world/car.js';
 import { BIKES } from '../world/bike.js';
 import { world, heightAt, GQ, groundQ, onStreet, nearestRoad, COLL_R, COLL_S, HALF_L, BOX_W, insideBuilding, IBQ, insideBuildingQ } from '../world/world.js';
 import { focusCollision } from './focus.js';
+import { carDamage } from './wreck.js';
 
 // each body style: its size and wheels (src/world/car.js STYLES) and an everyday engine (real numbers, Tangier TAXI's city
 // steering): the petit taxi / hatchback (1.5 diesel), the saloon (1.6 diesel), the van (1.9 diesel)
@@ -214,7 +215,7 @@ function against(v, P) {
 // slides on, turning, and stops with the tyres' grip (knockStep); a car in traffic loses its speed and stops. His damage is
 // the knock as felt: a light thing hit hard hurts his car little. The pushing out of the overlap is shared the same way.
 export const MASS = new Float32Array([1150, 1350, 1900, 1450, 130, 210, 2000, 2100, 11500, 1150]);
-const KN = []; const KN_MAX = 12;                     // what is sliding after a knock (records with kvx, kvz, kw)
+const KN = []; const KN_MAX = 12; const KO = { o: null, t: 0 };                     // what is sliding after a knock (records with kvx, kvz, kw)
 function pushDyn(v, o, x, z, nx, nz, depth, traffic) {
     const mo = MASS[o.si], ms = MASS[drive.si], share = mo / (ms + mo);
     v.px += nx * depth * share; v.pz += nz * depth * share;
@@ -230,6 +231,9 @@ function pushDyn(v, o, x, z, nx, nz, depth, traffic) {
     // the other: shoved along -n (and dragged along the scrape), turned by where it was struck
     const Fx = -nx * j + (tl > 0.05 ? tx / tl * jt : 0), Fz = -nz * j + (tl > 0.05 ? tz / tl * jt : 0);
     const felt = -vn * Math.min(1, 2 * share);                       // (the knock his car feels)
+    const feltO = -vn * Math.min(1, 2 * (1 - share)), now = performance.now();   // (0.14.0) and the other one: its condition (src/sim/wreck.js)
+    if (feltO > 4 && (o !== KO.o || now - KO.t > 450)) carDamage(o, (feltO - 4) * 3.2);
+    if (feltO > 1) { KO.o = o; KO.t = now; }
     if (traffic) {
         // (0.8.4) a car in traffic hit hard: once is an accident; again within 20 s is on purpose (src/sim/police.js, crime 8)
         if (-vn > 3.5 && !(o.hitT > 0)) { if (o.crew) drive.ramCops++; else { const now = performance.now(); if (now - drive.crashAt < 20000) drive.rams++; drive.crashAt = now; } }   // (a police car rammed: an attack on officers)

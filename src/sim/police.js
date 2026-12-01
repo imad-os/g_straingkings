@@ -59,7 +59,7 @@ let routeBudget = 0;
 function poseC(c, lane) { PIN[0] = c.s; PIN[1] = lane; poseIn(c.road, c.dir); c.tx = POSE[0]; c.ty = POSE[1]; c.tz = POSE[2]; c.th = POSE[3]; }
 function poseP(q, lane) { poseAt(q.road, q.s, q.dir, lane); q.tx = POSE[0]; q.ty = POSE[1]; q.tz = POSE[2]; q.th = POSE[3]; }
 function car() {
-    return { style: 'police', si: 3, kvx: 0, kvz: 0, kw: 0, c: POLICE, lights: 2, x: 1e9, y: 0.5, z: 1e9, h: 0.5, v: 0.5, on: false, mode: 0, road: null, s: 0.5, dir: 1, tx: 0.5, ty: 0.5, tz: 0.5, th: 0.5,
+    return { style: 'police', si: 3, kvx: 0, kvz: 0, kw: 0, c: POLICE, lights: 2, hp: 100, dk: 0, x: 1e9, y: 0.5, z: 1e9, h: 0.5, v: 0.5, on: false, mode: 0, road: null, s: 0.5, dir: 1, tx: 0.5, ty: 0.5, tz: 0.5, th: 0.5,
         crew: [null, null, null], crewN: 0, boarding: false, boardT: 0, banT: 0, slowT: 0, seeT: 0, sees: false, lostT: 0, farT: 0, near: 1e9, stuckT: 0, hitT: 0, lane: 0, kin: true, blockSide: 0,
         unit: 0, role: 0, nr: null, nd: 1, gx: 0.5, gz: 0.5, goalT: 0, side: 1, turnV: 20, pv: 0.5, bk: 0.5 };
 }
@@ -190,7 +190,7 @@ function dispatch(planes, active) {
         const e = Math.min(r.len, s + 10); c.s = e; poseC(c, 0); const d2 = Math.hypot(c.tx - T[0], c.tz - T[2]); c.s = s;
         c.dir = d2 < d ? 1 : -1; poseC(c, r.hw * 0.4);
         dress(c, unitFor(heat.level, active));
-        c.x = c.tx; c.y = c.ty; c.z = c.tz; c.h = c.th; c.v = 10; c.mode = 1; c.on = true; c.crewN = c.unit ? 3 : 2; c.crew[0] = c.crew[1] = c.crew[2] = null;
+        c.x = c.tx; c.y = c.ty; c.z = c.tz; c.h = c.th; c.v = 10; c.mode = 1; c.on = true; c.hp = 100; c.dk = 0; c.crewN = c.unit ? 3 : 2; c.crew[0] = c.crew[1] = c.crew[2] = null;
         c.role = heat.level >= 3 ? active % 3 : 0; c.side = R() < 0.5 ? 1 : -1; c.nr = null;
         c.lostT = 0; c.farT = 0; c.stuckT = 0; c.seeT = 0; c.sees = false; c.goalT = 0;
         log('unit', c.x, c.z, c.unit, CARS.indexOf(c));
@@ -224,7 +224,7 @@ function roadblock() {
         const c = CARS[i]; if (c.mode) continue;
         dress(c, heat.level >= 5 ? 2 : heat.level >= 4 && made === 2 ? 1 : 0);
         c.road = r; c.s = s + made * 2.6 * dir; c.dir = dir; poseC(c, lanes[made] * r.hw * 0.45);
-        c.x = c.tx; c.y = c.ty; c.z = c.tz; c.h = c.th + (made % 2 ? -1.25 : 1.25); c.v = 0; c.mode = 5; c.on = true; c.crewN = 0; c.crew[0] = c.crew[1] = c.crew[2] = null;
+        c.x = c.tx; c.y = c.ty; c.z = c.tz; c.h = c.th + (made % 2 ? -1.25 : 1.25); c.v = 0; c.mode = 5; c.on = true; c.hp = 100; c.dk = 0; c.crewN = 0; c.crew[0] = c.crew[1] = c.crew[2] = null;
         const A = spawnAgent(0, weaponFor(c.unit, heat.level, made), c.x - Math.sin(c.th) * 3, c.z - Math.cos(c.th) * 3, c.th + Math.PI);
         if (A) { unitAgent(A, c.unit); A.car = c; c.crew[0] = A; setHostile(A, true); A.arrest = false; }
         made++;
@@ -312,6 +312,7 @@ function stepCar(c, dt, planes, on) {
     // the speed: fast on the big streets when they know where he is, a patrol's pace while searching; slower into a corner
     let want = chase ? (heat.seen ? (r.cls >= 4 ? 13 : r.cls >= 3 ? 18 : 23) : (r.cls >= 4 ? 9 : 12)) : 10;
     if (heat.level >= 4 && chase && heat.seen) want *= 1.1;
+    if (c.hp < 30) want *= 0.6;                                     // (0.14.0: a badly damaged car limps on)
     const rest = c.dir > 0 ? r.len - c.s : c.s;
     if (!c.nr && rest < 45) plan(c, chase);                         // the next street, early enough to brake for it
     if (rest < 30 && c.nr) want = Math.min(want, c.turnV + rest * 0.45);
@@ -429,6 +430,14 @@ function beacons() {
 export function takePoliceCar(c) {
     for (let k = 0; k < 3; k++) { const A = c.crew[k]; if (A && A.car === c) { A.car = null; if (A.on && A.P.hp > 0) { if (A.inCar) freeAgent(A); else { setHostile(A, true); A.mode = 1; } } } c.crew[k] = null; }
     c.mode = 0; c.on = false; c.x = c.z = 1e9; c.v = 0; c.crewN = 0; c.boarding = false;
+}
+// (0.14.0) one of their cars on fire (src/sim/wreck.js: its burning shell is already in the street): the crew still in it
+// bail out round it, hostile; its chase is over (its record back to the pool: another may be sent)
+export function policeCarDown(c) {
+    log('down', c.x, c.z, 0, 0, null);
+    if (c.crewN && (c.mode === 1 || c.mode === 2 || c.mode === 4)) deploy(c);
+    for (let k = 0; k < 3; k++) { const A = c.crew[k]; if (A && A.car === c) { A.car = null; if (A.on && A.P.hp > 0) { if (A.inCar) freeAgent(A); else { setHostile(A, true); A.mode = 1; } } } c.crew[k] = null; }
+    c.mode = 0; c.on = false; c.x = c.z = 1e9; c.v = 0; c.crewN = 0; c.boarding = false; c.road = null; c.nr = null;
 }
 // for the HUD and the minimap
 export function policeCars() { return CARS; }
