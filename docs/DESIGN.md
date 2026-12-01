@@ -1656,6 +1656,15 @@ late frame; Detailed 30 28.9 FPS (7 % late) by day at the automatic resolution, 
   connects (`bt_on`, Kenney's Interface Sounds "maximize_006", CC0) with "Phone connected to the vehicle"; getting out:
   `bt_off` ("minimize_006") and "Phone disconnected" (`btLink` in main.js; not behind a loading screen, a death or an arrest).
   Without the bridge the app says Music needs My PC with MyMusic. Check: `tests/music.mjs` (a fake `MyPC.music`).
+- **0.14.5 (owner: "at 4 stars weird shaped lights, maybe the helicopter; smooth its edges, make it realistic"):** the
+  helicopter's searchlight was a flat 34 m disc at one height: slopes, kerbs and pavements cut it into odd shapes, and added
+  as plain white it burnt out. Now (`fx.spot`, `spotGrid` in `src/sim/heli.js`, `drawSpot` in `src/world/fx.js`) a pool laid on
+  the ground itself (15 x 15 points on the street surface / terrain + 18 cm), stretched into an ellipse by the beam's slant,
+  a bright middle and a wide soft rim, **multiplied onto the ground** (the lit street keeps its colours: ground x (1 + light)),
+  faint by day, strong at night; at night a faint cone of light in the air from the lamp under the nose to the pool (stronger
+  in rain and fog). Found on the way: a local `fx` in `render()` hid the effects' `fx`, so `fx.night` was always 0: the
+  police light bars' halos, the fires' and wrecks' glow and the police cars' headlights at night now get their night look.
+  Check: `tests/heli.mjs` (pictures by night and by day).
 - Still to do in Phase 3 (section 14): the city bot's remaining counts, Detailed 30 steady, then the Phase 3 TV gate (the owner's
   Step 4); Act 2 when the owner approves its outline.
 

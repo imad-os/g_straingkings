@@ -12,7 +12,11 @@ export const fx = { p: null, vao: null, inst: null, n: 0, x: new Float32Array(MA
     bd: new Float32Array(16 * 8), bn: 0, night: 0,                 // bd / bn: the police light bars' halos (src/sim/police.js: x, y, z, lit, r, g, b)
     goal: { on: false, x: 0, y: 0, z: 0 }, start: { on: false, x: 0, y: 0, z: 0 }, navb: { on: false, x: 0, y: 0, z: 0, k: 1 },   // (navb 0.10.0: the phone's destination, green)
     pins: new Float32Array(8 * 8), pinN: 0,        // pins over shop doors (x, y, z, size, r, g, b, -): src/main.js; goal / start: the mission's target and the next mission's marker (beams of light)
-    glow: new Float32Array(8 * 8), glowN: 0 };     // fires' glow on the ground (src/sim/fire.js: x, y, z, size, r, g, b, -)
+    glow: new Float32Array(8 * 8), glowN: 0,
+    // (0.14.5) the helicopter's searchlight: a pool laid on the ground (SPN x SPN points, x y z u v, filled by src/sim/heli.js) and
+    // a faint cone from the lamp to it at night (ax ay az: the lamp; k: the pool's strength, kc: the cone's; r: the pool's radius)
+    spot: { on: false, k: 0, kc: 0, r: 13, ax: 0, ay: 0, az: 0, cx: 0, cy: 0, cz: 0, v: new Float32Array(15 * 15 * 5), cone: new Float32Array(4 * 5) } };
+export const SPN = 15;     // fires' glow on the ground (src/sim/fire.js: x, y, z, size, r, g, b, -)
 // kinds: 0 added light (flash, spark), 1 darkening (blood), 2 a flat decal on the ground (darkening)
 export function spawnFx(kind, x, y, z, vx, vy, vz, life, s0, s1, r, g, b, grav) {
     let i = fx.n < MAX ? fx.n++ : -1;
@@ -56,6 +60,62 @@ void main() {
     if (u_mode < 0.5) o = vec4(v_c.rgb * k * k, 1.0);                         // added light
     else o = vec4(mix(vec3(1.0), v_c.rgb, smoothstep(0.0, 0.5, k)), 1.0);    // multiplied: darkening, soft edge
 }`;
+const SPOT_VS = `
+precision highp float;
+layout(location=0) in vec3 a_p; layout(location=1) in vec2 a_uv;
+uniform mat4 u_vp; out vec2 v_uv;
+void main() { v_uv = a_uv; gl_Position = u_vp * vec4(a_p, 1.0); }`;
+// the pool: a flat bright disc with a hotter middle and a soft rim (no hard edge); the cone: brightest along its axis and
+// near the lamp, fading toward the ground and toward its sides
+const SPOT_FS = `
+precision mediump float; in vec2 v_uv; uniform float u_k, u_cone; out vec4 o;
+void main() {
+    if (u_cone > 0.5) { float a = 1.0 - abs(v_uv.x); o = vec4(vec3(1.0, 0.97, 0.9) * u_k * a * a * (1.0 - v_uv.y * 0.75), 1.0); return; }
+    float r = length(v_uv), e = 1.0 - smoothstep(0.3, 1.0, r), c = exp(-r * r * 3.0);
+    o = vec4(vec3(1.0, 0.97, 0.9) * u_k * e * e * (0.6 + 0.4 * c), 1.0);   // (multiplied onto the ground: the lit street keeps its own colours)
+}`;
+let spotP = null, spotVao = null, spotBuf = null, coneVao = null, coneBuf = null, spotIdx = 0;
+function initSpot() {
+    spotP = program(SPOT_VS, SPOT_FS, []);
+    const N = SPN, I = new Uint16Array((N - 1) * (N - 1) * 6); let k = 0;
+    for (let j = 0; j < N - 1; j++) for (let i = 0; i < N - 1; i++) { const a = j * N + i; I[k++] = a; I[k++] = a + 1; I[k++] = a + N; I[k++] = a + 1; I[k++] = a + N + 1; I[k++] = a + N; }
+    spotIdx = k;
+    spotVao = gl.createVertexArray(); gl.bindVertexArray(spotVao);
+    spotBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, spotBuf); gl.bufferData(gl.ARRAY_BUFFER, fx.spot.v.byteLength, gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 20, 12);
+    const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, I, gl.STATIC_DRAW);
+    coneVao = gl.createVertexArray(); gl.bindVertexArray(coneVao);
+    coneBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, coneBuf); gl.bufferData(gl.ARRAY_BUFFER, fx.spot.cone.byteLength, gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 20, 12);
+    gl.bindVertexArray(null);
+}
+// the cone as a quad turned to the camera round its axis: the lamp (narrow) to the pool (its width); fwd = the camera's forward
+function coneQuad(fx0, fy0, fz0) {
+    const S = fx.spot, C = S.cone, ax = S.cx - S.ax, ay = S.cy - S.ay, az = S.cz - S.az;
+    let sx = ay * fz0 - az * fy0, sy = az * fx0 - ax * fz0, sz = ax * fy0 - ay * fx0; const sl = Math.sqrt(sx * sx + sy * sy + sz * sz) || 1; sx /= sl; sy /= sl; sz /= sl;
+    const w0 = 0.35, w1 = S.r * 0.85;
+    C[0] = S.ax - sx * w0; C[1] = S.ay - sy * w0; C[2] = S.az - sz * w0; C[3] = -1; C[4] = 0;
+    C[5] = S.ax + sx * w0; C[6] = S.ay + sy * w0; C[7] = S.az + sz * w0; C[8] = 1; C[9] = 0;
+    C[10] = S.cx - sx * w1; C[11] = S.cy - sy * w1; C[12] = S.cz - sz * w1; C[13] = -1; C[14] = 1;
+    C[15] = S.cx + sx * w1; C[16] = S.cy + sy * w1; C[17] = S.cz + sz * w1; C[18] = 1; C[19] = 1;
+}
+function drawSpot(vp, view, stats) {
+    const S = fx.spot; if (!S.on || S.k <= 0.001) return;
+    if (!spotP) initSpot();
+    gl.useProgram(spotP.p); gl.uniformMatrix4fv(spotP.u.u_vp, false, vp);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    gl.blendFunc(gl.DST_COLOR, gl.ONE);                                // the pool: ground x (1 + light), as a lamp lights a surface
+    gl.uniform1f(spotP.u.u_cone, 0); gl.uniform1f(spotP.u.u_k, S.k);
+    gl.bindVertexArray(spotVao); gl.bindBuffer(gl.ARRAY_BUFFER, spotBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, S.v);
+    gl.drawElements(gl.TRIANGLES, spotIdx, gl.UNSIGNED_SHORT, 0); stats.draws++;
+    if (S.kc > 0.003) {
+        coneQuad(-view[2], -view[6], -view[10]);
+        gl.blendFunc(gl.ONE, gl.ONE);                                  // the cone: light in the air, added
+        gl.uniform1f(spotP.u.u_cone, 1); gl.uniform1f(spotP.u.u_k, S.kc);
+        gl.bindVertexArray(coneVao); gl.bindBuffer(gl.ARRAY_BUFFER, coneBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, S.cone);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); stats.draws++;
+    }
+}
 export function initFx() {
     fx.p = program(VS, FS, []);
     fx.vao = gl.createVertexArray(); gl.bindVertexArray(fx.vao);
@@ -69,7 +129,7 @@ export function initFx() {
 const RIGHT = new Float32Array(3), UP = new Float32Array(3);
 // after the opaque world: the darkening ones first (multiplied), then the light (added); view = the camera's view matrix
 export function drawFx(vp, view, stats) {
-    if (!fx.p || (!fx.n && !fx.marker.on && !fx.bn && !fx.goal.on && !fx.start.on && !fx.navb.on && !fx.pinN && !fx.glowN)) return;
+    if (!fx.p || (!fx.n && !fx.marker.on && !fx.bn && !fx.goal.on && !fx.start.on && !fx.navb.on && !fx.pinN && !fx.glowN && !fx.spot.on)) return;
     RIGHT[0] = view[0]; RIGHT[1] = view[4]; RIGHT[2] = view[8]; UP[0] = view[1]; UP[1] = view[5]; UP[2] = view[9];
     gl.useProgram(fx.p.p); gl.uniformMatrix4fv(fx.p.u.u_vp, false, vp); gl.uniform3fv(fx.p.u.u_right, RIGHT); gl.uniform3fv(fx.p.u.u_up, UP);
     gl.bindVertexArray(fx.vao); gl.depthMask(false); gl.enable(gl.BLEND);
@@ -116,5 +176,6 @@ export function drawFx(vp, view, stats) {
         gl.uniform1f(fx.p.u.u_mode, mode);
         gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, n); stats.draws++;
     }
+    drawSpot(vp, view, stats);                                         // (0.14.5 the helicopter's searchlight)
     gl.disable(gl.BLEND); gl.depthMask(true);
 }

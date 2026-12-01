@@ -4,8 +4,9 @@
 // stars stop flashing, the units on the ground learn where he is). At 5 stars it is the army's and a marksman fires from its
 // door: short bursts, harder to dodge in the open. When the stars drop below 4 it flies away. No allocation per step.
 // (No sound yet: owner rule, recordings only; a helicopter recording is wanted.)
-import { heightAt, sightBlocked } from '../world/world.js';
-import { fx } from '../world/fx.js';
+import { heightAt, sightBlocked, groundAt } from '../world/world.js';
+import { fx, SPN } from '../world/fx.js';
+import { weather } from '../world/rain.js';
 import { hurtPlayer } from './agents.js';
 import { spawnFx } from '../world/fx.js';
 import { gunshot } from '../audio/sound.js';
@@ -16,7 +17,7 @@ export const heli = { on: false, x: 0, y: 0, z: 0, h: 0, vx: 0, vz: 0, pitch: 0,
     army: false, leaving: false, orbit: 0, fireT: 0, burst: 0, sweep: 0, spot: 0 };
 // T: him (x, y, z, speed); seenNow: a unit on the ground sees him; cx, cz: where he was last seen; level: the stars; night 0..1
 export function heliStep(dt, T, onMap, seenNow, cx, cz, level, night) {
-    const H = heli;
+    const H = heli; fx.spot.on = false;                          // (on again below while it flies here: spotGrid)
     if (level >= 4 && onMap && !H.on) {                          // in from ~280 m away, high
         const a = R() * 6.2832; H.on = true; H.leaving = false; H.x = T[0] + Math.sin(a) * 280; H.z = T[2] + Math.cos(a) * 280;
         H.y = heightAt(H.x, H.z) + 70; H.vx = H.vz = 0; H.h = a + Math.PI; H.lx = cx; H.lz = cz; H.sees = false; H.orbit = R() * 6.2832; H.fireT = 3;
@@ -58,11 +59,11 @@ export function heliStep(dt, T, onMap, seenNow, cx, cz, level, night) {
         const ex = T[0] - H.lx, ez = T[2] - H.lz, inLight = ex * ex + ez * ez < (night > 0.5 ? 13 * 13 : 17 * 17);
         H.sees = !H.leaving && inLight && !sightBlocked(H.x, H.y - 1, H.z, T[0], T[1] + 1.2, T[2]);
     }
-    // the light on the ground (a flat glow: src/world/fx.js), bright at night
-    if (!H.leaving && fx.glowN < 8) {
-        const o = fx.glowN * 8, g = 0.3 + 1.7 * night;
-        fx.glow[o] = H.lx; fx.glow[o + 1] = H.ly + 0.05; fx.glow[o + 2] = H.lz; fx.glow[o + 3] = 17; fx.glow[o + 4] = 1.1 * g; fx.glow[o + 5] = 1.05 * g; fx.glow[o + 6] = 0.95 * g; fx.glowN++;
-    }
+    // (0.14.5, owner: "weird shaped lights at 4 stars: smooth the edges, make it realistic") the light on the ground: a pool laid
+    // on the ground itself (a 15 x 15 grid following the streets, pavements and slopes, so no part sinks into a kerb or a
+    // hill), stretched into an ellipse by the beam's slant, a soft rim; at night a faint cone of light from the lamp down to it.
+    // Faint by day (a searchlight in the sun), strong at night, stronger still in rain and fog (the beam seen in the air).
+    spotGrid(H, night);
     // the army's marksman: bursts at him while seen
     if (H.army && H.sees && (H.fireT -= dt) <= 0) {
         const dd = Math.hypot(T[0] - H.x, T[1] - H.y, T[2] - H.z), moving = Math.min(1, T[3] / 8);
@@ -73,7 +74,7 @@ export function heliStep(dt, T, onMap, seenNow, cx, cz, level, night) {
         if (++H.burst >= 4) { H.burst = 0; H.fireT = 2.2 + R() * 1.4; } else H.fireT = 0.14;
     }
 }
-export function heliOff() { heli.on = false; heli.sees = false; heli.leaving = false; }
+export function heliOff() { fx.spot.on = false; heli.on = false; heli.sees = false; heli.leaving = false; }
 // the body's rotation as a quaternion (yaw, then pitch about its x, roll about its z) into q[0..3] (x, y, z, w)
 export function heliQuat(q, extraYaw) {
     const H = heli, hy = (H.h + (extraYaw || 0)) * 0.5, hp = H.pitch * 0.5, hr = H.roll * 0.5;
@@ -81,4 +82,21 @@ export function heliQuat(q, extraYaw) {
     // q = qYaw(Y) * qPitch(X) * qRoll(Z)
     const x1 = cy * sp, y1 = sy * cp, z1 = -sy * sp, w1 = cy * cp;
     q[0] = x1 * cr + y1 * sr; q[1] = y1 * cr - x1 * sr; q[2] = w1 * sr + z1 * cr; q[3] = w1 * cr - z1 * sr;
+}
+
+function spotGrid(H, night) {
+    const S = fx.spot;
+    if (H.leaving || !H.on) { S.on = false; return; }
+    const ox = H.x + Math.sin(H.h) * 2, oy = H.y - 1.1, oz = H.z + Math.cos(H.h) * 2;     // the lamp under the nose
+    const dx = H.lx - ox, dz = H.lz - oz, hd = Math.sqrt(dx * dx + dz * dz) || 0.001, drop = Math.max(5, oy - H.ly);
+    const r = night > 0.5 ? 11 : 13, st = Math.min(1.8, Math.sqrt(hd * hd + drop * drop) / drop);   // (a slanted beam: a longer pool)
+    const fxx = dx / hd, fzz = dz / hd, V = S.v, N = SPN;
+    let k = 0;
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+        const u = i / (N - 1) * 2 - 1, v = j / (N - 1) * 2 - 1, x = H.lx + fxx * u * r * st - fzz * v * r, z = H.lz + fzz * u * r * st + fxx * v * r;
+        V[k] = x; V[k + 1] = Math.max(groundAt(x, z), heightAt(x, z)) + 0.18; V[k + 2] = z; V[k + 3] = u; V[k + 4] = v; k += 5;
+    }
+    const wet = weather && (weather.kind === 2 || weather.kind === 3) ? 1.6 : 1;
+    S.on = true; S.r = r; S.k = 0.12 + 2.6 * night * night; S.kc = 0.07 * night * wet;
+    S.ax = ox; S.ay = oy; S.az = oz; S.cx = H.lx; S.cy = H.ly + 0.2; S.cz = H.lz;
 }
