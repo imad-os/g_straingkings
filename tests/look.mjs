@@ -75,8 +75,11 @@ if (!ONLY.length || ONLY.includes('menu')) {
     const errors = []; page.on('pageerror', e => errors.push(e.message));
     await page.goto(`http://localhost:${server.address().port}/index.html?dev&bench=2&res=3&gfx=0`);
     await page.waitForFunction(() => !!document.querySelector('#hud .title'), null, { polling: 1000, timeout: 300000 });   // timer polling: very slow frames (no GPU) stall rAF polling
+    await page.waitForFunction(() => window.SK && !window.SK.LOAD.on, null, { polling: 500, timeout: 120000 }).catch(() => {});   // (0.12.0: nothing pressed goes through the loading screen)
+    await page.waitForTimeout(500);
     await page.keyboard.press('Enter');                                                          // OK: the menu
     await page.waitForFunction(() => !!document.querySelector('.gm.on .gm-item.f'), null, { polling: 250, timeout: 20000 });
+    // (0.14.1: Resume, Missions, Phone, Settings, Report a bug, Developer tools: five down = Developer tools)
     // 0.4.4: the pause menu = Resume, Story, City map, Settings ›, Report a bug, Developer tools › (Back: one level up, on the item)
     for (let k = 0; k < 5; k++) await page.keyboard.press('ArrowDown');                       // Developer tools
     await page.keyboard.press('Enter'); await page.waitForTimeout(200);
