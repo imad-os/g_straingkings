@@ -76,7 +76,7 @@ export function shopNear() {
     shops.near = null; if (!shops.ready) return null;
     for (let i = 0; i < SHOPS.length; i++) {
         const S = SHOPS[i];
-        if (S.kind === 'respray' || S.kind === 'race') { if (drive.on && Math.hypot(drive.veh.px - S.px, drive.veh.pz - S.pz) < 7 && drive.veh.speed < 3) shops.near = S; }
+        if (S.kind === 'respray' || S.kind === 'race' || (S.kind === 'safe' && drive.on && shops.owned[S.id] && !drive.veh.bike)) { if (drive.on && Math.hypot(drive.veh.px - S.px, drive.veh.pz - S.pz) < (S.kind === 'safe' ? 9 : 7) && drive.veh.speed < 3) shops.near = S; }   // (0.14.0: his safehouse's garage, in a car)
         else if (player.on && Math.hypot(player.x - S.px, player.z - S.pz) < (S.kind === 'fight' ? 3 : 2.5)) shops.near = S;
     }
     return shops.near;

@@ -36,7 +36,7 @@ const STYLE_NAMES = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pick
 for (const k in CAR_SPECS) SPECS['strait_' + k] = CAR_SPECS[k];
 let DIMS = dimsOf('hatch');
 
-export const drive = { rams: 0, ramCops: 0, crashAt: -1e9, on: false, veh: null, vehs: {}, style: 'hatch', si: 0, dims: DIMS, paint: [0.16, 0.55, 0.66], view: 0, steerNow: 0, hit: 0, eye: new Float32Array(3), look: new Float32Array(3), dir: new Float32Array(2),
+export const drive = { own: 0, rams: 0, ramCops: 0, crashAt: -1e9, on: false, veh: null, vehs: {}, style: 'hatch', si: 0, dims: DIMS, paint: [0.16, 0.55, 0.66], view: 0, steerNow: 0, hit: 0, eye: new Float32Array(3), look: new Float32Array(3), dir: new Float32Array(2),
     camInit: false, model: new Float32Array(3), stuckT: 0, kmh: 0, crash: 0, hitX: 0.5, hitZ: 0.5, hitN: 0,
     hp: 100, dmg: 0, knockV: 0, knockT: 0, pull: 0, coughT: 0.5, coughOn: 0, t: 0, fireT: -1, lastDmg: 0 };   // crash: a two-wheeler's hardest hit this step (m/s into it: he comes off above ~6)
 const TMP = new Float32Array(3);
@@ -66,7 +66,7 @@ const Q = { y: 0.5, nx: 0.5, ny: 1, nz: 0.5, i: 0, s: 0, d: 0, off: 0 };   // (n
 // ---------------------------------------------------------------- get in, get out
 // the car of a style (hatch / sedan / van) at (x, z) facing heading; snap: onto the nearest street first (the test car)
 export function enterCar(x, z, heading, style, paint, snap, keep) {
-    style = style || 'hatch';
+    style = style || 'hatch'; drive.own = 0;                         // (0.14.0: src/sim/enter.js sets it again for one of his own)
     if (!drive.vehs[style]) { drive.vehs[style] = BIKES[style] ? new Bike(BIKE_SPECS[style], dimsOf(style)) : new Vehicle(CAR_SPECS[style], dimsOf(style)); drive.vehs[style].hint = 0; }
     drive.veh = drive.vehs[style]; drive.style = style; drive.si = STYLE_NAMES.indexOf(style); drive.dims = DIMS = drive.veh.dims || (drive.veh.dims = dimsOf(style));
     if (paint) drive.paint = paint;

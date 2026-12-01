@@ -1,0 +1,92 @@
+// His vehicles (0.14.0, owner's phone plan section 9: "his cars: registration, condition, kept in the safehouses' garages; a
+// courier brings one to where he is"). A vehicle becomes his when he drives it into the garage of a safehouse he owns (A /
+// OK at its door in the vehicle): stored there, registered with a Moroccan plate, its condition and paint kept. WAiNK > My
+// vehicles lists them; Scooter Bros (150 DH) drives one to where he is (a courier at the wheel, the story's driven cars:
+// src/sim/missions.js), parks it by him and walks off. Out in the city it stays his (its record carries `own`); burnt out,
+// it is written off. Saved with the game (src/sim/save.js `gv`). Nothing here runs per frame but the delivery's few steps.
+import { npcMake, npcRoute, npcDrive, npcFree } from './missions.js';
+import { world, nearestRoad, heightAt, streetHeading } from '../world/world.js';
+import { player } from './player.js';
+import { drive, leaveCar } from './drive.js';
+import { game } from './state.js';
+import { why } from './bank.js';
+import { spawnAgent, walkAgent, freeAgent } from './agents.js';
+import { PAINTS } from '../world/car.js';
+
+export const garage = { list: [], ver: 0, next: 1, del: null, msg: '' };   // del: the delivery under way
+export const MAX_VEH = 6, DELIVER = 150;
+const LET = ['أ', 'ب', 'د', 'ه', 'و', 'ط'];
+function plate(id) { const n = 10000 + ((id * 7919 + 4243) % 89999); return n + ' | ' + LET[id % LET.length] + ' | 40'; }   // (40: Tangier's number)
+// he drives into his garage at safehouse S: stored ('' when done, else why not: 'full')
+export function storeCar(S) {
+    if (!drive.on) return 'car';
+    let G = drive.own ? garage.list.find(g => g.id === drive.own) : null;
+    if (!G) {
+        if (garage.list.length >= MAX_VEH) return 'full';
+        G = { id: garage.next++, style: drive.style, plate: '', paint: 0, hp: 100, at: '' }; G.plate = plate(G.id); garage.list.push(G);
+    }
+    G.style = drive.style; G.paint = Math.max(0, PAINTS.indexOf(drive.paint)); G.rgb = drive.paint.slice ? Array.from(drive.paint) : null; G.hp = Math.round(drive.hp); G.at = S.id;
+    removeOut(G.id);
+    leaveCar(); garage.ver++;
+    return '';
+}
+function removeOut(id) { const L = world.cars && world.cars.left; if (!L) return; for (let i = L.length - 1; i >= 0; i--) if (L[i].own === id) L.splice(i, 1); }
+// where it is now: a safehouse's id, or 'out' (in the city: x, z of its record), or 'driving' (he is in it)
+export function whereOf(G) {
+    if (drive.on && drive.own === G.id) return 'driving';
+    const L = world.cars && world.cars.left; if (L) for (const c of L) if (c.own === G.id) { G.x = c.x; G.z = c.z; G.hp = c.hp == null ? G.hp : Math.round(c.hp); if (c.wreck) G.gone = true; return 'out'; }
+    return G.at || 'out';
+}
+// Scooter Bros: bring vehicle G to him ('' on its way, else why not: 'busy', 'money', 'here', 'gone')
+export function deliver(G) {
+    if (garage.del) return 'busy';
+    if (game.money < DELIVER) return 'money';
+    const w = whereOf(G); if (w === 'driving') return 'here'; if (G.gone) return 'gone';
+    removeOut(G.id);
+    why('deliver', ''); game.money -= DELIVER;
+    // from the street 240 m away (then 160, 100) whose route really ends by him and is not a long way round
+    const T = DT2, a0 = Math.random() * 6.2832; let N = null, best = 1e9;
+    for (let k = 0; k < 9; k++) {
+        const a = a0 + k * 2.4, r = k < 3 ? 240 : k < 6 ? 160 : 100; let x = player.x + Math.sin(a) * r, z = player.z + Math.cos(a) * r;
+        if (nearestRoad(x, z, T)) { x = T[0]; z = T[2]; }
+        const M = npcMake(G.style, x, z, G.rgb || PAINTS[G.paint] || PAINTS[0]); npcRoute(M, player.x, player.z);
+        const R = M.R, n = M.n; let len = 0; for (let i = 1; i < n; i++) len += Math.hypot(R[i * 2] - R[i * 2 - 2], R[i * 2 + 1] - R[i * 2 - 1]);
+        const end = Math.hypot(R[n * 2 - 2] - player.x, R[n * 2 - 1] - player.z), score = end * 4 + Math.max(0, len - r * 2.2);
+        if (score < best) { if (N) npcFree(N); N = M; best = score; } else npcFree(M);
+        if (end < 30 && len < r * 2.2) break;
+    }
+    N.c.mission = 'own'; N.c.own = G.id; N.c.hp = G.hp;
+    garage.del = { G, N, t: 0 }; G.at = ''; garage.ver++;
+    return '';
+}
+const DT2 = new Float32Array(4);
+// each step: the delivery driving to him, then parked by him for him (its courier gets out and walks off)
+export function garageStep(dt) {
+    const D = garage.del; if (!D) return;
+    D.t += dt;
+    const N = D.N, there = npcDrive(N, dt, 11) || (player.on && Math.hypot(player.x - N.c.x, player.z - N.c.z) < 14);
+    if (there || D.t > 120) {
+        N.v = 0; npcFree(N);
+        const c = N.c;
+        if (!there && Math.hypot(player.x - c.x, player.z - c.z) > 30) {   // held up on the way (a jam, a dead end): parked on the street nearest him
+            const T = DT2, a = player.h + 0.6; let x = player.x + Math.sin(a) * 18, z = player.z + Math.cos(a) * 18;
+            if (nearestRoad(x, z, T)) { x = T[0]; z = T[2]; }
+            const hd = streetHeading(x, z); c.h = hd; c.x = x - Math.cos(hd) * 1.7; c.z = z + Math.sin(hd) * 1.7; c.y = heightAt(c.x, c.z);
+        }
+        c.fixed = false; c.npc = false; c.mission = ''; c.lights = 0; c.own = D.G.id; c.kvx = c.kvz = c.kw = 0; c.dk = 0; c.wreck = false; c.fireT = 0;
+        world.cars.left.push(c);                                      // (now a car he left there: his to get into)
+        const rx = Math.cos(c.h), rz = -Math.sin(c.h), A = spawnAgent(1, 0, c.x + rx * 1.6, c.z + rz * 1.6, c.h + 1.57);   // the courier, out at the driver's door, walking off
+        if (A) { A.tag = 'courier'; A.friend = true; walkAgent(A, c.x + rx * 1.6 + Math.sin(c.h) * 30, c.z + rz * 1.6 + Math.cos(c.h) * 30, 1.4); D.A = A; }
+        garage.msg = Math.hypot(player.x - c.x, player.z - c.z) > 40 ? 'vehNear' : 'vehHere'; garage.wx = c.x; garage.wz = c.z;   // (no street for cars by him: on the nearest one, the GPS to it)
+        garage.ver++; garage.del = null; courier = A; courierT = 0;
+    }
+}
+let courier = null, courierT = 0;
+export function courierStep(dt) { if (!courier) return; courierT += dt; if (courierT > 25 || courier.tag !== 'courier') { if (courier.tag === 'courier') freeAgent(courier); courier = null; } }
+export function garageSave() { return { n: garage.next, l: garage.list.map(g => [g.id, g.style, g.plate, g.paint, g.hp, g.at, g.rgb ? g.rgb.map(v => Math.round(v * 1000) / 1000) : null]) }; }
+export function garageLoad(o) {
+    garage.list = []; garage.next = 1; if (!o || !Array.isArray(o.l)) return;
+    garage.next = o.n | 0 || 1;
+    for (const a of o.l) if (Array.isArray(a)) garage.list.push({ id: a[0] | 0, style: String(a[1] || 'hatch'), plate: String(a[2] || ''), paint: a[3] | 0, hp: a[4] | 0, at: String(a[5] || 'home'), rgb: Array.isArray(a[6]) ? a[6] : null });
+    garage.ver++;
+}

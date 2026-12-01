@@ -18,6 +18,7 @@ import { bank } from '../sim/bank.js';
 import { wu, wuAdd, wuUnread, wuRead } from '../sim/msgs.js';
 import { sn, ACC, likesOf, accOf, snPost } from '../sim/social.js';
 import { ryde, rydeOrder, rydeCancel, rydeFare } from '../sim/ryde.js';
+import { garage, deliver, whereOf, DELIVER } from '../sim/garage.js';
 import { photos, photoUrl, photoDelete, photoById, photoRelease } from '../sim/photos.js';
 import { fit } from '../sim/fit.js';
 import { focus as FO, stats as CS, abilityAt, NEXT_XP, MAX_LEVEL } from '../sim/focus.js';
@@ -31,7 +32,7 @@ let E = null, root = null, body = null, homeEl = null, appEl = null, titleEl = n
 let wuVer = -1, bankVer = -1, snVer = -1, aimEl = null, scanRec = null, scanHp = -1, scanVer = -1, copT = 0;
 const RT = { top: 0, acc: 0, r: [0, 0, 0, 0] };
 const appEls = [];
-let gameEl = null, gigVer = -1, mgVer = -1, phVer = -1, rydeVer = -1;
+let gameEl = null, gigVer = -1, mgVer = -1, phVer = -1, rydeVer = -1, garVer = -1;
 const REPLY = [];                                            // (0.14.0) a contact's answer to a photo, due at game time `at`
 let backEl = null, gridEl = null, wGps = null, wWx = null, noteEl = null, navEl = null, navArrow = null, navDist = null, navStreet = null, navEta = null;
 let screen = null, stack = [], sel = 0, homeSel = 0, closeT = 0, liveT = 0, noteT = 0, shownVer = -1, wxVer = -1, navShown = '', lastClock = '';
@@ -311,6 +312,7 @@ export function phoneTick(dt, hudOn) {
     if (sn.ver !== snVer) snEvents();
     if (wu.call) callTick(dt);
     if (gig.note) { const O = gig.note; gig.note = null; notify(O.app, T().gg_kind[O.kind], T().gg_note.replace('%s', offerTitle(O)).replace('%d', O.pay)); }
+    if (garage.ver !== garVer) { garVer = garage.ver; if (phone.open && screen && screen.app === 'wink' && !phone.live) paint(); }
     if (ryde.ver !== rydeVer) { rydeVer = ryde.ver; if (phone.open && screen && screen.app === 'yalla') paint(); }
     if (gig.ver !== gigVer) { gigVer = gig.ver; if (phone.open && screen && APPS3.indexOf(screen.app) >= 0) paint(); }
     if (phone.game) mgTick(dt);
@@ -433,6 +435,7 @@ function search() {
     });
 }
 // a waypoint from the city map (src/ui/bigmap.js)
+const LTR = (s) => '\u2066' + s + '\u2069';         // (a plate reads left to right, its Arabic letter in the middle, in every language)
 export function setWaypoint(x, z) {
     E.trackMission(false);
     const st = streetAt(x, z, 40), name = st ? (E.lang() === 'ar' ? st.nameAr || st.name : st.name) : T().m_pinName;
@@ -490,10 +493,11 @@ function winkMain() {
         },
         rows: () => {
             const t = T(), c = scanRec;
-            if (!c) return [{ t: t.wk_aim, s: t.wk_aimD, cls: 'dim' }];
+            const mine = { t: t.veh_mine, s: t.veh_mineD, r: '' + garage.list.length, act: () => push(vehList()) };   // (0.14.0: his own vehicles, Scooter Bros)
+            if (!c) return [mine, { t: t.wk_aim, s: t.wk_aimD, cls: 'dim' }];
             const M = MODELS[c.style] || MODELS.hatch, hp = c.hp === undefined ? 100 : Math.max(0, c.hp), pn = paintName(c.c), R = ratings(c.style, hp, RT);
             const sp = t.wk_special[c.style], ex = M[3] ? exportPrice(c.style, c.c) : 0, val = valueOf(c.style, hp);
-            return [
+            return [mine,
                 { t: t.wk_paint, r: sp || (pn ? t['col_' + pn] : '—') },
                 { t: t.wk_cond, r: Math.round(hp) + '%', bar: hp / 100 },
                 { t: t.wk_value, r: val ? val.toLocaleString('en-US') + ' DH' : t.wk_noSale },
@@ -503,6 +507,35 @@ function winkMain() {
                 { t: t.wk_hand, bar: R.r[2] / 10, r: R.r[2] + '/10' },
                 { t: t.wk_dur, bar: R.r[3] / 10, r: R.r[3] + '/10' }   // (0.10.6: no security row: vehicle theft removed by the owner)
             ];
+        }
+    };
+}
+// ---------------------------------------------------------------- My vehicles (0.14.0, src/sim/garage.js): his registered
+// vehicles, where each one is (a safehouse's garage, out in the city, under him), its condition; Scooter Bros brings one
+function vehName(G) { const M = MODELS[G.style] || MODELS.hatch; return M[0] + ' ' + M[1]; }
+function vehWhere(G) { const t = T(), w = whereOf(G); return G.gone ? t.veh_gone : w === 'driving' ? t.veh_driving : w === 'out' ? (G.x !== undefined ? E.where(G.x, G.z) : t.veh_out) : t.veh_in.replace('%s', E.safeName(w)); }
+function vehList() {
+    return {
+        app: 'wink', title: () => T().veh_mine,
+        card: (cd) => { const t = T(); el('small', null, t.veh_count.replace('%d', garage.list.length).replace('%m', 6), cd); el('span', null, t.veh_how, cd); },
+        rows: () => {
+            const t = T(); if (!garage.list.length) return [{ t: t.veh_none, s: t.veh_how, cls: 'dim' }];
+            return garage.list.map(G => ({ t: vehName(G), s: LTR(G.plate) + '  ·  ' + vehWhere(G), bar: G.hp / 100, r: G.hp + '%', act: () => push(vehScreen(G.id)) }));
+        }
+    };
+}
+function vehScreen(id) {
+    const G = () => garage.list.find(g => g.id === id);
+    return {
+        app: 'wink', title: () => G() ? vehName(G()) : '',
+        card: (cd) => { const g = G(); if (!g) return; const t = T(); el('small', null, t.veh_plate, cd); el('b', 'big', LTR(g.plate), cd); const row = el('div', 'nums', null, cd); el('em', null, t.wk_cond + ' ' + g.hp + '%', row); el('em', null, (valueOf(g.style, g.hp) || 0).toLocaleString('en-US') + ' DH', row); el('span', null, vehWhere(g), cd); },
+        rows: () => {
+            const t = T(), g = G(); if (!g) return [{ t: t.veh_none, cls: 'dim' }];
+            const w = whereOf(g), R = [];
+            if (garage.del && garage.del.G === g) R.push({ t: t.veh_coming, cls: 'good' });
+            else if (w !== 'driving' && !g.gone) R.push({ t: t.veh_deliver, s: t.veh_deliverD.replace('%d', DELIVER), cls: 'good', act: () => { const r = deliver(g); notify('wink', T().ap_wink, r ? (r === 'money' ? t.veh_money : t.gg_busy) : t.veh_onWay); E.save(); paint(); } });
+            if (w === 'out' && g.x !== undefined) R.push({ t: t.ph_go, s: E.where(g.x, g.z), act: () => go({ k: 'pin', id: 'veh' + id, n: vehName(g), x: g.x, z: g.z }) });
+            return R;
         }
     };
 }
