@@ -256,6 +256,8 @@ WAiNK keeps reading what the game has (model, paint, condition, value, the expor
 ---
 
 ## Log
+- 2026-12-01 **0.14.1** (owner: "easy to spot on a TV from the couch"): bigger text, accept / OK green buttons, cancel /
+  decline red buttons, coloured A / B keys in the hint; the missions also in the pause menu.
 - 2026-12-01 **0.14.0** (owner's Step 3): the **Camera** (back / selfie, zoom, a viewfinder, the HUD hidden) and **Photos**
   (the USB drive through `MyPC.files`, the session without one; a photo sent in WhatUp, posted on Snapmatic, the GPS to where it
   was taken), a ride as a passenger in **inDrive**, **My vehicles** in WAiNK with **Scooter Bros**; the Cop Scanner reports a

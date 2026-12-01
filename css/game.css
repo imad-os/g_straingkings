@@ -1,11 +1,11 @@
-@font-face { font-family: 'Barlow Condensed'; font-weight: 600; src: url(../assets/fonts/barlow-condensed-latin-600-normal.woff2?v=0.14.0) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Barlow Condensed'; font-weight: 700; src: url(../assets/fonts/barlow-condensed-latin-700-normal.woff2?v=0.14.0) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Barlow Condensed'; font-weight: 800; src: url(../assets/fonts/barlow-condensed-latin-800-normal.woff2?v=0.14.0) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Inter'; font-weight: 400; src: url(../assets/fonts/inter-latin-400-normal.woff2?v=0.14.0) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Inter'; font-weight: 500; src: url(../assets/fonts/inter-latin-500-normal.woff2?v=0.14.0) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Inter'; font-weight: 600; src: url(../assets/fonts/inter-latin-600-normal.woff2?v=0.14.0) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Cairo'; font-weight: 400; src: url(../assets/fonts/cairo-arabic-400-normal.woff2?v=0.14.0) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
-@font-face { font-family: 'Cairo'; font-weight: 700; src: url(../assets/fonts/cairo-arabic-700-normal.woff2?v=0.14.0) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 600; src: url(../assets/fonts/barlow-condensed-latin-600-normal.woff2?v=0.14.1) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 700; src: url(../assets/fonts/barlow-condensed-latin-700-normal.woff2?v=0.14.1) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 800; src: url(../assets/fonts/barlow-condensed-latin-800-normal.woff2?v=0.14.1) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Inter'; font-weight: 400; src: url(../assets/fonts/inter-latin-400-normal.woff2?v=0.14.1) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Inter'; font-weight: 500; src: url(../assets/fonts/inter-latin-500-normal.woff2?v=0.14.1) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Inter'; font-weight: 600; src: url(../assets/fonts/inter-latin-600-normal.woff2?v=0.14.1) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Cairo'; font-weight: 400; src: url(../assets/fonts/cairo-arabic-400-normal.woff2?v=0.14.1) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
+@font-face { font-family: 'Cairo'; font-weight: 700; src: url(../assets/fonts/cairo-arabic-700-normal.woff2?v=0.14.1) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
 :root { --acc: 243, 193, 78; --gold: #f3c14e; --hs: 1; --ink: #f4efe6; --mute: #8f9bb0; --deep: #060a11; --ok: #7fe28f; --warn: #ffc457; --bad: #ff6b52;
     --display: 'Barlow Condensed', 'Cairo', Arial, sans-serif; --text: 'Inter', 'Cairo', Arial, sans-serif; }
 html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: var(--text); color: #fff; }
@@ -501,7 +501,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
    separators, grey values, chevrons, switches), iOS banners, message bubbles. TV focus: a soft highlight and a system-blue ring. */
 .ph { --ios-bg: #000; --ios-card: #1c1c1e; --ios-card2: #2c2c2e; --ios-sep: rgba(84, 84, 88, 0.65); --ios-label: #fff; --ios-2: rgba(235, 235, 245, 0.6);
     --ios-3: rgba(235, 235, 245, 0.3); --ios-blue: #0a84ff; --ios-green: #30d158; --ios-red: #ff453a; --ios-orange: #ff9f0a;
-    position: fixed; right: 4vh; bottom: 3vh; width: calc(38vh * var(--pk, 1)); height: calc(78vh * var(--pk, 1)); z-index: 30; pointer-events: auto;
+    position: fixed; right: 4vh; bottom: 3vh; width: calc(44vh * var(--pk, 1)); height: calc(82vh * var(--pk, 1)); z-index: 30; pointer-events: auto;
     transform: translateY(115%) scale(0.96); opacity: 0; transition: transform 0.32s cubic-bezier(0.2, 0.9, 0.25, 1), opacity 0.22s;
     font-family: 'Inter', 'Cairo', -apple-system, 'Helvetica Neue', Arial, sans-serif; letter-spacing: -0.01em; -webkit-font-smoothing: antialiased; }
 .ph.on { transform: none; opacity: 1; }
@@ -518,13 +518,13 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
 .ph-home { flex: 1; padding: 0 2.3vh; display: flex; flex-direction: column; min-height: 0; }
 .ph-big { text-align: center; margin: 1.2vh 0 2vh; text-shadow: 0 0.2vh 1.2vh rgba(0, 0, 0, 0.35); }
 .ph-big b { display: block; font: 700 8.4vh/1 var(--text); letter-spacing: -0.03em; }
-.ph-big span { font: 600 1.75vh var(--text); color: rgba(255, 255, 255, 0.88); }
+.ph-big span { font: 600 2.1vh var(--text); color: rgba(255, 255, 255, 0.88); }
 .ph-wid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.6vh; margin-bottom: 2.4vh; }
 .ph-w { border-radius: 2.6vh; padding: 1.4vh 1.6vh; background: rgba(28, 28, 30, 0.55); min-height: 9vh; cursor: pointer; box-shadow: inset 0 0 0 0.1vh rgba(255, 255, 255, 0.08); }
-.ph-w small { display: block; font: 600 1.3vh var(--text); letter-spacing: 0.02em; text-transform: uppercase; color: var(--ios-2); }
+.ph-w small { display: block; font: 600 1.65vh var(--text); letter-spacing: 0.02em; text-transform: uppercase; color: var(--ios-2); }
 .ph-w.gps small { color: var(--ios-green); } .ph-w.wx small { color: #64d2ff; }
-.ph-w b { display: block; font: 700 2.15vh/1.15 var(--text); margin: 0.55vh 0 0.3vh; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: -0.02em; }
-.ph-w span { font: 500 1.45vh var(--text); color: var(--ios-2); }
+.ph-w b { display: block; font: 700 2.5vh/1.15 var(--text); margin: 0.55vh 0 0.3vh; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: -0.02em; }
+.ph-w span { font: 500 1.8vh var(--text); color: var(--ios-2); }
 .ph-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2.2vh 0.6vh; }
 .ph-dock { margin-top: auto; margin-bottom: 1vh; display: grid; grid-template-columns: repeat(4, 1fr); padding: 1.4vh 0.6vh; border-radius: 3.6vh; background: rgba(60, 60, 67, 0.42); box-shadow: inset 0 0 0 0.1vh rgba(255, 255, 255, 0.07); }
 .ph-dock .ph-app span { display: none; }
@@ -534,7 +534,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
 .ph-app .tile svg { position: absolute; left: 19%; top: 19%; width: 62%; height: 62%; fill: #fff; }
 .ph-app .badge { position: absolute; top: -0.6vh; right: -0.6vh; min-width: 2.3vh; height: 2.3vh; padding: 0 0.5vh; box-sizing: border-box; border-radius: 1.2vh; background: var(--ios-red);
     font: 600 1.35vh/2.3vh var(--text); font-style: normal; color: #fff; display: none; }
-.ph-app span { font: 500 1.4vh var(--text); color: #fff; text-shadow: 0 0.1vh 0.4vh rgba(0, 0, 0, 0.6); }
+.ph-app span { font: 600 1.65vh var(--text); color: #fff; text-shadow: 0 0.1vh 0.4vh rgba(0, 0, 0, 0.6); }
 .ph-app.f .tile { transform: scale(1.1); box-shadow: 0 0 0 0.3vh var(--ios-blue), 0 0.6vh 1.6vh rgba(0, 0, 0, 0.45); }
 /* an app: the navigation bar, the large title, a card, the grouped list */
 .ph-scr { flex: 1; flex-direction: column; min-height: 0; background: var(--ios-bg); }
@@ -542,15 +542,15 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
 @keyframes phIn { from { transform: translateX(14%); opacity: 0; } to { transform: none; opacity: 1; } }
 [dir="rtl"] .ph-scr.in { animation-name: phInR; } @keyframes phInR { from { transform: translateX(-14%); opacity: 0; } to { transform: none; opacity: 1; } }
 .ph-head { display: flex; flex-direction: column; align-items: flex-start; padding: 0.2vh 2vh 1vh; flex: none; }
-.ph-head .back { font: 400 1.95vh/2.6vh var(--text); font-style: normal; color: var(--ios-blue); cursor: pointer; min-height: 2.6vh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-.ph-head b { font: 700 3.6vh/1.15 var(--text); letter-spacing: -0.025em; margin-top: 0.4vh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.ph-head .back { font: 500 2.4vh/3vh var(--text); font-style: normal; color: var(--ios-blue); cursor: pointer; min-height: 2.6vh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.ph-head b { font: 700 4.1vh/1.15 var(--text); letter-spacing: -0.025em; margin-top: 0.4vh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .ph-card { margin: 0 1.6vh 1.6vh; padding: 1.5vh 1.8vh; border-radius: 2vh; background: var(--ios-card); flex: none; }
-.ph-card small { display: block; font: 600 1.3vh var(--text); letter-spacing: 0.02em; text-transform: uppercase; color: var(--ios-2); }
-.ph-card b { display: block; font: 700 2.7vh/1.15 var(--text); margin: 0.4vh 0; letter-spacing: -0.02em; }
-.ph-card span { display: block; font: 400 1.55vh/1.4 var(--text); color: var(--ios-2); }
+.ph-card small { display: block; font: 600 1.7vh var(--text); letter-spacing: 0.02em; text-transform: uppercase; color: var(--ios-2); }
+.ph-card b { display: block; font: 700 3.1vh/1.15 var(--text); margin: 0.4vh 0; letter-spacing: -0.02em; }
+.ph-card span { display: block; font: 400 2.05vh/1.4 var(--text); color: var(--ios-2); }
 .ph-card .turn { color: var(--ios-green); font-weight: 600; margin-top: 0.4vh; }
 .ph-card .nums { display: flex; flex-wrap: wrap; gap: 0.6vh; margin: 0.7vh 0; }
-.ph-card .nums em { font: 600 1.5vh var(--text); font-style: normal; padding: 0.4vh 1vh; border-radius: 1.2vh; background: var(--ios-card2); }
+.ph-card .nums em { font: 600 1.95vh var(--text); font-style: normal; padding: 0.4vh 1vh; border-radius: 1.2vh; background: var(--ios-card2); }
 .ph-card .big { font-size: 4.4vh; letter-spacing: -0.03em; }
 .ph-card .nums .in { color: var(--ios-green); } .ph-card .nums .out { color: var(--ios-red); }
 .ph-card .ring { color: var(--ios-green); animation: phRing 1s infinite; }
@@ -561,36 +561,48 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
 .ph-card .pic.k-night, .ph-card .pic.k-chase, .ph-card .pic.k-heli { background: linear-gradient(170deg, #1b2a5a, #0a0f22 60%, #c0233a); }
 .ph-card .pic.k-rain, .ph-card .pic.k-fog { background: linear-gradient(170deg, #8aa0b4, #3d4c5c); }
 .ph-card .pic.k-morning, .ph-card .pic.k-noon, .ph-card .pic.k-cafe { background: linear-gradient(170deg, #f7d28a, #c27a3a 60%, #5b3317); }
-.ph-card .ptxt { color: #fff; font-size: 1.7vh; }
+.ph-card .ptxt { color: #fff; font-size: 2.1vh; }
 .ph-lw { flex: 1; min-height: 0; overflow: hidden; padding: 0 1.6vh 1vh; }
 .ph-list { transition: transform 0.18s; }
-.ph-row { display: flex; align-items: center; gap: 1vh; padding: 1.25vh 1.6vh; background: var(--ios-card); cursor: pointer; position: relative; min-height: 2.6vh; }
+.ph-row { display: flex; align-items: center; gap: 1vh; padding: 1.5vh 1.8vh; background: var(--ios-card); cursor: pointer; position: relative; min-height: 2.6vh; }
 .ph-row::before { content: ''; position: absolute; top: 0; inset-inline-start: 1.6vh; inset-inline-end: 0; height: 0.1vh; background: var(--ios-sep); }
 .ph-row.gs::before { display: none; }
 .ph-row.gs { border-radius: 2vh 2vh 0 0; } .ph-row.ge { border-radius: 0 0 2vh 2vh; margin-bottom: 1.6vh; } .ph-row.gs.ge { border-radius: 2vh; }
 .ph-row .tx { flex: 1; min-width: 0; }
-.ph-row .tx b { display: block; font: 400 1.85vh/1.25 var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ph-row .tx span { display: block; font: 400 1.4vh/1.3 var(--text); color: var(--ios-2); margin-top: 0.2vh; }
-.ph-row em { font: 400 1.7vh/1.25 var(--text); font-style: normal; color: var(--ios-2); white-space: normal; text-align: end; max-width: 52%; direction: ltr; unicode-bidi: isolate; }
-.ph-row .go { font: 600 2.3vh var(--text); font-style: normal; color: var(--ios-3); }
+.ph-row .tx b { display: block; font: 500 2.45vh/1.25 var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ph-row .tx span { display: block; font: 400 1.9vh/1.3 var(--text); color: var(--ios-2); margin-top: 0.2vh; }
+.ph-row em { font: 500 2.15vh/1.25 var(--text); font-style: normal; color: var(--ios-2); white-space: normal; text-align: end; max-width: 52%; direction: ltr; unicode-bidi: isolate; }
+.ph-row .go { font: 600 2.8vh var(--text); font-style: normal; color: var(--ios-3); }
 [dir="rtl"] .ph-row .go { transform: scaleX(-1); }
 .ph-row .sw { flex: none; width: 4.6vh; height: 2.8vh; border-radius: 1.4vh; background: rgba(120, 120, 128, 0.32); position: relative; transition: background 0.2s; }
 .ph-row .sw::after { content: ''; position: absolute; top: 0.25vh; left: 0.25vh; width: 2.3vh; height: 2.3vh; border-radius: 50%; background: #fff; box-shadow: 0 0.3vh 0.8vh rgba(0, 0, 0, 0.3); transition: left 0.2s; }
 .ph-row .sw.on { background: var(--ios-green); } .ph-row .sw.on::after { left: 2.05vh; }
 .ph-row .bar { flex: none; width: 9vh; height: 0.7vh; border-radius: 0.35vh; background: rgba(120, 120, 128, 0.32); overflow: hidden; }
 .ph-row .bar u { display: block; height: 100%; border-radius: 0.35vh; background: var(--ios-blue); }
-.ph-row.f { background: var(--ios-card2); box-shadow: inset 0 0 0 0.25vh var(--ios-blue); z-index: 1; }
+.ph-row.f { background: var(--ios-card2); box-shadow: inset 0 0 0 0.4vh var(--ios-blue); z-index: 1; }
 .ph-row.f::before, .ph-row.f + .ph-row::before { display: none; }
 .ph-row.dim .tx b { color: var(--ios-2); }
+/* (0.14.1) actions as buttons, easy to spot from the couch: accept / OK green, cancel / decline red; focused: a white ring, brighter
+   (!important: over every app's own theme, inDrive's and Ghost's too) */
+.ph-row.btn { border-radius: 1.8vh; margin: 0.4vh 0 1.1vh; justify-content: center; text-align: center; padding: 1.6vh 1.8vh; }
+.ph-row.btn::before { display: none; }
+.ph-row.btn .tx b { font-weight: 700; color: #fff; white-space: normal; }
+.ph-row.btn .tx span { color: rgba(255, 255, 255, 0.85); }
+.ph-row.btn em { color: rgba(255, 255, 255, 0.9) !important; }
+.ph-row.btn.good { background: linear-gradient(180deg, #2fb556, #1e8c3e) !important; }
+.ph-row.btn.warn { background: linear-gradient(180deg, #e5483f, #b72a23) !important; }
+.ph-row.btn.good .tx b, .ph-row.btn.warn .tx b { color: #fff !important; }
+.ph-row.btn.f { box-shadow: 0 0 0 0.35vh #fff, 0 0.8vh 2.2vh rgba(0, 0, 0, 0.5) !important; transform: scale(1.03); }
+.ph-row.btn.good.f { background: linear-gradient(180deg, #3fd06a, #25a64a) !important; } .ph-row.btn.warn.f { background: linear-gradient(180deg, #ff5a50, #cf3129) !important; }
 .ph-row.warn .tx b { color: var(--ios-red); }
 .ph-row.good .tx b, .ph-row.good em { color: var(--ios-green); }
 .ph-row.neg em { color: var(--ios-red); }
 .ph-row.sec { background: none; padding: 0.4vh 1.6vh 0.7vh; cursor: default; }
 .ph-row.sec::before { display: none; }
-.ph-row.sec .tx b { font: 400 1.4vh var(--text); text-transform: uppercase; letter-spacing: 0.02em; color: var(--ios-2); }
+.ph-row.sec .tx b { font: 600 1.75vh var(--text); text-transform: uppercase; letter-spacing: 0.02em; color: var(--ios-2); }
 .ph-row.msg { align-items: flex-start; }
-.ph-row.msg .tx b { white-space: normal; font: 400 1.6vh/1.35 var(--text); }
-.ph-row.msg em { font-size: 1.3vh; color: var(--ios-3); }
+.ph-row.msg .tx b { white-space: normal; font: 400 2.1vh/1.35 var(--text); }
+.ph-row.msg em { font-size: 1.7vh; color: var(--ios-3); }
 .ph-row.msg.warn .tx b { color: #ff9f8f; }
 .ph-row.unread .tx b { font-weight: 600; } .ph-row.unread em { color: var(--ios-blue); font-weight: 600; }
 .ph-row.post .tx span { color: rgba(255, 140, 180, 0.85); }
@@ -601,7 +613,10 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
 .ph-row.bub.f { box-shadow: inset 0 0 0 0.25vh var(--ios-blue); }
 .ph-row.reply { justify-content: center; background: var(--ios-card); border-radius: 2vh; margin-bottom: 0.7vh; }
 .ph-row.reply .tx b { text-align: center; color: var(--ios-blue); font-weight: 600; }
-.ph-hint { flex: none; text-align: center; font: 500 1.3vh var(--text); color: rgba(255, 255, 255, 0.5); padding: 0.4vh 0 1.2vh; }
+.ph-hint { flex: none; text-align: center; font: 600 1.85vh var(--text); color: rgba(255, 255, 255, 0.85); padding: 0.4vh 0 1.2vh; }
+.ph-hint .hk { margin: 0 1.1vh; white-space: nowrap; }
+.ph-hint .hk b { display: inline-block; min-width: 2.6vh; height: 2.6vh; line-height: 2.6vh; padding: 0 0.7vh; margin-inline-end: 0.6vh; border-radius: 1.3vh; box-sizing: border-box; color: #fff; font: 800 1.6vh/2.6vh var(--text); vertical-align: 0.1vh; }
+.ph-hint .hk b.ok { background: #1f9d45; } .ph-hint .hk b.no { background: #d4342c; }
 .ph-hint::before { content: ''; display: block; width: 13.5vh; height: 0.55vh; border-radius: 0.3vh; background: rgba(255, 255, 255, 0.9); margin: 0 auto 0.8vh; }
 /* the banner (iOS): slides down at the top middle, also with the phone shut */
 .ph-note { position: fixed; top: 1.6vh; left: 50%; width: 54vh; margin-left: -27vh; z-index: 31; align-items: center; gap: 1.3vh; padding: 1.3vh 1.6vh; border-radius: 2.8vh;

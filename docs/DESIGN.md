@@ -1633,6 +1633,14 @@ late frame; Detailed 30 28.9 FPS (7 % late) by day at the automatic resolution, 
     byte: fitted to loose: the cloth stands off the body), folds down the trouser legs, creases at the knees, the elbows and above
     the belt (from the rest pose, no texture), and the djellaba's hood: up over the head (a soft point behind) on some, down on the
     back as a pouch on the others. No new buffer, no new draw. Check: `tests/clothes.mjs` (pictures).
+- **0.14.1 (owner: "the text on the phone is very small; accept / OK and cancel easy to spot on a TV from the couch; the
+  missions in the menu too, I struggle reading from the phone"):** the phone a little larger (44 x 82 vh) and its text about a
+  third bigger (rows 2.45 vh, titles 4.1 vh, the cards' text 2 vh); every accept / OK row (an offer, a ride, a delivery, an
+  answer) a green button and every cancel / decline row a red one (`isBtn` in `src/ui/phone.js`: a row with an action and the
+  class `good` / `warn`; over the apps' own themes), the focused button ringed in white; the hint at the bottom shows the keys
+  in colour (A / OK green, B / Back red); a thicker focus ring on the other rows. **Pause menu > Missions** is back (the 0.6.4
+  screen: every mission, what to do and where, the reward, the objectives, the map; A follows one on the GPS), the phone's
+  Missions app stays. Check: `tests/phoneui.mjs`.
 - Still to do in Phase 3 (section 14): the city bot's remaining counts, Detailed 30 steady, then the Phase 3 TV gate (the owner's
   Step 4); Act 2 when the owner approves its outline.
 

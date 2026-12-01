@@ -168,7 +168,15 @@ function liveFlags() {                                    // WAiNK: the world go
     if (w !== phone.live) { phone.live = w; E.onOpen(true); }
     aimEl.style.display = w ? 'block' : 'none'; if (!w) { scanRec = null; aimEl.classList.remove('on'); }
 }
-function hints() { hintEl.textContent = screen && screen.game ? (screen.game === 'dood' ? T().mg_helpD : T().mg_helpS) : E.pads() ? T().ph_hintPad : T().ph_hintRemote; }
+function hints() {
+    if (screen && screen.game) { hintEl.textContent = screen.game === 'dood' ? T().mg_helpD : T().mg_helpS; return; }
+    // (0.14.1, owner: "easy to spot on a TV from the couch") the buttons as coloured keys: A / OK green, B / Back red
+    hintEl.textContent = '';
+    (E.pads() ? T().ph_hintPad : T().ph_hintRemote).split('  ·  ').forEach((p, i) => {
+        const k = p.indexOf(' '), w = el('span', 'hk', null, hintEl);
+        el('b', i ? 'no' : 'ok', k > 0 ? p.slice(0, k) : p, w); if (k > 0) w.appendChild(document.createTextNode(p.slice(k)));
+    });
+}
 function gameFlags() {                                     // a mini-game on screen: the canvas instead of the list, the world held
     const g = phone.open && screen && screen.game ? screen.game : '';
     if (g !== (phone.game || '')) {
@@ -226,15 +234,16 @@ function paint() {
     while (sel < rowsNow.length - 1 && isSec(rowsNow[sel])) sel++;
     if (sel >= rowsNow.length) sel = Math.max(0, rowsNow.length - 1);
     listEl.textContent = '';
-    const solo = (r) => !r || /\b(sec|bub|reply)\b/.test(r.cls || '');      // (iOS grouped lists: a section's rows in one rounded card, hairlines between)
+    const isBtn = (r) => !!(r && r.act && /\b(good|warn)\b/.test(r.cls || ''));   // (0.14.1: accept / OK and cancel / decline: coloured buttons)
+    const solo = (r) => !r || isBtn(r) || /\b(sec|bub|reply)\b/.test(r.cls || '');      // (iOS grouped lists: a section's rows in one rounded card, hairlines between)
     rowsNow.forEach((r, i) => {
         const g = solo(r) ? '' : (solo(rowsNow[i - 1]) ? ' gs' : '') + (solo(rowsNow[i + 1]) ? ' ge' : '');
-        const e = el('div', 'ph-row' + (r.cls ? ' ' + r.cls : '') + g + (i === sel ? ' f' : ''), null, listEl);
+        const e = el('div', 'ph-row' + (r.cls ? ' ' + r.cls : '') + (isBtn(r) ? ' btn' : '') + g + (i === sel ? ' f' : ''), null, listEl);
         if (r.img !== undefined) { const im = el('img', 'th', null, e); if (r.img) im.src = r.img; }   // (0.14.0: a photo's thumbnail)
         const txt = el('div', 'tx', null, e); el('b', null, r.t, txt); if (r.s) el('span', null, r.s, txt);
         if (r.bar !== undefined) { const b = el('i', 'bar', null, e), u = el('u', null, null, b); u.style.width = Math.round(r.bar * 100) + '%'; }
         if (r.sw !== undefined) { el('i', 'sw' + (r.sw ? ' on' : ''), null, e); }
-        else { if (r.r) el('em', null, r.r, e); if (r.act) el('i', 'go', r.go === '‹ ›' ? '›' : r.go || '›', e); }
+        else { if (r.r) el('em', null, r.r, e); if (r.act && !isBtn(r)) el('i', 'go', r.go === '‹ ›' ? '›' : r.go || '›', e); }
         e.onclick = () => { if (!phone.open) return; sel = i; activate(); };
     });
     follow();

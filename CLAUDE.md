@@ -409,6 +409,9 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   `SK.CAM`, `SK.camOpen`, `SK.photos`, `SK.ryde`, `SK.rydeOrder`, `SK.garage`, `SK.storeCar`, `SK.deliver`, `SK.carDamage`,
   `SK.addBurn`, `SK.carOnLine`. Checks: `tests/photos.mjs`, `tests/ryde.mjs`, `tests/garage.mjs`, `tests/vehdamage.mjs`,
   `tests/clothes.mjs`.
+- **0.14.1** (owner): the phone's text a third bigger, accept / OK rows green buttons and cancel / decline red (`isBtn` in
+  phone.js: action + class `good` / `warn`; new rows follow the same rule), coloured A / B keys in its hint; **Pause menu >
+  Missions** back (`MAIN` in menu.js) beside the phone's Missions app. Check: `tests/phoneui.mjs`.
 - Next (the plan of every phase: DESIGN.md section 14; the list: `todo.md`): the owner's Step 4 (Detailed 30 steady on the TV,
   garbage while driving, the city bot's counts, recordings), then the advanced NPC intelligence (`docs/npc_ai_request.md`);
   Phase 4 = Act 2 when the owner approves its outline.
