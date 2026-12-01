@@ -1,0 +1,225 @@
+# The phone (owner request 2026-12-01)
+
+The owner's spec: a complete, GTA 6-inspired smartphone where every app works with the game's real systems (no mock-up).
+Split on the owner's word into two steps:
+
+- **Step 1: what the game already has.** The phone itself and the apps that only need to *show and use* systems
+  that already exist (the street graph and its A* route, the minimap and city map, the missions and their people, the police AI
+  and its events, money, shops, businesses, the export list, the vehicles' data). No new world systems, no new assets.
+- **Step 2: the big things.** New systems the game does not have yet: vehicle security and theft, a bank account apart
+  from cash, ATMs in the world, pictures (camera, gallery, photos in posts and messages), recorded voices and ringtones,
+  footpaths off the streets.
+
+Status keys: `todo` · `wip` · `done (version)` · `step 2` (moved there, with the reason).
+
+**The spec was cut off at "8. Camera and Gallery":** the owner is to send sections 8 onwards. They are added here when
+they come in.
+
+---
+
+## What exists to build on (inspected 2026-12-01)
+
+| Need | Already in the game | File |
+|---|---|---|
+| Routes | A* on the street graph, `findRoute(ax, az, bx, bz, out, max, oneWay)`, typed arrays (no garbage); one-way streets kept when driving | `src/sim/route.js` |
+| Route on screen | the deep-emerald GPS line on the minimap, the city map and the Missions screen (`strokeRoute`); recomputed every few seconds for the mission marker (`mission.route`, `mission.rn`, `story.routeT`) | `src/ui/gps.js`, `src/ui/play.js`, `src/ui/bigmap.js`, `src/sim/missions.js` |
+| A marker in the world | the mission goal marker (`fx.goal`) | `src/world/fx.js` |
+| Places | 24 "Go to" places, shops / safehouses / gun dealer / respray (`SHOPS`), businesses (`BIZ`), side jobs, street and area names (`streetAt`, `placeLabel`, Arabic names) | `src/ui/menu.js`, `src/sim/shops.js`, `src/sim/jobs.js`, `src/world/world.js` |
+| Missions and their people | Act 1's 16 missions, briefings in 4 languages, the story's people (`actor`, `looks`), states, rewards; Pause menu > Missions | `src/sim/missions.js`, `assets/missions/act1*.json` |
+| Police AI events | crimes queued by type (`CRIMES`, `crime()`), stars, the search timer (`heat.left`, `SEARCH`), cars and their roles, units (police / intervention / army), roadblocks, the helicopter, losing them | `src/sim/police.js`, `src/sim/agents.js`, `src/sim/heli.js` |
+| Money | one balance, `game.money` (cash); earned by jobs, car sales, the ring, takings; spent in shops | `src/sim/jobs.js`, `src/sim/shops.js` |
+| Vehicles' data | 10 styles with sizes and mass (`STYLES`, `MASS`), the handling numbers (`vehicle.js`), condition (`drive.hp`, shells' `hp`), paints, the export list's prices (`BASE`) | `src/world/car.js`, `src/sim/vehicle.js`, `src/sim/drive.js`, `src/sim/jobs.js` |
+| Menus | the AAA menu system (cards, lists that scroll by whole rows, the accent colour, remote + controller + keyboard), Settings, toasts | `src/ui/menu.js`, `src/ui/theme.js` |
+| Clock, weather | the game clock (`clock.js`), the weather set | `src/sim/clock.js`, `src/world/rain.js` |
+| Saves | `MyPC.save` (64 KB in all: the phone keeps short lists only) | `src/sim/save.js` |
+
+Rules that shape the phone (CLAUDE.md, DESIGN.md):
+- **Strings** in en / fr / es / ar.
+- **Every screen** works with the TV remote alone (A = OK, B = Back).
+- **Zero allocation** per frame.
+- **No generated audio** (owner rule 2026-11-28): ringtones, notification sounds and police radio voices must be recordings
+  (CC0 or the owner's own). Until then the phone is silent, with text captions.
+- **Performance first:** the phone is HTML over the canvas, `display: none` when closed, like the menu. Nothing is drawn per
+  frame while it is shut.
+
+---
+
+## Step 1: the phone with what exists
+
+### 1. The phone itself: `todo`
+- The phone on screen:
+  - A premium phone at the bottom right, sliding up and down (CSS transforms only).
+  - App transitions: zoom from the icon, back with B.
+  - Home screen: app icons, the game clock, the weather, the signal, the battery, notification badges.
+  - Two widgets: the GPS destination and the stars / search.
+  - The same look across all apps, in the HUD's accent colour (`--acc`).
+- **Opening it:**
+  - On foot and at the wheel, on a free D-pad direction:
+    - on foot ◀ (free since 0.9.1);
+    - at the wheel, Settings > Controls decides (the D-pad is full there), and the remote's channel / colour key.
+  - Rebindable in Settings > Controls (`FOOT` / `DRIVE` action `phone`).
+- **Navigation:**
+  - D-pad / left stick move between icons and rows, A opens, B goes back / closes.
+  - Keyboard arrows + Enter / Esc, and the mouse.
+- **Settings > Phone:**
+  - "Keep the game running while using the phone": on = the world goes on and he can still walk / drive slowly; off = the
+    world holds still, like the menu.
+  - Phone size.
+- **Notifications:**
+  - A slim card sliding in at the top of the HUD (also with the phone shut).
+  - A badge on the app's icon.
+  - A list on the home screen.
+- **Incoming calls:**
+  - From the story's people (Step 1: the text of the call, captioned, answer / decline).
+  - Missed calls kept in WhatUp.
+  - Voices and ringtone: Step 2.
+
+### 2. GPS and navigation (Step 1 part): `todo`
+- **Destinations:** any place the player has discovered:
+  - the "Go to" places;
+  - shops, safehouses, the gun dealer, resprays, businesses;
+  - side jobs;
+  - the next mission;
+  - a custom waypoint set on the city map (`bigmap`: A sets / clears it).
+- **One GPS for everything:** the mission marker's route code becomes one GPS (`gps.js`: target, kind, route, recompute).
+  The mission uses it too.
+- **Route:**
+  - The real A* route from where he is, shown on the minimap at all times, walking or driving.
+  - Recomputed when he strays more than ~25 m from the line (not only every few seconds).
+  - **Driving:** one-way streets kept. **Walking:** both ways allowed, plus the medina's lanes (`lane` streets, already in
+    the graph), so the route is a walking route.
+- **Distance left and arrival time:**
+  - walking at a jog;
+  - driving from each street's class.
+- **Directions:**
+  - an arrow at the minimap's edge when the target is off it;
+  - the direction in the phone's GPS card.
+- **Turn by turn:** "In 120 m turn left onto Rue de la Liberté" from the route's corners and street names (`streetAt`,
+  Arabic names). A slim banner at the top while a route is on; the next turn's arrow on the minimap.
+- **Manage destinations:**
+  - cancel, change;
+  - **saved destinations** (up to 10, in the save);
+  - recent ones.
+- **Nearby and search:**
+  - Nearby: within 1 km, by kind.
+  - Search: by name over places, streets and areas, typed with the D-pad's letter grid or `MyPC.keyboard` on the TV.
+- **In the world:** the destination's marker (`fx.goal` style, a slim beam seen from afar), fading in the last 15 m.
+
+### 3. WAiNK: vehicle scanner (Step 1 part): `todo`
+- **Scanning:** the phone held up (aim with ZL / the remote's OK); the car in the middle of the screen within 25 m is scanned.
+- **What it shows:**
+  - make / model (the game's fictional names per style), category, paint;
+  - condition (its real `hp`), value (from the export list's `BASE` + paint + condition);
+  - resale at the export garage, and whether it is on today's export list;
+  - performance bars from the real handling numbers (top speed, acceleration, handling, durability = mass and hp).
+- **Security fields** (locked, alarm, tracker, the theft method): shown as "unknown" until Step 2 adds them. WAiNK never unlocks
+  anything.
+
+### 4. Cop Scanner (Step 1 part, as text): `todo`
+- **A dispatch feed** written from the real police events, with real street names and real units:
+  - each crime as it is queued (`crime()` type, where);
+  - a unit sent (car / intervention van / army, its role);
+  - his description (on foot / the car's style and colour);
+  - pursuit updates (direction of travel by street);
+  - roadblocks placed (street);
+  - the helicopter up;
+  - "searching" with the time left;
+  - lost him.
+  - No message without an event behind it.
+- **Units nearby** on a small map (only what the police would say on the radio: no X-ray), and "they are searching for
+  you" while the search timer runs.
+- **Voices** (recorded dispatch lines): Step 2.
+
+### 5. WhatUp: messages and contacts (Step 1 part): `todo`
+- **Contacts:** the story's people he has met (from the missions played), the gun dealer, the garages, the club, the cafés he owns.
+- **Messages from the existing missions' data:**
+  - mission invitations (the briefing text);
+  - "come to …" with the place as a **GPS location** (A = set as destination);
+  - after a mission, the giver's line.
+- **NPCs start conversations on real events:**
+  - a business's safe full;
+  - a new car on the export list;
+  - the ring's next fighter;
+  - stars lost.
+- **Replies:** two or three choices where the mission data allows (accept now / later).
+- **Calls and missed calls** (text).
+- **Saved:** the last 20 messages per contact, short.
+- **Photos in messages:** Step 2.
+
+### 6. Snapmatic: social feed (Step 1 part, text and icons): `todo`
+- **Procedural posts from what happened** (no AI generation, a small grammar in 4 languages):
+  - a chase seen on the Corniche;
+  - a crash;
+  - a fire;
+  - the fight club's winner;
+  - a new café owner;
+  - the weather;
+  - posts by the businesses (offers), so places and activities are discovered (A on a post = GPS there).
+- **Profiles:** a dozen fictional accounts with their own voice.
+- **Follow, likes and comments:** counts that grow, and comments from the same grammar.
+- **Reactions** to his crimes: "someone was run over on Boulevard Pasteur", with the area, never his name.
+- **Pictures in posts:** Step 2 (until then an illustrated card: the place's colour, an icon).
+
+### 7. BuckMe: banking (Step 1 part): `todo`
+- **Balance:** his real cash (`game.money`).
+- **Transaction history:** every real change (shop, sale, pay, takings, a repair, a fine).
+  - Logged where `game.money` changes: one `pay(amount, kind, where)` function replaces the scattered `game.money +=`.
+  - Saved: the last 40.
+- **Business takings** waiting in each safe, with GPS to it.
+- **Notifications** for payments in / out.
+- **Payments for services** already in the game (respray, safehouse, the gun dealer) listed as such.
+
+---
+
+## Step 2: the big things (new systems)
+
+### 2.1 Vehicle security and theft: `step 2`
+- **Per vehicle** (seeded per car, by style / area / value):
+  - unlocked / locked (basic) / alarm / keyless;
+  - tracker none / standard / advanced.
+- **Gear:**
+  - **Lockpick and slim-jim:** goods at Hakim's (bought, saved).
+  - **Key cloner:** for keyless cars, bought.
+  - **Tracker jammer:** disabling an advanced tracker needs preparation, e.g. a garage visit or a jammer.
+- **Theft sequences with animations:**
+  - break a window;
+  - pick the lock (a timing game on the remote / pad);
+  - clone the key.
+- **Wrong entry:**
+  - the alarm (a recording needed);
+  - people react;
+  - a crime queued.
+- **Tracked cars:** expose his position to the police (stars / search), until the tracker is disabled.
+- **WAiNK** then shows the real security fields.
+
+### 2.2 GPS extras: `step 2`
+- Footpaths off the streets (parks, squares, steps) for walking routes: needs a walking graph from the city builder.
+- Lane guidance.
+
+### 2.3 Sounds and voices: `step 2`
+- Ringtone, message and notification sounds.
+- Police dispatch voices (several lines per event kind).
+- A car alarm.
+- All recordings (CC0 via the Freesound key of the cloud environment, or the owner's own), credited in `assets/LICENSES/`.
+
+### 2.4 Pictures: camera, gallery, photos and videos in posts / messages: `step 2`
+- **The phone camera:** selfie / back camera, filters, the HUD hidden.
+- **Where pictures go:** they cannot go in `MyPC.save` (64 KB). They need:
+  - another store (e.g. `MyPC.drive`, section 19 of the guide);
+  - or small thumbnails only.
+  - **To decide with the owner.**
+- **Generated pictures for posts:** rendered by the engine from the place of the event (an off-screen view, small, cached).
+- **Short videos:** a few frames.
+- Waiting for the owner's section 8 onwards.
+
+### 2.5 BuckMe extras: `step 2`
+- **Accounts:** a checking account apart from cash, and a savings account with interest.
+- **ATMs in the world:** a prop on the streets, found by the city builder.
+- **Deposits / withdrawals.**
+- **Cash at risk:** cash can be lost when busted / killed; the bank cannot.
+
+---
+
+## Log
+- 2026-12-01: plan written from the owner's spec (sections 1–7; the text stopped at 8). Waiting: sections 8+, the owner's go
+  for Step 1.
