@@ -1600,8 +1600,41 @@ late frame; Detailed 30 28.9 FPS (7 % late) by day at the automatic resolution, 
   - Fixed along the way: a NaN into the engine sound's pitch on two-wheelers (a page error since 0.10.x); held arrows kept
     through a loading screen; `tests/bike.mjs` (no parked scooter near the start since 0.10.8: it makes one), `tests/aim.mjs` and
     `tests/story.mjs` (his health is doubled; they wait for the loading screen).
-- Still to do in Phase 3 (section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the
-  Phase 3 TV gate; the weapons when the owner wants them (Phase 4).
+- **0.14.0 (owner, Step 3 of his four): the phone and the world.**
+  - **The phone's camera and its gallery** (`docs/phone_funcs.md` 2.6): the Camera app (dock) is first person from his eyes
+    (the right stick looks, the left walks), ▶❚❚ a selfie from his outstretched hand (the phone not drawn, his head up), ▲ ▼ zoom
+    x1-x4; the HUD, the minimap and the phone hidden behind a viewfinder; A / OK takes the photo (960x540 + a 240x135 thumbnail,
+    JPEG). **Photos on the USB drive** through `MyPC.files` (API 28: `/photos/<id>.jpg`, `_t.jpg`, `index.json` with the place,
+    the time and the camera; up to 200); without a drive they last the session and the camera says so (`src/sim/photos.js`).
+    Photos app: the grid, one photo (send in WhatUp, post on Snapmatic, the GPS to where it was taken, delete); a sent photo
+    shows in the thread and the contact answers it; a post carries it (his own account `@rayan.tng`). Check: `tests/photos.mjs`.
+  - **A ride as a passenger** (inDrive's top section "Go somewhere"; `src/sim/ryde.js`): to the GPS destination, a fare of
+    30 DH + 5 per 100 m; a petit taxi (the story's driven cars: `npcMake` / `npcRoute` / `npcDrive`) comes to him, A / OK at
+    its door: in, the camera behind the taxi; A / OK on the way: skip to the end behind the loading screen (the clock moves on);
+    paid at the end (BuckMe `ryde`). Not with the police on him, nor while driving. Check: `tests/ryde.mjs`.
+  - **His own vehicles and Scooter Bros** (`src/sim/garage.js`): any vehicle driven to the door of a safehouse he owns, A / OK
+    "Into the garage": stored and registered (a Moroccan plate `12345 | ب | 40`, its paint, its condition; 6 at most), he is out
+    on foot at the door. WAiNK > My vehicles: each one, where it is (a garage, out in the city, being driven), its value; "Bring
+    it here" (150 DH): a courier drives it from 100-240 m away by the streets (the start whose route really ends by him), parks
+    it by him and walks off; where no car can reach him, on the nearest street for cars with the GPS set to it; held up 2
+    minutes, it is parked by him anyway. Taken out of a garage or driven home again it stays the same record (no second entry);
+    a written-off one says so. In the save (`gv`). Check: `tests/garage.mjs`.
+  - **Everyone's vehicles have a condition** (`src/sim/wreck.js` `carDamage`): traffic, police, parked and left cars, hp 100 to 0
+    like his: knocked by his car (`pushDyn`: the other car's share of the knock, its mass), shot (the bullets stop in a car:
+    **cover**; `carOnLine` = a box per style), in a fire pool, near a blast. Below 60 the bonnet smokes (the nearest three of up to
+    eight), a car in traffic or a police car below 30 limps on slower; at 0 it is on fire: a traffic car's driver gets out and
+    runs, a police car's chase is over (`policeCarDown`: the crew out round it, hostile; the Cop Scanner reports it), a parked
+    car burns where it is; 9 s later the tank goes, and the cars within ~5.5 m catch fire (a chain, a shorter fuse), further
+    ones are hurt. Four burn at once at most. **Dents and broken glass**: the car's flags carry a damage level 0-3 (`dentOf`):
+    the body pushed in in pockets, more at its ends (the same for each vertex at a point: no cracks), a scuffed duller coat, at 3
+    the glass a spider web of cracks. Check: `tests/vehdamage.mjs`.
+  - **People** (`PEOPLE_VS` / `PEOPLE_FS`): a build per person (the shoes' fourth byte: thin to heavy: the trunk and hips wider
+    and deeper, a belly, thicker legs, the arms out with the shoulders, one smooth change down the body), a cut (the hair's fourth
+    byte: fitted to loose: the cloth stands off the body), folds down the trouser legs, creases at the knees, the elbows and above
+    the belt (from the rest pose, no texture), and the djellaba's hood: up over the head (a soft point behind) on some, down on the
+    back as a pouch on the others. No new buffer, no new draw. Check: `tests/clothes.mjs` (pictures).
+- Still to do in Phase 3 (section 14): the city bot's remaining counts, Detailed 30 steady, then the Phase 3 TV gate (the owner's
+  Step 4); Act 2 when the owner approves its outline.
 
 ## 19. Shader rules learned from the TV test
 

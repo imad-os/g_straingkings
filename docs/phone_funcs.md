@@ -211,7 +211,7 @@ WAiNK keeps reading what the game has (model, paint, condition, value, the expor
 - A car alarm.
 - All recordings (CC0 via the Freesound key of the cloud environment, or the owner's own), credited in `assets/LICENSES/`.
 
-### 2.4 Pictures: camera, gallery, photos and videos in posts / messages: `step 2`
+### 2.4 Pictures: camera, gallery, photos and videos in posts / messages: `photos done (0.14.0)`; generated pictures, videos: `step 2`
 - **The phone camera:** selfie / back camera, filters, the HUD hidden.
 - **Where pictures go:** they cannot go in `MyPC.save` (64 KB). They need:
   - another store (e.g. `MyPC.drive`, section 19 of the guide);
@@ -221,7 +221,7 @@ WAiNK keeps reading what the game has (model, paint, condition, value, the expor
 - **Short videos:** a few frames.
 - Waiting for the owner's section 8 onwards.
 
-### 2.6 Camera and gallery (owner section 8): `step 2`
+### 2.6 Camera and gallery (owner section 8): `done (0.14.0)`
 - **The camera:**
   - a functional phone camera from the engine: the world drawn from the phone's view;
   - selfie (him in front) and the back camera, zoom, the HUD hidden.
@@ -237,12 +237,15 @@ WAiNK keeps reading what the game has (model, paint, condition, value, the expor
   - **The drive pulled out:** a write fails with `nousb` and the gallery shows what it still has.
   - `MyPC.apiLevel >= 28 && MyPC.info().bridges.files` is checked first; standalone / in the browser it is unsupported.
 
-### 2.7 RydeMe, Scooter Bros, Vehicles (owner section 9): `step 2`
+### 2.7 RydeMe, Scooter Bros, Vehicles (owner section 9): `done (0.14.0)`
 - **RydeMe:** call a petit taxi (style 9); it drives to him on the streets (the story's `npccar` driving), he gets in as a
   passenger, it drives to the destination on the GPS route; skippable (a fade, the clock moves on, he is there); the fare paid.
 - **Vehicle ownership** (new: the game has no owned cars yet): his cars, registration, condition, garage storage (the
   safehouses).
 - **Scooter Bros:** a courier brings one of his vehicles to where he is.
+- **As built (0.14.0):** the ride is ordered in **inDrive** ("Go somewhere", to the GPS destination; `src/sim/ryde.js`), not a
+  separate RydeMe app; his vehicles are in **WAiNK > My vehicles** with Scooter Bros' "Bring it here" (150 DH;
+  `src/sim/garage.js`); a vehicle is stored by driving it to the door of a safehouse he owns.
 
 ### 2.5 BuckMe extras: `step 2`
 - **Accounts:** a checking account apart from cash, and a savings account with interest.
@@ -253,6 +256,10 @@ WAiNK keeps reading what the game has (model, paint, condition, value, the expor
 ---
 
 ## Log
+- 2026-12-01 **0.14.0** (owner's Step 3): the **Camera** (back / selfie, zoom, a viewfinder, the HUD hidden) and **Photos**
+  (the USB drive through `MyPC.files`, the session without one; a photo sent in WhatUp, posted on Snapmatic, the GPS to where it
+  was taken), a ride as a passenger in **inDrive**, **My vehicles** in WAiNK with **Scooter Bros**; the Cop Scanner reports a
+  police car on fire. The home screen's dock: Camera, Photos, WhatUp, Settings.
 - 2026-12-01 **0.12.0** (owner): the gig apps **Glovo**, **inDrive**, **Ghost** (src/sim/gigs.js) and **Arcade** (two mini-games,
   src/ui/minigames.js) on the home screen (three rows of four + the dock); opened on foot the phone is seen in first person,
   in his hand, still.

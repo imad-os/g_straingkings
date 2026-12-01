@@ -397,7 +397,21 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   main part, `routeInfo.reach`, lane hints `nav.lane`; `SK.gpsCheck()`, city bot `unreachable`); abilities ×2 (`ABIL`); the
   missions' enemies fewer early and aiming by the mission (`storyFoe`, `A.accK`); steering proportional to the stick (bike.js
   turn = the stick's share of the sharpest turn now). Checks: `tests/camera.mjs`, `tests/gps.mjs`, `tests/foes.mjs`, `tests/steer.mjs`.
-- Next (the plan of every phase: DESIGN.md section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the TV gate for Phase 3; Phase 4 = Act 2 (weapons first when the owner says).
+- **0.14.0** (owner, Step 3): **the phone's camera** (main.js `CAM`, `camOpen` / `camInput` / `camCapture`: back / selfie
+  `PH_SELFIE`, zoom, HUD hidden by `body.camMode`) and **photos on the USB drive** (`src/sim/photos.js`: `MyPC.files` API 28,
+  `/photos/`, the session without a drive; Photos app, in WhatUp `wu_photo`, on Snapmatic `snPost`, `ME`); **a ride as a
+  passenger** in inDrive (`src/sim/ryde.js`, the story's driven cars exported from missions.js: `npcMake` / `npcRoute` /
+  `npcDrive` / `npcFree`); **his own vehicles** (`src/sim/garage.js`: `storeCar` at an owned safehouse's door, `deliver` =
+  Scooter Bros, records carry `own`, `drive.own`, save `gv`; WAiNK > My vehicles); **everyone's vehicles' condition**
+  (`src/sim/wreck.js` `carDamage` / `carOnLine` / `addBurn` / `dentOf`, `wreckHooks.copDown` = police.js `policeCarDown`; CAR_FS
+  flags + 256 x damage level: dents in CAR_VS, shattered glass); **people's builds and clothes** (PEOPLE_VS: shoe byte 4 = build,
+  hair byte 4 = cut, flags 32 / 64 = djellaba hood up / a djellaba; PEOPLE_FS `folds`). Strings: `src/i18n-step3.js`. Dev:
+  `SK.CAM`, `SK.camOpen`, `SK.photos`, `SK.ryde`, `SK.rydeOrder`, `SK.garage`, `SK.storeCar`, `SK.deliver`, `SK.carDamage`,
+  `SK.addBurn`, `SK.carOnLine`. Checks: `tests/photos.mjs`, `tests/ryde.mjs`, `tests/garage.mjs`, `tests/vehdamage.mjs`,
+  `tests/clothes.mjs`.
+- Next (the plan of every phase: DESIGN.md section 14; the list: `todo.md`): the owner's Step 4 (Detailed 30 steady on the TV,
+  garbage while driving, the city bot's counts, recordings), then the advanced NPC intelligence (`docs/npc_ai_request.md`);
+  Phase 4 = Act 2 when the owner approves its outline.
 
 ### Build and checks
 
