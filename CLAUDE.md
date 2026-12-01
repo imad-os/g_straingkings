@@ -359,6 +359,10 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
 - **0.10.9 the city bot's drive mode** (Phase 3 item 1): `src/sim/botdrive.js` (`botDrive`, `botDriveStart`, `botControls`, `botWatch`;
   `follow.js` `visits` / `plan`: the street driven least), `SDK=... node tools/citybot-drive.mjs <run> [--minutes 24] [--starts 6]`
   (~40 min; kept: `bot_log/drive`). Dev: `SK.botDriveStart(x, z, h)`, `SK.botDrive` (`turbo`, `draw`, `why`), `SK.botCoverage()`.
+- **0.10.10** (Phase 3 item 2 started): street height profiles smoothed in `tools/import-roads.mjs` (terrain noise: slope jumps
+  2,714 -> 423), junction discs tilted to their streets' plane in `src/world/surface.js` (6 numbers per junction in the grid),
+  city rebuilt; the drive bot drives narrow streets better and reports its own misses as `botOff`. Reports: `bot_log/drive-before`,
+  `bot_log/drive` (wheels off 124 -> 72, in the air 14 -> 8, stuck 32 -> 4 per ~100 km).
 - Next (the plan of every phase: DESIGN.md section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the TV gate for Phase 3; Phase 4 = Act 2 (weapons first when the owner says).
 
 ### Build and checks

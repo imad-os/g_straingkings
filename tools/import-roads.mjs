@@ -280,6 +280,67 @@ for (const j of J) if (j.edges) {
     j.r = j.edges.length >= 3 && st.length ? Math.max(...st.map(e => e.hw)) + 1.2 : 0;
 }
 
+// 0.10.10 (the city bot's drive mode, bot_log/drive): the streets' height profiles smoothed. Each sample took the terrain's
+// height under it (field), and the terrain is noisy at 4 m: 2,000 places where the slope jumped by over 10 % from one sample
+// to the next (up to -57 % then +52 %), where the car crested and flew. Three rounds: each street's inner samples become a
+// weighted mean of those within PROF_R m along it (its ends held at its junctions' heights), then each junction moves halfway
+// to the mean of its streets' heights 8 m out. Then the ends attached mid-street take that street's new height, blended in
+// over up to 40 m as before. Only heights change (no street moves: the layout and its ids stay).
+{
+    const PROF_R = 14;
+    const arc = (p) => { const c = [0]; for (let i = 1; i < p.length; i++) c.push(c[i - 1] + Math.hypot(p[i].x - p[i - 1].x, p[i].z - p[i - 1].z)); return c; };
+    const smoothY = (e, it) => {                          // every sample (the ends too, from one side) the weighted mean within PROF_R m
+        const p = e.pts, n = p.length; if (n < 3) return;
+        const c = e.cum || (e.cum = arc(p)), y = new Float64Array(n);
+        for (let k = 0; k < it; k++) {
+            for (let i = 0; i < n; i++) y[i] = p[i].y;
+            for (let i = 0; i < n; i++) {
+                let sw = 0, sy = 0;
+                for (let j = i; j >= 0 && c[i] - c[j] <= PROF_R; j--) { const w = 1 - (c[i] - c[j]) / (PROF_R + 1e-9) + 0.05; sw += w; sy += w * y[j]; }
+                for (let j = i + 1; j < n && c[j] - c[i] <= PROF_R; j++) { const w = 1 - (c[j] - c[i]) / (PROF_R + 1e-9) + 0.05; sw += w; sy += w * y[j]; }
+                p[i].y = sy / sw;
+            }
+        }
+    };
+    let before = 0, after = 0;
+    const kinks = () => { let n = 0, ends = 0, lane = 0; for (const e of E) { const p = e.pts, c = e.cum || (e.cum = arc(p)); for (let i = 1; i < p.length - 1; i++) { const l1 = c[i] - c[i - 1], l2 = c[i + 1] - c[i]; if (l1 > 0.5 && l2 > 0.5 && Math.abs((p[i + 1].y - p[i].y) / l2 - (p[i].y - p[i - 1].y) / l1) > 0.1) { n++; if (i <= 2 || i >= p.length - 3) ends++; if (e.cls === 7) lane++; } } } return n + ' (near ends ' + ends + ', lanes ' + lane + ')'; };
+    before = kinks();
+    for (let round = 0; round < 3; round++) {
+        for (const e of E) smoothY(e, 2);
+        for (let ji = 0; ji < J.length; ji++) {                // a junction: the mean of its streets' ends
+            const j = J[ji]; if (!j.edges || !j.edges.length) continue;
+            let sy = 0, n = 0; for (const ei of j.edges) { const e = E[ei]; if (!e) continue; if (e.a === ji) { sy += e.pts[0].y; n++; } if (e.b === ji) { sy += e.pts[e.pts.length - 1].y; n++; } }
+            if (n) j.y = sy / n;
+        }
+        for (const e of E) {                                  // each end eased onto its junction over its last 16 m
+            const p = e.pts, c = e.cum, L = c[c.length - 1], B = Math.min(16, L / 2);
+            for (const end of [0, 1]) {
+                const q0 = p[end ? p.length - 1 : 0], dy = J[end ? e.b : e.a].y - q0.y; if (!dy) continue;
+                for (let i = 0; i < p.length; i++) { const sd = end ? L - c[i] : c[i]; if (sd < B) { const k = 1 - sd / B; p[i].y += dy * k * k * (3 - 2 * k); } }
+            }
+        }
+    }
+    // the ends attached mid-street: that street's height there now (the nearest sample of another street within 4 m)
+    const G = new Map(), gk = (x, z) => Math.floor(x / 8) * 100000 + Math.floor(z / 8);
+    E.forEach((e, ei) => e.pts.forEach((q, i) => { const k = gk(q.x, q.z); let l = G.get(k); if (!l) G.set(k, l = []); l.push(ei, i); }));
+    for (let ei = 0; ei < E.length; ei++) {
+        const e = E[ei];
+        for (const end of [0, 1]) {
+            if (!(e.fl & (end ? 16 : 8))) continue;
+            const p = e.pts, q0 = p[end ? p.length - 1 : 0]; let best = 16, by = null;
+            for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const l = G.get(gk(q0.x, q0.z) + a * 100000 + b); if (!l) continue;
+                for (let k = 0; k < l.length; k += 2) { if (l[k] === ei) continue; const q = E[l[k]].pts[l[k + 1]], d = (q.x - q0.x) ** 2 + (q.z - q0.z) ** 2; if (d < best) { best = d; by = q.y; } } }
+            if (by === null) continue;
+            const c = e.cum, L = c[c.length - 1], B = Math.min(40, L / 2), dy = by - q0.y;
+            for (let i = 0; i < p.length; i++) { const sd = end ? L - c[i] : c[i]; if (sd < B) { const k = 1 - sd / B; p[i].y += dy * k * k * (3 - 2 * k); } }
+            q0.y = by; J[end ? e.b : e.a].y = by;
+        }
+    }
+    after = kinks();
+    for (const e of E) delete e.cum;
+    console.log('height profiles smoothed: slope jumps over 10 %', before, '->', after);
+}
+
 // 0.9.0: the streets that were there keep their order and ids (data/city/edges-ref.json, the network before the south-west):
 // the city's props are placed street by street with one random sequence per tile, so the order is part of the layout
 if (fs.existsSync('data/city/edges-ref.json')) {

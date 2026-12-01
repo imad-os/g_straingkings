@@ -85,6 +85,9 @@ The one list of what is left (owner 2026-12-01: "save the to-do list in todo.md,
 
 ## The world
 
+18. **The story check's m10 pickup** (`tests/story.mjs`): Ilyas is picked up later than the check waits, on 0.10.9 too
+    (seen 2026-12-01); his walk to the car should be checked in play.
+
 14. **Vehicle condition for traffic and police.** Today, rammed or shot, they drive on. To do:
     - the same `hp` as his car;
     - smoke and fire (`src/sim/wreck.js`) for the nearest few;

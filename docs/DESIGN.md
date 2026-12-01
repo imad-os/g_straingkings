@@ -664,7 +664,19 @@ to test on the TV, and does not start the next until its **gate** passes (or the
      (Dradeb, Charf-Mghogha, Tanger el Balia, Marstarkhouch, Beni Ouriaghel, Boulevard Mohamed V) where the car crests and
      flies, and street ends that run into a building corner or a kerb. Traffic and people were off: "people on the asphalt"
      and "traffic stuck" stay with item 2. Coverage: ~10 % of the network a run; later runs can start elsewhere.
-  2. **The bot's remaining counts** (`bot_log/after`): finer asphalt where steep streets bend up or down (16,638 bumps, 1,590
+  2. **The bot's remaining counts** — **started in 0.10.10** (owner 2026-12-01 "start"). The drive mode showed why cars flew on
+     the hills: (a) every street sample took the terrain's height, which is noisy at 4 m (2,714 places where the slope jumped by
+     over 10 % between samples, up to -57 % then +52 %): `tools/import-roads.mjs` now smooths each street's height profile (a
+     weighted mean within 14 m, three rounds with the junctions set to the mean of their streets' ends, each end eased onto its
+     junction over 16 m; the ends attached mid-street take that street's new height): 423 left, heights moved 6 cm typically,
+     0.7 m at the 99th percentile; (b) every junction was a flat disc, so on a hill its 6 m rim climbed the whole difference
+     (11 % street, 10 m disc: 1.8 m in 6 m): `src/world/surface.js` now tilts each disc to the plane its own streets lie in
+     (least squares, at most 30 %), the same for the builder and the game. City rebuilt. The drive bot also drives better
+     (narrow streets: the middle, a shorter look-ahead, slower corners) and counts its own misses apart (`botOff`). Over ~100 km
+     each (`bot_log/drive-before` -> `bot_log/drive`): wheels off 124 -> 72, in the air 14 -> 8, jolts 25 -> 17, stuck on the
+     street 32 -> 4, walls 5 -> 4. Left: the drawn ground's 16 m cells on the steepest crests, the dead ends (47 met, many
+     street ends into a kerb), the static counts below.
+     The static counts (`bot_log/after`): finer asphalt where steep streets bend up or down (16,638 bumps, 1,590
      steps: cut the 16 m cells only where the slope changes, within a triangle budget measured on the TV), crossings on bends
      (554), cross-slopes (719), the 22 streets cut off and 9 one-way dead ends (`data/road-edits.json`), lamps kept 0.5 m from
      kerbs. Done when every count is zero or explained in the report.

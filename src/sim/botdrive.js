@@ -10,7 +10,7 @@
 //  - hitWall: a building's wall hit while on the street's line (the street runs through a lot)
 //  - stopNothing: over 4 m/s lost in 0.3 s with no brake and nothing hit
 //  - offAsphalt: the car's middle off the drawn asphalt for over 0.6 s while it follows the street's line
-//  - stuck: under 3 m in 6 s (the car is put back on the street 25 m on)
+//  - stuck: under 3 m in 6 s on the street (put back further on); botOff: the same off the street's line (the bot's own miss)
 //  - deadEnd: a street end with no way on for a car (it turns back)
 // One finding of a type per 30 m (the first; the worst kept). Nothing allocated per step.
 import { world, onStreet, insideBuilding } from '../world/world.js';
@@ -38,7 +38,7 @@ function place(ahead) {
     const F = botDrive.F;
     if (ahead) stepFollow(F, ahead);
     enterCar(F.x, F.z, Math.atan2(F.dx, F.dz), 'sedan', null, true);
-    sx = F.x; sz = F.z; stuckT = 0; wheelT = airT = offT = 0; warm = 0.8; pSpeed = 0; slowT = 0;
+    F.uturn = 0; sx = F.x; sz = F.z; stuckT = 0; wheelT = airT = offT = 0; warm = 0.8; pSpeed = 0; slowT = 0;
     const v = drive.veh; pPitch = v.R[7]; pRoll = v.R[1]; pVy = v.vy;
 }
 function once(type, sev, x, z, info) {                           // one finding of a type per 30 m cell
@@ -51,7 +51,17 @@ function once(type, sev, x, z, info) {                           // one finding 
 function reset(why, ahead, x, z) {
     const B = botDrive, k = Math.floor(x / 40) * 100000 + Math.floor(z / 40), n = (B.rep.get(k) || 0) + 1;
     B.rep.set(k, n); B.why[why]++; B.resets++;
+    if (n > 5) { jump(); return; }                                  // (a closed-off bit of street: somewhere not driven yet)
     place(ahead * Math.pow(3, Math.min(4, n - 1)));
+}
+// to the nearest street not driven yet within 3 km (none: any street there), going along it
+function jump() {
+    const B = botDrive, F = B.F, R = F.roads, v = drive.veh;
+    let best = 9e6, bi = -1;
+    for (let i = 0; i < R.length; i++) { const r = R[i]; if (r.steps || r.lane || F.visits[i] || r.p.length < 6) continue; const d = (r.p[0] - v.px) ** 2 + (r.p[2] - v.pz) ** 2; if (d < best) { best = d; bi = i; } }
+    if (bi < 0) bi = Math.floor(Math.random() * R.length);
+    const r = R[bi]; F.r = bi; F.s = 0; F.dir = 1; F.nr = -1; F.visits[bi]++; followPos(F); B.jumps = (B.jumps || 0) + 1;
+    place(0);
 }
 function wrap(a) { while (a > Math.PI) a -= 6.2832; while (a < -Math.PI) a += 6.2832; return a; }
 // is the tile under (x, z) built (its ground drawn)? The car waits until it is
@@ -67,9 +77,9 @@ export function botControls(dt, out) {
     // the follower stays level with the car (at most 30 m a step forward)
     for (let k = 0; k < 60; k++) { const ax = px - F.x, az = pz - F.z; if (ax * F.dx + az * F.dz <= 0) break; stepFollow(F, 0.5); }
     const speed = Math.sqrt(v.vx * v.vx + v.vz * v.vz);
-    const r = F.roads[F.r], lane = r.one ? 0 : Math.min(r.hw * 0.45, 1.8);
+    const r = F.roads[F.r], lane = r.one || r.hw < 3.5 ? 0 : Math.min(r.hw * 0.4, 1.8);   // (narrow streets: the middle)
     // the look-ahead: a copy of the follower further on (the same choices: the plan)
-    const look = 5 + speed * 0.7;
+    const look = (r.hw < 4 ? 3.5 : 5) + speed * (r.hw < 4 ? 0.45 : 0.6);   // (shorter in narrow streets: no cutting the corner's building)
     copy(L, F); stepFollow(L, look);
     const tx = L.x + (-L.dz) * lane, tz = L.z + L.dx * lane;          // (the right lane: right of the way is (-dz, dx))
     const want = Math.atan2(tx - px, tz - pz), err = wrap(want - Math.atan2(fx, fz));
@@ -77,7 +87,7 @@ export function botControls(dt, out) {
     copy(L, F); stepFollow(L, 10); const h1 = Math.atan2(L.dx, L.dz); stepFollow(L, 20); const h2 = Math.atan2(L.dx, L.dz);
     const turn = Math.abs(wrap(h2 - h1)) + Math.abs(wrap(h1 - Math.atan2(F.dx, F.dz))) * 0.6;
     const vmax = r.cls <= 3 ? 15 : r.hw < 3 ? 7 : 11;
-    const vt = Math.max(4, Math.min(vmax, vmax - turn * 9)); B.vt = vt;
+    const vt = Math.max(3, Math.min(vmax, vmax - turn * (r.hw < 4 ? 12 : 9))); B.vt = vt;
     out[0] = Math.max(-1, Math.min(1, err * 2.2 * B.target));        // (target: the steering's sign, measured at the start)
     out[1] = speed < vt ? Math.min(1, (vt - speed) * 0.35 + 0.15) : 0;
     out[2] = speed > vt + 1 ? Math.min(1, (speed - vt) * 0.25) : 0;
@@ -114,7 +124,12 @@ export function botWatch(dt, brake, steer) {
     // stuck: put back further on
     if ((stuckT += dt) > 6) {
         const d = Math.sqrt((px - sx) ** 2 + (pz - sz) ** 2);
-        if (d < 3) { once('stuck', 5, px, pz, 'under 3 m in 6 s'); reset('stuck', 25, px, pz); return; }
+        if (d < 3) {                                                  // (what holds it: a wall ahead, no asphalt ahead, the slope)
+            const ax = px + v.R[6] * 2.8, az = pz + v.R[8] * 2.8, why = insideBuilding(ax, v.py + 1, az) ? 'a building ahead' : !onStreet(ax, az, 0.3) ? 'no asphalt ahead' : Math.abs(v.R[7]) > 0.2 ? 'slope ' + Math.round(Math.abs(v.R[7]) * 100) + ' %' : drive.hit > 0.05 ? 'against something' : 'nothing found';
+            if (offLine > r.hw + 0.5) once('botOff', 1, px, pz, 'stopped ' + offLine.toFixed(1) + ' m off the line (' + why + '): the bot missed the street, not the city');   // (its own error)
+            else once('stuck', 5, px, pz, 'under 3 m in 6 s on the street: ' + why);
+            reset('stuck', 25, px, pz); return;
+        }
         stuckT = 0; sx = px; sz = pz;
     }
     // a dead end: the follower turned back

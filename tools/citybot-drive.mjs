@@ -89,7 +89,7 @@ for (const [type, L] of Object.entries(byType)) for (const f of L.slice(0, SHOTS
 log('pictures taken');
 
 // ---- the map: every street grey, the driven ones green, a dot per finding
-const COL = { wheelOff: '#ffcc00', airborne: '#ff3b30', jolt: '#ff9500', bump: '#a2845e', hitWall: '#ff2d55', stopNothing: '#bf5af2', offAsphalt: '#64d2ff', stuck: '#ffffff', deadEnd: '#5856d6', lost: '#d1d1d6' };
+const COL = { wheelOff: '#ffcc00', airborne: '#ff3b30', jolt: '#ff9500', bump: '#a2845e', hitWall: '#ff2d55', stopNothing: '#bf5af2', offAsphalt: '#64d2ff', stuck: '#ffffff', deadEnd: '#5856d6', lost: '#d1d1d6', botOff: '#5b6574' };
 const png = await page.evaluate(([found, COL, count, visited]) => {
     const W = window.SK.world, R = W.area.roads, x0 = W.bx, z0 = W.bz, w = W.NX * W.T, h = W.NZ * W.T, k = 2400 / w, V = new Set(visited);
     const c = document.createElement('canvas'); c.width = 2400; c.height = Math.round(h * k); const g = c.getContext('2d');
@@ -107,7 +107,7 @@ fs.writeFileSync(path.join(OUT, 'map.png'), Buffer.from(png.split(',')[1], 'base
 const DESC = { wheelOff: 'A wheel off the ground over 0.15 s, the wheel nearly straight (not a corner)', airborne: 'All four wheels off the ground',
     jolt: 'The body pitching or rolling faster than 1.4 rad/s (a step or a kink in the surface)', bump: 'The vertical speed changing over 3 m/s in a step (a knock from below)',
     hitWall: 'A building hit while on the street’s line', stopNothing: 'Over 4 m/s lost in 0.3 s, no brake, nothing hit', offAsphalt: 'Off the drawn asphalt over 0.6 s on the street’s line',
-    stuck: 'Under 3 m in 6 s (put back 25 m on)', deadEnd: 'A street end with no way on for a car', lost: 'The car ended far from the street’s line (put back)' };
+    stuck: 'Under 3 m in 6 s on the street’s asphalt (what holds it in the text; put back further on)', botOff: 'Stopped off the street’s line: the bot’s own miss (not counted as the city’s)', deadEnd: 'A street end with no way on for a car', lost: 'The car ended far from the street’s line (put back)' };
 const md = ['# City bot: drive report', '', 'Run ' + new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC, ' + ((Date.now() - t0) / 60000).toFixed(1) + ' min: ' + R.km.toFixed(1) + ' km driven in '
     + (R.t / 60).toFixed(0) + ' game minutes, ' + R.streets + ' of ' + net.n + ' drivable streets (' + net.km.toFixed(0) + ' km of street), ' + R.resets + ' times put back (' + Object.entries(R.why || {}).map(([k, v]) => k + ' ' + v).join(', ') + '); starts: ' + starts.map(s => s[0]).join(', ') + '.', '',
     'Traffic and people were off (the street surface and the walls only). Each type is counted once per 30 m.', '', '![map](map.png)', '', '| Type | Count | What |', '|---|---:|---|'];
