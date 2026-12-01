@@ -46,7 +46,7 @@ function agent() {
         dmgK: 1.5, rateK: 1.5, ring: false, cheer: 0,     // the fight club (src/sim/jobs.js): damage and pace, a fighter in the ring, a spectator's way of watching
         friend: false, talk: 0, walkV: 1.4,             // the story's people (src/sim/missions.js): on his side; talking (seconds left)
         unit: 0, slot: 0, posT: 0,                      // (0.8.4) the law's unit (ACC_U), the place in the team (spread round him), a new spot in posT s
-        resist: false, lostT: 0 };                      // (0.10.8) a robbed driver who only tries to stop him (shoves); seconds he has lost him
+        resist: false, lostT: 0, accK: 1 };                // accK: aim (0.13.1: a story crew's, by the mission: src/sim/missions.js)                      // (0.10.8) a robbed driver who only tries to stop him (shoves); seconds he has lost him
 }
 export function initAgents() {
     for (let i = 0; i < MAXA; i++) {
@@ -105,7 +105,7 @@ export function spawnAgent(role, w, x, z, h) {
     A.sees = false; A.seenT = 0; A.x = A.px = A.lx = A.gx = x; A.z = A.pz = A.lz = A.gz = z; A.h = h; P.inRoom = room.on; A.y = surfY(x, z, A); A.speed = 0; A.act = 0; A.hitT = 0;
     A.strafeT = 0; A.arrestT = 0; A.warnT = 0; A.stuckT = 0; A.car = null; A.inCar = false; A.wanderT = 0; A.aggro = 0; A.tag = ''; A.onDeath = null; A.dist = 1e9;
     A.unit = 0; A.slot = 0; A.posT = 0;
-    A.resist = false; A.lostT = 0; A.civ = false; A.dmgK = 1; A.rateK = 1; A.ring = false; A.cheer = 0; A.friend = false; A.talk = 0; A.walkV = 1.4; P.block = -0.5; P.burn = 0;
+    A.resist = false; A.lostT = 0; A.civ = false; A.dmgK = 1; A.accK = 1; A.rateK = 1; A.ring = false; A.cheer = 0; A.friend = false; A.talk = 0; A.walkV = 1.4; P.block = -0.5; P.burn = 0;
     P.on = true; P.hp = role === 0 ? 100 : 85; P.down = 0; P.threat = false; P.extraLife = 30; P.onHurt = onHurtA; P.onDeath = onDeathA;
     P.x = P.rx = x; P.z = P.rz = z; P.y = A.y; P.h = P.rh = h; P.clip = clipOf('idle'); P.frame = R() * P.clip.n; P.w2 = 0; P.rate = 1; P.stand = true;
     return A;
@@ -311,8 +311,8 @@ function fire(A, W, d) {
     A.act = 2; A.actT = 0;
     const moving = player.on ? Math.min(1, player.speed / 6) : 0;
     const lv = A.role === 0 ? Math.min(5, agents.level) : 0;
-    const p = W.acc * (A.role === 1 ? 0.75 : ACC_U[A.unit] * ACC_S[lv]) * Math.max(0.15, 1 - d / W.range * 0.75) * (1 - moving * 0.5) * (drive.on ? 0.6 : 1);   // crews aim worse than officers; the unit and the army better
-    const k = A.role === 0 ? DMG_U[A.unit] * DMG_S[lv] : 1;
+    const p = W.acc * A.accK * (A.role === 1 ? 0.75 : ACC_U[A.unit] * ACC_S[lv]) * Math.max(0.15, 1 - d / W.range * 0.75) * (1 - moving * 0.5) * (drive.on ? 0.6 : 1);   // crews aim worse than officers; the unit and the army better
+    const k = (A.role === 0 ? DMG_U[A.unit] * DMG_S[lv] : 1) * A.dmgK;
     if (R() < p) hurtPlayer((W.fall ? W.dmg * Math.max(0.3, 1.3 - d / W.range) : W.dmg) * k, A.x, A.z);
     else spawnFx(0, TGT[0] + (R() - 0.5) * 2, TGT[1] + 0.1 + R() * 1.4, TGT[2] + (R() - 0.5) * 2, (R() - 0.5) * 3, R() * 2.5, (R() - 0.5) * 3, 0.2, 0.04, 0.02, 1.8, 1.4, 0.8, 9);
 }

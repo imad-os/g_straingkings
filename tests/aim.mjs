@@ -35,7 +35,7 @@ const FAKE = `(() => {
     Object.defineProperty(navigator, 'getGamepads', { configurable: true, writable: true, value: () => [pad, null, null, null] });
 })();`;
 
-const press = async (page, i, ms) => { await page.evaluate((i) => window.__press(i, true), i); await page.waitForTimeout(ms || 150); await page.evaluate((i) => window.__press(i, false), i); await page.waitForTimeout(200); };
+const press = async (page, i, ms) => { await page.evaluate((i) => window.__press(i, true), i); await page.waitForTimeout(Math.max(ms || 0, 450)); await page.evaluate((i) => window.__press(i, false), i); await page.waitForTimeout(200); };   // (held long enough for a frame to see it at this machine's few frames a second)
 const shot = (page, f) => page.screenshot({ path: path.join(OUT, f), timeout: 120000 }).catch(e => console.log('     (no picture ' + f + ': ' + e.message.split('\n')[0] + ')'));
 const axes = (page, a) => page.evaluate((a) => { window.__pad.axes = a; window.__pad.timestamp++; }, a);
 async function open(q, locale) {
@@ -46,6 +46,7 @@ async function open(q, locale) {
     page.errors = []; page.on('pageerror', e => page.errors.push(e.message));
     await page.goto(`http://localhost:${server.address().port}/index.html?${q}`);
     await page.waitForFunction(() => !!document.querySelector('#hud .title') && window.SK && window.SK.player.on, null, { polling: 1000, timeout: 300000 });
+    await page.waitForFunction(() => !window.SK.LOAD.on, null, { polling: 300, timeout: 120000 }).catch(() => {});   // (0.12.0: the loading screen first: nothing pressed behind it goes through)
     await page.waitForTimeout(2500);
     return { page, ctx };
 }
@@ -318,7 +319,7 @@ if (ONLY.includes('menu')) {
         const key = async (k, n) => { for (let i = 0; i < (n || 1); i++) { await pg.keyboard.press(k); await pg.waitForTimeout(150); } };
         const focusTo = async (re) => { for (let i = 0; i < 40; i++) { const t = await pg.evaluate(() => { const f = document.querySelector('.gm-list .f'); return f ? f.textContent : ''; }); if (re.test(t)) return true; await key('ArrowDown'); } return false; };
         await pg.mouse.click(640, 360).catch(() => {}); await pg.waitForTimeout(300);
-        for (let t = 0; t < 3 && !(await pg.evaluate(() => window.SK.menuState.open)); t++) { await press(pg, 9, 120); await pg.waitForTimeout(800); }
+        for (let t = 0; t < 3 && !(await pg.evaluate(() => window.SK.menuState.open)); t++) { await press(pg, 9, 450); await pg.waitForTimeout(800); }
         await focusTo(/Settings|الإعدادات/); await key('Enter'); await pg.waitForTimeout(400);
         await focusTo(/Controls|التحكم/); await key('Enter'); await pg.waitForTimeout(400);
         const a = await focusTo(/Aim assist|مساعدة التصويب/);

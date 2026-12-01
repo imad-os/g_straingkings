@@ -63,7 +63,7 @@ check('places', !far.length, places.length + ' places within 25 m of a street' +
 // helpers: him in a car at (x, z) (the mission car's own paint when given: the story knows it by its paint), stopped
 const ready = async () => { await wait(() => window.SK.LOAD.on, null, 4000); return wait(() => !window.SK.LOAD.on, null, 120000); };   // (0.12.0: a teleport: the loading screen comes on the next frame, then lifts once the place is built)
 const carAt = async (x, z, h, paint) => { await page.evaluate(([x, z, h, paint]) => { const K = window.SK; K.drv(x, z, h, paint === 'ride' ? K.story.cars._ride.c : paint ? K.story.cars[paint].c : null); }, [x, z, h, paint]); await page.waitForTimeout(100); await ready(); };
-const safe = () => page.evaluate(() => { const P = window.SK.player; P.hp = 100; P.armour = 100; });
+const safe = () => page.evaluate(() => { const P = window.SK.player; P.hp = window.SK.F.stats.hp; P.armour = 100; });   // (his full health: 0.13.1 doubled it)
 const skip = async (name) => { const c = await wait(() => window.SK.cine.on, null, 60000); await page.waitForTimeout(1800); if (name) await shot(name); const s0 = await st(); await page.keyboard.press('Enter'); await wait(() => !window.SK.cine.on, null, 20000); return c ? s0 : null; };
 const atStep = (k, ms) => wait((k) => { const S = window.SK.story; return S.cur && S.cur.steps[S.step] && S.cur.steps[S.step][0] === k; }, k, ms || 60000);
 const actor = (tag) => page.evaluate((tag) => { const A = window.SK.agents.list.find(a => a.on && a.tag === tag); return A ? { x: A.x, z: A.z } : null; }, tag);
@@ -121,7 +121,7 @@ check('m4 ended', ended, 'no mission running after m4 (an OK meant for its last 
 // ---- m10 Saha's Answer: the chase
 {
     await page.evaluate(() => { const K = window.SK; K.story.idx = 9; K.story.cur = null; });
-    await wait(() => window.SK.story.cur && window.SK.story.npc.kidnap, null, 60000);
+    if (!(await wait(() => window.SK.story.cur && window.SK.story.npc.kidnap, null, 60000))) console.log('  m10 did not start:', JSON.stringify(await page.evaluate(() => { const K = window.SK, S = K.story; return { idx: S.idx, cur: S.cur && S.cur.id, step: S.cur && S.cur.steps[S.step], cool: S.coolT, near: S.near, load: K.LOAD.on, jobs: K.jobs.kind, gig: !!K.gig.cur, over: K.game.over, cam: K.cam(), held: K.isHeld(), menu: K.menuState.open }; })));
     await atStep('chase', 60000);
     const k = await page.evaluate(() => { const c = window.SK.story.npc.kidnap.c; return { x: c.x, z: c.z, h: c.h }; });
     await carAt(k.x - Math.sin(k.h) * 60, k.z - Math.cos(k.h) * 60, k.h);
@@ -159,7 +159,7 @@ check('m4 ended', ended, 'no mission running after m4 (an OK meant for its last 
     await shot('story-m12-hold');
     const h0 = await st();
     let held = false; const t0 = Date.now();
-    while (Date.now() - t0 < 120000) { await safe(); await page.evaluate(() => { const P = window.SK.player; if (Math.hypot(P.x - 2, P.z + 3) > 5) window.SK.walkTo(2, -3, 0); }); await ready(); const s = await st(); if (s.step !== 'hold') { held = s.id === 'm12'; break; } await page.waitForTimeout(1500); }
+    while (Date.now() - t0 < 120000) { await safe(); await page.evaluate(() => { const P = window.SK.player; if (Math.hypot(P.x - 2, P.z + 3) > 5) window.SK.walkTo(2, -3, 0); }); const s = await st(); if (s.step !== 'hold') { held = s.id === 'm12'; break; } await page.waitForTimeout(1500); }   // (a few metres: no loading screen)
     const g = await page.evaluate(() => { const c = window.SK.story.cars.getaway; return c ? { x: c.x, z: c.z, h: c.h } : null; });
     if (g) await carAt(g.x, g.z, g.h, 'getaway');
     await atStep('lose', 30000);

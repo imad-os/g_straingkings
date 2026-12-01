@@ -1572,6 +1572,34 @@ late frame; Detailed 30 28.9 FPS (7 % late) by day at the automatic resolution, 
 - **0.13.0, the gig apps' names** (owner: "I really need the same names: inDrive for rides, Glovo for deliveries; this is a
   private game, not commercial"): Yummo -> **Glovo**, YallaGo -> **inDrive** (ids `yummo` / `yalla` kept inside the code and the
   saves); their colours as before, the icons our own drawings (no copied logo). Ghost stays fictional.
+- **0.13.1 (owner, Step 2 of his four): the cameras, the GPS, the abilities, the missions' enemies.**
+  - **The car camera** (`carCamera` in `src/sim/drive.js`): pulled in before a building between the car's roof and where it
+    wants to be (along the line and 0.45 m to either side, `insideBuildingQ`), in at once, out smoothly, never nearer than 1.4 m.
+  - **The foot camera** (`playerCamera`, `src/sim/player.js`): with a wall close behind him it rises over his shoulder and
+    looks down nearer; with the wall right behind him it swings to his side along the wall (right, then left) looking just past
+    him; still closer than 0.62 m to his head: he is not drawn (`P.hideCam`). Check: `tests/camera.mjs`.
+  - **The GPS** (`src/sim/route.js`): walking on a network of every street, lane, square path and flight of steps (16 978
+    streets, ~81 000 points: points within 2.5 m merged, an end touching another street's middle joined; built once in ~0.2 s,
+    a route ~1 ms); driving on the same network without lanes, steps or footpaths, one-way streets kept (`carRoute`; traffic and
+    the police keep their own graph); both ends snapped to the main connected part; an unreachable place: the way to the
+    nearest point reached, then straight on (`routeInfo.reach`); lane hints ("Keep left / right") within 220 m of a turn on a
+    wide street. From Place de France all 109 places of the game are reached walking and driving (before: 105 walking).
+    `SK.gpsCheck()`; the city bot's report lists any place not reached (`unreachable`); `tests/gps.mjs` writes `bot_log/gps/`.
+  - **Strength, stamina and Focus ×2** (`ABIL`): health 200-300, melee ×2-×2.6, sprint 40-110 s, swim 50-120 s, recovery
+    8-16 %/s, Focus 6-20 s; the Focus help text says so. `tests/character.mjs` no longer flaky (it waited neither for a heal
+    still to come nor for the loading screen; its button presses last long enough for a slow frame rate).
+  - **The missions' enemies** (owner: "mission 3 has 5 or 6 gangsters, I keep failing: make it 2; not top accuracy: mission 1
+    easy, the last hard"): mission 3 two (a bat, a pistol), mission 7 three (its texts say so), mission 14 three; their aim and
+    harm by the mission (`storyFoe`: x0.5 / x0.65 at mission 3 up to x1 at mission 16; `A.accK`, `A.dmgK` in agents.js).
+    Check: `tests/foes.mjs`.
+  - **Steering by the stick's angle** (owner: "a little = a slight curve, all the way = a circle"): the stick's travel taken
+    straight (no more curve that shrank small movements); on two wheels the stick asks for its share of the sharpest turn
+    possible at that speed (the front wheel's lock when slow, the tyres' grip when fast; before, past ~5 % of the stick the grip
+    capped it, so a touch turned as hard as full). Measured at 12 m/s: scooter 10 / 50 / 100 % of the stick = 9 / 49 / 100 % of
+    the turn, car 16 / 64 / 100 %. Check: `tests/steer.mjs`.
+  - Fixed along the way: a NaN into the engine sound's pitch on two-wheelers (a page error since 0.10.x); held arrows kept
+    through a loading screen; `tests/bike.mjs` (no parked scooter near the start since 0.10.8: it makes one), `tests/aim.mjs` and
+    `tests/story.mjs` (his health is doubled; they wait for the loading screen).
 - Still to do in Phase 3 (section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the
   Phase 3 TV gate; the weapons when the owner wants them (Phase 4).
 

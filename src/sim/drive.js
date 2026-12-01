@@ -8,7 +8,7 @@ import { Vehicle, SPECS } from './vehicle.js';
 import { Bike, BIKE_SPECS } from './bike.js';
 import { STYLES } from '../world/car.js';
 import { BIKES } from '../world/bike.js';
-import { world, heightAt, GQ, groundQ, onStreet, nearestRoad, COLL_R, COLL_S, HALF_L, BOX_W, insideBuilding } from '../world/world.js';
+import { world, heightAt, GQ, groundQ, onStreet, nearestRoad, COLL_R, COLL_S, HALF_L, BOX_W, insideBuilding, IBQ, insideBuildingQ } from '../world/world.js';
 import { focusCollision } from './focus.js';
 
 // each body style: its size and wheels (src/world/car.js STYLES) and an everyday engine (real numbers, Tangier TAXI's city
@@ -290,10 +290,25 @@ export function carCamera(dt, eye, look) {
     else if (drive.view === 2) { dist = -0.6; height = 1.05; ahead = 30; }
     else if (DIMS.bike) { dist = 3.9 + sp * 0.03; height = 1.75 + sp * 0.004; ahead = 5; }
     else { dist = 6.2 + sp * 0.022; height = 2.25 + sp * 0.004; ahead = 5; }
+    // (0.13.1, owner: "the camera goes inside walls in a car") pulled in before a building between the car and where the camera
+    // wants to be: along the line from the roof back to it, and a little to either side (the screen's width near the camera);
+    // in at once, out again smoothly; never nearer than 1.4 m
+    let pulled = false;
+    if (drive.view !== 2 && dist > 0) {
+        const want = dist, oy = v.py + height * 0.75;
+        for (let s = 1.4; s <= want + 0.01; s += 0.5) {
+            const q = s / want, x = v.px - fx * s, y = oy + (v.py + height - oy) * q, z = v.pz - fz * s;
+            IBQ[0] = x; IBQ[1] = y; IBQ[2] = z; let hit = insideBuildingQ();
+            if (!hit) { IBQ[0] = x - fz * 0.45; IBQ[2] = z + fx * 0.45; hit = insideBuildingQ(); }
+            if (!hit) { IBQ[0] = x + fz * 0.45; IBQ[2] = z - fx * 0.45; hit = insideBuildingQ(); }
+            if (hit) { dist = Math.max(1.4, s - 0.6); pulled = true; break; }
+        }
+    }
     const tx = v.px - fx * dist, ty = v.py + height, tz = v.pz - fz * dist, E = drive.eye;
     if (!drive.camInit || drive.view === 2) { E[0] = tx; E[1] = ty; E[2] = tz; drive.camInit = true; }
     else {
-        const k = 1 - Math.exp(-dt * 12);
+        const cd = Math.sqrt((E[0] - v.px) * (E[0] - v.px) + (E[2] - v.pz) * (E[2] - v.pz));
+        const k = pulled && dist < cd - 0.05 ? 1 : 1 - Math.exp(-dt * 12);   // (in at once before a wall, out smoothly)
         E[0] += (tx - E[0]) * k; E[1] += (ty - E[1]) * k; E[2] += (tz - E[2]) * k;
         if (E[1] < v.py + 0.8) E[1] = v.py + 0.8;
         const g = heightAt(E[0], E[2]) + 0.6; if (E[1] < g) E[1] = g;     // never under the street

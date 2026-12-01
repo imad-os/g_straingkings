@@ -4,13 +4,14 @@
 // vehicle, and every 6 s while moving; between those, only cheap checks (a third of a second). Kept: the distance left along
 // the route, the arrival time, the next turn (left / right, how far, onto which street). Arrived within 14 m on foot, 22 m in
 // a vehicle. Saved and recent destinations go into the phone's save (src/ui/phone.js). Nothing allocated per step.
-import { findRoute } from './route.js';
-import { streetAt } from '../world/world.js';
+import { findRoute, carRoute, routeInfo } from './route.js';
+import { streetAt, driveRoadAt } from '../world/world.js';
 
 export const nav = {
     on: false, kind: '', id: '', name: '', tx: 0, tz: 0,
     route: new Float32Array(1024), rn: 0, mode: 0,           // mode: 0 auto (walking on foot, driving in a vehicle), 1 walking, 2 driving
-    walk: true, left: 0, eta: 0, turn: 0, turnD: 0, turnSt: null, seg: 0, off: 0, base: 0,   // base: how far off the line he was when it was found (off the streets)
+    walk: true, left: 0, eta: 0, turn: 0, turnD: 0, turnSt: null, lane: 0, reach: 1,   // lane: -1 keep left / +1 keep right before a turn on a wide street (driving); reach < 1: only near it (0.13.1)
+    seg: 0, off: 0, base: 0,   // base: how far off the line he was when it was found (off the streets)
     routeT: 0, checkT: 0, lastX: 0, lastZ: 0, lastDrive: false, ver: 0, arrived: '', hide: false,   // arrived: the name, for the phone's notice
     saved: [], recent: []                                      // [{ k, id, n, x, z }] (kind, id, name, place)
 };
@@ -58,7 +59,7 @@ export function navStep(dt, hx, hz, driving) {
     }
     if (!again) { nav.eta = nav.left / (walk ? SPEED_WALK : SPEED_DRIVE); return; }
     nav.walk = walk; nav.lastDrive = driving; nav.routeT = 6; nav.lastX = hx; nav.lastZ = hz;
-    nav.rn = dT < 30 ? 0 : findRoute(hx, hz, nav.tx, nav.tz, nav.route, 512, !walk);
+    nav.rn = dT < 30 ? 0 : walk ? findRoute(hx, hz, nav.tx, nav.tz, nav.route, 512, false, true) : carRoute(hx, hz, nav.tx, nav.tz, nav.route, 512); nav.reach = nav.rn ? routeInfo.reach : 1;   // (0.13.1: walking on every street, lane and flight of steps)
     if (nav.rn < 2) { nav.left = dT; nav.turn = 0; nav.eta = dT / (walk ? SPEED_WALK : SPEED_DRIVE); nav.ver++; return; }
     along(hx, hz); nav.base = nav.off; nav.eta = nav.left / (walk ? SPEED_WALK : SPEED_DRIVE); nav.ver++;
 }
@@ -94,7 +95,10 @@ function along(hx, hz) {
         left += lb;
     }
     nav.left = left;
+    nav.lane = 0;                                                       // (0.13.1) the lane to be in for the next turn: a wide street, the turn near
+    if (!nav.walk && nav.turn && nav.turnD < 220) { const r = driveRoadAt(hx, hz, LW); if (r && r.hw >= 4.5 && LW[1] < 12) nav.lane = nav.turn; }
 }
+const LW = new Float32Array(2);
 export function navLoad(o) {
     if (!o || typeof o !== 'object') return;
     const ok = (a) => Array.isArray(a) ? a.filter(d => d && typeof d.n === 'string' && isFinite(d.x) && isFinite(d.z)).slice(0, 10).map(d => ({ k: String(d.k || 'pin'), id: String(d.id || ''), n: d.n.slice(0, 60), x: +d.x, z: +d.z })) : [];

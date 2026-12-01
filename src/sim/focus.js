@@ -36,10 +36,10 @@ export function setCurve(base, grow, pow) {
 }
 setCurve();
 // the abilities at a level: [level 1, level 20], straight in between
-export const ABIL = { hp: [100, 150], melee: [1, 1.3], sprint: [20, 55], swim: [25, 60], recov: [4, 8], focus: [3, 10] };
+export const ABIL = { hp: [200, 300], melee: [2, 2.6], sprint: [40, 110], swim: [50, 120], recov: [8, 16], focus: [6, 20] };   // (0.13.1, owner: strength, stamina and Focus x2: the base, the maximum and every step)
 export function abilityAt(k, level) { const A = ABIL[k], t = (Math.max(1, Math.min(MAX_LEVEL, level)) - 1) / (MAX_LEVEL - 1), v = A[0] + (A[1] - A[0]) * t; return k === 'hp' ? Math.round(v) : v; }
 // what the rest of the game reads (written when the level changes): hp, melee (x), sprint / swim (s), recov (% a second), focus (s)
-export const stats = { hp: 100, melee: 1, sprint: 20, swim: 25, recov: 4, focus: 3, hpGain: 0 };
+export const stats = { hp: 200, melee: 2, sprint: 40, swim: 50, recov: 8, focus: 6, hpGain: 0 };
 export const XP = { drive: 10, driveChal: 75, missionNoDeath: 150, missionNoFail: 100, encounter: 50, cleanKill: 30, head: 15, headStreak: 20, combatChal: 75, sprint: 10, swim: 10 };
 const SLOW = 0.35, REGEN = 40, MIN_SPEED = 5, MIN_DIST = 300, MAX_CLEAN_KILLS = 6, MAX_COURIER = 5;
 

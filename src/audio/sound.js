@@ -79,13 +79,13 @@ export function updateSound(S) {
     for (let i = 0; i < 5; i++) {
         const L = snd.loop[ENG[i]]; if (!L) continue;
         if (i !== k) { L.gain.setTargetAtTime(0, t, 0.08); continue; }
-        const mx = (v.spec && v.spec.rpm) || 7000, r = Math.max(0, Math.min(1.2, (v.rpm - 800) / (mx - 800))), load = v.shiftT > 0 ? 0.04 : v.input.throttle;
+        const rpm = v.rpm > 0 ? v.rpm : 0, mx = (v.spec && v.spec.rpm) || 7000, r = Math.max(0, Math.min(1.2, (rpm - 800) / (mx - 800))) || 0, load = v.shiftT > 0 ? 0.04 : (v.input && v.input.throttle) || 0;   // (0.13.1: never a NaN into the audio graph)
         snd.src[ENG[i]].playbackRate.setTargetAtTime(ENG_RATE[i] * (1 + 1.5 * r), t, 0.06);
-        L.gain.setTargetAtTime(v.stalled || v.rpm < 150 ? 0 : (i >= 3 ? 0.55 : 0.5) + 0.3 * load, t, 0.05);
+        L.gain.setTargetAtTime(v.stalled || rpm < 150 ? 0 : (i >= 3 ? 0.55 : 0.5) + 0.3 * load, t, 0.05);
     }
     const T = S.traffic;                                             // the nearest traffic car: its revs from its speed
     if (snd.tsrc) {
-        if (T && T.d < 45) { snd.tsrc.playbackRate.setTargetAtTime(0.8 * (1 + 0.09 * T.v), t, 0.1); snd.tg.gain.setTargetAtTime(0.3 * (1 - T.d / 45), t, 0.1); }
+        if (T && T.d < 45 && T.v === T.v) { snd.tsrc.playbackRate.setTargetAtTime(0.8 * (1 + 0.09 * T.v), t, 0.1); snd.tg.gain.setTargetAtTime(0.3 * (1 - T.d / 45), t, 0.1); }
         else snd.tg.gain.setTargetAtTime(0, t, 0.1);
     }
     // the recorded loops (silent until their files are in the game)

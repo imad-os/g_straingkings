@@ -99,7 +99,7 @@ export function missionStep(dt) {
             if (NC) { TMP[0] = NC.c.x - Math.cos(NC.c.h) * 2.2; TMP[2] = NC.c.z + Math.sin(NC.c.h) * 2.2; TMP[3] = NC.c.h - 1.57; }
             else if (!curb(S[2], S[3], TMP)) { TMP[0] = S[2]; TMP[2] = S[3]; TMP[3] = 0; }
             const A = spawnAgent(S[4] || 1, 0, TMP[0], TMP[2], TMP[3]); if (!A) break;   // (the pool is busy: again next step)
-            A.tag = S[1]; A.mode = 4; A.friend = S[5] !== 'enemy'; A.P.threat = false;
+            A.tag = S[1]; A.mode = 4; A.friend = S[5] !== 'enemy'; A.P.threat = false; if (!A.friend) storyFoe(A);
             const L = story.data.looks && story.data.looks[S[1]]; if (L) dressAgent(A, L);
             next(); break;
         }
@@ -232,7 +232,7 @@ export function missionStep(dt) {
             for (let i = 0; i < n; i++) {
                 const a = i / n * 6.2832, x = cx + Math.sin(a) * (2 + (i % 2) * 2.5), z = cz + Math.cos(a) * (2 + (i % 2) * 2.5);
                 const A = spawnAgent(S[2], W[i], x, z, a + Math.PI); if (!A) continue;
-                A.tag = S[1]; A.aggro = S[6];
+                A.tag = S[1]; A.aggro = S[6]; storyFoe(A);
             }
             next(); break;
         }
@@ -266,6 +266,9 @@ function say(who, key, sec) {
     const N = story.text && story.text.names; mission.sub = (N && N[who] ? N[who] + ':  ' : '') + tx(key); mission.subT = sec + 0.3;
     const A = actor(who); if (A) { A.talk = sec; if (player.on && cine.on) player.wantH = Math.atan2(A.x - player.x, A.z - player.z); }   // the speaker talks; he turns to him
 }
+// (0.13.1, owner: "the missions' NPCs not top accuracy: by the mission, the first easy, the last hard") a story enemy's aim and
+// the harm his shots and blows do: half the aim and two thirds of the harm in mission 3, the full values by the last mission
+export function storyFoe(A) { const t = Math.max(0, Math.min(1, (story.idx - 2) / 13)); A.accK = 0.5 + 0.5 * t; A.dmgK = 0.65 + 0.35 * t; }
 function actor(tag) { for (let i = 0; i < agents.list.length; i++) { const A = agents.list[i]; if (A.on && A.tag === tag) return A; } return null; }
 // a place on the pavement by (x, z): out = x, y, z, the heading that faces the street; false when no street is near
 function curb(x, z, out) {
@@ -408,7 +411,7 @@ function markers() {
 }
 export function nearStart() { return story.near >= 0 && !story.cur && story.coolT <= 0 ? missionTitle(story.near) : ''; }   // (not just after a mission: an OK meant for its last scene)
 export function startNear() { if (story.near >= 0 && !story.cur && story.coolT <= 0) { begin(story.near); return true; } return false; }
-function begin(i) {
+export function begin(i) {                                          // (exported for the checks: tests/foes.mjs)
     const M = story.data.missions[i];
     story.cur = M; story.step = 0; story.t = 0; story.entered = false; story.cars = {}; story.reward = 0; story.rx = 1e9;
     story.sub = 0; story.skip = false; story.clock = -1; story.cargo = -1; story.ride = null; story.npc = {}; mission.timer = -1; mission.foe = -1;

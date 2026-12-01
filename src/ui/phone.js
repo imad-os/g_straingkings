@@ -328,12 +328,12 @@ function banner(hudOn) {
     const t = T(), ar = E.lang() === 'ar';
     const turn = nav.rn > 1 ? nav.turn : 0, d = turn ? nav.turnD : nav.left;
     const st = turn && nav.turnSt ? (ar ? nav.turnSt.nameAr || nav.turnSt.name : nav.turnSt.name) : nav.name;
-    const key = turn + '|' + Math.round(d / 10) + '|' + st + '|' + Math.round(nav.eta / 30);
+    const key = turn + '|' + Math.round(d / 10) + '|' + st + '|' + Math.round(nav.eta / 30) + '|' + nav.lane;
     if (key === navShown) return; navShown = key;
     navEl.style.display = 'flex';
     navArrow.style.transform = 'rotate(' + (turn * 90) + 'deg)';
     navDist.textContent = dist(d) + '  ' + (turn ? (turn < 0 ? t.m_turnL : t.m_turnR) : t.m_straight);
-    navStreet.textContent = turn && st ? t.m_onto.replace('%s', st) : st;
+    navStreet.textContent = (nav.lane ? (nav.lane < 0 ? t.m_keepL : t.m_keepR) + '  ·  ' : '') + (turn && st ? t.m_onto.replace('%s', st) : st);   // (0.13.1: the lane)
     navEta.textContent = mins(nav.eta) + '  ·  ' + dist(nav.left);
 }
 // ---------------------------------------------------------------- Maps

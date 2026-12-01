@@ -35,6 +35,7 @@ async function open(tod) {
     return page;
 }
 const wait = (page, fn, ms) => page.waitForFunction(fn, null, { polling: 250, timeout: ms || 60000 }).then(() => true).catch(() => false);
+const settle = async (page) => { await wait(page, () => window.SK.LOAD.on, 4000); await wait(page, () => !window.SK.LOAD.on, 120000); };   // (0.12.0: a teleport: the loading screen, then the place built)
 const shot = (page, n) => page.screenshot({ path: path.join(OUT, n + '.png'), timeout: 120000 }).catch(() => {});
 const state = (page) => page.evaluate(() => { const K = window.SK, v = K.drive.veh; return { on: K.drive.on, bike: !!(v && v.bike), style: K.drive.style, cam: K.cam(), kmh: Math.round(K.drive.kmh), lean: v && v.bike ? +(v.lean * 57.3).toFixed(1) : 0, foot: K.player.on, hp: Math.round(K.player.hp), knock: +K.player.knockT.toFixed(2) }; });
 
@@ -43,9 +44,13 @@ const state = (page) => page.evaluate(() => { const K = window.SK, v = K.drive.v
     const found = await page.evaluate(() => {
         const K = window.SK, P = K.world.cars.parked; let b = null, bd = 1e9;
         for (const c of P) if (c.si === 4) { const d = Math.hypot(c.x - K.player.x, c.z - K.player.z); if (d < bd) { bd = d; b = c; } }
-        if (!b) return null;
+        if (!b || bd > 120) {                                         // (0.10.8: only 2-4 parked vehicles near him, rarely a scooter: one of them made a scooter)
+            for (const c of P) { const d = Math.hypot(c.x - K.player.x, c.z - K.player.z); if (d < bd || !b) { bd = d; b = c; } }
+            if (!b) return null; b.style = 'scooter'; b.si = K.world.cars.styles.indexOf('scooter');
+        }
         const hx = Math.sin(b.h), hz = Math.cos(b.h); K.placePlayer(b.x + hz * 1.3, b.z - hx * 1.3, Math.atan2(-hz, hx)); return b.style;
     });
+    await settle(page);
     await page.waitForTimeout(1500);
     const prompt = await page.textContent('#hud .prompt').catch(() => '');
     await page.keyboard.press('Enter');
@@ -60,6 +65,7 @@ const state = (page) => page.evaluate(() => { const K = window.SK, v = K.drive.v
         for (const m of K.world.cars.moving) { m.far = true; m.x = 1e9; }        // (traffic placed again far from here: nothing to hit in the test)
         K.world.noTraffic = true;                                             // (and kept away: traffic comes back near the camera)
         K.enterCar(x, z, h, 'scooter', K.drive.paint, true); });
+    await settle(page);
     await page.waitForTimeout(4000);
     await page.keyboard.down('ArrowUp'); await page.waitForTimeout(5000);
     const S1 = await state(page);

@@ -41,6 +41,7 @@ async function open(q) {
     await page.goto(`http://localhost:${server.address().port}/index.html?${q}`);
     await page.waitForFunction(() => window.SK && window.SK.player.on, null, { polling: 1000, timeout: 300000 });
     await page.mouse.click(640, 360).catch(() => {});
+    await page.waitForFunction(() => !SK.LOAD.on, null, { polling: 300, timeout: 120000 }).catch(() => {});   // (0.12.0: the loading screen first)
     await page.waitForTimeout(2500);
     await page.evaluate(() => { SK.world.noTraffic = true; SK.resetPolice(); });
     return page;
@@ -54,7 +55,7 @@ let s = await st();
 await page.waitForTimeout(1500);
 let bars = await page.evaluate(() => [getComputedStyle(document.querySelector('.fo:not(.sta)')).display, getComputedStyle(document.querySelector('.fo.sta')).display]);
 check('bars hidden while full', bars[0] === 'none' && bars[1] === 'none', bars.join(', '));
-check('starts at level 1', s.level === 1 && s.xp === 0 && s.S.hp === 100 && s.S.sprint === 20 && s.S.focus === 3 && s.hp === 100 && s.energy === 3, JSON.stringify({ level: s.level, hp: s.hp, S: s.S }));
+check('starts at level 1', s.level === 1 && s.xp === 0 && s.S.hp === 200 && s.S.sprint === 40 && s.S.focus === 6 && s.hp === 200 && s.energy === 6, JSON.stringify({ level: s.level, hp: s.hp, S: s.S }));
 // the curve: growing, configurable
 let r = await page.evaluate(() => { const N = Array.from(SK.F.NEXT_XP); let up = true; for (let l = 2; l < 20; l++) if (N[l] <= N[l - 1]) up = false; return { n: N.slice(1, 20), up, sum: N.reduce((a, b) => a + b, 0) }; });
 check('XP curve grows each level', r.up && r.n[0] === 150 && r.n[18] > r.n[0] * 20, 'L1->2 ' + r.n[0] + ', L10->11 ' + r.n[9] + ', L19->20 ' + r.n[18] + ', total ' + r.sum);
@@ -91,16 +92,17 @@ check('full sprint +10 once', r.one === 10 && r.tired && !r.again && r.two === 0
 
 // 3. levels: the abilities follow; a new level heals the HP it adds
 s = await st();
+await page.waitForFunction(() => SK.F.stats.hpGain === 0, null, { polling: 100, timeout: 10000 }).catch(() => {});   // (an earlier level's HP still to be added on the next step: the flaky case)
 r = await page.evaluate(() => { const L0 = SK.focus.level, hp0 = SK.player.hp; SK.F.debugAward(20000); return { L0, L: SK.focus.level, xp: SK.focus.xp, hp0 }; });
 await page.waitForTimeout(600);
 s = await st();
 const expect = (k, L) => page.evaluate(([k, L]) => SK.F.abilityAt(k, L), [k, L]);
 check('levels up through the curve', s.level > r.L0 && s.level < 20 && s.xp < (await page.evaluate((l) => SK.F.NEXT_XP[l], s.level)), 'level ' + r.L0 + ' -> ' + s.level + ', ' + s.xp + ' XP into it');
-check('abilities follow the level', s.S.hp === await expect('hp', s.level) && s.S.hp > 100 && s.S.hp < 150 && s.S.sprint > 20 && s.S.focus > 3 && s.S.melee > 1 && s.S.recov > 4, JSON.stringify(s.S));
+check('abilities follow the level', s.S.hp === await expect('hp', s.level) && s.S.hp > 200 && s.S.hp < 300 && s.S.sprint > 40 && s.S.focus > 6 && s.S.melee > 2 && s.S.recov > 8, JSON.stringify(s.S));
 const want = Math.min(s.S.hp, Math.round(r.hp0 + s.S.hp - (await expect('hp', r.L0))));
 check('a new level heals the HP it adds', Math.abs(s.hp - want) <= 1, 'hp ' + Math.round(r.hp0) + ' -> ' + s.hp + ' (max ' + s.S.hp + ')');
 r = await page.evaluate(() => { const v = []; for (let l = 1; l <= 20; l++) v.push(SK.F.abilityAt('hp', l)); let big = 0; for (let l = 1; l < 20; l++) big = Math.max(big, v[l] - v[l - 1]); return [v[0], v[19], big]; });
-check('gradual: HP 100 -> 150, steps <= 3', r[0] === 100 && r[1] === 150 && r[2] <= 3, JSON.stringify(r));
+check('gradual: HP 200 -> 300, steps <= 6', r[0] === 200 && r[1] === 300 && r[2] <= 6, JSON.stringify(r));
 await shot(page, '01-levelup.png');
 // real melee damage: fists on a fighter in front, at this level and at level 1 (ratio = the melee factor)
 const punch = () => page.evaluate(() => { SK.clearAgents(); const p = SK.player; SK.arms.cur = 0; SK.arms.act = 0; SK.arms.cool = 0; SK.aimRay.on = false;
@@ -108,15 +110,16 @@ const punch = () => page.evaluate(() => { SK.clearAgents(); const p = SK.player;
     SK.combatStep(1 / 60, false, false, false, true, false); for (let i = 0; i < 90 && A.P.hp === h0; i++) SK.combatStep(1 / 60, false, false, false, false, false); return h0 - A.P.hp; });
 const dHigh = await punch(), mHigh = (await st()).S.melee;
 await page.evaluate(() => SK.F.debugLevel(1)); const dLow = await punch();
-check('melee damage scales', dLow > 0 && Math.abs(dHigh / dLow - mHigh) < 0.02, 'level 1: ' + dLow.toFixed(1) + ', level ' + s.level + ': ' + dHigh.toFixed(1) + ' (x' + mHigh.toFixed(3) + ')');
+const mLow = await page.evaluate(() => SK.F.abilityAt('melee', 1));
+check('melee damage scales', dLow > 0 && Math.abs(dHigh / dLow - mHigh / mLow) < 0.02, 'level 1: ' + dLow.toFixed(1) + ', level ' + s.level + ': ' + dHigh.toFixed(1) + ' (x' + mHigh.toFixed(3) + ')');
 await page.evaluate((l) => SK.F.debugLevel(l), s.level);
 
 // 4. a real sprint with the controller (L3 + the stick): the stamina drains, the bar shows
 await page.evaluate(() => { SK.clearAgents(); SK.F.stamina.v = SK.F.stamina.max; window.__pad.axes = [0, -1, 0, 0]; window.__pad.timestamp++; });
-await page.evaluate(() => window.__press(10, true)); await page.waitForTimeout(150); await page.evaluate(() => window.__press(10, false));
+await page.evaluate(() => window.__press(10, true)); await page.waitForTimeout(450); await page.evaluate(() => window.__press(10, false));   // (held long enough for a frame to see it: a few frames a second here)
 await page.waitForTimeout(2500);
 r = await page.evaluate(() => ({ v: SK.F.stamina.v, max: SK.F.stamina.max, speed: SK.player.speed, bar: getComputedStyle(document.querySelector('.fo.sta')).display }));
-check('sprinting drains stamina, bar shown', r.v < r.max - 0.3 && r.bar !== 'none', JSON.stringify(r));
+check('sprinting drains stamina, bar shown', r.v < r.max - 0.3 && r.bar !== 'none', JSON.stringify(r) + ' load ' + (await page.evaluate(() => SK.LOAD.on)));
 await shot(page, '02-sprint.png');
 await page.evaluate(() => { window.__pad.axes = [0, 0, 0, 0]; window.__pad.timestamp++; });
 
@@ -124,7 +127,7 @@ await page.evaluate(() => { window.__pad.axes = [0, 0, 0, 0]; window.__pad.times
 await page.evaluate(() => SK.F.debugAward(Math.floor(SK.F.NEXT_XP[SK.focus.level] / 2)));
 const pre = await st();
 await page.evaluate(() => SK.hurtPlayer(99999, SK.player.x + 1, SK.player.z));
-await page.waitForFunction(() => !SK.game.over, null, { polling: 500, timeout: 90000 }).catch(() => {});
+await page.waitForFunction(() => !SK.game.over && !SK.LOAD.on, null, { polling: 500, timeout: 120000 }).catch(() => {});
 s = await st();
 check('death: XP to 0, level kept', pre.xp > 0 && s.xp === 0 && s.level === pre.level && s.S.hp === pre.S.hp && s.hp === s.S.hp, 'level ' + pre.level + ' ' + pre.xp + ' XP -> level ' + s.level + ' ' + s.xp + ' XP, hp ' + s.hp);
 r = await page.evaluate(() => { SK.F.debugAward(40); const a = SK.focus.xp; SK.F.focusFate(SK.game.deaths * 4096 + SK.game.arrests); return [a, SK.focus.xp, SK.game.deaths]; });
@@ -132,7 +135,7 @@ check('no double penalty for one fate', r[0] === 40 && r[1] === 40, JSON.stringi
 const toast = await page.evaluate(() => { const e = document.querySelector('#hud .toast'); return e ? e.textContent : ''; });
 // 6. arrest: the same, and the old penalty (the guns taken) still there
 await page.evaluate(() => { SK.arms.have[2] = true; SK.fate('busted'); });
-await page.waitForFunction(() => !SK.game.over, null, { polling: 500, timeout: 90000 }).catch(() => {});
+await page.waitForFunction(() => !SK.game.over && !SK.LOAD.on, null, { polling: 500, timeout: 120000 }).catch(() => {});
 r = await page.evaluate(() => ({ xp: SK.focus.xp, level: SK.focus.level, gun: SK.arms.have[2], arrests: SK.game.arrests }));
 check('arrest: XP to 0, guns still taken', r.xp === 0 && r.level === s.level && !r.gun && r.arrests === 1, JSON.stringify(r));
 
@@ -159,7 +162,7 @@ await page.evaluate(() => SK.openPhone(false));
 // 9. level 20: MAX LEVEL, every ability at its top
 await page.evaluate(() => SK.F.debugAward(999999)); await page.waitForTimeout(500);
 s = await st();
-check('level 20 = max', s.level === 20 && s.xp === 0 && s.S.hp === 150 && Math.abs(s.S.sprint - 55) < 1e-6 && Math.abs(s.S.focus - 10) < 1e-6 && Math.abs(s.S.melee - 1.3) < 1e-6, JSON.stringify(s.S));
+check('level 20 = max', s.level === 20 && s.xp === 0 && s.S.hp === 300 && Math.abs(s.S.sprint - 110) < 1e-6 && Math.abs(s.S.focus - 20) < 1e-6 && Math.abs(s.S.melee - 2.6) < 1e-6, JSON.stringify(s.S));
 await page.evaluate(() => SK.openAppId('fit')); await page.waitForTimeout(500);
 r = await page.evaluate(() => document.querySelector('.ph-card').textContent);
 check('Fitness: MAX LEVEL', /max/i.test(r), r);
@@ -171,7 +174,7 @@ await page.close();
 page = await open(Q);
 s = await st();
 r = await page.evaluate(() => { const a = SK.focus.total; SK.F.focusMissionPass('mA'); SK.F.challengeStart(); SK.F.focusJobEnd('race', 'medal1', 'r1'); return SK.focus.total - a; });
-check('saved: level 20, dedupe', s.level === 20 && s.hp === 150 && r === 0, JSON.stringify({ level: s.level, hp: s.hp, again: r }));
+check('saved: level 20, dedupe', s.level === 20 && s.hp === 300 && r === 0, JSON.stringify({ level: s.level, hp: s.hp, again: r }));
 await page.evaluate(() => MyPC.save('focus', { v: 1, cur: 'rayan', c: { rayan: { xp: 1015, m: { mA: 4 } } } }));
 await page.close();
 page = await open(Q);

@@ -260,9 +260,21 @@ export function playerCamera(dt, eye, look) {
         BQ[0] = x; BQ[1] = y; BQ[2] = z; let hit = blocked();
         if (!hit) { BQ[0] = x - fz * 0.24; BQ[2] = z + fx * 0.24; hit = blocked(); }
         if (!hit) { BQ[0] = x + fz * 0.24; BQ[2] = z - fx * 0.24; hit = blocked(); }
-        if (hit) { dist = Math.max(0.35, s - 0.3); break; }
+        if (hit) { dist = Math.max(0, s - 0.3); break; }
     }
-    const ex = tx - fx * cp * dist, ey = ty + sp * dist, ez = tz - fz * cp * dist, E = p.eye;
+    // (0.13.1, owner: "the camera goes inside the character") a wall close behind him: the camera rises over his shoulder and
+    // looks down at him rather than coming into his back (at most ~1 m up)
+    let lift = dist < 1.15 ? (1.15 - dist) * 1.1 : 0;
+    let ex = tx - fx * cp * dist, ey = ty + sp * dist + lift, ez = tz - fz * cp * dist;
+    if (dist < 0.7) {                                                  // the wall right behind him: to his side along it (right, then left), looking past him
+        for (const sd of SIDES) {
+            const rx = -fz * sd, rz = fx * sd, x = p.x + rx * 1.35 - fx * 0.15, z = p.z + rz * 1.35 - fz * 0.15, y = p.y + 1.85;
+            BQ[0] = x; BQ[1] = y; BQ[2] = z; if (blocked()) continue;
+            BQ[0] = p.x + rx * 0.7; BQ[2] = p.z + rz * 0.7; if (blocked()) continue;
+            ex = x; ey = y; ez = z; lift = -1; dist = 1.35; break;   // (lift -1: the side view, looked past him below)
+        }
+    }
+    const E = p.eye;
     if (!p.camInit) { E[0] = ex; E[1] = ey; E[2] = ez; p.camInit = true; }
     else if (p.camBlend > 0) {                                        // just out of a vehicle: glide from the car's camera (0.8.6)
         p.camBlend -= dt; const kk = Math.min(1, dt * 3.2);
@@ -274,11 +286,13 @@ export function playerCamera(dt, eye, look) {
     if (room.on) room.camera(E, tx, tz);
     else { const g = heightAt(E[0], E[2]) + 0.4; if (E[1] < g) E[1] = g; }
     eye[0] = E[0]; eye[1] = E[1]; eye[2] = E[2];
+    { const hx = E[0] - p.x, hy = E[1] - p.y - 1.55, hz = E[2] - p.z; p.P.hideCam = hx * hx + hy * hy + hz * hz < 0.62 * 0.62; }   // (still that close: not drawn, src/world/people.js)
     // where it looks: ahead of him (aiming: straight along the aim, so the middle of the screen is where the shot goes)
-    const lx = tx + fx * cp * 6, ly = ty - sp * 1.5 + 0.1, lz = tz + fz * cp * 6;
+    const lf = Math.max(0, lift), la = lift < 0 ? 0.9 : 6 - lf * 3.2, lx = (lift < 0 ? p.x : tx) + fx * cp * la, ly = ty - sp * 1.5 + 0.1 - lf * 0.6 - (lift < 0 ? 0.25 : 0), lz = (lift < 0 ? p.z : tz) + fz * cp * la;   // (lifted: looking down nearer; from his side: a little ahead of him: he stays in sight)
     const ax = E[0] + fx * cp * 30, ay = E[1] - sp * 30, az = E[2] + fz * cp * 30;
     look[0] = lx + (ax - lx) * k; look[1] = ly + (ay - ly) * k; look[2] = lz + (az - lz) * k;
 }
+const SIDES = [1, -1];                                             // (his right, then his left: 0.13.1)
 // is the point inside something solid: a building (its lot below the roof) or, near him, a car / a van / a bus
 // (numbers through BQ, not arguments: called ~200 times a frame, each number argument would be boxed). The cars near him are
 // read from their records every sixth step only and copied into NB (x, z, sin h, cos h, half length, half width, top): reading

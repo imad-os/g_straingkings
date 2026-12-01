@@ -94,8 +94,11 @@ export class Bike {
             if (I.brake > 0.02 && fs > 0 && fs < 0.4 && I.throttle < 0.05 && I.brake <= 0.5) fs = Math.max(0, fs - dt);
         }
         // turning: as tight as the front wheel allows when slow, as the tyres hold when fast; the bike leans into it
-        const steer = I.steer, lim = G * grip * 0.68 / Math.max(v, 1.5), kin = fs * Math.tan(S.steer * steer) / D.wb;
-        const want = this.air ? 0 : Math.max(-lim, Math.min(lim, kin)) * (I.handbrake > 0.5 && v > 4 ? 1.25 : 1);
+        // (0.13.1, owner: "the steering by the stick's angle: a little = a slight curve, all the way = a circle") the stick asks for
+        // its share of the sharpest turn possible now (the front wheel's lock when slow, the tyres' grip when fast), so 10 % of
+        // the stick is 10 % of it at any speed (before, past ~5 % the grip capped it: a touch turned as hard as full)
+        const steer = I.steer, lim = G * grip * 0.68 / Math.max(v, 1.5), kinMax = Math.abs(fs * Math.tan(S.steer) / D.wb);
+        const want = this.air ? 0 : steer * Math.min(lim, kinMax) * Math.sign(fs || 1) * (I.handbrake > 0.5 && v > 4 ? 1.25 : 1);
         this.wTurn += (want - this.wTurn) * Math.min(1, dt * (v < 4 ? 9 : 5));
         this.wHit *= Math.exp(-dt * 5);
         this.wy = this.wTurn + this.wHit;

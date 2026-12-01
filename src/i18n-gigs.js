@@ -2,6 +2,7 @@
 // languages (merged into TEXT). gg_kind: the kinds of offer; %s / %t / %u / %c / %d as each line says.
 export const GIGSTXT = {
     en: {
+        m_keepL: 'Keep left', m_keepR: 'Keep right',
         age_q: 'How old are you?', age_d: 'Under 18, the night clubs stay closed, there is no blood and the Ghost app is not on the phone. You can change it in Settings.', age_adult: '18 or older', age_kid: 'Under 18', age_unset: 'Not set', n_age: 'Age', p_age: 'Under 18: the night clubs are closed and off the maps, no blood, no Ghost app.', pr_locked: 'Closed',
         tp_fight: 'Fight club · %s', in_fight: 'Talk to the promoter', fnick: '%s “%n”', nicks: ['the Hammer', 'the Bull', 'Lightning', 'the Shark', 'Iron Jaw', 'the Storm', 'the Wolf', 'the Butcher', 'the Rock', 'Cobra', 'the Tank', 'the Ghost', 'Scorpion', 'the Lion', 'Thunder', 'the Viper', 'Stone Fist', 'the Eagle', 'the Bear', 'Nitro'],
         ld_tips: ["Glovo pays a tip when the food arrives fast and in one piece.", "inDrive: ask a passenger for more and they may choose another driver.", "Ghost contracts pay the most, and come mostly at night.", "Open the phone on foot: you see it in your own hands.", "Dood Arena: make the other worms crash into your body.", "A coffee or an energy drink gives you your breath back."],
@@ -28,6 +29,7 @@ export const GIGSTXT = {
         mg_length: 'Length', mg_perfect: 'Perfect ×%d', mg_helpD: '◀ ▶ / stick: steer · hold OK: sprint · Back: quit', mg_helpS: 'OK: drop · Back: quit', mg_games: 'Games'
     },
     fr: {
+        m_keepL: 'Serrez à gauche', m_keepR: 'Serrez à droite',
         age_q: 'Quel âge avez-vous ?', age_d: 'Avant 18 ans, les boîtes de nuit restent fermées, il n’y a pas de sang et l’appli Ghost n’est pas sur le téléphone. Modifiable dans les Réglages.', age_adult: '18 ans ou plus', age_kid: 'Moins de 18 ans', age_unset: 'Non indiqué', n_age: 'Âge', p_age: 'Moins de 18 ans : boîtes de nuit fermées et absentes des cartes, pas de sang, pas d’appli Ghost.', pr_locked: 'Fermé',
         tp_fight: 'Club de combat · %s', in_fight: 'Parler à l’organisateur', fnick: '%s « %n »', nicks: ['le Marteau', 'le Taureau', 'l’Éclair', 'le Requin', 'Mâchoire de fer', 'la Tempête', 'le Loup', 'le Boucher', 'le Roc', 'Cobra', 'le Tank', 'le Fantôme', 'Scorpion', 'le Lion', 'Tonnerre', 'la Vipère', 'Poing de pierre', 'l’Aigle', 'l’Ours', 'Nitro'],
         ld_tips: ["Glovo donne un pourboire quand le repas arrive vite et intact.", "inDrive : demandez plus et le passager peut choisir un autre chauffeur.", "Les contrats Ghost paient le plus, surtout la nuit.", "Ouvrez le téléphone à pied : vous le voyez dans vos mains.", "Dood Arena : faites percuter votre corps aux autres vers.", "Un café ou une boisson énergisante vous rend votre souffle."],
@@ -54,6 +56,7 @@ export const GIGSTXT = {
         mg_length: 'Longueur', mg_perfect: 'Parfait ×%d', mg_helpD: '◀ ▶ / stick : diriger · OK maintenu : sprint · Retour : quitter', mg_helpS: 'OK : poser · Retour : quitter', mg_games: 'Jeux'
     },
     es: {
+        m_keepL: 'Mantente a la izquierda', m_keepR: 'Mantente a la derecha',
         age_q: '¿Cuántos años tienes?', age_d: 'Con menos de 18, las discotecas están cerradas, no hay sangre y la app Ghost no está en el móvil. Puedes cambiarlo en Ajustes.', age_adult: '18 o más', age_kid: 'Menos de 18', age_unset: 'Sin indicar', n_age: 'Edad', p_age: 'Menos de 18: discotecas cerradas y fuera de los mapas, sin sangre, sin la app Ghost.', pr_locked: 'Cerrado',
         tp_fight: 'Club de lucha · %s', in_fight: 'Hablar con el organizador', fnick: '%s «%n»', nicks: ['el Martillo', 'el Toro', 'el Rayo', 'el Tiburón', 'Mandíbula de Hierro', 'la Tormenta', 'el Lobo', 'el Carnicero', 'la Roca', 'Cobra', 'el Tanque', 'el Fantasma', 'Escorpión', 'el León', 'Trueno', 'la Víbora', 'Puño de Piedra', 'el Águila', 'el Oso', 'Nitro'],
         ld_tips: ["Glovo da propina cuando la comida llega rápido y entera.", "inDrive: pide más y el pasajero puede elegir a otro conductor.", "Los contratos de Ghost pagan más, sobre todo de noche.", "Abre el móvil a pie: lo ves en tus propias manos.", "Dood Arena: haz que los demás gusanos choquen contra tu cuerpo.", "Un café o una bebida energética te devuelve el aliento."],
@@ -80,6 +83,7 @@ export const GIGSTXT = {
         mg_length: 'Longitud', mg_perfect: 'Perfecto ×%d', mg_helpD: '◀ ▶ / stick: girar · OK mantenido: sprint · Atrás: salir', mg_helpS: 'OK: soltar · Atrás: salir', mg_games: 'Juegos'
     },
     ar: {
+        m_keepL: 'الزم اليسار', m_keepR: 'الزم اليمين',
         age_q: 'كم عمرك؟', age_d: 'تحت 18 سنة تبقى الملاهي الليلية مغلقة، ولا دم، ولا يظهر تطبيق غوست في الهاتف. يمكنك تغييره في الإعدادات.', age_adult: '18 سنة أو أكثر', age_kid: 'أقل من 18 سنة', age_unset: 'غير محدد', n_age: 'العمر', p_age: 'أقل من 18: الملاهي الليلية مغلقة وغير ظاهرة في الخرائط، لا دم، لا تطبيق غوست.', pr_locked: 'مغلق',
         tp_fight: 'نادي القتال · %s', in_fight: 'كلم المنظم', fnick: '%s «%n»', nicks: ['المطرقة', 'الثور', 'البرق', 'القرش', 'الفك الحديدي', 'العاصفة', 'الذئب', 'الجزار', 'الصخرة', 'الكوبرا', 'الدبابة', 'الشبح', 'العقرب', 'الأسد', 'الرعد', 'الأفعى', 'قبضة الحجر', 'النسر', 'الدب', 'نيترو'],
         ld_tips: ["غلوفو يعطيك بقشيشا عندما يصل الأكل بسرعة وسليما.", "إندرايف: اطلب أكثر وقد يختار الراكب سائقا آخر.", "عقود غوست تدفع أكثر، وغالبا في الليل.", "افتح الهاتف وأنت تمشي: تراه في يديك.", "ساحة الدود: اجعل الديدان الأخرى تصطدم بجسمك.", "القهوة أو مشروب الطاقة يرجع لك نفسك."],

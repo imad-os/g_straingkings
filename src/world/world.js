@@ -932,11 +932,11 @@ export function poseIn(r, dir) {
 }
 // the drivable street nearest (x, z) within ~250 m and the distance along it: into out [s, distance], returns the road or null
 const DRN = [];
-export function driveRoadAt(x, z, out) {
+export function driveRoadAt(x, z, out, comp) {                // (comp: only the streets of that connected part: src/sim/route.js, 0.13.1)
     const nn = roadsNearN(x, z, DRN), near = DRN;
     let best = null, bd = 1e18, bs = 0;
     for (let i = 0; i < nn; i++) {
-        const r = near[i]; if (!r.conn || !r.len) continue;
+        const r = near[i]; if (!r.conn || !r.len || (comp && r.comp !== comp)) continue;
         const p = r.p; let acc = 0;
         for (let q = 3; q < p.length; q += 3) {
             const ax = p[q - 3], az = p[q - 1], ex = p[q] - ax, ez = p[q + 2] - az, l2 = ex * ex + ez * ez, l = Math.sqrt(l2) || 1e-6;

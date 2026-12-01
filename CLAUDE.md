@@ -392,6 +392,11 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   `fighterName`, `ringLeave`) and **the age question** (`src/sim/age.js`: `age.kid`, `ageHidden(S)`; the first-start dialog
   `ageAsk` in main.js, Settings > Age; under 18: night clubs closed and off the maps, no blood, no Ghost app). Dev: `SK.age`,
   `SK.ageAsk()`, `SK.ageToggle()`, `?age` (asks even with ?dev). Checks: `tests/ring.mjs` (rewritten for the halls), `tests/age.mjs`.
+- **0.13.1** (owner, Step 2): the car camera pulled in before walls; the foot camera over his shoulder / to his side against a
+  wall, never in him (`P.hideCam`); the GPS on every street, lane and flight of steps (`walkRoute`, `carRoute`, snapping to the
+  main part, `routeInfo.reach`, lane hints `nav.lane`; `SK.gpsCheck()`, city bot `unreachable`); abilities ×2 (`ABIL`); the
+  missions' enemies fewer early and aiming by the mission (`storyFoe`, `A.accK`); steering proportional to the stick (bike.js
+  turn = the stick's share of the sharpest turn now). Checks: `tests/camera.mjs`, `tests/gps.mjs`, `tests/foes.mjs`, `tests/steer.mjs`.
 - Next (the plan of every phase: DESIGN.md section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the TV gate for Phase 3; Phase 4 = Act 2 (weapons first when the owner says).
 
 ### Build and checks

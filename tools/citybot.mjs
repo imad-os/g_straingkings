@@ -51,6 +51,12 @@ for (const [ti, tj, x, z] of tiles) {
 log('tiles done; the streets, the crossings, the network');
 await page.evaluate(() => { const K = window.SK; K.botRoads(); K.botCross(); K.botNet(); K.bot.done = true; });
 const R = await page.evaluate(() => { const b = window.SK.bot; return { found: b.found, count: b.count, tiles: b.tiles, roads: b.roads, props: b.props, crossings: b.crossings, components: b.components, asphalt: b.asphalt, noPlace: b.noPlace }; });
+// ---- the GPS (0.13.1): every place of the game from Place de France, walking and driving; the ones not reached are findings
+{
+    const G = await page.evaluate(() => window.SK.gpsCheck());
+    for (const q of G.list) for (const m of ['walk', 'drive']) if (q[m] !== 1) { const t = 'unreachable'; R.found.push({ type: t, x: q.x, z: q.z, sev: q[m] < 0 ? 3 : 2, what: q.kind + ' ' + q.n + ' (' + m + (q[m] === 0 ? ': only near it' : ': no street') + ')' }); R.count[t] = (R.count[t] || 0) + 1; }
+    R.gps = { places: G.list.length, build: G.build, walkMs: G.walkMs };
+}
 log('found', JSON.stringify(R.count));
 
 // ---- districts (the nearest place name), the worst first
@@ -73,7 +79,7 @@ for (const [type, L] of Object.entries(byType)) for (const f of L.slice(0, SHOTS
 log('pictures taken');
 
 // ---- the map: every street, a dot per finding
-const COL = { drawnDriven: '#0a84ff', onAsphalt: '#ff3b30', inBuilding: '#ff9500', floating: '#af52de', sunk: '#5856d6', step: '#ffcc00', bump: '#a2845e', crossSlope: '#64d2ff', crossingShort: '#ffffff', crossingOver: '#d1d1d6', crossingHeight: '#30d158', cutOff: '#ff2d55', deadEnd: '#bf5af2' };
+const COL = { drawnDriven: '#0a84ff', onAsphalt: '#ff3b30', inBuilding: '#ff9500', floating: '#af52de', sunk: '#5856d6', step: '#ffcc00', bump: '#a2845e', crossSlope: '#64d2ff', crossingShort: '#ffffff', crossingOver: '#d1d1d6', crossingHeight: '#30d158', cutOff: '#ff2d55', deadEnd: '#bf5af2', unreachable: '#ff375f' };
 const png = await page.evaluate(([found, COL, count]) => {
     const W = window.SK.world, R = W.area.roads, x0 = W.bx, z0 = W.bz, w = W.NX * W.T, h = W.NZ * W.T, k = 2400 / w;
     const c = document.createElement('canvas'); c.width = 2400; c.height = Math.round(h * k); const g = c.getContext('2d');
@@ -90,7 +96,7 @@ fs.writeFileSync(path.join(OUT, 'map.png'), Buffer.from(png.split(',')[1], 'base
 const DESC = { drawnDriven: 'Where the car drives over or under the asphalt drawn (over 8 cm)', onAsphalt: 'Street lamps, palms and trees on the asphalt (or within its margin)', inBuilding: 'Props inside a building’s lot', floating: 'Props floating over the ground', sunk: 'Props sunk into the ground',
     step: 'Steps in the driven surface (over 6 cm between samples 0.5 m apart)', bump: 'Bumps (the second difference over 8 cm in 1 m)', crossSlope: 'Cross-slope over 8 %',
     crossingShort: 'Zebra crossings that stop short of a kerb', crossingOver: 'Zebra crossings running past the asphalt', crossingHeight: 'Zebra crossings off the street’s surface',
-    cutOff: 'Streets cut off from the network', deadEnd: 'One-way streets that end nowhere' };
+    cutOff: 'Streets cut off from the network', deadEnd: 'One-way streets that end nowhere', unreachable: 'Places of the game the GPS cannot reach (walking or driving)' };
 const md = ['# City bot report', '', 'Run ' + new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC, ' + ((Date.now() - t0) / 60000).toFixed(1) + ' min: ' + R.tiles + ' tiles, ' + R.props + ' props, ' + R.roads + ' streets walked, ' + R.crossings + ' crossings (' + (R.noPlace || 0) + ' with no place for one), ' + (R.asphalt || 0) + ' asphalt triangles, ' + R.components + ' groups of drivable streets.', '',
     '![map](map.png)', '', '| Type | Count | What |', '|---|---:|---|'];
 for (const t of Object.keys(DESC)) md.push('| ' + t + ' | ' + (R.count[t] || 0) + ' | ' + DESC[t] + ' |');
