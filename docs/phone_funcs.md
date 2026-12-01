@@ -256,6 +256,8 @@ WAiNK keeps reading what the game has (model, paint, condition, value, the expor
 ---
 
 ## Log
+- 2026-12-01 **0.14.4** (owner): **Music** (Apple Music's look, MyPC.music: playlists, favourite stations, play / pause, next,
+  previous, shuffle, repeat; on foot too) and the phone connecting to / disconnecting from every vehicle (a sound and a line).
 - 2026-12-01 **0.14.1** (owner: "easy to spot on a TV from the couch"): bigger text, accept / OK green buttons, cancel /
   decline red buttons, coloured A / B keys in the hint; the missions also in the pause menu.
 - 2026-12-01 **0.14.0** (owner's Step 3): the **Camera** (back / selfie, zoom, a viewfinder, the HUD hidden) and **Photos**

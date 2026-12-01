@@ -1645,6 +1645,17 @@ late frame; Detailed 30 28.9 FPS (7 % late) by day at the automatic resolution, 
   leaves them alone (mission 10's rammed kidnappers' car caught fire before Ilyas could be picked up).
 - **0.14.3:** a police car takes a third of the damage from a knock (built for ramming: at 3 stars their rams wrecked their
   own cars after three hits and the chase fell apart).
+- **0.14.4 (owner: "a music app in the phone so I can hear music even without a car, similar to Apple Music; riding a vehicle,
+  a sound of the phone connecting to it, getting off the disconnection; it must use the My PC SDK"):** the **Music** app (in the
+  dock; Settings moved onto the home screen) on `MyPC.music` (API 27), the same single player as the car radio
+  (`src/audio/radio.js`: `musicPlay`, `musicAct`, `radio.phone`): Now Playing (the station's logo or an Apple-red artwork, the
+  title, the artist in red, where it comes from, the progress bar with the time gone and the time left, LIVE for a station), a
+  green Play / Pause, Next, Previous, Shuffle (a switch), Repeat (Off / All / One), then his Playlists and his favourite Radio
+  stations (the one playing in red). Started from the phone it plays on foot (the slim now-playing line shows it) and goes on
+  when he gets out of a vehicle (the car radio's own music still stops then, as before). Getting into any vehicle: the phone
+  connects (`bt_on`, Kenney's Interface Sounds "maximize_006", CC0) with "Phone connected to the vehicle"; getting out:
+  `bt_off` ("minimize_006") and "Phone disconnected" (`btLink` in main.js; not behind a loading screen, a death or an arrest).
+  Without the bridge the app says Music needs My PC with MyMusic. Check: `tests/music.mjs` (a fake `MyPC.music`).
 - Still to do in Phase 3 (section 14): the city bot's remaining counts, Detailed 30 steady, then the Phase 3 TV gate (the owner's
   Step 4); Act 2 when the owner approves its outline.
 

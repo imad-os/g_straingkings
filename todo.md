@@ -14,7 +14,9 @@ dropped ("ignore"); an item found already done when its step starts is checked a
 
 2. **`tests/aim.mjs`:** "aim: right stick moves it", "people: others back off", "crash: scooter < car < wall";
    **`tests/bike.mjs`:** "crash" (thrown off, the motorbike not on its side); **`tests/weapons.mjs`:** "rifle" (the fighter not
-   hurt), "shop rows", now and then "petrol bomb" (all three fail on 0.13.1 too). To look into: the game or the checks.
+   hurt), "shop rows", now and then "petrol bomb" (all three fail on 0.13.1 too); **`tests/wanted.mjs`:** "lost after the
+   search" (2 stars stay) and "3 stars: they reach him" (the nearest car 122 m away after 45 s; both fail before 0.14.0's
+   vehicle damage too). To look into: the game or the checks.
 
 ## Step 4: the TV's frame rate, the city's quality, the sounds
 

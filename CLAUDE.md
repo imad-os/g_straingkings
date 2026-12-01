@@ -412,6 +412,10 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
 - **0.14.1** (owner): the phone's text a third bigger, accept / OK rows green buttons and cancel / decline red (`isBtn` in
   phone.js: action + class `good` / `warn`; new rows follow the same rule), coloured A / B keys in its hint; **Pause menu >
   Missions** back (`MAIN` in menu.js) beside the phone's Missions app. Check: `tests/phoneui.mjs`.
+- **0.14.2-0.14.4**: the story's driven cars / the taxi / the courier keep their own damage rules (`c.npc` in `carDamage`);
+  police cars take 0.3 of a knock; **the phone's Music app** (`musicMain` in phone.js on `MyPC.music` through radio.js
+  `musicPlay` / `musicAct`, `radio.phone`: plays on foot, goes on out of a vehicle) and the phone connecting to every vehicle
+  (`btLink` in main.js, sfx `bt_on` / `bt_off`, Kenney CC0). Check: `tests/music.mjs`.
 - Next (the plan of every phase: DESIGN.md section 14; the list: `todo.md`): the owner's Step 4 (Detailed 30 steady on the TV,
   garbage while driving, the city bot's counts, recordings), then the advanced NPC intelligence (`docs/npc_ai_request.md`);
   Phase 4 = Act 2 when the owner approves its outline.
