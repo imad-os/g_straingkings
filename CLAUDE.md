@@ -356,6 +356,9 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   slots per tile, `PARK_KEEP` gone); a carjacked driver resists 30 % / attacks 20 % / runs 50 % and never vanishes in sight
   (`carjacked` + `JACK` in main.js, `enterHooks.jacked`, `P.vic`, `A.resist` / `A.lostT`). Dev: `SK.parkInfo`, `SK.JACK`,
   `SK.jackNear(x, z)`. Check: `SDK=... node tests/jack.mjs <out>`.
+- **0.10.9 the city bot's drive mode** (Phase 3 item 1): `src/sim/botdrive.js` (`botDrive`, `botDriveStart`, `botControls`, `botWatch`;
+  `follow.js` `visits` / `plan`: the street driven least), `SDK=... node tools/citybot-drive.mjs <run> [--minutes 24] [--starts 6]`
+  (~40 min; kept: `bot_log/drive`). Dev: `SK.botDriveStart(x, z, h)`, `SK.botDrive` (`turbo`, `draw`, `why`), `SK.botCoverage()`.
 - Next (the plan of every phase: DESIGN.md section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the TV gate for Phase 3; Phase 4 = Act 2 (weapons first when the owner says).
 
 ### Build and checks

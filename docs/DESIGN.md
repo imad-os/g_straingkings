@@ -651,9 +651,19 @@ to test on the TV, and does not start the next until its **gate** passes (or the
   city bot (static scan) and its fixes (one street surface, the car on the drawn ground, crossings kerb to kerb, props on the
   ground drawn).
 - **Left, in this order:**
-  1. **The city bot's drive mode** (`?dev&bot` + `tools/citybot-drive.mjs`, todo.md 1): the test car driving itself street
-     after street over every district: wheels leaving the ground, the body's pitch / roll or vertical speed jumping, stops
-     against nothing, turns off the asphalt, stuck spots; people on the asphalt, traffic stuck; each with a picture. Fix, run again.
+  1. **The city bot's drive mode** — **done in 0.10.9** (`src/sim/botdrive.js`, `SDK=... node tools/citybot-drive.mjs <run>
+     [--minutes 24] [--starts 6] [--shots 4] [--turbo 10]`, ~40 min; report kept in `bot_log/drive`). The test car drives itself
+     with the real physics from 6 places spread over the city (the farthest from each other), taking at each street's end the
+     street driven least (`follow.js` `visits` / `plan`), in the right lane, slowing for the corners ahead; it waits where the
+     ground is not built yet and runs 10 steps a frame, drawing 1 frame in 10 (~2.5 km of street a minute in the cloud). It notes
+     wheels off the ground (wheel nearly straight), the car in the air, jolts (pitch / roll over 1.4 rad/s), knocks from below,
+     walls on the street's line, stops against nothing, off the drawn asphalt, stuck (put back further on: 25, 75, 225 m ...
+     for the same spot), dead ends and losing the line, once per 30 m each, with a picture of the worst from behind and above
+     and a map of the streets driven. **First run** (99 km, 748 of 15,815 drivable streets, 1,035 km in all): wheels off 124,
+     in the air 14, jolts 25, a knock 1, walls 5, off the asphalt 1, stuck 32, dead ends 30, lost 2: the steep districts
+     (Dradeb, Charf-Mghogha, Tanger el Balia, Marstarkhouch, Beni Ouriaghel, Boulevard Mohamed V) where the car crests and
+     flies, and street ends that run into a building corner or a kerb. Traffic and people were off: "people on the asphalt"
+     and "traffic stuck" stay with item 2. Coverage: ~10 % of the network a run; later runs can start elsewhere.
   2. **The bot's remaining counts** (`bot_log/after`): finer asphalt where steep streets bend up or down (16,638 bumps, 1,590
      steps: cut the 16 m cells only where the slope changes, within a triangle budget measured on the TV), crossings on bends
      (554), cross-slopes (719), the 22 streets cut off and 9 one-way dead ends (`data/road-edits.json`), lamps kept 0.5 m from

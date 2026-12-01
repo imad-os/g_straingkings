@@ -16,7 +16,7 @@ function connect(roads) {                          // street ends within 5 m of 
         }
     }
 }
-export function makeFollower(roads, lanes) { connect(roads); return { roads, lanes: !!lanes, r: 0, s: 0, dir: 1, x: 0, y: 0, z: 0, dx: 0, dz: 1 }; }
+export function makeFollower(roads, lanes) { connect(roads); return { roads, lanes: !!lanes, r: 0, s: 0, dir: 1, x: 0, y: 0, z: 0, dx: 0, dz: 1, visits: null, plan: false, nr: -1, ne: 0, cr: -1, ce: 0, uturn: 0 }; }
 // start on the street nearest (x, z), going the way closest to heading
 export function startFollow(F, x, z, heading) {
     const R = F.roads, hx = Math.sin(heading), hz = Math.cos(heading);
@@ -34,24 +34,39 @@ export function startFollow(F, x, z, heading) {
     followPos(F);
 }
 // at a street's end: the street that continues straightest (U-turn only at a dead end)
+// (0.10.9, the city bot's drive mode) F.visits (a count per street) makes it take the street driven least at each end,
+// straightest among equals; F.plan keeps that choice ahead (F.nr / F.ne) so a look-ahead copy goes the same way
 function next(F) {
-    const R = F.roads, r = R[F.r], n = r.p.length / 3, end = F.dir > 0 ? 1 : 0, k = end ? (n - 1) * 3 : 0, k2 = end ? (n - 2) * 3 : 3;
+    if (F.nr >= 0) { const bi = F.nr, be = F.ne; F.nr = -1; F.r = bi; F.dir = be === 0 ? 1 : -1; F.s = be === 0 ? 0 : F.roads[bi].flen; entered(F); return; }
+    choose(F, F.r, F.dir);
+    if (F.cr < 0) { const r = F.roads[F.r]; F.dir = -F.dir; F.s = F.dir > 0 ? 0 : r.flen; F.uturn++; entered(F); return; }
+    const bi = F.cr, be = F.ce; F.r = bi; F.dir = be === 0 ? 1 : -1; F.s = be === 0 ? 0 : F.roads[bi].flen; entered(F);
+}
+function entered(F) {
+    if (!F.visits) return;
+    F.visits[F.r]++;
+    if (F.plan) { choose(F, F.r, F.dir); F.nr = F.cr; F.ne = F.ce; }
+}
+// the street to take at the end of street ri going dir: into F.cr / F.ce (-1: none, a dead end)
+function choose(F, ri, dir) {
+    const R = F.roads, r = R[ri], n = r.p.length / 3, end = dir > 0 ? 1 : 0, k = end ? (n - 1) * 3 : 0, k2 = end ? (n - 2) * 3 : 3;
     const ex = r.p[k], ez = r.p[k + 2]; let ix = ex - r.p[k2], iz = ez - r.p[k2 + 2]; const il = Math.hypot(ix, iz) || 1; ix /= il; iz /= il;
     const ci = Math.floor(ex / EC), cj = Math.floor(ez / EC);
-    let best = -2, bi = -1, be = 0;
+    let best = -1e9, bi = -1, be = 0;
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
         const l = ENDS.get((ci + a) * 100000 + cj + b); if (!l) continue;
         for (let q = 0; q < l.length; q += 2) {
-            const j = l[q], e = l[q + 1], o = R[j]; if (j === F.r || o.steps || (o.lane && !F.lanes) || (e === 1 && o.one)) continue;
+            const j = l[q], e = l[q + 1], o = R[j]; if (j === ri || o.steps || (o.lane && !F.lanes) || (e === 1 && o.one)) continue;
             const m = o.p.length / 3, s0 = e ? (m - 1) * 3 : 0, s1 = e ? (m - 2) * 3 : 3;
             if ((o.p[s0] - ex) ** 2 + (o.p[s0 + 2] - ez) ** 2 > 25) continue;
             let ox = o.p[s1] - o.p[s0], oz = o.p[s1 + 2] - o.p[s0 + 2]; const ol = Math.hypot(ox, oz) || 1; ox /= ol; oz /= ol;
             const dot = ox * ix + oz * iz;
-            if (dot > best) { best = dot; bi = j; be = e; }
+            if (!F.visits && dot < -2) continue;
+            const sc = F.visits ? dot - 3 * Math.min(20, F.visits[j]) - (dot < -0.2 ? 2.5 : 0) : dot;   // (the bot: the least driven; no hairpin unless it must)
+            if (sc > best) { best = sc; bi = j; be = e; }
         }
     }
-    if (bi < 0) { F.dir = -F.dir; F.s = F.dir > 0 ? 0 : r.flen; return; }
-    F.r = bi; F.dir = be === 0 ? 1 : -1; F.s = be === 0 ? 0 : R[bi].flen;
+    F.cr = bi; F.ce = be;
 }
 export function stepFollow(F, ds) {
     F.s += ds * F.dir;

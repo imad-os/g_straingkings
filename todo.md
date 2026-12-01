@@ -30,9 +30,9 @@ The one list of what is left (owner 2026-12-01: "save the to-do list in todo.md,
 
 ## Done, waiting for the owner's check on the TV (owner 2026-12-01; they leave this list once he is happy)
 
-17. **Parked vehicles even across the city:** at most 4 in the drawn distance, 2 where there are few buildings, none where
+16. **Parked vehicles even across the city:** at most 4 in the drawn distance, 2 where there are few buildings, none where
     there are none (0.10.8, `parkStep` in `src/world/world.js`).
-18. **The driver he pulls out of a car never vanishes:** 30 % follow him and try to stop him, 20 % attack him, the rest run off;
+17. **The driver he pulls out of a car never vanishes:** 30 % follow him and try to stop him, 20 % attack him, the rest run off;
     gone only far away and out of sight (0.10.8, `carjacked` in `src/main.js`).
 
 ## The phone, Step 2 (details and status in `docs/phone_funcs.md`; vehicle theft removed by the owner: too complex)
@@ -77,20 +77,18 @@ The one list of what is left (owner 2026-12-01: "save the to-do list in todo.md,
 
 ## The city bot (`tools/citybot.mjs`, reports in `bot_log/`)
 
-13. **Its drive mode** (`?dev&bot` + `tools/citybot-drive.mjs`):
-    - the car drives itself street after street;
-    - it logs a wheel leaving the ground, jumps of pitch / roll, stops against nothing and stuck spots, each with a picture.
-14. **Its remaining counts** (from `bot_log/after`): bumps and steps on the steep streets (finer asphalt where a street bends
+13. **Its counts** (static scan `bot_log/after`; the drive mode, 0.10.9, `bot_log/drive`: the car in the air on the steep
+    streets' crests, street ends into a building corner or a kerb): bumps and steps on the steep streets (finer asphalt where a street bends
     up or down), cross-slopes, crossings on a bend, lamps near a kerb, one-way dead ends, people walking on the asphalt,
     traffic stuck in the same place. Each one fixed or explained in the report; done when the owner drives the old problem
     spots on the TV and finds them fixed.
 
 ## The world
 
-15. **Vehicle condition for traffic and police.** Today, rammed or shot, they drive on. To do:
+14. **Vehicle condition for traffic and police.** Today, rammed or shot, they drive on. To do:
     - the same `hp` as his car;
     - smoke and fire (`src/sim/wreck.js`) for the nearest few;
     - a burnt-out police car ends its chase;
     - a car going up sets the next one alight;
     - dents and broken glass in the car shader.
-16. **People:** a proper shirt / jacket / trouser shape (folds, a looser cut), a hood for the djellaba, more body types.
+15. **People:** a proper shirt / jacket / trouser shape (folds, a looser cut), a hood for the djellaba, more body types.

@@ -11,7 +11,7 @@ import { world, heightAt, groundAt, terrainAt, onStreet, streetAt, crossingPlace
 
 export const bot = { on: false, found: [], count: {}, tiles: 0, roads: 0, props: 0, crossings: 0, done: false };
 const CAP = 1500;                                             // findings kept per type (all are counted)
-function add(type, sev, x, z, info) {
+export function add(type, sev, x, z, info) {
     bot.count[type] = (bot.count[type] || 0) + 1;
     if (bot.count[type] > CAP) return;
     const s = streetAt(x, z, 40);

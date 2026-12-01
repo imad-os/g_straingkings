@@ -42,6 +42,7 @@ import { initPlay, playFrame, drawMinimapGL, mission } from './ui/play.js';
 import { radio, initRadio, readLists, closeRadio, radioAct, setRadioOpt, radioCarIn, radioCarOut } from './audio/radio.js';
 import { initRadioUI, radioFrame, wheel, openWheel, closeWheel, wheelInput } from './ui/radio.js';
 import { bot, tileData, scanRoads, scanCrossings, scanNetwork } from './sim/citybot.js';
+import { botDrive, botDriveStart, botControls, botWatch, botReady, botHeld, botCoverage } from './sim/botdrive.js';
 import { story, cine, loadStory, missionStep, nearStart, startNear, fail, missionTitle, setStory, missionBrief, missionObjs, trackStory } from './sim/missions.js';
 import { saveGame, loadGame, clearSave } from './sim/save.js';
 import { FOOT, DRIVE, F, D, ACTS, ctl, CAM_SPEEDS, XCOLS, XSIZES, loadControls, val, down, actAt, btnOf, glyph, stick, isClick, pads as PADS } from './controls.js';
@@ -250,7 +251,7 @@ function pad(i) { if (!MyPC.gamepad) return 0; const v = MyPC.gamepad.axis(i, PA
 // the car's controls (0.6.4): the left stick steers (analog, a round dead zone, finer near the middle), the triggers or the
 // buttons the player chose (Settings > Controls) for gas / brake / handbrake; the remote's arrows: ▲ gas, ▼ brake / reverse,
 // ◀ ▶ steer (ramped in, so a tap is a small turn). A controller's stick always wins over arrows (a TV can mirror its D-pad as keys).
-let carSteerD = 0;
+let carSteerD = 0; const BOTIN = new Float32Array(3);
 function carInput(dt) {
     const gp = MyPC.gamepad;
     let ax = 0;
@@ -262,6 +263,11 @@ function carInput(dt) {
     else carSteerD = 0;
     const thr = Math.max(val(DRIVE, D.accel), held.up ? 1 : 0), brk = Math.max(val(DRIVE, D.brake), held.down ? 1 : 0);
     HL.brkIn = brk > 0.1 || down(DRIVE, D.hand);                       // (the brake lights: his foot on the brake, 0.9.3)
+    if (botDrive.on) {                                                 // (dev: the city bot drives, src/sim/botdrive.js; it waits for the ground drawn)
+        const v = drive.veh;
+        if (!botReady(v.px + v.vx, v.pz + v.vz)) { stepCar(dt, 0, 0, 1, 0); botDrive.held++; botHeld(); return; }
+        botControls(dt, BOTIN); stepCar(dt, BOTIN[0], BOTIN[1], BOTIN[2], 0); botWatch(dt, BOTIN[2], BOTIN[0]); return;
+    }
     if (devCruise !== null) {                                          // (dev, tests/ragdoll.mjs: held at a speed along its nose; < 0 reversing)
         const v = drive.veh, fl = Math.sqrt(v.R[6] * v.R[6] + v.R[8] * v.R[8]) || 1; v.vx = v.R[6] / fl * devCruise; v.vz = v.R[8] / fl * devCruise; v.wy = 0;
         stepCar(dt, 0, 0, 0, 0); return;
@@ -623,6 +629,7 @@ function frame(ts) {
     acc += Math.min(250, ts - last) * focus.scale; last = ts;        // (0.8.7 Focus: the world's clock slowed)
     const c0 = performance.now();
     while (acc >= STEP) { update(STEP / 1000); acc -= STEP; }
+    if (botDrive.on) for (let k = 1; k < botDrive.turbo; k++) update(STEP / 1000);   // (dev: the drive bot, faster than real time; it draws 1 frame in botDrive.draw, below)
     if (focus.scale < 0.999 && camMode === 5 && player.on && !cine.on && !menuState.open && !hold) focusLook(Math.min(0.1, (ts - last0) / 1000));
     updMs += performance.now() - c0;
     if (bigmap.open) bigmapPad(Math.min(0.1, (ts - last0) / 1000), pad(0), pad(1));   // the stick moves the city map
@@ -643,6 +650,7 @@ function frame(ts) {
         updateStreaming(eye[0], eye[2], G.load, G.fps === 30 ? 4 : 2, SJOB.on);      // the city's tiles around the camera
         updateDetail(eye[0], eye[2], G.lod + 50, G.lod + 110, G.fps === 30 ? 4 : 2);
     }
+    if (botDrive.on && botDrive.draw > 1 && ++botFrame % botDrive.draw) return;
     render(G);
     soundFrame();
     playFrame(lastFrameD ? lastFrameD / 1000 : 0.016, t, eye, Math.atan2(look[0] - eye[0], look[2] - eye[2]), showHud && !menuState.open && (camMode === 3 || camMode === 5) && !B.on && !BR.on, playWhere());
@@ -1065,7 +1073,7 @@ function fillCars(list, D) {
 // gun, a pistol raised); the rest keep their clips
 const LIVE_P = [];
 const RAGCAR = { veh: null, style: 'hatch', cg: 0.5 };
-let devCruise = null, placed = [];
+let devCruise = null, placed = [], botFrame = 0;
 function livePoses() {
     for (let i = 0; i < LIVE_P.length; i++) LIVE_P[i].live = -1;
     LIVE_P.length = 0;
@@ -1920,9 +1928,9 @@ MyPC.init({
         if (/[?&]route=(\d+)/.test(location.search)) { BR_SEG = +RegExp.$1; setTimeout(startRoute, 300); }   // dev: the benchmark, N s a stretch
         if (/[?&]dev\b/.test(location.search)) window.SK = { rag, streamingBusy, lotsNear: (r) => { let n = 0; for (const c of world.chunks) if (Math.hypot(c.cx - eye[0], c.cz - eye[2]) < r) n += c.lots.length; return n; }, F: FOCUS, clearAgents, hurtPlayer, fate, respawnNow: () => respawn(), focus, focusDebug, setCharacter, focusButton, TITLE_CAM, openMenu, room, club, inside, enterClub, leaveClub, mixNow: () => mix, stopWhen: (f) => { stopWhen = f; }, carDoor, twoHanded, BIZ, bizStep, wreck, damageCar, setCondition, resetPolice, streetHeading, ctl, menuState, bigmap, fire, saveGame: () => saveGame(tod), loadGame, GOODS, openShop: () => padInteract(), shopScreen: () => openShop(), world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
             agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, weaponPose, carCount, kw: () => KEY_WPN, openBigmap, bigmapInput, weather, SHOPS, shops, jobs, PAINTS, hold: (v) => { hold = v; }, isHeld: () => hold, eye, look, ride, camMode: () => camMode, heightAt, onStreet, insideLot, startFight, FIGHTERS, setWeather, KINDS, nearestRoad, streetAt, cine, getOut,
-            inPlaza, crossingPlace, roadsNear, bot, botStart: () => { bot.on = true; world.onTileData = tileData; world.noTraffic = true; crowd.frozen = true; }, botRoads: scanRoads, botCross: scanCrossings, botNet: scanNetwork,   // (the city bot: tools/citybot.mjs)
+            inPlaza, crossingPlace, roadsNear, bot, botStart: () => { bot.on = true; world.onTileData = tileData; world.noTraffic = true; crowd.frozen = true; }, botRoads: scanRoads, botDrive, botCoverage, botDriveStart: (x, z, h) => { bot.on = true; setClock(720); clock.rate = 0; todNow = tod = 0; world.noTraffic = true; crowd.frozen = true; if (player.on) hidePlayer(); botDriveStart(x, z, h); camMode = 3; hudText(); }, botCross: scanCrossings, botNet: scanNetwork,   // (the city bot: tools/citybot.mjs)
             lookAt: (x, z) => { freeYaw = Math.atan2(x - camPos[0], z - camPos[2]); }, busy: () => streamingBusy(),
-            cruise: (v) => { devCruise = v; }, cruiseV: () => devCruise, ragClear, devThrow, HL, cycleLights, myLights, CARL, cpu: () => [cpuMs, frameUpd], parkInfo, JACK, agents, jackNear: (x, z) => { const Q = ejectPerson(x, heightAt(x, z), z, player.x, player.z); if (Q) carjacked(Q); return !!Q; }, phoneHold: () => phoneHold, phone, nav, openPhone, openAppId, fit, phoneInput, phoneButton, setWaypoint, navSet, navClear, navAlong, notify, scan, bank, wu, sn, wuAdd, wuCall, snQueue, phoneEvents, savePhone,
+            cruise: (v) => { devCruise = v; }, cruiseV: () => devCruise, ragClear, devThrow, HL, cycleLights, myLights, CARL, cpu: () => [cpuMs, frameUpd], insideBuilding, parkInfo, JACK, agents, jackNear: (x, z) => { const Q = ejectPerson(x, heightAt(x, z), z, player.x, player.z); if (Q) carjacked(Q); return !!Q; }, phoneHold: () => phoneHold, phone, nav, openPhone, openAppId, fit, phoneInput, phoneButton, setWaypoint, navSet, navClear, navAlong, notify, scan, bank, wu, sn, wuAdd, wuCall, snQueue, phoneEvents, savePhone,
             placePed: (x, z, h, speed) => {                          // (tests/ragdoll.mjs: someone standing / walking there)
                 // (someone not on, else the one farthest from there who is not in a ragdoll nor placed in the last seconds)
                 let P = null, bd = -1; const now = performance.now(); placed = placed.filter(q => now - q[1] < 4000);
