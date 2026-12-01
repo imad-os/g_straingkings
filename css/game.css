@@ -1,11 +1,11 @@
-@font-face { font-family: 'Barlow Condensed'; font-weight: 600; src: url(../assets/fonts/barlow-condensed-latin-600-normal.woff2?v=0.9.8) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Barlow Condensed'; font-weight: 700; src: url(../assets/fonts/barlow-condensed-latin-700-normal.woff2?v=0.9.8) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Barlow Condensed'; font-weight: 800; src: url(../assets/fonts/barlow-condensed-latin-800-normal.woff2?v=0.9.8) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Inter'; font-weight: 400; src: url(../assets/fonts/inter-latin-400-normal.woff2?v=0.9.8) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Inter'; font-weight: 500; src: url(../assets/fonts/inter-latin-500-normal.woff2?v=0.9.8) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Inter'; font-weight: 600; src: url(../assets/fonts/inter-latin-600-normal.woff2?v=0.9.8) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Cairo'; font-weight: 400; src: url(../assets/fonts/cairo-arabic-400-normal.woff2?v=0.9.8) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
-@font-face { font-family: 'Cairo'; font-weight: 700; src: url(../assets/fonts/cairo-arabic-700-normal.woff2?v=0.9.8) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 600; src: url(../assets/fonts/barlow-condensed-latin-600-normal.woff2?v=0.10.0) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 700; src: url(../assets/fonts/barlow-condensed-latin-700-normal.woff2?v=0.10.0) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 800; src: url(../assets/fonts/barlow-condensed-latin-800-normal.woff2?v=0.10.0) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Inter'; font-weight: 400; src: url(../assets/fonts/inter-latin-400-normal.woff2?v=0.10.0) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Inter'; font-weight: 500; src: url(../assets/fonts/inter-latin-500-normal.woff2?v=0.10.0) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Inter'; font-weight: 600; src: url(../assets/fonts/inter-latin-600-normal.woff2?v=0.10.0) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Cairo'; font-weight: 400; src: url(../assets/fonts/cairo-arabic-400-normal.woff2?v=0.10.0) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
+@font-face { font-family: 'Cairo'; font-weight: 700; src: url(../assets/fonts/cairo-arabic-700-normal.woff2?v=0.10.0) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
 :root { --acc: 243, 193, 78; --gold: #f3c14e; --hs: 1; --ink: #f4efe6; --mute: #8f9bb0; --deep: #060a11; --ok: #7fe28f; --warn: #ffc457; --bad: #ff6b52;
     --display: 'Barlow Condensed', 'Cairo', Arial, sans-serif; --text: 'Inter', 'Cairo', Arial, sans-serif; }
 html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: var(--text); color: #fff; }
@@ -495,3 +495,80 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
 .ch-sf { display: flex; justify-content: space-between; gap: 1vw; margin-top: 0.6vh; font: 500 2vh/1.2 var(--text); color: var(--mute); unicode-bidi: plaintext; }
 .ch-sf b { font-weight: 600; color: var(--gold); white-space: nowrap; }
 .hprev .fo { display: block; }
+/* ---------------------------------------------------------------- 0.10.0 the phone (src/ui/phone.js): bottom right, slides up */
+.ph { position: fixed; right: 4vh; bottom: 3vh; width: calc(38vh * var(--pk, 1)); height: calc(74vh * var(--pk, 1)); z-index: 30; pointer-events: auto;
+    transform: translateY(115%) rotate(4deg); opacity: 0; transition: transform 0.26s cubic-bezier(0.2, 0.9, 0.25, 1.05), opacity 0.2s; font-family: var(--text); }
+.ph.on { transform: none; opacity: 1; }
+.ph-body { position: absolute; inset: 0; border-radius: 4.8vh; background: var(--wall); overflow: hidden; color: var(--ink);
+    box-shadow: 0 0 0 0.45vh #15181e, 0 0 0 0.75vh #3a3f49, 0 2.5vh 6vh rgba(0, 0, 0, 0.6); display: flex; flex-direction: column; }
+.ph-bar { height: 5.6vh; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 2.6vh; font: 600 1.9vh var(--text); position: relative; direction: ltr; }
+.ph-notch { position: absolute; left: 50%; top: 1.1vh; width: 9vh; height: 2.6vh; margin-left: -4.5vh; border-radius: 1.4vh; background: #05060a; }
+.ph-ind { display: flex; gap: 0.6vh; align-items: center; }
+.ph-ind .sig { width: 2.2vh; height: 1.4vh; background: linear-gradient(90deg, #fff 0 18%, transparent 18% 27%, #fff 27% 45%, transparent 45% 54%, #fff 54% 72%, transparent 72% 81%, rgba(255,255,255,0.4) 81%);
+    clip-path: polygon(0 100%, 100% 0, 100% 100%); }
+.ph-ind .bat { width: 2.6vh; height: 1.3vh; border: 0.18vh solid rgba(255, 255, 255, 0.85); border-radius: 0.35vh; background: linear-gradient(90deg, #fff 0 76%, transparent 76%); background-clip: content-box; padding: 0.15vh; }
+.ph-home { flex: 1; padding: 0 2.2vh; }
+.ph-big { text-align: center; margin: 1.6vh 0 2.2vh; text-shadow: 0 0.4vh 1.6vh rgba(0, 0, 0, 0.45); }
+.ph-big b { display: block; font: 700 8.6vh/1 var(--display); letter-spacing: 0.2vh; }
+.ph-big span { font: 500 1.8vh var(--text); color: rgba(244, 239, 230, 0.82); }
+.ph-wid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2vh; margin-bottom: 2.4vh; }
+.ph-w { border-radius: 2.2vh; padding: 1.3vh 1.5vh; background: rgba(8, 12, 20, 0.5); border: 0.12vh solid rgba(255, 255, 255, 0.1); min-height: 8.6vh; cursor: pointer; }
+.ph-w small { display: block; font: 700 1.35vh var(--text); letter-spacing: 0.25vh; text-transform: uppercase; color: rgba(var(--acc), 0.95); }
+.ph-w.gps small { color: #43d39a; }
+.ph-w b { display: block; font: 700 2.3vh/1.15 var(--display); margin: 0.5vh 0 0.3vh; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ph-w span { font: 500 1.5vh var(--text); color: rgba(244, 239, 230, 0.75); }
+.ph-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2vh 0.6vh; }
+.ph-app { text-align: center; cursor: pointer; }
+.ph-app .tile { position: relative; display: block; width: 6.6vh; height: 6.6vh; margin: 0 auto 0.6vh; border-radius: 1.8vh; background: linear-gradient(150deg, var(--c0), var(--c1));
+    box-shadow: inset 0 0.15vh 0 rgba(255, 255, 255, 0.3), 0 0.6vh 1.4vh rgba(0, 0, 0, 0.4); transition: transform 0.12s; }
+.ph-app .tile svg { position: absolute; left: 18%; top: 18%; width: 64%; height: 64%; fill: #fff; stroke: #fff; stroke-width: 0; }
+.ph-app .badge { position: absolute; top: -0.7vh; right: -0.7vh; min-width: 2.3vh; height: 2.3vh; border-radius: 1.2vh; background: #ff4a3d; font: 700 1.4vh/2.3vh var(--text); font-style: normal; color: #fff; display: none; box-shadow: 0 0 0 0.25vh rgba(0,0,0,0.5); }
+.ph-app span { font: 600 1.5vh var(--text); color: #fff; text-shadow: 0 0.2vh 0.6vh rgba(0, 0, 0, 0.7); }
+.ph-app.f .tile { transform: scale(1.12); box-shadow: 0 0 0 0.35vh rgba(var(--acc), 0.95), 0 0.8vh 2vh rgba(0, 0, 0, 0.5); }
+.ph-scr { flex: 1; flex-direction: column; min-height: 0; background: rgba(6, 9, 15, 0.9); }
+.ph-scr.in { animation: phIn 0.22s cubic-bezier(0.2, 0.9, 0.3, 1); }
+@keyframes phIn { from { transform: scale(0.9); opacity: 0; } to { transform: none; opacity: 1; } }
+.ph-head { display: flex; align-items: center; gap: 1vh; padding: 0.6vh 2vh 1vh; flex: none; }
+.ph-head .back { font: 700 3.4vh/1 var(--display); font-style: normal; color: rgba(var(--acc), 1); cursor: pointer; padding: 0 0.6vh; }
+[dir="rtl"] .ph-head .back { transform: scaleX(-1); }
+.ph-head b { font: 800 3.1vh var(--display); letter-spacing: 0.15vh; }
+.ph-card { margin: 0 1.6vh 1.2vh; padding: 1.4vh 1.8vh; border-radius: 2vh; background: linear-gradient(160deg, rgba(var(--acc), 0.2), rgba(255, 255, 255, 0.04)); border: 0.12vh solid rgba(var(--acc), 0.35); flex: none; }
+.ph-card small { display: block; font: 700 1.35vh var(--text); letter-spacing: 0.25vh; text-transform: uppercase; color: rgba(var(--acc), 1); }
+.ph-card b { display: block; font: 700 3vh/1.1 var(--display); margin: 0.4vh 0; }
+.ph-card span { display: block; font: 500 1.55vh/1.4 var(--text); color: rgba(244, 239, 230, 0.78); }
+.ph-card .turn { color: #7fe8b8; font-weight: 600; margin-top: 0.4vh; }
+.ph-card .nums { display: flex; flex-wrap: wrap; gap: 0.6vh; margin: 0.6vh 0; }
+.ph-card .nums em { font: 700 1.6vh var(--text); font-style: normal; padding: 0.35vh 0.9vh; border-radius: 1vh; background: rgba(0, 0, 0, 0.35); }
+.ph-lw { flex: 1; min-height: 0; overflow: hidden; padding: 0 1.2vh 1vh; }
+.ph-list { transition: transform 0.15s; }
+.ph-row { display: flex; align-items: center; gap: 1vh; padding: 1.15vh 1.4vh; margin-bottom: 0.5vh; border-radius: 1.6vh; background: rgba(255, 255, 255, 0.045); cursor: pointer; border: 0.12vh solid transparent; }
+.ph-row .tx { flex: 1; min-width: 0; }
+.ph-row .tx b { display: block; font: 600 1.9vh/1.2 var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ph-row .tx span { display: block; font: 500 1.4vh/1.3 var(--text); color: rgba(244, 239, 230, 0.6); margin-top: 0.2vh; }
+.ph-row em { font: 700 1.6vh var(--text); font-style: normal; color: rgba(var(--acc), 1); white-space: nowrap; direction: ltr; unicode-bidi: isolate; }
+.ph-row .go { font: 700 2.4vh var(--display); font-style: normal; color: rgba(244, 239, 230, 0.45); }
+.ph-row.f { background: rgba(var(--acc), 0.16); border-color: rgba(var(--acc), 0.8); }
+.ph-row.dim .tx b { color: rgba(244, 239, 230, 0.55); font-weight: 500; }
+.ph-row.warn .tx b { color: #ff8a73; }
+.ph-row.sec { background: none; padding: 0.8vh 1.4vh 0.2vh; }
+.ph-row.sec .tx b { font: 700 1.4vh var(--text); letter-spacing: 0.25vh; text-transform: uppercase; color: rgba(var(--acc), 0.95); }
+.ph-hint { flex: none; text-align: center; font: 600 1.4vh var(--text); color: rgba(244, 239, 230, 0.6); padding: 0.6vh 0 1.4vh; }
+.ph-hint::before { content: ''; display: block; width: 12vh; height: 0.5vh; border-radius: 0.3vh; background: rgba(255, 255, 255, 0.55); margin: 0 auto 1vh; }
+/* the notification card: slides down at the top middle */
+.ph-note { position: fixed; top: 2vh; left: 50%; width: 52vh; margin-left: -26vh; z-index: 31; align-items: center; gap: 1.4vh; padding: 1.2vh 1.6vh; border-radius: 2.2vh;
+    background: rgba(10, 14, 22, 0.88); border: 0.12vh solid rgba(255, 255, 255, 0.12); box-shadow: 0 1.4vh 3vh rgba(0, 0, 0, 0.5); color: var(--ink);
+    transform: translateY(-160%); transition: transform 0.28s cubic-bezier(0.2, 0.9, 0.25, 1.05); pointer-events: none; }
+.ph-note.on { transform: none; }
+.ph-note > i { flex: none; width: 4.6vh; height: 4.6vh; border-radius: 1.3vh; background: linear-gradient(150deg, var(--c0), var(--c1)); position: relative; }
+.ph-note > i svg { position: absolute; left: 18%; top: 18%; width: 64%; height: 64%; fill: #fff; }
+.ph-note b { display: block; font: 700 1.9vh var(--text); }
+.ph-note span { display: block; font: 500 1.55vh var(--text); color: rgba(244, 239, 230, 0.75); }
+/* the GPS's turn banner: top middle while a route is on */
+.ph-nav { position: fixed; top: 2vh; left: 50%; transform: translateX(-50%); z-index: 20; align-items: center; gap: 1.4vh; padding: 0.9vh 1.8vh 0.9vh 1vh; border-radius: 2vh;
+    background: linear-gradient(160deg, rgba(14, 60, 42, 0.92), rgba(5, 22, 16, 0.92)); border: 0.12vh solid rgba(95, 214, 160, 0.45); box-shadow: 0 1vh 2.4vh rgba(0, 0, 0, 0.45);
+    color: #f1fbf5; pointer-events: none; max-width: 70vw; }
+.ph-nav .arw { flex: none; width: 5vh; height: 5vh; border-radius: 1.4vh; background: #1fa874; display: flex; align-items: center; justify-content: center; transition: transform 0.3s; }
+.ph-nav .arw svg { width: 70%; height: 70%; fill: #fff; }
+.ph-nav b { display: block; font: 700 2.4vh/1.1 var(--display); letter-spacing: 0.1vh; white-space: nowrap; }
+.ph-nav span { display: block; font: 500 1.6vh var(--text); color: rgba(241, 251, 245, 0.8); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 46vh; }
+.ph-nav em { font: 700 1.6vh var(--text); font-style: normal; color: #9df0c8; padding-inline-start: 1vh; border-inline-start: 0.12vh solid rgba(157, 240, 200, 0.3); white-space: nowrap; direction: ltr; }

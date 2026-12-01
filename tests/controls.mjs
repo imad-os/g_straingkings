@@ -129,7 +129,8 @@ for (const [lang, tag] of [['en-GB', 'en'], ['ar', 'ar']]) {
     const titles = () => page.evaluate(() => [...document.querySelectorAll('.gm-list .gm-item .l, .gm-list .gs-row .n')].map(e => e.textContent));
     const mainRows = await titles();
     const iSet = mainRows.findIndex(s => /Settings|الإعدادات/.test(s)), iMis = mainRows.findIndex(s => /^Missions$|^المهام$/.test(s));
-    check(tag + ': main menu rows', iSet > 0 && iMis === 1, mainRows.join(' | '));
+    check(tag + ': main menu rows', iSet > 0 && iMis === 2,   // (0.10.0: Phone second)
+        mainRows.join(' | '));
     // Missions
     await key(page, 'ArrowDown', iMis); await key(page, 'Enter'); await page.waitForTimeout(600);
     const mrows = await page.evaluate(() => document.querySelectorAll('.gm-list .gm-item.ms').length);
@@ -145,7 +146,8 @@ for (const [lang, tag] of [['en-GB', 'en'], ['ar', 'ar']]) {
     check(tag + ': settings rows', /Controls|التحكم/.test(srows[0]), srows.join(' | '));
     await choose(page, /Controls|التحكم/); await page.waitForTimeout(300);
     const crow = await page.evaluate(() => document.querySelectorAll('.gs-row.ck').length);
-    check(tag + ': controls screen', crow === 21,   // (0.8.2: + jump; 0.9.0: the D-pad is shortcuts: no walk / steer rows, + Focus and GPS; 0.9.3 + Headlights)
+    check(tag + ': controls screen', crow === 23,   // (0.10.0 + Phone on foot and at the wheel)
+          // (0.8.2: + jump; 0.9.0: the D-pad is shortcuts: no walk / steer rows, + Focus and GPS; 0.9.3 + Headlights)
           crow + ' actions');
     await key(page, 'ArrowDown'); await page.waitForTimeout(300);           // Sprint
     await page.screenshot({ path: path.join(OUT, 'controls-' + tag + '.png') });
@@ -196,7 +198,7 @@ for (const [lang, tag] of [['en-GB', 'en'], ['ar', 'ar']]) {
         await press(page, 9, 120); await choose(page, /^Settings/); await choose(page, /^Controls/);
         await key(page, 'ArrowUp'); await key(page, 'Enter'); await page.waitForTimeout(300);     // (the last row: Default buttons)
         const d = await page.evaluate(() => Array.from(window.SK.ctl.b[0]).join(','));
-        check('default buttons', d === '0,10,3,6,7,4,5,8,-1,-1,-1,-1,2,12,13', d);
+        check('default buttons', d === '0,10,3,6,7,4,5,8,-1,-1,-1,-1,2,12,13,14', d);   // (0.10.0: the phone on ◀)
     }
     check(tag + ': page errors', !page.errors.length, page.errors.slice(0, 3).join(' | '));
     await ctx.close();

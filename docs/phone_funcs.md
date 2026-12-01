@@ -12,8 +12,9 @@ Split on the owner's word into two steps:
 
 Status keys: `todo` · `wip` · `done (version)` · `step 2` (moved there, with the reason).
 
-**The spec was cut off at "8. Camera and Gallery":** the owner is to send sections 8 onwards. They are added here when
-they come in.
+The owner's sections 8-10 came on 2026-12-01 (camera and gallery, more apps, the technical rules): added below.
+**Order of work (owner):** GPS, WAiNK, vehicle theft and the Cop Scanner first; then messages, banking, the social feed and
+the other apps. Each stage is tested in the browser before the next.
 
 ---
 
@@ -46,7 +47,7 @@ Rules that shape the phone (CLAUDE.md, DESIGN.md):
 
 ## Step 1: the phone with what exists
 
-### 1. The phone itself: `todo`
+### 1. The phone itself: `done (0.10.0)`
 - The phone on screen:
   - A premium phone at the bottom right, sliding up and down (CSS transforms only).
   - App transitions: zoom from the icon, back with B.
@@ -74,7 +75,7 @@ Rules that shape the phone (CLAUDE.md, DESIGN.md):
   - Missed calls kept in WhatUp.
   - Voices and ringtone: Step 2.
 
-### 2. GPS and navigation (Step 1 part): `todo`
+### 2. GPS and navigation (Step 1 part): `done (0.10.0)`
 - **Destinations:** any place the player has discovered:
   - the "Go to" places;
   - shops, safehouses, the gun dealer, resprays, businesses;
@@ -171,6 +172,29 @@ Rules that shape the phone (CLAUDE.md, DESIGN.md):
 
 ---
 
+### 8. Weather app: `done (0.10.0)`
+- **Now:** the real weather state (`src/world/rain.js`: clear, cloudy, rain, sea fog, wind, with its strength); the game clock.
+- **Forecast:** what the weather set will do next (its next pick and when, made ahead of time so the app is true).
+- **Warnings:** rain / storm / fog notices.
+
+### 9. Phone settings (Step 1 part): `done (0.10.0)`
+- **Look:** wallpapers (drawn in CSS: gradients and shapes, no image files), the phone's size.
+- **Notifications:** on / off per app; a quiet mode.
+- **Keep the game running** while using the phone (on / off).
+- **Ringtone and GPS voice:** Step 2 (they need recordings).
+
+### 10. Technical rules (owner, all steps)
+- Built on the game's own data: no copy of the world's, the vehicles', the people's or the police's data.
+- **Event-driven:** the apps listen to events (`phone.emit(kind, data)` from police.js, shops, jobs, missions, the
+  weather), keep a short cached list and repaint only when open and changed. Nothing polls per frame.
+- The phone's DOM is built once; closed = `display: none`; no 3D phone model.
+- Steady frame rate on the TV:
+  - no per-frame work while the phone is shut, except the GPS route check, about 3 times a second;
+  - no allocation per frame.
+- Controller, remote, keyboard and mouse on every screen.
+- Saved: the GPS (saved and recent destinations), messages, contacts, the bank log, phone settings
+  (`MyPC.save('phone')`, a few KB).
+
 ## Step 2: the big things (new systems)
 
 ### 2.1 Vehicle security and theft: `step 2`
@@ -212,6 +236,22 @@ Rules that shape the phone (CLAUDE.md, DESIGN.md):
 - **Short videos:** a few frames.
 - Waiting for the owner's section 8 onwards.
 
+### 2.6 Camera and gallery (owner section 8): `step 2`
+- **The camera:**
+  - a functional phone camera from the engine: the world drawn from the phone's view;
+  - selfie (him in front) and the back camera, zoom, the HUD hidden.
+- **The gallery:** photos with their place and time, photos received in messages, photo collectibles and mission photos
+  (optional).
+- **Storage:** small JPEG thumbnails. `MyPC.save` holds 64 KB in all, so it keeps a handful at most. More needs another store
+  (`MyPC.drive`, guide section 19). **To decide with the owner.**
+
+### 2.7 RydeMe, Scooter Bros, Vehicles (owner section 9): `step 2`
+- **RydeMe:** call a petit taxi (style 9); it drives to him on the streets (the story's `npccar` driving), he gets in as a
+  passenger, it drives to the destination on the GPS route; skippable (a fade, the clock moves on, he is there); the fare paid.
+- **Vehicle ownership** (new: the game has no owned cars yet): his cars, registration, condition, garage storage (the
+  safehouses).
+- **Scooter Bros:** a courier brings one of his vehicles to where he is.
+
 ### 2.5 BuckMe extras: `step 2`
 - **Accounts:** a checking account apart from cash, and a savings account with interest.
 - **ATMs in the world:** a prop on the streets, found by the city builder.
@@ -221,5 +261,22 @@ Rules that shape the phone (CLAUDE.md, DESIGN.md):
 ---
 
 ## Log
+- 2026-12-01 **0.10.0 = stage A**:
+  - The phone (`src/ui/phone.js`, strings in `src/i18n-phone.js`, CSS `.ph*` in `css/game.css`).
+  - The GPS (`src/sim/nav.js`).
+  - Weather (`src/world/rain.js` picks the next two changes ahead: `weather.q` / `qd`) and Settings.
+  - Opened with ◀ on foot / ▶ at the wheel (actions `phone`; at the wheel the GPS action was unbound to make room) or
+    Pause menu > Phone.
+  - The minimap and the city map draw the GPS route (`nav.hide` while a mission's own route is on).
+  - The city map sets waypoints: A, ▶❚❚ on the remote, OK in pick mode.
+  - A green beam in the world (`fx.navb`).
+  - The turn banner at the top.
+  - Saved in `MyPC.save('phone')`.
+  - Check: `tests/phone.mjs`.
+  - **As built:**
+    - Turns are measured over 9 m in and out (the route's points are close on bends).
+    - The screen's right of a way f is (-fz, fx).
+    - Rerouting happens when he is 22 m further off than when the route was found.
+    - Walking routes use the drivable street graph both ways: the medina's lanes are not in it yet (Step 2.2).
 - 2026-12-01: plan written from the owner's spec (sections 1–7; the text stopped at 8). Waiting: sections 8+, the owner's go
   for Step 1.

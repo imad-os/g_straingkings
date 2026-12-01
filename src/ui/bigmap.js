@@ -9,10 +9,12 @@ import { heat, policeCars } from '../sim/police.js';
 import { story } from '../sim/missions.js';
 import { SHOPS, shops } from '../sim/shops.js';
 import { strokeRoute } from './gps.js';
+import { nav } from '../sim/nav.js';
+import { setWaypoint } from './phone.js';
 
 const W = 1600, H = 900;
 export const bigmap = { open: false };
-let root = null, cv = null, c = null, land = null, E = null, zoom = 0, cx = 0, cz = 0, dirty = true, foot = null, title = null, scaleEl = null;
+let pick = false, root = null, cv = null, c = null, land = null, E = null, zoom = 0, cx = 0, cz = 0, dirty = true, foot = null, title = null, scaleEl = null;
 const ZOOMS = [1, 2, 4, 8], LB = new Float32Array(96);   // LB: the names drawn (x, z; half widths from 64)
 
 function el(tag, cls, text, parent) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; }
@@ -26,15 +28,16 @@ export function initBigmap(env) {
 function extent() { return { x0: world.bx, z0: world.bz, w: world.NX * world.T, h: world.NZ * world.T }; }
 // metres per pixel at this zoom (zoom 1: the whole city fits)
 function mpp() { const X = extent(); return Math.max(X.w / W, X.h / H) / ZOOMS[zoom]; }
-export function openBigmap(on) {
+export function openBigmap(on, mode) {
     if (!root || on === bigmap.open) return;
+    pick = on && mode === 'pick';                                   // (0.10.0: opened from the phone's Maps to pick a waypoint)
     bigmap.open = on; root.style.display = on ? 'block' : 'none';
     if (on) { const p = E.me(); zoom = 1; cx = p[0]; cz = p[1]; dirty = true; hints(); draw(); }
     E.onOpen(on);
 }
 function hints() {
     const t = E.t(), pad = E.pads();
-    foot.textContent = pad ? t.bmPad : t.bmRemote;
+    foot.textContent = pad ? t.bmPad : pick ? t.bmPick : t.bmRemote;
     title.textContent = t.bmTitle;
 }
 // the land once: a canvas of the whole city (sea / land in 40 m cells) used at every zoom
@@ -87,8 +90,12 @@ function draw() {
         LB[nl * 2] = sx; LB[nl * 2 + 1] = sz; LB[64 + nl] = hw; nl++;
         c.lineWidth = 4; c.strokeStyle = 'rgba(6,10,18,0.85)'; c.strokeText(n, sx, sz); c.fillStyle = 'rgba(236,230,214,0.85)'; c.fillText(n, sx, sz);
     }
+    // the phone's destination (0.10.0): its route and a green pin, when no mission's route is on
+    const navShow = nav.on && !nav.hide;
+    if (navShow && nav.rn > 1) strokeRoute(c, nav.route, nav.rn, SX, SZ, Math.max(4, 7 / m));
+    if (navShow) flag(SX(nav.tx), SZ(nav.tz), '#2fd18f');
     // the route, the target, the next mission, the police
-    if (mission.target && mission.rn > 1) {
+    if (mission.target && mission.rn > 1 && !navShow) {
         strokeRoute(c, mission.route, mission.rn, SX, SZ, Math.max(4, 7 / m));
     }
     if (mission.target) flag(SX(mission.tx), SZ(mission.tz), story.cur ? '#f3c14e' : '#ffd86b');
@@ -113,6 +120,9 @@ function draw() {
     const rtl = document.documentElement.dir === 'rtl';
     c.font = '500 18px Inter, Cairo, Arial'; c.fillStyle = 'rgba(220,226,238,0.7)'; c.textAlign = rtl ? 'left' : 'right'; c.direction = rtl ? 'rtl' : 'ltr'; c.textBaseline = 'alphabetic';
     c.fillText(t.osm, rtl ? 16 : W - 16, H - 16); c.direction = 'ltr';
+    // the waypoint's crosshair in the middle (A / OK in pick mode puts the waypoint there)
+    c.strokeStyle = 'rgba(255,255,255,0.85)'; c.lineWidth = 2; c.beginPath(); c.moveTo(W / 2 - 18, H / 2); c.lineTo(W / 2 - 6, H / 2); c.moveTo(W / 2 + 6, H / 2); c.lineTo(W / 2 + 18, H / 2);
+    c.moveTo(W / 2, H / 2 - 18); c.lineTo(W / 2, H / 2 - 6); c.moveTo(W / 2, H / 2 + 6); c.lineTo(W / 2, H / 2 + 18); c.stroke();
     scaleEl.textContent = 'x' + ZOOMS[zoom];
     dirty = false;
 }
@@ -126,6 +136,8 @@ export function bigmapInput(action) {
     if (!bigmap.open) return false;
     const m = mpp();
     if (action === 'cancel' || action === 'menu') { openBigmap(false); return true; }
+    if ((action === 'confirm' && pick) || action === 'playPause') { setWaypoint(cx, cz); openBigmap(false); return true; }   // (0.10.0: a waypoint for the GPS)
+    if (action === 'pageUp' || action === 'pageDown') { zoom = Math.max(0, Math.min(ZOOMS.length - 1, zoom + (action === 'pageUp' ? 1 : -1))); clampView(); draw(); return true; }
     if (action === 'confirm') { zoom = (zoom + 1) % ZOOMS.length; if (!zoom) { const X = extent(); cx = X.x0 + X.w / 2; cz = X.z0 + X.h / 2; } }
     else if (action === 'left') cx -= W * m / 3; else if (action === 'right') cx += W * m / 3;
     else if (action === 'up') cz -= H * m / 3; else if (action === 'down') cz += H * m / 3;
@@ -139,6 +151,7 @@ export function bigmapPad(dt, ax, ay) {
 }
 export function bigmapButton(i) {
     if (!bigmap.open) return false;
+    if (i === 0) { setWaypoint(cx, cz); openBigmap(false); return true; }   // (0.10.0: A puts the GPS's waypoint under the crosshair)
     if (i === 5 || i === 4) { zoom = Math.max(0, Math.min(ZOOMS.length - 1, zoom + (i === 5 ? 1 : -1))); clampView(); draw(); }
     else if (i === 3) { const p = E.me(); cx = p[0]; cz = p[1]; draw(); }
     else if (i === 8 || i === 1) openBigmap(false);

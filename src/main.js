@@ -46,6 +46,8 @@ import { story, cine, loadStory, missionStep, nearStart, startNear, fail, missio
 import { saveGame, loadGame, clearSave } from './sim/save.js';
 import { FOOT, DRIVE, F, D, ACTS, ctl, CAM_SPEEDS, XCOLS, XSIZES, loadControls, val, down, actAt, btnOf, glyph, stick, isClick, pads as PADS } from './controls.js';
 import { bigmap, initBigmap, openBigmap, bigmapInput, bigmapPad, bigmapButton } from './ui/bigmap.js';
+import { phone, initPhone, openPhone, phoneInput, phoneButton, phoneTick, phoneSaveData, phoneLoad, phoneRefresh, setWaypoint, notify } from './ui/phone.js';
+import { nav, navStep, navClear, navSet, navLoad, navSaveData, navAlong } from './sim/nav.js';
 import { SHOPS, GOODS, shops, setupShops, shopNear, shopRows, goodState, useGood, setShopEnv, BIZ, biz, bizStep, bizIncome } from './sim/shops.js';
 import { jobs, initJobs, jobStep, cancelJob, wantedMatch, wantedText, sellCar, startCourier, startRace, startFight, ringTick, koStep, ringTier, FIGHTERS } from './sim/jobs.js';
 
@@ -412,13 +414,17 @@ function update(dt) {
     else todNow += Math.max(-dt * 0.6, Math.min(dt * 0.6, tod - todNow));
     blendLight();
     if (menuState.title) { titleCamera(dt); updateCars(dt, eye[0], eye[2]); updateCrowd(dt, eye[0], eye[2], PLANES); return; }   // the title screen: the city from the air, traffic and people going on (0.8.5)
-    if (menuState.open || bigmap.open || (wheel.open && wheel.mode === 'menu')) return;   // the world waits behind the menu, the city map and the radio wheel opened from the menu
+    if (menuState.open || bigmap.open || (wheel.open && wheel.mode === 'menu') || (phone.open && !phone.keep)) return;   // (0.10.0: the phone too, unless Settings > Keep the game running)   // the world waits behind the menu, the city map and the radio wheel opened from the menu
     if (clockLive() && !cine.on && !inside.dir) stepClock(dt);
     if (CS.hpGain) { player.hp = Math.min(CS.hp, player.hp + CS.hpGain); CS.hpGain = 0; }   // (a new level: the new HP at once)
     focusStep(dt, (camMode === 5 || camMode === 3) && !cine.on && !game.over && !seq.on && !B.on && !BR.on);   // (0.8.7 Focus: the energy, the slow motion)
     if ((whereT -= dt) <= 0) { whereT = 0.5; hudWhere(); }
     if ((frontT -= dt) <= 0) { frontT = 1; if (shops.ready) updateShopFronts(SHOPS, eye[0], eye[2], streamingBusy); }   // the shop fronts of the loaded buildings
     time += dt;
+    nav.hide = !!(story.cur && mission.target);                          // (a mission's own route first)
+    if (!nav.hide) navStep(dt, player.on ? player.x : drive.on ? drive.veh.px : eye[0], player.on ? player.z : drive.on ? drive.veh.pz : eye[2], drive.on);   // (0.10.0 the phone's GPS)
+    { const B = fx.navb; B.on = nav.on && !nav.hide;                     // its beam in the world, fading in the last 40 m
+      if (B.on) { if (B.x !== nav.tx || B.z !== nav.tz) { B.x = nav.tx; B.z = nav.tz; B.y = heightAt(nav.tx, nav.tz); } const hx = player.on ? player.x : drive.on ? drive.veh.px : eye[0], hz = player.on ? player.z : drive.on ? drive.veh.pz : eye[2], dd = Math.abs(hx - B.x) + Math.abs(hz - B.z); B.k = Math.min(1, Math.max(0.15, (dd - 12) / 40)); } }
     updateFx(dt);
     if (seq.on) {                                                   // getting in / out of a car
         if (seq.kind === 0) { if (stepEnter(dt)) { camMode = 3; drive.camInit = false; rider(); hudText(); } else if (!seq.own) syncPlayer(dt); }
@@ -501,7 +507,8 @@ function heatBlocks() { return heat.level > 0 && shops.near && shops.near.kind !
 // the shops' screen (src/ui/menu.js 'shop'): titles, rows, prices, what buying does
 const shopEnv = { save: () => saveGame(tod), loseHeat, newPaint: (p) => { let q = p; for (let i = 0; i < 8 && q === p; i++) q = PAINTS[Math.floor(Math.random() * PAINTS.length)]; return q; },
     sleep: () => { setClock(clock.min + 8 * 60); todNow = todOf(clock.min); tod = Math.round(todNow); hudText(); } };   // (eight hours)
-function shopTitle() { const S = shops.near; if (!S) return ''; return S.kind === 'guns' ? t.sh_guns : S.kind === 'respray' ? (S.id === 'mourad' ? t.sh_mourad : t.sh_atlas) : S.kind === 'courier' ? t.sh_colis : S.kind === 'race' ? t['sh_' + S.id] : S.kind === 'fight' ? t.sh_ring : S.id === 'home' ? t.sh_home : S.kind === 'biz' ? t['sh_' + S.id] : t.sh_fes; }
+function shopTitle() { return shops.near ? shopNameOf(shops.near) : ''; }
+function shopNameOf(S) { return S.kind === 'guns' ? t.sh_guns : S.kind === 'respray' ? (S.id === 'mourad' ? t.sh_mourad : t.sh_atlas) : S.kind === 'courier' ? t.sh_colis : S.kind === 'race' ? t['sh_' + S.id] : S.kind === 'fight' ? t.sh_ring : S.id === 'home' ? t.sh_home : S.kind === 'biz' ? t['sh_' + S.id] : t.sh_fes; }
 function goodName(id) {
     if (id.length === 2 && id[0] === 'w') return t.n_wanted + ': ' + wantedText(+id[1], t);
     if (id[0] === 'u' && shops.near && shops.near.kind === 'biz') return t['u_' + BIZ[shops.near.id].ups[+id[2]][0]];   // (a business's improvement)
@@ -612,6 +619,7 @@ function frame(ts) {
     if ((menuState.open && !menuState.title && (ts > menuLive || menuState.map)) || bigmap.open) {   // the city holds still behind the menu (always while
         // its map is on the card: no canvas over live frames of the low-latency canvas, src/ui/play.js); the menu gets the
         soundFrame();                                                   // (the engines go quiet)
+        phoneTick(0.016, false);                                        // (0.10.0: the GPS banner off behind the menu / the city map)
         lastDraw = 0; stats.frames = 0; stats.t0 = ts; stats.late = stats.lateN = 0; return;   // whole chip (nothing counted)
     }
     if (G.fps === 30 && lastDraw && ts - lastDraw < 29) return;       // locked 30: every other screen refresh
@@ -627,6 +635,7 @@ function frame(ts) {
     soundFrame();
     playFrame(lastFrameD ? lastFrameD / 1000 : 0.016, t, eye, Math.atan2(look[0] - eye[0], look[2] - eye[2]), showHud && !menuState.open && (camMode === 3 || camMode === 5) && !B.on && !BR.on, playWhere());
     drawMinimapGL();                                                  // the minimap, inside the frame (src/ui/play.js)
+    phoneTick(lastFrameD ? Math.min(0.1, lastFrameD / 1000) : 0.016, showHud && !menuState.open && (camMode === 3 || camMode === 5) && !B.on && !BR.on && !cine.on);
     if (dbg.on) { drawDebug(); DBGI.fps = stats.fps; DBGI.draws = stats.draws; DBGI.tris = stats.tris; DBGI.tiles = world.loadedTiles; DBGI.building = world.building;
         DBGI.people = crowd.drawn; let nc = 0; for (let k = 0; k < carKeys; k++) nc += carCount[k]; DBGI.cars = nc; DBGI.cpu = cpuMs; DBGI.hidden = stats.pvsCut; DBGI.labels = t.dbg; debugText(ts / 1000, DBGI); }
     gpuMark();                                                        // this frame's place on the chip's timeline
@@ -903,6 +912,7 @@ function render(G) {
     }
     gl.depthMask(true);
 }
+function savePhone() { try { const o = phoneSaveData(); o.g = navSaveData(); MyPC.save('phone', o); } catch (e) { /* standalone without storage */ } }
 let emptyVao = null, wantBug = false, shotCanvas = null, toastT = 0;
 function toast(text, ms) { if (!hudToast) return; hudToast.textContent = text; hudToast.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => { hudToast.style.display = 'none'; }, ms || 7000); }
 function sendBug(kind, extra) {
@@ -1216,7 +1226,7 @@ function menuEnv() {
         },
         storyText: () => story.cur ? missionTitle(story.data.missions.indexOf(story.cur)) : missionTitle(story.idx) || t.storyEnd,
         newGame: () => { liveFor(1500); resetPolice(); clearAgents(); clearFire(); clearWreck(); if (story.cur) fail('left'); mission.bannerT = 0; clearSave(); if (drive.on) leaveCar(); seq.on = false; startPlace(); player.hp = CS.hp; camMode = 5; hudText(); },
-        openMap: () => openBigmap(true),
+        openMap: () => openBigmap(true), openPhone: () => openPhone(true),
         mix: () => mix, mixChanged: (k) => { applyMix(); MyPC.save('audio', Object.assign({}, mix)); mixSample(k); }, mixReset: () => { for (const k of MIX_KEYS) mix[k] = 8; applyMix(); MyPC.save('audio', Object.assign({}, mix)); },
         missions: missionList, missionGo, gps: () => (mission.target && mission.rn > 1 ? mission : null), toast: (s) => toast(s, 3500), controlsChanged: () => { promptK = '#'; hudText(); },
         shopTitle, shopRows: () => shops.near ? shopRows(shops.near) : [], goodName, goodValue, goodText, goodUse,
@@ -1486,7 +1496,7 @@ function onInput(action, pressed, repeat, dev) {
     const pad = dev && /^pad/.test(dev);
     // the remote's / keyboard's / touch pad's arrows drive and walk (held.*); a controller's stick and D-pad are read from MyPC.gamepad
     // (0.6.4: they used to land here too and turned his walk into the remote's turn-on-the-spot controls)
-    if (action === 'up' || action === 'down' || action === 'left' || action === 'right') { if (!pad) held[action] = pressed && !menuState.open && !wheel.open; }
+    if (action === 'up' || action === 'down' || action === 'left' || action === 'right') { if (!pad) held[action] = pressed && !menuState.open && !wheel.open && !phone.open; }
     if (pad && action === 'menu' && lastMenuBtn === 8) return true;   // (− alone also comes as 'menu' when let go: it is the city map's button)
     if (!pressed) return action === 'cancel' ? !menuState.top && (menuState.open || B.on || camMode === 3 || camMode === 5) : true;   // (top: the title screen itself, 0.8.5)
     if (B.on) { if (action === 'cancel') { B.i = BENCH_RUNS.length; endBenchCancel(); return true; } return true; }
@@ -1497,6 +1507,7 @@ function onInput(action, pressed, repeat, dev) {
         return true;
     }
     if (bigmap.open) return bigmapInput(action);
+    if (phone.open) { if (pad && action !== 'menu') return true; return phoneInput(action); }   // (0.10.0 the phone: the remote's arrows, OK, Back; a controller's D-pad / A / B in onButton)
     if (wheel.open) { if (pad) { if (action === 'menu') closeWheel(false); return true; } return wheelInput(action); }   // the radio wheel (the remote: arrows, OK, Back; a controller: onButton)
     if (menuState.open) { if (pad && action === 'confirm' && performance.now() - padMenuT < 400) return true; return menuInput(action); }
     if (game.over) return true;                                                        // the fate card: nothing until he is back
@@ -1545,6 +1556,7 @@ function onButton(i, pressed) {
     if (i >= 17) { wantBug = true; return; }
     if (i === 11 && playCtx() >= 0 && actAt(playCtx(), 11) < 0) { focusButton(); return; }   // R3 (when no action of his is on it): Focus (0.8.7)                        // Capture: send a bug report with a picture
     if ((i === 10 || i === 11) && MyPC.gamepad.pressed(10) && MyPC.gamepad.pressed(11)) { setDebug(!dbg.on); return; }   // both sticks: the debug overlay
+    if (phone.open && phoneButton(i)) return;                          // (0.10.0: the D-pad, A, B to the phone; the rest still plays)
     const c = playCtx();
     if (bigmap.open) { if (c >= 0 && actAt(c, i) === (c === DRIVE ? D.map : F.map)) openBigmap(false); else bigmapButton(i); return; }
     if (BR.on || BR.shown) return;
@@ -1558,12 +1570,14 @@ function onButton(i, pressed) {
             else if (a === F.jump && !room.on) jump();                     // (0.8.2, src/sim/player.js)
             else if (a === F.wprev || a === F.wnext) nextWeapon(a === F.wnext ? 1 : -1);
             else if (a === F.map) openBigmap(true);
+            else if (a === F.phone) openPhone(!phone.open);
             else if (a === F.focus) focusButton();                          // (0.9.0: the D-pad's shortcuts)
             else if (a === F.gps) gpsButton();
         } else {
             if (a === D.exit) padInteract();
             else if (a === D.cam) drive.view = (drive.view + 1) % 3;
             else if (a === D.map) openBigmap(true);
+            else if (a === D.phone) openPhone(!phone.open);
             else if (radio.ok && a === D.radio) radioAct('toggle');       // the car radio (0.8.3, src/audio/radio.js)
             else if (radio.ok && a === D.rnext) radioAct('next');
             else if (radio.ok && a === D.rprev) radioAct('prev');
@@ -1594,7 +1608,7 @@ function padInteract() {
 // the next story mission on / off the GPS (0.9.0, a D-pad shortcut; as OK on it in Pause menu > Missions)
 function gpsButton() {
     if (story.cur || !story.data) return;
-    trackStory(!story.track); saveGame(tod); toast(story.track ? t.ms_tracking : t.ms_notrack, 1500);
+    trackStory(!story.track); if (story.track) navClear(); saveGame(tod); toast(story.track ? t.ms_tracking : t.ms_notrack, 1500);
 }
 // ---------------------------------------------------------------- his vehicle's lights (0.9.3, owner: "front and back, night lights
 // and high beam on a button, the brake lights when braking, the reversing lights going backwards; his own tail lights special")
@@ -1771,6 +1785,16 @@ MyPC.init({
         { const o = MyPC.load('opts', null); if (o && typeof o.blood === 'boolean') arms.blood = o.blood; }   // the player's own choice (Settings)
         if (/[?&]arms\b/.test(location.search)) { arms.have.fill(true); arms.cur = 2; arms.mag[2] = 12; arms.ammo[2] = 36; arms.mag[3] = 30; arms.ammo[3] = 90; arms.mag[5] = 6; arms.ammo[5] = 18; arms.mag[6] = 30; arms.ammo[6] = 90; arms.ammo[7] = 5; }   // dev: every weapon
         initMenu(menuEnvCache = menuEnv());
+        initPhone({ t: () => t, lang: () => (info && info.lang) || 'en', pads: () => PADS.n, placeName: placeLabel, shopName: shopNameOf,
+            me: () => player.on ? [player.x, player.z, player.h] : drive.on ? [drive.veh.px, drive.veh.pz, drive.veh.yaw()] : [eye[0], eye[2], 0],
+            bizOpen: (S) => shops.owned[S.id] || BIZ[S.id].act <= (story.idx >= 16 ? 2 : 1),
+            nextMission: () => { const D = story.data, M = D && !story.cur && D.missions[story.idx]; return M && Array.isArray(M.start) ? { i: story.idx, title: missionTitle(story.idx), x: M.start[0], z: M.start[1] } : null; },
+            missionOn: () => !!story.cur, trackMission: (on) => { if (story.track !== on) trackStory(on); },
+            pickOnMap: () => openBigmap(true, 'pick'), hideNav: () => !!(story.cur && mission.target),
+            onOpen: (on) => { held.up = held.down = held.left = held.right = false; if (on && MyPC.apiLevel >= 17) MyPC.back(true); else if (!on && MyPC.apiLevel >= 17) MyPC.back(false); if (!phone.keep && !on) liveFor(300); },
+            save: savePhone, click: () => uiSound('ok'), tick: () => uiSound('select'),
+            keyboard: (label) => (MyPC.text && MyPC.text.keyboard && MyPC.apiLevel >= 17) ? MyPC.text.keyboard({ kind: 'search', label, value: '' }) : Promise.resolve(window.prompt(label) || null) });
+        { const o = MyPC.load('phone', null); phoneLoad(o); if (o) navLoad(o.g); }   // (0.10.0 the phone's settings, the GPS's saved / recent places)
         if (/[?&]debug\b/.test(location.search)) setDebug(true);       // dev: start with the debug overlay
         if (/[?&]nopvs\b/.test(location.search)) G.pvs = false;          // dev: no visibility table
         if (/[?&]route=(\d+)/.test(location.search)) { BR_SEG = +RegExp.$1; setTimeout(startRoute, 300); }   // dev: the benchmark, N s a stretch
@@ -1778,7 +1802,7 @@ MyPC.init({
             agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, weaponPose, carCount, kw: () => KEY_WPN, openBigmap, bigmapInput, weather, SHOPS, shops, jobs, PAINTS, hold: (v) => { hold = v; }, isHeld: () => hold, eye, look, ride, camMode: () => camMode, heightAt, onStreet, insideLot, startFight, FIGHTERS, setWeather, KINDS, nearestRoad, streetAt, cine, getOut,
             inPlaza, crossingPlace, roadsNear, bot, botStart: () => { bot.on = true; world.onTileData = tileData; world.noTraffic = true; crowd.frozen = true; }, botRoads: scanRoads, botCross: scanCrossings, botNet: scanNetwork,   // (the city bot: tools/citybot.mjs)
             lookAt: (x, z) => { freeYaw = Math.atan2(x - camPos[0], z - camPos[2]); }, busy: () => streamingBusy(),
-            cruise: (v) => { devCruise = v; }, cruiseV: () => devCruise, ragClear, devThrow, HL, cycleLights, myLights, CARL, cpu: () => [cpuMs, frameUpd],
+            cruise: (v) => { devCruise = v; }, cruiseV: () => devCruise, ragClear, devThrow, HL, cycleLights, myLights, CARL, cpu: () => [cpuMs, frameUpd], phone, nav, openPhone, phoneInput, phoneButton, setWaypoint, navSet, navClear, navAlong, notify,
             placePed: (x, z, h, speed) => {                          // (tests/ragdoll.mjs: someone standing / walking there)
                 // (someone not on, else the one farthest from there who is not in a ragdoll nor placed in the last seconds)
                 let P = null, bd = -1; const now = performance.now(); placed = placed.filter(q => now - q[1] < 4000);

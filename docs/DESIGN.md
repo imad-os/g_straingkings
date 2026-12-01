@@ -1419,6 +1419,14 @@ late frame; Detailed 30 28.9 FPS (7 % late) by day at the automatic resolution, 
 - **0.9.8 (owner 2026-12-01: "when he jumps the shadow jumps with him"):** people's soft shadows read the ground's height from
   their own instance field (`IST` 76: + `gy`; `BLOB_VS` with `GROUND`, program `P.pblob`); his is the ground under him while
   in the air (`P.gy` from `surfY`), everyone else's their feet as before.
+- **0.10.0 the phone, stage A** (owner 2026-12-01; the full plan and its status: `docs/phone_funcs.md`):
+  - The phone at the bottom right: home screen, widgets, apps, notifications, badges.
+  - Maps = the GPS everywhere: the real A* route on foot (both ways) or driving (one-way streets kept), found again when he
+    strays; distance, arrival, turn by turn with street names; saved / recent / nearby / search / lists; waypoints on the
+    city map; a green beam.
+  - Weather = the real weather set and its forecast.
+  - Settings: keep the game running, wallpaper, size, notifications.
+  - Controller ◀ on foot, ▶ at the wheel; Pause menu > Phone on the remote.
 - Still to do in Phase 3 (section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the
   Phase 3 TV gate; the weapons when the owner wants them (Phase 4).
 

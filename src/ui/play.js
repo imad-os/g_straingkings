@@ -18,6 +18,7 @@ import { world, roadsNear, heightAt } from '../world/world.js';
 import { SHOPS, shops } from '../sim/shops.js';
 import { gl, program } from '../engine/gl.js';
 import { strokeRoute } from './gps.js';
+import { nav } from '../sim/nav.js';
 import { hudOpt, theme } from './theme.js';
 import { focus, focusMax, stamina, abilityAt } from '../sim/focus.js';
 
@@ -275,7 +276,9 @@ function drawMinimap(eye, yaw) {
         c.lineWidth = 2 / k; c.strokeStyle = heat.flash < 0.5 ? 'rgba(255,80,80,0.7)' : 'rgba(90,140,255,0.7)'; c.stroke();
     }
     // the mission's route and its target
-    if (mission.on && mission.rn > 1) {
+    const navShow = nav.on && !nav.hide;                            // (0.10.0 the phone's GPS: its route when no mission's is on)
+    if (navShow && nav.rn > 1) strokeRoute(c, nav.route, nav.rn, null, null, 5 / k);
+    else if (mission.on && mission.rn > 1) {
         strokeRoute(c, mission.route, mission.rn, null, null, 5 / k);
     }
     // shops, safehouses, garages: a coloured house / gun / spray mark
@@ -299,6 +302,13 @@ function drawMinimap(eye, yaw) {
         const dx = mission.tx - px, dz = mission.tz - pz, a = yaw - Math.PI, sx = (dx * Math.cos(a) - dz * Math.sin(a)) * k, sz = (dx * Math.sin(a) + dz * Math.cos(a)) * k, d = Math.hypot(sx, sz);
         const lim = MMR - 14, f = d > lim ? lim / d : 1;
         c.beginPath(); c.arc(cx + sx * f, cx + sz * f, d > lim ? 8 : 10, 0, 6.2832); c.fillStyle = '#f3c14e'; c.fill(); c.lineWidth = 3; c.strokeStyle = '#1a1405'; c.stroke();
+    }
+    // the phone's destination: a green pin on the map, or on the rim pointing at it
+    if (nav.on && !nav.hide) {
+        const dx = nav.tx - px, dz = nav.tz - pz, a = yaw - Math.PI, sx = (dx * Math.cos(a) - dz * Math.sin(a)) * k, sz = (dx * Math.sin(a) + dz * Math.cos(a)) * k, d = Math.hypot(sx, sz);
+        const lim = MMR - 14, f = d > lim ? lim / d : 1, X = cx + sx * f, Z = cx + sz * f;
+        c.beginPath(); c.arc(X, Z, d > lim ? 8 : 10, 0, 6.2832); c.fillStyle = '#2fd18f'; c.fill(); c.lineWidth = 3; c.strokeStyle = '#04160e'; c.stroke();
+        if (d > lim) { const u = sx / d, v = sz / d; c.beginPath(); c.moveTo(X + u * 13, Z + v * 13); c.lineTo(X + v * 6, Z - u * 6); c.lineTo(X - v * 6, Z + u * 6); c.closePath(); c.fillStyle = '#2fd18f'; c.fill(); }
     }
     // him: a white arrow (the way he faces, against the camera's)
     c.save(); c.translate(cx, cx); c.rotate(yaw - (player.on ? player.h : drive.on ? drive.veh.yaw() : yaw));

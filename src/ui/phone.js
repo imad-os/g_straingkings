@@ -1,0 +1,374 @@
+// The phone (0.10.0, owner 2026-12-01, docs/phone_funcs.md, Step 1): a premium phone that slides up at the bottom right, a
+// home screen (status bar, the game's clock, two widgets: the GPS and the weather, the apps), apps that open with a zoom and
+// go back with B, notification cards at the top of the screen (with the phone shut too) and badges on the icons. Every app
+// shows the game's own data (no copies): Maps = the GPS (src/sim/nav.js) to any place, shop, business, mission, street or
+// waypoint; Weather = the real weather set and its forecast (src/world/rain.js picks the next changes ahead); Settings.
+// The DOM is built once; shut = display: none; a screen is written when it is opened or its data changed (nav.ver,
+// weather.ver), the live numbers twice a second while open; nothing per frame while shut but phoneTick's few comparisons.
+// Input: the remote (arrows, OK, Back), a controller (D-pad, A, B: the sticks and triggers still play when the game keeps
+// running), the keyboard, the mouse. Settings > Keep the game running: off = the world waits (main.js holds it).
+import { nav, navSet, navClear, navSave, navUnsave, navIsSaved } from '../sim/nav.js';
+import { weather, KINDS } from '../world/rain.js';
+import { clock, clockText } from '../sim/clock.js';
+import { SHOPS, BIZ, shops } from '../sim/shops.js';
+import { world, streetAt } from '../world/world.js';
+
+export const phone = { open: false, keep: true, size: 1, wall: 0, notif: true, ver: 0 };
+let E = null, root = null, body = null, homeEl = null, appEl = null, titleEl = null, cardEl = null, listEl = null, hintEl = null, clockEl = null;
+let gridEl = null, wGps = null, wWx = null, noteEl = null, navEl = null, navArrow = null, navDist = null, navStreet = null, navEta = null;
+let screen = null, stack = [], sel = 0, homeSel = 0, closeT = 0, liveT = 0, noteT = 0, shownVer = -1, wxVer = -1, navShown = '', lastClock = '';
+const notes = [], badges = {};
+const WALLS = [
+    'radial-gradient(120% 80% at 80% 0%, #24406a 0%, #0b1424 55%, #04070d 100%)',
+    'linear-gradient(160deg, #f0a35e 0%, #b4515a 38%, #3a2140 72%, #120b16 100%)',
+    'linear-gradient(170deg, #1d6f8c 0%, #0e3550 50%, #061220 100%)',
+    'radial-gradient(90% 60% at 30% 10%, #c9b48a 0%, #7a5f3d 45%, #2a1d12 100%)',
+    'radial-gradient(110% 70% at 70% 0%, #1fa874 0%, #0b4a36 50%, #03150f 100%)',
+    'linear-gradient(165deg, #3a3f48 0%, #1b1e24 55%, #0a0b0e 100%)'
+];
+// the apps: id, colours of the icon's tile, the icon (24 x 24 path)
+const APPS = [
+    { id: 'maps', c0: '#1fa874', c1: '#0b5a3f', d: 'M12 2.5a6.5 6.5 0 00-6.5 6.5c0 4.9 6.5 12.5 6.5 12.5s6.5-7.6 6.5-12.5A6.5 6.5 0 0012 2.5zm0 9.2a2.7 2.7 0 110-5.4 2.7 2.7 0 010 5.4z' },
+    { id: 'weather', c0: '#4aa3ff', c1: '#1b4f9a', d: 'M7 18.5a4.5 4.5 0 01-.6-9 6 6 0 0111.4 1.6A3.8 3.8 0 0117.5 18.5zM7.6 6.2L6.4 4.4M3.9 9.6L2 9M11.2 4.8l.2-2.1' },
+    { id: 'settings', c0: '#8b93a3', c1: '#3c424e', d: 'M12 8.6a3.4 3.4 0 100 6.8 3.4 3.4 0 000-6.8zm8.3 4.6l1.9 1.5-2 3.4-2.3-.9a7.7 7.7 0 01-2 1.2L15.5 21h-4l-.4-2.6a7.7 7.7 0 01-2-1.2l-2.3.9-2-3.4 1.9-1.5a7.8 7.8 0 010-2.4L4.8 9.3l2-3.4 2.3.9a7.7 7.7 0 012-1.2L11.5 3h4l.4 2.6a7.7 7.7 0 012 1.2l2.3-.9 2 3.4-1.9 1.5a7.8 7.8 0 010 2.4z' }
+];
+const COLS = 4;
+
+function el(tag, cls, text, parent) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; }
+function svg(d, parent, cls) {
+    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); if (cls) s.setAttribute('class', cls);
+    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', d); s.appendChild(p); parent.appendChild(s); return s;
+}
+const T = () => E.t();
+
+export function initPhone(env) {
+    E = env;
+    root = el('div', 'ph', null, document.body); root.style.display = 'none';
+    body = el('div', 'ph-body', null, root);
+    const bar = el('div', 'ph-bar', null, body); clockEl = el('b', null, '', bar); el('i', 'ph-notch', null, bar);
+    const ind = el('span', 'ph-ind', null, bar); el('i', 'sig', null, ind); el('i', 'bat', null, ind);
+    // the home screen
+    homeEl = el('div', 'ph-home', null, body);
+    const big = el('div', 'ph-big', null, homeEl); el('b', null, '', big); el('span', null, '', big);
+    const wid = el('div', 'ph-wid', null, homeEl);
+    wGps = el('div', 'ph-w gps', null, wid); wWx = el('div', 'ph-w wx', null, wid);
+    for (const w of [wGps, wWx]) { el('small', null, '', w); el('b', null, '', w); el('span', null, '', w); }
+    wGps.onclick = () => { if (phone.open) openApp('maps'); }; wWx.onclick = () => { if (phone.open) openApp('weather'); };
+    gridEl = el('div', 'ph-grid', null, homeEl);
+    APPS.forEach((A, i) => {
+        const b = el('div', 'ph-app', null, gridEl); b.style.setProperty('--c0', A.c0); b.style.setProperty('--c1', A.c1);
+        const tile = el('i', 'tile', null, b); svg(A.d, tile); el('em', 'badge', '', tile); el('span', null, '', b);
+        b.onclick = () => { if (phone.open) { homeSel = i; openApp(A.id); } };
+    });
+    // an app's screen
+    appEl = el('div', 'ph-scr', null, body); appEl.style.display = 'none';
+    const head = el('div', 'ph-head', null, appEl);
+    const back = el('i', 'back', '‹', head); back.onclick = () => { if (phone.open) goBack(); };
+    titleEl = el('b', null, '', head);
+    cardEl = el('div', 'ph-card', null, appEl);
+    const lw = el('div', 'ph-lw', null, appEl); listEl = el('div', 'ph-list', null, lw);
+    hintEl = el('div', 'ph-hint', '', body);
+    // the notification card (also with the phone shut) and the GPS's turn banner
+    noteEl = el('div', 'ph-note', null, document.body); noteEl.style.display = 'none';
+    el('i', null, null, noteEl); const nt = el('div', null, null, noteEl); el('b', null, '', nt); el('span', null, '', nt);
+    navEl = el('div', 'ph-nav', null, document.body); navEl.style.display = 'none';
+    navArrow = el('i', 'arw', null, navEl); svg('M12 3l7 8h-4.5v10h-5V11H5z', navArrow);
+    const nb = el('div', null, null, navEl); navDist = el('b', null, '', nb); navStreet = el('span', null, '', nb); navEta = el('em', null, '', navEl);
+    applyLook();
+}
+function applyLook() {
+    if (!root) return;
+    root.style.setProperty('--wall', WALLS[phone.wall] || WALLS[0]);
+    root.style.setProperty('--pk', [0.86, 1, 1.14][phone.size] || 1);
+}
+// ---------------------------------------------------------------- open / close
+export function openPhone(on) {
+    if (!root || on === phone.open) return;
+    phone.open = on; clearTimeout(closeT);
+    if (on) {
+        root.style.display = 'block'; void root.offsetWidth; root.classList.add('on');
+        screen = null; stack.length = 0; homeSel = Math.min(homeSel, APPS.length - 1);
+        paintHome(); showHome(true); hints();
+    } else {
+        root.classList.remove('on'); closeT = setTimeout(() => { if (!phone.open) root.style.display = 'none'; }, 280);
+    }
+    E.onOpen(on);
+}
+function hints() { hintEl.textContent = E.pads() ? T().ph_hintPad : T().ph_hintRemote; }
+function showHome(on) { homeEl.style.display = on ? 'block' : 'none'; appEl.style.display = on ? 'none' : 'flex'; if (on) paintHome(); }
+function paintHome() {
+    const t = T(), big = homeEl.firstChild;
+    big.firstChild.textContent = clockText(); big.lastChild.textContent = t.ph_today + '  ·  ' + t['w_' + KINDS[weather.kind]];
+    const apps = gridEl.children;
+    for (let i = 0; i < APPS.length; i++) {
+        const b = apps[i]; b.lastChild.textContent = t['ap_' + APPS[i].id]; b.classList.toggle('f', i === homeSel);
+        const n = badges[APPS[i].id] || 0, bd = b.firstChild.lastChild; bd.textContent = n > 9 ? '9+' : n ? '' + n : ''; bd.style.display = n ? 'block' : 'none';
+    }
+    widgets();
+}
+function widgets() {
+    const t = T();
+    const g = wGps.children; g[0].textContent = t.ph_gps;
+    if (nav.on) { g[1].textContent = nav.name; g[2].textContent = dist(nav.left) + '  ·  ' + mins(nav.eta); } else { g[1].textContent = t.ph_noDest; g[2].textContent = ''; }
+    const w = wWx.children; w[0].textContent = t.ap_weather; w[1].textContent = t['w_' + KINDS[weather.kind]];
+    w[2].textContent = weather.held ? "" : t.w_in.replace("%d", Math.max(1, Math.round(weather.t / 60))) + ' · ' + t['w_' + KINDS[weather.q[0] === undefined ? weather.kind : weather.q[0]]];
+}
+// ---------------------------------------------------------------- formatting
+function dist(m) { return m >= 1000 ? (m / 1000).toFixed(m >= 10000 ? 0 : 1) + ' km' : (Math.max(10, Math.round(m / 10) * 10)) + ' m'; }
+function mins(s) { const m = Math.max(1, Math.round(s / 60)); return m + ' min'; }
+function arriveAt(s) { const m = Math.floor((clock.min + s) % 1440), h = Math.floor(m / 60), n = m % 60; return (h < 10 ? '0' : '') + h + ':' + (n < 10 ? '0' : '') + n; }   // (a game minute each real second)
+// ---------------------------------------------------------------- screens: { title, card(el), rows() -> [{ t, s, r, act, cls }] }
+function openApp(id) {
+    badges[id] = 0;
+    stack.length = 0; push(id === 'maps' ? mapsMain() : id === 'weather' ? weatherMain() : settingsMain());
+}
+function push(S) { if (screen) { screen.sel = sel; stack.push(screen); } screen = S; sel = S.sel || 0; showHome(false); appEl.classList.remove('in'); void appEl.offsetWidth; appEl.classList.add('in'); paint(); }
+function goBack() {
+    if (stack.length) { screen = stack.pop(); sel = screen.sel || 0; paint(); return; }
+    if (screen) { screen = null; showHome(true); return; }
+    openPhone(false);
+}
+let rowsNow = [];
+function paint() {
+    if (!screen) return;
+    titleEl.textContent = screen.title();
+    cardEl.textContent = ''; cardEl.style.display = screen.card ? 'block' : 'none'; if (screen.card) screen.card(cardEl);
+    rowsNow = screen.rows(); if (sel >= rowsNow.length) sel = Math.max(0, rowsNow.length - 1);
+    listEl.textContent = '';
+    rowsNow.forEach((r, i) => {
+        const e = el('div', 'ph-row' + (r.cls ? ' ' + r.cls : '') + (i === sel ? ' f' : ''), null, listEl);
+        const txt = el('div', 'tx', null, e); el('b', null, r.t, txt); if (r.s) el('span', null, r.s, txt);
+        if (r.r) el('em', null, r.r, e);
+        if (r.act) el('i', 'go', r.go || '›', e);
+        e.onclick = () => { if (!phone.open) return; sel = i; activate(); };
+    });
+    follow();
+    shownVer = nav.ver; wxVer = weather.ver;
+}
+function follow() {                                       // keep the focused row in view (whole rows)
+    const rows = listEl.children; if (!rows.length) { listEl.style.transform = ''; return; }
+    const r = rows[sel], lw = listEl.parentNode, h = lw.clientHeight, top = r.offsetTop, bot = top + r.offsetHeight;
+    let y = -(parseFloat(listEl.dataset.y || '0'));
+    if (top < y) y = top; else if (bot > y + h) y = bot - h;
+    listEl.dataset.y = '' + (-y); listEl.style.transform = 'translateY(' + (-y) + 'px)';
+}
+function focusRow(i) { const rows = listEl.children; if (rows[sel]) rows[sel].classList.remove('f'); sel = i; if (rows[sel]) rows[sel].classList.add('f'); follow(); }
+function activate() { const r = rowsNow[sel]; if (r && r.act) { E.click(); r.act(); } }
+// ---------------------------------------------------------------- input
+export function phoneInput(a) {
+    if (!phone.open) return false;
+    if (a === 'cancel') { E.click(); goBack(); return true; }
+    if (a === 'menu') { openPhone(false); return true; }
+    if (!screen) {                                         // the home screen: a grid of apps
+        let i = homeSel;
+        if (a === 'left') i = Math.max(0, i - 1); else if (a === 'right') i = Math.min(APPS.length - 1, i + 1);
+        else if (a === 'up') i = i - COLS >= 0 ? i - COLS : i; else if (a === 'down') i = Math.min(APPS.length - 1, i + COLS);
+        else if (a === 'confirm') { E.click(); openApp(APPS[homeSel].id); return true; }
+        if (i !== homeSel) { homeSel = i; paintHome(); E.tick(); }
+        return true;
+    }
+    if (a === 'up' && sel > 0) { focusRow(sel - 1); E.tick(); }
+    else if (a === 'down' && sel < rowsNow.length - 1) { focusRow(sel + 1); E.tick(); }
+    else if ((a === 'left' || a === 'right') && rowsNow[sel] && rowsNow[sel].side) { rowsNow[sel].side(a === 'right' ? 1 : -1); E.tick(); }
+    else if (a === 'confirm') activate();
+    return true;
+}
+// a controller's buttons while the phone is open: D-pad, A, B (the rest still plays)
+export function phoneButton(i) {
+    if (!phone.open) return false;
+    if (i === 12) return phoneInput('up'); if (i === 13) return phoneInput('down'); if (i === 14) return phoneInput('left'); if (i === 15) return phoneInput('right');
+    if (i === 0) return phoneInput('confirm'); if (i === 1) return phoneInput('cancel');
+    return false;
+}
+// ---------------------------------------------------------------- notifications
+export function notify(app, title, text) {
+    if (app && !(phone.open && screen && screen.app === app)) badges[app] = (badges[app] || 0) + 1;
+    if (phone.open && !screen) paintHome();
+    if (!phone.notif) return;
+    notes.push({ app, title, text }); if (notes.length > 4) notes.shift();
+    if (!noteT) nextNote();
+}
+function nextNote() {
+    const n = notes.shift(); if (!n) { noteEl.classList.remove('on'); noteT = setTimeout(() => { noteEl.style.display = 'none'; noteT = 0; }, 260); return; }
+    const A = APPS.find(x => x.id === n.app) || APPS[0], ic = noteEl.firstChild; ic.style.setProperty('--c0', A.c0); ic.style.setProperty('--c1', A.c1);
+    ic.textContent = ''; svg(A.d, ic);
+    const tx = noteEl.lastChild; tx.firstChild.textContent = n.title; tx.lastChild.textContent = n.text || '';
+    noteEl.style.display = 'flex'; void noteEl.offsetWidth; noteEl.classList.add('on');
+    noteT = setTimeout(() => { noteEl.classList.remove('on'); noteT = setTimeout(nextNote, 320); }, 3800);
+}
+// ---------------------------------------------------------------- each frame (cheap): the clock, the live numbers, the GPS banner, events
+export function phoneTick(dt, hudOn) {
+    if (!root) return;
+    if (nav.arrived) { notify('maps', T().m_arrived, nav.arrived); nav.arrived = ''; }
+    if (weather.ver !== wxVer && weather.ver) { wxVer = weather.ver; if (weather.kind >= 2) notify('weather', T().ap_weather, T().w_changed.replace('%s', T()['w_' + KINDS[weather.kind]])); if (phone.open && screen && screen.app === 'weather') paint(); }
+    liveT -= dt;
+    if (liveT <= 0) {
+        liveT = 0.5;
+        if (phone.open) {
+            const c = clockText(); if (c !== lastClock) { lastClock = c; clockEl.textContent = c; if (!screen) homeEl.firstChild.firstChild.textContent = c; }
+            if (!screen) widgets();
+            else if (screen.app === 'maps' && screen.live) { if (nav.ver !== shownVer) paint(); else if (screen.card) { cardEl.textContent = ''; screen.card(cardEl); } }
+        }
+        banner(hudOn);
+    }
+}
+// the GPS's banner at the top while a route is on: the next turn (an arrow, how far, onto which street), the arrival time
+function banner(hudOn) {
+    const show = nav.on && hudOn && !phone.open && !E.hideNav();
+    if (!show) { if (navShown) { navEl.style.display = 'none'; navShown = ''; } return; }
+    const t = T(), ar = E.lang() === 'ar';
+    const turn = nav.rn > 1 ? nav.turn : 0, d = turn ? nav.turnD : nav.left;
+    const st = turn && nav.turnSt ? (ar ? nav.turnSt.nameAr || nav.turnSt.name : nav.turnSt.name) : nav.name;
+    const key = turn + '|' + Math.round(d / 10) + '|' + st + '|' + Math.round(nav.eta / 30);
+    if (key === navShown) return; navShown = key;
+    navEl.style.display = 'flex';
+    navArrow.style.transform = 'rotate(' + (turn * 90) + 'deg)';
+    navDist.textContent = dist(d) + '  ' + (turn ? (turn < 0 ? t.m_turnL : t.m_turnR) : t.m_straight);
+    navStreet.textContent = turn && st ? t.m_onto.replace('%s', st) : st;
+    navEta.textContent = mins(nav.eta) + '  ·  ' + dist(nav.left);
+}
+// ---------------------------------------------------------------- Maps
+function catalogue(kind) {                              // destinations of one kind (the game's own lists), with their distance
+    const t = T(), me = E.me(), out = [];
+    const add = (k, id, n, x, z, s) => out.push({ k, id, n, x, z, s, d: Math.hypot(x - me[0], z - me[1]) });
+    if (kind === 'places' || kind === 'all') { const P = world.I.places; for (let i = 1; i < P.length; i++) add('place', '' + i, E.placeName(i), P[i][2], P[i][3], t.k_place); }
+    if (kind === 'services' || kind === 'all') for (const S of SHOPS) if (S.kind !== 'biz' && (S.px || S.x)) add(S.kind, S.id, E.shopName(S), S.px || S.x, S.pz || S.z, t['k_' + S.kind]);
+    if (kind === 'biz' || kind === 'all') for (const S of SHOPS) if (S.kind === 'biz' && E.bizOpen(S)) add('biz', S.id, E.shopName(S), S.px || S.x, S.pz || S.z, (shops.owned[S.id] ? t.m_owned : t.m_forSale + '  ·  ' + BIZ[S.id].price + ' DH'));
+    if (kind === 'all') { const M = E.nextMission(); if (M) add('mission', '' + M.i, M.title, M.x, M.z, t.k_mission); }
+    return out;
+}
+function go(D) {
+    E.trackMission(false);
+    navSet(D.k, D.id, D.n, D.x, D.z); notify('', T().m_destSet.replace('%s', D.n), ''); E.save();
+    stack.length = 0; screen = null; push(mapsMain());
+}
+function destRows(list, empty) {
+    const t = T();
+    if (!list.length) return [{ t: empty || t.m_empty, cls: 'dim' }];
+    return list.map(D => ({ t: D.n, s: D.s, r: dist(D.d), act: () => go(D) }));
+}
+function mapsMain() {
+    return {
+        app: 'maps', live: true, title: () => T().ap_maps,
+        card: (c) => {
+            const t = T();
+            if (!nav.on) { el('b', null, t.ph_noDest, c); el('span', null, t.m_pinD, c); return; }
+            el('small', null, t.k_mission === t['k_' + nav.kind] ? t.k_mission : (t['k_' + nav.kind] || t.k_pin), c);
+            el('b', null, nav.name, c);
+            const row = el('div', 'nums', null, c);
+            el('em', null, dist(nav.left), row); el('em', null, mins(nav.eta), row); el('em', null, t.m_arrive.replace('%s', arriveAt(nav.eta)), row);
+            const turn = nav.rn > 1 ? nav.turn : 0, st = turn && nav.turnSt ? (E.lang() === 'ar' ? nav.turnSt.nameAr || nav.turnSt.name : nav.turnSt.name) : '';
+            el('span', 'turn', nav.rn < 2 ? t.m_line : turn ? dist(nav.turnD) + '  ·  ' + (turn < 0 ? t.m_turnL : t.m_turnR) + (st ? ' ' + t.m_onto.replace('%s', st) : '') : t.m_straight, c);
+            el('span', null, (nav.walk ? t.m_walk : t.m_drive) + (E.missionOn() ? '  ·  ' + t.m_paused : ''), c);
+        },
+        rows: () => {
+            const t = T(), R = [];
+            if (nav.on) {
+                R.push({ t: t.m_cancel, act: () => { navClear(); E.save(); paint(); }, cls: 'warn' });
+                if (!navIsSaved()) R.push({ t: t.m_save, act: () => { navSave(); E.save(); paint(); } }); else R.push({ t: t.m_savedOk, cls: 'dim' });
+            }
+            const M = E.nextMission();
+            if (M) R.push({ t: t.m_next, s: M.title, r: dist(Math.hypot(M.x - E.me()[0], M.z - E.me()[1])), act: () => go({ k: 'mission', id: '' + M.i, n: M.title, x: M.x, z: M.z }) });
+            R.push({ t: t.m_route, s: t.m_modesD[nav.mode], r: t.m_modes[nav.mode], go: '‹ ›', act: () => { nav.mode = (nav.mode + 1) % 3; nav.ver++; E.save(); paint(); }, side: (d) => { nav.mode = (nav.mode + d + 3) % 3; nav.ver++; E.save(); paint(); } });
+            R.push({ t: t.m_pin, s: t.m_pinD, act: () => { openPhone(false); E.pickOnMap(); } });
+            R.push({ t: t.m_saved, r: '' + nav.saved.length, act: () => push(savedScreen()) });
+            R.push({ t: t.m_recent, act: () => push(listScreen(t.m_recent, () => nav.recent.map(D => ({ ...D, s: t['k_' + D.k] || '', d: Math.hypot(D.x - E.me()[0], D.z - E.me()[1]) })))) });
+            R.push({ t: t.m_nearby, act: () => push(listScreen(t.m_nearby, () => catalogue('all').filter(D => D.d < 1500).sort((a, b) => a.d - b.d))) });
+            R.push({ t: t.m_search, act: search });
+            R.push({ t: t.m_places, act: () => push(listScreen(t.m_places, () => catalogue('places').sort((a, b) => a.d - b.d))) });
+            R.push({ t: t.m_services, act: () => push(listScreen(t.m_services, () => catalogue('services').sort((a, b) => a.d - b.d))) });
+            R.push({ t: t.m_biz, act: () => push(listScreen(t.m_biz, () => catalogue('biz').sort((a, b) => a.d - b.d))) });
+            return R;
+        }
+    };
+}
+function listScreen(title, list) { return { app: 'maps', title: () => title, rows: () => destRows(list().map(D => ({ k: D.k, id: D.id, n: D.n, x: D.x, z: D.z, s: D.s, d: D.d }))) }; }
+function savedScreen() {
+    return {
+        app: 'maps', title: () => T().m_saved,
+        rows: () => {
+            const t = T(), me = E.me();
+            if (!nav.saved.length) return [{ t: t.m_empty, cls: 'dim' }];
+            return nav.saved.map((D, i) => ({ t: D.n, s: t['k_' + D.k] || '', r: dist(Math.hypot(D.x - me[0], D.z - me[1])), act: () => go(D), go: '›', side: (d) => { if (d < 0) { navUnsave(i); E.save(); paint(); } } }));
+        }
+    };
+}
+function search() {
+    E.keyboard(T().m_searchLabel).then((q) => {
+        if (!q || !phone.open) return;
+        const s = q.trim().toLowerCase(); if (!s) return;
+        const all = catalogue('all').filter(D => D.n.toLowerCase().indexOf(s) >= 0);
+        const me = E.me(), seen = {}, R = world.area.roads;            // the streets by name (their middle)
+        for (let i = 0; i < R.length && all.length < 40; i++) {
+            const r = R[i], n = r.name; if (!n) continue;
+            const hit = n.toLowerCase().indexOf(s) >= 0 || (r.nameAr && r.nameAr.indexOf(q.trim()) >= 0); if (!hit) continue;
+            const p = r.p, m = Math.floor(p.length / 6) * 3, x = p[m], z = p[m + 2], key = n;
+            if (seen[key] && seen[key].d <= Math.hypot(x - me[0], z - me[1])) continue;
+            const D = { k: 'street', id: 'r' + i, n: E.lang() === 'ar' ? r.nameAr || n : n, x, z, s: T().k_street, d: Math.hypot(x - me[0], z - me[1]) };
+            if (seen[key]) all.splice(all.indexOf(seen[key]), 1, D); else all.push(D);
+            seen[key] = D;
+        }
+        all.sort((a, b) => a.d - b.d);
+        push({ app: 'maps', title: () => T().m_results.replace('%s', q.trim()), rows: () => destRows(all, T().m_none) });
+    });
+}
+// a waypoint from the city map (src/ui/bigmap.js)
+export function setWaypoint(x, z) {
+    E.trackMission(false);
+    const st = streetAt(x, z, 40), name = st ? (E.lang() === 'ar' ? st.nameAr || st.name : st.name) : T().m_pinName;
+    navSet('pin', 'pin', name, x, z); notify('maps', T().m_destSet.replace('%s', name), ''); E.save();
+}
+// ---------------------------------------------------------------- Weather
+function weatherMain() {
+    return {
+        app: 'weather', title: () => T().ap_weather,
+        card: (c) => {
+            const t = T();
+            el('small', null, t.w_now + '  ·  ' + clockText(), c);
+            el('b', null, t['w_' + KINDS[weather.kind]], c);
+            const row = el('div', 'nums', null, c);
+            el('em', null, t.w_windFrom + ' ' + Math.round(10 + weather.wind * 50) + ' km/h', row);
+            el('em', null, t.w_rainNow + ' ' + Math.round(weather.rain * 100) + '%', row);
+            el('em', null, t.w_fogNow + ' ' + (weather.fog > 0.5 ? '< 300 m' : weather.fog > 0.15 ? '~ 1 km' : '> 5 km'), row);
+            el('span', null, weather.dirX > 0.3 ? t.w_west : weather.dirX < -0.3 ? t.w_levante : '', c);
+        },
+        rows: () => {
+            const t = T(), R = [];
+            if (weather.held) { R.push({ t: t.w_held, cls: 'dim' }); return R; }
+            R.push({ t: t.w_forecast, cls: 'sec' });
+            let at = weather.t;
+            for (let i = 0; i < weather.q.length; i++) {
+                const k = weather.q[i];
+                R.push({ t: t['w_' + KINDS[k]], s: warnOf(k), r: i ? t.w_then.replace('%d', Math.round(weather.qd[i - 1] / 60)) : t.w_in.replace('%d', Math.max(1, Math.round(at / 60))) });
+                at += weather.qd[i];
+            }
+            return R;
+        }
+    };
+}
+function warnOf(k) { const t = T(); return k === 2 ? t.w_warnRain : k === 3 ? t.w_warnFog : k === 4 ? t.w_warnWind : ''; }
+// ---------------------------------------------------------------- Settings
+function settingsMain() {
+    const t = T(), side = (f) => (d) => { f(d); applyLook(); E.save(); paint(); };
+    return {
+        app: 'settings', title: () => T().ap_settings,
+        rows: () => {
+            const t = T();
+            return [
+                { t: t.s_keep, s: t.s_keepD, r: phone.keep ? t.s_on : t.s_off, go: '‹ ›', act: () => side(() => { phone.keep = !phone.keep; E.onOpen(true); })(1), side: side(() => { phone.keep = !phone.keep; E.onOpen(true); }) },
+                { t: t.s_wall, r: t.s_walls[phone.wall], go: '‹ ›', act: () => side(() => { phone.wall = (phone.wall + 1) % WALLS.length; })(1), side: side((d) => { phone.wall = (phone.wall + d + WALLS.length) % WALLS.length; }) },
+                { t: t.s_size, r: t.s_sizes[phone.size], go: '‹ ›', act: () => side(() => { phone.size = (phone.size + 1) % 3; })(1), side: side((d) => { phone.size = Math.max(0, Math.min(2, phone.size + d)); }) },
+                { t: t.s_notif, s: t.s_notifD, r: phone.notif ? t.s_on : t.s_off, go: '‹ ›', act: () => side(() => { phone.notif = !phone.notif; })(1), side: side(() => { phone.notif = !phone.notif; }) },
+                { t: t.s_voice, s: t.s_voiceD, cls: 'dim' }
+            ];
+        }
+    };
+}
+// ---------------------------------------------------------------- save
+export function phoneSaveData() { return { k: phone.keep ? 1 : 0, s: phone.size, w: phone.wall, n: phone.notif ? 1 : 0 }; }
+export function phoneLoad(o) {
+    if (!o || typeof o !== 'object') return;
+    phone.keep = o.k !== 0; phone.size = o.s >= 0 && o.s <= 2 ? o.s | 0 : 1; phone.wall = o.w >= 0 && o.w < WALLS.length ? o.w | 0 : 0; phone.notif = o.n !== 0;
+    applyLook();
+}
+export function phoneRefresh() { if (phone.open) { hints(); if (screen) paint(); else paintHome(); } }

@@ -1,5 +1,6 @@
 import { MORE } from './i18n-more.js';
 import { HUDTXT } from './i18n-hud.js';
+import { PHONETXT } from './i18n-phone.js';
 // Every text of the game in English, French, Spanish and Arabic (fallback English; Arabic mirrors menus only).
 export const TEXT = {
     en: { city: 'Tangier', km: 'km', cams: ['Boulevard tour', 'Free camera', 'View', 'Driving', 'Benchmark', 'On foot'], tods: ['Day', 'Sunset', 'Night'], weathers: ['Clear', 'Cloudy', 'Rain', 'Sea fog', 'Windy'],
@@ -314,4 +315,5 @@ export const TEXT = {
     }
 };
 for (const l in MORE) Object.assign(TEXT[l], MORE[l]);
-for (const l in HUDTXT) Object.assign(TEXT[l], HUDTXT[l]);   // 0.8.5: the title screen, Settings > HUD (src/i18n-hud.js)     // 0.6.4: Controls and Missions (src/i18n-more.js)
+for (const l in HUDTXT) Object.assign(TEXT[l], HUDTXT[l]);
+for (const l in PHONETXT) Object.assign(TEXT[l], PHONETXT[l]);   // 0.10.0: the phone (src/i18n-phone.js)   // 0.8.5: the title screen, Settings > HUD (src/i18n-hud.js)     // 0.6.4: Controls and Missions (src/i18n-more.js)
