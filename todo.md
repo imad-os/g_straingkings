@@ -10,6 +10,14 @@ dropped ("ignore"); an item found already done when its step starts is checked a
 
 1. **Act 2's story:** the outline in `docs/DESIGN.md` (section 14) waits for his approval before any mission is built.
 
+## Bugs the owner found (to fix later)
+
+- **After an arrest the police still follow him** (owner 2026-12-01: "when I get arrested the cops still follow me even after
+  I got free after jail; it should be reset"). After the bail and the respawn (`respawn` in `src/main.js`), everything about
+  the chase must be cleared: the wanted level and its points, every police car, crew and roadblock, the helicopter, the
+  queued crimes, the search; the same after a death at the hospital. Check it with a test (arrested at 2-3 stars, then no unit
+  near him and 0 stars a minute later).
+
 ## Older failing checks (found 2026-12-01; they fail on 0.11.1 too, so not from Steps 1-2)
 
 2. **`tests/aim.mjs`:** "aim: right stick moves it", "people: others back off", "crash: scooter < car < wall";
