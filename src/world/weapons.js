@@ -344,7 +344,7 @@ export function phonePose(P, slot, k) {
     armIK(o, body, 0);
     if (k > 0.25) { V[15] = Zx; V[16] = Zy; V[17] = Zz; V[18] = Yx; V[19] = Yy; V[20] = Yz; handTo(o, body, 0, 15, 18); }
     // the head bowed to it (about the neck, his left-right axis)
-    const a = 0.38 * k, ca = Math.cos(a), sa = Math.sin(a);
+    const a = (PH_OFF[2] > 0.5 ? -0.05 : 0.38) * k, ca = Math.cos(a), sa = Math.sin(a);   // (0.14.0: a selfie: the arm far out, the head up, looking into the lens)
     R3[0] = 1; R3[1] = 0; R3[2] = 0; R3[3] = 0; R3[4] = ca; R3[5] = -sa; R3[6] = 0; R3[7] = sa; R3[8] = ca;
     jointPos(o, 4, body, V, 42); applyR(o, 5, V[42], V[43], V[44]);
     const A = crowd.J.anim, D = crowd.live, W = A.width;

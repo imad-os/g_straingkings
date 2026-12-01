@@ -10,6 +10,9 @@ export const ACC = [
     { h: '@marchan.view', n: 'Marchan View', k: ['sunset', 'clear', 'shots', 'quiet'] }, { h: '@hafa.tea', n: 'Café Hafa Fan', k: ['morning', 'sunset', 'cafe', 'wind'] },
     { h: '@tanger.alerts', n: 'Tanger Alerts', k: ['chase', 'heli', 'block', 'shots', 'crash'] }, { h: '@ring.side', n: 'Ringside 212', k: ['ring', 'race', 'night'] }
 ];
+// (0.14.0) his own account: his photos posted from the phone's gallery (P.u = -1, P.ph = the photo's id)
+export const ME = { h: '@rayan.tng', n: 'Rayan', k: [] };
+export function accOf(u) { return u < 0 ? ME : ACC[u]; }
 export const sn = { posts: [], follow: {}, liked: {}, ver: 0, q: [], lastK: {}, hour: -1 };
 let seed = 7;
 function rnd() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
@@ -29,9 +32,11 @@ export function snStep(now) {
     }
 }
 export function likesOf(P, now) { return P.lk + Math.min(4000, Math.floor(Math.max(0, now - P.t) * P.rate)) + (sn.liked[P.t + ':' + P.u] ? 1 : 0); }
-export function snSaveData(now) { return { p: sn.posts.map(P => ({ u: P.u, k: P.k, p: P.p, x: Math.round(P.x), z: Math.round(P.z), a: Math.round(now - P.t), lk: P.lk, r: P.rate, c: P.c })), f: sn.follow }; }
+export function snSaveData(now) { return { p: sn.posts.map(P => ({ u: P.u, k: P.k, p: P.p, x: Math.round(P.x), z: Math.round(P.z), a: Math.round(now - P.t), lk: P.lk, r: P.rate, c: P.c, ph: P.ph })), f: sn.follow }; }
+// (0.14.0) he posts one of his photos: liked over time like the others
+export function snPost(ph, place, x, z, now) { const c0 = Math.floor(rnd() * 10), c1 = (c0 + 1 + Math.floor(rnd() * 8)) % 10; sn.posts.unshift({ u: -1, k: 'photo', p: place, x, z, t: now, lk: 1 + Math.floor(rnd() * 6), rate: 0.08 + rnd() * 0.3, c: [c0, c1], ph }); if (sn.posts.length > 25) sn.posts.length = 25; sn.ver++; }
 export function snLoad(o, now) {
     if (!o || typeof o !== 'object') return;
-    sn.posts = Array.isArray(o.p) ? o.p.filter(P => P && ACC[P.u] && typeof P.k === 'string').slice(0, 25).map(P => ({ u: P.u, k: P.k, p: String(P.p || ''), x: +P.x || 0, z: +P.z || 0, t: now - (+P.a || 0) - 600, lk: +P.lk || 5, rate: +P.r || 0.05, c: Array.isArray(P.c) ? P.c : [0, 1] })) : [];
+    sn.posts = Array.isArray(o.p) ? o.p.filter(P => P && (ACC[P.u] || P.u === -1) && typeof P.k === 'string').slice(0, 25).map(P => ({ u: P.u, k: P.k, p: String(P.p || ''), x: +P.x || 0, z: +P.z || 0, t: now - (+P.a || 0) - 600, lk: +P.lk || 5, rate: +P.r || 0.05, c: Array.isArray(P.c) ? P.c : [0, 1], ph: P.ph | 0 })) : [];
     sn.follow = o.f && typeof o.f === 'object' ? o.f : {}; sn.ver++;
 }

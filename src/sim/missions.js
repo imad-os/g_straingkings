@@ -357,6 +357,15 @@ function npcMove(N, dt) {
     const x = ax + (bx - ax) * t - Math.cos(c.h) * 1.7, z = az + (bz - az) * t + Math.sin(c.h) * 1.7;   // (the right-hand lane)
     c.x += (x - c.x) * Math.min(1, dt * 8); c.z += (z - c.z) * Math.min(1, dt * 8); c.y = heightAt(c.x, c.z);
 }
+// (0.14.0) the same driven car outside the story (src/sim/ryde.js: the inDrive taxi): made, routed, driven, removed
+export function npcMake(style, x, z, paint) {
+    if (nearestRoad(x, z, TMP)) { x = TMP[0]; z = TMP[2]; }
+    const hd = streetHeading(x, z), c = { style, si: world.cars.styles.indexOf(style), kvx: 0, kvz: 0, kw: 0, x: x - Math.cos(hd) * 1.7, y: heightAt(x, z), z: z + Math.sin(hd) * 1.7, h: hd, c: paint.slice(), lights: 1, lean: 0, mission: 'taxi', fixed: true, npc: true };
+    world.cars.left.push(c);
+    return { c, R: new Float32Array(1024), n: 0, i: 0, s: 0, v: 0, hp: 100, go: true };
+}
+export function npcFree(N) { const L = world.cars.left, i = L.indexOf(N.c); if (i >= 0) L.splice(i, 1); }
+export { npcRoute, npcDrive };
 // his car into it: the closing speed hurts it (a cooldown between knocks), it slows
 function ram(N) {
     if (!drive.on || story.hitT > 0) return;

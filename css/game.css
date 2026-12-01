@@ -684,3 +684,17 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
 #ageq .ageq-b { display: flex; flex-direction: column; gap: 1.4vh; }
 #ageq .ageq-b i { font: 700 2.6vh var(--text); font-style: normal; padding: 1.7vh; border-radius: 1.4vh; background: rgba(255, 255, 255, 0.07); color: #f4efe6; cursor: pointer; }
 #ageq .ageq-b i.f { background: var(--gold, #e8b64c); color: #1a120c; box-shadow: 0 0 0 0.3vh rgba(255, 255, 255, 0.5); }
+/* 0.14.0: the phone's camera (a viewfinder over the picture; the HUD, the minimap and the GPS banner hidden) and pictures in lists */
+body.camMode #hud, body.camMode .ph-nav, body.camMode .ply, body.camMode .rad { visibility: hidden; }
+#camui { position: fixed; inset: 0; z-index: 35; display: none; pointer-events: none; }
+#camui .c { position: absolute; width: 7vh; height: 7vh; border: 0.35vh solid rgba(255, 255, 255, 0.85); }
+#camui .tl { left: 4vh; top: 4vh; border-right: 0; border-bottom: 0; } #camui .tr { right: 4vh; top: 4vh; border-left: 0; border-bottom: 0; }
+#camui .bl { left: 4vh; bottom: 4vh; border-right: 0; border-top: 0; } #camui .br { right: 4vh; bottom: 4vh; border-left: 0; border-top: 0; }
+#camui b { position: absolute; top: 5vh; left: 50%; transform: translateX(-50%); font: 600 2.2vh var(--text); color: #ffd60a; letter-spacing: 0.05em; text-shadow: 0 0.2vh 0.8vh #000; }
+#camui span { position: absolute; bottom: 5vh; left: 50%; transform: translateX(-50%); font: 500 1.9vh var(--text); color: #fff; text-shadow: 0 0.2vh 0.8vh #000; white-space: nowrap; }
+#camui em { position: absolute; bottom: 5vh; right: 13vh; font: 500 1.8vh var(--text); font-style: normal; color: rgba(255, 255, 255, 0.85); text-shadow: 0 0.2vh 0.8vh #000; }
+#camui u { position: absolute; inset: 0; background: #fff; opacity: 0; }
+#camui u.on { animation: camFlash 0.35s ease-out; } @keyframes camFlash { from { opacity: 0.85; } to { opacity: 0; } }
+.ph-row img.th { flex: none; width: 9.6vh; height: 5.4vh; border-radius: 0.8vh; object-fit: cover; background: #2c2c2e; }
+.ph-card .pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.ph-card .pic.shot { height: 17vh; background: #111; }

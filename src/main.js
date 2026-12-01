@@ -52,6 +52,8 @@ import { saveGame, loadGame, clearSave } from './sim/save.js';
 import { FOOT, DRIVE, F, D, ACTS, ctl, CAM_SPEEDS, XCOLS, XSIZES, loadControls, val, down, actAt, btnOf, glyph, stick, isClick, pads as PADS } from './controls.js';
 import { bigmap, initBigmap, openBigmap, bigmapInput, bigmapPad, bigmapButton, bigmapPrepare } from './ui/bigmap.js';
 import { findRoute, reachable, routeInfo } from './sim/route.js';
+import { photos, photosInit, photoAdd } from './sim/photos.js';
+import { ryde, rydeOrder, rydeCancel, rydeStep, rydeNear, rydeBoard, rydeSkip, rydeView, rydeViewReset } from './sim/ryde.js';
 import { age, setAge, ageLoad, ageSave, ageHidden } from './sim/age.js';
 import { gig, gigStep, gigAccept, gigCancel, gigEnv, gigOffer } from './sim/gigs.js';
 import { mg, mgState } from './ui/minigames.js';
@@ -221,10 +223,12 @@ function updateCamera(dt) {
     if (cine.on) {                                              // a story cutscene (src/sim/missions.js shot): a slow drift, eased
         cine.t = Math.min(cine.dur, cine.t + dt); const k = cine.t / cine.dur, e = k * k * (3 - 2 * k);
         for (let i = 0; i < 3; i++) { eye[i] = cine.e0[i] + (cine.e1[i] - cine.e0[i]) * e; look[i] = cine.l0[i] + (cine.l1[i] - cine.l0[i]) * e; }
-    } else if (camMode === 4 && BR.on) benchCam(dt);
+    } else if (ryde.st === 3 && ryde.N) rydeView(dt, eye, look);       // (0.14.0: riding in the taxi)
+    else if (camMode === 4 && BR.on) benchCam(dt);
     else if (camMode === 5 && player.on) {
         playerCamera(dt, eye, look);
-        if (phoneFpv()) {                                       // (0.12.0, owner: "while he holds the phone the camera is first person"): from his eyes,
+        if (CAM.on) camView();                                   // (0.14.0 the phone's camera: from his eyes, or a selfie)
+        else if (phoneFpv()) {                                       // (0.12.0, owner: "while he holds the phone the camera is first person"): from his eyes,
             const P = player.P, s = P.scale || 1, fx = Math.sin(player.camYaw), fz = Math.cos(player.camYaw);   // level, steady (no bob):
             eye[0] = player.x + fx * 0.2; eye[1] = player.y + 1.6 * s; eye[2] = player.z + fz * 0.2;            // the phone itself is the screen's (src/ui/phone.js)
             look[0] = eye[0] + fx * 10; look[1] = eye[1] - 0.5; look[2] = eye[2] + fz * 10;
@@ -462,8 +466,9 @@ function update(dt) {
     if ((whereT -= dt) <= 0) { whereT = 0.5; hudWhere(); }
     if ((frontT -= dt) <= 0) { frontT = 1; if (shops.ready) updateShopFronts(SHOPS, eye[0], eye[2], streamingBusy); }   // the shop fronts of the loaded buildings
     time += dt;
-    phoneHold = Math.max(0, Math.min(1, phoneHold + (phone.open && player.on && camMode === 5 && !player.dead && !seq.on ? dt : -dt) * 4));   // (0.10.4: the phone raised / lowered)
+    phoneHold = Math.max(0, Math.min(1, phoneHold + ((phone.open || CAM.on) && player.on && camMode === 5 && !player.dead && !seq.on ? dt : -dt) * 4));   // (0.10.4: the phone raised / lowered)
     player.phoneK = phoneHold * phoneHold * (3 - 2 * phoneHold);
+    if (CAM.on && (camMode !== 5 || !player.on || seq.on || cine.on || game.over || player.dead)) camClose(false);   // (0.14.0: the camera put away: in a car, a cutscene, down)
     fitStep(dt, player.on && camMode === 5, player.speed || 0, player.air, drive.on, drive.on ? Math.abs(drive.veh.fwdSpeed || 0) : 0, clock.min);   // (0.10.5 Fitness)
     bankStep(game.money, clock.min);                                   // (0.10.2 BuckMe: every change of his money, with why)
     if ((parkT -= dt) <= 0) { parkT = 0.5; const px = player.on ? player.x : drive.on ? drive.veh.px : eye[0], pz = player.on ? player.z : drive.on ? drive.veh.pz : eye[2]; parkStep(px, pz, Math.min(170, G.carL[2]), parkSeen); }   // (0.10.8: 2-4 parked vehicles near him)
@@ -500,6 +505,8 @@ function update(dt) {
     ringTick(todNow >= 0.95);                                         // the fight club's crowd at night
     gigStep(dt, t, !!story.cur, todNow >= 1.5 || todNow < 0.15);              // (0.12.0 the gig apps: offers, the gig under way: src/sim/gigs.js)
     if (gig.msg) { toast(t['msg_' + gig.msg] || gig.msg, 4000); gig.msg = ''; }
+    rydeStep(dt, t);                                                  // (0.14.0 a taxi ride as a passenger: src/sim/ryde.js)
+    if (ryde.msg) { toast((t['msg_' + ryde.msg] || ryde.msg).replace('%d', ryde.paid), 4000); if (ryde.msg === 'rydeHere') notify('yalla', t.ap_yalla, t.msg_rydeHere); ryde.msg = ''; if (ryde.st === 4 || ryde.st === 0) { camMode = 5; hudText(); } }
     if (jobs.kind) jobStep(dt, t); else if (!B.on && !BR.on) missionStep(dt);
     if (jobs.msg) jobEnded();
     if (story.toast) { toast(story.toast, 3500); story.toast = null; }
@@ -771,8 +778,9 @@ function frame(ts) {
     render(G);
     shakeRestore(eye, look);
     soundFrame();
-    playFrame(lastFrameD ? lastFrameD / 1000 : 0.016, t, eye, Math.atan2(look[0] - eye[0], look[2] - eye[2]), showHud && !menuState.open && (camMode === 3 || camMode === 5) && !B.on && !BR.on, playWhere());
-    drawMinimapGL();                                                  // the minimap, inside the frame (src/ui/play.js)
+    playFrame(lastFrameD ? lastFrameD / 1000 : 0.016, t, eye, Math.atan2(look[0] - eye[0], look[2] - eye[2]), showHud && !CAM.on && !menuState.open && (camMode === 3 || camMode === 5) && !B.on && !BR.on, playWhere());
+    if (CAM.want) { CAM.want = false; camCapture(); }                  // (0.14.0: the photo, read right after the frame is drawn)
+    if (!CAM.on) drawMinimapGL();                                     // the minimap, inside the frame (src/ui/play.js)
     phoneTick(lastFrameD ? Math.min(0.1, lastFrameD / 1000) : 0.016, showHud && !menuState.open && (camMode === 3 || camMode === 5) && !B.on && !BR.on && !cine.on);
     if (dbg.on) { drawDebug(); DBGI.fps = stats.fps; DBGI.draws = stats.draws; DBGI.tris = stats.tris; DBGI.tiles = world.loadedTiles; DBGI.building = world.building;
         DBGI.people = crowd.drawn; let nc = 0; for (let k = 0; k < carKeys; k++) nc += carCount[k]; DBGI.cars = nc; DBGI.cpu = cpuMs; DBGI.hidden = stats.pvsCut; DBGI.labels = t.dbg; debugText(ts / 1000, DBGI); }
@@ -981,7 +989,7 @@ function render(G) {
     stats.draws = 0; stats.tris = 0; stats.tc.fill(0); tcat = 7;
     const W = RES[resIdx][0], H = RES[resIdx][1];
     if (canvas.width !== W) { canvas.width = W; canvas.height = H; }
-    perspective(PROJ, 1.0 - 0.22 * (camMode === 5 ? player.aimK : 0), W / H, camMode === 5 ? 0.45 : 0.8, 3500);   // (aiming: a little zoom; on foot the near plane closer: the camera can come in close)
+    perspective(PROJ, (1.0 - 0.22 * (camMode === 5 ? player.aimK : 0)) / (CAM.on ? CAM.zoom : 1), W / H, camMode === 5 ? (CAM.on && CAM.selfie ? 0.2 : 0.45) : 0.8, 3500);   // (the camera's zoom: 0.14.0)   // (aiming: a little zoom; on foot the near plane closer: the camera can come in close)
     lookAt(VIEW, eye[0], eye[1], eye[2], look[0], look[1], look[2], 0, 1, 0);
     mul(VP, PROJ, VIEW); invert(INV, VP); frustum(PLANES, VP);
     const fx = look[0] - eye[0], fz = look[2] - eye[2], fl = Math.sqrt(fx * fx + fz * fz) || 1;
@@ -1209,6 +1217,61 @@ function fillCars(list, D) {
 const LIVE_P = [];
 const RAGCAR = { veh: null, style: 'hatch', cg: 0.5 };
 let devCruise = null, placed = [], botFrame = 0;
+// ---------------------------------------------------------------- the phone's camera (0.14.0, docs/phone_funcs.md 2.6): the back
+// camera from his eyes (the right stick looks, the left walks), or a selfie from his outstretched hand; zoom x1-x4; the HUD,
+// the minimap and the phone hidden, a viewfinder over the picture; A / OK takes the photo (960x540 + a thumbnail, src/sim/photos.js)
+const PH_HELD = new Float32Array([0.0, -0.06, 0.34]), PH_SELFIE = new Float32Array([-0.08, 0.02, 0.6]);
+const CAM = { on: false, selfie: false, zoom: 1, want: false, el: null, flashT: 0, msg: '' };
+let camThumb = null, camBig = null;
+function camOpen() {
+    if (!player.on || camMode !== 5) { notify('cam', t.ap_cam, t.cam_foot); return; }
+    if (phone.open) openPhone(false);
+    CAM.on = true; CAM.zoom = 1; CAM.selfie = false;
+    if (!CAM.el) { const e = CAM.el = document.createElement('div'); e.id = 'camui'; e.innerHTML = '<i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i><b></b><span></span><em></em><u></u>'; document.body.appendChild(e); }
+    CAM.el.style.display = 'block'; document.body.classList.add('camMode'); camPaint();
+    if (photos.ready && photos.store !== 'usb') toast(t.cam_noUsb, 3500);
+}
+function camClose(back) { if (!CAM.on) return; CAM.on = false; CAM.el.style.display = 'none'; document.body.classList.remove('camMode'); if (back) openPhone(true); }
+function camPaint() {
+    const e = CAM.el; if (!e) return;
+    e.children[4].textContent = (CAM.selfie ? t.cam_selfie : t.cam_back) + '  ·  ' + CAM.zoom.toFixed(CAM.zoom % 1 ? 1 : 0) + '×';
+    e.children[5].textContent = PADS.n ? t.cam_hintPad : t.cam_hintRemote;
+    e.children[6].textContent = photos.list.length ? t.cam_count.replace('%d', photos.list.length) : '';
+}
+function camInput(a) {                                                 // the remote / a key: OK shoots, Back returns to the phone, ▲ ▼ zoom, Play flips
+    if (a === 'confirm') { CAM.want = true; return true; }
+    if (a === 'cancel' || a === 'menu') { camClose(true); return true; }
+    if (a === 'up' || a === 'down') { CAM.zoom = Math.max(1, Math.min(4, CAM.zoom + (a === 'up' ? 0.5 : -0.5))); camPaint(); return true; }
+    if (a === 'playPause' || a === 'pageUp' || a === 'pageDown') { CAM.selfie = !CAM.selfie; camPaint(); return true; }
+    return false;                                                      // (◀ ▶: he turns, as on foot)
+}
+function camButton(i) {                                                // a controller: A shoots, B back, X flips, D-pad ▲ ▼ zoom
+    if (i === 0) CAM.want = true; else if (i === 1) camClose(true); else if (i === 2) { CAM.selfie = !CAM.selfie; camPaint(); }
+    else if (i === 12 || i === 13) { CAM.zoom = Math.max(1, Math.min(4, CAM.zoom + (i === 12 ? 0.5 : -0.5))); camPaint(); }
+    else return false;
+    return true;
+}
+function camView() {
+    const P = player.P, s = P.scale || 1, fx = Math.sin(player.camYaw), fz = Math.cos(player.camYaw), hy = player.y + 1.6 * s;
+    if (CAM.selfie) {                                                  // his hand out in front of him, a little to his right, looking back at his face
+        const hx = Math.sin(player.h), hz = Math.cos(player.h), rx = -hz, rz = hx;
+        eye[0] = player.x + hx * 0.85 + rx * 0.12; eye[1] = hy + 0.08; eye[2] = player.z + hz * 0.85 + rz * 0.12;
+        look[0] = player.x; look[1] = hy - 0.02; look[2] = player.z;
+    } else {
+        eye[0] = player.x + fx * 0.22; eye[1] = hy; eye[2] = player.z + fz * 0.22;
+        const pt = Math.tan(Math.max(-0.6, Math.min(0.6, player.camPitch - 0.18)));
+        look[0] = eye[0] + fx * 10; look[1] = eye[1] - pt * 10; look[2] = eye[2] + fz * 10;
+    }
+}
+function camCapture() {
+    if (!camBig) { camBig = document.createElement('canvas'); camBig.width = 960; camBig.height = 540; camThumb = document.createElement('canvas'); camThumb.width = 240; camThumb.height = 135; }
+    camBig.getContext('2d').drawImage(canvas, 0, 0, 960, 540); camThumb.getContext('2d').drawImage(camBig, 0, 0, 240, 135);
+    const x = player.x, z = player.z, meta = { t: Math.floor(clock.min), w: Math.round(world.time), place: whereText(x, z), x: Math.round(x), z: Math.round(z), cam: CAM.selfie ? 'selfie' : 'back' };
+    camBig.toBlob((big) => { camThumb.toBlob((th) => { if (big && th) photoAdd(big, th, meta).then(() => { camPaint(); }); }, 'image/jpeg', 0.8); }, 'image/jpeg', 0.86);
+    uiSound('switch'); CAM.flashT = performance.now();
+    const f = CAM.el.lastChild; f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
+}
+function rydeSkipNow() { const m = rydeSkip(); if (m) { setClock(clock.min + m); todNow = todOf(clock.min); tod = Math.round(todNow); loadShow(); hudText(); } }
 function phoneFpv() { return phone.open && camMode === 5 && player.on && !player.dead && !seq.on && !cine.on && !game.over; }
 function livePoses() {
     for (let i = 0; i < LIVE_P.length; i++) LIVE_P[i].live = -1;
@@ -1216,6 +1279,7 @@ function livePoses() {
     RAG_VIEW.planes = PLANES;
     let n = ragdollPoses(0, 8, eye[0], eye[2]);                     // people thrown by vehicles first (src/sim/ragdoll.js; 4 rows left for guns)
     const P = player.P;
+    if (CAM.on && CAM.selfie) PH_OFF.set(PH_SELFIE); else PH_OFF.set(PH_HELD);   // (0.14.0: a selfie: his arm out toward the lens)
     if (P && player.on && !player.dead && !seq.on && phoneHold > 0.001 && !phoneFpv() && phonePose(P, n, phoneHold * phoneHold * (3 - 2 * phoneHold))) { LIVE_P.push(P); n++; }   // (0.10.4: his phone in his hand)
     else if (P && player.on && !player.dead && !seq.on && twoHanded(P, arms.cur) && holdPose(P, arms.cur, n, aimRay.on ? Math.max(-0.9, Math.min(0.9, Math.asin(aimRay.dy))) : arms.aim ? Math.max(-0.5, Math.min(0.5, (player.camPitch - 0.18) * 0.8)) : 0)) { LIVE_P.push(P); n++; };
     const A = agents.list;
@@ -1248,7 +1312,7 @@ function wpnInst(k) {
 function fillWeapons() {
     if (!crowd.ready) return;
     fire.tipOn = false;
-    if (player.on && !player.dead && !seq.on && phoneHold > 0.35 && !phoneFpv()) { if (weaponPose(player.P, WP, 2)) wpnInst(KEY_PHONE); }   // (first person: the screen's phone instead)   // (0.10.4: the phone in his hand, the weapon put away)
+    if (player.on && !player.dead && !seq.on && phoneHold > 0.35 && !phoneFpv() && !(CAM.on && CAM.selfie)) { if (weaponPose(player.P, WP, 2)) wpnInst(KEY_PHONE); }   // (a selfie: the phone is the camera)   // (first person: the screen's phone instead)   // (0.10.4: the phone in his hand, the weapon put away)
     else if (player.on && !player.dead && !seq.on && !(arms.cur === 7 && arms.act === 3 && arms.actHit)) weaponAt(player.P, arms.cur, true);   // (the bottle he just threw: in the air)
     const A = agents.list;
     for (let i = 0; i < A.length; i++) { const a = A[i]; if (a.on && !a.inCar && (a.hostile || a.role === 1)) weaponAt(a.P, a.w, false); }
@@ -1755,6 +1819,9 @@ function onInput(action, pressed, repeat, dev) {
         return true;
     }
     if (bigmap.open) return bigmapInput(action);
+    if (CAM.on && !menuState.open) { if (pad && action !== 'menu') return true; if (camInput(action)) return true; }
+    if (ryde.st === 3 && !menuState.open && (action === 'confirm' || action === 'cancel')) { rydeSkipNow(); return true; }   // (0.14.0: the ride skipped)
+    if (rydeNear() && action === 'confirm' && !menuState.open && !phone.open) { rydeBoard(); rydeViewReset(); return true; }   // (0.14.0 the camera; ◀ ▶ still turn him)
     if (phone.open) { if (pad && action !== 'menu') return true; return phoneInput(action); }   // (0.10.0 the phone: the remote's arrows, OK, Back; a controller's D-pad / A / B in onButton)
     if (wheel.open) { if (pad) { if (action === 'menu') closeWheel(false); return true; } return wheelInput(action); }   // the radio wheel (the remote: arrows, OK, Back; a controller: onButton)
     if (menuState.open) { if (pad && action === 'confirm' && performance.now() - padMenuT < 400) return true; return menuInput(action); }
@@ -1807,6 +1874,8 @@ function onButton(i, pressed) {
     if (i >= 17) { wantBug = true; return; }
     if (i === 11 && playCtx() >= 0 && actAt(playCtx(), 11) < 0) { focusButton(); return; }   // R3 (when no action of his is on it): Focus (0.8.7)                        // Capture: send a bug report with a picture
     if ((i === 10 || i === 11) && MyPC.gamepad.pressed(10) && MyPC.gamepad.pressed(11)) { setDebug(!dbg.on); return; }   // both sticks: the debug overlay
+    if (CAM.on && camButton(i)) return;
+    if (ryde.st === 3 && (i === 0 || i === 1) && !menuState.open) { rydeSkipNow(); return; }   // (0.14.0: A / B skip the ride)                                // (0.14.0 the camera: A, B, X, D-pad ▲ ▼; the sticks still play)
     if (phone.open && phoneButton(i)) return;                          // (0.10.0: the D-pad, A, B to the phone; the rest still plays)
     const c = playCtx();
     if (bigmap.open) { if (c >= 0 && actAt(c, i) === (c === DRIVE ? D.map : F.map)) openBigmap(false); else bigmapButton(i); return; }
@@ -1846,6 +1915,7 @@ function onButton(i, pressed) {
 }
 // the interact button (A by default): a mission's marker, a shop's door, a car next to him, or out of the car
 function padInteract() {
+    if (rydeNear()) { rydeBoard(); rydeViewReset(); return; }       // (0.14.0: into the taxi)
     if (room.on) { roomInteract(); return; }
     if (nearStart()) startNear();
     else if (jobs.kind !== 'fight' && !heatBlocks() && shopNear()) { padMenuT = performance.now(); shopOrClub(); }
@@ -2079,13 +2149,14 @@ MyPC.init({
             bizOpen: (S) => shops.owned[S.id] || BIZ[S.id].act <= (story.idx >= 16 ? 2 : 1),
             nextMission: () => { const D = story.data, M = D && !story.cur && D.missions[story.idx]; return M && Array.isArray(M.start) ? { i: story.idx, title: missionTitle(story.idx), x: M.start[0], z: M.start[1] } : null; },
             missionOn: () => !!story.cur, trackMission: (on) => { if (story.track !== on) trackStory(on); },
-            pickOnMap: () => openBigmap(true, 'pick'), hideNav: () => !!(story.cur && mission.target),
+            pickOnMap: () => openBigmap(true, 'pick'), hideNav: () => !!(story.cur && mission.target) || ryde.st === 3,
             onOpen: (on) => { held.up = held.down = held.left = held.right = false; if (on && MyPC.apiLevel >= 17) MyPC.back(true); else if (!on && MyPC.apiLevel >= 17) MyPC.back(false); if (!phone.keep && !on) liveFor(300); },
             save: savePhone, click: () => uiSound('ok'), tick: () => uiSound('select'), scanCar, missions: missionList, hp: () => [player.hp, player.armour || 0], openMap: () => openBigmap(true), where: whereText, storyText: (k) => (story.text && story.text[k]) || '', personName: (id) => (story.text && story.text.names && story.text.names[id]) || '',
             shopNameId: (id) => { const S = SHOPS.find(q => q.id === id); return S ? shopNameOf(S) : ''; }, missionTitle: (i) => missionTitle(i), storyIdx: () => story.cur ? -1 : story.idx,
             money: () => game.money, time: () => world.time, turn: (d) => { if (player.on) { player.h -= d * 0.22; player.wantH = player.h; player.camYaw = player.h; } }, wanted: () => heat, policeCars, driving: () => drive.on,
-            objective: () => mission.obj || '', stickX: () => pad(0), fpv: phoneFpv, skin: () => player.P ? player.P.col : null,
+            objective: () => mission.obj || '', stickX: () => pad(0), camera: () => camOpen(), storyOn: () => !!story.cur, fpv: phoneFpv, skin: () => player.P ? player.P.col : null,
             keyboard: (label) => (MyPC.text && MyPC.text.keyboard && MyPC.apiLevel >= 17) ? MyPC.text.keyboard({ kind: 'search', label, value: '' }) : Promise.resolve(window.prompt(label) || null) });
+        photosInit();                                                   // (0.14.0: the photos on the USB drive)
         gigEnv.placeOut = (x, z, h) => { placePlayer(x, z, h); camMode = 5; hudText(); };
         { const o = MyPC.load('phone', null); phoneLoad(o); if (o) { navLoad(o.g); wuLoad(o.w); bankLoad(o.b); snLoad(o.s, 0); fitLoad(o.f); } }   // (0.10.0 the phone's settings, the GPS's saved / recent places)
         if (/[?&]debug\b/.test(location.search)) setDebug(true);       // dev: start with the debug overlay
@@ -2107,7 +2178,7 @@ MyPC.init({
                 return { build: Math.round(build), walkMs: +(ms / Math.max(1, L.length)).toFixed(1), list: L };
             },
             storyBegin: (i) => { setStory(i); begin(i); }, foeAt: (i) => { const A = { accK: 1, dmgK: 1 }, i0 = story.idx; story.idx = i; storyFoe(A); story.idx = i0; return A; },
-            phoneHold: () => phoneHold, inBuilding: (x, y, z) => { IBQ[0] = x; IBQ[1] = y; IBQ[2] = z; return insideBuildingQ(); }, LOAD, loadShow, detailBusy: () => detailBusy(eye[0], eye[2], G.lod + 50), buildingN: () => world.building, age, setAge, ageAsk, AGEQ, applyAge, ageToggle: () => { setAge(age.v === 2 ? 1 : 2); ageSave(); applyAge(); }, phone, nav, gig, gigAccept, gigCancel, gigOffer, mg, mgState, PH_OFF, paxP: () => PAXP, setPaxY: (v) => { PAX_Y = v; }, openPhone, openAppId, fit, phoneInput, phoneButton, setWaypoint, navSet, navClear, navAlong, notify, scan, bank, wu, sn, wuAdd, wuCall, snQueue, phoneEvents, savePhone,
+            CAM, camOpen, camClose, camInput, photos, ryde, rydeOrder, rydeNear, rydeBoard, rydeSkipNow: () => rydeSkipNow(), phoneHold: () => phoneHold, inBuilding: (x, y, z) => { IBQ[0] = x; IBQ[1] = y; IBQ[2] = z; return insideBuildingQ(); }, LOAD, loadShow, detailBusy: () => detailBusy(eye[0], eye[2], G.lod + 50), buildingN: () => world.building, age, setAge, ageAsk, AGEQ, applyAge, ageToggle: () => { setAge(age.v === 2 ? 1 : 2); ageSave(); applyAge(); }, phone, nav, gig, gigAccept, gigCancel, gigOffer, mg, mgState, PH_OFF, paxP: () => PAXP, setPaxY: (v) => { PAX_Y = v; }, openPhone, openAppId, fit, phoneInput, phoneButton, setWaypoint, navSet, navClear, navAlong, notify, scan, bank, wu, sn, wuAdd, wuCall, snQueue, phoneEvents, savePhone,
             placePed: (x, z, h, speed) => {                          // (tests/ragdoll.mjs: someone standing / walking there)
                 // (someone not on, else the one farthest from there who is not in a ragdoll nor placed in the last seconds)
                 let P = null, bd = -1; const now = performance.now(); placed = placed.filter(q => now - q[1] < 4000);
