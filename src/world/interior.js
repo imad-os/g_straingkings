@@ -114,6 +114,8 @@ const NIGHT_L = { sun: [0.2, 0.95, 0.24], sunCol: [0.7, 0.52, 0.5], sky: [0.4, 0
 const WARM_L = { sun: [0.25, 0.9, 0.3], sunCol: [0.95, 0.8, 0.62], sky: [0.62, 0.55, 0.46], gnd: [0.3, 0.24, 0.18], hor: [0.05, 0.04, 0.035], zen: [0.03, 0.025, 0.02], fog: [0.03, 0.025, 0.02] };
 const SHOP_L = { sun: [0.2, 0.95, 0.24], sunCol: [0.85, 0.74, 0.6], sky: [0.5, 0.46, 0.42], gnd: [0.22, 0.19, 0.16], hor: [0.04, 0.035, 0.03], zen: [0.02, 0.02, 0.02], fog: [0.025, 0.022, 0.02] };
 const WORK_L = { sun: [0.1, 0.98, 0.1], sunCol: [1.05, 1.08, 1.1], sky: [0.75, 0.78, 0.82], gnd: [0.3, 0.3, 0.32], hor: [0.04, 0.04, 0.045], zen: [0.02, 0.02, 0.025], fog: [0.02, 0.02, 0.025] };
+const FIGHT_L = { sun: [0.15, 0.97, 0.18], sunCol: [0.95, 0.78, 0.55], sky: [0.34, 0.3, 0.28], gnd: [0.16, 0.13, 0.11], hor: [0.02, 0.018, 0.016], zen: [0.01, 0.01, 0.01], fog: [0.02, 0.017, 0.015] };
+export const RING_C = [0, 13];                                      // (0.12.1) the fight hall's ring: its centre (local), src/sim/club.js
 export const TPL = {
     // the night club (0.8.1's Le Phare, its colours from the palette): bar, dance floor, DJ, booths, the owner's office
     club: {
@@ -154,6 +156,13 @@ export const TPL = {
         rects: [[-7, 7, 0, 16]], h: [5],
         block: [[-7, -5.6, 2, 15], [5.6, 7, 2, 15], [-2.2, 2.2, 6.6, 12.4]],
         exit: [0, 0.9], uses: [[0, 3.2, 'respray']], light: WORK_L, build: buildGarage, bay: [0, 9.5, 0]
+    },
+    // the fight hall (0.12.1, owner: "the fight clubs x20, indoors"): an old warehouse, the pit in the middle marked out on the
+    // concrete and ringed with tyres, the light rig over it, the promoter's table by the door, pallets and drums round the walls
+    fight: {
+        rects: [[-10, 10, 0, 24]], h: [7],
+        block: [[-7.3, -4.7, 2.5, 3.3], [-10, -8.6, 5, 9], [8.6, 10, 15, 19], [-10, -8.4, 20.5, 24], [7.6, 10, 21.6, 24], [-2.5, 2.5, 22.8, 24]],
+        exit: [0, 0.9], uses: [[-6, 1.8, 'fight']], light: FIGHT_L, build: buildFight
     }
 };
 
@@ -357,6 +366,47 @@ function buildGarage(b, sg, P, R) {
     cyl(b, -6.2, 14.6, 0.35, 0, 1.2, [200, 40, 30], 12);
     for (let z = 2; z < 15; z += 3.2) box(b, -4, 4, H - 0.12, H - 0.05, z, z + 0.16, [236, 244, 255], K.light);
     box(b, -1.66, 1.66, 3.9, 4.42, 15.9, 15.98, DARK); signFace(sg, -1.6, 1.6, 3.95, 4.37, 15.88, -1);
+}
+
+function buildFight(b, sg, P, R) {
+    const H = 7, DARK = [24, 24, 26], STEEL = [96, 98, 104], RUST = [120, 70, 40], TYRE = [22, 22, 24], [cx, cz] = RING_C;
+    shell(b, [-10, 10, 0, 24], H, P.floor, TL.paving, P.wall, [34, 34, 38], [['n', 9, 11, 2.6]], TL.stone);
+    // corrugated walls: ribs up to 4.5 m, a rust band at the foot, a high strip of dirty windows
+    for (const [ax, az, bx, bz, nx, nz] of [[-9.98, 0.02, 9.98, 0.02, 0, 1], [-9.98, 23.98, 9.98, 23.98, 0, -1], [-9.98, 0, -9.98, 24, 1, 0], [9.98, 0, 9.98, 24, -1, 0]]) {
+        const L = Math.hypot(bx - ax, bz - az), n = Math.round(L / 0.45);
+        for (let i = 0; i < n; i++) { const s0 = (i + 0.15) / n, s1 = (i + 0.5) / n; quad(b, [ax + (bx - ax) * s0 + nx * 0.03, 0.6, az + (bz - az) * s0 + nz * 0.03], [ax + (bx - ax) * s1 + nx * 0.03, 0.6, az + (bz - az) * s1 + nz * 0.03], [ax + (bx - ax) * s1 + nx * 0.03, 4.5, az + (bz - az) * s1 + nz * 0.03], [ax + (bx - ax) * s0 + nx * 0.03, 4.5, az + (bz - az) * s0 + nz * 0.03], [nx, 0, nz], P.wall2, K.paint, 0, 200); }
+        quad(b, [ax + nx * 0.04, 0, az + nz * 0.04], [bx + nx * 0.04, 0, bz + nz * 0.04], [bx + nx * 0.04, 0.6, bz + nz * 0.04], [ax + nx * 0.04, 0.6, az + nz * 0.04], [nx, 0, nz], RUST, K.paint, 0, 160);
+        quad(b, [ax + nx * 0.04, 5.2, az + nz * 0.04], [bx + nx * 0.04, 5.2, bz + nz * 0.04], [bx + nx * 0.04, 6.1, bz + nz * 0.04], [ax + nx * 0.04, 6.1, az + nz * 0.04], [nx, 0, nz], [70, 78, 84], K.light, 0, 120);
+        for (let i = 1; i < 8; i++) { const s0 = i / 8; quad(b, [ax + (bx - ax) * s0 + nx * 0.05 - 0.05 * nz, 5.2, az + (bz - az) * s0 + nz * 0.05 + 0.05 * nx], [ax + (bx - ax) * s0 + nx * 0.05 + 0.05 * nz, 5.2, az + (bz - az) * s0 + nz * 0.05 - 0.05 * nx], [ax + (bx - ax) * s0 + nx * 0.05 + 0.05 * nz, 6.1, az + (bz - az) * s0 + nz * 0.05 - 0.05 * nx], [ax + (bx - ax) * s0 + nx * 0.05 - 0.05 * nz, 6.1, az + (bz - az) * s0 + nz * 0.05 + 0.05 * nx], [nx, 0, nz], DARK, K.paint, 0, 200); }
+    }
+    // graffiti: big strokes of the hall's colours on the long walls
+    for (const x of [-9.94, 9.94]) { const nx = x < 0 ? 1 : -1; for (let k = 0; k < 6; k++) { const z = 3 + k * 3.4 + R() * 1.2, y = 1 + R() * 1.6, w = 1.2 + R() * 1.6, c = k % 2 ? P.n1 : P.accent; quad(b, [x, y, z], [x, y + 0.25 + R() * 0.5, z + w], [x, y + 0.6 + R() * 0.6, z + w], [x, y + 0.45, z], [nx, 0, 0], c, K.paint, 0, 230); } }
+    // steel columns and roof trusses
+    for (const x of [-9.6, 9.6]) for (let z = 4; z < 24; z += 6) { box(b, x - 0.15, x + 0.15, 0, H, z - 0.15, z + 0.15, STEEL); }
+    for (let z = 4; z < 24; z += 6) { box(b, -10, 10, H - 0.7, H - 0.55, z - 0.08, z + 0.08, STEEL); for (let x = -9; x < 9; x += 1.5) box(b, x, x + 0.06, H - 1.2, H - 0.7, z - 0.04, z + 0.04, STEEL); }
+    doorFrame(b, STEEL, [16, 18, 22]);
+    // the pit: the painted circle and its centre mark, the tyres round it (gaps at the four sides), sawdust under the lights
+    for (let k = 0; k < 48; k++) { const a0 = k / 48 * 6.2832, a1 = (k + 1) / 48 * 6.2832; for (const [r0, r1, c] of [[6.0, 6.25, P.n1], [1.0, 1.15, P.accent]]) quad(b, [cx + Math.sin(a0) * r0, 0.012, cz + Math.cos(a0) * r0], [cx + Math.sin(a1) * r0, 0.012, cz + Math.cos(a1) * r0], [cx + Math.sin(a1) * r1, 0.012, cz + Math.cos(a1) * r1], [cx + Math.sin(a0) * r1, 0.012, cz + Math.cos(a0) * r1], [0, 1, 0], c, K.paint, 0, 235); }
+    for (let k = 0; k < 24; k++) { const a0 = k / 24 * 6.2832, a1 = (k + 1) / 24 * 6.2832, r = 5.9; quad(b, [cx + Math.sin(a0) * r, 0.006, cz + Math.cos(a0) * r], [cx + Math.sin(a1) * r, 0.006, cz + Math.cos(a1) * r], [cx, 0.006, cz], [cx, 0.006, cz], [0, 1, 0], [96, 82, 60], K.paint, 0, 170); }
+    for (let k = 0; k < 40; k++) { const a = k / 40 * 6.2832; if (Math.abs(Math.sin(a * 2)) < 0.16) continue; const x = cx + Math.sin(a) * 6.7, z = cz + Math.cos(a) * 6.7; cyl(b, x, z, 0.34, 0, 0.22, TYRE, 10); cyl(b, x, z, 0.2, 0.22, 0.23, [12, 12, 14], 8); }
+    // the light rig over the pit: a square truss, eight floods, the cables up into the dark
+    const T0 = 5.2;
+    for (const [x0, x1, z0, z1] of [[-4.6, 4.6, cz - 4.6, cz - 4.4], [-4.6, 4.6, cz + 4.4, cz + 4.6], [-4.6, -4.4, cz - 4.6, cz + 4.6], [4.4, 4.6, cz - 4.6, cz + 4.6]]) { box(b, x0, x1, T0, T0 + 0.25, z0, z1, STEEL); }
+    for (const [x, z] of [[-4.5, cz - 4.5], [4.5, cz - 4.5], [-4.5, cz + 4.5], [4.5, cz + 4.5]]) box(b, x - 0.02, x + 0.02, T0 + 0.25, H - 0.6, z - 0.02, z + 0.02, DARK);
+    for (let k = 0; k < 8; k++) { const side = k >> 1, f = (k & 1) ? 1.8 : -1.8, x = side < 2 ? f : (side === 2 ? -4.5 : 4.5), z = side < 2 ? cz + (side ? 4.5 : -4.5) : cz + f; box(b, x - 0.25, x + 0.25, T0 - 0.35, T0, z - 0.2, z + 0.2, DARK); quad(b, [x - 0.2, T0 - 0.36, z - 0.16], [x + 0.2, T0 - 0.36, z - 0.16], [x + 0.2, T0 - 0.36, z + 0.16], [x - 0.2, T0 - 0.36, z + 0.16], [0, -1, 0], [255, 236, 200], K.light, 0, 255); }
+    // the promoter's table by the door: a cash box, a lamp, a chalked board of tonight's fights
+    box(b, -7.3, -4.7, 0, 0.78, 2.5, 3.3, P.wood); box(b, -7.35, -4.65, 0.78, 0.82, 2.45, 3.35, P.dwood); box(b, -6.4, -5.9, 0.82, 0.98, 2.7, 3.0, [40, 70, 50]);
+    box(b, -5.2, -5.1, 0.82, 1.2, 2.8, 2.9, DARK); box(b, -5.3, -5.0, 1.2, 1.32, 2.7, 3.0, [255, 200, 120], K.light);
+    box(b, -9.95, -9.85, 1.2, 2.6, 1.5, 3.7, [28, 32, 30]); for (let k = 0; k < 5; k++) box(b, -9.85, -9.83, 2.35 - k * 0.24, 2.4 - k * 0.24, 1.7, 1.7 + 0.8 + R() * 1.1, [220, 220, 210]);
+    // pallets stacked as stands at the back, drums with fires, tyre stacks, crates, an old van under a tarp
+    for (let k = 0; k < 4; k++) box(b, -2.5, 2.5, k * 0.3, k * 0.3 + 0.24, 22.8 + k * 0.3, 24, [150, 116, 74]);
+    for (const [x, z] of [[-8.6, 14], [8.6, 10], [-3.5, 21.6], [3.5, 21.6]]) { cyl(b, x, z, 0.32, 0, 0.9, RUST, 12); cyl(b, x, z, 0.26, 0.88, 0.95, [255, 140, 40], 10, K.light); }
+    for (const [x, z] of [[-9.2, 6.2], [-9.2, 7.8], [9.2, 16.2], [9.2, 17.8]]) for (let k = 0; k < 4; k++) cyl(b, x, z, 0.36, k * 0.24, k * 0.24 + 0.22, TYRE, 12);
+    box(b, -10, -8.4, 0, 1.8, 20.5, 24, [70, 80, 60]); box(b, -9.9, -8.5, 1.8, 2.3, 20.6, 23.9, [52, 58, 44]); box(b, -8.42, -8.4, 0.5, 1.1, 21, 23.5, [30, 34, 30]);
+    for (const [x0, z0] of [[7.6, 21.6], [8.8, 21.6], [7.6, 22.8], [8.8, 22.8]]) box(b, x0, x0 + 1.15, 0, 1.0 + R() * 0.6, z0, z0 + 1.15, [120, 96, 62]);
+    // the sign high on the back wall, bare bulbs strung across the hall
+    box(b, -2.26, 2.26, 4.69, 5.71, 23.9, 23.98, DARK); signFace(sg, -2.2, 2.2, 4.75, 5.65, 23.88, -1);
+    for (let z = 3; z < 24; z += 4) for (let x = -9; x <= 9; x += 1.5) { const y = H - 1.5 - Math.cos(x / 9 * 1.5) * 0.4; box(b, x - 0.05, x + 0.05, y - 0.1, y, z - 0.05, z + 0.05, [255, 214, 150], K.light); }
 }
 
 // built at the place's door: S the place (src/sim/places.js: its template, its palette, its sign)

@@ -7,7 +7,7 @@
 import { vehicleHits } from './ragdoll.js';
 import { crowd, newPerson, clipOf, alarm } from '../world/people.js';
 import { world, sightBlocked, heightAt, onStreet, insideLot } from '../world/world.js';
-import { player, collideBody } from './player.js';
+import { player, collideBody, room } from './player.js';
 import { drive, damageCar } from './drive.js';
 import { spawnFx } from '../world/fx.js';
 import { gunshot, impact, punch } from '../audio/sound.js';
@@ -102,7 +102,7 @@ export function spawnAgent(role, w, x, z, h) {
     const P = A.P;
     outfit(A, role);
     A.on = true; A.role = role; A.w = w; A.hostile = false; A.mode = 0; A.arrest = false; A.t = 0; A.cool = 0.6 + R(); A.burst = 0; A.seeT = R() * 0.2;
-    A.sees = false; A.seenT = 0; A.x = A.px = A.lx = A.gx = x; A.z = A.pz = A.lz = A.gz = z; A.h = h; A.y = surfY(x, z); A.speed = 0; A.act = 0; A.hitT = 0;
+    A.sees = false; A.seenT = 0; A.x = A.px = A.lx = A.gx = x; A.z = A.pz = A.lz = A.gz = z; A.h = h; P.inRoom = room.on; A.y = surfY(x, z, A); A.speed = 0; A.act = 0; A.hitT = 0;
     A.strafeT = 0; A.arrestT = 0; A.warnT = 0; A.stuckT = 0; A.car = null; A.inCar = false; A.wanderT = 0; A.aggro = 0; A.tag = ''; A.onDeath = null; A.dist = 1e9;
     A.unit = 0; A.slot = 0; A.posT = 0;
     A.resist = false; A.lostT = 0; A.civ = false; A.dmgK = 1; A.rateK = 1; A.ring = false; A.cheer = 0; A.friend = false; A.talk = 0; A.walkV = 1.4; P.block = -0.5; P.burn = 0;
@@ -113,7 +113,7 @@ export function spawnAgent(role, w, x, z, h) {
 export function freeAgent(A) { if (A.on) encGone(A); A.on = false; A.P.on = false; A.car = null; A.inCar = false; A.tag = ''; A.onDeath = null; A.hostile = false; A.P.threat = false; }
 export function clearAgents() { for (let i = 0; i < agents.list.length; i++) freeAgent(agents.list[i]); }
 export function setHostile(A, on) { A.hostile = on; A.P.threat = on; if (on) { encHostile(A); A.mode = 1; A.lx = TGT[0]; A.lz = TGT[2]; } }
-function surfY(x, z) { return heightAt(x, z) + (onStreet(x, z, 0) ? 0 : 0.15); }
+function surfY(x, z, A) { return A && A.P.inRoom && room.on ? room.y : heightAt(x, z) + (onStreet(x, z, 0) ? 0 : 0.15); }   // (0.12.1: someone in a room: its floor)
 
 function onHurtA(P, fx, fz) {                     // shot or struck (and still standing): flinch, and fight back
     const A = P.agent; A.hitT = 0.34; A.act = 0; A.strafeT = 0;
@@ -171,7 +171,7 @@ export function updateAgents(dt) {
         const dx = TGT[0] - A.x, dz = TGT[2] - A.z, d = Math.hypot(dx, dz); A.dist = d;
         if (on && (A.seeT -= dt) <= 0) {                             // a look at him, 4 times a second
             A.seeT = 0.22 + R() * 0.08;
-            A.sees = d < 80 - 45 * weather.fog - 12 * weather.rain && (d < 2 || !sightBlocked(A.x, A.y + 1.6, A.z, TGT[0], TGT[1] + 1.3, TGT[2]));   // (less far in the sea fog, the rain)
+            A.sees = d < 80 - 45 * weather.fog - 12 * weather.rain && (d < 2 || P.inRoom || !sightBlocked(A.x, A.y + 1.6, A.z, TGT[0], TGT[1] + 1.3, TGT[2]));   // (less far in the sea fog, the rain)
             if (A.sees) { A.lx = TGT[0]; A.lz = TGT[2]; A.seenT = 0; }
         }
         if (!on) A.sees = false;
@@ -253,11 +253,11 @@ export function updateAgents(dt) {
             const e = Math.sqrt(e2), k = (0.7 - e) * 0.5 / e; A.x += ex * k; A.z += ez * k;
         }
         if (on && player.on && d < 0.7 && d > 1e-3) { A.x -= dx / d * (0.7 - d); A.z -= dz / d * (0.7 - d); }
-        if (d < 150) collideBody(A, 0.3);
+        if (P.inRoom) { if (room.on) room.collide(A, 0.3); } else if (d < 150) collideBody(A, 0.3);   // (0.12.1: the fight halls: the room's walls)
         // stuck against something while running: a side step
         const moved = Math.hypot(A.x - A.px, A.z - A.pz); A.px = A.x; A.pz = A.z;
         if (want > 2 && moved < want * dt * 0.3) { if ((A.stuckT += dt) > 0.8) { A.strafeT = 0.9; A.side = -A.side; A.stuckT = 0; } } else A.stuckT = 0;
-        const ty = surfY(A.x, A.z); A.y += (ty - A.y) * Math.min(1, dt * 14);
+        const ty = surfY(A.x, A.z, A); A.y += (ty - A.y) * Math.min(1, dt * 14);
         if (A.act) melee(A, AWP[A.w], dt, d);
         animate(A, P, dt);
     }

@@ -1,9 +1,10 @@
 // Gig apps (0.12.0, owner 2026-12-01: "work through their apps like normal: open the app, accept the clients"). Three apps on
-// his phone (src/ui/phone.js), fictional brands in the look of the real ones:
-//  - Yummo (food and grocery delivery, yellow and green): go online, orders come in; accept one, pick it up at the restaurant /
+// his phone (src/ui/phone.js); 0.13.0, owner: "the same names: Glovo for deliveries, inDrive for rides; a private game, not
+// commercial": the real names and colours (the icons are our own drawings), Ghost stays fictional:
+//  - Glovo (food and grocery delivery, yellow and green): go online, orders come in; accept one, pick it up at the restaurant /
 //    shop (someone comes out of the door with the bag), take it to the client's street: the client comes down from home to
 //    the pavement, takes it, pays (a tip when it is quick and the food was not knocked about), goes back in
-//  - YallaGo (rides, lime on black; the passenger names a fare and he can ask for more, like the real app): in a car; the
+//  - inDrive (rides, lime on black; the passenger names a fare and he can ask for more, like the real app): in a car; the
 //    passenger waits on the pavement, walks to the car and gets in (seen in the passenger seat: src/main.js paxSeat), is
 //    driven to the destination, gets out and walks off; scared off by the police or by being thrown about
 //  - Ghost (the dark one, black and red): contracts for far more money: a hit (a man and his guard on a street), a car to bring
@@ -23,6 +24,7 @@ import { game } from './state.js';
 import { heat } from './police.js';
 import { crime } from './combat.js';
 import { PAINTS } from '../world/car.js';
+import { age } from './age.js';
 
 export const FOOD = ['Snack Al Boughaz', 'Pizza Malabata', 'Tacos du Détroit', 'Chez Hadj Poisson', 'Burger Tanja', 'Dar Tajine', 'Sandwich Spartel', 'La Brochette d’Or', 'Msemen Lalla Fatima', 'Sushi Marina Bay'];
 export const SHOPN = ['Supérette Atlas', 'Hanout Souani', 'Mini-Marché Iberia', 'Épicerie du Marshan'];
@@ -109,7 +111,7 @@ export function gigStep(dt, t, storyOn, night) {
     if (gigFree(storyOn) && (gig.on.yummo || gig.on.yalla || gig.on.ghost)) {
         if ((gig.nextT -= dt) <= 0) {
             gig.nextT = 15 + rnd() * 20;
-            const L = []; for (const a of APPS3) if (gig.on[a] && gig.offers.filter(o => o.app === a).length < 3 && (a !== 'ghost' || night || rnd() < 0.5)) L.push(a);
+            const L = []; for (const a of APPS3) if (gig.on[a] && gig.offers.filter(o => o.app === a).length < 3 && (a !== 'ghost' || ((night || rnd() < 0.5) && !age.kid))) L.push(a);
             if (L.length) { const O = makeOffer(pick(L)); if (O) { gig.offers.push(O); gig.ver++; gig.note = O; } }
         }
     }
@@ -117,7 +119,7 @@ export function gigStep(dt, t, storyOn, night) {
 }
 
 // ---------------------------------------------------------------- accepting
-// ask: the fare he asks for (YallaGo: 0 = the passenger's own; 1 = +15 %, 2 = +30 %: they may pick another driver).
+// ask: the fare he asks for (inDrive: 0 = the passenger's own; 1 = +15 %, 2 = +30 %: they may pick another driver).
 // Returns '' when it started, else why not: 'car', 'busy', 'declined'
 export function gigAccept(O, ask) {
     if (gig.cur || jobs.kind) return 'busy';

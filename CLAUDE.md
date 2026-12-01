@@ -33,7 +33,8 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
 `docs/DESIGN.md`: read it before every task and keep it current when a decision changes.**
 
 - **Owner decisions (2026-11-27):** name Strait Kings, id `strait-kings` (never changes), repo `imad-os/g_straingkings`;
-  real Tangier names (districts, streets), while every person, gang, police unit, business and brand is fictional;
+  real Tangier names (districts, streets), while every person, gang, police unit, business and brand is fictional (one
+  exception, owner 2026-12-01, a private non-commercial game: the phone's delivery and ride apps are named Glovo and inDrive);
   **brutal**, blood on by default (`app_config.blood`); scores = Reputation (`MyPC.submitScore`); no multiplayer in 1.0.
   Content limits that stay: no sexual content or sexual violence, no children in the world, places of worship are never
   battlegrounds, no real person or organisation depicted.
@@ -379,13 +380,18 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
 - **0.11.1 zip install** (guide section 27): `"zip": true` in `mypc-app.json`; `.github/workflows/mypc-zip.yml` (copied unchanged
   from the SDK, never edited) zips the repository's root on every push to `main` into release `v<version>` as `mypc-app.zip`.
   After each release check that the Actions run *My PC zip* is green.
-- **0.12.0** (owner): gig apps **Yummo** (food / grocery delivery: the client comes down to take it), **YallaGo** (rides, fares
+- **0.12.0** (owner): gig apps **Glovo** (named Yummo until 0.13.0; food / grocery delivery: the client comes down to take it), **inDrive** (YallaGo until 0.13.0; rides, fares
   asked up, the passenger seated beside him), **Ghost** (hits, cars to bring, packages) in `src/sim/gigs.js`; **Arcade** mini-games
   Dood Arena + Kasbah Stack (`src/ui/minigames.js`); the phone opened on foot = **first person**, the phone big and still in his
   hand (`phoneFpv`, `.ph.fpv`); a **loading screen** on the start, every spawn / far camera jump, a place's door and a respawn
   (`LOAD` in main.js, `detailBusy`). Strings `src/i18n-gigs.js`. Dev: `SK.gig`, `SK.gigOffer(app, kind)`, `SK.gigAccept(O, ask)`,
-  `SK.mg`, `SK.mgState()`, `SK.LOAD`, `SK.loadShow()`, `SK.setPaxY`. Checks: `tests/gigs.mjs`, `tests/loading.mjs`. Brands stay
-  fictional (the owner allowed real ones; the content rule of fictional businesses was kept, with the real apps' colours).
+  `SK.mg`, `SK.mgState()`, `SK.LOAD`, `SK.loadShow()`, `SK.setPaxY`. Checks: `tests/gigs.mjs`, `tests/loading.mjs`. **0.13.0, owner: the gig apps carry the real names Glovo and inDrive** (a private, non-commercial game; ids `yummo` / `yalla` inside;
+  icons our own drawings); every other brand stays fictional.
+- **0.13.0** (owner, Step 1 of his four in `todo.md`): **20 indoor fight halls** (template `fight` in interior.js, `CASTS.fight`,
+  fights in rooms: agents `P.inRoom`; per-hall rosters `S.roster` + `t.nicks`, progress `jobs.rings`, `S.mult`, `foeOf`,
+  `fighterName`, `ringLeave`) and **the age question** (`src/sim/age.js`: `age.kid`, `ageHidden(S)`; the first-start dialog
+  `ageAsk` in main.js, Settings > Age; under 18: night clubs closed and off the maps, no blood, no Ghost app). Dev: `SK.age`,
+  `SK.ageAsk()`, `SK.ageToggle()`, `?age` (asks even with ?dev). Checks: `tests/ring.mjs` (rewritten for the halls), `tests/age.mjs`.
 - Next (the plan of every phase: DESIGN.md section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the TV gate for Phase 3; Phase 4 = Act 2 (weapons first when the owner says).
 
 ### Build and checks

@@ -51,6 +51,7 @@ import { story, cine, loadStory, missionStep, nearStart, startNear, fail, missio
 import { saveGame, loadGame, clearSave } from './sim/save.js';
 import { FOOT, DRIVE, F, D, ACTS, ctl, CAM_SPEEDS, XCOLS, XSIZES, loadControls, val, down, actAt, btnOf, glyph, stick, isClick, pads as PADS } from './controls.js';
 import { bigmap, initBigmap, openBigmap, bigmapInput, bigmapPad, bigmapButton, bigmapPrepare } from './ui/bigmap.js';
+import { age, setAge, ageLoad, ageSave, ageHidden } from './sim/age.js';
 import { gig, gigStep, gigAccept, gigCancel, gigEnv, gigOffer } from './sim/gigs.js';
 import { mg, mgState } from './ui/minigames.js';
 import { phone, initPhone, openAppId, openPhone, phoneInput, phoneButton, phoneButtonUp, phoneHeld, phoneTick, phoneSaveData, phoneLoad, phoneRefresh, setWaypoint, notify } from './ui/phone.js';
@@ -61,7 +62,7 @@ import { wu, wuAdd, wuCall, wuSaveData, wuLoad } from './sim/msgs.js';
 import { sn, snQueue, snStep, snSaveData, snLoad } from './sim/social.js';
 import { fit, fitStep, fitSaveData, fitLoad } from './sim/fit.js';
 import { SHOPS, GOODS, shops, setupShops, shopNear, shopRows, goodState, useGood, setShopEnv, BIZ, biz, bizStep, bizIncome } from './sim/shops.js';
-import { jobs, initJobs, jobStep, cancelJob, wantedMatch, wantedText, sellCar, startCourier, startRace, startFight, ringTick, koStep, ringTier, FIGHTERS } from './sim/jobs.js';
+import { jobs, initJobs, jobStep, cancelJob, wantedMatch, wantedText, sellCar, startCourier, startRace, startFight, ringTick, koStep, ringTier, FIGHTERS, fighterName, foeOf } from './sim/jobs.js';
 
 const VERSION = __VERSION__;
 const V = '?v=' + VERSION;
@@ -324,7 +325,7 @@ function rider() {
     P.z = P.rz = RO[2] + R[2] * SEATL[0] + R[5] * SEATL[1] + R[8] * SEATL[2]; P.h = P.rh = drive.veh.yaw();
 }
 const SEATL = new Float32Array(3);
-// (0.12.0) a YallaGo passenger in the front passenger seat (the driver's seat mirrored), dressed as he was on the pavement
+// (0.12.0) a inDrive passenger in the front passenger seat (the driver's seat mirrored), dressed as he was on the pavement
 let PAXP = null;
 function paxSeat() {
     const on = !!gig.pax && drive.on && !drive.veh.bike && camMode === 3;
@@ -392,7 +393,7 @@ function footInput(dt) {
     const fireHit = fire && !fireWas; fireWas = fire;
     const easy = easyT > 0; if (easyT > 0) easyT -= dt;
     game.dmgK = pads ? 1 : 0.6;                                     // the remote alone (Easy controls): hits hurt less
-    if (room.on || phone.open) combatStep(dt, false, false, false, false, false);   // (no fighting in the club, nor with the phone in his hand: 0.10.4)
+    if ((room.on && jobs.kind !== 'fight') || phone.open) combatStep(dt, false, false, false, false, false);   // (no fighting in a place but in its ring (0.12.1), nor with the phone in his hand: 0.10.4)
     else combatStep(dt, aim, fire, fireHit, strikeHit, easy);
     strikeHit = false;
     player.aimPose = arms.aim && !WEAPONS[arms.cur].melee;
@@ -558,7 +559,8 @@ function shopTitle() { return shops.near ? shopNameOf(shops.near) : ''; }
 // (0.11.0) the prompt at a place's door: go in (its name), or closed until its hour; races and the ring: as before
 function doorText(S) {
     if (!S) return '';
-    if (S.kind === 'race' || S.kind === 'fight') return t['pr_' + S.kind] || shopNameOf(S);
+    if (S.kind === 'race') return t['pr_' + S.kind] || shopNameOf(S);
+    if (ageHidden(S)) return shopNameOf(S) + '  ·  ' + t.pr_locked;   // (0.13.0: a night club, for a child: locked)
     if (S.tpl && !isOpen(S, clock.min)) { const h = Math.floor(S.open / 60) % 24; return shopNameOf(S) + '  ·  ' + t.pr_closed.replace('%s', (h < 10 ? '0' : '') + h + ':00'); }
     if (S.kind === 'safe' && !shops.owned[S.id]) return t.pr_safe + ':  ' + shopNameOf(S);
     return (S.kind === 'respray' ? t.pr_respray : t.pr_enter) + ':  ' + shopNameOf(S);
@@ -566,6 +568,7 @@ function doorText(S) {
 function shopNameOf(S) {
     const N = S.name, nm = N && N.nm ? (info && info.lang === 'ar' ? N.ar : N.nm) : '';
     if (S.kind === 'club') return t.tp_club.replace('%s', nm);
+    if (S.kind === 'fight' && S.id !== 'ring' && nm) return t.tp_fight.replace('%s', nm);   // (0.12.1: the fight halls)
     if (S.kind === 'biz' && nm) return t.tp_cafe.replace('%s', nm);
     if (S.kind === 'guns' && S.id !== 'hakim') return t.tp_guns.replace('%s', nm);
     if (S.kind === 'courier' && S.id !== 'colis') return t.tp_colis.replace('%s', areaAt(S.px || S.x, S.pz || S.z) || '');
@@ -585,14 +588,14 @@ setShopEnv({ state: (S, id) => {
     if (id[0] === 'w') return jobs.wanted[+id[1]].price;
     if (story.cur) return 'story';
     if (jobs.kind) return 'busy';
-    if (id === 'fight') return todNow < 0.95 ? 'closed' : 'fight';
+    if (id === 'fight') return 'fight';                                // (0.12.1: the halls keep their own hours at the door)
     return id === 'race' ? 'race' : 'courier';
 }, act: () => story.idx >= 16 ? 2 : 1 });                          // (Act 1 done: the club is for sale)
 shopEnv.ate = (id) => { if (id === 'energy' || id === 'coffee') { stamina.v = stamina.max; stamina.tired = false; } };   // (a coffee, an energy drink: breath back)
 shopEnv.job = (S, id, variant) => {
     if (id === 'sell') { if (wantedMatch() < 0) return 'notWanted'; const r = sellCar({ placeOut: (x, z, h) => { placePlayer(x, z, h); camMode = 5; hudText(); } }); saveGame(tod); openMenu(false); return r; }
     if (story.cur || jobs.kind) return 'busy';
-    if (id === 'fight') { if (todNow < 0.95) return 'closed'; if (!startFight(S, todNow > 1.5)) return 'busy'; openMenu(false); return 'fightGo'; }
+    if (id === 'fight') { if (!startFight(S, todNow > 1.5, t, info && info.lang === 'ar')) return 'busy'; openMenu(false); return 'fightGo'; }
     if (id === 'courier') { if (!startCourier(S, variant)) return 'busy'; openMenu(false); if (room.on) leaveClub(); return 'courierGo'; }
     if (!drive.on) return 'needCar';
     if (!startRace(S)) return 'busy';
@@ -601,8 +604,8 @@ shopEnv.job = (S, id, variant) => {
 function jobEnded() {
     const m = jobs.msg; jobs.msg = '';
     if (m === 'ringWin' || m === 'ringChamp' || m === 'ringKO') {                  // the fight club: a winner (the purse) or knocked out
-        mission.banner = t[m]; mission.bannerSub = m === 'ringKO' ? t.ringKOsub : '+' + jobs.msgPay + ' DH  ·  ' + t.fighters[jobs.tier];
-        mission.bannerHead = t.sh_ring; mission.bannerT = 5; mission.bannerKind = m === 'ringKO' ? 'jobfail' : 'jobpass'; MyPC.announce(mission.banner);
+        mission.banner = t[m]; mission.bannerSub = m === 'ringKO' ? t.ringKOsub : '+' + jobs.msgPay + ' DH  ·  ' + (jobs.foeName || t.fighters[jobs.tier]);
+        mission.bannerHead = jobs.venue ? shopNameOf(jobs.venue) : t.sh_ring; mission.bannerT = 5; mission.bannerKind = m === 'ringKO' ? 'jobfail' : 'jobpass'; MyPC.announce(mission.banner);
     }
     else if (m.startsWith('medal')) { mission.banner = t['medal' + m[5]]; mission.bannerSub = '+' + jobs.msgPay + ' DH  ·  ' + fmtTime(jobs.msgT); mission.bannerHead = jobs.raceId ? t['sh_' + jobs.raceId] : ''; mission.bannerT = 5; mission.bannerKind = 'jobpass'; MyPC.announce(mission.banner); }
     else if (jobs.msgApp) { toast((t['msg_' + m] || m).replace('%d', jobs.msgPay).replace('%s', '★★★★★'.slice(0, jobs.msgStars || 0)), 4500); jobs.msgApp = ''; }   // (0.12.0 a gig: the pay, the client's stars)
@@ -616,7 +619,7 @@ function goodValue(id) {
     if (st === 'cash') return Math.floor(S.cash) + ' DH';
     if (st === 'courier') return t.st_courier;
     if (st === 'closed') return t.st_closed;
-    if (st === 'fight') { const k = ringTier(); return t.fighters[k] + '  ·  ' + FIGHTERS[k].purse + ' DH'; }
+    if (st === 'fight') { const k = ringTier(S); return fighterName(S, k, t, info && info.lang === 'ar') + '  ·  ' + foeOf(S, k).purse + ' DH'; }   // (0.12.1: this hall's fighter)
     if (st === 'race') { const b = jobs.best[S.id]; return b ? t.st_best + ' ' + fmtTime(b) : t.st_race; }
     return st === 'owned' ? t.st_owned : st === 'full' ? t.st_full : st === 'need' ? t.st_need : st ? st + ' DH' : '';
 }
@@ -673,12 +676,39 @@ function respawn() {
     gigCancel(); cancelJob();
     saveGame(tod);
 }
+// ---------------------------------------------------------------- the age question (0.13.0, owner: "night clubs and blood off for
+// children: ask their age"): once, at the first start, over everything; two answers (the remote's arrows / a controller's D-pad
+// move, OK / A picks; touch too); changed later in Settings > Age
+let bloodPref = true;
+const AGEQ = { open: false, sel: 0, el: null, b: [] };
+function applyAge() {
+    arms.blood = age.kid ? false : bloodPref;
+    if (age.kid) { gig.on.ghost = false; for (let i = gig.offers.length - 1; i >= 0; i--) if (gig.offers[i].app === 'ghost') gig.offers.splice(i, 1); if (gig.cur && gig.cur.O.app === 'ghost') gigCancel(); gig.ver++; }
+    phoneRefresh();
+}
+function ageAsk() {
+    if (!AGEQ.el) {
+        const e = AGEQ.el = document.createElement('div'); e.id = 'ageq';
+        e.innerHTML = '<div class="ageq-in"><b></b><span></span><div class="ageq-b"><i></i><i></i></div></div>';
+        document.body.appendChild(e); AGEQ.b = Array.from(e.querySelectorAll('.ageq-b i'));
+        AGEQ.b.forEach((B, k) => { B.onclick = () => { AGEQ.sel = k; ageInput('confirm'); }; });
+    }
+    const e = AGEQ.el; e.querySelector('b').textContent = t.age_q; e.querySelector('span').textContent = t.age_d;
+    AGEQ.b[0].textContent = t.age_adult; AGEQ.b[1].textContent = t.age_kid;
+    AGEQ.open = true; AGEQ.sel = 0; e.style.display = 'flex'; ageFocus();
+}
+function ageFocus() { AGEQ.b.forEach((B, k) => B.classList.toggle('f', k === AGEQ.sel)); }
+function ageInput(a) {
+    if (a === 'up' || a === 'left') { AGEQ.sel = 0; ageFocus(); uiSound('select'); }
+    else if (a === 'down' || a === 'right') { AGEQ.sel = 1; ageFocus(); uiSound('select'); }
+    else if (a === 'confirm') { setAge(AGEQ.sel ? 2 : 1); ageSave(); applyAge(); AGEQ.open = false; AGEQ.el.style.display = 'none'; uiSound('ok'); }
+}
 // ---------------------------------------------------------------- the loading screen (0.12.0, owner: "every time it changes places
 // (in / out of a place, the start, the hospital after a death, the police station after an arrest) a cheap loading screen, then
 // the finished picture, not the city built piece by piece"). Shown at the start, whenever the camera jumps far (any spawn or
 // teleport), at a place's door (src/sim/club.js inside.cover) and on a respawn; the world waits behind it; it lifts once the
 // tiles and the detailed buildings round the camera are built and three frames have been drawn under it
-const LOAD = { on: true, t: 0, drawn: 0, x: NaN, y: 0, z: 0, el: null, tip: null, n: 0 };
+const LOAD = { on: true, t: 0, t0: 0, drawn: 0, x: NaN, y: 0, z: 0, el: null, tip: null, n: 0 };
 function loadShow() {
     if (!LOAD.el) {
         LOAD.el = document.createElement('div'); LOAD.el.id = 'ldc';
@@ -686,7 +716,7 @@ function loadShow() {
         document.body.appendChild(LOAD.el); LOAD.tip = LOAD.el.querySelector('span');
     }
     if (!LOAD.on || !LOAD.el.classList.contains('on')) { const T = t.ld_tips || []; LOAD.tip.textContent = T.length ? T[(LOAD.n++ * 7 + Math.floor(clock.min)) % T.length] : ''; }
-    LOAD.on = true; LOAD.t = 0; LOAD.drawn = 0; LOAD.el.style.display = 'flex'; LOAD.el.classList.add('on');
+    LOAD.on = true; LOAD.t = 0; LOAD.t0 = performance.now(); LOAD.drawn = 0; LOAD.el.style.display = 'flex'; LOAD.el.classList.add('on');
 }
 function loadWatch() {                                                // a far jump of the camera (a spawn), a place's door: cover it
     if (LOAD.on && !LOAD.el) loadShow();
@@ -696,7 +726,7 @@ function loadWatch() {                                                // a far j
     LOAD.x = eye[0]; LOAD.y = eye[1]; LOAD.z = eye[2];
 }
 function loadStep(dt) {                                               // true: draw this frame (under the cover, or it is lifting)
-    LOAD.t += dt;
+    LOAD.t = (performance.now() - LOAD.t0) / 1000;                     // (real time: a slow frame rate does not stretch it)
     const ready = (!streamingBusy() && !detailBusy(eye[0], eye[2], G.lod + 50)) || LOAD.t > 12;
     if (!ready || LOAD.t < 0.5) return false;
     if (++LOAD.drawn > 3) { LOAD.on = false; LOAD.el.classList.remove('on'); setTimeout(() => { if (!LOAD.on) LOAD.el.style.display = 'none'; }, 400); }
@@ -1086,7 +1116,7 @@ function phoneEvents() {
         if (evW[i] && evW[i] !== v + 1) { const M = SHOPS.find(q => q.id === 'mourad'); wuAdd('mourad', { k: 'wu_newList', p: [J[i].si, J[i].p], x: M ? M.px || M.x : 0, z: M ? M.pz || M.z : 0, m: clock.min }); }
         evW[i] = v + 1;
     }
-    if (evWins < 0) evWins = jobs.wins; else if (jobs.wins > evWins) { evWins = jobs.wins; wuAdd('ring', { k: 'wu_ring', p: ringTier(), m: clock.min }); const R = SHOPS.find(q => q.id === 'ring'); if (R) snQueue('ring', R.x, R.z, whereText(R.x, R.z), 20, now); }
+    if (evWins < 0) evWins = jobs.wins; else if (jobs.wins > evWins) { evWins = jobs.wins; wuAdd('ring', { k: 'wu_ring', p: jobs.foeName || '', m: clock.min }); const R = jobs.venue || SHOPS.find(q => q.id === 'ring'); if (R) snQueue('ring', R.px || R.x, R.pz || R.z, whereText(R.px || R.x, R.pz || R.z), 20, now); }
     if (evScan < 0) evScan = scan.ver;                         // the police radio's events: people post about them (never his name)
     else if (scan.ver !== evScan) {
         const n = Math.min(scan.ver - evScan, scan.log.length); evScan = scan.ver;
@@ -1450,7 +1480,8 @@ function menuEnv() {
         back: (on) => { if (MyPC.apiLevel >= 17) MyPC.back(on); },
         titleDone: (fresh) => { if (fresh) { menuEnvCache.newGame(); hadSave = true; } else { camMode = 5; hudText(); } MyPC.announce('Strait Kings. ' + placeText()); },
         hints: () => showHints, hintsToggle: () => { showHints = !showHints; MyPC.save('ui', { hints: showHints }); hudText(); },
-        blood: () => arms.blood, bloodToggle: () => { arms.blood = !arms.blood; MyPC.save('opts', { blood: arms.blood }); },
+        blood: () => arms.blood, bloodToggle: () => { if (age.kid) return; arms.blood = bloodPref = !arms.blood; MyPC.save('opts', { blood: arms.blood }); },   // (0.13.0: no blood under 18)
+        ageText: () => age.v === 2 ? t.age_kid : age.v === 1 ? t.age_adult : t.age_unset, ageToggle: () => { setAge(age.v === 2 ? 1 : 2); ageSave(); applyAge(); },
         debug: () => dbg.on, debugToggle: () => { setDebug(!dbg.on); liveFor(1500); },
         onOpen: (on) => { liveFor(400); hudText(); if (MyPC.apiLevel >= 17) MyPC.back(on); held.up = held.down = held.left = held.right = false; }
     };
@@ -1706,6 +1737,8 @@ const INPUTLOG = /[?&]dev\b/.test(location.search) && /[?&]inputlog\b/.test(loca
 function onInput(action, pressed, repeat, dev) {
     if (INPUTLOG) INPUTLOG.push(action + (pressed ? '+' : '-') + (repeat ? 'r' : '') + ' cam' + camMode + (seq.on ? ' seq' : '') + (menuState.open ? ' menu' : '') + (drive.on ? ' kmh' + Math.round(drive.kmh) : '') + (shops.near ? ' shop:' + shops.near.id : '') + (story.near >= 0 ? ' start' : ''));
     const pad = dev && /^pad/.test(dev);
+    if (AGEQ.open) { if (pressed) ageInput(action); return true; }          // (0.13.0: the age question first)
+    if (LOAD.on && !menuState.open && !menuState.title) return true;   // (0.12.0: nothing pressed behind the loading screen goes through)
     // the remote's / keyboard's / touch pad's arrows drive and walk (held.*); a controller's stick and D-pad are read from MyPC.gamepad
     // (0.6.4: they used to land here too and turned his walk into the remote's turn-on-the-spot controls)
     if (action === 'up' || action === 'down' || action === 'left' || action === 'right') { if (!pad) held[action] = pressed && !menuState.open && !wheel.open && !phone.open; }
@@ -1729,7 +1762,7 @@ function onInput(action, pressed, repeat, dev) {
     // in play a controller's buttons do what Settings > Controls says (onButton); only + (the menu) comes through as an action
     // (before 0.6.4 B, the sprint and the handbrake, also arrived as Back and opened the menu)
     if (pad && (camMode === 5 || camMode === 3) && action !== 'menu') return true;
-    if (action === 'confirm' && room.on) { if (!seq.on && camMode === 5) roomInteract(); }
+    if (action === 'confirm' && room.on && jobs.kind !== 'fight') { if (!seq.on && camMode === 5) roomInteract(); }   // (in the ring OK strikes: below)
     else if (action === 'confirm' && (camMode === 5 || camMode === 3) && nearStart()) startNear();   // A / OK at a mission's marker: start it
     else if (action === 'confirm' && (camMode === 5 || camMode === 3) && jobs.kind !== 'fight' && !heatBlocks() && shopNear()) shopOrClub();   // at a shop / safehouse / garage door
     else if (action === 'confirm' && camMode === 5 && player.knockT > 0) {}                    // (down on the ground: getting up first)
@@ -1757,6 +1790,8 @@ let lastMenuBtn = -1, padMenuT = 0;
 function playCtx() { return camMode === 3 && drive.on ? DRIVE : camMode === 5 && player.on ? FOOT : -1; }
 function onButton(i, pressed) {
     if (pressed && (i === 8 || i === 9)) lastMenuBtn = i;
+    if (AGEQ.open) { if (pressed) ageInput(i === 0 ? 'confirm' : i === 12 || i === 14 ? 'up' : i === 13 || i === 15 ? 'down' : ''); return; }
+    if (LOAD.on && pressed && !menuState.open) return;                  // (0.12.0: behind the loading screen)
     // the radio wheel: held open with its button (letting go tunes what the right stick points at), or opened from the menu
     if (wheel.open) {
         const a = actAt(DRIVE, i);
@@ -2034,6 +2069,7 @@ MyPC.init({
             onOpen: (on) => { hudText(); if (MyPC.apiLevel >= 17) MyPC.back(on); held.up = held.down = held.left = held.right = false; if (!on) liveFor(300); } });
         arms.blood = !(info && info.config && info.config.blood === false);       // app_config.blood (on by default)
         { const o = MyPC.load('opts', null); if (o && typeof o.blood === 'boolean') arms.blood = o.blood; }   // the player's own choice (Settings)
+        bloodPref = arms.blood; ageLoad(); applyAge();                 // (0.13.0: under 18, no blood whatever the setting)
         if (/[?&]arms\b/.test(location.search)) { arms.have.fill(true); arms.cur = 2; arms.mag[2] = 12; arms.ammo[2] = 36; arms.mag[3] = 30; arms.ammo[3] = 90; arms.mag[5] = 6; arms.ammo[5] = 18; arms.mag[6] = 30; arms.ammo[6] = 90; arms.ammo[7] = 5; }   // dev: every weapon
         initMenu(menuEnvCache = menuEnv());
         initPhone({ t: () => t, lang: () => (info && info.lang) || 'en', pads: () => PADS.n, placeName: placeLabel, shopName: shopNameOf,
@@ -2057,7 +2093,7 @@ MyPC.init({
             agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, weaponPose, carCount, kw: () => KEY_WPN, openBigmap, bigmapInput, weather, SHOPS, shops, jobs, PAINTS, hold: (v) => { hold = v; }, isHeld: () => hold, eye, look, ride, camMode: () => camMode, heightAt, onStreet, insideLot, startFight, FIGHTERS, setWeather, KINDS, nearestRoad, streetAt, cine, getOut,
             inPlaza, crossingPlace, roadsNear, bot, botStart: () => { bot.on = true; world.onTileData = tileData; world.noTraffic = true; crowd.frozen = true; }, botRoads: scanRoads, botDrive, botCoverage, botDriveStart: (x, z, h) => { bot.on = true; setClock(720); clock.rate = 0; todNow = tod = 0; world.noTraffic = true; crowd.frozen = true; if (player.on) hidePlayer(); botDriveStart(x, z, h); camMode = 3; hudText(); }, botCross: scanCrossings, botNet: scanNetwork,   // (the city bot: tools/citybot.mjs)
             lookAt: (x, z) => { freeYaw = Math.atan2(x - camPos[0], z - camPos[2]); }, busy: () => streamingBusy(),
-            cruise: (v) => { devCruise = v; }, cruiseV: () => devCruise, ragClear, devThrow, HL, cycleLights, myLights, CARL, cpu: () => [cpuMs, frameUpd], TEXT, isOpen, enterPlace: (id) => { const S = SHOPS.find(q => q.id === id); if (!S) return false; shops.near = S; shopOrClub(); return true; }, shopAt: () => shopAt, roomInteract: () => roomInteract(), shake, shakeAt, groundAt, terrainAt, parkInfo, JACK, jackNear: (x, z) => { const Q = ejectPerson(x, heightAt(x, z), z, player.x, player.z); if (Q) carjacked(Q); return !!Q; }, phoneHold: () => phoneHold, LOAD, loadShow, phone, nav, gig, gigAccept, gigCancel, gigOffer, mg, mgState, PH_OFF, paxP: () => PAXP, setPaxY: (v) => { PAX_Y = v; }, openPhone, openAppId, fit, phoneInput, phoneButton, setWaypoint, navSet, navClear, navAlong, notify, scan, bank, wu, sn, wuAdd, wuCall, snQueue, phoneEvents, savePhone,
+            cruise: (v) => { devCruise = v; }, cruiseV: () => devCruise, ragClear, devThrow, HL, cycleLights, myLights, CARL, cpu: () => [cpuMs, frameUpd], TEXT, isOpen, enterPlace: (id) => { const S = SHOPS.find(q => q.id === id); if (!S) return false; shops.near = S; shopOrClub(); return true; }, shopAt: () => shopAt, roomInteract: () => roomInteract(), shake, shakeAt, groundAt, terrainAt, parkInfo, JACK, jackNear: (x, z) => { const Q = ejectPerson(x, heightAt(x, z), z, player.x, player.z); if (Q) carjacked(Q); return !!Q; }, phoneHold: () => phoneHold, LOAD, loadShow, detailBusy: () => detailBusy(eye[0], eye[2], G.lod + 50), buildingN: () => world.building, age, setAge, ageAsk, AGEQ, applyAge, ageToggle: () => { setAge(age.v === 2 ? 1 : 2); ageSave(); applyAge(); }, phone, nav, gig, gigAccept, gigCancel, gigOffer, mg, mgState, PH_OFF, paxP: () => PAXP, setPaxY: (v) => { PAX_Y = v; }, openPhone, openAppId, fit, phoneInput, phoneButton, setWaypoint, navSet, navClear, navAlong, notify, scan, bank, wu, sn, wuAdd, wuCall, snQueue, phoneEvents, savePhone,
             placePed: (x, z, h, speed) => {                          // (tests/ragdoll.mjs: someone standing / walking there)
                 // (someone not on, else the one farthest from there who is not in a ragdoll nor placed in the last seconds)
                 let P = null, bd = -1; const now = performance.now(); placed = placed.filter(q => now - q[1] < 4000);
@@ -2077,6 +2113,7 @@ MyPC.init({
         if (/[?&]bench=(\d+)/.test(location.search)) { BENCH_SECONDS = +RegExp.$1; BENCH_WARM = 1; }
         if (MyPC.gamepad && MyPC.gamepad.on) MyPC.gamepad.on('button', onButton);
         if (wantTitle) { openTitle(); titleCamera(0); }
+        if (!age.v && (!/[?&]dev\b/.test(location.search) || /[?&]age\b/.test(location.search))) ageAsk();   // (0.13.0: the first start asks his age; dev: ?age)
         MyPC.ready();
     },
     onStart: function () { if (!/[?&]nosound\b/.test(location.search)) startSound(V); startLoop(); MyPC.announce(menuState.title ? 'Strait Kings' : 'Strait Kings. ' + placeText()); },

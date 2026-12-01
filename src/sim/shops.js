@@ -64,27 +64,12 @@ export function setupShops() {
 
         const k = S.kind === 'race' ? 0 : S.kind === 'respray' ? Math.max(0, o - 2.5) : o + 1.4;
         S.px = x + sx * k; S.pz = z + sz * k; S.h = h;
-        if (S.kind === 'fight') ring(S, x, z);
     }
     shops.ready = true;
 }
 function seaward(x, z, sx, sz) {                    // how much of the 60 m that way is sea
     let n = 0; for (let d = 10; d <= 60; d += 10) if (heightAt(x + sx * d, z + sz * d) <= world.I.seaY + 0.5) n++;
     return n;
-}
-// the fight club: the ring where it is given, the promoter at its edge on the street's side (a0: the way in from him), three
-// cars parked round the far side facing the middle (their lamps on during a fight at night)
-function ring(S, rx, rz) {
-    S.cx = S.x; S.cz = S.z;
-    const dx = rx - S.cx, dz = rz - S.cz, d = Math.hypot(dx, dz) || 1;
-    S.px = S.cx + dx / d * 7; S.pz = S.cz + dz / d * 7; S.a0 = Math.atan2(-dx, -dz);
-    S.cars = [];
-    const ST = ['sedan', 'van', 'hatch'], P = [4, 6, 2];
-    for (let i = 0; i < 3; i++) {
-        const a = S.a0 + (i - 1) * 0.95, x = S.cx + Math.sin(a) * 10.5, z = S.cz + Math.cos(a) * 10.5;
-        const c = { style: ST[i], si: world.cars.styles.indexOf(ST[i]), kvx: 0, kvz: 0, kw: 0, x, y: heightAt(x, z), z, h: Math.atan2(S.cx - x, S.cz - z), c: PAINTS[P[i]].slice(), lights: 0, lean: 0, mission: '', fixed: true };
-        world.cars.left.push(c); S.cars.push(c);
-    }
 }
 // the place he stands at (on foot within 2.5 m; a respray garage in a car within 7 m and slow), or null
 export function shopNear() {

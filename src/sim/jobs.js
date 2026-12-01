@@ -23,12 +23,14 @@ import { findRoute } from './route.js';
 import { routeTick } from './missions.js';
 import { PAINTS } from '../world/car.js';
 import { focusJobEnd, challengeStart } from './focus.js';
+import { room } from './player.js';
+import { FIRST } from './places.js';
 
 export const STYLES = ['hatch', 'sedan', 'van', 'pickup', 'suv'], BASE = [900, 1500, 1300, 1900, 2400];   // (the export list's bodies: t.bodies)
 // paint index -> colour name key (PAINTS: white, white, silver, grey, black, dark blue, red, beige, green, white)
 export const COLOR = ['white', 'white', 'silver', 'grey', 'black', 'blue', 'red', 'beige', 'green', 'white'];
 export const jobs = { kind: '', t: 0, limit: 0, tx: 0, tz: 0, pay: 0, dist: 0, courierN: 0, wanted: [], best: {}, cps: new Float32Array(128), cpN: 0, cp: 0, race: null, msg: '', count: 0, R: null,
-    raceId: '', ring: 0, tier: 0, foe: null, venue: null, crowd: [], crowdOn: false, prevW: 0, koT: 0, wins: 0 };   // the fight club: fights won (the next one), his opponent, the crowd
+    raceId: '', ring: 0, tier: 0, foe: null, venue: null, crowd: [], crowdOn: false, prevW: 0, koT: 0, wins: 0, rings: {}, foeName: '', F: null };   // rings: fights won per hall (0.12.1)   // the fight club: fights won (the next one), his opponent, the crowd
 const TMP = new Float32Array(2), ROUTE = new Float32Array(2048);
 let seed = 77;
 function rnd() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }
@@ -144,11 +146,20 @@ export const FIGHTERS = [
     { hp: 380, dmg: 2.3, rate: 0.58, block: 0.42, purse: 1600 }
 ];
 const RING_R = 6.2, OUT_R = 9;
-export function ringTier() { return Math.min(jobs.ring, FIGHTERS.length - 1); }
+// (0.12.1, 20 indoor halls) each hall its own five fighters (S.roster: a first name, a nickname) and its own progress; the halls
+// further down the list are tougher and pay more (S.mult); Le Hangar ('ring') keeps 0.4.7's five
+export function ringTier(S) { S = S || jobs.venue; const n = S ? (S.id === 'ring' ? jobs.ring : jobs.rings[S.id] || 0) : jobs.ring; return Math.min(n, FIGHTERS.length - 1); }
+export function fighterName(S, k, t, ar) {
+    if (!S || S.id === 'ring' || !S.roster) return t.fighters[k];
+    const r = S.roster[k]; return t.fnick.replace('%s', FIRST[r[0]][ar ? 1 : 0]).replace('%n', t.nicks[r[1]]);
+}
+export function foeOf(S, k) { const F = FIGHTERS[k], m = S && S.mult || 1; return { hp: Math.round(F.hp * m), dmg: F.dmg * m, rate: F.rate / Math.sqrt(m), block: Math.min(0.6, F.block * m), purse: Math.round(F.purse * m / 10) * 10 }; }
+// leaving a fight hall: a fight still on is lost, the people of the ring sent away
+export function ringLeave() { if (jobs.kind === 'fight') { fightEnd(false); end('ringOut', 0); } dismiss(); }
 // the venue's crowd: near it at night (within 70 m) the promoter and eight people stand around the ring; gone by day or
 // when he is 110 m away. Called every step (open: from sunset)
 export function ringTick(open) {
-    const S = jobs.venue; if (!S) return;
+    const S = jobs.venue; if (!S || S.tpl) return;                   // (the indoor halls: their crowd is the room's)
     const h = here(), d = Math.hypot(h.x - S.cx, h.z - S.cz);
     if (jobs.crowdOn) {
         let n = 0; for (let i = 0; i < jobs.crowd.length; i++) { const A = jobs.crowd[i]; if (A.on && A.tag === 'ring') n++; }
@@ -172,14 +183,16 @@ function dismiss() {
 }
 function lights(on) { const C = jobs.venue && jobs.venue.cars; if (C) for (let i = 0; i < C.length; i++) C[i].lights = on; }
 // a fight: he and his opponent face each other across the ring; 3 s, then the bell
-export function startFight(S, night) {
+export function startFight(S, night, t, ar) {
     if (jobs.kind || !player.on) return false;
-    if (!jobs.crowdOn) gather(S);
-    const F = FIGHTERS[ringTier()], ux = Math.sin(S.a0), uz = Math.cos(S.a0);             // a0: the way from the promoter in
+    jobs.venue = S;
+    if (!S.tpl && !jobs.crowdOn) gather(S);
+    const k = ringTier(S), F = foeOf(S, k), ux = Math.sin(S.a0), uz = Math.cos(S.a0);             // a0: the way from the promoter in
+    jobs.F = F; jobs.foeName = t ? fighterName(S, k, t, ar) : '';
     const A = spawnAgent(1, 0, S.cx + ux * 2.6, S.cz + uz * 2.6, S.a0 + Math.PI); if (!A) return false;
     A.tag = 'ringfoe'; A.ring = true; A.dmgK = F.dmg; A.rateK = F.rate; A.P.hp = F.hp; A.P.block = F.block; A.P.extraLife = 12;
-    placePlayer(S.cx - ux * 2.6, S.cz - uz * 2.6, S.a0);
-    jobs.kind = 'fight'; jobs.foe = A; jobs.tier = ringTier(); jobs.t = -3; jobs.koT = 0;
+    placePlayer(S.cx - ux * 2.6, S.cz - uz * 2.6, S.a0); if (room.on) player.y = room.y;
+    jobs.kind = 'fight'; jobs.foe = A; jobs.tier = k; jobs.t = -3; jobs.koT = 0;
     jobs.prevW = arms.cur; arms.cur = 0; arms.act = 0; arms.ring = true; game.spar = true; game.ko = false;
     lights(night ? 1 : 0);
     return true;
@@ -195,16 +208,17 @@ export function koStep(dt) {
     return true;
 }
 function fightStep(dt, t) {
-    const S = jobs.venue, A = jobs.foe, F = FIGHTERS[jobs.tier], h = here();
+    const S = jobs.venue, A = jobs.foe, F = jobs.F || FIGHTERS[jobs.tier], h = here(), nm = jobs.foeName || t.fighters[jobs.tier];
     mission.on = true; mission.timer = -1; mission.target = false;
-    mission.foe = A && A.on ? Math.max(0, A.P.hp) / F.hp : 0; mission.foeName = t.fighters[jobs.tier];
+    mission.foe = A && A.on ? Math.max(0, A.P.hp) / F.hp : 0; mission.foeName = nm;
     if (jobs.t < 0) { mission.obj = t.job_ready + ' ' + Math.ceil(-jobs.t); if (A) { A.hostile = false; A.mode = 4; } return; }
-    mission.obj = t.job_fight.replace('%s', t.fighters[jobs.tier]);
+    mission.obj = t.job_fight.replace('%s', nm);
     if (A && A.on && A.P.hp > 0 && !A.hostile && !game.ko) { A.mode = 0; setHostile(A, true); }
     if (game.ko) { jobs.koT = 4; fightEnd(false); end('ringKO', 0); return; }
     if (!A || !A.on || A.P.hp <= 0) {                                         // he won: the purse, the next fighter
-        const pay = F.purse, champ = jobs.ring === FIGHTERS.length - 1;
-        why('ring', 'ring'); game.money += pay; game.rep += 20 + jobs.tier * 10; jobs.wins++; if (jobs.ring < FIGHTERS.length) jobs.ring++;
+        const n = S.id === 'ring' ? jobs.ring : jobs.rings[S.id] || 0, pay = F.purse, champ = n === FIGHTERS.length - 1;
+        why('ring', S.id); game.money += pay; game.rep += 20 + jobs.tier * 10 + (S.lvl || 0); jobs.wins++;
+        if (n < FIGHTERS.length) { if (S.id === 'ring') jobs.ring++; else jobs.rings[S.id] = n + 1; }
         fightEnd(true); end(champ ? 'ringChamp' : 'ringWin', pay); return;
     }
     if (!player.on || Math.hypot(h.x - S.cx, h.z - S.cz) > OUT_R) { fightEnd(false); end('ringOut', 0); }
@@ -225,12 +239,13 @@ function end(msg, pay, tm) {
 }
 export function cancelJob() { if (jobs.kind === 'fight') fightEnd(false); if (jobs.kind) end('cancelled', 0); }
 // for the save
-export function jobsSave() { return { w: jobs.wanted.map(w => [w.si, w.p, w.price]), b: jobs.best, c: jobs.courierN, n: jobs.count, r: jobs.ring, f: jobs.wins }; }
+export function jobsSave() { return { w: jobs.wanted.map(w => [w.si, w.p, w.price]), b: jobs.best, c: jobs.courierN, n: jobs.count, r: jobs.ring, f: jobs.wins, rh: jobs.rings }; }
 export function jobsLoad(o) {
     if (!o) return;
     if (Array.isArray(o.w)) jobs.wanted = o.w.map(a => ({ si: a[0] | 0, p: a[1] | 0, price: a[2] | 0 }));
     if (o.b && typeof o.b === 'object') jobs.best = o.b;
     jobs.courierN = o.c | 0; jobs.count = o.n | 0; jobs.ring = Math.max(0, Math.min(FIGHTERS.length, o.r | 0)); jobs.wins = o.f | 0;
+    jobs.rings = {}; if (o.rh && typeof o.rh === 'object') for (const k in o.rh) jobs.rings[k] = Math.max(0, Math.min(FIGHTERS.length, o.rh[k] | 0));
 }
 // (0.10.1, the phone's WAiNK) what the export garage pays today for a vehicle of this style and paint, 0 when not on the list
 export function exportPrice(style, paint) {

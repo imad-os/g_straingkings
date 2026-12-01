@@ -16,6 +16,7 @@ import { agents } from '../sim/agents.js';
 import { game } from '../sim/state.js';
 import { world, roadsNear, heightAt } from '../world/world.js';
 import { SHOPS, shops } from '../sim/shops.js';
+import { ageHidden } from '../sim/age.js';
 import { gl, program } from '../engine/gl.js';
 import { strokeRoute } from './gps.js';
 import { nav } from '../sim/nav.js';
@@ -283,7 +284,7 @@ function drawMinimap(eye, yaw) {
     }
     // shops, safehouses, garages: a coloured house / gun / spray mark
     if (shops.ready) for (let i = 0; i < SHOPS.length; i++) {
-        const S = SHOPS[i]; if (Math.abs(S.px - px) > VIEW * 1.5 || Math.abs(S.pz - pz) > VIEW * 1.5) continue;
+        const S = SHOPS[i]; if (ageHidden(S) || Math.abs(S.px - px) > VIEW * 1.5 || Math.abs(S.pz - pz) > VIEW * 1.5) continue;
         c.beginPath(); c.arc(S.px, S.pz, 6.5 / k, 0, 6.2832); c.fillStyle = S.kind === 'safe' ? '#3fbf62' : S.kind === 'guns' ? '#e0483a' : S.kind === 'courier' ? '#f3c14e' : S.kind === 'race' ? '#e8e8e8' : S.kind === 'fight' ? '#b14fe0' : S.kind === 'club' ? '#e04fa8' : S.kind === 'biz' ? (shops.owned[S.id] ? '#1fc7a6' : '#2f6f66') : '#3f7fe0'; c.fill();
         c.lineWidth = 2 / k; c.strokeStyle = '#060a11'; c.stroke();
     }

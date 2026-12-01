@@ -1,11 +1,11 @@
-@font-face { font-family: 'Barlow Condensed'; font-weight: 600; src: url(../assets/fonts/barlow-condensed-latin-600-normal.woff2?v=0.12.0) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Barlow Condensed'; font-weight: 700; src: url(../assets/fonts/barlow-condensed-latin-700-normal.woff2?v=0.12.0) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Barlow Condensed'; font-weight: 800; src: url(../assets/fonts/barlow-condensed-latin-800-normal.woff2?v=0.12.0) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Inter'; font-weight: 400; src: url(../assets/fonts/inter-latin-400-normal.woff2?v=0.12.0) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Inter'; font-weight: 500; src: url(../assets/fonts/inter-latin-500-normal.woff2?v=0.12.0) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Inter'; font-weight: 600; src: url(../assets/fonts/inter-latin-600-normal.woff2?v=0.12.0) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Cairo'; font-weight: 400; src: url(../assets/fonts/cairo-arabic-400-normal.woff2?v=0.12.0) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
-@font-face { font-family: 'Cairo'; font-weight: 700; src: url(../assets/fonts/cairo-arabic-700-normal.woff2?v=0.12.0) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 600; src: url(../assets/fonts/barlow-condensed-latin-600-normal.woff2?v=0.13.0) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 700; src: url(../assets/fonts/barlow-condensed-latin-700-normal.woff2?v=0.13.0) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 800; src: url(../assets/fonts/barlow-condensed-latin-800-normal.woff2?v=0.13.0) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Inter'; font-weight: 400; src: url(../assets/fonts/inter-latin-400-normal.woff2?v=0.13.0) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Inter'; font-weight: 500; src: url(../assets/fonts/inter-latin-500-normal.woff2?v=0.13.0) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Inter'; font-weight: 600; src: url(../assets/fonts/inter-latin-600-normal.woff2?v=0.13.0) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Cairo'; font-weight: 400; src: url(../assets/fonts/cairo-arabic-400-normal.woff2?v=0.13.0) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
+@font-face { font-family: 'Cairo'; font-weight: 700; src: url(../assets/fonts/cairo-arabic-700-normal.woff2?v=0.13.0) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
 :root { --acc: 243, 193, 78; --gold: #f3c14e; --hs: 1; --ink: #f4efe6; --mute: #8f9bb0; --deep: #060a11; --ok: #7fe28f; --warn: #ffc457; --bad: #ff6b52;
     --display: 'Barlow Condensed', 'Cairo', Arial, sans-serif; --text: 'Inter', 'Cairo', Arial, sans-serif; }
 html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: var(--text); color: #fff; }
@@ -676,3 +676,11 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
 #ldc i u { display: block; width: 35%; height: 100%; border-radius: inherit; background: var(--gold, #e8b64c); animation: ldcBar 1.1s ease-in-out infinite; }
 @keyframes ldcBar { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
 #ldc span { max-width: 70vh; font: 500 2vh/1.4 var(--text); color: rgba(244, 239, 230, 0.72); text-align: center; unicode-bidi: plaintext; }
+/* 0.13.0: the age question (the first start): over everything, two answers, the remote's focus ring */
+#ageq { position: fixed; inset: 0; z-index: 70; display: none; align-items: center; justify-content: center; background: rgba(6, 4, 3, 0.86); }
+#ageq .ageq-in { width: 64vh; max-width: 92vw; padding: 4.4vh 4.6vh; border-radius: 2.4vh; background: linear-gradient(160deg, #2a1a12, #120b08); box-shadow: 0 0 0 0.2vh rgba(232, 182, 76, 0.4), 0 3vh 8vh rgba(0, 0, 0, 0.6); text-align: center; }
+#ageq b { display: block; font: 800 5vh/1.1 var(--display); letter-spacing: 0.3vh; color: var(--gold, #e8b64c); }
+#ageq span { display: block; margin: 1.8vh 0 3.2vh; font: 400 2vh/1.45 var(--text); color: rgba(244, 239, 230, 0.78); }
+#ageq .ageq-b { display: flex; flex-direction: column; gap: 1.4vh; }
+#ageq .ageq-b i { font: 700 2.6vh var(--text); font-style: normal; padding: 1.7vh; border-radius: 1.4vh; background: rgba(255, 255, 255, 0.07); color: #f4efe6; cursor: pointer; }
+#ageq .ageq-b i.f { background: var(--gold, #e8b64c); color: #1a120c; box-shadow: 0 0 0 0.3vh rgba(255, 255, 255, 0.5); }

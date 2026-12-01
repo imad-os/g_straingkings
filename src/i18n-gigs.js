@@ -1,9 +1,11 @@
-// 0.12.0: the gig apps (Yummo, YallaGo, Ghost: src/sim/gigs.js), the mini-games (Arcade: src/ui/minigames.js), in the four
+// 0.12.0: the gig apps (Glovo, inDrive, Ghost: src/sim/gigs.js), the mini-games (Arcade: src/ui/minigames.js), in the four
 // languages (merged into TEXT). gg_kind: the kinds of offer; %s / %t / %u / %c / %d as each line says.
 export const GIGSTXT = {
     en: {
-        ld_tips: ["Yummo pays a tip when the food arrives fast and in one piece.", "YallaGo: ask a passenger for more and they may choose another driver.", "Ghost contracts pay the most, and come mostly at night.", "Open the phone on foot: you see it in your own hands.", "Dood Arena: make the other worms crash into your body.", "A coffee or an energy drink gives you your breath back."],
-        ap_yummo: 'Yummo', ap_yalla: 'YallaGo', ap_ghost: 'Ghost', ap_games: 'Arcade',
+        age_q: 'How old are you?', age_d: 'Under 18, the night clubs stay closed, there is no blood and the Ghost app is not on the phone. You can change it in Settings.', age_adult: '18 or older', age_kid: 'Under 18', age_unset: 'Not set', n_age: 'Age', p_age: 'Under 18: the night clubs are closed and off the maps, no blood, no Ghost app.', pr_locked: 'Closed',
+        tp_fight: 'Fight club · %s', in_fight: 'Talk to the promoter', fnick: '%s “%n”', nicks: ['the Hammer', 'the Bull', 'Lightning', 'the Shark', 'Iron Jaw', 'the Storm', 'the Wolf', 'the Butcher', 'the Rock', 'Cobra', 'the Tank', 'the Ghost', 'Scorpion', 'the Lion', 'Thunder', 'the Viper', 'Stone Fist', 'the Eagle', 'the Bear', 'Nitro'],
+        ld_tips: ["Glovo pays a tip when the food arrives fast and in one piece.", "inDrive: ask a passenger for more and they may choose another driver.", "Ghost contracts pay the most, and come mostly at night.", "Open the phone on foot: you see it in your own hands.", "Dood Arena: make the other worms crash into your body.", "A coffee or an energy drink gives you your breath back."],
+        ap_yummo: 'Glovo', ap_yalla: 'inDrive', ap_ghost: 'Ghost', ap_games: 'Arcade',
         gg_online: 'Online', gg_onlineD: 'Orders come in while you play', gg_onlineR: 'Ride requests come in while you drive', gg_onlineG: 'Contracts come in, mostly at night',
         gg_on: 'You are online', gg_off: 'You are offline', gg_done: '%d done', gg_earned: '%d DH earned',
         gg_offers: 'Orders near you', gg_rides: 'Ride requests', gg_jobs: 'Contracts', gg_wait4: 'Waiting for requests…', gg_goOn: 'Go online to get requests',
@@ -20,14 +22,16 @@ export const GIGSTXT = {
         msg_gigDone: 'Paid: +%d DH  ·  %s', msg_gigTip: 'Paid with a tip: +%d DH  ·  %s', msg_gigCancel: 'Cancelled', msg_gigNoCar: 'The passenger cancelled: no car',
         msg_gigScared: 'The passenger got out: no pay', msg_gigHit: 'Contract done: +%d DH', msg_gigStole: 'Car delivered: +%d DH', msg_gigPkg: 'Package delivered: +%d DH',
         msg_gigLate: 'Too late: the deal is off', msg_gigTipped: 'Someone tipped off the police!',
-        bk_yummo: 'Yummo delivery', bk_yalla: 'YallaGo ride', bk_ghost: 'Ghost contract',
+        bk_yummo: 'Glovo delivery', bk_yalla: 'inDrive ride', bk_ghost: 'Ghost contract',
         mg_dood: 'Dood Arena', mg_doodD: 'Eat, grow, make the others crash into you', mg_stack: 'Kasbah Stack', mg_stackD: 'Drop each storey on the last one',
         mg_best: 'Best: %d', mg_play: 'Press OK to play', mg_again: 'OK: play again', mg_overD: 'You burst! Length %d', mg_overS: 'It fell! %d storeys',
         mg_length: 'Length', mg_perfect: 'Perfect ×%d', mg_helpD: '◀ ▶ / stick: steer · hold OK: sprint · Back: quit', mg_helpS: 'OK: drop · Back: quit', mg_games: 'Games'
     },
     fr: {
-        ld_tips: ["Yummo donne un pourboire quand le repas arrive vite et intact.", "YallaGo : demandez plus et le passager peut choisir un autre chauffeur.", "Les contrats Ghost paient le plus, surtout la nuit.", "Ouvrez le téléphone à pied : vous le voyez dans vos mains.", "Dood Arena : faites percuter votre corps aux autres vers.", "Un café ou une boisson énergisante vous rend votre souffle."],
-        ap_yummo: 'Yummo', ap_yalla: 'YallaGo', ap_ghost: 'Ghost', ap_games: 'Arcade',
+        age_q: 'Quel âge avez-vous ?', age_d: 'Avant 18 ans, les boîtes de nuit restent fermées, il n’y a pas de sang et l’appli Ghost n’est pas sur le téléphone. Modifiable dans les Réglages.', age_adult: '18 ans ou plus', age_kid: 'Moins de 18 ans', age_unset: 'Non indiqué', n_age: 'Âge', p_age: 'Moins de 18 ans : boîtes de nuit fermées et absentes des cartes, pas de sang, pas d’appli Ghost.', pr_locked: 'Fermé',
+        tp_fight: 'Club de combat · %s', in_fight: 'Parler à l’organisateur', fnick: '%s « %n »', nicks: ['le Marteau', 'le Taureau', 'l’Éclair', 'le Requin', 'Mâchoire de fer', 'la Tempête', 'le Loup', 'le Boucher', 'le Roc', 'Cobra', 'le Tank', 'le Fantôme', 'Scorpion', 'le Lion', 'Tonnerre', 'la Vipère', 'Poing de pierre', 'l’Aigle', 'l’Ours', 'Nitro'],
+        ld_tips: ["Glovo donne un pourboire quand le repas arrive vite et intact.", "inDrive : demandez plus et le passager peut choisir un autre chauffeur.", "Les contrats Ghost paient le plus, surtout la nuit.", "Ouvrez le téléphone à pied : vous le voyez dans vos mains.", "Dood Arena : faites percuter votre corps aux autres vers.", "Un café ou une boisson énergisante vous rend votre souffle."],
+        ap_yummo: 'Glovo', ap_yalla: 'inDrive', ap_ghost: 'Ghost', ap_games: 'Arcade',
         gg_online: 'En ligne', gg_onlineD: 'Les commandes arrivent pendant que vous jouez', gg_onlineR: 'Les demandes de course arrivent pendant que vous roulez', gg_onlineG: 'Des contrats arrivent, surtout la nuit',
         gg_on: 'Vous êtes en ligne', gg_off: 'Vous êtes hors ligne', gg_done: '%d effectuées', gg_earned: '%d DH gagnés',
         gg_offers: 'Commandes près de vous', gg_rides: 'Demandes de course', gg_jobs: 'Contrats', gg_wait4: 'En attente de demandes…', gg_goOn: 'Passez en ligne pour recevoir des demandes',
@@ -44,14 +48,16 @@ export const GIGSTXT = {
         msg_gigDone: 'Payé : +%d DH  ·  %s', msg_gigTip: 'Payé avec pourboire : +%d DH  ·  %s', msg_gigCancel: 'Annulé', msg_gigNoCar: 'Le passager a annulé : pas de voiture',
         msg_gigScared: 'Le passager est descendu : pas de paie', msg_gigHit: 'Contrat rempli : +%d DH', msg_gigStole: 'Voiture livrée : +%d DH', msg_gigPkg: 'Colis livré : +%d DH',
         msg_gigLate: 'Trop tard : l’affaire est annulée', msg_gigTipped: 'Quelqu’un a prévenu la police !',
-        bk_yummo: 'Livraison Yummo', bk_yalla: 'Course YallaGo', bk_ghost: 'Contrat Ghost',
+        bk_yummo: 'Livraison Glovo', bk_yalla: 'Course inDrive', bk_ghost: 'Contrat Ghost',
         mg_dood: 'Dood Arena', mg_doodD: 'Mangez, grandissez, faites-les percuter votre corps', mg_stack: 'Kasbah Stack', mg_stackD: 'Posez chaque étage sur le précédent',
         mg_best: 'Record : %d', mg_play: 'OK pour jouer', mg_again: 'OK : rejouer', mg_overD: 'Éclaté ! Longueur %d', mg_overS: 'Effondré ! %d étages',
         mg_length: 'Longueur', mg_perfect: 'Parfait ×%d', mg_helpD: '◀ ▶ / stick : diriger · OK maintenu : sprint · Retour : quitter', mg_helpS: 'OK : poser · Retour : quitter', mg_games: 'Jeux'
     },
     es: {
-        ld_tips: ["Yummo da propina cuando la comida llega rápido y entera.", "YallaGo: pide más y el pasajero puede elegir a otro conductor.", "Los contratos de Ghost pagan más, sobre todo de noche.", "Abre el móvil a pie: lo ves en tus propias manos.", "Dood Arena: haz que los demás gusanos choquen contra tu cuerpo.", "Un café o una bebida energética te devuelve el aliento."],
-        ap_yummo: 'Yummo', ap_yalla: 'YallaGo', ap_ghost: 'Ghost', ap_games: 'Arcade',
+        age_q: '¿Cuántos años tienes?', age_d: 'Con menos de 18, las discotecas están cerradas, no hay sangre y la app Ghost no está en el móvil. Puedes cambiarlo en Ajustes.', age_adult: '18 o más', age_kid: 'Menos de 18', age_unset: 'Sin indicar', n_age: 'Edad', p_age: 'Menos de 18: discotecas cerradas y fuera de los mapas, sin sangre, sin la app Ghost.', pr_locked: 'Cerrado',
+        tp_fight: 'Club de lucha · %s', in_fight: 'Hablar con el organizador', fnick: '%s «%n»', nicks: ['el Martillo', 'el Toro', 'el Rayo', 'el Tiburón', 'Mandíbula de Hierro', 'la Tormenta', 'el Lobo', 'el Carnicero', 'la Roca', 'Cobra', 'el Tanque', 'el Fantasma', 'Escorpión', 'el León', 'Trueno', 'la Víbora', 'Puño de Piedra', 'el Águila', 'el Oso', 'Nitro'],
+        ld_tips: ["Glovo da propina cuando la comida llega rápido y entera.", "inDrive: pide más y el pasajero puede elegir a otro conductor.", "Los contratos de Ghost pagan más, sobre todo de noche.", "Abre el móvil a pie: lo ves en tus propias manos.", "Dood Arena: haz que los demás gusanos choquen contra tu cuerpo.", "Un café o una bebida energética te devuelve el aliento."],
+        ap_yummo: 'Glovo', ap_yalla: 'inDrive', ap_ghost: 'Ghost', ap_games: 'Arcade',
         gg_online: 'Conectado', gg_onlineD: 'Los pedidos llegan mientras juegas', gg_onlineR: 'Las solicitudes de viaje llegan mientras conduces', gg_onlineG: 'Llegan contratos, sobre todo de noche',
         gg_on: 'Estás conectado', gg_off: 'Estás desconectado', gg_done: '%d hechos', gg_earned: '%d DH ganados',
         gg_offers: 'Pedidos cerca de ti', gg_rides: 'Solicitudes de viaje', gg_jobs: 'Contratos', gg_wait4: 'Esperando solicitudes…', gg_goOn: 'Conéctate para recibir solicitudes',
@@ -68,14 +74,16 @@ export const GIGSTXT = {
         msg_gigDone: 'Pagado: +%d DH  ·  %s', msg_gigTip: 'Pagado con propina: +%d DH  ·  %s', msg_gigCancel: 'Cancelado', msg_gigNoCar: 'El pasajero canceló: no había coche',
         msg_gigScared: 'El pasajero se bajó: sin pago', msg_gigHit: 'Contrato cumplido: +%d DH', msg_gigStole: 'Coche entregado: +%d DH', msg_gigPkg: 'Paquete entregado: +%d DH',
         msg_gigLate: 'Demasiado tarde: el trato se cancela', msg_gigTipped: '¡Alguien ha avisado a la policía!',
-        bk_yummo: 'Reparto Yummo', bk_yalla: 'Viaje YallaGo', bk_ghost: 'Contrato Ghost',
+        bk_yummo: 'Reparto Glovo', bk_yalla: 'Viaje inDrive', bk_ghost: 'Contrato Ghost',
         mg_dood: 'Dood Arena', mg_doodD: 'Come, crece, haz que choquen contra ti', mg_stack: 'Kasbah Stack', mg_stackD: 'Deja caer cada piso sobre el anterior',
         mg_best: 'Récord: %d', mg_play: 'Pulsa OK para jugar', mg_again: 'OK: otra vez', mg_overD: '¡Reventaste! Longitud %d', mg_overS: '¡Se cayó! %d pisos',
         mg_length: 'Longitud', mg_perfect: 'Perfecto ×%d', mg_helpD: '◀ ▶ / stick: girar · OK mantenido: sprint · Atrás: salir', mg_helpS: 'OK: soltar · Atrás: salir', mg_games: 'Juegos'
     },
     ar: {
-        ld_tips: ["يومو يعطيك بقشيشا عندما يصل الأكل بسرعة وسليما.", "يالاغو: اطلب أكثر وقد يختار الراكب سائقا آخر.", "عقود غوست تدفع أكثر، وغالبا في الليل.", "افتح الهاتف وأنت تمشي: تراه في يديك.", "ساحة الدود: اجعل الديدان الأخرى تصطدم بجسمك.", "القهوة أو مشروب الطاقة يرجع لك نفسك."],
-        ap_yummo: 'يومو', ap_yalla: 'يالاغو', ap_ghost: 'غوست', ap_games: 'ألعاب',
+        age_q: 'كم عمرك؟', age_d: 'تحت 18 سنة تبقى الملاهي الليلية مغلقة، ولا دم، ولا يظهر تطبيق غوست في الهاتف. يمكنك تغييره في الإعدادات.', age_adult: '18 سنة أو أكثر', age_kid: 'أقل من 18 سنة', age_unset: 'غير محدد', n_age: 'العمر', p_age: 'أقل من 18: الملاهي الليلية مغلقة وغير ظاهرة في الخرائط، لا دم، لا تطبيق غوست.', pr_locked: 'مغلق',
+        tp_fight: 'نادي القتال · %s', in_fight: 'كلم المنظم', fnick: '%s «%n»', nicks: ['المطرقة', 'الثور', 'البرق', 'القرش', 'الفك الحديدي', 'العاصفة', 'الذئب', 'الجزار', 'الصخرة', 'الكوبرا', 'الدبابة', 'الشبح', 'العقرب', 'الأسد', 'الرعد', 'الأفعى', 'قبضة الحجر', 'النسر', 'الدب', 'نيترو'],
+        ld_tips: ["غلوفو يعطيك بقشيشا عندما يصل الأكل بسرعة وسليما.", "إندرايف: اطلب أكثر وقد يختار الراكب سائقا آخر.", "عقود غوست تدفع أكثر، وغالبا في الليل.", "افتح الهاتف وأنت تمشي: تراه في يديك.", "ساحة الدود: اجعل الديدان الأخرى تصطدم بجسمك.", "القهوة أو مشروب الطاقة يرجع لك نفسك."],
+        ap_yummo: 'غلوفو', ap_yalla: 'إندرايف', ap_ghost: 'غوست', ap_games: 'ألعاب',
         gg_online: 'متصل', gg_onlineD: 'تصلك الطلبات وأنت تلعب', gg_onlineR: 'تصلك طلبات التوصيل وأنت تسوق', gg_onlineG: 'تصلك عقود، غالبا في الليل',
         gg_on: 'أنت متصل', gg_off: 'أنت غير متصل', gg_done: '%d منجزة', gg_earned: '%d درهم ربح',
         gg_offers: 'طلبات قريبة منك', gg_rides: 'طلبات التوصيل', gg_jobs: 'عقود', gg_wait4: 'في انتظار الطلبات…', gg_goOn: 'اتصل لتصلك الطلبات',
@@ -92,7 +100,7 @@ export const GIGSTXT = {
         msg_gigDone: 'تم الدفع: +%d درهم  ·  %s', msg_gigTip: 'تم الدفع مع بقشيش: +%d درهم  ·  %s', msg_gigCancel: 'أُلغي', msg_gigNoCar: 'ألغى الراكب: لا سيارة',
         msg_gigScared: 'نزل الراكب: بلا أجر', msg_gigHit: 'تم العقد: +%d درهم', msg_gigStole: 'تم تسليم السيارة: +%d درهم', msg_gigPkg: 'تم تسليم الطرد: +%d درهم',
         msg_gigLate: 'فات الأوان: ألغيت الصفقة', msg_gigTipped: 'أحدهم أخبر الشرطة!',
-        bk_yummo: 'توصيل يومو', bk_yalla: 'توصيلة يالاغو', bk_ghost: 'عقد غوست',
+        bk_yummo: 'توصيل غلوفو', bk_yalla: 'توصيلة إندرايف', bk_ghost: 'عقد غوست',
         mg_dood: 'ساحة الدود', mg_doodD: 'كُل، اكبر، واجعلهم يصطدمون بك', mg_stack: 'برج القصبة', mg_stackD: 'ضع كل طابق فوق الذي قبله',
         mg_best: 'الأفضل: %d', mg_play: 'اضغط OK للعب', mg_again: 'OK: العب مجددا', mg_overD: 'انفجرت! الطول %d', mg_overS: 'سقط! %d طوابق',
         mg_length: 'الطول', mg_perfect: 'ممتاز ×%d', mg_helpD: '◀ ▶ / العصا: التوجيه · OK مضغوط: إسراع · رجوع: خروج', mg_helpS: 'OK: إسقاط · رجوع: خروج', mg_games: 'ألعاب'

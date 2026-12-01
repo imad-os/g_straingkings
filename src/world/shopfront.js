@@ -121,7 +121,7 @@ export function updateShopFronts(SHOPS, ex, ez, busy) {
     if (streaming()) return;                                                   // (tiles still building: their lots may be nearer)
     for (let i = 0; i < SHOPS.length; i++) {
         const S = SHOPS[i];
-        if (S.front || S.px === undefined || S.kind === 'race' || S.kind === 'fight') continue;
+        if (S.front || S.px === undefined || S.kind === 'race') continue;
         const d2 = (S.px - ex) ** 2 + (S.pz - ez) ** 2; if (d2 > 220 * 220 || !built(S.px, S.pz)) continue;
         const dx = Math.cos(S.h), dz = -Math.sin(S.h);                         // (shops.js: the pavement, then the building, lie that way from the street)
         let F = null;                                                           // straight in, then a fan either side, then behind
@@ -130,9 +130,9 @@ export function updateShopFronts(SHOPS, ex, ez, busy) {
         if (!F) continue;                                                       // (its building not loaded yet, or none there: tried again next time)
         const y = heightAt(F.ax + F.nx * 0.8, F.az + F.nz * 0.8);
         const b = new Builder(1024), face = new Builder(16);
-        if (S.kind === 'respray') shutter(b, F, y); else door(b, F, y, S.id === 'phare' ? 'club' : S.kind, S.pal);
+        if (S.kind === 'respray' || S.kind === 'fight') shutter(b, F, y); else door(b, F, y, S.id === 'phare' ? 'club' : S.kind, S.pal);
         const sg = S.kind !== 'safe';                                           // (a sign over every place but the safehouses)
-        if (sg) sign(b, face, F, y + (S.kind === 'respray' ? 3.3 : 2.95), S.kind === 'respray' ? 3.6 : 3.0);
+        if (sg) sign(b, face, F, y + (S.kind === 'respray' || S.kind === 'fight' ? 3.3 : 2.95), S.kind === 'respray' || S.kind === 'fight' ? 3.6 : 3.0);
         if (S.kind === 'club' || S.id === 'phare') neon(b, F, y, S.pal);
         const f = { m: mesh(b), face: sg ? mesh(face) : null, tex: sg ? signTexture(S) : null, x: F.ax, y: y + 1.6, z: F.az, nx: F.nx, nz: F.nz, vis: false };
         S.front = f; fronts.list.push(f);

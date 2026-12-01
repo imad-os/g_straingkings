@@ -1,5 +1,5 @@
-// 0.12.0: the gig apps and the mini-games (src/sim/gigs.js, src/ui/minigames.js): the home screen with the new apps; Yummo
-// online, an order, accepted, picked up from someone at the door, the client coming down to take it, paid; YallaGo: a fare
+// 0.12.0: the gig apps and the mini-games (src/sim/gigs.js, src/ui/minigames.js): the home screen with the new apps; Glovo
+// online, an order, accepted, picked up from someone at the door, the client coming down to take it, paid; inDrive: a fare
 // asked higher, the passenger walking to the car, seated beside him, driven, out and paid; Ghost: a hit, a car delivered, a
 // package; Arcade: Dood Arena and Kasbah Stack played with the controller; the phone held still in his hand while he walks; Arabic.
 //   SDK=/path/to/mypc-sdk.js node tests/gigs.mjs <out folder>
@@ -63,11 +63,11 @@ async function until(page, fn, sec) { for (let i = 0; i < sec * 5; i++) { if (aw
     // the home screen: the new apps
     await page.evaluate(() => window.SK.openPhone(true)); await page.waitForTimeout(700);
     const apps = await page.evaluate(() => Array.from(document.querySelectorAll('.ph-app span')).map(e => e.textContent));
-    check('home: the new apps', ['Yummo', 'YallaGo', 'Ghost', 'Arcade'].every(a => apps.indexOf(a) >= 0), apps.join(', '));
+    check('home: the new apps', ['Glovo', 'inDrive', 'Ghost', 'Arcade'].every(a => apps.indexOf(a) >= 0), apps.join(', '));
     await shot(page, '01-home');
     const fit = await page.evaluate(() => { const b = document.querySelector('.ph-body').getBoundingClientRect(), d = document.querySelector('.ph-dock').getBoundingClientRect(); return d.bottom <= b.bottom + 1; });
     check('home: the dock fits', fit);
-    // Yummo: online, an order
+    // Glovo: online, an order
     await page.evaluate(() => window.SK.openAppId('yummo')); await page.waitForTimeout(500);
     await page.evaluate(() => window.SK.phoneInput('confirm')); await page.waitForTimeout(300);
     let g = await page.evaluate(() => window.SK.gig.on.yummo);
@@ -106,7 +106,7 @@ async function until(page, fn, sec) { for (let i = 0; i < sec * 5; i++) { if (aw
     await page.evaluate(() => window.SK.hold(false));
     ok = await until(page, () => !window.SK.gig.cur, 20);
     g = await G(page); check('yummo: delivered and paid', ok && g.money >= m0 + O.pay && g.st.yummo.n === 1, '+' + (g.money - m0) + ' DH, rated ' + g.st.yummo.rated);
-    // YallaGo: a ride in a car, asked +15 %
+    // inDrive: a ride in a car, asked +15 %
     await page.evaluate(() => { window.SK.gig.on.yummo = false; window.SK.gig.on.yalla = true; });
     const R = await page.evaluate(() => { const O = window.SK.gigOffer('yalla', 'ride'); return O && { ax: O.ax, az: O.az, bx: O.bx, bz: O.bz, pay: O.pay, who: O.who, nx: O.anx, nz: O.anz }; });
     const notCar = await page.evaluate(() => window.SK.gigAccept(window.SK.gig.offers[window.SK.gig.offers.length - 1], 0));
@@ -227,7 +227,7 @@ async function until(page, fn, sec) { for (let i = 0; i < sec * 5; i++) { if (aw
     const { page, ctx } = await open('ar', '', true);
     await page.evaluate(() => { window.SK.gig.on.yummo = true; window.SK.gigOffer('yummo', 'food'); window.SK.openAppId('yummo'); }); await page.waitForTimeout(800);
     const s = await ph(page);
-    check('arabic: Yummo', s.title === 'يومو' && s.rows.some(r => /متصل/.test(r)), s.title + ' · ' + s.rows.slice(0, 2).join(' | '));
+    check('arabic: Glovo', s.title === 'غلوفو' && s.rows.some(r => /متصل/.test(r)), s.title + ' · ' + s.rows.slice(0, 2).join(' | '));
     await shot(page, '16-ar-yummo');
     await ctx.close();
 }

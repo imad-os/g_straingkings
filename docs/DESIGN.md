@@ -1552,6 +1552,26 @@ late frame; Detailed 30 28.9 FPS (7 % late) by day at the automatic resolution, 
     station); the world waits behind it, nothing is drawn and the city builds with 14 ms a frame; it lifts when the tiles and
     the detailed buildings round the camera are built (`detailBusy` in world.js) and three frames were drawn under it (12 s at
     most). The name, a thin bar, a tip (`ld_tips`, 4 languages). Check: `tests/loading.mjs`.
+- **0.13.0 (owner 2026-12-01, Step 1 of his four): the fight clubs indoors, the age question.**
+  - **20 fight halls** (Le Hangar, now indoors, + 19 spread by `src/sim/places.js`): room template `fight` in
+    `src/world/interior.js` (an old warehouse: corrugated walls with graffiti in the hall's colours, steel trusses, the pit
+    painted on the concrete and ringed with tyres, a light rig of eight floods over it, the promoter's table by the door,
+    pallet stands, drums with fires, tyre stacks, a van under a tarp, the sign on the back wall, bare bulbs); the crowd round the
+    pit and the promoter from `CASTS.fight` (`src/sim/club.js`); music `fight_1`; open 20:00-04:00. Fights run in the room:
+    agents spawned there are `P.inRoom` (drawn in it, the room's floor and walls, no line of sight test against the city above:
+    `src/sim/agents.js`), fighting allowed in a place only while a ring fight is on, the remote's OK strikes there. Each hall its
+    own five fighters (`S.roster`: a first name and a nickname, `t.nicks`, `t.fnick` in four languages; Le Hangar keeps
+    0.4.7's five), its own progress (`jobs.rings`, in the save) and its toughness and purses (`S.mult` = 1 + 3.5 % per hall,
+    `foeOf`). Leaving a hall ends a fight still on and sends its fighters home (`ringLeave`). Check: `tests/ring.mjs`.
+  - **The age question** (`src/sim/age.js`): asked at the first start (a dialog over everything; arrows / D-pad and OK / A, or
+    touch), changed in Settings > Age, saved (`MyPC.save('age')`). Under 18: every night club (Le Phare too) closed with its
+    door locked, off the minimap, the city map and the phone's Maps (`ageHidden`), its music not heard from the street; no blood
+    whatever the Blood setting says; the Ghost app hidden (the home screen's rows rebuilt round it: `layoutApps`) and no
+    contracts. Check: `tests/age.mjs`.
+  - Nothing pressed behind the loading screen goes through (a mission's OK can no longer be pressed blind).
+- **0.13.0, the gig apps' names** (owner: "I really need the same names: inDrive for rides, Glovo for deliveries; this is a
+  private game, not commercial"): Yummo -> **Glovo**, YallaGo -> **inDrive** (ids `yummo` / `yalla` kept inside the code and the
+  saves); their colours as before, the icons our own drawings (no copied logo). Ghost stays fictional.
 - Still to do in Phase 3 (section 14): the city bot's drive mode, the bot's remaining counts, Detailed 30 steady, then the
   Phase 3 TV gate; the weapons when the owner wants them (Phase 4).
 

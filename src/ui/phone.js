@@ -22,6 +22,7 @@ import { focus as FO, stats as CS, abilityAt, NEXT_XP, MAX_LEVEL } from '../sim/
 import { scan } from '../sim/scanner.js';
 import { gig, gigAccept, gigCancel, gigRating, APPS3 } from '../sim/gigs.js';
 import { mg, mgInit, mgOpen, mgClose, mgInput, mgTick } from './minigames.js';
+import { age, ageHidden } from '../sim/age.js';
 
 export const phone = { open: false, keep: true, size: 1, wall: 0, notif: true, ver: 0, live: false, game: false };   // game: a mini-game is on (the world waits)   // live: an app that needs the world going (WAiNK's camera)
 let E = null, root = null, body = null, homeEl = null, appEl = null, titleEl = null, cardEl = null, listEl = null, hintEl = null, clockEl = null;
@@ -58,7 +59,15 @@ const APPS = [
     { id: 'settings', c0: '#8b93a3', c1: '#3c424e', d: 'M12 8.6a3.4 3.4 0 100 6.8 3.4 3.4 0 000-6.8zm8.3 4.6l1.9 1.5-2 3.4-2.3-.9a7.7 7.7 0 01-2 1.2L15.5 21h-4l-.4-2.6a7.7 7.7 0 01-2-1.2l-2.3.9-2-3.4 1.9-1.5a7.8 7.8 0 010-2.4L4.8 9.3l2-3.4 2.3.9a7.7 7.7 0 012-1.2L11.5 3h4l.4 2.6a7.7 7.7 0 012 1.2l2.3-.9 2 3.4-1.9 1.5a7.8 7.8 0 010 2.4z' }
 ];
 const COLS = 4, GRID = 12;                                  // (0.10.5: rows of four on the page, the rest in the dock; 0.12.0: three rows)
-const HROWS_ = [[0, 1, 2, 3], [4, 5, 6, 7], [8, 9, 10, 11], [12, 13]];
+let HROWS_ = [[0, 1, 2, 3], [4, 5, 6, 7], [8, 9, 10, 11], [12, 13]];
+let ageShown = -1;
+function layoutApps() {                                    // (0.13.0) the apps shown (Ghost hidden under 18): the grid's rows of four, then the dock
+    if (ageShown === age.v) return; ageShown = age.v;
+    const vis = [], dock = [];
+    APPS.forEach((A, i) => { const on = !(A.id === 'ghost' && age.kid); if (appEls[i]) appEls[i].style.display = on ? '' : 'none'; if (on) (i < GRID ? vis : dock).push(i); });
+    HROWS_ = []; for (let k = 0; k < vis.length; k += COLS) HROWS_.push(vis.slice(k, k + COLS)); HROWS_.push(dock);
+    if (appEls[homeSel] && appEls[homeSel].style.display === 'none') homeSel = 0;
+}
 
 function el(tag, cls, text, parent) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; }
 const SVGNS = 'http://www.w3.org/2000/svg';
@@ -139,7 +148,7 @@ export function openPhone(on) {
     if (on) {
         fpvOn = false; root.classList.remove('fpv'); fpvFlags();
         root.style.display = 'block'; void root.offsetWidth; root.classList.add('on');
-        screen = null; stack.length = 0; homeSel = Math.min(homeSel, APPS.length - 1);
+        layoutApps(); screen = null; stack.length = 0; homeSel = Math.min(homeSel, APPS.length - 1);
         paintHome(); showHome(true); hints();
         if (wu.call) { badges.msg = 0; stack.length = 0; push(callScreen()); }
     } else {
@@ -189,7 +198,7 @@ function openApp(id) {
     badges[id] = 0;
     stack.length = 0; push(APPS3.indexOf(id) >= 0 ? gigMain(id) : id === 'games' ? gamesMain() : id === 'agenda' ? agendaMain() : id === 'fit' ? fitMain() : id === 'maps' ? mapsMain() : id === 'weather' ? weatherMain() : id === 'wink' ? winkMain() : id === 'cops' ? copsMain() : id === 'msg' ? msgMain() : id === 'bank' ? bankMain() : id === 'snap' ? snapMain() : settingsMain());
 }
-export function openAppId(id) { if (!phone.open) openPhone(true); const i = APPS.findIndex(A => A.id === id); if (i >= 0) { homeSel = i; openApp(id); } }   // (the checks, main.js)
+export function openAppId(id) { if (id === 'ghost' && age.kid) return; if (!phone.open) openPhone(true); const i = APPS.findIndex(A => A.id === id); if (i >= 0) { homeSel = i; openApp(id); } }   // (the checks, main.js)
 function push(S) { if (screen) { screen.sel = sel; stack.push(screen); } screen = S; sel = S.sel || 0; liveFlags(); gameFlags(); showHome(false); appEl.classList.remove('in'); void appEl.offsetWidth; appEl.classList.add('in'); paint(); }
 function goBack() {
     if (stack.length) { screen = stack.pop(); sel = screen.sel || 0; liveFlags(); gameFlags(); paint(); return; }
@@ -332,8 +341,8 @@ function catalogue(kind) {                              // destinations of one k
     const t = T(), me = E.me(), out = [];
     const add = (k, id, n, x, z, s) => out.push({ k, id, n, x, z, s, d: Math.hypot(x - me[0], z - me[1]) });
     if (kind === 'places' || kind === 'all') { const P = world.I.places; for (let i = 1; i < P.length; i++) add('place', '' + i, E.placeName(i), P[i][2], P[i][3], t.k_place); }
-    if (kind === 'services' || kind === 'all') for (const S of SHOPS) if (S.kind !== 'biz' && (S.px || S.x)) add(S.kind, S.id, E.shopName(S), S.px || S.x, S.pz || S.z, t['k_' + S.kind]);
-    if (kind === 'biz' || kind === 'all') for (const S of SHOPS) if (S.kind === 'biz' && E.bizOpen(S)) add('biz', S.id, E.shopName(S), S.px || S.x, S.pz || S.z, (shops.owned[S.id] ? t.m_owned : t.m_forSale + '  ·  ' + BIZ[S.id].price + ' DH'));
+    if (kind === 'services' || kind === 'all') for (const S of SHOPS) if (S.kind !== 'biz' && !ageHidden(S) && (S.px || S.x)) add(S.kind, S.id, E.shopName(S), S.px || S.x, S.pz || S.z, t['k_' + S.kind]);
+    if (kind === 'biz' || kind === 'all') for (const S of SHOPS) if (S.kind === 'biz' && !ageHidden(S) && E.bizOpen(S)) add('biz', S.id, E.shopName(S), S.px || S.x, S.pz || S.z, (shops.owned[S.id] ? t.m_owned : t.m_forSale + '  ·  ' + BIZ[S.id].price + ' DH'));
     if (kind === 'all') { const M = E.nextMission(); if (M) add('mission', '' + M.i, M.title, M.x, M.z, t.k_mission); }
     return out;
 }
@@ -557,7 +566,7 @@ function msgText(m) {
     if (m.st) return E.storyText(m.k);
     if (m.k === 'wu_newList') return t.wu_newList.replace('%s', t.bodies[m.p[0]] + ' · ' + t['col_' + COLOR[m.p[1]]]);
     if (m.k === 'wu_safeFull') return t.wu_safeFull.replace('%s', E.shopNameId(m.p));
-    if (m.k === 'wu_ring') return t.wu_ring.replace('%s', t.fighters[m.p] || '');
+    if (m.k === 'wu_ring') return t.wu_ring.replace('%s', typeof m.p === 'string' ? m.p : t.fighters[m.p] || '');   // (0.12.1: the fighter's name, any hall)
     return t[m.k] || '';
 }
 function wuEvents() {                                        // a notice for each new message from someone (not his own)
@@ -768,7 +777,7 @@ function fitMain() {
         }
     };
 }
-// ---------------------------------------------------------------- the gig apps (0.12.0, src/sim/gigs.js): Yummo, YallaGo, Ghost
+// ---------------------------------------------------------------- the gig apps (0.12.0, src/sim/gigs.js): Glovo, inDrive, Ghost
 function stars(v) { return '★ ' + v.toFixed(1); }
 function streetOf(O, w) { return E.lang() === 'ar' ? (w ? O.bStAr : O.aStAr) || (w ? O.bSt : O.aSt) : (w ? O.bSt : O.aSt); }
 function offerTitle(O) { const t = T(); return O.kind === 'hit' ? O.mark : O.kind === 'steal' ? t.bodies[O.si] + ' · ' + t['col_' + COLOR[O.p]] : O.kind === 'pkg' ? t.gg_kind.pkg : O.kind === 'ride' ? O.who : O.from; }
@@ -880,4 +889,4 @@ export function phoneLoad(o) {
     if (Array.isArray(o.mg)) { mg.best.dood = o.mg[0] | 0; mg.best.stack = o.mg[1] | 0; }
     applyLook();
 }
-export function phoneRefresh() { if (phone.open) { hints(); if (screen) paint(); else paintHome(); } }
+export function phoneRefresh() { if (phone.open) { layoutApps(); hints(); if (screen) paint(); else paintHome(); } }

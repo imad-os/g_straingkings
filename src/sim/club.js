@@ -4,7 +4,8 @@
 // (src/main.js roomInteract). The respray garage is driven into: he stays in his car, which stands in the paint booth (seen
 // from the workshop), the garage's screen opens, and closing it drives him back out. The people in a room are placed when he
 // comes in, by the time and by how full the place gets (its crowd). No fighting inside. Nothing allocated per step once built.
-import { club, buildRoom, roomCollide, roomCamera, toWorld, distTo, DEPTH } from '../world/interior.js';
+import { club, buildRoom, roomCollide, roomCamera, toWorld, distTo, DEPTH, RING_C } from '../world/interior.js';
+import { ringLeave } from './jobs.js';
 import { player, placePlayer, room } from './player.js';
 import { crowd, clipOf, newPerson, dress } from '../world/people.js';
 import { heightAt } from '../world/world.js';
@@ -30,8 +31,15 @@ const CASTS = {
     guns: [[0, 6.45, PI, 'idle', 0, 0, 1, 0], [0, 12.3, PI, 'idle', 0, 0, 1, 0], [3.4, 9.6, -2.4, 'idle', 0, 0, 1, 0]],
     office: [[0, 5.9, PI, 'idle', 0, -1, 1, 0], [3.0, 2.6, -0.8, 'talk', 0, 0, 1, 1], [3.6, 3.1, -2.6, 'talk', 0, -1, 1, 1], [-3.2, 6, -P2, 'idle', 0, 0, 1, 1]],
     flat: [],
-    garage: [[-3.6, 5.2, 0.9, 'idle', 0, 0, 1, 0], [2.9, 8.2, -1.7, 'idle', 0, 0, 1, 0], [-4.2, 13.6, 2.6, 'talk', 0, 0, 1, 1]]
+    garage: [[-3.6, 5.2, 0.9, 'idle', 0, 0, 1, 0], [2.9, 8.2, -1.7, 'idle', 0, 0, 1, 0], [-4.2, 13.6, 2.6, 'talk', 0, 0, 1, 1]],
+    // (0.12.1) the fight hall: the promoter behind his table, two at the door, the crowd round the pit (the way in from the door kept clear)
+    fight: [[-6, 3.9, PI, 'idle', 0, 0, 1, 0], [2.2, 1.6, -2.4, 'idle', 0, 0, 1, 0], [-7.6, 4.6, 2.6, 'talk', 0, 0, 1, 1]]
 };
+for (let k = 0; k < 26; k++) {                                       // the fight crowd: two rows round the pit, facing it, cheering (the dance's bounce) or talking
+    const a = k / 26 * 6.2832 + 0.12, r = 7.5 + (k % 2) * 1.0, x = RING_C[0] + Math.sin(a) * r, z = RING_C[1] + Math.cos(a) * r;
+    if (Math.cos(a) < -0.86 || x < -9.4 || x > 9.4 || z > 23.4) continue;          // (the way in from the door; inside the walls)
+    CASTS.fight.push([x, z, a + PI, k % 3 === 0 ? 'talk' : k % 3 === 1 ? 'dance' : 'idle', 0, k % 5 === 0 ? -1 : 0, 0.7 + R() * 0.5, k % 4 ? 1 : 0]);
+}
 for (let k = 0; k < 12; k++) {                                       // the night clubs' dancers
     const a = k * 2.399, d = 0.8 + (k % 4) * 0.75;
     CASTS.club.push([0.5 + Math.cos(a) * d * 1.1, 10.5 + Math.sin(a) * d, a + 2 + R() * 2, 'dance', 1, -1, 0.85 + R() * 0.35, 1]);
@@ -94,7 +102,9 @@ function swap(minute) {
             P.h = P.rh = club.h + C[2]; P.clip = clipOf(C[3]); P.frame = PR() * (P.clip.n - 1); P.w2 = 0; P.lean = 0; P.down = 0; P.crate = C[6];
         }
         inside.music = S.music || '';
+        if (S.tpl === 'fight') { toWorld(RING_C[0], RING_C[1], W2); S.cx = W2[0]; S.cz = W2[1]; S.a0 = club.h; toWorld(-6, 1.8, W2); S.fx = W2[0]; S.fz = W2[1]; }   // (the pit in the world, the way in from the promoter)
     } else {                                                         // out: on the pavement at the door, facing the street
+        if (S.tpl === 'fight') ringLeave();                          // (a fight still on is lost; its fighters sent home)
         room.on = false; crowd.only = false; club.cars.length = 0; inside.music = '';
         for (let i = 0; i < PEOPLE.length; i++) PEOPLE[i].on = false;
         if (!inside.garage) { placePlayer(S.px, S.pz, club.h + Math.PI); player.camYaw = club.h + Math.PI; player.camInit = false; }
@@ -125,6 +135,7 @@ function lights() {
     else if (T === 'guns') { add(0, 11.1, 4.5, 0.55, 0.38, 0.18); add(0, 3.5, 6, 0.3, 0.27, 0.2); }
     else if (T === 'office') { add(0, 4.5, 7, 0.32, 0.33, 0.36); }
     else if (T === 'flat') { add(-0.8, 12.6, 3.5, 0.5, 0.36, 0.2); add(0, 3, 6, 0.3, 0.25, 0.18); }
+    else if (T === 'fight') { add(RING_C[0], RING_C[1], 11, 0.6, 0.5, 0.34); for (const [x, z] of [[-8.6, 14], [8.6, 10], [-3.5, 21.6], [3.5, 21.6]]) add(x, z, 3, 0.55 + Math.sin(t * 9 + x) * 0.08, 0.3, 0.1); }
     else if (T === 'garage') { add(0, 9.5, 8, 0.36, 0.38, 0.42); add(0, 3, 6, 0.25, 0.26, 0.28); }
 }
 export { DEPTH };

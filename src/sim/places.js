@@ -7,6 +7,7 @@
 //  - offer: what it sells (a chain: each place one item more or less than the one before it, never fewer than min)
 //  - crowd: how full it gets (0.6-1), open / close: its hours (minutes of the day)
 import { world } from '../world/world.js';
+import { ageHidden } from './age.js';
 
 // ---------------------------------------------------------------- what is on offer (ids: src/i18n-places.js n_ / p_)
 export const MENU = {
@@ -21,6 +22,15 @@ const CLUB_NAMES = [['NOX', 'نوكس'], ['AZUR', 'أزور'], ['ZÉNITH', 'زي
     ['MIRAGE', 'سراب'], ['OASIS NOIR', 'الواحة السوداء'], ["L'ÉTOILE", 'النجمة'], ['KASBAH BEAT', 'إيقاع القصبة'], ['NEPTUNE', 'نبتون'], ['CAPRI', 'كابري'],
     ['LUNA', 'لونا'], ['BLUE MOON', 'القمر الأزرق'], ['ATLANTIS', 'أطلانتس'], ['COBALT', 'كوبالت'], ["L'ALBATROS", 'القطرس'], ['PALMERAIE', 'النخيل'], ['LA VAGUE', 'الموجة']];
 const CAFE_NAMES = [['RIAD', 'رياض'], ['MARHABA', 'مرحبا'], ['OUARDA', 'وردة'], ['CHAMAL', 'الشمال'], ['YASMINE', 'ياسمين'], ['SAHEL', 'الساحل'], ['BAB EL BAHR', 'باب البحر'], ['EL FATH', 'الفتح']];
+// (0.12.1) the fight halls: Le Hangar (0.4.7's, now indoors) + 19
+const FIGHT_NAMES = [['LA FOSSE', 'الحفرة'], ['LE DOCK', 'الرصيف'], ["L'ARÈNE", 'الحلبة'], ['LE SOUS-SOL', 'القبو'], ['LA CAGE', 'القفص'], ['LE DÉPÔT', 'المستودع'],
+    ['LE GARAGE NOIR', 'المرآب الأسود'], ['LA CHAUDIÈRE', 'المرجل'], ['LE BUNKER', 'المخبأ'], ['LA TANNERIE', 'المدبغة'], ['LE QUAI 7', 'الرصيف 7'], ['LA FORGE', 'الحدادة'],
+    ['LE SILO', 'الصومعة'], ["L'ATELIER", 'الورشة'], ['LE CHANTIER', 'الورش'], ['LA CITERNE', 'الخزان'], ['LE TUNNEL', 'النفق'], ['LA FABRIQUE', 'المصنع'], ['LA SCIERIE', 'المنشرة']];
+// the fighters' first names (Latin, Arabic) and how many nicknames there are (their words: t.nicks, four languages)
+export const FIRST = [['Anouar', 'أنور'], ['Badr', 'بدر'], ['Chakib', 'شكيب'], ['Fouad', 'فؤاد'], ['Hicham', 'هشام'], ['Ismail', 'إسماعيل'], ['Jamal', 'جمال'], ['Khalid', 'خالد'],
+    ['Larbi', 'العربي'], ['Mounir', 'منير'], ['Nabil', 'نبيل'], ['Othmane', 'عثمان'], ['Rachid', 'رشيد'], ['Samir', 'سمير'], ['Tarik', 'طارق'], ['Walid', 'وليد'],
+    ['Yassir', 'ياسر'], ['Zakaria', 'زكرياء'], ['Mehdi', 'مهدي'], ['Soufiane', 'سفيان'], ['Reda', 'رضا'], ['Amine', 'أمين'], ['Hassan', 'حسن'], ['Adil', 'عادل']];
+export const NICKS_N = 20;
 const CAFE_SMALL = ['THÉ · CAFÉ', 'CAFÉ · PÂTISSERIE', 'THÉ À LA MENTHE', 'CAFÉ · SNACK', 'SALON DE THÉ', 'CAFÉ · GLACIER', 'CAFÉ · TERRASSE', 'CAFÉ · HARIRA'];
 
 // ---------------------------------------------------------------- palettes
@@ -44,6 +54,12 @@ const ZEL = [[[24, 70, 150], [236, 232, 220], [34, 120, 90]], [[30, 110, 80], [2
 function cafePal(i) {
     const R = rng(733 + i * 61), z = ZEL[i % ZEL.length], wh = 30 + R() * 25;
     return { wall: hsl(wh, 0.35, 0.78 + R() * 0.08), floor: z[1], tiles: z, accent: z[0], seat: hsl(R() * 360, 0.5, 0.35), wood: hsl(28, 0.45, 0.33), dwood: hsl(22, 0.45, 0.18) };
+}
+// the fight halls: concrete and corrugated steel, the graffiti and the ring's paint in two colours of their own
+function fightPal(i) {
+    const R = rng(1211 + i * 53), h = (i * 67 + 10) % 360, h2 = (h + 150 + R() * 60) % 360;
+    return { wall: hsl(30 + R() * 20, 0.06, 0.2 + R() * 0.06), wall2: hsl(h, 0.12, 0.26 + R() * 0.06), floor: hsl(30, 0.05, 0.34 + R() * 0.06), accent: hsl(h2, 0.75, 0.5), n1: hsl(h, 0.8, 0.55),
+        seat: hsl(h, 0.3, 0.3), wood: hsl(28, 0.35, 0.3), dwood: hsl(22, 0.35, 0.17), tiles: [hsl(h, 0.6, 0.4), hsl(h2, 0.6, 0.4), hsl(40, 0.2, 0.5)] };
 }
 function plainPal(i, accentHue) {
     const R = rng(911 + i * 37), h = accentHue === undefined ? R() * 360 : accentHue;
@@ -127,6 +143,7 @@ export function setupPlaces(SHOPS, BIZ) {
         let f = null, bd = 1e18; for (const q of C) { const d = Math.hypot(q[0] - c[0], q[1] - c[1]); const s = Math.abs(d - 2800); if (d > 2000 && d < 3600 && s < bd) { bd = s; f = q; } }
         if (f) add({ id: 'race' + (i + 3), kind: 'race', x: c[0], z: c[1], fx: f[0], fz: f[1] });
     });
+    spread(C, taken, 19, 900, -700).forEach((c, i) => add({ id: 'ring' + (i + 2), kind: 'fight', x: c[0], z: c[1] }));   // (0.12.1: the fight halls)
     // ---- settings for every place
     const clubL = SHOPS.filter(S => S.kind === 'club' || S.id === 'phare');
     const clubOffers = chain(MENU.club.map(m => m[0]), clubL.length, 3, 41);
@@ -155,6 +172,14 @@ export function setupPlaces(SHOPS, BIZ) {
     });
     const colL = SHOPS.filter(S => S.kind === 'courier'), colOffers = chain(['parcel', 'express', 'fragile'], colL.length, 1, 13, ['parcel']);
     colL.forEach((S, i) => { S.tpl = 'office'; S.seed = 600 + i; S.pal = plainPal(i, 45); S.name = { big: 'COLIS RAPIDE', small: 'LIVRAISON EXPRESS  ·  توصيل سريع', bg: ['#e7b928', '#c99a12'], ink: '#14110a' }; S.offer = colOffers[i]; S.open = 7 * 60; S.close = 22 * 60; });
+    SHOPS.filter(S => S.kind === 'fight').forEach((S, i) => {           // the fight halls: each its colours, its five fighters, harder and better paid one after the other
+        S.tpl = 'fight'; S.seed = 900 + i; S.pal = fightPal(i); S.music = 'fight_1'; S.open = 20 * 60; S.close = 4 * 60; S.crowd = 0.65 + rng(91 + i)() * 0.35;
+        S.lvl = i; S.mult = 1 + i * 0.035;
+        const n = i ? FIGHT_NAMES[(i - 1) % FIGHT_NAMES.length] : ['LE HANGAR', 'الحظيرة'];
+        S.name = { nm: cap(n[0]), ar: n[1], big: n[0], small: 'FIGHT CLUB  ·  نادي القتال ' + n[1], bg: ['#1a1a1c', '#0c0c0e'], ink: rgb2(S.pal.n1, 1)[0] };
+        const R = rng(4001 + i * 31), used = {}; S.roster = [];
+        while (S.roster.length < 5) { const f = Math.floor(R() * FIRST.length), k = Math.floor(R() * NICKS_N); if (used['f' + f] || used['n' + k]) continue; used['f' + f] = used['n' + k] = 1; S.roster.push([f, k]); }
+    });
     SHOPS.filter(S => S.kind === 'safe').forEach((S, i) => { S.tpl = 'flat'; S.seed = 700 + i; S.pal = plainPal(i + 3); S.name = { big: S.id === 'home' ? 'ILYAS' : 'RUE DE FÈS', small: '', bg: ['#203040', '#101820'], ink: '#e8e0d0' }; S.open = 0; S.close = 24 * 60; });
     SHOPS.filter(S => S.kind === 'respray').forEach((S, i) => {
         S.tpl = 'garage'; S.seed = 800 + i; S.pal = plainPal(i, i ? 215 : 2); S.pal.accent = i ? [30, 70, 150] : [170, 30, 26]; S.open = 0; S.close = 24 * 60;
@@ -164,4 +189,5 @@ export function setupPlaces(SHOPS, BIZ) {
 function cap(s) { return s.toLowerCase().replace(/(^|[ '])(\S)/g, (m, a, b) => a + b.toUpperCase()); }
 function rgb2(c, k) { const f = (v) => Math.max(0, Math.min(255, Math.round(v * k))).toString(16).padStart(2, '0'); return ['#' + f(c[0]) + f(c[1]) + f(c[2]), '#' + f(c[0] * 0.75) + f(c[1] * 0.75) + f(c[2] * 0.75)]; }
 // open now? (m: the minute of the day)
-export function isOpen(S, m) { if (S.open === undefined) return true; return S.open < S.close ? m >= S.open && m < S.close : m >= S.open || m < S.close; }
+export function isOpen(S, m) { if (ageHidden(S)) return false; if (S.open === undefined) return true;   // (0.13.0: no night club for children)
+    return S.open < S.close ? m >= S.open && m < S.close : m >= S.open || m < S.close; }
