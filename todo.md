@@ -13,12 +13,16 @@ release notes of `docs/DESIGN.md` / `CLAUDE.md`. The phone's plan stays in `docs
 
 ## 1. Bugs
 
-None open (0.16.5: the arrest; 0.16.6: the older failing checks: all pass).
+1. **Traffic turns like it has no physics** (owner 2026-12-02: "NPCs driving vehicles go in and do a U-turn in a hurry, like no
+   physics; they need basic physics so they never do what is not possible, and no U-turn unless the route is a dead end"):
+   traffic cars' turns limited by their speed (a turning circle, slowing for corners), no U-turn but at a dead end (then a real
+   three-point turn or a wide turn), checked from the sky.
+2. **Cars thrown 20-50 m off bad road shapes** (owner 2026-12-02: "some roads cause the car to jump very far, unrealistic; it needs
+   to bounce on badly shaped road, never fly that far"): find the spots (the drive bot's "in the air" list), cap the launch a
+   bump can give (the suspension absorbs it, a bounce at most), fix the worst road shapes.
 
 ## 2. Smarter people (`docs/npc_ai_request.md`; 0.16.0 gave everyone a mind, a short memory, talks with him)
 
-3. **People talking and arguing with each other**: pairs that meet greet, chat, sometimes argue (a push, raised voices),
-   friends walking together; seen from the street, no cost when far.
 4. **Routines by the hour**: morning work crowds, cafés full in the afternoon, evening walks on the Corniche, few at night;
    shopkeepers opening / closing; people heading somewhere, not only walking the pavements.
 5. **Drivers who honk, queue and give way**: a horn when he blocks them, queues at lights and behind a stopped car, yielding

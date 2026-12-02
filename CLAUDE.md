@@ -467,6 +467,10 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   hurt = below his own health), `tests/weapons.mjs` (the target on the crosshair's line, longer presses at the cloud's frame
   rate, the counter's screen since the dealer has a room): all pass. The game: no car alarm for two-wheelers, none from a
   position that is not a number (an AudioParam error). Checks are slow in the cloud: wait for results, never fixed sleeps.
+- **0.16.7** (todo: people with each other): friends walking together (`companion`, `joinFriend`, `P.lead`: the friend keeps beside
+  the leader, stops when the leader talks), greetings between people who know each other and arguments between short tempers
+  (a shove, raised voices, people near stop to watch) in `socialStep` (talk.js, one person a step), `crowd.social` counts.
+  Check: `tests/social.mjs`.
 - Next (the plan of every phase: DESIGN.md section 14; the list: `todo.md`): the owner's Step 4 (Detailed 30 steady on the TV,
   garbage while driving, the city bot's counts, recordings), then the advanced NPC intelligence (`docs/npc_ai_request.md`);
   Phase 4 = Act 2 when the owner approves its outline.

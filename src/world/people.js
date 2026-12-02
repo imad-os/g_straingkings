@@ -13,7 +13,8 @@ export const MAXP = 72;                       // pool (Quality 56, Performance 2
 const IST = 76;                               // instance: pos 16 + anim 16 + a second clip 16 + 6 colours x 4 + the ground's height 4 (0.9.7: the shadow's)
 const PAVE = { 0: 3, 1: 4.5, 2: 5, 3: 4, 4: 3, 5: 3 };    // sidewalk width by road class (as tools/build-area.mjs)
 
-export const crowd = { only: false, ready: false, J: null, groups: [], anim: null, list: [], active: 0, roads: [], drawn: 0, tris: 0, extra: [], hits: 0, density: 1 };
+export const crowd = { only: false, ready: false, J: null, groups: [], anim: null, list: [], active: 0, roads: [], drawn: 0, tris: 0, extra: [], hits: 0, density: 1,
+    social: { pairs: 0, greet: 0, argue: 0 } };   // (0.16.7: friends walking together, greetings, arguments: counted for the checks)
 // people outside the crowd's pool (the hero, mission people): drawn first, in full detail near the camera
 export function newPerson() { return person(); }
 export { dress, clip as clipOf };
@@ -79,8 +80,8 @@ function person() {
         clip: null, frame: 0, clip2: null, frame2: 0, w2: 0, stand: false, free: 0, ox: 0, oz: 0, vx: 0, vz: 0, down: 0, fear: 0, base: null, seatArr: null, seatI: 0, hp: 100, threat: false, onHurt: null, onDeath: null, extraLife: 0, west: false, fstyle: 0, walk2: false, fbot: new Uint8Array(3), col: new Uint8Array(24), scale: 1,
         hurtT: 0.5, headShot: false, agent: null, blockT: 0.5, block: -0.5, lean: 0.5, rider: false, burn: 0.5, live: -1, inRoom: false, hideCam: false, brave: 0.5, probeT: 0.5, watch: 0.5,
         rag: -1, limp: 0.5, stag: 0.5, agentUp: false, dodge: true, hero: false, gy: -1e9, vic: false,
-        soc: 0.5, warm: 0.5, aggr: 0.5, cur: 0.5, mood: 0.5, met: 0.5, memV: 0.5, chat: 0.5, chatH: 0.5, nm: 0.5, said: 0.5 };   // (0.16.0 a mind: src/sim/talk.js)   // (0.9.2 src/sim/ragdoll.js: its ragdoll, seconds of limping / stumbling left)   // (every field from the start: one shape;
-    p.lean = 0; p.burn = 0; p.limp = 0; p.stag = 0; p.hurtT = 0; p.met = 0; p.memV = 0; p.chat = 0; p.chatH = 0; p.nm = 0; p.said = 0; return p;          // block: a boxer's chance to block a punch, none below 0; lean: a rider's roll with his bike, rad; burn: seconds on fire left, src/sim/fire.js)
+        soc: 0.5, warm: 0.5, aggr: 0.5, cur: 0.5, mood: 0.5, met: 0.5, memV: 0.5, chat: 0.5, chatH: 0.5, nm: 0.5, said: 0.5, socT: 0.5, argue: false, lead: null };   // (0.16.0 a mind: src/sim/talk.js)   // (0.9.2 src/sim/ragdoll.js: its ragdoll, seconds of limping / stumbling left)   // (every field from the start: one shape;
+    p.lean = 0; p.burn = 0; p.limp = 0; p.stag = 0; p.hurtT = 0; p.met = 0; p.memV = 0; p.chat = 0; p.chatH = 0; p.nm = 0; p.said = 0; p.socT = 0; return p;          // block: a boxer's chance to block a punch, none below 0; lean: a rider's roll with his bike, rad; burn: seconds on fire left, src/sim/fire.js)
 }
 
 // ---------------------------------------------------------------- the sidewalks: every street but roundabouts, as polylines
@@ -221,7 +222,7 @@ function dress(P, R) {
     P.brave = R() * (male ? 1 : 0.7); P.watch = 0; P.probeT = R() * 0.3;            // (0.8.2: how each one reacts: src/sim/combat.js hurt, alarm)
     // (0.16.0) a personality (src/sim/talk.js): sociable, warm, quick to anger, curious, the mood today; nothing remembered yet
     P.soc = R(); P.warm = 0.15 + R() * 0.85; P.aggr = R() * (male ? 0.9 : 0.6); P.cur = R(); P.mood = 0.25 + R() * 0.6;
-    P.met = 0; P.memV = 0; P.chat = 0; P.said = 0; P.nm = Math.floor(R() * 24);
+    P.met = 0; P.memV = 0; P.chat = 0; P.said = 0; P.nm = Math.floor(R() * 24); P.socT = 5 + R() * 20; P.argue = false; P.lead = null;
     const t = Math.pow(R(), 1.3), s = TMP3;
     for (let i = 0; i < 3; i++) s[i] = SKIN[0][i] + (SKIN[1][i] - SKIN[0][i]) * t;
     P.scale = male ? 0.96 + R() * 0.08 : 0.95 + R() * 0.08;
@@ -362,6 +363,33 @@ function spawn(P, eyeX, eyeZ, minD, maxD, planes) {
     roadAt(crowd.roads[P.road], P.s, 0);
     P.h = P.rh = P.stand ? Math.atan2(OUT[4] * P.side, -OUT[3] * P.side) : Math.atan2(OUT[3] * P.dir, OUT[4] * P.dir);   // standing: facing the street
 }
+// (0.16.7) a friend walking beside the first: the same pavement, the same way, a step beside, at the same pace
+function companion(Q, P) {
+    const R = crowd.rand;
+    dress(Q, R);
+    Q.on = true; Q.stand = false; Q.road = P.road; Q.side = P.side; Q.dir = P.dir; Q.free = 0; Q.w2 = 0; Q.ox = Q.oz = Q.vx = Q.vz = 0; Q.down = 0; Q.fear = 0; Q.burn = 0; Q.dodge = true;
+    Q.lane = P.lane > 0.55 ? P.lane - 0.3 : P.lane + 0.3;
+    const r = crowd.roads[Q.road]; Q.s = Math.max(0.05, Math.min(r.len - 0.05, P.s - 0.2 * P.dir));
+    roadAt(r, Q.s, Q.side * (r.hw + r.pave * Q.lane));
+    Q.x = Q.rx = OUT[0]; Q.y = OUT[1]; Q.z = Q.rz = OUT[2]; Q.h = Q.rh = P.h;
+    Q.clip = walkClipOf(Q); Q.frame = R() * Q.clip.n; Q.speed = P.speed; Q.lead = P;
+    Q.rate = Math.max(0.75, Math.min(1.3, P.speed / Math.max(0.3, Q.clip.speed[Q.body] * Q.scale)));
+    crowd.social.pairs++;
+}
+// (0.16.7) a walker alone 40-110 m away and out of view who gets P as a friend beside (no one appears in sight)
+function joinFriend(P, eyeX, eyeZ, planes) {
+    const L = crowd.list, n = crowd.active;
+    for (let tries = 0; tries < 6; tries++) {
+        const Ld = L[Math.floor(crowd.rand() * n)];
+        if (Ld === P || !Ld.on || Ld.stand || Ld.seatArr || Ld.lead || Ld.road < 0 || Ld.chat > 0 || Ld.free > 0 || Ld.fear > 0) continue;
+        const dx = Ld.rx - eyeX, dz = Ld.rz - eyeZ, d2 = dx * dx + dz * dz; if (d2 < 1600 || d2 > 12100) continue;
+        if (planes && sphereVisible(planes, Ld.rx, Ld.y + 1, Ld.rz, 2.5)) continue;
+        let taken = false; for (let k = 0; k < n; k++) if (L[k].on && L[k].lead === Ld) { taken = true; break; }
+        if (taken) continue;
+        companion(P, Ld); return true;
+    }
+    return false;
+}
 // a second person facing the first (people talk in pairs)
 function partner(Q, P) {
     const R = crowd.rand;
@@ -383,6 +411,7 @@ export function startCrowd(count, eyeX, eyeZ) {
         const P = crowd.list[i]; if (P.on) continue;
         spawn(P, eyeX, eyeZ, 4, 95, null);
         if (P.on && P.stand && P.road >= 0 && crowd.roads[P.road].len > 2.2 && i + 1 < crowd.active && !crowd.list[i + 1].on && crowd.rand() < 0.75) partner(crowd.list[i + 1], P);
+        else if (P.on && !P.stand && !P.seatArr && P.road >= 0 && i + 1 < crowd.active && !crowd.list[i + 1].on && crowd.rand() < 0.3) companion(crowd.list[i + 1], P);
     }
 }
 export function setCrowdSize(count, eyeX, eyeZ) {
@@ -456,7 +485,13 @@ export function updateCrowd(dt, eyeX, eyeZ, planes) {
     const RD = crowd.roads, k = 1 - Math.exp(-dt * 5);
     for (let i = 0; i < crowd.active; i++) {
         const P = crowd.list[i];
-        if (!P.on) { if (!crowd.frozen && i < crowd.active * crowd.density) spawn(P, eyeX, eyeZ, 40, 110, planes); continue; }   // fewer at night
+        if (!P.on) {
+            if (!crowd.frozen && i < crowd.active * crowd.density) {
+                if (crowd.rand() < 0.22 && joinFriend(P, eyeX, eyeZ, planes)) continue;   // (0.16.7: someone walking alone, out of view, gets a friend beside)
+                spawn(P, eyeX, eyeZ, 40, 110, planes);                  // fewer at night
+            }
+            continue;
+        }
         const c = P.clip;
         if (P.hurtT > 0) P.hurtT -= dt;
         if (P.rag >= 0) {                                               // a ragdoll (src/sim/ragdoll.js) moves him; dead: the body goes once unseen
@@ -497,8 +532,16 @@ export function updateCrowd(dt, eyeX, eyeZ, planes) {
         }
         if (P.chat > 0) {                                               // (0.16.0) talking with him: still, turned to him (src/sim/talk.js)
             P.chat -= dt; let dh = P.chatH - P.h; dh -= Math.round(dh / 6.283185) * 6.283185; P.h += dh * Math.min(1, dt * 6);
-            if (P.chat <= 0 && !P.stand && !P.seatArr) { P.clip = walkClipOf(P); P.frame = 0; }
+            if (P.chat <= 0 && !P.stand && !P.seatArr) { P.clip = walkClipOf(P); P.frame = 0; P.rate = Math.max(0.75, Math.min(1.3, P.speed / Math.max(0.3, P.clip.speed[P.body] * P.scale))); P.argue = false; }   // (their own pace again)
+        } else if (!P.stand && P.lead && P.lead.on && P.lead.chat > 0 && P.lead.free <= 0) {   // (0.16.7) the friend stops too while the other talks
+            P.chat = P.lead.chat; P.chatH = Math.atan2(P.lead.rx - P.rx, P.lead.rz - P.rz); P.clip = clip('idle'); P.frame = crowd.rand() * P.clip.n;
+        } else if (!P.stand && P.lead && P.lead.on && !P.lead.stand && P.lead.free <= 0 && P.lead.road >= 0) {   // (0.16.7) a friend: beside the one he walks with, the same way
+            const Ld = P.lead, r = RD[Ld.road];
+            P.road = Ld.road; P.dir = Ld.dir; P.side = Ld.side; P.s = Math.max(0, Math.min(r.len, Ld.s - 0.25 * Ld.dir)); P.speed = Ld.speed;
+            roadAt(r, P.s, P.side * (r.hw + r.pave * P.lane));
+            P.x = OUT[0]; P.y = OUT[1]; P.z = OUT[2]; P.h = Math.atan2(OUT[3] * P.dir, OUT[4] * P.dir);
         } else if (!P.stand) {
+            if (P.lead) P.lead = null;                                 // (the one he walked with stopped or went: on alone)
             let r = RD[P.road];
             P.s += P.speed * dt * P.dir;
             if (P.s < 0 || P.s > r.len) {                           // end of the street: go on along another, or turn back

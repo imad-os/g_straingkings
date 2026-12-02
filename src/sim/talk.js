@@ -277,3 +277,38 @@ function paint() {
     panel.classList.add('on');
 }
 function paintSel() { const L = elList.children; for (let i = 0; i < L.length; i++) L[i].classList.toggle('f', i === talk.sel); }
+
+// ---------------------------------------------------------------- (0.16.7) people with each other
+// One passer-by a step (round the crowd, so ~100 people take ~2 s): one who comes within 2.2 m of another may stop for them. Two
+// who know each other (a pair from their names, about one in four) and feel like it (sociable) greet and chat a few seconds,
+// face to face; two short-tempered ones who bump (quick to anger, a bad mood) argue: a shove, raised voices, a few seconds,
+// and the people near stop to watch; then each goes on their way. Each has a while before the next (socT). No allocation.
+let SOC_I = 0;
+export function socialStep(dt) {
+    const L = crowd.list, n = crowd.active; if (!n) return;
+    for (let i = 0; i < n; i++) { const P = L[i]; if (P.on && P.socT > 0) P.socT -= dt; }
+    SOC_I = (SOC_I + 1) % n;
+    const P = L[SOC_I];
+    if (!P.on || P.stand || P.seatArr || P.chat > 0 || P.socT > 0 || !PEOPLE_OK(P) || P === talk.P) return;
+    for (let j = 0; j < n; j++) {
+        const Q = L[j]; if (Q === P || !Q.on || Q.seatArr || Q.chat > 0 || Q.socT > 0 || !PEOPLE_OK(Q) || Q === talk.P) continue;
+        const dx = Q.rx - P.rx, dz = Q.rz - P.rz, d2 = dx * dx + dz * dz; if (d2 > 2.2 * 2.2 || d2 < 0.09) continue;
+        const know = ((P.nm * 7 + Q.nm * 7) % 4) === 0, h = Math.atan2(dx, dz);
+        if (P.aggr + Q.aggr > 1.35 && P.mood + Q.mood < 0.9 && R() < 0.5) {            // an argument
+            const t = 4 + R() * 3; P.chat = Q.chat = t; P.chatH = h; Q.chatH = h + Math.PI; P.argue = Q.argue = true;
+            P.clip = clipOf('push'); P.frame = 0; P.rate = 1.2; Q.clip = clipOf('talk'); Q.frame = 0; Q.rate = 1.45;
+            P.mood = Math.max(0, P.mood - 0.2); Q.mood = Math.max(0, Q.mood - 0.2);
+            for (let k = 0; k < n; k++) { const W = L[k]; if (W === P || W === Q || !W.on || W.seatArr || W.chat > 0 || W.stand || !PEOPLE_OK(W)) continue;   // (the people near stop and look)
+                const ex = W.rx - P.rx, ez = W.rz - P.rz; if (ex * ex + ez * ez < 144 && R() < 0.6) { W.chat = t * 0.8; W.chatH = Math.atan2(-ex, -ez); W.clip = clipOf('idle'); W.frame = R() * W.clip.n; W.rate = 1; } }
+            crowd.social.argue++;
+        } else if (know && P.soc + Q.soc > 0.9) {                                       // friends: hello, a few words
+            const t = 2.5 + R() * 4; P.chat = Q.chat = t; P.chatH = h; Q.chatH = h + Math.PI; P.argue = Q.argue = false;
+            P.clip = clipOf('talk'); P.frame = R() * P.clip.n; P.rate = 1; Q.clip = clipOf('talk'); Q.frame = R() * Q.clip.n; Q.rate = 1;
+            P.mood = Math.min(1, P.mood + 0.1); Q.mood = Math.min(1, Q.mood + 0.1);
+            crowd.social.greet++;
+        } else continue;
+        P.socT = Q.socT = 25 + R() * 30;
+        return;
+    }
+    P.socT = 2 + R() * 3;                                               // (nobody near: look again a little later)
+}
