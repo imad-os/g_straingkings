@@ -624,7 +624,9 @@ to test on the TV, and does not start the next until its **gate** passes (or the
 4. Boats on the bay (a speedboat, water physics, slips and coves).
 5. Businesses: a garage to buy; the money's sinks balanced.
 6. Side activities set 2: shooting range, stunt jumps, 100 hidden collectibles; the storm weather.
-7. Smart NPCs, the next step: routines by the hour, drivers who honk / queue / give way, witnesses who remember his car.
+7. Smart NPCs, the next step: routines by the hour (0.16.10), drivers who honk / queue / give way and people crossing the streets
+   (0.16.11: `updateCars` in world.js reads a reason per car `m.why`; people.js `startCross` / `crossClear` / `crossStep`, the drivers
+   see them in `world.peds`), witnesses who remember his car.
 8. The phone's Step 2 (`docs/phone_funcs.md`): camera and gallery, RydeMe, his own vehicles and Scooter Bros, the bank account.
 9. The owner's list in `todo.md` (camera in walls / in him, the GPS's walking paths and failures, abilities x2, vehicle condition
    for traffic and police, people's clothes, recordings).

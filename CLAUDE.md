@@ -481,6 +481,14 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
 - **0.16.10** (todo: routines by the hour): `routines()` in main.js each second: café terraces' share (`HOUR_SEAT`), the walking pace
   (`HOUR_PACE`: the morning rush), how busy the streets are (`HOUR_BUSY` x night), the open places' doors near him (`crowd.doors`);
   people.js `wantsIn`: one in five passing an open door goes in (`P.goIn`). Check: `tests/routine.mjs`.
+- **0.16.11** (todo: drivers who honk, queue and give way): people cross the streets (people.js `startCross`: 10 m before a junction,
+  or anywhere along a side street; at the kerb until a light is red for the cars or nothing would reach them in ~6 s, a short temper
+  in ~2 s: `crossClear`; drivers see them in `world.peds`); world.js `updateCars`: a reason per car (`m.why` 1 car, 2 light, 3 him,
+  4 someone crossing, 5 giving way, 6 a queue at a light), queues round a corner and zipper merges, a short look ahead for any vehicle
+  in its path, giving way at junctions without lights (the bigger street, then the right; a standoff goes after a few s), never into
+  a junction another car is crossing, horns when he blocks them / cuts in / a car ahead will not move (never at a red light or for
+  someone crossing); cars never placed on top of another; a street shorter than 12 m entered only from its nearer end (a U-turn at
+  Place de France). Dev: `SK.crowd.crossP`, `SK.crowd.rush`. Check: `tests/drivers.mjs` (+ `tests/traffic.mjs`).
 - Next (the plan of every phase: DESIGN.md section 14; the list: `todo.md`): the owner's Step 4 (Detailed 30 steady on the TV,
   garbage while driving, the city bot's counts, recordings), then the advanced NPC intelligence (`docs/npc_ai_request.md`);
   Phase 4 = Act 2 when the owner approves its outline.

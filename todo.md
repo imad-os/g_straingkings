@@ -17,8 +17,6 @@ None open.
 
 ## 2. Smarter people (`docs/npc_ai_request.md`; 0.16.0 gave everyone a mind, a short memory, talks with him)
 
-5. **Drivers who honk, queue and give way**: a horn when he blocks them, queues at lights and behind a stopped car, yielding
-   at junctions and to people crossing.
 6. **Witnesses for the police**: people who saw a crime describe him and his car; the police come to where they saw him; a
    witness can be scared off or bribed.
 7. **Story characters who remember him between sessions** (persistent memory in the save, within 64 KB).

@@ -8,12 +8,13 @@ import { rng, sphereVisible } from '../engine/math.js';
 import { world, pvsSees, unpack, insideBuilding, heightAt, onStreet } from './world.js';
 import { season } from './rain.js';
 import { age } from '../sim/age.js';
+import { lightState } from './signals.js';
 
 export const MAXP = 72;                       // pool (Quality 56, Performance 28 in use: GFX[].ppl)
 const IST = 76;                               // instance: pos 16 + anim 16 + a second clip 16 + 6 colours x 4 + the ground's height 4 (0.9.7: the shadow's)
 const PAVE = { 0: 3, 1: 4.5, 2: 5, 3: 4, 4: 3, 5: 3 };    // sidewalk width by road class (as tools/build-area.mjs)
 
-export const crowd = { only: false, ready: false, J: null, groups: [], anim: null, list: [], active: 0, roads: [], drawn: 0, tris: 0, extra: [], hits: 0, density: 1,
+export const crowd = { crossP: 0.35, rush: false, only: false, ready: false, J: null, groups: [], anim: null, list: [], active: 0, roads: [], drawn: 0, tris: 0, extra: [], hits: 0, density: 1,
     social: { pairs: 0, greet: 0, argue: 0, entered: 0 },
     seatP: 0.16, pace: 1, doors: new Float32Array(24 * 2), doorN: 0, doorsHold: false };   // (0.16.10 routines: the café terraces' share by the hour, the walking pace, open doors near him to go into)   // (0.16.7: friends walking together, greetings, arguments: counted for the checks)
 // people outside the crowd's pool (the hero, mission people): drawn first, in full detail near the camera
@@ -81,8 +82,8 @@ function person() {
         clip: null, frame: 0, clip2: null, frame2: 0, w2: 0, stand: false, free: 0, ox: 0, oz: 0, vx: 0, vz: 0, down: 0, fear: 0, base: null, seatArr: null, seatI: 0, hp: 100, threat: false, onHurt: null, onDeath: null, extraLife: 0, west: false, fstyle: 0, walk2: false, fbot: new Uint8Array(3), col: new Uint8Array(24), scale: 1,
         hurtT: 0.5, headShot: false, agent: null, blockT: 0.5, block: -0.5, lean: 0.5, rider: false, burn: 0.5, live: -1, inRoom: false, hideCam: false, brave: 0.5, probeT: 0.5, watch: 0.5,
         rag: -1, limp: 0.5, stag: 0.5, agentUp: false, dodge: true, hero: false, gy: -1e9, vic: false,
-        soc: 0.5, warm: 0.5, aggr: 0.5, cur: 0.5, mood: 0.5, met: 0.5, memV: 0.5, chat: 0.5, chatH: 0.5, nm: 0.5, said: 0.5, socT: 0.5, argue: false, lead: null, dx: 0.5, dz: 0.5, goIn: false };   // (0.16.0 a mind: src/sim/talk.js)   // (0.9.2 src/sim/ragdoll.js: its ragdoll, seconds of limping / stumbling left)   // (every field from the start: one shape;
-    p.lean = 0; p.burn = 0; p.limp = 0; p.stag = 0; p.hurtT = 0; p.met = 0; p.memV = 0; p.chat = 0; p.chatH = 0; p.nm = 0; p.said = 0; p.socT = 0; return p;          // block: a boxer's chance to block a punch, none below 0; lean: a rider's roll with his bike, rad; burn: seconds on fire left, src/sim/fire.js)
+        soc: 0.5, warm: 0.5, aggr: 0.5, cur: 0.5, mood: 0.5, met: 0.5, memV: 0.5, chat: 0.5, chatH: 0.5, nm: 0.5, said: 0.5, socT: 0.5, argue: false, lead: null, dx: 0.5, dz: 0.5, goIn: false, crs: 0, crT: 0.5, crS: 0.5 };   // (0.16.0 a mind: src/sim/talk.js)   // (0.9.2 src/sim/ragdoll.js: its ragdoll, seconds of limping / stumbling left)   // (every field from the start: one shape;
+    p.lean = 0; p.burn = 0; p.limp = 0; p.stag = 0; p.hurtT = 0; p.met = 0; p.memV = 0; p.chat = 0; p.chatH = 0; p.nm = 0; p.said = 0; p.socT = 0; p.crT = 0; p.crS = 0; return p;          // block: a boxer's chance to block a punch, none below 0; lean: a rider's roll with his bike, rad; burn: seconds on fire left, src/sim/fire.js)
 }
 
 // ---------------------------------------------------------------- the sidewalks: every street but roundabouts, as polylines
@@ -101,7 +102,7 @@ export function setupCrowd(area, seed, onStreet) {
         let rad = 0; for (let i = 0; i < n; i++) rad = Math.max(rad, Math.sqrt((r.p[i * 3] - cx) * (r.p[i * 3] - cx) + (r.p[i * 3 + 2] - cz) * (r.p[i * 3 + 2] - cz)));
         // a street's walkers keep to its pavements (hw + pave x lane); a lane's (the medina) walk inside it, along its sides
         const lane = !!r.lane, hw = lane ? r.hw * 0.2 : r.hw, pave = lane ? r.hw * 0.55 : r.pv > 0.5 ? r.pv : PAVE[r.cls] || 3;
-        R.push({ p: r.p, n, cum, len: l, hw, pave, lane, cx, cz, rad, next: [[], []], ok: [0, 0], busy: /pasteur|france/i.test(r.name || '') ? 12 : lane ? 3 : r.cls <= 3 ? 2 : r.cls >= 5 ? 0.6 : 1 });
+        R.push({ p: r.p, src: r, cls: r.cls, n, cum, len: l, hw, pave, lane, cx, cz, rad, next: [[], []], ok: [0, 0], busy: /pasteur|france/i.test(r.name || '') ? 12 : lane ? 3 : r.cls <= 3 ? 2 : r.cls >= 5 ? 0.6 : 1 });
     }
     // which streets continue each end (within 7 m): a walker reaching the end goes on along one of them (ends in 8 m cells)
     const ends = new Map(), key = (x, z) => Math.floor(x / 8) * 65536 + Math.floor(z / 8);
@@ -342,7 +343,7 @@ function seat(P, eyeX, eyeZ, minD, maxD, planes) {
     }
     if (!arr) return false;
     dress(P, R);
-    arr[idx + 4] = 1; P.seatArr = arr; P.seatI = idx;
+    arr[idx + 4] = 1; P.seatArr = arr; P.seatI = idx; P.crs = 0;
     P.on = true; P.stand = true; P.free = 0; P.w2 = 0; P.ox = P.oz = P.vx = P.vz = 0; P.down = 0; P.fear = 0; P.road = -1; P.speed = 0; P.burn = 0;
     P.x = P.rx = arr[idx]; P.y = arr[idx + 1]; P.z = P.rz = arr[idx + 2]; P.h = P.rh = arr[idx + 3];
     P.clip = clip(R() < 0.65 ? 'sitTalk' : 'sit'); P.frame = R() * P.clip.n; P.rate = 0.9 + R() * 0.2;
@@ -355,7 +356,7 @@ function spawn(P, eyeX, eyeZ, minD, maxD, planes) {
     if (R() < crowd.seatP && seat(P, eyeX, eyeZ, minD, maxD, planes)) return;      // some sit at a café terrace (by the hour: 0.16.10)
     if (!place(P, eyeX, eyeZ, minD, maxD, planes)) { P.on = false; return; }
     dress(P, R);
-    P.on = true; P.free = 0; P.w2 = 0; P.ox = P.oz = P.vx = P.vz = 0; P.down = 0; P.fear = 0; P.burn = 0; P.dodge = true;
+    P.on = true; P.free = 0; P.w2 = 0; P.ox = P.oz = P.vx = P.vz = 0; P.down = 0; P.fear = 0; P.burn = 0; P.dodge = true; P.crs = 0;
     P.stand = R() < 0.22;
     const c = P.stand ? clip(R() < 0.6 ? 'talk' : 'idle') : walkClipOf(P);
     P.clip = c; P.frame = R() * c.n;
@@ -364,6 +365,46 @@ function spawn(P, eyeX, eyeZ, minD, maxD, planes) {
     P.speed = P.stand ? 0 : c.speed[P.body] * P.scale * P.rate;
     roadAt(crowd.roads[P.road], P.s, 0);
     P.h = P.rh = P.stand ? Math.atan2(OUT[4] * P.side, -OUT[3] * P.side) : Math.atan2(OUT[3] * P.dir, OUT[4] * P.dir);   // standing: facing the street
+}
+// (0.16.11) crossing the street he walks along, straight over at s (P.crS): first at the kerb, facing the street, until it is
+// clear (a light red for its traffic with time left to cross; without a light: no vehicle coming that would reach the line within
+// ~6 s), then across at a brisk walk. The drivers see him in world.peds (src/world/world.js updateCars) and stop for him.
+function startCross(P, r, go) {
+    P.crs = go ? 2 : 1; P.crT = 0; P.crS = P.s;
+    roadAt(r, P.s, -P.side * (r.hw + r.pave * P.lane)); P.dx = OUT[0]; P.dz = OUT[2];
+    if (!go) { P.clip = clip('idle'); P.frame = crowd.rand() * P.clip.n; P.h = Math.atan2(P.dx - P.x, P.dz - P.z); }
+}
+const CR = 30, CR_RED = 15;                                             // (the lights' cycle: src/world/signals.js)
+function crossClear(P, r) {
+    const src = r.src, e = P.dir > 0 ? 1 : 0, LT = src.light && src.light[e];
+    if (LT) {
+        let c = (world.time + LT.L.off) % CR; if (LT.ph) c = (c + 15) % CR;
+        return c >= CR_RED + 0.5 && c < CR - 8;                         // (red for the cars on this street, 8 s of it left at least)
+    }
+    const M = world.cars && world.cars.moving; if (!M) return true;
+    const T = P.aggr > 0.8 || crowd.rush ? 2.2 : 6;                    // (a short temper steps out with a car ~2 s away: it brakes for him)
+    for (let i = 0; i < M.length; i++) {
+        const m = M[i]; if (m.far || m.v < 1) continue;
+        const rx = P.x - m.x, rz = P.z - m.z, hx = Math.sin(m.h), hz = Math.cos(m.h), ahead = rx * hx + rz * hz;
+        if (ahead > 4 && ahead < 45 && Math.abs(rx * hz - rz * hx) < r.hw * 2 + 3 && ahead / m.v < T) return false;
+        if (ahead > -2 && ahead <= 4 && Math.abs(rx * hz - rz * hx) < r.hw * 2 + 3) return false;
+    }
+    const W = world.pcar;
+    if (W.on && W.speed > 1) { const rx = P.x - W.x, rz = P.z - W.z, ahead = rx * W.fx + rz * W.fz; if (ahead > -2 && ahead < 50 && Math.abs(rx * W.fz - rz * W.fx) < r.hw * 2 + 3 && ahead / W.speed < 6) return false; }   // (his car: never in front of it)
+    return true;
+}
+function crossStep(P, dt) {
+    const r = crowd.roads[P.road];
+    if (P.crs === 1) {
+        P.crT += dt;
+        if (!(P.crT > 0.8 && (crossClear(P, r) || P.crT > 20))) return;     // (a look both ways first; after 20 s he goes anyway: the cars stop)
+        P.crs = 2; P.clip = walkClipOf(P); P.frame = 0;
+    }
+    const ex = P.dx - P.x, ez = P.dz - P.z, ed = Math.sqrt(ex * ex + ez * ez);
+    if (ed < 0.35) { P.crs = 0; P.side = -P.side; P.s = P.crS; return; }  // over: on along the other pavement
+    P.h = Math.atan2(ex, ez); const st = Math.min(ed, Math.max(1.2, P.speed * 1.15) * dt); P.x += ex / ed * st; P.z += ez / ed * st;
+    P.y = heightAt(P.x, P.z) + 0.02;
+    if (world.pedN < 24) { world.peds[world.pedN * 2] = P.x; world.peds[world.pedN * 2 + 1] = P.z; world.pedN++; }
 }
 // (0.16.10) a walker passing an open door (crowd.doors, set each second by src/main.js): one in five goes in; looked at again later
 function wantsIn(P) {
@@ -453,7 +494,7 @@ export function alarm(x, z, r) {
 }
 // away along heading h: kind 2 runs (then slows to a jog), 1 walks briskly
 export function flee(P, h, kind) {
-    P.watch = 0; P.free = kind === 2 ? 7 + crowd.rand() * 4 : 8 + crowd.rand() * 4; P.h = P.rh = h; P.stand = false; P.w2 = 0; P.rate = 1;
+    P.watch = 0; P.crs = 0; P.free = kind === 2 ? 7 + crowd.rand() * 4 : 8 + crowd.rand() * 4; P.h = P.rh = h; P.stand = false; P.w2 = 0; P.rate = 1;
     P.speed = kind === 2 ? 4.6 + crowd.rand() * 1.2 : 1.9; P.clip = kind === 2 ? clip('run') : walkClipOf(P); P.frame = crowd.rand() * P.clip.n;
 }
 // gone only out of sight (0.8.2, owner: "they spawn and disappear in front of me")
@@ -494,6 +535,7 @@ export function ejectPerson(x, y, z, fx, fz) {
 }
 export function updateCrowd(dt, eyeX, eyeZ, planes) {
     if (!crowd.ready) return;
+    world.pedN = 0;                                                     // (0.16.11: the people on the asphalt, for the drivers)
     const RD = crowd.roads, k = 1 - Math.exp(-dt * 5);
     for (let i = 0; i < crowd.active; i++) {
         const P = crowd.list[i];
@@ -542,7 +584,9 @@ export function updateCrowd(dt, eyeX, eyeZ, planes) {
             if (P.free <= 0) { if (canGo(P, eyeX, eyeZ, planes)) P.on = false; else { P.free = 1.5; if (P.speed > 2) { P.speed = 1.5; P.clip = walkClipOf(P); } } }
             continue;
         }
-        if (P.goIn) {                                                   // (0.16.10) into an open place: off the pavement to its door, then inside
+        if (P.crs) {                                                    // (0.16.11) crossing the street: waiting at the kerb, then across
+            crossStep(P, dt);
+        } else if (P.goIn) {                                                   // (0.16.10) into an open place: off the pavement to its door, then inside
             const ex = P.dx - P.x, ez = P.dz - P.z, ed = Math.sqrt(ex * ex + ez * ez);
             if (ed < 0.6) { P.on = false; P.goIn = false; crowd.social.entered++; continue; }
             P.h = Math.atan2(ex, ez); const st = Math.min(ed, Math.max(0.6, P.speed) * dt); P.x += ex / ed * st; P.z += ez / ed * st; ground(P);
@@ -551,6 +595,8 @@ export function updateCrowd(dt, eyeX, eyeZ, planes) {
             if (P.chat <= 0 && !P.stand && !P.seatArr) { P.clip = walkClipOf(P); P.frame = 0; P.rate = Math.max(0.75, Math.min(1.3, P.speed / Math.max(0.3, P.clip.speed[P.body] * P.scale))); P.argue = false; }   // (their own pace again)
         } else if (!P.stand && P.lead && P.lead.on && P.lead.chat > 0 && P.lead.free <= 0) {   // (0.16.7) the friend stops too while the other talks
             P.chat = P.lead.chat; P.chatH = Math.atan2(P.lead.rx - P.rx, P.lead.rz - P.rz); P.clip = clip('idle'); P.frame = crowd.rand() * P.clip.n;
+        } else if (!P.stand && P.lead && P.lead.on && P.lead.crs && P.lead.road === P.road) {   // (0.16.11) crossing with the one he walks with
+            P.s = P.lead.crS; startCross(P, RD[P.road], P.lead.crs === 2);
         } else if (!P.stand && P.lead && P.lead.on && !P.lead.stand && P.lead.free <= 0 && P.lead.road >= 0) {   // (0.16.7) a friend: beside the one he walks with, the same way
             const Ld = P.lead, r = RD[Ld.road];
             P.road = Ld.road; P.dir = Ld.dir; P.side = Ld.side; P.s = Math.max(0, Math.min(r.len, Ld.s - 0.25 * Ld.dir)); P.speed = Ld.speed;
@@ -561,6 +607,12 @@ export function updateCrowd(dt, eyeX, eyeZ, planes) {
             if (P.lead) P.lead = null;                                 // (the one he walked with stopped or went: on alone)
             let r = RD[P.road];
             P.s += P.speed * dt * P.dir;
+            if (!r.lane && r.cls <= 4 && r.len > 30) {                   // (0.16.11) 10 m before a junction (where the zebra is): some cross over
+                const toE = P.dir > 0 ? r.len - P.s : P.s;
+                const at = toE < 10 && toE + P.speed * dt >= 10 ? crowd.crossP                     // (or, on a side street, anywhere along it: Tangier)
+                    : r.cls >= 3 && toE > 15 && toE < r.len - 15 ? dt * crowd.crossP * 0.05 : 0;
+                if (at > 0 && crowd.rand() < at && sideOk(r, -P.side)) { startCross(P, r, false); continue; }
+            }
             if (P.s < 0 || P.s > r.len) {                           // end of the street: go on along another, or turn back
                 const end = P.s > r.len ? 1 : 0, nx = r.next[end];
                 const pick = nx.length ? nx[Math.floor(crowd.rand() * nx.length)] : -1, nr = pick >> 1, nf = pick & 1;
