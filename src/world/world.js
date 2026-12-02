@@ -17,7 +17,8 @@ import { terraces } from './terrace.js';
 
 export const CH = 64;
 const TILES = [];                                    // every tile, to loop over without an iterator (no garbage)
-export const world = { walker: { on: false, x: 0, z: 0 }, pcar: { on: false, x: 0, z: 0, vx: 0, vz: 0, speed: 0, fx: 0.5, fz: 1, hl: 2, hw: 0.9 }, time: 0, I: null, area: null, chunks: [], farGroups: [], terrainRing: null, sea: null, cars: null, tour: null, half: 0, tiles: new Map(), pvs: null,
+const TREE_GAP = typeof location !== "undefined" && /[?&]trees=all\b/.test(location.search) ? 0 : 20, TREEK = [];   // (dev ?trees=all: every tree, as before)
+export const world = { treeStat: [0, 0], treeLog: typeof location !== 'undefined' && /[?&]dev\b/.test(location.search) ? [] : null, walker: { on: false, x: 0, z: 0 }, pcar: { on: false, x: 0, z: 0, vx: 0, vz: 0, speed: 0, fx: 0.5, fz: 1, hl: 2, hw: 0.9 }, time: 0, I: null, area: null, chunks: [], farGroups: [], terrainRing: null, sea: null, cars: null, tour: null, half: 0, tiles: new Map(), pvs: null,
     T: 256, bx: 0, bz: 0, NX: 0, NZ: 0, loadedTiles: 0, building: 0, onTileData: null, noTraffic: false };   // (dev: onTileData the city bot; noTraffic the checks that need empty streets)
 
 import { surfaceGrid, surfaceAt } from './surface.js';
@@ -531,7 +532,18 @@ function startTile(t) {
         t.slots.push(car);
     }
     const ntree = dv.getUint32(o, true); o += 4;                        // trees (x, y, z, seed, crown radius)
-    for (let k = 0; k < ntree; k++, o += 8) { const x = cx + dv.getInt16(o, true) / 100, y = dv.getInt16(o + 2, true) / 100, z = cz + dv.getInt16(o + 4, true) / 100; job.ch[cell(x, z)].trees.push([x, y, z, dv.getUint8(o + 6), dv.getUint8(o + 7) / 10]); }
+    // (0.16.3, owner: "the trees are a lot and crowded: longer space between them, nicer and better for performance") the city data
+    // places a street tree every 11-16 m and park trees 7-12 m apart; on loading each tile keeps a tree only where no kept tree
+    // stands within TREE_GAP m (in the file's order: the same trees every time), about a third of them
+    const kept = TREEK; kept.length = 0;
+    for (let k = 0; k < ntree; k++, o += 8) {
+        const x = cx + dv.getInt16(o, true) / 100, y = dv.getInt16(o + 2, true) / 100, z = cz + dv.getInt16(o + 4, true) / 100;
+        world.treeStat[0]++;
+        let near = false; for (let q = 0; q < kept.length; q += 2) { const ex = kept[q] - x, ez = kept[q + 1] - z; if (ex * ex + ez * ez < TREE_GAP * TREE_GAP) { near = true; break; } }
+        if (near) continue;
+        kept.push(x, z); world.treeStat[1]++; if (world.treeLog) world.treeLog.push(x, z);   // (dev: tests/trees.mjs)
+        job.ch[cell(x, z)].trees.push([x, y, z, dv.getUint8(o + 6), dv.getUint8(o + 7) / 10]);
+    }
     const nw = dv.getUint32(o, true); o += 4;                           // walls where the land ends at the water (top edge; the sea on the right)
     for (let k = 0; k < nw; k++, o += 12) {
         const v = [0, 1, 2, 3, 4, 5].map(q => dv.getInt16(o + q * 2, true) / 100);

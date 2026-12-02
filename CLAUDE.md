@@ -452,6 +452,8 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   points (`foot` in people.json from `tools/people.mjs`: jog 18 %, run 5 %); blended out of step they wobbled: now read from their
   own plant (`footFrame` in player.js and agents.js); his body and the camera drawn between the last two 60 Hz steps (`lerpApply`
   in main.js; `SK.LERP`); the zip workflow re-copied for the guide's section 28 (update patches). Check: `tests/smooth.mjs`.
+- **0.16.3** (owner: "too many trees, crowded"): trees thinned on loading to 20 m apart (`TREE_GAP` in world.js, in the file's order;
+  dev `?trees=all` = as before): within 150 m 418 -> 81, the same view 167k -> 89k triangles. Check: `tests/trees.mjs`.
 - Next (the plan of every phase: DESIGN.md section 14; the list: `todo.md`): the owner's Step 4 (Detailed 30 steady on the TV,
   garbage while driving, the city bot's counts, recordings), then the advanced NPC intelligence (`docs/npc_ai_request.md`);
   Phase 4 = Act 2 when the owner approves its outline.
