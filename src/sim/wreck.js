@@ -197,12 +197,13 @@ const NS = 8, NBN = 4;
 const SMOKERS = [], BURNS = [];
 for (let i = 0; i < NS; i++) SMOKERS.push({ c: null, smoke: 0, flame: 0 });
 for (let i = 0; i < NBN; i++) BURNS.push({ c: null, smoke: 0, flame: 0 });
-export const wreckHooks = { copDown: null };                      // src/sim/police.js policeCarDown
+export const wreckHooks = { copDown: null, alarm: null };            // alarm (0.16.4): a parked car hit (src/main.js)                      // src/sim/police.js policeCarDown
 export function carDamage(c, d) {
     if (!c || c.wreck || c.npc || !(d > 0)) return;                 // (a car driven by the story, a taxi, a courier: their own rules)
     if (c.hp === undefined) c.hp = 100;
     if (c.hp <= 0) return;
     c.hp = Math.max(0, c.hp - d); c.dk = sootOf(c.hp, false);
+    if (c.tile && wreckHooks.alarm) wreckHooks.alarm(c);              // (a parked car: its alarm, if it has one)
     if (c.hp <= 0) ignite(c);
     else if (c.hp < 60) smoker(c);
 }

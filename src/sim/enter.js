@@ -18,7 +18,7 @@ import { doorDims } from '../world/car.js';
 const STYLES = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pickup', 'suv', 'bus', 'taxi'];
 const LISTS = [];
 // (0.10.8) what the pulled-out driver does next: main.js (resist, attack, or run)
-export const enterHooks = { jacked: null };
+export const enterHooks = { jacked: null, alarm: null };
 export const seq = { on: false, kind: 0, list: null, car: null, t: 0, phase: 0, dx: 0, dz: 0, steal: false, near: null, nearList: null, own: false, h0: 0 };
 // the driver's door (0.8.0, owner: "he sits outside; he should open the door, get inside, then sit"): a: 0 shut .. 1 open;
 // car: the record it belongs to, or null = his car (src/main.js draws the leaf and the doorway: src/world/car.js buildDoor)
@@ -67,6 +67,7 @@ export function startEnter() {
     const c = carNear(); if (!c || seq.on) return false;
     seq.on = true; seq.kind = 0; seq.car = c; seq.list = seq.nearList; seq.t = 0; seq.phase = 0; seq.steal = seq.list === world.cars.moving; seq.own = false;
     if (seq.steal) c.v = 0;
+    else if (seq.list === world.cars.parked && !c.own && enterHooks.alarm) enterHooks.alarm(c);   // (0.16.4: a parked car broken into: maybe its alarm)
     door(c);
     return true;
 }

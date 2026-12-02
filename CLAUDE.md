@@ -454,6 +454,10 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   in main.js; `SK.LERP`); the zip workflow re-copied for the guide's section 28 (update patches). Check: `tests/smooth.mjs`.
 - **0.16.3** (owner: "too many trees, crowded"): trees thinned on loading to 20 m apart (`TREE_GAP` in world.js, in the file's order;
   dev `?trees=all` = as before): within 150 m 418 -> 81, the same view 167k -> 89k triangles. Check: `tests/trees.mjs`.
+- **0.16.4** (the owner's recordings): ringtones 1 / 2 (looped while a call rings: `ringStep`), notification sounds 1 / 2 (each phone
+  banner: `noteSound`, phone.js `notify(..., silent)`), Settings in the phone: Ringtone, Message sound (`phone.ring` / `phone.tone`,
+  saved), a car alarm on three parked cars in five when hit or broken into (`carAlarm` / `alarmStep`, by the distance;
+  `wreckHooks.alarm`, `enterHooks.alarm`); levelled by `tools/audio-level.mjs` (`ONLY=` for some). Check: `tests/sounds.mjs`.
 - Next (the plan of every phase: DESIGN.md section 14; the list: `todo.md`): the owner's Step 4 (Detailed 30 steady on the TV,
   garbage while driving, the city bot's counts, recordings), then the advanced NPC intelligence (`docs/npc_ai_request.md`);
   Phase 4 = Act 2 when the owner approves its outline.

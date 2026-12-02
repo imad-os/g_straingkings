@@ -30,7 +30,7 @@ import { gig, gigAccept, gigCancel, gigRating, APPS3 } from '../sim/gigs.js';
 import { mg, mgInit, mgOpen, mgClose, mgInput, mgTick } from './minigames.js';
 import { age, ageHidden } from '../sim/age.js';
 
-export const phone = { open: false, keep: true, size: 1, wall: 0, notif: true, ver: 0, live: false, game: false };   // game: a mini-game is on (the world waits)   // live: an app that needs the world going (WAiNK's camera)
+export const phone = { open: false, keep: true, size: 1, wall: 0, notif: true, ring: 0, tone: 0, ver: 0, live: false, game: false };   // game: a mini-game is on (the world waits)   // live: an app that needs the world going (WAiNK's camera)
 let E = null, root = null, body = null, homeEl = null, appEl = null, titleEl = null, cardEl = null, listEl = null, hintEl = null, clockEl = null;
 let wuVer = -1, bankVer = -1, snVer = -1, aimEl = null, scanRec = null, scanHp = -1, scanVer = -1, copT = 0;
 const RT = { top: 0, acc: 0, r: [0, 0, 0, 0] };
@@ -299,10 +299,11 @@ export function phoneButton(i) {
     return false;
 }
 // ---------------------------------------------------------------- notifications
-export function notify(app, title, text) {
+export function notify(app, title, text, silent) {
     if (app && !(phone.open && screen && screen.app === app)) badges[app] = (badges[app] || 0) + 1;
     if (phone.open && !screen) paintHome();
     if (!phone.notif) return;
+    if (!silent && E.note) E.note(phone.tone);                          // (0.16.4 the owner's notification sounds)
     notes.push({ app, title, text }); if (notes.length > 4) notes.shift();
     if (!noteT) nextNote();
 }
@@ -317,6 +318,7 @@ function nextNote() {
 // ---------------------------------------------------------------- each frame (cheap): the clock, the live numbers, the GPS banner, events
 export function phoneTick(dt, hudOn) {
     if (!root) return;
+    if (E.ring) E.ring(!!wu.call, phone.ring);                          // (0.16.4) the ringtone while a call rings
     if (nav.arrived) { notify('maps', T().m_arrived, nav.arrived); nav.arrived = ''; }
     if (weather.ver !== wxVer && weather.ver) { wxVer = weather.ver; if (weather.kind >= 2) notify('weather', T().ap_weather, T().w_changed.replace('%s', T()['w_' + KINDS[weather.kind]])); if (phone.open && screen && screen.app === 'weather') paint(); }
     if (scan.ver !== scanVer) copEvents();
@@ -643,7 +645,7 @@ function wuEvents() {                                        // a notice for eac
 }
 function callTick(dt) {
     const c = wu.call;
-    if (!c.rang) { c.rang = true; notify('msg', T().wu_calling.replace('%s', cname(c.who)), T().wu_callHint); }
+    if (!c.rang) { c.rang = true; notify('msg', T().wu_calling.replace('%s', cname(c.who)), T().wu_callHint, true); }   // (the ringtone instead: phoneTick)
     const now = E.time(); if (!c.at) c.at = now + c.t;        // (rings for c.t seconds of game time, whatever the frame rate)
     if (phone.open && screen && screen.call) { c.at = Math.max(c.at, now + 2); return; }   // (answering: it waits)
     if (now >= c.at) { wuAdd(c.who, { k: 'wu_missed', m: clock.min, n: 1 }); badges.msg = (badges.msg || 0) + 1; wu.call = null; E.save(); if (phone.open && screen && screen.call) goBack(); }
@@ -1094,16 +1096,18 @@ function settingsMain() {
                 { t: t.s_wall, r: t.s_walls[phone.wall], go: '‹ ›', act: () => side(() => { phone.wall = (phone.wall + 1) % WALLS.length; })(1), side: side((d) => { phone.wall = (phone.wall + d + WALLS.length) % WALLS.length; }) },
                 { t: t.s_size, r: t.s_sizes[phone.size], go: '‹ ›', act: () => side(() => { phone.size = (phone.size + 1) % 3; })(1), side: side((d) => { phone.size = Math.max(0, Math.min(2, phone.size + d)); }) },
                 { t: t.s_notif, s: t.s_notifD, sw: phone.notif, act: () => side(() => { phone.notif = !phone.notif; })(1), side: side(() => { phone.notif = !phone.notif; }) },
+                { t: t.s_ring, r: t.s_rings[phone.ring], go: '‹ ›', act: () => side(() => { phone.ring = 1 - phone.ring; E.ringTry(phone.ring); })(1), side: side(() => { phone.ring = 1 - phone.ring; E.ringTry(phone.ring); }) },   // (0.16.4)
+                { t: t.s_tone, r: t.s_tones[phone.tone], go: '‹ ›', act: () => side(() => { phone.tone = 1 - phone.tone; E.note(phone.tone); })(1), side: side(() => { phone.tone = 1 - phone.tone; E.note(phone.tone); }) },
                 { t: t.s_voice, s: t.s_voiceD, cls: 'dim' }
             ];
         }
     };
 }
 // ---------------------------------------------------------------- save
-export function phoneSaveData() { return { k: phone.keep ? 1 : 0, s: phone.size, w: phone.wall, n: phone.notif ? 1 : 0, mg: [mg.best.dood, mg.best.stack] }; }
+export function phoneSaveData() { return { k: phone.keep ? 1 : 0, s: phone.size, w: phone.wall, n: phone.notif ? 1 : 0, r: phone.ring, o: phone.tone, mg: [mg.best.dood, mg.best.stack] }; }
 export function phoneLoad(o) {
     if (!o || typeof o !== 'object') return;
-    phone.keep = o.k !== 0; phone.size = o.s >= 0 && o.s <= 2 ? o.s | 0 : 1; phone.wall = o.w >= 0 && o.w < WALLS.length ? o.w | 0 : 0; phone.notif = o.n !== 0;
+    phone.keep = o.k !== 0; phone.size = o.s >= 0 && o.s <= 2 ? o.s | 0 : 1; phone.wall = o.w >= 0 && o.w < WALLS.length ? o.w | 0 : 0; phone.notif = o.n !== 0; phone.ring = o.r === 1 ? 1 : 0; phone.tone = o.o === 1 ? 1 : 0;
     if (Array.isArray(o.mg)) { mg.best.dood = o.mg[0] | 0; mg.best.stack = o.mg[1] | 0; }
     applyLook();
 }

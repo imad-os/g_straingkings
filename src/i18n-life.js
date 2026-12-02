@@ -2,6 +2,7 @@
 // by src/i18n.js; every string in en / fr / es / ar.
 export const LIFETXT = {
     en: {
+        s_ring: 'Ringtone', s_rings: ['Ringtone 1', 'Ringtone 2'], s_tone: 'Message sound', s_tones: ['Sound 1', 'Sound 2'],
         tk_say: 'Say', tk_leave: 'Leave', tk_p: 'Talk', bk_talk: 'People in the city',
         tk_nm: ['Youssef', 'Hamza', 'Omar', 'Mehdi', 'Anas', 'Karim', 'Bilal', 'Nabil', 'Tarik', 'Ayoub', 'Driss', 'Said'],
         tk_nf: ['Sara', 'Imane', 'Khadija', 'Hiba', 'Meryem', 'Nora', 'Leila', 'Zineb', 'Asmae', 'Ghita', 'Houda', 'Rania'],
@@ -45,6 +46,7 @@ export const LIFETXT = {
         mt_code: 'Type the code to turn Mature content on', mt_ok: 'Turn on', mt_wrong: 'Wrong code: Mature content stays off', mt_ond: 'Mature content on', mt_offd: 'Mature content off', mt_adult: '18+ only (Settings > Age)',
     },
     fr: {
+        s_ring: 'Sonnerie', s_rings: ['Sonnerie 1', 'Sonnerie 2'], s_tone: 'Son des messages', s_tones: ['Son 1', 'Son 2'],
         tk_say: 'Dire', tk_leave: 'Partir', tk_p: 'Parler', bk_talk: 'Les gens de la ville',
         tk_nm: ['Youssef', 'Hamza', 'Omar', 'Mehdi', 'Anas', 'Karim', 'Bilal', 'Nabil', 'Tarik', 'Ayoub', 'Driss', 'Saïd'],
         tk_nf: ['Sara', 'Imane', 'Khadija', 'Hiba', 'Meryem', 'Nora', 'Leïla', 'Zineb', 'Asmae', 'Ghita', 'Houda', 'Rania'],
@@ -88,6 +90,7 @@ export const LIFETXT = {
         mt_code: 'Tapez le code pour activer le contenu adulte', mt_ok: 'Activer', mt_wrong: 'Code incorrect : le contenu adulte reste désactivé', mt_ond: 'Contenu adulte activé', mt_offd: 'Contenu adulte désactivé', mt_adult: 'Réservé aux 18 ans et plus (Réglages > Âge)',
     },
     es: {
+        s_ring: 'Tono de llamada', s_rings: ['Tono 1', 'Tono 2'], s_tone: 'Sonido de mensajes', s_tones: ['Sonido 1', 'Sonido 2'],
         tk_say: 'Decir', tk_leave: 'Irse', tk_p: 'Hablar', bk_talk: 'La gente de la ciudad',
         tk_nm: ['Youssef', 'Hamza', 'Omar', 'Mehdi', 'Anas', 'Karim', 'Bilal', 'Nabil', 'Tarik', 'Ayoub', 'Driss', 'Said'],
         tk_nf: ['Sara', 'Imane', 'Jadiya', 'Hiba', 'Meryem', 'Nora', 'Leila', 'Zineb', 'Asmae', 'Ghita', 'Huda', 'Rania'],
@@ -131,6 +134,7 @@ export const LIFETXT = {
         mt_code: 'Escribe el código para activar el contenido adulto', mt_ok: 'Activar', mt_wrong: 'Código incorrecto: el contenido adulto sigue desactivado', mt_ond: 'Contenido adulto activado', mt_offd: 'Contenido adulto desactivado', mt_adult: 'Solo +18 (Ajustes > Edad)',
     },
     ar: {
+        s_ring: 'نغمة الرنين', s_rings: ['النغمة 1', 'النغمة 2'], s_tone: 'صوت الرسائل', s_tones: ['الصوت 1', 'الصوت 2'],
         tk_say: 'قل', tk_leave: 'غادر', tk_p: 'تحدّث', bk_talk: 'ناس المدينة',
         tk_nm: ['يوسف', 'حمزة', 'عمر', 'المهدي', 'أنس', 'كريم', 'بلال', 'نبيل', 'طارق', 'أيوب', 'إدريس', 'سعيد'],
         tk_nf: ['سارة', 'إيمان', 'خديجة', 'هبة', 'مريم', 'نورة', 'ليلى', 'زينب', 'أسماء', 'غيثة', 'هدى', 'رانية'],

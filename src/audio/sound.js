@@ -12,7 +12,7 @@ const SFX = ['impactMetal_heavy_000', 'impactMetal_heavy_001', 'impactMetal_heav
     'footstep_concrete_000', 'footstep_concrete_001', 'footstep_concrete_002', 'footstep_concrete_003', 'footstep_concrete_004',
     'impactPunch_medium_000', 'impactPunch_medium_001', 'impactPunch_medium_002', 'impactPunch_heavy_000', 'impactPunch_heavy_001',
     'impactGeneric_light_000', 'impactGeneric_light_001', 'impactGeneric_light_002', 'siren_yelp',
-    'knife', 'rifle', 'shotgun', 'blast', 'bt_on', 'bt_off'];   // (0.14.4 bt_on / bt_off: the phone connecting to a vehicle and leaving it, Kenney CC0)   // (0.10.11: the owner's recordings, levelled by tools/audio-level.mjs: knife -14, guns -10..-6, the blast loudest)
+    'knife', 'rifle', 'shotgun', 'blast', 'bt_on', 'bt_off', 'ring_1', 'ring_2', 'note_1', 'note_2', 'car_alarm'];   // (0.16.4 the owner's ringtones, notification sounds, a car alarm)   // (0.14.4 bt_on / bt_off: the phone connecting to a vehicle and leaving it, Kenney CC0)   // (0.10.11: the owner's recordings, levelled by tools/audio-level.mjs: knife -14, guns -10..-6, the blast loudest)
 const ENG = ['eng_car', 'eng_diesel', 'eng_bus', 'eng_scooter', 'eng_moto'];     // one recorded engine per kind of vehicle, its pitch follows the revs
 const ENG_OF = { hatch: 0, sedan: 0, police: 0, van: 1, pickup: 1, suv: 1, bus: 2, scooter: 3, moto: 4, taxi: 0 };
 const ENG_RATE = [0.8, 0.75, 0.7, 0.8, 0.75];                                       // playback speed at idle (x1.0 = as recorded)
@@ -157,6 +157,38 @@ export function blastSound(gain, rate) { playSfx('blast', gain, rate); }
 // a punch or a bat landing (recorded), a bullet striking a wall
 export function punch(heavy) { playSfx(heavy ? 'impactPunch_heavy_00' + ((Math.random() * 2) | 0) : 'impactPunch_medium_00' + ((Math.random() * 3) | 0), heavy ? 0.9 : 0.75, 0.95 + Math.random() * 0.1); }
 export function ricochet(gain) { playSfx('impactGeneric_light_00' + ((Math.random() * 3) | 0), gain, 1.1 + Math.random() * 0.3); }
+// (0.16.4) the phone ringing: the chosen ringtone looped while a call rings, stopped when it is answered / declined / missed
+const RING = { src: null, which: 0 };
+export function ringStep(on, which) {
+    if (on && (!RING.src || RING.which !== which)) {
+        ringStop(); const b = snd.buf[which ? 'ring_2' : 'ring_1']; if (!b || !snd.ctx) return;
+        if (snd.log) snd.log.push(which ? 'ring_2' : 'ring_1');
+        const s = snd.ctx.createBufferSource(); s.buffer = b; s.loop = true; const g = snd.ctx.createGain(); g.gain.value = 0.9;
+        s.connect(g); g.connect(BUS.ui || snd.master); s.start(); RING.src = s; RING.which = which;
+    } else if (!on && RING.src) ringStop();
+}
+function ringStop() { if (RING.src) { try { RING.src.stop(); } catch (e) { /* already stopped */ } RING.src = null; } }
+// a message / a notification on the phone: the chosen sound
+export function noteSound(which) { playSfx(which ? 'note_2' : 'note_1', 0.8, 1, 'ui'); }
+// (0.16.4) a car alarm at (x, z): looped for 20 s, as loud as the distance from him allows (full within 8 m, gone at 90 m)
+const ALARM = { src: null, g: null, x: 0, z: 0, t: 0 };
+export function carAlarm(x, z) {
+    if (!snd.ctx || !snd.buf.car_alarm) return;
+    ALARM.x = x; ALARM.z = z; ALARM.t = 20;
+    if (ALARM.src) return;
+    if (snd.log) snd.log.push('car_alarm');
+    const s = snd.ctx.createBufferSource(); s.buffer = snd.buf.car_alarm; s.loop = true; const g = snd.ctx.createGain(); g.gain.value = 0;
+    s.connect(g); g.connect(BUS.fx || snd.master); s.start(); ALARM.src = s; ALARM.g = g;
+}
+export function alarmStep(dt, lx, lz) {
+    if (!ALARM.src) return;
+    ALARM.t -= dt;
+    if (ALARM.t <= 0) { try { ALARM.src.stop(); } catch (e) { /* stopped */ } ALARM.src = null; ALARM.g = null; return; }
+    const d = Math.sqrt((ALARM.x - lx) * (ALARM.x - lx) + (ALARM.z - lz) * (ALARM.z - lz)), k = d < 8 ? 1 : d > 90 ? 0 : 1 - (d - 8) / 82;
+    ALARM.g.gain.setTargetAtTime(0.85 * k * k * Math.min(1, ALARM.t), snd.ctx.currentTime, 0.05);
+}
+export function alarmOn() { return !!ALARM.src; }
+export function ringOn() { return !!RING.src; }
 export function uiSound(kind) { playSfx(kind === 'ok' ? 'confirmation_001' : kind === 'back' ? 'back_001' : kind === 'switch' ? 'switch_001' : 'select_001', 0.45, 1, 'ui'); }
 export function pauseSound() { if (snd.ctx) snd.ctx.suspend(); }
 export function resumeSound() { if (snd.ctx) snd.ctx.resume(); }

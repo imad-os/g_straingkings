@@ -16,6 +16,11 @@ const LIST = [
     [SRC + '/shotgun.mp3', 'sfx/shotgun.ogg', -6, 0.6, 3],
     [SRC + '/petrol_bomb.mp3', 'sfx/blast.ogg', -4, 0.3, 2.2],
     [SRC + '/fire.mp3', 'loop/fire.ogg', 'L-26', 0.04, 30],   // (looped: 30 s, a short fade at both ends against a click)
+    // (0.16.4) the phone's ringtones and notification sounds, a car alarm (the owner's recordings): calm levels, the phone's under
+    // the guns', the alarm loud (it is heard from the street, fading with the distance)
+    [SRC + '/ringtone1.mp3', 'sfx/ring_1.ogg', -18, 0.05, 11], [SRC + '/ringtone2.mp3', 'sfx/ring_2.ogg', -18, 0.05, 9],
+    [SRC + '/notification1.mp3', 'sfx/note_1.ogg', -18, 0.1, 3.1], [SRC + '/notification2.mp3', 'sfx/note_2.ogg', -18, 0.1, 2.5],
+    [SRC + '/car_alarm.mp3', 'sfx/car_alarm.ogg', -12, 0.05, 5],
     [ORIG + '/pistol_0.ogg', 'sfx/pistol_0.ogg', -10, 0, 0], [ORIG + '/pistol_1.ogg', 'sfx/pistol_1.ogg', -10, 0, 0], [ORIG + '/pistol_2.ogg', 'sfx/pistol_2.ogg', -10, 0, 0],
     [ORIG + '/smg_0.ogg', 'sfx/smg_0.ogg', -10, 0, 0], [ORIG + '/smg_1.ogg', 'sfx/smg_1.ogg', -10, 0, 0], [ORIG + '/smg_2.ogg', 'sfx/smg_2.ogg', -10, 0, 0],
 ];
@@ -32,6 +37,7 @@ function maxRms(file) {                                   // the loudest 400 ms 
 function lufs(file) { const out = ffErr(['-i', file, '-af', 'ebur128', '-f', 'null', '-']); const m = [...out.matchAll(/I:\s+(-?[\d.]+) LUFS/g)]; return +m[m.length - 1][1]; }
 const tmp = 'raw/audio-tmp.wav';
 for (const [src, out, target, fade, maxLen] of LIST) {
+    if (process.env.ONLY && !out.includes(process.env.ONLY)) continue;   // (ONLY=ring: just those)
     if (!fs.existsSync(src)) { console.log('missing', src); continue; }
     const pre = ['silenceremove=start_periods=1:start_threshold=-50dB'];
     if (maxLen) pre.push('atrim=0:' + maxLen);
@@ -63,7 +69,7 @@ const MUSIC = [
     ['178443', 'cafe_1', 20, 110], ['160461', 'cafe_2', 0, 70], ['700668', 'cafe_3', 10, 90], ['629174', 'cafe_4', 0, 44], ['425990', 'cafe_5', 10, 100],
     ['701528', 'fight_1', 0, 90],
 ];
-if (fs.existsSync('raw/music')) {
+if (fs.existsSync('raw/music') && !process.env.ONLY) {   // (ONLY=...: not the music)
     fs.mkdirSync('assets/audio/music', { recursive: true });
     for (const [id, out, at, len] of MUSIC) {
         const src = 'raw/music/' + id + '.ogg'; if (!fs.existsSync(src)) { console.log('missing', src); continue; }

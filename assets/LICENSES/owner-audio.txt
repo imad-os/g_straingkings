@@ -6,3 +6,9 @@ Recordings supplied by the game's owner (2026-12-01), used with his permission i
   assets/audio/loop/fire.ogg      (fire.mp3: a fire's crackle, the first 30 s, looped)
 Earlier, also from the owner (0.9.0): assets/audio/loop/siren.ogg, assets/audio/sfx/siren_yelp.ogg (a Moroccan police car).
 Levelled by tools/audio-level.mjs (trimmed, set to one loudness scale, peaks under -1 dBFS, Ogg Vorbis).
+Also from the owner (2026-12-02, 0.16.4):
+  assets/audio/sfx/ring_1.ogg     (ringtone1.mp3: the phone's ringtone 1)
+  assets/audio/sfx/ring_2.ogg     (ringtone2.mp3: the phone's ringtone 2)
+  assets/audio/sfx/note_1.ogg     (notification1.mp3: message / notification sound 1)
+  assets/audio/sfx/note_2.ogg     (notificationn2.mp3: message / notification sound 2)
+  assets/audio/sfx/car_alarm.ogg  (car_alam.mp3: a parked car's alarm, looped while it sounds)
