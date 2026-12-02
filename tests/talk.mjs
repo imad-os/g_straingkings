@@ -108,7 +108,7 @@ await page.evaluate(() => { const K = window.SK; K.clearAgents(); K.setWanted(0)
 await page.waitForTimeout(1500);
 // 6 someone speaks first
 await page.evaluate(() => { const K = window.SK; K.talk.cool = 0; K.setWanted && K.setWanted(0); const L = K.crowd.list.slice(0, K.crowd.active).filter(P => P.on && !P.seatArr && !P.agent && P.free <= 0 && P.fear <= 0);
-    const P = L[0]; P.soc = 1; P.cur = 1; P.warm = 1; P.chat = 3; K.walkTo(P.rx + Math.sin(P.rh) * 2.5, P.rz + Math.cos(P.rh) * 2.5, P.rh); K.talk.first = 0; });
+    const P = L[0]; P.soc = 1; P.cur = 1; P.warm = 1; P.chat = 3; K.walkTo(P.rx + Math.sin(P.rh) * 2.2, P.rz + Math.cos(P.rh) * 2.2, P.rh); K.talk.first = 0; });
 const first = await page.waitForFunction(() => window.SK.talk.on && window.SK.talk.ask, null, { polling: 200, timeout: 8000 }).then(() => true).catch(() => false);
 s = await S(page); await shot(page, '06-speaks-first');
 check('someone speaks first', first && s.opts.includes('f_no'), s.line + ' ' + s.opts.join(','));

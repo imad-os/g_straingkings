@@ -447,6 +447,7 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   minds, memory, utility answers, people speaking first; strings `src/i18n-life.js`). Dev: `SK.hero`, `SK.setMature`, `SK.MK`,
   `SK.askPartner`, `SK.sendHome`, `SK.talk`, `SK.talkOpen`, `SK.talkNear`. Checks: `tests/life.mjs`, `tests/markers.mjs`,
   `tests/partner.mjs`, `tests/talk.mjs`.
+- **0.16.1**: someone speaks first only within 4 m (a talk holds to 4.5 m); people watching a fight neither speak nor answer.
 - Next (the plan of every phase: DESIGN.md section 14; the list: `todo.md`): the owner's Step 4 (Detailed 30 steady on the TV,
   garbage while driving, the city bot's counts, recordings), then the advanced NPC intelligence (`docs/npc_ai_request.md`);
   Phase 4 = Act 2 when the owner approves its outline.

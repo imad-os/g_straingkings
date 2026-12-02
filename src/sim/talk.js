@@ -224,7 +224,7 @@ export function talkStep(dt) {
     let best = null, bs = 0.55;
     for (let i = 0; i < crowd.active; i++) {
         const P = crowd.list[i]; if (!PEOPLE_OK(P) || P.inRoom || P.seatArr) continue;
-        const dx = P.rx - player.x, dz = P.rz - player.z, d2 = dx * dx + dz * dz; if (d2 > 25 || d2 < 1) continue;
+        const dx = P.rx - player.x, dz = P.rz - player.z, d2 = dx * dx + dz * dz; if (d2 > 16 || d2 < 1) continue;   // (within 4 m: the talk holds to 4.5)
         const V = view(P); const s = P.soc * 0.5 + P.cur * 0.3 + (V.fan ? 0.4 : 0) - V.fear + R() * 0.25;
         if (s > bs) { bs = s; best = P; }
     }
