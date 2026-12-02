@@ -456,7 +456,7 @@ let last0 = 0, time = 0, raf = 0, last = 0, acc = 0, lastDraw = 0, cpuMs = 0, up
 const DIAG = { cars: 1, detail: 1 };
 const STEP = 1000 / 60;
 const held = { up: false, down: false, left: false, right: false };
-const stats = { frames: 0, t0: 0, fps: 0, late: 0, lateN: 0, draws: 0, tris: 0, shown: '', shadowFrames: 0, lateShown: 0,
+const stats = { frames: 0, t0: 0, fps: 0, late: 0, lateN: 0, draws: 0, tris: 0, shown: '', shadowFrames: 0, lateShown: 0, shAuto: 0,
     tc: new Float32Array(8) };   // triangles by kind: 0 ground + street props, 1 detailed buildings, 2 simple buildings, 3 far city, 4 cars, 5 people, 6 palm fronds + railings, 7 sun shadows
 const TC_NAMES = ['ground', 'detailed', 'simple', 'far', 'cars', 'people', 'cutouts', 'shadow'];
 let tcat = 0;
@@ -946,9 +946,22 @@ function liveFor(ms) { menuLive = Math.max(menuLive, performance.now() + ms); }
 let resLock = -1;                // dev: ?res=N keeps one resolution (browser checks)
 // once a second: late frames -> one step smaller; 8 good seconds in a row -> one step sharper, but not back to a size that
 // was too slow in the last minute (no back and forth)
+// (0.16.14, Step 4 item 8: "Detailed 30 steady on the TV") the sun shadows are what Detailed 30 pays most for on the TV: when
+// frames come late at 960x540 or below, they go off for the moment (not saved) before the picture gets any smaller, and come
+// back after 15 s without late frames (a minute at least after going off). In dev only with ?shauto (the cloud is always late).
+let shAuto = false, shAutoT = -1e9, shGood = 0, devLate = -1;
+const SH_AUTO = typeof location === 'undefined' || !/[?&]dev\b/.test(location.search) || /[?&]shauto\b/.test(location.search);
+function shadowGuard(late) {
+    if (!SH_AUTO || !G.shadow || G.fps !== 30 || B.on || resLock >= 0) { shAuto = false; return false; }
+    if (!shAuto) { if (late > 0.1 && resIdx >= 5) { shAuto = true; shAutoT = time; shGood = 0; stats.shAuto = (stats.shAuto || 0) + 1; return true; } return false; }
+    if (late < 0.02) { if (++shGood >= 15 && time - shAutoT > 60) { shAuto = false; shGood = 0; } } else shGood = 0;
+    return false;
+}
 function adapt() {
-    const late = stats.lateN ? stats.late / stats.lateN : 0;
+    let late = stats.lateN ? stats.late / stats.lateN : 0;
+    if (devLate >= 0) late = devLate;
     stats.lateShown = late; stats.late = 0; stats.lateN = 0;
+    if (shadowGuard(late)) return;                                  // (the shadows went off: the resolution waits a second)
     if (resLock >= 0) { resIdx = resLock; return; }
     if (B.on && B.lockRes >= 0) { resIdx = B.lockRes; return; }
     if (G.res >= 0) { resIdx = G.res; return; }
@@ -1106,7 +1119,7 @@ function render(G) {
     lookAt(VIEW, eye[0], eye[1], eye[2], look[0], look[1], look[2], 0, 1, 0);
     mul(VP, PROJ, VIEW); invert(INV, VP); frustum(PLANES, VP);
     const vx = look[0] - eye[0], vz = look[2] - eye[2], fl = Math.sqrt(vx * vx + vz * vz) || 1;   // (0.14.5: not 'fx', which hid the effects' fx here: their night was always 0)
-    const useShadow = G.shadow && shadow && L.night < 0.9, lod = DIAG.detail ? G.lod : -1;
+    const useShadow = G.shadow && !shAuto && shadow && L.night < 0.9, lod = DIAG.detail ? G.lod : -1;
     if (useShadow) shadowPass(vx, vz, fl);
     collect(G);
     gl.viewport(0, 0, W, H);
@@ -1621,7 +1634,7 @@ function hudText() {
 function hudStats() {
     if (!hudStat || !showHud || !S.numbers) return;
     const late = Math.round(stats.lateShown * 100);
-    const s = Math.round(stats.fps) + ' FPS  ·  ' + late + '% ' + t.late + '  ·  ' + RES[resIdx][0] + '×' + RES[resIdx][1] + '  ·  ' + stats.draws + ' draws  ·  ' + Math.round(stats.tris / 1000) + 'k ▲' + (caps.desync ? '' : '  ·  !LL');
+    const s = Math.round(stats.fps) + ' FPS  ·  ' + late + '% ' + t.late + '  ·  ' + RES[resIdx][0] + '×' + RES[resIdx][1] + '  ·  ' + stats.draws + ' draws  ·  ' + Math.round(stats.tris / 1000) + 'k ▲' + (caps.desync ? '' : '  ·  !LL') + (shAuto ? '  ·  ☀✕' : '');
     if (s !== stats.shown) { hudStat.textContent = s; stats.shown = s; }
 }
 
@@ -2359,7 +2372,7 @@ MyPC.init({
         if (/[?&]debug\b/.test(location.search)) setDebug(true);       // dev: start with the debug overlay
         if (/[?&]nopvs\b/.test(location.search)) G.pvs = false;          // dev: no visibility table
         if (/[?&]route=(\d+)/.test(location.search)) { BR_SEG = +RegExp.$1; setTimeout(startRoute, 300); }   // dev: the benchmark, N s a stretch
-        if (/[?&]dev\b/.test(location.search)) window.SK = { missionFail: fail, mem, memLine, memGreeting, memSave, memLoad, WIT, silenceWitness, aimHold: (on) => { devAim = !!on; }, routines, socialStep, carAlarm, ringStep, noteSound, alarmOn, ringOn, LERP, talk, talkNear, talkOpen, talkInput, talkClose, MK, askPartner, sendHome, partnerOn, partnerOffer, hero, setMature, matureToggle, text: () => t, rag, streamingBusy, lotsNear: (r) => { let n = 0; for (const c of world.chunks) if (Math.hypot(c.cx - eye[0], c.cz - eye[2]) < r) n += c.lots.length; return n; }, F: FOCUS, clearAgents, hurtPlayer, fate, respawnNow: () => respawn(), focus, focusDebug, setCharacter, focusButton, TITLE_CAM, openMenu, room, club, inside, enterClub, leaveClub, mixNow: () => mix, stopWhen: (f) => { stopWhen = f; }, carDoor, twoHanded, BIZ, bizStep, wreck, damageCar, setCondition, resetPolice, streetHeading, ctl, menuState, bigmap, fire, saveGame: () => saveGame(tod), loadGame, GOODS, openShop: () => padInteract(), shopScreen: () => { shopAt = ''; openShop(); }, world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
+        if (/[?&]dev\b/.test(location.search)) window.SK = { shadowAuto: () => ({ off: shAuto, n: stats.shAuto || 0, res: resIdx }), fakeLate: (v) => { devLate = v; }, missionFail: fail, mem, memLine, memGreeting, memSave, memLoad, WIT, silenceWitness, aimHold: (on) => { devAim = !!on; }, routines, socialStep, carAlarm, ringStep, noteSound, alarmOn, ringOn, LERP, talk, talkNear, talkOpen, talkInput, talkClose, MK, askPartner, sendHome, partnerOn, partnerOffer, hero, setMature, matureToggle, text: () => t, rag, streamingBusy, lotsNear: (r) => { let n = 0; for (const c of world.chunks) if (Math.hypot(c.cx - eye[0], c.cz - eye[2]) < r) n += c.lots.length; return n; }, F: FOCUS, clearAgents, hurtPlayer, fate, respawnNow: () => respawn(), focus, focusDebug, setCharacter, focusButton, TITLE_CAM, openMenu, room, club, inside, enterClub, leaveClub, mixNow: () => mix, stopWhen: (f) => { stopWhen = f; }, carDoor, twoHanded, BIZ, bizStep, wreck, damageCar, setCondition, resetPolice, streetHeading, ctl, menuState, bigmap, fire, saveGame: () => saveGame(tod), loadGame, GOODS, openShop: () => padInteract(), shopScreen: () => { shopAt = ''; openShop(); }, world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
             agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, weaponPose, carCount, kw: () => KEY_WPN, openBigmap, bigmapInput, weather, SHOPS, shops, jobs, PAINTS, hold: (v) => { hold = v; }, isHeld: () => hold, eye, look, ride, camMode: () => camMode, heightAt, onStreet, insideLot, startFight, FIGHTERS, setWeather, KINDS, nearestRoad, streetAt, cine, getOut,
             inPlaza, crossingPlace, roadsNear, bot, botStart: () => { bot.on = true; world.onTileData = tileData; world.noTraffic = true; crowd.frozen = true; }, botRoads: scanRoads, botDrive, botCoverage, botDriveStart: (x, z, h) => { bot.on = true; setClock(720); clock.rate = 0; todNow = tod = 0; world.noTraffic = true; crowd.frozen = true; if (player.on) hidePlayer(); botDriveStart(x, z, h); camMode = 3; hudText(); }, botCross: scanCrossings, botNet: scanNetwork,   // (the city bot: tools/citybot.mjs)
             lookAt: (x, z) => { freeYaw = Math.atan2(x - camPos[0], z - camPos[2]); }, busy: () => streamingBusy(),

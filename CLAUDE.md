@@ -501,6 +501,10 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   a new session after an hour or more: the one with the strongest memory writes on WhatUp (`memGreeting`, keys `wu_mem_*`); a
   mission's start: its giver's line from memory under the title (`memLine`, main.js `memStart`, strings `mem_*`). Dev: `SK.mem`,
   `SK.missionFail(why)`, `SK.storyBegin(i)`. Check: `tests/memory.mjs`. WhatUp banners now carry the WhatUp icon and a badge (were "Maps").
+- **0.16.14** (Step 4 item 8): main.js `shadowGuard` in `adapt()`: Detailed 30 late at 960x540 or below = the sun shadows off for the
+  moment (`shAuto`, not saved; before the resolution drops further), back after 15 s on time and a minute at least; ☀✕ in the numbers
+  line; `stats.shAuto` counts. In dev only with `?shauto` (the cloud is always late). Dev: `SK.shadowAuto()`, `SK.fakeLate(v)`.
+  Check: `tests/shadowauto.mjs`.
 - Next (the plan of every phase: DESIGN.md section 14; the list: `todo.md`): the owner's Step 4 (Detailed 30 steady on the TV,
   garbage while driving, the city bot's counts, recordings), then the advanced NPC intelligence (`docs/npc_ai_request.md`);
   Phase 4 = Act 2 when the owner approves its outline.

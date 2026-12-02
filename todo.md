@@ -22,8 +22,9 @@ Done (0.16.7-0.16.13).
 
 ## 3. Step 4: the TV's frame rate, the city's quality
 
-8. **Detailed 30 FPS steady on the TV.** The sun shadows are the main cost left (fewer trees since 0.16.3 help): cheaper
-   redraws, or off on this TV's tier; then the Phase 3 test on the TV.
+8. **Detailed 30 FPS steady on the TV:** 0.16.14 switches the sun shadows off for the moment when Detailed 30 runs late at
+   960x540 or below (back after 15 s on time; ☀✕ in the numbers line). Waiting for the owner: "Measure and send" on the TV
+   (Detailed 30 by day) to see how often it happens and the frame rate with it.
 9. **Garbage while driving** (about one small collection a minute or two): ~200 bytes per car physics step in
    `src/sim/vehicle.js` `step`; `updateCars` / `poseIn` (traffic records in many shapes: give every moving car one shape);
    `groundQ`; the two-wheeler's step. Then `tests/gc.mjs` passes for 'car' and 'ride'.
