@@ -258,6 +258,16 @@ export function walkRoute(ax, az, bx, bz, out, max, carMode) {
     if (SB.d > 30) routeInfo.snapped = true;
     return m;
 }
+// (0.16.20, the story) the nearest point to (x, z) that a car can reach (car: the main driving part) or that one can walk to,
+// into out[0], out[1]; returns its distance (1e9: none)
+export function snapTo(x, z, car, out) {
+    if (!world.area || !world.area.roads) return 1e9;
+    if (!WG) buildWalk();
+    if (!(car ? snap(x, z, SB, WG.cmain, true) : snap(x, z, SB, WG.main))) return 1e9;
+    out[0] = SB.x; out[1] = SB.z; return SB.d;
+}
+// the length of a route of n points in out
+export function routeLen(out, n) { let l = 0; for (let i = 1; i < n; i++) l += Math.hypot(out[i * 2] - out[i * 2 - 2], out[i * 2 + 1] - out[i * 2 - 1]); return l; }
 // dev / the city bot: is (bx, bz) reachable from (ax, az)? 1 yes, 0 only near it (the nearest reachable point), -1 no street at all
 // the GPS's driving way (0.13.1): the same network, a car's streets only (no lanes, steps or footpaths), one-way streets kept
 export function carRoute(ax, az, bx, bz, out, max) { return walkRoute(ax, az, bx, bz, out, max, true); }

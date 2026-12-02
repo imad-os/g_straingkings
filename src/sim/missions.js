@@ -26,12 +26,12 @@ import { heat } from './police.js';
 import { game } from './state.js';
 import { mission } from '../ui/play.js';
 import { fx } from '../world/fx.js';
-import { findRoute } from './route.js';
+import { findRoute, carRoute, walkRoute, snapTo, routeLen } from './route.js';
 import { focusMissionPass, focusMissionFail } from './focus.js';
 import { memPass, memFail } from './memory.js';
 
 export const story = { data: null, text: null, idx: 0, cur: null, step: 0, t: 0, entered: false, cars: {}, near: -1, toast: null, done: null, started: null, routeT: 0, rx: 1e9, rz: 1e9, lastX: 0, lastZ: 0,
-    sub: 0, gx: 0, gz: 0, skip: false, track: true, tod: -1, coolT: 0, clock: -1, hold: 0, warn: 0, closeT: 0, farT: 0, hitT: 0, cargo: -1, cargoCar: '', lastHit: 0, ride: null, npc: {} };
+    sub: 0, gx: 0, gz: 0, gs: -1, wn: 0, wi: 0, walkT: 20, timerLen: 0, skip: false, track: true, tod: -1, coolT: 0, clock: -1, hold: 0, warn: 0, closeT: 0, farT: 0, hitT: 0, cargo: -1, cargoCar: '', lastHit: 0, ride: null, npc: {} };
 // the cutscene's camera (src/main.js follows it): from (e0, l0) to (e1, l1) over dur seconds
 export const cine = { on: false, t: 0, dur: 1, e0: new Float32Array(3), e1: new Float32Array(3), l0: new Float32Array(3), l1: new Float32Array(3) };
 const TMP = new Float32Array(4);
@@ -106,17 +106,17 @@ export function missionStep(dt) {
         }
         case 'walk': {
             const A = actor(S[1]); if (!A) { next(); break; }
-            if (first) walkAgent(A, S[2], S[3], S[4]);
-            if (A.mode === 4 || story.t > 20) next(); break;
+            if (first) followStart(A, S[2], S[3], S[4]);
+            if (follow(A, S[2], S[3]) || story.t > story.walkT) next(); break;   // (0.16.20: along the streets and lanes, not through walls)
         }
         case 'pickup': {                                // he stops by him in a car: he walks to the passenger's door and gets in
             const A = actor(S[1]); if (!A) { fail('friendDown'); break; }
             goal(true, A.x, A.z);
             if (!drive.on) break;
             const v = drive.veh, yw = v.yaw(), dx = v.px - Math.cos(yw) * 1.4, dz = v.pz + Math.sin(yw) * 1.4;   // (the right side)
-            if (!story.sub) { if (Math.hypot(v.px - A.x, v.pz - A.z) < (S[2] || 10) && v.speed < 1.2) { story.sub = 1; walkAgent(A, dx, dz, S[3] || 1.7); } }   // (he comes from up to S[2] m, at S[3] m/s: running back)
-            else if (A.mode === 5) { A.gx = dx; A.gz = dz; }                                    // (the car moved a little: to its door)
-            else if (Math.hypot(A.x - dx, A.z - dz) < 0.9 || A.mode === 4 || story.t > 12) {
+            if (!story.sub) { if (Math.hypot(v.px - A.x, v.pz - A.z) < (S[2] || 10) && v.speed < 1.2) { story.sub = 1; story.t = 0; followStart(A, dx, dz, S[3] || 1.7); } }   // (he comes from up to S[2] m, at S[3] m/s: running back, along the lanes)
+            else if (!follow(A, dx, dz) && story.t < 12 + story.walkT) { /* on his way (the car moved a little: to its door) */ }
+            else {
                 story.ride = { tag: S[1], role: A.role, col: A.P.col.slice(), body: A.P.body }; story.cars._ride = { c: drive.paint, x: v.px, z: v.pz };
                 A.tag = ''; freeAgent(A); next();
             }
@@ -125,15 +125,16 @@ export function missionStep(dt) {
         case 'drop': {                                  // to (x, z) with him on board; stopped there, he gets out
             const c = carRec('_ride');
             if (c !== IN) { if (!c) { fail('lost'); break; } goal(true, c.x, c.z); break; }
-            goal(true, S[2], S[3]);
-            if (Math.hypot(h.x - S[2], h.z - S[3]) < S[4] && drive.veh.speed < 1.5) {
+            if (story.gs !== story.step) carPlace(S[2], S[3]);
+            goal(true, story.gx, story.gz);
+            if (Math.hypot(h.x - story.gx, h.z - story.gz) < S[4] && drive.veh.speed < 1.5) {
                 const R = story.ride, v = drive.veh, yw = v.yaw(), A = spawnAgent(R.role, 0, v.px - Math.cos(yw) * 1.6, v.pz + Math.sin(yw) * 1.6, yw - 1.57);
                 if (!A) break;
                 A.tag = R.tag; A.mode = 4; A.friend = true; A.P.col.set(R.col); A.P.body = R.body; story.ride = null; next();
             }
             break;
         }
-        case 'timer': story.clock = S[1] > 0 ? S[1] : -1; mission.timer = story.clock; next(); break;
+        case 'timer': story.timerLen = 0; story.clock = S[1] > 0 ? timerFor(M, S[1], h) : -1; mission.timer = story.clock; next(); break;
         case 'hold': {                                  // stay within r of (x, z) for the time (a robbery: the clock shows it)
             if (first) { story.hold = S[4]; if (S[5]) mission.obj = tx(S[5]); }
             goal(true, S[1], S[2]);
@@ -183,7 +184,8 @@ export function missionStep(dt) {
         case 'obj': mission.obj = tx(S[1]); next(); break;
         case 'anycar': goal(false); if (drive.on) next(); break;
         case 'goto': {                                  // (a place off the street: on it, or on its pavement on foot)
-            if (first) { story.gx = S[1]; story.gz = S[2]; if (S[4] === 'foot' ? curb(S[1], S[2], TMP) && Math.hypot(TMP[0] - S[1], TMP[2] - S[2]) > 3 : nearestRoad(S[1], S[2], TMP) && Math.hypot(TMP[0] - S[1], TMP[2] - S[2]) > 8) { story.gx = TMP[0]; story.gz = TMP[2]; } }
+            if (first) { story.gx = S[1]; story.gz = S[2]; if (S[4] === 'foot' ? curb(S[1], S[2], TMP) && Math.hypot(TMP[0] - S[1], TMP[2] - S[2]) > 3 : nearestRoad(S[1], S[2], TMP) && Math.hypot(TMP[0] - S[1], TMP[2] - S[2]) > 8) { story.gx = TMP[0]; story.gz = TMP[2]; }
+                if (S[4] === 'stop') carPlace(story.gx, story.gz); }   // (0.16.20: a stop in a car where a car can get)
             goal(true, story.gx, story.gz);
             const d = Math.hypot(h.x - story.gx, h.z - story.gz);
             if (d < S[3] && (S[4] !== 'stop' || !drive.on || drive.veh.speed < 2.5) && (S[4] !== 'foot' || player.on)) next();
@@ -218,8 +220,9 @@ export function missionStep(dt) {
                 goal(true, c.x, c.z); story.away = true;
                 break;
             }
-            goal(true, S[2], S[3]);
-            if (Math.hypot(h.x - S[2], h.z - S[3]) < S[4] && drive.veh.speed < 2.5) { story.cars[S[1]] = null; game.deliver = true; next(); }   // (main.js: he gets out, the car stays in the garage)
+            if (story.gs !== story.step) carPlace(S[2], S[3]);
+            goal(true, story.gx, story.gz);
+            if (Math.hypot(h.x - story.gx, h.z - story.gz) < S[4] && drive.veh.speed < 2.5) { story.cars[S[1]] = null; game.deliver = true; next(); }   // (main.js: he gets out, the car stays in the garage)
             break;
         }
         case 'give': {                                  // a weapon (and rounds: a full magazine first)
@@ -261,7 +264,38 @@ function carRec(id) {
     const L = world.cars.left; for (let i = 0; i < L.length; i++) if (L[i].c === c.c && !L[i].wreck) { story.cars[id] = L[i]; return L[i]; }   // (burnt out: gone, src/sim/wreck.js)
     return null;
 }
-function next() { story.step++; story.t = 0; story.entered = false; story.sub = 0; }
+function next() { story.step++; story.t = 0; story.entered = false; story.sub = 0; story.gs = -1; }
+// (0.16.20) where a car really gets nearest to (x, z): into story.gx / gz (for this step)
+const SN = [0, 0];
+function carPlace(x, z) { story.gx = x; story.gz = z; story.gs = story.step; if (snapTo(x, z, true, SN) < 1e9 && Math.hypot(SN[0] - x, SN[1] - z) > 4) { story.gx = SN[0]; story.gz = SN[1]; } }
+// (0.16.20, owner: "two minutes, and the place very far: the mission must know the real way") a clock from the real route: from
+// here to the next place to reach, by the car's streets, at ~31 km/h with 25 s to spare; never less than the mission's own
+const RT = new Float32Array(1024);
+function timerFor(M, sec, h) {
+    for (let k = story.step + 1; k < M.steps.length; k++) {
+        const E = M.steps[k], x = E[0] === 'goto' ? E[1] : E[0] === 'drop' || E[0] === 'deliver' ? E[2] : null; if (x === null) continue;
+        const z = E[0] === 'goto' ? E[2] : E[3], n = carRoute(h.x, h.z, x, z, RT, 512); if (n < 2) return sec;
+        story.timerLen = routeLen(RT, n); return Math.max(sec, Math.ceil(story.timerLen / 8.5 + 25));
+    }
+    return sec;
+}
+// (0.16.20) one of the story's people walking to (x, z) along the streets and lanes (not through the walls): followStart, then
+// follow every step (true when there)
+const WP = new Float32Array(512);
+function followStart(A, x, z, v) {
+    story.wn = walkRoute(A.x, A.z, x, z, WP, 256, false); story.wi = 1;
+    if (story.wn < 3 || Math.hypot(WP[story.wn * 2 - 2] - x, WP[story.wn * 2 - 1] - z) > 6) story.wn = 0;   // (no way along the streets: straight there)
+    story.walkT = 20 + (story.wn ? routeLen(WP, story.wn) : Math.hypot(x - A.x, z - A.z)) / (v || 1.4) * 1.3;
+    walkAgent(A, story.wn ? WP[2] : x, story.wn ? WP[3] : z, v);
+}
+function follow(A, x, z) {
+    if (story.wn) {
+        while (story.wi < story.wn - 1 && Math.hypot(A.x - WP[story.wi * 2], A.z - WP[story.wi * 2 + 1]) < 1.6) story.wi++;
+        if (story.wi < story.wn - 1) { A.mode = 5; A.gx = WP[story.wi * 2]; A.gz = WP[story.wi * 2 + 1]; return false; }
+    }
+    if (A.mode === 5) { A.gx = x; A.gz = z; return false; }
+    return A.mode === 4 || Math.hypot(A.x - x, A.z - z) < 0.9;
+}
 const SKIP = { say: 1, wait: 1, shot: 1 };                 // what OK skips in a cutscene
 function say(who, key, sec) {
     const N = story.text && story.text.names; mission.sub = (N && N[who] ? N[who] + ':  ' : '') + tx(key); mission.subT = sec + 0.3;
@@ -394,7 +428,9 @@ function route(dt) {
     story.routeT -= dt;
     if (story.routeT > 0 && Math.hypot(h.x - story.lastX, h.z - story.lastZ) < 25) return;
     story.routeT = 3; story.lastX = h.x; story.lastZ = h.z;
-    mission.rn = Math.hypot(mission.tx - h.x, mission.tz - h.z) < 40 ? 0 : findRoute(h.x, h.z, mission.tx, mission.tz, mission.route, 512, drive.on);
+    // (0.16.20, owner: "the GPS stops on the way, the place far from where it ends") the same ways as the phone's Maps: driving, the
+    // car's streets (one-way kept) to the nearest point a car reaches; on foot, every street, lane and flight of steps
+    mission.rn = Math.hypot(mission.tx - h.x, mission.tz - h.z) < 40 ? 0 : drive.on ? carRoute(h.x, h.z, mission.tx, mission.tz, mission.route, 512) : walkRoute(h.x, h.z, mission.tx, mission.tz, mission.route, 512, false);
 }
 
 // a side job's target (src/sim/jobs.js): the route follows mission.tx / tz
@@ -423,7 +459,7 @@ export function nearStart() { return story.near >= 0 && !story.cur && story.cool
 export function startNear() { if (story.near >= 0 && !story.cur && story.coolT <= 0) { begin(story.near); return true; } return false; }
 export function begin(i) {                                          // (exported for the checks: tests/foes.mjs)
     const M = story.data.missions[i];
-    story.cur = M; story.step = 0; story.t = 0; story.entered = false; story.cars = {}; story.reward = 0; story.rx = 1e9;
+    story.cur = M; story.step = 0; story.t = 0; story.entered = false; story.gs = -1; story.cars = {}; story.reward = 0; story.rx = 1e9;
     story.sub = 0; story.skip = false; story.clock = -1; story.cargo = -1; story.ride = null; story.npc = {}; mission.timer = -1; mission.foe = -1;
     mission.on = true; mission.obj = ''; mission.sub = ''; mission.target = false; mission.rn = 0; mission.title = tx(M.id + '.title');
     fx.start.on = false; fx.goal.on = false;

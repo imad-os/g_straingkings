@@ -84,7 +84,7 @@ const actor = (tag) => page.evaluate((tag) => { const A = window.SK.agents.list.
     await shot('story-m4-pickup');
     const s2 = await st();
     check('m4 pickup', picked && s2.timer > 100, 'Yassine in the car, the clock at ' + s2.timer + ' s');
-    await carAt(-171, -886, 0, 'ride');
+    await carAt(-289, -803, 0, 'ride');   // (0.16.20: the Kasbah's edge, where a car can get)
     const dropped = await atStep('walk', 40000) || await atStep('wait', 1000) || await atStep('spawn', 1000) || await atStep('say', 1000);
     const back = await wait(() => !!window.SK.story.ride && window.SK.story.cur && window.SK.story.cur.steps[window.SK.story.step][0] === 'drop', null, 120000);
     await shot('story-m4-back');

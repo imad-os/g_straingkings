@@ -524,6 +524,13 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   daylight** (`TOD` colours in main.js). Dev: `SK.gripAt()`, `SK.supportGap()`. Check: `tests/gripclose.mjs`. Rebuilding the
   city on another Node version changes ground triangles in ~43 tiles by float noise: this release changed only the tiles'
   palm and tree sections.
+- **0.16.20** (owner 2026-12-02: "some missions are not doable; the GPS stops on the way, the place far from where it ends, and
+  only two minutes"): the story's GPS on the same ways as the phone's Maps (`carRoute` driving, `walkRoute` on foot; it used the
+  traffic network only, so a place in the lanes was never reached); a car's places (drop, deliver, goto "stop") moved to the
+  nearest point a car reaches (`carPlace`, route.js `snapTo`); the clocks from the real route (`timerFor`: ~31 km/h + 25 s, never
+  under the mission's own: Wheelman 150 -> ~260 s, Fragile 260 -> ~385 s); the story's people walk along the streets and lanes
+  (`followStart` / `follow`: walk, pickup); Wheelman and Forty Thousand meet at the Kasbah's edge (-289, -803: the lanes beyond
+  are on foot). Check: `tests/missions.mjs` (all 16 played by a bot, the GPS and the clock checked at every place; ONLY=4,9).
 - Next (the plan of every phase: DESIGN.md section 14; the list: `todo.md`): the owner's Step 4 (Detailed 30 steady on the TV,
   garbage while driving, the city bot's counts, recordings), then the advanced NPC intelligence (`docs/npc_ai_request.md`);
   Phase 4 = Act 2 when the owner approves its outline.

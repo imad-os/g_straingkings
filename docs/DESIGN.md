@@ -1775,6 +1775,12 @@ late frame; Detailed 30 28.9 FPS (7 % late) by day at the automatic resolution, 
   Mediterranean city, not a desert one: by day a neutral white sun (was cream), a grey bounce from the ground (was brown), a
   slightly cooler sky; the sunset less orange (`TOD` in main.js). The buildings' own colours are unchanged.
 
+- **0.16.20 (owner 2026-12-02): every mission doable.** The mission GPS took the traffic network only: Wheelman's drop in the
+  Kasbah (144 m into the foot lanes) was never reached, the route stopped short and the 150 s clock was below the ~2 km drive.
+  Now: the GPS on the Maps app's ways (driving / on foot), a car's places snapped to where a car reaches, clocks from the real
+  route when they start, the story's people walking along the lanes, Wheelman / Forty Thousand at the Kasbah's edge.
+  `tests/missions.mjs` plays all sixteen (teleports, skipped cutscenes) and checks each place's route and clock: all pass.
+
 ## 19. Shader rules learned from the TV test
 
 - **TVs run `mediump` as 16-bit floats.** Anything a fragment shader computes with must stay small: UVs in metres from
