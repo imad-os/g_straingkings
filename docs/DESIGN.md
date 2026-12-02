@@ -1759,6 +1759,22 @@ late frame; Detailed 30 28.9 FPS (7 % late) by day at the automatic resolution, 
 - Still to do in Phase 3 (section 14): the city bot's remaining counts, Detailed 30 steady, then the Phase 3 TV gate (the owner's
   Step 4); Act 2 when the owner approves its outline.
 
+- **0.16.19 (owner 2026-12-02): weapons in the hand, palms, the light.** (1) *Grips:* the bodies' fingers were modelled
+  straight and skinned to the hand (no finger bones in the game), so every hand was a flat plank and the weapons sat against
+  it. `tools/people.mjs curlHands` now curls the fingers of the rest skeleton into a loose grip before skinning (and folds the
+  thumb), and writes each hand's handle point to `people.json grip`. `src/world/weapons.js` fixes every weapon to that point in
+  the hand's own frame (`gripPose`; `RAKE`, `GPT`, `SUP`, `restVecs`): guns with the grip along the knuckles, fists (knife, bat,
+  bottle) out of the thumb's side, his phone in the palm. Two-handed: each hand's grip point is put on the gun (`gripWrist`),
+  the support hand palm up under the fore end, sliding back along it when out of reach (`slideIn`, `SLIDE`), the chest turned
+  for a long gun (`twist`: 0.35 carried, 0.5 aimed), the raised pistol 56 cm out (was 72, out of reach), the rifle's and the
+  shotgun's stocks 6 cm shorter (a real length of pull). Check: `tests/gripclose.mjs` (close-ups from three sides, the
+  support hand on its place). (2) *Palms:* 30 % of the palms kept (8,537 -> 2,520): whole avenues by name, the seafront first
+  (Avenue Mohammed VI, La Corniche, then 9 more, `PALM_ST` in `tools/build-city.mjs`, 44 % of the avenues' length); the other
+  avenues get ordinary trees in the palms' places (the same places, so nothing else in a tile moves; thinned on loading like
+  every tree, `TREE_GAP`); parks ordinary trees only. Mixed only where two streets meet. (3) *Light:* Tangier is a
+  Mediterranean city, not a desert one: by day a neutral white sun (was cream), a grey bounce from the ground (was brown), a
+  slightly cooler sky; the sunset less orange (`TOD` in main.js). The buildings' own colours are unchanged.
+
 ## 19. Shader rules learned from the TV test
 
 - **TVs run `mediump` as 16-bit floats.** Anything a fragment shader computes with must stay small: UVs in metres from

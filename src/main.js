@@ -38,7 +38,7 @@ import { dbg, initDebug, setDebug, debugFrame, drawDebug, debugText } from './ui
 import { makeFollower, startFollow, stepFollow } from './sim/follow.js';
 import { buildCar, buildWheel, buildDoor, buildDoorway, doorDims, TAXI, PAINTS } from './world/car.js';
 import { initSignals, drawSignals } from './world/signals.js';
-import { buildWeapon, weaponPose, WEAPON_MESH, WEAPON_TIP, twoHanded, holdPose, phonePose, PH_OFF } from './world/weapons.js';
+import { buildWeapon, weaponPose, WEAPON_MESH, WEAPON_TIP, twoHanded, holdPose, phonePose, PH_OFF, gripDbg } from './world/weapons.js';
 import { weather, KINDS, setWeather, initRain, updateWeather, drawRain, season, setSeason, loadSeason } from './world/rain.js';
 import { snd, playSfx, startSound, updateSound, impact, uiSound, ringStep, noteSound, carAlarm, alarmStep, alarmOn, ringOn, pauseSound, resumeSound, closeSound, mix, MIX_KEYS, applyMix, loadMix, mixSample } from './audio/sound.js';
 import { agents, initAgents, updateAgents, spawnAgent, setHostile, clearAgents, hurtPlayer, freeAgent } from './sim/agents.js';
@@ -91,10 +91,13 @@ function moneyText(n) { const s = String(Math.max(0, Math.round(n))); let o = ''
 function clockLive() { return (camMode === 5 || camMode === 3) && !B.on && !BR.on; }
 // a whole time of day asked for (the menu, a title card, the dev URL): the clock set to it, the light at once
 function setTodNow(v) { tod = v; setClock(TOD_MIN[v]); todNow = clockLive() ? todOf(clock.min) : v; }
+// (0.16.19, owner: "the graphics look a little yellow, like a desert city; make the atmosphere's colour and warmth a normal
+// European / US city's"): a neutral white sun by day (was cream: red 17 % over blue), a grey bounce from the ground (was brown),
+// a slightly cooler, clearer sky; the sunset less orange
 const TOD = [   // day (early afternoon), sunset, night: sun direction, colours (linear, before tone mapping)
-    { sun: [-0.55, 0.62, 0.56], sunCol: [2.7, 2.55, 2.3], sky: [0.42, 0.52, 0.68], gnd: [0.34, 0.3, 0.26], hor: [0.78, 0.86, 0.95], zen: [0.22, 0.42, 0.85], fog: [0.66, 0.74, 0.86], den: 0.0011, night: 0, lit: 0.05 },
-    { sun: [-0.86, 0.16, 0.48], sunCol: [2.5, 1.35, 0.62], sky: [0.36, 0.33, 0.42], gnd: [0.3, 0.2, 0.14], hor: [1.15, 0.66, 0.38], zen: [0.2, 0.26, 0.5], fog: [0.85, 0.6, 0.46], den: 0.0013, night: 0.25, lit: 0.18 },
-    { sun: [0.35, 0.55, -0.45], sunCol: [0.12, 0.13, 0.18], sky: [0.16, 0.17, 0.24], gnd: [0.13, 0.12, 0.105], hor: [0.13, 0.14, 0.21], zen: [0.018, 0.026, 0.06], fog: [0.1, 0.11, 0.16], den: 0.0015, night: 1, lit: 0.4 }   // (owner 2026-11-28: brighter nights, the dark places less dark: weak moonlight, more even light)
+    { sun: [-0.55, 0.62, 0.56], sunCol: [2.5, 2.52, 2.55], sky: [0.42, 0.52, 0.7], gnd: [0.29, 0.3, 0.31], hor: [0.76, 0.85, 0.96], zen: [0.2, 0.4, 0.86], fog: [0.66, 0.74, 0.86], den: 0.0011, night: 0, lit: 0.05 },
+    { sun: [-0.86, 0.16, 0.48], sunCol: [2.35, 1.5, 0.9], sky: [0.35, 0.34, 0.45], gnd: [0.26, 0.21, 0.18], hor: [1.0, 0.7, 0.52], zen: [0.2, 0.27, 0.52], fog: [0.76, 0.63, 0.57], den: 0.0013, night: 0.25, lit: 0.18 },
+    { sun: [0.35, 0.55, -0.45], sunCol: [0.12, 0.13, 0.18], sky: [0.16, 0.17, 0.24], gnd: [0.12, 0.12, 0.115], hor: [0.13, 0.14, 0.21], zen: [0.018, 0.026, 0.06], fog: [0.1, 0.11, 0.16], den: 0.0015, night: 1, lit: 0.4 }   // (owner 2026-11-28: brighter nights, the dark places less dark: weak moonlight, more even light)
 ];
 const L = { sun: new Float32Array(3), sunCol: new Float32Array(3), sky: new Float32Array(3), gnd: new Float32Array(3), hor: new Float32Array(3), zen: new Float32Array(3), fog: new Float32Array(3), den: 0, night: 0, lit: 0 };
 const LK = ['sun', 'sunCol', 'sky', 'gnd', 'hor', 'zen', 'fog'];
@@ -1446,7 +1449,7 @@ function wpnInst(k) {
 function fillWeapons() {
     if (!crowd.ready) return;
     fire.tipOn = false;
-    if (player.on && !player.dead && !seq.on && phoneHold > 0.35 && !phoneFpv() && !(CAM.on && CAM.selfie)) { if (weaponPose(player.P, WP, 2)) wpnInst(KEY_PHONE); }   // (a selfie: the phone is the camera)   // (first person: the screen's phone instead)   // (0.10.4: the phone in his hand, the weapon put away)
+    if (player.on && !player.dead && !seq.on && phoneHold > 0.35 && !phoneFpv() && !(CAM.on && CAM.selfie)) { if (weaponPose(player.P, WP, 0)) wpnInst(KEY_PHONE); }   // (a selfie: the phone is the camera)   // (first person: the screen's phone instead)   // (0.10.4: the phone in his hand, the weapon put away)
     else if (player.on && !player.dead && !seq.on && !(arms.cur === 7 && arms.act === 3 && arms.actHit)) weaponAt(player.P, arms.cur, true);   // (the bottle he just threw: in the air)
     const A = agents.list;
     for (let i = 0; i < A.length; i++) { const a = A[i]; if (a.on && !a.inCar && (a.hostile || a.role === 1 || (a.ally && a.w > 0))) weaponAt(a.P, a.w, false); }
@@ -2388,7 +2391,7 @@ MyPC.init({
                 return { build: Math.round(build), walkMs: +(ms / Math.max(1, L.length)).toFixed(1), list: L };
             },
             storyBegin: (i) => { setStory(i); begin(i); }, foeAt: (i) => { const A = { accK: 1, dmgK: 1 }, i0 = story.idx; story.idx = i; storyFoe(A); story.idx = i0; return A; },
-            CAM, L, dress, refitCrowd, club, vipOpen, vc, viceTake, viceOffer, rel, askOut, sendSweet, sendGift, relNear, relTalk, dangerNow, cafeOf, applyAge: () => applyAge(), season, setSeason, camOpen, camClose, camInput, photos, addBurn, carDamage, carOnLine, garage, storeCar, deliver, whereOf, ryde, rydeOrder, rydeNear, rydeBoard, rydeSkipNow: () => rydeSkipNow(), phoneHold: () => phoneHold, inBuilding: (x, y, z) => { IBQ[0] = x; IBQ[1] = y; IBQ[2] = z; return insideBuildingQ(); }, LOAD, loadShow, detailBusy: () => detailBusy(eye[0], eye[2], G.lod + 50), buildingN: () => world.building, age, setAge, ageAsk, AGEQ, applyAge, ageToggle: () => { setAge(age.v === 2 ? 1 : 2); ageSave(); applyAge(); }, phone, nav, gig, gigAccept, gigCancel, gigOffer, mg, mgState, PH_OFF, paxP: () => PAXP, setPaxY: (v) => { PAX_Y = v; }, openPhone, openAppId, fit, phoneInput, phoneButton, setWaypoint, navSet, navClear, navAlong, notify, scan, bank, wu, sn, wuAdd, wuCall, snQueue, phoneEvents, savePhone,
+            CAM, L, dress, refitCrowd, club, vipOpen, vc, viceTake, viceOffer, rel, askOut, sendSweet, sendGift, relNear, relTalk, dangerNow, cafeOf, applyAge: () => applyAge(), season, setSeason, camOpen, camClose, camInput, photos, addBurn, carDamage, carOnLine, garage, storeCar, deliver, whereOf, ryde, rydeOrder, rydeNear, rydeBoard, rydeSkipNow: () => rydeSkipNow(), phoneHold: () => phoneHold, inBuilding: (x, y, z) => { IBQ[0] = x; IBQ[1] = y; IBQ[2] = z; return insideBuildingQ(); }, LOAD, loadShow, detailBusy: () => detailBusy(eye[0], eye[2], G.lod + 50), buildingN: () => world.building, age, setAge, ageAsk, AGEQ, applyAge, ageToggle: () => { setAge(age.v === 2 ? 1 : 2); ageSave(); applyAge(); }, phone, nav, gig, gigAccept, gigCancel, gigOffer, mg, mgState, PH_OFF, gripDbg, gripAt: () => { weaponPose(player.P, WP, arms.cur); return [WP[0], WP[1], WP[2]]; }, supportGap: () => gripDbg.sup, paxP: () => PAXP, setPaxY: (v) => { PAX_Y = v; }, openPhone, openAppId, fit, phoneInput, phoneButton, setWaypoint, navSet, navClear, navAlong, notify, scan, bank, wu, sn, wuAdd, wuCall, snQueue, phoneEvents, savePhone,
             placePed: (x, z, h, speed) => {                          // (tests/ragdoll.mjs: someone standing / walking there)
                 // (someone not on, else the one farthest from there who is not in a ragdoll nor placed in the last seconds)
                 let P = null, bd = -1; const now = performance.now(); placed = placed.filter(q => now - q[1] < 4000);

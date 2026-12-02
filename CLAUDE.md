@@ -517,6 +517,13 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
 - **0.16.17**: the owner's icon (`icon.png` 512x512; `icon.svg` gone). **0.16.18 (owner 2026-12-02): the game is named "Tanger City"**
   (`mypc-app.json` name, title / loading screens, page titles, announcements, bug report titles); the id `strait-kings` and the repo
   stay (saves, installs).
+- **0.16.19** (owner 2026-12-02, DESIGN.md 18.14 end): **weapons held in the hand** (the fingers curled in the people's mesh:
+  `tools/people.mjs curlHands`, `people.json grip`; every weapon and the phone fixed to the hand's grip point: weapons.js
+  `gripPose`, `gripWrist`, `slideIn`, `twist`, `RAKE` / `GPT` / `SUP`; `weaponPose(P, out, 0)` = the phone), **palms on 30 %**
+  (whole avenues, `PALM_ST` / `PALM_SHARE` in `tools/build-city.mjs`, the rest ordinary trees; parks trees only), **a neutral
+  daylight** (`TOD` colours in main.js). Dev: `SK.gripAt()`, `SK.supportGap()`. Check: `tests/gripclose.mjs`. Rebuilding the
+  city on another Node version changes ground triangles in ~43 tiles by float noise: this release changed only the tiles'
+  palm and tree sections.
 - Next (the plan of every phase: DESIGN.md section 14; the list: `todo.md`): the owner's Step 4 (Detailed 30 steady on the TV,
   garbage while driving, the city bot's counts, recordings), then the advanced NPC intelligence (`docs/npc_ai_request.md`);
   Phase 4 = Act 2 when the owner approves its outline.

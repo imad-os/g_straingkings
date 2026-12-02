@@ -88,6 +88,49 @@ function skeleton(G) {
     const byName = {}; G.J.nodes.forEach((n, i) => byName[n.name] = i);
     return { G, W: W.map(m => mul(Q, m)), parent, byName };
 }
+// (0.16.19, owner: "the weapon is clearing off its place in the hand") the bodies' fingers are modelled straight and flat, and
+// they are skinned to the hand (no finger bones in the game): every hand was an open plank and a gun or a knife sat against it.
+// The fingers are now curled into a loose grip before skinning (the finger joints of the rest skeleton turned toward the palm,
+// the thumb folded across): a hand that holds round a ~3.5 cm handle, natural when empty too. GRIP: per side, the point the
+// handle runs through (the centre of the curl, rest space), written to people.json `grip` for src/world/weapons.js.
+const CURL = { index: [62, 82, 50], middle: [66, 86, 52], ring: [70, 88, 52], pinky: [74, 90, 54] }, THUMB = [38, 22, 26];
+function turnAbout(sk, root, ax, ang, c) {                       // turn joint `root` and everything under it by ang (rad) about axis ax through c
+    const s = Math.sin(ang), co = Math.cos(ang), t = 1 - co, [x, y, z] = norm(ax);
+    const R = [co + x * x * t, x * y * t - z * s, x * z * t + y * s, y * x * t + z * s, co + y * y * t, y * z * t - x * s, z * x * t - y * s, z * y * t + x * s, co + z * z * t];
+    const under = (i) => { for (let n = i; n >= 0; n = sk.parent[n]) if (n === root) return true; return false; };
+    for (let i = 0; i < sk.W.length; i++) {
+        if (!under(i)) continue;
+        const m = Float64Array.from(sk.W[i]);
+        for (let col = 0; col < 3; col++) { const a = m[col * 4], b = m[col * 4 + 1], d = m[col * 4 + 2]; m[col * 4] = R[0] * a + R[1] * b + R[2] * d; m[col * 4 + 1] = R[3] * a + R[4] * b + R[5] * d; m[col * 4 + 2] = R[6] * a + R[7] * b + R[8] * d; }
+        const px = m[12] - c[0], py = m[13] - c[1], pz = m[14] - c[2];
+        m[12] = R[0] * px + R[1] * py + R[2] * pz + c[0]; m[13] = R[3] * px + R[4] * py + R[5] * pz + c[1]; m[14] = R[6] * px + R[7] * py + R[8] * pz + c[2];
+        sk.W[i] = m;
+    }
+}
+function curlHands(sk) {
+    const grip = [];
+    for (const sd of ['r', 'l']) {
+        const id = (n) => sk.byName[n + '_' + sd], P = (n) => pos4(sk.W[id(n)]);
+        const hand = P('hand'), palmN = [0, -1, 0];                 // (the rest pose: palms down)
+        for (const f in CURL) for (let k = 0; k < 3; k++) {
+            const j = f + '_0' + (k + 1), nx = k < 2 ? f + '_0' + (k + 2) : f + '_04_leaf';
+            const p = P(j), dir = norm(sub(P(nx), p)), ax = norm([dir[1] * palmN[2] - dir[2] * palmN[1], dir[2] * palmN[0] - dir[0] * palmN[2], dir[0] * palmN[1] - dir[1] * palmN[0]]);
+            turnAbout(sk, id(j), ax, CURL[f][k] * Math.PI / 180, p);
+        }
+        // the thumb: swung under the palm toward the fingers (about the hand's long axis), then bent at its two joints
+        const along = norm(sub(P('middle_01'), hand)), sg = sd === 'r' ? 1 : -1;
+        turnAbout(sk, id('thumb_01'), along, sg * THUMB[0] * Math.PI / 180, P('thumb_01'));
+        for (let k = 1; k < 3; k++) {
+            const j = 'thumb_0' + (k + 1), nx = k < 2 ? 'thumb_03' : 'thumb_04_leaf', p = P(j), dir = norm(sub(P(nx), p));
+            const tw = norm(sub(P('index_02'), p)), ax = norm([dir[1] * tw[2] - dir[2] * tw[1], dir[2] * tw[0] - dir[0] * tw[2], dir[0] * tw[1] - dir[1] * tw[0]]);
+            turnAbout(sk, id(j), ax, THUMB[k] * Math.PI / 180, p);
+        }
+        // the handle's centre: inside the middle finger's curl, at the depth of its knuckle and fingertip
+        const m1 = P('middle_01'), m2 = P('middle_02'), m3 = P('middle_03'), m4 = P('middle_04_leaf');
+        grip.push([0, 1, 2].map(a => +((m1[a] + m2[a] + m3[a] + m4[a]) / 4).toFixed(4)));
+    }
+    return grip;
+}
 function keptOf(sk, node) { for (let n = node; n >= 0; n = sk.parent[n]) { const k = KI[sk.G.J.nodes[n].name]; if (k !== undefined) return k; } return 0; }
 
 // one skinned mesh node -> rest positions (world, facing +Z), normals, uvs, 2 bones per vertex, indices, layer
@@ -199,7 +242,9 @@ for (const BD of BODIES) {
     const G = loadGltf(path.join(BODY_DIR, BD.file)), sk = skeleton(G);
     const rest = KEEP.map(n => sk.W[sk.byName[n]]);
     const RP = rest.map(pos4), RR = rest.map(rot3);
-    bodyRest.push({ RP, RR, sk });
+    const grip = curlHands(sk);                                     // (0.16.19: the fingers curled into a grip)
+    if (INFO) console.log(BD.name, 'grip', JSON.stringify(grip));
+    bodyRest.push({ RP, RR, sk, grip });
     const meshNodes = G.J.nodes.filter(n => n.mesh != null).map(n => n.name);
     const bodyNode = meshNodes.find(n => !/^Eye/.test(n));
     const body = readPart(sk, bodyNode);
@@ -555,6 +600,7 @@ layout.bones = KEEP;
 layout.regions = R;
 layout.height = bodyRest.map(b => +(b.RP[KI.Head][1] + 0.12).toFixed(3));
 layout.rest = bodyRest.map(b => b.RP.map(p => p.map(v => +v.toFixed(4))));          // each bone's rest position (the hands: weapons, src/world/weapons.js)
+layout.grip = bodyRest.map(b => b.grip);                                              // (0.16.19) the curled hands' handle points [right, left], rest space
 fs.writeFileSync(path.join(OUT, 'people.bin'), zlib.gzipSync(Buffer.concat(chunks), { level: 9 }));      // gzip: the game unpacks it
 fs.writeFileSync(path.join(OUT, 'people.json'), JSON.stringify(layout));
 console.log('people.bin', (binLen / 1024).toFixed(0) + ' KB', 'clips', rows, 'rows', Object.entries(clipsOut).map(([k, c]) => k + (c.speed ? ' ' + c.speed.join('/') + ' m/s' : '')).join(', '));

@@ -42,6 +42,23 @@ const ROADS = city.edges.map(e => {
     return { id, pts, hw, cls, one, ra, nm, name: nameOf(nm), ja, jb, pv: pv ?? PAVE[cls], fl: fl || 0, lane: cls === 7, x0, z0, x1, z1 };
 });
 const JUNCS = city.junctions.map(J => ({ x: J[0] - ORIGIN[0], z: J[1] - ORIGIN[1], y: J[3] - Y0, r: J[2] }));
+// (0.16.19, owner: "Tangier is not a desert city: replace 70 % of the palms with normal trees, keep 30 %; a street with palms all
+// palms, a street with trees all trees, mixed only where two streets meet") the avenues that keep their palms, whole streets by
+// name: the seafront first (the Corniche, Avenue Mohammed VI), then the others in a fixed order (by a hash of the name) until
+// PALM_SHARE of the avenues' length is reached; every other avenue gets ordinary trees in the palms' places. Parks: ordinary
+// trees only (their palms were scattered among the trees). 0.44 of the avenues = 30 % of all the palms (8,537 -> ~2,560).
+const AVENUE = /avenue|boulevard|place|corniche|mohammed vi/i, PALM_SHARE = +(process.env.PALM_SHARE || 0.44);
+const isAvenue = (r) => !r.lane && r.cls <= 2 && !r.ra && AVENUE.test(r.name);
+const PALM_ST = (() => {
+    const len = new Map(); let total = 0;
+    for (const r of ROADS) { if (!isAvenue(r)) continue; let l = 0; for (let k = 1; k < r.pts.length; k++) l += Math.hypot(r.pts[k][0] - r.pts[k - 1][0], r.pts[k][2] - r.pts[k - 1][2]); len.set(r.name, (len.get(r.name) || 0) + l); total += l; }
+    const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+    const order = [...len.keys()].sort((a, b) => (/corniche|mohammed vi/i.test(b) - /corniche|mohammed vi/i.test(a)) || hash(a) - hash(b));
+    const keep = new Set(); let acc = 0;
+    for (const n of order) { if (acc >= total * PALM_SHARE) break; if (acc + len.get(n) > total * (PALM_SHARE + 0.06) && acc > 0) continue; keep.add(n); acc += len.get(n); }
+    if (isMainThread) console.log('palm avenues', keep.size, 'of', len.size, (acc / total * 100).toFixed(0) + ' % of their length:', [...keep].join(', '));
+    return keep;
+})();
 // the street surface (src/world/surface.js, the same function the game drives on), built from exactly what roads.bin carries:
 // each street's centre line simplified and rounded as written (x, z in dm, the first point f32, heights in cm), and every
 // junction (x, z f32, radius dm, height cm). Everything on the ground takes its height from it, so the drawn is the driven.
@@ -518,7 +535,7 @@ function buildTile(ti, tj, lotPolys) {
         if (avenue) along(r, 13, (x, y, z, dx, dz) => {
             for (const s of [1, -1]) {
                 const o = r.hw + 1.4, px = x - dz * o * s, pz = z + dx * o * s;
-                if (inTile(px, pz) && !nearJunction(px, pz, 4) && isFree(lamps, px, pz, 4) && isFree(palms, px, pz, 9) && !onAsphalt(px, pz, 0.9) && lotDist(px, pz) > 1.2) palms.push([px, drawnAt(px, pz, roadY(px, pz) + 0.15), pz, rnd() * 6.28]);
+                if (inTile(px, pz) && !nearJunction(px, pz, 4) && isFree(lamps, px, pz, 4) && isFree(palms, px, pz, 9) && !onAsphalt(px, pz, 0.9) && lotDist(px, pz) > 1.2) palms.push([px, drawnAt(px, pz, roadY(px, pz) + 0.15), pz, rnd() * 6.28, !PALM_ST.has(r.name)]);   // (0.16.19: [4] true = a tree here)
             }
         });
         if (r.cls >= 2 && r.cls <= 6 && !r.ra && r.hw >= 3.0) along(r, 6.2, (x, y, z, dx, dz) => {
@@ -561,11 +578,18 @@ function buildTile(ti, tj, lotPolys) {
             if (!inTile(px, pz) || !pip(a.q, px + CX, pz + CZ) || !onLand(px + CX, pz + CZ)) continue;
             if (onAsphalt(px, pz, 2.2) || !isFree(trees, px, pz, step * 0.55) || !isFree(lamps, px, pz, 3)) continue;
             const room = lotDist(px, pz); if (room < 3) continue;
-            if (rnd() < 0.15 && a.kind !== 'wood' && a.kind !== 'forest') { if (isFree(palms, px, pz, 6)) palms.push([px, drawnAt(px, pz, greenY(px, pz)), pz, rnd() * 6.28]); continue; }
+            if (rnd() < 0.15 && a.kind !== 'wood' && a.kind !== 'forest') { if (isFree(palms, px, pz, 6)) palms.push([px, drawnAt(px, pz, greenY(px, pz)), pz, rnd() * 6.28, true]); continue; }   // (0.16.19: a tree, not a palm)
             trees.push([px, drawnAt(px, pz, greenY(px, pz)), pz, Math.floor(rnd() * 255), Math.min(3.6, 1.8 + rnd() * 1.6, room)]);
         }
     }
-    return { ti, tj, cx: CX, cz: CZ, meshes, curbs, walls, lamps, palms, parked, trees };
+    // (0.16.19) the palms' places that hold trees now: ordinary trees there (after the others, in the file's order), the palms
+    // left as they were (every place and every random number as before, so nothing else in the tile moves)
+    const keepP = [];
+    for (const p of palms) {
+        if (!p[4]) { keepP.push(p); continue; }
+        trees.push([p[0], p[1], p[2], (Math.round(p[0] * 7 + p[2] * 13) & 255), Math.max(1.8, Math.min(2.8, lotDist(p[0], p[2]) + 0.7))]);
+    }
+    return { ti, tj, cx: CX, cz: CZ, meshes, curbs, walls, lamps, palms: keepP, parked, trees };
 }
 
 // ---------------------------------------------------------------- binary writer
