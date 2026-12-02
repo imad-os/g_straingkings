@@ -1781,6 +1781,12 @@ late frame; Detailed 30 28.9 FPS (7 % late) by day at the automatic resolution, 
   route when they start, the story's people walking along the lanes, Wheelman / Forty Thousand at the Kasbah's edge.
   `tests/missions.mjs` plays all sixteen (teleports, skipped cutscenes) and checks each place's route and clock: all pass.
 
+- **0.16.20 on the TV** (measurements `c29w4vpkgpe5nr93hetx`, `kehpbucjq0r7d0ggmkdx`, against 0.14.4 `bvjl5nw6rgw2cb6laei2`): every
+  preset on its automatic resolution holds its rate (Detailed 30 by day 28.7-29.1 FPS, 5 % late, 768-854 wide; by night 29.3;
+  Light 60 57-60; Custom 30 28-29); triangles down ~20-30 % (Detailed 162k -> 130k, Light 69k -> 50k: the thinned trees); fixed
+  1280x720 Detailed 30 unchanged at 21-22 FPS (pixel-bound: fewer triangles did not raise it), 28 without sun shadows in one run;
+  JavaScript update up from 1.5 to 2.2-2.6 ms a frame (Detailed: the new traffic, crowd and witness logic), still small.
+
 ## 19. Shader rules learned from the TV test
 
 - **TVs run `mediump` as 16-bit floats.** Anything a fragment shader computes with must stay small: UVs in metres from
