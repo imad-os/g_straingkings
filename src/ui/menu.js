@@ -54,12 +54,12 @@ export function initMenu(env) {
     el('div', 'gm-shade', null, root);
     const top = el('div', 'gm-top', null, root);
     const logo = el('div', 'gm-logo', null, top);
-    logo.appendChild(document.createTextNode('Strait ')); el('b', null, 'Kings', logo); el('small', null, 'Tanger · Tangier · طنجة', logo);
+    logo.appendChild(document.createTextNode('Tanger ')); el('b', null, 'City', logo); el('small', null, 'Tanger · Tangier · طنجة', logo);
     const where = el('div', 'gm-where', null, top); elWhere = el('div', null, '', where); elWhereSub = el('span', null, '', where);
     el('div', 'gm-rule', null, root);
     // the title screen's own parts (0.8.5): the big logo over the list, the tag line, the version, the map's credit
     const tl = el('div', 'gt-logo', null, root);
-    el('div', 'gt-k', 'Strait', tl); el('div', 'gt-k b', 'Kings', tl); elTitleSub = el('div', 'gt-sub', '', tl);
+    el('div', 'gt-k', 'Tanger', tl); el('div', 'gt-k b', 'City', tl); elTitleSub = el('div', 'gt-sub', '', tl);
     el('div', 'gt-line', null, tl);
     elTitleVer = el('div', 'gt-ver', '', root);
     const left = el('div', 'gm-left', null, root);

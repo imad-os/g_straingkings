@@ -1,4 +1,4 @@
-/* Strait Kings: TV test (0.0.x).
+/* Tanger City: TV test (0.0.x).
  * Measures what this TV can draw and compute, so the game's budgets (docs/DESIGN.md) fit the real hardware:
  * screen refresh, draw calls, triangles, pixel speed at 4 resolutions, uploads, a city street like the game's
  * (5 set-ups), shader building, game logic speed, sound formats, workers and gzip unpacking.
@@ -7,7 +7,7 @@
  * (read them back with `node tools/results.mjs`). Dev: `?quick` = a short run for automated checks. */
 (function () {
     'use strict';
-    var VERSION = '0.16.17';
+    var VERSION = '0.16.18';
     var QUICK = /[?&]quick\b/.test(location.search);
     var WARM = QUICK ? 2 : 15, MEAS = QUICK ? 6 : 50, CITY_WARM = QUICK ? 2 : 30, CITY_FRAMES = QUICK ? 8 : 330;
     var CPU_STEPS = QUICK ? 20 : 120, N60 = QUICK ? 12 : 240, N30 = QUICK ? 8 : 120, NBARS = QUICK ? 12 : 300;
@@ -81,7 +81,7 @@
     function showTitle() {
         mode = 'title'; clearScreen(); runBox.style.display = 'none';
         screenEl = el('div', 'card title', null, ui);
-        el('div', 'logo', 'STRAIT KINGS', screenEl);
+        el('div', 'logo', 'TANGER CITY', screenEl);
         el('div', 'sub', t.sub + '  ·  ' + VERSION, screenEl);
         el('p', 'intro', t.intro, screenEl);
         el('p', 'note', t.standin, screenEl);
@@ -1248,7 +1248,7 @@
         onStart: function () {
             try { var AC = window.AudioContext || window.webkitAudioContext; if (AC) ac = new AC(); } catch (e) { ac = null; }
             showTitle(); startLoop();
-            MyPC.announce('Strait Kings. ' + t.sub + '. ' + t.start);
+            MyPC.announce('Tanger City. ' + t.sub + '. ' + t.start);
         },
         onPause: function () {
             stopLoop();

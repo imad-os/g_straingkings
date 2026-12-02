@@ -1,4 +1,4 @@
-// Strait Kings (Phase 1): the whole city of Tangier, streamed in 256 m tiles, to explore with the free camera, the drive
+// Tanger City (Phase 1): the whole city of Tangier, streamed in 256 m tiles, to explore with the free camera, the drive
 // along Boulevard Pasteur and the views (DESIGN.md 18.10). My PC lifecycle, one rAF loop with a fixed 60 Hz update,
 // nothing allocated per frame (pools and typed arrays made while loading).
 import { initCarLights, drawCarLights, CL as CARL } from './world/carlights.js';
@@ -794,7 +794,7 @@ const LOAD = { on: true, t: 0, t0: 0, drawn: 0, x: NaN, y: 0, z: 0, el: null, ti
 function loadShow() {
     if (!LOAD.el) {
         LOAD.el = document.createElement('div'); LOAD.el.id = 'ldc';
-        LOAD.el.innerHTML = '<div class="ldc-in"><b>STRAIT KINGS</b><i><u></u></i><span></span></div>';
+        LOAD.el.innerHTML = '<div class="ldc-in"><b>TANGER CITY</b><i><u></u></i><span></span></div>';
         document.body.appendChild(LOAD.el); LOAD.tip = LOAD.el.querySelector('span');
     }
     if (!LOAD.on || !LOAD.el.classList.contains('on')) { const T = t.ld_tips || []; LOAD.tip.textContent = T.length ? T[(LOAD.n++ * 7 + Math.floor(clock.min)) % T.length] : ''; }
@@ -1307,7 +1307,7 @@ function sendBug(kind, extra) {
     if (info && info.standalone) { toast(t.bugStandalone + (kind === 'measure' ? '  ·  ' + extra.runs.map(r => Math.round(r.fps)).join(' / ') + ' FPS' : '')); return; }
     if (!(MyPC.apiLevel >= 22) || !MyPC.bug) { toast(t.bugFail + 'old My PC'); return; }
     toast(t.bugSending);
-    MyPC.bug((kind === 'measure' ? 'Strait Kings measure ' : kind === 'bench' ? 'Strait Kings benchmark ' : 'Strait Kings bug ') + VERSION, data, img)
+    MyPC.bug((kind === 'measure' ? 'Tanger City measure ' : kind === 'bench' ? 'Tanger City benchmark ' : 'Tanger City bug ') + VERSION, data, img)
         .then(id => toast(t.bugSent + id + '  ' + t.give, 60000), e => toast(t.bugFail + ((e && e.code) || 'error')));
 }
 function worldProgram(p) {
@@ -1578,7 +1578,7 @@ function condHud() {
 function buildHud() {
     hud.innerHTML = '';
     const top = el('div', 'top', null, hud);
-    el('div', 'title', 'STRAIT KINGS', top);
+    el('div', 'title', 'TANGER CITY', top);
     hudPlace = el('div', 'place', '', top); hudStreet = null; hudArea = -1; hudWhere();
     hudMode = el('div', 'mode', '', top);
     hudStat = el('div', 'stat', '', hud);
@@ -1678,7 +1678,7 @@ function menuEnv() {
         num: (n) => moneyText(n).replace(' DH', ''),
         hasSave: () => hadSave, moneyText: () => moneyText(game.money), version: () => VERSION,
         back: (on) => { if (MyPC.apiLevel >= 17) MyPC.back(on); },
-        titleDone: (fresh) => { if (fresh) { menuEnvCache.newGame(); hadSave = true; } else { camMode = 5; hudText(); } MyPC.announce('Strait Kings. ' + placeText()); },
+        titleDone: (fresh) => { if (fresh) { menuEnvCache.newGame(); hadSave = true; } else { camMode = 5; hudText(); } MyPC.announce('Tanger City. ' + placeText()); },
         hints: () => showHints, hintsToggle: () => { showHints = !showHints; MyPC.save('ui', { hints: showHints }); hudText(); },
         blood: () => arms.blood, bloodToggle: () => { if (age.kid) return; arms.blood = bloodPref = !arms.blood; MyPC.save('opts', { blood: arms.blood }); },   // (0.13.0: no blood under 18)
         seasonText: () => t.seasons[season.v] || '', seasonStep: (d) => { setSeason(season.v + (d || 1), true); hudText(); },   // (0.14.6)
@@ -1820,7 +1820,7 @@ function endBench() {
     console.log(lines.join('\n'));
     window.SK_BENCH = B.runs;
     sendBug('measure', { runs: B.runs });
-    if (MyPC.apiLevel >= 11) MyPC.report('Strait Kings ' + VERSION + ' measure: ' + B.runs.slice(0, 6).map(r => r.mode + '/' + r.tod + ' ' + Math.round(r.fps) + 'fps ' + Math.round(r.late * 100) + '%').join(', '), { runs: B.runs });
+    if (MyPC.apiLevel >= 11) MyPC.report('Tanger City ' + VERSION + ' measure: ' + B.runs.slice(0, 6).map(r => r.mode + '/' + r.tod + ' ' + Math.round(r.fps) + 'fps ' + Math.round(r.late * 100) + '%').join(', '), { runs: B.runs });
 }
 
 
@@ -1895,7 +1895,7 @@ function endRoute() {
     const heap1 = performance.memory ? performance.memory.usedJSHeapSize : 0;
     BR.summary = { v: VERSION, tier: info && info.quality ? info.quality.tier : '?', mode: modeText(S, TEXT.en), settings: code(S), res: RES[resIdx][0] + 'x' + RES[resIdx][1],
         heap: [Math.round(BR.heap0 / 1048576), Math.round(heap1 / 1048576)], passes: BR.results, route: BR.segs.map(g => g.name) };
-    if (MyPC.apiLevel >= 11) MyPC.report('Strait Kings ' + VERSION + ' benchmark: ' + BR.results.map(r => t.tods[r.tod] + ' ' + r.fps + ' fps, 1% ' + r.low + ', worst ' + r.worst + ' ms, ' + r.hitches + ' hitches').join('; '), BR.summary);
+    if (MyPC.apiLevel >= 11) MyPC.report('Tanger City ' + VERSION + ' benchmark: ' + BR.results.map(r => t.tods[r.tod] + ' ' + r.fps + ' fps, 1% ' + r.low + ', worst ' + r.worst + ' ms, ' + r.hitches + ' hitches').join('; '), BR.summary);
     window.SK_ROUTE = BR.summary;
     showResults();
 }
@@ -1906,7 +1906,7 @@ function showResults() {
     const R = BR.summary, pad = MyPC.gamepad && MyPC.gamepad.pads ? MyPC.gamepad.pads().length : 0;
     BR.el.textContent = '';
     const card = el('div', 'card', null, BR.el);
-    el('div', 'k', 'STRAIT KINGS', card); el('h2', null, t.b_title, card);
+    el('div', 'k', 'TANGER CITY', card); el('h2', null, t.b_title, card);
     el('div', 'sub', modeText(S, t) + '  ·  ' + R.res + '  ·  ' + t.b_heap + ' ' + R.heap[0] + ' → ' + R.heap[1] + ' MB', card);
     const tb = el('div', 'tb', null, card), head = el('div', 'tr h', null, tb);
     for (const c of ['', t.b_avg, t.b_low, t.b_worst, t.b_hitch, t.b_draws, t.b_tris]) el('div', null, c, head);
@@ -2412,7 +2412,7 @@ MyPC.init({
         if (!age.v && (!/[?&]dev\b/.test(location.search) || /[?&]age\b/.test(location.search))) ageAsk();   // (0.13.0: the first start asks his age; dev: ?age)
         MyPC.ready();
     },
-    onStart: function () { if (!/[?&]nosound\b/.test(location.search)) startSound(V); startLoop(); MyPC.announce(menuState.title ? 'Strait Kings' : 'Strait Kings. ' + placeText()); },
+    onStart: function () { if (!/[?&]nosound\b/.test(location.search)) startSound(V); startLoop(); MyPC.announce(menuState.title ? 'Tanger City' : 'Tanger City. ' + placeText()); },
     onPause: function () { stopLoop(); pauseSound(); },
     onResume: function () { resumeSound(); startLoop(); readLists(); },
     onDestroy: function () {

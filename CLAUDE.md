@@ -26,7 +26,7 @@ App Store Manager (https://imad-os.github.io/g/installer/): `https://<owner>.git
 (GitHub Pages: Settings → Pages → Deploy from a branch → main / root), and to press **Update** next to
 the app in the App Store Manager once GitHub Pages has published it.
 
-## This game (Strait Kings)
+## This game (Tanger City; named Strait Kings until 0.16.18)
 
 A brutal open-world crime game on the real streets of Tangier, for My PC (third person, on foot and driving, shooting,
 police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan and every budget are in
@@ -514,6 +514,9 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   branch-free over all pairs, `lightGap`, `playerGap`, `pedGap`, `junctionGap`, `carMove`, `nextAhead`, `streetEnd`; numbers through
   `CU` / `UC`, `placeCar(m)` reads CU): `updateCars` gone from the garbage (car 21 -> 12 minor collections in 30 s). Left: the
   crowd (`updateCrowd`, `socialStep`), `junctionGap`, `parkStep`, the car's `step`, `groundQ`.
+- **0.16.17**: the owner's icon (`icon.png` 512x512; `icon.svg` gone). **0.16.18 (owner 2026-12-02): the game is named "Tanger City"**
+  (`mypc-app.json` name, title / loading screens, page titles, announcements, bug report titles); the id `strait-kings` and the repo
+  stay (saves, installs).
 - Next (the plan of every phase: DESIGN.md section 14; the list: `todo.md`): the owner's Step 4 (Detailed 30 steady on the TV,
   garbage while driving, the city bot's counts, recordings), then the advanced NPC intelligence (`docs/npc_ai_request.md`);
   Phase 4 = Act 2 when the owner approves its outline.
