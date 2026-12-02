@@ -72,6 +72,7 @@ export async function loadCity(base, V, progress) {
     const JS = []; const nj = o + 4 <= rb.byteLength ? dv.getUint32(o, true) : 0; o += 4;
     for (let k = 0; k < nj; k++, o += 11) JS.push(dv.getFloat32(o, true), dv.getFloat32(o + 4, true), dv.getUint8(o + 8) / 10, dv.getInt16(o + 9, true) / 100);
     world.area = { roads, junctions: [], seaY: I.seaY, origin: I.origin, parked: [], half: world.half };
+    roundabouts(roads);                                                 // (0.16.22: one way round, anticlockwise)
     roadGrid(roads);
     SURFG = surfaceGrid(roads, JS);
     setupSignals(I, roads, world.bx, world.bz, CH);                    // traffic lights: poles, phases, roads' stop lines
@@ -799,6 +800,38 @@ export function updateDetail(cx, cz, near, far, budgetMs) {
 }
 
 // ---------------------------------------------------------------- cars: parked (from the tiles), and traffic near the camera
+// (0.16.22, owner: "cars block each other and some go the wrong way; on a roundabout the island must be on the driver's left")
+// Each roundabout (the streets flagged ra, joined at their ends) gets its centre; every piece of its ring is made one-way and
+// turned so that it runs anticlockwise seen from above (traffic on the right: the island on the driver's left; the map draws
+// x to the right and z down, so anticlockwise is along (rz, -rx) from the centre). A ring wider than 160 m is not a roundabout.
+// Rings with no ra flag: a single closed street of a car class, round, up to 60 m across, is one too.
+export const RINGS = [];
+function roundabouts(roads) {
+    const L = [], key = (x, z) => Math.round(x / 2) + ',' + Math.round(z / 2);
+    for (const r of roads) {
+        if (r.lane || r.steps || r.cls > 5) continue;
+        const n = r.p.length / 3, closed = n > 4 && Math.hypot(r.p[0] - r.p[n * 3 - 3], r.p[2] - r.p[n * 3 - 1]) < 1.5;
+        if (r.ra || (closed && Math.max(r.x1 - r.x0, r.z1 - r.z0) < 60 && Math.abs((r.x1 - r.x0) - (r.z1 - r.z0)) < 18)) L.push(r);
+    }
+    const P = new Map(), find = (i) => { while (P.get(i) !== i) { P.set(i, P.get(P.get(i))); i = P.get(i); } return i; };
+    L.forEach((r, i) => P.set(i, i));
+    const ends = new Map();
+    L.forEach((r, i) => { const n = r.p.length / 3; for (const k of [0, n - 1]) { const q = key(r.p[k * 3], r.p[k * 3 + 2]); const j = ends.get(q); if (j == null) ends.set(q, i); else P.set(find(i), find(j)); } });
+    const G = new Map(); L.forEach((r, i) => { const g = find(i); if (!G.has(g)) G.set(g, []); G.get(g).push(r); });
+    for (const rs of G.values()) {
+        let sx = 0, sz = 0, sn = 0, x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+        for (const r of rs) for (let k = 0; k < r.p.length; k += 3) { sx += r.p[k]; sz += r.p[k + 2]; sn++; x0 = Math.min(x0, r.p[k]); x1 = Math.max(x1, r.p[k]); z0 = Math.min(z0, r.p[k + 2]); z1 = Math.max(z1, r.p[k + 2]); }
+        if (!sn || x1 - x0 > 160 || z1 - z0 > 160) continue;
+        const cx = sx / sn, cz = sz / sn; let ok = 0;
+        for (const r of rs) {
+            const p = r.p, n = p.length / 3; let d = 0;
+            for (let k = 0; k + 1 < n; k++) { const vx = p[k * 3 + 3] - p[k * 3], vz = p[k * 3 + 5] - p[k * 3 + 2], rx = (p[k * 3] + p[k * 3 + 3]) / 2 - cx, rz = (p[k * 3 + 2] + p[k * 3 + 5]) / 2 - cz; d += vx * rz - vz * rx; }
+            if (d < 0) for (let a = 0, b = n - 1; a < b; a++, b--) for (let c = 0; c < 3; c++) { const t = p[a * 3 + c]; p[a * 3 + c] = p[b * 3 + c]; p[b * 3 + c] = t; }
+            r.one = 1; r.ra = 1; ok++;
+        }
+        if (ok) RINGS.push(cx, cz, Math.max(x1 - x0, z1 - z0) / 2);
+    }
+}
 // Traffic drives real routes: at a street's end a car takes one of the streets that meet there (never into a one-way
 // street the wrong way, rarely onto small streets, no U-turn unless it is a dead end), keeps to the right, slows behind
 // the car ahead, and is smoothed through the junction. Cars that fall far behind the camera come back near it.
@@ -854,6 +887,7 @@ function placeCar(m) {                              // on a main street near the
         for (let j = 0; j < M.length && !close; j++) { const o = M[j]; if (o !== m && !o.far && (o.x - r.p[k]) ** 2 + (o.z - r.p[k + 2]) ** 2 < 400) close = true; }
         if (close) continue;
         m.road = r; m.s = s; m.dir = r.one ? 1 : (R() < 0.5 ? 1 : -1); m.far = false; m.hp = 100; m.dk = 0;   // (0.14.0: a fresh car)
+        if (!r.one && !exits(r, m.dir > 0 ? 1 : 0) && exits(r, m.dir > 0 ? 0 : 1)) m.dir = -m.dir;   // (0.16.22: never put facing an end it cannot leave)
         m.vMax = (r.cls <= 2 ? 11 : 9) + R() * 3; m.v = m.vMax * 0.8; m.snap = true; m.nx = null; m.dead = false; m.park = 0; m.turnAcc = 0;
         return;
     }
@@ -869,6 +903,12 @@ function endDir(r, e, out, o) {                      // the way a car goes at en
     else { ax = p[3]; az = p[5]; bx = p[0]; bz = p[2]; }
     const l = Math.sqrt((bx - ax) * (bx - ax) + (bz - az) * (bz - az)) || 1; out[o] = (bx - ax) / l; out[o + 1] = (bz - az) / l;
 }
+// (0.16.22) can a car leave street r at its end e (0 / 1): a street it may take there (not against a one-way, not itself)
+function exits(r, e) {
+    const c = r.conn && r.conn[e]; if (!c) return false;
+    for (let i = 0; i < c.length; i += 2) { const q = c[i], f = c[i + 1]; if (q !== r && !(f === 1 && q.one) && q.len) return true; }
+    return false;
+}
 function chooseNext(m) {
     const r = m.road, e = m.dir > 0 ? 1 : 0, c = r.conn[e], R = world.cars.R;
     endDir(r, e, TD, 0);
@@ -877,16 +917,17 @@ function chooseNext(m) {
         let u = pass ? R() * total : 0;
         for (let i = 0; i < c.length; i += 2) {
             const q = c[i], f = c[i + 1]; if (q === r || (f === 1 && q.one) || !q.len) continue;
+            if (!exits(q, f === 0 ? 1 : 0)) continue;                      // (0.16.23: never into a street with no way out at its far end: it stood there)
             if (q.len < 12) {                                              // (0.16.11: a street so short both its ends touch the junction: only in
                 const qp = q.p, qn = qp.length / 3 - 1, jx = r.p[e ? (r.p.length / 3 - 1) * 3 : 0], jz = r.p[e ? (r.p.length / 3 - 1) * 3 + 2 : 2];   // from its nearer end, never driven backwards)
                 const dIn = (qp[f ? qn * 3 : 0] - jx) ** 2 + (qp[f ? qn * 3 + 2 : 2] - jz) ** 2, dOut = (qp[f ? 0 : qn * 3] - jx) ** 2 + (qp[f ? 2 : qn * 3 + 2] - jz) ** 2;
                 if (dOut < dIn) continue;
             }
             endDir(q, f === 0 ? 0 : 1, TD, 2); const dot = -(TD[0] * TD[2] + TD[1] * TD[3]);   // (entering q: its end's outward way reversed)
-            if (dot < -0.57) continue;                                     // (more than ~125°: a turn back)
+            if (dot < (q.ra !== r.ra ? -0.95 : -0.57)) continue;           // (more than ~125°: a turn back; 0.16.22: into / out of a roundabout the ring's curve makes the join sharp: up to ~160°)
             const sg = Math.atan2(-(TD[0] * TD[3] - TD[1] * TD[2]), dot);   // (signed: two quick turns the same way add up to a U-turn)
-            if (Math.abs(m.turnAcc + sg) > 2.05) continue;
-            const w = (q.cls <= 3 ? 4 : 1) * (1.2 + dot);
+            if (!(q.ra || r.ra) && Math.abs(m.turnAcc + sg) > 2.05) continue;   // (0.16.22: round a ring the turns add up: not a U-turn)
+            const w = (q.cls <= 3 ? 4 : 1) * (1.2 + dot) * (r.ra && q.ra ? 0.45 : 1);   // (0.16.22: on a ring, an exit rather than another round)
             if (!pass) { total += w; continue; }
             u -= w; if (u <= 0) { m.nx = q; m.nf = f; m.nAng = Math.acos(Math.max(-1, Math.min(1, dot))); m.nSg = Math.atan2(-(TD[0] * TD[3] - TD[1] * TD[2]), dot); m.dead = false; return; }
         }
@@ -897,7 +938,7 @@ function chooseNext(m) {
 function nextRoad(m) {
     if (!m.nx && !m.dead) chooseNext(m);
     const q = m.nx, R = world.cars.R;
-    if (q) { const f = m.nf; m.turnAcc += m.nSg; m.yGo = false; m.yT = 0; m.road = q; m.dir = f === 0 ? 1 : -1; m.s = f === 0 ? 0 : q.len; m.vMax = (q.cls <= 2 ? 11 : q.cls === 3 ? 9 : 7) + R() * 3; m.nx = null; m.dead = false; return true; }
+    if (q) { const f = m.nf; m.turnAcc = q.ra || m.road.ra ? 0 : m.turnAcc + m.nSg; m.yGo = false; m.yT = 0; m.road = q; m.dir = f === 0 ? 1 : -1; m.s = f === 0 ? 0 : q.len; m.vMax = (q.cls <= 2 ? 11 : q.cls === 3 ? 9 : 7) + R() * 3; m.nx = null; m.dead = false; return true; }
     return false;
 }
 // (0.16.11 / 0.16.15) the rarer parts of a traffic car's step; UC = [gap, why, dt] in and out (no numbers passed: no boxing)
@@ -916,7 +957,18 @@ function pedGap(m) {                                 // someone crossing in fron
 function junctionGap(m, M) {
     if (!(m.jd < 16 && m.jd > 1)) return;
     const hx = Math.sin(m.h), hz = Math.cos(m.h), e = m.dir > 0 ? 1 : 0, LTe = m.road.light && m.road.light[e];
-    if (!LTe && !m.yGo && m.jd > 4 && m.road.conn[e].length >= 4) {
+    // (0.16.22) into a roundabout: give way to the cars already on the ring near this entry (a long standoff: it goes)
+    if (!LTe && !m.yGo && m.jd > 2.5 && !m.road.ra && m.nx && m.nx.ra) {
+        let yl = false;
+        for (let j = 0; j < M.length && !yl; j++) {
+            const o = M[j]; if (o === m || o.far || !o.road.ra || o.v < 0.3) continue;
+            const dx = o.x - m.jx, dz = o.z - m.jz; if (dx * dx + dz * dz > 256) continue;
+            if (Math.sin(o.h) * dx + Math.cos(o.h) * dz < 2) yl = true;        // (coming toward the entry, or in it)
+        }
+        if (yl) { m.yT += UC[2]; const g = m.jd - 2.5 + 7; if (g < UC[0]) { UC[0] = g; UC[1] = 5; } if (m.yT > 4 + m.tem * 3) m.yGo = true; }
+        else if (m.v > 0.5) m.yT = 0;
+    }
+    if (!LTe && !m.yGo && m.jd > 4 && !m.road.ra && m.road.conn[e].length >= 4) {   // (0.16.22: on the ring, no giving way to those coming in)
         const myC = m.road.cls;
         let yl = false;
         for (let j = 0; j < M.length && !yl; j++) {

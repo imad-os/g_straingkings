@@ -1170,6 +1170,9 @@ shadows** (the redraws: 13 in 10 s, each a whole frame's work).
 - **Traffic routes (`world.js`):** a junction graph of every street end; at a street's end a car takes one of the streets
   that meet there (never into a one-way street the wrong way, mostly the bigger streets, U-turn only at a dead end), keeps
   right, slows behind the car ahead, and is smoothed through the junction.
+  **Roundabouts (0.16.23):** found from the map (OSM roundabout pieces + small round closed loops), one-way anticlockwise
+  (the island on the driver's left, as in Morocco), entering cars give way to the ring; no car drives into a street with no
+  way out at its far end.
 
 ## 18.12 Phase 1 complete: the whole street network, the test car, the tools (0.3.0)
 

@@ -548,6 +548,12 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   the next mission's star; **Glovo** (gigs.js yummo: the shop's door, on foot into the doorway, the order brought there; the
   client waits on the pavement, handed over on foot; `gg_park` / `gg_walkIn` / `gg_collect` / `gg_handTo` / `gg_giveTo`); the A
   prompt 20 px from the bottom (`#hud .prompt`); the phone's home screen compact (the dock fits). Checks: `tests/gigs.mjs`.
+- **0.16.23** (owner bug report at Place de France: cars blocking each other, some the wrong way round): **roundabouts** found from
+  the map (world.js `roundabouts`: OSM `ra` pieces + small round closed loops, joined by their ends; `RINGS` = centre, radius) and
+  made one-way **anticlockwise** (the island on the driver's left); a car coming in gives way to the ones on the ring (`junctionGap`,
+  a standoff goes after a few s); joining / leaving a ring allows the sharper angle and its turns never count as a U-turn
+  (`chooseNext`); no car enters a street with no way out at its far end, nor starts on one facing it (`exits`). Dev: `SK.RINGS`.
+  Check: `tests/roundabout.mjs` (+ `tests/traffic.mjs`, `tests/drivers.mjs`).
 - Next (the plan of every phase: DESIGN.md section 14; the list: `todo.md`): the owner's Step 4 (Detailed 30 steady on the TV,
   garbage while driving, the city bot's counts, recordings), then the advanced NPC intelligence (`docs/npc_ai_request.md`);
   Phase 4 = Act 2 when the owner approves its outline.
