@@ -12,7 +12,7 @@ import { club } from '../world/interior.js';
 import { crowd } from '../world/people.js';
 import { drive } from '../sim/drive.js';
 import { arms, WEAPONS } from '../sim/combat.js';
-import { heat, policeCars } from '../sim/police.js';
+import { heat, policeCars, WIT } from '../sim/police.js';
 import { heli } from '../sim/heli.js';
 import { agents } from '../sim/agents.js';
 import { game } from '../sim/state.js';
@@ -326,6 +326,10 @@ function drawMinimap(eye, yaw) {
     const PC = policeCars();
     for (let i = 0; i < PC.length; i++) { const m = PC[i]; if (!m.mode) continue; c.fillStyle = m.unit === 2 ? '#9aa86a' : heat.flash < 0.5 ? '#ff4040' : '#4a7dff'; c.fillRect(m.x - 4 / k, m.z - 4 / k, 8 / k, 8 / k); }
     if (heli.on) { c.beginPath(); c.arc(heli.x, heli.z, 7 / k, 0, 6.2832); c.lineWidth = 2.5 / k; c.strokeStyle = heli.army ? '#b7c784' : '#7aa2ff'; c.stroke(); c.beginPath(); c.arc(heli.lx, heli.lz, 13, 0, 6.2832); c.fillStyle = 'rgba(255,250,220,0.18)'; c.fill(); }   // the helicopter and its light (0.8.4)
+    for (let i = 0; i < WIT.length; i++) {                         // (0.16.11) a witness on the phone: a pulsing red-white ring
+        const P = WIT[i].P; if (!P) continue;
+        c.beginPath(); c.arc(P.rx, P.rz, (5 + 2.5 * heat.flash) / k, 0, 6.2832); c.fillStyle = heat.flash < 0.5 ? '#ff5a4a' : '#ffffff'; c.fill(); c.lineWidth = 2 / k; c.strokeStyle = '#060a11'; c.stroke();
+    }
     const A = agents.list;
     for (let i = 0; i < A.length; i++) {
         const a = A[i]; if (!a.on || a.inCar || a.P.hp <= 0 || (!a.hostile && a.role !== 0)) continue;

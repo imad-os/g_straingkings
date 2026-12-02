@@ -18,10 +18,10 @@ import { copLog, scan } from './scanner.js';
 import { clock } from './clock.js';
 import { world, driveRoadAt, poseAt, poseIn, PIN, POSE, heightAt, sightBlocked, insideLot, onStreet, roadsNear } from '../world/world.js';
 import { agents, spawnAgent, freeAgent, setHostile, unitAgent } from './agents.js';
-import { arms } from './combat.js';
+import { arms, aimRay, WEAPONS } from './combat.js';
 import { player } from './player.js';
 import { drive } from './drive.js';
-import { crowd } from '../world/people.js';
+import { crowd, witStart, witEnd, flee } from '../world/people.js';
 import { POLICE } from '../world/car.js';
 import { fx } from '../world/fx.js';
 import { rng, sphereVisible } from '../engine/math.js';
@@ -48,10 +48,16 @@ const CRIMES = [null,
     [1, 1, 10]       // 12 a parked car stolen (only seen from close by)
 ];
 const PAINT_ARMY = [0.36, 0.4, 0.26], PAINT_SWAT = [0.09, 0.1, 0.13];
+// (0.16.11) witnesses: a passer-by who saw it takes out a phone and calls (5-9 s); the call can be stopped (scared off by a gun
+// pointed at them, hurt, silenced or paid in a talk: src/sim/talk.js); what gets through sends the police to where the witness
+// saw him, with a description (on foot / the vehicle) that is wrong once he has changed it
+export const WIT = [];
+for (let i = 0; i < 4; i++) WIT.push({ P: null, t: 0, pts: 0, lvl: 0, k: 0, x: 0, z: 0 });
 // level: 0..5; pts: the crimes' points; unseen: s out of sight; (cx, cz) where he was last seen, r the search circle;
 // pend*: a passer-by's call on its way; kills: officers killed while wanted
 export const heat = { grace: 0, level: 0, pts: 0, unseen: 0, cx: 0, cz: 0, r: 0, seen: false, pendL: 0, pendP: 0, pendT: 0, pendK: 0, pendX: 0, pendZ: 0, dispT: 0, blockT: 0,
-    siren: 1e9, flash: 0, event: '', calls: 0, kills: 0, left: 0, unit: '' };
+    siren: 1e9, flash: 0, event: '', calls: 0, kills: 0, left: 0, unit: '',
+    wev: '', silenced: 0, dsc: 0, dSi: 0, dPaint: null };   // (0.16.11 witnesses: an event for the HUD, calls stopped; the description: 1 on foot, 2 a vehicle (style, paint))
 const CARS = [];
 const TMP = new Float32Array(2), T = new Float32Array(4), V = new Float32Array(2);
 let routeBudget = 0;
@@ -103,22 +109,57 @@ function report(type, x, z) {
     const cop = copWitness(type, x, z);
     if (type === 2 || type === 3 || type === 5) agents.armedSeen = agents.armedSeen || cop;
     if (cop) { log('crime', x, z, type, 1); add(type, x, z, true); if (type === 2 && heat.level === 1) setLevel(2, x, z); return; }
-    let n = 0;                                            // a passer-by near it calls the police
-    for (let i = 0; i < crowd.active && !n; i++) { const P = crowd.list[i]; if (P.on && P.down <= 0 && (P.rx - x) ** 2 + (P.rz - z) ** 2 < C[2] * C[2]) n++; }
-    if (!n) return;
+    // a passer-by who saw it (near, nothing in between) calls the police: the nearest such, or one already on the phone
+    let W = null, bd = C[2] * C[2];
+    const y = heightAt(x, z) + 1.4;
+    for (let i = 0; i < crowd.active; i++) {
+        const P = crowd.list[i]; if (!P.on || P.down > 0 || P.hp <= 0 || P.rag >= 0 || P.agent || P.wit < 0 || (P.wit === 0 && P.hurtT > 0)) continue;   // (not the one it was done to)
+        const d2 = (P.rx - x) ** 2 + (P.rz - z) ** 2; if (d2 >= bd) continue;
+        if (P.wit === 0 && d2 > 36 && sightBlocked(P.rx, P.y + 1.5, P.rz, x, y, z)) continue;
+        bd = d2; W = P;
+    }
+    if (!W) return;
     if (heat.level > 0) { log('crime', x, z, type, 0); add(type, x, z, false); return; }         // already wanted: they hear at once
-    heat.pendP += C[0]; heat.pendL = Math.max(heat.pendL, C[1]); heat.pendX = x; heat.pendZ = z; if (!heat.pendK || CRIMES[type][0] > CRIMES[heat.pendK][0]) heat.pendK = type;
-    if (heat.pendT <= 0) heat.pendT = 2.5 + R() * 2.5;
+    let S = null;
+    for (let i = 0; i < WIT.length; i++) if (WIT[i].P === W) S = WIT[i];
+    if (!S) { for (let i = 0; i < WIT.length && !S; i++) if (!WIT[i].P) S = WIT[i]; if (!S) S = WIT[0]; if (S.P && S.P !== W) witEnd(S.P);
+        S.P = W; S.t = 5 + R() * 4; S.pts = 0; S.lvl = 0; S.k = 0; witStart(W, x, z); heat.wev = 'call'; }
+    S.pts += C[0]; S.lvl = Math.max(S.lvl, C[1]); S.x = x; S.z = z; if (!S.k || CRIMES[type][0] > CRIMES[S.k][0]) S.k = type;
 }
+// a witness's call: on its way, stopped, or through
+function witStep(dt) {
+    const w = WEAPONS[arms.cur], gun = (aimRay.on || arms.aim) && player.on && arms.cur > 0 && w && !w.melee;   // (free aim, or the remote's: the way he faces)
+    const ax = aimRay.on ? aimRay.dx : Math.sin(player.h), az = aimRay.on ? aimRay.dz : Math.cos(player.h), al = Math.sqrt(ax * ax + az * az) || 1;
+    for (let i = 0; i < WIT.length; i++) {
+        const S = WIT[i], P = S.P; if (!P) continue;
+        let stop = !P.on || P.hp <= 0 || P.down > 0 || P.rag >= 0 || P.wit <= 0 || P.hurtT > 0;   // (gone, down, hurt, or silenced in a talk)
+        if (!stop && gun) {                                                // a gun pointed at them: they run (the bravest go on calling)
+            const rx = P.rx - player.x, rz = P.rz - player.z, d = Math.sqrt(rx * rx + rz * rz);
+            if (d < 40 && (arms.target === P || (rx * ax + rz * az) / (d * al + 1e-6) > (aimRay.on ? 0.97 : 0.93))) {   // (the remote's aim locks on someone: arms.target)
+                flee(P, Math.atan2(rx, rz), 2); if (P.brave < 0.85) { stop = true; P.wit = 0; }
+            }
+        }
+        if (stop) { witEnd(P); S.P = null; heat.silenced++; heat.wev = 'stop'; continue; }
+        if ((S.t -= dt) > 0) continue;
+        witEnd(P); S.P = null;                                            // the call gets through
+        heat.calls++; log('crime', S.x, S.z, S.k || 1, 0); heat.pts += S.pts; setLevel(Math.max(S.lvl, starsOf(heat.pts)), S.x, S.z);
+        heat.cx = S.x; heat.cz = S.z;
+        heat.dsc = drive.on ? 2 : 1; heat.dSi = drive.si; heat.dPaint = drive.paint;
+        heat.event = heat.event || 'called'; if (heat.event === 'wanted') heat.event = 'called';
+    }
+}
+function dropWitnesses() { for (let i = 0; i < WIT.length; i++) { const S = WIT[i]; if (S.P) { witEnd(S.P); S.P = null; } } }
+export function silenceWitness(P) { if (P.wit > 0) { P.wit = -1; } }
 
 // ---------------------------------------------------------------- one step
 export function policeStep(dt, planes) {
     // (todo 1, owner: "arrested, after jail the cops still follow me") after the bail or the hospital a clean slate for a while:
     // what happened before (people his car knocked down dying later, cars rammed counted late, crimes queued on the fate card)
     // starts no new chase; a new crime after the grace counts as usual
-    if (heat.grace > 0) { heat.grace -= dt; arms.cn = 0; heat.pendT = 0; heat.pendP = 0; heat.pendL = 0; heat.pendK = 0; return; }
+    if (heat.grace > 0) { heat.grace -= dt; arms.cn = 0; heat.pendT = 0; heat.pendP = 0; heat.pendL = 0; heat.pendK = 0; dropWitnesses(); return; }
     for (let i = 0; i < arms.cn; i++) report(arms.cq[i * 3] | 0, arms.cq[i * 3 + 1], arms.cq[i * 3 + 2]);
     arms.cn = 0;
+    witStep(dt);
     if (heat.pendT > 0 && (heat.pendT -= dt) <= 0) {               // the call gets through
         heat.calls++; log('crime', heat.pendX, heat.pendZ, heat.pendK || 1, 0); heat.pendK = 0; heat.pts += heat.pendP; setLevel(Math.max(heat.pendL, starsOf(heat.pts)), heat.pendX, heat.pendZ);
         heat.event = heat.event || 'called'; if (heat.event === 'wanted') heat.event = 'called'; heat.pendL = 0; heat.pendP = 0;
@@ -140,7 +181,10 @@ export function policeStep(dt, planes) {
     if (heli.on !== scan.heli) { scan.heli = heli.on; if (heli.on && heat.level > 0) log('heli', heat.cx, heat.cz, heli.army ? 1 : 0, 0); }
     if (heat.level > 0) {
         heat.r = 50 + 30 * heat.level;
-        if (heat.seen) { heat.cx = T[0]; heat.cz = T[2]; heat.unseen = 0; } else heat.unseen += dt;
+        if (heat.seen) { heat.cx = T[0]; heat.cz = T[2]; heat.unseen = 0; heat.dsc = 0; } else heat.unseen += dt;
+        // (0.16.11) still only the witness's word to go on, and he no longer looks like it (out of the car, another one, a new
+        // paint): the search ends sooner
+        if (!heat.seen && heat.dsc && (heat.dsc === 1 ? drive.on : !drive.on || drive.si !== heat.dSi || drive.paint !== heat.dPaint)) heat.unseen += dt * 0.8;
         heat.left = Math.max(0, SEARCH[heat.level] - heat.unseen);
         if (heat.unseen >= SEARCH[heat.level]) loseHeat();
     }
@@ -158,6 +202,7 @@ export function policeStep(dt, planes) {
 }
 export function loseHeat() {
     if (heat.level > 0) log('lost', heat.cx, heat.cz, heat.level, 0); scan.searching = false;
+    dropWitnesses(); heat.dsc = 0;
     heat.level = 0; heat.pts = 0; heat.unseen = 0; heat.pendL = 0; heat.pendP = 0; heat.pendT = 0; heat.event = 'lost'; heat.kills = 0; heat.left = 0; agents.armedSeen = false;
     for (let i = 0; i < CARS.length; i++) { const c = CARS[i]; if (!c.mode) continue; if (c.mode === 3 || c.mode === 5) board(c); else if (c.mode !== 6) c.mode = 4; }
     for (let i = 0; i < agents.list.length; i++) { const A = agents.list[i]; if (A.on && A.role === 0 && !A.car && !A.inCar) { A.hostile = false; A.P.threat = false; A.mode = 3; } }

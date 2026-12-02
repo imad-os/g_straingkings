@@ -66,7 +66,7 @@ const witness = () => page.evaluate(() => { const K = window.SK, p = K.player, C
     await witness();
     await page.evaluate(() => { const K = window.SK, p = K.player; K.crime(p.x, p.z, 1); });
     let a = await st();
-    await simWait(page, 6);
+    await simWait(page, 10);                                       // (0.16.12: a witness's call takes 5-9 s)
     let b = await st();
     check('punch: a call, 1 star', a.l === 0 && b.l === 1, 'at once ' + a.l + ', after the call ' + b.l + ' (' + b.p + ' points)');
     // more punches: 2 stars at 4 points
@@ -92,7 +92,7 @@ const witness = () => page.evaluate(() => { const K = window.SK, p = K.player, C
     // killing pedestrians with the car: 2 then 3 stars
     await witness();
     await page.evaluate(() => { const K = window.SK, p = K.player; for (let i = 0; i < 2; i++) K.crime(p.x, p.z, 11); });
-    await simWait(page, 6); b = await st();
+    await simWait(page, 10); b = await st();
     await page.evaluate(() => { const K = window.SK, p = K.player; for (let i = 0; i < 2; i++) K.crime(p.x, p.z, 11); });
     await frames(page, 3); b2 = await st();
     check('car kills: 2 then 3 stars', b.l === 2 && b2.l === 3, '2 killed ' + b.l + ', 4 killed ' + b2.l);
@@ -104,11 +104,11 @@ const witness = () => page.evaluate(() => { const K = window.SK, p = K.player, C
     for (let l = 1; l <= 5; l++) { await page.evaluate((l) => { window.SK.setWanted(l); window.SK.heat.unseen = 0.01; }, l); await frames(page, 2); const s = await page.evaluate(() => window.SK.heat.left); got.push(Math.round(s)); }
     check('search times', got.every((v, i) => Math.abs(v - want[i]) <= 1), got.join(' / ') + ' s');
     // out of sight long enough: lost
-    await page.evaluate(() => { const K = window.SK; K.setWanted(2); K.heat.cx += 5000; });
+    await page.evaluate(() => { const K = window.SK; K.resetPolice(); K.setWanted(2); K.heat.cx += 5000; });   // (no helicopter left from the 5 stars above to see him)
     await page.evaluate(() => { window.SK.heat.unseen = 44; });
     await simWait(page, 3);
     const s = await st();
-    check('lost after the search', s.l === 0, s.l + ' stars');
+    check('lost after the search', s.l === 0, s.l + ' stars ' + JSON.stringify(s) + ' ' + JSON.stringify(await page.evaluate(() => { const K = window.SK; return { cars: K.policeCars().filter(c => c.mode).map(c => c.mode + ':' + Math.round(Math.hypot(c.x - K.player.x, c.z - K.player.z)) + (c.sees ? 's' : '')), heli: K.heli && K.heli.on, agentsSeen: K.agents.seen }; })));
     await reset();
 }
 // ---------------------------------------------------------------- 3. a chase at 3 stars: the cars come by the streets, roles, ramming

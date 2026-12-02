@@ -13,12 +13,11 @@ release notes of `docs/DESIGN.md` / `CLAUDE.md`. The phone's plan stays in `docs
 
 ## 1. Bugs
 
-None open.
+- `tests/talk.mjs` fails 2-3 of its checks at random (the gun's scared count, the robbery, someone speaking first): the crowd it
+  picks from differs run to run (seen on 0.16.11 as on 0.16.12); the check needs fixed people, not the game a change.
 
 ## 2. Smarter people (`docs/npc_ai_request.md`; 0.16.0 gave everyone a mind, a short memory, talks with him)
 
-6. **Witnesses for the police**: people who saw a crime describe him and his car; the police come to where they saw him; a
-   witness can be scared off or bribed.
 7. **Story characters who remember him between sessions** (persistent memory in the save, within 64 KB).
 
 ## 3. Step 4: the TV's frame rate, the city's quality

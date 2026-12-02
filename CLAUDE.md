@@ -489,6 +489,13 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   a junction another car is crossing, horns when he blocks them / cuts in / a car ahead will not move (never at a red light or for
   someone crossing); cars never placed on top of another; a street shorter than 12 m entered only from its nearer end (a U-turn at
   Place de France). Dev: `SK.crowd.crossP`, `SK.crowd.rush`. Check: `tests/drivers.mjs` (+ `tests/traffic.mjs`).
+- **0.16.12** (todo: witnesses): a crime with no officer near is seen by a passer-by (police.js `report`: the nearest with nothing in
+  between, `WIT` 4 slots): they stop, turn away and call (people.js `witStart` / `witEnd`, `P.wit` 1 calling, -1 silenced; a red ring
+  on the minimap; toast `wt_call`); the call takes 5-9 s (`witStep`) and sends the police to where they saw him with a description
+  (`heat.dsc` 1 on foot / 2 a vehicle, `dSi`, `dPaint`): out of it, or another one / a new paint, the search runs out sooner. Stopped by
+  a gun aimed at them (free aim or the remote's lock `arms.target`), hurting them, or a talk: `hush` (fear) / `bribe` (200 DH)
+  (talk.js; a witness opens with `tk.wit`). Toasts hidden while a talk is open (`body.talkOn`). Dev: `SK.WIT`, `SK.aimHold(on)`.
+  Check: `tests/witness.mjs` (+ `tests/wanted.mjs`: calls waited 10 s).
 - Next (the plan of every phase: DESIGN.md section 14; the list: `todo.md`): the owner's Step 4 (Detailed 30 steady on the TV,
   garbage while driving, the city bot's counts, recordings), then the advanced NPC intelligence (`docs/npc_ai_request.md`);
   Phase 4 = Act 2 when the owner approves its outline.

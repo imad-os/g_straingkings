@@ -44,7 +44,8 @@ const shot = (page, n) => page.screenshot({ path: path.join(OUT, n + '.png'), ti
 const meet = (page, set) => page.evaluate((set) => {
     const K = window.SK, L = K.crowd.list.slice(0, K.crowd.active).filter(P => P.on && !P.seatArr && P.down <= 0 && P.fear <= 0 && P.free <= 0 && !P.agent && P.met === 0);
     L.sort((a, b) => Math.hypot(a.rx - K.player.x, a.rz - K.player.z) - Math.hypot(b.rx - K.player.x, b.rz - K.player.z));
-    const P = L[0]; if (!P) return false; Object.assign(P, set || {}); P.chat = 4;
+    const alone = (P) => !K.crowd.list.some(Q => Q !== P && Q.on && Math.hypot(Q.rx - P.rx, Q.rz - P.rz) < 3.5);   // (0.16.12: nobody else at hand: the prompt is for this one)
+    const P = L.find(alone) || L[0]; if (!P) return false; Object.assign(P, set || {}); P.chat = 4;
     K.walkTo(P.rx + Math.sin(P.rh) * 1.4, P.rz + Math.cos(P.rh) * 1.4, P.rh + Math.PI); K.player.h = P.rh + Math.PI; window.__P = P; return true;
 }, set);
 const S = (page) => page.evaluate(() => { const K = window.SK, T = K.talk, p = document.querySelector('.talkp'); return { on: T.on, line: T.line, tone: T.tone, who: T.who, opts: T.opts.slice(), sel: T.sel, vis: !!p && p.classList.contains('on'), money: K.game.money,
@@ -57,7 +58,7 @@ await meet(page, { warm: 0.9, mood: 0.8, soc: 0.8, brave: 0.6, aggr: 0.2 });
 await page.waitForFunction(() => /Talk/.test((document.querySelector('#hud .prompt') || {}).textContent || ''), null, { polling: 200, timeout: 5000 }).catch(() => {});
 let s = await S(page);
 const near = await page.evaluate(() => window.SK.talkNear() === window.__P);
-check('facing someone: Talk', near && /Talk/.test(s.prompt), s.prompt);
+check('facing someone: Talk', near && /Talk/.test(s.prompt), s.prompt + ' ' + JSON.stringify(await page.evaluate(() => { const K = window.SK, Q = K.talkNear(), P = window.__P, p = K.player; const f = (X) => X ? { d: +Math.hypot(X.rx - p.x, X.rz - p.z).toFixed(2), crs: X.crs, wit: X.wit, lead: !!X.lead, ledBy: X.lead === P, chat: +X.chat.toFixed(1), stand: X.stand, free: X.free } : null; return { Q: f(Q), P: f(P), same: Q === P }; })));
 await page.keyboard.press('Enter'); await page.waitForTimeout(800);
 s = await S(page);
 await shot(page, '01-street-hi');
@@ -81,7 +82,7 @@ await end(page);
 // 3 a gun out: the same greeting, scared (counted over 12 people)
 const tones = await page.evaluate(() => { const K = window.SK, out = { calm: {}, gun: {} };
     for (const mode of ['calm', 'gun']) { K.arms.have.fill(true); K.arms.cur = mode === 'gun' ? 2 : 0;
-        const L = K.crowd.list.slice(0, K.crowd.active).filter(P => P.on && !P.agent).slice(0, 12);
+        const L = K.crowd.list.slice(0, K.crowd.active).filter(P => P.on && !P.agent).slice(0, 24);   // (0.16.12: 24, a steadier count)
         for (const P of L) { const m = P.met, v = P.memV, s0 = P.said; P.met = 0; P.memV = 0; K.talk.cool = 0; K.talkOpen(P); out[mode][K.talk.tone] = (out[mode][K.talk.tone] || 0) + 1; K.talkClose(); P.met = m; P.memV = v; P.said = s0; P.chat = 0; } }
     K.arms.cur = 0; return out; });
 check('a gun out: they are scared', (tones.gun.scared || 0) > (tones.calm.scared || 0) + 3, JSON.stringify(tones));

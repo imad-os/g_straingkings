@@ -82,8 +82,8 @@ function person() {
         clip: null, frame: 0, clip2: null, frame2: 0, w2: 0, stand: false, free: 0, ox: 0, oz: 0, vx: 0, vz: 0, down: 0, fear: 0, base: null, seatArr: null, seatI: 0, hp: 100, threat: false, onHurt: null, onDeath: null, extraLife: 0, west: false, fstyle: 0, walk2: false, fbot: new Uint8Array(3), col: new Uint8Array(24), scale: 1,
         hurtT: 0.5, headShot: false, agent: null, blockT: 0.5, block: -0.5, lean: 0.5, rider: false, burn: 0.5, live: -1, inRoom: false, hideCam: false, brave: 0.5, probeT: 0.5, watch: 0.5,
         rag: -1, limp: 0.5, stag: 0.5, agentUp: false, dodge: true, hero: false, gy: -1e9, vic: false,
-        soc: 0.5, warm: 0.5, aggr: 0.5, cur: 0.5, mood: 0.5, met: 0.5, memV: 0.5, chat: 0.5, chatH: 0.5, nm: 0.5, said: 0.5, socT: 0.5, argue: false, lead: null, dx: 0.5, dz: 0.5, goIn: false, crs: 0, crT: 0.5, crS: 0.5 };   // (0.16.0 a mind: src/sim/talk.js)   // (0.9.2 src/sim/ragdoll.js: its ragdoll, seconds of limping / stumbling left)   // (every field from the start: one shape;
-    p.lean = 0; p.burn = 0; p.limp = 0; p.stag = 0; p.hurtT = 0; p.met = 0; p.memV = 0; p.chat = 0; p.chatH = 0; p.nm = 0; p.said = 0; p.socT = 0; p.crT = 0; p.crS = 0; return p;          // block: a boxer's chance to block a punch, none below 0; lean: a rider's roll with his bike, rad; burn: seconds on fire left, src/sim/fire.js)
+        soc: 0.5, warm: 0.5, aggr: 0.5, cur: 0.5, mood: 0.5, met: 0.5, memV: 0.5, chat: 0.5, chatH: 0.5, nm: 0.5, said: 0.5, socT: 0.5, argue: false, lead: null, dx: 0.5, dz: 0.5, goIn: false, crs: 0, crT: 0.5, crS: 0.5, wit: 0, witH: 0.5 };   // (0.16.0 a mind: src/sim/talk.js)   // (0.9.2 src/sim/ragdoll.js: its ragdoll, seconds of limping / stumbling left)   // (every field from the start: one shape;
+    p.lean = 0; p.burn = 0; p.limp = 0; p.stag = 0; p.hurtT = 0; p.met = 0; p.memV = 0; p.chat = 0; p.chatH = 0; p.nm = 0; p.said = 0; p.socT = 0; p.crT = 0; p.crS = 0; p.witH = 0; return p;          // block: a boxer's chance to block a punch, none below 0; lean: a rider's roll with his bike, rad; burn: seconds on fire left, src/sim/fire.js)
 }
 
 // ---------------------------------------------------------------- the sidewalks: every street but roundabouts, as polylines
@@ -343,7 +343,7 @@ function seat(P, eyeX, eyeZ, minD, maxD, planes) {
     }
     if (!arr) return false;
     dress(P, R);
-    arr[idx + 4] = 1; P.seatArr = arr; P.seatI = idx; P.crs = 0;
+    arr[idx + 4] = 1; P.seatArr = arr; P.seatI = idx; P.crs = 0; P.wit = 0;
     P.on = true; P.stand = true; P.free = 0; P.w2 = 0; P.ox = P.oz = P.vx = P.vz = 0; P.down = 0; P.fear = 0; P.road = -1; P.speed = 0; P.burn = 0;
     P.x = P.rx = arr[idx]; P.y = arr[idx + 1]; P.z = P.rz = arr[idx + 2]; P.h = P.rh = arr[idx + 3];
     P.clip = clip(R() < 0.65 ? 'sitTalk' : 'sit'); P.frame = R() * P.clip.n; P.rate = 0.9 + R() * 0.2;
@@ -356,7 +356,7 @@ function spawn(P, eyeX, eyeZ, minD, maxD, planes) {
     if (R() < crowd.seatP && seat(P, eyeX, eyeZ, minD, maxD, planes)) return;      // some sit at a café terrace (by the hour: 0.16.10)
     if (!place(P, eyeX, eyeZ, minD, maxD, planes)) { P.on = false; return; }
     dress(P, R);
-    P.on = true; P.free = 0; P.w2 = 0; P.ox = P.oz = P.vx = P.vz = 0; P.down = 0; P.fear = 0; P.burn = 0; P.dodge = true; P.crs = 0;
+    P.on = true; P.free = 0; P.w2 = 0; P.ox = P.oz = P.vx = P.vz = 0; P.down = 0; P.fear = 0; P.burn = 0; P.dodge = true; P.crs = 0; P.wit = 0;
     P.stand = R() < 0.22;
     const c = P.stand ? clip(R() < 0.6 ? 'talk' : 'idle') : walkClipOf(P);
     P.clip = c; P.frame = R() * c.n;
@@ -405,6 +405,19 @@ function crossStep(P, dt) {
     P.h = Math.atan2(ex, ez); const st = Math.min(ed, Math.max(1.2, P.speed * 1.15) * dt); P.x += ex / ed * st; P.z += ez / ed * st;
     P.y = heightAt(P.x, P.z) + 0.02;
     if (world.pedN < 24) { world.peds[world.pedN * 2] = P.x; world.peds[world.pedN * 2 + 1] = P.z; world.pedN++; }
+}
+// (0.16.11) a witness (src/sim/police.js): stops, turns away from what they saw and calls; witEnd: back to their way (a silenced
+// one keeps wit -1: they will not call about him again)
+export function witStart(P, x, z) {
+    P.wit = 1; P.crs = 0; P.goIn = false; P.witH = Math.atan2(P.rx - x, P.rz - z);
+    if (!P.seatArr) { P.clip = clip('talk'); P.frame = crowd.rand() * P.clip.n; P.rate = 1; }
+}
+export function witEnd(P) {
+    if (P.wit > 0) P.wit = 0;
+    if (!P.seatArr && P.free <= 0 && P.fear <= 0 && P.watch <= 0 && P.down <= 0 && P.chat <= 0 && P.rag < 0) {
+        P.clip = P.stand ? clip('idle') : walkClipOf(P); P.frame = 0;
+        if (!P.stand) P.rate = Math.max(0.75, Math.min(1.3, P.speed / Math.max(0.3, P.clip.speed[P.body] * P.scale)));
+    }
 }
 // (0.16.10) a walker passing an open door (crowd.doors, set each second by src/main.js): one in five goes in; looked at again later
 function wantsIn(P) {
@@ -584,7 +597,7 @@ export function updateCrowd(dt, eyeX, eyeZ, planes) {
             if (P.free <= 0) { if (canGo(P, eyeX, eyeZ, planes)) P.on = false; else { P.free = 1.5; if (P.speed > 2) { P.speed = 1.5; P.clip = walkClipOf(P); } } }
             continue;
         }
-        if (P.crs) {                                                    // (0.16.11) crossing the street: waiting at the kerb, then across
+        if (P.crs && P.chat <= 0) {                                     // (0.16.11) crossing the street: waiting at the kerb, then across (a talk holds them)
             crossStep(P, dt);
         } else if (P.goIn) {                                                   // (0.16.10) into an open place: off the pavement to its door, then inside
             const ex = P.dx - P.x, ez = P.dz - P.z, ed = Math.sqrt(ex * ex + ez * ez);
@@ -593,6 +606,8 @@ export function updateCrowd(dt, eyeX, eyeZ, planes) {
         } else if (P.chat > 0) {                                        // (0.16.0) talking with him: still, turned to him (src/sim/talk.js)
             P.chat -= dt; let dh = P.chatH - P.h; dh -= Math.round(dh / 6.283185) * 6.283185; P.h += dh * Math.min(1, dt * 6);
             if (P.chat <= 0 && !P.stand && !P.seatArr) { P.clip = walkClipOf(P); P.frame = 0; P.rate = Math.max(0.75, Math.min(1.3, P.speed / Math.max(0.3, P.clip.speed[P.body] * P.scale))); P.argue = false; }   // (their own pace again)
+        } else if (P.wit > 0) {                                         // (0.16.11) a witness on the phone to the police: still, turned away
+            if (!P.seatArr) { let dh = P.witH - P.h; dh -= Math.round(dh / 6.283185) * 6.283185; P.h += dh * Math.min(1, dt * 4); if (P.clip !== clip('talk')) { P.clip = clip('talk'); P.frame = 0; P.rate = 1; } }
         } else if (!P.stand && P.lead && P.lead.on && P.lead.chat > 0 && P.lead.free <= 0) {   // (0.16.7) the friend stops too while the other talks
             P.chat = P.lead.chat; P.chatH = Math.atan2(P.lead.rx - P.rx, P.lead.rz - P.rz); P.clip = clip('idle'); P.frame = crowd.rand() * P.clip.n;
         } else if (!P.stand && P.lead && P.lead.on && P.lead.crs && P.lead.road === P.road) {   // (0.16.11) crossing with the one he walks with

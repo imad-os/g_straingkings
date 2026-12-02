@@ -28,7 +28,7 @@ export function talkInit(env) { E = env; talk.first = 40 + Math.random() * 40; }
 
 // ---------------------------------------------------------------- who can be talked to
 // the nearest person on foot within 2.4 m in front of him (the street's people, or the room's when inside), or null
-const PEOPLE_OK = (P) => P.on && P.down <= 0 && P.fear <= 0 && P.free <= 0 && P.watch <= 0 && P.rag < 0 && P.stag <= 0 && !P.agent && !P.rider && !P.hero && P.hp > 0;
+const PEOPLE_OK = (P) => P.on && P.crs !== 2 && P.down <= 0 && P.fear <= 0 && P.free <= 0 && P.watch <= 0 && P.rag < 0 && P.stag <= 0 && !P.agent && !P.rider && !P.hero && P.hp > 0;
 // (no closure per call: it runs every frame for the prompt)
 let NB = null, ND = 0;
 function scanNear(L, n, room, hx, hz) {
@@ -66,6 +66,7 @@ function view(P) {
 function options(P) {
     const pl = E.placeKind(), L = [];
     const w = WEAPONS[arms.cur], armed = arms.cur > 0 && w && !w.melee;
+    if (P.wit > 0) { L.push('hush'); if (game.money >= 200) L.push('bribe'); }   // (0.16.11 a witness on the phone to the police)
     L.push(P.met ? 'again' : 'hi');
     L.push('chat');
     if (pl === 'street') L.push('way');
@@ -148,6 +149,19 @@ function answer(id, P) {
             fx = fight ? () => E.fightBack(P) : () => E.leave(P, tone === 'scared');
             break;
         }
+        case 'hush': {                                                    // (0.16.11) a witness told to forget it: fear does it
+            const w = WEAPONS[arms.cur], armed = arms.cur > 0 && w && !w.melee;
+            const quiet = V.fear + (armed ? 0.3 : 0) + (1 - P.brave) * 0.35 + R() * 0.2 > 0.6;
+            tone = quiet ? 'scared' : P.aggr > 0.6 ? 'angry' : 'cold'; dv = -0.4;
+            if (quiet) fx = () => E.silence(P, 0);
+            break;
+        }
+        case 'bribe': {                                                   // money does it for most
+            const yes = like + (1 - P.brave) * 0.3 + (1 - P.warm) * 0.25 + R() * 0.3 > 0.15;
+            tone = yes ? 'warm' : 'cold'; dv = yes ? 0.1 : -0.2;
+            if (yes) fx = () => E.silence(P, 200);
+            break;
+        }
         case 'bye': tone = like > 0.2 ? 'warm' : 'ok'; break;
     }
     P.memV = Math.max(-1, Math.min(1, P.memV * 0.6 + dv)); P.mood = Math.max(0, Math.min(1, P.mood + dv * 0.3));
@@ -170,15 +184,17 @@ export function talkOpen(P, first) {
     player.h = Math.atan2(P.rx - player.x, P.rz - player.z);
     talk.who = (P.body ? t.tk_nf : t.tk_nm)[P.nm % 12];
     if (first) talk.line = first.line;
+    else if (P.wit > 0) { talk.line = lineOf(t, 'wit', 'cold', P); talk.tone = 'cold'; }   // (0.16.11 a witness, interrupted on the phone)
     else { const a = answer(P.met > 1 ? 'again' : 'hi', P); talk.line = a.line; talk.tone = a.tone; }
     talk.opts = first ? first.opts : options(P).filter(o => o !== 'hi' && o !== 'again');
-    paint(); E.sound('open');
+    paint(); E.sound('open'); document.body.classList.add('talkOn');
     return true;
 }
 export function talkClose() {
     const P = talk.P; talk.on = false; talk.P = null; talk.cool = 6;
     if (P) { P.chat = P.seatArr || P.stand ? 0.01 : 0.6; if (!P.seatArr && P.clip === clipOf('talk') && !P.stand) P.chat = 0.6; }
     if (panel) panel.classList.remove('on');
+    document.body.classList.remove('talkOn');
 }
 export function talkInput(action) {
     if (!talk.on) return false;
@@ -197,10 +213,11 @@ function pick(id) {
     talk.line = a.line; talk.tone = a.tone; talk.log.push(id + ':' + a.tone); if (talk.log.length > 20) talk.log.shift();
     E.sound('ok');
     if (id === 'bye') { paintLine(); talk.t = 0; talk.ending = 1.4; return; }
-    const ends = a.fx && (id === 'eat' || id === 'drink' || id === 'rob' || id === 'insult' || id === 'dance' || id === 'give');
+    const ends = a.fx && (id === 'eat' || id === 'drink' || id === 'rob' || id === 'insult' || id === 'dance' || id === 'give' || id === 'hush' || id === 'bribe');
     if (a.fx) { const more = a.fx(); if (typeof more === 'string' && more) talk.line += ' ' + more; }
     if (ends || a.tone === 'angry' || a.tone === 'scared' && (id === 'rob' || id === 'insult')) { paintLine(); talk.ending = 2.2; return; }
     if (a.tone === 'scared') { paintLine(); talk.ending = 2; E.leave(P, true); return; }
+    if (id === 'hush' || id === 'bribe') talk.opts = talk.opts.filter(o => o !== 'hush' && o !== 'bribe');   // (refused: once is enough)
     talk.opts = talk.opts.filter(o => o !== id || id === 'news' || id === 'chat');
     if (talk.sel >= talk.opts.length) talk.sel = talk.opts.length - 1;
     paint();
