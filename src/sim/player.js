@@ -209,6 +209,7 @@ function boxes(p, P, rad) {
 function clipSpeed(c) { const s = c.speed; return s && s.length ? s[0] : 0; }
 // the animation: two locomotion clips blended by his speed, sharing one phase (the feet stay in step); idle on its own
 export function syncPlayer(dt) { const p = player; if (!p.air) p.y += (surfY(p.x, p.z) - p.y) * Math.min(1, dt * 12); syncPerson(dt); }
+function footFrame(c, body, ph) { const f = c.foot ? c.foot[body] || 0 : 0; let u = ph + f; if (u >= 1) u -= 1; return u * c.n; }
 function syncPerson(dt) {
     const p = player, P = p.P, v = p.speed;
     P.x = P.rx = p.x; P.y = p.y; P.z = P.rz = p.z; P.h = P.rh = p.h; P.gy = p.air ? surfY(p.x, p.z) : -1e9;   // (0.9.7: in the air his shadow stays on the ground)
@@ -232,8 +233,11 @@ function syncPerson(dt) {
     const rate = ref > 0 && v > 0.05 ? Math.max(0.85, Math.min(1.25, Math.sqrt(v / ref))) : 1;
     p.phase = (p.phase + (p.back && p.aimCam ? 1 - dt * rate / dur : dt * rate / dur)) % 1;   // (aiming, going backwards: the steps backwards)
     p.idleT = (p.idleT + dt * 30) % clipOf('idle').n;
-    P.clip = ca; P.frame = a === 0 ? p.idleT : p.phase * ca.n; P.clip2 = cb; P.frame2 = p.phase * cb.n; P.w2 = w;
-    if (p.aimPose) { P.clip = w > 0.5 ? cb : ca; P.frame = p.phase * P.clip.n; P.clip2 = clipOf('aim'); P.frame2 = 8; P.w2 = 0.6; }   // walking with the gun up
+    // (0.16.2, owner: "sprinting and turning, sometimes not smooth, like shaking") the clips plant the left foot at different
+    // points of their cycles (people.json `foot`: the jog at 18 %, the run at 5 %): blended as they were, speeding up or slowing
+    // down mixed legs out of step. Each clip is now read from its own left-foot plant: phase 0 = the left foot down in all of them
+    P.clip = ca; P.frame = a === 0 ? p.idleT : footFrame(ca, P.body, p.phase); P.clip2 = cb; P.frame2 = footFrame(cb, P.body, p.phase); P.w2 = w;
+    if (p.aimPose) { P.clip = w > 0.5 ? cb : ca; P.frame = footFrame(P.clip, P.body, p.phase); P.clip2 = clipOf('aim'); P.frame2 = 8; P.w2 = 0.6; }   // walking with the gun up
 }
 
 // out of a vehicle (0.8.6, owner: "getting out, the whole world re-renders"): the foot camera starts where the car's camera is

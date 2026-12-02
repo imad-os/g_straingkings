@@ -448,6 +448,10 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   `SK.askPartner`, `SK.sendHome`, `SK.talk`, `SK.talkOpen`, `SK.talkNear`. Checks: `tests/life.mjs`, `tests/markers.mjs`,
   `tests/partner.mjs`, `tests/talk.mjs`.
 - **0.16.1**: someone speaks first only within 4 m (a talk holds to 4.5 m); people watching a fight neither speak nor answer.
+- **0.16.2** (owner: "sprinting and turning, sometimes not smooth"): the walk / jog / run clips plant the left foot at different
+  points (`foot` in people.json from `tools/people.mjs`: jog 18 %, run 5 %); blended out of step they wobbled: now read from their
+  own plant (`footFrame` in player.js and agents.js); his body and the camera drawn between the last two 60 Hz steps (`lerpApply`
+  in main.js; `SK.LERP`); the zip workflow re-copied for the guide's section 28 (update patches). Check: `tests/smooth.mjs`.
 - Next (the plan of every phase: DESIGN.md section 14; the list: `todo.md`): the owner's Step 4 (Detailed 30 steady on the TV,
   garbage while driving, the city bot's counts, recordings), then the advanced NPC intelligence (`docs/npc_ai_request.md`);
   Phase 4 = Act 2 when the owner approves its outline.

@@ -387,6 +387,7 @@ function melee(A, W, dt, d) {
     } else if (A.actT > 0.12) A.act = 0;                        // a shot's recoil pose
 }
 // the clips: walk / jog / run blended by speed (one phase, as his), the gun up, a strike, a flinch, holding him
+function footFrame(c, body, ph) { const f = c.foot ? c.foot[body] || 0 : 0; let u = ph + f; if (u >= 1) u -= 1; return u * c.n; }
 function animate(A, P, dt) {
     P.x = P.rx = A.x; P.z = P.rz = A.z; P.y = A.y; P.h = P.rh = A.h; P.w2 = 0;
     if (A.hitT > 0) { const c = clipOf('hit'); P.clip = c; P.frame = Math.min(c.n - 1, (0.34 - A.hitT) * 30); return; }
@@ -400,6 +401,6 @@ function animate(A, P, dt) {
     const ca = clipOf(LOCO[a][0]), cb = clipOf(LOCO[a + 1][0]), w = clamp((v - LOCO[a][1]) / (LOCO[a + 1][1] - LOCO[a][1]), 0, 1);
     const dur = a === 0 ? cb.dur : ca.dur + (cb.dur - ca.dur) * w;
     A.phase = (A.phase + dt / dur) % 1; A.idleT = (A.idleT + dt * 30) % clipOf('idle').n;
-    P.clip = ca; P.frame = a === 0 ? A.idleT : A.phase * ca.n; P.clip2 = cb; P.frame2 = A.phase * cb.n; P.w2 = w;
-    if (gun) { P.clip = w > 0.5 ? cb : ca; P.frame = A.phase * P.clip.n; P.clip2 = clipOf('aim'); P.frame2 = 8; P.w2 = 0.6; }
+    P.clip = ca; P.frame = a === 0 ? A.idleT : footFrame(ca, P.body, A.phase); P.clip2 = cb; P.frame2 = footFrame(cb, P.body, A.phase); P.w2 = w;   // (0.16.2: the clips in step on the left foot)
+    if (gun) { P.clip = w > 0.5 ? cb : ca; P.frame = footFrame(P.clip, P.body, A.phase); P.clip2 = clipOf('aim'); P.frame2 = 8; P.w2 = 0.6; }
 }

@@ -789,12 +789,48 @@ function loadStep(dt) {                                               // true: d
     if (++LOAD.drawn > 3) { LOAD.on = false; LOAD.el.classList.remove('on'); setTimeout(() => { if (!LOAD.on) LOAD.el.style.display = 'none'; }, 400); }
     return true;
 }
+// (0.16.2, owner: "sprinting and turning, sometimes not smooth, like shaking") the world steps at a fixed 60 Hz but is drawn at
+// 30 (or the TV's own pace): most frames get two steps, now and then one or three, and at a sprint (11 cm a step) with the camera
+// turning that showed as a stutter. On foot, his body and the camera are drawn between the last two steps (alpha = the part of
+// a step left over), so every drawn frame moves him the same distance; restored after the frame. Not over a jump in place (a
+// teleport, a door), not in Focus (its camera moves per drawn frame already). No allocation: fixed arrays.
+const LP = new Float32Array(16), LC = new Float32Array(16);
+let lerpOk = false;
+const LERP = { off: false, log: null, n: 0, ts: 0, a: 0, dbg: null };                         // (dev: off, and the drawn positions logged: tests/smooth.mjs)
+function lerpLog(P) { const L = LERP.log; if (!L || !P) return; const i = (LERP.n++ % 256) * 3; L[i] = P.rx; L[i + 1] = P.rz; L[i + 2] = LERP.ts; if (LERP.dbg) LERP.dbg.push([P.rx, player.x, LP[6], LERP.a, LERP.ts]); }
+function lerpPrev() {
+    const P = player.P; lerpOk = !!(P && player.on && camMode === 5);
+    if (!lerpOk) return;
+    LP[0] = eye[0]; LP[1] = eye[1]; LP[2] = eye[2]; LP[3] = look[0]; LP[4] = look[1]; LP[5] = look[2];
+    LP[6] = P.rx; LP[7] = P.y; LP[8] = P.rz; LP[9] = P.rh; LP[10] = P.frame; LP[11] = P.frame2; LP[12] = P.clip ? P.clip.row : -1; LP[13] = P.clip2 ? P.clip2.row : -1;
+}
+function lerpAng(a, b, k) { let d = b - a; d -= Math.round(d / 6.283185) * 6.283185; return a + d * k; }
+function lerpFrame(a, b, k, n) { if (b < a && a - b > n * 0.5) b += n; let f = a + (b - a) * k; if (f >= n) f -= n; return f; }
+function lerpApply(alpha) {
+    const P = player.P;
+    if (!lerpOk || !P || !player.on || camMode !== 5 || focus.scale < 0.999 || hold || alpha <= 0 || alpha >= 1 || LERP.off) { lerpLog(P); return false; }
+    const dx = P.rx - LP[6], dz = P.rz - LP[8]; if (dx * dx + dz * dz > 1) return false;   // (a jump in place: drawn where he is)
+    const k = alpha - 1;                                                // (from the newest step back toward the one before)
+    LC[0] = eye[0]; LC[1] = eye[1]; LC[2] = eye[2]; LC[3] = look[0]; LC[4] = look[1]; LC[5] = look[2];
+    LC[6] = P.rx; LC[7] = P.y; LC[8] = P.rz; LC[9] = P.rh; LC[10] = P.frame; LC[11] = P.frame2;
+    for (let i = 0; i < 6; i++) { const c = i < 3 ? eye : look, j = i % 3; c[j] = LC[i] + (LC[i] - LP[i]) * k; }
+    P.rx = LC[6] + (LC[6] - LP[6]) * k; P.y = LC[7] + (LC[7] - LP[7]) * k; P.rz = LC[8] + (LC[8] - LP[8]) * k; P.x = P.rx; P.z = P.rz;
+    P.rh = lerpAng(LP[9], LC[9], alpha); P.h = P.rh;
+    if (P.clip && P.clip.row === LP[12] && P.clip.loop) P.frame = lerpFrame(LP[10], LC[10], alpha, P.clip.n);
+    if (P.clip2 && P.clip2.row === LP[13] && P.clip2.loop) P.frame2 = lerpFrame(LP[11], LC[11], alpha, P.clip2.n);
+    lerpLog(P); return true;
+}
+function lerpRestore() {
+    const P = player.P;
+    eye[0] = LC[0]; eye[1] = LC[1]; eye[2] = LC[2]; look[0] = LC[3]; look[1] = LC[4]; look[2] = LC[5];
+    P.rx = P.x = LC[6]; P.y = LC[7]; P.rz = P.z = LC[8]; P.rh = P.h = LC[9]; P.frame = LC[10]; P.frame2 = LC[11];
+}
 function frame(ts) {
     raf = requestAnimationFrame(frame);
     if (!last) last = ts;
     acc += Math.min(250, ts - last) * focus.scale; last = ts;        // (0.8.7 Focus: the world's clock slowed)
     const c0 = performance.now();
-    while (acc >= STEP) { if (!LOAD.on) update(STEP / 1000); acc -= STEP; }   // (0.12.0: the world waits behind the loading screen)
+    while (acc >= STEP) { if (!LOAD.on) { lerpPrev(); update(STEP / 1000); } acc -= STEP; }   // (0.12.0: the world waits behind the loading screen)
     loadWatch();
     if (botDrive.on) for (let k = 1; k < botDrive.turbo; k++) update(STEP / 1000);   // (dev: the drive bot, faster than real time; it draws 1 frame in botDrive.draw, below)
     if (focus.scale < 0.999 && camMode === 5 && player.on && !cine.on && !menuState.open && !hold) focusLook(Math.min(0.1, (ts - last0) / 1000));
@@ -822,9 +858,12 @@ function frame(ts) {
     if (botDrive.on && botDrive.draw > 1 && ++botFrame % botDrive.draw) return;
     if (!hold) shakeStep(lastFrameD ? Math.min(0.1, lastFrameD / 1000) : 0.016);
     shake.eye[0] = eye[0]; shake.eye[1] = eye[1]; shake.eye[2] = eye[2];
+    LERP.ts = ts; LERP.a = acc / STEP;
+    const lerped = lerpApply(acc / STEP);                               // (0.16.2: him and the camera drawn between the last two steps)
     shakeApply(eye, look);                                              // (0.10.11: explosions and the big guns shake the drawn camera only)
     render(G);
     shakeRestore(eye, look);
+    if (lerped) lerpRestore();
     soundFrame();
     playFrame(lastFrameD ? lastFrameD / 1000 : 0.016, t, eye, Math.atan2(look[0] - eye[0], look[2] - eye[2]), showHud && !CAM.on && !menuState.open && (camMode === 3 || camMode === 5) && !B.on && !BR.on, playWhere());
     if (CAM.want) { CAM.want = false; camCapture(); }                  // (0.14.0: the photo, read right after the frame is drawn)
@@ -2283,7 +2322,7 @@ MyPC.init({
         if (/[?&]debug\b/.test(location.search)) setDebug(true);       // dev: start with the debug overlay
         if (/[?&]nopvs\b/.test(location.search)) G.pvs = false;          // dev: no visibility table
         if (/[?&]route=(\d+)/.test(location.search)) { BR_SEG = +RegExp.$1; setTimeout(startRoute, 300); }   // dev: the benchmark, N s a stretch
-        if (/[?&]dev\b/.test(location.search)) window.SK = { talk, talkNear, talkOpen, talkInput, talkClose, MK, askPartner, sendHome, partnerOn, partnerOffer, hero, setMature, matureToggle, text: () => t, rag, streamingBusy, lotsNear: (r) => { let n = 0; for (const c of world.chunks) if (Math.hypot(c.cx - eye[0], c.cz - eye[2]) < r) n += c.lots.length; return n; }, F: FOCUS, clearAgents, hurtPlayer, fate, respawnNow: () => respawn(), focus, focusDebug, setCharacter, focusButton, TITLE_CAM, openMenu, room, club, inside, enterClub, leaveClub, mixNow: () => mix, stopWhen: (f) => { stopWhen = f; }, carDoor, twoHanded, BIZ, bizStep, wreck, damageCar, setCondition, resetPolice, streetHeading, ctl, menuState, bigmap, fire, saveGame: () => saveGame(tod), loadGame, GOODS, openShop: () => padInteract(), shopScreen: () => { shopAt = ''; openShop(); }, world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
+        if (/[?&]dev\b/.test(location.search)) window.SK = { LERP, talk, talkNear, talkOpen, talkInput, talkClose, MK, askPartner, sendHome, partnerOn, partnerOffer, hero, setMature, matureToggle, text: () => t, rag, streamingBusy, lotsNear: (r) => { let n = 0; for (const c of world.chunks) if (Math.hypot(c.cx - eye[0], c.cz - eye[2]) < r) n += c.lots.length; return n; }, F: FOCUS, clearAgents, hurtPlayer, fate, respawnNow: () => respawn(), focus, focusDebug, setCharacter, focusButton, TITLE_CAM, openMenu, room, club, inside, enterClub, leaveClub, mixNow: () => mix, stopWhen: (f) => { stopWhen = f; }, carDoor, twoHanded, BIZ, bizStep, wreck, damageCar, setCondition, resetPolice, streetHeading, ctl, menuState, bigmap, fire, saveGame: () => saveGame(tod), loadGame, GOODS, openShop: () => padInteract(), shopScreen: () => { shopAt = ''; openShop(); }, world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
             agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, weaponPose, carCount, kw: () => KEY_WPN, openBigmap, bigmapInput, weather, SHOPS, shops, jobs, PAINTS, hold: (v) => { hold = v; }, isHeld: () => hold, eye, look, ride, camMode: () => camMode, heightAt, onStreet, insideLot, startFight, FIGHTERS, setWeather, KINDS, nearestRoad, streetAt, cine, getOut,
             inPlaza, crossingPlace, roadsNear, bot, botStart: () => { bot.on = true; world.onTileData = tileData; world.noTraffic = true; crowd.frozen = true; }, botRoads: scanRoads, botDrive, botCoverage, botDriveStart: (x, z, h) => { bot.on = true; setClock(720); clock.rate = 0; todNow = tod = 0; world.noTraffic = true; crowd.frozen = true; if (player.on) hidePlayer(); botDriveStart(x, z, h); camMode = 3; hudText(); }, botCross: scanCrossings, botNet: scanNetwork,   // (the city bot: tools/citybot.mjs)
             lookAt: (x, z) => { freeYaw = Math.atan2(x - camPos[0], z - camPos[2]); }, busy: () => streamingBusy(),

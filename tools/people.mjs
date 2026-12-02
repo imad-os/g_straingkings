@@ -508,6 +508,7 @@ for (const [src, id, loop] of CLIPS) {
 }
 const W3 = NB * 3, anim = new Int16Array(BODIES.length * rows * W3 * 4);
 const speeds = {};
+const foots = {};
 BODIES.forEach((BD, b) => {
     const { RP } = bodyRest[b], hr = RP[0][1] / aPelvis0[1];
     let row = b * rows;
@@ -539,10 +540,15 @@ BODIES.forEach((BD, b) => {
             }
         }
         (speeds[id] = speeds[id] || [])[b] = cnt ? +(sum / cnt).toFixed(3) : 0;
+        // (0.16.2) where in the cycle the left foot is planted (its lowest point, 0-1): the game lines the walk, jog and run clips
+        // up on it, so a blend between two of them (speeding up, slowing down) has both feet in step instead of a wobble
+        let li = 0; for (let i = 1; i < feet.length; i++) if (feet[i][0][1] < feet[li][0][1]) li = i;
+        (foots[id] = foots[id] || [])[b] = +(li / feet.length).toFixed(3);
     }
     }
 });
 for (const id in speeds) clipsOut[id].speed = speeds[id];
+for (const id in foots) clipsOut[id].foot = foots[id];
 layout.anim = { off: push(anim), width: W3, rows, bodies: BODIES.length, fps: FPS, tScale: 4 };
 layout.clips = clipsOut;
 layout.bones = KEEP;
