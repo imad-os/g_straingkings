@@ -24,7 +24,16 @@ export const VICETXT = {
         gg_kind2: { protect: 'Protection money', vip: 'VIP deal', photo: 'Photos', debt: 'Debt collection' },
         gg_protectD: 'Collect the protection money from %c. If the manager won’t pay, change his mind.', gg_vipD: 'Meet a buyer in the VIP booth of %c tonight. The door is arranged.', gg_photoD: '%s leaves %c tonight with a woman who is not his wife. A photo of them, with your phone.', gg_debtD: '%s owes money, on %t. Hurt him, don’t kill him.',
         gg_protectA: 'Collect the money at %c', gg_protectFight: 'He won’t pay: change his mind (don’t kill him)', gg_vipA: 'Go into %c', gg_vipB: 'Meet the buyer in the VIP booth', gg_vipC: 'Deal done: leave the club', gg_photoA: 'Wait by %c for %s', gg_photoB: 'Photograph %s with your phone’s camera', gg_debtA: 'Collect %s’s debt · %t (hurt, not killed)',
-        msg_gigProtect: 'Collected: +%d DH', msg_gigNoPay: 'Dead men don’t pay: no money', msg_gigRefuse: 'He won’t pay', msg_gigVip: 'VIP deal done: +%d DH', msg_gigVipDone: 'Deal done', msg_gigLeft: 'You left: deal off', msg_gigPhoto: 'Photos sent: +%d DH', msg_gigMissed: 'You missed them: no pay', msg_gigDebt: 'Debt collected: +%d DH', msg_gigDebtDead: 'He’s dead: the debt dies with him'
+        msg_gigProtect: 'Collected: +%d DH', msg_gigNoPay: 'Dead men don’t pay: no money', msg_gigRefuse: 'He won’t pay', msg_gigVip: 'VIP deal done: +%d DH', msg_gigVipDone: 'Deal done', msg_gigLeft: 'You left: deal off', msg_gigPhoto: 'Photos sent: +%d DH', msg_gigMissed: 'You missed them: no pay', msg_gigDebt: 'Debt collected: +%d DH', msg_gigDebtDead: 'He’s dead: the debt dies with him',
+        vc_name: 'Nadia', vc_hi: 'You don’t know me. I’m a journalist. Women are being brought into this city’s clubs against their will, and the men behind it think nobody can touch them. I hear you can. — Nadia',
+        vc_in: 'I’m in.', vc_van: 'A white van, leaving now with women in the back. Stop it. Don’t hurt them.',
+        vc_thanks1: 'The photo is perfect. Now we know his face.', vc_thanks2: 'They’re safe. They keep asking your name.', vc_thanks3: 'It’s over. The story runs tomorrow. Thank you.',
+        vc_m_met: 'Nadia wrote to you', vc_m_done: 'Nadia’s job done', vc_m_end: 'The ring is finished', vc_m_fail: 'Nadia’s job failed: you can take it again', vc_m_seen: 'Got him. His men saw you',
+        vc_c_done1: 'El Mahi’s face, on Nadia’s wall, under the word “who”.', vc_c_done2: 'Three women walk to Nadia’s car. For the first time in weeks, nobody tells them where to go.', vc_c_done3: 'By morning the house is empty. Nadia’s story is on every front page.',
+        vc_job1: 'The lieutenant', vc_job2: 'The van', vc_job3: 'The house', vc_take: 'I’m in: %s', vc_onIt: 'On it: %s',
+        vc_o1a: 'Wait outside %c for El Mahi', vc_o1night: 'Outside %c, by night (21:00-05:00)', vc_o1b: 'Photograph El Mahi with your phone’s camera', vc_o1c: 'His men saw you: deal with them',
+        vc_o2a: 'Stop the white van: block its way or ram it (%d / 3)', vc_o2b: 'Deal with the driver and his man', vc_o2c: 'The women are free', vc_o3a: 'Go to the ring’s house in Bni Makada', vc_o3b: 'Take the house: %d left',
+        bk_vice: 'Nadia'
     },
     fr: {
         in_vip: 'Carré VIP · 500 DH', vip_in: 'Bienvenue au carré VIP', vip_money: 'Le carré VIP coûte %d DH', bk_vip: 'Carré VIP',
@@ -50,7 +59,16 @@ export const VICETXT = {
         gg_kind2: { protect: 'Racket', vip: 'Affaire au carré VIP', photo: 'Photos', debt: 'Recouvrement' },
         gg_protectD: 'Récupérez l’argent de la protection auprès de %c. Si le gérant refuse, faites-le changer d’avis.', gg_vipD: 'Rencontrez un acheteur au carré VIP de %c ce soir. La porte est arrangée.', gg_photoD: '%s sort de %c ce soir avec une femme qui n’est pas la sienne. Une photo d’eux, avec votre téléphone.', gg_debtD: '%s doit de l’argent, %t. Faites-lui mal, ne le tuez pas.',
         gg_protectA: 'Récupérer l’argent à %c', gg_protectFight: 'Il refuse de payer : faites-le changer d’avis (sans le tuer)', gg_vipA: 'Entrer dans %c', gg_vipB: 'Rencontrer l’acheteur au carré VIP', gg_vipC: 'Affaire conclue : quittez la boîte', gg_photoA: 'Attendre %s près de %c', gg_photoB: 'Photographier %s avec l’appareil du téléphone', gg_debtA: 'Récupérer la dette de %s · %t (blessé, pas tué)',
-        msg_gigProtect: 'Encaissé : +%d DH', msg_gigNoPay: 'Les morts ne paient pas : rien', msg_gigRefuse: 'Il refuse de payer', msg_gigVip: 'Affaire VIP conclue : +%d DH', msg_gigVipDone: 'Affaire conclue', msg_gigLeft: 'Vous êtes parti : affaire annulée', msg_gigPhoto: 'Photos envoyées : +%d DH', msg_gigMissed: 'Vous les avez ratés : pas de paie', msg_gigDebt: 'Dette récupérée : +%d DH', msg_gigDebtDead: 'Il est mort : la dette avec lui'
+        msg_gigProtect: 'Encaissé : +%d DH', msg_gigNoPay: 'Les morts ne paient pas : rien', msg_gigRefuse: 'Il refuse de payer', msg_gigVip: 'Affaire VIP conclue : +%d DH', msg_gigVipDone: 'Affaire conclue', msg_gigLeft: 'Vous êtes parti : affaire annulée', msg_gigPhoto: 'Photos envoyées : +%d DH', msg_gigMissed: 'Vous les avez ratés : pas de paie', msg_gigDebt: 'Dette récupérée : +%d DH', msg_gigDebtDead: 'Il est mort : la dette avec lui',
+        vc_name: 'Nadia', vc_hi: 'Vous ne me connaissez pas. Je suis journaliste. Des femmes sont amenées dans les boîtes de cette ville contre leur gré, et les hommes derrière se croient intouchables. On dit que vous pouvez les toucher. — Nadia',
+        vc_in: 'Je suis partant.', vc_van: 'Une camionnette blanche part maintenant avec des femmes à l’arrière. Arrêtez-la. Ne leur faites pas de mal.',
+        vc_thanks1: 'La photo est parfaite. On connaît son visage maintenant.', vc_thanks2: 'Elles sont en sécurité. Elles demandent votre nom.', vc_thanks3: 'C’est fini. L’article sort demain. Merci.',
+        vc_m_met: 'Nadia vous a écrit', vc_m_done: 'Mission de Nadia accomplie', vc_m_end: 'Le réseau est démantelé', vc_m_fail: 'Mission de Nadia ratée : vous pouvez la reprendre', vc_m_seen: 'C’est lui. Ses hommes vous ont vu',
+        vc_c_done1: 'Le visage d’El Mahi sur le mur de Nadia, sous le mot « qui ».', vc_c_done2: 'Trois femmes marchent vers la voiture de Nadia. Pour la première fois depuis des semaines, personne ne leur dit où aller.', vc_c_done3: 'Au matin, la maison est vide. L’article de Nadia fait toutes les unes.',
+        vc_job1: 'Le lieutenant', vc_job2: 'La camionnette', vc_job3: 'La maison', vc_take: 'Je suis partant : %s', vc_onIt: 'En cours : %s',
+        vc_o1a: 'Attendre El Mahi devant %c', vc_o1night: 'Devant %c, de nuit (21:00-05:00)', vc_o1b: 'Photographier El Mahi avec l’appareil du téléphone', vc_o1c: 'Ses hommes vous ont vu : occupez-vous d’eux',
+        vc_o2a: 'Arrêter la camionnette blanche : barrez-lui la route ou percutez-la (%d / 3)', vc_o2b: 'S’occuper du chauffeur et de son homme', vc_o2c: 'Les femmes sont libres', vc_o3a: 'Aller à la maison du réseau à Bni Makada', vc_o3b: 'Prendre la maison : encore %d',
+        bk_vice: 'Nadia'
     },
     es: {
         in_vip: 'Zona VIP · 500 DH', vip_in: 'Bienvenido a la zona VIP', vip_money: 'La zona VIP cuesta %d DH', bk_vip: 'Zona VIP',
@@ -76,7 +94,16 @@ export const VICETXT = {
         gg_kind2: { protect: 'Cobro de protección', vip: 'Trato en la zona VIP', photo: 'Fotos', debt: 'Cobro de deudas' },
         gg_protectD: 'Cobra la protección a %c. Si el encargado no paga, hazle cambiar de idea.', gg_vipD: 'Reúnete con un comprador en la zona VIP de %c esta noche. La puerta está arreglada.', gg_photoD: '%s sale de %c esta noche con una mujer que no es la suya. Una foto de ellos, con tu móvil.', gg_debtD: '%s debe dinero, en %t. Hazle daño, no lo mates.',
         gg_protectA: 'Cobra en %c', gg_protectFight: 'No quiere pagar: hazle cambiar de idea (sin matarlo)', gg_vipA: 'Entra en %c', gg_vipB: 'Reúnete con el comprador en la zona VIP', gg_vipC: 'Trato hecho: sal del club', gg_photoA: 'Espera a %s junto a %c', gg_photoB: 'Fotografía a %s con la cámara del móvil', gg_debtA: 'Cobra la deuda de %s · %t (herido, no muerto)',
-        msg_gigProtect: 'Cobrado: +%d DH', msg_gigNoPay: 'Los muertos no pagan: nada', msg_gigRefuse: 'No quiere pagar', msg_gigVip: 'Trato VIP hecho: +%d DH', msg_gigVipDone: 'Trato hecho', msg_gigLeft: 'Te fuiste: no hay trato', msg_gigPhoto: 'Fotos enviadas: +%d DH', msg_gigMissed: 'Se te escaparon: sin pago', msg_gigDebt: 'Deuda cobrada: +%d DH', msg_gigDebtDead: 'Está muerto: la deuda se va con él'
+        msg_gigProtect: 'Cobrado: +%d DH', msg_gigNoPay: 'Los muertos no pagan: nada', msg_gigRefuse: 'No quiere pagar', msg_gigVip: 'Trato VIP hecho: +%d DH', msg_gigVipDone: 'Trato hecho', msg_gigLeft: 'Te fuiste: no hay trato', msg_gigPhoto: 'Fotos enviadas: +%d DH', msg_gigMissed: 'Se te escaparon: sin pago', msg_gigDebt: 'Deuda cobrada: +%d DH', msg_gigDebtDead: 'Está muerto: la deuda se va con él',
+        vc_name: 'Nadia', vc_hi: 'No me conoces. Soy periodista. Traen a mujeres a los clubes de esta ciudad contra su voluntad, y los hombres que están detrás se creen intocables. Dicen que tú puedes tocarlos. — Nadia',
+        vc_in: 'Cuenta conmigo.', vc_van: 'Una furgoneta blanca sale ahora con mujeres detrás. Párala. No les hagas daño.',
+        vc_thanks1: 'La foto es perfecta. Ya sabemos su cara.', vc_thanks2: 'Están a salvo. No dejan de preguntar tu nombre.', vc_thanks3: 'Se acabó. El reportaje sale mañana. Gracias.',
+        vc_m_met: 'Nadia te ha escrito', vc_m_done: 'Trabajo de Nadia hecho', vc_m_end: 'La red ha caído', vc_m_fail: 'Trabajo de Nadia fallido: puedes repetirlo', vc_m_seen: 'Lo tienes. Sus hombres te han visto',
+        vc_c_done1: 'La cara de El Mahi en la pared de Nadia, bajo la palabra «quién».', vc_c_done2: 'Tres mujeres caminan hacia el coche de Nadia. Por primera vez en semanas, nadie les dice adónde ir.', vc_c_done3: 'Por la mañana la casa está vacía. El reportaje de Nadia está en todas las portadas.',
+        vc_job1: 'El lugarteniente', vc_job2: 'La furgoneta', vc_job3: 'La casa', vc_take: 'Cuenta conmigo: %s', vc_onIt: 'En marcha: %s',
+        vc_o1a: 'Espera a El Mahi delante de %c', vc_o1night: 'Delante de %c, de noche (21:00-05:00)', vc_o1b: 'Fotografía a El Mahi con la cámara del móvil', vc_o1c: 'Sus hombres te han visto: encárgate de ellos',
+        vc_o2a: 'Para la furgoneta blanca: córtale el paso o embístela (%d / 3)', vc_o2b: 'Encárgate del conductor y de su hombre', vc_o2c: 'Las mujeres son libres', vc_o3a: 'Ve a la casa de la red en Bni Makada', vc_o3b: 'Toma la casa: quedan %d',
+        bk_vice: 'Nadia'
     },
     ar: {
         in_vip: 'منطقة VIP · 500 درهم', vip_in: 'مرحبًا بك في منطقة VIP', vip_money: 'منطقة VIP بـ %d درهم', bk_vip: 'منطقة VIP',
@@ -102,6 +129,15 @@ export const VICETXT = {
         gg_kind2: { protect: 'مال الحماية', vip: 'صفقة في منطقة VIP', photo: 'صور', debt: 'تحصيل دين' },
         gg_protectD: 'حصّل مال الحماية من %c. إن رفض المدير الدفع، غيّر رأيه.', gg_vipD: 'قابل مشتريًا في منطقة VIP في %c الليلة. الباب مرتب.', gg_photoD: '%s يخرج من %c الليلة مع امرأة ليست زوجته. صورة لهما بهاتفك.', gg_debtD: '%s مدين بالمال، في %t. آذِه ولا تقتله.',
         gg_protectA: 'حصّل المال في %c', gg_protectFight: 'يرفض الدفع: غيّر رأيه (لا تقتله)', gg_vipA: 'ادخل %c', gg_vipB: 'قابل المشتري في منطقة VIP', gg_vipC: 'تمت الصفقة: اخرج من الملهى', gg_photoA: 'انتظر %s قرب %c', gg_photoB: 'صوّر %s بكاميرا هاتفك', gg_debtA: 'حصّل دين %s · %t (مصاب لا مقتول)',
-        msg_gigProtect: 'تم التحصيل: +%d درهم', msg_gigNoPay: 'الموتى لا يدفعون: لا مال', msg_gigRefuse: 'يرفض الدفع', msg_gigVip: 'تمت صفقة VIP: +%d درهم', msg_gigVipDone: 'تمت الصفقة', msg_gigLeft: 'غادرت: ألغيت الصفقة', msg_gigPhoto: 'أُرسلت الصور: +%d درهم', msg_gigMissed: 'فاتك الهدف: لا أجر', msg_gigDebt: 'حُصّل الدين: +%d درهم', msg_gigDebtDead: 'مات: والدين معه'
+        msg_gigProtect: 'تم التحصيل: +%d درهم', msg_gigNoPay: 'الموتى لا يدفعون: لا مال', msg_gigRefuse: 'يرفض الدفع', msg_gigVip: 'تمت صفقة VIP: +%d درهم', msg_gigVipDone: 'تمت الصفقة', msg_gigLeft: 'غادرت: ألغيت الصفقة', msg_gigPhoto: 'أُرسلت الصور: +%d درهم', msg_gigMissed: 'فاتك الهدف: لا أجر', msg_gigDebt: 'حُصّل الدين: +%d درهم', msg_gigDebtDead: 'مات: والدين معه',
+        vc_name: 'نادية', vc_hi: 'لا تعرفني. أنا صحفية. تُجلب نساء إلى ملاهي هذه المدينة رغمًا عنهن، والرجال وراء ذلك يظنون أن لا أحد يستطيع المساس بهم. يقولون إنك تستطيع. — نادية',
+        vc_in: 'أنا معك.', vc_van: 'شاحنة بيضاء تنطلق الآن وفي خلفها نساء. أوقفها. لا تؤذهن.',
+        vc_thanks1: 'الصورة ممتازة. صرنا نعرف وجهه.', vc_thanks2: 'هن في أمان. يسألن عن اسمك.', vc_thanks3: 'انتهى الأمر. المقال يصدر غدًا. شكرًا.',
+        vc_m_met: 'نادية راسلتك', vc_m_done: 'أُنجزت مهمة نادية', vc_m_end: 'انتهت الشبكة', vc_m_fail: 'فشلت مهمة نادية: يمكنك إعادتها', vc_m_seen: 'صورته. رآك رجاله',
+        vc_c_done1: 'وجه المهي على جدار نادية، تحت كلمة «من».', vc_c_done2: 'ثلاث نساء يمشين نحو سيارة نادية. لأول مرة منذ أسابيع، لا أحد يقول لهن أين يذهبن.', vc_c_done3: 'في الصباح البيت فارغ. مقال نادية على كل الصفحات الأولى.',
+        vc_job1: 'الملازم', vc_job2: 'الشاحنة', vc_job3: 'البيت', vc_take: 'أنا معك: %s', vc_onIt: 'جارٍ: %s',
+        vc_o1a: 'انتظر المهي أمام %c', vc_o1night: 'أمام %c، ليلًا (21:00-05:00)', vc_o1b: 'صوّر المهي بكاميرا هاتفك', vc_o1c: 'رآك رجاله: تعامل معهم',
+        vc_o2a: 'أوقف الشاحنة البيضاء: اقطع طريقها أو اصدمها (%d / 3)', vc_o2b: 'تعامل مع السائق ورجله', vc_o2c: 'النساء أحرار', vc_o3a: 'اذهب إلى بيت الشبكة في بني مكادة', vc_o3b: 'استولِ على البيت: بقي %d',
+        bk_vice: 'نادية'
     }
 };

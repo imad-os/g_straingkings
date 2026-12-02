@@ -20,7 +20,7 @@ import { NEXT_XP, MAX_LEVEL, stats as CS, stamina, sprintStep, setCurve, ability
 import { drive, enterCar, leaveCar, stepCar, carCamera, carOrigin, damageCar, setCondition, knockStep, MASS } from './sim/drive.js';
 import { player, makePlayer, placePlayer, hidePlayer, stepPlayer, lookFrame, playerCamera, camFrom, syncPlayer, stepKnock, rideSync, room, jump } from './sim/player.js';
 import { inside, enterClub, leaveClub, clubStep, garageView, vipOpen } from './sim/club.js';
-const viceEnv = { photo: () => false };   // (0.15.3: the arc, src/sim/vice.js)
+import { vc, viceInit, viceStep, vicePhoto, viceTake, viceOffer } from './sim/vice.js';
 import { rel, romanceInit, romanceStep, romanceHome, relNear, relTalk, askOut, sendSweet, sendGift, dangerNow, cafeOf } from './sim/romance.js';
 import { isOpen } from './sim/places.js';
 import { signTexture } from './world/shopfront.js';
@@ -523,6 +523,9 @@ function update(dt) {
     rydeStep(dt, t);                                                  // (0.14.0 a taxi ride as a passenger: src/sim/ryde.js)
     romanceStep(dt, room.on ? club.S : null);                         // (0.15.1 his girlfriend: src/sim/romance.js)
     if (rel.msg) { toast(t[rel.msg] || '', 3500); rel.msg = ''; saveGame(tod); }
+    viceStep(dt, clock.min >= 21 * 60 || clock.min < 5 * 60);         // (0.15.3 the arc against the ring: src/sim/vice.js)
+    if (vc.msg) { toast(t[vc.msg] || '', 3500); vc.msg = ''; saveGame(tod); }
+    if (vc.card) { mission.banner = t[vc.card] || ''; mission.bannerSub = ''; mission.bannerT = 6; mission.bannerKind = 'note'; vc.card = ''; }
     if (rel.card) { mission.banner = t[rel.card] || ''; mission.bannerSub = ''; mission.bannerT = 5; mission.bannerKind = rel.card === 'rl_c_night' ? 'card' : 'note'; rel.card = ''; }   // (a sentence: 'note')
     ownVehStep(dt); courierStep(dt);                                  // (0.14.0 his vehicles: Scooter Bros bringing one: src/sim/garage.js)
     if (garage.msg) { toast(t['msg_' + garage.msg] || garage.msg, 4000); notify('wink', t.ap_wink, t['msg_' + garage.msg] || ''); if (garage.msg === 'vehNear') setWaypoint(garage.wx, garage.wz); garage.msg = ''; saveGame(tod); }
@@ -1290,7 +1293,7 @@ function camCapture() {
     camBig.getContext('2d').drawImage(canvas, 0, 0, 960, 540); camThumb.getContext('2d').drawImage(camBig, 0, 0, 240, 135);
     const x = player.x, z = player.z, meta = { t: Math.floor(clock.min), w: Math.round(world.time), place: whereText(x, z), x: Math.round(x), z: Math.round(z), cam: CAM.selfie ? 'selfie' : 'back' };
     camBig.toBlob((big) => { camThumb.toBlob((th) => { if (big && th) photoAdd(big, th, meta).then(() => { camPaint(); }); }, 'image/jpeg', 0.8); }, 'image/jpeg', 0.86);
-    { const lx = look[0] - eye[0], ly = look[1] - eye[1], lz = look[2] - eye[2], ll = Math.hypot(lx, ly, lz) || 1; gigPhoto(eye[0], eye[1], eye[2], lx / ll, ly / ll, lz / ll); viceEnv.photo(eye[0], eye[1], eye[2], lx / ll, ly / ll, lz / ll); }   // (0.15.2: a photo job, the arc's evidence)
+    { const lx = look[0] - eye[0], ly = look[1] - eye[1], lz = look[2] - eye[2], ll = Math.hypot(lx, ly, lz) || 1; gigPhoto(eye[0], eye[1], eye[2], lx / ll, ly / ll, lz / ll); vicePhoto(eye[0], eye[1], eye[2], lx / ll, ly / ll, lz / ll); }   // (0.15.2: a photo job, the arc's evidence)
     uiSound('switch'); CAM.flashT = performance.now();
     const f = CAM.el.lastChild; f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
 }
@@ -2095,6 +2098,7 @@ MyPC.init({
         try { const m = MyPC.load('lights', 0); if (m >= 0 && m < 4) HL.mode = m | 0; } catch (e) { }   // (his headlights' mode, 0.9.3)
         loadMix(MyPC.load('audio', null));                // the profile's sound levels (Settings > Audio)
         loadSeason();                                     // (0.14.6 the season: its weather odds, how people dress)
+        viceInit({ t: () => t, storyOn: () => !!story.cur, day: () => rel.day, dead: () => !!game.over, shopName: shopNameOf, impact: () => impact(0.7) });   // (0.15.3)
         romanceInit({ t: () => t, storyOn: () => !!story.cur, where: (x, z) => whereText(x, z), loseHeat,     // (0.15.1 Salma: src/sim/romance.js)
             heal: () => { player.hp = stats.hp; }, timeJump: (m) => { loadShow(); setClock(clock.min + m); todNow = todOf(clock.min); tod = Math.round(todNow); hudText(); } });
         { const u = MyPC.load('ui', null); showHints = !!(u && u.hints); }
@@ -2220,7 +2224,7 @@ MyPC.init({
                 return { build: Math.round(build), walkMs: +(ms / Math.max(1, L.length)).toFixed(1), list: L };
             },
             storyBegin: (i) => { setStory(i); begin(i); }, foeAt: (i) => { const A = { accK: 1, dmgK: 1 }, i0 = story.idx; story.idx = i; storyFoe(A); story.idx = i0; return A; },
-            CAM, L, dress, refitCrowd, club, vipOpen, rel, askOut, sendSweet, sendGift, relNear, relTalk, dangerNow, cafeOf, applyAge: () => applyAge(), season, setSeason, camOpen, camClose, camInput, photos, addBurn, carDamage, carOnLine, garage, storeCar, deliver, whereOf, ryde, rydeOrder, rydeNear, rydeBoard, rydeSkipNow: () => rydeSkipNow(), phoneHold: () => phoneHold, inBuilding: (x, y, z) => { IBQ[0] = x; IBQ[1] = y; IBQ[2] = z; return insideBuildingQ(); }, LOAD, loadShow, detailBusy: () => detailBusy(eye[0], eye[2], G.lod + 50), buildingN: () => world.building, age, setAge, ageAsk, AGEQ, applyAge, ageToggle: () => { setAge(age.v === 2 ? 1 : 2); ageSave(); applyAge(); }, phone, nav, gig, gigAccept, gigCancel, gigOffer, mg, mgState, PH_OFF, paxP: () => PAXP, setPaxY: (v) => { PAX_Y = v; }, openPhone, openAppId, fit, phoneInput, phoneButton, setWaypoint, navSet, navClear, navAlong, notify, scan, bank, wu, sn, wuAdd, wuCall, snQueue, phoneEvents, savePhone,
+            CAM, L, dress, refitCrowd, club, vipOpen, vc, viceTake, viceOffer, rel, askOut, sendSweet, sendGift, relNear, relTalk, dangerNow, cafeOf, applyAge: () => applyAge(), season, setSeason, camOpen, camClose, camInput, photos, addBurn, carDamage, carOnLine, garage, storeCar, deliver, whereOf, ryde, rydeOrder, rydeNear, rydeBoard, rydeSkipNow: () => rydeSkipNow(), phoneHold: () => phoneHold, inBuilding: (x, y, z) => { IBQ[0] = x; IBQ[1] = y; IBQ[2] = z; return insideBuildingQ(); }, LOAD, loadShow, detailBusy: () => detailBusy(eye[0], eye[2], G.lod + 50), buildingN: () => world.building, age, setAge, ageAsk, AGEQ, applyAge, ageToggle: () => { setAge(age.v === 2 ? 1 : 2); ageSave(); applyAge(); }, phone, nav, gig, gigAccept, gigCancel, gigOffer, mg, mgState, PH_OFF, paxP: () => PAXP, setPaxY: (v) => { PAX_Y = v; }, openPhone, openAppId, fit, phoneInput, phoneButton, setWaypoint, navSet, navClear, navAlong, notify, scan, bank, wu, sn, wuAdd, wuCall, snQueue, phoneEvents, savePhone,
             placePed: (x, z, h, speed) => {                          // (tests/ragdoll.mjs: someone standing / walking there)
                 // (someone not on, else the one farthest from there who is not in a ragdoll nor placed in the last seconds)
                 let P = null, bd = -1; const now = performance.now(); placed = placed.filter(q => now - q[1] < 4000);
@@ -2234,6 +2238,7 @@ MyPC.init({
                 return crowd.list.indexOf(P);
             },
             drv: (x, z, h, paint, exact) => { if (player.on) hidePlayer(); enterCar(x, z, h, 'sedan', paint || drive.paint, !exact); camMode = 3; hudText(); },   // (tests/story.mjs: in a car there)
+            roadAt: (x, z) => nearestRoad(x, z, tmp4) ? [tmp4[0], tmp4[2], streetHeading(tmp4[0], tmp4[2])] : null,
             walkTo: (x, z, h) => { if (drive.on) leaveCar(); placePlayer(x, z, h || 0); camMode = 5; hudText(); },
             setTod: (v) => { setTodNow(v); hudText(); }, clock, setClock, aimRay, jump, insideBuilding, todNow: () => todNow, MASS, radio, wheel, heli, policeCars, setWanted: (l) => setWanted(l, player.on ? player.x : drive.veh.px, player.on ? player.z : drive.veh.pz),
             at: (x, z, h, p) => { camMode = 1; if (nearestRoad(x, z, tmp4)) { x = tmp4[0]; z = tmp4[2]; } camPos[0] = x; camPos[2] = z; camPos[1] = heightAt(x, z) + h; freeYaw = streetHeading(x, z); freePitch = p === undefined ? -0.03 : p; hudText(); } };      // for the browser checks

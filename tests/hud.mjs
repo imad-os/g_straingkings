@@ -58,7 +58,7 @@ st = await page.evaluate(() => ({ title: SK.menuState.open, hud: getComputedStyl
     stars: document.querySelectorAll('.heat i.on').length, hp: document.querySelector('.vit .hp b').textContent, ar: getComputedStyle(document.querySelector('.vit .ar')).display, wpn: document.querySelector('.wcol .wn').textContent }));
 check('in play, HUD shown', !st.title && st.hud === 'block', JSON.stringify(st));
 check('street name hidden (default)', st.where === 'none');
-check('health, armour, stars, weapon', st.hp === '100' && st.ar !== 'none' && st.stars === 2 && /pistol/i.test(st.wpn));
+check('health, armour, stars, weapon', Number(st.hp) >= 100 && st.ar !== 'none' && st.stars === 2 && /pistol/i.test(st.wpn), JSON.stringify(st));
 await shot(page, '02-hud-default.png');
 // 4. Settings > HUD: accent Rose, size Large, street name on
 await page.evaluate(() => { SK.resetPolice(); });

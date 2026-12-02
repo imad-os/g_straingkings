@@ -20,6 +20,7 @@ import { sn, ACC, likesOf, accOf, snPost } from '../sim/social.js';
 import { ryde, rydeOrder, rydeCancel, rydeFare } from '../sim/ryde.js';
 import { garage, deliver, whereOf, DELIVER } from '../sim/garage.js';
 import { radio, musicPlay, musicAct, songPos } from '../audio/radio.js';
+import { vc, NADIA, viceOffer, viceTake } from '../sim/vice.js';
 import { rel, GF, GIFTS, askOut, sendSweet, sendGift, askHeal, askAlibi } from '../sim/romance.js';
 import { photos, photoUrl, photoDelete, photoById, photoRelease } from '../sim/photos.js';
 import { fit } from '../sim/fit.js';
@@ -618,7 +619,7 @@ function unitsScreen() {
     };
 }
 // ---------------------------------------------------------------- WhatUp: his contacts' messages (src/sim/msgs.js), calls
-function cname(id) { return id === GF ? T().rl_name : E.personName(id) || E.shopNameId(id) || id; }
+function cname(id) { return id === GF ? T().rl_name : id === NADIA ? T().vc_name : E.personName(id) || E.shopNameId(id) || id; }
 function msgText(m) {
     const t = T();
     if (m.st) return E.storyText(m.k);
@@ -688,6 +689,10 @@ function thread(who) {
                 R.push({ t: t.wu_later, cls: 'reply', act: () => { wuAdd(who, { k: 'wu_later', me: 1, m: clock.min }); E.save(); paint(); } });
             }
             if (who === GF) gfRows(R, t);                                       // (0.15.1) what he can say to Salma
+            if (who === NADIA) {                                                // (0.15.3) Nadia's next job
+                if (vc.cur) R.push({ t: t.vc_onIt.replace('%s', t['vc_job' + vc.cur]), cls: 'dim' });
+                else if (viceOffer()) R.push({ t: t.vc_take.replace('%s', t['vc_job' + (vc.done + 1)]), cls: 'good', act: () => { const r = viceTake(); E.save(); if (r) notify('msg', t.vc_name, t.rl_busy); openPhone(false); } });
+            }
             return R.length ? R : [{ t: t.wu_none, cls: 'dim' }];
         },
         card: who === GF ? gfCard : undefined,

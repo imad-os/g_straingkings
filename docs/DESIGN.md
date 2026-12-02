@@ -1716,6 +1716,14 @@ late frame; Detailed 30 28.9 FPS (7 % late) by day at the automatic resolution, 
   a tip-off now and then: a star), **photos** of a fictional notable leaving a club with a woman not his wife (the phone's
   camera within 40 m and ~15 degrees of him: `gigPhoto` from `camCapture`), a **debt** to collect on a street (hurt under half:
   he pays; dead: nothing). 1,200-3,600 DH. Check: `tests/vicejobs.mjs`.
+- **0.15.3: Nadia's arc against the ring** (`src/sim/vice.js`; 18+): once he has done two of Ghost's jobs or his Reputation reaches 400, Nadia (fictional,
+  a journalist) writes in WhatUp at night: women are brought into the city's clubs against their will. Three jobs, one a day, taken in her thread
+  (`viceTake`): **1 the lieutenant** (Rachid "El Mahi", outside a club by night: his photo with the phone's camera, then his men come;
+  `vicePhoto` from `camCapture`), **2 the van** (a white van drives the women to the house; stop it without wrecking it: block it
+  or ram it 3 times; the driver and his mate fight, the women walk free; failed if it arrives, burns, or he is 700 m behind /
+  7 minutes), **3 the house** (the ring's house in Bni Makada: five armed men and El Mahi). Pay 2,000 / 3,000 / 6,000 DH, Reputation 80 / 120 / 300; a
+  closing card after each (`vc.card`, banner kind `note`), a failed job offered again the next day; save `vc`. The HUD: a toast
+  moves below a banner while one shows (`#hud.banOn`). Check: `tests/vicearc.mjs`.
 - Still to do in Phase 3 (section 14): the city bot's remaining counts, Detailed 30 steady, then the Phase 3 TV gate (the owner's
   Step 4); Act 2 when the owner approves its outline.
 

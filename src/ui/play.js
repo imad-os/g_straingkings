@@ -185,6 +185,7 @@ function texts(t, where) {
     if (bk !== shown.banner) {
         const K = mission.bannerKind, job = K === 'jobpass' || K === 'jobfail';
         shown.banner = bk; E.ban.className = 'mban' + (bk ? ' on ' + (K === 'jobpass' ? 'pass' : K === 'jobfail' ? 'fail' : K) : '');
+        const H = E.ban.closest('#hud'); if (H) H.classList.toggle('banOn', !!bk);   // a toast moves below a banner, never over it
         if (bk) {
             E.banK.textContent = K === 'start' ? t.mStory : job ? mission.bannerHead : '';
             E.banT.textContent = job ? mission.banner : K === 'pass' ? t.mPassed : K === 'fail' ? t.mFailed : mission.banner;
