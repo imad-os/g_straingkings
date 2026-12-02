@@ -14,7 +14,8 @@ const IST = 76;                               // instance: pos 16 + anim 16 + a 
 const PAVE = { 0: 3, 1: 4.5, 2: 5, 3: 4, 4: 3, 5: 3 };    // sidewalk width by road class (as tools/build-area.mjs)
 
 export const crowd = { only: false, ready: false, J: null, groups: [], anim: null, list: [], active: 0, roads: [], drawn: 0, tris: 0, extra: [], hits: 0, density: 1,
-    social: { pairs: 0, greet: 0, argue: 0 } };   // (0.16.7: friends walking together, greetings, arguments: counted for the checks)
+    social: { pairs: 0, greet: 0, argue: 0, entered: 0 },
+    seatP: 0.16, pace: 1, doors: new Float32Array(24 * 2), doorN: 0, doorsHold: false };   // (0.16.10 routines: the café terraces' share by the hour, the walking pace, open doors near him to go into)   // (0.16.7: friends walking together, greetings, arguments: counted for the checks)
 // people outside the crowd's pool (the hero, mission people): drawn first, in full detail near the camera
 export function newPerson() { return person(); }
 export { dress, clip as clipOf };
@@ -80,7 +81,7 @@ function person() {
         clip: null, frame: 0, clip2: null, frame2: 0, w2: 0, stand: false, free: 0, ox: 0, oz: 0, vx: 0, vz: 0, down: 0, fear: 0, base: null, seatArr: null, seatI: 0, hp: 100, threat: false, onHurt: null, onDeath: null, extraLife: 0, west: false, fstyle: 0, walk2: false, fbot: new Uint8Array(3), col: new Uint8Array(24), scale: 1,
         hurtT: 0.5, headShot: false, agent: null, blockT: 0.5, block: -0.5, lean: 0.5, rider: false, burn: 0.5, live: -1, inRoom: false, hideCam: false, brave: 0.5, probeT: 0.5, watch: 0.5,
         rag: -1, limp: 0.5, stag: 0.5, agentUp: false, dodge: true, hero: false, gy: -1e9, vic: false,
-        soc: 0.5, warm: 0.5, aggr: 0.5, cur: 0.5, mood: 0.5, met: 0.5, memV: 0.5, chat: 0.5, chatH: 0.5, nm: 0.5, said: 0.5, socT: 0.5, argue: false, lead: null };   // (0.16.0 a mind: src/sim/talk.js)   // (0.9.2 src/sim/ragdoll.js: its ragdoll, seconds of limping / stumbling left)   // (every field from the start: one shape;
+        soc: 0.5, warm: 0.5, aggr: 0.5, cur: 0.5, mood: 0.5, met: 0.5, memV: 0.5, chat: 0.5, chatH: 0.5, nm: 0.5, said: 0.5, socT: 0.5, argue: false, lead: null, dx: 0.5, dz: 0.5, goIn: false };   // (0.16.0 a mind: src/sim/talk.js)   // (0.9.2 src/sim/ragdoll.js: its ragdoll, seconds of limping / stumbling left)   // (every field from the start: one shape;
     p.lean = 0; p.burn = 0; p.limp = 0; p.stag = 0; p.hurtT = 0; p.met = 0; p.memV = 0; p.chat = 0; p.chatH = 0; p.nm = 0; p.said = 0; p.socT = 0; return p;          // block: a boxer's chance to block a punch, none below 0; lean: a rider's roll with his bike, rad; burn: seconds on fire left, src/sim/fire.js)
 }
 
@@ -222,7 +223,7 @@ function dress(P, R) {
     P.brave = R() * (male ? 1 : 0.7); P.watch = 0; P.probeT = R() * 0.3;            // (0.8.2: how each one reacts: src/sim/combat.js hurt, alarm)
     // (0.16.0) a personality (src/sim/talk.js): sociable, warm, quick to anger, curious, the mood today; nothing remembered yet
     P.soc = R(); P.warm = 0.15 + R() * 0.85; P.aggr = R() * (male ? 0.9 : 0.6); P.cur = R(); P.mood = 0.25 + R() * 0.6;
-    P.met = 0; P.memV = 0; P.chat = 0; P.said = 0; P.nm = Math.floor(R() * 24); P.socT = 5 + R() * 20; P.argue = false; P.lead = null;
+    P.met = 0; P.memV = 0; P.chat = 0; P.said = 0; P.nm = Math.floor(R() * 24); P.socT = 5 + R() * 20; P.argue = false; P.lead = null; P.goIn = false;
     const t = Math.pow(R(), 1.3), s = TMP3;
     for (let i = 0; i < 3; i++) s[i] = SKIN[0][i] + (SKIN[1][i] - SKIN[0][i]) * t;
     P.scale = male ? 0.96 + R() * 0.08 : 0.95 + R() * 0.08;
@@ -351,7 +352,7 @@ function spawn(P, eyeX, eyeZ, minD, maxD, planes) {
     const R = crowd.rand; P.vic = false;
     if (P.rag >= 0 || P.stag > 0 || P.limp > 0) ragFree(P);              // (nothing of a ragdoll carried into the new person)
     if (P.seatArr) { P.seatArr[P.seatI + 4] = 0; P.seatArr = null; }       // the seat they had is free again
-    if (R() < 0.16 && seat(P, eyeX, eyeZ, minD, maxD, planes)) return;      // some sit at a café terrace
+    if (R() < crowd.seatP && seat(P, eyeX, eyeZ, minD, maxD, planes)) return;      // some sit at a café terrace (by the hour: 0.16.10)
     if (!place(P, eyeX, eyeZ, minD, maxD, planes)) { P.on = false; return; }
     dress(P, R);
     P.on = true; P.free = 0; P.w2 = 0; P.ox = P.oz = P.vx = P.vz = 0; P.down = 0; P.fear = 0; P.burn = 0; P.dodge = true;
@@ -359,9 +360,20 @@ function spawn(P, eyeX, eyeZ, minD, maxD, planes) {
     const c = P.stand ? clip(R() < 0.6 ? 'talk' : 'idle') : walkClipOf(P);
     P.clip = c; P.frame = R() * c.n;
     P.rate = 0.9 + R() * 0.2;
+    P.rate *= P.stand ? 1 : crowd.pace;                               // (0.16.10: the morning rush walks faster, the evening strolls)
     P.speed = P.stand ? 0 : c.speed[P.body] * P.scale * P.rate;
     roadAt(crowd.roads[P.road], P.s, 0);
     P.h = P.rh = P.stand ? Math.atan2(OUT[4] * P.side, -OUT[3] * P.side) : Math.atan2(OUT[3] * P.dir, OUT[4] * P.dir);   // standing: facing the street
+}
+// (0.16.10) a walker passing an open door (crowd.doors, set each second by src/main.js): one in five goes in; looked at again later
+function wantsIn(P) {
+    const D = crowd.doors;
+    P.socT = 4 + crowd.rand() * 6;
+    for (let k = 0; k < crowd.doorN; k++) {
+        const ex = D[k * 2] - P.x, ez = D[k * 2 + 1] - P.z, d2 = ex * ex + ez * ez;
+        if (d2 < 144 && crowd.rand() < 0.2) { P.goIn = true; P.dx = D[k * 2]; P.dz = D[k * 2 + 1]; P.clip = walkClipOf(P); return true; }
+    }
+    return false;
 }
 // (0.16.7) a friend walking beside the first: the same pavement, the same way, a step beside, at the same pace
 function companion(Q, P) {
@@ -530,7 +542,11 @@ export function updateCrowd(dt, eyeX, eyeZ, planes) {
             if (P.free <= 0) { if (canGo(P, eyeX, eyeZ, planes)) P.on = false; else { P.free = 1.5; if (P.speed > 2) { P.speed = 1.5; P.clip = walkClipOf(P); } } }
             continue;
         }
-        if (P.chat > 0) {                                               // (0.16.0) talking with him: still, turned to him (src/sim/talk.js)
+        if (P.goIn) {                                                   // (0.16.10) into an open place: off the pavement to its door, then inside
+            const ex = P.dx - P.x, ez = P.dz - P.z, ed = Math.sqrt(ex * ex + ez * ez);
+            if (ed < 0.6) { P.on = false; P.goIn = false; crowd.social.entered++; continue; }
+            P.h = Math.atan2(ex, ez); const st = Math.min(ed, Math.max(0.6, P.speed) * dt); P.x += ex / ed * st; P.z += ez / ed * st; ground(P);
+        } else if (P.chat > 0) {                                        // (0.16.0) talking with him: still, turned to him (src/sim/talk.js)
             P.chat -= dt; let dh = P.chatH - P.h; dh -= Math.round(dh / 6.283185) * 6.283185; P.h += dh * Math.min(1, dt * 6);
             if (P.chat <= 0 && !P.stand && !P.seatArr) { P.clip = walkClipOf(P); P.frame = 0; P.rate = Math.max(0.75, Math.min(1.3, P.speed / Math.max(0.3, P.clip.speed[P.body] * P.scale))); P.argue = false; }   // (their own pace again)
         } else if (!P.stand && P.lead && P.lead.on && P.lead.chat > 0 && P.lead.free <= 0) {   // (0.16.7) the friend stops too while the other talks
@@ -540,6 +556,7 @@ export function updateCrowd(dt, eyeX, eyeZ, planes) {
             P.road = Ld.road; P.dir = Ld.dir; P.side = Ld.side; P.s = Math.max(0, Math.min(r.len, Ld.s - 0.25 * Ld.dir)); P.speed = Ld.speed;
             roadAt(r, P.s, P.side * (r.hw + r.pave * P.lane));
             P.x = OUT[0]; P.y = OUT[1]; P.z = OUT[2]; P.h = Math.atan2(OUT[3] * P.dir, OUT[4] * P.dir);
+        } else if (!P.stand && P.socT <= 0 && !P.lead && crowd.doorN && wantsIn(P)) {   // (0.16.10) an open place he passes: in he goes
         } else if (!P.stand) {
             if (P.lead) P.lead = null;                                 // (the one he walked with stopped or went: on alone)
             let r = RD[P.road];

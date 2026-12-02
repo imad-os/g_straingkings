@@ -17,8 +17,6 @@ None open.
 
 ## 2. Smarter people (`docs/npc_ai_request.md`; 0.16.0 gave everyone a mind, a short memory, talks with him)
 
-4. **Routines by the hour**: morning work crowds, cafés full in the afternoon, evening walks on the Corniche, few at night;
-   shopkeepers opening / closing; people heading somewhere, not only walking the pavements.
 5. **Drivers who honk, queue and give way**: a horn when he blocks them, queues at lights and behind a stopped car, yielding
    at junctions and to people crossing.
 6. **Witnesses for the police**: people who saw a crime describe him and his car; the police come to where they saw him; a

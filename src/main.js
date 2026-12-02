@@ -484,7 +484,7 @@ function update(dt) {
     if (CS.hpGain) { player.hp = Math.min(CS.hp, player.hp + CS.hpGain); CS.hpGain = 0; }   // (a new level: the new HP at once)
     focusStep(dt, (camMode === 5 || camMode === 3) && !cine.on && !game.over && !seq.on && !B.on && !BR.on);   // (0.8.7 Focus: the energy, the slow motion)
     if ((whereT -= dt) <= 0) { whereT = 0.5; hudWhere(); }
-    if ((frontT -= dt) <= 0) { frontT = 1; if (shops.ready) updateShopFronts(SHOPS, eye[0], eye[2], streamingBusy); }   // the shop fronts of the loaded buildings
+    if ((frontT -= dt) <= 0) { frontT = 1; if (shops.ready) { updateShopFronts(SHOPS, eye[0], eye[2], streamingBusy); routines(); } }   // the shop fronts of the loaded buildings; (0.16.10) the hour's routines
     time += dt;
     phoneHold = Math.max(0, Math.min(1, phoneHold + ((phone.open || CAM.on) && player.on && camMode === 5 && !player.dead && !seq.on ? dt : -dt) * 4));   // (0.10.4: the phone raised / lowered)
     player.phoneK = phoneHold * phoneHold * (3 - 2 * phoneHold);
@@ -552,7 +552,7 @@ function update(dt) {
         const fl = Math.sqrt(v.R[6] * v.R[6] + v.R[8] * v.R[8]) || 1; W.fx = v.R[6] / fl; W.fz = v.R[8] / fl; W.hl = pr.hl; W.hw = pr.hw;   // (its frame and size: a person reached by any side, 0.9.2)
     }
     updateWeather(dt, wR, L.night);
-    crowd.density = (1 - 0.55 * L.night) * (1 - 0.45 * weather.rain) * (1 - 0.15 * weather.wind) * (1 - 0.12 * weather.fog);   // the streets empty out at night, in the rain, a little in the wind and the fog
+    crowd.density = hourBusy * (1 - 0.45 * L.night) * (1 - 0.45 * weather.rain) * (1 - 0.15 * weather.wind) * (1 - 0.12 * weather.fog);   // the streets empty out at night, in the rain, a little in the wind and the fog
     if ((promptT -= dt) <= 0) { promptT = 0.2; hudPromptUpdate(); }
     crossHud();
     const inCar = camMode === 3 && drive.on && !seq.on && !game.over && !cine.on;
@@ -678,6 +678,24 @@ function goodUse(id) {
 }
 // (0.15.5) the places' markers within 75 m: a ring of light on the pavement at the door, a badge with the place's icon over it
 // (src/world/markers.js); only a place whose door is on a building (src/world/shopfront.js), a race start on its street
+// (0.16.10 smarter people: routines by the hour) the café terraces fuller in the afternoon and evening, nearly empty at night;
+// the morning rush walks faster, the evening strolls; the streets busiest in the morning, at lunch and in the evening; and the
+// open places near him (cafés, clubs at night, the dealer's shop, the courier's office) are doors passers-by go into
+const HOUR_SEAT = [0.03, 0.02, 0.02, 0.02, 0.02, 0.03, 0.06, 0.12, 0.16, 0.16, 0.15, 0.18, 0.22, 0.22, 0.2, 0.26, 0.3, 0.32, 0.32, 0.3, 0.26, 0.2, 0.12, 0.06];
+const HOUR_PACE = [0.95, 0.95, 0.95, 0.95, 0.95, 1, 1.05, 1.15, 1.15, 1.1, 1, 1, 1, 1, 1, 1, 1, 1.05, 1.05, 0.92, 0.9, 0.9, 0.92, 0.95];
+const HOUR_BUSY = [0.5, 0.4, 0.35, 0.35, 0.4, 0.55, 0.75, 1, 1, 0.9, 0.85, 0.9, 1, 1, 0.9, 0.9, 0.95, 1, 1, 1, 0.95, 0.85, 0.7, 0.6];
+let hourBusy = 1;
+function routines() {
+    const h = Math.floor(clock.min / 60) % 24; crowd.seatP = HOUR_SEAT[h]; crowd.pace = HOUR_PACE[h]; hourBusy = HOUR_BUSY[h];
+    if (crowd.doorsHold) return;                                      // (dev: a check's own doors)
+    let n = 0; const D = crowd.doors;
+    if (!room.on) for (let i = 0; i < SHOPS.length && n < 24; i++) {
+        const S = SHOPS[i], F = S.front; if (!F || ageHidden(S) || S.kind === 'safe' || S.kind === 'respray' || S.kind === 'race' || !isOpen(S, clock.min)) continue;
+        if ((F.x - eye[0]) * (F.x - eye[0]) + (F.z - eye[2]) * (F.z - eye[2]) > 140 * 140) continue;
+        D[n * 2] = F.x + F.nx * 0.4; D[n * 2 + 1] = F.z + F.nz * 0.4; n++;
+    }
+    crowd.doorN = n;
+}
 function placeMarks() {
     let n = 0; fx.pinN = 0;
     if (shops.ready && !room.on && !mission.cine) for (let i = 0; i < SHOPS.length && n < 16; i++) {
@@ -2328,7 +2346,7 @@ MyPC.init({
         if (/[?&]debug\b/.test(location.search)) setDebug(true);       // dev: start with the debug overlay
         if (/[?&]nopvs\b/.test(location.search)) G.pvs = false;          // dev: no visibility table
         if (/[?&]route=(\d+)/.test(location.search)) { BR_SEG = +RegExp.$1; setTimeout(startRoute, 300); }   // dev: the benchmark, N s a stretch
-        if (/[?&]dev\b/.test(location.search)) window.SK = { socialStep, carAlarm, ringStep, noteSound, alarmOn, ringOn, LERP, talk, talkNear, talkOpen, talkInput, talkClose, MK, askPartner, sendHome, partnerOn, partnerOffer, hero, setMature, matureToggle, text: () => t, rag, streamingBusy, lotsNear: (r) => { let n = 0; for (const c of world.chunks) if (Math.hypot(c.cx - eye[0], c.cz - eye[2]) < r) n += c.lots.length; return n; }, F: FOCUS, clearAgents, hurtPlayer, fate, respawnNow: () => respawn(), focus, focusDebug, setCharacter, focusButton, TITLE_CAM, openMenu, room, club, inside, enterClub, leaveClub, mixNow: () => mix, stopWhen: (f) => { stopWhen = f; }, carDoor, twoHanded, BIZ, bizStep, wreck, damageCar, setCondition, resetPolice, streetHeading, ctl, menuState, bigmap, fire, saveGame: () => saveGame(tod), loadGame, GOODS, openShop: () => padInteract(), shopScreen: () => { shopAt = ''; openShop(); }, world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
+        if (/[?&]dev\b/.test(location.search)) window.SK = { routines, socialStep, carAlarm, ringStep, noteSound, alarmOn, ringOn, LERP, talk, talkNear, talkOpen, talkInput, talkClose, MK, askPartner, sendHome, partnerOn, partnerOffer, hero, setMature, matureToggle, text: () => t, rag, streamingBusy, lotsNear: (r) => { let n = 0; for (const c of world.chunks) if (Math.hypot(c.cx - eye[0], c.cz - eye[2]) < r) n += c.lots.length; return n; }, F: FOCUS, clearAgents, hurtPlayer, fate, respawnNow: () => respawn(), focus, focusDebug, setCharacter, focusButton, TITLE_CAM, openMenu, room, club, inside, enterClub, leaveClub, mixNow: () => mix, stopWhen: (f) => { stopWhen = f; }, carDoor, twoHanded, BIZ, bizStep, wreck, damageCar, setCondition, resetPolice, streetHeading, ctl, menuState, bigmap, fire, saveGame: () => saveGame(tod), loadGame, GOODS, openShop: () => padInteract(), shopScreen: () => { shopAt = ''; openShop(); }, world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
             agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, weaponPose, carCount, kw: () => KEY_WPN, openBigmap, bigmapInput, weather, SHOPS, shops, jobs, PAINTS, hold: (v) => { hold = v; }, isHeld: () => hold, eye, look, ride, camMode: () => camMode, heightAt, onStreet, insideLot, startFight, FIGHTERS, setWeather, KINDS, nearestRoad, streetAt, cine, getOut,
             inPlaza, crossingPlace, roadsNear, bot, botStart: () => { bot.on = true; world.onTileData = tileData; world.noTraffic = true; crowd.frozen = true; }, botRoads: scanRoads, botDrive, botCoverage, botDriveStart: (x, z, h) => { bot.on = true; setClock(720); clock.rate = 0; todNow = tod = 0; world.noTraffic = true; crowd.frozen = true; if (player.on) hidePlayer(); botDriveStart(x, z, h); camMode = 3; hudText(); }, botCross: scanCrossings, botNet: scanNetwork,   // (the city bot: tools/citybot.mjs)
             lookAt: (x, z) => { freeYaw = Math.atan2(x - camPos[0], z - camPos[2]); }, busy: () => streamingBusy(),

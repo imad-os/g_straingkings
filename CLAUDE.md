@@ -478,6 +478,9 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
 - **0.16.9** (owner: cars thrown 20-50 m off bad road shapes): vehicle.js: three times gravity with no wheel down, the upward speed
   the road can give capped (~12° slope at its speed), the bump stop's force capped (2.2 g), the body's push-out with hardly any
   rebound. The drive bot's worst spots at ~110 km/h: longest flight 27 m -> under 9 m (a hop and a bounce). Check: `tests/jumps.mjs`.
+- **0.16.10** (todo: routines by the hour): `routines()` in main.js each second: café terraces' share (`HOUR_SEAT`), the walking pace
+  (`HOUR_PACE`: the morning rush), how busy the streets are (`HOUR_BUSY` x night), the open places' doors near him (`crowd.doors`);
+  people.js `wantsIn`: one in five passing an open door goes in (`P.goIn`). Check: `tests/routine.mjs`.
 - Next (the plan of every phase: DESIGN.md section 14; the list: `todo.md`): the owner's Step 4 (Detailed 30 steady on the TV,
   garbage while driving, the city bot's counts, recordings), then the advanced NPC intelligence (`docs/npc_ai_request.md`);
   Phase 4 = Act 2 when the owner approves its outline.
