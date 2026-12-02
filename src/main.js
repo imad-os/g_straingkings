@@ -20,6 +20,7 @@ import { NEXT_XP, MAX_LEVEL, stats as CS, stamina, sprintStep, setCurve, ability
 import { drive, enterCar, leaveCar, stepCar, carCamera, carOrigin, damageCar, setCondition, knockStep, MASS } from './sim/drive.js';
 import { player, makePlayer, placePlayer, hidePlayer, stepPlayer, lookFrame, playerCamera, camFrom, syncPlayer, stepKnock, rideSync, room, jump } from './sim/player.js';
 import { inside, enterClub, leaveClub, clubStep, garageView, vipOpen } from './sim/club.js';
+import { rel, romanceInit, romanceStep, romanceHome, relNear, relTalk, askOut, sendSweet, sendGift, dangerNow, cafeOf } from './sim/romance.js';
 import { isOpen } from './sim/places.js';
 import { signTexture } from './world/shopfront.js';
 import { clock, todOf, setClock, stepClock, TOD_MIN } from './sim/clock.js';
@@ -384,7 +385,9 @@ function hudPromptUpdate() {
         return;
     }
     const sh = !ms && !menuState.open && !seq.on && jobs.kind !== 'fight' && (camMode === 5 || camMode === 3) ? shopNear() : null;
+    const gn = !menuState.open && !seq.on && camMode === 5 ? relNear() : '';   // (0.15.1 Salma first: she stands by a café's door)
     if (ms) k = 'm' + key + ms;
+    else if (gn) k = 'g' + key + gn;
     else if (sh) k = 's' + key + sh.id;
     else if (!menuState.open && !seq.on && camMode === 5 && player.on && player.knockT <= 0 && carNear()) k = (isBike(seq.near.si) ? 'ride' : seq.nearList === world.cars.moving ? 'take' : 'in') + key;
     else if (!menuState.open && !seq.on && camMode === 3 && drive.on) k = (drive.veh.bike ? 'off' : 'out') + key;
@@ -392,7 +395,7 @@ function hudPromptUpdate() {
     promptK = k; hudPrompt.textContent = '';
     if (!k) { hudPrompt.style.display = 'none'; return; }
     hudPrompt.style.display = 'block';
-    el('span', 'key', key, hudPrompt); hudPrompt.appendChild(document.createTextNode(k[0] === 'm' ? t.startMission + ':  ' + k.slice(1 + key.length) : k[0] === 's' ? doorText(sh) : k[0] === 't' ? t.takeCar : k[0] === 'i' ? t.getIn : k[0] === 'r' ? t.ride : k[1] === 'f' ? t.getOff : t.getOut));
+    el('span', 'key', key, hudPrompt); hudPrompt.appendChild(document.createTextNode(k[0] === 'm' ? t.startMission + ':  ' + k.slice(1 + key.length) : k[0] === 'g' ? t['rl_p_' + k.slice(1 + key.length)] || '' : k[0] === 's' ? doorText(sh) : k[0] === 't' ? t.takeCar : k[0] === 'i' ? t.getIn : k[0] === 'r' ? t.ride : k[1] === 'f' ? t.getOff : t.getOut));
 }
 // on foot (0.6.4, owner: "the left stick is not correct, make it as games do"): the left stick walks the way it points from the
 // camera (a round dead zone, the speed from how far it is pushed), the D-pad too (Settings > Controls); the right stick turns the
@@ -517,6 +520,9 @@ function update(dt) {
     gigStep(dt, t, !!story.cur, todNow >= 1.5 || todNow < 0.15);              // (0.12.0 the gig apps: offers, the gig under way: src/sim/gigs.js)
     if (gig.msg) { toast(t['msg_' + gig.msg] || gig.msg, 4000); gig.msg = ''; }
     rydeStep(dt, t);                                                  // (0.14.0 a taxi ride as a passenger: src/sim/ryde.js)
+    romanceStep(dt, room.on ? club.S : null);                         // (0.15.1 his girlfriend: src/sim/romance.js)
+    if (rel.msg) { toast(t[rel.msg] || '', 3500); rel.msg = ''; saveGame(tod); }
+    if (rel.card) { mission.banner = t[rel.card] || ''; mission.bannerSub = ''; mission.bannerT = 5; mission.bannerKind = rel.card === 'rl_c_night' ? 'card' : 'note'; rel.card = ''; }   // (a sentence: 'note')
     ownVehStep(dt); courierStep(dt);                                  // (0.14.0 his vehicles: Scooter Bros bringing one: src/sim/garage.js)
     if (garage.msg) { toast(t['msg_' + garage.msg] || garage.msg, 4000); notify('wink', t.ap_wink, t['msg_' + garage.msg] || ''); if (garage.msg === 'vehNear') setWaypoint(garage.wx, garage.wz); garage.msg = ''; saveGame(tod); }
     if (ryde.msg) { toast((t['msg_' + ryde.msg] || ryde.msg).replace('%d', ryde.paid), 4000); if (ryde.msg === 'rydeHere') notify('yalla', t.ap_yalla, t.msg_rydeHere); ryde.msg = ''; if (ryde.st === 4 || ryde.st === 0) { camMode = 5; hudText(); } }
@@ -1837,7 +1843,8 @@ function onInput(action, pressed, repeat, dev) {
     if (bigmap.open) return bigmapInput(action);
     if (CAM.on && !menuState.open) { if (pad && action !== 'menu') return true; if (camInput(action)) return true; }
     if (ryde.st === 3 && !menuState.open && (action === 'confirm' || action === 'cancel')) { rydeSkipNow(); return true; }   // (0.14.0: the ride skipped)
-    if (rydeNear() && action === 'confirm' && !menuState.open && !phone.open) { rydeBoard(); rydeViewReset(); return true; }   // (0.14.0 the camera; ◀ ▶ still turn him)
+    if (rydeNear() && action === 'confirm' && !menuState.open && !phone.open) { rydeBoard(); rydeViewReset(); return true; }
+    if (action === 'confirm' && !menuState.open && !phone.open && relNear()) { relTalk(); return true; }   // (0.15.1 Salma)   // (0.14.0 the camera; ◀ ▶ still turn him)
     if (phone.open) { if (pad && action !== 'menu') return true; return phoneInput(action); }   // (0.10.0 the phone: the remote's arrows, OK, Back; a controller's D-pad / A / B in onButton)
     if (wheel.open) { if (pad) { if (action === 'menu') closeWheel(false); return true; } return wheelInput(action); }   // the radio wheel (the remote: arrows, OK, Back; a controller: onButton)
     if (menuState.open) { if (pad && action === 'confirm' && performance.now() - padMenuT < 400) return true; return menuInput(action); }
@@ -1931,6 +1938,7 @@ function onButton(i, pressed) {
 }
 // the interact button (A by default): a mission's marker, a shop's door, a car next to him, or out of the car
 function padInteract() {
+    if (relNear()) { relTalk(); return; }                             // (0.15.1 Salma: meeting her, dinner)
     if (rydeNear()) { rydeBoard(); rydeViewReset(); return; }       // (0.14.0: into the taxi)
     if (room.on) { roomInteract(); return; }
     if (nearStart()) startNear();
@@ -2085,6 +2093,8 @@ MyPC.init({
         try { const m = MyPC.load('lights', 0); if (m >= 0 && m < 4) HL.mode = m | 0; } catch (e) { }   // (his headlights' mode, 0.9.3)
         loadMix(MyPC.load('audio', null));                // the profile's sound levels (Settings > Audio)
         loadSeason();                                     // (0.14.6 the season: its weather odds, how people dress)
+        romanceInit({ t: () => t, storyOn: () => !!story.cur, where: (x, z) => whereText(x, z), loseHeat,     // (0.15.1 Salma: src/sim/romance.js)
+            heal: () => { player.hp = stats.hp; }, timeJump: (m) => { loadShow(); setClock(clock.min + m); todNow = todOf(clock.min); tod = Math.round(todNow); hudText(); } });
         { const u = MyPC.load('ui', null); showHints = !!(u && u.hints); }
         loadHud(MyPC.load('hud', null)); showHud = hudOpt.on;
         { const c = inf.config || {}; setCurve(c.xpBase, c.xpGrow, c.xpPow); }   // (app_config: the XP curve, src/sim/focus.js CURVE)
@@ -2121,7 +2131,7 @@ MyPC.init({
                 .concat(['400', '500', '600'].map(w => document.fonts.load(w + ' 20px Inter', 'Ab')), ['400', '700'].map(w => document.fonts.load(w + ' 20px Cairo', 'طنجة')))), new Promise(r => setTimeout(r, 3000))]).catch(() => {});
             carBuffers(); if (G.carq) carQuality(G.carq);
             peopleTex = await loadArray('assets/people/people.ktx2' + V, false);
-            await loadPeople('assets/people/', V); setupCrowd(world.area, 777, onStreet); makePlayer(); initAgents(); makeRiders(); initPolice(); setupShops(); initJobs(); jobs.venue = SHOPS.find(S => S.kind === 'fight') || null; MyPC.progress(0.95);
+            await loadPeople('assets/people/', V); setupCrowd(world.area, 777, onStreet); romanceHome(); makePlayer(); initAgents(); makeRiders(); initPolice(); setupShops(); initJobs(); jobs.venue = SHOPS.find(S => S.kind === 'fight') || null; MyPC.progress(0.95);
             // viewpoints: down the boulevard from Place de France, over the bay, above the boulevard
             const T = world.tour;
             if (T) {
@@ -2181,7 +2191,7 @@ MyPC.init({
             missionOn: () => !!story.cur, trackMission: (on) => { if (story.track !== on) trackStory(on); },
             pickOnMap: () => openBigmap(true, 'pick'), hideNav: () => !!(story.cur && mission.target) || ryde.st === 3,
             onOpen: (on) => { held.up = held.down = held.left = held.right = false; if (on && MyPC.apiLevel >= 17) MyPC.back(true); else if (!on && MyPC.apiLevel >= 17) MyPC.back(false); if (!phone.keep && !on) liveFor(300); },
-            save: savePhone, click: () => uiSound('ok'), tick: () => uiSound('select'), scanCar, missions: missionList, hp: () => [player.hp, player.armour || 0], openMap: () => openBigmap(true), where: whereText, storyText: (k) => (story.text && story.text[k]) || '', personName: (id) => (story.text && story.text.names && story.text.names[id]) || '',
+            adult: () => age.v === 1, save: savePhone, click: () => uiSound('ok'), tick: () => uiSound('select'), scanCar, missions: missionList, hp: () => [player.hp, player.armour || 0], openMap: () => openBigmap(true), where: whereText, storyText: (k) => (story.text && story.text[k]) || '', personName: (id) => (story.text && story.text.names && story.text.names[id]) || '',
             shopNameId: (id) => { const S = SHOPS.find(q => q.id === id); return S ? shopNameOf(S) : ''; }, missionTitle: (i) => missionTitle(i), storyIdx: () => story.cur ? -1 : story.idx,
             money: () => game.money, time: () => world.time, turn: (d) => { if (player.on) { player.h -= d * 0.22; player.wantH = player.h; player.camYaw = player.h; } }, wanted: () => heat, policeCars, driving: () => drive.on,
             objective: () => mission.obj || '', stickX: () => pad(0), camera: () => camOpen(), storyOn: () => !!story.cur, safeName: (id) => { const S = SHOPS.find(q => q.id === id); return S ? shopNameOf(S) : ''; }, fpv: phoneFpv, skin: () => player.P ? player.P.col : null,
@@ -2208,7 +2218,7 @@ MyPC.init({
                 return { build: Math.round(build), walkMs: +(ms / Math.max(1, L.length)).toFixed(1), list: L };
             },
             storyBegin: (i) => { setStory(i); begin(i); }, foeAt: (i) => { const A = { accK: 1, dmgK: 1 }, i0 = story.idx; story.idx = i; storyFoe(A); story.idx = i0; return A; },
-            CAM, L, dress, refitCrowd, club, vipOpen, applyAge: () => applyAge(), season, setSeason, camOpen, camClose, camInput, photos, addBurn, carDamage, carOnLine, garage, storeCar, deliver, whereOf, ryde, rydeOrder, rydeNear, rydeBoard, rydeSkipNow: () => rydeSkipNow(), phoneHold: () => phoneHold, inBuilding: (x, y, z) => { IBQ[0] = x; IBQ[1] = y; IBQ[2] = z; return insideBuildingQ(); }, LOAD, loadShow, detailBusy: () => detailBusy(eye[0], eye[2], G.lod + 50), buildingN: () => world.building, age, setAge, ageAsk, AGEQ, applyAge, ageToggle: () => { setAge(age.v === 2 ? 1 : 2); ageSave(); applyAge(); }, phone, nav, gig, gigAccept, gigCancel, gigOffer, mg, mgState, PH_OFF, paxP: () => PAXP, setPaxY: (v) => { PAX_Y = v; }, openPhone, openAppId, fit, phoneInput, phoneButton, setWaypoint, navSet, navClear, navAlong, notify, scan, bank, wu, sn, wuAdd, wuCall, snQueue, phoneEvents, savePhone,
+            CAM, L, dress, refitCrowd, club, vipOpen, rel, askOut, sendSweet, sendGift, relNear, relTalk, dangerNow, cafeOf, applyAge: () => applyAge(), season, setSeason, camOpen, camClose, camInput, photos, addBurn, carDamage, carOnLine, garage, storeCar, deliver, whereOf, ryde, rydeOrder, rydeNear, rydeBoard, rydeSkipNow: () => rydeSkipNow(), phoneHold: () => phoneHold, inBuilding: (x, y, z) => { IBQ[0] = x; IBQ[1] = y; IBQ[2] = z; return insideBuildingQ(); }, LOAD, loadShow, detailBusy: () => detailBusy(eye[0], eye[2], G.lod + 50), buildingN: () => world.building, age, setAge, ageAsk, AGEQ, applyAge, ageToggle: () => { setAge(age.v === 2 ? 1 : 2); ageSave(); applyAge(); }, phone, nav, gig, gigAccept, gigCancel, gigOffer, mg, mgState, PH_OFF, paxP: () => PAXP, setPaxY: (v) => { PAX_Y = v; }, openPhone, openAppId, fit, phoneInput, phoneButton, setWaypoint, navSet, navClear, navAlong, notify, scan, bank, wu, sn, wuAdd, wuCall, snQueue, phoneEvents, savePhone,
             placePed: (x, z, h, speed) => {                          // (tests/ragdoll.mjs: someone standing / walking there)
                 // (someone not on, else the one farthest from there who is not in a ragdoll nor placed in the last seconds)
                 let P = null, bd = -1; const now = performance.now(); placed = placed.filter(q => now - q[1] < 4000);

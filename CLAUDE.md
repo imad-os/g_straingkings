@@ -431,7 +431,10 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
 - **0.15.0** (owner 2026-12-02: club nights, a girlfriend, vice-crime jobs; **nudity and sexual content declined**, the content
   limit stays): club nights (`partyDress`, sequin styles 5-7 in PEOPLE_VS / FS, CAST roles index 8 `door` / `vip` / `pod` in
   club.js, podiums + VIP rope in `buildClub`, `vipGap` / `club.vipOpen`, `vipOpen()`, spot `vip` 500 DH). Strings
-  `src/i18n-vice.js`. Check: `tests/clubnight.mjs`. Next: the girlfriend (`src/sim/romance.js`), then the vice jobs and arc.
+  `src/i18n-vice.js`. Check: `tests/clubnight.mjs`.
+- **0.15.1** the girlfriend Salma (`src/sim/romance.js`: `rel`, `askOut`, `sendSweet`, `sendGift`, `askHeal`, `askAlibi`, `relNear` /
+  `relTalk`, `romanceStep`, `dangerNow`; her WhatUp thread `gfRows` / `gfCard` in phone.js; jobs.kind `date`; save `gf`; banner kind
+  `note`). Check: `tests/romance.mjs`. Next: the vice jobs and arc.
 - Next (the plan of every phase: DESIGN.md section 14; the list: `todo.md`): the owner's Step 4 (Detailed 30 steady on the TV,
   garbage while driving, the city bot's counts, recordings), then the advanced NPC intelligence (`docs/npc_ai_request.md`);
   Phase 4 = Act 2 when the owner approves its outline.

@@ -96,7 +96,7 @@ export function raceTarget(R) { return R.target || 0; }
 
 // ---------------------------------------------------------------- every step
 export function jobStep(dt, t) {
-    if (!jobs.kind || jobs.kind === 'gig' || jobs.kind === 'ryde') return;
+    if (!jobs.kind || jobs.kind === 'gig' || jobs.kind === 'ryde' || jobs.kind === 'date') return;   // (0.15.1 a date: src/sim/romance.js)
     jobs.t += dt;
     const h = here();
     if (jobs.kind === 'fight') { fightStep(dt, t); return; }

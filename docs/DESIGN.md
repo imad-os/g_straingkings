@@ -1699,6 +1699,17 @@ late frame; Detailed 30 28.9 FPS (7 % late) by day at the automatic resolution, 
   **VIP booth** behind a velvet rope on chrome posts: its opening kept by the doorman (`vipGap` in the club template, a block until
   `club.vipOpen`), 500 DH at the rope (spot `vip`, BuckMe `vip`) and he steps aside for the night. Without the 18+ answer the
   short looks and sequins fall back to ordinary clothes. Strings: `src/i18n-vice.js`. Check: `tests/clubnight.mjs`.
+- **0.15.1: his girlfriend, Salma** (`src/sim/romance.js`; affection only, a night together is a fade to black). A nurse, met
+  once at a café terrace in the evening (17:00-23:00, "Talk to her"); from then on her WhatUp thread (a card: where they
+  stand, love, trust) with what he can say: ask her out (dinner at a café 20:00, 150 DH: "Have dinner together" by her; a walk on
+  the Corniche 18:30: she walks beside him; a drive 21:00: picked up at her flat in Iberia, the cliffs at Marchan, home again; a
+  club night 23:00, dating + 18+: in together, a while inside; his place 22:00, together: his own flat once bought, else the
+  safehouse: "Later that night…" and the morning), something sweet / a gift (flowers 200, perfume 900, a watch 3,500; once a day),
+  her help (patching him up at hers when hurt; an alibi at 1-2 stars, together, once a day). She writes every 6-10 game hours;
+  left unanswered a day she minds; a date missed, the police on a date, leaving her: trust down; under 15 she ends it. With his
+  reputation up, someone follows her now and then: a call, 4 minutes to reach her, three men to deal with. Love / trust make the
+  stage (talking, dating at 30, together at 70 + trust 50). Saved (`gf`). A date's moment shows as a quiet sentence
+  (banner kind `note`). Check: `tests/romance.mjs`.
 - Still to do in Phase 3 (section 14): the city bot's remaining counts, Detailed 30 steady, then the Phase 3 TV gate (the owner's
   Step 4); Act 2 when the owner approves its outline.
 

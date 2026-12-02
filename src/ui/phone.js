@@ -20,6 +20,7 @@ import { sn, ACC, likesOf, accOf, snPost } from '../sim/social.js';
 import { ryde, rydeOrder, rydeCancel, rydeFare } from '../sim/ryde.js';
 import { garage, deliver, whereOf, DELIVER } from '../sim/garage.js';
 import { radio, musicPlay, musicAct, songPos } from '../audio/radio.js';
+import { rel, GF, GIFTS, askOut, sendSweet, sendGift, askHeal, askAlibi } from '../sim/romance.js';
 import { photos, photoUrl, photoDelete, photoById, photoRelease } from '../sim/photos.js';
 import { fit } from '../sim/fit.js';
 import { focus as FO, stats as CS, abilityAt, NEXT_XP, MAX_LEVEL } from '../sim/focus.js';
@@ -617,7 +618,7 @@ function unitsScreen() {
     };
 }
 // ---------------------------------------------------------------- WhatUp: his contacts' messages (src/sim/msgs.js), calls
-function cname(id) { return E.personName(id) || E.shopNameId(id) || id; }
+function cname(id) { return id === GF ? T().rl_name : E.personName(id) || E.shopNameId(id) || id; }
 function msgText(m) {
     const t = T();
     if (m.st) return E.storyText(m.k);
@@ -625,6 +626,8 @@ function msgText(m) {
     if (m.k === 'wu_safeFull') return t.wu_safeFull.replace('%s', E.shopNameId(m.p));
     if (m.k === 'wu_photo') return '📷 ' + t.wu_photo;
     if (m.k === 'wu_photoR') return t.wu_photoR[(m.p | 0) % t.wu_photoR.length];
+    if (m.k === 'rl_text') return t.rl_text[(m.p | 0) % t.rl_text.length];                       // (0.15.1 Salma)
+    if (m.k.startsWith('rl_ok_')) return (t[m.k] || '').replace('%t', hhmm(m.p | 0)).replace('%s', m.x !== undefined ? E.where(m.x, m.z) : '');
     if (m.k === 'wu_ring') return t.wu_ring.replace('%s', typeof m.p === 'string' ? m.p : t.fighters[m.p] || '');   // (0.12.1: the fighter's name, any hall)
     return t[m.k] || '';
 }
@@ -684,9 +687,47 @@ function thread(who) {
                 R.push({ t: t.wu_onWay, cls: 'reply', act: () => { wuAdd(who, { k: 'wu_onWay', me: 1, m: clock.min }); E.save(); go({ k: 'mission', id: '' + last.inv, n: E.missionTitle(last.inv), x: last.x, z: last.z }); } });
                 R.push({ t: t.wu_later, cls: 'reply', act: () => { wuAdd(who, { k: 'wu_later', me: 1, m: clock.min }); E.save(); paint(); } });
             }
+            if (who === GF) gfRows(R, t);                                       // (0.15.1) what he can say to Salma
             return R.length ? R : [{ t: t.wu_none, cls: 'dim' }];
         },
+        card: who === GF ? gfCard : undefined,
         first: true
+    };
+}
+// ---------------------------------------------------------------- Salma's thread (0.15.1, src/sim/romance.js): where they stand,
+// then what he can say: ask her out, something sweet, a gift; her help (patching him up, an alibi), the date planned
+function gfCard(cd) {
+    const t = T(); el('small', null, t.rl_stages[rel.stage] || '', cd); el('b', null, t.rl_name, cd);
+    const row = el('div', 'nums', null, cd); el('em', null, '♥ ' + t.rl_love + ' ' + Math.round(rel.love), row); el('em', null, t.rl_trust + ' ' + Math.round(rel.trust), row);
+}
+function gfRows(R, t) {
+    const D = rel.date;
+    if (D) R.push({ t: t['rl_dk_' + D.kind] + '  ·  ' + hhmm(D.at % 1440), s: E.where(D.x, D.z), cls: 'good', act: () => go({ k: 'pin', id: 'gf', n: t.rl_name, x: D.x, z: D.z }) });
+    else R.push({ t: t.rl_out, cls: 'reply', act: () => push(gfDates()) });
+    if (rel.sweetDay !== rel.day) R.push({ t: t.rl_sweetRow, cls: 'reply', act: () => { sendSweet(); E.save(); paint(); } });
+    if (rel.giftDay !== rel.day) R.push({ t: t.rl_giftRow, cls: 'reply', act: () => push(gfGifts()) });
+    if (rel.stage >= 2 && !D && E.hp()[0] < 120) R.push({ t: t.rl_healRow, cls: 'reply', act: () => { askHeal(); E.save(); paint(); } });
+    const H = E.wanted(); if (rel.stage >= 3 && rel.alibiDay !== rel.day && H && H.level > 0 && H.level <= 2) R.push({ t: t.rl_alibiRow, cls: 'reply', act: () => { askAlibi(); E.save(); paint(); } });
+}
+function gfDates() {
+    return {
+        app: 'msg', title: () => T().rl_out,
+        rows: () => {
+            const t = T(), R = [], K = ['dinner', 'walk', 'drive'];
+            if (rel.stage >= 2 && E.adult()) K.push('club');
+            if (rel.stage >= 3) K.push('home');
+            for (const k of K) R.push({ t: t['rl_dk_' + k], s: t['rl_dd_' + k], act: () => { const r = askOut(k); E.save(); goBack(); if (r === 'busy') notify('msg', t.rl_name, t.rl_busy); } });
+            return R;
+        }
+    };
+}
+function gfGifts() {
+    return {
+        app: 'msg', title: () => T().rl_giftRow,
+        rows: () => {
+            const t = T();
+            return GIFTS.map((G, i) => ({ t: t.rl_giftN[i], r: G[0].toLocaleString('en-US') + ' DH', cls: 'good', act: () => { const r = sendGift(i); E.save(); goBack(); if (r === 'money') notify('msg', t.rl_name, t.veh_money); } }));
+        }
     };
 }
 // ---------------------------------------------------------------- BuckMe: his money and every change of it (src/sim/bank.js)
