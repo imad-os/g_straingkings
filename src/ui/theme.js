@@ -17,7 +17,7 @@ export const ACCENTS = [                      // [name key, hex, "r, g, b"]
 export const HUD_SIZES = [0.8, 0.9, 1, 1.12, 1.25];          // Small .. Extra large (the HUD's corners, scaled by transform)
 // the parts that can be shown or hidden (the street's name is off by default, owner 2026-11-30)
 export const HUD_PARTS = ['minimap', 'street', 'clock', 'money', 'health', 'armour', 'wanted', 'focus', 'weapon', 'speed'];   // (focus: 0.8.7)
-const DEF = { on: true, size: 2, acc: 0, minimap: true, street: false, clock: true, money: true, health: true, armour: true, wanted: true, focus: true, weapon: true, speed: true };
+const DEF = { on: true, size: 2, acc: 0, minimap: true, street: false, clock: true, money: true, health: true, armour: true, wanted: true, focus: true, weapon: true, speed: true, mapi: 262143 };   // (mapi 0.16.22: the map icons shown, 2 bits a kind: src/ui/mapicons.js)
 export const hudOpt = Object.assign({}, DEF);
 export const theme = { hex: ACCENTS[0][1], rgb: ACCENTS[0][2], ver: 0 };   // ver: bumped on every change (the HUD re-reads)
 

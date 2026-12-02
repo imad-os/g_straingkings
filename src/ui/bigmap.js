@@ -1,8 +1,13 @@
 // The city map (Phase 2, DESIGN.md 6 and 7: − on a controller, Pause > City map on the remote). The whole of Tangier: land
 // and sea, every street (the main ones brighter), the districts' names, him, the mission's target and its route, the next
-// mission's marker, the police while he is wanted. Remote: the arrows move, OK zooms in (x1, x2, x4, x8, then the whole city
-// again), Back closes; controller: the left stick moves, R / L zoom, Y back on him, − or B closes. The world waits while it
-// is open. Drawn only when something changes (the land once; the streets again after a move or a zoom).
+// mission's marker, the places (src/ui/mapicons.js), the police while he is wanted. The world waits while it is open.
+// 0.16.22 (owner: "the full map is laggy, zooming in and out is not easy, the button presses are weird"):
+//  - the streets are drawn into a cached picture (Path2D per 512 m cell, culled), only again when the view settles at a new
+//    zoom or leaves the picture; moving and zooming only move / scale that picture over the land (no stroke per frame)
+//  - the view glides to where it is sent (eased), zoom in fine steps (x1 .. x12, a step = x1.41)
+//  - remote: ▲ ▼ ◀ ▶ move (held: keeps moving), OK / CH + zoom in, CH − zoom out, ▶❚❚ the GPS waypoint, Back closes;
+//    controller: left stick moves, right stick zooms, A / R zoom in, L zoom out, X waypoint, Y the icons panel, L3 / R3 back
+//    on him, B or − closes. A legend of the icons shown; the icons panel (Y) chooses which kinds the city map shows
 import { world, heightAt, onBuiltLand } from '../world/world.js';
 import { mission, taxiLine, taxiTag } from './play.js';
 import { ryde } from '../sim/ryde.js';
@@ -13,11 +18,18 @@ import { ageHidden } from '../sim/age.js';
 import { strokeRoute } from './gps.js';
 import { nav } from '../sim/nav.js';
 import { setWaypoint } from './phone.js';
+import { gig } from '../sim/gigs.js';
+import { MAP_CATS, CAT_N, catOf, mapShow, mapIcon, toggleMap, foodIcon } from './mapicons.js';
+import { saveHud } from './theme.js';
 
-const W = 1600, H = 900;
+const W = 1280, H = 720, SC = W / 1600;                         // (the canvas; SC: sizes were made for 1600 wide)
+const CW = 2048, CH = 1152;                                     // the streets' cached picture (1.6 screens)
 export const bigmap = { open: false };
-let pick = false, root = null, cv = null, c = null, land = null, E = null, zoom = 0, cx = 0, cz = 0, dirty = true, foot = null, title = null, scaleEl = null;
-const ZOOMS = [1, 2, 4, 8], LB = new Float32Array(96);   // LB: the names drawn (x, z; half widths from 64)
+let pick = false, root = null, cv = null, c = null, land = null, E = null, foot = null, title = null, scaleEl = null;
+let cx = 0, cz = 0, zl = 1, tx = 0, tz = 0, tzl = 1;              // the view now and where it glides to (zl: log2 of the zoom)
+let dirty = true, panel = false, sel = 0, panelEl = null;
+const ZMAX = 3.6, LB = new Float32Array(96);
+const cache = { cv: null, g: null, x: 0, z: 0, zl: -9, ok: false };
 
 function el(tag, cls, text, parent) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; }
 export function initBigmap(env) {
@@ -26,28 +38,28 @@ export function initBigmap(env) {
     cv = el('canvas', null, null, root); cv.width = W; cv.height = H; c = cv.getContext('2d');
     const top = el('div', 'bmap-top', null, root); title = el('b', null, '', top); scaleEl = el('span', null, '', top);
     foot = el('div', 'bmap-foot', null, root);
+    panelEl = el('div', 'bmap-panel', null, root); panelEl.style.display = 'none';
 }
 function extent() { return { x0: world.bx, z0: world.bz, w: world.NX * world.T, h: world.NZ * world.T }; }
-// metres per pixel at this zoom (zoom 1: the whole city fits)
-function mpp() { const X = extent(); return Math.max(X.w / W, X.h / H) / ZOOMS[zoom]; }
+// metres per pixel at a zoom (zl 0: the whole city fits)
+function mppAt(z) { const X = extent(); return Math.max(X.w / W, X.h / H) / Math.pow(2, z); }
 export function openBigmap(on, mode) {
     if (!root || on === bigmap.open) return;
     pick = on && mode === 'pick';                                   // (0.10.0: opened from the phone's Maps to pick a waypoint)
     bigmap.open = on; root.style.display = on ? 'block' : 'none';
-    if (on) { const p = E.me(); zoom = 1; cx = p[0]; cz = p[1]; dirty = true; hints(); draw(); }
+    if (on) { const p = E.me(); zl = tzl = 1; cx = tx = p[0]; cz = tz = p[1]; panel = false; panelEl.style.display = 'none'; cache.ok = false; hints(); frame(); }
     E.onOpen(on);
 }
 function hints() {
     const t = E.t(), pad = E.pads();
-    foot.textContent = pad ? t.bmPad : pick ? t.bmPick : t.bmRemote;
-    title.textContent = t.bmTitle;
+    foot.textContent = panel ? t.bmFilterHint : pad ? t.bmPad : pick ? t.bmPick : t.bmRemote;
+    title.textContent = panel ? t.bmFilter : t.bmTitle;
 }
 // the land once: a canvas of the whole city (sea / land in 20 m cells) used at every zoom. 0.10.3 (owner: "why is opening the
-// map lagging?"): ~200,000 ground samples took seconds on the TV at the first opening; now built a few rows a frame in the
-// background once the city is loaded (bigmapPrepare), and only what is left at an early opening
+// map lagging?"): built a few rows a frame in the background once the city is loaded (bigmapPrepare)
 let landJob = null;
 function landStart() {
-    const X = extent(), k = Math.min(W / X.w, H / X.h);
+    const X = extent(), k = Math.min(1600 / X.w, 900 / X.h);
     const cvL = document.createElement('canvas'); cvL.width = Math.ceil(X.w * k); cvL.height = Math.ceil(X.h * k);
     const g = cvL.getContext('2d'); g.fillStyle = '#0b2033'; g.fillRect(0, 0, cvL.width, cvL.height);
     landJob = { X, k, cv: cvL, g, z: 0, sea: world.I.seaY + 0.6 };
@@ -65,117 +77,184 @@ function landRows(ms) {                                      // fills rows of 20
     }
     land = { cv: J.cv, k }; landJob = null; return true;
 }
-export function bigmapPrepare(ms) { if (land || !world.I || !world.area) return; landRows(ms); }
-function makeLand() { landRows(1e9); }
-function draw() {
-    if (!land) makeLand();
-    const X = extent(), m = mpp(), x0 = cx - W / 2 * m, z0 = cz - H / 2 * m;
-    const SX = (x) => (x - x0) / m, SZ = (z) => (z - z0) / m;
-    c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#0b2033'; c.fillRect(0, 0, W, H);
-    const lk = land.k * m;                                          // the land canvas scaled to this view
-    c.imageSmoothingEnabled = true;
-    c.drawImage(land.cv, SX(X.x0), SZ(X.z0), land.cv.width / lk, land.cv.height / lk);
-    // the streets in view (all of them at x1: thin)
-    const R = world.area.roads, minor = zoom >= 1, wv = W * m, hv = H * m;
-    c.lineCap = c.lineJoin = 'round';
-    for (let pass = 0; pass < 2; pass++) {
-        c.strokeStyle = pass ? '#cdb98e' : '#5b6578'; c.lineWidth = pass ? Math.max(1.6, 9 / m) : Math.max(1, 6 / m);
-        c.beginPath();
-        for (let i = 0; i < R.length; i++) {
-            const r = R[i], main = r.cls <= 2;
-            if (main !== !!pass) continue;
-            if (!main && !minor && r.cls > 4) continue;
-            if (r.x1 < x0 - 20 || r.x0 > x0 + wv + 20 || r.z1 < z0 - 20 || r.z0 > z0 + hv + 20) continue;   // (its box: 0.10.3, no point-by-point test)
-            const p = r.p;
-            for (let q = 0; q < p.length; q += 3) { const sx = SX(p[q]), sz = SZ(p[q + 2]); if (q) c.lineTo(sx, sz); else c.moveTo(sx, sz); }
-        }
-        c.stroke();
+export function bigmapPrepare(ms) { if (land || !world.I || !world.area) return; if (landRows(ms)) cells(); }
+// the streets as paths in world units, per 512 m cell and kind (0 the small ones, 1 the others, 2 the main ones): made once
+let CELLS = null, CN = 0, CX0 = 0, CZ0 = 0;
+const CELL = 512;
+function cells() {
+    if (CELLS || !world.area) return;
+    const X = extent(), R = world.area.roads; CX0 = X.x0; CZ0 = X.z0; CN = Math.ceil(Math.max(X.w, X.h) / CELL);
+    CELLS = new Array(CN * CN);
+    for (let i = 0; i < R.length; i++) {
+        const r = R[i], p = r.p, kind = r.cls <= 2 ? 2 : r.cls > 4 ? 0 : 1;
+        const ci = Math.max(0, Math.min(CN - 1, Math.floor(((r.x0 + r.x1) / 2 - CX0) / CELL))), cj = Math.max(0, Math.min(CN - 1, Math.floor(((r.z0 + r.z1) / 2 - CZ0) / CELL)));
+        const k = cj * CN + ci; let C = CELLS[k]; if (!C) C = CELLS[k] = { P: [new Path2D(), new Path2D(), new Path2D()], x0: 1e9, z0: 1e9, x1: -1e9, z1: -1e9 };
+        const P = C.P[kind];
+        for (let q = 0; q < p.length; q += 3) { if (q) P.lineTo(p[q], p[q + 2]); else P.moveTo(p[q], p[q + 2]); }
+        C.x0 = Math.min(C.x0, r.x0); C.z0 = Math.min(C.z0, r.z0); C.x1 = Math.max(C.x1, r.x1); C.z1 = Math.max(C.z1, r.z1);
     }
-    // the districts' names
-    const P = world.I.places, t = E.t();
-    c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.font = '700 ' + (zoom >= 2 ? 26 : 20) + 'px "Barlow Condensed", Arial';
+}
+// the cached picture of the streets and the districts' names around (x, z) at zoom z
+function build(x, z, zz) {
+    if (!land) landRows(1e9);
+    cells();
+    if (!cache.cv) { cache.cv = document.createElement('canvas'); cache.cv.width = CW; cache.cv.height = CH; cache.g = cache.cv.getContext('2d'); }
+    const g = cache.g, m = mppAt(zz), x0 = x - CW / 2 * m, z0 = z - CH / 2 * m, x1 = x0 + CW * m, z1 = z0 + CH * m;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, CW, CH);
+    g.setTransform(1 / m, 0, 0, 1 / m, -x0 / m, -z0 / m);
+    g.lineCap = g.lineJoin = 'round';
+    for (let kind = 0; kind < 3; kind++) {
+        if (kind === 0 && zz < 0.8) continue;                       // (the smallest streets from x1.7)
+        g.strokeStyle = kind === 2 ? '#cdb98e' : '#5b6578'; g.lineWidth = kind === 2 ? Math.max(1.6 * SC * m, 9) : Math.max(SC * m, 6);   // (in metres: 9 / 6 m wide, at least 1.6 / 1 px)
+        for (let k = 0; k < CELLS.length; k++) { const C = CELLS[k]; if (!C || C.x1 < x0 || C.x0 > x1 || C.z1 < z0 || C.z0 > z1) continue; g.stroke(C.P[kind]); }
+    }
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    // the districts' names (one per spot)
+    const P = world.I.places; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = '700 ' + Math.round((zz >= 2 ? 26 : 20) * SC) + 'px "Barlow Condensed", Arial';
     let nl = 0;
     for (let i = 1; i < P.length; i++) {
-        const sx = SX(P[i][2]), sz = SZ(P[i][3]); if (sx < 40 || sx > W - 40 || sz < 40 || sz > H - 40) continue;
-        const n = E.placeName(i).toUpperCase(), hw = c.measureText(n).width / 2 + 6, hh = zoom >= 2 ? 16 : 13;
-        let hit = false; for (let q = 0; q < nl && !hit; q++) hit = Math.abs(LB[q * 2] - sx) < hw + LB[64 + q] && Math.abs(LB[q * 2 + 1] - sz) < hh * 2;   // one name per spot
+        const sx = (P[i][2] - x0) / m, sz = (P[i][3] - z0) / m; if (sx < 40 || sx > CW - 40 || sz < 40 || sz > CH - 40) continue;
+        const n = E.placeName(i).toUpperCase(), hw = g.measureText(n).width / 2 + 6, hh = (zz >= 2 ? 16 : 13) * SC;
+        let hit = false; for (let q = 0; q < nl && !hit; q++) hit = Math.abs(LB[q * 2] - sx) < hw + LB[64 + q] && Math.abs(LB[q * 2 + 1] - sz) < hh * 2;
         if (hit || nl >= 32) continue;
         LB[nl * 2] = sx; LB[nl * 2 + 1] = sz; LB[64 + nl] = hw; nl++;
-        c.lineWidth = 4; c.strokeStyle = 'rgba(6,10,18,0.85)'; c.strokeText(n, sx, sz); c.fillStyle = 'rgba(236,230,214,0.85)'; c.fillText(n, sx, sz);
+        g.lineWidth = 4; g.strokeStyle = 'rgba(6,10,18,0.85)'; g.strokeText(n, sx, sz); g.fillStyle = 'rgba(236,230,214,0.85)'; g.fillText(n, sx, sz);
     }
+    cache.x = x; cache.z = z; cache.zl = zz; cache.ok = true;
+}
+// one picture of the map: the land, the cached streets (moved / scaled), then everything that moves or is chosen
+function frame() {
+    if (!land) landRows(1e9);
+    const X = extent(), m = mppAt(zl), x0 = cx - W / 2 * m, z0 = cz - H / 2 * m;
+    const SX = (x) => (x - x0) / m, SZ = (z) => (z - z0) / m, t = E.t();
+    // the cache again when the view settled at another zoom, or when it is about to leave the picture
+    const settled = Math.abs(zl - tzl) < 0.002;
+    if (!cache.ok) build(cx, cz, zl);
+    else {
+        const mb = mppAt(cache.zl), half = (W / 2) * m, halfz = (H / 2) * m;
+        const out = cx - half < cache.x - CW / 2 * mb || cx + half > cache.x + CW / 2 * mb || cz - halfz < cache.z - CH / 2 * mb || cz + halfz > cache.z + CH / 2 * mb;
+        if ((settled && Math.abs(cache.zl - zl) > 0.01) || (out && settled)) build(cx, cz, zl);
+    }
+    c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#0b2033'; c.fillRect(0, 0, W, H);
+    const lk = land.k * m; c.imageSmoothingEnabled = true;
+    c.drawImage(land.cv, SX(X.x0), SZ(X.z0), land.cv.width / lk, land.cv.height / lk);
+    { const mb = mppAt(cache.zl), s = mb / m; c.drawImage(cache.cv, SX(cache.x - CW / 2 * mb), SZ(cache.z - CH / 2 * mb), CW * s, CH * s); }
     // the phone's destination (0.10.0): its route and a green pin, when no mission's route is on
-    const navShow = nav.on && !nav.hide;
-    if (navShow && nav.rn > 1) strokeRoute(c, nav.route, nav.rn, SX, SZ, Math.max(4, 7 / m));
+    const navShow = nav.on && !nav.hide, rw = Math.max(4 * SC, 7 / m);
+    if (navShow && nav.rn > 1) strokeRoute(c, nav.route, nav.rn, SX, SZ, rw);
     if (navShow) flag(SX(nav.tx), SZ(nav.tz), '#2fd18f');
     // the route, the target, the next mission, the police
-    if (mission.target && mission.rn > 1 && !navShow) {
-        strokeRoute(c, mission.route, mission.rn, SX, SZ, Math.max(4, 7 / m));
+    if (mission.target && mission.rn > 1 && !navShow) strokeRoute(c, mission.route, mission.rn, SX, SZ, rw);
+    if (mission.target) {
+        flag(SX(mission.tx), SZ(mission.tz), story.cur ? '#f3c14e' : '#ffd86b');
+        const G = gig.cur; if (G && G.O.app === 'yummo' && G.s < 2) foodIcon(c, SX(mission.tx) + 26 * SC, SZ(mission.tz) - 30 * SC, 15 * SC, G.O.kind === 'shop');   // (0.16.22: the Glovo pick-up)
     }
-    if (mission.target) flag(SX(mission.tx), SZ(mission.tz), story.cur ? '#f3c14e' : '#ffd86b');
-    if ((ryde.st === 1 || ryde.st === 2) && ryde.N) { if (ryde.st === 1) taxiLine(c, ryde.N, Math.max(4, 6 / m), SX, SZ); taxiTag(c, SX(ryde.N.c.x), SZ(ryde.N.c.z), 1); }   // (0.16.20: the inDrive taxi)
+    if ((ryde.st === 1 || ryde.st === 2) && ryde.N) { if (ryde.st === 1) taxiLine(c, ryde.N, Math.max(4, 6 * SC), SX, SZ); taxiTag(c, SX(ryde.N.c.x), SZ(ryde.N.c.z), SC * 1.1); }   // (0.16.20: the inDrive taxi)
     if (heat.level) {
         const PC = policeCars(); for (let i = 0; i < PC.length; i++) { const q = PC[i]; if (!q.mode) continue; c.fillStyle = '#ff4646'; c.fillRect(SX(q.x) - 6, SZ(q.z) - 6, 12, 12); }
         if (!heat.seen) { c.beginPath(); c.arc(SX(heat.cx), SZ(heat.cz), heat.r / m, 0, 6.2832); c.lineWidth = 3; c.strokeStyle = 'rgba(255,90,90,0.8)'; c.stroke(); }
     }
-    // shops, safehouses, garages
+    // the places (the kinds chosen for the city map), bigger as one zooms in; the next story mission: a star
+    const ir = (12 + 4 * Math.min(3, zl)) * SC;
     if (shops.ready) for (let i = 0; i < SHOPS.length; i++) {
-        const S = SHOPS[i], x = SX(S.px), z = SZ(S.pz); if (ageHidden(S) || x < -20 || x > W + 20 || z < -20 || z > H + 20) continue;
-        c.beginPath(); c.arc(x, z, 11, 0, 6.2832); c.fillStyle = S.kind === 'safe' ? '#3fbf62' : S.kind === 'guns' ? '#e0483a' : S.kind === 'courier' ? '#f3c14e' : S.kind === 'race' ? '#e8e8e8' : S.kind === 'fight' ? '#b14fe0' : S.kind === 'club' ? '#e04fa8' : S.kind === 'biz' ? (shops.owned[S.id] ? '#1fc7a6' : '#2f6f66') : '#3f7fe0'; c.fill();
-        c.lineWidth = 3; c.strokeStyle = '#060a11'; c.stroke();
-        c.font = '800 14px "Barlow Condensed", Arial'; c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle';
-        c.fillStyle = S.kind === 'race' || S.kind === 'courier' ? '#111' : '#fff'; c.fillText(S.kind === 'safe' ? 'H' : S.kind === 'guns' ? 'G' : S.kind === 'courier' ? 'C' : S.kind === 'race' ? 'F' : S.kind === 'fight' ? 'B' : S.kind === 'club' ? '♪' : S.kind === 'biz' ? '$' : 'R', x, z + 1);
+        const S = SHOPS[i], ci = catOf(S); if (!mapShow(ci, 2) || ageHidden(S)) continue;
+        const x = SX(S.px), z = SZ(S.pz); if (x < -30 || x > W + 30 || z < -30 || z > H + 30) continue;
+        mapIcon(c, ci, x, z, ir, S.kind === 'biz' && !!shops.owned[S.id]);
     }
+    if (!story.cur && story.data && mapShow(8, 2)) { const M = story.data.missions[story.idx]; if (M && Array.isArray(M.start)) mapIcon(c, 8, SX(M.start[0]), SZ(M.start[1]), ir * 1.15); }
     // him: a white arrow
     const me = E.me(), mx = SX(me[0]), mz = SZ(me[1]);
-    c.save(); c.translate(mx, mz); c.rotate(Math.PI - me[2]);
+    c.save(); c.translate(mx, mz); c.rotate(Math.PI - me[2]); c.scale(SC, SC);
     c.beginPath(); c.moveTo(0, -30); c.lineTo(21, 22); c.lineTo(0, 11); c.lineTo(-21, 22); c.closePath();   // (0.10.3, owner: bigger)
     c.fillStyle = '#fff'; c.shadowColor = 'rgba(0,0,0,0.6)'; c.shadowBlur = 10; c.fill(); c.shadowBlur = 0; c.lineWidth = 4.5; c.strokeStyle = '#060a11'; c.stroke(); c.restore();
-    // the licence and the scale
+    // the legend: the kinds shown, bottom left
+    if (!panel) {
+        c.font = '600 ' + Math.round(16 * SC * 1.25) + 'px Inter, Cairo, Arial'; c.textBaseline = 'middle';
+        const rtl = document.documentElement.dir === 'rtl'; c.textAlign = rtl ? 'right' : 'left'; c.direction = rtl ? 'rtl' : 'ltr';
+        let nShown = 0, wMax = 0; for (let k = 0; k < CAT_N; k++) if (mapShow(k, 2)) { nShown++; wMax = Math.max(wMax, c.measureText(t[MAP_CATS[k][2]] || '').width); }
+        if (nShown) { const bh = nShown * 30 * SC + 16 * SC, bw = wMax + 62 * SC, bx = rtl ? W - 16 * SC - bw : 16 * SC, by = H - 104 * SC - bh + 22 * SC; c.fillStyle = 'rgba(6,10,18,0.72)'; c.beginPath(); c.rect(bx, by, bw, bh); c.fill(); }
+        let y = H - 104 * SC;
+        for (let k = CAT_N - 1; k >= 0; k--) {
+            if (!mapShow(k, 2)) continue;
+            const lx = rtl ? W - 34 * SC : 34 * SC;
+            mapIcon(c, k, lx, y, 12 * SC); c.lineWidth = 4; c.strokeStyle = 'rgba(6,10,18,0.9)';
+            const n = t[MAP_CATS[k][2]] || ''; c.strokeText(n, lx + (rtl ? -22 : 22) * SC, y + 1); c.fillStyle = '#eef2fb'; c.fillText(n, lx + (rtl ? -22 : 22) * SC, y + 1);
+            y -= 30 * SC;
+        }
+        c.direction = 'ltr';
+    }
+    // the licence
     const rtl = document.documentElement.dir === 'rtl';
-    c.font = '500 18px Inter, Cairo, Arial'; c.fillStyle = 'rgba(220,226,238,0.7)'; c.textAlign = rtl ? 'left' : 'right'; c.direction = rtl ? 'rtl' : 'ltr'; c.textBaseline = 'alphabetic';
+    c.font = '500 ' + Math.round(18 * SC) + 'px Inter, Cairo, Arial'; c.fillStyle = 'rgba(220,226,238,0.7)'; c.textAlign = rtl ? 'left' : 'right'; c.direction = rtl ? 'rtl' : 'ltr'; c.textBaseline = 'alphabetic';
     c.fillText(t.osm, rtl ? 16 : W - 16, H - 16); c.direction = 'ltr';
-    // the waypoint's crosshair in the middle (A / OK in pick mode puts the waypoint there)
+    // the waypoint's crosshair in the middle
     c.strokeStyle = 'rgba(255,255,255,0.85)'; c.lineWidth = 2; c.beginPath(); c.moveTo(W / 2 - 18, H / 2); c.lineTo(W / 2 - 6, H / 2); c.moveTo(W / 2 + 6, H / 2); c.lineTo(W / 2 + 18, H / 2);
     c.moveTo(W / 2, H / 2 - 18); c.lineTo(W / 2, H / 2 - 6); c.moveTo(W / 2, H / 2 + 6); c.lineTo(W / 2, H / 2 + 18); c.stroke();
-    scaleEl.textContent = 'x' + ZOOMS[zoom];
+    scaleEl.textContent = 'x' + (Math.round(Math.pow(2, zl) * 10) / 10);
     dirty = false;
 }
 function flag(x, z, col) {
-    c.beginPath(); c.moveTo(x, z); c.lineTo(x, z - 34); c.lineWidth = 3; c.strokeStyle = '#060a11'; c.stroke();
-    c.beginPath(); c.moveTo(x, z - 34); c.lineTo(x + 22, z - 27); c.lineTo(x, z - 20); c.closePath(); c.fillStyle = col; c.fill(); c.lineWidth = 2; c.stroke();
-    c.beginPath(); c.arc(x, z, 5, 0, 6.2832); c.fillStyle = col; c.fill(); c.stroke();
+    c.save(); c.translate(x, z); c.scale(SC * 1.1, SC * 1.1);
+    c.beginPath(); c.moveTo(0, 0); c.lineTo(0, -34); c.lineWidth = 3; c.strokeStyle = '#060a11'; c.stroke();
+    c.beginPath(); c.moveTo(0, -34); c.lineTo(22, -27); c.lineTo(0, -20); c.closePath(); c.fillStyle = col; c.fill(); c.lineWidth = 2; c.stroke();
+    c.beginPath(); c.arc(0, 0, 5, 0, 6.2832); c.fillStyle = col; c.fill(); c.stroke(); c.restore();
 }
-// the remote: arrows move a third of the screen, OK zooms in (after x8 back to the whole city), Back closes
+function zoomBy(d) { tzl = Math.max(0, Math.min(ZMAX, tzl + d)); dirty = true; }
+function moveBy(fx, fz) { const m = mppAt(tzl); tx += fx * W * m; tz += fz * H * m; clampTarget(); dirty = true; }
+// ---------------------------------------------------------------- the icons panel (Y on a controller)
+function paintPanel() {
+    const t = E.t(); panelEl.textContent = '';
+    for (let k = 0; k < CAT_N; k++) {
+        const r = el('div', 'bp-row' + (k === sel ? ' f' : '') + (mapShow(k, 2) ? ' on' : ''), null, panelEl);
+        const ic = el('canvas', null, null, r); ic.width = ic.height = 64; mapIcon(ic.getContext('2d'), k, 32, 32, 26);
+        el('span', 'bp-n', t[MAP_CATS[k][2]] || '', r); el('b', 'bp-v', mapShow(k, 2) ? '✓' : '—', r);
+    }
+}
+function setPanel(on) { panel = on; panelEl.style.display = on ? 'block' : 'none'; if (on) paintPanel(); hints(); frame(); }
+// the remote (and a controller's actions): see the top of the file
 export function bigmapInput(action) {
     if (!bigmap.open) return false;
-    const m = mpp();
+    if (panel) {
+        if (action === 'cancel' || action === 'menu') setPanel(false);
+        else if (action === 'up' || action === 'down') { sel = (sel + (action === 'down' ? 1 : CAT_N - 1)) % CAT_N; paintPanel(); }
+        else if (action === 'confirm') { toggleMap(sel, 2); saveHud(); paintPanel(); frame(); }
+        return true;
+    }
     if (action === 'cancel' || action === 'menu') { openBigmap(false); return true; }
     if ((action === 'confirm' && pick) || action === 'playPause') { setWaypoint(cx, cz); openBigmap(false); return true; }   // (0.10.0: a waypoint for the GPS)
-    if (action === 'pageUp' || action === 'pageDown') { zoom = Math.max(0, Math.min(ZOOMS.length - 1, zoom + (action === 'pageUp' ? 1 : -1))); clampView(); draw(); return true; }
-    if (action === 'confirm') { zoom = (zoom + 1) % ZOOMS.length; if (!zoom) { const X = extent(); cx = X.x0 + X.w / 2; cz = X.z0 + X.h / 2; } }
-    else if (action === 'left') cx -= W * m / 3; else if (action === 'right') cx += W * m / 3;
-    else if (action === 'up') cz -= H * m / 3; else if (action === 'down') cz += H * m / 3;
-    else return true;
-    clampView(); draw(); return true;
+    if (action === 'pageUp' || action === 'confirm') zoomBy(0.5);
+    else if (action === 'pageDown') zoomBy(-0.5);
+    else if (action === 'left') moveBy(-0.2, 0); else if (action === 'right') moveBy(0.2, 0);
+    else if (action === 'up') moveBy(0, -0.2); else if (action === 'down') moveBy(0, 0.2);
+    return true;
 }
-// a controller: the stick moves (every frame while open), R / L zoom, Y back on him
-let padT = 0;
-export function bigmapPad(dt, ax, ay) {
-    if (!bigmap.open || (!ax && !ay)) return;
-    const m = mpp(); cx += ax * W * m * dt * 0.8; cz += ay * H * m * dt * 0.8; clampView();
-    const now = performance.now(); if (now - padT > 66) { padT = now; draw(); }   // (0.10.3: at most 15 drawings a second while the stick moves it)
+// every frame while open: the left stick moves, the right stick zooms; the view glides to where it was sent
+export function bigmapPad(dt, ax, ay, ry) {
+    if (!bigmap.open) return;
+    if (!panel) {
+        if (ax || ay) { const m = mppAt(zl); cx += ax * W * m * dt * 0.9; cz += ay * H * m * dt * 0.9; tx = cx; tz = cz; clampTarget(); }
+        if (ry) zoomBy(-ry * dt * 1.6);
+    }
+    const k = Math.min(1, dt * 9);
+    const moving = Math.abs(tx - cx) > 0.05 * mppAt(zl) || Math.abs(tz - cz) > 0.05 * mppAt(zl) || Math.abs(tzl - zl) > 0.002;
+    if (moving) { cx += (tx - cx) * k; cz += (tz - cz) * k; zl += (tzl - zl) * k; if (Math.abs(tzl - zl) < 0.002) zl = tzl; dirty = true; }
+    else if (ax || ay) dirty = true;
+    if (dirty || (cache.ok && Math.abs(cache.zl - zl) > 0.01)) frame();
 }
 export function bigmapButton(i) {
     if (!bigmap.open) return false;
-    if (i === 0) return true;                                        // (A zooms, as OK: it comes as 'confirm' too; 0.10.5, owner: "zoom is not working any more")
+    if (i === 0) return true;                                        // (A comes as 'confirm' too: zoom in / a panel row)
+    if (i === 3) { setPanel(!panel); return true; }                  // (Y: the icons panel)
+    if (panel) { if (i === 1) setPanel(false); return true; }
     if (i === 2) { setWaypoint(cx, cz); openBigmap(false); return true; }   // (X puts the GPS's waypoint under the crosshair)
-    if (i === 5 || i === 4) { zoom = Math.max(0, Math.min(ZOOMS.length - 1, zoom + (i === 5 ? 1 : -1))); clampView(); draw(); }
-    else if (i === 3) { const p = E.me(); cx = p[0]; cz = p[1]; draw(); }
+    if (i === 5) zoomBy(0.5); else if (i === 4) zoomBy(-0.5);
+    else if (i === 10 || i === 11) { const p = E.me(); tx = p[0]; tz = p[1]; dirty = true; }
     else if (i === 8 || i === 1) openBigmap(false);
     return true;
 }
-function clampView() {
+function clampTarget() {
     const X = extent();
+    tx = Math.max(X.x0, Math.min(X.x0 + X.w, tx)); tz = Math.max(X.z0, Math.min(X.z0 + X.h, tz));
     cx = Math.max(X.x0, Math.min(X.x0 + X.w, cx)); cz = Math.max(X.z0, Math.min(X.z0 + X.h, cz));
 }

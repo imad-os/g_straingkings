@@ -538,6 +538,16 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   notice, the HUD line and the inDrive screen (`ry_assigned`, `ry_eta`); the taxi on the minimap and the city map (`taxiTag`,
   `taxiLine` in play.js); off the car streets it waits at the nearest one and the GPS walks him there (`ryde.walk`, `ry_walk`).
   Dev: `SK.rydeCancel`. Check: `tests/ryde.mjs`.
+- **0.16.22** (owner: "the city map is laggy, zooming is not easy, icons not clear, I can't choose what the maps show; Glovo:
+  pick the order up in the shop on foot, then hand it to the client; the A prompt at the bottom"): **the city map** rewritten
+  (`src/ui/bigmap.js`: streets as Path2D per 512 m cell drawn into a cached picture `build()`, moved / scaled per frame over the
+  land, rebuilt when the view settles; the view glides `tx/tz/tzl`, zoom x1-x12 in x1.41 steps; remote ▲▼◀▶ move, OK / CH + in,
+  CH − out; pad left stick move, right stick / A / R / L zoom, Y the icons panel, L3 / R3 back on him; a legend), **map icons**
+  (`src/ui/mapicons.js`: `MAP_CATS` colours + glyphs, `catOf`, `mapIcon`, `foodIcon`; which kind on which map = `hudOpt.mapi`,
+  2 bits a kind, Settings > HUD > Map icons rows `mi0..8`, the panel on the city map), the minimap's places as upright badges +
+  the next mission's star; **Glovo** (gigs.js yummo: the shop's door, on foot into the doorway, the order brought there; the
+  client waits on the pavement, handed over on foot; `gg_park` / `gg_walkIn` / `gg_collect` / `gg_handTo` / `gg_giveTo`); the A
+  prompt 20 px from the bottom (`#hud .prompt`); the phone's home screen compact (the dock fits). Checks: `tests/gigs.mjs`.
 - Next (the plan of every phase: DESIGN.md section 14; the list: `todo.md`): the owner's Step 4 (Detailed 30 steady on the TV,
   garbage while driving, the city bot's counts, recordings), then the advanced NPC intelligence (`docs/npc_ai_request.md`);
   Phase 4 = Act 2 when the owner approves its outline.

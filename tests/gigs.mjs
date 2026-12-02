@@ -82,27 +82,31 @@ async function until(page, fn, sec) { for (let i = 0; i < sec * 5; i++) { if (aw
     await shot(page, '03-yummo-offer');
     await page.evaluate(() => window.SK.phoneInput('confirm')); await page.waitForTimeout(600);   // Accept
     g = await G(page); check('yummo: accepted, phone shut', g.cur === 'food' && !(await page.evaluate(() => window.SK.phone.open)), g.obj);
-    // to the restaurant: someone comes out with the bag
-    await page.evaluate((O) => window.SK.walkTo(O.ax, O.az, 0), O);
+    // (0.16.22) to the restaurant by car: park, walk into its doorway, the order brought to him there
+    await page.evaluate((O) => { const K = window.SK, o = new Float32Array(4); let x = O.ax, z = O.az; if (K.nearestRoad(x, z, o)) { x = o[0]; z = o[2]; } K.drv(x, z, 0, null); }, O);
     await page.waitForFunction(() => !window.SK.streamingBusy(), null, { polling: 300, timeout: 60000 }).catch(() => {});
+    await page.waitForTimeout(1500);
+    g = await G(page); check('yummo: at the shop in a car: park and walk in', g.s === 0 && /walk|Park/i.test(g.obj), g.obj);
+    await page.evaluate(() => { const C = window.SK.gig.cur; window.SK.walkTo(C.door[0], C.door[1], 0); });
     let ok = await until(page, () => window.SK.gig.cur && window.SK.gig.cur.s >= 1, 20);
-    check('yummo: staff comes out', ok, (await G(page)).obj);
+    check('yummo: in the doorway: the order is brought', ok, (await G(page)).obj);
     ok = await until(page, () => window.SK.gig.cur && window.SK.gig.cur.handT > 0, 25);
     await page.evaluate(() => window.SK.hold(true)); await page.waitForTimeout(400); await shot(page, '04-yummo-pickup'); await page.evaluate(() => window.SK.hold(false));
     ok = await until(page, () => window.SK.gig.cur && window.SK.gig.cur.s === 2, 20);
     check('yummo: picked up', ok, (await G(page)).obj);
-    // to the client: comes down, takes it, pays
+    // to the client by car: waiting on the pavement; out of the car, the order handed over on foot
     const m0 = (await G(page)).money;
-    await page.evaluate(() => window.SK.stopWhen(() => window.SK.gig.cur && window.SK.gig.cur.s === 3));
-    await page.evaluate((O) => window.SK.walkTo(O.bx, O.bz, 0), O);
-    ok = await until(page, () => window.SK.isHeld(), 30);
-    const dist0 = (await G(page)).A;
-    check('yummo: the client comes down', ok && dist0 > 0.7, (await G(page)).obj + ' · ' + dist0 + ' m away at the door');
-    await page.evaluate(() => { window.SK.stopWhen(() => window.SK.gig.cur && window.SK.gig.cur.handT > 0); window.SK.hold(false); });
+    await page.evaluate((O) => { const K = window.SK, o = new Float32Array(4); let x = O.bx, z = O.bz; if (K.nearestRoad(x, z, o)) { x = o[0]; z = o[2]; } K.drv(x, z, 0, null); }, O);
+    await page.waitForFunction(() => !window.SK.streamingBusy(), null, { polling: 300, timeout: 60000 }).catch(() => {});
+    ok = await until(page, () => window.SK.gig.cur && window.SK.gig.cur.B && window.SK.gig.cur.B.on, 20);
+    await page.waitForTimeout(1000);
+    g = await G(page); check('yummo: the client waits on the pavement', ok && g.s === 2 && /Get out|hand/i.test(g.obj), g.obj);
+    await page.evaluate(() => window.SK.stopWhen(() => window.SK.gig.cur && window.SK.gig.cur.handT > 0));
+    await page.evaluate(() => { const B = window.SK.gig.cur.B; window.SK.walkTo(B.x + 1.2, B.z + 0.6, 0); });
     ok = await until(page, () => window.SK.isHeld(), 25);
     await page.waitForTimeout(400); await shot(page, '05-yummo-client');
     const onPave = await page.evaluate(() => { const A = window.SK.gig.cur.A; return !window.SK.onStreet(A.x, A.z, 0); });
-    check('yummo: handed over on the pavement', ok && onPave);
+    check('yummo: handed over on foot, on the pavement', ok && onPave);
     await page.evaluate(() => window.SK.hold(false));
     ok = await until(page, () => !window.SK.gig.cur, 20);
     g = await G(page); check('yummo: delivered and paid', ok && g.money >= m0 + O.pay && g.st.yummo.n === 1, '+' + (g.money - m0) + ' DH, rated ' + g.st.yummo.rated);

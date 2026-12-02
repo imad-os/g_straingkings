@@ -1,6 +1,7 @@
 // 0.8.5: the title screen and Settings > HUD, in the four languages (merged into TEXT after src/i18n-more.js).
 export const HUDTXT = {
     en: {
+        s_hmap: 'Map icons', h_mapi: 'Map icons', hd_mapi: 'Which places each map shows. OK or ◀ ▶ for this kind of place: both maps, the minimap only, the city map only, or off.', mi_s: ['Off', 'Minimap only', 'City map only', 'Both maps'], mi_home: 'Safehouses', mi_guns: 'Gun dealers', mi_respray: 'Respray garages', mi_club: 'Night clubs', mi_cafe: 'Cafés and businesses', mi_fight: 'Fight halls', mi_race: 'Street races', mi_courier: 'Couriers', mi_mission: 'Next mission', bmFilter: 'Show on the city map', bmFilterHint: '▲ ▼ choose  ·  A show / hide  ·  Y or B back', bmLegendPad: 'Y icons',
         n_character: 'Character', p_character: 'Rayan\'s level, 1 to 20, and what it gives his strength, his stamina and his Focus.',
         ch_level: 'Character level', ch_secLevel: 'Character', ch_secAbil: 'Abilities', ch_str: 'Strength', ch_sta: 'Stamina', ch_foc: 'Focus',
         ch_lv: 'Level', ch_of: 'of 20', ch_max: 'Max level', ch_allMax: 'Every ability at its best', ch_toNext: '%x XP to level %n',
@@ -33,6 +34,7 @@ export const HUDTXT = {
         accents: ['Gold', 'Emerald', 'Teal', 'Azure', 'Violet', 'Rose', 'Crimson', 'Amber', 'Ice']
     },
     fr: {
+        s_hmap: 'Icônes des cartes', h_mapi: 'Icônes des cartes', hd_mapi: 'Les lieux que montre chaque carte. OK ou ◀ ▶ pour ce type de lieu : les deux cartes, la mini-carte seule, le plan seul, ou rien.', mi_s: ['Masqué', 'Mini-carte seule', 'Plan seul', 'Les deux cartes'], mi_home: 'Planques', mi_guns: 'Armuriers', mi_respray: 'Garages de peinture', mi_club: 'Boîtes de nuit', mi_cafe: 'Cafés et commerces', mi_fight: 'Salles de combat', mi_race: 'Courses de rue', mi_courier: 'Coursiers', mi_mission: 'Prochaine mission', bmFilter: 'Afficher sur le plan', bmFilterHint: '▲ ▼ choisir  ·  A afficher / masquer  ·  Y ou B retour', bmLegendPad: 'Y icônes',
         n_character: 'Personnage', p_character: 'Le niveau de Rayan, de 1 à 20, et ce qu’il donne à sa force, son endurance et son Focus.',
         ch_level: 'Niveau du personnage', ch_secLevel: 'Personnage', ch_secAbil: 'Capacités', ch_str: 'Force', ch_sta: 'Endurance', ch_foc: 'Focus',
         ch_lv: 'Niveau', ch_of: 'sur 20', ch_max: 'Niveau max', ch_allMax: 'Toutes les capacités au maximum', ch_toNext: '%x XP avant le niveau %n',
@@ -65,6 +67,7 @@ export const HUDTXT = {
         accents: ['Or', 'Émeraude', 'Turquoise', 'Azur', 'Violet', 'Rose', 'Carmin', 'Ambre', 'Glace']
     },
     es: {
+        s_hmap: 'Iconos de los mapas', h_mapi: 'Iconos de los mapas', hd_mapi: 'Qué lugares muestra cada mapa. OK o ◀ ▶ para este tipo de lugar: los dos mapas, solo el minimapa, solo el plano, o nada.', mi_s: ['Ocultos', 'Solo minimapa', 'Solo el plano', 'Los dos mapas'], mi_home: 'Pisos francos', mi_guns: 'Armeros', mi_respray: 'Talleres de pintura', mi_club: 'Discotecas', mi_cafe: 'Cafés y negocios', mi_fight: 'Salas de combate', mi_race: 'Carreras callejeras', mi_courier: 'Mensajeros', mi_mission: 'Próxima misión', bmFilter: 'Mostrar en el plano', bmFilterHint: '▲ ▼ elegir  ·  A mostrar / ocultar  ·  Y o B volver', bmLegendPad: 'Y iconos',
         n_character: 'Personaje', p_character: 'El nivel de Rayan, de 1 a 20, y lo que da a su fuerza, su resistencia y su Focus.',
         ch_level: 'Nivel del personaje', ch_secLevel: 'Personaje', ch_secAbil: 'Habilidades', ch_str: 'Fuerza', ch_sta: 'Resistencia', ch_foc: 'Focus',
         ch_lv: 'Nivel', ch_of: 'de 20', ch_max: 'Nivel máximo', ch_allMax: 'Todas las habilidades al máximo', ch_toNext: '%x XP para el nivel %n',
@@ -97,6 +100,7 @@ export const HUDTXT = {
         accents: ['Oro', 'Esmeralda', 'Turquesa', 'Azur', 'Violeta', 'Rosa', 'Carmesí', 'Ámbar', 'Hielo']
     },
     ar: {
+        s_hmap: 'أيقونات الخرائط', h_mapi: 'أيقونات الخرائط', hd_mapi: 'الأماكن التي تظهرها كل خريطة. OK أو ◀ ▶ لهذا النوع: الخريطتان، الخريطة الصغيرة فقط، خريطة المدينة فقط، أو لا شيء.', mi_s: ['مخفية', 'الخريطة الصغيرة فقط', 'خريطة المدينة فقط', 'الخريطتان'], mi_home: 'المخابئ', mi_guns: 'تجار الأسلحة', mi_respray: 'ورشات الصباغة', mi_club: 'الملاهي الليلية', mi_cafe: 'المقاهي والمشاريع', mi_fight: 'قاعات القتال', mi_race: 'سباقات الشوارع', mi_courier: 'السعاة', mi_mission: 'المهمة التالية', bmFilter: 'إظهار على خريطة المدينة', bmFilterHint: '▲ ▼ اختر  ·  A إظهار / إخفاء  ·  Y أو B رجوع', bmLegendPad: 'Y الأيقونات',
         n_character: 'الشخصية', p_character: 'مستوى ريان من 1 إلى 20، وما يمنحه لقوته وتحمّله وتركيزه.',
         ch_level: 'مستوى الشخصية', ch_secLevel: 'الشخصية', ch_secAbil: 'القدرات', ch_str: 'القوة', ch_sta: 'التحمّل', ch_foc: 'التركيز',
         ch_lv: 'المستوى', ch_of: 'من 20', ch_max: 'أعلى مستوى', ch_allMax: 'كل القدرات في أقصاها', ch_toNext: '%x XP حتى المستوى %n',

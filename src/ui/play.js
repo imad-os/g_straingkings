@@ -20,6 +20,8 @@ import { world, roadsNear, heightAt } from '../world/world.js';
 import { SHOPS, shops } from '../sim/shops.js';
 import { ageHidden } from '../sim/age.js';
 import { ryde } from '../sim/ryde.js';
+import { story } from '../sim/missions.js';
+import { MAP_CATS, catOf, mapShow, mapIcon } from './mapicons.js';
 import { gl, program } from '../engine/gl.js';
 import { strokeRoute } from './gps.js';
 import { nav } from '../sim/nav.js';
@@ -319,12 +321,6 @@ function drawMinimap(eye, yaw) {
         strokeRoute(c, mission.route, mission.rn, null, null, 9 / k);
     }
     if (ryde.st === 1 && ryde.N) taxiLine(c, ryde.N, 7 / k, null, null);   // (0.16.20: the inDrive taxi's way to him)
-    // shops, safehouses, garages: a coloured house / gun / spray mark
-    if (shops.ready) for (let i = 0; i < SHOPS.length; i++) {
-        const S = SHOPS[i]; if (ageHidden(S) || Math.abs(S.px - px) > VIEW * 1.5 || Math.abs(S.pz - pz) > VIEW * 1.5) continue;
-        c.beginPath(); c.arc(S.px, S.pz, 6.5 / k, 0, 6.2832); c.fillStyle = S.kind === 'safe' ? '#3fbf62' : S.kind === 'guns' ? '#e0483a' : S.kind === 'courier' ? '#f3c14e' : S.kind === 'race' ? '#e8e8e8' : S.kind === 'fight' ? '#b14fe0' : S.kind === 'club' ? '#e04fa8' : S.kind === 'biz' ? (shops.owned[S.id] ? '#1fc7a6' : '#2f6f66') : '#3f7fe0'; c.fill();
-        c.lineWidth = 2 / k; c.strokeStyle = '#060a11'; c.stroke();
-    }
     }
     // police cars (flashing), officers (blue), enemies (red)
     const PC = policeCars();
@@ -345,6 +341,22 @@ function drawMinimap(eye, yaw) {
         const dx = mission.tx - px, dz = mission.tz - pz, a = yaw - Math.PI, sx = (dx * Math.cos(a) - dz * Math.sin(a)) * k, sz = (dx * Math.sin(a) + dz * Math.cos(a)) * k, d = Math.hypot(sx, sz);
         const lim = MMR - 14, f = d > lim ? lim / d : 1;
         c.beginPath(); c.arc(cx + sx * f, cx + sz * f, d > lim ? 8 : 10, 0, 6.2832); c.fillStyle = '#f3c14e'; c.fill(); c.lineWidth = 3; c.strokeStyle = '#1a1405'; c.stroke();
+    }
+    // (0.16.22) the places: an upright badge each (src/ui/mapicons.js), the kinds chosen in Settings > HUD > Map icons; the next
+    // story mission as a star (on the rim when out of view)
+    if (shops.ready) for (let i = 0; i < SHOPS.length; i++) {
+        const S = SHOPS[i], ci = catOf(S); if (!mapShow(ci, 1) || ageHidden(S)) continue;
+        const dx = S.px - px, dz = S.pz - pz; if (Math.abs(dx) > VIEW * 1.5 || Math.abs(dz) > VIEW * 1.5) continue;
+        const a = yaw - Math.PI, sx = (dx * Math.cos(a) - dz * Math.sin(a)) * k, sz = (dx * Math.sin(a) + dz * Math.cos(a)) * k;
+        if (sx * sx + sz * sz > (MMR - 16) * (MMR - 16)) continue;
+        mapIcon(c, ci, cx + sx, cx + sz, 19, S.kind === 'biz' && !!shops.owned[S.id]);
+    }
+    if (!story.cur && story.data && mapShow(8, 1)) {
+        const M = story.data.missions[story.idx];
+        if (M && Array.isArray(M.start)) {
+            const dx = M.start[0] - px, dz = M.start[1] - pz, a = yaw - Math.PI, sx = (dx * Math.cos(a) - dz * Math.sin(a)) * k, sz = (dx * Math.sin(a) + dz * Math.cos(a)) * k, d = Math.hypot(sx, sz);
+            const lim = MMR - 18, f = d > lim ? lim / d : 1; mapIcon(c, 8, cx + sx * f, cx + sz * f, d > lim ? 16 : 19);
+        }
     }
     // (0.16.20) the inDrive taxi coming or waiting: a light-blue taxi tag on the map, or on the rim pointing at it
     if ((ryde.st === 1 || ryde.st === 2) && ryde.N) {

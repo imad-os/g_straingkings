@@ -14,6 +14,7 @@ import { RES, OPTS, CUSTOM, step, pips, valueText, load, modeText } from '../set
 import { FOOT, DRIVE, ACTS, RADIO_ACTS, MOVE_ACTS, ctl, CAM_SPEEDS, XCOLS, XSIZES, bindTo, resetControls, isDefault, glyph, saveControls } from '../controls.js';
 import { strokeRoute } from './gps.js';
 import { ACCENTS, HUD_SIZES, HUD_PARTS, hudOpt, applyTheme, saveHud, resetHud, isDefaultHud } from './theme.js';
+import { MAP_CATS, mapIcon, mapState, setMapState } from './mapicons.js';
 import { ICON } from './play.js';
 import { focus as FO, NEXT_XP, MAX_LEVEL, abilityAt, ABIL } from '../sim/focus.js';
 
@@ -37,7 +38,8 @@ const SUBS = { settings: 1, dev: 1, graphics: 1, goto: 1, controls: 1, missions:
 const AROWS = ['master', 'fx', 'veh', 'amb', 'music', 'ui', 'areset'];          // Settings > Audio (0.8.0)
 const RROWS = ['rauto', 'rstop'];
 // Settings > HUD (0.8.5): on / off, size, the accent colour (menus and HUD), then each part of the HUD, then the defaults
-const HROWS = ['S:hlook', 'on', 'size', 'acc', 'S:hshow'].concat(HUD_PARTS, ['S:', 'hreset']);                                                // + the car radio's (0.8.3, with MyPC.music)
+const HROWS = ['S:hlook', 'on', 'size', 'acc', 'S:hshow'].concat(HUD_PARTS, ['S:hmap'], MAP_CATS.map((c, i) => 'mi' + i), ['S:', 'hreset']);   // (0.16.22: the map icons, each kind: both maps / minimap / city map / off)
+const MI_CYCLE = [3, 1, 2, 0];                                                // + the car radio's (0.8.3, with MyPC.music)
 // the panel's buttons, four to a row: the face buttons, the shoulders and triggers, − and the stick clicks (and none), the D-pad
 const PICK_ORDER = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, -1, 12, 13, 14, 15];       // Back goes one level up
 const GROWS = ['preset', 'S:display', 'fps', 'res', 'numbers', 'S:detail', 'shadows', 'surface', 'build', 'view', 'people', 'cars', 'carq', 'reset'];
@@ -171,7 +173,8 @@ function show(name, f) {
         for (const id of HROWS) {
             if (id.startsWith('S:')) { el('div', 'gs-sec', t['s_' + id.slice(2)] || '', elList); continue; }
             const r = el('div', 'gs-row', null, elList);
-            el('div', 'n', t['h_' + id], r);
+            if (/^mi\d/.test(id)) { const ci = +id.slice(2), n = el('div', 'n mi', null, r), cv = el('canvas', null, null, n); cv.width = cv.height = 64; mapIcon(cv.getContext('2d'), ci, 32, 32, 26); el('span', null, t[MAP_CATS[ci][2]], n); }
+            else el('div', 'n', t['h_' + id], r);
             const v = el('div', 'val', null, r), vt = el('div', 'vt', '', v), bar = el('div', 'bar', null, v);
             if (id === 'acc') { bar.classList.add('sw'); for (let q = 0; q < ACCENTS.length; q++) { const i = el('i', null, null, bar); i.style.background = ACCENTS[q][1]; } }
             else if (id === 'size') for (let q = 0; q < HUD_SIZES.length; q++) el('i', null, null, bar);
@@ -677,7 +680,8 @@ function hudInput(action) {
     const t = E.t(), id = rows[focus].id, dir = action === 'right' ? 1 : action === 'left' ? -1 : 0, d = document.documentElement.dir === 'rtl' ? -dir : dir;
     if (!d && action !== 'confirm') return;
     if (id === 'hreset') { if (action === 'confirm') { resetHud(); E.hudChanged(); E.toast(t.h_resetDone); } return; }
-    if (id === 'size') hudOpt.size = d ? Math.max(0, Math.min(HUD_SIZES.length - 1, hudOpt.size + d)) : (hudOpt.size + 1) % HUD_SIZES.length;
+    if (/^mi\d/.test(id)) { const ci = +id.slice(2), k = MI_CYCLE.indexOf(mapState(ci)); setMapState(ci, MI_CYCLE[(k + (d || 1) + 4) % 4]); }
+    else if (id === 'size') hudOpt.size = d ? Math.max(0, Math.min(HUD_SIZES.length - 1, hudOpt.size + d)) : (hudOpt.size + 1) % HUD_SIZES.length;
     else if (id === 'acc') hudOpt.acc = (hudOpt.acc + (d || 1) + ACCENTS.length) % ACCENTS.length;
     else hudOpt[id] = !hudOpt[id];
     applyTheme(); saveHud(); E.hudChanged();
@@ -686,12 +690,12 @@ function paintHud(t) {
     for (let k = 0; k < rows.length; k++) {
         const r = rows[k], id = r.id; r.el.classList.toggle('f', k === focus);
         if (id === 'hreset') continue;
-        setText(r.vt, id === 'size' ? t.hsizes[hudOpt.size] : id === 'acc' ? t.accents[hudOpt.acc] : hudOpt[id] ? t.on : t.off);
+        setText(r.vt, /^mi\d/.test(id) ? t.mi_s[mapState(+id.slice(2))] : id === 'size' ? t.hsizes[hudOpt.size] : id === 'acc' ? t.accents[hudOpt.acc] : hudOpt[id] ? t.on : t.off);
         if (id === 'size' || id === 'acc') for (let q = 0; q < r.bar.children.length; q++) r.bar.children[q].classList.toggle('on', id === 'acc' ? q === hudOpt.acc : q <= hudOpt.size);
-        r.el.classList.toggle('dim', id !== 'on' && id !== 'acc' && !hudOpt.on);
+        r.el.classList.toggle('dim', id !== 'on' && id !== 'acc' && !/^mi\d/.test(id) && !hudOpt.on);
     }
-    const id = rows[focus].id;
-    setText(R.h, t['h_' + id]); setText(R.p, t['hd_' + id] || '');
+    const id = rows[focus].id, hk = /^mi\d/.test(id) ? 'mapi' : id;
+    setText(R.h, t['h_' + hk]); setText(R.p, t['hd_' + hk] || '');
     paintPreview(t);
 }
 // a small picture of the HUD on the card: the real HUD's rules, at a quarter of the screen, following every option

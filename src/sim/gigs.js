@@ -147,9 +147,9 @@ export function gigAccept(O, ask) {
     if (O.app === 'yalla' && (!drive.on || drive.veh.bike || drive.style === 'bus')) return 'car';
     if (ask) { const ok = rnd() < (ask === 1 ? 0.7 : 0.4); gig.offers.splice(gig.offers.indexOf(O), 1); gig.ver++; if (!ok) return 'declined'; O.pay = Math.round(O.pay * (ask === 1 ? 1.15 : 1.3) / 5) * 5; }
     else { const i = gig.offers.indexOf(O); if (i >= 0) gig.offers.splice(i, 1); }
-    gig.cur = { O, s: 0, t: 0, A: null, B: null, door: new Float32Array(2), doorOk: false, hp0: drive.on ? drive.hp : 100, lim: 0, handT: 0, outT: 0, tip: 0, tipped: false, tipT: 0, off: 0, sp: 0 };
+    gig.cur = { O, s: 0, t: 0, A: null, B: null, t1: null, hpLast: 0, door: new Float32Array(2), doorOk: false, hp0: drive.on ? drive.hp : 100, lim: 0, handT: 0, outT: 0, tip: 0, tipped: false, tipT: 0, off: 0, sp: 0 };
     const C = gig.cur;
-    if (O.kind === 'food' || O.kind === 'shop') C.lim = (Math.hypot(O.ax - hx(), O.az - hz()) + O.d) / 7 + 90;
+    if (O.kind === 'food' || O.kind === 'shop') C.lim = (Math.hypot(O.ax - hx(), O.az - hz()) + O.d) / 7 + 130;   // (0.16.22: + the walks in and out of the shop and to the client)
     else if (O.kind === 'ride') C.lim = (Math.hypot(O.ax - hx(), O.az - hz()) + O.d) / 9 + 90;
     else if (O.kind === 'pkg') C.lim = O.d / 8 + 75;
     jobs.kind = 'gig'; jobs.t = 0; gig.ver++;
@@ -206,26 +206,37 @@ function step(dt, t) {
     stepLeaving(dt);
     mission.timer = C.lim ? Math.max(0, C.lim - C.t) : -1;
     if (O.app === 'yummo') {
-        if (C.s === 0) {                                      // to the restaurant / shop
-            jobTarget(O.ax, O.az); mission.obj = t.gg_pick.replace('%s', O.from);
-            const d = Math.hypot(x - O.ax, z - O.az);
-            if (d < near() && stopped()) { C.A = comeOut(C, O.ax, O.az, O.anx, O.anz); if (C.A) { C.s = 1; C.t0 = C.t; C.handT = 0; } }
-        } else if (C.s === 1) {                               // someone brings the bag out
-            mission.obj = t.gg_wait; fx.goal.on = false;
-            if (handover(C, C.A, dt, false)) { leave(C, C.A); C.A = null; C.s = 2; C.hp0 = drive.on ? drive.hp : 100; C.tPick = C.t; }
-        } else if (C.s === 2) {                               // to the client's street
-            jobTarget(O.bx, O.bz); mission.obj = t.gg_drop.replace('%s', O.who).replace('%t', O.bSt);
+        // (0.16.22, owner: "the first point is the restaurant or the grocery; there I get out and pick the order up from the shop,
+        // then go to point B and hand it to a person waiting for me") the shop's door; on foot into its doorway, the order brought
+        // to the counter's door; the client waiting on the pavement at B, the order handed over on foot
+        if (!C.doorOk) { C.doorOk = true; doorOf(O.ax, O.az, O.anx, O.anz, C.door); }
+        if (C.s === 0) {                                      // to the restaurant / shop: in through its door, on foot
+            const dd = Math.hypot(x - C.door[0], z - C.door[1]);
+            jobTarget(dd < 45 ? C.door[0] : O.ax, dd < 45 ? C.door[1] : O.az);
+            mission.obj = dd > 45 ? t.gg_pick.replace('%s', O.from) : (drive.on ? t.gg_park : t.gg_walkIn).replace('%s', O.from);
+            if (player.on && Math.hypot(player.x - C.door[0], player.z - C.door[1]) < 2.6) { C.A = comeOut(C, O.ax, O.az, O.anx, O.anz); if (C.A) { C.s = 1; C.t0 = C.t; C.handT = 0; } }
+        } else if (C.s === 1) {                               // at the counter: the order brought to him at the door
+            mission.obj = t.gg_collect.replace('%s', O.from); fx.goal.on = false;
+            if (handover(C, C.A, dt, false)) { leave(C, C.A); C.A = null; C.s = 2; C.hp0 = drive.on ? drive.hp : 100; C.tPick = C.t; C.B = null; }
+        } else if (C.s === 2) {                               // to the client, who waits on the pavement
             const d = Math.hypot(x - O.bx, z - O.bz);
-            if (d < near() && stopped()) { C.A = comeOut(C, O.bx, O.bz, O.bnx, O.bnz); if (C.A) { C.s = 3; C.handT = 0; C.t = Math.min(C.t, C.lim + 30); C.t1 = C.t; } }
-        } else if (C.s === 3) {                               // the client comes down
-            mission.obj = t.gg_comes.replace('%s', O.who); fx.goal.on = false;
+            if (!C.B && d < 140) { C.B = spawnAgent(1, 0, O.bx, O.bz, Math.atan2(-O.bnx, -O.bnz)); if (C.B) { C.B.tag = 'gig'; C.B.mode = 4; C.B.friend = true; civvies(C.B); } }
+            const bx = C.B && C.B.on ? C.B.x : O.bx, bz = C.B && C.B.on ? C.B.z : O.bz;
+            jobTarget(bx, bz);
+            mission.obj = d > 40 ? t.gg_drop.replace('%s', O.who).replace('%t', O.bSt) : (drive.on ? t.gg_handTo : t.gg_giveTo).replace('%s', O.who);
+            if (C.t1 == null && d < 40) C.t1 = C.t;            // (on time: there before the limit)
+            if (player.on && C.B && C.B.on && Math.hypot(player.x - bx, player.z - bz) < 3.2) { C.A = C.B; C.B = null; C.s = 3; C.handT = 0; }
+            else if (player.on && !C.B && d < 4) { C.A = comeOut(C, O.bx, O.bz, O.bnx, O.bnz); if (C.A) { C.s = 3; C.handT = 0; } }
+        } else if (C.s === 3) {                               // handing it over
+            mission.obj = t.gg_giveTo.replace('%s', O.who); fx.goal.on = false;
             if (handover(C, C.A, dt, false)) {
-                const late = C.t1 > C.lim, knocks = drive.on ? Math.max(0, C.hp0 - drive.hp) : 0;
+                const late = (C.t1 == null ? C.t : C.t1) > C.lim, knocks = Math.max(0, C.hp0 - (drive.on ? drive.hp : C.hpLast || C.hp0));
                 const stars = Math.max(1, 5 - (late ? 2 : 0) - (knocks > 12 ? 2 : knocks > 4 ? 1 : 0));
                 const tip = stars >= 5 ? Math.round(O.pay * 0.2 / 5) * 5 : stars === 4 ? Math.round(O.pay * 0.08 / 5) * 5 : 0;
                 leave(C, C.A); C.A = null; finish(tip ? 'gigTip' : 'gigDone', O.pay + tip, stars, tip);
             }
         }
+        if (drive.on) C.hpLast = drive.hp;                    // (the car's knocks counted while he drove)
         return;
     }
     if (O.app === 'yalla') {
@@ -380,6 +391,7 @@ function out(C, O) {
 function finish(msg, pay, stars, tip) {
     const C = gig.cur; if (!C) return; const O = C.O, S = gig.st[O.app];
     if (C.A && C.A.on && (C.A.tag === 'gig')) freeAgent(C.A);
+    if (C.B && C.B.on && C.B.tag === 'gig' && O.app === 'yummo') freeAgent(C.B);   // (0.16.22: the client waiting, on a cancel)
     if (O.kind === 'hit' && C.A && C.A.on && C.A.P.hp > 0) { C.A.tag = ''; C.A.aggro = 9; }
     if (gig.pax) { gig.pax = null; }
     if (pay > 0) { why(O.app, O.app); game.money += pay; game.rep += O.app === 'ghost' ? 30 : 6; S.n++; S.earn += pay; }
