@@ -475,6 +475,9 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   never a turn over ~125°, nor two quick turns adding up to a U-turn: `turnAcc`), slowing for the turn ahead (`nAng`), the
   heading turned no faster than a ~4.5 m circle at its speed, a dead end = it stops there while he is near and turns round only
   out of sight (`dead`, `park`). Check: `tests/traffic.mjs` (game time: the cloud's frames catch up in bursts).
+- **0.16.9** (owner: cars thrown 20-50 m off bad road shapes): vehicle.js: three times gravity with no wheel down, the upward speed
+  the road can give capped (~12° slope at its speed), the bump stop's force capped (2.2 g), the body's push-out with hardly any
+  rebound. The drive bot's worst spots at ~110 km/h: longest flight 27 m -> under 9 m (a hop and a bounce). Check: `tests/jumps.mjs`.
 - Next (the plan of every phase: DESIGN.md section 14; the list: `todo.md`): the owner's Step 4 (Detailed 30 steady on the TV,
   garbage while driving, the city bot's counts, recordings), then the advanced NPC intelligence (`docs/npc_ai_request.md`);
   Phase 4 = Act 2 when the owner approves its outline.

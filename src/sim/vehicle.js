@@ -320,6 +320,7 @@ export class Vehicle {
             const cv = (c - w.prevComp) / dt;
             let Fz = this.k * c + this.c * cv * (cv < 0 ? 1.7 : 1);
             if (comp > w.rest + 0.12) Fz += (comp - w.rest - 0.12) * this.k * 6 + Math.max(0, cv) * this.c * 2;   // bump stop
+            if (Fz > this.mass * G * 2.2) Fz = this.mass * G * 2.2;                // (0.16.9: a step in the road bumps it, never launches it)
             if (Fz < 0) Fz = 0;
             w.load = Fz;
             // contact point
@@ -446,8 +447,14 @@ export class Vehicle {
             tx += (ax * k3 - this.wx * c3) * this.Ix; tz += (az * k3 - this.wz * c3) * this.Iz;
         }
 
+        // (0.16.9, owner: "some roads throw the car 20-50 m, unrealistic: it should bounce, never fly that far") off the ground the
+        // car falls harder (as in most driving games: a crest at speed is a short hop and a bounce on the springs, not a flight
+        // over the road falling away), and the road can never throw it up faster than a slope at its speed would
+        if (contacts === 0 && !this.wrecked) fyT -= this.mass * G * 2.0;   // (three times gravity in the air)
+        const vy0 = this.vy;
         // integrate (semi-implicit Euler)
         this.vx += fxT * this.invMass * dt; this.vy += fyT * this.invMass * dt; this.vz += fzT * this.invMass * dt;
+        if (this.vy > vy0 && this.vy > 0) { const cap = 1.5 + 0.22 * Math.sqrt(this.vx * this.vx + this.vz * this.vz); if (this.vy > cap) this.vy = Math.max(vy0, cap); }   // (a ~12° slope's lift at most)
         this.applyAngular(tx, ty, tz, dt);
         if (spinning) {
             // yaw rate follows a smooth bell (sin) whose area is exactly one turn
@@ -503,7 +510,7 @@ export class Vehicle {
             const vn = pvx * nx + pvy * ny + pvz * nz;
             if (vn < 0) {
                 const im = this.invMassAt(lcx, lcy, lcz, nx, ny, nz);
-                const j = -(1.25) * vn / im;
+                const j = -(1.05) * vn / im;                                   // (0.16.9: hardly any rebound: it scrapes, it does not fly)
                 this.impulse(nx * j, ny * j, nz * j, lcx, lcy, lcz);
                 // scraping friction on the body
                 const tvx = pvx - nx * vn, tvy = pvy - ny * vn, tvz = pvz - nz * vn;

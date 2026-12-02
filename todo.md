@@ -13,9 +13,7 @@ release notes of `docs/DESIGN.md` / `CLAUDE.md`. The phone's plan stays in `docs
 
 ## 1. Bugs
 
-2. **Cars thrown 20-50 m off bad road shapes** (owner 2026-12-02: "some roads cause the car to jump very far, unrealistic; it needs
-   to bounce on badly shaped road, never fly that far"): find the spots (the drive bot's "in the air" list), cap the launch a
-   bump can give (the suspension absorbs it, a bounce at most), fix the worst road shapes.
+None open.
 
 ## 2. Smarter people (`docs/npc_ai_request.md`; 0.16.0 gave everyone a mind, a short memory, talks with him)
 
