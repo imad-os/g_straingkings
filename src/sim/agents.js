@@ -6,7 +6,7 @@
 // No allocation per step.
 import { vehicleHits } from './ragdoll.js';
 import { crowd, newPerson, clipOf, alarm } from '../world/people.js';
-import { world, sightBlocked, heightAt, onStreet, insideLot } from '../world/world.js';
+import { world, sightBlocked, heightAt, onStreet, insideLot, footAt } from '../world/world.js';
 import { player, collideBody, room } from './player.js';
 import { drive, damageCar } from './drive.js';
 import { spawnFx } from '../world/fx.js';
@@ -115,7 +115,7 @@ export function spawnAgent(role, w, x, z, h) {
 export function freeAgent(A) { if (A.on) encGone(A); A.on = false; A.P.on = false; A.car = null; A.inCar = false; A.tag = ''; A.onDeath = null; A.hostile = false; A.P.threat = false; }
 export function clearAgents() { for (let i = 0; i < agents.list.length; i++) freeAgent(agents.list[i]); }
 export function setHostile(A, on) { A.hostile = on; A.P.threat = on; if (on) { encHostile(A); A.mode = 1; A.lx = TGT[0]; A.lz = TGT[2]; } }
-function surfY(x, z, A) { return A && A.P.inRoom && room.on ? room.y : heightAt(x, z) + (onStreet(x, z, 0) ? 0 : 0.15); }   // (0.12.1: someone in a room: its floor)
+function surfY(x, z, A) { return A && A.P.inRoom && room.on ? room.y : footAt(x, z); }   // (0.16.24: the ground as drawn; 0.12.1: someone in a room: its floor)
 
 function onHurtA(P, fx, fz) {                     // shot or struck (and still standing): flinch, and fight back
     const A = P.agent; A.hitT = 0.34; A.act = 0; A.strafeT = 0;

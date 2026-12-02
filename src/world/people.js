@@ -5,7 +5,7 @@
 import { vehicleHits, ragDead, limpStep, ragFree } from '../sim/ragdoll.js';
 import { gl } from '../engine/gl.js';
 import { rng, sphereVisible } from '../engine/math.js';
-import { world, pvsSees, unpack, insideBuilding, heightAt, onStreet } from './world.js';
+import { world, pvsSees, unpack, insideBuilding, heightAt, onStreet, footAt } from './world.js';
 import { season } from './rain.js';
 import { age } from '../sim/age.js';
 import { lightState } from './signals.js';
@@ -14,7 +14,7 @@ export const MAXP = 72;                       // pool (Quality 56, Performance 2
 const IST = 76;                               // instance: pos 16 + anim 16 + a second clip 16 + 6 colours x 4 + the ground's height 4 (0.9.7: the shadow's)
 const PAVE = { 0: 3, 1: 4.5, 2: 5, 3: 4, 4: 3, 5: 3 };    // sidewalk width by road class (as tools/build-area.mjs)
 
-export const crowd = { crossP: 0.35, rush: false, only: false, ready: false, J: null, groups: [], anim: null, list: [], active: 0, roads: [], drawn: 0, tris: 0, extra: [], hits: 0, density: 1,
+export const crowd = { gTick: 0, crossP: 0.35, rush: false, only: false, ready: false, J: null, groups: [], anim: null, list: [], active: 0, roads: [], drawn: 0, tris: 0, extra: [], hits: 0, density: 1,
     social: { pairs: 0, greet: 0, argue: 0, entered: 0 },
     seatP: 0.16, pace: 1, doors: new Float32Array(24 * 2), doorN: 0, doorsHold: false };   // (0.16.10 routines: the café terraces' share by the hour, the walking pace, open doors near him to go into)   // (0.16.7: friends walking together, greetings, arguments: counted for the checks)
 // people outside the crowd's pool (the hero, mission people): drawn first, in full detail near the camera
@@ -138,7 +138,7 @@ function roadAt(r, s, o) {
     const p = r.p, a = (i - 1) * 3, b = i * 3, l = r.cum[i] - r.cum[i - 1] || 1, t = (s - r.cum[i - 1]) / l;
     const dx = (p[b] - p[a]) / l, dz = (p[b + 2] - p[a + 2]) / l;
     OUT[0] = p[a] + (p[b] - p[a]) * t - dz * o; OUT[2] = p[a + 2] + (p[b + 2] - p[a + 2]) * t + dx * o;
-    OUT[1] = p[a + 1] + (p[b + 1] - p[a + 1]) * t + 0.15; OUT[3] = dx; OUT[4] = dz;
+    OUT[1] = footAt(OUT[0], OUT[2]); OUT[3] = dx; OUT[4] = dz;   // (0.16.24: the pavement as drawn, not the street's line + 0.15 m)
 }
 
 // ---------------------------------------------------------------- looks: Tangier street clothes
@@ -403,7 +403,7 @@ function crossStep(P, dt) {
     const ex = P.dx - P.x, ez = P.dz - P.z, ed = Math.sqrt(ex * ex + ez * ez);
     if (ed < 0.35) { P.crs = 0; P.side = -P.side; P.s = P.crS; return; }  // over: on along the other pavement
     P.h = Math.atan2(ex, ez); const st = Math.min(ed, Math.max(1.2, P.speed * 1.15) * dt); P.x += ex / ed * st; P.z += ez / ed * st;
-    P.y = heightAt(P.x, P.z) + 0.02;
+    P.y = footAt(P.x, P.z) + 0.02;
     if (world.pedN < 24) { world.peds[world.pedN * 2] = P.x; world.peds[world.pedN * 2 + 1] = P.z; world.pedN++; }
 }
 // (0.16.11) a witness (src/sim/police.js): stops, turns away from what they saw and calls; witEnd: back to their way (a silenced
@@ -528,7 +528,7 @@ function steer(P, dt) {
     }
     P.h += Math.PI;
 }
-function ground(P) { P.y = heightAt(P.rx, P.rz) + (onStreet(P.rx, P.rz, 0) ? 0 : 0.15); }
+function ground(P) { P.y = footAt(P.rx, P.rz); }   // (0.16.24: on the ground as drawn)
 // hit by a car moving (vx, vz): thrown along it, falls and lies there, then is gone
 export function knockDown(P, vx, vz) {
     P.down = 7; P.free = 0; P.fear = 0; P.vx = vx * 0.8; P.vz = vz * 0.8; P.clip = clip('die'); P.frame = 0; P.rate = 1.4; P.w2 = 0; P.stand = true; P.speed = 0;
@@ -550,6 +550,7 @@ export function updateCrowd(dt, eyeX, eyeZ, planes) {
     if (!crowd.ready) return;
     world.pedN = 0;                                                     // (0.16.11: the people on the asphalt, for the drivers)
     const RD = crowd.roads, k = 1 - Math.exp(-dt * 5);
+    crowd.gTick = (crowd.gTick + 1) | 0;
     for (let i = 0; i < crowd.active; i++) {
         const P = crowd.list[i];
         if (!P.on) {
@@ -566,6 +567,7 @@ export function updateCrowd(dt, eyeX, eyeZ, planes) {
             continue;
         }
         if (P.stag > 0) continue;                                       // a stumble (src/sim/ragdoll.js)
+        if (P.stand && !P.seatArr && !P.inRoom && P.down <= 0 && ((i + crowd.gTick) & 31) === 0) P.y = footAt(P.rx, P.rz);   // (0.16.24: standing people kept on the drawn ground, its tile may come after them)
         if ((P.fear > 0 || P.watch > 0 || P.free > 0) && !P.seatArr && P.down <= 0) {   // (cowering, watching, running off: still hit by a car)
             AV[0] = dt; AV[1] = eyeX; AV[2] = eyeZ; avoid(P); if (P.rag >= 0 || P.stag > 0) continue;
         }

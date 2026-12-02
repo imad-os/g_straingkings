@@ -1624,7 +1624,7 @@ function hudWhere() {
 }
 function hudText() {
     if (!hudMode) return;
-    hud.style.display = 'block'; hud.classList.toggle('play', camMode === 3 || camMode === 5);
+    hud.style.display = 'block'; hud.classList.toggle('play', camMode === 3 || camMode === 5); hud.classList.toggle('nums', !!S.numbers);
     for (let k = 0; k < hud.children.length; k++) {           // the menu hides the title box and the hints; the code (toast) always shows
         const c = hud.children[k]; if (c === hudToast || c === dbg.el) continue;
         c.style.visibility = showHud && !menuState.open && (c !== hudStat || S.numbers) && (c !== hudSpeed || (camMode === 3 && hudOpt.speed)) ? 'visible' : 'hidden';

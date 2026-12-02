@@ -5,7 +5,7 @@
 // and parked cars, and is drawn by the crowd's renderer with two clips blended: idle / walk / jog / sprint by his speed,
 // in step with his feet. Nothing is allocated per step.
 import { crowd, newPerson, dress, clipOf } from '../world/people.js';
-import { world, heightAt, onStreet, BOX_W, HALF_L, IBQ, insideBuildingQ } from '../world/world.js';
+import { world, heightAt, onStreet, BOX_W, HALF_L, IBQ, insideBuildingQ, footAt } from '../world/world.js';
 import { rng } from '../engine/math.js';
 import { ctl } from '../controls.js';
 import { focus } from './focus.js';
@@ -64,7 +64,7 @@ export function rideSync(style, o, R, yaw, lean) {
     P.x = P.rx = o[0] + R[3] * y + R[6] * z; P.y = o[1] + R[4] * y + R[7] * z; P.z = P.rz = o[2] + R[5] * y + R[8] * z; P.h = P.rh = yaw;
 }
 
-function surfY(x, z) { return room.on ? room.y : heightAt(x, z) + (onStreet(x, z, 0) ? 0 : 0.15); }
+function surfY(x, z) { return room.on ? room.y : footAt(x, z); }   // (0.16.24: the ground as drawn)
 // a jump (0.8.2, owner: "there is no jump"): X by default (Settings > Controls); up about 0.9 m, the speed he had carried on
 // (a little steering in the air), the clips: the take-off, in the air, the landing
 export function jump() {

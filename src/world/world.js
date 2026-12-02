@@ -299,6 +299,9 @@ function groundIndex(G, x0, z0) {                      // x0, z0: the tile's cor
 }
 export const GQ = new Float64Array(3);                            // (the per-step callers write x, z here and call groundQ: no number boxed)
 export function groundAt(x, z) { GQ[0] = x; GQ[1] = z; return groundQ(); }
+// (0.16.24) where feet stand: the ground as drawn (pavements, squares, lawns raised above the street surface were drawn over people's
+// feet, legs, sometimes whole people, where the street surface + 0.15 m was used); off any drawn ground the street surface + a kerb
+export function footAt(x, z) { GQ[0] = x; GQ[1] = z; return groundQ(); }
 export function groundQ() {
     const x = GQ[0], z = GQ[1];
     SIO[0] = x; SIO[1] = z;                                          // (the height it would have, kept in a typed array: never boxed)
