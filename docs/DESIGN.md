@@ -1720,7 +1720,7 @@ late frame; Detailed 30 28.9 FPS (7 % late) by day at the automatic resolution, 
   a journalist) writes in WhatUp at night: women are brought into the city's clubs against their will. Three jobs, one a day, taken in her thread
   (`viceTake`): **1 the lieutenant** (Rachid "El Mahi", outside a club by night: his photo with the phone's camera, then his men come;
   `vicePhoto` from `camCapture`), **2 the van** (a white van drives the women to the house; stop it without wrecking it: block it
-  or ram it 3 times; the driver and his mate fight, the women walk free; failed if it arrives, burns, or he is 700 m behind /
+  or ram it 3 times; the driver and his mate fight, the women walk free; failed if it arrives, or he is 700 m behind /
   7 minutes), **3 the house** (the ring's house in Bni Makada: five armed men and El Mahi). Pay 2,000 / 3,000 / 6,000 DH, Reputation 80 / 120 / 300; a
   closing card after each (`vc.card`, banner kind `note`), a failed job offered again the next day; save `vc`. The HUD: a toast
   moves below a banner while one shows (`#hud.banOn`). Check: `tests/vicearc.mjs`.
