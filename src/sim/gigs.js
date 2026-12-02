@@ -25,12 +25,21 @@ import { heat } from './police.js';
 import { crime } from './combat.js';
 import { PAINTS } from '../world/car.js';
 import { age } from './age.js';
+import { SHOPS } from './shops.js';
+import { isOpen } from './places.js';
+import { clock } from './clock.js';
+import { setHostile } from './agents.js';
+import { vipOpen } from './club.js';
+import { toLocal } from '../world/interior.js';
+import { partyDress } from '../world/people.js';
 
 export const FOOD = ['Snack Al Boughaz', 'Pizza Malabata', 'Tacos du Détroit', 'Chez Hadj Poisson', 'Burger Tanja', 'Dar Tajine', 'Sandwich Spartel', 'La Brochette d’Or', 'Msemen Lalla Fatima', 'Sushi Marina Bay'];
 export const SHOPN = ['Supérette Atlas', 'Hanout Souani', 'Mini-Marché Iberia', 'Épicerie du Marshan'];
 export const CLIENTS = ['Youssef', 'Salma', 'Hamza', 'Imane', 'Mehdi', 'Khadija', 'Omar', 'Nour', 'Ayoub', 'Sara', 'Rachid', 'Hiba', 'Anas', 'Meryem', 'Karim', 'Zineb', 'Ilyas B.', 'Ghita'];
 export const MARKS = ['Le Borgne', 'Tito', 'Driss “Moto”', 'Hamid Sardines', 'El Gordo', 'Saïd Lunettes', 'Babou'];
 export const APPS3 = ['yummo', 'yalla', 'ghost'];
+const MARKS2 = ['Councillor Bennani', 'Judge Alaoui', 'Mr. Kettani of the port authority', 'the banker Fassi', 'Commissioner Ziani'];   // (0.15.2 all fictional)
+let isNight = false;
 // on: online per app; offers: [{ id, app, kind, from, who, ax, az, bx, bz, d, pay, left, ask }]; cur: the gig under way;
 // st: per app { n done, earn, stars (sum), rated }; pax: the passenger seated in his car (look), or null
 export const gig = { on: { yummo: false, yalla: false, ghost: false }, offers: [], ver: 0, cur: null, st: {}, pax: null, nextT: 6, note: null, msg: '', noTip: false };   // noTip: dev / the checks
@@ -85,8 +94,19 @@ function makeOffer(app) {
         if (!streetPoint(O.ax, O.az, 900, 3600, true)) return null; O.bx = PT[0]; O.bz = PT[1]; O.bnx = PT[2]; O.bnz = PT[3]; O.bSt = streetName; O.bStAr = streetNameAr;
         O.d = Math.hypot(O.bx - O.ax, O.bz - O.az); O.pay = Math.round((70 + O.d * 0.15) * (0.85 + rnd() * 0.3) / 5) * 5;
     } else {
-        const k = rnd(); O.kind = k < 0.36 ? 'hit' : k < 0.68 ? 'steal' : 'pkg'; O.left = 90;
-        if (O.kind === 'hit') {
+        // (0.15.2) the night's vice jobs too: protection money from a club, a deal in a club's VIP booth, photos of a man who should
+        // not be seen leaving a club, a debt to collect (hurt, not killed)
+        const k = rnd(); O.kind = k < 0.22 ? 'hit' : k < 0.42 ? 'steal' : k < 0.58 ? 'pkg' : k < 0.72 || !isNight ? 'debt' : k < 0.82 ? 'protect' : k < 0.91 ? 'vip' : 'photo'; O.left = 90;
+        if (O.kind === 'protect' || O.kind === 'vip' || O.kind === 'photo') {
+            const L = SHOPS.filter(S => S.kind === 'club' && isOpen(S, clock.min) && Math.hypot(S.px - x, S.pz - z) > 250 && Math.hypot(S.px - x, S.pz - z) < 2600);
+            if (!L.length) return null;
+            const S = pick(L); O.from = S.id; O.ax = S.px; O.az = S.pz; O.anx = -Math.cos(S.h); O.anz = Math.sin(S.h);
+            O.mark = O.kind === 'photo' ? pick(MARKS2) : '';
+            O.pay = Math.round((O.kind === 'protect' ? 1500 + rnd() * 1000 : O.kind === 'vip' ? 2600 + rnd() * 1000 : 1800 + rnd() * 1000) / 100) * 100;
+        } else if (O.kind === 'debt') {
+            O.mark = pick(MARKS); if (!streetPoint(x, z, 400, 2000, true)) return null; O.ax = PT[0]; O.az = PT[1]; O.anx = PT[2]; O.anz = PT[3]; O.aSt = streetName; O.aStAr = streetNameAr;
+            O.pay = Math.round((1200 + rnd() * 800) / 100) * 100;
+        } else if (O.kind === 'hit') {
             O.mark = pick(MARKS); if (!streetPoint(x, z, 500, 2200, true)) return null; O.ax = PT[0]; O.az = PT[1]; O.anx = PT[2]; O.anz = PT[3]; O.aSt = streetName; O.aStAr = streetNameAr;
             O.pay = Math.round((2400 + rnd() * 2200) / 100) * 100;
         } else if (O.kind === 'steal') {
@@ -107,6 +127,7 @@ export function gigOffer(app, kind) { for (let i = 0; i < 60; i++) { const O = m
 export function gigFree(storyOn) { return !gig.cur && !jobs.kind && !storyOn; }
 // every step: offers come and go while an app is online and he is free; the gig under way
 export function gigStep(dt, t, storyOn, night) {
+    isNight = !!night;
     for (let i = gig.offers.length - 1; i >= 0; i--) { const O = gig.offers[i]; O.left -= dt; if (O.left <= 0 || !gig.on[O.app]) { gig.offers.splice(i, 1); gig.ver++; } }
     if (gigFree(storyOn) && (gig.on.yummo || gig.on.yalla || gig.on.ghost)) {
         if ((gig.nextT -= dt) <= 0) {
@@ -238,6 +259,7 @@ function step(dt, t) {
         return;
     }
     // Ghost
+    if (O.kind === 'protect' || O.kind === 'vip' || O.kind === 'photo' || O.kind === 'debt') { vice(C, O, dt, t, x, z); return; }
     if (O.kind === 'hit') {
         jobTarget(O.ax, O.az); mission.obj = t.gg_hit.replace('%s', O.mark).replace('%t', O.aSt);
         const d = Math.hypot(x - O.ax, z - O.az);
@@ -280,6 +302,72 @@ function step(dt, t) {
         if (handover(C, C.A, dt, false)) { leave(C, C.A); C.A = null; finish('gigPkg', O.pay, 5); }
     }
 }
+// ---------------------------------------------------------------- (0.15.2) the vice jobs
+const LP = new Float32Array(2);
+function vice(C, O, dt, t, x, z) {
+    const S = SHOPS.find(q => q.id === O.from), name = S ? gigEnv.shopName(S) : '';
+    if (O.kind === 'protect') {
+        if (C.s === 0) {                                              // to the club: the manager comes out
+            jobTarget(O.ax, O.az); mission.obj = t.gg_protectA.replace('%c', name);
+            if (Math.hypot(x - O.ax, z - O.az) < 9 && stopped()) { C.A = spawnAgent(1, 0, O.ax, O.az, Math.atan2(O.anx, O.anz)); if (C.A) { C.A.tag = 'gig'; C.A.mode = 4; C.A.friend = true; suit(C.A); C.s = 1; C.t = 0; C.refuse = rnd() < 0.4; } }
+        } else if (C.s === 1) {
+            mission.obj = t.gg_wait; fx.goal.on = false;
+            if (handover(C, C.A, dt, false)) {
+                if (!C.refuse) { leave(C, C.A); C.A = null; finish('gigProtect', O.pay, 5); return; }
+                const A = C.A; A.friend = false; A.tag = 'gigMan'; setHostile(A, true); A.P.hp = 90;   // (he will not pay: the doorman with him)
+                C.B = spawnAgent(1, 1, O.ax, O.az, 0); if (C.B) { C.B.tag = 'gigMan'; setHostile(C.B, true); const c = C.B.P.col; c[4] = 14; c[5] = 14; c[6] = 16; c[8] = 12; c[9] = 12; c[10] = 14; c[15] = 240; }
+                C.s = 2; gig.msg = 'gigRefuse';
+            }
+        } else {
+            const A = C.A; mission.obj = t.gg_protectFight; if (A && A.on) { fx.goal.on = true; fx.goal.x = A.x; fx.goal.z = A.z; }
+            if (!A || !A.on || A.P.hp <= 0) { finish('gigNoPay', 0, 1); return; }
+            if (A.P.hp < 50) { setHostile(A, false); A.mode = 3; A.tag = ''; if (C.B && C.B.on) { setHostile(C.B, false); C.B.mode = 3; C.B.tag = ''; } finish('gigProtect', O.pay, 4); }
+        }
+        return;
+    }
+    if (O.kind === 'vip') {
+        const inHere = gigEnv.room() === S;
+        if (C.s === 0) { jobTarget(O.ax, O.az); mission.obj = t.gg_vipA.replace('%c', name); if (inHere) { C.s = 1; C.t = 0; C.inT = 0; vipOpen(); fx.goal.on = false; mission.target = false; } }
+        else if (C.s === 1) {
+            mission.obj = t.gg_vipB; if (!inHere) { finish('gigLeft', 0, 1); return; }
+            toLocal(player.x, player.z, LP); if (LP[0] > 4.75 && LP[1] > 11.7 && LP[1] < 15.3) { if ((C.inT += dt) > 2.5) { C.s = 2; gig.msg = 'gigVipDone'; } } else C.inT = 0;
+        } else { mission.obj = t.gg_vipC; if (!inHere) { if (!gig.noTip && rnd() < 0.3) { crime(x, z, 12); gig.msg = 'gigTipped'; } finish('gigVip', O.pay, 5); } }
+        return;
+    }
+    if (O.kind === 'photo') {
+        if (C.s === 0) {                                              // by the club: he comes out with her, walks off along the pavement
+            jobTarget(O.ax, O.az); mission.obj = t.gg_photoA.replace('%c', name).replace('%s', O.mark);
+            if (Math.hypot(x - O.ax, z - O.az) < 70) {
+                const fx0 = O.anz, fz0 = -O.anx;                       // (along the street)
+                C.A = spawnAgent(1, 0, O.ax, O.az, Math.atan2(fx0, fz0)); C.B = spawnAgent(1, 0, O.ax + O.anz * 0.8, O.az - O.anx * 0.8, Math.atan2(fx0, fz0));
+                if (C.A) { C.A.tag = 'gig'; C.A.friend = true; suit(C.A); walkAgent(C.A, O.ax + fx0 * 45, O.az + fz0 * 45, 1.05); }
+                if (C.B) { C.B.tag = 'gig'; C.B.friend = true; C.B.P.body = 1; partyDress(C.B.P, rnd, ''); walkAgent(C.B, O.ax + fx0 * 45 + O.anz * 0.8, O.az + fz0 * 45 - O.anx * 0.8, 1.05); }
+                C.s = 1; C.t = 0;
+            }
+        } else {
+            const A = C.A; mission.obj = t.gg_photoB.replace('%s', O.mark); mission.target = false;
+            if (A && A.on) { fx.goal.on = true; fx.goal.x = A.x; fx.goal.z = A.z; }
+            if (!A || !A.on || C.t > 80) { for (const Q of [C.A, C.B]) if (Q && Q.on) freeAgent(Q); C.A = C.B = null; finish('gigMissed', 0, 1); }
+        }
+        return;
+    }
+    // a debt: hurt him (under half his health), do not kill him
+    jobTarget(O.ax, O.az); mission.obj = t.gg_debtA.replace('%s', O.mark).replace('%t', O.aSt);
+    if (!C.A && Math.hypot(x - O.ax, z - O.az) < 120) { C.A = spawnAgent(1, 0, O.ax, O.az, Math.atan2(-O.anx, -O.anz)); if (C.A) { C.A.tag = 'mark'; C.A.mode = 4; C.A.aggro = 7; C.A.P.hp = 100; C.A.P.threat = true; } }
+    const A = C.A; if (!A) return;
+    if (A.on) { fx.goal.on = true; fx.goal.x = A.x; fx.goal.z = A.z; }
+    if (A.P.hp <= 0) { finish('gigDebtDead', 0, 1); return; }
+    if (A.P.hp < 50) { setHostile(A, false); A.mode = 3; A.tag = ''; finish('gigDebt', O.pay, 5); }
+}
+function suit(A) { const c = A.P.col; A.P.body = 0; c[4] = 30; c[5] = 32; c[6] = 40; c[7] = 1; c[8] = 26; c[9] = 28; c[10] = 34; c[12] = 20; c[13] = 16; c[14] = 14; }   // (a dark suit)
+// the phone's camera took a picture (src/main.js camCapture): the man of a photo job in it? (eye, look direction)
+export function gigPhoto(ex, ey, ez, dx, dy, dz) {
+    const C = gig.cur; if (!C || C.O.kind !== 'photo' || C.s !== 1 || !C.A || !C.A.on) return false;
+    const A = C.A, vx = A.x - ex, vy = A.P.y + 1.5 - ey, vz = A.z - ez, d = Math.hypot(vx, vy, vz);
+    if (d > 40 || (vx * dx + vy * dy + vz * dz) / d < 0.965) return false;
+    for (const Q of [C.A, C.B]) if (Q && Q.on) { walkAgent(Q, Q.x + 30, Q.z, 1.2); Q.tag = 'gigIn'; Q.inT = 0; IN_LIST.push(Q); }
+    C.A = C.B = null; finish('gigPhoto', C.O.pay, 5); return true;
+}
 function dark(A) { const c = A.P.col; c[4] = 24; c[5] = 24; c[6] = 26; c[7] = 9; c[8] = 22; c[9] = 22; c[10] = 26; }   // (a contact: dark clothes, a hood)
 // the passenger gets out on his side of the car and walks off along the pavement
 function out(C, O) {
@@ -300,7 +388,7 @@ function finish(msg, pay, stars, tip) {
     jobEnd(msg, pay); jobs.msgTip = tip || 0; jobs.msgStars = stars || 0; jobs.msgApp = O.app;
 }
 export function gigRating(app) { const S = gig.st[app]; return S.rated ? Math.min(5, (S.stars + 4.8 * 5) / (S.rated + 5)) : 4.8; }   // (starts at 4.8, five reviews' weight)
-export const gigEnv = { placeOut: null };
+export const gigEnv = { placeOut: null, shopName: (S) => S.id, room: () => null };
 // for the save
 export function gigSave() { const o = {}; for (const a of APPS3) { const S = gig.st[a]; o[a] = [S.n, S.earn, S.stars, S.rated, gig.on[a] ? 1 : 0]; } return o; }
 export function gigLoad(o) {

@@ -20,6 +20,7 @@ import { NEXT_XP, MAX_LEVEL, stats as CS, stamina, sprintStep, setCurve, ability
 import { drive, enterCar, leaveCar, stepCar, carCamera, carOrigin, damageCar, setCondition, knockStep, MASS } from './sim/drive.js';
 import { player, makePlayer, placePlayer, hidePlayer, stepPlayer, lookFrame, playerCamera, camFrom, syncPlayer, stepKnock, rideSync, room, jump } from './sim/player.js';
 import { inside, enterClub, leaveClub, clubStep, garageView, vipOpen } from './sim/club.js';
+const viceEnv = { photo: () => false };   // (0.15.3: the arc, src/sim/vice.js)
 import { rel, romanceInit, romanceStep, romanceHome, relNear, relTalk, askOut, sendSweet, sendGift, dangerNow, cafeOf } from './sim/romance.js';
 import { isOpen } from './sim/places.js';
 import { signTexture } from './world/shopfront.js';
@@ -57,7 +58,7 @@ import { photos, photosInit, photoAdd } from './sim/photos.js';
 import { garage, storeCar, deliver, whereOf, garageStep as ownVehStep, courierStep, DELIVER } from './sim/garage.js';
 import { ryde, rydeOrder, rydeCancel, rydeStep, rydeNear, rydeBoard, rydeSkip, rydeView, rydeViewReset } from './sim/ryde.js';
 import { age, setAge, ageLoad, ageSave, ageHidden } from './sim/age.js';
-import { gig, gigStep, gigAccept, gigCancel, gigEnv, gigOffer } from './sim/gigs.js';
+import { gig, gigStep, gigAccept, gigCancel, gigEnv, gigOffer , gigPhoto } from './sim/gigs.js';
 import { mg, mgState } from './ui/minigames.js';
 import { phone, initPhone, openAppId, openPhone, phoneInput, phoneButton, phoneButtonUp, phoneHeld, phoneTick, phoneSaveData, phoneLoad, phoneRefresh, setWaypoint, notify } from './ui/phone.js';
 import { nav, navStep, navClear, navSet, navLoad, navSaveData, navAlong } from './sim/nav.js';
@@ -1289,6 +1290,7 @@ function camCapture() {
     camBig.getContext('2d').drawImage(canvas, 0, 0, 960, 540); camThumb.getContext('2d').drawImage(camBig, 0, 0, 240, 135);
     const x = player.x, z = player.z, meta = { t: Math.floor(clock.min), w: Math.round(world.time), place: whereText(x, z), x: Math.round(x), z: Math.round(z), cam: CAM.selfie ? 'selfie' : 'back' };
     camBig.toBlob((big) => { camThumb.toBlob((th) => { if (big && th) photoAdd(big, th, meta).then(() => { camPaint(); }); }, 'image/jpeg', 0.8); }, 'image/jpeg', 0.86);
+    { const lx = look[0] - eye[0], ly = look[1] - eye[1], lz = look[2] - eye[2], ll = Math.hypot(lx, ly, lz) || 1; gigPhoto(eye[0], eye[1], eye[2], lx / ll, ly / ll, lz / ll); viceEnv.photo(eye[0], eye[1], eye[2], lx / ll, ly / ll, lz / ll); }   // (0.15.2: a photo job, the arc's evidence)
     uiSound('switch'); CAM.flashT = performance.now();
     const f = CAM.el.lastChild; f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
 }
@@ -2197,7 +2199,7 @@ MyPC.init({
             objective: () => mission.obj || '', stickX: () => pad(0), camera: () => camOpen(), storyOn: () => !!story.cur, safeName: (id) => { const S = SHOPS.find(q => q.id === id); return S ? shopNameOf(S) : ''; }, fpv: phoneFpv, skin: () => player.P ? player.P.col : null,
             keyboard: (label) => (MyPC.text && MyPC.text.keyboard && MyPC.apiLevel >= 17) ? MyPC.text.keyboard({ kind: 'search', label, value: '' }) : Promise.resolve(window.prompt(label) || null) });
         photosInit();                                                   // (0.14.0: the photos on the USB drive)
-        gigEnv.placeOut = (x, z, h) => { placePlayer(x, z, h); camMode = 5; hudText(); };
+        gigEnv.placeOut = (x, z, h) => { placePlayer(x, z, h); camMode = 5; hudText(); }; gigEnv.shopName = shopNameOf; gigEnv.room = () => room.on ? club.S : null;   // (0.15.2)
         { const o = MyPC.load('phone', null); phoneLoad(o); if (o) { navLoad(o.g); wuLoad(o.w); bankLoad(o.b); snLoad(o.s, 0); fitLoad(o.f); } }   // (0.10.0 the phone's settings, the GPS's saved / recent places)
         if (/[?&]debug\b/.test(location.search)) setDebug(true);       // dev: start with the debug overlay
         if (/[?&]nopvs\b/.test(location.search)) G.pvs = false;          // dev: no visibility table

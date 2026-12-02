@@ -1710,6 +1710,12 @@ late frame; Detailed 30 28.9 FPS (7 % late) by day at the automatic resolution, 
   reputation up, someone follows her now and then: a call, 4 minutes to reach her, three men to deal with. Love / trust make the
   stage (talking, dating at 30, together at 70 + trust 50). Saved (`gf`). A date's moment shows as a quiet sentence
   (banner kind `note`). Check: `tests/romance.mjs`.
+- **0.15.2: vice jobs in the Ghost app** (`vice()` in `src/sim/gigs.js`; 18+ as Ghost is; the club ones by night, at open clubs
+  250-2,600 m away): **protection money** from a club (the manager comes out; 40 % refuse: he and a doorman fight, beaten under
+  half his health he pays; killed: nothing), a **VIP deal** (the VIP opened by the contact, the buyer met in the booth, out again;
+  a tip-off now and then: a star), **photos** of a fictional notable leaving a club with a woman not his wife (the phone's
+  camera within 40 m and ~15 degrees of him: `gigPhoto` from `camCapture`), a **debt** to collect on a street (hurt under half:
+  he pays; dead: nothing). 1,200-3,600 DH. Check: `tests/vicejobs.mjs`.
 - Still to do in Phase 3 (section 14): the city bot's remaining counts, Detailed 30 steady, then the Phase 3 TV gate (the owner's
   Step 4); Act 2 when the owner approves its outline.
 

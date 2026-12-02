@@ -880,12 +880,16 @@ function fitMain() {
 // ---------------------------------------------------------------- the gig apps (0.12.0, src/sim/gigs.js): Glovo, inDrive, Ghost
 function stars(v) { return '★ ' + v.toFixed(1); }
 function streetOf(O, w) { return E.lang() === 'ar' ? (w ? O.bStAr : O.aStAr) || (w ? O.bSt : O.aSt) : (w ? O.bSt : O.aSt); }
-function offerTitle(O) { const t = T(); return O.kind === 'hit' ? O.mark : O.kind === 'steal' ? t.bodies[O.si] + ' · ' + t['col_' + COLOR[O.p]] : O.kind === 'pkg' ? t.gg_kind.pkg : O.kind === 'ride' ? O.who : O.from; }
+function offerTitle(O) { const t = T(); return O.kind === 'protect' || O.kind === 'vip' ? E.shopNameId(O.from) : O.kind === 'photo' || O.kind === 'debt' ? O.mark : O.kind === 'hit' ? O.mark : O.kind === 'steal' ? t.bodies[O.si] + ' · ' + t['col_' + COLOR[O.p]] : O.kind === 'pkg' ? t.gg_kind.pkg : O.kind === 'ride' ? O.who : O.from; }
 function offerLine(O) {
     const t = T();
     if (O.kind === 'food' || O.kind === 'shop') return t.gg_foodD.replace('%s', O.from).replace('%c', O.who).replace('%t', streetOf(O, 1));
     if (O.kind === 'ride') return t.gg_rideD.replace('%s', O.who).replace('%t', streetOf(O, 0)).replace('%u', streetOf(O, 1));
     if (O.kind === 'hit') return t.gg_hitD.replace('%s', O.mark).replace('%t', streetOf(O, 0));
+    if (O.kind === 'protect') return t.gg_protectD.replace('%c', E.shopNameId(O.from));                     // (0.15.2 the vice jobs)
+    if (O.kind === 'vip') return t.gg_vipD.replace('%c', E.shopNameId(O.from));
+    if (O.kind === 'photo') return t.gg_photoD.replace('%s', O.mark).replace('%c', E.shopNameId(O.from));
+    if (O.kind === 'debt') return t.gg_debtD.replace('%s', O.mark).replace('%t', streetOf(O, 0));
     if (O.kind === 'steal') return t.gg_stealD.replace('%s', t.bodies[O.si] + ' · ' + t['col_' + COLOR[O.p]]).replace('%t', streetOf(O, 1));
     return t.gg_pkgD.replace('%t', streetOf(O, 0)).replace('%u', streetOf(O, 1));
 }
