@@ -13,7 +13,7 @@ export const DEPTH = 40;                                          // how far und
 // the room now: its template, its frame in the world (local x across going in, z in from the door, y up), its rects
 export const club = {
     built: false, on: false, m: null, sign: null, ox: 0, oy: 0, oz: 0, ax: 0, az: 0, zx: 0, zz: 0, h: 0, S: null, T: null,
-    exit: [0, 0.9], safe: [8, 21.5], people: [], t: 0, night: false, cars: [], light: null
+    exit: [0, 0.9], safe: [8, 21.5], people: [], t: 0, night: false, cars: [], light: null, vipOpen: false
 };
 // local (x, z) -> world, into out[0..1]
 export function toWorld(x, z, out) { out[0] = club.ox + club.ax * x + club.zx * z; out[1] = club.oz + club.az * x + club.zz * z; return out; }
@@ -122,8 +122,11 @@ export const TPL = {
         rects: [[-9, 9, 0, 18], [5, 9, 18.2, 23], [6.5, 7.7, 17.6, 18.6]], h: [4.2, 3.0, 4.2],
         block: [[-9, -6.65, 3.8, 14.2], [-2.1, 3.1, 15.5, 18], [-3.7, -2.7, 15.8, 17.2], [3.6, 4.6, 15.8, 17.2],
             [7.05, 9, 2.8, 6.7], [7.05, 9, 7.3, 11.2], [7.05, 9, 11.8, 15.2], [6.05, 6.95, 3.9, 5.6], [6.05, 6.95, 8.4, 10.1], [6.05, 6.95, 12.6, 14.3],
-            [-4.8, -4.2, 4.7, 5.3], [-4.8, -4.2, 11.7, 12.3], [4.9, 5.5, 4.7, 5.3], [4.9, 5.5, 11.7, 12.3], [5.5, 7.5, 20.4, 21.5], [8.1, 9, 22.1, 23]],
-        exit: [0, 0.9], uses: [[-6.2, 9, 'bar'], [8, 21.5, 'safe']], light: NIGHT_L, build: buildClub
+            [-4.8, -4.2, 4.7, 5.3], [-4.8, -4.2, 11.7, 12.3], [4.9, 5.5, 4.7, 5.3], [4.9, 5.5, 11.7, 12.3], [5.5, 7.5, 20.4, 21.5], [8.1, 9, 22.1, 23],
+            [-2.9, -1.7, 12.7, 13.9], [2.7, 3.9, 12.7, 13.9],                                   // (0.15.0) the two go-go podiums
+            [4.52, 4.68, 11.55, 13.0], [4.52, 4.68, 14.0, 15.45], [4.6, 7.1, 11.52, 11.68], [4.6, 9, 15.32, 15.48]],   // the VIP's rope
+        vipGap: [4.4, 4.8, 13.0, 14.0],                                                         // (the rope's opening: closed until he pays)
+        exit: [0, 0.9], uses: [[-6.2, 9, 'bar'], [8, 21.5, 'safe'], [4.25, 14.45, 'vip']], light: NIGHT_L, build: buildClub
     },
     // the café (0.11.0): zellige floor and dado, tables, the counter with its pastry display and espresso machine, a TV
     cafe: {
@@ -208,6 +211,13 @@ function buildClub(b, sg, P, R) {
         box(b, 6.45, 6.55, 0.46, 0.56, tz - 0.05, tz + 0.05, [255, 190, 90], K.light);
     }
     for (const [x, z] of [[-4.5, 5], [-4.5, 12], [5.2, 5], [5.2, 12]]) { cyl(b, x, z, 0.3, 0, H, [34, 34, 40], 12); cyl(b, x, z, 0.32, 2.2, 2.26, P.n1, 12, K.light); }
+    // (0.15.0) two go-go podiums at the back corners of the dance floor (a lit ring round each), and the VIP booth behind a velvet
+    // rope on chrome posts, its opening kept by a doorman (src/sim/club.js)
+    for (const x of [-2.3, 3.3]) { cyl(b, x, 13.3, 0.58, 0, 0.55, BLACK, 16); cyl(b, x, 13.3, 0.6, 0.5, 0.55, P.n1, 16, K.light); cyl(b, x, 13.3, 0.6, 0.0, 0.04, P.n2, 16, K.light); }
+    const ROPE = [150, 16, 30], post = (x, z) => { cyl(b, x, z, 0.05, 0, 0.95, CHROME, 8); cyl(b, x, z, 0.09, 0, 0.04, CHROME, 8); cyl(b, x, z, 0.07, 0.95, 1.0, [220, 180, 90], 8); };
+    for (const [x, z] of [[4.6, 11.6], [4.6, 13.0], [4.6, 14.0], [4.6, 15.4], [7.05, 11.6], [9, 15.4]]) post(x, z);
+    box(b, 4.57, 4.63, 0.8, 0.86, 11.6, 13.0, ROPE); box(b, 4.57, 4.63, 0.8, 0.86, 14.0, 15.4, ROPE);
+    box(b, 4.6, 7.05, 0.8, 0.86, 11.57, 11.63, ROPE); box(b, 4.6, 9, 0.8, 0.86, 15.37, 15.43, ROPE);
     box(b, 5.5, 7.5, 0, 0.74, 20.4, 21.5, DWOOD); box(b, 5.48, 7.52, 0.74, 0.79, 20.38, 21.52, WOOD);
     box(b, 7.0, 7.12, 0.79, 1.15, 21.0, 21.12, METAL); box(b, 6.9, 7.25, 1.15, 1.3, 20.9, 21.25, [255, 200, 120], K.light);
     box(b, 6.2, 6.8, 0, 0.48, 21.7, 22.3, BLACK); box(b, 6.2, 6.8, 0.48, 1.1, 22.2, 22.3, BLACK);
@@ -440,9 +450,9 @@ function inRect(x, z, r, m) { return x >= r[0] + m && x <= r[1] - m && z >= r[2]
 export function roomCollide(p, rad) {
     const T = club.T; if (!T) return;
     toLocal(p.x, p.z, LP); let x = LP[0], z = LP[1];
-    const BL = T.block;
-    for (let i = 0; i < BL.length; i++) {                             // out of the furniture
-        const q = BL[i];
+    const BL = T.block, gap = T.vipGap && !club.vipOpen ? 1 : 0;      // (0.15.0: the VIP's opening, closed until he pays)
+    for (let i = 0; i < BL.length + gap; i++) {                       // out of the furniture
+        const q = i < BL.length ? BL[i] : T.vipGap;
         if (x > q[0] - rad && x < q[1] + rad && z > q[2] - rad && z < q[3] + rad) {
             const l = x - (q[0] - rad), r = q[1] + rad - x, n = z - (q[2] - rad), s = q[3] + rad - z, m = Math.min(l, r, n, s);
             if (m === l) x = q[0] - rad; else if (m === r) x = q[1] + rad; else if (m === n) z = q[2] - rad; else z = q[3] + rad;

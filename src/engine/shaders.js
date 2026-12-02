@@ -456,7 +456,7 @@ ${UNI}
 uniform mat4 u_shadowVP; out vec3 v_sh;
 #endif
 out vec3 v_n; out vec2 v_uv; out vec4 v_col; flat out vec4 v_mat; out float v_fog;
-out vec4 v_cov; flat out vec3 v_top, v_bot, v_shoe, v_scarf; out vec3 v_rp;
+out vec4 v_cov; flat out vec3 v_top, v_bot, v_shoe, v_scarf; out vec3 v_rp; flat out float v_glit;
 const vec4 QS = vec4(1.0 / 32767.0, 1.0 / 32767.0, 1.0 / 32767.0, 4.0 / 32767.0);
 vec4 m0, m1, m2;
 int s0, s1; float sf, sw;                       // a second clip blended in (i_anim2: row, frame, frames (< 0: loops), weight)
@@ -477,6 +477,7 @@ void main() {
     // (0.14.8, 18+ only: src/world/people.js) a fashion look in the scarf's fourth byte: 1 a crop top + jeans, 2 a sleeveless top + a mini
     // skirt, 3 a short sleeveless dress, 4 a crop top + shorts
     int sty = robe ? 0 : int(i_scarf.a * 255.0 + 0.5);
+    float glit = sty >= 5 ? 1.0 : 0.0; if (sty >= 5) sty -= 3;           // (0.15.0, a club night: 5-7 = 2-4 in sequins that catch the light)
     bool crop = sty == 1 || sty == 4, bare = sty == 2 || sty == 3, skirt = sty == 2 || sty == 3;
     if (hood) scarf = true;
     vec3 p0 = a_pos, col = i_skin.rgb, nr = a_nrm.xyz;
@@ -563,7 +564,7 @@ void main() {
     float sc = 0.9 + i_skin.a * 0.2, c = cos(i_pos.w), s = sin(i_pos.w);
     vec3 wp = vec3(c * sp.x + s * sp.z, sp.y, -s * sp.x + c * sp.z) * sc + i_pos.xyz;
     v_n = normalize(vec3(c * sn.x + s * sn.z, sn.y, -s * sn.x + c * sn.z));
-    v_uv = a_uv; v_col = vec4(col, a_nrm.w); v_mat = vec4(a_bone.w, kind, float(reg), loose); v_cov = cov; v_rp = p0;
+    v_uv = a_uv; v_col = vec4(col, a_nrm.w); v_mat = vec4(a_bone.w, kind, float(reg), loose); v_cov = cov; v_rp = p0; v_glit = glit;
     v_top = i_top.rgb; v_bot = i_bot.rgb; v_shoe = i_shoe.rgb; v_scarf = hood ? i_top.rgb : i_scarf.rgb;
     v_fog = 1.0 - exp(-length(u_eye - wp) * u_fogDen);
 #ifdef SHADOW
@@ -572,7 +573,7 @@ void main() {
     gl_Position = u_vp * vec4(wp, 1.0);
 }`;
 export const PEOPLE_FS = FS_HEAD + `
-in vec4 v_cov; flat in vec3 v_top, v_bot, v_shoe, v_scarf; in vec3 v_rp;
+in vec4 v_cov; flat in vec3 v_top, v_bot, v_shoe, v_scarf; in vec3 v_rp; flat in float v_glit;
 uniform highp vec4 u_b0, u_b1, u_b3;
 // (0.14.0) cloth is not paint: soft folds down the trouser legs (more on a loose cut) and creases behind the knees, at the
 // elbows and above the belt; from the rest pose (v_rp: metres round the body, small numbers), no texture, no hash
@@ -601,7 +602,13 @@ void main() {
     else if (v_cov.z > 0.0) a = v_bot * folds(reg);
     else if (v_cov.w > 0.0) a = v_top * folds(reg);
     else a = v_col.rgb * texture(u_alb, vec3(v_uv, v_mat.x)).rgb;                        // skin
-    finish(lightIt(a, normalize(v_n), sunShadow()));
+    vec3 lit = lightIt(a, normalize(v_n), sunShadow());
+    if (v_glit > 0.5 && (v_cov.z > 0.0 || v_cov.w > 0.0) && v_cov.y <= 0.0) {          // (0.15.0) sequins: tiny cells flashing as the light turns
+        vec3 q = floor(v_rp * 90.0);                                                    // (rounded: no interpolated value in the hash)
+        float h = fract(sin(dot(q, vec3(12.9898, 78.233, 37.719))) * 43758.5453), f = fract(h * 7.0 + u_time * (0.6 + h));
+        lit += a * (0.35 + 1.6 * step(0.86, f) * (1.0 - f) * 7.0) * (0.4 + 0.6 * h);
+    }
+    finish(lit);
 }`;
 
 // the lettered face of a shop's sign (src/world/shopfront.js): its row of the sign atlas, lit like paint by day, lit from inside

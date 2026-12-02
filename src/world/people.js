@@ -170,8 +170,39 @@ function fashionOn(P) { return P.fstyle > 0 && age.v === 1; }
 function applyFashion(P) {
     const c = P.col, on = fashionOn(P);
     c[23] = on ? P.fstyle : 0;
-    if (P.fstyle === 4) c[7] = on ? c[7] | 2 : c[7] & ~2;                       // (denim shorts)
-    if (P.fstyle === 3) for (let i = 0; i < 3; i++) c[8 + i] = on ? c[4 + i] : P.fbot[i];   // (a dress: the top's colour all down)
+    const b = P.fstyle > 4 ? P.fstyle - 3 : P.fstyle;
+    if (b === 4) c[7] = on ? c[7] | 2 : c[7] & ~2;                              // (denim shorts)
+    if (b === 3) for (let i = 0; i < 3; i++) c[8 + i] = on ? c[4 + i] : P.fbot[i];   // (a dress: the top's colour all down)
+}
+// (0.15.0) a club night (src/sim/club.js): the guests dressed for it (women in short party dresses or a top and a mini skirt, some in
+// sequins; men in shirts), the podium dancers in sequinned stage outfits, the doormen big, in black. The sequins and the short
+// looks only for a player 18 or older (applyFashion); otherwise the same people in their ordinary clothes.
+const PARTY = [[0.85, 0.66, 0.24], [0.76, 0.77, 0.82], [0.06, 0.06, 0.07], [0.72, 0.06, 0.12], [0.04, 0.36, 0.28], [0.1, 0.12, 0.32], [0.92, 0.45, 0.6], [0.55, 0.1, 0.5]];
+const SHIRTS = [[0.92, 0.92, 0.9], [0.06, 0.06, 0.07], [0.12, 0.16, 0.3], [0.45, 0.08, 0.12], [0.3, 0.32, 0.35]];
+export function partyDress(P, R, role) {
+    const c = P.col;
+    if (role === 'door' || role === 'vip') {                         // a doorman: heavy, shaved head, all in black
+        P.body = 0; P.west = false; P.fstyle = 0;
+        c.set([14, 14, 16, 1], 4); c.set([12, 12, 14, 0], 8); c.set([10, 10, 11, Math.round(225 + R() * 25)], 12); c[19] = 120; c[23] = 0;
+        return;
+    }
+    if (role === 'pod') P.body = 1;
+    if (P.body === 1) {
+        const top = pick(R, PARTY), sq = role === 'pod' || R() < 0.4;
+        P.west = true; c[7] = 0;                                          // (no scarf, no robe)
+        P.fstyle = role === 'pod' ? (R() < 0.5 ? 5 : 7) : R() < 0.5 ? (sq ? 6 : 3) : (sq ? 5 : 2);
+        put(c, 1, top, 0, 0.05, R);
+        const bot = P.fstyle === 3 || P.fstyle === 6 ? top : pick(R, R() < 0.5 ? PARTY : SKIRTS);
+        put(c, 2, bot, c[11] || 1, 0.05, R); P.fbot[0] = c[8]; P.fbot[1] = c[9]; P.fbot[2] = c[10];
+        put(c, 3, R() < 0.5 ? [0.05, 0.05, 0.05] : top, c[15], 0.05, R);
+        c[19] = Math.round(westFit(R));
+        if (P.fstyle >= 5 && age.v !== 1) { P.fstyle -= 3; }              // (no sequinned stage looks without the 18+ answer)
+        applyFashion(P);
+    } else {
+        P.west = false; P.fstyle = 0;
+        put(c, 1, pick(R, SHIRTS), 1 | (c[7] & 8), 0.08, R);             // a shirt, long sleeves (the beard kept)
+        put(c, 2, R() < 0.7 ? [0.07, 0.07, 0.08] : [0.16, 0.22, 0.36], c[11], 0.06, R); c[23] = 0;
+    }
 }
 export function walkClipOf(P) { return clip(fashionOn(P) ? 'strut' : P.walk2 ? 'walk2' : 'walk'); }
 export function refitCrowd() {

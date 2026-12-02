@@ -1691,6 +1691,14 @@ late frame; Detailed 30 28.9 FPS (7 % late) by day at the automatic resolution, 
   such clip). Worn and walked only for a player 18 or older (`fashionOn`, `applyFashion`, `walkClipOf`, `refitCrowd`); under 18
   or not asked, the same women in their ordinary clothes and walk. Fashion-level clothing as in mainstream open-world games: no
   nudity, no sexualised poses (the game's content limit). Check: `tests/fashion.mjs` (pictures front, back, side; under 18).
+- **0.15.0 (owner 2026-12-02: club nights, a girlfriend, vice-crime jobs; nudity and sexual content declined: the content limit
+  stays): club nights.** By night in the 20 clubs (closed under 18 as before): the guests dressed for a night out (`partyDress` in
+  `src/world/people.js`: women in short party dresses or a top and a mini skirt, some in **sequins** that flash as the light turns,
+  PEOPLE_FS from the rounded rest position; men in shirts), two **go-go dancers** on lit podiums at the dance floor's back corners in
+  sequinned stage outfits (fashion styles 5-7 = 2-4 + sequins), the **doormen** big and in black (at the door, at the VIP), and the
+  **VIP booth** behind a velvet rope on chrome posts: its opening kept by the doorman (`vipGap` in the club template, a block until
+  `club.vipOpen`), 500 DH at the rope (spot `vip`, BuckMe `vip`) and he steps aside for the night. Without the 18+ answer the
+  short looks and sequins fall back to ordinary clothes. Strings: `src/i18n-vice.js`. Check: `tests/clubnight.mjs`.
 - Still to do in Phase 3 (section 14): the city bot's remaining counts, Detailed 30 steady, then the Phase 3 TV gate (the owner's
   Step 4); Act 2 when the owner approves its outline.
 

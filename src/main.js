@@ -19,7 +19,7 @@ import * as FOCUS from './sim/focus.js';
 import { NEXT_XP, MAX_LEVEL, stats as CS, stamina, sprintStep, setCurve, abilityAt, focus, loadFocus, focusStep, focusDrive, focusCollision, focusLeftCar, focusFate, toggleFocus, focusDebug, setCharacter } from './sim/focus.js';
 import { drive, enterCar, leaveCar, stepCar, carCamera, carOrigin, damageCar, setCondition, knockStep, MASS } from './sim/drive.js';
 import { player, makePlayer, placePlayer, hidePlayer, stepPlayer, lookFrame, playerCamera, camFrom, syncPlayer, stepKnock, rideSync, room, jump } from './sim/player.js';
-import { inside, enterClub, leaveClub, clubStep, garageView } from './sim/club.js';
+import { inside, enterClub, leaveClub, clubStep, garageView, vipOpen } from './sim/club.js';
 import { isOpen } from './sim/places.js';
 import { signTexture } from './world/shopfront.js';
 import { clock, todOf, setClock, stepClock, TOD_MIN } from './sim/clock.js';
@@ -2044,12 +2044,18 @@ function shopOrClub() {
     else if (!player.on) return;
     enterClub(S, todNow > 0.95); liveFor(1200);
 }
+const VIP_PRICE = 500;
 function roomInteract() {                                          // in a place: out at the door; its spots (src/sim/club.js uses)
     const n = inside.near;
     if (n === 'exit') { leaveClub(); return; }
     if (!n) return;
     if (n === 'save') { saveGame(tod); toast(t.msg_saved2, 2000); uiSound('ok'); return; }
     if (n === 'sleep') { player.hp = stats.hp; shopEnv.sleep(); bizStep(0, 0.5); saveGame(tod); toast(t.msg_slept, 2500); uiSound('ok'); return; }
+    if (n === 'vip') {                                                 // (0.15.0) the VIP booth: 500 DH to the doorman, for the night
+        if (club.vipOpen) { toast(t.vip_in, 2500); return; }
+        if (game.money < VIP_PRICE) { toast(t.vip_money.replace('%d', VIP_PRICE), 3000); uiSound('back'); return; }
+        why('vip', shopNameOf(club.S)); game.money -= VIP_PRICE; vipOpen(); toast(t.vip_in, 3000); uiSound('ok'); return;
+    }
     shops.near = club.S; shopAt = n; padMenuT = performance.now(); openShop();
 }
 // the respray garage (0.11.0): once in, its screen opens; closed again, he drives back out (his car's colour follows the screen)
@@ -2202,7 +2208,7 @@ MyPC.init({
                 return { build: Math.round(build), walkMs: +(ms / Math.max(1, L.length)).toFixed(1), list: L };
             },
             storyBegin: (i) => { setStory(i); begin(i); }, foeAt: (i) => { const A = { accK: 1, dmgK: 1 }, i0 = story.idx; story.idx = i; storyFoe(A); story.idx = i0; return A; },
-            CAM, L, dress, refitCrowd, applyAge: () => applyAge(), season, setSeason, camOpen, camClose, camInput, photos, addBurn, carDamage, carOnLine, garage, storeCar, deliver, whereOf, ryde, rydeOrder, rydeNear, rydeBoard, rydeSkipNow: () => rydeSkipNow(), phoneHold: () => phoneHold, inBuilding: (x, y, z) => { IBQ[0] = x; IBQ[1] = y; IBQ[2] = z; return insideBuildingQ(); }, LOAD, loadShow, detailBusy: () => detailBusy(eye[0], eye[2], G.lod + 50), buildingN: () => world.building, age, setAge, ageAsk, AGEQ, applyAge, ageToggle: () => { setAge(age.v === 2 ? 1 : 2); ageSave(); applyAge(); }, phone, nav, gig, gigAccept, gigCancel, gigOffer, mg, mgState, PH_OFF, paxP: () => PAXP, setPaxY: (v) => { PAX_Y = v; }, openPhone, openAppId, fit, phoneInput, phoneButton, setWaypoint, navSet, navClear, navAlong, notify, scan, bank, wu, sn, wuAdd, wuCall, snQueue, phoneEvents, savePhone,
+            CAM, L, dress, refitCrowd, club, vipOpen, applyAge: () => applyAge(), season, setSeason, camOpen, camClose, camInput, photos, addBurn, carDamage, carOnLine, garage, storeCar, deliver, whereOf, ryde, rydeOrder, rydeNear, rydeBoard, rydeSkipNow: () => rydeSkipNow(), phoneHold: () => phoneHold, inBuilding: (x, y, z) => { IBQ[0] = x; IBQ[1] = y; IBQ[2] = z; return insideBuildingQ(); }, LOAD, loadShow, detailBusy: () => detailBusy(eye[0], eye[2], G.lod + 50), buildingN: () => world.building, age, setAge, ageAsk, AGEQ, applyAge, ageToggle: () => { setAge(age.v === 2 ? 1 : 2); ageSave(); applyAge(); }, phone, nav, gig, gigAccept, gigCancel, gigOffer, mg, mgState, PH_OFF, paxP: () => PAXP, setPaxY: (v) => { PAX_Y = v; }, openPhone, openAppId, fit, phoneInput, phoneButton, setWaypoint, navSet, navClear, navAlong, notify, scan, bank, wu, sn, wuAdd, wuCall, snQueue, phoneEvents, savePhone,
             placePed: (x, z, h, speed) => {                          // (tests/ragdoll.mjs: someone standing / walking there)
                 // (someone not on, else the one farthest from there who is not in a ragdoll nor placed in the last seconds)
                 let P = null, bd = -1; const now = performance.now(); placed = placed.filter(q => now - q[1] < 4000);

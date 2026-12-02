@@ -7,7 +7,7 @@
 import { club, buildRoom, roomCollide, roomCamera, toWorld, distTo, DEPTH, RING_C } from '../world/interior.js';
 import { ringLeave } from './jobs.js';
 import { player, placePlayer, room } from './player.js';
-import { crowd, clipOf, newPerson, dress } from '../world/people.js';
+import { crowd, clipOf, newPerson, dress, partyDress } from '../world/people.js';
 import { heightAt } from '../world/world.js';
 import { fx } from '../world/fx.js';
 import { rng } from '../engine/math.js';
@@ -20,7 +20,9 @@ const R = rng(9091);
 const P2 = Math.PI / 2, PI = Math.PI;
 const CASTS = {
     club: [
-        [-7.6, 7.5, -P2, 'idle', 0, 0, 1, 0], [-7.6, 11.2, -P2, 'talk', 1, 1, 1, 0], [0.5, 16.4, PI, 'dance', 1, 0, 0.7, 0], [1.3, 1.6, PI, 'idle', 1, 0, 1, 0],
+        [-7.6, 7.5, -P2, 'idle', 0, 0, 1, 0], [-7.6, 11.2, -P2, 'talk', 1, 1, 1, 0], [0.5, 16.4, PI, 'dance', 1, 0, 0.7, 0], [1.3, 1.6, PI, 'idle', 1, 0, 1, 0, 'door'],
+        // (0.15.0, a club night) the VIP's doorman at the rope's opening, the go-go dancers on their podiums (role: index 8)
+        [4.4, 13.5, P2, 'idle', 1, 0, 1, 0, 'vip'], [-2.3, 13.3, PI, 'dance', 1, 1, 0.95, 0, 'pod'], [3.3, 13.3, PI, 'dance', 1, 1, 1.08, 0, 'pod'],
         [6.3, 21.0, 0, 'sit', 0, 0, 1, 0],
         [-6.3, 6.9, P2, 'sitTalk', 1, -1, 1, 1], [-6.3, 9.2, P2, 'sit', 1, -1, 1, 1],
         [7.75, 4.0, -P2, 'sitTalk', 1, -1, 1, 1], [7.75, 5.4, -P2, 'sit', 1, -1, 1, 1], [7.75, 9.0, -P2, 'sitTalk', 1, -1, 1, 1],
@@ -85,7 +87,7 @@ export function clubStep(dt, minute) {
 function swap(minute) {
     const S = club.S, T = club.T;
     if (inside.then === 1) {                                         // in
-        room.on = true; room.y = club.oy; room.collide = roomCollide; room.camera = roomCamera;
+        room.on = true; room.y = club.oy; room.collide = roomCollide; room.camera = roomCamera; club.vipOpen = false;
         if (!inside.garage) { toWorld(0, 3.0, W2);   // (3 m in: the camera behind him has room even in the small rooms)
             placePlayer(W2[0], W2[1], club.h); player.y = club.oy; player.camYaw = club.h; player.camInit = false; }
         else { const B = T.bay; toWorld(B[0], B[1], W2); club.cars.length = 0; club.cars.push({ x: W2[0], y: club.oy, z: W2[1], h: club.h + B[2], c: [0.5, 0.5, 0.5] }); inside.garageT = 0; }
@@ -98,7 +100,9 @@ function swap(minute) {
             let on = !!C && (club.night || C[4] !== 1) && !(late && C[4] === 2) && !(C[7] && PR() > (S.crowd || 1));
             P.on = on; if (!on) continue;
             let tries = 0; do dress(P, PR); while (C[5] >= 0 && P.body !== C[5] && ++tries < 20);
-            toWorld(C[0], C[1], W2); P.x = P.rx = W2[0]; P.z = P.rz = W2[1]; P.y = club.oy + (C[3] === 'dance' && C[1] > 15 ? 0.4 : 0);
+            if (S.tpl === 'club' && club.night) partyDress(P, PR, C[8] || '');   // (0.15.0: dressed for the night out)
+            P.role = C[8] || '';
+            toWorld(C[0], C[1], W2); P.x = P.rx = W2[0]; P.z = P.rz = W2[1]; P.y = club.oy + (C[3] === 'dance' && C[1] > 15 ? 0.4 : C[8] === 'pod' ? 0.55 : 0);
             P.h = P.rh = club.h + C[2]; P.clip = clipOf(C[3]); P.frame = PR() * (P.clip.n - 1); P.w2 = 0; P.lean = 0; P.down = 0; P.crate = C[6];
         }
         inside.music = S.music || '';
@@ -110,6 +114,11 @@ function swap(minute) {
         if (!inside.garage) { placePlayer(S.px, S.pz, club.h + Math.PI); player.camYaw = club.h + Math.PI; player.camInit = false; }
         inside.garage = false;
     }
+}
+// (0.15.0) the VIP opened (paid at the rope): the doorman steps aside, the opening lets him through (src/world/interior.js vipGap)
+export function vipOpen() {
+    club.vipOpen = true;
+    for (let i = 0; i < PEOPLE.length; i++) { const P = PEOPLE[i]; if (P.on && P.role === 'vip') { toWorld(4.2, 12.45, W2); P.x = P.rx = W2[0]; P.z = P.rz = W2[1]; P.h = P.rh = club.h + P2 - 0.6; } }
 }
 // the garage: the camera in the workshop's corner, looking at his car in the booth, drifting slowly (eye, look: world)
 export function garageView(eye, look) {

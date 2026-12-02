@@ -428,6 +428,10 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   mini skirt from the robe mesh, short dress, shorts; `applyFashion`) and the **runway walk** clip `strut` (derived in
   `tools/people.mjs` from the walk; `walkClipOf`); under 18 / not asked: ordinary clothes and walk. Re-running `tools/people.mjs`
   here: the people.ktx2 step needs basisu (textures unchanged, people.bin / json written first). Check: `tests/fashion.mjs`.
+- **0.15.0** (owner 2026-12-02: club nights, a girlfriend, vice-crime jobs; **nudity and sexual content declined**, the content
+  limit stays): club nights (`partyDress`, sequin styles 5-7 in PEOPLE_VS / FS, CAST roles index 8 `door` / `vip` / `pod` in
+  club.js, podiums + VIP rope in `buildClub`, `vipGap` / `club.vipOpen`, `vipOpen()`, spot `vip` 500 DH). Strings
+  `src/i18n-vice.js`. Check: `tests/clubnight.mjs`. Next: the girlfriend (`src/sim/romance.js`), then the vice jobs and arc.
 - Next (the plan of every phase: DESIGN.md section 14; the list: `todo.md`): the owner's Step 4 (Detailed 30 steady on the TV,
   garbage while driving, the city bot's counts, recordings), then the advanced NPC intelligence (`docs/npc_ai_request.md`);
   Phase 4 = Act 2 when the owner approves its outline.
