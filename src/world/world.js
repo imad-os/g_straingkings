@@ -56,7 +56,9 @@ export async function loadCity(base, V, progress) {
         let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
         for (let k = 0; k < p.length; k += 3) { if (p[k] < x0) x0 = p[k]; if (p[k] > x1) x1 = p[k]; if (p[k + 2] < z0) z0 = p[k + 2]; if (p[k + 2] > z1) z1 = p[k + 2]; }
         const N = NAMES[nm] || NONE;
-        roads.push({ p, hw, cls, pv, one: fl & 1, ra: (fl >> 1) & 1, steps: (fl >> 2) & 1, lane: (fl >> 3) & 1, name: N[0], nameAr: N[1], x0, z0, x1, z1, idx: r, ns: 0 });   // (ns: roadsNearN's stamp)
+        roads.push({ p, hw, cls, pv, one: fl & 1, ra: (fl >> 1) & 1, steps: (fl >> 2) & 1, lane: (fl >> 3) & 1, name: N[0], nameAr: N[1], x0, z0, x1, z1, idx: r, ns: 0,
+            light: null, len: 0, conn: null, di: -1, comp: 0 });   // (ns: roadsNearN's stamp; 0.16.15 every field from the start, one shape: the traffic's
+            // code stays optimised: light (signals.js), len / conn (drivable: cars()), di / comp (src/sim/route.js))
     }
     // the junction plazas (asphalt circles of the big junctions) in 32 m cells: x, z, radius
     const np = o + 4 <= rb.byteLength ? dv.getUint32(o, true) : 0; o += 4;
@@ -897,6 +899,48 @@ function nextRoad(m) {
     if (q) { const f = m.nf; m.turnAcc += m.nSg; m.yGo = false; m.yT = 0; m.road = q; m.dir = f === 0 ? 1 : -1; m.s = f === 0 ? 0 : q.len; m.vMax = (q.cls <= 2 ? 11 : q.cls === 3 ? 9 : 7) + R() * 3; m.nx = null; m.dead = false; return true; }
     return false;
 }
+// (0.16.11 / 0.16.15) the rarer parts of a traffic car's step; UC = [gap, why, dt] in and out (no numbers passed: no boxing)
+const UC = new Float64Array(3);
+function pedGap(m) {                                 // someone crossing in front (src/world/people.js crossStep): it stops short, no horn
+    const PD = world.peds, hx = Math.sin(m.h), hz = Math.cos(m.h);
+    for (let q = 0; q < world.pedN; q++) {
+        const rx = PD[q * 2] - m.x, rz = PD[q * 2 + 1] - m.z, ahead = rx * hx + rz * hz, side = Math.abs(rx * hz - rz * hx);
+        if (ahead > 0 && ahead < 28 && side < 2.6) { const g = ahead + 2.5; if (g < UC[0]) { UC[0] = g; UC[1] = 4; } }
+    }
+}
+// giving way at a junction without lights (priority to the bigger street, then to the right, as in Morocco): it waits at the line
+// while another car crosses the junction or has the way (after a few seconds of a standoff it goes); and never into the junction
+// box while another car is crossing it (lights or not: one late on amber)
+function junctionGap(m, M) {
+    const hx = Math.sin(m.h), hz = Math.cos(m.h), e = m.dir > 0 ? 1 : 0, LTe = m.road.light && m.road.light[e];
+    if (!LTe && !m.yGo && m.jd > 4 && m.road.conn[e].length >= 4) {
+        const myC = m.road.cls;
+        let yl = false;
+        for (let j = 0; j < M.length && !yl; j++) {
+            const o = M[j]; if (o === m || o.far || o.road === m.road || (m.nx && o.road === m.nx)) continue;
+            const oh = Math.sin(o.h) * hx + Math.cos(o.h) * hz; if (oh > 0.8 || oh < -0.8) continue;   // (the same way or straight on toward it)
+            if (o.ld < 5 && o.v > 0.5 && (o.lx - m.jx) * (o.lx - m.jx) + (o.lz - m.jz) * (o.lz - m.jz) < 49) { yl = true; break; }   // (in it, crossing)
+            if (o.jd < 16 && o.jd > 0 && (o.jx - m.jx) * (o.jx - m.jx) + (o.jz - m.jz) * (o.jz - m.jz) < 49 && (o.v > 1 || o.jd < 7)) {
+                const oc = o.road.cls, right = (o.x - m.x) * hz - (o.z - m.z) * hx < 0;   // (on its right: the right of the way it faces)
+                if (oc < myC || (oc === myC && right)) yl = true;
+            }
+        }
+        if (yl) {
+            m.yT += UC[2]; const g = m.jd - 4 + 7; if (g < UC[0]) { UC[0] = g; UC[1] = 5; }
+            if (m.yT > 3.5 + m.tem * 3) m.yGo = true;                      // (a standoff: it goes)
+        } else if (m.v > 0.5) m.yT = 0;
+    }
+    if (UC[0] > 7) {
+        const nd = m.nf === 0 ? 1 : -1;
+        for (let j = 0; j < M.length; j++) {
+            const o = M[j]; if (o === m || o.far || o.v < 0.5 || o.road === m.road || (m.nx && o.road === m.nx && o.dir === nd)) continue;
+            const oh = Math.sin(o.h) * hx + Math.cos(o.h) * hz; if (oh > 0.8 || oh < -0.8) continue;
+            if ((o.ld < 5 && (o.lx - m.jx) * (o.lx - m.jx) + (o.lz - m.jz) * (o.lz - m.jz) < 49) || (o.jd < 2.5 && (o.jx - m.jx) * (o.jx - m.jx) + (o.jz - m.jz) * (o.jz - m.jz) < 49)) {
+                const g = m.jd > 4 ? m.jd - 4 + 7 : 6.9; if (g < UC[0]) { UC[0] = g; UC[1] = 5; } break;
+            }
+        }
+    }
+}
 export function updateCars(dt, ex, ez) {
     const C = world.cars; if (!C) return;
     const k = 1 - Math.exp(-dt * 6), M = C.moving;
@@ -947,43 +991,12 @@ export function updateCars(dt, ex, ez) {
                 if (q && ahead < 13 && m.v > 6 && m.hT < -4) m.hT = 0.45 + m.tem * 0.4;   // (0.16.11: his car cut in close in front: a blast of the horn)
             }
         }
-        // (0.16.11) someone crossing in front (src/world/people.js crossStep): it stops short of them, no horn
-        const PD = world.peds;
-        for (let q = 0; q < world.pedN; q++) {
-            const hx = Math.sin(m.h), hz = Math.cos(m.h), rx = PD[q * 2] - m.x, rz = PD[q * 2 + 1] - m.z, ahead = rx * hx + rz * hz, side = Math.abs(rx * hz - rz * hx);
-            if (ahead > 0 && ahead < 28 && side < 2.6) { const g = ahead + 2.5; if (g < gap) { gap = g; why = 4; } }
-        }
-        // (0.16.11) giving way at a junction without lights (priority to the bigger street, then to the right, as in Morocco): it
-        // waits at the line while another car crosses the junction or has the way; after a few seconds of a standoff it goes
-        const LTe = m.road.light && m.road.light[m.dir > 0 ? 1 : 0];
-        if (!LTe && !m.yGo && m.jd > 4 && m.jd < 16 && m.road.conn[m.dir > 0 ? 1 : 0].length >= 4) {
-            const hx = Math.sin(m.h), hz = Math.cos(m.h), myC = m.road.cls;
-            let yield_ = false;
-            for (let j = 0; j < M.length && !yield_; j++) {
-                const o = M[j]; if (o === m || o.far || o.road === m.road || (m.nx && o.road === m.nx)) continue;
-                const oh = Math.sin(o.h) * hx + Math.cos(o.h) * hz; if (oh > 0.8 || oh < -0.8) continue;   // (the same way or straight on toward it: no crossing paths)
-                if (o.ld < 5 && o.v > 0.5 && (o.lx - m.jx) ** 2 + (o.lz - m.jz) ** 2 < 49) { yield_ = true; break; }   // (in the junction, crossing)
-                if (o.jd < 16 && o.jd > 0 && (o.jx - m.jx) ** 2 + (o.jz - m.jz) ** 2 < 49 && (o.v > 1 || o.jd < 7)) {
-                    const oc = o.road.cls, right = (o.x - m.x) * hz - (o.z - m.z) * hx < 0;   // (on its right: the right of the way it faces)
-                    if (oc < myC || (oc === myC && right)) yield_ = true;
-                }
-            }
-            if (yield_) {
-                m.yT += dt; const g = m.jd - 4 + 7; if (g < gap) { gap = g; why = 5; }
-                if (m.yT > 3.5 + m.tem * 3) m.yGo = true;                  // (a standoff: it goes)
-            } else if (m.v > 0.5) m.yT = 0;
-        }
-        // (0.16.11) the junction box: never into it while another car is crossing it (lights or not: one late on amber)
-        if (m.jd > 1 && m.jd < 16 && gap > 7) {
-            const hx = Math.sin(m.h), hz = Math.cos(m.h);
-            for (let j = 0; j < M.length; j++) {
-                const o = M[j]; if (o === m || o.far || o.v < 0.5 || o.road === m.road || (m.nx && o.road === m.nx && o.dir === (m.nf === 0 ? 1 : -1))) continue;
-                const oh = Math.sin(o.h) * hx + Math.cos(o.h) * hz; if (oh > 0.8 || oh < -0.8) continue;
-                if ((o.ld < 5 && (o.lx - m.jx) ** 2 + (o.lz - m.jz) ** 2 < 49) || (o.jd < 2.5 && (o.jx - m.jx) ** 2 + (o.jz - m.jz) ** 2 < 49)) {
-                    const g = m.jd > 4 ? m.jd - 4 + 7 : 6.9; if (g < gap) { gap = g; why = 5; } break;
-                }
-            }
-        }
+        // (0.16.11) someone crossing in front, giving way at a junction, the junction box: in helpers (0.16.15: rare paths kept out
+        // of this function, so meeting one for the first time does not throw its optimised code away); numbers through UC
+        UC[0] = gap; UC[1] = why; UC[2] = dt;
+        if (world.pedN) pedGap(m);
+        if (m.jd < 16 && m.jd > 1) junctionGap(m, M);
+        gap = UC[0]; why = UC[1];
         // waiting: kept waiting by him (the horn after 1.6 s), behind a car that does not move on, or at a give-way a long time
         m.blockT = blocked && m.v < 0.6 ? (m.blockT || 0) + dt : 0;
         m.waitT = m.v < 0.6 && (why === 1 || why === 5) ? m.waitT + dt : 0;

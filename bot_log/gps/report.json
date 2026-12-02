@@ -1,6 +1,6 @@
 {
- "build": 233,
- "walkMs": 1,
+ "build": 277,
+ "walkMs": 1.2,
  "list": [
   {
    "kind": "place",
@@ -51,7 +51,7 @@
    "kind": "place",
    "n": "colis",
    "x": 47,
-   "z": 62,
+   "z": 61,
    "walk": 1,
    "drive": 1,
    "old": 1

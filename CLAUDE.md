@@ -505,6 +505,11 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   moment (`shAuto`, not saved; before the resolution drops further), back after 15 s on time and a minute at least; ☀✕ in the numbers
   line; `stats.shAuto` counts. In dev only with `?shauto` (the cloud is always late). Dev: `SK.shadowAuto()`, `SK.fakeLate(v)`.
   Check: `tests/shadowauto.mjs`.
+- **0.16.15** (Step 4 item 9, garbage): every street object one shape from the start (`light`, `len`, `conn`, `di` -1, `comp` in
+  world.js; route.js tests `di < 0`), the traffic's rare paths in helpers with numbers through `UC` (`pedGap`, `junctionGap`): the
+  traffic's allocations in 30 s standing 7.3 -> 1.8 MB, car 12.4 -> 7.4, scooter 14.5 -> 6.0 (tests/gc.mjs still fails). How to see
+  why: run a page with Chromium args `--js-flags=--trace-deopt --trace-opt` and `DEBUG=pw:browser` (the renderer's stdout), on
+  `node tools/build.mjs --dev` (names kept); each "Insufficient type feedback" = a path met for the first time.
 - Next (the plan of every phase: DESIGN.md section 14; the list: `todo.md`): the owner's Step 4 (Detailed 30 steady on the TV,
   garbage while driving, the city bot's counts, recordings), then the advanced NPC intelligence (`docs/npc_ai_request.md`);
   Phase 4 = Act 2 when the owner approves its outline.

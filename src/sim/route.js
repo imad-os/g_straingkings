@@ -19,7 +19,7 @@ function init() {
     let c = 0, bestLen = 0; const stack = [];
     for (const r0 of D) {
         if (r0.comp) continue; c++; let len = 0; r0.comp = c; stack.push(r0);
-        while (stack.length) { const r = stack.pop(); len += r.len || 0; for (let e = 0; e < 2; e++) { const L = r.conn[e]; for (let i = 0; i < L.length; i += 2) { const q = L[i]; if (q.di !== undefined && !q.comp) { q.comp = c; stack.push(q); } } } }
+        while (stack.length) { const r = stack.pop(); len += r.len || 0; for (let e = 0; e < 2; e++) { const L = r.conn[e]; for (let i = 0; i < L.length; i += 2) { const q = L[i]; if (q.di >= 0 && !q.comp) { q.comp = c; stack.push(q); } } } }
         if (len > bestLen) { bestLen = len; MAIN = c; }
     }
 }
@@ -74,7 +74,7 @@ export function findRoute(ax, az, bx, bz, out, max, oneWay, walk) {
         if (r === r1) { if (e === 0) target(d0 + s1, n, 0); else if (back1) target(d0 + r1.len - s1, n, 1); }
         const c = r.conn[e];                                // the streets meeting at this end: in at their end f, out at the other
         for (let i = 0; i < c.length; i += 2) {
-            const q = c[i], f = c[i + 1]; if (q.di === undefined) continue;
+            const q = c[i], f = c[i + 1]; if (q.di < 0) continue;
             if (q === r1) { if (f === 0) target(d0 + s1, n, 0); else if (back1) target(d0 + r1.len - s1, n, 1); }
             if (oneWay && q.one && f === 1) continue;           // against a one-way street
             relax(q.di * 2 + (1 - f), d0 + q.len, n, bx, bz);
@@ -116,7 +116,7 @@ export const NEXT = { road: null, dir: 1 };
 export function nextRoad(r, e, bx, bz, guardMax) {
     if (!world.cars || !world.cars.drive) return false;
     if (!D) init();
-    if (r.di === undefined) return false;
+    if (r.di < 0) return false;
     const r1 = driveRoadAt(bx, bz, A); if (!r1) return false; const s1 = A[0];
     stamp++; hn = 0;
     const T = N - 1, n0 = r.di * 2 + e;
@@ -128,7 +128,7 @@ export function nextRoad(r, e, bx, bz, guardMax) {
         const d0 = dist[n], q0 = D[n >> 1], e0 = n & 1;
         const c = q0.conn[e0];
         for (let i = 0; i < c.length; i += 2) {
-            const q = c[i], f = c[i + 1]; if (q.di === undefined) continue;
+            const q = c[i], f = c[i + 1]; if (q.di < 0) continue;
             if (q === r1) target(d0 + (f === 0 ? s1 : r1.len - s1), n, f);
             relax(q.di * 2 + (1 - f), d0 + q.len, n, bx, bz);
         }

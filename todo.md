@@ -25,7 +25,9 @@ Done (0.16.7-0.16.13).
 8. **Detailed 30 FPS steady on the TV:** 0.16.14 switches the sun shadows off for the moment when Detailed 30 runs late at
    960x540 or below (back after 15 s on time; ☀✕ in the numbers line). Waiting for the owner: "Measure and send" on the TV
    (Detailed 30 by day) to see how often it happens and the frame rate with it.
-9. **Garbage while driving** (about one small collection a minute or two): ~200 bytes per car physics step in
+9. **Garbage while driving** (0.16.15: the streets one shape, the traffic's rare paths in helpers: the traffic's garbage standing
+   7.3 -> 1.8 MB / 30 s, in the car 12.4 -> 7.4, on the scooter 14.5 -> 6.0; V8 still drops the optimised `updateCars` /
+   `updateCrowd` ~10 times a minute the first time a rare path runs (`--js-flags=--trace-deopt`, see CLAUDE.md 0.16.15)). Still: ~200 bytes per car physics step in
    `src/sim/vehicle.js` `step`; `updateCars` / `poseIn` (traffic records in many shapes: give every moving car one shape);
    `groundQ`; the two-wheeler's step. Then `tests/gc.mjs` passes for 'car' and 'ride'.
 10. **The city bot's remaining counts** (`tools/citybot.mjs`, `tools/citybot-drive.mjs`, `bot_log/`): the steepest crests (72
