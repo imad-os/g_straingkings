@@ -531,6 +531,13 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   under the mission's own: Wheelman 150 -> ~260 s, Fragile 260 -> ~385 s); the story's people walk along the streets and lanes
   (`followStart` / `follow`: walk, pickup); Wheelman and Forty Thousand meet at the Kasbah's edge (-289, -803: the lanes beyond
   are on foot). Check: `tests/missions.mjs` (all 16 played by a bot, the GPS and the clock checked at every place; ONLY=4,9).
+- **0.16.21** (owner: "I order an inDrive ride and no one comes; show the taxi on the GPS"): the taxi started 220 m away as the crow
+  flies on the traffic network's one-way streets (1-3 km detours, the order died at 150 s); now ryde.js picks the start with the
+  shortest real way of >= ~180 m (16 tried, `carRoute`), drives the GPS's car network (`taxiRoute`), slips past traffic held up
+  4 s (`unstick`, `N.ghost` in npcDrive), re-routes when he walks off, a limit from its ETA; the driver's name + ETA in the
+  notice, the HUD line and the inDrive screen (`ry_assigned`, `ry_eta`); the taxi on the minimap and the city map (`taxiTag`,
+  `taxiLine` in play.js); off the car streets it waits at the nearest one and the GPS walks him there (`ryde.walk`, `ry_walk`).
+  Dev: `SK.rydeCancel`. Check: `tests/ryde.mjs`.
 - Next (the plan of every phase: DESIGN.md section 14; the list: `todo.md`): the owner's Step 4 (Detailed 30 steady on the TV,
   garbage while driving, the city bot's counts, recordings), then the advanced NPC intelligence (`docs/npc_ai_request.md`);
   Phase 4 = Act 2 when the owner approves its outline.

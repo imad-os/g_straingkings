@@ -918,10 +918,10 @@ function gigMain(app) {
             const t = T(), R = [];
             if (app === 'yalla') {                                     // (0.14.0) as a passenger: a petit taxi to the GPS destination
                 R.push({ t: t.ry_sec, cls: 'sec' });
-                if (ryde.st) R.push({ t: ryde.st === 1 ? t.ry_onWay : ryde.st === 2 ? t.ry_waiting : ryde.st === 3 ? t.ry_inCar : t.ry_done, s: ryde.name + '  ·  ' + ryde.fare + ' DH', cls: 'good' }, ...(ryde.st < 3 ? [{ t: t.ry_cancel, cls: 'warn', act: () => { rydeCancel(); paint(); } }] : []));
+                if (ryde.st) R.push({ t: ryde.st === 1 ? t.ry_onWay : ryde.st === 2 ? t.ry_waiting : ryde.st === 3 ? t.ry_inCar : t.ry_done, s: (ryde.st === 1 ? ryde.driver + '  ·  ~' + Math.max(1, Math.round(ryde.eta / 60)) + ' min  ·  ' : '') + ryde.name + '  ·  ' + ryde.fare + ' DH', cls: 'good' }, ...(ryde.st < 3 ? [{ t: t.ry_cancel, cls: 'warn', act: () => { rydeCancel(); paint(); } }] : []));
                 else if (!nav.on) R.push({ t: t.ry_order, s: t.ry_noDest, act: () => { stack.length = 0; screen = null; push(mapsMain()); } });
                 else R.push({ t: t.ry_order, s: t.ry_orderD.replace('%s', nav.name).replace('%d', rydeFare(Math.hypot(nav.tx - E.me()[0], nav.tz - E.me()[1]))), cls: 'good', act: () => {
-                    const r = rydeOrder(nav.tx, nav.tz, nav.name, E.storyOn()); if (!r) { notify('yalla', T().ap_yalla, t.ry_ordered); openPhone(false); } else { notify('yalla', T().ap_yalla, r === 'police' ? t.ry_police : r === 'car' ? t.ry_car : t.gg_busy); paint(); } } });
+                    const r = rydeOrder(nav.tx, nav.tz, nav.name, E.storyOn()); if (!r) { notify('yalla', T().ap_yalla, t.ry_assigned.replace('%s', ryde.driver).replace('%m', Math.max(1, Math.round(ryde.eta / 60)))); openPhone(false); } else { notify('yalla', T().ap_yalla, r === 'police' ? t.ry_police : r === 'car' ? t.ry_car : t.gg_busy); paint(); } } });
                 R.push({ t: t.gg_drive, cls: 'sec' });
             }
             if (gig.cur && gig.cur.O.app === app) {

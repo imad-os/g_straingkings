@@ -19,6 +19,7 @@ import { game } from '../sim/state.js';
 import { world, roadsNear, heightAt } from '../world/world.js';
 import { SHOPS, shops } from '../sim/shops.js';
 import { ageHidden } from '../sim/age.js';
+import { ryde } from '../sim/ryde.js';
 import { gl, program } from '../engine/gl.js';
 import { strokeRoute } from './gps.js';
 import { nav } from '../sim/nav.js';
@@ -155,7 +156,9 @@ export function playFrame(dt, t, eye, yaw, show, where) {
     if (hudOpt.minimap && (mmT -= dt) <= 0) { mmT = 1 / 15; drawMinimap(eye, yaw); mmDirty = true; }
     if (want.length) makeTile();
 }
+let TAXI_L = 'TAXI';
 function texts(t, where) {
+    TAXI_L = t.ry_taxi || 'TAXI';
     if (theme.ver !== shown.ver) applyOpts();
     const hp = Math.round(Math.max(0, player.hp)); if (hp !== shown.hp) { shown.hp = hp; E.hp.textContent = hp; E.hpBox.classList.toggle('low', hp < 30); }
     const ar = Math.round(player.armour || 0); if (ar !== shown.ar) { shown.ar = ar; E.ar.textContent = ar; }
@@ -315,6 +318,7 @@ function drawMinimap(eye, yaw) {
     else if (mission.on && mission.rn > 1) {
         strokeRoute(c, mission.route, mission.rn, null, null, 9 / k);
     }
+    if (ryde.st === 1 && ryde.N) taxiLine(c, ryde.N, 7 / k, null, null);   // (0.16.20: the inDrive taxi's way to him)
     // shops, safehouses, garages: a coloured house / gun / spray mark
     if (shops.ready) for (let i = 0; i < SHOPS.length; i++) {
         const S = SHOPS[i]; if (ageHidden(S) || Math.abs(S.px - px) > VIEW * 1.5 || Math.abs(S.pz - pz) > VIEW * 1.5) continue;
@@ -342,6 +346,11 @@ function drawMinimap(eye, yaw) {
         const lim = MMR - 14, f = d > lim ? lim / d : 1;
         c.beginPath(); c.arc(cx + sx * f, cx + sz * f, d > lim ? 8 : 10, 0, 6.2832); c.fillStyle = '#f3c14e'; c.fill(); c.lineWidth = 3; c.strokeStyle = '#1a1405'; c.stroke();
     }
+    // (0.16.20) the inDrive taxi coming or waiting: a light-blue taxi tag on the map, or on the rim pointing at it
+    if ((ryde.st === 1 || ryde.st === 2) && ryde.N) {
+        const q = ryde.N.c, dx = q.x - px, dz = q.z - pz, a = yaw - Math.PI, sx = (dx * Math.cos(a) - dz * Math.sin(a)) * k, sz = (dx * Math.sin(a) + dz * Math.cos(a)) * k, d = Math.hypot(sx, sz);
+        const lim = MMR - 16, f = d > lim ? lim / d : 1; taxiTag(c, cx + sx * f, cx + sz * f, 1);
+    }
     // the phone's destination: a green pin on the map, or on the rim pointing at it
     if (nav.on && !nav.hide) {
         const dx = nav.tx - px, dz = nav.tz - pz, a = yaw - Math.PI, sx = (dx * Math.cos(a) - dz * Math.sin(a)) * k, sz = (dx * Math.sin(a) + dz * Math.cos(a)) * k, d = Math.hypot(sx, sz);
@@ -357,4 +366,20 @@ function drawMinimap(eye, yaw) {
     const na = yaw - Math.PI, nx = cx + Math.sin(na) * (MMR - 16), nz = cx - Math.cos(na) * (MMR - 16);
     c.beginPath(); c.arc(nx, nz, 17, 0, 6.2832); c.fillStyle = 'rgba(6,10,18,0.88)'; c.fill();
     c.font = '800 24px "Barlow Condensed", Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = theme.hex; c.fillText('N', nx, nz + 1);
+}
+// (0.16.20) the inDrive taxi on the maps: its remaining way (light blue, from the car to its end) and its tag. P: world -> map
+// (null: the context is already in world units)
+export function taxiLine(c, N, w, SX, SZ) {
+    const R = N.R; if (N.n < 2) return;
+    c.beginPath(); c.moveTo(SX ? SX(N.c.x) : N.c.x, SZ ? SZ(N.c.z) : N.c.z);
+    for (let i = Math.min(N.i + 1, N.n - 1); i < N.n; i++) c.lineTo(SX ? SX(R[i * 2]) : R[i * 2], SZ ? SZ(R[i * 2 + 1]) : R[i * 2 + 1]);
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    c.lineWidth = w * 1.6; c.strokeStyle = 'rgba(4,14,24,0.85)'; c.stroke();
+    c.lineWidth = w; c.strokeStyle = '#5cc4f0'; c.stroke();
+}
+export function taxiTag(c, x, y, s) {
+    const w = 46 * s, h = 24 * s;
+    c.beginPath(); if (c.roundRect) c.roundRect(x - w / 2, y - h / 2, w, h, 7 * s); else c.rect(x - w / 2, y - h / 2, w, h);
+    c.fillStyle = '#5cc4f0'; c.fill(); c.lineWidth = 3 * s; c.strokeStyle = '#04121c'; c.stroke();
+    c.font = '800 ' + Math.round(17 * s) + 'px "Barlow Condensed", Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#04121c'; c.fillText(TAXI_L, x, y + 1);
 }

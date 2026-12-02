@@ -374,7 +374,8 @@ function npcDrive(N, dt, vmax) {
         if (t > 0.3) vt = Math.min(vt, 5 + (vmax - 5) * Math.max(0, 1 - t / 1.4) + left * 0.45);
     } else vt = Math.min(vt, 2 + left * 0.5);                  // the end: slowing to a stop
     const fx = Math.sin(c.h), fz = Math.cos(c.h), M = world.cars.moving;
-    for (let k = 0; k < M.length; k++) {                        // traffic ahead in its lane
+    if (N.ghost > 0) N.ghost -= dt;                            // (0.16.20, the inDrive taxi held up too long: past the traffic for a moment)
+    else for (let k = 0; k < M.length; k++) {                   // traffic ahead in its lane
         const m = M[k], dx = m.x - c.x, dz = m.z - c.z, ah = dx * fx + dz * fz; if (ah < 0 || ah > 16) continue;
         if (Math.abs(dx * fz - dz * fx) < 2.2 && Math.cos(m.h - c.h) > 0.3) vt = Math.min(vt, Math.max(0, m.v * 0.9 + (ah - 7) * 0.6));
     }

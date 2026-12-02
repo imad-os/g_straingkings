@@ -4,7 +4,8 @@
 // again), Back closes; controller: the left stick moves, R / L zoom, Y back on him, − or B closes. The world waits while it
 // is open. Drawn only when something changes (the land once; the streets again after a move or a zoom).
 import { world, heightAt, onBuiltLand } from '../world/world.js';
-import { mission } from './play.js';
+import { mission, taxiLine, taxiTag } from './play.js';
+import { ryde } from '../sim/ryde.js';
 import { heat, policeCars } from '../sim/police.js';
 import { story } from '../sim/missions.js';
 import { SHOPS, shops } from '../sim/shops.js';
@@ -112,6 +113,7 @@ function draw() {
         strokeRoute(c, mission.route, mission.rn, SX, SZ, Math.max(4, 7 / m));
     }
     if (mission.target) flag(SX(mission.tx), SZ(mission.tz), story.cur ? '#f3c14e' : '#ffd86b');
+    if ((ryde.st === 1 || ryde.st === 2) && ryde.N) { if (ryde.st === 1) taxiLine(c, ryde.N, Math.max(4, 6 / m), SX, SZ); taxiTag(c, SX(ryde.N.c.x), SZ(ryde.N.c.z), 1); }   // (0.16.20: the inDrive taxi)
     if (heat.level) {
         const PC = policeCars(); for (let i = 0; i < PC.length; i++) { const q = PC[i]; if (!q.mode) continue; c.fillStyle = '#ff4646'; c.fillRect(SX(q.x) - 6, SZ(q.z) - 6, 12, 12); }
         if (!heat.seen) { c.beginPath(); c.arc(SX(heat.cx), SZ(heat.cz), heat.r / m, 0, 6.2832); c.lineWidth = 3; c.strokeStyle = 'rgba(255,90,90,0.8)'; c.stroke(); }
