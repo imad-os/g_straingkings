@@ -458,6 +458,9 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   banner: `noteSound`, phone.js `notify(..., silent)`), Settings in the phone: Ringtone, Message sound (`phone.ring` / `phone.tone`,
   saved), a car alarm on three parked cars in five when hit or broken into (`carAlarm` / `alarmStep`, by the distance;
   `wreckHooks.alarm`, `enterHooks.alarm`); levelled by `tools/audio-level.mjs` (`ONLY=` for some). Check: `tests/sounds.mjs`.
+- **0.16.5** (todo: after an arrest the police kept following): after the bail / the hospital `heat.grace` 12 s in police.js (no crime
+  from before counts: queued, pending, late counters of his car), hostile passers-by and crews freed, the counters synced in
+  `respawn`. Check: `tests/arrest.mjs` (an officer's real arrest, busted at 3 stars, death at 3 stars; a late crime; 60 s after).
 - Next (the plan of every phase: DESIGN.md section 14; the list: `todo.md`): the owner's Step 4 (Detailed 30 steady on the TV,
   garbage while driving, the city bot's counts, recordings), then the advanced NPC intelligence (`docs/npc_ai_request.md`);
   Phase 4 = Act 2 when the owner approves its outline.

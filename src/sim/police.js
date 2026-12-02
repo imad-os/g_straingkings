@@ -50,7 +50,7 @@ const CRIMES = [null,
 const PAINT_ARMY = [0.36, 0.4, 0.26], PAINT_SWAT = [0.09, 0.1, 0.13];
 // level: 0..5; pts: the crimes' points; unseen: s out of sight; (cx, cz) where he was last seen, r the search circle;
 // pend*: a passer-by's call on its way; kills: officers killed while wanted
-export const heat = { level: 0, pts: 0, unseen: 0, cx: 0, cz: 0, r: 0, seen: false, pendL: 0, pendP: 0, pendT: 0, pendK: 0, pendX: 0, pendZ: 0, dispT: 0, blockT: 0,
+export const heat = { grace: 0, level: 0, pts: 0, unseen: 0, cx: 0, cz: 0, r: 0, seen: false, pendL: 0, pendP: 0, pendT: 0, pendK: 0, pendX: 0, pendZ: 0, dispT: 0, blockT: 0,
     siren: 1e9, flash: 0, event: '', calls: 0, kills: 0, left: 0, unit: '' };
 const CARS = [];
 const TMP = new Float32Array(2), T = new Float32Array(4), V = new Float32Array(2);
@@ -113,6 +113,10 @@ function report(type, x, z) {
 
 // ---------------------------------------------------------------- one step
 export function policeStep(dt, planes) {
+    // (todo 1, owner: "arrested, after jail the cops still follow me") after the bail or the hospital a clean slate for a while:
+    // what happened before (people his car knocked down dying later, cars rammed counted late, crimes queued on the fate card)
+    // starts no new chase; a new crime after the grace counts as usual
+    if (heat.grace > 0) { heat.grace -= dt; arms.cn = 0; heat.pendT = 0; heat.pendP = 0; heat.pendL = 0; heat.pendK = 0; return; }
     for (let i = 0; i < arms.cn; i++) report(arms.cq[i * 3] | 0, arms.cq[i * 3 + 1], arms.cq[i * 3 + 2]);
     arms.cn = 0;
     if (heat.pendT > 0 && (heat.pendT -= dt) <= 0) {               // the call gets through

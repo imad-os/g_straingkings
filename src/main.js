@@ -41,7 +41,7 @@ import { initSignals, drawSignals } from './world/signals.js';
 import { buildWeapon, weaponPose, WEAPON_MESH, WEAPON_TIP, twoHanded, holdPose, phonePose, PH_OFF } from './world/weapons.js';
 import { weather, KINDS, setWeather, initRain, updateWeather, drawRain, season, setSeason, loadSeason } from './world/rain.js';
 import { snd, playSfx, startSound, updateSound, impact, uiSound, ringStep, noteSound, carAlarm, alarmStep, alarmOn, ringOn, pauseSound, resumeSound, closeSound, mix, MIX_KEYS, applyMix, loadMix, mixSample } from './audio/sound.js';
-import { agents, initAgents, updateAgents, spawnAgent, setHostile, clearAgents, hurtPlayer } from './sim/agents.js';
+import { agents, initAgents, updateAgents, spawnAgent, setHostile, clearAgents, hurtPlayer, freeAgent } from './sim/agents.js';
 import { heat, initPolice, policeStep, resetPolice, policeFlash, loseHeat, setWanted, policeCars, policeCarDown } from './sim/police.js';
 import { heli, heliQuat } from './sim/heli.js';
 import { buildHeli, buildRotor, HELI } from './world/heli.js';
@@ -704,7 +704,10 @@ function respawn() {
     const cost = Math.min(game.money, (dead ? 150 : 250) + Math.round(game.money * 0.1)); why(dead ? 'hospital' : 'bail', ''); game.money -= cost; game.lost = cost;
     if (dead) game.deaths++; else { game.arrests++; for (let i = 0; i < GUNS.length; i++) arms.have[GUNS[i]] = false; arms.ammo[7] = 0; }   // (arrested: the guns and the bottles are gone)
     if (!arms.have[arms.cur]) arms.cur = 0; fire.playerBurn = 0;
-    resetPolice(); arms.reloadT = 0; arms.act = 0; focusFate(game.deaths * 4096 + game.arrests); if (focus.lost > 0) toast(t.ch_lost.replace('%x', moneyText(focus.lost).replace(' DH', '')).replace('%n', focus.level + 1), 6000);   // (0.8.8: the XP toward the next level lost, once per fate; the level kept)
+    resetPolice(); heat.grace = 12;                                   // (todo 1: the chase over for good: nothing before the respawn counts again)
+    for (let i = 0; i < agents.list.length; i++) { const A = agents.list[i]; if (A.on && A.hostile && !A.tag) freeAgent(A); }   // (the passers-by and crews who were after him: gone)
+    sndHits0 = crowd.hits; ramsSeen = drive.rams; ramCopsSeen = drive.ramCops;   // (no crime counted late for what his car did before)
+    arms.reloadT = 0; arms.act = 0; focusFate(game.deaths * 4096 + game.arrests); if (focus.lost > 0) toast(t.ch_lost.replace('%x', moneyText(focus.lost).replace(' DH', '')).replace('%n', focus.level + 1), 6000);   // (0.8.8: the XP toward the next level lost, once per fate; the level kept)
     const px = drive.on ? drive.veh.px : player.x, pz = drive.on ? drive.veh.pz : player.z;
     dropDriven();                                                   // (burnt out with him inside: its shell stays in the street)
     if (drive.on) leaveCar();

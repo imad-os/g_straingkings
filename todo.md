@@ -13,10 +13,6 @@ release notes of `docs/DESIGN.md` / `CLAUDE.md`. The phone's plan stays in `docs
 
 ## 1. Bugs
 
-1. **After an arrest the police still follow him** (owner 2026-12-01). After the bail and the respawn (`respawn` in
-   `src/main.js`), everything about the chase must be cleared: the wanted level and its points, every police car, crew and
-   roadblock, the helicopter, the queued crimes, the search; the same after a death at the hospital. Check: arrested at 2-3
-   stars, then no unit near him and 0 stars a minute later.
 2. **Older failing checks** (they fail on versions before 0.14.0 too): `tests/aim.mjs` ("aim: right stick moves it", "people:
    others back off", "crash: scooter < car < wall"), `tests/bike.mjs` ("crash": thrown off, the motorbike not on its side),
    `tests/weapons.mjs` ("rifle": the fighter not hurt; "shop rows"; now and then "petrol bomb"), `tests/wanted.mjs` ("lost
