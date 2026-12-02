@@ -28,8 +28,9 @@ import { mission } from '../ui/play.js';
 import { fx } from '../world/fx.js';
 import { findRoute } from './route.js';
 import { focusMissionPass, focusMissionFail } from './focus.js';
+import { memPass, memFail } from './memory.js';
 
-export const story = { data: null, text: null, idx: 0, cur: null, step: 0, t: 0, entered: false, cars: {}, near: -1, toast: null, done: null, routeT: 0, rx: 1e9, rz: 1e9, lastX: 0, lastZ: 0,
+export const story = { data: null, text: null, idx: 0, cur: null, step: 0, t: 0, entered: false, cars: {}, near: -1, toast: null, done: null, started: null, routeT: 0, rx: 1e9, rz: 1e9, lastX: 0, lastZ: 0,
     sub: 0, gx: 0, gz: 0, skip: false, track: true, tod: -1, coolT: 0, clock: -1, hold: 0, warn: 0, closeT: 0, farT: 0, hitT: 0, cargo: -1, cargoCar: '', lastHit: 0, ride: null, npc: {} };
 // the cutscene's camera (src/main.js follows it): from (e0, l0) to (e1, l1) over dur seconds
 export const cine = { on: false, t: 0, dur: 1, e0: new Float32Array(3), e1: new Float32Array(3), l0: new Float32Array(3), l1: new Float32Array(3) };
@@ -426,18 +427,19 @@ export function begin(i) {                                          // (exported
     story.sub = 0; story.skip = false; story.clock = -1; story.cargo = -1; story.ride = null; story.npc = {}; mission.timer = -1; mission.foe = -1;
     mission.on = true; mission.obj = ''; mission.sub = ''; mission.target = false; mission.rn = 0; mission.title = tx(M.id + '.title');
     fx.start.on = false; fx.goal.on = false;
-    mission.banner = mission.title; mission.bannerSub = ''; mission.bannerT = 3.5; mission.bannerKind = 'start';
+    mission.banner = mission.title; mission.bannerSub = ''; mission.bannerT = 3.5; mission.bannerKind = 'start'; story.started = M;   // (main.js: the giver's line from memory)
 }
 function pass() {
     const M = story.cur; story.cur = null; story.idx++; story.coolT = 2.5;
     focusMissionPass(M.id);                                  // (0.8.7 Focus: once per mission)
+    memPass(M);                                              // (0.16.13 the story's people remember)
     clear();
     mission.banner = 'pass'; mission.bannerSub = story.reward ? (story.reward > 0 ? '+' : '−') + Math.abs(story.reward) + ' DH' : '';   // (a cut taken: minus) mission.bannerT = 5; mission.bannerKind = 'pass';
     story.done = M.id;                                       // main.js: the score, the save, the voice
 }
 export function fail(why) {
     if (!story.cur) return;
-    focusMissionFail(story.cur.id, why);
+    focusMissionFail(story.cur.id, why); memFail(story.cur, why);
     story.cur = null; clear();
     mission.banner = 'fail'; mission.bannerSub = why; mission.bannerT = 5; mission.bannerKind = 'fail';
 }

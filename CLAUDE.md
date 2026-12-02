@@ -496,6 +496,11 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   a gun aimed at them (free aim or the remote's lock `arms.target`), hurting them, or a talk: `hush` (fear) / `bribe` (200 DH)
   (talk.js; a witness opens with `tk.wit`). Toasts hidden while a talk is open (`body.talkOn`). Dev: `SK.WIT`, `SK.aimHold(on)`.
   Check: `tests/witness.mjs` (+ `tests/wanted.mjs`: calls waited 10 s).
+- **0.16.13** (todo: story characters remember him between sessions): `src/sim/memory.js` (`mem.ch[id]` trust, missions with them,
+  failures, hurt, the last thing and when; `memPass` / `memFail` from missions.js `pass` / `fail`; save `mm`, ~40 bytes a person);
+  a new session after an hour or more: the one with the strongest memory writes on WhatUp (`memGreeting`, keys `wu_mem_*`); a
+  mission's start: its giver's line from memory under the title (`memLine`, main.js `memStart`, strings `mem_*`). Dev: `SK.mem`,
+  `SK.missionFail(why)`, `SK.storyBegin(i)`. Check: `tests/memory.mjs`. WhatUp banners now carry the WhatUp icon and a badge (were "Maps").
 - Next (the plan of every phase: DESIGN.md section 14; the list: `todo.md`): the owner's Step 4 (Detailed 30 steady on the TV,
   garbage while driving, the city bot's counts, recordings), then the advanced NPC intelligence (`docs/npc_ai_request.md`);
   Phase 4 = Act 2 when the owner approves its outline.

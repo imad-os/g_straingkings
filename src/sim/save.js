@@ -14,11 +14,12 @@ import { gigSave, gigLoad } from './gigs.js';
 import { garageSave, garageLoad } from './garage.js';
 import { romanceSave, romanceLoad } from './romance.js';
 import { viceSave, viceLoad } from './vice.js';
+import { memSave, memLoad, memReset } from './memory.js';
 
 export function saveGame(tod) {
     const on = player.on, x = on ? player.x : drive.on ? drive.veh.px : player.x, z = on ? player.z : drive.on ? drive.veh.pz : player.z, h = on ? player.h : drive.on ? drive.veh.yaw() : player.h;
     MyPC.save('auto', { v: 1, m: story.idx, money: Math.round(game.money), rep: game.rep, d: game.deaths, a: game.arrests, k: game.kills,
-        w: arms.have.map(b => (b ? 1 : 0)), ammo: Array.from(arms.ammo), mag: Array.from(arms.mag), cur: arms.cur, ar: Math.round(player.armour || 0), own: Object.keys(shops.owned), bz: bizSave(), jobs: jobsSave(), gg: gigSave(), gv: garageSave(), gf: romanceSave(), vc: viceSave(),
+        w: arms.have.map(b => (b ? 1 : 0)), ammo: Array.from(arms.ammo), mag: Array.from(arms.mag), cur: arms.cur, ar: Math.round(player.armour || 0), own: Object.keys(shops.owned), bz: bizSave(), jobs: jobsSave(), gg: gigSave(), gv: garageSave(), gf: romanceSave(), vc: viceSave(), mm: memSave(),
         p: [Math.round(x * 10), Math.round(z * 10), Math.round(h * 100)], tod, clk: Math.floor(clock.min), trk: story.track ? 1 : 0 });
 }
 // the saved run (null: a new story)
@@ -34,12 +35,12 @@ export function loadGame() {
     arms.cur = arms.have[s.cur | 0] ? s.cur | 0 : 0; player.armour = Math.max(0, Math.min(100, s.ar | 0));
     if (Array.isArray(s.own)) for (const id of s.own) shops.owned[id] = true;
     bizLoad(s.bz);                                                  // (the businesses' safes and improvements, 0.7.2)
-    jobsLoad(s.jobs); gigLoad(s.gg); garageLoad(s.gv); romanceLoad(s.gf); viceLoad(s.vc);
+    jobsLoad(s.jobs); gigLoad(s.gg); garageLoad(s.gv); romanceLoad(s.gf); viceLoad(s.vc); memLoad(s.mm);
     return s;
 }
 export function clearSave() {
     MyPC.save('auto', null);
     setStory(0); story.track = true; bankReset(); game.money = 350; game.rep = 0; game.deaths = game.arrests = game.kills = 0;
     for (let i = 0; i < arms.have.length; i++) { arms.have[i] = i === 0; arms.ammo[i] = arms.mag[i] = 0; } arms.cur = 0; player.armour = 0;
-    for (const k in shops.owned) delete shops.owned[k]; shops.owned.home = true; bizLoad(null);
+    for (const k in shops.owned) delete shops.owned[k]; shops.owned.home = true; bizLoad(null); memReset();
 }

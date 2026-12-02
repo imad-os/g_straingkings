@@ -18,7 +18,7 @@ release notes of `docs/DESIGN.md` / `CLAUDE.md`. The phone's plan stays in `docs
 
 ## 2. Smarter people (`docs/npc_ai_request.md`; 0.16.0 gave everyone a mind, a short memory, talks with him)
 
-7. **Story characters who remember him between sessions** (persistent memory in the save, within 64 KB).
+Done (0.16.7-0.16.13).
 
 ## 3. Step 4: the TV's frame rate, the city's quality
 

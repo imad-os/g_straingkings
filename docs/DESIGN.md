@@ -627,7 +627,8 @@ to test on the TV, and does not start the next until its **gate** passes (or the
 7. Smart NPCs, the next step: routines by the hour (0.16.10), drivers who honk / queue / give way and people crossing the streets
    (0.16.11: `updateCars` in world.js reads a reason per car `m.why`; people.js `startCross` / `crossClear` / `crossStep`, the drivers
    see them in `world.peds`), witnesses who call the police and describe his car (0.16.12: police.js `WIT` / `witStep`, stopped
-   by a gun aimed at them or a talk: hush / bribe).
+   by a gun aimed at them or a talk: hush / bribe). The story's people remember him between sessions (0.16.13: `src/sim/memory.js`, WhatUp
+   after a break, a line from memory when a mission starts).
 8. The phone's Step 2 (`docs/phone_funcs.md`): camera and gallery, RydeMe, his own vehicles and Scooter Bros, the bank account.
 9. The owner's list in `todo.md` (camera in walls / in him, the GPS's walking paths and failures, abilities x2, vehicle condition
    for traffic and police, people's clothes, recordings).
