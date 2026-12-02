@@ -47,13 +47,18 @@ const foeHp = () => page.evaluate(() => { const A = window.SK.agents.list.find(a
 for (const [w, name, d] of [[4, 'knife', 1.1], [5, 'shotgun', 6], [6, 'rifle', 10]]) {
     await page.evaluate((w) => { window.SK.arms.cur = w; }, w);
     await foe(d); await page.waitForTimeout(800);
+    if (w !== 4) {                                                  // the guns: ZL held, then the fighter put where the crosshair points
+        await page.evaluate(() => window.__press(6, true)); await page.waitForFunction(() => window.SK.aimRay.on, null, { polling: 100, timeout: 8000 }).catch(() => {}); await page.waitForTimeout(400);
+        await page.evaluate((d) => { const K = window.SK, R = K.aimRay, A = K.agents.list.find(a => a.on); if (A && R.on) { A.x = A.P.x = A.P.rx = R.ox + R.dx * d; A.z = A.P.z = A.P.rz = R.oz + R.dz * d; } }, d);
+        await page.waitForTimeout(500);
+    }
     const h0 = await foeHp();
-    if (w === 4) { await hold(7, 150); await page.waitForTimeout(700); await hold(7, 150); await page.waitForTimeout(700); }
+    if (w === 4) { await hold(7, 450); await page.waitForTimeout(900); await hold(7, 450); await page.waitForTimeout(900); }   // (held long enough to be seen at the cloud's 4 frames a second)
     else {
-        await page.evaluate(() => window.__press(6, true)); await page.waitForTimeout(500);
-        await page.evaluate(() => window.__press(7, true)); await page.waitForTimeout(w === 6 ? 1500 : 200);
+        await page.evaluate(() => window.__press(7, true)); await page.waitForTimeout(w === 6 ? 3000 : 450);
         await page.evaluate(() => window.__press(7, false)); await page.waitForTimeout(400); await page.evaluate(() => window.__press(6, false));
     }
+    await page.waitForFunction((h0) => { const A = window.SK.agents.list.find(a => a.on); return !A || A.P.hp < h0; }, h0, { polling: 200, timeout: 8000 }).catch(() => {});   // (slow frames in the cloud: the strike / the shot lands late)
     const h1 = await foeHp();
     await page.evaluate(() => { for (const a of window.SK.agents.list) { a.hostile = false; a.P.threat = false; } });   // (he must not shoot back between weapons)
     await page.screenshot({ path: path.join(OUT, 'weapon-' + name + '.png'), timeout: 120000 });
@@ -63,14 +68,18 @@ for (const [w, name, d] of [[4, 'knife', 1.1], [5, 'shotgun', 6], [6, 'rifle', 1
 // a petrol bomb: thrown with ZR, a fire where it lands
 await page.evaluate(() => { const K = window.SK; for (const a of K.agents.list) { a.on = false; a.P.on = false; a.hostile = false; a.P.threat = false; } K.arms.cur = 7; });
 const b0 = await page.evaluate(() => window.SK.arms.ammo[7]);
-await hold(7, 150); await page.waitForTimeout(3500);
+await hold(7, 300);
+await page.waitForFunction(() => window.SK.fire.fires.some(f => f.on), null, { polling: 200, timeout: 12000 }).catch(() => {});
 const fires = await page.evaluate(() => window.SK.fire.fires.filter(f => f.on).length), b1 = await page.evaluate(() => window.SK.arms.ammo[7]);
 await page.screenshot({ path: path.join(OUT, 'weapon-molotov.png'), timeout: 120000 });
 check('petrol bomb', fires > 0 && b1 === b0 - 1, 'bottles ' + b0 + ' -> ' + b1 + ', fires burning ' + fires);
 // Hakim's back room: the new rows
 await page.evaluate(() => { const K = window.SK, S = K.SHOPS.find(s => s.id === 'hakim'); K.walkTo(S.px, S.pz, 0); });
+await page.waitForFunction(() => window.SK.LOAD.on, null, { polling: 200, timeout: 4000 }).catch(() => {});
+await page.waitForFunction(() => !window.SK.LOAD.on, null, { polling: 300, timeout: 90000 }).catch(() => {});   // (0.12.0: a far jump waits behind the loading screen)
+await page.evaluate(() => { const K = window.SK, S = K.SHOPS.find(s => s.id === 'hakim'); K.walkTo(S.px, S.pz, 0); });   // (0.15.5: the place's spot moves to its door once its building is found)
 await page.waitForTimeout(3000);
-await page.evaluate(() => window.SK.openShop());
+await page.evaluate(() => { const K = window.SK; K.shops.near = K.SHOPS.find(s => s.id === 'hakim'); K.shopScreen(); });   // (0.11.0: his door leads into the room; the counter's screen itself)
 await page.waitForTimeout(800);
 const rows = await page.evaluate(() => [...document.querySelectorAll('.gm-list .gm-item .l')].map(e => e.textContent));
 for (let i = 0; i < 7; i++) { await page.keyboard.press('ArrowDown'); await page.waitForTimeout(120); }

@@ -173,7 +173,7 @@ export function noteSound(which) { playSfx(which ? 'note_2' : 'note_1', 0.8, 1, 
 // (0.16.4) a car alarm at (x, z): looped for 20 s, as loud as the distance from him allows (full within 8 m, gone at 90 m)
 const ALARM = { src: null, g: null, x: 0, z: 0, t: 0 };
 export function carAlarm(x, z) {
-    if (!snd.ctx || !snd.buf.car_alarm) return;
+    if (!snd.ctx || !snd.buf.car_alarm || !isFinite(x) || !isFinite(z)) return;
     ALARM.x = x; ALARM.z = z; ALARM.t = 20;
     if (ALARM.src) return;
     if (snd.log) snd.log.push('car_alarm');
@@ -181,7 +181,7 @@ export function carAlarm(x, z) {
     s.connect(g); g.connect(BUS.fx || snd.master); s.start(); ALARM.src = s; ALARM.g = g;
 }
 export function alarmStep(dt, lx, lz) {
-    if (!ALARM.src) return;
+    if (!ALARM.src || !isFinite(lx) || !isFinite(lz)) return;
     ALARM.t -= dt;
     if (ALARM.t <= 0) { try { ALARM.src.stop(); } catch (e) { /* stopped */ } ALARM.src = null; ALARM.g = null; return; }
     const d = Math.sqrt((ALARM.x - lx) * (ALARM.x - lx) + (ALARM.z - lz) * (ALARM.z - lz)), k = d < 8 ? 1 : d > 90 ? 0 : 1 - (d - 8) / 82;

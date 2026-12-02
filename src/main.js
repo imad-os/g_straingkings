@@ -2297,7 +2297,7 @@ MyPC.init({
         initRadio();                                   // (0.8.3: the car radio, only with MyPC.music: src/audio/radio.js)
         initRadioUI(hud, { t: () => t, glyph, btn: (a) => ctl.b[DRIVE][D[a]] });
         hooks.fightBack = fightBack; enterHooks.jacked = carjacked; wreckHooks.copDown = policeCarDown;
-        enterHooks.alarm = wreckHooks.alarm = (c) => { if ((((c.x * 7 + c.z * 3) | 0) % 5 + 5) % 5 < 3) { carAlarm(c.x, c.z); alarm(c.x, c.z, 14); } };   // (0.16.4: three parked cars in five have an alarm: it sounds, people near look round)
+        enterHooks.alarm = wreckHooks.alarm = (c) => { if (!isBike(c.si) && isFinite(c.x) && isFinite(c.z) && (((c.x * 7 + c.z * 3) | 0) % 5 + 5) % 5 < 3) { carAlarm(c.x, c.z); alarm(c.x, c.z, 14); } };   // (0.16.4: three parked cars in five have an alarm: it sounds, people near look round)
         if (/[?&]rain\b/.test(location.search)) { setWeather(2, true); weather.rain = weather.want = 1; weather.held = true; }   // dev: rain
         if (/[?&]weather=(\w+)/.test(location.search) && KINDS.indexOf(RegExp.$1) >= 0) { setWeather(KINDS.indexOf(RegExp.$1), true); weather.held = true; }   // dev: one kind, held
         initPlay(hud, {});

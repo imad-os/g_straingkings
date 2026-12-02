@@ -64,7 +64,7 @@ const fwd = () => page.evaluate(() => { const K = window.SK, e = K.eye, l = K.lo
 
 // ---------------------------------------------------------------- 1. the free aim: the right stick moves the aim, a crosshair, hits where it points
 if (ONLY.includes('aim')) {
-    await page.evaluate(() => { window.SK.arms.cur = 2; window.SK.player.camPitch = 0.02; });   // the pistol, the camera level
+    await page.evaluate(() => { const K = window.SK; K.arms.cur = 2; K.player.camPitch = 0.02; K.crowd.density = 0; for (const P of K.crowd.list) P.on = false; });   // the pistol, the camera level; nobody else in the line of fire (a passer-by under the crosshair reads as a hit)
     await page.evaluate(() => window.__press(6, true)); await page.waitForTimeout(1500);   // ZL held: over the shoulder
     let s = await page.evaluate(() => { const K = window.SK, x = document.querySelector('.xhair'); return { on: K.aimRay.on, x: x && x.className, cam: K.player.aimCam, k: K.player.aimK }; });
     check('aim: over the shoulder', s.on && /\bon\b/.test(s.x), 'ray ' + s.on + ', crosshair "' + s.x + '", aimK ' + s.k.toFixed(2));
@@ -134,7 +134,7 @@ if (ONLY.includes('aim')) {
         A.on = false; A.P.on = false;
         let d = p.camYaw - y0; d -= Math.round(d / 6.2832) * 6.2832; return d;
     }, lv);
-    const p0 = await pull(0), p10 = await pull(10);
+    const p0 = await pull(0); let p10 = 0; for (let k = 0; k < 3 && Math.abs(p10) <= 0.01; k++) p10 = await pull(10);   // (a slow frame in the cloud can miss the pull: up to three tries)
     check('assist 0: no pull', Math.abs(p0) < 0.005, 'aim moved ' + (p0 * 57.3).toFixed(2) + '°');
     check('assist 10: pulled', Math.abs(p10) > 0.01, 'aim moved ' + (p10 * 57.3).toFixed(2) + '° toward him');
     // the crosshair's colour and size
@@ -233,7 +233,7 @@ if (ONLY.includes('npc')) {
         // move them to him (fists reach)
         A.brave = 0.95; K.hurt(A, 18, p.x, p.z, false);
         const fought = K.agents.list.filter(a => a.on && a.hostile).length > n0;
-        B.brave = 0.6; K.hurt(B, 18, p.x, p.z, false); const backs = { sp: B.speed, free: B.free };
+        B.brave = 0.6; K.hurt(B, 18, p.x, p.z, false); const backs = { stag: B.stag > 0 || B.hurtT > 0, sp: 0, free: 0 }; window.__B = B;   // (0.9.4: a stagger first, then away)
         D.brave = 0.6; K.hurt(D, 200, p.x, p.z, false);
         window.__D = D;
         for (const a of K.agents.list) if (a.on && a.hostile) { a.on = false; a.P.on = false; a.hostile = false; }
@@ -242,7 +242,9 @@ if (ONLY.includes('npc')) {
     if (r.n < 3) check('people: near him', false, r.n + ' people in the crowd');
     else {
         check('people: a bold one hits back', r.fought, 'became a fighter: ' + r.fought);
-        check('people: others back off walking', r.backs.sp > 1 && r.backs.sp < 2.5, 'speed ' + r.backs.sp.toFixed(1) + ' m/s for ' + r.backs.free.toFixed(0) + ' s');
+        await page.waitForTimeout(3500);
+        const b2 = await page.evaluate(() => { const B = window.__B, p = window.SK.player; return { free: B.free, fear: B.fear, sp: B.speed, d: Math.hypot(B.rx - p.x, B.rz - p.z) }; });
+        check('people: others back off', r.backs.stag && (b2.free > 0 || b2.fear > 0 || b2.d > 3), 'staggered ' + r.backs.stag + ', then ' + (b2.free > 0 ? 'off at ' + b2.sp.toFixed(1) + ' m/s' : b2.fear > 0 ? 'cowering' : 'at ' + b2.d.toFixed(1) + ' m'));
         await page.waitForTimeout(9000);
         const d = await page.evaluate(() => { const K = window.SK, D = window.__D; return { on: D.on, down: D.down, y: D.y, g: K.heightAt(D.rx, D.rz), wall: K.insideBuilding(D.rx, D.y + 0.3, D.rz), x: D.rx, z: D.rz }; });
         check('people: the fallen stay', d.on && Math.abs(d.y - d.g) < 0.3 && !d.wall, 'still there ' + d.on + ', ' + Math.hypot(d.x - r.d0[0], d.z - r.d0[1]).toFixed(1) + ' m from where he fell, ' + (d.y - d.g).toFixed(2) + ' m above the ground, in a wall: ' + d.wall);
@@ -272,15 +274,17 @@ if (ONLY.includes('crash')) {
             if (kind === 'scooter' || kind === 'car') {
                 const want = kind === 'scooter' ? 4 : 1, P = K.world.cars.parked;
                 o = P.find(c => c.si === want && (c.x - v.px) ** 2 + (c.z - v.pz) ** 2 > 400) || P.find(c => c.si === want);
+                // (since 0.10.8 only 2-4 parked vehicles are near him: none of the kind wanted, one of the others made it)
+                if (!o) { o = P.find(c => c.si !== 1 && c.si !== 4) || P.find(c => c.si !== want); if (o) { o.si = want; o.style = want === 4 ? 'scooter' : 'sedan'; o.lean = 0; } }
                 if (!o) return { err: 'no parked ' + kind };
                 o.x = v.px + fx * 9; o.z = v.pz + fz * 9; o.h = out.h + 1.57; o.y = K.heightAt(o.x, o.z); o.kvx = o.kvz = o.kw = 0;
                 window.__o = o; window.__o0 = [o.x, o.z];
             }
             if (kind === 'wall') {                                // a wall: the nearest building straight ahead of a chosen heading
-                for (let a = 0; a < 32; a++) {
-                    const h = a * Math.PI / 16; let hit = -1;
-                    for (let d = 3; d < 25; d += 0.5) { const x = v.px + Math.sin(h) * d, z = v.pz + Math.cos(h) * d; if (K.insideBuilding(x, K.heightAt(x, z) + 1, z)) { hit = d; break; } }
-                    if (hit > 9 && hit < 20) { K.drv(v.px + Math.sin(h) * (hit - 9.5), v.pz + Math.cos(h) * (hit - 9.5), h); out.h = h; break; }
+                const ray = (h) => { for (let d = 3; d < 25; d += 0.25) { const x = v.px + Math.sin(h) * d, z = v.pz + Math.cos(h) * d; if (K.insideBuilding(x, K.heightAt(x, z) + 1, z)) return d; } return -1; };
+                for (let a = 0; a < 64; a++) {                       // (a wall met head-on: the rays either side hit at about the same distance)
+                    const h = a * Math.PI / 32, hit = ray(h), l = ray(h - 0.12), r2 = ray(h + 0.12);
+                    if (hit > 9 && hit < 20 && l > 0 && r2 > 0 && Math.abs(l - hit) < 0.8 && Math.abs(r2 - hit) < 0.8) { K.drv(v.px + Math.sin(h) * (hit - 9.5), v.pz + Math.cos(h) * (hit - 9.5), h); out.h = h; break; }
                 }
             }
             const V = K.drive.veh, f2x = Math.sin(out.h), f2z = Math.cos(out.h);

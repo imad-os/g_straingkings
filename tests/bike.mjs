@@ -27,7 +27,7 @@ function check(name, ok, info) { console.log((ok ? 'ok   ' : 'FAIL ') + name.pad
 async function open(tod) {
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
     await page.route('**/mypc-sdk.js', r => r.fulfill({ path: SDK, contentType: 'text/javascript' }));
-    page.errors = []; page.on('pageerror', e => page.errors.push(e.message));
+    page.errors = []; page.on('pageerror', e => { page.errors.push(e.message); if (process.env.STACK) console.log('STACK', e.stack); });
     await page.goto(`http://localhost:${server.address().port}/index.html?dev&inputlog&fresh&story=3&gfx=2&res=3&tod=${tod}`);
     await page.waitForFunction(() => !!document.querySelector('#hud .title') && window.SK && window.SK.player.on, null, { polling: 1000, timeout: 300000 });
     await page.mouse.click(640, 360).catch(() => {});
@@ -86,18 +86,22 @@ const state = (page) => page.evaluate(() => { const K = window.SK, v = K.drive.v
     await shot(page, 'bike-off');
     check('get off', off && left && left.si === 4 && left.lean < -0.05, 'on foot, the scooter left on its stand: ' + JSON.stringify(left));
     // a hard hit: the motorbike at 12 m/s into a parked car
+    await page.evaluate(() => { const K = window.SK; K.placePlayer(1150, 360, Math.atan2(142, 90)); K.ride('moto'); });
+    await page.waitForFunction(() => !window.SK.LOAD.on, null, { polling: 300, timeout: 90000 }).catch(() => {});   // (0.12.0: a far jump waits behind the loading screen)
+    await page.waitForTimeout(800);
     await page.evaluate(() => {
-        const K = window.SK; K.placePlayer(1150, 360, Math.atan2(142, 90)); K.ride('moto'); const v = K.drive.veh, fx = Math.sin(v.yaw()), fz = Math.cos(v.yaw());
-        K.world.cars.left.push({ style: 'sedan', si: 1, x: v.px + fx * 4, y: v.py - 0.5, z: v.pz + fz * 4, h: v.yaw() + Math.PI / 2, c: K.PAINTS[2], lights: 0, lean: 0 });
+        const K = window.SK, v = K.drive.veh, fx = Math.sin(v.yaw()), fz = Math.cos(v.yaw()); window.__hp0 = K.player.hp;
+        K.world.cars.left.push({ style: 'sedan', si: 1, kvx: 0, kvz: 0, kw: 0, hp: 100, dk: 0, wreck: false, fireT: 0, x: v.px + fx * 4, y: v.py - 0.5, z: v.pz + fz * 4, h: v.yaw() + Math.PI / 2, c: K.PAINTS[2], lights: 0, lean: 0 });
         v.vx = fx * 12; v.vz = fz * 12;
     });
     const thrown = await wait(page, () => window.SK.cam() === 5 && window.SK.player.knockT > 0, 30000);
     await page.waitForTimeout(900);
     await shot(page, 'bike-crash');
     const lying = await page.evaluate(() => { const L = window.SK.world.cars.left; for (let i = L.length - 1; i >= 0; i--) if (L[i].si === 5) return +Math.abs(L[i].lean).toFixed(2); return 0; });
+    const dbgL = await page.evaluate(() => window.SK.world.cars.left.map(c => c.si + ':' + (+(c.lean || 0).toFixed(2))).join(' ') + ' drive ' + window.SK.drive.on);
     const up = await wait(page, () => window.SK.player.knockT <= 0 && window.SK.player.act === null, 30000);
     const S3 = await state(page);
-    check('crash', thrown && lying > 1.2 && up && S3.hp < 100 && S3.foot, 'thrown off, the motorbike on its side (lean ' + lying + '), up again with ' + S3.hp + ' health');
+    check('crash', thrown && lying > 1.2 && up && S3.hp < (await page.evaluate(() => window.__hp0)) && S3.foot, 'thrown ' + thrown + ', the motorbike on its side (lean ' + lying + '), up again ' + up + ' with ' + S3.hp + ' health; left: ' + dbgL);
     check('page', !page.errors.length, page.errors.length ? page.errors.slice(0, 3).join(' | ') : 'no page errors');
     await page.close();
 }

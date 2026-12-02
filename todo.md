@@ -13,11 +13,7 @@ release notes of `docs/DESIGN.md` / `CLAUDE.md`. The phone's plan stays in `docs
 
 ## 1. Bugs
 
-2. **Older failing checks** (they fail on versions before 0.14.0 too): `tests/aim.mjs` ("aim: right stick moves it", "people:
-   others back off", "crash: scooter < car < wall"), `tests/bike.mjs` ("crash": thrown off, the motorbike not on its side),
-   `tests/weapons.mjs` ("rifle": the fighter not hurt; "shop rows"; now and then "petrol bomb"), `tests/wanted.mjs` ("lost
-   after the search": 2 stars stay; "3 stars: they reach him": the nearest car 122 m away after 45 s). For each: the game or
-   the check, fixed.
+None open (0.16.5: the arrest; 0.16.6: the older failing checks: all pass).
 
 ## 2. Smarter people (`docs/npc_ai_request.md`; 0.16.0 gave everyone a mind, a short memory, talks with him)
 

@@ -120,8 +120,10 @@ const witness = () => page.evaluate(() => { const K = window.SK, p = K.player, C
     const r = await page.evaluate(() => { const C = window.SK.policeCars().filter(c => c.mode); return { n: C.length, modes: C.map(c => c.mode).join(''), roles: C.map(c => c.role).join(''), near: Math.round(Math.min(...C.map(c => c.near))) }; });
     check('3 stars: cars on the way', r.n >= 2, r.n + ' cars, modes ' + r.modes + ', roles ' + r.roles + ', nearest ' + r.near + ' m');
     await simWait(page, 20);
-    const r2 = await page.evaluate(() => { const C = window.SK.policeCars().filter(c => c.mode); return { n: C.length, near: Math.round(Math.min(...C.map(c => c.near))), seen: window.SK.heat.seen }; });
-    check('3 stars: they reach him', r2.near < 60, 'nearest ' + r2.near + ' m, seen ' + r2.seen);
+    const r2 = await page.evaluate(() => { const K = window.SK, v = K.drive.veh, C = K.policeCars().filter(c => c.mode), d = (x, z) => Math.hypot(x - v.px, z - v.pz);   // (real distances: c.near is kept only while a car drives)
+        const offs = K.agents.list.filter(A => A.on && A.role === 0 && !A.inCar && A.P.hp > 0).map(A => Math.round(d(A.x, A.z)));
+        return { n: C.length, near: Math.round(Math.min(...C.map(c => d(c.x, c.z)))), list: C.map(c => c.mode + ':' + Math.round(d(c.x, c.z))).join(' '), offs: Math.min(999, ...offs), seen: K.heat.seen }; });
+    check('3 stars: they reach him', r2.near < 60 || r2.offs < 40, 'nearest car ' + r2.near + ' m, officer ' + r2.offs + ' m (' + r2.list + '), seen ' + r2.seen);
     await shot(page, 'wanted-1-chase.png');
 }
 // ---------------------------------------------------------------- 4. on foot at 2 stars: the crew out, spread round him

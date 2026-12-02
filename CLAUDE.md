@@ -461,6 +461,12 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
 - **0.16.5** (todo: after an arrest the police kept following): after the bail / the hospital `heat.grace` 12 s in police.js (no crime
   from before counts: queued, pending, late counters of his car), hostile passers-by and crews freed, the counters synced in
   `respawn`. Check: `tests/arrest.mjs` (an officer's real arrest, busted at 3 stars, death at 3 stars; a late crime; 60 s after).
+- **0.16.6** (todo: the older failing checks): `tests/wanted.mjs` (real distances: officers out of their cars reach him),
+  `tests/aim.mjs` (nobody else in the line of fire, a stagger before backing off since 0.9.4, a scooter made when none is parked,
+  a wall met head-on, the assist tried 3 times), `tests/bike.mjs` (after the loading screen; the car record with its fields;
+  hurt = below his own health), `tests/weapons.mjs` (the target on the crosshair's line, longer presses at the cloud's frame
+  rate, the counter's screen since the dealer has a room): all pass. The game: no car alarm for two-wheelers, none from a
+  position that is not a number (an AudioParam error). Checks are slow in the cloud: wait for results, never fixed sleeps.
 - Next (the plan of every phase: DESIGN.md section 14; the list: `todo.md`): the owner's Step 4 (Detailed 30 steady on the TV,
   garbage while driving, the city bot's counts, recordings), then the advanced NPC intelligence (`docs/npc_ai_request.md`);
   Phase 4 = Act 2 when the owner approves its outline.
