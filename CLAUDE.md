@@ -471,6 +471,10 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   the leader, stops when the leader talks), greetings between people who know each other and arguments between short tempers
   (a shove, raised voices, people near stop to watch) in `socialStep` (talk.js, one person a step), `crowd.social` counts.
   Check: `tests/social.mjs`.
+- **0.16.8** (owner: traffic U-turning "as if without physics"): world.js `chooseNext` 30 m before a junction (never back on itself,
+  never a turn over ~125°, nor two quick turns adding up to a U-turn: `turnAcc`), slowing for the turn ahead (`nAng`), the
+  heading turned no faster than a ~4.5 m circle at its speed, a dead end = it stops there while he is near and turns round only
+  out of sight (`dead`, `park`). Check: `tests/traffic.mjs` (game time: the cloud's frames catch up in bursts).
 - Next (the plan of every phase: DESIGN.md section 14; the list: `todo.md`): the owner's Step 4 (Detailed 30 steady on the TV,
   garbage while driving, the city bot's counts, recordings), then the advanced NPC intelligence (`docs/npc_ai_request.md`);
   Phase 4 = Act 2 when the owner approves its outline.

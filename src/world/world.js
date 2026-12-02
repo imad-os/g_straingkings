@@ -831,8 +831,9 @@ function cars(A) {
         const taxi = st === 'hatch' && R() < 0.45; if (taxi) st = 'taxi';        // (0.8.2: Tangier's petit taxis, their own style: the band, the roof sign)
         const si = styles.indexOf(st);
         const m = { style: st, si, kvx: 0, kvz: 0, kw: 0, road: null, s: 0, dir: 1, v: 0, vMax: st === 'moto' ? 11.5 : st === 'bus' ? 8.5 : 10, c: st === 'bus' ? BUS : taxi ? TAXI : PAINTS[Math.floor(R() * PAINTS.length)],
-            x: 1e9, y: 0.5, z: 1e9, h: 0.5, tx: 0.5, ty: 0.5, tz: 0.5, th: 0.5, lights: 1, far: true, snap: false, blockT: 0.5, honk: false, hitT: 0.5, lean: 0.5, hl: 0.5, pv: 0.5, bk: 0.5, hp: 100, dk: 0 };
-        m.lean = 0; m.hl = HALF_L[si]; C.moving.push(m);
+            x: 1e9, y: 0.5, z: 1e9, h: 0.5, tx: 0.5, ty: 0.5, tz: 0.5, th: 0.5, lights: 1, far: true, snap: false, blockT: 0.5, honk: false, hitT: 0.5, lean: 0.5, hl: 0.5, pv: 0.5, bk: 0.5, hp: 100, dk: 0,
+            nx: null, nf: 0, nAng: 0.5, nSg: 0.5, turnAcc: 0.5, dead: false, park: 0.5 };   // (0.16.8: the next street chosen ahead, its turn, a dead end ahead, waiting there)
+        m.lean = 0; m.hl = HALF_L[si]; m.nAng = 0; m.nSg = 0; m.turnAcc = 0; m.park = 0; C.moving.push(m);
     }
     world.cars = C;
 }
@@ -846,24 +847,45 @@ function placeCar(m, ex, ez, minD) {                // on a main street near the
         const d2 = (r.p[k] - ex) ** 2 + (r.p[k + 2] - ez) ** 2;
         if (d2 < minD * minD && tries < 12) continue;
         m.road = r; m.s = s; m.dir = r.one ? 1 : (R() < 0.5 ? 1 : -1); m.far = false; m.hp = 100; m.dk = 0;   // (0.14.0: a fresh car)
-        m.vMax = (r.cls <= 2 ? 11 : 9) + R() * 3; m.v = m.vMax * 0.8; m.snap = true;
+        m.vMax = (r.cls <= 2 ? 11 : 9) + R() * 3; m.v = m.vMax * 0.8; m.snap = true; m.nx = null; m.dead = false; m.park = 0; m.turnAcc = 0;
         return;
     }
 }
-// at a street's end: the next street (never the wrong way into a one-way street; mostly the bigger streets)
-function nextRoad(m) {
+// (0.16.8, owner: "traffic goes in and does a U-turn in a hurry, as if without physics; no U-turn unless the route is a dead end")
+// the next street is chosen 30 m before the junction: never the wrong way into a one-way street, never the street it is on, never
+// one that turns back more than ~125°, the bigger and the straighter ones more often; its turn (rad) slows the car before it.
+// None: a dead end ahead (the car stops at its end; it turns round only out of his sight)
+const TD = new Float32Array(4);
+function endDir(r, e, out, o) {                      // the way a car goes at end e of r, leaving (e = 1: forward) or entering (o)
+    const p = r.p, n = p.length / 3; let ax, az, bx, bz;
+    if (e === 1) { ax = p[(n - 2) * 3]; az = p[(n - 2) * 3 + 2]; bx = p[(n - 1) * 3]; bz = p[(n - 1) * 3 + 2]; }
+    else { ax = p[3]; az = p[5]; bx = p[0]; bz = p[2]; }
+    const l = Math.sqrt((bx - ax) * (bx - ax) + (bz - az) * (bz - az)) || 1; out[o] = (bx - ax) / l; out[o + 1] = (bz - az) / l;
+}
+function chooseNext(m) {
     const r = m.road, e = m.dir > 0 ? 1 : 0, c = r.conn[e], R = world.cars.R;
+    endDir(r, e, TD, 0);
     let total = 0;
-    for (let i = 0; i < c.length; i += 2) { const q = c[i], f = c[i + 1]; if (f === 1 && q.one) continue; total += q.cls <= 3 ? 4 : 1; }
-    if (total > 0) {
-        let u = R() * total;
+    for (let pass = 0; pass < 2; pass++) {
+        let u = pass ? R() * total : 0;
         for (let i = 0; i < c.length; i += 2) {
-            const q = c[i], f = c[i + 1]; if (f === 1 && q.one) continue;
-            u -= q.cls <= 3 ? 4 : 1;
-            if (u <= 0) { m.road = q; m.dir = f === 0 ? 1 : -1; m.s = f === 0 ? 0 : q.len; m.vMax = (q.cls <= 2 ? 11 : q.cls === 3 ? 9 : 7) + R() * 3; return true; }
+            const q = c[i], f = c[i + 1]; if (q === r || (f === 1 && q.one) || !q.len) continue;
+            endDir(q, f === 0 ? 0 : 1, TD, 2); const dot = -(TD[0] * TD[2] + TD[1] * TD[3]);   // (entering q: its end's outward way reversed)
+            if (dot < -0.57) continue;                                     // (more than ~125°: a turn back)
+            const sg = Math.atan2(-(TD[0] * TD[3] - TD[1] * TD[2]), dot);   // (signed: two quick turns the same way add up to a U-turn)
+            if (Math.abs(m.turnAcc + sg) > 2.3) continue;
+            const w = (q.cls <= 3 ? 4 : 1) * (1.2 + dot);
+            if (!pass) { total += w; continue; }
+            u -= w; if (u <= 0) { m.nx = q; m.nf = f; m.nAng = Math.acos(Math.max(-1, Math.min(1, dot))); m.nSg = Math.atan2(-(TD[0] * TD[3] - TD[1] * TD[2]), dot); m.dead = false; return; }
         }
+        if (!pass && total <= 0) break;
     }
-    if (!r.one) { m.dir = -m.dir; m.s = m.dir > 0 ? 0 : r.len; return true; }      // a dead end: turn back
+    m.nx = null; m.dead = true;
+}
+function nextRoad(m) {
+    if (!m.nx && !m.dead) chooseNext(m);
+    const q = m.nx, R = world.cars.R;
+    if (q) { const f = m.nf; m.turnAcc += m.nSg; m.road = q; m.dir = f === 0 ? 1 : -1; m.s = f === 0 ? 0 : q.len; m.vMax = (q.cls <= 2 ? 11 : q.cls === 3 ? 9 : 7) + R() * 3; m.nx = null; m.dead = false; return true; }
     return false;
 }
 export function updateCars(dt, ex, ez) {
@@ -898,21 +920,35 @@ export function updateCars(dt, ex, ez) {
         }
         m.blockT = blocked && m.v < 0.6 ? (m.blockT || 0) + dt : 0;
         m.honk = m.blockT > 1.6 && (m.blockT % 2.5) < 0.5;
-        const want = (gap < 7 ? 0 : gap < 22 ? m.vMax * (gap - 7) / 15 : m.vMax) * (m.hp < 30 ? 0.55 : 1);   // (0.14.0: badly damaged, it limps on)
+        let want = (gap < 7 ? 0 : gap < 22 ? m.vMax * (gap - 7) / 15 : m.vMax) * (m.hp < 30 ? 0.55 : 1);   // (0.14.0: badly damaged, it limps on)
+        // (0.16.8) the junction ahead: the next street chosen 30 m before it, slowed for its turn (a sharp one ~3 m/s), stopped at a dead end
+        const toEnd = m.dir > 0 ? m.road.len - m.s : m.s;
+        if (toEnd < 30 && !m.nx && !m.dead) chooseNext(m);
+        if (toEnd < 30) {
+            const vt = m.dead ? 0 : 2.5 + 9.5 * Math.pow((1 + Math.cos(m.nAng)) * 0.5, 2.5), dd = Math.max(0, toEnd - (m.dead ? 3 : 2));
+            want = Math.min(want, Math.sqrt(vt * vt + 6 * dd));
+        }
         m.v += Math.max(-8 * dt, Math.min(3 * dt, want - m.v));
         m.s += m.v * dt * m.dir;
+        m.turnAcc *= Math.exp(-m.v * dt / 30);                            // (the turns of the last ~30 m)
         const r0 = m.road;
-        if ((m.dir > 0 && m.s > r0.len) || (m.dir < 0 && m.s < 0)) {
+        if (m.dead && toEnd < 3.5) {                                      // (0.16.8) a dead end: it waits at the end while he is near;
+            m.s = m.dir > 0 ? Math.min(m.s, r0.len - 3) : Math.max(m.s, 3); m.v = 0; m.park += dt;   // out of his way it turns round unseen
+            const d2 = (m.x - ex) * (m.x - ex) + (m.z - ez) * (m.z - ez);
+            if (d2 > 170 * 170 || m.park > 45) { m.park = 0; m.dead = false; if (!r0.one && d2 > 170 * 170) { m.dir = -m.dir; m.snap = true; } else placeCar(m, ex, ez, 140); continue; }
+        } else if ((m.dir > 0 && m.s > r0.len) || (m.dir < 0 && m.s < 0)) {
             const over = m.dir > 0 ? m.s - r0.len : -m.s;
-            if (!nextRoad(m)) { placeCar(m, ex, ez, 140); continue; }
-            m.s += over * m.dir;
+            if (!nextRoad(m)) { m.s = m.dir > 0 ? r0.len : 0; m.dead = true; continue; }
+            m.s += over * m.dir; m.park = 0;
         }
         PIN[0] = m.s; PIN[1] = m.road.one ? (m.road.hw >= 5 ? m.road.hw * 0.3 : 0) : m.road.hw * 0.48;   // on the right
         poseIn(m.road, m.dir);
         m.tx = POSE[0]; m.ty = POSE[1]; m.tz = POSE[2]; m.th = POSE[3];
         if (m.snap) { m.x = m.tx; m.z = m.tz; m.h = m.th; m.snap = false; }
         m.x += (m.tx - m.x) * k; m.z += (m.tz - m.z) * k; m.y = m.ty;
-        let dh = m.th - m.h; dh -= Math.round(dh / 6.283185) * 6.283185; m.h += dh * k;
+        let dh = m.th - m.h; dh -= Math.round(dh / 6.283185) * 6.283185;
+        const yr = (m.v / 4.5 + 0.2) * dt;                               // (0.16.8: a turning circle ~4.5 m: it turns as fast as its speed allows)
+        m.h += Math.max(-yr, Math.min(yr, dh * k * 1.6));
         if (m.si === 4 || m.si === 5) {                                 // a two-wheeler leans into its turns (the balance of its turn rate)
             const l = -Math.atan(m.v * dh * k / Math.max(dt, 1e-3) / 9.81);
             m.lean += (Math.max(-0.6, Math.min(0.6, l)) - m.lean) * Math.min(1, dt * 5);

@@ -13,10 +13,6 @@ release notes of `docs/DESIGN.md` / `CLAUDE.md`. The phone's plan stays in `docs
 
 ## 1. Bugs
 
-1. **Traffic turns like it has no physics** (owner 2026-12-02: "NPCs driving vehicles go in and do a U-turn in a hurry, like no
-   physics; they need basic physics so they never do what is not possible, and no U-turn unless the route is a dead end"):
-   traffic cars' turns limited by their speed (a turning circle, slowing for corners), no U-turn but at a dead end (then a real
-   three-point turn or a wide turn), checked from the sky.
 2. **Cars thrown 20-50 m off bad road shapes** (owner 2026-12-02: "some roads cause the car to jump very far, unrealistic; it needs
    to bounce on badly shaped road, never fly that far"): find the spots (the drive bot's "in the air" list), cap the launch a
    bump can give (the suspension absorbs it, a bounce at most), fix the worst road shapes.
