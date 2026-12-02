@@ -7,7 +7,7 @@
  * (read them back with `node tools/results.mjs`). Dev: `?quick` = a short run for automated checks. */
 (function () {
     'use strict';
-    var VERSION = '0.16.15';
+    var VERSION = '0.16.16';
     var QUICK = /[?&]quick\b/.test(location.search);
     var WARM = QUICK ? 2 : 15, MEAS = QUICK ? 6 : 50, CITY_WARM = QUICK ? 2 : 30, CITY_FRAMES = QUICK ? 8 : 330;
     var CPU_STEPS = QUICK ? 20 : 120, N60 = QUICK ? 12 : 240, N30 = QUICK ? 8 : 120, NBARS = QUICK ? 12 : 300;

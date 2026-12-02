@@ -841,7 +841,8 @@ function cars(A) {
     world.cars = C;
 }
 const CARN = [];
-function placeCar(m, ex, ez, minD) {                // on a main street near the camera, away from it
+function placeCar(m) {                              // on a main street near the camera (CU[1], CU[2]), at least CU[5] m away from it
+    const ex = CU[1], ez = CU[2], minD = CU[5];
     const nn = roadsNearN(ex, ez, CARN), near = CARN, R = world.cars.R;
     for (let tries = 0; tries < 16 && nn; tries++) {
         const r = near[Math.floor(R() * nn)];
@@ -902,6 +903,7 @@ function nextRoad(m) {
 // (0.16.11 / 0.16.15) the rarer parts of a traffic car's step; UC = [gap, why, dt] in and out (no numbers passed: no boxing)
 const UC = new Float64Array(3);
 function pedGap(m) {                                 // someone crossing in front (src/world/people.js crossStep): it stops short, no horn
+    if (!world.pedN) return;
     const PD = world.peds, hx = Math.sin(m.h), hz = Math.cos(m.h);
     for (let q = 0; q < world.pedN; q++) {
         const rx = PD[q * 2] - m.x, rz = PD[q * 2 + 1] - m.z, ahead = rx * hx + rz * hz, side = Math.abs(rx * hz - rz * hx);
@@ -912,6 +914,7 @@ function pedGap(m) {                                 // someone crossing in fron
 // while another car crosses the junction or has the way (after a few seconds of a standoff it goes); and never into the junction
 // box while another car is crossing it (lights or not: one late on amber)
 function junctionGap(m, M) {
+    if (!(m.jd < 16 && m.jd > 1)) return;
     const hx = Math.sin(m.h), hz = Math.cos(m.h), e = m.dir > 0 ? 1 : 0, LTe = m.road.light && m.road.light[e];
     if (!LTe && !m.yGo && m.jd > 4 && m.road.conn[e].length >= 4) {
         const myC = m.road.cls;
@@ -941,102 +944,132 @@ function junctionGap(m, M) {
         }
     }
 }
+// (0.16.15, Step 4 item 9: garbage while driving) the traffic's step is a fixed sequence of small functions, each run for every car
+// every step, with numbers passed through CU (no numbers as arguments: no boxing). V8 throws a function's optimised code away
+// the first time one of its paths runs that never ran before ("insufficient type feedback"), and runs it unoptimised for a
+// while, where every number is a new object: the 26 x 26 comparisons of followGap made megabytes of garbage that way. So the
+// hot loop computes every candidate always and only picks among them; the rare cases (a dead end, a red light, someone
+// crossing, giving way) live in helpers that are always called and decide inside, where a first time costs little.
+const CU = new Float64Array(8);                     // dt, the camera x / z, k (the smoothing), toEnd, blocked, skip
 export function updateCars(dt, ex, ez) {
     const C = world.cars; if (!C) return;
-    const k = 1 - Math.exp(-dt * 6), M = C.moving;
+    const M = C.moving;
     if (world.noTraffic) { for (let i = 0; i < M.length; i++) { M[i].x = M[i].z = 1e9; M[i].v = 0; } return; }   // (dev)
-    for (let i = 0; i < M.length; i++) {                                 // (0.16.11) each car's junction ahead (its street's end) and behind
-        const m = M[i]; if (m.far) continue;
-        const p = m.road.p, n = p.length / 3, kA = m.dir > 0 ? (n - 1) * 3 : 0, kB = m.dir > 0 ? 0 : (n - 1) * 3;
-        m.jx = p[kA]; m.jz = p[kA + 2]; m.jd = m.dir > 0 ? m.road.len - m.s : m.s;
-        m.lx = p[kB]; m.lz = p[kB + 2]; m.ld = m.dir > 0 ? m.s : m.road.len - m.s;
-    }
+    CU[0] = dt; CU[1] = ex; CU[2] = ez; CU[3] = 1 - Math.exp(-dt * 6);
+    for (let i = 0; i < M.length; i++) junctionsOf(M[i]);               // (0.16.11) each car's junction ahead and behind
     for (let i = 0; i < M.length; i++) {
         const m = M[i];
-        if (m.far || (m.x - ex) ** 2 + (m.z - ez) ** 2 > 420 * 420) { placeCar(m, ex, ez, m.far && m.x > 1e8 ? 0 : 140); if (m.far) continue; }
-        // the car ahead on the same street, same way: slow down behind it; near the junction also the cars just into the street
-        // it turns into (a queue goes on round the corner: it does not drive into the back of it)
-        let gap = 1e9, why = 0;                                          // (why: 1 a car, 2 a light, 3 him, 4 someone crossing, 5 giving way, 6 in a queue at a light)
-        const toEnd0 = m.dir > 0 ? m.road.len - m.s : m.s, nxR = toEnd0 < 30 ? m.nx : null, nxD = m.nf === 0 ? 1 : -1;
-        for (let j = 0; j < M.length; j++) {
-            const o = M[j]; if (o === m || o.far) continue;
-            {   // (a short look ahead: any vehicle right in its path, whatever street it is on: it brakes, as a driver would)
-                const hx = Math.sin(m.h), hz = Math.cos(m.h), rx = o.x - m.x, rz = o.z - m.z, ah = rx * hx + rz * hz;
-                if (ah > 0 && ah < m.hl + o.hl + 3 + m.v * 0.9 && Math.abs(rx * hz - rz * hx) < 1.6) { const d = ah - (o.hl + m.hl - 4.3); if (d < gap) { gap = d; why = o.why === 2 || o.why === 4 || o.why === 6 ? 6 : 1; } }
-            }
-            let raw;
-            if (o.road === m.road && o.dir === m.dir) raw = (o.s - m.s) * m.dir;
-            else if (nxR && o.road === nxR && o.dir === nxD) raw = Math.max(0.01, toEnd0 + (nxD > 0 ? o.s : nxR.len - o.s) - 2);   // (round the corner: a little further back)
-            else if (nxR && o.nx === nxR && o.nf === m.nf && o.road !== m.road && o.jd < 30 && (o.jd < toEnd0 - 0.3 || (o.jd < toEnd0 + 0.3 && j < i))) raw = toEnd0 - o.jd;   // (both turning into the same street: the one nearer the junction first, the other in behind it)
-            else continue;
-            if (raw <= 0) continue;
-            const d = raw - (o.hl + m.hl - 4.3); if (d < gap) { gap = d; why = o.why === 2 || o.why === 4 || o.why === 6 ? 6 : 1; }   // (6: a queue at a light / a crossing: no horn)   // (bumper to bumper: a bus is long)
+        farCheck(m); if (m.far) continue;
+        // what holds it back (the gap to it, why: 1 a car, 2 a light, 3 him, 4 someone crossing, 5 giving way, 6 a queue at a light)
+        UC[0] = 1e9; UC[1] = 0; UC[2] = CU[0];
+        followGap(m, i, M);
+        lightGap(m);
+        playerGap(m);
+        pedGap(m);
+        junctionGap(m, M);
+        carMove(m);
+    }
+}
+function junctionsOf(m) {
+    if (m.far) return;
+    const p = m.road.p, n = p.length / 3, kA = m.dir > 0 ? (n - 1) * 3 : 0, kB = m.dir > 0 ? 0 : (n - 1) * 3;
+    m.jx = p[kA]; m.jz = p[kA + 2]; m.jd = m.dir > 0 ? m.road.len - m.s : m.s;
+    m.lx = p[kB]; m.lz = p[kB + 2]; m.ld = m.dir > 0 ? m.s : m.road.len - m.s;
+}
+function farCheck(m) {                               // far from him (or never placed): put again on a main street near him, out of sight
+    const ex = CU[1], ez = CU[2];
+    if (m.far || (m.x - ex) * (m.x - ex) + (m.z - ez) * (m.z - ez) > 420 * 420) { CU[5] = m.far && m.x > 1e8 ? 0 : 140; placeCar(m); }
+}
+// the car ahead on the same street, same way; near the junction also the cars just into the street it turns into (a queue goes on
+// round the corner) and those turning into it from elsewhere (the nearer one first); and a short look ahead for any vehicle in
+// its path whatever street it is on. Every candidate is computed for every pair, then the nearest picked (see above)
+function followGap(m, i, M) {
+    const toEnd0 = m.dir > 0 ? m.road.len - m.s : m.s, nxR = toEnd0 < 30 ? m.nx : null, hasNx = nxR !== null, nxD = m.nf === 0 ? 1 : -1;
+    const nxLen = hasNx ? nxR.len : 0, fw = (1 + nxD) * 0.5, bw = (1 - nxD) * 0.5;
+    const hx = Math.sin(m.h), hz = Math.cos(m.h), reach = m.hl + 3 + m.v * 0.9;
+    let gap = UC[0], why = UC[1];
+    for (let j = 0; j < M.length; j++) {
+        const o = M[j]; if (o === m || o.far) continue;
+        const rx = o.x - m.x, rz = o.z - m.z, ah = rx * hx + rz * hz, side = Math.abs(rx * hz - rz * hx);
+        const len = o.hl + m.hl - 4.3, whyO = o.why === 2 || o.why === 4 || o.why === 6 ? 6 : 1;
+        const inPath = ah > 0 && ah < reach + o.hl && side < 1.6, dPath = ah - len;
+        const sameLane = o.road === m.road && o.dir === m.dir, rawSame = (o.s - m.s) * m.dir;
+        const onNx = hasNx && o.road === nxR && o.dir === nxD, rawNx = Math.max(0.01, toEnd0 + fw * o.s + bw * (nxLen - o.s) - 2);
+        const jd = o.jd, zipFirst = jd < toEnd0 - 0.3 || (jd < toEnd0 + 0.3 && j < i);
+        const zip = hasNx && o.nx === nxR && o.nf === m.nf && o.road !== m.road && jd < 30 && zipFirst, rawZip = toEnd0 - jd;
+        let raw = -1;
+        if (sameLane) raw = rawSame; else if (onNx) raw = rawNx; else if (zip) raw = rawZip;
+        const dLane = raw - len;
+        if (inPath && dPath < gap) { gap = dPath; why = whyO; }
+        if (raw > 0 && dLane < gap) { gap = dLane; why = whyO; }
+    }
+    UC[0] = gap; UC[1] = why;
+}
+function lightGap(m) {                               // a red light (or amber, when it can still stop) at the end of its street
+    const r0w = m.road, LT = r0w.light && r0w.light[m.dir > 0 ? 1 : 0];
+    if (!LT) return;
+    const toEnd = m.dir > 0 ? r0w.len - m.s : m.s, stop = toEnd - (LT.L.r + 1.5);
+    if (stop <= -0.5) return;
+    let cy = (world.time + LT.L.off) % 30; if (LT.ph) cy = (cy + 15) % 30;
+    if ((cy >= 15 || (cy >= 12 && stop > 6)) && stop + 7 < UC[0]) { UC[0] = stop + 7; UC[1] = 2; }
+}
+function playerGap(m) {                              // him ahead in its lane, on foot or in a car: it brakes, waits, honks when kept waiting
+    CU[5] = 0;
+    const hx = Math.sin(m.h), hz = Math.cos(m.h);
+    for (let q = 0; q < 2; q++) {
+        const W = q ? world.pcar : world.walker; if (!W.on) continue;
+        const rx = W.x - m.x, rz = W.z - m.z, ahead = rx * hx + rz * hz, side = Math.abs(rx * hz - rz * hx);
+        if (ahead > 0 && ahead < 30 && side < (q ? 2.2 : 1.6)) {
+            const g = ahead + (q ? -1.5 : 1.5); if (g < UC[0]) { UC[0] = g; UC[1] = 3; CU[5] = 1; }
+            if (q && ahead < 13 && m.v > 6 && m.hT < -4) m.hT = 0.45 + m.tem * 0.4;   // (0.16.11: his car cut in close in front: a blast of the horn)
         }
-        // a red light (or amber, when it can still stop) at the end of its street: it stops at the line
-        const r0w = m.road, eW = m.dir > 0 ? 1 : 0, LT = r0w.light && r0w.light[eW];
-        if (LT) {
-            const toEnd = m.dir > 0 ? r0w.len - m.s : m.s, stop = toEnd - (LT.L.r + 1.5);
-            if (stop > -0.5) {                                          // (lightState inline: no number passed per car)
-                let cy = (world.time + LT.L.off) % 30; if (LT.ph) cy = (cy + 15) % 30;
-                if ((cy >= 15 || (cy >= 12 && stop > 6)) && stop + 7 < gap) { gap = stop + 7; why = 2; }
-            }
-        }
-        // the player ahead in its lane, on foot or in a car: it brakes, waits, and honks when kept waiting
-        let blocked = false;
-        for (let q = 0; q < 2; q++) {
-            const W = q ? world.pcar : world.walker; if (!W.on) continue;
-            const hx = Math.sin(m.h), hz = Math.cos(m.h), rx = W.x - m.x, rz = W.z - m.z, ahead = rx * hx + rz * hz, side = Math.abs(rx * hz - rz * hx);
-            if (ahead > 0 && ahead < 30 && side < (q ? 2.2 : 1.6)) {
-                const g = ahead + (q ? -1.5 : 1.5); if (g < gap) { gap = g; blocked = true; why = 3; }
-                if (q && ahead < 13 && m.v > 6 && m.hT < -4) m.hT = 0.45 + m.tem * 0.4;   // (0.16.11: his car cut in close in front: a blast of the horn)
-            }
-        }
-        // (0.16.11) someone crossing in front, giving way at a junction, the junction box: in helpers (0.16.15: rare paths kept out
-        // of this function, so meeting one for the first time does not throw its optimised code away); numbers through UC
-        UC[0] = gap; UC[1] = why; UC[2] = dt;
-        if (world.pedN) pedGap(m);
-        if (m.jd < 16 && m.jd > 1) junctionGap(m, M);
-        gap = UC[0]; why = UC[1];
-        // waiting: kept waiting by him (the horn after 1.6 s), behind a car that does not move on, or at a give-way a long time
-        m.blockT = blocked && m.v < 0.6 ? (m.blockT || 0) + dt : 0;
-        m.waitT = m.v < 0.6 && (why === 1 || why === 5) ? m.waitT + dt : 0;
-        m.hT -= dt;
-        const late = m.waitT - (5 + (1 - m.tem) * 9);                     // (a short temper honks after 5 s, a patient one after 14)
-        m.honk = (m.blockT > 1.6 && (m.blockT % 2.5) < 0.5) || m.hT > 0 || (late > 0 && (late % 4) < 0.4);
-        m.why = why;
-        let want = (gap < 7 ? 0 : gap < 22 ? m.vMax * (gap - 7) / 15 : m.vMax) * (m.hp < 30 ? 0.55 : 1);   // (0.14.0: badly damaged, it limps on)
-        // (0.16.8) the junction ahead: the next street chosen 30 m before it, slowed for its turn (a sharp one ~3 m/s), stopped at a dead end
-        const toEnd = m.dir > 0 ? m.road.len - m.s : m.s;
-        if (toEnd < 30 && !m.nx && !m.dead) chooseNext(m);
-        if (toEnd < 30) {
-            const vt = m.dead ? 0 : 2.5 + 9.5 * Math.pow((1 + Math.cos(m.nAng)) * 0.5, 2.5), dd = Math.max(0, toEnd - (m.dead ? 3 : 2));
-            want = Math.min(want, Math.sqrt(vt * vt + 6 * dd));
-        }
-        m.v += Math.max(-8 * dt, Math.min(3 * dt, want - m.v));
-        m.s += m.v * dt * m.dir;
-        m.turnAcc *= Math.exp(-m.v * dt / 80);                            // (the turns of the last ~80 m: 0.16.11, two turns on a short street made a U-turn)
-        const r0 = m.road;
-        if (m.dead && toEnd < 3.5) {                                      // (0.16.8) a dead end: it waits at the end while he is near;
-            m.s = m.dir > 0 ? Math.min(m.s, r0.len - 3) : Math.max(m.s, 3); m.v = 0; m.park += dt;   // out of his way it turns round unseen
-            const d2 = (m.x - ex) * (m.x - ex) + (m.z - ez) * (m.z - ez);
-            if (d2 > 170 * 170 || m.park > 45) { m.park = 0; m.dead = false; if (!r0.one && d2 > 170 * 170) { m.dir = -m.dir; m.snap = true; } else placeCar(m, ex, ez, 140); continue; }
-        } else if ((m.dir > 0 && m.s > r0.len) || (m.dir < 0 && m.s < 0)) {
-            const over = m.dir > 0 ? m.s - r0.len : -m.s;
-            if (!nextRoad(m)) { m.s = m.dir > 0 ? r0.len : 0; m.dead = true; continue; }
-            m.s += over * m.dir; m.park = 0;
-        }
-        PIN[0] = m.s; PIN[1] = m.road.one ? (m.road.hw >= 5 ? m.road.hw * 0.3 : 0) : m.road.hw * 0.48;   // on the right
-        poseIn(m.road, m.dir);
-        m.tx = POSE[0]; m.ty = POSE[1]; m.tz = POSE[2]; m.th = POSE[3];
-        if (m.snap) { m.x = m.tx; m.z = m.tz; m.h = m.th; m.snap = false; }
-        m.x += (m.tx - m.x) * k; m.z += (m.tz - m.z) * k; m.y = m.ty;
-        let dh = m.th - m.h; dh -= Math.round(dh / 6.283185) * 6.283185;
-        const yr = (m.v / 4.5 + 0.2) * dt;                               // (0.16.8: a turning circle ~4.5 m: it turns as fast as its speed allows)
-        m.h += Math.max(-yr, Math.min(yr, dh * k * 1.6));
-        if (m.si === 4 || m.si === 5) {                                 // a two-wheeler leans into its turns (the balance of its turn rate)
-            const l = -Math.atan(m.v * dh * k / Math.max(dt, 1e-3) / 9.81);
-            m.lean += (Math.max(-0.6, Math.min(0.6, l)) - m.lean) * Math.min(1, dt * 5);
-        }
+    }
+}
+// the speed it wants from what holds it back, the junction ahead, then along its street (the next one at the end), its pose
+function carMove(m) {
+    const dt = CU[0], k = CU[3], gap = UC[0], why = UC[1], blocked = CU[5] > 0;
+    // waiting: kept waiting by him (the horn after 1.6 s), behind a car that does not move on, or at a give-way a long time
+    const still = m.v < 0.6 ? 1 : 0;
+    m.blockT = (m.blockT + dt) * (blocked ? still : 0);
+    m.waitT = (m.waitT + dt) * (why === 1 || why === 5 ? still : 0);
+    m.hT -= dt;
+    const late = m.waitT - (5 + (1 - m.tem) * 9), bt = m.blockT % 2.5, lt = late % 4;       // (a short temper honks after 5 s, a patient one after 14)
+    m.honk = (m.blockT > 1.6 && bt < 0.5) || m.hT > 0 || (late > 0 && lt < 0.4);
+    m.why = why;
+    const ramp = m.vMax * (gap - 7) / 15;
+    let want = (gap < 7 ? 0 : gap < 22 ? ramp : m.vMax) * (m.hp < 30 ? 0.55 : 1);   // (0.14.0: badly damaged, it limps on)
+    // (0.16.8) the junction ahead: the next street chosen 30 m before it, slowed for its turn (a sharp one ~3 m/s), stopped at a dead end
+    const toEnd = m.dir > 0 ? m.road.len - m.s : m.s;
+    CU[4] = toEnd; nextAhead(m);
+    const vt = m.dead ? 0 : 2.5 + 9.5 * Math.pow((1 + Math.cos(m.nAng)) * 0.5, 2.5), dd = Math.max(0, toEnd - (m.dead ? 3 : 2)), cap = Math.sqrt(vt * vt + 6 * dd);
+    want = Math.min(want, toEnd < 30 ? cap : 1e9);
+    m.v += Math.max(-8 * dt, Math.min(3 * dt, want - m.v));
+    m.s += m.v * dt * m.dir;
+    m.turnAcc *= Math.exp(-m.v * dt / 80);                            // (the turns of the last ~80 m: 0.16.11, two turns on a short street made a U-turn)
+    CU[6] = 0; streetEnd(m); if (CU[6] > 0) return;
+    PIN[0] = m.s; PIN[1] = m.road.one ? (m.road.hw >= 5 ? m.road.hw * 0.3 : 0) : m.road.hw * 0.48;   // on the right
+    poseIn(m.road, m.dir);
+    m.tx = POSE[0]; m.ty = POSE[1]; m.tz = POSE[2]; m.th = POSE[3];
+    if (m.snap) { m.x = m.tx; m.z = m.tz; m.h = m.th; m.snap = false; }
+    m.x += (m.tx - m.x) * k; m.z += (m.tz - m.z) * k; m.y = m.ty;
+    let dh = m.th - m.h; dh -= Math.round(dh / 6.283185) * 6.283185;
+    const yr = (m.v / 4.5 + 0.2) * dt;                               // (0.16.8: a turning circle ~4.5 m: it turns as fast as its speed allows)
+    m.h += Math.max(-yr, Math.min(yr, dh * k * 1.6));
+    // a two-wheeler leans into its turns (the balance of its turn rate); for every car (multiplied by 0 but for two-wheelers)
+    const l = -Math.atan(m.v * dh * k / Math.max(dt, 1e-3) / 9.81), bike = m.si === 4 || m.si === 5 ? 1 : 0;
+    m.lean += (Math.max(-0.6, Math.min(0.6, l)) - m.lean) * Math.min(1, dt * 5) * bike;
+}
+function nextAhead(m) { if (CU[4] < 30 && !m.nx && !m.dead) chooseNext(m); }
+function streetEnd(m) {                              // at the end of its street: on into the next, or a dead end (CU[6] = 1: no pose this step)
+    const r0 = m.road, dt = CU[0], ex = CU[1], ez = CU[2];
+    if (m.dead && CU[4] < 3.5) {                                      // (0.16.8) a dead end: it waits at the end while he is near;
+        m.s = m.dir > 0 ? Math.min(m.s, r0.len - 3) : Math.max(m.s, 3); m.v = 0; m.park += dt;   // out of his way it turns round unseen
+        const d2 = (m.x - ex) * (m.x - ex) + (m.z - ez) * (m.z - ez);
+        if (d2 > 170 * 170 || m.park > 45) { m.park = 0; m.dead = false; if (!r0.one && d2 > 170 * 170) { m.dir = -m.dir; m.snap = true; } else { CU[5] = 140; placeCar(m); } CU[6] = 1; }
+    } else if ((m.dir > 0 && m.s > r0.len) || (m.dir < 0 && m.s < 0)) {
+        const over = m.dir > 0 ? m.s - r0.len : -m.s;
+        if (!nextRoad(m)) { m.s = m.dir > 0 ? r0.len : 0; m.dead = true; CU[6] = 1; return; }
+        m.s += over * m.dir; m.park = 0;
     }
 }
 
