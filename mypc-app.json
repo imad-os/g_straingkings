@@ -5,10 +5,10 @@
   "description": "A brutal open-world crime game on the real streets of Tangier: Act 1, sixteen missions, on foot and at the wheel",
   "type": "game",
   "entry": "index.html",
-  "icon": "icon.svg",
-  "version": "0.16.16",
+  "icon": "icon.png",
+  "version": "0.16.17",
   "scores": true,
   "zip": true,
   "config": { "orientation": "landscape", "blood": true, "dayMinutes": 48, "trafficScale": 1, "preset": "auto", "debug": true, "xpBase": 150, "xpGrow": 60, "xpPow": 1.45 },
-  "offline": ["index.html", "mypc-app.json", "icon.svg", "css/", "dist/", "assets/", "probe/"]
+  "offline": ["index.html", "mypc-app.json", "icon.png", "css/", "dist/", "assets/", "probe/"]
 }
