@@ -422,6 +422,8 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
 - **0.14.6** (owner): **clothes as in Tangier today** (women 50 % Western: `TOPS_W`, tight `JEANS`, no scarf; traditional under
   10 %; men's T-shirts and shorts by season; `dress` in people.js) and **Settings > Season** (`season` / `setSeason` /
   `loadSeason` / `SEASON_ODDS` in rain.js; saved `season`; the Weather app shows it; people dress for it). Check: `tests/season.mjs`.
+- **0.14.7** (owner): the Western style's fitted cut only for a player 18 or older (`westFit`, `refitCrowd` in people.js, called
+  by `applyAge`; `P.west`); a regular cut under 18 / not asked. Check: `tests/season.mjs`.
 - Next (the plan of every phase: DESIGN.md section 14; the list: `todo.md`): the owner's Step 4 (Detailed 30 steady on the TV,
   garbage while driving, the city bot's counts, recordings), then the advanced NPC intelligence (`docs/npc_ai_request.md`);
   Phase 4 = Act 2 when the owner approves its outline.

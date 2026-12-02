@@ -10,7 +10,7 @@ import { fronts, updateShopFronts } from './world/shopfront.js';
 import { mat4, perspective, ortho, lookAt, mul, invert, frustum, sphereVisible, rng } from './engine/math.js';
 import { detailBusy, IBQ, insideBuildingQ } from './world/world.js';
 import { world, isBike, loadCity, preload, updateStreaming, updateDetail, updateCars, tourAt, heightAt, nearestRoad, onStreet, streetAt, tileReady, streetHeading, streamingBusy, pvsAt, pvsSees, insideLot , inPlaza, crossingPlace, roadsNear, insideBuilding, onBuiltLand, sightBlocked, parkStep, parkInfo, groundAt, terrainAt } from './world/world.js';
-import { crowd, loadPeople, setupCrowd, startCrowd, setCrowdSize, updateCrowd, fillCrowd, drawCrowd, drawCrowdBlobs, lineup, clipOf, newPerson, dress, uploadLive, LIVE, flee, ejectPerson } from './world/people.js';
+import { refitCrowd, crowd, loadPeople, setupCrowd, startCrowd, setCrowdSize, updateCrowd, fillCrowd, drawCrowd, drawCrowdBlobs, lineup, clipOf, newPerson, dress, uploadLive, LIVE, flee, ejectPerson } from './world/people.js';
 import { TEXT } from './i18n.js';
 import { RES, RES_W, COUNT, applyPreset, presetOf, defaults, clean, step, derive, modeText, code } from './settings.js';
 import { initMenu, openMenu, openShop, openTitle, menuInput, menuRefresh, menuState } from './ui/menu.js';
@@ -706,6 +706,7 @@ let bloodPref = true;
 const AGEQ = { open: false, sel: 0, el: null, b: [] };
 function applyAge() {
     arms.blood = age.kid ? false : bloodPref;
+    refitCrowd();                                                    // (0.14.7: the Western style's fitted cut 18+ only)
     if (age.kid) { gig.on.ghost = false; for (let i = gig.offers.length - 1; i >= 0; i--) if (gig.offers[i].app === 'ghost') gig.offers.splice(i, 1); if (gig.cur && gig.cur.O.app === 'ghost') gigCancel(); gig.ver++; }
     phoneRefresh();
 }

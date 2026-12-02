@@ -1677,6 +1677,11 @@ late frame; Detailed 30 28.9 FPS (7 % late) by day at the automatic resolution, 
     48/20/15/6/11, summer 70/7/2/7/14 (the Levante, the strait's fog), autumn 45/22/18/5/10, winter 30/26/31/5/8; the
     forecast is picked again at a change; the phone's Weather app shows the season; people dress for it.
   Check: `tests/season.mjs`.
+- **0.14.7 (owner: "the girls in the street with curvy shapes are only for 18 or older"):** the Western style's figure-hugging
+  cut (tight jeans, a fitted top) only when the player answered 18 or older (`age.v === 1`); under 18, or before the age
+  question is answered, the same clothes in a regular cut (`westFit` in `src/world/people.js`; people already in the street are
+  refitted when the answer changes: `refitCrowd` from `applyAge`). Everyone's clothes stay ordinary street clothes (the game's
+  content limit: no sexual content). Traditional dress now 7 % of the women. Check: `tests/season.mjs` ("fitted cut 18+ only").
 - Still to do in Phase 3 (section 14): the city bot's remaining counts, Detailed 30 steady, then the Phase 3 TV gate (the owner's
   Step 4); Act 2 when the owner approves its outline.
 

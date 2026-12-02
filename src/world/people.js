@@ -7,6 +7,7 @@ import { gl } from '../engine/gl.js';
 import { rng, sphereVisible } from '../engine/math.js';
 import { world, pvsSees, unpack, insideBuilding, heightAt, onStreet } from './world.js';
 import { season } from './rain.js';
+import { age } from '../sim/age.js';
 
 export const MAXP = 72;                       // pool (Quality 56, Performance 28 in use: GFX[].ppl)
 const IST = 76;                               // instance: pos 16 + anim 16 + a second clip 16 + 6 colours x 4 + the ground's height 4 (0.9.7: the shadow's)
@@ -75,7 +76,7 @@ function blobQuad() {
 }
 function person() {
     const p = { on: false, body: 0, x: 0, y: 0, z: 0, h: 0, rx: 0, rz: 0, rh: 0, road: -1, s: 0, dir: 1, side: 1, lane: 0.5, speed: 1, rate: 1,
-        clip: null, frame: 0, clip2: null, frame2: 0, w2: 0, stand: false, free: 0, ox: 0, oz: 0, vx: 0, vz: 0, down: 0, fear: 0, base: null, seatArr: null, seatI: 0, hp: 100, threat: false, onHurt: null, onDeath: null, extraLife: 0, col: new Uint8Array(24), scale: 1,
+        clip: null, frame: 0, clip2: null, frame2: 0, w2: 0, stand: false, free: 0, ox: 0, oz: 0, vx: 0, vz: 0, down: 0, fear: 0, base: null, seatArr: null, seatI: 0, hp: 100, threat: false, onHurt: null, onDeath: null, extraLife: 0, west: false, col: new Uint8Array(24), scale: 1,
         hurtT: 0.5, headShot: false, agent: null, blockT: 0.5, block: -0.5, lean: 0.5, rider: false, burn: 0.5, live: -1, inRoom: false, hideCam: false, brave: 0.5, probeT: 0.5, watch: 0.5,
         rag: -1, limp: 0.5, stag: 0.5, agentUp: false, dodge: true, hero: false, gy: -1e9, vic: false };   // (0.9.2 src/sim/ragdoll.js: its ragdoll, seconds of limping / stumbling left)   // (every field from the start: one shape;
     p.lean = 0; p.burn = 0; p.limp = 0; p.stag = 0; p.hurtT = 0; return p;          // block: a boxer's chance to block a punch, none below 0; lean: a rider's roll with his bike, rad; burn: seconds on fire left, src/sim/fire.js)
@@ -155,8 +156,13 @@ function put(col, k, c, a, jit, R) {
     for (let i = 0; i < 3; i++) col[k * 4 + i] = Math.max(0, Math.min(255, Math.round((c[i] * (1 + (R() - 0.5) * jit)) * 255)));
     col[k * 4 + 3] = a;
 }
+// (0.14.7, owner: "the girls in the street with curvy shapes are only for 18 or older") the Western style's figure-hugging cut
+// (tight jeans, a fitted top) only when the player said 18 or older (src/sim/age.js, v 1); under 18 or not asked yet, the same
+// clothes in a regular cut (the cloth further off the body: hair byte 4 = the cut, PEOPLE_VS 'loose')
+function westFit(R) { return age.v === 1 ? R() * 30 : 110 + R() * 70; }
+export function refitCrowd() { const R = crowd.rand || Math.random; for (let i = 0; i < crowd.list.length; i++) { const P = crowd.list[i]; if (P.west) P.col[19] = Math.round(westFit(R)); } }
 function dress(P, R) {
-    P.hp = 100; P.threat = false; P.onHurt = null; P.onDeath = null; P.extraLife = 0;
+    P.hp = 100; P.threat = false; P.onHurt = null; P.onDeath = null; P.extraLife = 0; P.west = false;
     const male = R() < 0.56, c = P.col;
     P.body = male ? 0 : 1;
     P.brave = R() * (male ? 1 : 0.7); P.watch = 0; P.probeT = R() * 0.3;            // (0.8.2: how each one reacts: src/sim/combat.js hurt, alarm)
@@ -183,9 +189,9 @@ function dress(P, R) {
         hair = R() < 0.5 ? 1 : R() < 0.75 ? 2 : 3;
         if (st < 0.5) {                                   // a Western style: fitted top, tight jeans, no headscarf
             if (R() < longP * 0.8) flags |= 1;
-            tight = true; fit = R() * 30;
+            tight = true; fit = westFit(R);               // (0.14.7: the fitted cut only for a player 18 or older)
             put(c, 1, pick(R, TOPS_W), flags, 0.12, R);
-        } else if (st < 0.92) {                           // modern, more covered: long sleeves mostly, a headscarf on about half
+        } else if (st < 0.93) {                           // modern, more covered: long sleeves mostly, a headscarf on about half
             if (R() < 0.55 + longP * 0.4) flags |= 1;
             if (R() < 0.5) flags |= 4;
             put(c, 1, pick(R, TOPS_F), flags, 0.12, R);
@@ -201,6 +207,7 @@ function dress(P, R) {
     const b = R(), build = b < 0.18 ? 40 + R() * 60 : b < 0.72 ? 100 + R() * 60 : b < 0.92 ? 160 + R() * 50 : 210 + R() * 45;
     put(c, 3, pick(R, tight ? SHOES_W : SHOES), Math.round(build), 0.1, R);
     put(c, 4, hc, Math.round(fit >= 0 ? fit : R() < 0.35 ? 150 + R() * 105 : R() * 90), 0.1, R);
+    P.west = tight;
     put(c, 5, pick(R, SCARF), 0, 0.08, R);
 }
 
