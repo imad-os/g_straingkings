@@ -483,6 +483,29 @@ for (const [src, id, loop] of CLIPS) {
     clipsOut[id] = { row: rows, n, loop: !!loop, dur: +dur.toFixed(3), speed: 0 };
     frames.push(fr); rows += n;
 }
+// (0.14.8, owner: "new animation styles") a confident runway walk, made from the walk (the free library has no such clip): the
+// pelvis swings further over the standing leg (its sideways sway x2.2) and tilts with it (the swinging side's hip lower, up to
+// 7 degrees), the chest counters it so the head stays level and the shoulders sit back, the knees step toward the middle line (the
+// feet nearly in one line) and the arms hang closer to the body. Bones' changes are world rotations (D), applied after the walk's.
+{
+    const wi = CLIPS.findIndex(c => c[1] === 'walk'), W0 = frames[wi], n = W0.length;
+    const rz = (a) => [[Math.cos(a), Math.sin(a), 0], [-Math.sin(a), Math.cos(a), 0], [0, 0, 1]], rx = (a) => [[1, 0, 0], [0, Math.cos(a), Math.sin(a)], [0, -Math.sin(a), Math.cos(a)]];
+    let maxS = 1e-4; for (const f of W0) maxS = Math.max(maxS, Math.abs(f[0].P[0]));
+    const sideOf = (name) => Math.sign(bodyRest[0].RP[KI[name]][0]) || 1, D2R = Math.PI / 180;
+    const fr = W0.map((f) => {
+        const s = f[0].P[0] / maxS, roll = 7 * D2R * s;
+        const g = f.map((b, k) => ({ D: b.D.map(c => c.slice()), P: b.P ? b.P.slice() : null }));
+        g[0].P[0] *= 2.2;
+        g[0].D = m3mul(rz(roll), g[0].D);
+        for (const [nm, k] of [['spine_01', -0.35], ['spine_02', -0.35], ['spine_03', -0.3]]) g[KI[nm]].D = m3mul(rz(roll * k), g[KI[nm]].D);
+        g[KI.spine_03].D = m3mul(rx(-3 * D2R), g[KI.spine_03].D);                      // (the chest up, the shoulders back)
+        for (const nm of ['thigh_l', 'thigh_r']) g[KI[nm]].D = m3mul(rz(-5 * D2R * sideOf(nm)), g[KI[nm]].D);   // knees in
+        for (const nm of ['upperarm_l', 'upperarm_r']) g[KI[nm]].D = m3mul(rz(-6 * D2R * sideOf(nm)), g[KI[nm]].D);   // arms in
+        return g;
+    });
+    clipsOut.strut = { row: rows, n, loop: true, dur: clipsOut.walk.dur, speed: 0 };
+    CLIPS.push(['(made)', 'strut', 1]); frames.push(fr); rows += n;
+}
 const W3 = NB * 3, anim = new Int16Array(BODIES.length * rows * W3 * 4);
 const speeds = {};
 BODIES.forEach((BD, b) => {
@@ -506,7 +529,7 @@ BODIES.forEach((BD, b) => {
         row++;
     }
     // walking speed = how fast the planted foot slides back in the in-place clip (no foot sliding in the game)
-    if (/walk|jog|run/.test(id)) {
+    if (/walk|jog|run|strut/.test(id)) {
         let sum = 0, cnt = 0;
         for (let side = 0; side < 2; side++) {
             let lo = 9; for (const q of feet) lo = Math.min(lo, q[side][1]);

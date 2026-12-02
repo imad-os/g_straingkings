@@ -76,7 +76,7 @@ function blobQuad() {
 }
 function person() {
     const p = { on: false, body: 0, x: 0, y: 0, z: 0, h: 0, rx: 0, rz: 0, rh: 0, road: -1, s: 0, dir: 1, side: 1, lane: 0.5, speed: 1, rate: 1,
-        clip: null, frame: 0, clip2: null, frame2: 0, w2: 0, stand: false, free: 0, ox: 0, oz: 0, vx: 0, vz: 0, down: 0, fear: 0, base: null, seatArr: null, seatI: 0, hp: 100, threat: false, onHurt: null, onDeath: null, extraLife: 0, west: false, col: new Uint8Array(24), scale: 1,
+        clip: null, frame: 0, clip2: null, frame2: 0, w2: 0, stand: false, free: 0, ox: 0, oz: 0, vx: 0, vz: 0, down: 0, fear: 0, base: null, seatArr: null, seatI: 0, hp: 100, threat: false, onHurt: null, onDeath: null, extraLife: 0, west: false, fstyle: 0, walk2: false, fbot: new Uint8Array(3), col: new Uint8Array(24), scale: 1,
         hurtT: 0.5, headShot: false, agent: null, blockT: 0.5, block: -0.5, lean: 0.5, rider: false, burn: 0.5, live: -1, inRoom: false, hideCam: false, brave: 0.5, probeT: 0.5, watch: 0.5,
         rag: -1, limp: 0.5, stag: 0.5, agentUp: false, dodge: true, hero: false, gy: -1e9, vic: false };   // (0.9.2 src/sim/ragdoll.js: its ragdoll, seconds of limping / stumbling left)   // (every field from the start: one shape;
     p.lean = 0; p.burn = 0; p.limp = 0; p.stag = 0; p.hurtT = 0; return p;          // block: a boxer's chance to block a punch, none below 0; lean: a rider's roll with his bike, rad; burn: seconds on fire left, src/sim/fire.js)
@@ -145,6 +145,8 @@ const TOPS_F = [[0.1, 0.1, 0.12], [0.86, 0.82, 0.76], [0.5, 0.2, 0.3], [0.25, 0.
 const BOTS = [[0.2, 0.28, 0.45], [0.16, 0.22, 0.36], [0.1, 0.1, 0.11], [0.35, 0.35, 0.37], [0.7, 0.62, 0.48], [0.22, 0.2, 0.18], [0.3, 0.38, 0.55]];
 const SHOES = [[0.08, 0.07, 0.07], [0.3, 0.2, 0.13], [0.9, 0.9, 0.88], [0.4, 0.4, 0.42], [0.15, 0.12, 0.1], [0.06, 0.06, 0.07], [0.22, 0.15, 0.1]];
 const TOPS_W = [[0.95, 0.95, 0.94], [0.08, 0.08, 0.09], [0.93, 0.72, 0.76], [0.82, 0.74, 0.62], [0.72, 0.12, 0.16], [0.42, 0.46, 0.3], [0.62, 0.76, 0.9], [0.95, 0.85, 0.45], [0.55, 0.42, 0.7]];   // (0.14.6 a Western style's tops)
+const SKIRTS = [[0.07, 0.07, 0.08], [0.2, 0.3, 0.5], [0.8, 0.72, 0.6], [0.7, 0.1, 0.14], [0.92, 0.92, 0.9]];
+const DRESSES = [[0.06, 0.06, 0.07], [0.72, 0.08, 0.12], [0.94, 0.94, 0.92], [0.05, 0.4, 0.3], [0.1, 0.14, 0.35], [0.95, 0.6, 0.7], [0.85, 0.7, 0.2]];
 const JEANS = [[0.16, 0.24, 0.42], [0.28, 0.39, 0.58], [0.4, 0.52, 0.7], [0.07, 0.07, 0.08], [0.14, 0.2, 0.33], [0.88, 0.86, 0.82]];   // denim dark / mid / light wash, black, white
 const SHOES_W = [[0.95, 0.95, 0.94], [0.08, 0.07, 0.07], [0.82, 0.72, 0.6], [0.6, 0.35, 0.25]];
 const ROBE_M = [[0.86, 0.82, 0.74], [0.55, 0.47, 0.38], [0.32, 0.28, 0.25], [0.6, 0.62, 0.64], [0.9, 0.89, 0.86], [0.25, 0.3, 0.42]];
@@ -160,9 +162,28 @@ function put(col, k, c, a, jit, R) {
 // (tight jeans, a fitted top) only when the player said 18 or older (src/sim/age.js, v 1); under 18 or not asked yet, the same
 // clothes in a regular cut (the cloth further off the body: hair byte 4 = the cut, PEOPLE_VS 'loose')
 function westFit(R) { return age.v === 1 ? R() * 30 : 110 + R() * 70; }
-export function refitCrowd() { const R = crowd.rand || Math.random; for (let i = 0; i < crowd.list.length; i++) { const P = crowd.list[i]; if (P.west) P.col[19] = Math.round(westFit(R)); } }
+// (0.14.8, owner: "under 18 see ordinary Western styles; the very appealing looks and new animation styles are for 18+") about half
+// of the Western-style women get a fashion look (P.fstyle: 1 a crop top + jeans, 2 a sleeveless top + a mini skirt, 3 a short
+// dress, 4 a crop top + denim shorts; drawn by PEOPLE_VS from the scarf's fourth byte) and walk with a runway walk ('strut', made
+// in tools/people.mjs) when the player is 18 or older; under 18 (or not asked) the same women wear their ordinary style.
+function fashionOn(P) { return P.fstyle > 0 && age.v === 1; }
+function applyFashion(P) {
+    const c = P.col, on = fashionOn(P);
+    c[23] = on ? P.fstyle : 0;
+    if (P.fstyle === 4) c[7] = on ? c[7] | 2 : c[7] & ~2;                       // (denim shorts)
+    if (P.fstyle === 3) for (let i = 0; i < 3; i++) c[8 + i] = on ? c[4 + i] : P.fbot[i];   // (a dress: the top's colour all down)
+}
+export function walkClipOf(P) { return clip(fashionOn(P) ? 'strut' : P.walk2 ? 'walk2' : 'walk'); }
+export function refitCrowd() {
+    const R = crowd.rand || Math.random;
+    for (let i = 0; i < crowd.list.length; i++) {
+        const P = crowd.list[i]; if (!P.west) continue;
+        P.col[19] = Math.round(westFit(R)); applyFashion(P);
+        if (P.on && !P.stand && P.clip && (P.clip.row === clip('walk').row || P.clip.row === clip('walk2').row || P.clip.row === clip('strut').row)) { P.clip = walkClipOf(P); P.speed = P.clip.speed[P.body] * P.scale * P.rate; }
+    }
+}
 function dress(P, R) {
-    P.hp = 100; P.threat = false; P.onHurt = null; P.onDeath = null; P.extraLife = 0; P.west = false;
+    P.hp = 100; P.threat = false; P.onHurt = null; P.onDeath = null; P.extraLife = 0; P.west = false; P.fstyle = 0; P.walk2 = R() < 0.2;
     const male = R() < 0.56, c = P.col;
     P.body = male ? 0 : 1;
     P.brave = R() * (male ? 1 : 0.7); P.watch = 0; P.probeT = R() * 0.3;            // (0.8.2: how each one reacts: src/sim/combat.js hurt, alarm)
@@ -209,6 +230,13 @@ function dress(P, R) {
     put(c, 4, hc, Math.round(fit >= 0 ? fit : R() < 0.35 ? 150 + R() * 105 : R() * 90), 0.1, R);
     P.west = tight;
     put(c, 5, pick(R, SCARF), 0, 0.08, R);
+    if (tight && R() < 0.5) {                           // (0.14.8) a fashion look (worn only for a player 18 or older: applyFashion)
+        const u = R(); P.fstyle = u < 0.3 ? 1 : u < 0.55 ? 2 : u < 0.8 ? 3 : 4;
+        if (P.fstyle === 2) put(c, 2, pick(R, SKIRTS), c[11], 0.06, R);
+        if (P.fstyle === 3) { const dc = pick(R, DRESSES); put(c, 1, dc, c[7], 0.05, R); }
+        P.fbot[0] = c[8]; P.fbot[1] = c[9]; P.fbot[2] = c[10];
+        applyFashion(P);
+    }
 }
 
 // ---------------------------------------------------------------- spawning and walking
@@ -292,7 +320,7 @@ function spawn(P, eyeX, eyeZ, minD, maxD, planes) {
     dress(P, R);
     P.on = true; P.free = 0; P.w2 = 0; P.ox = P.oz = P.vx = P.vz = 0; P.down = 0; P.fear = 0; P.burn = 0; P.dodge = true;
     P.stand = R() < 0.22;
-    const c = P.stand ? clip(R() < 0.6 ? 'talk' : 'idle') : clip(R() < 0.8 ? 'walk' : 'walk2');
+    const c = P.stand ? clip(R() < 0.6 ? 'talk' : 'idle') : walkClipOf(P);
     P.clip = c; P.frame = R() * c.n;
     P.rate = 0.9 + R() * 0.2;
     P.speed = P.stand ? 0 : c.speed[P.body] * P.scale * P.rate;
@@ -350,7 +378,7 @@ export function alarm(x, z, r) {
 // away along heading h: kind 2 runs (then slows to a jog), 1 walks briskly
 export function flee(P, h, kind) {
     P.watch = 0; P.free = kind === 2 ? 7 + crowd.rand() * 4 : 8 + crowd.rand() * 4; P.h = P.rh = h; P.stand = false; P.w2 = 0; P.rate = 1;
-    P.speed = kind === 2 ? 4.6 + crowd.rand() * 1.2 : 1.9; P.clip = clip(kind === 2 ? 'run' : 'walk'); P.frame = crowd.rand() * P.clip.n;
+    P.speed = kind === 2 ? 4.6 + crowd.rand() * 1.2 : 1.9; P.clip = kind === 2 ? clip('run') : walkClipOf(P); P.frame = crowd.rand() * P.clip.n;
 }
 // gone only out of sight (0.8.2, owner: "they spawn and disappear in front of me")
 function canGo(P, eyeX, eyeZ, planes) {
@@ -429,7 +457,7 @@ export function updateCrowd(dt, eyeX, eyeZ, planes) {
             if (P.limp > 0) limpStep(P, dt);                            // hurt by a car: limping away (0.9.2)
             else if (P.speed > 3.4 && P.free < 4) { P.speed = 3.2; P.clip = clip('jog'); }   // (out of breath: a jog)
             P.x += Math.sin(P.h) * P.speed * dt; P.z += Math.cos(P.h) * P.speed * dt; P.rx = P.x; P.rz = P.z; P.rh = P.h; ground(P);
-            if (P.free <= 0) { if (canGo(P, eyeX, eyeZ, planes)) P.on = false; else { P.free = 1.5; if (P.speed > 2) { P.speed = 1.5; P.clip = clip('walk'); } } }
+            if (P.free <= 0) { if (canGo(P, eyeX, eyeZ, planes)) P.on = false; else { P.free = 1.5; if (P.speed > 2) { P.speed = 1.5; P.clip = walkClipOf(P); } } }
             continue;
         }
         if (!P.stand) {

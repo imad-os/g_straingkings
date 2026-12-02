@@ -424,6 +424,10 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   `loadSeason` / `SEASON_ODDS` in rain.js; saved `season`; the Weather app shows it; people dress for it). Check: `tests/season.mjs`.
 - **0.14.7** (owner): the Western style's fitted cut only for a player 18 or older (`westFit`, `refitCrowd` in people.js, called
   by `applyAge`; `P.west`); a regular cut under 18 / not asked. Check: `tests/season.mjs`.
+- **0.14.8** (owner): 18+ fashion looks for half the Western-style women (`P.fstyle` 1-4 in the scarf's 4th byte: crop top,
+  mini skirt from the robe mesh, short dress, shorts; `applyFashion`) and the **runway walk** clip `strut` (derived in
+  `tools/people.mjs` from the walk; `walkClipOf`); under 18 / not asked: ordinary clothes and walk. Re-running `tools/people.mjs`
+  here: the people.ktx2 step needs basisu (textures unchanged, people.bin / json written first). Check: `tests/fashion.mjs`.
 - Next (the plan of every phase: DESIGN.md section 14; the list: `todo.md`): the owner's Step 4 (Detailed 30 steady on the TV,
   garbage while driving, the city bot's counts, recordings), then the advanced NPC intelligence (`docs/npc_ai_request.md`);
   Phase 4 = Act 2 when the owner approves its outline.

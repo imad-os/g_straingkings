@@ -1682,6 +1682,15 @@ late frame; Detailed 30 28.9 FPS (7 % late) by day at the automatic resolution, 
   question is answered, the same clothes in a regular cut (`westFit` in `src/world/people.js`; people already in the street are
   refitted when the answer changes: `refitCrowd` from `applyAge`). Everyone's clothes stay ordinary street clothes (the game's
   content limit: no sexual content). Traditional dress now 7 % of the women. Check: `tests/season.mjs` ("fitted cut 18+ only").
+- **0.14.8 (owner: "under 18 still see ordinary Western styles; the very appealing looks are for 18+; you can have new animation
+  styles"):** about half of the Western-style women carry a **fashion look** (`P.fstyle`, drawn by `PEOPLE_VS` from the scarf's
+  fourth byte): 1 a crop top + jeans (the midriff bare), 2 a sleeveless top + a mini skirt, 3 a short sleeveless dress, 4 a crop
+  top + denim shorts; the skirt is the robe's tube squeezed into its top part, its lower rings following the thighs. They walk a
+  **runway walk** (`strut`, made by `tools/people.mjs` from the walk: the pelvis swaying further over the standing leg and
+  tilting with it, the chest level, the knees stepping toward the middle line, the arms closer; the free animation library has no
+  such clip). Worn and walked only for a player 18 or older (`fashionOn`, `applyFashion`, `walkClipOf`, `refitCrowd`); under 18
+  or not asked, the same women in their ordinary clothes and walk. Fashion-level clothing as in mainstream open-world games: no
+  nudity, no sexualised poses (the game's content limit). Check: `tests/fashion.mjs` (pictures front, back, side; under 18).
 - Still to do in Phase 3 (section 14): the city bot's remaining counts, Detailed 30 steady, then the Phase 3 TV gate (the owner's
   Step 4); Act 2 when the owner approves its outline.
 

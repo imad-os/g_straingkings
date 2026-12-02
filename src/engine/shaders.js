@@ -474,6 +474,10 @@ void main() {
     int reg = int(a_off.w + 0.5), fl = int(i_top.a * 255.0 + 0.5), hs = int(i_bot.a * 255.0 + 0.5);
     bool scarf = (fl & 4) != 0, robe = (fl & 16) != 0;
     bool djl = robe && (fl & 64) != 0, hood = djl && (fl & 32) != 0;     // (0.14.0) a djellaba: its hood up over the head, or down on the back
+    // (0.14.8, 18+ only: src/world/people.js) a fashion look in the scarf's fourth byte: 1 a crop top + jeans, 2 a sleeveless top + a mini
+    // skirt, 3 a short sleeveless dress, 4 a crop top + shorts
+    int sty = robe ? 0 : int(i_scarf.a * 255.0 + 0.5);
+    bool crop = sty == 1 || sty == 4, bare = sty == 2 || sty == 3, skirt = sty == 2 || sty == 3;
     if (hood) scarf = true;
     vec3 p0 = a_pos, col = i_skin.rgb, nr = a_nrm.xyz;
     float kind = 0.0;
@@ -504,26 +508,29 @@ void main() {
                 float up = clamp((p0.y - u_b2.x) / (u_b2.w * 1.6), 0.0, 1.0), bk = clamp((u_b2.y - 0.04 - p0.z) / 0.14, 0.0, 1.0), tp = up * bk;
                 p0 += nr * 0.013 * smoothstep(0.0, 0.03, cov.x); p0.y += 0.055 * tp * tp; p0.z -= 0.075 * tp * tp;
             }
-        } else if (reg <= 3) {              // hands and arms: short or long sleeves
-            cov.w = (((fl & 1) != 0 ? 1.88 : 0.62) - armT) * u_b3.z;
+        } else if (reg <= 3) {              // hands and arms: short or long sleeves (none: sleeveless)
+            cov.w = bare ? -1.0 : (((fl & 1) != 0 ? 1.88 : 0.62) - armT) * u_b3.z;
         } else if (reg == 4) {              // trunk: the collar (higher under a scarf), the waist
             float r = length(vec2(p0.x, (p0.z - u_b1.w) * 0.8));          // the neck opening: round, a little lower in front
             cov.w = scarf ? u_b1.x + 0.08 - p0.y : max(u_b1.x - max(0.0, p0.z - u_b1.w) * 0.5 - p0.y, r - u_b2.z * 1.1);
             cov.z = u_b1.y - p0.y;
+            if (crop) cov.w = min(cov.w, p0.y - (u_b1.y + 0.1));                   // (the midriff bare between the top and the waistband)
+            if (bare && p0.y > u_b1.x - 0.16) cov.w = min(cov.w, u_b0.x * 0.78 - abs(p0.x));   // (the shoulders bare: only up there)
             if (djl && !hood) {             // the hood down: a fold of cloth across the shoulders behind
                 float yb = (u_b1.x + 0.02 - p0.y) / 0.34, bz = clamp((u_b1.w - 0.07 - p0.z) / 0.07, 0.0, 1.0), hw = 0.19 * (1.0 - yb * 0.75);
                 if (yb > 0.0 && yb < 1.0) p0.z -= 0.065 * sin(yb * 3.14159) * bz * (1.0 - smoothstep(hw - 0.05, hw, abs(p0.x)));   // (a pouch narrowing to a point)
             }
         } else {                            // legs and feet: trousers or shorts, shoes
-            cov.z = (((fl & 2) != 0 ? 1.0 : 1.94) - legT) * u_b3.w;
+            cov.z = skirt ? -1.0 : (((fl & 2) != 0 ? 1.0 : 1.94) - legT) * u_b3.w;
             cov.y = (legT - u_b1.z) * u_b3.w;
             if (robe && legT < u_b1.z - 0.1) { vec2 ax = vec2(sign(p0.x) * u_b3.x, u_b3.y); p0.xz = ax + (p0.xz - ax) * 0.55; }
         }
         float w = smoothstep(-0.004, 0.02, max(max(cov.x, cov.y), max(cov.z, cov.w)));
         p0 += a_off.xyz * (0.0005 * w * loose);
         nr = normalize(mix(nr, a_cnrm, w));             // fabric: the smoothed surface's normal
-    } else if (reg == 6) {                  // the robe
-        if (!robe) { gl_Position = vec4(0.0, 0.0, -2.0, 1.0); return; }
+    } else if (reg == 6) {                  // the robe (or, squeezed into its top part, a short skirt following the thighs)
+        if (!robe && !skirt) { gl_Position = vec4(0.0, 0.0, -2.0, 1.0); return; }
+        if (skirt) { float hem = u_b0.z - (sty == 3 ? 0.26 : 0.2); p0.y = u_b1.y - (u_b1.y - p0.y) * (u_b1.y - hem) / (u_b1.y - u_b0.w); }
         cov.z = 1.0;
     } else {                                // hair, beard, eyebrows (hair colour), eyes
         bool hide = (reg <= 14 && (hs != reg - 11 || scarf)) || (reg == 15 && (fl & 8) == 0);
@@ -540,12 +547,13 @@ void main() {
         if (g1 >= n2) g1 = i_anim2.z < 0.0 ? 0.0 : n2 - 1.0;
         s0 = int(i_anim2.x + g0 + 0.5); s1 = int(i_anim2.x + g1 + 0.5);
     }
-    float w0 = a_bone.z / 255.0;
-    bone(a_bone.x, r0, r1, ff);
+    float w0 = a_bone.z / 255.0, bx = a_bone.x, by = a_bone.y;
+    if (skirt && reg == 6) { if (bx > 14.5 && bx < 15.5) bx = 14.0; if (by > 18.5 && by < 19.5) by = 18.0; }   // (calf -> thigh: KI 15 / 19 -> 14 / 18)
+    bone(bx, r0, r1, ff);
     vec3 sp = vec3(dot(m0, p), dot(m1, p), dot(m2, p)) * w0;
     vec3 sn = vec3(dot(m0.xyz, nr), dot(m1.xyz, nr), dot(m2.xyz, nr)) * w0;
     if (w0 < 0.996) {
-        bone(a_bone.y, r0, r1, ff);
+        bone(by, r0, r1, ff);
         float w1 = 1.0 - w0;
         sp += vec3(dot(m0, p), dot(m1, p), dot(m2, p)) * w1;
         sn += vec3(dot(m0.xyz, nr), dot(m1.xyz, nr), dot(m2.xyz, nr)) * w1;
