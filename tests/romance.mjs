@@ -102,7 +102,7 @@ const nextTo = (page) => page.evaluate(() => { const K = window.SK, A = K.rel.A;
     r = await R(page);
     check('sweet words and a gift', g0 - r.money === 900 && r.love >= 38, JSON.stringify(r));
     // together: a night at his place
-    await page.evaluate(() => { const K = window.SK; K.rel.love = 80; K.rel.trust = 70; K.rel.stage = 3; K.rel.date = null; K.askOut('home'); const D = K.rel.date; K.rel.day = Math.floor(D.at / 1440); K.setClock(21 * 60 + 50); K.walkTo(D.x + 5, D.z + 5, 0); });
+    await page.evaluate(() => { const K = window.SK; K.age.v = 1; K.age.kid = false; K.setMature(true); K.rel.love = 80; K.rel.trust = 70; K.rel.stage = 3; K.rel.date = null; K.askOut('home'); const D = K.rel.date; K.rel.day = Math.floor(D.at / 1440); K.setClock(21 * 60 + 50); K.walkTo(D.x + 5, D.z + 5, 0); });
     await settle(page);
     await until(page, () => window.SK.rel.A && window.SK.rel.A.on, 30000);
     await nextTo(page); await page.waitForTimeout(1200);

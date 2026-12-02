@@ -42,7 +42,7 @@ page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if 
 await page.goto(`http://localhost:${server.address().port}/index.html?dev&fresh&nostory&lineup=walk&gfx=2&res=5&tod=0&weather=clear&nosound`);
 await page.waitForFunction(() => window.SK && document.querySelector('#hud .title'), null, { polling: 1000, timeout: 300000 });
 await page.waitForFunction(() => !window.SK.streamingBusy(), null, { polling: 300, timeout: 120000 }).catch(() => {});
-const setAge = (v) => page.evaluate((v) => { const K = window.SK; K.age.v = v; K.age.kid = v === 2; K.applyAge(); }, v);
+const setAge = (v) => page.evaluate((v) => { const K = window.SK; K.age.v = v; K.age.kid = v === 2; K.setMature(true); K.applyAge(); }, v);
 await setAge(1);
 await page.evaluate(() => {
     const K = window.SK, L = K.crowd.list;
@@ -69,7 +69,7 @@ const kid = await page.evaluate(() => window.SK.crowd.list.slice(0, 7).map(P => 
 await page.evaluate(() => { for (const P of window.SK.crowd.list) if (P.on) { P.h -= 1.57 + Math.PI; P.rh = P.h; } });
 await page.waitForTimeout(2000); await page.screenshot({ path: path.join(OUT, '04-under18-front.png') });
 check('under 18: ordinary clothes', kid.every(k => k.s === 0 && k.fit >= 110 && !k.shorts), JSON.stringify(kid.map(k => [k.s, k.fit, k.shorts])));
-const clips = await page.evaluate(() => { const K = window.SK, P = K.crowd.list[1]; K.age.v = 1; const a = K.crowd.J.clips; return { adult: P.fstyle && K.age.v === 1, strut: !!a.strut, n: a.strut && a.strut.n }; });
+const clips = await page.evaluate(() => { const K = window.SK, P = K.crowd.list[1]; K.age.v = 1; K.setMature(true); const a = K.crowd.J.clips; return { adult: P.fstyle && K.age.v === 1, strut: !!a.strut, n: a.strut && a.strut.n }; });
 check('the runway walk clip', clips.strut && clips.n === 40, JSON.stringify(clips));
 await ctx.close();
 console.log(errors.length ? errors.slice(0, 5).join('\n') + '\nFAIL' : '');

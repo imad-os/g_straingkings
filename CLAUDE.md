@@ -440,6 +440,13 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
 - **0.15.3** Nadia's arc against the ring (`src/sim/vice.js`: `vc`, `viceInit` / `viceStep` / `viceTake` / `vicePhoto`, three jobs:
   the lieutenant's photo, the van, the house; save `vc`; her WhatUp thread in phone.js); a toast moves below a banner (`#hud.banOn`).
   Dev: `SK.vc`, `SK.viceTake()`, `SK.roadAt(x, z)`. Check: `tests/vicearc.mjs`.
+- **0.16.0** (owner 2026-12-02; nudity asked again and **declined again**): his name from the My PC profile (`src/hero.js`),
+  **Settings > Mature content** behind a code (`age.m` / `age.x`, `matureToggle`, code `free`), the minimap inside a place = its plan
+  (`roomMap` in play.js), **place markers** on the building fronts (`src/world/markers.js`, `shopfront.js nearestFace` moves a place
+  to a real wall), **Salma as his partner** (`askPartner`, `rel.pt`, agents.js `ally`), **talking with people** (`src/sim/talk.js`:
+  minds, memory, utility answers, people speaking first; strings `src/i18n-life.js`). Dev: `SK.hero`, `SK.setMature`, `SK.MK`,
+  `SK.askPartner`, `SK.sendHome`, `SK.talk`, `SK.talkOpen`, `SK.talkNear`. Checks: `tests/life.mjs`, `tests/markers.mjs`,
+  `tests/partner.mjs`, `tests/talk.mjs`.
 - Next (the plan of every phase: DESIGN.md section 14; the list: `todo.md`): the owner's Step 4 (Detailed 30 steady on the TV,
   garbage while driving, the city bot's counts, recordings), then the advanced NPC intelligence (`docs/npc_ai_request.md`);
   Phase 4 = Act 2 when the owner approves its outline.

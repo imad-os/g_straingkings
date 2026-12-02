@@ -53,7 +53,7 @@ const until = (page, fn, ms) => page.waitForFunction(fn, null, { polling: 300, t
 const G = (page) => page.evaluate(() => { const C = window.SK.gig.cur; return { cur: C ? C.O.kind + ':' + C.s : '', money: window.SK.game.money, msg: window.SK.jobs.msg }; });
 const take = (page, kind) => page.evaluate((kind) => { const K = window.SK; K.gig.on.ghost = true; K.gig.offers.length = 0; const O = K.gigOffer('ghost', kind); if (!O) return null; const r = K.gigAccept(O, 0); return { r, pay: O.pay, from: O.from, ax: O.ax, az: O.az, mark: O.mark }; }, kind);
 const { page, ctx } = await open('en-US', '&tod=2', true);
-await page.evaluate(() => { const K = window.SK; K.age.v = 1; K.age.kid = false; K.applyAge(); K.setClock(23 * 60); K.world.noTraffic = true; K.game.money = 1000; K.gig.noTip = true; });
+await page.evaluate(() => { const K = window.SK; K.age.v = 1; K.age.kid = false; K.setMature(true); K.applyAge(); K.setClock(23 * 60); K.world.noTraffic = true; K.game.money = 1000; K.gig.noTip = true; });
 let out = {};
 // 1 protection money, paid
 let O = await take(page, 'protect');

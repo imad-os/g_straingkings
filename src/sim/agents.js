@@ -32,7 +32,7 @@ const AWP = [
     { melee: true, reach: 1.35, dmg: 7, rate: 0.95, clip: 'jab', hitAt: 0.4, range: 1.4, burst: 1, pause: 0, acc: 1, size: 0 }
 ];
 const LOCO = [['idle', 0], ['walk', 1.35], ['jog', 3.3], ['run', 6.2]];
-export const agents = { list: [], seen: false, armedSeen: false, level: 0 };   // level: the stars (src/sim/police.js sets it)
+export const agents = { list: [], seen: false, armedSeen: false, level: 0, ally: null };   // ally (0.16.0): the partner at his side (src/sim/romance.js)   // level: the stars (src/sim/police.js sets it)
 // the law's units (0.8.4): police, the intervention unit, the army: their aim, their weapons' harm, how much they take
 const ACC_U = [1, 1.2, 1.4], DMG_U = [1, 1.25, 1.6], HP_U = [100, 150, 175];
 // (0.9.7, owner: "1 and 2 stars are overpowered") the law by stars: how well they aim, how hard it hits, how long they pause
@@ -46,7 +46,8 @@ function agent() {
         dmgK: 1.5, rateK: 1.5, ring: false, cheer: 0,     // the fight club (src/sim/jobs.js): damage and pace, a fighter in the ring, a spectator's way of watching
         friend: false, talk: 0, walkV: 1.4,             // the story's people (src/sim/missions.js): on his side; talking (seconds left)
         unit: 0, slot: 0, posT: 0,                      // (0.8.4) the law's unit (ACC_U), the place in the team (spread round him), a new spot in posT s
-        resist: false, lostT: 0, accK: 1 };                // accK: aim (0.13.1: a story crew's, by the mission: src/sim/missions.js)                      // (0.10.8) a robbed driver who only tries to stop him (shoves); seconds he has lost him
+        resist: false, lostT: 0, accK: 1,
+        ally: false, tgt: null, tgtT: 0, onAlly: false };   // (0.16.0) the partner: at his side, takes on his enemies (tgt); an enemy's shots at her (onAlly)                // accK: aim (0.13.1: a story crew's, by the mission: src/sim/missions.js)                      // (0.10.8) a robbed driver who only tries to stop him (shoves); seconds he has lost him
 }
 export function initAgents() {
     for (let i = 0; i < MAXA; i++) {
@@ -106,6 +107,7 @@ export function spawnAgent(role, w, x, z, h) {
     A.strafeT = 0; A.arrestT = 0; A.warnT = 0; A.stuckT = 0; A.car = null; A.inCar = false; A.wanderT = 0; A.aggro = 0; A.tag = ''; A.onDeath = null; A.dist = 1e9;
     A.unit = 0; A.slot = 0; A.posT = 0;
     A.resist = false; A.lostT = 0; A.civ = false; A.dmgK = 1; A.accK = 1; A.rateK = 1; A.ring = false; A.cheer = 0; A.friend = false; A.talk = 0; A.walkV = 1.4; P.block = -0.5; P.burn = 0;
+    A.ally = false; A.tgt = null; A.tgtT = 0; A.onAlly = false; P.noDie = false;
     P.on = true; P.hp = role === 0 ? 100 : 85; P.down = 0; P.threat = false; P.extraLife = 30; P.onHurt = onHurtA; P.onDeath = onDeathA;
     P.x = P.rx = x; P.z = P.rz = z; P.y = A.y; P.h = P.rh = h; P.clip = clipOf('idle'); P.frame = R() * P.clip.n; P.w2 = 0; P.rate = 1; P.stand = true;
     return A;
@@ -168,13 +170,19 @@ export function updateAgents(dt) {
             P.down -= dt; if (P.down <= 0) freeAgent(A);
             continue;
         }
-        const dx = TGT[0] - A.x, dz = TGT[2] - A.z, d = Math.hypot(dx, dz); A.dist = d;
+        let dx = TGT[0] - A.x, dz = TGT[2] - A.z, d = Math.hypot(dx, dz); A.dist = d;
         if (on && (A.seeT -= dt) <= 0) {                             // a look at him, 4 times a second
             A.seeT = 0.22 + R() * 0.08;
             A.sees = d < 80 - 45 * weather.fog - 12 * weather.rain && (d < 2 || P.inRoom || !sightBlocked(A.x, A.y + 1.6, A.z, TGT[0], TGT[1] + 1.3, TGT[2]));   // (less far in the sea fog, the rain)
             if (A.sees) { A.lx = TGT[0]; A.lz = TGT[2]; A.seenT = 0; }
         }
         if (!on) A.sees = false;
+        A.onAlly = false;                                           // (0.16.0) an enemy nearer his partner than him: at her
+        const AL = agents.ally;
+        if (A.hostile && AL && AL !== A && AL.on && !AL.inCar && AL.P.hp > 0 && !A.ring && !A.arrest) {
+            const ax = AL.x - A.x, az = AL.z - A.z, ad = Math.sqrt(ax * ax + az * az);
+            if (ad < 22 && ad < d * 0.7) { dx = ax; dz = az; d = ad; A.onAlly = true; A.sees = true; A.lx = AL.x; A.lz = AL.z; }
+        }
         A.seenT += dt;
         if (A.hostile && A.sees && A.role === 0) agents.seen = true;
         if (!A.hostile && A.aggro > 0 && A.sees && d < A.aggro) setHostile(A, true);   // a crew on guard: too close
@@ -191,6 +199,32 @@ export function updateAgents(dt) {
         } else if (A.mode === 5) {                                  // walking somewhere (the story's people)
             const gx = A.gx - A.x, gz = A.gz - A.z, gd = Math.hypot(gx, gz);
             if (gd < 0.5) A.mode = 4; else { want = gd < 1.5 ? Math.min(A.walkV, 0.9) : A.walkV; mh = Math.atan2(gx, gz); }
+        } else if (A.ally) {                                       // (0.16.0) the partner: an enemy near, she takes it on; else at his side
+            if ((A.tgtT -= dt) <= 0) { A.tgtT = 0.4 + R() * 0.2; A.tgt = allyTarget(A); }
+            const T = A.tgt;
+            if (T && T.on && T.hostile && T.P.hp > 0 && T.P.down <= 0) {
+                const W = AWP[A.w], ex = T.x - A.x, ez = T.z - A.z, ed = Math.sqrt(ex * ex + ez * ez);
+                face = Math.atan2(ex, ez);
+                if (W.melee) {
+                    if (A.act) { /* the strike plays */ }
+                    else if (ed > W.reach * 0.85) { want = ed > 6 ? 4.6 : 3.2; mh = face; face = -99; }
+                    else if (A.cool <= 0) { A.act = 1; A.actT = 0; A.actHit = false; A.cool = W.rate * 1.3 * (0.8 + R() * 0.5); }
+                } else if (ed > W.range * 0.6) { want = 4.2; mh = face; face = -99; }
+                else if (ed < 4) { want = 2.2; mh = face + Math.PI; face = -99; }
+                else if (A.strafeT > 0) { A.strafeT -= dt; want = 2.4; mh = face + 1.57 * A.side; face = -99; }
+                else {
+                    if (R() < dt * 0.2) { A.strafeT = 0.6 + R() * 0.6; A.side = R() < 0.5 ? -1 : 1; }
+                    if (A.cool <= 0 && Math.abs(angle(face - A.h)) < 0.35) {
+                        fireAt(A, W, ed, T);
+                        if (++A.burst >= W.burst) { A.burst = 0; A.cool = W.pause * (0.9 + R() * 0.7); } else A.cool = W.rate * 1.2;
+                    }
+                }
+            } else if (on) {                                        // at his side: a step behind and to his right, walking his pace
+                const hh = player.on ? player.h : drive.on ? drive.veh.yaw() : A.h;
+                const gx = TGT[0] - Math.sin(hh) * 1.6 + Math.cos(hh) * 1.3 - A.x, gz = TGT[2] - Math.cos(hh) * 1.6 - Math.sin(hh) * 1.3 - A.z, gd = Math.sqrt(gx * gx + gz * gz);
+                if (d > 2.2 && gd > 0.8) { want = d > 14 ? 5.2 : d > 6 ? 3.6 : Math.max(1.2, Math.min(TGT[3] + 0.4, 3.4)); mh = Math.atan2(gx, gz); }
+                else face = TGT[3] > 0.5 ? hh : Math.atan2(dx, dz);
+            }
         } else if (A.mode === 3) {                                  // leaving: walk away from him
             want = 1.4; mh = Math.atan2(-dx, -dz) + Math.sin(A.t * 0.3) * 0.6;
             if (A.civ && d > 120) { freeAgent(A); continue; }         // (a passer-by who fought him: gone once far off)
@@ -313,15 +347,42 @@ function fire(A, W, d) {
     const lv = A.role === 0 ? Math.min(5, agents.level) : 0;
     const p = W.acc * A.accK * (A.role === 1 ? 0.75 : ACC_U[A.unit] * ACC_S[lv]) * Math.max(0.15, 1 - d / W.range * 0.75) * (1 - moving * 0.5) * (drive.on ? 0.6 : 1);   // crews aim worse than officers; the unit and the army better
     const k = (A.role === 0 ? DMG_U[A.unit] * DMG_S[lv] : 1) * A.dmgK;
+    if (A.onAlly) { const AL = agents.ally; if (R() < p * 0.8) hurt(AL.P, (W.fall ? W.dmg * Math.max(0.3, 1.3 - d / W.range) : W.dmg) * k * 0.8, A.x, A.z, true); return; }   // (0.16.0: at his partner)
     if (R() < p) hurtPlayer((W.fall ? W.dmg * Math.max(0.3, 1.3 - d / W.range) : W.dmg) * k, A.x, A.z);
     else spawnFx(0, TGT[0] + (R() - 0.5) * 2, TGT[1] + 0.1 + R() * 1.4, TGT[2] + (R() - 0.5) * 2, (R() - 0.5) * 3, R() * 2.5, (R() - 0.5) * 3, 0.2, 0.04, 0.02, 1.8, 1.4, 0.8, 9);
+}
+// (0.16.0) the partner's choice of enemy: the nearest one at him or at her within 28 m that she can see (twice a second)
+function allyTarget(A) {
+    let best = null, bd = 28 * 28;
+    for (let i = 0; i < agents.list.length; i++) {
+        const B = agents.list[i]; if (B === A || !B.on || !B.hostile || B.inCar || B.P.hp <= 0 || B.P.down > 0 || B.ring || B.role === 0) continue;   // (never the police)
+        const ex = B.x - A.x, ez = B.z - A.z, e2 = ex * ex + ez * ez; if (e2 >= bd) continue;
+        if (e2 > 4 && !B.P.inRoom && sightBlocked(A.x, A.y + 1.5, A.z, B.x, B.y + 1.3, B.z)) continue;
+        bd = e2; best = B;
+    }
+    return best;
+}
+// her shot: as a crew member aims (not better than his enemies), the flash and the sound; a hit hurts the enemy
+function fireAt(A, W, d, T) {
+    const hx = Math.sin(A.h), hz = Math.cos(A.h), gx = A.x + hx * 0.55 - hz * 0.18, gy = A.y + 1.38, gz = A.z + hz * 0.55 + hx * 0.18;
+    spawnFx(0, gx + hx * 0.12, gy, gz + hz * 0.12, 0, 0, 0, 0.06, 0.2, 0.3, 2.4, 1.7, 0.7, 0);
+    const att = 1 - Math.min(1, Math.hypot(A.x - TGT[0], A.z - TGT[2]) / 110); if (att > 0.05) gunshot(W.size * att, A.w === 3, 1, A.w === 5 ? 'shotgun' : A.w === 6 ? 'rifle' : '');
+    alarm(A.x, A.z, 40); A.act = 2; A.actT = 0;
+    const p = W.acc * 0.7 * Math.max(0.15, 1 - d / W.range * 0.75) * (T.speed > 3 ? 0.6 : 1);
+    if (R() < p) hurt(T.P, (W.fall ? W.dmg * Math.max(0.3, 1.3 - d / W.range) : W.dmg) * 0.85, A.x, A.z, true);
+    else spawnFx(0, T.x + (R() - 0.5) * 2, T.y + 0.1 + R() * 1.4, T.z + (R() - 0.5) * 2, (R() - 0.5) * 3, R() * 2.5, (R() - 0.5) * 3, 0.2, 0.04, 0.02, 1.8, 1.4, 0.8, 9);
 }
 // a punch or a swing at its moment: still within reach, he is hit
 function melee(A, W, dt, d) {
     A.actT += dt;
     if (A.act === 1) {
         const c = clipOf(W.clip), dur = c ? c.n / 30 * 0.8 : 0.6;
-        if (!A.actHit && A.actT >= dur * W.hitAt) { A.actHit = true; if (player.on && d < W.reach + 0.45) { hurtPlayer(W.dmg * A.dmgK, A.x, A.z); punch(A.w === 1); } }   // (a knife: a stab, the same sound)
+        if (!A.actHit && A.actT >= dur * W.hitAt) {
+            A.actHit = true;
+            if (A.ally) { const T = A.tgt; if (T && T.on && Math.hypot(T.x - A.x, T.z - A.z) < W.reach + 0.45) { hurt(T.P, W.dmg * 0.8, A.x, A.z, false); punch(A.w === 1); } }
+            else if (A.onAlly) { if (d < W.reach + 0.45) { hurt(agents.ally.P, W.dmg * A.dmgK, A.x, A.z, false); punch(A.w === 1); } }
+            else if (player.on && d < W.reach + 0.45) { hurtPlayer(W.dmg * A.dmgK, A.x, A.z); punch(A.w === 1); }   // (a knife: a stab, the same sound)
+        }
         if (A.actT >= dur) A.act = 0;
     } else if (A.actT > 0.12) A.act = 0;                        // a shot's recoil pose
 }
@@ -333,7 +394,7 @@ function animate(A, P, dt) {
     if (A.arrestT > 0.05) { const c = clipOf('interact'); P.clip = c; P.frame = Math.min(c.n - 1, A.arrestT * 30); return; }
     if (A.talk > 0) A.talk -= dt;
     if (A.mode === 4 && A.speed < 0.3) { const tk = A.cheer || A.talk > 0, c = clipOf(tk ? 'talk' : 'idle'); A.idleT = (A.idleT + dt * 30 * (A.cheer ? 1.25 : 1)) % c.n; P.clip = c; P.frame = A.idleT; P.w2 = 0; return; }   // watching: gesturing or standing
-    const v = A.speed, gun = A.hostile && !AWP[A.w].melee && A.sees && !A.arrest;
+    const v = A.speed, gun = !AWP[A.w].melee && ((A.hostile && A.sees && !A.arrest) || (A.ally && !!A.tgt && A.tgt.on && A.tgt.P.hp > 0));   // (0.16.0: the partner aims at her target)
     if (gun && v < 0.5) { const c = clipOf('aim'); P.clip = c; P.frame = Math.min(c.n - 1, A.act === 2 ? 9 : 8); return; }
     let a = 0; while (a < LOCO.length - 2 && v > LOCO[a + 1][1]) a++;
     const ca = clipOf(LOCO[a][0]), cb = clipOf(LOCO[a + 1][0]), w = clamp((v - LOCO[a][1]) / (LOCO[a + 1][1] - LOCO[a][1]), 0, 1);

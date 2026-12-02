@@ -7,7 +7,9 @@
 // quad, drawMinimapGL). A canvas or image layer over the low-latency game canvas made Chromium keep one full-screen image per
 // frame (0.4.7: 15 MB a second, the browser check crashed); it also saves the compositor a blended layer every frame.
 import { clock, clockText } from '../sim/clock.js';
-import { player } from '../sim/player.js';
+import { player, room } from '../sim/player.js';
+import { club } from '../world/interior.js';
+import { crowd } from '../world/people.js';
 import { drive } from '../sim/drive.js';
 import { arms, WEAPONS } from '../sim/combat.js';
 import { heat, policeCars } from '../sim/police.js';
@@ -260,14 +262,44 @@ function needTile(i, j) {
     T.used = performance.now();
     return T;
 }
+// (0.15.4, owner: "inside, the minimap shows the place's map, only the place's space") the room's plan: its rooms, the
+// furniture, what can be used (bar, safe, VIP, counter...) with a mark each, the way out; drawn in the room's own frame
+const USE_COL = { bar: '#e9a23b', safe: '#3fbf62', vip: '#e04fa8', menu: '#e9a23b', till: '#3f7fe0', guns: '#e0483a', job: '#f3c14e', respray: '#3f7fe0', sleep: '#3fbf62', save: '#3fbf62', fight: '#b14fe0' };
+const ROOM_VIEW = 11;                                                 // metres from him to the minimap's rim, inside
+function roomMap(c, k) {
+    const T = club.T;
+    c.save(); c.transform(club.ax, club.az, club.zx, club.zz, club.ox, club.oz);   // local (x across, z in from the door) -> the world
+    const RS = T.rects;
+    c.fillStyle = '#39404e'; c.strokeStyle = '#8b93a6'; c.lineWidth = 3 / k; c.lineJoin = 'round';
+    for (let i = 0; i < RS.length; i++) { const R = RS[i]; c.strokeRect(R[0], R[2], R[1] - R[0], R[3] - R[2]); }
+    for (let i = 0; i < RS.length; i++) { const R = RS[i]; c.fillRect(R[0], R[2], R[1] - R[0], R[3] - R[2]); }   // (the walls' lines hidden where rooms meet)
+    c.fillStyle = '#1b2029'; const BL = T.block;
+    for (let i = 0; i < BL.length; i++) { const q = BL[i]; c.fillRect(q[0], q[2], q[1] - q[0], q[3] - q[2]); }
+    if (T.vipGap && !club.vipOpen) { const q = T.vipGap; c.fillStyle = '#c33a3a'; c.fillRect(q[0], q[2], q[1] - q[0], q[3] - q[2]); }
+    const ex = T.exit || club.exit;                                   // the way out: a green threshold at the door
+    c.fillStyle = '#2fd18f'; c.fillRect(ex[0] - 1.1, -0.35, 2.2, 0.7);
+    c.restore();
+    // the marks: a coloured disc for each thing to use, a green one at the door
+    for (const u of T.uses) {
+        const wx = club.ox + club.ax * u[0] + club.zx * u[1], wz = club.oz + club.az * u[0] + club.zz * u[1];
+        c.beginPath(); c.arc(wx, wz, 8 / k, 0, 6.2832); c.fillStyle = USE_COL[u[2]] || '#cfd6e4'; c.fill(); c.lineWidth = 2 / k; c.strokeStyle = '#060a11'; c.stroke();
+        c.beginPath(); c.arc(wx, wz, 2.6 / k, 0, 6.2832); c.fillStyle = '#ffffff'; c.fill();
+    }
+    const ex2 = T.exit || club.exit, dx = club.ox + club.ax * ex2[0], dz = club.oz + club.az * ex2[0];
+    c.beginPath(); c.arc(dx, dz, 7 / k, 0, 6.2832); c.fillStyle = '#2fd18f'; c.fill(); c.lineWidth = 2 / k; c.strokeStyle = '#04160e'; c.stroke();
+    const PL = crowd.extra;                                           // the people in the room: small grey dots
+    for (let i = 0; i < PL.length; i++) { const P = PL[i]; if (!P.on || !P.inRoom) continue; c.beginPath(); c.arc(P.x, P.z, 3 / k, 0, 6.2832); c.fillStyle = '#aeb6c6'; c.fill(); }
+}
 function drawMinimap(eye, yaw) {
-    const c = mmc, cx = MMPX / 2, k = MMR / VIEW;
+    const inRoom = room.on && !!club.T, c = mmc, cx = MMPX / 2, k = MMR / (inRoom ? ROOM_VIEW : VIEW);
     const px = player.on ? player.x : drive.on ? drive.veh.px : eye[0], pz = player.on ? player.z : drive.on ? drive.veh.pz : eye[2];
     c.setTransform(1, 0, 0, 1, 0, 0);
-    c.fillStyle = '#0d2236'; c.fillRect(0, 0, MMPX, MMPX);
+    c.fillStyle = inRoom ? '#10141b' : '#0d2236'; c.fillRect(0, 0, MMPX, MMPX);
     c.save();
     c.beginPath(); c.arc(cx, cx, MMR - 1, 0, 6.2832); c.clip();
     c.translate(cx, cx); c.rotate(yaw - Math.PI); c.scale(k, k); c.translate(-px, -pz);   // the camera's way up
+    if (inRoom) roomMap(c, k);
+    else {
     const i0 = Math.floor((px - VIEW) / TILE) + 2048, i1 = Math.floor((px + VIEW) / TILE) + 2048, j0 = Math.floor((pz - VIEW) / TILE) + 2048, j1 = Math.floor((pz + VIEW) / TILE) + 2048;
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const T = needTile(i, j); if (T.ready) c.drawImage(T.cv, T.x0, T.z0); }
     if (tiles.size > 24) { oldK = -1; oldT = performance.now() - 20000; tiles.forEach(oldest); if (oldK >= 0) tiles.delete(oldK); }   // the oldest unused goes
@@ -288,6 +320,7 @@ function drawMinimap(eye, yaw) {
         const S = SHOPS[i]; if (ageHidden(S) || Math.abs(S.px - px) > VIEW * 1.5 || Math.abs(S.pz - pz) > VIEW * 1.5) continue;
         c.beginPath(); c.arc(S.px, S.pz, 6.5 / k, 0, 6.2832); c.fillStyle = S.kind === 'safe' ? '#3fbf62' : S.kind === 'guns' ? '#e0483a' : S.kind === 'courier' ? '#f3c14e' : S.kind === 'race' ? '#e8e8e8' : S.kind === 'fight' ? '#b14fe0' : S.kind === 'club' ? '#e04fa8' : S.kind === 'biz' ? (shops.owned[S.id] ? '#1fc7a6' : '#2f6f66') : '#3f7fe0'; c.fill();
         c.lineWidth = 2 / k; c.strokeStyle = '#060a11'; c.stroke();
+    }
     }
     // police cars (flashing), officers (blue), enemies (red)
     const PC = policeCars();

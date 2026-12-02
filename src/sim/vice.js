@@ -35,7 +35,7 @@ export function viceInit(env) { E = env; }
 function say(k, x, z) { const m = { k, m: clock.min }; if (x !== undefined) { m.x = x; m.z = z; } wuAdd(NADIA, m); }
 function me(k) { wuAdd(NADIA, { k, me: 1, m: clock.min }); }
 function day() { return E.day(); }
-export function viceOffer() { return vc.met && !vc.cur && vc.done < 3 && day() > vc.day && age.v === 1; }   // her next job can be taken now
+export function viceOffer() { return vc.met && !vc.cur && vc.done < 3 && day() > vc.day && age.x; }   // her next job can be taken now
 export function viceTake() {
     if (!viceOffer() || jobs.kind || gig.cur || E.storyOn()) return 'busy';
     me('vc_in'); vc.cur = vc.done + 1; vc.s = 0; vc.t = 0; vc.hits = 0; jobs.kind = 'vice'; vc.ver++;
@@ -68,7 +68,7 @@ function end(ok) {
 // each step (dt s); she first writes once the time has come
 export function viceStep(dt, night) {
     if (!vc.met) {
-        if (age.v === 1 && night && (game.rep >= 400 || (gig.st.ghost && gig.st.ghost.n >= 2)) && !E.storyOn()) { vc.met = true; vc.day = day() - 1; say('vc_hi'); vc.msg = 'vc_m_met'; vc.ver++; }
+        if (age.x && night && (game.rep >= 400 || (gig.st.ghost && gig.st.ghost.n >= 2)) && !E.storyOn()) { vc.met = true; vc.day = day() - 1; say('vc_hi'); vc.msg = 'vc_m_met'; vc.ver++; }
         return;
     }
     if (!vc.cur) return;

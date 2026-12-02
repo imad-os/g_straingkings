@@ -96,7 +96,7 @@ function makeOffer(app) {
     } else {
         // (0.15.2) the night's vice jobs too: protection money from a club, a deal in a club's VIP booth, photos of a man who should
         // not be seen leaving a club, a debt to collect (hurt, not killed)
-        const k = rnd(); O.kind = k < 0.22 ? 'hit' : k < 0.42 ? 'steal' : k < 0.58 ? 'pkg' : k < 0.72 || !isNight ? 'debt' : k < 0.82 ? 'protect' : k < 0.91 ? 'vip' : 'photo'; O.left = 90;
+        const k = rnd(); O.kind = k < 0.22 ? 'hit' : k < 0.42 ? 'steal' : k < 0.58 ? 'pkg' : k < 0.72 || !isNight ? 'debt' : k < 0.82 ? 'protect' : k < 0.91 || !age.x ? 'vip' : 'photo'; O.left = 90;
         if (O.kind === 'protect' || O.kind === 'vip' || O.kind === 'photo') {
             const L = SHOPS.filter(S => S.kind === 'club' && isOpen(S, clock.min) && Math.hypot(S.px - x, S.pz - z) > 250 && Math.hypot(S.px - x, S.pz - z) < 2600);
             if (!L.length) return null;

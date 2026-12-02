@@ -1724,6 +1724,32 @@ late frame; Detailed 30 28.9 FPS (7 % late) by day at the automatic resolution, 
   7 minutes), **3 the house** (the ring's house in Bni Makada: five armed men and El Mahi). Pay 2,000 / 3,000 / 6,000 DH, Reputation 80 / 120 / 300; a
   closing card after each (`vc.card`, banner kind `note`), a failed job offered again the next day; save `vc`. The HUD: a toast
   moves below a banner while one shows (`#hud.banOn`). Check: `tests/vicearc.mjs`.
+- **0.16.0 (owner 2026-12-02): his name, Mature content, the places, his partner, talking with people.** Nudity asked again
+  ("GTA 6 does it"; "a mode with a code"): declined again, the content limit stays; the code-locked switch was built for the 18+
+  content that exists. (1) **His name** = the My PC profile's first name (`src/hero.js`: `heroFromProfile(info)`, `nameTexts`
+  on the game's and the story's texts at start; "Rayan" when there is no profile or a generic one; French elision; Snapmatic
+  handle). (2) **Settings > Mature content** (`src/sim/age.js` `age.m`, `age.x` = 18+ and on; `setMature`, `MATURE_CODES`; main.js
+  `matureToggle` asks the code on My PC's keyboard `MyPC.text.keyboard`, kind password; the code is **free** (or libre / gratis /
+  مجاني / حر), off needs no code; saved with the age): off by default; it holds the fashion looks and runway walk, the sequinned
+  club looks, the club / home dates with Salma, the photo jobs, Nadia's arc. (3) **The minimap inside a place** draws the place's
+  plan (`roomMap` in `src/ui/play.js`: rooms, furniture, what can be used, the door, the people; 11 m to the rim). (4) **Place
+  markers** (`src/world/markers.js`): the coloured spheres are gone; a ring of light on the pavement at the door (three arcs
+  turning, the place's colour) and a badge over the door (dark rounded square, coloured rim, a vector icon per kind from a canvas
+  atlas, fades 45-75 m); every place but the races is on a building: `shopfront.js nearestFace` moves a place without a wall
+  behind it to the nearest street-facing wall within 80 m (27 of 59 moved, 5-53 m), its spot on the pavement at its door
+  (`tests/markers.mjs`). (5) **Salma as his partner** (`src/sim/romance.js` `askPartner` / `partnerStep` / `sendHome`, `rel.pt`;
+  agents.js `ally`, `allyTarget`, `fireAt`, enemies may turn on her `onAlly`; combat.js `P.noDie`): asked in her thread she decides
+  (love, trust, closeness, a night shift one night in three, 3+ stars, hurt in the last two days), comes by taxi (the GPS), at his
+  side on foot, in his passenger seat, a pistol at a fight with a gang member's aim, never at the police; hurt to 45 she pulls out
+  (never killed), 4 stars or left 250 m behind: home; three hours at most (`tests/partner.mjs`). (6) **Talking with people**
+  (`src/sim/talk.js`, the first part of `docs/npc_ai_request.md`): every person has a mind (`soc warm aggr cur brave mood`, people.js
+  `dress`) and a memory while they exist (`met`, `memV`); A facing someone = Talk; answers scored from the mind, the memory and the
+  moment (a gun out, stars, his name known, night, the place): greet, chat, the way (the phone's waypoint), news drawn from the game
+  (a dealer, police, Ghost work, a race, a fight hall, a club), eat together (time, health, 40 DH), a drink and a dance in a club,
+  work (an offer in Glovo / inDrive / Ghost), a compliment, 50 DH given, a robbery (they pay and run, or fight; a crime), an insult;
+  people speak first now and then (the time, a light, a tourist lost, a fan, a warning about the police, a few dirhams); the panel
+  in `css/game.css` `.talkp`; strings `src/i18n-life.js` (`tk*`). Checks: `tests/life.mjs`, `tests/markers.mjs`, `tests/partner.mjs`,
+  `tests/talk.mjs`. Next for the people (todo.md): NPC-NPC social life, persistent memories of the story's people, witnesses.
 - Still to do in Phase 3 (section 14): the city bot's remaining counts, Detailed 30 steady, then the Phase 3 TV gate (the owner's
   Step 4); Act 2 when the owner approves its outline.
 

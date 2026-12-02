@@ -50,7 +50,8 @@ dropped ("ignore"); an item found already done when its step starts is checked a
 
 ## After the four steps (owner 2026-12-01: "save this prompt to do after you finish; make sure it will not hurt the performance")
 
-7. **Advanced NPC intelligence:** the owner's whole brief is in `docs/npc_ai_request.md` (ambient and persistent NPCs on one
+7. **Advanced NPC intelligence** (0.16.0 started it: minds, short memory, talking with him, people speaking first; still to do:
+    people talking and arguing with each other, routines, persistent memories of the story's people, witnesses for the police): the owner's whole brief is in `docs/npc_ai_request.md` (ambient and persistent NPCs on one
     engine, personalities, perception, goals, conversations, social life, memories, witnesses for the police). First an audit
     of today's people / agents / police code and a recommended architecture for the TV (CPU, memory, no garbage per frame),
     shown to the owner; then built step by step, measured on the TV.

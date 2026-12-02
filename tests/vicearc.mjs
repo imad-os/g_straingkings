@@ -54,7 +54,7 @@ const until = (page, fn, ms) => page.waitForFunction(fn, null, { polling: 300, t
 const V = (page) => page.evaluate(() => { const v = window.SK.vc; return { met: v.met, done: v.done, cur: v.cur, s: v.s, money: window.SK.game.money, rep: window.SK.game.rep, last: (window.SK.wu.th.nadia || []).slice(-1).map(m => m.k)[0] || '' }; });
 const killAll = (page) => page.evaluate(() => { for (const A of window.SK.vc.A) if (A && A.on && A.tag === 'vcMan') { A.P.hp = 0; A.on = false; A.P.on = false; } });
 const { page, ctx } = await open('en-US', '&tod=2', true);
-await page.evaluate(() => { const K = window.SK; K.age.v = 1; K.age.kid = false; K.applyAge(); K.setClock(22 * 60); K.world.noTraffic = true; K.game.money = 1000; K.game.rep = 500; K.rel.dangerT = 1e9; K.player.hp = 9999; });
+await page.evaluate(() => { const K = window.SK; K.age.v = 1; K.age.kid = false; K.setMature(true); K.applyAge(); K.setClock(22 * 60); K.world.noTraffic = true; K.game.money = 1000; K.game.rep = 500; K.rel.dangerT = 1e9; K.player.hp = 9999; });
 const met = await until(page, () => window.SK.vc.met, 20000);
 await page.evaluate(() => window.SK.openAppId('msg')); await page.waitForTimeout(600);
 await page.evaluate(() => window.SK.phoneInput('confirm')); await page.waitForTimeout(800);
@@ -107,7 +107,7 @@ check('in the save', sv && sv.d === 3, JSON.stringify(sv));
 await ctx.close();
 {
     const { page, ctx } = await open('ar', '&tod=2', true);
-    await page.evaluate(() => { const K = window.SK; K.age.v = 1; K.age.kid = false; K.setClock(22 * 60); K.game.rep = 500; });
+    await page.evaluate(() => { const K = window.SK; K.age.v = 1; K.age.kid = false; K.setMature(true); K.setClock(22 * 60); K.game.rep = 500; });
     await until(page, () => window.SK.vc.met, 20000);
     await page.evaluate(() => window.SK.openAppId('msg')); await page.waitForTimeout(600);
     await page.evaluate(() => window.SK.phoneInput('confirm')); await page.waitForTimeout(800);

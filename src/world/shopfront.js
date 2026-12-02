@@ -7,7 +7,7 @@
 // SIGN_FS). Built once, nothing per frame but the draw.
 import { Builder, mesh, canvasTexture } from '../engine/gl.js';
 import { K } from './materials.js';
-import { world, heightAt } from './world.js';
+import { world, heightAt, onStreet } from './world.js';
 
 // the signs (0.11.0: one small texture per place, drawn from its name when its front is built: src/sim/places.js S.name)
 const DOORS = { safe: [[24, 58, 44], [32, 72, 56]], guns: [[58, 36, 22], [72, 46, 30]], courier: [[20, 42, 80], [28, 56, 102]], club: [[16, 16, 20], [30, 30, 36]], biz: [[22, 70, 128], [30, 88, 156]] };
@@ -106,10 +106,36 @@ function faceBehind(x, z, dx, dz) {
     return F;
 }
 
-// every tile within 30 m of (x, z) built (so the nearest wall is really there)
-function built(x, z) {
+// (0.15.5, owner: "a place must be on a building") no wall behind the marker: the nearest building face within 80 m that looks
+// onto a street (asphalt 2-12 m out from it), not at a corner, at least 25 m from another place's door; the place moves there
+function nearestFace(x, z, others) {
+    let best = 80 * 80, F = null;
+    const C = world.chunks;
+    for (let c = 0; c < C.length; c++) {
+        const ch = C[c]; if (Math.abs(ch.cx - x) > 120 || Math.abs(ch.cz - z) > 120) continue;
+        for (const lot of ch.lots) {
+            const q = lot.p, n = q.length;
+            for (let i = 0, j = n - 2; i < n; j = i, i += 2) {
+                const ax = q[j], az = q[j + 1], ex = q[i] - ax, ez = q[i + 1] - az, l = Math.sqrt(ex * ex + ez * ez); if (l < 4) continue;
+                let u = ((x - ax) * ex + (z - az) * ez) / (l * l); u = Math.max(0.25, Math.min(0.75, u));
+                const px = ax + ex * u, pz = az + ez * u, d2 = (px - x) ** 2 + (pz - z) ** 2; if (d2 >= best) continue;
+                let nx = -ez / l, nz = ex / l;
+                let st = 0, st2 = 0; for (let k = 2; k <= 12; k += 2) { if (onStreet(px + nx * k, pz + nz * k, 0)) st++; if (onStreet(px - nx * k, pz - nz * k, 0)) st2++; }
+                if (st2 > st) { nx = -nx; nz = -nz; st = st2; }
+                if (!st || onStreet(px + nx * 1.2, pz + nz * 1.2, 0)) continue;   // (a street out there, and a pavement at the door)
+                let clash = false; for (const o of others) if (o.front && (o.front.x - px) ** 2 + (o.front.z - pz) ** 2 < 625) { clash = true; break; }
+                if (clash) continue;
+                best = d2; F = { ax: px, az: pz, tx: nz, tz: -nx, nx, nz };
+            }
+        }
+    }
+    return F;
+}
+// every tile within r m (30 by default) of (x, z) built (so the nearest wall is really there)
+function built(x, z, r) {
+    r = r || 30;
     for (let a = -1; a <= 1; a += 2) for (let b = -1; b <= 1; b += 2) {
-        const t = world.tiles.get(Math.floor((x + a * 30 - world.bx) / world.T) * 1000 + Math.floor((z + b * 30 - world.bz) / world.T));
+        const t = world.tiles.get(Math.floor((x + a * r - world.bx) / world.T) * 1000 + Math.floor((z + b * r - world.bz) / world.T));
         if (!t || t.st !== 4) return false;
     }
     return true;
@@ -127,7 +153,11 @@ export function updateShopFronts(SHOPS, ex, ez, busy) {
         let F = null;                                                           // straight in, then a fan either side, then behind
         for (const a of FAN) { const c = Math.cos(a), s = Math.sin(a); F = faceBehind(S.px, S.pz, dx * c - dz * s, dx * s + dz * c); if (F) break; }
         if (!F) F = faceBehind(S.px, S.pz, -dx, -dz);
-        if (!F) continue;                                                       // (its building not loaded yet, or none there: tried again next time)
+        if (!F) { if (!built(S.px, S.pz, 100)) continue; F = nearestFace(S.px, S.pz, SHOPS); }   // (0.15.5: no wall there: the nearest one that looks onto a street)
+        if (!F) continue;                                                       // (its building not loaded yet: tried again next time)
+        if (S.kind !== 'respray' && !(S.kind === 'safe' && S.garage)) {        // (0.15.5) the place's spot: on the pavement at its door, facing in
+            S.px = F.ax + F.nx * 1.3; S.pz = F.az + F.nz * 1.3; S.h = Math.atan2(F.nz, -F.nx); S.moved = true;
+        }
         const y = heightAt(F.ax + F.nx * 0.8, F.az + F.nz * 0.8);
         const b = new Builder(1024), face = new Builder(16);
         if (S.kind === 'respray' || S.kind === 'fight') shutter(b, F, y); else door(b, F, y, S.id === 'phare' ? 'club' : S.kind, S.pal);

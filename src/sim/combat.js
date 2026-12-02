@@ -237,6 +237,7 @@ export function hurt(P, dmg, fx0, fz0, shot, push, burn) {    // (burn: fire, sr
     if (P.hp === undefined) P.hp = 100;
     if (!shot && P.block > 0 && Math.random() < P.block) { dmg *= 0.2; }   // a boxer's guard (the fight club)
     P.hp -= dmg; P.hurtT = 0.4;
+    if (P.noDie && P.hp < 1) P.hp = 1;                                 // (0.16.0: his partner is wounded, never killed: src/sim/romance.js takes her out)
     const dx = P.rx - fx0, dz = P.rz - fz0, d = Math.hypot(dx, dz) || 1;
     if (arms.blood && !burn) for (let k = 0; k < (shot ? 6 : 3); k++) spawnFx(1, P.rx, P.y + 1.2 + Math.random() * 0.3, P.rz, dx / d * 1.5 + (Math.random() - 0.5) * 2, Math.random() * 1.5, dz / d * 1.5 + (Math.random() - 0.5) * 2, 0.5, 0.08, 0.16, 0.45, 0.05, 0.04, 8);
     if (P.hp <= 0) {

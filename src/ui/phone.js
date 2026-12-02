@@ -21,7 +21,7 @@ import { ryde, rydeOrder, rydeCancel, rydeFare } from '../sim/ryde.js';
 import { garage, deliver, whereOf, DELIVER } from '../sim/garage.js';
 import { radio, musicPlay, musicAct, songPos } from '../audio/radio.js';
 import { vc, NADIA, viceOffer, viceTake } from '../sim/vice.js';
-import { rel, GF, GIFTS, askOut, sendSweet, sendGift, askHeal, askAlibi } from '../sim/romance.js';
+import { rel, GF, GIFTS, askOut, sendSweet, sendGift, askHeal, askAlibi, partnerOffer, askPartner, sendHome } from '../sim/romance.js';
 import { photos, photoUrl, photoDelete, photoById, photoRelease } from '../sim/photos.js';
 import { fit } from '../sim/fit.js';
 import { focus as FO, stats as CS, abilityAt, NEXT_XP, MAX_LEVEL } from '../sim/focus.js';
@@ -713,6 +713,9 @@ function gfRows(R, t) {
     if (rel.giftDay !== rel.day) R.push({ t: t.rl_giftRow, cls: 'reply', act: () => push(gfGifts()) });
     if (rel.stage >= 2 && !D && E.hp()[0] < 120) R.push({ t: t.rl_healRow, cls: 'reply', act: () => { askHeal(); E.save(); paint(); } });
     const H = E.wanted(); if (rel.stage >= 3 && rel.alibiDay !== rel.day && H && H.level > 0 && H.level <= 2) R.push({ t: t.rl_alibiRow, cls: 'reply', act: () => { askAlibi(); E.save(); paint(); } });
+    // (0.16.0) his partner for a while: she decides; once with him (or on her way), he can send her home
+    if (partnerOffer()) R.push({ t: t.rl_k_pt, s: t.rl_d_pt, cls: 'reply', act: () => { askPartner(); E.save(); paint(); } });
+    else if (rel.pt && rel.pt.st !== 'ask') R.push({ t: t.rl_k_ptoff, cls: 'warn', act: () => { sendHome(); E.save(); paint(); } });
 }
 function gfDates() {
     return {
@@ -720,7 +723,7 @@ function gfDates() {
         rows: () => {
             const t = T(), R = [], K = ['dinner', 'walk', 'drive'];
             if (rel.stage >= 2 && E.adult()) K.push('club');
-            if (rel.stage >= 3) K.push('home');
+            if (rel.stage >= 3 && E.adult()) K.push('home');
             for (const k of K) R.push({ t: t['rl_dk_' + k], s: t['rl_dd_' + k], act: () => { const r = askOut(k); E.save(); goBack(); if (r === 'busy') notify('msg', t.rl_name, t.rl_busy); } });
             return R;
         }

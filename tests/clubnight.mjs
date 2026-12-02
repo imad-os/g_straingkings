@@ -32,7 +32,7 @@ await page.waitForFunction(() => !!document.querySelector('#hud .title') && wind
 await page.mouse.click(480, 270).catch(() => {});
 await page.waitForTimeout(1500);
 
-await page.evaluate(() => { const K = window.SK; K.age.v = 1; K.age.kid = false; K.applyAge(); K.game.money = 2000; });
+await page.evaluate(() => { const K = window.SK; K.age.v = 1; K.age.kid = false; K.setMature(true); K.applyAge(); K.game.money = 2000; });
 const id = await page.evaluate(() => window.SK.SHOPS.find(s => s.kind === 'club').id);
 await page.evaluate((id) => { const K = window.SK, S = K.SHOPS.find(q => q.id === id); K.clock.min = 23 * 60; K.setTod(2); K.walkTo(S.px, S.pz, S.h); }, id);
 await page.waitForFunction(() => !window.SK.streamingBusy(), null, { polling: 500, timeout: 90000 }).catch(() => {});

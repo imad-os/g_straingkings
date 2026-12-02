@@ -5,6 +5,7 @@ import { PLACESTXT } from './i18n-places.js';
 import { GIGSTXT } from './i18n-gigs.js';
 import { STEP3TXT } from './i18n-step3.js';
 import { VICETXT } from './i18n-vice.js';
+import { LIFETXT } from './i18n-life.js';
 // Every text of the game in English, French, Spanish and Arabic (fallback English; Arabic mirrors menus only).
 export const TEXT = {
     en: { city: 'Tangier', km: 'km', cams: ['Boulevard tour', 'Free camera', 'View', 'Driving', 'Benchmark', 'On foot'], tods: ['Day', 'Sunset', 'Night'], weathers: ['Clear', 'Cloudy', 'Rain', 'Sea fog', 'Windy'],
@@ -326,3 +327,4 @@ for (const l in STEP3TXT) { Object.assign(TEXT[l], STEP3TXT[l]); if (TEXT[l].bk_
 for (const l in GIGSTXT) { Object.assign(TEXT[l], GIGSTXT[l]); if (TEXT[l].bk_k) { TEXT[l].bk_k.yummo = GIGSTXT[l].bk_yummo; TEXT[l].bk_k.yalla = GIGSTXT[l].bk_yalla; TEXT[l].bk_k.ghost = GIGSTXT[l].bk_ghost; } }   // 0.12.0: the gig apps, the mini-games (src/i18n-gigs.js)
 for (const l in PLACESTXT) { Object.assign(TEXT[l], PLACESTXT[l]); if (TEXT[l].bk_k) TEXT[l].bk_k.food = PLACESTXT[l].bk_food; }   // 0.11.0: the places (src/i18n-places.js)   // 0.10.0: the phone (src/i18n-phone.js)   // 0.8.5: the title screen, Settings > HUD (src/i18n-hud.js)     // 0.6.4: Controls and Missions (src/i18n-more.js)
 for (const l in VICETXT) if (TEXT[l].gg_kind) Object.assign(TEXT[l].gg_kind, VICETXT[l].gg_kind2);   // (0.15.2: the vice jobs' kinds, after the gig apps' own)
+for (const l in LIFETXT) { Object.assign(TEXT[l], LIFETXT[l]); if (TEXT[l].bk_k) TEXT[l].bk_k.talk = LIFETXT[l].bk_talk; }   // 0.15.4 on: Mature content, the indoor minimap, the partner, talking to people (src/i18n-life.js)

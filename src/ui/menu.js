@@ -28,7 +28,7 @@ export const menuState = { open: false, map: false, title: false, top: false }; 
 
 // owner 2026-11-28: a short pause menu, everything else in submenus (Settings, Developer tools)
 const MAIN = ['resume', 'missions', 'phone', 'radio', 'settings', 'bug', 'dev'];   // (0.14.1, owner: "the missions in the menu too, I struggle reading them on the phone")   // (0.10.5, owner: Missions, Character and the city map moved to the phone; Story gone; the phone here only without a controller)   // (character: 0.8.8, his level and abilities)   // ('radio' only in a car with MyPC.music, 0.8.3)
-const SETTINGS = ['controls', 'graphics', 'audio', 'hudset', 'season', 'hints', 'blood', 'age'];   // (0.14.6: the season)   // (0.13.0: the player's age)   // (0.8.5: HUD is its own screen)
+const SETTINGS = ['controls', 'graphics', 'audio', 'hudset', 'season', 'hints', 'blood', 'age', 'mature'];   // (0.15.4: Mature content, turned on with a code)   // (0.14.6: the season)   // (0.13.0: the player's age)   // (0.8.5: HUD is its own screen)
 const DEV = ['camera', 'time', 'goto', 'car', 'bench', 'measure', 'debug', 'weather'];
 const TITLE = ['cont', 'newg', 'settings'];                                    // the title screen (0.8.5; Continue only with a save)
 const LISTS = { main: MAIN, settings: SETTINGS, dev: DEV, title: TITLE };
@@ -307,7 +307,7 @@ function paint() {
             const r = rows[k], id = r.id;
             r.el.classList.toggle('f', k === focus);
             const v = id === 'goto' ? E.placeName(placeIdx) + '  ·  ' + t.heights[heightIdx] : id === 'camera' ? '◀  ' + E.camText() + '  ▶' : id === 'time' ? '◀  ' + t.tods[E.tod()] + '  ▶' : id === 'weather' ? '◀  ' + E.weatherText() + '  ▶'
-                : id === 'graphics' ? modeText(S, t) : id === 'hud' ? (E.hud() ? t.on : t.off) : id === 'hints' ? (E.hints() ? t.on : t.off) : id === 'blood' ? (E.blood() ? t.on : t.off) : id === 'age' ? E.ageText() : id === 'season' ? '◀  ' + E.seasonText() + '  ▶'
+                : id === 'graphics' ? modeText(S, t) : id === 'hud' ? (E.hud() ? t.on : t.off) : id === 'hints' ? (E.hints() ? t.on : t.off) : id === 'blood' ? (E.blood() ? t.on : t.off) : id === 'age' ? E.ageText() : id === 'mature' ? E.matureText() : id === 'season' ? '◀  ' + E.seasonText() + '  ▶'
                 : id === 'story' ? (newT > performance.now() ? t.newConfirm : E.storyText()) : id === 'settings' ? modeText(S, t)
                 : id === 'controls' ? (isDefault(FOOT) && isDefault(DRIVE) && !ctl.invY && ctl.cam === 2 && ctl.assist === 5 && !ctl.xcol && ctl.xsize === 1 ? t.c_default : t.c_custom) : id === 'missions' ? E.storyText()
                 : id === 'audio' ? t.a_master + '  ·  ' + (E.mix().master ? E.mix().master * 10 + ' %' : t.a_off) : id === 'character' ? charLine(t) : id === 'hudset' ? (hudOpt.on ? t.accents[hudOpt.acc] + '  ·  ' + t.hsizes[hudOpt.size] : t.off) : t['v_' + id] || '';
@@ -317,7 +317,7 @@ function paint() {
         const id = rows[focus].id;
         setText(R.h, id === 'car' && E.driving() ? t.n_carOut : t['n_' + id]); setText(R.p, t['p_' + id]);
         setText(R.big, id === 'camera' ? E.camText() : id === 'time' ? t.tods[E.tod()] : id === 'weather' ? E.weatherText() : id === 'graphics' ? t.presets[S.preset] : id === 'hud' ? (E.hud() ? t.on : t.off) : id === 'hints' ? (E.hints() ? t.on : t.off)
-            : id === 'blood' ? (E.blood() ? t.on : t.off) : id === 'age' ? E.ageText() : id === 'season' ? E.seasonText() : id === 'character' ? t.ch_level + ' ' + FO.level : '');
+            : id === 'blood' ? (E.blood() ? t.on : t.off) : id === 'age' ? E.ageText() : id === 'mature' ? E.matureText() : id === 'season' ? E.seasonText() : id === 'character' ? t.ch_level + ' ' + FO.level : '');
         R.big.style.display = R.big.textContent ? '' : 'none';
         if (R.map) {
             const showMap = id === 'goto';
@@ -622,6 +622,7 @@ export function menuInput(action) {
             else if (id === 'missions') show('missions', -1);
             else if (id === 'blood') { E.bloodToggle(); paint(); }
             else if (id === 'age') { E.ageToggle(); paint(); }
+            else if (id === 'mature') { E.matureToggle(); paint(); }
             else if (id === 'season') { E.seasonStep(1); paint(); }
             else if (id === 'goto') show('goto', placeIdx);
             else if (id === 'graphics') show('graphics', 0);

@@ -10,8 +10,11 @@ import { fronts, updateShopFronts } from './world/shopfront.js';
 import { mat4, perspective, ortho, lookAt, mul, invert, frustum, sphereVisible, rng } from './engine/math.js';
 import { detailBusy, IBQ, insideBuildingQ } from './world/world.js';
 import { world, isBike, loadCity, preload, updateStreaming, updateDetail, updateCars, tourAt, heightAt, nearestRoad, onStreet, streetAt, tileReady, streetHeading, streamingBusy, pvsAt, pvsSees, insideLot , inPlaza, crossingPlace, roadsNear, insideBuilding, onBuiltLand, sightBlocked, parkStep, parkInfo, groundAt, terrainAt } from './world/world.js';
-import { refitCrowd, crowd, loadPeople, setupCrowd, startCrowd, setCrowdSize, updateCrowd, fillCrowd, drawCrowd, drawCrowdBlobs, lineup, clipOf, newPerson, dress, uploadLive, LIVE, flee, ejectPerson } from './world/people.js';
+import { refitCrowd, crowd, loadPeople, setupCrowd, startCrowd, setCrowdSize, updateCrowd, fillCrowd, drawCrowd, drawCrowdBlobs, lineup, clipOf, newPerson, dress, uploadLive, LIVE, flee, ejectPerson, alarm } from './world/people.js';
 import { TEXT } from './i18n.js';
+import { talk, talkInit, talkNear, talkOpen, talkClose, talkInput, talkStep } from './sim/talk.js';
+import { MK, ICON, drawMarkers, markersTick } from './world/markers.js';
+import { hero, heroFromProfile, nameTexts } from './hero.js';
 import { RES, RES_W, COUNT, applyPreset, presetOf, defaults, clean, step, derive, modeText, code } from './settings.js';
 import { initMenu, openMenu, openShop, openTitle, menuInput, menuRefresh, menuState } from './ui/menu.js';
 import { hudOpt, loadHud, saveHud } from './ui/theme.js';
@@ -21,10 +24,10 @@ import { drive, enterCar, leaveCar, stepCar, carCamera, carOrigin, damageCar, se
 import { player, makePlayer, placePlayer, hidePlayer, stepPlayer, lookFrame, playerCamera, camFrom, syncPlayer, stepKnock, rideSync, room, jump } from './sim/player.js';
 import { inside, enterClub, leaveClub, clubStep, garageView, vipOpen } from './sim/club.js';
 import { vc, viceInit, viceStep, vicePhoto, viceTake, viceOffer } from './sim/vice.js';
-import { rel, romanceInit, romanceStep, romanceHome, relNear, relTalk, askOut, sendSweet, sendGift, dangerNow, cafeOf } from './sim/romance.js';
+import { rel, romanceInit, romanceStep, romanceHome, relNear, relTalk, askOut, sendSweet, sendGift, dangerNow, cafeOf, askPartner, sendHome, partnerOn, partnerOffer } from './sim/romance.js';
 import { isOpen } from './sim/places.js';
 import { signTexture } from './world/shopfront.js';
-import { clock, todOf, setClock, stepClock, TOD_MIN } from './sim/clock.js';
+import { clock, todOf, setClock, stepClock, TOD_MIN, clockText } from './sim/clock.js';
 import { club } from './world/interior.js';
 import { seq, enterHooks, carNear, startEnter, stepEnter, startExit, stepExit, bailOut, carDoor, doorStep, seatLocal } from './sim/enter.js';
 import { arms, WEAPONS, GUNS, combatStep, nextWeapon, pickTarget, crime, hurt, aimRay, hooks } from './sim/combat.js';
@@ -57,7 +60,7 @@ import { findRoute, reachable, routeInfo } from './sim/route.js';
 import { photos, photosInit, photoAdd } from './sim/photos.js';
 import { garage, storeCar, deliver, whereOf, garageStep as ownVehStep, courierStep, DELIVER } from './sim/garage.js';
 import { ryde, rydeOrder, rydeCancel, rydeStep, rydeNear, rydeBoard, rydeSkip, rydeView, rydeViewReset } from './sim/ryde.js';
-import { age, setAge, ageLoad, ageSave, ageHidden } from './sim/age.js';
+import { age, setAge, ageLoad, ageSave, ageHidden, setMature, MATURE_CODES } from './sim/age.js';
 import { gig, gigStep, gigAccept, gigCancel, gigEnv, gigOffer , gigPhoto } from './sim/gigs.js';
 import { mg, mgState } from './ui/minigames.js';
 import { phone, initPhone, openAppId, openPhone, phoneInput, phoneButton, phoneButtonUp, phoneHeld, phoneTick, phoneSaveData, phoneLoad, phoneRefresh, setWaypoint, notify } from './ui/phone.js';
@@ -65,7 +68,7 @@ import { nav, navStep, navClear, navSet, navLoad, navSaveData, navAlong } from '
 import { scan, clearScan } from './sim/scanner.js';
 import { bank, why, bankStep, bankReset, bankLoad } from './sim/bank.js';
 import { wu, wuAdd, wuCall, wuSaveData, wuLoad } from './sim/msgs.js';
-import { sn, snQueue, snStep, snSaveData, snLoad } from './sim/social.js';
+import { sn, snQueue, snStep, snSaveData, snLoad, ME } from './sim/social.js';
 import { fit, fitStep, fitSaveData, fitLoad } from './sim/fit.js';
 import { SHOPS, GOODS, shops, setupShops, shopNear, shopRows, goodState, useGood, setShopEnv, BIZ, biz, bizStep, bizIncome } from './sim/shops.js';
 import { jobs, initJobs, jobStep, cancelJob, wantedMatch, wantedText, sellCar, startCourier, startRace, startFight, ringTick, koStep, ringTier, FIGHTERS, fighterName, foeOf } from './sim/jobs.js';
@@ -378,11 +381,12 @@ function hudPromptUpdate() {
     let k = '';
     const ms = !menuState.open && !seq.on && !room.on && (camMode === 5 || camMode === 3) ? nearStart() : '';
     if (room.on) {                                                  // in the club: its door, its safe
-        const k2 = !menuState.open && inside.near && !inside.garage ? 'y' + key + inside.near : '';
+        const tp2 = !menuState.open && !inside.near && !talk.on && camMode === 5 && talkNear();
+        const k2 = !menuState.open && inside.near && !inside.garage ? 'y' + key + inside.near : tp2 ? 'p' + key : '';
         if (k2 === promptK) return;
         promptK = k2; hudPrompt.textContent = '';
         if (!k2) { hudPrompt.style.display = 'none'; return; }
-        hudPrompt.style.display = 'block'; el('span', 'key', key, hudPrompt); hudPrompt.appendChild(document.createTextNode(t['in_' + inside.near] || ''));
+        hudPrompt.style.display = 'block'; el('span', 'key', key, hudPrompt); hudPrompt.appendChild(document.createTextNode(k2[0] === 'p' ? t.tk_p : t['in_' + inside.near] || ''));
         return;
     }
     const sh = !ms && !menuState.open && !seq.on && jobs.kind !== 'fight' && (camMode === 5 || camMode === 3) ? shopNear() : null;
@@ -390,13 +394,14 @@ function hudPromptUpdate() {
     if (ms) k = 'm' + key + ms;
     else if (gn) k = 'g' + key + gn;
     else if (sh) k = 's' + key + sh.id;
+    else if (!menuState.open && !seq.on && !talk.on && camMode === 5 && player.on && talkNear()) k = 'p' + key;   // (0.16.0 talking)
     else if (!menuState.open && !seq.on && camMode === 5 && player.on && player.knockT <= 0 && carNear()) k = (isBike(seq.near.si) ? 'ride' : seq.nearList === world.cars.moving ? 'take' : 'in') + key;
     else if (!menuState.open && !seq.on && camMode === 3 && drive.on) k = (drive.veh.bike ? 'off' : 'out') + key;
     if (k === promptK) return;
     promptK = k; hudPrompt.textContent = '';
     if (!k) { hudPrompt.style.display = 'none'; return; }
     hudPrompt.style.display = 'block';
-    el('span', 'key', key, hudPrompt); hudPrompt.appendChild(document.createTextNode(k[0] === 'm' ? t.startMission + ':  ' + k.slice(1 + key.length) : k[0] === 'g' ? t['rl_p_' + k.slice(1 + key.length)] || '' : k[0] === 's' ? doorText(sh) : k[0] === 't' ? t.takeCar : k[0] === 'i' ? t.getIn : k[0] === 'r' ? t.ride : k[1] === 'f' ? t.getOff : t.getOut));
+    el('span', 'key', key, hudPrompt); hudPrompt.appendChild(document.createTextNode(k[0] === 'm' ? t.startMission + ':  ' + k.slice(1 + key.length) : k[0] === 'g' ? t['rl_p_' + k.slice(1 + key.length)] || '' : k[0] === 's' ? doorText(sh) : k[0] === 'p' ? t.tk_p : k[0] === 't' ? t.takeCar : k[0] === 'i' ? t.getIn : k[0] === 'r' ? t.ride : k[1] === 'f' ? t.getOff : t.getOut));
 }
 // on foot (0.6.4, owner: "the left stick is not correct, make it as games do"): the left stick walks the way it points from the
 // camera (a round dead zone, the speed from how far it is pushed), the D-pad too (Settings > Controls); the right stick turns the
@@ -492,12 +497,12 @@ function update(dt) {
     if (!nav.hide) navStep(dt, player.on ? player.x : drive.on ? drive.veh.px : eye[0], player.on ? player.z : drive.on ? drive.veh.pz : eye[2], drive.on);   // (0.10.0 the phone's GPS)
     { const B = fx.navb; B.on = nav.on && !nav.hide;                     // its beam in the world, fading in the last 40 m
       if (B.on) { if (B.x !== nav.tx || B.z !== nav.tz) { B.x = nav.tx; B.z = nav.tz; B.y = heightAt(nav.tx, nav.tz); } const hx = player.on ? player.x : drive.on ? drive.veh.px : eye[0], hz = player.on ? player.z : drive.on ? drive.veh.pz : eye[2], dd = Math.abs(hx - B.x) + Math.abs(hz - B.z); B.k = Math.min(1, Math.max(0.15, (dd - 12) / 40)); } }
-    updateFx(dt);
+    updateFx(dt); markersTick(dt, fx.night);
     if (seq.on) {                                                   // getting in / out of a car
         if (seq.kind === 0) { if (stepEnter(dt)) { camMode = 3; drive.camInit = false; rider(); hudText(); } else if (!seq.own) syncPlayer(dt); }
         else { if (drive.on) { stepCar(dt, 0, 0, 1, 0); rider(); } if (stepExit(dt) || (!drive.on && camMode === 3 && !seq.own)) { camMode = 5; camFrom(eye, look); hudText(); } if (player.on && !seq.own) syncPlayer(dt); }
     } else if (game.over) fateStep(dt);
-    else if (camMode === 5 && player.on) { if (cine.on) stepPlayer(dt, 0, 0, false, 0, 0, false, 0, false); else if (!koStep(dt) && !stepKnock(dt)) footInput(dt); }   // (a cutscene: he stands)   // (knocked out in the ring, thrown off a bike: he gets up first)
+    else if (camMode === 5 && player.on) { if (cine.on || talk.on) stepPlayer(dt, 0, 0, false, 0, 0, false, 0, false); else if (!koStep(dt) && !stepKnock(dt)) footInput(dt); }   // (a cutscene: he stands)   // (knocked out in the ring, thrown off a bike: he gets up first)
     if (player.hurtT > 0) player.hurtT -= dt;
     if ((player.calmT = (player.calmT || 0) + dt) > 6 && player.hp < 40 && !player.dead) player.hp = Math.min(40, player.hp + dt * 2);   // a slow mend, up to 40
     updateAgents(dt);
@@ -521,7 +526,8 @@ function update(dt) {
     gigStep(dt, t, !!story.cur, todNow >= 1.5 || todNow < 0.15);              // (0.12.0 the gig apps: offers, the gig under way: src/sim/gigs.js)
     if (gig.msg) { toast(t['msg_' + gig.msg] || gig.msg, 4000); gig.msg = ''; }
     rydeStep(dt, t);                                                  // (0.14.0 a taxi ride as a passenger: src/sim/ryde.js)
-    romanceStep(dt, room.on ? club.S : null);                         // (0.15.1 his girlfriend: src/sim/romance.js)
+    romanceStep(dt, room.on ? club.S : null);
+    talkStep(dt);                                                     // (0.16.0 talking with people: src/sim/talk.js)                         // (0.15.1 his girlfriend: src/sim/romance.js)
     if (rel.msg) { toast(t[rel.msg] || '', 3500); rel.msg = ''; saveGame(tod); }
     viceStep(dt, clock.min >= 21 * 60 || clock.min < 5 * 60);         // (0.15.3 the arc against the ring: src/sim/vice.js)
     if (vc.msg) { toast(t[vc.msg] || '', 3500); vc.msg = ''; saveGame(tod); }
@@ -670,16 +676,22 @@ function goodUse(id) {
     const r = useGood(S, id, shopEnv);
     if (r) { toast((t['msg_' + r] || r).replace('%d', biz.got).replace('%s', t['sh_' + S.id] || ''), 2500); if (r === 'bought' || r === 'resprayed' || r === 'slept' || r === 'saved' || r === 'bizBought' || r === 'collected' || r === 'upgraded') uiSound('ok'); }
 }
-// pins over the doors within 60 m (green: safehouse, red: the gun dealer, blue: a respray garage)
-const PIN = { club: [1.5, 0.3, 1.1], biz: [0.25, 1.35, 1.1], safe: [0.3, 1.4, 0.55], guns: [1.5, 0.35, 0.25], respray: [0.35, 0.7, 1.6], courier: [1.6, 1.15, 0.2], race: [1.5, 1.5, 1.5], fight: [1.2, 0.35, 1.6] };   // (+ courier: gold, race: white, fight club: violet)
-function shopPins() {
-    let n = 0; const B = fx.pins;
-    if (shops.ready) for (let i = 0; i < SHOPS.length; i++) {
-        const S = SHOPS[i]; if (n >= 8 || (S.px - eye[0]) ** 2 + (S.pz - eye[2]) ** 2 > 3600) continue;
-        const c = PIN[S.kind], o = n * 8; B[o] = S.px; B[o + 1] = heightAt(S.px, S.pz) + (S.kind === 'respray' || S.kind === 'race' ? 3.2 : 2.6); B[o + 2] = S.pz; B[o + 3] = 0.16;
-        B[o + 4] = c[0]; B[o + 5] = c[1]; B[o + 6] = c[2]; n++;
+// (0.15.5) the places' markers within 75 m: a ring of light on the pavement at the door, a badge with the place's icon over it
+// (src/world/markers.js); only a place whose door is on a building (src/world/shopfront.js), a race start on its street
+function placeMarks() {
+    let n = 0; fx.pinN = 0;
+    if (shops.ready && !room.on && !mission.cine) for (let i = 0; i < SHOPS.length && n < 16; i++) {
+        const S = SHOPS[i]; if ((S.px - eye[0]) ** 2 + (S.pz - eye[2]) ** 2 > 5625 || ageHidden(S)) continue;
+        const F = S.front, k = S.tpl === 'club' ? ICON.club : ICON[S.kind]; if (k === undefined || (!F && S.kind !== 'race')) continue;
+        const R = MK.ring, B = MK.badge, o = n * 3;
+        if (F) {
+            const gy = F.y - 1.6;
+            R[o] = S.kind === 'respray' ? S.px : F.x + F.nx * 1.5; R[o + 2] = S.kind === 'respray' ? S.pz : F.z + F.nz * 1.5; R[o + 1] = Math.max(heightAt(R[o], R[o + 2]), gy) + 0.16;   // (on the pavement: its top, not the street under it)
+            B[o] = F.x + F.nx * 0.9; B[o + 2] = F.z + F.nz * 0.9; B[o + 1] = gy + (S.kind === 'safe' ? 3.0 : S.kind === 'respray' || S.kind === 'fight' ? 5.0 : 4.6);
+        } else { R[o] = S.px; R[o + 2] = S.pz; R[o + 1] = heightAt(S.px, S.pz); B[o] = S.px; B[o + 2] = S.pz; B[o + 1] = R[o + 1] + 2.8; }
+        MK.kind[n] = k; n++;
     }
-    fx.pinN = n;
+    MK.n = n;
 }
 function startPlace() {                                    // Place de France, looking down Boulevard Pasteur
     const T = world.tour; if (!T) return;
@@ -719,6 +731,17 @@ function applyAge() {
     refitCrowd();                                                    // (0.14.7: the Western style's fitted cut 18+ only)
     if (age.kid) { gig.on.ghost = false; for (let i = gig.offers.length - 1; i >= 0; i--) if (gig.offers[i].app === 'ghost') gig.offers.splice(i, 1); if (gig.cur && gig.cur.O.app === 'ghost') gigCancel(); gig.ver++; }
     phoneRefresh();
+}
+// (0.15.4) Settings > Mature content: off by default; on only after typing the code on My PC's keyboard (never by accident)
+async function matureToggle() {
+    if (age.v !== 1) { toast(t.mt_adult, 3000); return; }
+    if (age.m) { setMature(false); ageSave(); applyAge(); toast(t.mt_offd, 2500); menuRefresh(); return; }
+    let v = null;
+    try { v = (MyPC.text && MyPC.text.keyboard) ? await MyPC.text.keyboard({ value: '', kind: 'password', label: t.mt_code, ok: t.mt_ok, max: 24 }) : window.prompt(t.mt_code); } catch (e) { v = null; }
+    if (v === null || v === undefined) return;
+    if (MATURE_CODES.indexOf(String(v).trim().toLowerCase()) >= 0) { setMature(true); ageSave(); applyAge(); toast(t.mt_ond, 2500); }
+    else toast(t.mt_wrong, 3000);
+    menuRefresh();
 }
 function ageAsk() {
     if (!AGEQ.el) {
@@ -1086,7 +1109,7 @@ function render(G) {
     // 8b traffic lights' lamps (and their halos at night); the effects (blood, flashes, sparks, the lock-on marker)
     drawSignals(world.time, eye, PLANES, VP, L.fog, L.den, L.night, stats);
     if (L.night > 0.15 || (drive.on && (HL.brake || HL.rev))) drawCarLights(VP, eye, VIEW, L.den, L.night, myLamps(), lampLists(), PLANES, time, stats);   // (0.9.3)
-    fx.night = L.night; shopPins(); drawFx(VP, VIEW, stats);
+    fx.night = L.night; placeMarks(); drawFx(VP, VIEW, stats); drawMarkers(VP, VIEW, eye, stats);
     drawRain(VP, VIEW, eye, time, L.night, stats);
     // 9 light pools at night
     if (L.night > 0.2) {
@@ -1341,7 +1364,7 @@ function fillWeapons() {
     if (player.on && !player.dead && !seq.on && phoneHold > 0.35 && !phoneFpv() && !(CAM.on && CAM.selfie)) { if (weaponPose(player.P, WP, 2)) wpnInst(KEY_PHONE); }   // (a selfie: the phone is the camera)   // (first person: the screen's phone instead)   // (0.10.4: the phone in his hand, the weapon put away)
     else if (player.on && !player.dead && !seq.on && !(arms.cur === 7 && arms.act === 3 && arms.actHit)) weaponAt(player.P, arms.cur, true);   // (the bottle he just threw: in the air)
     const A = agents.list;
-    for (let i = 0; i < A.length; i++) { const a = A[i]; if (a.on && !a.inCar && (a.hostile || a.role === 1)) weaponAt(a.P, a.w, false); }
+    for (let i = 0; i < A.length; i++) { const a = A[i]; if (a.on && !a.inCar && (a.hostile || a.role === 1 || (a.ally && a.w > 0))) weaponAt(a.P, a.w, false); }
     for (let i = 0; i < fire.bottles.length; i++) if (bottlePose(i, WP)) wpnInst(KEY_WPN + 6);
 }
 // the driver's door open (getting in or out, src/sim/enter.js door): the doorway on the car, the leaf turned on its hinge
@@ -1575,6 +1598,7 @@ function menuEnv() {
         blood: () => arms.blood, bloodToggle: () => { if (age.kid) return; arms.blood = bloodPref = !arms.blood; MyPC.save('opts', { blood: arms.blood }); },   // (0.13.0: no blood under 18)
         seasonText: () => t.seasons[season.v] || '', seasonStep: (d) => { setSeason(season.v + (d || 1), true); hudText(); },   // (0.14.6)
         ageText: () => age.v === 2 ? t.age_kid : age.v === 1 ? t.age_adult : t.age_unset, ageToggle: () => { setAge(age.v === 2 ? 1 : 2); ageSave(); applyAge(); },
+        matureText: () => age.v !== 1 ? t.mt_adult : age.m ? t.on : t.off, matureToggle: () => { matureToggle(); },
         debug: () => dbg.on, debugToggle: () => { setDebug(!dbg.on); liveFor(1500); },
         onOpen: (on) => { liveFor(400); hudText(); if (MyPC.apiLevel >= 17) MyPC.back(on); held.up = held.down = held.left = held.right = false; }
     };
@@ -1850,6 +1874,7 @@ function onInput(action, pressed, repeat, dev) {
     if (ryde.st === 3 && !menuState.open && (action === 'confirm' || action === 'cancel')) { rydeSkipNow(); return true; }   // (0.14.0: the ride skipped)
     if (rydeNear() && action === 'confirm' && !menuState.open && !phone.open) { rydeBoard(); rydeViewReset(); return true; }
     if (action === 'confirm' && !menuState.open && !phone.open && relNear()) { relTalk(); return true; }   // (0.15.1 Salma)   // (0.14.0 the camera; ◀ ▶ still turn him)
+    if (talk.on && !menuState.open) { if (pad && action !== 'menu') return true; if (action !== 'menu') return talkInput(action); talkClose(); }   // (0.16.0 talking: the arrows, OK, Back)
     if (phone.open) { if (pad && action !== 'menu') return true; return phoneInput(action); }   // (0.10.0 the phone: the remote's arrows, OK, Back; a controller's D-pad / A / B in onButton)
     if (wheel.open) { if (pad) { if (action === 'menu') closeWheel(false); return true; } return wheelInput(action); }   // the radio wheel (the remote: arrows, OK, Back; a controller: onButton)
     if (menuState.open) { if (pad && action === 'confirm' && performance.now() - padMenuT < 400) return true; return menuInput(action); }
@@ -1859,10 +1884,11 @@ function onInput(action, pressed, repeat, dev) {
     // in play a controller's buttons do what Settings > Controls says (onButton); only + (the menu) comes through as an action
     // (before 0.6.4 B, the sprint and the handbrake, also arrived as Back and opened the menu)
     if (pad && (camMode === 5 || camMode === 3) && action !== 'menu') return true;
-    if (action === 'confirm' && room.on && jobs.kind !== 'fight') { if (!seq.on && camMode === 5) roomInteract(); }   // (in the ring OK strikes: below)
+    if (action === 'confirm' && room.on && jobs.kind !== 'fight') { if (!seq.on && camMode === 5) { if (!inside.near && talkNear()) talkOpen(talkNear()); else roomInteract(); } }   // (in the ring OK strikes: below)
     else if (action === 'confirm' && (camMode === 5 || camMode === 3) && nearStart()) startNear();   // A / OK at a mission's marker: start it
     else if (action === 'confirm' && (camMode === 5 || camMode === 3) && jobs.kind !== 'fight' && !heatBlocks() && shopNear()) shopOrClub();   // at a shop / safehouse / garage door
     else if (action === 'confirm' && camMode === 5 && player.knockT > 0) {}                    // (down on the ground: getting up first)
+    else if (action === 'confirm' && camMode === 5 && talkNear()) talkOpen(talkNear());   // (0.16.0) A / OK facing someone: talk
     else if (action === 'confirm' && camMode === 5 && carNear()) startEnter();         // A / OK next to a car: get in
     else if (action === 'confirm' && camMode === 5 && !pad && threatNear()) easyT = 0.45;   // OK with someone to fight near: attack (full aim)
     else if (action === 'confirm' && camMode === 3) startExit();                       // A / OK in the car: stop and get out
@@ -1904,6 +1930,7 @@ function onButton(i, pressed) {
     if ((i === 10 || i === 11) && MyPC.gamepad.pressed(10) && MyPC.gamepad.pressed(11)) { setDebug(!dbg.on); return; }   // both sticks: the debug overlay
     if (CAM.on && camButton(i)) return;
     if (ryde.st === 3 && (i === 0 || i === 1) && !menuState.open) { rydeSkipNow(); return; }   // (0.14.0: A / B skip the ride)                                // (0.14.0 the camera: A, B, X, D-pad ▲ ▼; the sticks still play)
+    if (talk.on) { if (i === 12) talkInput('up'); else if (i === 13) talkInput('down'); else if (i === 0) talkInput('confirm'); else if (i === 1) talkInput('cancel'); if (i <= 1 || i === 12 || i === 13) return; }   // (0.16.0 talking)
     if (phone.open && phoneButton(i)) return;                          // (0.10.0: the D-pad, A, B to the phone; the rest still plays)
     const c = playCtx();
     if (bigmap.open) { if (c >= 0 && actAt(c, i) === (c === DRIVE ? D.map : F.map)) openBigmap(false); else bigmapButton(i); return; }
@@ -1945,9 +1972,10 @@ function onButton(i, pressed) {
 function padInteract() {
     if (relNear()) { relTalk(); return; }                             // (0.15.1 Salma: meeting her, dinner)
     if (rydeNear()) { rydeBoard(); rydeViewReset(); return; }       // (0.14.0: into the taxi)
-    if (room.on) { roomInteract(); return; }
+    if (room.on) { if (!inside.near && talkNear()) talkOpen(talkNear()); else roomInteract(); return; }   // (0.16.0: someone in the place)
     if (nearStart()) startNear();
     else if (jobs.kind !== 'fight' && !heatBlocks() && shopNear()) { padMenuT = performance.now(); shopOrClub(); }
+    else if (camMode === 5 && talkNear()) talkOpen(talkNear());     // (0.16.0) facing someone: talk
     else if (camMode === 5) { if (player.knockT <= 0 && carNear()) startEnter(); }
     else if (camMode === 3) startExit();
 }
@@ -2089,6 +2117,7 @@ MyPC.init({
     uses: [],                                            // (API 26: none of My PC's photo / video / music apps to prepare)
     onInit: async function (inf) {
         info = inf; t = TEXT[inf.lang] || TEXT.en;
+        heroFromProfile(inf); nameTexts(t, TEXT[inf.lang] ? inf.lang : 'en'); ME.n = hero.name; ME.h = hero.handle;   // (0.15.4 the hero carries the profile's name)
         document.documentElement.lang = TEXT[inf.lang] ? inf.lang : 'en';
         if (inf.rtl) document.documentElement.setAttribute('dir', 'rtl');
         canvas = document.getElementById('c'); hud = document.getElementById('hud');
@@ -2101,6 +2130,51 @@ MyPC.init({
         viceInit({ t: () => t, storyOn: () => !!story.cur, day: () => rel.day, dead: () => !!game.over, shopName: shopNameOf, impact: () => impact(0.7) });   // (0.15.3)
         romanceInit({ t: () => t, storyOn: () => !!story.cur, where: (x, z) => whereText(x, z), loseHeat,     // (0.15.1 Salma: src/sim/romance.js)
             heal: () => { player.hp = stats.hp; }, timeJump: (m) => { loadShow(); setClock(clock.min + m); todNow = todOf(clock.min); tod = Math.round(todNow); hudText(); } });
+        // (0.16.0) talking with people: what each answer does in the world (src/sim/talk.js)
+        talkInit({ t: () => t, hud: () => hud, inRoom: () => room.on, night: () => clock.min >= 21 * 60 || clock.min < 6 * 60,
+            placeKind: () => room.on && club.S ? (club.S.tpl === 'club' ? 'club' : club.S.tpl || 'street') : 'street',
+            busy: () => phone.open || menuState.open || seq.on || cine.on || !!story.cur || !!jobs.kind || drive.on || room.on || CAM.on,
+            sound: (k) => uiSound(k === 'move' ? 'select' : 'ok'), clockText: () => clockText(clock.min),
+            copsNear: () => { for (const c of policeCars()) if (Math.hypot(c.x - player.x, c.z - player.z) < 140) return true; return false; },
+            direct: (P) => {                                              // the nearest place of a kind that suits the hour, on the phone
+                const night = clock.min >= 20 * 60 || clock.min < 5 * 60, want = night ? ['club', 'biz', 'guns'] : ['biz', 'guns', 'safe'];
+                let S = null, bd = 1e18; const k0 = want[(P.nm + P.met) % want.length];
+                for (const Q of SHOPS) { if (Q.kind !== k0 || ageHidden(Q) || Q.px === undefined) continue; const d = (Q.px - player.x) ** 2 + (Q.pz - player.z) ** 2; if (d < bd && d > 400) { bd = d; S = Q; } }
+                if (!S) return '';
+                setWaypoint(S.px, S.pz);
+                return t.tk_dir.replace('%s', shopNameOf(S)).replace('%d', Math.round(Math.sqrt(bd) / 10) * 10);
+            },
+            news: (P) => {                                                // what they know: drawn from the game as it is now
+                const K = ['guns', 'cops', 'ghost', 'race', 'ring', 'club', 'calm'], k = K[(P.nm * 3 + P.said + Math.floor(clock.min)) % K.length];
+                const near = (kind) => { let S = null, bd = 1e18; for (const Q of SHOPS) { if (Q.kind !== kind || ageHidden(Q) || Q.px === undefined) continue; const d = (Q.px - player.x) ** 2 + (Q.pz - player.z) ** 2; if (d < bd) { bd = d; S = Q; } } return S; };
+                const dist = (S) => Math.round(Math.hypot(S.px - player.x, S.pz - player.z) / 10) * 10;
+                if (k === 'guns') { const S = near('guns'); if (S) return t.tk_nw.guns.replace('%d', dist(S)); }
+                if (k === 'cops' && heat.level > 0) return t.tk_nw.cops;
+                if (k === 'ghost' && !age.kid && gig.on.ghost) { gigOffer('ghost'); return t.tk_nw.ghost; }
+                if (k === 'race') { const S = near('race'); if (S && (clock.min >= 19 * 60 || clock.min < 3 * 60)) return t.tk_nw.race.replace('%d', dist(S)); }
+                if (k === 'ring') { const S = near('fight'); if (S) return t.tk_nw.ring.replace('%s', shopNameOf(S)); }
+                if (k === 'club' && !age.kid) { const S = near('club'); if (S) return t.tk_nw.club.replace('%s', shopNameOf(S)); }
+                return t.tk_nw.calm;
+            },
+            share: (P, kind) => {                                         // a tea / a meal, or a drink at a club: time passes, he feels better
+                const cost = kind === 'eat' ? 40 : 60; why('talk', ''); game.money -= Math.min(game.money, cost);
+                const nm = (P.body ? t.tk_nf : t.tk_nm)[P.nm % 12];
+                player.hp = Math.min(stats.hp, player.hp + 25); talkClose();
+                setClock(clock.min + 30); todNow = todOf(clock.min); tod = Math.round(todNow); hudText();
+                mission.banner = (kind === 'eat' ? t.tk_share : t.tk_shareD).replace('%s', nm); mission.bannerSub = ''; mission.bannerT = 5; mission.bannerKind = 'note';
+                return '';
+            },
+            dance: (P) => { P.chat = 18; P.clip = clipOf('dance'); P.frame = 0; toast(t.tk_danced.replace('%s', (P.body ? t.tk_nf : t.tk_nm)[P.nm % 12]), 2500); return ''; },
+            work: (P) => { const app = age.kid ? (P.nm % 2 ? 'yummo' : 'yalla') : ['yummo', 'yalla', 'ghost'][P.nm % 3]; gig.on[app] = true; gigOffer(app); return t.tk_workR.replace('%s', app === 'yummo' ? 'Glovo' : app === 'yalla' ? 'inDrive' : 'Ghost'); },
+            give: (P, n) => { if (game.money < n) return ''; why('talk', ''); game.money -= n; game.rep = (game.rep || 0) + 1; return ''; },
+            robbed: (P) => {                                              // they hand it over and run; someone calls the police
+                const n = 20 + Math.round(((P.nm * 37) % 100) * 2.8); why('talk', ''); game.money += n; crime(P.rx, P.rz, 1); alarm(P.rx, P.rz, 18);
+                toast(t.tk_robbed.replace('%d', n), 2500); P.vic = true; flee(P, Math.atan2(P.rx - player.x, P.rz - player.z), 2); return '';
+            },
+            fightBack: (P) => { if (room.on || !fightBack(P)) { if (!P.inRoom) flee(P, Math.atan2(P.rx - player.x, P.rz - player.z), 2); } talkClose(); return ''; },
+            leave: (P, run) => { if (P.inRoom || P.seatArr) return ''; P.chat = 0; flee(P, Math.atan2(P.rx - player.x, P.rz - player.z), run ? 2 : 1); return ''; },
+            helpLost: (P) => { game.rep = (game.rep || 0) + 2; P.chat = 0; flee(P, P.h + 0.6, 1); },
+            selfie: (P) => { game.rep = (game.rep || 0) + 5; toast(t.tk_selfie, 2500); } });
         { const u = MyPC.load('ui', null); showHints = !!(u && u.hints); }
         loadHud(MyPC.load('hud', null)); showHud = hudOpt.on;
         { const c = inf.config || {}; setCurve(c.xpBase, c.xpGrow, c.xpPow); }   // (app_config: the XP curve, src/sim/focus.js CURVE)
@@ -2158,6 +2232,7 @@ MyPC.init({
                 camPos[1] = heightAt(camPos[0], camPos[2]) + camAt; freePitch = camAt > 30 ? -0.35 : -0.05;
             }
             await loadStory(TEXT[inf.lang] ? inf.lang : 'en', V);
+            nameTexts(story.text, TEXT[inf.lang] ? inf.lang : 'en');
             const sv = /[?&]fresh\b/.test(location.search) ? null : loadGame();        // the saved run (dev ?fresh: a new one)
             player.hp = CS.hp;                                           // (0.8.8: the character level's maximum HP)
             hadSave = !!sv; wantTitle = startFoot && !!T && (!/[?&]dev\b/.test(location.search) || /[?&]title\b/.test(location.search));   // the title screen: a normal start (dev: ?title)
@@ -2197,7 +2272,7 @@ MyPC.init({
             missionOn: () => !!story.cur, trackMission: (on) => { if (story.track !== on) trackStory(on); },
             pickOnMap: () => openBigmap(true, 'pick'), hideNav: () => !!(story.cur && mission.target) || ryde.st === 3,
             onOpen: (on) => { held.up = held.down = held.left = held.right = false; if (on && MyPC.apiLevel >= 17) MyPC.back(true); else if (!on && MyPC.apiLevel >= 17) MyPC.back(false); if (!phone.keep && !on) liveFor(300); },
-            adult: () => age.v === 1, save: savePhone, click: () => uiSound('ok'), tick: () => uiSound('select'), scanCar, missions: missionList, hp: () => [player.hp, player.armour || 0], openMap: () => openBigmap(true), where: whereText, storyText: (k) => (story.text && story.text[k]) || '', personName: (id) => (story.text && story.text.names && story.text.names[id]) || '',
+            adult: () => age.x, save: savePhone, click: () => uiSound('ok'), tick: () => uiSound('select'), scanCar, missions: missionList, hp: () => [player.hp, player.armour || 0], openMap: () => openBigmap(true), where: whereText, storyText: (k) => (story.text && story.text[k]) || '', personName: (id) => (story.text && story.text.names && story.text.names[id]) || '',
             shopNameId: (id) => { const S = SHOPS.find(q => q.id === id); return S ? shopNameOf(S) : ''; }, missionTitle: (i) => missionTitle(i), storyIdx: () => story.cur ? -1 : story.idx,
             money: () => game.money, time: () => world.time, turn: (d) => { if (player.on) { player.h -= d * 0.22; player.wantH = player.h; player.camYaw = player.h; } }, wanted: () => heat, policeCars, driving: () => drive.on,
             objective: () => mission.obj || '', stickX: () => pad(0), camera: () => camOpen(), storyOn: () => !!story.cur, safeName: (id) => { const S = SHOPS.find(q => q.id === id); return S ? shopNameOf(S) : ''; }, fpv: phoneFpv, skin: () => player.P ? player.P.col : null,
@@ -2208,7 +2283,7 @@ MyPC.init({
         if (/[?&]debug\b/.test(location.search)) setDebug(true);       // dev: start with the debug overlay
         if (/[?&]nopvs\b/.test(location.search)) G.pvs = false;          // dev: no visibility table
         if (/[?&]route=(\d+)/.test(location.search)) { BR_SEG = +RegExp.$1; setTimeout(startRoute, 300); }   // dev: the benchmark, N s a stretch
-        if (/[?&]dev\b/.test(location.search)) window.SK = { rag, streamingBusy, lotsNear: (r) => { let n = 0; for (const c of world.chunks) if (Math.hypot(c.cx - eye[0], c.cz - eye[2]) < r) n += c.lots.length; return n; }, F: FOCUS, clearAgents, hurtPlayer, fate, respawnNow: () => respawn(), focus, focusDebug, setCharacter, focusButton, TITLE_CAM, openMenu, room, club, inside, enterClub, leaveClub, mixNow: () => mix, stopWhen: (f) => { stopWhen = f; }, carDoor, twoHanded, BIZ, bizStep, wreck, damageCar, setCondition, resetPolice, streetHeading, ctl, menuState, bigmap, fire, saveGame: () => saveGame(tod), loadGame, GOODS, openShop: () => padInteract(), shopScreen: () => { shopAt = ''; openShop(); }, world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
+        if (/[?&]dev\b/.test(location.search)) window.SK = { talk, talkNear, talkOpen, talkInput, talkClose, MK, askPartner, sendHome, partnerOn, partnerOffer, hero, setMature, matureToggle, text: () => t, rag, streamingBusy, lotsNear: (r) => { let n = 0; for (const c of world.chunks) if (Math.hypot(c.cx - eye[0], c.cz - eye[2]) < r) n += c.lots.length; return n; }, F: FOCUS, clearAgents, hurtPlayer, fate, respawnNow: () => respawn(), focus, focusDebug, setCharacter, focusButton, TITLE_CAM, openMenu, room, club, inside, enterClub, leaveClub, mixNow: () => mix, stopWhen: (f) => { stopWhen = f; }, carDoor, twoHanded, BIZ, bizStep, wreck, damageCar, setCondition, resetPolice, streetHeading, ctl, menuState, bigmap, fire, saveGame: () => saveGame(tod), loadGame, GOODS, openShop: () => padInteract(), shopScreen: () => { shopAt = ''; openShop(); }, world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
             agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, weaponPose, carCount, kw: () => KEY_WPN, openBigmap, bigmapInput, weather, SHOPS, shops, jobs, PAINTS, hold: (v) => { hold = v; }, isHeld: () => hold, eye, look, ride, camMode: () => camMode, heightAt, onStreet, insideLot, startFight, FIGHTERS, setWeather, KINDS, nearestRoad, streetAt, cine, getOut,
             inPlaza, crossingPlace, roadsNear, bot, botStart: () => { bot.on = true; world.onTileData = tileData; world.noTraffic = true; crowd.frozen = true; }, botRoads: scanRoads, botDrive, botCoverage, botDriveStart: (x, z, h) => { bot.on = true; setClock(720); clock.rate = 0; todNow = tod = 0; world.noTraffic = true; crowd.frozen = true; if (player.on) hidePlayer(); botDriveStart(x, z, h); camMode = 3; hudText(); }, botCross: scanCrossings, botNet: scanNetwork,   // (the city bot: tools/citybot.mjs)
             lookAt: (x, z) => { freeYaw = Math.atan2(x - camPos[0], z - camPos[2]); }, busy: () => streamingBusy(),

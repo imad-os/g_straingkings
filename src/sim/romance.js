@@ -16,7 +16,7 @@
 import { clock } from './clock.js';
 import { player } from './player.js';
 import { drive } from './drive.js';
-import { spawnAgent, walkAgent, freeAgent, setHostile } from './agents.js';
+import { spawnAgent, walkAgent, freeAgent, setHostile, agents } from './agents.js';
 import { wu, wuAdd, wuCall } from './msgs.js';
 import { game } from './state.js';
 import { why } from './bank.js';
@@ -31,7 +31,8 @@ import { age } from './age.js';
 
 export const GF = 'salma';
 export const rel = { met: false, stage: 0, love: 0, trust: 60, day: 0, nextMsg: 360, waitT: -1, date: null, ver: 0, msg: '', msgArg: '',
-    sweetDay: -1, giftDay: -1, alibiDay: -1, nights: 0, danger: null, dangerT: 1440, A: null, hx: -837, hz: -214, cafe: '', lastMin: 0, card: '', gone: 0, goA: null };
+    sweetDay: -1, giftDay: -1, alibiDay: -1, nights: 0, danger: null, dangerT: 1440, A: null, hx: -837, hz: -214, cafe: '', lastMin: 0, card: '', gone: 0, goA: null,
+    pt: null, hurtDay: -9 };   // pt (0.16.0): his partner for a while ({ st: 'ask' | 'coming' | 'with', t, x, z, A }); hurtDay: the day she was hurt at his side
 export const GIFTS = [[200, 5, 2], [900, 12, 5], [3500, 25, 10]];          // DH, love, trust
 const LOOK = [194, 140, 110, 128, 30, 30, 34, 0, 40, 60, 100, 2, 230, 230, 228, 140, 40, 28, 22, 0, 0, 0, 0, 0];   // (skin, a dark fitted top, jeans, white trainers, long dark hair)
 const T4 = new Float32Array(4);
@@ -63,10 +64,11 @@ const VIEW = [-700, -770];                                            // the cli
 // a date asked from her thread: kind 'dinner' | 'walk' | 'club' | 'drive' | 'home'; '' when she says yes, else why not
 export function askOut(kind) {
     if (!rel.met) return 'none';
-    if (rel.date) return 'busy';
+    if (rel.date || rel.pt) return 'busy';
     me('rl_ask_' + kind);
     if (rel.trust < 30) { say('rl_no'); return 'no'; }
-    if (kind === 'club' && (rel.stage < 2 || age.v !== 1)) { say('rl_no'); return 'no'; }
+    if ((kind === 'club' || kind === 'home') && !age.x) { say('rl_no'); return 'no'; }
+    if (kind === 'club' && rel.stage < 2) { say('rl_no'); return 'no'; }
     if (kind === 'home' && rel.stage < 3) { say('rl_notyet'); return 'no'; }
     const hour = { dinner: 20 * 60, walk: 18 * 60 + 30, club: 23 * 60, drive: 21 * 60, home: 22 * 60 }[kind];
     let at = rel.day * 1440 + hour; if (at - now() < 45) at += 1440;
@@ -148,10 +150,11 @@ export function romanceStep(dt, hereRoom) {
     if (t >= rel.nextMsg) { rel.nextMsg = t + 360 + Math.random() * 240; say('rl_text', Math.floor(Math.random() * 8)); if (rel.waitT < 0) rel.waitT = t; }
     if (rel.waitT >= 0 && t - rel.waitT > 1440) { rel.waitT = t; say('rl_ignored'); add(-3, -8); }
     // danger: with his name known, now and then someone follows her (not during a date, a story mission or a job)
-    if (!rel.danger && !rel.date && rel.stage >= 2 && game.rep >= 300 && !E.storyOn() && !jobs.kind && t > rel.dangerT) {
+    if (!rel.danger && !rel.date && !rel.pt && rel.stage >= 2 && game.rep >= 300 && !E.storyOn() && !jobs.kind && t > rel.dangerT) {
         rel.dangerT = t + 1440 * (2 + Math.random() * 2);
         if (Math.random() < 0.5) { rel.danger = { t: 240, st: 0, men: [] }; wuCall(GF, 0, 18); say('rl_scared', undefined, rel.hx, rel.hz); jobs.kind = 'date'; rel.ver++; }
     }
+    partnerStep(dt);                                                  // (0.16.0 his partner for a while)
     if (rel.danger) { dangerStep(dt); return; }
     const D = rel.date; if (!D) return;
     D.t += dt;
@@ -219,6 +222,97 @@ function dangerStep(dt) {
         if (G.men.every(M => !M.on || M.P.hp <= 0 || M.tag !== 'gfThug')) { rel.danger = null; jobs.kind = ''; mission.obj = ''; say('rl_safe'); rel.card = 'rl_c_safe'; add(15, 15); free(); }
     }
 }
+// ---------------------------------------------------------------- (0.16.0) his partner
+// (owner 2026-12-02: "I want her to help out on missions like a partner, attacking gangsters too, not overpowered, just like the
+// other NPCs; she has her own mind and decides to come or not by the relationship"). Asked in her thread (dating or together),
+// she thinks it over (a few seconds) and answers by what she feels: love and trust, how close they are, her night shifts at the
+// hospital (one night in three), the police after him, being hurt at his side in the last two days. Yes: she comes by taxi and
+// waits on the pavement near him (the GPS); then she stays at his side for up to three hours: on foot a step behind him, in his
+// car in the passenger seat, at a fight she takes on the nearest enemy (a pistol, aiming as a gang member does, never at the
+// police: src/sim/agents.js ally). Hurt badly she pulls out (never killed: P.noDie); 4 stars or more, or left behind 250 m:
+// she goes home. Sent home by him, or the time up: a good evening (love and trust up).
+const PT_HOURS = 180;
+export function partnerOffer() { return rel.met && rel.stage >= 2 && !rel.pt && !rel.date && !rel.danger; }
+export function askPartner() {
+    if (!partnerOffer()) return false;
+    me('rl_ask_pt'); rel.pt = { st: 'ask', t: 5 + Math.random() * 6, x: 0, z: 0, A: null, end: 0 }; rel.ver++; return true;
+}
+export function sendHome() { if (!rel.pt || rel.pt.st === 'ask') return false; me('rl_pt_bye'); ptEnd(rel.pt.st === 'with' ? 'rl_pt_byeR' : '', rel.pt.st === 'with'); return true; }
+// her answer: '' yes, or the reason she gives
+function decide() {
+    if (rel.day - rel.hurtDay < 2) return 'rl_pt_hurt';
+    if (rel.day % 3 === 1 && (clock.min >= 20 * 60 || clock.min < 6 * 60)) return 'rl_pt_shift';
+    if (heat.level >= 3) return 'rl_pt_police';
+    const want = rel.love / 100 * 0.45 + rel.trust / 100 * 0.4 + (rel.stage - 2) * 0.15 - heat.level * 0.08 + (Math.random() - 0.5) * 0.25;
+    if (want >= 0.5) return '';
+    return rel.trust < rel.love ? 'rl_pt_trust' : 'rl_pt_notyet';
+}
+function ptEnd(reply, good) {
+    const P = rel.pt; rel.pt = null;
+    if (P && P.A && P.A.on) { const A = P.A; A.ally = false; A.tag = 'gfGo'; A.w = 0; walkAgent(A, A.x + 10, A.z + 10, 1.4); rel.goA = A; rel.gone = 25; }
+    if (agents.ally && (!P || agents.ally === P.A)) agents.ally = null;
+    if (gig.pax && gig.pax.pt) gig.pax = null;
+    if (reply) say(reply);
+    if (good) add(3, 2);
+    if (mission.obj && P && P.st === 'coming') { mission.obj = ''; fx.goal.on = false; }
+    rel.ver++;
+}
+function ptAgent(x, z, h) {
+    const A = spawnAgent(1, 2, x, z, h || 0); if (!A) return null;
+    A.friend = true; A.ally = true; A.tag = 'gfPt'; A.mode = 0; A.P.body = 1; A.P.col.set(LOOK); A.P.hp = 100; A.P.noDie = true; A.accK = 1;
+    A.P.onHurt = null;                                                // (hit: she keeps going; src/sim/combat.js keeps her alive)
+    agents.ally = A; return A;
+}
+function partnerStep(dt) {
+    const P = rel.pt; if (!P) return;
+    P.t -= dt;
+    const px = player.on ? player.x : drive.on ? drive.veh.px : 0, pz = player.on ? player.z : drive.on ? drive.veh.pz : 0;
+    if (P.st === 'ask') {
+        if (P.t > 0) return;
+        const r = decide();
+        if (r) { say(r); rel.pt = null; rel.ver++; return; }
+        say('rl_pt_yes'); P.st = 'coming'; P.t = 6;                       // (the taxi: a few minutes)
+        return;
+    }
+    if (P.st === 'coming') {
+        if (P.t > 0) return;
+        if (!P.x) {                                                     // she gets out of the taxi on a street 35 m behind him
+            const hh = player.on ? player.h : drive.on ? drive.veh.yaw() : 0; let x = px - Math.sin(hh) * 35, z = pz - Math.cos(hh) * 35;
+            if (nearestRoad(x, z, T4)) { x = T4[0]; z = T4[2]; }
+            P.x = x; P.z = z; rel.msg = 'rl_m_pt';
+        }
+        if (!P.A || !P.A.on) { if (player.on || Math.hypot(px - P.x, pz - P.z) < 120) P.A = ptAgent(P.x, P.z, 0); }
+        const A = P.A;
+        if (A && A.on) { P.x = A.x; P.z = A.z; }
+        jobTarget(P.x, P.z); mission.obj = E.t().rl_o_pt;
+        const d = Math.hypot(px - P.x, pz - P.z);
+        if ((player.on && d < 6) || (drive.on && !drive.veh.bike && d < 10 && Math.hypot(drive.veh.vx, drive.veh.vz) < 1.5)) {
+            P.st = 'with'; P.end = PT_HOURS; mission.obj = ''; mission.target = false; fx.goal.on = false; rel.msg = 'rl_m_ptwith'; rel.ver++;
+        }
+        if (P.t < -90) ptEnd('rl_pt_lost', false);                    // (an hour and a half waiting: she goes home)
+        return;
+    }
+    // with him
+    P.end -= dt;
+    if (P.end <= 0) { ptEnd('rl_pt_late', true); return; }
+    if (heat.level >= 4) { ptEnd('rl_pt_hot', false); add(0, -3); return; }
+    const A = P.A;
+    if (A && A.on && A.P.hp <= 45) { rel.hurtDay = rel.day; add(0, -3); ptEnd('rl_pt_out', false); rel.msg = 'rl_m_ptout'; return; }
+    if (drive.on && !drive.veh.bike) {                                  // in his car: the passenger seat
+        if (A && A.on) {
+            if (Math.hypot(px - A.x, pz - A.z) < 12) { gig.pax = { body: 1, col: A.P.col.slice(), gf: true, pt: true }; A.ally = false; freeAgent(A); P.A = null; agents.ally = null; }
+            else if (Math.hypot(px - A.x, pz - A.z) > 250) { ptEnd('rl_pt_lost', false); return; }
+        } else if (!gig.pax) gig.pax = { body: 1, col: LOOK.slice(), gf: true, pt: true };
+        return;
+    }
+    if (player.on && (!A || !A.on)) {                                   // out of the car (or back from somewhere): at his side again
+        if (gig.pax && gig.pax.pt) gig.pax = null;
+        const hh = player.h, x = player.x + Math.cos(hh) * 1.4, z = player.z - Math.sin(hh) * 1.4;
+        P.A = ptAgent(x, z, hh); return;
+    }
+    if (A && A.on && Math.hypot(px - A.x, pz - A.z) > 250) ptEnd('rl_pt_lost', false);
+}
+export function partnerOn() { return !!(rel.pt && rel.pt.st === 'with'); }
 // (dev / the checks) someone follows her now
 export function dangerNow() { rel.danger = { t: 240, st: 0, men: [] }; wuCall(GF, 0, 18); say('rl_scared', undefined, rel.hx, rel.hz); jobs.kind = 'date'; rel.ver++; }
 export function romanceSave() { const D = rel.date; return { m: rel.met ? 1 : 0, s: rel.stage, l: rel.love, tr: rel.trust, d: rel.day, n: rel.nights, c: rel.cafe, sw: rel.sweetDay, g: rel.giftDay, a: rel.alibiDay, dt: D ? [D.kind, D.at, D.x, D.z, D.where] : null }; }

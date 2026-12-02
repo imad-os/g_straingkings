@@ -56,7 +56,7 @@ const stats = await page.evaluate(() => {
         K.setSeason(sv, false);
         let w = 0, west = 0, trad = 0, scarf = 0, m = 0, shorts = 0, shortSl = 0, mRobe = 0;
         for (let i = 0; i < 4000; i++) {
-            const P = { col: new Uint8Array(24), body: 0 }; K.dress(P, Math.random); const f = P.col[7];
+            const P = { col: new Uint8Array(24), body: 0, fbot: new Uint8Array(3) }; K.dress(P, Math.random); const f = P.col[7];
             if (P.body) { w++; if (f & 16) trad++; else if (P.west) west++; if (f & 4) scarf++; }
             else { m++; if (f & 2) shorts++; if (!(f & 1)) shortSl++; if (f & 16) mRobe++; }
         }
@@ -70,11 +70,11 @@ const su = stats[1], wi = stats[3];
 const cut = await page.evaluate(() => {
     const K = window.SK, out = {};
     for (const v of [1, 2, 0]) {
-        K.age.v = v; K.age.kid = v === 2; let n = 0, tight = 0;
-        for (let i = 0; i < 2000; i++) { const P = { col: new Uint8Array(24), body: 0 }; K.dress(P, Math.random); if (P.west) { n++; if (P.col[19] <= 30) tight++; } }
+        K.age.v = v; K.age.kid = v === 2; K.setMature(true); let n = 0, tight = 0;
+        for (let i = 0; i < 2000; i++) { const P = { col: new Uint8Array(24), body: 0, fbot: new Uint8Array(3) }; K.dress(P, Math.random); if (P.west) { n++; if (P.col[19] <= 30) tight++; } }
         out[v] = Math.round(tight / Math.max(1, n) * 100);
     }
-    K.age.v = 1; K.age.kid = false; return out;
+    K.age.v = 1; K.age.kid = false; K.setMature(true); return out;
 });
 check('fitted cut 18+ only', cut[1] === 100 && cut[2] === 0 && cut[0] === 0, '18+ ' + cut[1] + '% fitted, under 18 ' + cut[2] + '%, not asked ' + cut[0] + '%');
 check('women: half Western, traditional < 10 %', stats.every(S => S.western >= 40 && S.western <= 60 && S.traditional < 10), stats.map(S => S.western + '/' + S.traditional).join(' '));

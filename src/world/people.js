@@ -78,8 +78,9 @@ function person() {
     const p = { on: false, body: 0, x: 0, y: 0, z: 0, h: 0, rx: 0, rz: 0, rh: 0, road: -1, s: 0, dir: 1, side: 1, lane: 0.5, speed: 1, rate: 1,
         clip: null, frame: 0, clip2: null, frame2: 0, w2: 0, stand: false, free: 0, ox: 0, oz: 0, vx: 0, vz: 0, down: 0, fear: 0, base: null, seatArr: null, seatI: 0, hp: 100, threat: false, onHurt: null, onDeath: null, extraLife: 0, west: false, fstyle: 0, walk2: false, fbot: new Uint8Array(3), col: new Uint8Array(24), scale: 1,
         hurtT: 0.5, headShot: false, agent: null, blockT: 0.5, block: -0.5, lean: 0.5, rider: false, burn: 0.5, live: -1, inRoom: false, hideCam: false, brave: 0.5, probeT: 0.5, watch: 0.5,
-        rag: -1, limp: 0.5, stag: 0.5, agentUp: false, dodge: true, hero: false, gy: -1e9, vic: false };   // (0.9.2 src/sim/ragdoll.js: its ragdoll, seconds of limping / stumbling left)   // (every field from the start: one shape;
-    p.lean = 0; p.burn = 0; p.limp = 0; p.stag = 0; p.hurtT = 0; return p;          // block: a boxer's chance to block a punch, none below 0; lean: a rider's roll with his bike, rad; burn: seconds on fire left, src/sim/fire.js)
+        rag: -1, limp: 0.5, stag: 0.5, agentUp: false, dodge: true, hero: false, gy: -1e9, vic: false,
+        soc: 0.5, warm: 0.5, aggr: 0.5, cur: 0.5, mood: 0.5, met: 0.5, memV: 0.5, chat: 0.5, chatH: 0.5, nm: 0.5, said: 0.5 };   // (0.16.0 a mind: src/sim/talk.js)   // (0.9.2 src/sim/ragdoll.js: its ragdoll, seconds of limping / stumbling left)   // (every field from the start: one shape;
+    p.lean = 0; p.burn = 0; p.limp = 0; p.stag = 0; p.hurtT = 0; p.met = 0; p.memV = 0; p.chat = 0; p.chatH = 0; p.nm = 0; p.said = 0; return p;          // block: a boxer's chance to block a punch, none below 0; lean: a rider's roll with his bike, rad; burn: seconds on fire left, src/sim/fire.js)
 }
 
 // ---------------------------------------------------------------- the sidewalks: every street but roundabouts, as polylines
@@ -161,12 +162,12 @@ function put(col, k, c, a, jit, R) {
 // (0.14.7, owner: "the girls in the street with curvy shapes are only for 18 or older") the Western style's figure-hugging cut
 // (tight jeans, a fitted top) only when the player said 18 or older (src/sim/age.js, v 1); under 18 or not asked yet, the same
 // clothes in a regular cut (the cloth further off the body: hair byte 4 = the cut, PEOPLE_VS 'loose')
-function westFit(R) { return age.v === 1 ? R() * 30 : 110 + R() * 70; }
+function westFit(R) { return age.x ? R() * 30 : 110 + R() * 70; }
 // (0.14.8, owner: "under 18 see ordinary Western styles; the very appealing looks and new animation styles are for 18+") about half
 // of the Western-style women get a fashion look (P.fstyle: 1 a crop top + jeans, 2 a sleeveless top + a mini skirt, 3 a short
 // dress, 4 a crop top + denim shorts; drawn by PEOPLE_VS from the scarf's fourth byte) and walk with a runway walk ('strut', made
 // in tools/people.mjs) when the player is 18 or older; under 18 (or not asked) the same women wear their ordinary style.
-function fashionOn(P) { return P.fstyle > 0 && age.v === 1; }
+function fashionOn(P) { return P.fstyle > 0 && age.x; }
 function applyFashion(P) {
     const c = P.col, on = fashionOn(P);
     c[23] = on ? P.fstyle : 0;
@@ -196,7 +197,7 @@ export function partyDress(P, R, role) {
         put(c, 2, bot, c[11] || 1, 0.05, R); P.fbot[0] = c[8]; P.fbot[1] = c[9]; P.fbot[2] = c[10];
         put(c, 3, R() < 0.5 ? [0.05, 0.05, 0.05] : top, c[15], 0.05, R);
         c[19] = Math.round(westFit(R));
-        if (P.fstyle >= 5 && age.v !== 1) { P.fstyle -= 3; }              // (no sequinned stage looks without the 18+ answer)
+        if (P.fstyle >= 5 && !age.x) { P.fstyle -= 3; }              // (no sequinned stage looks without the 18+ answer)
         applyFashion(P);
     } else {
         P.west = false; P.fstyle = 0;
@@ -218,6 +219,9 @@ function dress(P, R) {
     const male = R() < 0.56, c = P.col;
     P.body = male ? 0 : 1;
     P.brave = R() * (male ? 1 : 0.7); P.watch = 0; P.probeT = R() * 0.3;            // (0.8.2: how each one reacts: src/sim/combat.js hurt, alarm)
+    // (0.16.0) a personality (src/sim/talk.js): sociable, warm, quick to anger, curious, the mood today; nothing remembered yet
+    P.soc = R(); P.warm = 0.15 + R() * 0.85; P.aggr = R() * (male ? 0.9 : 0.6); P.cur = R(); P.mood = 0.25 + R() * 0.6;
+    P.met = 0; P.memV = 0; P.chat = 0; P.said = 0; P.nm = Math.floor(R() * 24);
     const t = Math.pow(R(), 1.3), s = TMP3;
     for (let i = 0; i < 3; i++) s[i] = SKIN[0][i] + (SKIN[1][i] - SKIN[0][i]) * t;
     P.scale = male ? 0.96 + R() * 0.08 : 0.95 + R() * 0.08;
@@ -491,7 +495,10 @@ export function updateCrowd(dt, eyeX, eyeZ, planes) {
             if (P.free <= 0) { if (canGo(P, eyeX, eyeZ, planes)) P.on = false; else { P.free = 1.5; if (P.speed > 2) { P.speed = 1.5; P.clip = walkClipOf(P); } } }
             continue;
         }
-        if (!P.stand) {
+        if (P.chat > 0) {                                               // (0.16.0) talking with him: still, turned to him (src/sim/talk.js)
+            P.chat -= dt; let dh = P.chatH - P.h; dh -= Math.round(dh / 6.283185) * 6.283185; P.h += dh * Math.min(1, dt * 6);
+            if (P.chat <= 0 && !P.stand && !P.seatArr) { P.clip = walkClipOf(P); P.frame = 0; }
+        } else if (!P.stand) {
             let r = RD[P.road];
             P.s += P.speed * dt * P.dir;
             if (P.s < 0 || P.s > r.len) {                           // end of the street: go on along another, or turn back
