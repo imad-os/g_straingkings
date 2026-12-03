@@ -656,6 +656,14 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   then without the sun's shadow, then both, and names the shader in the error / `lite.why` (bug reports `lite`); PEOPLE_FS's
   clothes patterns (`topOf` / `botOf`, 0.16.27) are under `#ifndef LITE` too. Dev: `?reject=car|people|sign` (the full version
   refused), `SK.lite`. Check: `tests/shaderfall.mjs`. Next: his bug report's `lite` line says which shader and the driver's error.
+- **0.17.2 street fighting, Stage 1** (owner 2026-12-03; the plan and its STATUS: **`COMBAT.md`**, read it before any fight work;
+  one stage at a time, only on the owner's word): his fists on one button (attack, Y) with combo memory: a planted jab, cross and
+  lead hook built per frame into live rows (`src/sim/fight/`: `moves.js` the data and every tuning number, `pose.js` hips-first
+  pose with the feet locked by IK, `fight.js` buffer / chain windows / step in / contact-time hit / hitstop / reactions); the
+  fight lab (`src/ui/fightlab.js`, Developer tools > Fight lab or `?dev&fightlab`: dummy, slow motion, pause, step, overlay,
+  numbers, keys C camera / R dummy); `LIVE` 20; fixed `uploadLive` binding the pose texture on whatever unit was active. Owner:
+  X = kicks in Stage 3 (clashes with jump today). Dev: `SK.fighter`, `SK.fistInput`, `SK.fightDev.force`, `SK.lab`,
+  `SK.labDummy(d)`, `?nodesync` (whole-frame screenshots). Check: `tests/fight.mjs`.
 - Next (the plan of every phase: DESIGN.md section 14; the list: `todo.md`): the owner's Step 4 (Detailed 30 steady on the TV,
   garbage while driving, the city bot's counts, recordings), then the advanced NPC intelligence (`docs/npc_ai_request.md`);
   Phase 4: Act 2 built (0.17.0); next its systems left in DESIGN.md 14 (a garage to buy, side activities set 2, the phone's extras).
