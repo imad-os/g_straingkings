@@ -713,7 +713,7 @@ function gfRows(R, t) {
     if (D) R.push({ t: t['rl_dk_' + D.kind] + '  ·  ' + hhmm(D.at % 1440), s: E.where(D.x, D.z), cls: 'good', act: () => go({ k: 'pin', id: 'gf', n: t.rl_name, x: D.x, z: D.z }) });
     else R.push({ t: t.rl_out, cls: 'reply', act: () => push(gfDates()) });
     if (rel.sweetDay !== rel.day) R.push({ t: t.rl_sweetRow, cls: 'reply', act: () => { sendSweet(); E.save(); paint(); } });
-    if (rel.giftDay !== rel.day) R.push({ t: t.rl_giftRow, cls: 'reply', act: () => push(gfGifts()) });
+    R.push({ t: t.rl_giftRow, cls: 'reply', act: () => push(gfGifts()) });
     if (rel.stage >= 2 && !D && E.hp()[0] < 120) R.push({ t: t.rl_healRow, cls: 'reply', act: () => { askHeal(); E.save(); paint(); } });
     const H = E.wanted(); if (rel.stage >= 3 && rel.alibiDay !== rel.day && H && H.level > 0 && H.level <= 2) R.push({ t: t.rl_alibiRow, cls: 'reply', act: () => { askAlibi(); E.save(); paint(); } });
     // (0.16.0) his partner for a while: she decides; once with him (or on her way), he can send her home

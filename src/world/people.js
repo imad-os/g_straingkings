@@ -707,7 +707,7 @@ export function fillCrowd(eye, planes, D) {          // D: [detail 0 within, det
     const far2 = D[2] * D[2], l0 = D[0] * D[0], l1 = D[1] * D[1];
     const NE = crowd.extra.length;
     for (let i = -NE; i < crowd.active; i++) {
-        const P = i < 0 ? crowd.extra[i + NE] : crowd.list[i]; if (!P.on || P.hideCam || (crowd.only && !P.inRoom)) continue;      // the hero and mission people first (in a room: its people only)
+        const P = i < 0 ? crowd.extra[i + NE] : crowd.list[i]; if (!P.on || P.hideCam || (crowd.only && !P.inRoom && !P.hero)) continue;   // (0.16.26: he is drawn in a room too)      // the hero and mission people first (in a room: its people only)
         const dx = P.rx - eye[0], dz = P.rz - eye[2], d2 = dx * dx + dz * dz;
         if (d2 > far2 || !sphereVisible(planes, P.rx, P.y + 0.9, P.rz, 1.1) || (i >= 0 && !pvsSees(Math.floor((P.rx - world.bx) / 64), Math.floor((P.rz - world.bz) / 64)))) continue;
         const l = P.hero && d2 < 900 ? 0 : d2 < l0 ? 0 : d2 < l1 ? 1 : 2;   // (0.9.4: only he always full; fighters by distance like everyone)

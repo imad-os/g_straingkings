@@ -1,7 +1,7 @@
 // 0.15.1 (owner: "he can have a girlfriend and a relationship"): Salma. Met at a café terrace in the evening (A / OK: her number);
 // her WhatUp thread (her card, the rows); a dinner (asked, the time named, she waits at the café, A / OK: dinner, a card, 150 DH);
 // a walk on the Corniche (she walks beside him); something sweet and a gift; together: a night at his place (a fade to black,
-// the morning after); someone following her (the men dealt with: safe); a date missed (trust down); the save; Arabic.
+// the morning after); someone following her (the men dealt with: safe); a date missed (trust down, half since 0.16.26); the save; Arabic.
 // Must print "all passed".   SDK=/path/to/mypc-sdk.js node tests/romance.mjs <out folder>
 import { createRequire } from 'node:module';
 import http from 'node:http';
@@ -96,6 +96,7 @@ const nextTo = (page) => page.evaluate(() => { const K = window.SK, A = K.rel.A;
     await page.waitForTimeout(1500);
     r = await R(page);
     check('a walk on the Corniche', !!C && !r.date && r.love >= 25, JSON.stringify(r));
+    check('his girlfriend after two dates (0.16.26)', r.stage === 3, JSON.stringify(r));
     // something sweet, a gift
     const g0 = (await R(page)).money;
     await page.evaluate(() => { window.SK.sendSweet(); window.SK.sendGift(1); }); await page.waitForTimeout(500);
@@ -126,7 +127,7 @@ const nextTo = (page) => page.evaluate(() => { const K = window.SK, A = K.rel.A;
     await page.evaluate(() => { const K = window.SK; K.askOut('dinner'); const D = K.rel.date; K.rel.day = Math.floor((D.at + 120) / 1440); K.setClock((D.at + 120) % 1440); });
     await until(page, () => !window.SK.rel.date, 15000);
     r = await R(page);
-    check('a date missed: trust down', r.trust <= t0 - 15 && r.last === 'rl_noshow', t0 + ' -> ' + r.trust);
+    check('a date missed: trust down', r.trust <= t0 - 7 && r.last === 'rl_noshow', t0 + ' -> ' + r.trust);
     // the save
     await page.evaluate(() => window.SK.saveGame());
     const sv = await page.evaluate(() => MyPC.load('auto', null).gf);

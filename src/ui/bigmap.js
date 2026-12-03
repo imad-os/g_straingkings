@@ -9,7 +9,8 @@
 //    controller: left stick moves, right stick zooms, A / R zoom in, L zoom out, X waypoint, Y the icons panel, L3 / R3 back
 //    on him, B or − closes. A legend of the icons shown; the icons panel (Y) chooses which kinds the city map shows
 import { world, heightAt, onBuiltLand } from '../world/world.js';
-import { mission, taxiLine, taxiTag } from './play.js';
+import { mission, taxiLine, taxiTag, heartTag } from './play.js';
+import { rel, cafeOf } from '../sim/romance.js';
 import { ryde } from '../sim/ryde.js';
 import { heat, policeCars } from '../sim/police.js';
 import { story } from '../sim/missions.js';
@@ -150,6 +151,7 @@ function frame() {
         flag(SX(mission.tx), SZ(mission.tz), story.cur ? '#f3c14e' : '#ffd86b');
         const G = gig.cur; if (G && G.O.app === 'yummo' && G.s < 2) foodIcon(c, SX(mission.tx) + 26 * SC, SZ(mission.tz) - 30 * SC, 15 * SC, G.O.kind === 'shop');   // (0.16.22: the Glovo pick-up)
     }
+    { const S = !rel.met && cafeOf(); if (S && S.px !== undefined) heartTag(c, SX(S.px), SZ(S.pz), SC * 1.3); }   // (0.16.26: where to meet Salma)
     if ((ryde.st === 1 || ryde.st === 2) && ryde.N) { if (ryde.st === 1) taxiLine(c, ryde.N, Math.max(4, 6 * SC), SX, SZ); taxiTag(c, SX(ryde.N.c.x), SZ(ryde.N.c.z), SC * 1.1); }   // (0.16.20: the inDrive taxi)
     if (heat.level) {
         const PC = policeCars(); for (let i = 0; i < PC.length; i++) { const q = PC[i]; if (!q.mode) continue; c.fillStyle = '#ff4646'; c.fillRect(SX(q.x) - 6, SZ(q.z) - 6, 12, 12); }

@@ -43,11 +43,12 @@ function now() { return rel.day * 1440 + clock.min; }
 function tick() { if (clock.min < rel.lastMin - 600) rel.day++; rel.lastMin = clock.min; }
 function say(k, p, x, z) { const m = { k, m: clock.min }; if (p !== undefined) m.p = p; if (x !== undefined) { m.x = x; m.z = z; } wuAdd(GF, m); }
 function me(k, p) { const m = { k, me: 1, m: clock.min }; if (p !== undefined) m.p = p; wuAdd(GF, m); rel.waitT = -1; }
-function add(l, t) { rel.love = Math.max(0, Math.min(100, rel.love + l)); rel.trust = Math.max(0, Math.min(100, rel.trust + t)); stageNow(); rel.ver++; }
+function add(l, t) { if (l < 0) l = l / 2; if (t < 0) t = t / 2;   // (0.16.26, owner: losses halved)
+    rel.love = Math.max(0, Math.min(100, rel.love + l)); rel.trust = Math.max(0, Math.min(100, rel.trust + t)); stageNow(); rel.ver++; }
 function stageNow() {
     if (!rel.met) return;
     const was = rel.stage;
-    rel.stage = rel.love >= 70 && rel.trust >= 50 ? 3 : rel.love >= 30 ? 2 : 1;
+    rel.stage = rel.love >= 25 && rel.trust >= 40 ? 3 : rel.love >= 15 ? 2 : 1;   // (0.16.26, owner: "too hard": dating after the first date, his girlfriend after the second; was love 70 + trust 50, dating 30)
     if (rel.trust < 15) { rel.stage = 1; rel.love = 10; rel.trust = 30; say('rl_breakup'); rel.msg = 'rl_m_breakup'; }
     else if (rel.stage > was) rel.msg = rel.stage === 3 ? 'rl_m_together' : 'rl_m_dating';
 }
@@ -84,7 +85,7 @@ export function askOut(kind) {
 }
 export function sendSweet() { if (!rel.met || rel.sweetDay === rel.day) return false; rel.sweetDay = rel.day; me('rl_sweet'); add(2, 1); setTimeout0('rl_sweetR'); return true; }
 export function sendGift(i) {
-    if (!rel.met || rel.giftDay === rel.day) return 'day';
+    if (!rel.met) return 'day';                                       // (0.16.26, owner: gifts without a daily limit; money is the limit)
     const G = GIFTS[i]; if (game.money < G[0]) return 'money';
     why('gift', ''); game.money -= G[0]; rel.giftDay = rel.day; me('rl_gift' + i); add(G[1], G[2]); setTimeout0('rl_thanks' + i); return '';
 }
@@ -148,7 +149,8 @@ export function romanceStep(dt, hereRoom) {
     }
     // her messages, and his silence
     if (t >= rel.nextMsg) { rel.nextMsg = t + 360 + Math.random() * 240; say('rl_text', Math.floor(Math.random() * 8)); if (rel.waitT < 0) rel.waitT = t; }
-    if (rel.waitT >= 0 && t - rel.waitT > 1440) { rel.waitT = t; say('rl_ignored'); add(-3, -8); }
+    if (rel.waitT >= 0 && t - rel.waitT > 2880) {                   // (0.16.26: she minds after two game days, was one)
+        rel.waitT = t; say('rl_ignored'); add(-3, -8); }
     // danger: with his name known, now and then someone follows her (not during a date, a story mission or a job)
     if (!rel.danger && !rel.date && !rel.pt && rel.stage >= 2 && game.rep >= 300 && !E.storyOn() && !jobs.kind && t > rel.dangerT) {
         rel.dangerT = t + 1440 * (2 + Math.random() * 2);

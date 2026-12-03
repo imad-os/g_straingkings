@@ -25,6 +25,7 @@ import { MAP_CATS, catOf, mapShow, mapIcon } from './mapicons.js';
 import { gl, program } from '../engine/gl.js';
 import { strokeRoute } from './gps.js';
 import { nav } from '../sim/nav.js';
+import { rel, cafeOf } from '../sim/romance.js';
 import { hudOpt, theme } from './theme.js';
 import { focus, focusMax, stamina, abilityAt } from '../sim/focus.js';
 
@@ -363,6 +364,11 @@ function drawMinimap(eye, yaw) {
         const q = ryde.N.c, dx = q.x - px, dz = q.z - pz, a = yaw - Math.PI, sx = (dx * Math.cos(a) - dz * Math.sin(a)) * k, sz = (dx * Math.sin(a) + dz * Math.cos(a)) * k, d = Math.hypot(sx, sz);
         const lim = MMR - 16, f = d > lim ? lim / d : 1; taxiTag(c, cx + sx * f, cx + sz * f, 1);
     }
+    // (0.16.26) where to meet Salma until he has: a pink heart at her café (on the rim while she is there, 17:00-23:00)
+    { const S = !rel.met && !room.on && cafeOf(); if (S && S.px !== undefined) {
+        const dx = S.px - px, dz = S.pz - pz, a = yaw - Math.PI, sx = (dx * Math.cos(a) - dz * Math.sin(a)) * k, sz = (dx * Math.sin(a) + dz * Math.cos(a)) * k, d = Math.sqrt(sx * sx + sz * sz);
+        const lim = MMR - 18, ev = clock.min >= 1020 && clock.min < 1380;
+        if (d <= lim || ev) { const f = d > lim ? lim / d : 1; heartTag(c, cx + sx * f, cx + sz * f, d > lim ? 0.8 : 1); } } }
     // the phone's destination: a green pin on the map, or on the rim pointing at it
     if (nav.on && !nav.hide) {
         const dx = nav.tx - px, dz = nav.tz - pz, a = yaw - Math.PI, sx = (dx * Math.cos(a) - dz * Math.sin(a)) * k, sz = (dx * Math.sin(a) + dz * Math.cos(a)) * k, d = Math.hypot(sx, sz);
@@ -388,6 +394,11 @@ export function taxiLine(c, N, w, SX, SZ) {
     c.lineCap = 'round'; c.lineJoin = 'round';
     c.lineWidth = w * 1.6; c.strokeStyle = 'rgba(4,14,24,0.85)'; c.stroke();
     c.lineWidth = w; c.strokeStyle = '#5cc4f0'; c.stroke();
+}
+export function heartTag(c, x, y, s) {                              // (0.16.26) Salma's café: a pink heart in a dark ring
+    const r = 17 * s; c.beginPath(); c.arc(x, y, r, 0, 6.2832); c.fillStyle = 'rgba(20,6,14,0.9)'; c.fill(); c.lineWidth = 3 * s; c.strokeStyle = '#ff5c9a'; c.stroke();
+    const u = r * 0.55; c.beginPath(); c.moveTo(x, y + u * 0.95); c.bezierCurveTo(x - u * 1.6, y - u * 0.2, x - u * 0.7, y - u * 1.3, x, y - u * 0.45);
+    c.bezierCurveTo(x + u * 0.7, y - u * 1.3, x + u * 1.6, y - u * 0.2, x, y + u * 0.95); c.fillStyle = '#ff5c9a'; c.fill();
 }
 export function taxiTag(c, x, y, s) {
     const w = 46 * s, h = 24 * s;
