@@ -579,6 +579,12 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   standing still, `mannequin` in club.js), the fitting room's screen `src/ui/wardrobe.js` (`wd`, `wdOpen` / `wdInput` / `wdButton`;
   main.js `openWardrobe`, `wardrobeView`: the camera at the mirror), map icon kind 9 (`hudOpt.mapv` 2), marker icon 8. Strings
   `src/i18n-clothes.js`. Dev: `SK.clo`, `SK.wd`, `SK.openWardrobe()`, `SK.wdInput(a)`. Check: `tests/clothes-shop.mjs`.
+- **0.16.28 his own Citroën C3** (owner 2026-12-03, his real car; the scan he supplied, CC BY, `assets/LICENSES/c3-scan.txt`:
+  the author's name still to fill in): `node tools/c3.mjs` (`raw/c3/`, not committed) -> `assets/cars/c3.bin` + `c3_*.jpg`;
+  `src/world/c3.js` (`loadC3` before the city, `buildC3`; `buildCar('c3')` delegates), CAR_FS parts 13 (the scan's photo, `u_photo`
+  on unit 7), 14 (gloss in a colour), 15 (his cabin per pixel); style `c3` index 10 in every style list (`MASS`, `HALF_L`, `CAR_SPECS`
+  1.2 PureTech, `MODELS`); `giveC3` / `parkC3` in garage.js (by Ilyas's door on a new game). Dev: `SK.C3`, `SK.parkC3`. Check:
+  `tests/c3.mjs` (`TOD=2` at night); `tests/garage.mjs` sets the C3 aside.
 - Next (the plan of every phase: DESIGN.md section 14; the list: `todo.md`): the owner's Step 4 (Detailed 30 steady on the TV,
   garbage while driving, the city bot's counts, recordings), then the advanced NPC intelligence (`docs/npc_ai_request.md`);
   Phase 4 = Act 2 when the owner approves its outline.

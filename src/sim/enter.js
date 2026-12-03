@@ -15,7 +15,7 @@ import { takePoliceCar } from './police.js';
 import { crime } from './combat.js';
 import { doorDims } from '../world/car.js';
 
-const STYLES = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pickup', 'suv', 'bus', 'taxi'];
+const STYLES = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pickup', 'suv', 'bus', 'taxi', 'c3'];
 const LISTS = [];
 // (0.10.8) what the pulled-out driver does next: main.js (resist, attack, or run)
 export const enterHooks = { jacked: null, alarm: null };

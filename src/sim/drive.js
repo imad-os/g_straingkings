@@ -31,9 +31,10 @@ const CAR_SPECS = {
     police: Object.assign({ model: 'police', cls: 'T', mass: 1390, power: 110, torque: 300, rpm: 4600, gears: [3.73, 2.05, 1.32, 0.97, 0.78, 0.64], final: 4.07, cda: 0.68, mu: 1.04, steer: 0.68 }, CITY),
     pickup: Object.assign({ model: 'pickup', cls: 'T', mass: 1950, power: 110, torque: 350, rpm: 4000, gears: [4.2, 2.4, 1.5, 1.0, 0.8, 0.66], final: 3.9, cda: 1.02, mu: 0.98, steer: 0.58 }, CITY),   // a 2.4 diesel double cab
     taxi: Object.assign({ model: 'taxi', cls: 'T', mass: 1180, power: 66, torque: 200, rpm: 4600, gears: [3.73, 2.05, 1.32, 0.97, 0.76], final: 4.21, cda: 0.7, mu: 1.0, steer: 0.7 }, CITY),   // (a petit taxi: the hatch's 1.5 diesel)
+    c3: Object.assign({ model: 'c3', cls: 'T', mass: 1090, power: 61, torque: 118, rpm: 5750, gears: [3.42, 1.95, 1.36, 1.05, 0.85], final: 4.19, cda: 0.66, mu: 1.0, steer: 0.72 }, CITY, { diesel: 0, turbo: 0, cyl: 3 }),   // (his own Citroën C3: the 1.2 PureTech 82)
     suv: Object.assign({ model: 'suv', cls: 'T', mass: 1760, power: 125, torque: 320, rpm: 4800, gears: [3.8, 2.1, 1.4, 1.0, 0.8, 0.66], final: 3.9, cda: 0.95, mu: 1.0, steer: 0.62 }, CITY)   // a 2.0 diesel
 };
-const STYLE_NAMES = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pickup', 'suv', 'bus', 'taxi'];
+const STYLE_NAMES = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pickup', 'suv', 'bus', 'taxi', 'c3'];
 for (const k in CAR_SPECS) SPECS['strait_' + k] = CAR_SPECS[k];
 let DIMS = dimsOf('hatch');
 
@@ -214,7 +215,7 @@ function against(v, P) {
 // car hardly slows; a parked car is shoved and turned, his car loses as much as it gives; a bus barely moves. What was hit
 // slides on, turning, and stops with the tyres' grip (knockStep); a car in traffic loses its speed and stops. His damage is
 // the knock as felt: a light thing hit hard hurts his car little. The pushing out of the overlap is shared the same way.
-export const MASS = new Float32Array([1150, 1350, 1900, 1450, 130, 210, 2000, 2100, 11500, 1150]);
+export const MASS = new Float32Array([1150, 1350, 1900, 1450, 130, 210, 2000, 2100, 11500, 1150, 1090]);
 const KN = []; const KN_MAX = 12; const KO = { o: null, t: 0 };                     // what is sliding after a knock (records with kvx, kvz, kw)
 function pushDyn(v, o, x, z, nx, nz, depth, traffic) {
     const mo = MASS[o.si], ms = MASS[drive.si], share = mo / (ms + mo);

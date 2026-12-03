@@ -1,0 +1,8 @@
+"3D Scanned Citroen C3 2016 (Free)" — a photogrammetry scan published on Sketchfab under Creative Commons Attribution
+(CC BY 4.0, https://creativecommons.org/licenses/by/4.0/). Supplied by the owner (2026-12-03) for his own car in the game.
+Author: (to be filled in: the Sketchfab author's name and the model's link).
+
+Changes made (tools/c3.mjs, src/world/c3.js): set level and centred; the ground it was scanned on, loose pieces and the
+bumpers' ragged undersides removed; the wheels cut out (the game's wheels turn in their place); everything above the waist
+line removed and rebuilt by the game (glass, the roof, the pillars); simplified to 27k / 15k / 6k triangles; the texture
+resized to 2048 and 1024 pixels; the wheel arches' liners darkened.

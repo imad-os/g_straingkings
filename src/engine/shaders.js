@@ -322,7 +322,7 @@ precision mediump float; precision mediump sampler2DShadow;
 uniform sampler2DShadow u_shadow; in vec3 v_sh;
 #endif
 in vec3 v_n; in vec2 v_uv; in vec4 v_col; flat in vec4 v_mat; in vec3 v_view; flat in vec4 v_paint; in vec2 v_loc; in float v_lz;
-uniform float u_flash, u_myT;
+uniform float u_flash, u_myT; uniform sampler2D u_photo;
 out vec4 o;
 ${LIGHT}
 void main() {
@@ -338,7 +338,31 @@ void main() {
     float nv = max(dot(N, V), 0.0), nl = max(dot(N, u_sunDir), 0.0);   // (skyColor has no sun disc: cheap)
     vec3 H = normalize(u_sunDir + V); float nh = max(dot(N, H), 0.0);
     vec3 amb = mix(u_gndCol, u_skyCol, N.y * 0.5 + 0.5) * v_col.a;
-    vec3 c;
+    vec3 c, vcol = v_col.rgb;
+    if (part == 15) {                       // (0.16.28) his C3's cabin: the piece found here (src/world/c3.js); then drawn as that piece
+        float a = v_col.r, z = v_lz, s = min(a, 1.0 - a);   // (s: 0 at the waist .. 0.5 over the middle of the roof)
+        part = 3; vcol = vec3(0.07);
+        if (s > 0.359) {                                     // the top: windscreen, roof, rear window
+            float u = (0.5 - s) / 0.14;                      // 0 in the middle .. 1 at the roof's edge
+            if (z > 0.43) { part = (z < 0.93 && u < 0.93) ? 1 : 3; }
+            else if (z > -1.47) { part = 14; vcol = vec3(0.77, 0.055, 0.08); }
+            else {                                           // the rear window in the tailgate: black seal, then the white paint round it, the roof's spoiler over it
+                float gz = (-1.47 - z) / 0.32;               // 0 at the roof's end .. 1 at the window's foot
+                if (gz < 0.08) { part = 14; vcol = vec3(0.77, 0.055, 0.08); }
+                else if (u < 0.74 && gz < 0.86) part = 1;
+                else if (u < 0.8 && gz < 0.92) part = 3;
+                else part = 0;
+            }
+        } else {                                             // the sides: t 0 at the waist .. 1 at the roof's edge
+            float t = s / 0.36, m = 0.03;                    // (m: the seals' width, ~1.2 cm in t)
+            float zA = mix(0.88, 0.47, t), zC = mix(-1.1, -0.93, t) + 0.5 * max(0.0, t - 0.45) * max(0.0, t - 0.45);
+            float g1 = min(min(zA - z, z + 0.2) * 2.5, (0.9 - t)), g2 = min(min(-0.34 - z, z - zC) * 2.5, (0.9 - t));   // (in each glass: > 0)
+            float g = max(g1, g2);
+            if (z < -1.47 || (z < zC - m && t < 0.96)) part = 0;        // the C-pillar and the quarter: the body's paint
+            else if (g > m) part = 1;
+            else if (z > 0.43 && t > 0.96) { part = 14; vcol = vec3(0.77, 0.055, 0.08); }
+        }
+    }
     if (part == 0) {                        // paint with a clear coat: colour + sharp reflection, brighter at grazing angles
         vec3 base = v_paint.rgb * v_paint.rgb;
         if (taxi > 0.5 && v_loc.y > 0.7 && v_loc.y < 0.79) base = vec3(0.92, 0.62, 0.04);       // the taxi's yellow band
@@ -349,6 +373,7 @@ void main() {
     } else if (part == 1) {                 // glass: dark, reflective
         float fr = 0.12 + 0.88 * pow(1.0 - nv, 4.0);
         c = mix(vec3(0.015, 0.02, 0.025), env, fr) + u_sunCol * sh * pow(nh, 220.0) * 3.0;
+        if (v_mat.y > 14.5) c = mix(vec3(0.01, 0.012, 0.016), mix(vec3(0.015, 0.02, 0.025), env, fr), 0.26 + 0.6 * pow(1.0 - nv, 3.0)) + u_sunCol * sh * pow(nh, 900.0) * 0.9;   // (a flat pane: the sun only as a small glint, not the whole window)   // (his C3: tinted, the sky in it only at a slant)
         if (dl > 2.5) {                     // (0.14.0) shattered: a web of cracks catching the light, the panes clouded
             vec2 q = vec2(v_lz + v_loc.x, v_loc.y) * 1.6, f = fract(q) - 0.5;   // (a web round an impact in each 60 cm cell:
             float r = max(length(f), 0.02), an = atan(f.y, f.x), cell = floor(q.x) * 1.7 + floor(q.y) * 2.3;   // floor of a varying: constant per cell)
@@ -389,11 +414,24 @@ void main() {
     } else if (part == 12) {                // (0.16.27) cloth in the instance's colour (a hat, a strap): matte, a faint sheen
         vec3 base = v_paint.rgb * v_paint.rgb;
         c = base * (u_sunCol * nl * sh + amb) + u_sunCol * sh * 0.025 * pow(nh, 10.0);
+    } else if (part == 13) {                // (0.16.28) his C3's scanned body: the photo (it holds its own soft light), the sun and a clear coat on it
+        vec3 a = texture(u_photo, v_uv).rgb * v_col.rgb; a *= a;   // (vertex colour: the arches' liners darkened, src/world/c3.js)
+        if (v_lz > 0.9 && v_lz < 1.1 && v_loc.y > 0.93 && abs(v_loc.x) < 0.72) a *= 0.04;   // (the black cowl under the windscreen: the scan smeared it white)
+        float fr = 0.04 + 0.96 * pow(1.0 - nv, 5.0), pale = smoothstep(0.25, 0.6, a.g);   // (the paint is pale: a coat on it; the black trim duller)
+        c = a * (u_sunCol * nl * sh * 0.55 + amb * 0.75 + 0.18) * (1.0 - fr * pale) + env * (0.03 + fr * 0.75) * pale
+          + u_sunCol * sh * (pow(nh, 150.0) * 2.2 * pale + pow(nh, 14.0) * 0.06);
+        float on = lit * max(u_night, me);
+        if (v_lz < -1.72 && a.r > 0.12 && a.r > a.g * 2.2) c = mix(c, vec3(0.9, 0.05, 0.03) * max(on * 1.1, brk * 3.6), min(1.0, max(on, brk)));   // the tail lights (red in the photo)
+    } else if (part == 14) {                // (0.16.28) gloss paint in the vertex colour (his C3's roof, red)
+        vec3 base = vcol * vcol;
+        float fr = 0.04 + 0.96 * pow(1.0 - nv, 5.0);
+        c = base * (u_sunCol * nl * sh + amb * 0.8) * (1.0 - fr) + env * (0.018 + fr * 0.55)
+          + u_sunCol * sh * (pow(nh, 200.0) * 2.4 + pow(nh, 20.0) * 0.05);   // (little sky in it: deep red, not pink)
     } else if (part == 10) {                // blued gun metal: dark, a soft sheen of the sky, a tight highlight
         float fr = 0.05 + 0.5 * pow(1.0 - nv, 4.0);
         c = v_col.rgb * v_col.rgb * (u_sunCol * nl * sh + amb) + env * fr * 0.35 + u_sunCol * sh * (pow(nh, 60.0) * 0.5 + pow(nh, 8.0) * 0.04);
     } else {                                // rubber, plastic, interior, plate
-        vec3 base = v_col.rgb * v_col.rgb;
+        vec3 base = vcol * vcol;
         c = base * (u_sunCol * nl * sh + amb) + u_sunCol * sh * 0.05 * pow(nh, 20.0);
     }
     o = vec4(tonemap(fogged(c, dist)), 1.0);

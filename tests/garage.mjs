@@ -56,10 +56,11 @@ async function simWait(page, sec) { const t0 = await page.evaluate(() => window.
 
 
 
-const V = (page) => page.evaluate(() => { const K = window.SK, g = K.garage.list[0]; return { n: K.garage.list.length, g: g ? { id: g.id, plate: g.plate, hp: g.hp, at: g.at, style: g.style } : null, drive: K.drive.on, own: K.drive.own, money: K.game.money, del: !!K.garage.del }; });
+const V = (page) => page.evaluate(() => { const K = window.SK, L = K.garage.list.filter(g => g.style !== 'c3'), g = L[0]; return { n: L.length, g: g ? { id: g.id, plate: g.plate, hp: g.hp, at: g.at, style: g.style } : null, drive: K.drive.on, own: K.drive.own, money: K.game.money, del: !!K.garage.del }; });
 const settle = async (page) => { await page.waitForFunction(() => window.SK.LOAD.on, null, { polling: 200, timeout: 4000 }).catch(() => {}); await page.waitForFunction(() => !window.SK.LOAD.on, null, { polling: 300, timeout: 120000 }).catch(() => {}); };
 {
     const { page, ctx } = await open('en-US', '', true);
+    await page.evaluate(() => { const K = window.SK; K.garage.list.splice(0, K.garage.list.length, ...K.garage.list.filter(g => g.style !== 'c3')); const L = K.world.cars.left; for (let i = L.length - 1; i >= 0; i--) if (L[i].style === 'c3') L.splice(i, 1); });   // (0.16.28: his own C3 aside; this checks a car he stores)
     await page.waitForFunction(() => !window.SK.LOAD.on, null, { polling: 300, timeout: 120000 }).catch(() => {});
     await page.evaluate(() => { window.SK.game.money = 2000; });
     const S = await page.evaluate(() => { const S = window.SK.SHOPS.find(q => q.id === 'home'); return { x: S.px, z: S.pz, h: S.h }; });
@@ -109,6 +110,7 @@ const settle = async (page) => { await page.waitForFunction(() => window.SK.LOAD
 }
 {
     const { page, ctx } = await open('ar', '', true);
+    await page.evaluate(() => { const K = window.SK; K.garage.list.splice(0, K.garage.list.length, ...K.garage.list.filter(g => g.style !== 'c3')); const L = K.world.cars.left; for (let i = L.length - 1; i >= 0; i--) if (L[i].style === 'c3') L.splice(i, 1); });   // (0.16.28: his own C3 aside; this checks a car he stores)
     await page.waitForFunction(() => !window.SK.LOAD.on, null, { polling: 300, timeout: 120000 }).catch(() => {});
     await page.evaluate(() => window.SK.openAppId('wink')); await page.waitForTimeout(600);
     const s = await ph(page);

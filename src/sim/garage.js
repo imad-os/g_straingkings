@@ -81,12 +81,32 @@ export function garageStep(dt) {
         garage.ver++; garage.del = null; courier = A; courierT = 0;
     }
 }
+// his own Citroën C3 (0.16.28, owner): in the garage at Ilyas's from the start (an older save gets it once); white, the roof red
+export const C3_PAINT = [0.86, 0.87, 0.86];
+export function giveC3() {
+    if (garage.list.some(g => g.style === 'c3')) return;
+    const G = { id: garage.next++, style: 'c3', plate: '', paint: 0, hp: 100, at: 'home', rgb: C3_PAINT.slice(), fresh: true }; G.plate = plate(G.id);
+    garage.list.unshift(G); if (garage.list.length > MAX_VEH) garage.list.length = MAX_VEH;
+}
+// it waits parked in the street by Ilyas's door the first time (main.js after the save is read and on a new game)
+export function parkC3() {
+    const G = garage.list.find(g => g.style === 'c3' && g.fresh); if (!G || !world.cars) return null;
+    const T = DT2; let x = -650, z = -800; if (nearestRoad(x, z, T)) { x = T[0]; z = T[2]; }
+    const h = streetHeading(x, z), si = world.cars.styles.indexOf('c3'), cx = x - Math.cos(h) * 1.7, cz = z + Math.sin(h) * 1.7;
+    const c = { style: 'c3', si, kvx: 0, kvz: 0, kw: 0, x: cx, y: heightAt(cx, cz), z: cz, h, c: G.rgb.slice(), lights: 0, lean: 0, hp: 100, dk: 0, wreck: false, fireT: 0, own: G.id };
+    removeOut(G.id); world.cars.left.push(c); G.at = ''; G.fresh = false; garage.ver++;
+    return c;
+}
 let courier = null, courierT = 0;
 export function courierStep(dt) { if (!courier) return; courierT += dt; if (courierT > 25 || courier.tag !== 'courier') { if (courier.tag === 'courier') freeAgent(courier); courier = null; } }
-export function garageSave() { return { n: garage.next, l: garage.list.map(g => [g.id, g.style, g.plate, g.paint, g.hp, g.at, g.rgb ? g.rgb.map(v => Math.round(v * 1000) / 1000) : null]) }; }
+export function garageSave() { return { c3: 1, n: garage.next, l: garage.list.map(g => [g.id, g.style, g.plate, g.paint, g.hp, g.at, g.rgb ? g.rgb.map(v => Math.round(v * 1000) / 1000) : null]) }; }
 export function garageLoad(o) {
-    garage.list = []; garage.next = 1; if (!o || !Array.isArray(o.l)) return;
-    garage.next = o.n | 0 || 1;
-    for (const a of o.l) if (Array.isArray(a)) garage.list.push({ id: a[0] | 0, style: String(a[1] || 'hatch'), plate: String(a[2] || ''), paint: a[3] | 0, hp: a[4] | 0, at: String(a[5] || 'home'), rgb: Array.isArray(a[6]) ? a[6] : null });
+    garage.list = []; garage.next = 1;
+    if (o && Array.isArray(o.l)) {
+        garage.next = o.n | 0 || 1;
+        for (const a of o.l) if (Array.isArray(a)) garage.list.push({ id: a[0] | 0, style: String(a[1] || 'hatch'), plate: String(a[2] || ''), paint: a[3] | 0, hp: a[4] | 0, at: String(a[5] || 'home'), rgb: Array.isArray(a[6]) ? a[6] : null });
+    }
+    if (!o || !o.c3) giveC3();                                        // (0.16.28) his own C3, once: in the garage at home
     garage.ver++;
 }
+giveC3();                                                             // (a first start, before any save)

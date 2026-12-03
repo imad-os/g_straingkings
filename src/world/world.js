@@ -119,10 +119,10 @@ function roadGrid(roads) {
 // 0.4.8), each road found once (a stamp); the cells are whole numbers, so no number is boxed on the way
 let RSTAMP = 1;
 // per style (world.cars.styles): half length, collision circle radius and spacing (3 circles along it), the box people walk round
-export const HALF_L = new Float32Array([1.98, 2.28, 2.19, 2.28, 0.92, 1.02, 2.58, 2.31, 5.6, 1.98]);
-export const COLL_R = new Float32Array([0.93, 0.93, 0.93, 0.93, 0.42, 0.42, 0.95, 0.95, 1.28, 0.93]);
-export const COLL_S = new Float32Array([1.3, 1.3, 1.3, 1.3, 0.5, 0.5, 1.65, 1.4, 4.3, 1.3]);
-export const BOX_W = new Float32Array([0.92, 0.92, 0.92, 0.92, 0.32, 0.32, 0.95, 0.95, 1.28, 0.92]);
+export const HALF_L = new Float32Array([1.98, 2.28, 2.19, 2.28, 0.92, 1.02, 2.58, 2.31, 5.6, 1.98, 1.98]);
+export const COLL_R = new Float32Array([0.93, 0.93, 0.93, 0.93, 0.42, 0.42, 0.95, 0.95, 1.28, 0.93, 0.93]);
+export const COLL_S = new Float32Array([1.3, 1.3, 1.3, 1.3, 0.5, 0.5, 1.65, 1.4, 4.3, 1.3, 1.3]);
+export const BOX_W = new Float32Array([0.92, 0.92, 0.92, 0.92, 0.32, 0.32, 0.95, 0.95, 1.28, 0.92, 0.92]);
 export function isBike(si) { return si === 4 || si === 5; }
 export function roadsNearN(x, z, out) { return roadsNearC(Math.floor(x / RC), Math.floor(z / RC), out); }
 function roadsNearC(ci, cj, out) {
@@ -840,7 +840,7 @@ function roundabouts(roads) {
 // the car ahead, and is smoothed through the junction. Cars that fall far behind the camera come back near it.
 function cars(A) {
     const R = rng(4242);
-    const styles = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pickup', 'suv', 'bus', 'taxi'];   // (4, 5: two-wheelers, src/world/bike.js; 8: buses, traffic only)
+    const styles = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pickup', 'suv', 'bus', 'taxi', 'c3'];   // (4, 5: two-wheelers, src/world/bike.js; 8: buses, traffic only)
     // left: cars the player got out of (they stay where they are); police: the police cars (src/sim/police.js moves them)
     const C = { styles, meshes: {}, parked: [], moving: [], left: [], police: [], drive: null, R };
     for (const s of styles) C.meshes[s] = s === 'scooter' || s === 'moto' ? [buildBike(s, 0, 0), buildBike(s, 1, 0), buildBike(s, 2, 0)] : [buildCar(s, 0), buildCar(s, 1), buildCar(s, 2)];

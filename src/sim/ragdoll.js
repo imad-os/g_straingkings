@@ -95,7 +95,7 @@ let nCars = 0;
 const PROF = {};                                                     // per style: [half length, half width, then the profile]
 export function profileOf(style) {
     let p = PROF[style]; if (p) return p;
-    const s = STYLES[style === 'taxi' ? 'hatch' : style];
+    const s = STYLES[style === 'taxi' || style === 'c3' ? 'hatch' : style];
     if (!s) p = { hl: style === 'moto' ? 1.02 : 0.92, hw: 0.36, nose: 0.75, hood: 0.85, zh: 0.3, zf: 0, zr: -0.2, zt: -0.6, H: 1.05, deck: 0.8, bike: true };
     else p = { hl: s.L / 2, hw: s.W / 2, nose: s.hood * (s.bus ? 1 : 0.82), hood: s.hood, zh: s.zh, zf: s.zf, zr: s.zr, zt: s.zt, H: s.H, deck: s.deck, bike: false };
     PROF[style] = p; return p;

@@ -5,6 +5,7 @@ import { initCarLights, drawCarLights, CL as CARL } from './world/carlights.js';
 import { ragdollStep, ragdollPoses, profileOf as carProfile, rag, ragFree, ragClear, devThrow, VIEW as RAG_VIEW } from './sim/ragdoll.js';
 import { buildBike, buildBikeWheel, BIKES } from './world/bike.js';
 import { gl, caps, createContext, program, loadArray, initBasis, canvasTexture, shadowTarget, gpuBehind, gpuMark, gpu } from './engine/gl.js';
+import { C3, loadC3 } from './world/c3.js';
 import { WORLD_VS, TEX_FS, GLASS_FS, PLAIN_FS, SEA_FS, CUT_FS, DEPTH_VS, DEPTH_FS, SKY_VS, SKY_FS, CAR_VS, CAR_FS, CAR_DEPTH_VS, GLOW_VS, GLOW_FS, BLOB_VS, BLOB_FS, PEOPLE_VS, PEOPLE_FS, SIGN_FS } from './engine/shaders.js';
 import { fronts, updateShopFronts } from './world/shopfront.js';
 import { mat4, perspective, ortho, lookAt, mul, invert, frustum, sphereVisible, rng } from './engine/math.js';
@@ -61,6 +62,7 @@ import { FOOT, DRIVE, F, D, ACTS, ctl, CAM_SPEEDS, XCOLS, XSIZES, loadControls, 
 import { bigmap, initBigmap, openBigmap, bigmapInput, bigmapPad, bigmapButton, bigmapPrepare } from './ui/bigmap.js';
 import { findRoute, reachable, routeInfo, carRoute, walkRoute, snapTo, routeLen } from './sim/route.js';
 import { photos, photosInit, photoAdd } from './sim/photos.js';
+import { parkC3 } from './sim/garage.js';
 import { garage, storeCar, deliver, whereOf, garageStep as ownVehStep, courierStep, DELIVER } from './sim/garage.js';
 import { ryde, rydeOrder, rydeCancel, rydeStep, rydeNear, rydeBoard, rydeSkip, rydeView, rydeViewReset } from './sim/ryde.js';
 import { age, setAge, ageLoad, ageSave, ageHidden, setMature, MATURE_CODES } from './sim/age.js';
@@ -1180,6 +1182,7 @@ function render(G) {
     // 5 cars, then their soft shadows on the ground
     const pc = useShadow ? P.cQ : P.cP;
     gl.useProgram(pc.p); gl.uniformMatrix4fv(pc.u.u_vp, false, VP); gl.uniform3fv(pc.u.u_eye, eye); setLight(pc);
+    if (C3.tex && pc.u.u_photo) { gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, C3.tex); gl.uniform1i(pc.u.u_photo, 7); }   // (his C3's scan photo)
     if (useShadow) { gl.uniformMatrix4fv(pc.u.u_shadowVP, false, SVP); gl.uniform1i(pc.u.u_shadow, 2); }
     if (pc.u.u_flash) gl.uniform1f(pc.u.u_flash, policeFlash());          // the police light bars' phase
     if (pc.u.u_myT) gl.uniform1f(pc.u.u_myT, time - HL.enterT);           // (his tail lights' start-up, 0.9.3)
@@ -1498,7 +1501,7 @@ function fillDoor() {
     put(KEY_WAY + carDoor.si, x, z, h);
     put(KEY_DOOR + carDoor.si, x + D.hx * cs + D.hz * sn, z - D.hx * sn + D.hz * cs, h - a);
 }
-const STYLE_NAMES9 = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pickup', 'suv', 'bus', 'taxi'];
+const STYLE_NAMES9 = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pickup', 'suv', 'bus', 'taxi', 'c3'];
 // the driven car: its body turned by the physics (pitch and roll too), and four wheels that steer, spin and follow the springs
 const ORG = new Float32Array(3);
 // the helicopter (src/sim/heli.js): its body tilted with its flight, the rotor spinning on its mast (0.8.4)
@@ -1695,7 +1698,7 @@ function menuEnv() {
             hudText(); toast(t.n_goto + ':  ' + menuEnvCache.placeName(pi), 3000);
         },
         storyText: () => story.cur ? missionTitle(story.data.missions.indexOf(story.cur)) : missionTitle(story.idx) || t.storyEnd,
-        newGame: () => { liveFor(1500); resetPolice(); clearAgents(); clearFire(); clearWreck(); if (story.cur) fail('left'); mission.bannerT = 0; clearSave(); if (drive.on) leaveCar(); seq.on = false; startPlace(); player.hp = CS.hp; camMode = 5; hudText(); },
+        newGame: () => { liveFor(1500); resetPolice(); clearAgents(); clearFire(); clearWreck(); if (story.cur) fail('left'); mission.bannerT = 0; clearSave(); if (drive.on) leaveCar(); parkC3(); seq.on = false; startPlace(); player.hp = CS.hp; camMode = 5; hudText(); },
         openMap: () => openBigmap(true), openPhone: () => openPhone(true),
         mix: () => mix, mixChanged: (k) => { applyMix(); MyPC.save('audio', Object.assign({}, mix)); mixSample(k); }, mixReset: () => { for (const k of MIX_KEYS) mix[k] = 8; applyMix(); MyPC.save('audio', Object.assign({}, mix)); },
         missions: missionList, missionGo, gps: () => (mission.target && mission.rn > 1 ? mission : null), toast: (s) => toast(s, 3500), controlsChanged: () => { promptK = '#'; hudText(); },
@@ -2338,6 +2341,7 @@ MyPC.init({
             albedo = await loadArray('assets/tex/albedo.ktx2' + V, false); MyPC.progress(0.25);
             normals = await loadArray('assets/tex/normal.ktx2' + V, true); MyPC.progress(0.3);
             clouds = cloudTexture(); shadow = shadowTarget(G.shadowSize); shadowBack = shadowTarget(G.shadowSize); if (!shadowBack) shadow = null; emptyVao = gl.createVertexArray();
+            await loadC3('', V, G.carq > 0);                                                      // (0.16.28) his own C3: the scan, before the cars are built
             await loadCity('assets/city/', V, p => MyPC.progress(0.3 + p * 0.15));
             // every typeface of the HUD and the menu, loaded now (nothing loads later in play; 3 s at most)
             if (document.fonts && document.fonts.load) await Promise.race([Promise.all(['600', '700', '800'].map(w => document.fonts.load(w + ' 20px "Barlow Condensed"', 'Ab'))
@@ -2367,6 +2371,7 @@ MyPC.init({
             await loadStory(TEXT[inf.lang] ? inf.lang : 'en', V);
             nameTexts(story.text, TEXT[inf.lang] ? inf.lang : 'en');
             const sv = /[?&]fresh\b/.test(location.search) ? null : loadGame();        // the saved run (dev ?fresh: a new one)
+            parkC3();                                                    // (0.16.28) his own C3 by Ilyas's door, the first time
             player.hp = CS.hp;                                           // (0.8.8: the character level's maximum HP)
             hadSave = !!sv; wantTitle = startFoot && !!T && (!/[?&]dev\b/.test(location.search) || /[?&]title\b/.test(location.search));   // the title screen: a normal start (dev: ?title)
             if (/[?&]story=(\d)/.test(location.search)) setStory(+RegExp.$1);            // dev: the story from mission N
@@ -2435,7 +2440,7 @@ MyPC.init({
                 return { build: Math.round(build), walkMs: +(ms / Math.max(1, L.length)).toFixed(1), list: L };
             },
             storyBegin: (i) => { setStory(i); begin(i); }, foeAt: (i) => { const A = { accK: 1, dmgK: 1 }, i0 = story.idx; story.idx = i; storyFoe(A); story.idx = i0; return A; },
-            CAM, L, dress, refitCrowd, club, vipOpen, vc, viceTake, viceOffer, rel, askOut, sendSweet, sendGift, relNear, relTalk, dangerNow, cafeOf, applyAge: () => applyAge(), season, setSeason, camOpen, camClose, camInput, photos, addBurn, carDamage, carOnLine, garage, storeCar, deliver, whereOf, ryde, rydeOrder, rydeCancel, rydeNear, rydeBoard, rydeSkipNow: () => rydeSkipNow(), phoneHold: () => phoneHold, inBuilding: (x, y, z) => { IBQ[0] = x; IBQ[1] = y; IBQ[2] = z; return insideBuildingQ(); }, LOAD, loadShow, detailBusy: () => detailBusy(eye[0], eye[2], G.lod + 50), buildingN: () => world.building, age, setAge, ageAsk, AGEQ, applyAge, ageToggle: () => { setAge(age.v === 2 ? 1 : 2); ageSave(); applyAge(); }, phone, nav, gig, gigAccept, gigCancel, gigOffer, mg, mgState, PH_OFF, R: { findRoute, carRoute, walkRoute, snapTo, routeLen, routeInfo }, gripDbg, gripAt: () => { weaponPose(player.P, WP, arms.cur); return [WP[0], WP[1], WP[2]]; }, supportGap: () => gripDbg.sup, paxP: () => PAXP, setPaxY: (v) => { PAX_Y = v; }, openPhone, openAppId, fit, phoneInput, phoneButton, setWaypoint, navSet, navClear, navAlong, notify, scan, bank, wu, sn, wuAdd, wuCall, snQueue, phoneEvents, savePhone,
+            CAM, L, dress, refitCrowd, club, vipOpen, vc, viceTake, viceOffer, rel, askOut, sendSweet, sendGift, relNear, relTalk, dangerNow, cafeOf, applyAge: () => applyAge(), season, setSeason, camOpen, camClose, camInput, photos, addBurn, carDamage, carOnLine, garage, storeCar, deliver, whereOf, parkC3, C3, ryde, rydeOrder, rydeCancel, rydeNear, rydeBoard, rydeSkipNow: () => rydeSkipNow(), phoneHold: () => phoneHold, inBuilding: (x, y, z) => { IBQ[0] = x; IBQ[1] = y; IBQ[2] = z; return insideBuildingQ(); }, LOAD, loadShow, detailBusy: () => detailBusy(eye[0], eye[2], G.lod + 50), buildingN: () => world.building, age, setAge, ageAsk, AGEQ, applyAge, ageToggle: () => { setAge(age.v === 2 ? 1 : 2); ageSave(); applyAge(); }, phone, nav, gig, gigAccept, gigCancel, gigOffer, mg, mgState, PH_OFF, R: { findRoute, carRoute, walkRoute, snapTo, routeLen, routeInfo }, gripDbg, gripAt: () => { weaponPose(player.P, WP, arms.cur); return [WP[0], WP[1], WP[2]]; }, supportGap: () => gripDbg.sup, paxP: () => PAXP, setPaxY: (v) => { PAX_Y = v; }, openPhone, openAppId, fit, phoneInput, phoneButton, setWaypoint, navSet, navClear, navAlong, notify, scan, bank, wu, sn, wuAdd, wuCall, snQueue, phoneEvents, savePhone,
             placePed: (x, z, h, speed) => {                          // (tests/ragdoll.mjs: someone standing / walking there)
                 // (someone not on, else the one farthest from there who is not in a ragdoll nor placed in the last seconds)
                 let P = null, bd = -1; const now = performance.now(); placed = placed.filter(q => now - q[1] < 4000);

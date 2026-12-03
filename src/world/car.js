@@ -5,6 +5,7 @@
 // 6 interior, 7 plate. Local frame: x right, y up, z forward; the instance gives position + heading and the paint.
 import { Builder } from '../engine/gl.js';
 
+import { C3, buildC3 } from './c3.js';
 export const STYLES = {
     //            length width height wheelbase wheel  hood  roofF roofR rear  belt  hoodH deckH
     hatch: { L: 3.95, W: 1.72, H: 1.47, wb: 2.48, r: 0.3, zh: 0.95, zf: 0.22, zr: -1.35, zt: -1.78, belt: 0.88, hood: 0.86, deck: 0.98 },
@@ -21,6 +22,8 @@ STYLES.police = Object.assign({}, STYLES.sedan, { bar: true });
 // Tangier's petit taxi (0.8.2): the small hatch in the city's light blue with a yellow band (src/engine/shaders.js CAR_FS, flag 8),
 // the sign on its roof lit at night
 STYLES.taxi = Object.assign({}, STYLES.hatch, { sign: true });
+// his own Citroën C3 (0.16.28): a cleaned scan + a cabin built by the game (src/world/c3.js); these numbers for the door, the lights, the physics
+STYLES.c3 = Object.assign({}, STYLES.hatch, { L: 4.0, W: 1.72, H: 1.47, wb: 2.55, r: 0.31, belt: 1.03, hood: 0.8, deck: 1.1, c3: true });
 
 function smoothstep(a, b, x) { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
 
@@ -28,6 +31,7 @@ function smoothstep(a, b, x) { const t = Math.max(0, Math.min(1, (x - a) / (b - 
 // body, each cross-section smoothed through more points, rounder wheels
 export function buildCar(style, lod, noWheels, q) {   // lod 0 near (~1.4k triangles), 1 middle (~0.4k), 2 far (~0.2k); noWheels: the driven car's body
     q = q || 0;
+    if (style === 'c3' && C3.ready) return buildC3(lod, noWheels, q);
     const S = STYLES[style], b = new Builder(4000);
     const L = S.L, half = L / 2, W2 = S.W / 2;
     // stations along z (rear -> front), denser near the ends and the glass edges
@@ -257,6 +261,7 @@ function face3(b, P, n, col, ao, pt) {               // a triangle or a quad (P:
     if (P.length === 3) { if (flip) b.tri(id[0], id[2], id[1]); else b.tri(id[0], id[1], id[2]); }
     else if (flip) b.quad(id[0], id[3], id[2], id[1]); else b.quad(id[0], id[1], id[2], id[3]);
 }
+export function carWheel(b, x, y, z, r, sg, n, lod, WQ) { wheel(b, x, y, z, r, sg, n, lod, WQ); }
 function wheel(b, x, y, z, r, sg, n, lod, WQ) {             // WQ: the higher qualities (shoulders, the rim's barrel)
     const tw = 0.2, RUB = [24, 24, 26], DARKR = [14, 14, 15], RIM = [205, 206, 210], BARREL = [40, 40, 44];
     const xo = x + sg * tw / 2, xi = x - sg * tw / 2, rr = r * 0.66, sh = 0.025;

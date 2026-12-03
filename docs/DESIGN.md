@@ -518,6 +518,15 @@ collection in steady state.
 - **Cars** are shaped in code from curves (side profile, plan, cross-sections) for smooth, original bodies (no real
   brands), with wheel arches, glass, lights, chrome, interiors seen through the glass, and a reflective paint shader
   (environment map + clear coat). No boxy shapes anywhere.
+- **His own car (0.16.28, owner 2026-12-03): a Citroën C3**, the owner's exception to the fictional brands (like Glovo / inDrive).
+  The body is a photogrammetry scan he supplied (Sketchfab, CC BY: `assets/LICENSES/c3-scan.txt`), cleaned by `tools/c3.mjs`
+  (`raw/c3/` -> `assets/cars/c3.bin` 27k / 15k / 6k triangles + `c3_2048.jpg` / `c3_1024.jpg`: the ground, loose bits, the
+  bumpers' ragged undersides and the wheels cut away, set level, everything above the waist removed). `src/world/c3.js` loads it
+  (CAR_FS part 13: the photo, a clear coat on its pale paint, tail lights from its red pixels; the arch liners darkened by vertex
+  colour) and builds the cabin (part 15: glass, black seals, the body's white round the windows and the rear window in the
+  tailgate, the red roof, decided per pixel after the owner's picture) and the game's wheels. Style `c3` = index 10 (never in
+  traffic or parked); parked by Ilyas's door on a new game, in WAiNK > My vehicles (`giveC3`, `parkC3` in garage.js; save `gv.c3`).
+  The texture is a JPEG (basisu is not in this environment): KTX2 when it is.
 - **Buildings** keep the generator of section 2.2 but are dressed with photo materials, window and door kits (frames,
   shutters, balconies, arches, shop fronts with original signs), roof props, and normal maps up close.
 - **Quality gate before scale:** the first visible Phase 1 build is a **look test**: one real street (Boulevard Pasteur
