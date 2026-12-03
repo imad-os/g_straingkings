@@ -660,6 +660,9 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   from 'float' to 'vec4'"): PEOPLE_FS `botOf` had a local `float o`, the same name as the fragment output `out vec4 o`; legal GLSL,
   but the TV's Mali compiler took it for the output. Renamed `ox`. **Never name a shader local `o`** (every FS's output). Bug
   reports can be read here without the proxy through WebFetch on the Firestore REST URL in `tools/results.mjs`.
+- **0.17.4** (owner's photo of the TV on Ultra: a car's body flat white, no shading / lamps / trim, the glass a flat blue panel; the
+  phone fine): CAR_FS in `highp` (mediump = 16-bit on the TV's Mali) and its `nv` / `nl` / `nh` clamped to 0..1 (`pow(1 - nv, k)` of a
+  value rounded past 1 is NaN on Mali); GLASS's `nv` too. **Rule: clamp every dot product that goes into `pow(1 - x, k)`.**
 - **0.17.2 street fighting, Stage 1** (owner 2026-12-03; the plan and its STATUS: **`COMBAT.md`**, read it before any fight work;
   one stage at a time, only on the owner's word): his fists on one button (attack, Y) with combo memory: a planted jab, cross and
   lead hook built per frame into live rows (`src/sim/fight/`: `moves.js` the data and every tuning number, `pose.js` hips-first

@@ -65,7 +65,7 @@ void main() {
 #endif
 #ifdef GLASS
     vec3 R = reflect(-V, a_nrm);
-    float nv = max(dot(a_nrm, V), 0.0), q = 1.0 - nv, q2 = q * q;
+    float nv = clamp(dot(a_nrm, V), 0.0, 1.0), q = 1.0 - nv, q2 = q * q;
     v_fr = 0.75 * q2 * q2;
     float s = max(dot(R, u_sunDir), 0.0), s2 = s * s, s4 = s2 * s2, s16 = s4 * s4; s16 *= s16;
     v_refl = skyColor(R) * 0.55 + u_sunCol * s16 * s16 * s16 * 1.5 * (1.0 - u_night);
@@ -317,7 +317,7 @@ void main() {
 // (0.14.0) + 256 x the damage level 0-3 (src/sim/wreck.js dentOf): dents (CAR_VS), a duller coat, at 3 the glass shattered
 // car parts (a_mat.y): 0 paint, 1 glass, 2 chrome, 3 rubber / plastic, 4 head lights, 5 tail lights, 6 interior, 7 plate
 export const CAR_FS = `
-precision mediump float; precision mediump sampler2DShadow;
+precision highp float; precision mediump sampler2DShadow;   // (0.17.4: highp: the TV's 16-bit mediump left the body's lighting NaN = flat white)
 #ifdef SHADOW
 uniform sampler2DShadow u_shadow; in vec3 v_sh;
 #endif
@@ -341,8 +341,8 @@ void main() {
     if (v_sh.x > 0.0 && v_sh.x < 1.0 && v_sh.y > 0.0 && v_sh.y < 1.0) sh = texture(u_shadow, v_sh);
 #endif
     vec3 R = reflect(-V, N), env = skyColor(R);
-    float nv = max(dot(N, V), 0.0), nl = max(dot(N, u_sunDir), 0.0);   // (skyColor has no sun disc: cheap)
-    vec3 H = normalize(u_sunDir + V); float nh = max(dot(N, H), 0.0);
+    float nv = clamp(dot(N, V), 0.0, 1.0), nl = clamp(dot(N, u_sunDir), 0.0, 1.0);   // (never over 1: pow(1 - nv, k) of a negative is NaN on Mali)   // (skyColor has no sun disc: cheap)
+    vec3 H = normalize(u_sunDir + V); float nh = clamp(dot(N, H), 0.0, 1.0);
     vec3 amb = mix(u_gndCol, u_skyCol, N.y * 0.5 + 0.5) * v_col.a;
     vec3 c, vcol = v_col.rgb; float chm = 0.0;
 #ifndef LITE
