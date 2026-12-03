@@ -598,6 +598,12 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   closes the game** (`quitSave` in main.js from `onPause` / `onDestroy`: not on the title or dead; in a room `saveGame(tod, true)` keeps
   the last place outside) and the autosave every 30 s (was 90; still not in a mission, wanted or in a room); **Developer tools > Spawn a
   vehicle** (`SPAWN`, `spawnVehicle`: ◀ ▶ the kind, every C3 colourway, OK = parked 4.5 m in front). Check: `tests/devspawn.mjs`.
+- **0.16.32 the sprung body** (owner: suspension on top of the physics, the driving kept): `src/sim/suspension.js` = pitch / roll /
+  heave spring-dampers (~1.4 Hz, ζ 0.42) on the drawn body only, fed in the fixed step by the chassis' accelerations (his car: the
+  physics' velocities along its axes, whose four ray-cast wheel springs in vehicle.js are untouched; traffic / police within `G.carL[1]`:
+  their kinematic speed, heading and street heights, accelerations clamped at 6 m/s²); typed-array state, no ground queries, no
+  allocation; the wheels stay where the physics / the street puts them. Measured: squat ~1.1°, dive ~2°, roll ~2.5-3°, settles
+  level when stopped. Dev: `SK.SUS.on`, `SK.susNow()`. Check: `tests/suspension.mjs`.
 - Next (the plan of every phase: DESIGN.md section 14; the list: `todo.md`): the owner's Step 4 (Detailed 30 steady on the TV,
   garbage while driving, the city bot's counts, recordings), then the advanced NPC intelligence (`docs/npc_ai_request.md`);
   Phase 4 = Act 2 when the owner approves its outline.

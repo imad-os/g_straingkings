@@ -529,6 +529,9 @@ collection in steady state.
   The texture is a JPEG (basisu is not in this environment): KTX2 when it is.
   0.16.30: C3s also in traffic and parked (one hatch in six) in six colourways with an accent colour (roof, mirrors, fog
   lamps' rings; 8 accents, chosen at a respray garage).
+- **The sprung body (0.16.32):** every car's body moves on its springs above its wheels (src/sim/suspension.js): nose dive when
+  braking, squat when pulling away, roll in bends, heave over bumps, at ~1.4 Hz with one soft overshoot. Drawn only: the driving
+  physics (vehicle.js, its own four-wheel springs) is untouched. Traffic only within the middle level of detail.
 - **Buildings** keep the generator of section 2.2 but are dressed with photo materials, window and door kits (frames,
   shutters, balconies, arches, shop fronts with original signs), roof props, and normal maps up close.
 - **Quality gate before scale:** the first visible Phase 1 build is a **look test**: one real street (Boulevard Pasteur
