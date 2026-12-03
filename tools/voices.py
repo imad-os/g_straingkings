@@ -139,5 +139,14 @@ for lang, voices in RADIO_VOICES.items():
                 '-c:a', 'libvorbis', '-q:a', '3', f'{OUT}/gps/{lang}_{line}.ogg'])
             index['gps'][lang].append(line)
 
+# every file levelled to the same peak (-1.5 dB): loudnorm alone left short GPS lines ~15 dB quieter
+import glob, re
+for f in glob.glob(OUT + '/*/*.ogg'):
+    r = subprocess.run(['ffmpeg', '-i', f, '-af', 'volumedetect', '-f', 'null', '-'], capture_output=True, text=True).stderr
+    m = re.search(r'max_volume: (-?[0-9.]+) dB', r)
+    if m:
+        ff(['-i', f, '-af', 'volume=%.2fdB' % (-1.5 - float(m.group(1))), '-ac', '1', '-ar', '22050', '-c:a', 'libvorbis', '-q:a', '2', '/tmp/vm/x.ogg'])
+        os.replace('/tmp/vm/x.ogg', f)
+
 json.dump(index, open(OUT + '/index.json', 'w'), ensure_ascii=False, indent=1)
 print(json.dumps(index)[:2000])

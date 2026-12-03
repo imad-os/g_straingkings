@@ -1,0 +1,11 @@
+Voices (0.16.36, owner 2026-12-03: "generate them, multiple versions"): the police radio's dispatch lines and the GPS's
+directions in assets/audio/voice/, spoken by Piper (https://github.com/rhasspy/piper, MIT) with the voices listed below from
+https://huggingface.co/rhasspy/piper-voices; each voice's model card (its dataset and licence) is kept in assets/LICENSES/voices/.
+Made by tools/voices.py in the GitHub Action .github/workflows/voices.yml. Several of these voices' datasets are licensed for
+non-commercial use only (CC BY-NC-SA, "not licensed for commercial use"): fine for this private, non-commercial game; swap
+those voices before any commercial release.
+Radio: en_US-ryan, en_GB-alan, en_US-joe; fr_FR-tom, fr_FR-upmc, fr_FR-siwis; es_ES-davefx, es_ES-sharvard, es_MX-ald;
+ar_JO-kareem (medium, low). GPS: en_US-lessac, fr_FR-siwis, es_ES-sharvard, ar_JO-kareem.
+
+The police helicopter (assets/audio/loop/heli_0..2.ogg): made at the owner's word by tools/heli-sound.py (numpy: blade slap,
+rotor wash, tail rotor, turbine), three takes, one picked per session.

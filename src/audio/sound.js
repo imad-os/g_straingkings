@@ -1,4 +1,5 @@
-// Sound. Owner rule (2026-11-28): no generated audio. Every sound is a professionally made recording (CC0 or licensed,
+// Sound. Owner rule (2026-11-28): no generated audio (lifted 2026-12-03 for the voices and the helicopter: "generate them",
+// assets/LICENSES/voices.txt). Every sound is a professionally made recording (CC0 or licensed,
 // credited in assets/LICENSES); nothing is synthesised from noise or oscillators. One AudioContext, made in onStart and
 // closed in onDestroy (the guide's rule), suspended while My PC pauses the app.
 //  - one-shots (assets/audio/sfx): footsteps on concrete (5 takes), punches, bullet hits, car impacts, the menu's clicks
@@ -16,15 +17,16 @@ const SFX = ['impactMetal_heavy_000', 'impactMetal_heavy_001', 'impactMetal_heav
 const ENG = ['eng_car', 'eng_diesel', 'eng_bus', 'eng_scooter', 'eng_moto'];     // one recorded engine per kind of vehicle, its pitch follows the revs
 const ENG_OF = { hatch: 0, sedan: 0, police: 0, van: 1, pickup: 1, suv: 1, bus: 2, scooter: 3, moto: 4, taxi: 0, c3: 0 };
 const ENG_RATE = [0.8, 0.75, 0.7, 0.8, 0.75];                                       // playback speed at idle (x1.0 = as recorded)
-const LOOPS = ['rain', 'wind', 'city', 'siren', 'horn', 'fire'].concat(ENG);   // recorded loops (assets/audio/loop/<name>.ogg, credited in assets/LICENSES/freesound.txt)
+const HELI_LOOP = 'heli_' + ((Math.random() * 3) | 0);   // (0.16.36: the helicopter, one of three takes a session, made by tools/heli-sound.py at the owner's word)
+const LOOPS = ['rain', 'wind', 'city', 'siren', 'horn', 'fire', HELI_LOOP].concat(ENG);   // recorded loops (assets/audio/loop/<name>.ogg, credited in assets/LICENSES/freesound.txt)
 const PISTOL = ['pistol_0', 'pistol_1', 'pistol_2'], SMG = ['smg_0', 'smg_1', 'smg_2'];
 const SHOTS = PISTOL.concat(SMG);     // recorded gunshots (assets/audio/sfx/<name>.ogg)
 
 // the player's mix (0.8.0, owner: "an audio settings menu: a volume for each type: effects, ambience, music..."):
 // 0 (off) .. 10 each, 8 = as the game was made; saved with MyPC.save('audio'). Every sound goes through its kind's bus
-export const MIX_KEYS = ['master', 'fx', 'veh', 'amb', 'music', 'ui'];
-export const mix = { master: 8, fx: 8, veh: 8, amb: 8, music: 8, ui: 8 };
-const BUS = { fx: null, veh: null, amb: null, music: null, ui: null };
+export const MIX_KEYS = ['master', 'fx', 'veh', 'amb', 'music', 'ui', 'radio', 'gps'];   // (0.16.36 the police radio's voices, the GPS voice)
+export const mix = { master: 8, fx: 8, veh: 8, amb: 8, music: 8, ui: 8, radio: 8, gps: 8 };
+const BUS = { fx: null, veh: null, amb: null, music: null, ui: null, radio: null, gps: null };
 const KIND = { rain: 'amb', wind: 'amb', city: 'amb', fire: 'fx' };              // (loops not named here: vehicles)
 function level(v) { return v <= 0 ? 0 : Math.pow(v / 8, 1.7); }
 export function applyMix() {
@@ -95,6 +97,7 @@ export function updateSound(S) {
     if (S.siren < 110 && snd.sirenFar && t - snd.yelpAt > 20) { snd.yelpAt = t; playSfx('siren_yelp', 0.25 + 0.55 * (1 - S.siren / 110), 1, 'veh'); }
     snd.sirenFar = S.siren >= 130;
     loopGain('siren', S.siren < 130 && t - snd.yelpAt > 2.2 ? 0.45 * (1 - S.siren / 130) : 0, t, t - snd.yelpAt < 3 ? 0.4 : 0.1);
+    loopGain(HELI_LOOP, S.heli < 260 ? 0.8 * Math.pow(1 - S.heli / 260, 1.3) : 0, t, 0.4);   // (0.16.36: the police helicopter overhead)
     loopGain('fire', S.fire < 40 ? 0.9 * Math.pow(1 - S.fire / 40, 1.6) : 0, t, 0.3);   // (0.10.11: the nearest fire's crackle)
     musicFrame(S.music || '', S.musicGain || 0, S.musicMuffle || 0, t);
     loopGain('rain', 0.7 * S.rain, t, 0.6);
@@ -193,3 +196,11 @@ export function uiSound(kind) { playSfx(kind === 'ok' ? 'confirmation_001' : kin
 export function pauseSound() { if (snd.ctx) snd.ctx.suspend(); }
 export function resumeSound() { if (snd.ctx) snd.ctx.resume(); }
 export function closeSound() { if (snd.ctx) { snd.ctx.close(); snd.ctx = null; } }
+
+// (0.16.36) a voice line: decoded on first use, played on its bus (Settings > Audio: Police radio / GPS voice; 0 = off)
+export function playVoice(buf, gain, bus) {
+    if (!snd.ctx || !buf || !(mix[bus] > 0)) return null;
+    if (snd.log) { snd.log.push('voice:' + bus); if (snd.log.length > 40) snd.log.shift(); }
+    const s = snd.ctx.createBufferSource(); s.buffer = buf; const g = snd.ctx.createGain(); g.gain.value = gain;
+    s.connect(g); g.connect(BUS[bus] || snd.master); s.start(); return s;
+}

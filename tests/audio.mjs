@@ -43,6 +43,7 @@ async function open(locale, q) {
     page.on('pageerror', e => page.errors.push(e.message));
     await page.goto(`http://localhost:${server.address().port}/index.html?${q}`);
     await page.waitForFunction(() => !!document.querySelector('#hud .title') && window.SK && window.SK.player.on, null, { polling: 1000, timeout: 300000 });
+    await page.waitForFunction(() => !window.SK.LOAD.on, null, { polling: 300, timeout: 120000 }).catch(() => {});
     await page.waitForTimeout(2500);
     return { page, ctx };
 }
@@ -62,11 +63,12 @@ for (const [lang, tag] of [['en-GB', 'en'], ['ar', 'ar']]) {
     const { page, ctx } = await open(lang, 'dev&fresh&story=1&gfx=2&res=5&tod=1');
     await page.mouse.click(640, 360).catch(() => {});
     await press(page, 9, 120);
+    if (!(await page.evaluate(() => window.SK.menuState.open))) await page.evaluate(() => window.SK.openMenu(true));
     await page.waitForFunction(() => window.SK.menuState.open, null, { polling: 200, timeout: 10000 }).catch(() => {});
     await choose(page, /Settings|الإعدادات/);
     await choose(page, /^Audio|^الصوت/);
     const rows = await page.evaluate(() => [...document.querySelectorAll('.gm-list .gs-row .n')].map(e => e.textContent));
-    check(tag + ': audio rows', rows.length === 7, rows.join(' | '));
+    check(tag + ': audio rows', rows.length === 9, rows.join(' | '));
     await key(page, 'ArrowDown');                                         // Effects
     await key(page, tag === 'ar' ? 'ArrowLeft' : 'ArrowRight');           // (Arabic: the bar runs right to left)
     await key(page, 'ArrowDown', 2);                                      // Ambience
@@ -78,7 +80,7 @@ for (const [lang, tag] of [['en-GB', 'en'], ['ar', 'ar']]) {
     const shown = await page.evaluate(() => [...document.querySelectorAll('.gm-list .gs-row .vt')].map(e => e.textContent));
     check(tag + ': levels', m.fx === 9 && m.amb === 0 && saved && saved.fx === 9 && saved.amb === 0, JSON.stringify(m) + ' saved ' + JSON.stringify(saved) + ' shown ' + shown.join(' | '));
     check(tag + ': sound running', await page.evaluate(() => !!window.SK.snd.ctx && window.SK.snd.master.gain.value > 0));
-    await key(page, 'ArrowDown', 3); await key(page, 'Enter'); await page.waitForTimeout(400);    // back to the defaults
+    await key(page, 'ArrowDown', 5); await key(page, 'Enter'); await page.waitForTimeout(400);    // back to the defaults
     const m2 = await page.evaluate(() => Object.assign({}, window.SK.mixNow()));
     check(tag + ': defaults', Object.values(m2).every(v => v === 8), JSON.stringify(m2));
     check(tag + ': page errors', !page.errors.length, page.errors.slice(0, 3).join(' | '));

@@ -35,7 +35,7 @@ const TITLE = ['cont', 'newg', 'settings'];                                    /
 const LISTS = { main: MAIN, settings: SETTINGS, dev: DEV, title: TITLE };
 const PARENT = { settings: 'main', dev: 'main', graphics: 'settings', goto: 'dev', controls: 'settings', missions: 'main', audio: 'settings', hudset: 'settings', character: 'main' };
 const SUBS = { settings: 1, dev: 1, graphics: 1, goto: 1, controls: 1, missions: 1, audio: 1, hudset: 1, character: 1 };
-const AROWS = ['master', 'fx', 'veh', 'amb', 'music', 'ui', 'areset'];          // Settings > Audio (0.8.0)
+const AROWS = ['master', 'fx', 'veh', 'amb', 'music', 'ui', 'radio', 'gps', 'areset'];          // Settings > Audio (0.8.0)
 const RROWS = ['rauto', 'rstop'];
 // Settings > HUD (0.8.5): on / off, size, the accent colour (menus and HUD), then each part of the HUD, then the defaults
 const HROWS = ['S:hlook', 'on', 'size', 'acc', 'S:hshow'].concat(HUD_PARTS, ['S:hmap'], MAP_CATS.map((c, i) => 'mi' + i), ['S:', 'hreset']);   // (0.16.22: the map icons, each kind: both maps / minimap / city map / off)
@@ -155,7 +155,7 @@ function show(name, f) {
         el('div', 'gs-sec', t.s_audio, elList);
         for (const id of AROWS) {
             const r = el('div', 'gs-row', null, elList);
-            el('div', 'n', t['a_' + id], r);
+            el('div', 'n', t[(id === 'radio' || id === 'gps' ? 'a_v' : 'a_') + id], r);   // (0.16.36: a_radio / a_gps are actions)
             const v = el('div', 'val', null, r), vt = el('div', 'vt', '', v), bar = el('div', 'bar', null, v);
             if (id === 'areset') { vt.textContent = t.go; bar.style.display = 'none'; } else for (let q = 0; q < 10; q++) el('i', null, null, bar);
             rows.push({ id, el: r, vt, bar });

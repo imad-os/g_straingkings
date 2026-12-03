@@ -27,6 +27,7 @@ import { fx } from '../world/fx.js';
 import { rng, sphereVisible } from '../engine/math.js';
 import { nextRoad, NEXT } from './route.js';
 import { heli, heliStep, heliOff } from './heli.js';
+import { radioLine } from '../audio/voice.js';
 
 const R = rng(9119), MAXC = 9;
 export const SEARCH = [0, 30, 45, 60, 75, 90];               // s out of sight to lose them, by stars (owner 2026-11-30)
@@ -498,4 +499,12 @@ export function setWanted(l, x, z) { if (!l) { resetPolice(); return; } heat.pts
 function log(kind, x, z, a, b, road) {
     const e = copLog(kind, x, z, a, b, drive.on ? drive.style : '', drive.on ? drive.paint : null, clock.min);
     if (road) scan.log[0].road = road;
+    radioLine(RADIO_OF(kind, a, b), performance.now() / 1000);   // (0.16.36: the dispatch heard on the radio)
+}
+// what was logged -> the radio line spoken (tools/voices.py RADIO)
+function RADIO_OF(kind, a, b) {
+    if (kind === 'level') return a > b ? (a >= 5 ? 'army' : b === 0 ? (drive.on ? 'pursuit' : 'spotted') : 'backup') : a === 0 ? 'calloff' : '';
+    if (kind === 'crime') return a === 2 ? 'shots' : a === 6 ? 'stolen' : b ? '' : 'witness';
+    return kind === 'spotted' ? (drive.on ? 'pursuit' : 'onfoot') : kind === 'search' ? (Math.random() < 0.5 ? 'lost' : 'search') : kind === 'heli' ? 'heli' : kind === 'lost' ? 'calloff'
+        : kind === 'block' ? 'roadblock' : kind === 'down' ? 'down' : kind === 'unit' ? 'backup' : '';
 }

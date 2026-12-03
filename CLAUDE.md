@@ -625,6 +625,15 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   bottom corners rounded 12 cm, a black seal, the tailgate's paint round it; CAR_FS part 15 `gd`), a **spoiler lip** in the accent
   over it with the **third brake light** in its trailing edge (lit when braking: `chm`), the rear wiper (c3.js `spoiler`; vertex
   colour g / b = 255 mark the lip / the light for part 15). Check: `tests/c3rear.mjs`.
+- **0.16.36 voices + the helicopter** (owner 2026-12-03: "recordings: generate them, multiple versions to avoid repetitions" —
+  the no-generated-audio rule lifted for these): **`tools/voices.py`** runs in the GitHub Action `.github/workflows/voices.yml`
+  (Piper neural voices; the cloud session has no network for it; runs when the tool changes) -> `assets/audio/voice/` (radio:
+  15 dispatch lines x 3-4 takes per language, a handset's band and static; gps: 13 lines; `index.json`), credits
+  `assets/LICENSES/voices.txt` + `voices/` (some voices non-commercial only). `src/audio/voice.js`: `radioLine` (police.js `log`
+  -> `RADIO_OF`, one every 5 s, never the same take twice running), `gpsVoiceStep` (nav.js turns at 300 / 100 m / now, keep
+  left / right, start, arrived); the helicopter `heli_0..2` loops (`tools/heli-sound.py`, one take a session, `SND.heli`);
+  Settings > Audio: Police radio, GPS voice (`mix.radio` / `mix.gps`, labels `a_vradio` / `a_vgps`). Dev: `SK.voice`,
+  `SK.radioLine`, `SK.gpsLine`. Check: `tests/voices.mjs` (+ `tests/audio.mjs`).
 - Next (the plan of every phase: DESIGN.md section 14; the list: `todo.md`): the owner's Step 4 (Detailed 30 steady on the TV,
   garbage while driving, the city bot's counts, recordings), then the advanced NPC intelligence (`docs/npc_ai_request.md`);
   Phase 4 = Act 2 when the owner approves its outline.

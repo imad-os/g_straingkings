@@ -8,8 +8,6 @@ release notes of `docs/DESIGN.md` / `CLAUDE.md`. The phone's plan stays in `docs
 ## Waiting for the owner
 
 - **Act 2's story:** the outline in `docs/DESIGN.md` (section 13.1) waits for his approval before any mission is built.
-- **Recordings still wanted** (owner rule: recordings only): the police radio's voices (several short lines), a GPS voice, a
-  helicopter. (0.16.4: his ringtones, notification sounds and car alarm are in.)
 
 ## 1. Bugs
 
