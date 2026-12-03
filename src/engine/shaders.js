@@ -426,8 +426,9 @@ void main() {
         float liner = v_col.r;                                       // (the arches' liners: black, src/world/c3.js)
         float acz = 0.0;                                             // (0.16.30) the accent: the mirrors' shells, the fog lamps' rings
         if (abs(v_loc.x) > 0.845 && v_lz > 0.28 && v_lz < 0.7 && v_loc.y > 0.86 && v_loc.y < 1.16) acz = 1.0;
-        float fd = length(vec2(abs(v_loc.x) - 0.68, v_loc.y - 0.45));
-        if (v_lz > 1.68 && fd > 0.055 && fd < 0.1) acz = max(acz, blk);
+        vec2 fq = abs(vec2(abs(v_loc.x) - 0.665, v_loc.y - 0.39)) - vec2(0.095, 0.03);   // (the fog lamp's surround: a rounded box round the lamp,
+        float fd = length(max(fq, 0.0)) - 0.05;                                            //  its dark plastic in the accent, the lens as photographed)
+        if (v_lz > 1.66 && fd < 0.0 && L < 0.42) acz = 1.0;
         if (acz > 0.5) { paint = 1.0; blk = 0.0; }
         float fr = 0.04 + 0.96 * pow(1.0 - nv, 5.0);
         vec3 pb = (acz > 0.5 ? accent * accent : v_paint.rgb * v_paint.rgb) * (0.94 + 0.06 * smoothstep(0.45, 0.9, L));   // (a faint trace of the panel lines)

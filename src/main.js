@@ -7,6 +7,7 @@ import { buildBike, buildBikeWheel, BIKES } from './world/bike.js';
 import { gl, caps, createContext, program, loadArray, initBasis, canvasTexture, shadowTarget, gpuBehind, gpuMark, gpu } from './engine/gl.js';
 import { C3, loadC3 } from './world/c3.js';
 import { C3_VARS } from './world/car.js';
+import { MODELS } from './sim/vehdata.js';
 import { WORLD_VS, TEX_FS, GLASS_FS, PLAIN_FS, SEA_FS, CUT_FS, DEPTH_VS, DEPTH_FS, SKY_VS, SKY_FS, CAR_VS, CAR_FS, CAR_DEPTH_VS, GLOW_VS, GLOW_FS, BLOB_VS, BLOB_FS, PEOPLE_VS, PEOPLE_FS, SIGN_FS } from './engine/shaders.js';
 import { fronts, updateShopFronts } from './world/shopfront.js';
 import { mat4, perspective, ortho, lookAt, mul, invert, frustum, sphereVisible, rng } from './engine/math.js';
@@ -556,7 +557,7 @@ function update(dt) {
     if (story.done) { story.done = null; saveGame(tod); if (MyPC.submitScore) MyPC.submitScore(game.rep); MyPC.announce(t.mPassed); }
     if (mission.bannerKind === 'start' && mission.bannerT > 3.4) { mission.bannerT = 3.39; MyPC.announce(mission.banner); }
     if (game.deliver) { game.deliver = false; if (drive.on) startExit(); }        // the car stays at the garage: he gets out
-    if (!story.cur && !heat.level && !game.over && !seq.on && !room.on && (saveT -= dt) <= 0) { saveT = 90; saveGame(tod); }
+    if (!story.cur && !heat.level && !game.over && !seq.on && !room.on && (saveT -= dt) <= 0) { saveT = 30; saveGame(tod); }   // (0.16.31: every 30 s, was 90)
     if (heat.wev) { const e = heat.wev; heat.wev = ''; if (!heat.event) toast(e === 'call' ? t.wt_call : t.wt_stop, 3500); }   // (0.16.11 witnesses)
     if (heat.event) { const e = heat.event; heat.event = ''; toast(e === 'lost' ? t.heatLost : e === 'called' ? t.heatCalled : e === 'up' ? (heat.level === 5 ? t.heatArmy : heat.level === 4 ? t.heatSwat : t.heatUp) : t.heatWanted, 3500); if (e !== 'up') MyPC.announce(e === 'lost' ? t.heatLost : t.heatWanted); }
     world.walker.on = player.on; world.walker.x = player.x; world.walker.z = player.z; world.time = time;
@@ -586,7 +587,12 @@ function update(dt) {
 }
 // down or arrested (src/sim/state.js fate): he falls (or is held), the card fades in, he is back at a hospital / outside a
 // police station with what it cost, the card fades out once the streets there are loaded
-let sndHits0 = 0, respawned = false, saveT = 90;
+let sndHits0 = 0, respawned = false, saveT = 30;
+// (0.16.31, owner: "it does not save my location when I quit") the run is also saved when My PC pauses or closes the game: not on the
+// title, not dead; inside a place his spot outside its door is kept (the room is under the street), in a mission the mission restarts
+function quitSave() {
+    try { if (!world.cars || menuState.title || game.over || !(player.on || drive.on)) return; saveGame(tod, room.on); } catch (e) { }
+}
 const wR = rng(Date.now() & 0xffff);
 const HOSP = [[-180, 520], [-690, -600], [-600, 3050], [-2880, 1180], [2850, 3420], [3700, 1100]];
 function fateStep(dt) {
@@ -1685,6 +1691,7 @@ function menuEnv() {
         radioOk: () => radio.ok, radioWheel: () => openWheel('menu'),
         radioOpt: (id) => id === 'rauto' ? radio.auto : radio.stopQuit, radioOptToggle: (id) => setRadioOpt(id === 'rauto' ? 'auto' : 'stopQuit', id === 'rauto' ? !radio.auto : !radio.stopQuit),
         driving: () => drive.on, car: () => { liveFor(1500); if (drive.on) getOut(); else getIn(); },
+        spawnText: () => spawnName(spawnIdx), spawnStep: (d) => { spawnIdx = (spawnIdx + d + SPAWN.length) % SPAWN.length; }, spawn: () => { liveFor(1500); spawnVehicle(spawnIdx); },   // (0.16.31 dev)
         todStep: (d) => { liveFor(2500); setTodNow((tod + (d > 0 ? 1 : 2)) % 3); hudText(); },
         weatherText: () => t.weathers[weather.kind], weatherStep: (d) => { liveFor(2500); setWeather((weather.kind + d + KINDS.length) % KINDS.length, true); weather.t = 300; },   // (then the weather goes on changing by itself)
         camXZ: () => [eye[0], eye[2], Math.atan2(look[0] - eye[0], look[2] - eye[2])],
@@ -2235,6 +2242,18 @@ function wardrobeView() {                                               // the c
     toWorld(M[0] + 1.05, M[1], WDV); look[0] = WDV[0]; look[1] = club.oy + 0.92; look[2] = WDV[1];
     player.h = player.wantH = h;
 }
+// (0.16.31, owner: "in dev mode an option to spawn any car") Developer tools > Spawn a vehicle: ◀ ▶ the kind (every C3 colourway too),
+// OK = parked a few metres in front of him, to get into as any other
+const SPAWN = [['hatch', 0], ['sedan', 0], ['van', 0], ['pickup', 0], ['suv', 0], ['taxi', 0], ['scooter', 0], ['moto', 0], ['c3', 0], ['c3', 1], ['c3', 2], ['c3', 3], ['c3', 4], ['c3', 5]];
+let spawnIdx = 0;
+function spawnName(i) { const s = SPAWN[i], M = MODELS[s[0]]; return M[0] + ' ' + M[1] + (s[0] === 'c3' ? '  ·  ' + (s[1] + 1) + '/6' : ''); }
+function spawnVehicle(i) {
+    if (drive.on || !player.on) { toast(t.sp_out || '', 2000); return; }
+    const s = SPAWN[i], st = s[0], si = world.cars.styles.indexOf(st), bike = st === 'scooter' || st === 'moto';
+    const fx = Math.sin(player.h), fz = Math.cos(player.h), x = player.x + fx * 4.5, z = player.z + fz * 4.5, h = player.h + Math.PI / 2;
+    const c = { style: st, si, kvx: 0, kvz: 0, kw: 0, x, y: heightAt(x, z), z, h, c: st === 'c3' ? C3_VARS[s[1]] : st === 'taxi' ? TAXI : PAINTS[(i * 3) % PAINTS.length], lights: 0, lean: bike ? -0.13 : 0, hp: 100, dk: 0, wreck: false, fireT: 0 };
+    world.cars.left.push(c); toast(spawnName(i), 1800);
+}
 // the respray garage (0.11.0): once in, its screen opens; closed again, he drives back out (his car's colour follows the screen)
 let garageOpen = 0;
 function garageStep(dt) {
@@ -2425,7 +2444,7 @@ MyPC.init({
         if (/[?&]debug\b/.test(location.search)) setDebug(true);       // dev: start with the debug overlay
         if (/[?&]nopvs\b/.test(location.search)) G.pvs = false;          // dev: no visibility table
         if (/[?&]route=(\d+)/.test(location.search)) { BR_SEG = +RegExp.$1; setTimeout(startRoute, 300); }   // dev: the benchmark, N s a stretch
-        if (/[?&]dev\b/.test(location.search)) window.SK = { C3_VARS, shopRows, useGood, goodState, RINGS, PHS, clo, wd, wdInput, openWardrobe: () => openWardrobe(), applyOutfit: (w) => applyOutfit(player.P, w), shadowAuto: () => ({ off: shAuto, n: stats.shAuto || 0, res: resIdx }), fakeLate: (v) => { devLate = v; }, missionFail: fail, mem, memLine, memGreeting, memSave, memLoad, WIT, silenceWitness, aimHold: (on) => { devAim = !!on; }, routines, socialStep, carAlarm, ringStep, noteSound, alarmOn, ringOn, LERP, talk, talkNear, talkOpen, talkInput, talkClose, MK, askPartner, sendHome, partnerOn, partnerOffer, hero, setMature, matureToggle, text: () => t, rag, streamingBusy, lotsNear: (r) => { let n = 0; for (const c of world.chunks) if (Math.hypot(c.cx - eye[0], c.cz - eye[2]) < r) n += c.lots.length; return n; }, F: FOCUS, clearAgents, hurtPlayer, fate, respawnNow: () => respawn(), focus, focusDebug, setCharacter, focusButton, TITLE_CAM, openMenu, room, club, inside, enterClub, leaveClub, mixNow: () => mix, stopWhen: (f) => { stopWhen = f; }, carDoor, twoHanded, BIZ, bizStep, wreck, damageCar, setCondition, resetPolice, streetHeading, ctl, menuState, bigmap, fire, saveGame: () => saveGame(tod), loadGame, GOODS, openShop: () => padInteract(), shopScreen: () => { shopAt = ''; openShop(); }, world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
+        if (/[?&]dev\b/.test(location.search)) window.SK = { quitSave, spawnVehicle, SPAWN, C3_VARS, shopRows, useGood, goodState, RINGS, PHS, clo, wd, wdInput, openWardrobe: () => openWardrobe(), applyOutfit: (w) => applyOutfit(player.P, w), shadowAuto: () => ({ off: shAuto, n: stats.shAuto || 0, res: resIdx }), fakeLate: (v) => { devLate = v; }, missionFail: fail, mem, memLine, memGreeting, memSave, memLoad, WIT, silenceWitness, aimHold: (on) => { devAim = !!on; }, routines, socialStep, carAlarm, ringStep, noteSound, alarmOn, ringOn, LERP, talk, talkNear, talkOpen, talkInput, talkClose, MK, askPartner, sendHome, partnerOn, partnerOffer, hero, setMature, matureToggle, text: () => t, rag, streamingBusy, lotsNear: (r) => { let n = 0; for (const c of world.chunks) if (Math.hypot(c.cx - eye[0], c.cz - eye[2]) < r) n += c.lots.length; return n; }, F: FOCUS, clearAgents, hurtPlayer, fate, respawnNow: () => respawn(), focus, focusDebug, setCharacter, focusButton, TITLE_CAM, openMenu, room, club, inside, enterClub, leaveClub, mixNow: () => mix, stopWhen: (f) => { stopWhen = f; }, carDoor, twoHanded, BIZ, bizStep, wreck, damageCar, setCondition, resetPolice, streetHeading, ctl, menuState, bigmap, fire, saveGame: () => saveGame(tod), loadGame, GOODS, openShop: () => padInteract(), shopScreen: () => { shopAt = ''; openShop(); }, world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
             agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, weaponPose, carCount, kw: () => KEY_WPN, openBigmap, bigmapInput, bigmapButton, weather, SHOPS, shops, jobs, PAINTS, hold: (v) => { hold = v; }, isHeld: () => hold, eye, look, ride, camMode: () => camMode, heightAt, onStreet, insideLot, startFight, FIGHTERS, setWeather, KINDS, nearestRoad, streetAt, cine, getOut,
             inPlaza, crossingPlace, roadsNear, bot, botStart: () => { bot.on = true; world.onTileData = tileData; world.noTraffic = true; crowd.frozen = true; }, botRoads: scanRoads, botDrive, botCoverage, botDriveStart: (x, z, h) => { bot.on = true; setClock(720); clock.rate = 0; todNow = tod = 0; world.noTraffic = true; crowd.frozen = true; if (player.on) hidePlayer(); botDriveStart(x, z, h); camMode = 3; hudText(); }, botCross: scanCrossings, botNet: scanNetwork,   // (the city bot: tools/citybot.mjs)
             lookAt: (x, z) => { freeYaw = Math.atan2(x - camPos[0], z - camPos[2]); }, busy: () => streamingBusy(),
@@ -2466,10 +2485,10 @@ MyPC.init({
         MyPC.ready();
     },
     onStart: function () { if (!/[?&]nosound\b/.test(location.search)) startSound(V); startLoop(); MyPC.announce(menuState.title ? 'Tanger City' : 'Tanger City. ' + placeText()); },
-    onPause: function () { stopLoop(); pauseSound(); },
+    onPause: function () { quitSave(); stopLoop(); pauseSound(); },   // (0.16.31: where he is kept when he leaves or pauses)
     onResume: function () { resumeSound(); startLoop(); readLists(); },
     onDestroy: function () {
-        stopLoop(); clearTimeout(toastT); closeSound(); closeRadio();   // (closeRadio: pauses the music when "Stop the music when I quit" is on)
+        quitSave(); stopLoop(); clearTimeout(toastT); closeSound(); closeRadio();   // (closeRadio: pauses the music when "Stop the music when I quit" is on)
         const lose = gl && gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext();
     },
     onInput

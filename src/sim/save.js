@@ -17,11 +17,13 @@ import { viceSave, viceLoad } from './vice.js';
 import { memSave, memLoad, memReset } from './memory.js';
 import { clothesSave, clothesLoad, resetClothes, applyOutfit } from './clothes.js';
 
-export function saveGame(tod) {
+export function saveGame(tod, keepPos) {
     const on = player.on, x = on ? player.x : drive.on ? drive.veh.px : player.x, z = on ? player.z : drive.on ? drive.veh.pz : player.z, h = on ? player.h : drive.on ? drive.veh.yaw() : player.h;
+    let p = [Math.round(x * 10), Math.round(z * 10), Math.round(h * 100)];
+    if (keepPos) { const old = MyPC.load('auto', null); if (old && old.p) p = old.p; }   // (0.16.31: in a room: the last place outside)
     MyPC.save('auto', { v: 1, m: story.idx, money: Math.round(game.money), rep: game.rep, d: game.deaths, a: game.arrests, k: game.kills,
         w: arms.have.map(b => (b ? 1 : 0)), ammo: Array.from(arms.ammo), mag: Array.from(arms.mag), cur: arms.cur, ar: Math.round(player.armour || 0), own: Object.keys(shops.owned), bz: bizSave(), jobs: jobsSave(), gg: gigSave(), gv: garageSave(), gf: romanceSave(), vc: viceSave(), mm: memSave(), cl: clothesSave(),
-        p: [Math.round(x * 10), Math.round(z * 10), Math.round(h * 100)], tod, clk: Math.floor(clock.min), trk: story.track ? 1 : 0 });
+        p, tod, clk: Math.floor(clock.min), trk: story.track ? 1 : 0 });
 }
 // the saved run (null: a new story)
 export function loadGame() {

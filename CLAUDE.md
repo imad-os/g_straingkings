@@ -594,6 +594,10 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   (CAR_FS `ai`, 8 colours: red, black, cyan, white, orange, yellow, blue, grey; the damage level now `mod 4`); respray garages offer
   **Accent colour (C3)** in a C3 (`accent` row in shops.js, the next colour each time; a respray keeps the accent). Check:
   `tests/c3colors.mjs`.
+- **0.16.31** (owner): the C3's fog lamps' surround (a rounded box round each lamp) in the accent; **the run saved when My PC pauses or
+  closes the game** (`quitSave` in main.js from `onPause` / `onDestroy`: not on the title or dead; in a room `saveGame(tod, true)` keeps
+  the last place outside) and the autosave every 30 s (was 90; still not in a mission, wanted or in a room); **Developer tools > Spawn a
+  vehicle** (`SPAWN`, `spawnVehicle`: ◀ ▶ the kind, every C3 colourway, OK = parked 4.5 m in front). Check: `tests/devspawn.mjs`.
 - Next (the plan of every phase: DESIGN.md section 14; the list: `todo.md`): the owner's Step 4 (Detailed 30 steady on the TV,
   garbage while driving, the city bot's counts, recordings), then the advanced NPC intelligence (`docs/npc_ai_request.md`);
   Phase 4 = Act 2 when the owner approves its outline.

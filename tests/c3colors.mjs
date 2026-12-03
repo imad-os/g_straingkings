@@ -66,6 +66,7 @@ const cam = (i, a, dist, hgt, along) => page.evaluate(([i, a, dist, hgt, along])
 for (let i = 0; i < n; i++) {
     await cam(i, 0.6, 5.2, 1.9); await page.waitForTimeout(1800); await shot(page, 'v' + i + '-front.png');
     await cam(i, 2.55, 5.2, 2.1); await page.waitForTimeout(1500); await shot(page, 'v' + i + '-rear.png');
+    if (i < 3) { await cam(i, 0.42, 2.0, 0.55, 1.6); await page.waitForTimeout(1500); await shot(page, 'v' + i + '-fog.png'); }
 }
 // a line-up behind his car: the others' C3s (their middle level, as in the streets)
 await page.evaluate(() => {
