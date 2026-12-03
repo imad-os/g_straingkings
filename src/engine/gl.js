@@ -54,26 +54,36 @@ export function gpuMark() {
 }
 
 // ---------------------------------------------------------------- programs
-export const lite = { n: 0, why: '' };          // (shaders that fell back to LITE)
-export function program(vs, fs, defines) {
-    const head = '#version 300 es\n' + (defines || []).map(d => '#define ' + d + '\n').join('');
+export const lite = { n: 0, why: '', reject: '' };   // (reject: dev ?reject=name, a driver refusing that shader's full version)          // (shaders that fell back: how many, which and the driver's first error)
+// (0.17.0-0.17.1, owner's TV: "shader SHADOW: 0:332: Type mismatch, cannot convert from 'float' to 'vec4'", a driver that rejects
+// a shader the browser accepted) a rejected shader is tried again: without its optional parts (#define LITE), then without the
+// sun's shadow, then both; the game starts whatever the driver refuses, and bug reports say which one fell back and why
+function build(vs, fs, defines) {
+    const head = '#version 300 es\n' + defines.map(d => '#define ' + d + '\n').join('');
     const p = gl.createProgram();
     const v = gl.createShader(gl.VERTEX_SHADER), f = gl.createShader(gl.FRAGMENT_SHADER);
     gl.shaderSource(v, head + vs); gl.compileShader(v);
     gl.shaderSource(f, head + fs); gl.compileShader(f);
     gl.attachShader(p, v); gl.attachShader(p, f); gl.linkProgram(p);
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
-        // (0.17.0, owner's TV: a driver that rejects a shader the browser accepted) once more without the optional parts
-        // (#ifndef LITE in the shaders: the C3's per-pixel details, the dials, the driver's view); counted in bug reports
-        const msg = 'shader ' + (defines || []).join(',') + ': ' + (gl.getShaderInfoLog(v) || '') + ' | ' + (gl.getShaderInfoLog(f) || '') + ' | ' + (gl.getProgramInfoLog(p) || '');
-        if (!(defines || []).includes('LITE')) {
-            gl.deleteProgram(p); gl.deleteShader(v); gl.deleteShader(f);
-            let r = null; try { r = program(vs, fs, (defines || []).concat('LITE')); } catch (e) { r = null; }
-            if (r) { lite.n++; lite.why = msg.slice(0, 300); return r; }
-        }
-        throw new Error(msg.slice(0, 1500));
+        const msg = (gl.getShaderInfoLog(v) || '') + ' | ' + (gl.getShaderInfoLog(f) || '') + ' | ' + (gl.getProgramInfoLog(p) || '');
+        gl.deleteProgram(p); gl.deleteShader(v); gl.deleteShader(f);
+        return msg;
     }
     gl.deleteShader(v); gl.deleteShader(f);
+    return p;
+}
+export function program(vs, fs, defines, name) {
+    defines = defines || [];
+    const tries = [defines, defines.concat('LITE')];
+    if (defines.includes('SHADOW')) { const ns = defines.filter(d => d !== 'SHADOW'); tries.push(ns, ns.concat('LITE')); }
+    let p = null, first = '';
+    for (let k = 0; k < tries.length && !p; k++) {
+        const r = lite.reject && lite.reject === name && !tries[k].includes('LITE') ? 'rejected (dev)' : build(vs, fs, tries[k]);
+        if (typeof r === 'string') { if (!first) first = r; }
+        else { p = r; if (k) { lite.n++; if (!lite.why) lite.why = (name || fs.slice(0, 40)) + ' -> ' + tries[k].join(',') + ': ' + first.slice(0, 260); } }
+    }
+    if (!p) throw new Error(('shader ' + (name || '') + ' ' + defines.join(',') + ': ' + first).slice(0, 1500));
     const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
     for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name.replace('[0]', '')] = gl.getUniformLocation(p, a.name); }
     return { p, u };

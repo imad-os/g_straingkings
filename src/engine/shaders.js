@@ -704,6 +704,7 @@ float folds(int reg) {
     }
     return f;
 }
+#ifndef LITE
 // (0.16.27) what a top is (v_pat.x): its collar, buttons, stripes, pocket, open front, track stripes; v_scarf: its second colour.
 // v_g: where on it (see PEOPLE_VS). Lines from distances: no texture, no hash.
 vec3 topOf(int reg) {
@@ -746,14 +747,20 @@ vec3 botOf(int reg) {
     else if (t == 3) { if (o > 0.02 && y > 0.3 && y < 0.48 && abs(z) < 0.06) c *= abs(z) > 0.052 || y < 0.31 || y > 0.47 ? 0.72 : 0.9; }
     return c;
 }
+#endif
 void main() {
     vec3 a;
     int reg = int(v_mat.z + 0.5);
     if (v_mat.y > 0.5) a = v_col.rgb * texture(u_alb, vec3(v_uv, v_mat.x)).rgb;          // hair, eyes
     else if (v_cov.x > 0.0) a = v_scarf;
     else if (v_cov.y > 0.0) a = v_shoe;
+#ifdef LITE
+    else if (v_cov.z > 0.0) a = v_bot * folds(reg);
+    else if (v_cov.w > 0.0) a = v_top * folds(reg);
+#else
     else if (v_cov.z > 0.0) a = botOf(reg) * folds(reg);
     else if (v_cov.w > 0.0) a = topOf(reg) * folds(reg);
+#endif
     else a = v_col.rgb * texture(u_alb, vec3(v_uv, v_mat.x)).rgb;                        // skin
     vec3 lit = lightIt(a, normalize(v_n), sunShadow());
     if (v_glit > 0.5 && (v_cov.z > 0.0 || v_cov.w > 0.0) && v_cov.y <= 0.0) {          // (0.15.0) sequins: tiny cells flashing as the light turns
