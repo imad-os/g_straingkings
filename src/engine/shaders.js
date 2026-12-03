@@ -740,11 +740,11 @@ vec3 topOf(int reg) {
 // what the trousers are (v_pat.y): jeans (the seams in a lighter thread, worn lighter at the thighs), track pants (two stripes down
 // the outside, a cuff), cargo (a pocket on the side of each thigh)
 vec3 botOf(int reg) {
-    int t = int(v_pat.y + 0.5); vec3 c = v_bot; float o = v_g.x, y = v_g.y, z = v_g.z;
+    int t = int(v_pat.y + 0.5); vec3 c = v_bot; float ox = v_g.x, y = v_g.y, z = v_g.z;   // (0.17.3: ox, never o = the output: the TV's Mali compiler took it for that vec4)
     if (t == 0 || reg != 5) return c;
-    if (t == 1) { c *= 1.0 + 0.12 * exp(-(y - 0.22) * (y - 0.22) * 40.0) * step(0.0, z); if (abs(z) < 0.004 && o > 0.0) c = mix(c, vec3(0.78, 0.6, 0.3), 0.55); }
-    else if (t == 2) { if (abs(z) < 0.018 && o > 0.0 && abs(z) > 0.006) c = v_scarf; if (y > 0.86) c *= 0.8; }
-    else if (t == 3) { if (o > 0.02 && y > 0.3 && y < 0.48 && abs(z) < 0.06) c *= abs(z) > 0.052 || y < 0.31 || y > 0.47 ? 0.72 : 0.9; }
+    if (t == 1) { c *= 1.0 + 0.12 * exp(-(y - 0.22) * (y - 0.22) * 40.0) * step(0.0, z); if (abs(z) < 0.004 && ox > 0.0) c = mix(c, vec3(0.78, 0.6, 0.3), 0.55); }
+    else if (t == 2) { if (abs(z) < 0.018 && ox > 0.0 && abs(z) > 0.006) c = v_scarf; if (y > 0.86) c *= 0.8; }
+    else if (t == 3) { if (ox > 0.02 && y > 0.3 && y < 0.48 && abs(z) < 0.06) c *= abs(z) > 0.052 || y < 0.31 || y > 0.47 ? 0.72 : 0.9; }
     return c;
 }
 #endif

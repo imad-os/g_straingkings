@@ -48,7 +48,7 @@ async function open(q) {
     return { page, ctx };
 }
 const T0 = Date.now();
-const { page, ctx } = await open('dev&fresh&nostory&gfx=' + (process.env.GFX || 2) + '&res=' + (process.env.RES || 5) + '&tod=' + (process.env.TOD || 0) + '&weather=clear&nosound');
+const { page, ctx } = await open('dev&fresh&nostory&gfx=' + (process.env.GFX || 2) + '&res=' + (process.env.RES || 5) + '&tod=' + (process.env.TOD || 0) + '&weather=clear&nosound' + (process.env.OPT ? '&opt=' + process.env.OPT : ''));
 const mine = await page.evaluate(() => { const K = window.SK, c = K.world.cars.left.find(q => q.style === 'c3'), g = K.garage.list.find(g => g.style === 'c3'); return { c: c ? [c.x, c.z, c.h] : null, g: g ? [g.plate, g.at] : null, ready: K.C3.ready, lv: K.C3.lv.map(l => l.ind.length / 3) }; });
 check('scan loaded', mine.ready, 'levels ' + mine.lv.join(' / ') + ' triangles');
 check('his C3 by the door', !!mine.c && !!mine.g, JSON.stringify(mine));

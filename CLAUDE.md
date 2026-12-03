@@ -656,6 +656,10 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   then without the sun's shadow, then both, and names the shader in the error / `lite.why` (bug reports `lite`); PEOPLE_FS's
   clothes patterns (`topOf` / `botOf`, 0.16.27) are under `#ifndef LITE` too. Dev: `?reject=car|people|sign` (the full version
   refused), `SK.lite`. Check: `tests/shaderfall.mjs`. Next: his bug report's `lite` line says which shader and the driver's error.
+- **0.17.3** (his bug report `fjw4is1vzgwg3g1h88z5` on 0.17.1: `lite` = "people -> SHADOW,LITE: 0:332 Type mismatch, cannot convert
+  from 'float' to 'vec4'"): PEOPLE_FS `botOf` had a local `float o`, the same name as the fragment output `out vec4 o`; legal GLSL,
+  but the TV's Mali compiler took it for the output. Renamed `ox`. **Never name a shader local `o`** (every FS's output). Bug
+  reports can be read here without the proxy through WebFetch on the Firestore REST URL in `tools/results.mjs`.
 - **0.17.2 street fighting, Stage 1** (owner 2026-12-03; the plan and its STATUS: **`COMBAT.md`**, read it before any fight work;
   one stage at a time, only on the owner's word): his fists on one button (attack, Y) with combo memory: a planted jab, cross and
   lead hook built per frame into live rows (`src/sim/fight/`: `moves.js` the data and every tuning number, `pose.js` hips-first
