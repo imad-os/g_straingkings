@@ -621,6 +621,10 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   right stick pulled down does it outside the seat view): `lookBack()` in main.js (the foot camera turned by π, snapped on and
   off), `drive.behind` (drive.js `carCamera`: from in front of the car back over it; the seat view: the head turned back).
   Check: `tests/behind.mjs` (a fake pad).
+- **0.16.35** (owner's photos of the C3's back): the rear window drawn per pixel as a wide rounded shape (broader at the top, the
+  bottom corners rounded 12 cm, a black seal, the tailgate's paint round it; CAR_FS part 15 `gd`), a **spoiler lip** in the accent
+  over it with the **third brake light** in its trailing edge (lit when braking: `chm`), the rear wiper (c3.js `spoiler`; vertex
+  colour g / b = 255 mark the lip / the light for part 15). Check: `tests/c3rear.mjs`.
 - Next (the plan of every phase: DESIGN.md section 14; the list: `todo.md`): the owner's Step 4 (Detailed 30 steady on the TV,
   garbage while driving, the city bot's counts, recordings), then the advanced NPC intelligence (`docs/npc_ai_request.md`);
   Phase 4 = Act 2 when the owner approves its outline.

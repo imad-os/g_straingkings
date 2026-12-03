@@ -7,6 +7,7 @@
 import { Builder, gl } from '../engine/gl.js';
 import { unpack } from './world.js';
 import { carWheel } from './car.js';
+import { tube } from './bike.js';
 
 export const C3 = { ready: false, lv: [], tex: null, roof: [196, 14, 20] };
 // the cabin's lines (metres, the car's frame), from the scan: the waist, the roof, the windscreen, the rear window, the widths
@@ -98,6 +99,7 @@ function cabin(b, lod, q) {
     // the seals along the waist (black, a little proud of the body): both sides, over the windscreen's foot and the rear window's
     const seal = (pts) => { for (let i = 0; i < pts.length - 1; i++) { const A = pts[i], B = pts[i + 1]; const id = [[A[0], A[1] - 0.012, A[2]], [B[0], B[1] - 0.012, B[2]], [B[0], B[1] + 0.016, B[2]], [A[0], A[1] + 0.016, A[2]]].map(p => b.v(p[0], p[1], p[2], Math.sign(p[0]) || 0, 0.3, 0, 0, 0, TRIM[0], TRIM[1], TRIM[2], 220, 0, 3, 0, 0)); b.quad(id[0], id[1], id[2], id[3]); } };
     for (const s of [-1, 1]) { const L = []; for (const z of zs) L.push([s * (WB + 0.004), BELT(z), z]); seal(L); }
+    if (lod < 2) spoiler(b, lod);
 }
 // the number plates (white, a black rim) over the scan's blurred ones, and the black panel under the rear bumper the scan left open
 function plates(b) {
@@ -105,4 +107,30 @@ function plates(b) {
     box(-0.46, 0.46, 0.33, 0.56, -1.95, -1, [14, 14, 15]);              // (rear: the lower bumper's black, behind the hole)
     box(-0.27, 0.27, 0.585, 0.715, -1.97, -1, [12, 12, 12]); box(-0.255, 0.255, 0.597, 0.703, -1.974, -1, [232, 232, 228]);
     box(-0.27, 0.27, 0.44, 0.565, 2.035, 1, [12, 12, 12]); box(-0.255, 0.255, 0.452, 0.553, 2.039, 1, [232, 232, 228]);
+}
+// (0.16.35, owner's photos) the roof's spoiler over the rear window: a lip in the roof's colour (CAR_FS part 15 with g = 255), the third
+// brake light set in its trailing edge (b = 255: lit with the brakes), the rear wiper lying on the glass
+function spoiler(b, lod) {
+    const NX = lod ? 8 : 16, W = 0.6, z0 = -1.4, z1 = -1.585, cr = (x) => 0.05 * (1 - Math.cos(Math.min(1, Math.abs(x) / 0.61) * Math.PI / 2));
+    const top = (x, z) => 1.418 - cr(x) - (z0 - z) * 0.12, bot = (x, z) => top(x, z) - 0.03 - (z0 - z) * 0.05;
+    const wAt = (z) => W - (z0 - z) * 0.25;
+    const V = (x, y, z, nx, ny, nz, g, bl) => b.v(x, y, z, nx, ny, nz, 0, 0, 128, g, bl, 238, 0, 15, 0, 0);
+    for (let i = 0; i < NX; i++) {                       // the top and the underside, across
+        const xa = -1 + 2 * i / NX, xb = -1 + 2 * (i + 1) / NX;
+        const P = [[xa * wAt(z0), z0], [xb * wAt(z0), z0], [xb * wAt(z1), z1], [xa * wAt(z1), z1]];
+        const T = P.map(p => V(p[0], top(p[0], p[1]), p[1], 0, 1, -0.1, 255, 0)); b.quad(T[0], T[1], T[2], T[3]); b.quad(T[0], T[3], T[2], T[1]);
+        const U = P.map(p => V(p[0], bot(p[0], p[1]), p[1], 0, -1, 0, 255, 0)); b.quad(U[0], U[3], U[2], U[1]); b.quad(U[0], U[1], U[2], U[3]);
+        const E = [[xa * wAt(z1), top(xa * wAt(z1), z1)], [xb * wAt(z1), top(xb * wAt(z1), z1)], [xb * wAt(z1), bot(xb * wAt(z1), z1)], [xa * wAt(z1), bot(xa * wAt(z1), z1)]];
+        const mid = Math.abs((xa + xb) / 2) * wAt(z1) < 0.11;                    // the trailing edge (the brake light in its middle)
+        const Ei = E.map(p => V(p[0], p[1], z1, 0, 0, -1, 255, 0)); b.quad(Ei[0], Ei[1], Ei[2], Ei[3]); b.quad(Ei[0], Ei[3], Ei[2], Ei[1]);
+        if (mid) { const L = E.map((p, k) => V(p[0], k < 2 ? p[1] - 0.008 : p[1] + 0.008, z1 - 0.003, 0, 0, -1, 0, 255)); b.quad(L[0], L[1], L[2], L[3]); b.quad(L[0], L[3], L[2], L[1]); }
+    }
+    for (const sg of [-1, 1]) {                          // its ends
+        const x0 = sg * wAt(z0), x1 = sg * wAt(z1), I = [[x0, top(x0, z0), z0], [x1, top(x1, z1), z1], [x1, bot(x1, z1), z1], [x0, bot(x0, z0), z0]].map(p => V(p[0], p[1], p[2], sg, 0, 0, 255, 0));
+        b.quad(I[0], I[1], I[2], I[3]); b.quad(I[0], I[3], I[2], I[1]);
+    }
+    // the wiper: its arm from the hinge at the glass's foot, lying along the glass to the left (from behind), just above it
+    const gl = (x, ym) => { const z = -1.47 - ym / 1.37, yt = 1.395 + (1.09 - 1.395) * Math.min(1, ym / 0.44); return [x, yt - cr(x) + 0.012, z]; };
+    tube(b, [gl(0.0, 0.37), gl(0.18, 0.33), gl(0.4, 0.28)], 0.008, 5, [14, 14, 16], 3, 220);
+    tube(b, [gl(0.0, 0.37), gl(0.0, 0.4)], 0.016, 6, [14, 14, 16], 3, 220);
 }

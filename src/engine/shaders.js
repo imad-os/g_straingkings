@@ -340,19 +340,27 @@ void main() {
     float nv = max(dot(N, V), 0.0), nl = max(dot(N, u_sunDir), 0.0);   // (skyColor has no sun disc: cheap)
     vec3 H = normalize(u_sunDir + V); float nh = max(dot(N, H), 0.0);
     vec3 amb = mix(u_gndCol, u_skyCol, N.y * 0.5 + 0.5) * v_col.a;
-    vec3 c, vcol = v_col.rgb;
+    vec3 c, vcol = v_col.rgb; float chm = 0.0;
     if (part == 15) {                       // (0.16.28) his C3's cabin: the piece found here (src/world/c3.js); then drawn as that piece
         float a = v_col.r, z = v_lz, s = min(a, 1.0 - a);   // (s: 0 at the waist .. 0.5 over the middle of the roof)
         part = 3; vcol = vec3(0.07);
-        if (s > 0.359) {                                     // the top: windscreen, roof, rear window
+        if (v_col.g > 0.5) { s = -1.0; part = 14; vcol = accent; }   // (0.16.35: the spoiler's lip, in the roof's colour)
+        if (v_col.b > 0.5) { s = -1.0; part = 3; vcol = vec3(0.35, 0.03, 0.03); chm = 1.0; }   // (the third brake light in it)
+        if (s < -0.5) {}
+        else if (s > 0.359) {                                     // the top: windscreen, roof, rear window
             float u = (0.5 - s) / 0.14;                      // 0 in the middle .. 1 at the roof's edge
             if (z > 0.43) { part = (z < 0.93 && u < 0.93) ? 1 : 3; }
             else if (z > -1.47) { part = 14; vcol = accent; }
             else {                                           // the rear window in the tailgate: black seal, then the white paint round it, the roof's spoiler over it
-                float gz = (-1.47 - z) / 0.32;               // 0 at the roof's end .. 1 at the window's foot
-                if (gz < 0.08) { part = 14; vcol = accent; }
-                else if (u < 0.74 && gz < 0.86) part = 1;
-                else if (u < 0.8 && gz < 0.92) part = 3;
+                // (0.16.35, owner's photos of the real one: the glass a wide rounded shape, broader at the top, the bottom corners
+                // well rounded, a black seal round it, the spoiler in the roof's colour above it, the tailgate's paint below)
+                float ym = (-1.47 - z) * 1.37;               // metres down the glass from the roof's end (0 .. ~0.44)
+                float hw = mix(0.545, 0.48, clamp((ym - 0.04) / 0.36, 0.0, 1.0)), rr = ym > 0.22 ? 0.12 : 0.05;
+                vec2 gq = abs(vec2(v_loc.x, ym - 0.225)) - vec2(hw - rr, 0.175 - rr);
+                float gd = length(max(gq, 0.0)) + min(max(gq.x, gq.y), 0.0) - rr;   // (the rounded shape's distance: < 0 inside)
+                if (gd < 0.0) part = 1;
+                else if (gd < 0.022) part = 3;
+                else if (ym < 0.07) { part = 14; vcol = accent; }
                 else part = 0;
             }
         } else {                                             // the sides: t 0 at the waist .. 1 at the roof's edge
@@ -466,6 +474,7 @@ void main() {
         vec3 base = vcol * vcol;
         c = base * (u_sunCol * nl * sh + amb) + u_sunCol * sh * 0.05 * pow(nh, 20.0);
     }
+    if (chm > 0.5) c += vec3(1.0, 0.04, 0.03) * (brk * 3.2 + lit * max(u_night, me) * 0.25);   // (the third brake light lit)
     o = vec4(tonemap(fogged(c, dist)), 1.0);
 }`;
 export const CAR_DEPTH_VS = `
