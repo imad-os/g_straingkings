@@ -8,6 +8,7 @@
 //  - crowd: how full it gets (0.6-1), open / close: its hours (minutes of the day)
 import { world } from '../world/world.js';
 import { ageHidden } from './age.js';
+import { CUTS } from './clothes.js';
 
 // ---------------------------------------------------------------- what is on offer (ids: src/i18n-places.js n_ / p_)
 export const MENU = {
@@ -31,6 +32,11 @@ export const FIRST = [['Anouar', 'أنور'], ['Badr', 'بدر'], ['Chakib', 'ش
     ['Larbi', 'العربي'], ['Mounir', 'منير'], ['Nabil', 'نبيل'], ['Othmane', 'عثمان'], ['Rachid', 'رشيد'], ['Samir', 'سمير'], ['Tarik', 'طارق'], ['Walid', 'وليد'],
     ['Yassir', 'ياسر'], ['Zakaria', 'زكرياء'], ['Mehdi', 'مهدي'], ['Soufiane', 'سفيان'], ['Reda', 'رضا'], ['Amine', 'أمين'], ['Hassan', 'حسن'], ['Adil', 'عادل']];
 export const NICKS_N = 20;
+// (0.16.27) the clothes shops: fictional chains (French + Arabic, as Tangier's signs are) and what each sells most
+const BOUT_NAMES = [['NOVA', 'نوفا', 'PRÊT-À-PORTER · HOMME'], ['LE VESTIAIRE', 'الخزانة', 'MODE · ACCESSOIRES'], ['MEDINA MODE', 'موضة المدينة', 'MODE · TRADITION'],
+    ['SAFRAN', 'زعفران', 'MODE HOMME'], ['BOULEVARD', 'البوليفار', 'PRÊT-À-PORTER'], ['ÉLÉGANCE', 'أناقة', 'COSTUMES · CHEMISES'], ['URBAN DÉTROIT', 'أوربان المضيق', 'STREETWEAR'],
+    ['RIF & CO', 'ريف وشركاه', 'MODE · CHAUSSURES'], ['MAISON AMAL', 'دار أمل', 'DJELLABAS · MODE'], ['SPORT CITY', 'سبور سيتي', 'SPORTSWEAR'], ['LE DRESSING', 'الدريسينغ', 'MODE · LUNETTES'],
+    ['TISSAGE DU NORD', 'نسيج الشمال', 'DJELLABAS · TRADITION']];
 const CAFE_SMALL = ['THÉ · CAFÉ', 'CAFÉ · PÂTISSERIE', 'THÉ À LA MENTHE', 'CAFÉ · SNACK', 'SALON DE THÉ', 'CAFÉ · GLACIER', 'CAFÉ · TERRASSE', 'CAFÉ · HARIRA'];
 
 // ---------------------------------------------------------------- palettes
@@ -102,13 +108,14 @@ function candidates() {
 }
 // n spots for a kind: each the farthest from the spots already taken (all kinds: at least 140 m from any place; its own kind:
 // spread over the whole city), starting near (sx, sz)
-function spread(C, taken, n, sx, sz) {
+function spread(C, taken, n, sx, sz, gap) {
+    const g2 = (gap || 140) * (gap || 140);
     const got = [];
     const dMin = (x, z, L) => { let m = 1e18; for (const q of L) { const d = (q[0] - x) ** 2 + (q[1] - z) ** 2; if (d < m) m = d; } return m; };
     for (let k = 0; k < n; k++) {
         let best = -1, bi = -1;
         for (let i = 0; i < C.length; i++) {
-            const c = C[i], dAll = dMin(c[0], c[1], taken); if (dAll < 140 * 140) continue;
+            const c = C[i], dAll = dMin(c[0], c[1], taken); if (dAll < g2) continue;
             const own = got.length ? dMin(c[0], c[1], got) : 1e12 - ((c[0] - sx) ** 2 + (c[1] - sz) ** 2);   // (the first: the nearest to the start)
             if (own > best) { best = own; bi = i; }
         }
@@ -144,6 +151,7 @@ export function setupPlaces(SHOPS, BIZ) {
         if (f) add({ id: 'race' + (i + 3), kind: 'race', x: c[0], z: c[1], fx: f[0], fz: f[1] });
     });
     spread(C, taken, 19, 900, -700).forEach((c, i) => add({ id: 'ring' + (i + 2), kind: 'fight', x: c[0], z: c[1] }));   // (0.12.1: the fight halls)
+    spread(C, taken, 30, 150, 160, 95).forEach((c, i) => add({ id: 'shop' + (i + 1), kind: 'clothes', x: c[0], z: c[1] }));   // (0.16.27: the clothes shops)
     // ---- settings for every place
     const clubL = SHOPS.filter(S => S.kind === 'club' || S.id === 'phare');
     const clubOffers = chain(MENU.club.map(m => m[0]), clubL.length, 3, 41);
@@ -179,6 +187,17 @@ export function setupPlaces(SHOPS, BIZ) {
         S.name = { nm: cap(n[0]), ar: n[1], big: n[0], small: 'FIGHT CLUB  ·  نادي القتال ' + n[1], bg: ['#1a1a1c', '#0c0c0e'], ink: rgb2(S.pal.n1, 1)[0] };
         const R = rng(4001 + i * 31), used = {}; S.roster = [];
         while (S.roster.length < 5) { const f = Math.floor(R() * FIRST.length), k = Math.floor(R() * NICKS_N); if (used['f' + f] || used['n' + k]) continue; used['f' + f] = used['n' + k] = 1; S.roster.push([f, k]); }
+    });
+    const boutL = SHOPS.filter(S => S.kind === 'clothes');               // (0.16.27) the clothes shops: each its chain's colours, its range, its prices
+    const cuts = CUTS.map(c => c.id), boutOffers = chain(cuts, boutL.length, 24, 271);
+    boutL.forEach((S, i) => {
+        const R = rng(1601 + i * 43), n = BOUT_NAMES[i % BOUT_NAMES.length], h = (i % BOUT_NAMES.length) * 31 % 360;
+        S.tpl = 'boutique'; S.seed = 1000 + i; S.pal = { wall: hsl(35 + R() * 20, 0.12, 0.86 + R() * 0.06), floor: R() < 0.5 ? hsl(30, 0.3, 0.55) : hsl(40, 0.06, 0.8), accent: hsl(h, 0.6, 0.38),
+            wood: hsl(28, 0.4, 0.42), dwood: hsl(22, 0.35, 0.2), seat: hsl(h, 0.4, 0.3), tiles: [hsl(h, 0.5, 0.4), hsl(40, 0.1, 0.9), hsl((h + 30) % 360, 0.4, 0.5)] };
+        S.name = { nm: cap(n[0]), ar: n[1], big: n[0], small: n[2] + '  ·  ' + n[1], bg: rgb2(S.pal.accent, 1), ink: '#f8f4ec' };
+        S.offer = boutOffers[i].concat(CUTS.filter(c => c.cat >= 4).map(c => c.id).filter(id => !boutOffers[i].includes(id)));   // (hats, glasses, watches, cases: everywhere)
+        if (/DJELLABA/.test(n[2])) for (const id of ['djellaba', 'djhood']) if (!S.offer.includes(id)) S.offer.push(id);
+        S.mult = 0.85 + R() * 0.4; S.open = 9 * 60; S.close = 23 * 60; S.music = 'cafe_' + (1 + i % 5); S.crowd = 0.6 + R() * 0.4;
     });
     SHOPS.filter(S => S.kind === 'safe').forEach((S, i) => { S.tpl = 'flat'; S.seed = 700 + i; S.pal = plainPal(i + 3); S.name = { big: S.id === 'home' ? 'ILYAS' : 'RUE DE FÈS', small: '', bg: ['#203040', '#101820'], ink: '#e8e0d0' }; S.open = 0; S.close = 24 * 60; });
     SHOPS.filter(S => S.kind === 'respray').forEach((S, i) => {

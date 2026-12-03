@@ -35,7 +35,11 @@ const CASTS = {
     flat: [],
     garage: [[-3.6, 5.2, 0.9, 'idle', 0, 0, 1, 0], [2.9, 8.2, -1.7, 'idle', 0, 0, 1, 0], [-4.2, 13.6, 2.6, 'talk', 0, 0, 1, 1]],
     // (0.12.1) the fight hall: the promoter behind his table, two at the door, the crowd round the pit (the way in from the door kept clear)
-    fight: [[-6, 3.9, PI, 'idle', 0, 0, 1, 0], [2.2, 1.6, -2.4, 'idle', 0, 0, 1, 0], [-7.6, 4.6, 2.6, 'talk', 0, 0, 1, 1]]
+    fight: [[-6, 3.9, PI, 'idle', 0, 0, 1, 0], [2.2, 1.6, -2.4, 'idle', 0, 0, 1, 0], [-7.6, 4.6, 2.6, 'talk', 0, 0, 1, 1]],
+    // (0.16.27) the clothes shop: the shop assistant at the till, people looking along the rails and the shelves, two at a table,
+    // the two mannequins on their plinths by the door (role 'mq': people standing still, white, in the shop's clothes)
+    boutique: [[3.9, 11.6, PI, 'idle', 0, -1, 1, 0], [-4.1, 4.6, -P2, 'idle', 0, -1, 1, 1], [-4.1, 8.4, -P2, 'talk', 0, -1, 1, 1], [4.15, 6.0, P2, 'idle', 0, -1, 1, 1],
+        [0.0, 5.6, 0.4, 'talk', 2, -1, 1, 1], [-3.0, 1.7, PI, 'idle', 0, 0, 0, 0, 'mq'], [3.0, 1.7, PI, 'idle', 0, 1, 0, 0, 'mq']]
 };
 for (let k = 0; k < 26; k++) {                                       // the fight crowd: two rows round the pit, facing it, cheering (the dance's bounce) or talking
     const a = k / 26 * 6.2832 + 0.12, r = 7.5 + (k % 2) * 1.0, x = RING_C[0] + Math.sin(a) * r, z = RING_C[1] + Math.cos(a) * r;
@@ -101,8 +105,9 @@ function swap(minute) {
             P.on = on; if (!on) continue;
             let tries = 0; do dress(P, PR); while (C[5] >= 0 && P.body !== C[5] && ++tries < 20);
             if (S.tpl === 'club' && club.night) partyDress(P, PR, C[8] || '');   // (0.15.0: dressed for the night out)
+            if (C[8] === 'mq') mannequin(P, PR);
             P.role = C[8] || '';
-            toWorld(C[0], C[1], W2); P.x = P.rx = W2[0]; P.z = P.rz = W2[1]; P.y = club.oy + (C[3] === 'dance' && C[1] > 15 ? 0.4 : C[8] === 'pod' ? 0.55 : 0);
+            toWorld(C[0], C[1], W2); P.x = P.rx = W2[0]; P.z = P.rz = W2[1]; P.y = club.oy + (C[3] === 'dance' && C[1] > 15 ? 0.4 : C[8] === 'pod' ? 0.55 : C[8] === 'mq' ? 0.12 : 0);
             P.h = P.rh = club.h + C[2]; P.clip = clipOf(C[3]); P.frame = PR() * (P.clip.n - 1); P.w2 = 0; P.lean = 0; P.down = 0; P.crate = C[6];
         }
         inside.music = S.music || '';
@@ -114,6 +119,15 @@ function swap(minute) {
         if (!inside.garage) { placePlayer(S.px, S.pz, club.h + Math.PI); player.camYaw = club.h + Math.PI; player.camInit = false; }
         inside.garage = false;
     }
+}
+// (0.16.27) a clothes shop's mannequin: white all over (no hair, the brows the skin's colour), in a T-shirt or a shirt and trousers
+// in the shop's colours (the garments' kinds: src/sim/clothes.js)
+const MQ = [[236, 234, 228], [30, 30, 34], [40, 52, 86], [150, 30, 34], [196, 176, 140], [80, 92, 56], [70, 110, 170]];
+function mannequin(P, R) {
+    const c = P.col, pick = () => MQ[Math.floor(R() * MQ.length)], set = (k, v, a) => { c[k * 4] = v[0]; c[k * 4 + 1] = v[1]; c[k * 4 + 2] = v[2]; if (a !== undefined) c[k * 4 + 3] = a; };
+    P.west = false; P.fstyle = 0;
+    set(0, [226, 226, 230]); set(4, [226, 226, 230], 60); set(1, pick(), R() < 0.5 ? 1 : 0); set(2, pick(), 0); set(3, R() < 0.5 ? [236, 236, 232] : [40, 30, 24]); set(5, [236, 234, 228]);
+    c[23] = 16 + [0, 1, 2, 3, 5][Math.floor(R() * 5)] + 8 * [0, 1][Math.floor(R() * 2)];
 }
 // (0.15.0) the VIP opened (paid at the rope): the doorman steps aside, the opening lets him through (src/world/interior.js vipGap)
 export function vipOpen() {
@@ -145,6 +159,7 @@ function lights() {
     else if (T === 'office') { add(0, 4.5, 7, 0.32, 0.33, 0.36); }
     else if (T === 'flat') { add(-0.8, 12.6, 3.5, 0.5, 0.36, 0.2); add(0, 3, 6, 0.3, 0.25, 0.18); }
     else if (T === 'fight') { add(RING_C[0], RING_C[1], 11, 0.6, 0.5, 0.34); for (const [x, z] of [[-8.6, 14], [8.6, 10], [-3.5, 21.6], [3.5, 21.6]]) add(x, z, 3, 0.55 + Math.sin(t * 9 + x) * 0.08, 0.3, 0.1); }
+    else if (T === 'boutique') { add(0, 5.5, 7.5, 0.34, 0.32, 0.29); add(-1.4, 9.7, 3.6, 0.42, 0.4, 0.36); add(4, 11.5, 3.5, 0.32, 0.28, 0.22); }
     else if (T === 'garage') { add(0, 9.5, 8, 0.36, 0.38, 0.42); add(0, 3, 6, 0.25, 0.26, 0.28); }
 }
 export { DEPTH };

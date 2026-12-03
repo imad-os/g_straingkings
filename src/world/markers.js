@@ -12,8 +12,8 @@ import { gl, program, canvasTexture } from '../engine/gl.js';
 const MAX = 16;
 export const marks = { n: 0, d: new Float32Array(MAX * 8), t: 0, night: 0, on: true };   // x, y, z, size, r, g, b, icon (a < 0: the ring)
 // the icons' order in the atlas (8 across, 128 px each)
-export const ICON = { club: 0, biz: 1, guns: 2, safe: 3, respray: 4, courier: 5, race: 6, fight: 7 };
-export const MARK_COL = { club: [1.0, 0.25, 0.72], biz: [0.15, 0.85, 0.7], safe: [0.25, 0.9, 0.45], guns: [1.0, 0.3, 0.22], respray: [0.3, 0.6, 1.0], courier: [1.0, 0.76, 0.18], race: [0.95, 0.95, 0.95], fight: [0.72, 0.32, 1.0] };
+export const ICON = { club: 0, biz: 1, guns: 2, safe: 3, respray: 4, courier: 5, race: 6, fight: 7, clothes: 8 };
+export const MARK_COL = { club: [1.0, 0.25, 0.72], biz: [0.15, 0.85, 0.7], safe: [0.25, 0.9, 0.45], guns: [1.0, 0.3, 0.22], respray: [0.3, 0.6, 1.0], courier: [1.0, 0.76, 0.18], race: [0.95, 0.95, 0.95], fight: [0.72, 0.32, 1.0], clothes: [0.2, 0.85, 0.95] };
 
 const VS = `
 precision highp float;
@@ -46,7 +46,7 @@ void main() {
     if (d > 0.0) discard;
     float edge = smoothstep(0.0, -0.03, d);
     float rim = smoothstep(-0.13, -0.1, d);
-    vec2 uv = vec2((cellI + 0.5 + v_q.x * 0.36) / 8.0, 0.5 - v_q.y * 0.36);
+    vec2 uv = vec2((cellI + 0.5 + v_q.x * 0.36) / 16.0, 0.5 - v_q.y * 0.36);
     float ic = texture(u_tex, uv).a;
     vec3 base = mix(vec3(0.05, 0.06, 0.08), v_c * 0.22, 0.35);
     vec3 col = mix(mix(base, vec3(1.0), ic), v_c, rim);
@@ -57,7 +57,7 @@ const RIGHT = new Float32Array(3), UP = new Float32Array(3), BUF = new Float32Ar
 
 // the icons, white on transparent, 128 px cells
 function atlas() {
-    const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 128;
+    const cv = document.createElement('canvas'); cv.width = 2048; cv.height = 128;   // (0.16.27: 16 cells, 9 used)
     const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.strokeStyle = '#fff'; c.lineCap = 'round'; c.lineJoin = 'round';
     const cell = (i, f) => { c.save(); c.translate(i * 128 + 64, 64); f(); c.restore(); };
     cell(0, () => {                                                   // a cocktail glass
@@ -99,6 +99,10 @@ function atlas() {
         for (const x of [-16, 0, 16]) { c.beginPath(); c.moveTo(x, -18); c.lineTo(x, 4); c.stroke(); }
         c.beginPath(); c.moveTo(-34, 6); c.quadraticCurveTo(-6, 6, 4, 18); c.stroke();
         c.globalCompositeOperation = 'source-over';
+    });
+    cell(8, () => {                                                   // a T-shirt on its hanger (the clothes shops, 0.16.27)
+        c.lineWidth = 5; c.beginPath(); c.arc(0, -40, 6, 3.4, 6.6); c.stroke(); c.beginPath(); c.moveTo(0, -34); c.lineTo(-30, -18); c.lineTo(30, -18); c.closePath(); c.stroke();
+        c.beginPath(); c.moveTo(-14, -18); c.lineTo(-40, -6); c.lineTo(-30, 10); c.lineTo(-20, 4); c.lineTo(-20, 40); c.lineTo(20, 40); c.lineTo(20, 4); c.lineTo(30, 10); c.lineTo(40, -6); c.lineTo(14, -18); c.quadraticCurveTo(0, -8, -14, -18); c.closePath(); c.fill();
     });
     return canvasTexture(cv, false);
 }

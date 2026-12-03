@@ -567,6 +567,18 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   days without an answer (romance.js `stageNow`, `add`, `sendGift`); a pink heart at her café on the minimap / city map until they
   meet (`heartTag` in play.js). In a room only its people were drawn and he was not one of them: the hero always drawn
   (people.js draw loop `P.hero`). Check: `tests/romance.mjs`.
+- **0.16.27 clothes shops** (owner 2026-12-03: "~30 clothes shops, buy and try clothes; jeans, shirts, shorts, sleeved tops, all types
+  and colours; glasses, hats; watches and phone cases"): `src/sim/clothes.js` (`CUTS` 33 kinds x their colours `COL`, categories `CATS`:
+  tops, bottoms, shoes, traditional, hats, glasses, watches, phone cases; `clo.own` / `clo.wear`, `applyOutfit(P, w)`, `tryOn`, `wearItem`,
+  save `cl`), the garments' kinds drawn by the people's shaders (scarf byte 4 = 16 + top + 8 x bottom, the scarf's colour = the second
+  colour: `topOf` / `botOf` in PEOPLE_FS: shirt collar + buttons, polo, stripes, hoodie pocket + cords + hood down, open jacket, track
+  stripes; jeans seams, track pants, cargo pockets; `v_g` from PEOPLE_VS), hats / glasses / watches as meshes on the head / left wrist
+  (`buildAcc`, `accPose` in weapons.js, `KEY_ACC` in main.js, CAR_FS part 12 = cloth in the instance's colour), the phone's case =
+  its frame's colour (part 0, `--phcase` for the first-person phone); 30 shops (places.js kind `clothes`, chains `BOUT_NAMES`, `S.mult`
+  prices, 9:00-23:00), room `boutique` (interior.js: rails, shelves, tables, fitting rooms, the mirror, the till; mannequins = people
+  standing still, `mannequin` in club.js), the fitting room's screen `src/ui/wardrobe.js` (`wd`, `wdOpen` / `wdInput` / `wdButton`;
+  main.js `openWardrobe`, `wardrobeView`: the camera at the mirror), map icon kind 9 (`hudOpt.mapv` 2), marker icon 8. Strings
+  `src/i18n-clothes.js`. Dev: `SK.clo`, `SK.wd`, `SK.openWardrobe()`, `SK.wdInput(a)`. Check: `tests/clothes-shop.mjs`.
 - Next (the plan of every phase: DESIGN.md section 14; the list: `todo.md`): the owner's Step 4 (Detailed 30 steady on the TV,
   garbage while driving, the city bot's counts, recordings), then the advanced NPC intelligence (`docs/npc_ai_request.md`);
   Phase 4 = Act 2 when the owner approves its outline.

@@ -593,6 +593,10 @@ never battlegrounds, no real person or real organisation is depicted, and the ti
 - **Progression:** money buys weapons (8 in total: fists, bat, knife, pistol, SMG, shotgun, rifle, molotov; in the game now:
   fists, bat, pistol, SMG; the other four parked in `docs/wip/weapons.patch`, owner 2026-11-29), vehicles
   stored in garages, safehouses (save points), upgrades and respray. Skills (driving, shooting, stamina) improve with use.
+- **Clothes (0.16.27):** 30 clothes shops (fictional chains) sell what he wears: tops (T-shirts, striped, polos, shirts, hoodies,
+  jackets, track tops), trousers and shorts (jeans, chinos, joggers, cargo, shorts), shoes, the djellaba, hats, glasses, watches and
+  phone cases, each in its colours; tried on at the mirror before buying (src/sim/clothes.js, src/ui/wardrobe.js). Every vehicle he
+  drives into an owned safehouse's garage becomes his, stolen or not (src/sim/garage.js).
 - **Vehicles (~20 by the end):** hatchback, small city car, saloon, van, pickup, truck, scooter, motorbike, SUV,
   sports car, police car and van, bus (traffic only), speedboat (Act 2). Built so far (0.4.9): hatch, sedan, van, police car,
   scooter, motorbike, pickup, SUV, bus (9 body styles, shaped in code). All original designs, no real brands. The CC0

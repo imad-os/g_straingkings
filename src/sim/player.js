@@ -5,6 +5,7 @@
 // and parked cars, and is drawn by the crowd's renderer with two clips blended: idle / walk / jog / sprint by his speed,
 // in step with his feet. Nothing is allocated per step.
 import { crowd, newPerson, dress, clipOf } from '../world/people.js';
+import { applyOutfit } from './clothes.js';
 import { world, heightAt, onStreet, BOX_W, HALF_L, IBQ, insideBuildingQ, footAt } from '../world/world.js';
 import { rng } from '../engine/math.js';
 import { ctl } from '../controls.js';
@@ -34,6 +35,7 @@ export function makePlayer() {
     P.on = false; P.hero = true; P.stand = true; P.clip = clipOf('idle'); P.frame = 0; P.rate = 1;
     player.P = P;
     crowd.extra.push(P);
+    applyOutfit(P);                                                         // (0.16.27 what he wears: src/sim/clothes.js)
 }
 
 // put him at (x, z) facing heading h (on the nearest surface); the camera behind him

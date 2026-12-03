@@ -10,7 +10,7 @@ import { K } from './materials.js';
 import { world, heightAt, onStreet } from './world.js';
 
 // the signs (0.11.0: one small texture per place, drawn from its name when its front is built: src/sim/places.js S.name)
-const DOORS = { safe: [[24, 58, 44], [32, 72, 56]], guns: [[58, 36, 22], [72, 46, 30]], courier: [[20, 42, 80], [28, 56, 102]], club: [[16, 16, 20], [30, 30, 36]], biz: [[22, 70, 128], [30, 88, 156]] };
+const DOORS = { safe: [[24, 58, 44], [32, 72, 56]], guns: [[58, 36, 22], [72, 46, 30]], courier: [[20, 42, 80], [28, 56, 102]], club: [[16, 16, 20], [30, 30, 36]], biz: [[22, 70, 128], [30, 88, 156]], clothes: [[30, 32, 36], [44, 46, 52]] };
 const STONE = [206, 196, 176], STEP = [178, 170, 152], BRASS = [208, 168, 76], METAL = [128, 134, 140], RIB = [150, 156, 162], BOARD = [26, 26, 30];
 
 export const fronts = { list: [], tex: true, tried: 0 };

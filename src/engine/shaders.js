@@ -386,6 +386,9 @@ void main() {
     } else if (part == 11) {                // (0.10.4) his phone's screen: lit, a soft gradient down it, the sky's sheen on the glass
         vec3 a = v_col.rgb * v_col.rgb; float g = clamp(v_loc.y * 12.0 + 0.5, 0.0, 1.0);
         c = mix(a * 1.9 + 0.05, a * 0.55, g) + env * (0.03 + 0.25 * pow(1.0 - nv, 4.0));
+    } else if (part == 12) {                // (0.16.27) cloth in the instance's colour (a hat, a strap): matte, a faint sheen
+        vec3 base = v_paint.rgb * v_paint.rgb;
+        c = base * (u_sunCol * nl * sh + amb) + u_sunCol * sh * 0.025 * pow(nh, 10.0);
     } else if (part == 10) {                // blued gun metal: dark, a soft sheen of the sky, a tight highlight
         float fr = 0.05 + 0.5 * pow(1.0 - nv, 4.0);
         c = v_col.rgb * v_col.rgb * (u_sunCol * nl * sh + amb) + env * fr * 0.35 + u_sunCol * sh * (pow(nh, 60.0) * 0.5 + pow(nh, 8.0) * 0.04);
@@ -456,7 +459,7 @@ ${UNI}
 uniform mat4 u_shadowVP; out vec3 v_sh;
 #endif
 out vec3 v_n; out vec2 v_uv; out vec4 v_col; flat out vec4 v_mat; out float v_fog;
-out vec4 v_cov; flat out vec3 v_top, v_bot, v_shoe, v_scarf; out vec3 v_rp; flat out float v_glit;
+out vec4 v_cov; flat out vec3 v_top, v_bot, v_shoe, v_scarf; out vec3 v_rp; flat out float v_glit; out vec3 v_g; flat out vec2 v_pat;
 const vec4 QS = vec4(1.0 / 32767.0, 1.0 / 32767.0, 1.0 / 32767.0, 4.0 / 32767.0);
 vec4 m0, m1, m2;
 int s0, s1; float sf, sw;                       // a second clip blended in (i_anim2: row, frame, frames (< 0: loops), weight)
@@ -477,6 +480,10 @@ void main() {
     // (0.14.8, 18+ only: src/world/people.js) a fashion look in the scarf's fourth byte: 1 a crop top + jeans, 2 a sleeveless top + a mini
     // skirt, 3 a short sleeveless dress, 4 a crop top + shorts
     int sty = robe ? 0 : int(i_scarf.a * 255.0 + 0.5);
+    // (0.16.27, the clothes shops: src/sim/clothes.js) 16 + top + 8 x bottom = what the garments are (the scarf's colour: their second
+    // colour): tops 0 a T-shirt, 1 a shirt, 2 a polo, 3 stripes, 4 a hoodie, 5 an open jacket, 6 a track top; bottoms 0 plain, 1 jeans,
+    // 2 track pants, 3 cargo
+    int pt = 0, pb = 0; if (sty >= 16) { pt = (sty - 16) - ((sty - 16) / 8) * 8; pb = (sty - 16) / 8; sty = 0; }
     float glit = sty >= 5 ? 1.0 : 0.0; if (sty >= 5) sty -= 3;           // (0.15.0, a club night: 5-7 = 2-4 in sequins that catch the light)
     bool crop = sty == 1 || sty == 4, bare = sty == 2 || sty == 3, skirt = sty == 2 || sty == 3;
     if (hood) scarf = true;
@@ -517,7 +524,7 @@ void main() {
             cov.z = u_b1.y - p0.y;
             if (crop) cov.w = min(cov.w, p0.y - (u_b1.y + 0.1));                   // (the midriff bare between the top and the waistband)
             if (bare && p0.y > u_b1.x - 0.16) cov.w = min(cov.w, u_b0.x * 0.78 - abs(p0.x));   // (the shoulders bare: only up there)
-            if (djl && !hood) {             // the hood down: a fold of cloth across the shoulders behind
+            if ((djl && !hood) || pt == 4) {   // the hood down: a fold of cloth across the shoulders behind (a hoodie's too)
                 float yb = (u_b1.x + 0.02 - p0.y) / 0.34, bz = clamp((u_b1.w - 0.07 - p0.z) / 0.07, 0.0, 1.0), hw = 0.19 * (1.0 - yb * 0.75);
                 if (yb > 0.0 && yb < 1.0) p0.z -= 0.065 * sin(yb * 3.14159) * bz * (1.0 - smoothstep(hw - 0.05, hw, abs(p0.x)));   // (a pouch narrowing to a point)
             }
@@ -565,7 +572,11 @@ void main() {
     vec3 wp = vec3(c * sp.x + s * sp.z, sp.y, -s * sp.x + c * sp.z) * sc + i_pos.xyz;
     v_n = normalize(vec3(c * sn.x + s * sn.z, sn.y, -s * sn.x + c * sn.z));
     v_uv = a_uv; v_col = vec4(col, a_nrm.w); v_mat = vec4(a_bone.w, kind, float(reg), loose); v_cov = cov; v_rp = p0; v_glit = glit;
-    v_top = i_top.rgb; v_bot = i_bot.rgb; v_shoe = i_shoe.rgb; v_scarf = hood ? i_top.rgb : i_scarf.rgb;
+    v_top = i_top.rgb; v_bot = i_bot.rgb; v_shoe = i_shoe.rgb; v_scarf = hood ? i_top.rgb : i_scarf.rgb; v_pat = vec2(float(pt), float(pb));
+    // where on the garment (rest pose, metres, small numbers): trunk x across, y down from the collar, z out from the neck's line;
+    // arms how far along, y above the arm's line; legs out from the leg's axis (outer side +), how far down, z to the front
+    v_g = reg == 4 ? vec3(p0.x, u_b1.x - p0.y, p0.z - u_b1.w) : reg <= 3 ? vec3(abs(p0.x) - u_b0.x, p0.y - (u_b1.x - 0.075), p0.z - u_b1.w)
+        : vec3(abs(p0.x) - u_b3.x, u_b0.z - p0.y, p0.z - u_b3.y);
     v_fog = 1.0 - exp(-length(u_eye - wp) * u_fogDen);
 #ifdef SHADOW
     vec4 shp = u_shadowVP * vec4(wp + v_n * 0.06, 1.0); v_sh = shp.xyz * 0.5 + 0.5;
@@ -573,7 +584,7 @@ void main() {
     gl_Position = u_vp * vec4(wp, 1.0);
 }`;
 export const PEOPLE_FS = FS_HEAD + `
-in vec4 v_cov; flat in vec3 v_top, v_bot, v_shoe, v_scarf; in vec3 v_rp; flat in float v_glit;
+in vec4 v_cov; flat in vec3 v_top, v_bot, v_shoe, v_scarf; in vec3 v_rp; flat in float v_glit; in vec3 v_g; flat in vec2 v_pat;
 uniform highp vec4 u_b0, u_b1, u_b3;
 // (0.14.0) cloth is not paint: soft folds down the trouser legs (more on a loose cut) and creases behind the knees, at the
 // elbows and above the belt; from the rest pose (v_rp: metres round the body, small numbers), no texture, no hash
@@ -593,14 +604,56 @@ float folds(int reg) {
     }
     return f;
 }
+// (0.16.27) what a top is (v_pat.x): its collar, buttons, stripes, pocket, open front, track stripes; v_scarf: its second colour.
+// v_g: where on it (see PEOPLE_VS). Lines from distances: no texture, no hash.
+vec3 topOf(int reg) {
+    int t = int(v_pat.x + 0.5); vec3 c = v_top, s = v_scarf; float x = v_g.x, y = v_g.y, z = v_g.z;
+    if (t == 0) return c;
+    if (reg == 4) {
+        bool front = z > 0.0;
+        if (t == 1 || t == 2) {                                       // a shirt / a polo: the collar's band, the placket, its buttons
+            float col = smoothstep(0.0, 0.006, y) * (1.0 - smoothstep(0.03, 0.036, y));
+            c *= 1.0 - 0.16 * col;
+            float pl = t == 1 ? 1.0 : 1.0 - smoothstep(0.13, 0.14, y);
+            if (front && abs(x) < 0.016 && y > 0.02) { c *= 1.0 - 0.14 * pl; float bt = length(vec2(x, (fract(y / 0.075) - 0.5) * 0.075)); if (bt < 0.0055 && pl > 0.5) c = mix(c, s, 0.85); }
+        } else if (t == 3) {                                          // stripes across
+            c = mix(c, s, step(0.5, fract(y * 13.0)));
+        } else if (t == 4) {                                          // a hoodie: the front pocket, the two cords
+            if (front && y > 0.36 && y < 0.5 && abs(x) < 0.13 - (0.5 - y) * 0.25) c *= 0.82;
+            if (front && y > 0.01 && y < 0.15 && abs(abs(x) - 0.035) < 0.004) c = s;
+        } else if (t == 5) {                                          // an open jacket: what is under it down the front, the lapels' edges
+            float w = 0.05 + y * 0.05;
+            if (front && abs(x) < w) c = s; else if (front && abs(x) < w + 0.008) c *= 0.7;
+        } else if (t == 6) {                                          // a track top: the zip, two stripes down the sides
+            if (front && abs(x) < 0.004) c = mix(c, vec3(0.75), 0.6);
+            if (abs(abs(x) - (u_b0.x - 0.03)) < 0.012 && abs(z) < 0.05) c = s;
+        }
+    } else if (t == 6 || t == 3) {                                    // the sleeves: the track top's stripes along them, the stripes round them
+        if (t == 6 && y > 0.035 && y < 0.055) c = s;
+        if (t == 3) c = mix(c, s, step(0.5, fract(x * 13.0)));
+    } else if (t == 1 && reg <= 3) {                                  // a long-sleeved shirt's cuff
+        c *= 1.0 - 0.12 * step(0.42, x) * step(x, 0.47);
+    }
+    return c;
+}
+// what the trousers are (v_pat.y): jeans (the seams in a lighter thread, worn lighter at the thighs), track pants (two stripes down
+// the outside, a cuff), cargo (a pocket on the side of each thigh)
+vec3 botOf(int reg) {
+    int t = int(v_pat.y + 0.5); vec3 c = v_bot; float o = v_g.x, y = v_g.y, z = v_g.z;
+    if (t == 0 || reg != 5) return c;
+    if (t == 1) { c *= 1.0 + 0.12 * exp(-(y - 0.22) * (y - 0.22) * 40.0) * step(0.0, z); if (abs(z) < 0.004 && o > 0.0) c = mix(c, vec3(0.78, 0.6, 0.3), 0.55); }
+    else if (t == 2) { if (abs(z) < 0.018 && o > 0.0 && abs(z) > 0.006) c = v_scarf; if (y > 0.86) c *= 0.8; }
+    else if (t == 3) { if (o > 0.02 && y > 0.3 && y < 0.48 && abs(z) < 0.06) c *= abs(z) > 0.052 || y < 0.31 || y > 0.47 ? 0.72 : 0.9; }
+    return c;
+}
 void main() {
     vec3 a;
     int reg = int(v_mat.z + 0.5);
     if (v_mat.y > 0.5) a = v_col.rgb * texture(u_alb, vec3(v_uv, v_mat.x)).rgb;          // hair, eyes
     else if (v_cov.x > 0.0) a = v_scarf;
     else if (v_cov.y > 0.0) a = v_shoe;
-    else if (v_cov.z > 0.0) a = v_bot * folds(reg);
-    else if (v_cov.w > 0.0) a = v_top * folds(reg);
+    else if (v_cov.z > 0.0) a = botOf(reg) * folds(reg);
+    else if (v_cov.w > 0.0) a = topOf(reg) * folds(reg);
     else a = v_col.rgb * texture(u_alb, vec3(v_uv, v_mat.x)).rgb;                        // skin
     vec3 lit = lightIt(a, normalize(v_n), sunShadow());
     if (v_glit > 0.5 && (v_cov.z > 0.0 || v_cov.w > 0.0) && v_cov.y <= 0.0) {          // (0.15.0) sequins: tiny cells flashing as the light turns

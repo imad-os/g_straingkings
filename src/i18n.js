@@ -5,6 +5,7 @@ import { PLACESTXT } from './i18n-places.js';
 import { GIGSTXT } from './i18n-gigs.js';
 import { STEP3TXT } from './i18n-step3.js';
 import { VICETXT } from './i18n-vice.js';
+import { CLOTHESTXT } from './i18n-clothes.js';
 import { LIFETXT } from './i18n-life.js';
 // Every text of the game in English, French, Spanish and Arabic (fallback English; Arabic mirrors menus only).
 export const TEXT = {
@@ -323,6 +324,7 @@ for (const l in MORE) Object.assign(TEXT[l], MORE[l]);
 for (const l in HUDTXT) Object.assign(TEXT[l], HUDTXT[l]);
 for (const l in PHONETXT) Object.assign(TEXT[l], PHONETXT[l]);
 for (const l in VICETXT) { Object.assign(TEXT[l], VICETXT[l]); if (TEXT[l].bk_k) { TEXT[l].bk_k.vip = VICETXT[l].bk_vip; TEXT[l].bk_k.gift = VICETXT[l].bk_gift; TEXT[l].bk_k.date = VICETXT[l].bk_date; TEXT[l].bk_k.vice = VICETXT[l].bk_vice; } }   // 0.15.0: the night life, the girlfriend, the vice jobs (src/i18n-vice.js)
+for (const l in CLOTHESTXT) { Object.assign(TEXT[l], CLOTHESTXT[l]); if (TEXT[l].bk_k) TEXT[l].bk_k.clothes = CLOTHESTXT[l].bk_clothes; }   // 0.16.27: the clothes shops (src/i18n-clothes.js)
 for (const l in STEP3TXT) { Object.assign(TEXT[l], STEP3TXT[l]); if (TEXT[l].bk_k) { TEXT[l].bk_k.ryde = STEP3TXT[l].bk_ryde; TEXT[l].bk_k.deliver = STEP3TXT[l].bk_deliver; } }   // 0.14.0: Step 3 (src/i18n-step3.js)
 for (const l in GIGSTXT) { Object.assign(TEXT[l], GIGSTXT[l]); if (TEXT[l].bk_k) { TEXT[l].bk_k.yummo = GIGSTXT[l].bk_yummo; TEXT[l].bk_k.yalla = GIGSTXT[l].bk_yalla; TEXT[l].bk_k.ghost = GIGSTXT[l].bk_ghost; } }   // 0.12.0: the gig apps, the mini-games (src/i18n-gigs.js)
 for (const l in PLACESTXT) { Object.assign(TEXT[l], PLACESTXT[l]); if (TEXT[l].bk_k) TEXT[l].bk_k.food = PLACESTXT[l].bk_food; }   // 0.11.0: the places (src/i18n-places.js)   // 0.10.0: the phone (src/i18n-phone.js)   // 0.8.5: the title screen, Settings > HUD (src/i18n-hud.js)     // 0.6.4: Controls and Missions (src/i18n-more.js)

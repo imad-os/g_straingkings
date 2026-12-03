@@ -7,7 +7,7 @@
 // pose: there the gun points straight ahead. No allocation per frame.
 import { Builder } from '../engine/gl.js';
 import { crowd, clipOf, LIVE } from './people.js';
-import { loft, tube, grid } from './bike.js';
+import { loft, tube, grid, disc } from './bike.js';
 
 export const WEAPON_MESH = ['bat', 'pistol', 'smg', 'knife', 'shotgun', 'rifle', 'molotov'];   // mesh index by weapon id - 1 (fists: none)
 const GUN = [40, 42, 46], STEEL = [150, 152, 158], GRIP = [26, 24, 22], WOOD = [138, 88, 50], DWOOD = [96, 58, 32], TAPE = [30, 30, 32],
@@ -76,7 +76,7 @@ export function buildWeapon(kind) {
         tube(b, [[0, 0, 0.15], [0.002, 0.003, 0.172], [-0.004, 0.002, 0.19], [0.006, -0.004, 0.205], [0.012, -0.012, 0.215]], [0.0095, 0.0145, 0.013, 0.01, 0.005], 8, RAG, 3, 220, true);
         tube(b, [[0, 0.004, 0.185], [0.012, 0.016, 0.198], [0.02, 0.02, 0.218]], [0.008, 0.006, 0.003], 6, SOOT, 3, 210, true);   // a scorched flap
     } else if (kind === 'phone') {                                  // (0.10.4) his phone, held: lying along the fingers (+z), its screen on +x (away from the palm, toward his eyes)
-        loft(b, [[-0.042, 0, 0.0486, 0.006, 6], [-0.04, 0, 0.0498, 0.0062, 6], [0.158, 0, 0.0498, 0.0062, 6], [0.161, 0, 0.0486, 0.006, 6]], 16, PHONE, 2, 235, true);   // the frame (polished; larger than life: it reads at TV distance; 0.12.0 x1.2)
+        loft(b, [[-0.042, 0, 0.0486, 0.006, 6], [-0.04, 0, 0.0498, 0.0062, 6], [0.158, 0, 0.0498, 0.0062, 6], [0.161, 0, 0.0486, 0.006, 6]], 16, PHONE, 0, 235, true);   // the frame in its case (0.16.27: the case's colour, src/sim/clothes.js; polished; larger than life: it reads at TV distance; 0.12.0 x1.2)
         loft(b, [[-0.038, 0, 0.0458, 0.0011, 8, 0.0062], [0.156, 0, 0.0458, 0.0011, 8, 0.0062]], 16, SCREEN, 11, 255, true);   // the screen, lit (part 11)
         loft(b, [[0.114, 0.022, 0.012, 0.0024, 2.2, -0.007], [0.142, 0.022, 0.012, 0.0024, 2.2, -0.007]], 10, POLY, 3, 210, true);   // the camera bump, at the back
     } else {                                                          // the bat: round, a knob, a taped handle, the barrel swelling out
@@ -424,5 +424,89 @@ export function phonePose(P, slot, k) {
         D[(slot * W + bn * 3 + r) * 4 + c] = v > 32767 ? 32767 : v < -32767 ? -32767 : Math.round(v);
     }
     P.live = slot;
+    return true;
+}
+
+// ---------------------------------------------------------------- what he wears on his head and wrist (0.16.27, the clothes shops:
+// src/sim/clothes.js): hats, glasses, watches, as small meshes in the cars' vertex format (parts: 0 gloss in the item's colour,
+// 12 matte cloth in the item's colour, 1 dark glass, 2 chrome, 3 by vertex colour). Each is modelled in the rest pose (T-pose,
+// facing +z, metres) about its bone's joint (the head's; the left hand's = the wrist) and carried by that bone's pose
+// (accPose). Original shapes.
+export const ACC_N = 9;                                              // cap, beanie, bucket, fedora, sunglasses, aviators, glasses, a watch (strap), a watch (metal)
+const HC = [0, 0.12, 0.02];                                          // the head's centre from the head joint (rest, body 0: the head 1.58-1.81 m, the eyes 1.70 m, 8 cm before the joint's line)
+function ell(cx, cy, cz, rx, ry, rz, a0, a1, rows, n, yBias) {        // rings of an ellipsoid from latitude a0 to a1 (radians, 0 the equator)
+    const P = [];
+    for (let i = 0; i <= rows; i++) {
+        const a = a0 + (a1 - a0) * i / rows, cy2 = Math.cos(a), sy = Math.sin(a), ring = [];
+        for (let k = 0; k < n; k++) { const t = k / n * 6.2832; ring.push([cx + Math.sin(t) * rx * cy2, cy + sy * ry + (yBias ? yBias(Math.cos(t)) * cy2 : 0), cz + Math.cos(t) * rz * cy2]); }
+        P.push(ring);
+    }
+    return P;
+}
+function ringBand(cx, cy, cz, prof, n) {                              // a closed profile [r, y] swept round the vertical axis (a brim, a band)
+    const P = prof.map(([r, y]) => { const R = []; for (let k = 0; k < n; k++) { const t = k / n * 6.2832; R.push([cx + Math.sin(t) * r, cy + y, cz + Math.cos(t) * r * 1.08]); } return R; });
+    return P;
+}
+export function buildAcc(i) {
+    const b = new Builder(4096), W = [255, 255, 255], DK = [24, 24, 26], hx = HC[0], hy = HC[1], hz = HC[2];
+    if (i === 0) {                                                    // a baseball cap: six panels' crown, a button, a curved brim in front
+        grid(b, ell(hx, hy + 0.012, hz - 0.004, 0.1, 0.098, 0.108, 0, 1.5, 6, 24, (c) => c * 0.012), 24, W, 12, 230, true, false);
+        disc(b, hx, hy + 0.111, hz - 0.004, 0.011, 0, 1, 0, 10, W, 12);
+        loft(b, [[hz + 0.07, hy + 0.012, 0.004, 0.092, 2.4], [hz + 0.12, hy + 0.004, 0.004, 0.086, 2.4], [hz + 0.165, hy - 0.006, 0.0035, 0.066, 2.2], [hz + 0.175, hy - 0.009, 0.003, 0.05, 2]], 16, W, 12, 220, true);
+    } else if (i === 1) {                                             // a beanie: a knit dome down to the ears, a turned-up cuff
+        grid(b, ell(hx, hy + 0.004, hz - 0.004, 0.103, 0.11, 0.112, 0, 1.52, 7, 24), 24, W, 12, 225, true, false);
+        grid(b, ringBand(hx, hy, hz - 0.004, [[0.104, -0.02], [0.111, -0.016], [0.112, 0.018], [0.105, 0.024], [0.104, -0.02]], 24), 24, W, 12, 210, true, false);
+    } else if (i === 2) {                                             // a bucket hat: a soft crown, a brim sloping down all round
+        grid(b, ell(hx, hy + 0.02, hz - 0.004, 0.102, 0.09, 0.106, 0, 1.5, 6, 24), 24, W, 12, 228, true, false);
+        grid(b, ringBand(hx, hy, hz - 0.004, [[0.1, 0.024], [0.158, -0.01], [0.158, -0.016], [0.1, 0.016], [0.1, 0.024]], 28), 28, W, 12, 215, true, false);
+    } else if (i === 3) {                                             // a fedora: a tall crown with its pinch, a dark band, a flat brim turned up behind
+        grid(b, ell(hx, hy + 0.03, hz - 0.004, 0.098, 0.105, 0.11, 0, 1.45, 6, 24, (c) => -0.012 * Math.max(0, c)), 24, W, 12, 228, true, false);
+        grid(b, ringBand(hx, hy, hz - 0.004, [[0.1, 0.03], [0.102, 0.032], [0.102, 0.058], [0.099, 0.06], [0.1, 0.03]], 24), 24, DK, 3, 200, true, false);
+        grid(b, ringBand(hx, hy, hz - 0.004, [[0.098, 0.034], [0.17, 0.03], [0.172, 0.024], [0.098, 0.028], [0.098, 0.034]], 28), 28, W, 12, 215, true, false);
+    } else if (i >= 4 && i <= 6) {                                    // glasses: two lenses before the eyes, the bridge, the arms to the ears
+        const ey = hy - 0.021, ez = hz + 0.094, fr = i === 5 ? 0 : 12, lp = 1;
+        for (const s of [-1, 1]) {
+            const cx = hx + s * 0.034, rx = i === 5 ? 0.025 : 0.024, ry = i === 4 ? 0.019 : i === 5 ? 0.022 : 0.017;
+            const rim = []; for (let k = 0; k <= 24; k++) { const t = k / 24 * 6.2832; rim.push([cx + Math.cos(t) * rx, ey + Math.sin(t) * ry - (i === 5 ? Math.max(0, -Math.sin(t)) * 0.006 : 0), ez + 0.002 - Math.abs(Math.cos(t)) * 0.004]); }
+            tube(b, rim, i === 6 ? 0.0028 : 0.0022, 6, W, fr, 225, false);
+            if (i !== 6) { const L = []; L.push([cx, ey - (i === 5 ? 0.003 : 0), ez + 0.001]); for (let k = 0; k < 24; k++) L.push(rim[k]); const c0 = b.v(L[0][0], L[0][1], L[0][2], 0, 0, 1, 0, 0, 30, 30, 34, 245, 0, lp, 0, 0); const R = []; for (let k = 1; k < 25; k++) R.push(b.v(L[k][0], L[k][1], L[k][2], 0, 0, 1, 0, 0, 30, 30, 34, 235, 0, lp, 0, 0)); for (let k = 0; k < 24; k++) b.tri(c0, R[k], R[(k + 1) % 24]); }
+            tube(b, [[cx + s * rx, ey + 0.004, ez - 0.002], [hx + s * 0.074, ey + 0.006, ez - 0.03], [hx + s * 0.08, ey + 0.004, hz - 0.03], [hx + s * 0.078, ey - 0.012, hz - 0.055]], 0.0022, 5, W, fr, 220, false);
+        }
+        tube(b, [[hx - 0.01, ey + 0.008, ez + 0.003], [hx, ey + 0.012, ez + 0.006], [hx + 0.01, ey + 0.008, ez + 0.003]], 0.0024, 5, W, fr, 225, false);
+        if (i === 5) tube(b, [[hx - 0.058, ey + 0.021, ez - 0.001], [hx, ey + 0.024, ez + 0.006], [hx + 0.058, ey + 0.021, ez - 0.001]], 0.0016, 5, W, fr, 225, false);
+    } else {                                                          // a watch on the left wrist (the back of the wrist up, +y): the strap round it, the case, the dial
+        const sx = -0.03, P = [];
+        for (const dx of [-0.011, 0.011]) { const R = []; for (let k = 0; k < 20; k++) { const t = k / 20 * 6.2832; R.push([sx + dx, Math.sin(t) * 0.03 + 0.002, Math.cos(t) * 0.034 - 0.002]); } P.push(R); }
+        grid(b, P, 20, W, i === 7 ? 12 : 0, 225, true, false);
+        // the case: a short cylinder standing on the back of the wrist, the dial a disc on it
+        const cy = 0.033, cz = -0.002, cr = 0.018, ring0 = [], ring1 = [];
+        for (let k = 0; k < 20; k++) { const t = k / 20 * 6.2832; ring0.push([sx + Math.cos(t) * cr, cy - 0.004, cz + Math.sin(t) * cr]); ring1.push([sx + Math.cos(t) * cr, cy + 0.007, cz + Math.sin(t) * cr]); }
+        grid(b, [ring0, ring1], 20, [180, 180, 186], 2, 235, true, false);
+        disc(b, sx, cy + 0.0075, cz, cr * 0.86, 0, 1, 0, 20, i === 7 ? [18, 18, 20] : [235, 232, 220], 3);
+        disc(b, sx, cy + 0.008, cz, cr * 0.12, 0, 1, 0, 8, [200, 170, 80], 2);
+    }
+    return b;
+}
+// where accessory i goes on P: position + rotation (quaternion) into out[0..6]; false before the animation is in
+const AB = new Float32Array(12);
+function poseBone(P, bone, out) {
+    if (P.live >= 0) { const o = (P.live * NB + bone) * 12; for (let i = 0; i < 12; i++) out[i] = LF[o + i]; return; }
+    boneAt(P.clip, P.frame, P.body, bone, out, 0);
+    if (P.clip2 && P.w2 > 0.001) { boneAt(P.clip2, P.frame2, P.body, bone, AB, 0); for (let i = 0; i < 12; i++) out[i] += (AB[i] - out[i]) * P.w2; }
+}
+export function accPose(P, i, out) {
+    if (!crowd.animI || !crowd.J.rest) return false;
+    const bone = i >= 7 ? 9 : 5, M = MB, r = crowd.J.rest[P.body][bone];
+    poseBone(P, bone, M);
+    const hx = M[0] * r[0] + M[1] * r[1] + M[2] * r[2] + M[3], hy = M[4] * r[0] + M[5] * r[1] + M[6] * r[2] + M[7], hz = M[8] * r[0] + M[9] * r[1] + M[10] * r[2] + M[11];
+    const sc = 0.9 + P.col[3] / 255 * 0.2, c = Math.cos(P.rh), s = Math.sin(P.rh);
+    let xx = M[0], xy = M[4], xz = M[8], yx = M[1], yy = M[5], yz = M[9];
+    let t1 = c * xx + s * xz, t2 = -s * xx + c * xz; xx = t1; xz = t2; t1 = c * yx + s * yz; t2 = -s * yx + c * yz; yx = t1; yz = t2;
+    const xl = Math.sqrt(xx * xx + xy * xy + xz * xz) || 1; xx /= xl; xy /= xl; xz /= xl;
+    const dd = yx * xx + yy * xy + yz * xz; yx -= xx * dd; yy -= xy * dd; yz -= xz * dd;
+    const yl = Math.sqrt(yx * yx + yy * yy + yz * yz) || 1; yx /= yl; yy /= yl; yz /= yl;
+    const zx = xy * yz - xz * yy, zy = xz * yx - xx * yz, zz = xx * yy - xy * yx;
+    out[0] = P.rx + (c * hx + s * hz) * sc; out[1] = P.y + hy * sc; out[2] = P.rz + (-s * hx + c * hz) * sc;
+    toQuat(out, xx, xy, xz, yx, yy, yz, zx, zy, zz);
     return true;
 }

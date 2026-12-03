@@ -166,6 +166,14 @@ export const TPL = {
         rects: [[-10, 10, 0, 24]], h: [7],
         block: [[-7.3, -4.7, 2.5, 3.3], [-10, -8.6, 5, 9], [8.6, 10, 15, 19], [-10, -8.4, 20.5, 24], [7.6, 10, 21.6, 24], [-2.5, 2.5, 22.8, 24]],
         exit: [0, 0.9], uses: [[-6, 1.8, 'fight']], light: FIGHT_L, build: buildFight
+    },
+    // (0.16.27) the clothes shop: rails of hanging clothes down the left, shelves of folded ones and shoes down the right, two
+    // display tables, mannequins by the door, the fitting rooms and a long mirror at the back, the till on its counter
+    boutique: {
+        rects: [[-5.5, 5.5, 0, 13]], h: [3.6],
+        block: [[-5.5, -4.55, 1.6, 10.4], [4.6, 5.5, 1.6, 10.4], [-1.1, 1.1, 3.4, 4.6], [-1.1, 1.1, 6.6, 7.8], [2.4, 5.5, 11.1, 12.0], [-5.5, -3.0, 11.4, 13],
+            [-3.3, -2.7, 1.4, 2.0], [2.7, 3.3, 1.4, 2.0]],
+        exit: [0, 0.9], uses: [[-1.4, 9.7, 'wardrobe'], [3.6, 10.5, 'wardrobe']], light: SHOP_L, build: buildBoutique, mirror: [-1.4, 9.7]
     }
 };
 
@@ -378,6 +386,63 @@ function buildGarage(b, sg, P, R) {
     box(b, -1.66, 1.66, 3.9, 4.42, 15.9, 15.98, DARK); signFace(sg, -1.6, 1.6, 3.95, 4.37, 15.88, -1);
 }
 
+function buildBoutique(b, sg, P, R) {
+    const H = 3.6, WOOD = P.wood, DWOOD = P.dwood, STEEL = [190, 192, 198], DARK = [30, 30, 34], WHITE = [236, 234, 230];
+    const CLOTH = [[236, 234, 228], [30, 30, 34], [40, 52, 86], [150, 30, 34], [120, 124, 130], [196, 176, 140], [80, 92, 56], [70, 110, 170], [200, 150, 160], [96, 62, 40], [230, 190, 60], [60, 120, 90]];
+    shell(b, [-5.5, 5.5, 0, 13], H, P.floor, TL.paving, P.wall, [244, 242, 238], [['n', 4.5, 6.5, 2.6]]);
+    doorFrame(b, DWOOD, [200, 214, 222]);
+    band(b, [-5.5, 5.5, 0, 13], 0, 0.1, 0.01, DWOOD);                                    // (the skirting)
+    band(b, [-5.5, 5.5, 0, 13], 3.0, 3.06, 0.012, P.accent);                            // (a line in the chain's colour round the walls)
+    // the ceiling: two long light strips, spots over the tables
+    for (const x of [-2.4, 2.4]) box(b, x - 0.12, x + 0.12, H - 0.05, H, 1.2, 11.8, [255, 250, 238], K.light);
+    // the left wall: a long rail at two heights, clothes on hangers facing the aisle (shirts above, coats and trousers below)
+    for (const y of [1.15, 2.2]) {
+        box(b, -5.2, -5.17, y + 0.02, y + 0.05, 1.7, 10.3, STEEL);
+        for (const z of [1.75, 6.0, 10.25]) box(b, -5.5, -5.17, y + 0.02, y + 0.05, z - 0.02, z + 0.02, STEEL);
+        let z = 1.9;
+        while (z < 10.1) {
+            const c = CLOTH[Math.floor(R() * CLOTH.length)], long = y < 2 ? 0.75 + R() * 0.25 : 0.62 + R() * 0.1, d = 0.035 + R() * 0.02;
+            box(b, -5.36, -4.98, y - long, y, z, z + d, c, K.paint, 0, 225);                 // (a garment, its shoulders a little wider than its hem)
+            box(b, -5.39, -4.95, y - 0.08, y - 0.01, z - 0.005, z + d + 0.005, c, K.paint, 0, 235);
+            box(b, -5.2, -5.18, y - 0.01, y + 0.06, z + d * 0.5 - 0.004, z + d * 0.5 + 0.004, STEEL);   // (its hook)
+            z += d + 0.02 + R() * 0.05;
+        }
+    }
+    // the right wall: wooden shelves, folded stacks in their colours, shoes on the lowest
+    box(b, 5.1, 5.5, 0, 2.9, 1.6, 10.4, P.wall.map(v => v * 0.92));
+    for (const y of [0.35, 0.95, 1.55, 2.15]) {
+        box(b, 4.65, 5.12, y - 0.03, y, 1.6, 10.4, WOOD);
+        for (let z = 1.75; z < 10.2; z += 0.42 + R() * 0.12) {
+            const c = CLOTH[Math.floor(R() * CLOTH.length)];
+            if (y < 0.5) { for (const dz of [0, 0.15]) { box(b, 4.72, 5.0, y, y + 0.07, z + dz, z + dz + 0.1, c, K.paint, 0, 225); box(b, 4.72, 4.82, y + 0.07, y + 0.1, z + dz, z + dz + 0.1, c, K.paint, 0, 215); } }
+            else { const n = 2 + Math.floor(R() * 4); for (let k = 0; k < n; k++) box(b, 4.7, 5.06, y + k * 0.06, y + k * 0.06 + 0.055, z, z + 0.3, k % 2 ? c : c.map(v => v * 0.92), K.paint, 0, 222); }
+        }
+    }
+    // the display tables: light wood, folded piles, a stand of caps and sunglasses on the second
+    for (const z of [3.4, 6.6]) {
+        box(b, -1.1, 1.1, 0.72, 0.78, z, z + 1.2, WOOD); for (const [x, zz] of [[-1.0, z + 0.1], [0.95, z + 0.1], [-1.0, z + 1.05], [0.95, z + 1.05]]) box(b, x, x + 0.05, 0, 0.72, zz, zz + 0.05, DWOOD);
+        for (let k = 0; k < 6; k++) { const c = CLOTH[Math.floor(R() * CLOTH.length)], x = -0.95 + (k % 3) * 0.65, zz = z + 0.15 + Math.floor(k / 3) * 0.5, n = 2 + Math.floor(R() * 3); for (let j = 0; j < n; j++) box(b, x, x + 0.5, 0.78 + j * 0.05, 0.825 + j * 0.05, zz, zz + 0.38, j % 2 ? c : c.map(v => v * 0.9), K.paint, 0, 225); }
+    }
+    for (let k = 0; k < 5; k++) { const a = k / 5 * 6.283; cyl(b, Math.sin(a) * 0.3, 7.2 + Math.cos(a) * 0.3, 0.09, 0.95, 1.0, CLOTH[k * 2 % CLOTH.length], 10); }
+    // two mannequins' plinths by the door (the mannequins themselves are people standing still: src/sim/club.js)
+    for (const x of [-3.0, 3.0]) cyl(b, x, 1.7, 0.32, 0, 0.12, DARK, 16);
+    // the fitting rooms at the back left: two cubicles, their curtains in the chain's colour
+    box(b, -5.5, -3.0, 2.3, 2.36, 11.4, 13, WHITE); box(b, -4.27, -4.23, 0, 2.3, 11.4, 13, WHITE);
+    for (const x0 of [-5.45, -4.2]) for (let k = 0; k < 7; k++) { const x = x0 + k * 0.17; box(b, x, x + 0.16, 0.12, 2.26, 11.38 - (k % 2) * 0.03, 11.42 - (k % 2) * 0.03, P.accent.map(v => v * (k % 2 ? 0.86 : 1)), K.paint, 0, 210); }
+    // the long mirror on the back wall: a bright frame, the glass catching the shop's light, a round rug before it
+    box(b, -2.62, -0.18, 0.08, 2.42, 12.93, 13, DARK); quad(b, [-2.52, 0.18, 12.92], [-0.28, 0.18, 12.92], [-0.28, 2.32, 12.92], [-2.52, 2.32, 12.92], [0, 0, -1], [170, 186, 200], K.light, 0, 255);
+    for (let k = 0; k < 4; k++) quad(b, [-2.3 + k * 0.5, 0.4, 12.915], [-2.1 + k * 0.5, 0.4, 12.915], [-1.8 + k * 0.5, 2.1, 12.915], [-2.0 + k * 0.5, 2.1, 12.915], [0, 0, -1], [224, 232, 238], K.light, 0, 255);   // (streaks of light on the glass)
+    cyl(b, -1.4, 9.7, 0.75, 0.005, 0.02, P.accent.map(v => v * 0.7), 20);
+    // the till: the counter in dark wood with the chain's colour in front, the till, bags, a little display of watches
+    box(b, 2.4, 5.5, 0, 1.0, 11.1, 12.0, DWOOD); box(b, 2.38, 5.52, 1.0, 1.05, 11.05, 12.05, [232, 228, 220]);
+    quad(b, [2.42, 0.15, 11.09], [5.48, 0.15, 11.09], [5.48, 0.85, 11.09], [2.42, 0.85, 11.09], [0, 0, -1], P.accent, K.paint, 0, 230);
+    box(b, 3.0, 3.45, 1.05, 1.3, 11.4, 11.75, DARK); box(b, 4.2, 4.7, 1.05, 1.08, 11.3, 11.8, [40, 40, 44]);
+    for (let k = 0; k < 4; k++) box(b, 4.25 + k * 0.11, 4.31 + k * 0.11, 1.08, 1.1, 11.45, 11.6, k % 2 ? [220, 190, 90] : STEEL);
+    for (const x of [5.0, 5.25]) { box(b, x, x + 0.2, 1.05, 1.4, 11.3, 11.42, [236, 232, 224]); box(b, x + 0.03, x + 0.17, 1.4, 1.44, 11.34, 11.38, P.accent); }   // (bags in the chain's colour)
+    box(b, 2.6, 5.4, 2.4, 2.92, 12.93, 13, DARK); signFace(sg, 2.66, 5.34, 2.46, 2.86, 12.92, -1);
+    // posters of the season on the left wall's top band
+    for (const z of [3.0, 7.0]) { box(b, -5.5, -5.46, 2.45, 3.0, z, z + 1.6, DARK); quad(b, [-5.455, 2.5, z + 0.05], [-5.455, 2.5, z + 1.55], [-5.455, 2.95, z + 1.55], [-5.455, 2.95, z + 0.05], [1, 0, 0], P.accent.map(v => Math.min(255, v + 60)), K.light, 0, 230); }
+}
 function buildFight(b, sg, P, R) {
     const H = 7, DARK = [24, 24, 26], STEEL = [96, 98, 104], RUST = [120, 70, 40], TYRE = [22, 22, 24], [cx, cz] = RING_C;
     shell(b, [-10, 10, 0, 24], H, P.floor, TL.paving, P.wall, [34, 34, 38], [['n', 9, 11, 2.6]], TL.stone);
