@@ -295,7 +295,7 @@ out vec3 v_n; out vec2 v_uv; out vec4 v_col; flat out vec4 v_mat; out vec3 v_vie
 vec3 qrot(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }   // the instance's rotation (a quaternion)
 void main() {
     vec3 lp = a_pos, ln = a_nrm;
-    float dl = floor(i_col.a / 256.0 + 0.01);                     // (0.14.0) the damage level 0-3: the body dented, more at its ends
+    float dl = mod(floor(i_col.a / 256.0 + 0.01), 4.0);           // (0.14.0) the damage level 0-3 (0.16.30: the accent above it): the body dented, more at its ends
     if (dl > 0.5 && a_mat.y < 1.5) {                              // (paint and glass; moved toward the middle, the same for every
         float w = sin(a_pos.x * 7.3 + a_pos.z * 3.1 + i_pos.w) * sin(a_pos.z * 5.7 - a_pos.y * 4.3) * sin(a_pos.y * 6.1 + a_pos.x * 2.9);   // vertex at a point: no cracks)
         float ends = 0.35 + smoothstep(0.45, 1.0, abs(a_pos.z) / 2.4);
@@ -328,7 +328,9 @@ ${LIGHT}
 void main() {
     int part = int(v_mat.y + 0.5);
     float fl = v_paint.a, lit = mod(fl, 2.0), cop = mod(floor(fl * 0.5 + 0.01), 2.0), bar = mod(floor(fl * 0.25 + 0.01), 2.0), taxi = mod(floor(fl * 0.125 + 0.01), 2.0);
-    float brk = mod(floor(fl * 0.0625 + 0.01), 2.0), rev = mod(floor(fl * 0.03125 + 0.01), 2.0), hi = mod(floor(fl * 0.015625 + 0.01), 2.0), me = mod(floor(fl * 0.0078125 + 0.01), 2.0), dl = floor(fl * 0.00390625 + 0.01);
+    float brk = mod(floor(fl * 0.0625 + 0.01), 2.0), rev = mod(floor(fl * 0.03125 + 0.01), 2.0), hi = mod(floor(fl * 0.015625 + 0.01), 2.0), me = mod(floor(fl * 0.0078125 + 0.01), 2.0), dl = mod(floor(fl * 0.00390625 + 0.01), 4.0);
+    float ai = floor(fl * 0.0009765625 + 0.01);   // (0.16.30) the C3's accent colour (roof, mirrors, fog lamps' rings): red, black, cyan, white, orange, yellow, blue, grey
+    vec3 accent = ai < 0.5 ? vec3(0.77, 0.055, 0.08) : ai < 1.5 ? vec3(0.09, 0.09, 0.1) : ai < 2.5 ? vec3(0.08, 0.62, 0.74) : ai < 3.5 ? vec3(0.93, 0.93, 0.92) : ai < 4.5 ? vec3(0.92, 0.4, 0.06) : ai < 5.5 ? vec3(0.93, 0.76, 0.1) : ai < 6.5 ? vec3(0.1, 0.26, 0.66) : vec3(0.56, 0.57, 0.59);
     vec3 N = normalize(v_n), V = normalize(v_view); float dist = length(v_view);
     float sh = 1.0;
 #ifdef SHADOW
@@ -345,10 +347,10 @@ void main() {
         if (s > 0.359) {                                     // the top: windscreen, roof, rear window
             float u = (0.5 - s) / 0.14;                      // 0 in the middle .. 1 at the roof's edge
             if (z > 0.43) { part = (z < 0.93 && u < 0.93) ? 1 : 3; }
-            else if (z > -1.47) { part = 14; vcol = vec3(0.77, 0.055, 0.08); }
+            else if (z > -1.47) { part = 14; vcol = accent; }
             else {                                           // the rear window in the tailgate: black seal, then the white paint round it, the roof's spoiler over it
                 float gz = (-1.47 - z) / 0.32;               // 0 at the roof's end .. 1 at the window's foot
-                if (gz < 0.08) { part = 14; vcol = vec3(0.77, 0.055, 0.08); }
+                if (gz < 0.08) { part = 14; vcol = accent; }
                 else if (u < 0.74 && gz < 0.86) part = 1;
                 else if (u < 0.8 && gz < 0.92) part = 3;
                 else part = 0;
@@ -360,7 +362,7 @@ void main() {
             float g = max(g1, g2);
             if (z < -1.47 || (z < zC - m && t < 0.96)) part = 0;        // the C-pillar and the quarter: the body's paint
             else if (g > m) part = 1;
-            else if (z > 0.43 && t > 0.96) { part = 14; vcol = vec3(0.77, 0.055, 0.08); }
+            else if (z > 0.43 && t > 0.96) { part = 14; vcol = accent; }
         }
     }
     if (part == 0) {                        // paint with a clear coat: colour + sharp reflection, brighter at grazing angles
@@ -418,12 +420,17 @@ void main() {
         vec3 ph = texture(u_photo, v_uv).rgb;   // colour (the instance's, white) lit by the sun with a clear coat, its black trim one black;
         float L = dot(ph, vec3(0.3, 0.59, 0.11)), sat = max(ph.r, max(ph.g, ph.b)) - min(ph.r, min(ph.g, ph.b));   // the lamps and the grille stay as photographed
         bool keep = (v_lz > 1.72 && v_loc.y > 0.5 && v_loc.y < 0.98) || (v_lz < -1.75 && sat > 0.2);
-        float paint = keep ? smoothstep(0.52, 0.68, L) * (1.0 - smoothstep(0.08, 0.16, sat)) : smoothstep(0.26, 0.42, L) * (1.0 - smoothstep(0.1, 0.22, sat));
-        float blk = keep ? 0.0 : (1.0 - smoothstep(0.16, 0.28, L)) * (1.0 - smoothstep(0.12, 0.24, sat));
+        float blk = keep ? 0.0 : (1.0 - smoothstep(0.16, 0.26, L)) * (1.0 - smoothstep(0.12, 0.24, sat));
+        float paint = keep ? smoothstep(0.52, 0.68, L) * (1.0 - smoothstep(0.08, 0.16, sat)) : (1.0 - blk) * (1.0 - smoothstep(0.1, 0.22, sat));   // (0.16.30: no grey band left from the photo: a dark body is even too)
         if (v_lz > 0.9 && v_lz < 1.1 && v_loc.y > 0.93 && abs(v_loc.x) < 0.72) { paint = 0.0; blk = 1.0; }   // (the black cowl under the windscreen)
         float liner = v_col.r;                                       // (the arches' liners: black, src/world/c3.js)
+        float acz = 0.0;                                             // (0.16.30) the accent: the mirrors' shells, the fog lamps' rings
+        if (abs(v_loc.x) > 0.845 && v_lz > 0.28 && v_lz < 0.7 && v_loc.y > 0.86 && v_loc.y < 1.16) acz = 1.0;
+        float fd = length(vec2(abs(v_loc.x) - 0.68, v_loc.y - 0.45));
+        if (v_lz > 1.68 && fd > 0.055 && fd < 0.1) acz = max(acz, blk);
+        if (acz > 0.5) { paint = 1.0; blk = 0.0; }
         float fr = 0.04 + 0.96 * pow(1.0 - nv, 5.0);
-        vec3 pb = v_paint.rgb * v_paint.rgb * (0.94 + 0.06 * smoothstep(0.45, 0.9, L));   // (a faint trace of the panel lines)
+        vec3 pb = (acz > 0.5 ? accent * accent : v_paint.rgb * v_paint.rgb) * (0.94 + 0.06 * smoothstep(0.45, 0.9, L));   // (a faint trace of the panel lines)
         vec3 cp = pb * (u_sunCol * nl * sh + amb) * (1.0 - fr) + env * (0.035 + fr * 0.6) * mix(1.0, 0.6, 0.5 - N.y * 0.5)
           + u_sunCol * sh * (pow(nh, 160.0) * 1.8 + pow(nh, 18.0) * 0.06);
         vec3 cb = vec3(0.022) * (u_sunCol * nl * sh + amb) + env * (0.015 + fr * 0.2) + u_sunCol * sh * pow(nh, 30.0) * 0.05;

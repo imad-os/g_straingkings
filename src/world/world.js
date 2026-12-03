@@ -10,7 +10,7 @@ import { rng } from '../engine/math.js';
 import { L, K } from './materials.js';
 import { buildLot } from './facade.js';
 import { lamp, palm, tree } from './props.js';
-import { buildCar, PAINTS, TAXI, BUS } from './car.js';
+import { buildCar, PAINTS, TAXI, BUS, C3_VARS } from './car.js';
 import { buildBike } from './bike.js';
 import { signals, setupSignals, signalPole, lightState } from './signals.js';
 import { terraces } from './terrace.js';
@@ -520,8 +520,10 @@ function startTile(t) {
     const R = rng(t.ti * 31 + t.tj * 977 + 7), C = world.cars;
     for (let k = 0; k < npark; k++, o += 8) {
         const rs = R(), st0 = rs < 0.42 ? 0 : rs < 0.72 ? 1 : rs < 0.84 ? 2 : rs < 0.92 ? 6 : 7, taxi = st0 === 0 && R() < 0.22, st = taxi ? 9 : st0;   // (6 pickup, 7 SUV, 9 a petit taxi)
-        const car = { style: C.styles[st], si: st, kvx: 0, kvz: 0, kw: 0, x: cx + dv.getInt16(o, true) / 100, y: dv.getInt16(o + 2, true) / 100, z: cz + dv.getInt16(o + 4, true) / 100, h: dv.getInt16(o + 6, true) / 1000,
+        const c3 = st === 0 && ((k * 7 + t.ti * 3 + t.tj * 5) % 6) === 0, sf = c3 ? 10 : st;   // (0.16.30: one hatch in six a Citroën C3, its colours from C3_VARS)
+        const car = { style: C.styles[sf], si: sf, kvx: 0, kvz: 0, kw: 0, x: cx + dv.getInt16(o, true) / 100, y: dv.getInt16(o + 2, true) / 100, z: cz + dv.getInt16(o + 4, true) / 100, h: dv.getInt16(o + 6, true) / 1000,
             c: taxi ? TAXI : PAINTS[Math.floor(R() * PAINTS.length)], lights: 0, lean: 0 };
+        if (c3) car.c = C3_VARS[(k + t.ti + t.tj) % C3_VARS.length];
         // 0.10.8 (owner: "sometimes empty, sometimes crowded: at most 4 in the drawn distance, 2 where there are buildings, none
         // without"): every parking place is kept as a slot; parkStep fills a few of them near him (the random numbers still drawn,
         // so everything after stays as it was)
@@ -867,8 +869,9 @@ function cars(A) {
         // about one in four a two-wheeler (Tangier's scooters, a few motorbikes): ridden (main.js seats a rider on the near ones)
         const rs = R(); let st = k === 5 || k === 18 ? 'bus' : k % 4 === 3 ? (R() < 0.75 ? 'scooter' : 'moto') : rs < 0.5 ? 'hatch' : rs < 0.76 ? 'sedan' : rs < 0.86 ? 'van' : rs < 0.93 ? 'pickup' : 'suv';
         const taxi = st === 'hatch' && R() < 0.45; if (taxi) st = 'taxi';        // (0.8.2: Tangier's petit taxis, their own style: the band, the roof sign)
+        if (st === 'hatch' && (k === 1 || k === 8 || k === 14 || k === 22)) st = 'c3';   // (0.16.30: some hatchbacks are Citroën C3s)
         const si = styles.indexOf(st);
-        const m = { style: st, si, kvx: 0, kvz: 0, kw: 0, road: null, s: 0, dir: 1, v: 0, vMax: st === 'moto' ? 11.5 : st === 'bus' ? 8.5 : 10, c: st === 'bus' ? BUS : taxi ? TAXI : PAINTS[Math.floor(R() * PAINTS.length)],
+        const m = { style: st, si, kvx: 0, kvz: 0, kw: 0, road: null, s: 0, dir: 1, v: 0, vMax: st === 'moto' ? 11.5 : st === 'bus' ? 8.5 : 10, c: st === 'bus' ? BUS : taxi ? TAXI : st === 'c3' ? C3_VARS[k % C3_VARS.length] : PAINTS[Math.floor(R() * PAINTS.length)],
             x: 1e9, y: 0.5, z: 1e9, h: 0.5, tx: 0.5, ty: 0.5, tz: 0.5, th: 0.5, lights: 1, far: true, snap: false, blockT: 0.5, honk: false, hitT: 0.5, lean: 0.5, hl: 0.5, pv: 0.5, bk: 0.5, hp: 100, dk: 0,
             nx: null, nf: 0, nAng: 0.5, nSg: 0.5, turnAcc: 0.5, dead: false, park: 0.5,
             jx: 0.5, jz: 0.5, jd: 0.5, lx: 0.5, lz: 0.5, ld: 0.5, yT: 0.5, yGo: false, waitT: 0.5, hT: 0.5, tem: 0.5, why: 0 };   // (0.16.11: the junction ahead / behind, giving way, waiting, a tap of the horn, temper)   // (0.16.8: the next street chosen ahead, its turn, a dead end ahead, waiting there)

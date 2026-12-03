@@ -82,7 +82,7 @@ export function garageStep(dt) {
     }
 }
 // his own Citroën C3 (0.16.28, owner): in the garage at Ilyas's from the start (an older save gets it once); white, the roof red
-export const C3_PAINT = [0.93, 0.93, 0.92];
+export const C3_PAINT = [0.93, 0.93, 0.92, 0];                       // (the 4th: the accent, red: CAR_FS, car.js C3_VARS)
 export function giveC3() {
     if (garage.list.some(g => g.style === 'c3')) return;
     const G = { id: garage.next++, style: 'c3', plate: '', paint: 0, hp: 100, at: 'home', rgb: C3_PAINT.slice(), fresh: true }; G.plate = plate(G.id);

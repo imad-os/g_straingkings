@@ -6,6 +6,7 @@ import { ragdollStep, ragdollPoses, profileOf as carProfile, rag, ragFree, ragCl
 import { buildBike, buildBikeWheel, BIKES } from './world/bike.js';
 import { gl, caps, createContext, program, loadArray, initBasis, canvasTexture, shadowTarget, gpuBehind, gpuMark, gpu } from './engine/gl.js';
 import { C3, loadC3 } from './world/c3.js';
+import { C3_VARS } from './world/car.js';
 import { WORLD_VS, TEX_FS, GLASS_FS, PLAIN_FS, SEA_FS, CUT_FS, DEPTH_VS, DEPTH_FS, SKY_VS, SKY_FS, CAR_VS, CAR_FS, CAR_DEPTH_VS, GLOW_VS, GLOW_FS, BLOB_VS, BLOB_FS, PEOPLE_VS, PEOPLE_FS, SIGN_FS } from './engine/shaders.js';
 import { fronts, updateShopFronts } from './world/shopfront.js';
 import { mat4, perspective, ortho, lookAt, mul, invert, frustum, sphereVisible, rng } from './engine/math.js';
@@ -688,7 +689,7 @@ function goodText(id) {
 function goodUse(id) {
     const S = shops.near; if (!S) return;
     const r = useGood(S, id, shopEnv);
-    if (r) { toast((t['msg_' + r] || r).replace('%d', biz.got).replace('%s', t['sh_' + S.id] || ''), 2500); if (r === 'bought' || r === 'resprayed' || r === 'slept' || r === 'saved' || r === 'bizBought' || r === 'collected' || r === 'upgraded') uiSound('ok'); }
+    if (r) { toast((t['msg_' + r] || r).replace('%d', biz.got).replace('%s', t['sh_' + S.id] || ''), 2500); if (r === 'bought' || r === 'resprayed' || r === 'accent' || r === 'slept' || r === 'saved' || r === 'bizBought' || r === 'collected' || r === 'upgraded') uiSound('ok'); }
 }
 // (0.15.5) the places' markers within 75 m: a ring of light on the pavement at the door, a badge with the place's icon over it
 // (src/world/markers.js); only a place whose door is on a building (src/world/shopfront.js), a race start on its street
@@ -1117,7 +1118,7 @@ function renderRoom(G) {
     for (let k = 0; k < carKeys; k++) carCount[k] = 0;
     for (let i = 0; i < club.cars.length; i++) {                     // (0.11.0: his car in the respray garage's booth, its colour live)
         const c = club.cars[i], k = drive.si * 3, d = carData[k], o = carCount[k] * INST, sy = Math.sin(c.h * 0.5), cy = Math.cos(c.h * 0.5);
-        d[o] = c.x; d[o + 1] = c.y; d[o + 2] = c.z; d[o + 3] = c.h; d[o + 4] = c.c[0]; d[o + 5] = c.c[1]; d[o + 6] = c.c[2]; d[o + 7] = 0;
+        d[o] = c.x; d[o + 1] = c.y; d[o + 2] = c.z; d[o + 3] = c.h; d[o + 4] = c.c[0]; d[o + 5] = c.c[1]; d[o + 6] = c.c[2]; d[o + 7] = (c.c[3] || 0) * 1024;
         d[o + 8] = 0; d[o + 9] = sy; d[o + 10] = 0; d[o + 11] = cy; carCount[k]++;
     }
     if (crowd.ready) {
@@ -1363,10 +1364,10 @@ function fillCars(list, D) {
     for (let i = 0; i < list.length; i++) {
         const c = list[i], dx = c.x - eye[0], dz = c.z - eye[2], d2 = dx * dx + dz * dz;
         if (d2 > D[2] * D[2] || !sphereVisible(PLANES, c.x, c.y + 0.7, c.z, 3) || !pvsSees(Math.floor((c.x - world.bx) / 64), Math.floor((c.z - world.bz) / 64))) continue;
-        const k = c.si * 3 + (d2 < D[0] * D[0] ? 0 : d2 < D[1] * D[1] ? 1 : 2), n = carCount[k]; if (n >= CAR_MAX) continue;
+        const lv = d2 < D[0] * D[0] ? 0 : d2 < D[1] * D[1] ? 1 : 2, k = c.si * 3 + (lv === 0 && c.si === 10 && !c.own ? 1 : lv), n = carCount[k]; if (n >= CAR_MAX) continue;   // (0.16.30: another's C3 near at its middle level, 15k)
         const d = carData[k], o = n * INST;
         const sk = 1 - (c.dk || 0);                                   // (soot: a damaged or burnt-out car he left, src/sim/wreck.js)
-        d[o] = c.x; d[o + 1] = c.y; d[o + 2] = c.z; d[o + 3] = c.h; d[o + 4] = c.c[0] * sk; d[o + 5] = c.c[1] * sk; d[o + 6] = c.c[2] * sk; d[o + 7] = c.lights + (c.si === 9 ? 8 : 0) + (c.bk > 0 ? 16 : 0) + (c.hp < 75 || c.dk > 0 ? dentOf(c.hp === undefined ? 100 : c.hp, c.dk || 0) * 256 : 0);   // (0.14.0: dents, broken glass)
+        d[o] = c.x; d[o + 1] = c.y; d[o + 2] = c.z; d[o + 3] = c.h; d[o + 4] = c.c[0] * sk; d[o + 5] = c.c[1] * sk; d[o + 6] = c.c[2] * sk; d[o + 7] = c.lights + (c.si === 9 ? 8 : 0) + (c.bk > 0 ? 16 : 0) + (c.hp < 75 || c.dk > 0 ? dentOf(c.hp === undefined ? 100 : c.hp, c.dk || 0) * 256 : 0) + (c.si === 10 ? (c.c[3] || 0) * 1024 : 0);   // (0.14.0: dents, broken glass; 0.16.30 the C3's accent)
         const sy = Math.sin(c.h * 0.5), cy = Math.cos(c.h * 0.5);
         if (c.si === 4 || c.si === 5) { const sl = Math.sin(c.lean * 0.5), cl = Math.cos(c.lean * 0.5); d[o + 8] = sy * sl; d[o + 9] = sy * cl; d[o + 10] = cy * sl; d[o + 11] = cy * cl; }   // a bike on its stand (or on its side)
         else { d[o + 8] = 0; d[o + 9] = sy; d[o + 10] = 0; d[o + 11] = cy; }
@@ -1529,7 +1530,7 @@ function fillDriven() {
     const kb = KEY_BODY + drive.si, kw = KEY_WHEEL + drive.si, P = drive.paint, DW = drive.dims.wheels;
     let d = carData[kb];
     const sk = 1 - drivenSoot(), lit = drive.hp > 0 || drive.fireT >= 0;
-    d[0] = ORG[0]; d[1] = ORG[1]; d[2] = ORG[2]; d[3] = v.yaw(); d[4] = P[0] * sk; d[5] = P[1] * sk; d[6] = P[2] * sk; d[7] = (drive.si === 3 ? 2 : 0) + (drive.si === 9 ? 8 : 0) + (lit ? myLights() : 0) + dentOf(drive.hp, drivenSoot()) * 256;
+    d[0] = ORG[0]; d[1] = ORG[1]; d[2] = ORG[2]; d[3] = v.yaw(); d[4] = P[0] * sk; d[5] = P[1] * sk; d[6] = P[2] * sk; d[7] = (drive.si === 3 ? 2 : 0) + (drive.si === 9 ? 8 : 0) + (lit ? myLights() : 0) + dentOf(drive.hp, drivenSoot()) * 256 + (drive.si === 10 ? (P[3] || 0) * 1024 : 0);
     d[8] = v.qx; d[9] = v.qy; d[10] = v.qz; d[11] = v.qw; carCount[kb] = 1;
     d = carData[kw];
     for (let k = 0; k < 4; k++) {
@@ -1554,7 +1555,7 @@ function fillBike() {
     const v = drive.veh, R = v.R, B = BIKES[drive.style], P = drive.paint; carOrigin(ORG);
     const kb = KEY_BODY + drive.si, kf = KEY_FRONT + drive.si - 4, kw = KEY_WHEEL + drive.si, fl = L.night > 0.3 && drive.hp > 0 ? 1 : 0, sk = 1 - drivenSoot();
     let d = carData[kb];
-    d[0] = ORG[0]; d[1] = ORG[1]; d[2] = ORG[2]; d[3] = v.yaw(); d[4] = P[0] * sk; d[5] = P[1] * sk; d[6] = P[2] * sk; d[7] = (drive.hp > 0 ? myLights() : 0) + dentOf(drive.hp, drivenSoot()) * 256;
+    d[0] = ORG[0]; d[1] = ORG[1]; d[2] = ORG[2]; d[3] = v.yaw(); d[4] = P[0] * sk; d[5] = P[1] * sk; d[6] = P[2] * sk; d[7] = (drive.hp > 0 ? myLights() : 0) + dentOf(drive.hp, drivenSoot()) * 256 + (drive.si === 10 ? (P[3] || 0) * 1024 : 0);
     d[8] = v.qx; d[9] = v.qy; d[10] = v.qz; d[11] = v.qw; carCount[kb] = 1;
     // the steering: about the axis through the head, leaning back by the rake
     const st = v.steerNow * 0.5, ss = Math.sin(st), sc = Math.cos(st), ca = Math.cos(B.rake), sa = Math.sin(B.rake);
@@ -1563,7 +1564,7 @@ function fillBike() {
     const fz = v.qw * sz + v.qx * sy - v.qy * sx + v.qz * sw, fw = v.qw * sw - v.qx * sx - v.qy * sy - v.qz * sz;
     d = carData[kf];
     d[0] = ORG[0] + R[3] * B.hy + R[6] * B.hz; d[1] = ORG[1] + R[4] * B.hy + R[7] * B.hz; d[2] = ORG[2] + R[5] * B.hy + R[8] * B.hz; d[3] = 0;
-    d[4] = P[0] * sk; d[5] = P[1] * sk; d[6] = P[2] * sk; d[7] = (drive.hp > 0 ? myLights() : 0) + dentOf(drive.hp, drivenSoot()) * 256; d[8] = fx; d[9] = fy; d[10] = fz; d[11] = fw; carCount[kf] = 1;
+    d[4] = P[0] * sk; d[5] = P[1] * sk; d[6] = P[2] * sk; d[7] = (drive.hp > 0 ? myLights() : 0) + dentOf(drive.hp, drivenSoot()) * 256 + (drive.si === 10 ? (P[3] || 0) * 1024 : 0); d[8] = fx; d[9] = fy; d[10] = fz; d[11] = fw; carCount[kf] = 1;
     // the front axle: the head + the steered offset down to the axle; the rear axle on the body
     const ay = B.r - B.hy, az = B.wb / 2 - B.hz;                                          // head -> axle, local
     // rotate (0, ay, az) by the steer quaternion (about the raked axis)
@@ -2424,7 +2425,7 @@ MyPC.init({
         if (/[?&]debug\b/.test(location.search)) setDebug(true);       // dev: start with the debug overlay
         if (/[?&]nopvs\b/.test(location.search)) G.pvs = false;          // dev: no visibility table
         if (/[?&]route=(\d+)/.test(location.search)) { BR_SEG = +RegExp.$1; setTimeout(startRoute, 300); }   // dev: the benchmark, N s a stretch
-        if (/[?&]dev\b/.test(location.search)) window.SK = { RINGS, PHS, clo, wd, wdInput, openWardrobe: () => openWardrobe(), applyOutfit: (w) => applyOutfit(player.P, w), shadowAuto: () => ({ off: shAuto, n: stats.shAuto || 0, res: resIdx }), fakeLate: (v) => { devLate = v; }, missionFail: fail, mem, memLine, memGreeting, memSave, memLoad, WIT, silenceWitness, aimHold: (on) => { devAim = !!on; }, routines, socialStep, carAlarm, ringStep, noteSound, alarmOn, ringOn, LERP, talk, talkNear, talkOpen, talkInput, talkClose, MK, askPartner, sendHome, partnerOn, partnerOffer, hero, setMature, matureToggle, text: () => t, rag, streamingBusy, lotsNear: (r) => { let n = 0; for (const c of world.chunks) if (Math.hypot(c.cx - eye[0], c.cz - eye[2]) < r) n += c.lots.length; return n; }, F: FOCUS, clearAgents, hurtPlayer, fate, respawnNow: () => respawn(), focus, focusDebug, setCharacter, focusButton, TITLE_CAM, openMenu, room, club, inside, enterClub, leaveClub, mixNow: () => mix, stopWhen: (f) => { stopWhen = f; }, carDoor, twoHanded, BIZ, bizStep, wreck, damageCar, setCondition, resetPolice, streetHeading, ctl, menuState, bigmap, fire, saveGame: () => saveGame(tod), loadGame, GOODS, openShop: () => padInteract(), shopScreen: () => { shopAt = ''; openShop(); }, world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
+        if (/[?&]dev\b/.test(location.search)) window.SK = { C3_VARS, shopRows, useGood, goodState, RINGS, PHS, clo, wd, wdInput, openWardrobe: () => openWardrobe(), applyOutfit: (w) => applyOutfit(player.P, w), shadowAuto: () => ({ off: shAuto, n: stats.shAuto || 0, res: resIdx }), fakeLate: (v) => { devLate = v; }, missionFail: fail, mem, memLine, memGreeting, memSave, memLoad, WIT, silenceWitness, aimHold: (on) => { devAim = !!on; }, routines, socialStep, carAlarm, ringStep, noteSound, alarmOn, ringOn, LERP, talk, talkNear, talkOpen, talkInput, talkClose, MK, askPartner, sendHome, partnerOn, partnerOffer, hero, setMature, matureToggle, text: () => t, rag, streamingBusy, lotsNear: (r) => { let n = 0; for (const c of world.chunks) if (Math.hypot(c.cx - eye[0], c.cz - eye[2]) < r) n += c.lots.length; return n; }, F: FOCUS, clearAgents, hurtPlayer, fate, respawnNow: () => respawn(), focus, focusDebug, setCharacter, focusButton, TITLE_CAM, openMenu, room, club, inside, enterClub, leaveClub, mixNow: () => mix, stopWhen: (f) => { stopWhen = f; }, carDoor, twoHanded, BIZ, bizStep, wreck, damageCar, setCondition, resetPolice, streetHeading, ctl, menuState, bigmap, fire, saveGame: () => saveGame(tod), loadGame, GOODS, openShop: () => padInteract(), shopScreen: () => { shopAt = ''; openShop(); }, world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
             agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, weaponPose, carCount, kw: () => KEY_WPN, openBigmap, bigmapInput, bigmapButton, weather, SHOPS, shops, jobs, PAINTS, hold: (v) => { hold = v; }, isHeld: () => hold, eye, look, ride, camMode: () => camMode, heightAt, onStreet, insideLot, startFight, FIGHTERS, setWeather, KINDS, nearestRoad, streetAt, cine, getOut,
             inPlaza, crossingPlace, roadsNear, bot, botStart: () => { bot.on = true; world.onTileData = tileData; world.noTraffic = true; crowd.frozen = true; }, botRoads: scanRoads, botDrive, botCoverage, botDriveStart: (x, z, h) => { bot.on = true; setClock(720); clock.rate = 0; todNow = tod = 0; world.noTraffic = true; crowd.frozen = true; if (player.on) hidePlayer(); botDriveStart(x, z, h); camMode = 3; hudText(); }, botCross: scanCrossings, botNet: scanNetwork,   // (the city bot: tools/citybot.mjs)
             lookAt: (x, z) => { freeYaw = Math.atan2(x - camPos[0], z - camPos[2]); }, busy: () => streamingBusy(),

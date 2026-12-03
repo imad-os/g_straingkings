@@ -313,6 +313,11 @@ function wheel(b, x, y, z, r, sg, n, lod, WQ) {             // WQ: the higher qu
 // paint colours seen on Moroccan streets (screen gamma 0..1): white, silver, grey, black, dark blue, red, beige, green
 export const PAINTS = [[0.92, 0.92, 0.9], [0.93, 0.93, 0.92], [0.7, 0.71, 0.72], [0.45, 0.46, 0.48], [0.06, 0.06, 0.07], [0.12, 0.2, 0.36],
     [0.55, 0.08, 0.07], [0.78, 0.72, 0.6], [0.2, 0.3, 0.24], [0.88, 0.88, 0.86]];
+// (0.16.30, owner) the Citroën C3s in the city: a body colour and an accent (the 4th number: roof, mirrors, fog lamps' rings;
+// CAR_FS accents 0 red, 1 black, 2 cyan, 3 white, 4 orange, 5 yellow, 6 blue, 7 grey): white + red, white + black, white + cyan,
+// grey + black, all black, black + white
+export const C3_VARS = [[0.93, 0.93, 0.92, 0], [0.93, 0.93, 0.92, 1], [0.93, 0.93, 0.92, 2], [0.42, 0.43, 0.45, 1], [0.07, 0.07, 0.08, 1], [0.07, 0.07, 0.08, 3]];
+export const ACCENTS = 8;
 export const TAXI = [0.4, 0.71, 0.83];           // Tangier's petit taxis: light blue (a yellow band: the taxi style)
 export const BUS = [0.18, 0.44, 0.38];           // the city buses (a fictional green livery)
 export const POLICE = [0.94, 0.94, 0.93];        // the police livery's white (the blue lower body is in CAR_FS)

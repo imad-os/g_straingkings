@@ -527,6 +527,8 @@ collection in steady state.
   tailgate, the red roof, decided per pixel after the owner's picture) and the game's wheels. Style `c3` = index 10 (never in
   traffic or parked); parked by Ilyas's door on a new game, in WAiNK > My vehicles (`giveC3`, `parkC3` in garage.js; save `gv.c3`).
   The texture is a JPEG (basisu is not in this environment): KTX2 when it is.
+  0.16.30: C3s also in traffic and parked (one hatch in six) in six colourways with an accent colour (roof, mirrors, fog
+  lamps' rings; 8 accents, chosen at a respray garage).
 - **Buildings** keep the generator of section 2.2 but are dressed with photo materials, window and door kits (frames,
   shutters, balconies, arches, shop fronts with original signs), roof props, and normal maps up close.
 - **Quality gate before scale:** the first visible Phase 1 build is a **look test**: one real street (Boulevard Pasteur

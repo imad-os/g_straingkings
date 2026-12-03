@@ -5,7 +5,7 @@
 // and on the minimap / city map.
 import { why } from './bank.js';
 import { world, nearestRoad, streetHeading, onStreet, heightAt } from '../world/world.js';
-import { PAINTS } from '../world/car.js';
+import { PAINTS, ACCENTS } from '../world/car.js';
 import { player } from './player.js';
 import { drive, setCondition } from './drive.js';
 import { arms, WEAPONS } from './combat.js';
@@ -88,7 +88,7 @@ export function shopRows(S, at) {
     if (at === 'till' || at === 'safe') return shops.owned[S.id] ? ['collect', 'up0', 'up1'] : ['buybiz'];
     if (S.kind === 'guns') return GOODS.filter(g => !S.offer || S.offer.includes(g.id)).map(g => g.id);
     if (S.kind === 'courier' && S.offer) return S.offer.map(k => 'c_' + k);
-    if (S.kind === 'respray') return S.id === 'mourad' ? ['respray', 'sell', 'w0', 'w1', 'w2'] : ['respray'];
+    if (S.kind === 'respray') { const r = S.id === 'mourad' ? ['respray', 'sell', 'w0', 'w1', 'w2'] : ['respray']; if (drive.on && drive.si === 10) r.splice(1, 0, 'accent'); return r; }   // (0.16.30: a C3's accent colour)
     if (S.kind === 'courier') return ['courier'];
     if (S.kind === 'race') return ['race'];
     if (S.kind === 'fight') return ['fight'];
@@ -107,6 +107,7 @@ export function goodState(S, id) {                 // 'owned', 'full' or the pri
         return g.price;
     }
     if (id === 'respray') return S.price;
+    if (id === 'accent') return Math.round(S.price * 0.6);
     if (id === 'sell' || (id.length === 2 && id[0] === 'w') || id === 'courier' || id === 'race' || id === 'fight') return env0.state(S, id);
     if (id === 'buyhome') return S.price;
     if (S.kind === 'biz') {
@@ -147,10 +148,16 @@ export function useGood(S, id, env) {
     }
     if (id === 'respray') {
         why('respray', S.id); game.money -= price;
-        drive.paint = env.newPaint(drive.paint);
+        const acc = drive.paint[3] || 0; drive.paint = env.newPaint(drive.paint);
+        if (drive.si === 10) drive.paint = [drive.paint[0], drive.paint[1], drive.paint[2], acc];   // (a C3 keeps its accent)
         if (drive.hp > 0) setCondition(100);                         // a new colour and the body mended (0.7.1)
         if (heat.level && !heat.seen) env.loseHeat();
         env.save(); return 'resprayed';
+    }
+    if (id === 'accent') {                                            // (0.16.30) the next accent colour on his C3
+        why('respray', S.id); game.money -= price;
+        drive.paint = [drive.paint[0], drive.paint[1], drive.paint[2], ((drive.paint[3] || 0) + 1) % ACCENTS];
+        env.save(); return 'accent';
     }
     if (id === 'buyhome') { why('home', S.id); game.money -= price; shops.owned[S.id] = true; env.save(); return 'bought'; }
     if (id === 'buybiz') { why('biz', S.id); game.money -= price; shops.owned[S.id] = true; S.cash = 0; S.up = 0; env.save(); return 'bizBought'; }

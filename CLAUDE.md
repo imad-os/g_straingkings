@@ -588,6 +588,12 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
 - **0.16.29** (owner: "the whole white body one colour, fix holes, polish"): CAR_FS part 13 uses the scan's photo only to tell what each
   place is: paint (pale, grey) = one even colour (`C3_PAINT`, the same as the door leaf) lit by the sun with a clear coat, black trim
   = one black, the lamps / grille / tail lights as photographed; normals smoothed in `tools/c3.mjs` (no lumpy reflections).
+- **0.16.30** (owner): **C3s in the city** in six colourways (`C3_VARS` in car.js: body + accent white/red, white/black, white/cyan,
+  grey/black, all black, black/white): one parked hatch in six, 4 of the 26 moving cars; another's C3 near = its middle level (15k).
+  **The accent** (roof, mirror shells, fog lamps' rings) = the paint's 4th number, packed in the instance flags `+ 1024 x accent`
+  (CAR_FS `ai`, 8 colours: red, black, cyan, white, orange, yellow, blue, grey; the damage level now `mod 4`); respray garages offer
+  **Accent colour (C3)** in a C3 (`accent` row in shops.js, the next colour each time; a respray keeps the accent). Check:
+  `tests/c3colors.mjs`.
 - Next (the plan of every phase: DESIGN.md section 14; the list: `todo.md`): the owner's Step 4 (Detailed 30 steady on the TV,
   garbage while driving, the city bot's counts, recordings), then the advanced NPC intelligence (`docs/npc_ai_request.md`);
   Phase 4 = Act 2 when the owner approves its outline.

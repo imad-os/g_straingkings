@@ -56,7 +56,7 @@ let loose = 0; for (let t = 0; t < keep.length; t++) if (keep[t] && cnt.get(find
 const kept = []; for (let t = 0; t < keep.length; t++) if (keep[t]) kept.push(I0[t * 3], I0[t * 3 + 1], I0[t * 3 + 2]);
 console.log('kept:', kept.length / 3, 'triangles (loose pieces removed:', loose + ')');
 // ---- smooth normals (the scan's are lumpy: the clear coat showed every bump): face normals summed on the welded vertices, then
-// averaged with their neighbours three times
+// averaged with their neighbours eight times (0.16.30: a black body showed every bump)
 {
     const W = new Float64Array(nv * 3), nb = new Map();
     for (let q = 0; q < kept.length; q += 3) {
@@ -70,7 +70,7 @@ console.log('kept:', kept.length / 3, 'triangles (loose pieces removed:', loose 
     for (let i = 0; i < nv; i++) { const w = pid[i]; if (W[w * 3] * N[i * 3] + W[w * 3 + 1] * N[i * 3 + 1] + W[w * 3 + 2] * N[i * 3 + 2] < 0 && i === w) { W[w * 3] *= -1; W[w * 3 + 1] *= -1; W[w * 3 + 2] *= -1; } }
     const norm = (A) => { for (const w of nb.keys()) { const l = Math.hypot(A[w * 3], A[w * 3 + 1], A[w * 3 + 2]) || 1; A[w * 3] /= l; A[w * 3 + 1] /= l; A[w * 3 + 2] /= l; } };
     norm(W);
-    for (let it = 0; it < 3; it++) {
+    for (let it = 0; it < 8; it++) {
         const T = new Float64Array(W);
         for (const [w, S] of nb) { for (const o of S) { const d = W[o * 3] * W[w * 3] + W[o * 3 + 1] * W[w * 3 + 1] + W[o * 3 + 2] * W[w * 3 + 2]; if (d > 0.5) { T[w * 3] += W[o * 3]; T[w * 3 + 1] += W[o * 3 + 1]; T[w * 3 + 2] += W[o * 3 + 2]; } } }   // (not across sharp edges)
         W.set(T); norm(W);
