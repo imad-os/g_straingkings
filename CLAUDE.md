@@ -651,6 +651,11 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   game gave up; the line is in the driver's translated source, the browser here accepts it): `program()` in gl.js compiles again
   with `#define LITE` when a driver rejects a shader (CAR_FS: the C3's per-pixel parts 13 / 15, the dials 16, the driver's view
   and the accent table under `#ifndef LITE`); bug reports carry `lite` (how many, the first error). Still to find: which line.
+- **0.17.1** (owner: 0.17.0 still would not start on the TV, the same error; fine on the phone): the fallback had not caught it, so
+  the failing shader is not the car's LITE parts. gl.js `program(vs, fs, defines, name)` now tries the full version, then `LITE`,
+  then without the sun's shadow, then both, and names the shader in the error / `lite.why` (bug reports `lite`); PEOPLE_FS's
+  clothes patterns (`topOf` / `botOf`, 0.16.27) are under `#ifndef LITE` too. Dev: `?reject=car|people|sign` (the full version
+  refused), `SK.lite`. Check: `tests/shaderfall.mjs`. Next: his bug report's `lite` line says which shader and the driver's error.
 - Next (the plan of every phase: DESIGN.md section 14; the list: `todo.md`): the owner's Step 4 (Detailed 30 steady on the TV,
   garbage while driving, the city bot's counts, recordings), then the advanced NPC intelligence (`docs/npc_ai_request.md`);
   Phase 4: Act 2 built (0.17.0); next its systems left in DESIGN.md 14 (a garage to buy, side activities set 2, the phone's extras).
