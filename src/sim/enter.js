@@ -23,7 +23,7 @@ export const seq = { on: false, kind: 0, list: null, car: null, t: 0, phase: 0, 
 // the driver's door (0.8.0, owner: "he sits outside; he should open the door, get inside, then sit"): a: 0 shut .. 1 open;
 // car: the record it belongs to, or null = his car (src/main.js draws the leaf and the doorway: src/world/car.js buildDoor)
 export const carDoor = { a: 0, car: null, si: 0, close: false };
-const SEAT_Y = { hatch: -0.1, sedan: -0.12, police: -0.12, van: 0.12, pickup: 0.14, suv: 0.1 };   // his origin (the feet) when seated
+const SEAT_Y = { hatch: -0.1, sedan: -0.12, police: -0.12, van: 0.12, pickup: 0.14, suv: 0.1, taxi: -0.1, c3: -0.06 };   // his origin (the feet) when seated
 // the driver's seat in the car's frame (x toward the door, y up, z ahead)
 export function seatLocal(si, out) {
     const st = STYLES[si], D = doorDims(st);

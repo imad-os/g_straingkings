@@ -604,6 +604,17 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   their kinematic speed, heading and street heights, accelerations clamped at 6 m/s²); typed-array state, no ground queries, no
   allocation; the wheels stay where the physics / the street puts them. Measured: squat ~1.1°, dive ~2°, roll ~2.5-3°, settles
   level when stopped. Dev: `SK.SUS.on`, `SK.susNow()`. Check: `tests/suspension.mjs`.
+- **0.16.33 the driver's view** (owner): the camera's 4th car view (`drive.view` 3; cars only) from his eyes in the seat (`seatLocal` +
+  `EYE_UP`, the body's sprung pose: `bodyPose`, `cockpitCamera`; near plane 0.06), the right stick turns the head (`COCK`, `cockpitLook`,
+  ±100° / ±25°, back ahead when let go); `src/world/cockpit.js`: a dashboard per style (`KEY_DASH`: binnacle with two dials = CAR_FS
+  part 16 drawn per pixel, a lit display, centre screen, vents, column), the steering wheel (`KEY_SWHEEL`, turned with the steer x4.2),
+  his hands (skin) + cuffs (top) at ten to two, two needles (speed / revs); his car's body drawn with `u_fpv` (only its key): glass,
+  the cabin shape (part 6) and the C3 scan's smeared inside discarded, every face seen from behind = trim / headliner. **His body is
+  not drawn in a car** (`hideCam` while driving; owner: his head showed through roofs). The C3's model name is just "C3" (vehdata).
+  Dev: `SK.driveIn(x, z, h, style, paint)`, `SK.COCK` (`dev`: hold yaw / pitch), `SK.cockpitOn()`. Check: `tests/cockpit.mjs`.
+- **`bot_log/` is not in the repository any more** (owner 2026-12-03: it went into every install zip, 20 MB): ignored in `.gitignore`;
+  the city bots still write their reports there locally; the kept reports (before, after, drive, drive-before) are in the git
+  history up to 0.16.32 (`git checkout 23081c6 -- bot_log` brings them back to look at).
 - Next (the plan of every phase: DESIGN.md section 14; the list: `todo.md`): the owner's Step 4 (Detailed 30 steady on the TV,
   garbage while driving, the city bot's counts, recordings), then the advanced NPC intelligence (`docs/npc_ai_request.md`);
   Phase 4 = Act 2 when the owner approves its outline.

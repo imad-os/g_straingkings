@@ -4,9 +4,10 @@
 import { initCarLights, drawCarLights, CL as CARL } from './world/carlights.js';
 import { ragdollStep, ragdollPoses, profileOf as carProfile, rag, ragFree, ragClear, devThrow, VIEW as RAG_VIEW } from './sim/ragdoll.js';
 import { buildBike, buildBikeWheel, BIKES } from './world/bike.js';
-import { gl, caps, createContext, program, loadArray, initBasis, canvasTexture, shadowTarget, gpuBehind, gpuMark, gpu } from './engine/gl.js';
+import { Builder, gl, caps, createContext, program, loadArray, initBasis, canvasTexture, shadowTarget, gpuBehind, gpuMark, gpu } from './engine/gl.js';
 import { C3, loadC3 } from './world/c3.js';
-import { C3_VARS } from './world/car.js';
+import { C3_VARS, STYLES as CAR_STYLES } from './world/car.js';
+import { buildDash, buildSteeringWheel, buildHands, buildCuffs, buildNeedle, wheelHub, dialAt, WHEEL_TILT, EYE_UP } from './world/cockpit.js';
 import { SUS, susTraffic, susDriven, susStepTraffic, susStepDriven, susMoving, susPolice, susNow, susReset, susOff, OUT as OUTS } from './sim/suspension.js';
 import { MODELS } from './sim/vehdata.js';
 import { WORLD_VS, TEX_FS, GLASS_FS, PLAIN_FS, SEA_FS, CUT_FS, DEPTH_VS, DEPTH_FS, SKY_VS, SKY_FS, CAR_VS, CAR_FS, CAR_DEPTH_VS, GLOW_VS, GLOW_FS, BLOB_VS, BLOB_FS, PEOPLE_VS, PEOPLE_FS, SIGN_FS } from './engine/shaders.js';
@@ -171,7 +172,7 @@ function cloudTexture() {      // tileable value noise, 4 octaves, drawn once
 // one instanced mesh per car style and detail level (near / middle / far); key = style * 3 + lod; then the driven car's body
 // (KEY_BODY) and its wheels (KEY_WHEEL). Instance: x, y, z, heading | r, g, b, lights | rotation (quaternion)
 const INST = 12;
-let KEY_ACC = 0, KEY_PHONE = 0, phoneHold = 0, KEY_BODY = 0, KEY_WHEEL = 0, KEY_WPN = 0, KEY_FRONT = 0, KEY_DOOR = 0, KEY_WAY = 0, KEY_HELI = 0;   // KEY_HELI: the helicopter (near, far), its rotor (0.8.4)      // KEY_FRONT: a ridden two-wheeler's front (bars, forks), per bike style from 4
+let KEY_DASH = 0, KEY_SWHEEL = 0, KEY_HANDS = 0, KEY_CUFFS = 0, KEY_NEEDLE = 0, KEY_ACC = 0, KEY_PHONE = 0, phoneHold = 0, KEY_BODY = 0, KEY_WHEEL = 0, KEY_WPN = 0, KEY_FRONT = 0, KEY_DOOR = 0, KEY_WAY = 0, KEY_HELI = 0;   // KEY_HELI: the helicopter (near, far), its rotor (0.8.4)      // KEY_FRONT: a ridden two-wheeler's front (bars, forks), per bike style from 4
 function carBuffers() {
     const C = world.cars, list = [];
     for (let si = 0; si < C.styles.length; si++) for (let lod = 0; lod < 3; lod++) list.push(C.meshes[C.styles[si]][lod]);
@@ -184,7 +185,10 @@ function carBuffers() {
     KEY_WPN = list.length; for (const w of WEAPON_MESH) list.push(buildWeapon(w));               // weapons in hands (src/world/weapons.js)
     KEY_PHONE = list.length; list.push(buildWeapon('phone'));                                     // his phone in his hand (0.10.4)
     KEY_HELI = list.length; list.push(buildHeli(0), buildHeli(1), buildRotor());
-    KEY_ACC = list.length; for (let i = 0; i < ACC_N; i++) list.push(buildAcc(i));                // (0.16.27) his hat, glasses, watch (src/world/weapons.js)                  // the police helicopter (src/world/heli.js)
+    KEY_ACC = list.length; for (let i = 0; i < ACC_N; i++) list.push(buildAcc(i));
+    // (0.16.33) the driver's view: a dashboard per style, the wheel, his hands and cuffs, a needle
+    KEY_DASH = list.length; for (let si = 0; si < C.styles.length; si++) { const st = C.styles[si]; if (bike(st) || st === 'bus' || !CAR_STYLES[st]) { list.push(new Builder(4)); continue; } seatLocal(si, SEATL); list.push(buildDash(CAR_STYLES[st], SEATL)); }
+    KEY_SWHEEL = list.length; list.push(buildSteeringWheel()); KEY_HANDS = list.length; list.push(buildHands()); KEY_CUFFS = list.length; list.push(buildCuffs()); KEY_NEEDLE = list.length; list.push(buildNeedle());                // (0.16.27) his hat, glasses, watch (src/world/weapons.js)                  // the police helicopter (src/world/heli.js)
     for (let key = 0; key < list.length; key++) {
         const b = list[key];
         const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
@@ -257,7 +261,10 @@ function updateCamera(dt) {
         if (R.on) { const dx = look[0] - eye[0], dy = look[1] - eye[1], dz = look[2] - eye[2], l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1; R.ox = eye[0]; R.oy = eye[1]; R.oz = eye[2]; R.dx = dx / l; R.dy = dy / l; R.dz = dz / l; }
     }
     else if (camMode === 3 && drive.on && inside.garage && room.on) garageView(eye, look);   // (0.11.0: his car in the respray garage's booth)
-    else if (camMode === 3 && drive.on) carCamera(dt, eye, look);
+    else if (camMode === 3 && drive.on) {
+        if (cockpitOn()) cockpitCamera(eye, look); else carCamera(dt, eye, look);
+        if (!drive.veh.bike && !seq.on && player.P) player.P.hideCam = true;      // (0.16.33, owner: his body not drawn in a car: his head showed through roofs)
+    }
     else if (camMode === 3) {}                                 // getting out (0.8.6): the car's camera held while he stands up (it used to fall
                                                                 // through to the tour's viewpoint at Place de France: the city redrawn there and back)
     else if (camMode === 0 && T) {
@@ -585,6 +592,7 @@ function update(dt) {
     updateCars(dt, eye[0], eye[2]); seatRiders();
     if (world.cars) { susStepTraffic(world.cars.moving, susMoving, dt, eye[0], eye[2], G.carL[1]); susStepTraffic(world.cars.police, susPolice, dt, eye[0], eye[2], G.carL[1]); }   // (0.16.32 the sprung bodies, near cars only)
     if (drive.on && !drive.veh.bike) susStepDriven(drive.veh, dt); else susOff();
+    cockpitLook(dt);
     trafficBrakes(world.cars.moving, dt); trafficBrakes(world.cars.police, dt);   // (their brake lights, 0.9.3)
     updateCrowd(dt, eye[0], eye[2], PLANES);
 }
@@ -1152,7 +1160,7 @@ function render(G) {
     stats.draws = 0; stats.tris = 0; stats.tc.fill(0); tcat = 7;
     const W = RES[resIdx][0], H = RES[resIdx][1];
     if (canvas.width !== W) { canvas.width = W; canvas.height = H; }
-    perspective(PROJ, (1.0 - 0.22 * (camMode === 5 ? player.aimK : 0)) / (CAM.on ? CAM.zoom : 1), W / H, camMode === 5 ? (CAM.on && CAM.selfie ? 0.2 : 0.45) : 0.8, 3500);   // (the camera's zoom: 0.14.0)   // (aiming: a little zoom; on foot the near plane closer: the camera can come in close)
+    perspective(PROJ, (1.0 - 0.22 * (camMode === 5 ? player.aimK : 0)) / (CAM.on ? CAM.zoom : 1), W / H, camMode === 5 ? (CAM.on && CAM.selfie ? 0.2 : 0.45) : cockpitOn() ? 0.06 : 0.8, 3500);   // (the camera's zoom: 0.14.0)   // (aiming: a little zoom; on foot the near plane closer: the camera can come in close)
     lookAt(VIEW, eye[0], eye[1], eye[2], look[0], look[1], look[2], 0, 1, 0);
     mul(VP, PROJ, VIEW); invert(INV, VP); frustum(PLANES, VP);
     const vx = look[0] - eye[0], vz = look[2] - eye[2], fl = Math.sqrt(vx * vx + vz * vz) || 1;   // (0.14.5: not 'fx', which hid the effects' fx here: their night was always 0)
@@ -1196,6 +1204,7 @@ function render(G) {
     if (useShadow) { gl.uniformMatrix4fv(pc.u.u_shadowVP, false, SVP); gl.uniform1i(pc.u.u_shadow, 2); }
     if (pc.u.u_flash) gl.uniform1f(pc.u.u_flash, policeFlash());          // the police light bars' phase
     if (pc.u.u_myT) gl.uniform1f(pc.u.u_myT, time - HL.enterT);           // (his tail lights' start-up, 0.9.3)
+    carU = pc.u; fpvSet = -1;
     if (crowd.ready) livePoses();
     if (DIAG.cars) drawCars(); else for (let k = 0; k < carKeys; k++) carCount[k] = 0;
     // 6 people (skinned on the GPU), then the soft shadows of cars and people on the ground
@@ -1365,10 +1374,12 @@ function drawCars() {
     for (let k = 0; k < carKeys; k++) { if (!carCount[k]) continue; gl.bindBuffer(gl.ARRAY_BUFFER, carInst[k]); gl.bufferSubData(gl.ARRAY_BUFFER, 0, carData[k], 0, carCount[k] * INST); }
     for (let k = 0; k < carKeys; k++) {
         const n = carCount[k]; if (!n) continue;
+        if (carU && carU.u_fpv) { const f = k === KEY_BODY + drive.si && cockpitOn() ? 1 : 0; if (f !== fpvSet) { gl.uniform1f(carU.u_fpv, f); fpvSet = f; } }   // (0.16.33 his car from inside)
         gl.bindVertexArray(carVao[k].vao); gl.drawElementsInstanced(gl.TRIANGLES, carVao[k].count, gl.UNSIGNED_INT, 0, n);
         stats.draws++; stats.tris += carVao[k].tris * n; stats.tc[4] += carVao[k].tris * n;
     }
 }
+let carU = null, fpvSet = -1;
 function fillCars(list, D, T) {
     for (let i = 0; i < list.length; i++) {
         const c = list[i], dx = c.x - eye[0], dz = c.z - eye[2], d2 = dx * dx + dz * dz;
@@ -1534,6 +1545,62 @@ function fillHeli() {
     d[o + 8] = x * ch - z * sh; d[o + 9] = y * ch + w * sh; d[o + 10] = z * ch + x * sh; d[o + 11] = w * ch - y * sh; carCount[kr]++;
 }
 const HELI_POL = [0.1, 0.15, 0.3], HELI_ARMY = [0.36, 0.4, 0.26];
+// ---------------------------------------------------------------- (0.16.33) the view from the driver's seat
+const COCK = { yaw: 0, pitch: 0, dev: false };                   // (dev: SK.COCK.dev = true holds yaw / pitch as set)
+const CQ = new Float64Array(4), CV = new Float64Array(3), CW = new Float64Array(3), CO = new Float32Array(3);
+function cockpitOn() { return camMode === 3 && drive.on && !drive.veh.bike && drive.view === 3 && !seq.on && !cine.on && drive.si !== 8 && !(inside.garage && room.on); }
+function qrotL(q, x, y, z, out) {                                  // a local vector turned by q (x, y, z, w)
+    const qx = q[0], qy = q[1], qz = q[2], qw = q[3];
+    const tx = 2 * (qy * z - qz * y), ty = 2 * (qz * x - qx * z), tz = 2 * (qx * y - qy * x);
+    out[0] = x + qw * tx + (qy * tz - qz * ty); out[1] = y + qw * ty + (qz * tx - qx * tz); out[2] = z + qw * tz + (qx * ty - qy * tx);
+}
+function bodyPose() {                                               // the drawn body's origin (CO) and rotation (CQ): the physics, the springs
+    const v = drive.veh, R = v.R; carOrigin(CO); susDriven(v);
+    CO[0] += R[3] * OUTS[4]; CO[1] += R[4] * OUTS[4]; CO[2] += R[5] * OUTS[4];
+    CQ[0] = OUTS[0]; CQ[1] = OUTS[1]; CQ[2] = OUTS[2]; CQ[3] = OUTS[3];
+}
+// his eyes in the seat; the right stick turns his head (up to ~100° each way, a little up and down), back ahead when let go
+function cockpitCamera(eye, look) {
+    bodyPose(); seatLocal(drive.si, SEATL);
+    qrotL(CQ, SEATL[0], SEATL[1] + EYE_UP, SEATL[2] - 0.02, CV);
+    eye[0] = CO[0] + CV[0]; eye[1] = CO[1] + CV[1]; eye[2] = CO[2] + CV[2];
+    const cp = Math.cos(COCK.pitch);
+    qrotL(CQ, Math.sin(COCK.yaw) * cp, Math.sin(COCK.pitch) - 0.07, Math.cos(COCK.yaw) * cp, CW);
+    look[0] = eye[0] + CW[0] * 10; look[1] = eye[1] + CW[1] * 10; look[2] = eye[2] + CW[2] * 10;
+}
+function cockpitLook(dt) {                                         // (the fixed step) the right stick -> the head's turn, eased
+    if (COCK.dev) return;
+    const ty = cockpitOn() ? -pad(2) * 1.75 : 0, tp = cockpitOn() ? -pad(3) * 0.45 : 0, k = 1 - Math.exp(-dt * 9);
+    COCK.yaw += (ty - COCK.yaw) * k; COCK.pitch += (tp - COCK.pitch) * k;
+}
+// q x (rotation about local x by ax) x (rotation about local z by az) -> d[o + 8..11]
+function instQ(d, o, ax, az) {
+    const sa = Math.sin(ax * 0.5), ca = Math.cos(ax * 0.5), sb = Math.sin(az * 0.5), cb = Math.cos(az * 0.5);
+    const bx = sa * cb, by = -sa * sb, bz = ca * sb, bw = ca * cb, qx = CQ[0], qy = CQ[1], qz = CQ[2], qw = CQ[3];
+    d[o + 8] = qw * bx + qx * bw + qy * bz - qz * by; d[o + 9] = qw * by - qx * bz + qy * bw + qz * bx;
+    d[o + 10] = qw * bz + qx * by - qy * bx + qz * bw; d[o + 11] = qw * bw - qx * bx - qy * by - qz * bz;
+}
+function cockInst(k, lx, ly, lz, ax, az, r, g, b) {
+    const n = carCount[k]; if (n >= CAR_MAX) return; const d = carData[k], o = n * INST;
+    qrotL(CQ, lx, ly, lz, CV); d[o] = CO[0] + CV[0]; d[o + 1] = CO[1] + CV[1]; d[o + 2] = CO[2] + CV[2]; d[o + 3] = 0;
+    d[o + 4] = r; d[o + 5] = g; d[o + 6] = b; d[o + 7] = 0; instQ(d, o, ax, az); carCount[k] = n + 1;
+}
+const HUB = [0, 0, 0];
+function fillCockpit(bd) {
+    const v = drive.veh; bodyPose(); seatLocal(drive.si, SEATL);
+    // the dashboard: in the body's frame
+    { const k = KEY_DASH + drive.si, d = carData[k]; for (let i = 0; i < 12; i++) d[i] = bd[i]; d[7] = 0; carCount[k] = 1; }
+    const h = wheelHub(SEATL), turn = -v.steerNow * 4.2, hands = Math.max(-0.45, Math.min(0.45, turn));   // (his hands follow the wheel to ~25°, then the rim slides through them; the forearms half as far)
+    const sk = player.P.col, top = 1;
+    cockInst(KEY_SWHEEL, h[0], h[1], h[2], WHEEL_TILT, turn, 1, 1, 1);
+    cockInst(KEY_HANDS, h[0], h[1], h[2], WHEEL_TILT, hands, sk[0] / 255, sk[1] / 255, sk[2] / 255);
+    cockInst(KEY_CUFFS, h[0], h[1], h[2], WHEEL_TILT, hands * 0.5, sk[4] / 255, sk[5] / 255, sk[6] / 255);
+    const kmh = Math.abs(v.fwdSpeed) * 3.6, rpm = v.rpm || 0;
+    const a0 = -2.356 + Math.min(1, kmh / 200) * 4.712, a1 = -2.356 + Math.min(1, rpm / 7000) * 4.712;
+    const SS = CAR_STYLES[drive.style];
+    let q = dialAt(SEATL, SS, 0); cockInst(KEY_NEEDLE, q[0], q[1], q[2], 0.25, a0, 1, 1, 1);
+    q = dialAt(SEATL, SS, 1); cockInst(KEY_NEEDLE, q[0], q[1], q[2], 0.25, a1, 1, 1, 1);
+}
 function fillDriven() {
     if (drive.veh.bike) { fillBike(); return; }
     const v = drive.veh, R = v.R; carOrigin(ORG);
@@ -1544,6 +1611,7 @@ function fillDriven() {
     susDriven(v);                                                     // (0.16.32) the body on its springs over the physics' chassis:
     d[0] += R[3] * OUTS[4]; d[1] += R[4] * OUTS[4]; d[2] += R[5] * OUTS[4];   // its heave along up, its pitch / roll (the wheels stay where they are)
     d[8] = OUTS[0]; d[9] = OUTS[1]; d[10] = OUTS[2]; d[11] = OUTS[3]; carCount[kb] = 1;
+    if (cockpitOn()) fillCockpit(d);
     d = carData[kw];
     for (let k = 0; k < 4; k++) {
         const w = v.wheels[k], b = DW[k], o = k * INST;
@@ -2082,7 +2150,7 @@ function onButton(i, pressed) {
             else if (a === F.gps) gpsButton();
         } else {
             if (a === D.exit) padInteract();
-            else if (a === D.cam) drive.view = (drive.view + 1) % 3;
+            else if (a === D.cam) { drive.view = (drive.view + 1) % (drive.veh.bike ? 3 : 4); COCK.yaw = COCK.pitch = 0; }   // (0.16.33: 3 = from his seat)
             else if (a === D.map) openBigmap(true);
             else if (a === D.phone) openPhone(!phone.open);
             else if (radio.ok && a === D.radio) radioAct('toggle');       // the car radio (0.8.3, src/audio/radio.js)
@@ -2450,7 +2518,7 @@ MyPC.init({
         if (/[?&]debug\b/.test(location.search)) setDebug(true);       // dev: start with the debug overlay
         if (/[?&]nopvs\b/.test(location.search)) G.pvs = false;          // dev: no visibility table
         if (/[?&]route=(\d+)/.test(location.search)) { BR_SEG = +RegExp.$1; setTimeout(startRoute, 300); }   // dev: the benchmark, N s a stretch
-        if (/[?&]dev\b/.test(location.search)) window.SK = { susMoving, SUS, susNow, susReset, quitSave, spawnVehicle, SPAWN, C3_VARS, shopRows, useGood, goodState, RINGS, PHS, clo, wd, wdInput, openWardrobe: () => openWardrobe(), applyOutfit: (w) => applyOutfit(player.P, w), shadowAuto: () => ({ off: shAuto, n: stats.shAuto || 0, res: resIdx }), fakeLate: (v) => { devLate = v; }, missionFail: fail, mem, memLine, memGreeting, memSave, memLoad, WIT, silenceWitness, aimHold: (on) => { devAim = !!on; }, routines, socialStep, carAlarm, ringStep, noteSound, alarmOn, ringOn, LERP, talk, talkNear, talkOpen, talkInput, talkClose, MK, askPartner, sendHome, partnerOn, partnerOffer, hero, setMature, matureToggle, text: () => t, rag, streamingBusy, lotsNear: (r) => { let n = 0; for (const c of world.chunks) if (Math.hypot(c.cx - eye[0], c.cz - eye[2]) < r) n += c.lots.length; return n; }, F: FOCUS, clearAgents, hurtPlayer, fate, respawnNow: () => respawn(), focus, focusDebug, setCharacter, focusButton, TITLE_CAM, openMenu, room, club, inside, enterClub, leaveClub, mixNow: () => mix, stopWhen: (f) => { stopWhen = f; }, carDoor, twoHanded, BIZ, bizStep, wreck, damageCar, setCondition, resetPolice, streetHeading, ctl, menuState, bigmap, fire, saveGame: () => saveGame(tod), loadGame, GOODS, openShop: () => padInteract(), shopScreen: () => { shopAt = ''; openShop(); }, world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
+        if (/[?&]dev\b/.test(location.search)) window.SK = { driveIn: (x, z, h, st, paint) => { if (drive.on) leaveCar(); if (player.on) hidePlayer(); enterCar(x, z, h, st, paint, true); camMode = 3; hudText(); }, COCK, cockpitOn, susMoving, SUS, susNow, susReset, quitSave, spawnVehicle, SPAWN, C3_VARS, shopRows, useGood, goodState, RINGS, PHS, clo, wd, wdInput, openWardrobe: () => openWardrobe(), applyOutfit: (w) => applyOutfit(player.P, w), shadowAuto: () => ({ off: shAuto, n: stats.shAuto || 0, res: resIdx }), fakeLate: (v) => { devLate = v; }, missionFail: fail, mem, memLine, memGreeting, memSave, memLoad, WIT, silenceWitness, aimHold: (on) => { devAim = !!on; }, routines, socialStep, carAlarm, ringStep, noteSound, alarmOn, ringOn, LERP, talk, talkNear, talkOpen, talkInput, talkClose, MK, askPartner, sendHome, partnerOn, partnerOffer, hero, setMature, matureToggle, text: () => t, rag, streamingBusy, lotsNear: (r) => { let n = 0; for (const c of world.chunks) if (Math.hypot(c.cx - eye[0], c.cz - eye[2]) < r) n += c.lots.length; return n; }, F: FOCUS, clearAgents, hurtPlayer, fate, respawnNow: () => respawn(), focus, focusDebug, setCharacter, focusButton, TITLE_CAM, openMenu, room, club, inside, enterClub, leaveClub, mixNow: () => mix, stopWhen: (f) => { stopWhen = f; }, carDoor, twoHanded, BIZ, bizStep, wreck, damageCar, setCondition, resetPolice, streetHeading, ctl, menuState, bigmap, fire, saveGame: () => saveGame(tod), loadGame, GOODS, openShop: () => padInteract(), shopScreen: () => { shopAt = ''; openShop(); }, world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
             agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, weaponPose, carCount, kw: () => KEY_WPN, openBigmap, bigmapInput, bigmapButton, weather, SHOPS, shops, jobs, PAINTS, hold: (v) => { hold = v; }, isHeld: () => hold, eye, look, ride, camMode: () => camMode, heightAt, onStreet, insideLot, startFight, FIGHTERS, setWeather, KINDS, nearestRoad, streetAt, cine, getOut,
             inPlaza, crossingPlace, roadsNear, bot, botStart: () => { bot.on = true; world.onTileData = tileData; world.noTraffic = true; crowd.frozen = true; }, botRoads: scanRoads, botDrive, botCoverage, botDriveStart: (x, z, h) => { bot.on = true; setClock(720); clock.rate = 0; todNow = tod = 0; world.noTraffic = true; crowd.frozen = true; if (player.on) hidePlayer(); botDriveStart(x, z, h); camMode = 3; hudText(); }, botCross: scanCrossings, botNet: scanNetwork,   // (the city bot: tools/citybot.mjs)
             lookAt: (x, z) => { freeYaw = Math.atan2(x - camPos[0], z - camPos[2]); }, busy: () => streamingBusy(),

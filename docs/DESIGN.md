@@ -532,6 +532,8 @@ collection in steady state.
 - **The sprung body (0.16.32):** every car's body moves on its springs above its wheels (src/sim/suspension.js): nose dive when
   braking, squat when pulling away, roll in bends, heave over bumps, at ~1.4 Hz with one soft overshoot. Drawn only: the driving
   physics (vehicle.js, its own four-wheel springs) is untouched. Traffic only within the middle level of detail.
+- **The driver's view (0.16.33):** a fourth car camera from his eyes: dashboard, dials with needles, the steering wheel turning with
+  his hands on it, the body and roof around, the glass clear; the right stick turns his head. His body is not drawn while driving.
 - **Buildings** keep the generator of section 2.2 but are dressed with photo materials, window and door kits (frames,
   shutters, balconies, arches, shop fronts with original signs), roof props, and normal maps up close.
 - **Quality gate before scale:** the first visible Phase 1 build is a **look test**: one real street (Boulevard Pasteur

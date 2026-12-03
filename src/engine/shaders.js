@@ -322,7 +322,7 @@ precision mediump float; precision mediump sampler2DShadow;
 uniform sampler2DShadow u_shadow; in vec3 v_sh;
 #endif
 in vec3 v_n; in vec2 v_uv; in vec4 v_col; flat in vec4 v_mat; in vec3 v_view; flat in vec4 v_paint; in vec2 v_loc; in float v_lz;
-uniform float u_flash, u_myT; uniform sampler2D u_photo;
+uniform float u_flash, u_myT, u_fpv; uniform sampler2D u_photo;
 out vec4 o;
 ${LIGHT}
 void main() {
@@ -365,7 +365,21 @@ void main() {
             else if (z > 0.43 && t > 0.96) { part = 14; vcol = accent; }
         }
     }
-    if (part == 0) {                        // paint with a clear coat: colour + sharp reflection, brighter at grazing angles
+    bool inner = u_fpv > 0.5 && dot(N, V) < 0.0;   // (0.16.33 the driver's view: his car's body seen from inside)
+    if (u_fpv > 0.5 && (part == 1 || part == 9 || part == 6)) discard;
+    if (u_fpv > 0.5 && part == 13 && abs(v_loc.x) < 0.7 && v_lz > -1.45 && v_lz < 0.86 && v_loc.y > 0.5) discard;   // (the C3 scan's smeared inside: our dashboard is there)   // (its glass clear from inside; the cabin shape seen through it from outside: none)
+    if (inner) {                            // the inside of the doors, the pillars, the roof: trim below, the headliner above
+        vec3 base = v_loc.y > 1.12 ? vec3(0.28, 0.27, 0.26) : v_loc.y > 0.95 ? vec3(0.07, 0.07, 0.075) : vec3(0.035, 0.035, 0.04);
+        c = base * (amb * 0.7 + u_sunCol * 0.12 + 0.08);
+    } else if (part == 16) {                // (0.16.33) a dial's face: black, a chrome ring, lit ticks, the red zone on the rev counter
+        float r = length(v_uv), an = atan(v_uv.x, v_uv.y), fa = (an + 2.356) / 4.712;
+        float tk = abs(fract(fa * 10.0 + 0.5) - 0.5), tk2 = abs(fract(fa * 20.0 + 0.5) - 0.5);
+        float lit = (fa > 0.0 && fa < 1.0) ? max(step(tk, 0.06) * step(0.7, r) * step(r, 0.86), step(tk2, 0.05) * step(0.78, r) * step(r, 0.86)) : 0.0;
+        float redz = v_col.r > 0.5 && fa > 0.78 && fa < 1.0 && r > 0.7 && r < 0.88 ? 1.0 : 0.0;
+        vec3 face = vec3(0.012, 0.013, 0.016) + vec3(0.02) * smoothstep(0.6, 0.0, r);
+        c = mix(face, vec3(0.95, 0.93, 0.88), lit * (1.0 - redz)) + vec3(0.85, 0.08, 0.04) * redz * (0.6 + lit);
+        c = mix(c, vec3(0.55, 0.56, 0.6) * (amb + 0.3) + env * 0.25, smoothstep(0.9, 0.94, r));   // the chrome ring
+    } else if (part == 0) {                 // paint with a clear coat: colour + sharp reflection, brighter at grazing angles
         vec3 base = v_paint.rgb * v_paint.rgb;
         if (taxi > 0.5 && v_loc.y > 0.7 && v_loc.y < 0.79) base = vec3(0.92, 0.62, 0.04);       // the taxi's yellow band
         if (cop > 0.5 && v_loc.y < 0.66) base = v_loc.y > 0.62 ? vec3(0.6) : vec3(0.012, 0.03, 0.12);   // the dark blue lower body, a silver line
