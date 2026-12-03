@@ -592,8 +592,18 @@ Consortium site office's safe, a night cargo off the trucks at Mghogha), each wi
 layout photographed, a guard bought). Boat runs across the bay at night. Rayan plays the Consortium and Saha against each other;
 the mentor (Mourad) is revealed to have sold him to Brigade Nine; the act ends with Mourad's garage burning and Rayan on the
 run at heat 5, the helicopter overhead. To be written mission by mission when Phase 4 starts, then confirmed by the owner.
-**Mission by mission (drafted 2026-11-29, waiting for the owner's approval):** https://claude.ai/artifact/ByEqr14ivLcP4VZfiaJbe4
-(missions 17-33: the club Le Phare, the jeweller's, the Consortium's site office, the Mghogha trucks, Mourad's betrayal, Heat Five).
+**Built (0.17.0, owner 2026-12-03: "do Act 2's story"):** `assets/missions/act2.json` + `act2.<lang>.json`, 17 missions m17-m33:
+17 Le Phare (Tarik gives him the club as the Harbour Union's front: `own`), 18 Opening Night (the Saha crew thrown off the terrace,
+Tarik's first envelope), 19 Night Crossing (Samir's speedboat across the bay to the cove past Malabata, holding while they load,
+the coast guard), 20 The Weekly (Benali's ten thousand, then tailing him to Brigade Nine's garage), 21-23 the jeweller's preps
+(photos of the front and the alley, a black saloon hidden behind it, Karim the night guard bought), 24 Al Yaqout (past two
+guards unseen, the safe's dial, the getaway, the take split), 25 Two Fires (Lahlou of the Consortium; his phone planted in
+Driss's car), 26-27 the site office's preps (the guards' uniform off their laundry van, photos of the yard and the gate),
+28 Building Permits (in uniform past three guards, the safe, Lahlou's ledger), 29-30 the trucks' preps (tailing one from the
+Free Zone, a van across the brickworks' bend), 31 The Night Cargo (the escort, the truck to the Corniche beach, the boat across
+the bay, the coast guard), 32 Mourad's Price (the ledger names him: he sold Rayan to Brigade Nine for his son; Brigade Nine
+arrives), 33 Heat Five (Mourad chased down, his garage burning, five stars, End of Act 2). New characters: Leila (Le Phare's
+manager), Rais Samir (the boat), Hamza's inside man Karim, Monsieur Lahlou (the Consortium).
 
 **Content (owner decision 2026-11-27: "brutal", the player is an adult):** brutal combat. Blood and gore **on by
 default** (`app_config.blood: true`, also a setting): blood spray and pools, bodies that stay (pooled, the oldest
@@ -634,14 +644,14 @@ to test on the TV, and does not start the next until its **gate** passes (or the
 | 1. Engine, look test, the city | **done**, tried on the TV (Light holds 30 and 60; Detailed 30 held back by the sun shadows) | 0.1.0-0.3.0 | 18.3-18.12 |
 | 2. Vertical slice | **done**, tried on the TV; the owner moved on to Phase 3 | 0.4.0 | 18.13 |
 | 3. Whole city + Act 1 | **nearly done**: the drive bot, the bot's counts on the hills, Detailed 30 steady, the TV gate left | 0.4.4-0.6.7 | 18.14 |
-| 4. Act 2 | **started**, the systems first: weapons, vehicle condition, businesses (club + 2 cafés), Le Phare's interior, heat 1-5 with the helicopter and the army, Focus / character level, the radio, the phone (Step 1), parked cars and carjacked drivers done; **the Act 2 story waits for the owner's approval** | 0.7.0–0.10.8 | below |
+| 4. Act 2 | **started**, the systems first: weapons, vehicle condition, businesses (club + 2 cafés), Le Phare's interior, heat 1-5 with the helicopter and the army, Focus / character level, the radio, the phone (Step 1), parked cars and carjacked drivers done; **the Act 2 story built (0.17.0: 17 missions, heists, boats)** | 0.7.0–0.17.0 | below |
 | 5. Act 3 and 1.0 | not started | | below |
 
 **Phase 4, what is left (2026-12-01), in the order planned:**
-1. The Act 2 story (section 13.1) approved by the owner, then its ~17 missions (`assets/missions/act2*.json`).
-2. Heists with prep jobs (stealth, guards, an alarm, a disguise, a lock / safe game on the remote, the take split).
+1. The Act 2 story: **done in 0.17.0** (17 missions, `assets/missions/act2*.json`, section 13.1).
+2. Heists with prep jobs: **done in 0.17.0** as mission steps (`photo`, `guards` / `sneak` with sight and a seen meter, `alarm`, `disguise`, `safe` = the dial `src/ui/safe.js`, `split`).
 3. The other interiors: done in 0.11.0 for every kind of place (the fight clubs next: 20 indoor halls); still to come: the jeweller's and the warehouse for the heists.
-4. Boats on the bay (a speedboat, water physics, slips and coves).
+4. Boats on the bay: **done in 0.17.0** (`src/sim/boat.js`, `src/world/boat.js`: a speedboat at three slips, planing, heeling, the swell, quays; mission steps `boat`, `sail`, `coastguard`).
 5. Businesses: a garage to buy; the money's sinks balanced.
 6. Side activities set 2: shooting range, stunt jumps, 100 hidden collectibles; the storm weather.
 7. Smart NPCs, the next step: routines by the hour (0.16.10), drivers who honk / queue / give way and people crossing the streets

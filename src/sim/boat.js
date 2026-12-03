@@ -1,0 +1,107 @@
+// Boats on the bay (0.17.0, Act 2: "boat runs across the bay at night"): an open speedboat shaped in code (src/world/boat.js),
+// on the water of the bay (the terrain under the sea's level): thrust along the hull, a strong grip sideways (it carves), drag
+// that grows with the speed, the bow lifting as it planes, heeling into turns, bobbing on the swell; the shore stops it with a
+// bump. He takes the wheel standing next to it on the water's edge (A / OK), steps off at a stop near the shore (A / OK again):
+// onto the nearest dry ground. Boats wait at the slips (SLIPS) and where the story puts them; the coast guard chases him at
+// heat (story step 'coastguard'). All state in plain numbers on a few records: no allocation per step.
+import { world, heightAt, onStreet } from '../world/world.js';
+
+export const BOAT = { len: 7.2, beam: 2.4, vmax: 21, accel: 6.5, turn: 0.85 };
+// the slips where a boat waits: the port's inner basin, the Corniche's beach, the far cove east of Malabata
+export const SLIPS = [[600, -620, 3.14], [2500, -70, 3.14], [4470, -1000, -1.57]];
+export const boats = { list: [], drive: null, eye: new Float32Array(3), dir: new Float32Array(2), camInit: false, t: 0, wake: 0 };
+function sea() { return world.I ? world.I.seaY : -57.6; }
+// open water: below the sea's level, or (the port's aprons and the like, under no drawn ground) low and far from any street
+export function water(x, z) { const h = heightAt(x, z); return h < sea() - 0.4 || (h < sea() + 3.2 && !onStreet(x, z, 26)); }
+// dry ground he can stand on: above the water by a street (its pavement, a quay's road): always drawn
+export function quay(x, z) { return heightAt(x, z) > sea() + 0.8 && onStreet(x, z, 3); }
+export function makeBoat(x, z, h, paint, tag) {
+    const b = { x, z, h, v: 0, vs: 0, w: 0, y: sea(), pitch: 0, roll: 0, steer: 0, thr: 0, paint: paint || [0.92, 0.92, 0.9], tag: tag || '', npc: false, hp: 100, bump: 0 };
+    boats.list.push(b); return b;
+}
+export function removeBoats(tag) { const L = boats.list; for (let i = L.length - 1; i >= 0; i--) if (L[i].tag === tag && L[i] !== boats.drive) L.splice(i, 1); }
+export function setupBoats() { if (boats.list.length) return; for (const s of SLIPS) { moor(s[0], s[1]); const b = makeBoat(MO[0], MO[1], MO[2], null, 'slip'); b.qx = MO[3]; b.qz = MO[4]; } }
+// moored: the nearest quay (a street's edge above the water) to (x, z), and the boat on the first deep water out from it
+// toward (x, z): MO = boat x, z, heading (its side to the quay), quay x, z
+const MO = new Float32Array(5);
+export function moor(x, z) {
+    let lx = x, lz = z, best = 1e9;
+    for (let r = 4; r <= 400 && best === 1e9; r += 6) for (let k = 0; k < 48; k++) { const a = k / 48 * 6.283185, px = x + Math.sin(a) * r, pz = z + Math.cos(a) * r; if (quay(px, pz)) { best = r; lx = px; lz = pz; break; } }
+    const dx = x - lx, dz = z - lz, d = Math.sqrt(dx * dx + dz * dz) || 1, ux = dx / d, uz = dz / d;
+    let t = 2; while (t < d + 60 && !(water(lx + ux * t, lz + uz * t) && water(lx + ux * (t + 5), lz + uz * (t + 5)) && water(lx + ux * t + uz * 4, lz + uz * t - ux * 4) && water(lx + ux * t - uz * 4, lz + uz * t + ux * 4))) t += 1;
+    MO[0] = lx + ux * (t + 1.5); MO[1] = lz + uz * (t + 1.5); MO[2] = Math.atan2(uz, -ux); MO[3] = lx; MO[4] = lz;
+    return MO;
+}
+// the boat he can take: on foot by its quay (within 8 m) or beside it (12 m)
+export function boatNear(x, z) {
+    let best = null, bd = 1e9;
+    for (const b of boats.list) {
+        if (b.npc) continue;
+        const d = (b.x - x) * (b.x - x) + (b.z - z) * (b.z - z), q = b.qx !== undefined ? (b.qx - x) * (b.qx - x) + (b.qz - z) * (b.qz - z) : 1e9;
+        if ((d < 144 || q < 64) && Math.min(d, q) < bd) { bd = Math.min(d, q); best = b; }
+    }
+    return best;
+}
+// one fixed step of a boat: steer (+ left), throttle 0..1, brake / reverse 0..1
+export function stepBoat(b, dt, steer, thr, brk) {
+    const fx = Math.sin(b.h), fz = Math.cos(b.h);
+    b.steer += (steer - b.steer) * Math.min(1, dt * 4); b.thr = thr;
+    const drag = 0.018 * b.v * Math.abs(b.v) + 0.25 * b.v;
+    b.v += (thr * BOAT.accel - brk * (b.v > 0.5 ? 9 : 3.2) - drag) * dt;
+    if (b.v < -4) b.v = -4;
+    // the rudder bites with the water passing it: little turn at rest, most at a cruise, a little less flat out
+    const bite = Math.min(1, Math.abs(b.v) / 6) * (1 - 0.25 * Math.min(1, Math.max(0, (Math.abs(b.v) - 12) / 9)));
+    b.w += (b.steer * BOAT.turn * bite * Math.sign(b.v || 1) - b.w) * Math.min(1, dt * 3);
+    b.h -= b.w * dt;
+    b.vs += (-b.w * b.v * 0.12 - b.vs * 2.5) * dt;               // a little slide out of a turn
+    const nx = b.x + (fx * b.v + fz * b.vs) * dt, nz = b.z + (fz * b.v - fx * b.vs) * dt;
+    // the shore: the bow's point and the middle must stay on deep water
+    const bx = nx + fx * BOAT.len * 0.45 * Math.sign(b.v || 1), bz = nz + fz * BOAT.len * 0.45 * Math.sign(b.v || 1);
+    if (water(bx, bz) && water(nx, nz)) { b.x = nx; b.z = nz; }
+    else { b.bump = Math.max(b.bump, Math.abs(b.v)); b.v *= -0.25; b.vs = 0; b.w *= 0.3; }
+    // the swell, the bow up as it planes, heeling into the turn
+    boats.t += dt * 0.25;
+    const sw = Math.sin(b.x * 0.09 + boats.t * 6.1) * 0.12 + Math.sin(b.z * 0.07 - boats.t * 4.3) * 0.08;
+    const plane = Math.min(1, Math.max(0, (b.v - 4) / 8)) * (1 - Math.min(1, Math.max(0, (b.v - 16) / 10)) * 0.5);
+    b.y = sea() + 0.05 + sw + plane * 0.18;
+    b.pitch += ((0.1 * plane + Math.sin(boats.t * 5.3 + b.x * 0.05) * 0.025 - brk * 0.04 * Math.min(1, b.v / 6)) - b.pitch) * Math.min(1, dt * 3);
+    b.roll += ((b.w * b.v * 0.018 + Math.sin(boats.t * 4.1 + b.z * 0.04) * 0.03) - b.roll) * Math.min(1, dt * 3);
+}
+// the chasing boat of the coast guard: toward him, a little ahead of where he goes; slows to keep off the shore
+export function chaseBoat(b, dt, tx, tz, tvx, tvz) {
+    const ax = tx + tvx * 1.2 - b.x, az = tz + tvz * 1.2 - b.z, d = Math.sqrt(ax * ax + az * az) || 1;
+    let a = Math.atan2(ax, az) - b.h; a -= Math.round(a / 6.283185) * 6.283185;
+    const ahead = !water(b.x + Math.sin(b.h) * 25, b.z + Math.cos(b.h) * 25);
+    stepBoat(b, dt, Math.max(-1, Math.min(1, -a * 2)), ahead ? 0.2 : d > 30 ? 0.92 : 0.6, ahead ? 0.5 : 0);
+    return d;
+}
+// the nearest quay within 90 m of the boat (stepping off at a stop by the shore): out[0..1]; false when there is none (out at sea)
+export function landNear(b, out) {
+    let best = 1e9;
+    if (b.qx !== undefined && (b.qx - b.x) * (b.qx - b.x) + (b.qz - b.z) * (b.qz - b.z) < 40 * 40) { out[0] = b.qx; out[1] = b.qz; return true; }
+    for (let r = 2; r <= 90 && best === 1e9; r += 4) for (let k = 0; k < 24; k++) {
+        const a = k / 24 * 6.283185, x = b.x + Math.sin(a) * r, z = b.z + Math.cos(a) * r;
+        if (quay(x, z)) { best = r; out[0] = x; out[1] = z; b.qx = x; b.qz = z; break; }
+    }
+    return best < 1e9;
+}
+// the camera behind the boat, higher than a car's, swinging with it
+export function boatCamera(b, dt, eye, look) {
+    const fx = Math.sin(b.h), fz = Math.cos(b.h), D = boats.dir;
+    if (!boats.camInit) { D[0] = fx; D[1] = fz; }
+    const a = 1 - Math.exp(-dt * 4); D[0] += (fx - D[0]) * a; D[1] += (fz - D[1]) * a;
+    const l = Math.sqrt(D[0] * D[0] + D[1] * D[1]) || 1, dx = D[0] / l, dz = D[1] / l, sp = Math.max(0, b.v);
+    const dist = 10 + sp * 0.12, hgt = 3.6 + sp * 0.03, E = boats.eye;
+    const tx = b.x - dx * dist, ty = b.y + hgt, tz = b.z - dz * dist;
+    if (!boats.camInit) { E[0] = tx; E[1] = ty; E[2] = tz; boats.camInit = true; }
+    else { const k = 1 - Math.exp(-dt * 6); E[0] += (tx - E[0]) * k; E[1] += (ty - E[1]) * k; E[2] += (tz - E[2]) * k; }
+    eye[0] = E[0]; eye[1] = Math.max(E[1], heightAt(E[0], E[2]) + 0.8); eye[2] = E[2];
+    look[0] = b.x + dx * 8; look[1] = b.y + 1.2; look[2] = b.z + dz * 8;
+}
+// its rotation (x, y, z, w): q = qYaw(Y) * qPitch(X) * qRoll(Z), as the helicopter's (+ pitch about x = the bow down)
+export function boatQuat(b, q) {
+    const hy = b.h * 0.5, hp = -b.pitch * 0.5, hr = b.roll * 0.5;
+    const cy = Math.cos(hy), sy = Math.sin(hy), cp = Math.cos(hp), sp = Math.sin(hp), cr = Math.cos(hr), sr = Math.sin(hr);
+    const x1 = cy * sp, y1 = sy * cp, z1 = -sy * sp, w1 = cy * cp;
+    q[0] = x1 * cr + y1 * sr; q[1] = y1 * cr - x1 * sr; q[2] = w1 * sr + z1 * cr; q[3] = w1 * cr - z1 * sr;
+}

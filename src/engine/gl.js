@@ -54,6 +54,7 @@ export function gpuMark() {
 }
 
 // ---------------------------------------------------------------- programs
+export const lite = { n: 0, why: '' };          // (shaders that fell back to LITE)
 export function program(vs, fs, defines) {
     const head = '#version 300 es\n' + (defines || []).map(d => '#define ' + d + '\n').join('');
     const p = gl.createProgram();
@@ -62,7 +63,14 @@ export function program(vs, fs, defines) {
     gl.shaderSource(f, head + fs); gl.compileShader(f);
     gl.attachShader(p, v); gl.attachShader(p, f); gl.linkProgram(p);
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+        // (0.17.0, owner's TV: a driver that rejects a shader the browser accepted) once more without the optional parts
+        // (#ifndef LITE in the shaders: the C3's per-pixel details, the dials, the driver's view); counted in bug reports
         const msg = 'shader ' + (defines || []).join(',') + ': ' + (gl.getShaderInfoLog(v) || '') + ' | ' + (gl.getShaderInfoLog(f) || '') + ' | ' + (gl.getProgramInfoLog(p) || '');
+        if (!(defines || []).includes('LITE')) {
+            gl.deleteProgram(p); gl.deleteShader(v); gl.deleteShader(f);
+            let r = null; try { r = program(vs, fs, (defines || []).concat('LITE')); } catch (e) { r = null; }
+            if (r) { lite.n++; lite.why = msg.slice(0, 300); return r; }
+        }
         throw new Error(msg.slice(0, 1500));
     }
     gl.deleteShader(v); gl.deleteShader(f);

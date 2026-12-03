@@ -5,6 +5,7 @@ import { PLACESTXT } from './i18n-places.js';
 import { GIGSTXT } from './i18n-gigs.js';
 import { STEP3TXT } from './i18n-step3.js';
 import { VICETXT } from './i18n-vice.js';
+import { ACT2TXT } from './i18n-act2.js';
 import { CLOTHESTXT } from './i18n-clothes.js';
 import { LIFETXT } from './i18n-life.js';
 // Every text of the game in English, French, Spanish and Arabic (fallback English; Arabic mirrors menus only).
@@ -330,3 +331,4 @@ for (const l in GIGSTXT) { Object.assign(TEXT[l], GIGSTXT[l]); if (TEXT[l].bk_k)
 for (const l in PLACESTXT) { Object.assign(TEXT[l], PLACESTXT[l]); if (TEXT[l].bk_k) TEXT[l].bk_k.food = PLACESTXT[l].bk_food; }   // 0.11.0: the places (src/i18n-places.js)   // 0.10.0: the phone (src/i18n-phone.js)   // 0.8.5: the title screen, Settings > HUD (src/i18n-hud.js)     // 0.6.4: Controls and Missions (src/i18n-more.js)
 for (const l in VICETXT) if (TEXT[l].gg_kind) Object.assign(TEXT[l].gg_kind, VICETXT[l].gg_kind2);   // (0.15.2: the vice jobs' kinds, after the gig apps' own)
 for (const l in LIFETXT) { Object.assign(TEXT[l], LIFETXT[l]); if (TEXT[l].bk_k) TEXT[l].bk_k.talk = LIFETXT[l].bk_talk; }   // 0.15.4 on: Mature content, the indoor minimap, the partner, talking to people (src/i18n-life.js)
+for (const l in ACT2TXT) Object.assign(TEXT[l], ACT2TXT[l]);   // 0.17.0: Act 2's screens (src/i18n-act2.js)

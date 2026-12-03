@@ -330,7 +330,11 @@ void main() {
     float fl = v_paint.a, lit = mod(fl, 2.0), cop = mod(floor(fl * 0.5 + 0.01), 2.0), bar = mod(floor(fl * 0.25 + 0.01), 2.0), taxi = mod(floor(fl * 0.125 + 0.01), 2.0);
     float brk = mod(floor(fl * 0.0625 + 0.01), 2.0), rev = mod(floor(fl * 0.03125 + 0.01), 2.0), hi = mod(floor(fl * 0.015625 + 0.01), 2.0), me = mod(floor(fl * 0.0078125 + 0.01), 2.0), dl = mod(floor(fl * 0.00390625 + 0.01), 4.0);
     float ai = floor(fl * 0.0009765625 + 0.01);   // (0.16.30) the C3's accent colour (roof, mirrors, fog lamps' rings): red, black, cyan, white, orange, yellow, blue, grey
+#ifdef LITE
+    vec3 accent = vec3(0.77, 0.055, 0.08);
+#else
     vec3 accent = ai < 0.5 ? vec3(0.77, 0.055, 0.08) : ai < 1.5 ? vec3(0.09, 0.09, 0.1) : ai < 2.5 ? vec3(0.08, 0.62, 0.74) : ai < 3.5 ? vec3(0.93, 0.93, 0.92) : ai < 4.5 ? vec3(0.92, 0.4, 0.06) : ai < 5.5 ? vec3(0.93, 0.76, 0.1) : ai < 6.5 ? vec3(0.1, 0.26, 0.66) : vec3(0.56, 0.57, 0.59);
+#endif
     vec3 N = normalize(v_n), V = normalize(v_view); float dist = length(v_view);
     float sh = 1.0;
 #ifdef SHADOW
@@ -341,6 +345,7 @@ void main() {
     vec3 H = normalize(u_sunDir + V); float nh = max(dot(N, H), 0.0);
     vec3 amb = mix(u_gndCol, u_skyCol, N.y * 0.5 + 0.5) * v_col.a;
     vec3 c, vcol = v_col.rgb; float chm = 0.0;
+#ifndef LITE
     if (part == 15) {                       // (0.16.28) his C3's cabin: the piece found here (src/world/c3.js); then drawn as that piece
         float a = v_col.r, z = v_lz, s = min(a, 1.0 - a);   // (s: 0 at the waist .. 0.5 over the middle of the roof)
         part = 3; vcol = vec3(0.07);
@@ -373,13 +378,23 @@ void main() {
             else if (z > 0.43 && t > 0.96) { part = 14; vcol = accent; }
         }
     }
+#else
+    if (part == 15) { part = 3; vcol = vec3(0.07); }
+    if (part == 13 || part == 16) part = 0;
+#endif
+#ifndef LITE
     bool inner = u_fpv > 0.5 && dot(N, V) < 0.0;   // (0.16.33 the driver's view: his car's body seen from inside)
     if (u_fpv > 0.5 && (part == 1 || part == 9 || part == 6)) discard;
     if (u_fpv > 0.5 && part == 13 && abs(v_loc.x) < 0.7 && v_lz > -1.45 && v_lz < 0.86 && v_loc.y > 0.5) discard;   // (the C3 scan's smeared inside: our dashboard is there)   // (its glass clear from inside; the cabin shape seen through it from outside: none)
+#else
+    bool inner = false;
+#endif
     if (inner) {                            // the inside of the doors, the pillars, the roof: trim below, the headliner above
         vec3 base = v_loc.y > 1.12 ? vec3(0.28, 0.27, 0.26) : v_loc.y > 0.95 ? vec3(0.07, 0.07, 0.075) : vec3(0.035, 0.035, 0.04);
         c = base * (amb * 0.7 + u_sunCol * 0.12 + 0.08);
-    } else if (part == 16) {                // (0.16.33) a dial's face: black, a chrome ring, lit ticks, the red zone on the rev counter
+    
+#ifndef LITE
+} else if (part == 16) {                // (0.16.33) a dial's face: black, a chrome ring, lit ticks, the red zone on the rev counter
         float r = length(v_uv), an = atan(v_uv.x, v_uv.y), fa = (an + 2.356) / 4.712;
         float tk = abs(fract(fa * 10.0 + 0.5) - 0.5), tk2 = abs(fract(fa * 20.0 + 0.5) - 0.5);
         float lit = (fa > 0.0 && fa < 1.0) ? max(step(tk, 0.06) * step(0.7, r) * step(r, 0.86), step(tk2, 0.05) * step(0.78, r) * step(r, 0.86)) : 0.0;
@@ -387,7 +402,9 @@ void main() {
         vec3 face = vec3(0.012, 0.013, 0.016) + vec3(0.02) * smoothstep(0.6, 0.0, r);
         c = mix(face, vec3(0.95, 0.93, 0.88), lit * (1.0 - redz)) + vec3(0.85, 0.08, 0.04) * redz * (0.6 + lit);
         c = mix(c, vec3(0.55, 0.56, 0.6) * (amb + 0.3) + env * 0.25, smoothstep(0.9, 0.94, r));   // the chrome ring
-    } else if (part == 0) {                 // paint with a clear coat: colour + sharp reflection, brighter at grazing angles
+    
+#endif
+} else if (part == 0) {                 // paint with a clear coat: colour + sharp reflection, brighter at grazing angles
         vec3 base = v_paint.rgb * v_paint.rgb;
         if (taxi > 0.5 && v_loc.y > 0.7 && v_loc.y < 0.79) base = vec3(0.92, 0.62, 0.04);       // the taxi's yellow band
         if (cop > 0.5 && v_loc.y < 0.66) base = v_loc.y > 0.62 ? vec3(0.6) : vec3(0.012, 0.03, 0.12);   // the dark blue lower body, a silver line
@@ -438,7 +455,9 @@ void main() {
     } else if (part == 12) {                // (0.16.27) cloth in the instance's colour (a hat, a strap): matte, a faint sheen
         vec3 base = v_paint.rgb * v_paint.rgb;
         c = base * (u_sunCol * nl * sh + amb) + u_sunCol * sh * 0.025 * pow(nh, 10.0);
-    } else if (part == 13) {                // (0.16.28) his C3's scanned body. The photo only says what each place is: its paint becomes one even
+    
+#ifndef LITE
+} else if (part == 13) {                // (0.16.28) his C3's scanned body. The photo only says what each place is: its paint becomes one even
         vec3 ph = texture(u_photo, v_uv).rgb;   // colour (the instance's, white) lit by the sun with a clear coat, its black trim one black;
         float L = dot(ph, vec3(0.3, 0.59, 0.11)), sat = max(ph.r, max(ph.g, ph.b)) - min(ph.r, min(ph.g, ph.b));   // the lamps and the grille stay as photographed
         bool keep = (v_lz > 1.72 && v_loc.y > 0.5 && v_loc.y < 0.98) || (v_lz < -1.75 && sat > 0.2);
@@ -462,7 +481,9 @@ void main() {
         c = mix(vec3(0.012) * (amb + u_sunCol * nl * sh), c, liner);
         float on = lit * max(u_night, me);
         if (v_lz < -1.72 && ph.r > 0.35 && ph.r > ph.g * 1.6) c = mix(c, vec3(0.9, 0.05, 0.03) * max(on * 1.1, brk * 3.6), min(1.0, max(on, brk)));   // the tail lights (red in the photo)
-    } else if (part == 14) {                // (0.16.28) gloss paint in the vertex colour (his C3's roof, red)
+    
+#endif
+} else if (part == 14) {                // (0.16.28) gloss paint in the vertex colour (his C3's roof, red)
         vec3 base = vcol * vcol;
         float fr = 0.04 + 0.96 * pow(1.0 - nv, 5.0);
         c = base * (u_sunCol * nl * sh + amb * 0.8) * (1.0 - fr) + env * (0.018 + fr * 0.55)

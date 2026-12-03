@@ -1,4 +1,4 @@
-// Every mission of Act 1 played through, fast (0.16.20, owner: "some missions are not doable: do them all one by one and fix
+// Every mission of Acts 1 and 2 played through, fast (0.16.20, owner: "some missions are not doable: do them all one by one and fix
 // what makes them impossible; the GPS must reach the place and the clock must know the real way"). A bot runs each mission
 // from its start: cutscenes skipped, him put in a car / on foot at each place (a teleport, not a drive), the crews and the
 // cars he must stop taken down, the police dropped, kept alive. At every place to reach it checks the GPS first: a route
@@ -103,13 +103,24 @@ for (let mi = 0; mi < N; mi++) {
         else if (t === 'chase') await page.evaluate(([nm, r]) => { const K = window.SK, N = K.story.npc[nm]; if (!N) return; const c = N.c;
             if (!N.go || Math.hypot(c.x - (K.drive.on ? K.drive.veh.px : K.player.x), c.z - (K.drive.on ? K.drive.veh.pz : K.player.z)) > 60) { const o = new Float32Array(4); if (K.nearestRoad(c.x - Math.sin(c.h) * 20, c.z - Math.cos(c.h) * 20, o)) K.drv(o[0], o[2], c.h, K.drive.on ? K.drive.paint : null); }
             else N.hp = 0; }, [s.E[1], s.E[5] || 0]);
-        else if (t === 'hold') await page.evaluate(([x, z]) => { const K = window.SK, P = K.player; if (K.drive.on || Math.hypot(P.x - x, P.z - z) > 3) K.walkTo(x, z, 0); }, [s.E[1], s.E[2]]);
+        else if (t === 'hold') await page.evaluate(([x, z]) => { const K = window.SK, P = K.player, b = K.boats.drive; if (b) { b.x = x; b.z = z; b.v = 0; return; } if (K.drive.on || Math.hypot(P.x - x, P.z - z) > 3) K.walkTo(x, z, 0); }, [s.E[1], s.E[2]]);
+        // (Act 2) a photo from the pavement near the place, the lens on it; to the place unseen; the safe's numbers; the boat
+        else if (t === 'photo') { await page.evaluate(([x, z]) => { const K = window.SK, o = new Float32Array(4); if (K.nearestRoad(x, z, o)) K.walkTo(o[0], o[2], 0); }, [s.E[1], s.E[2]]); await ready();
+            await page.evaluate(([x, z]) => { const K = window.SK, P = K.player, ey = P.y + 1.6, dx = x - P.x, dz = z - P.z, dy = K.heightAt(x, z) + 2.5 - ey, l = Math.hypot(dx, dy, dz) || 1; K.storyPhoto(P.x, ey, P.z, dx / l, dy / l, dz / l); }, [s.E[1], s.E[2]]); }
+        else if (t === 'sneak') { await page.evaluate(() => { const K = window.SK, S = K.story; if (S.sx) K.walkTo(S.sx, S.sz, 0); }); await ready(); }
+        else if (t === 'safe') {
+            const open = await page.evaluate(() => window.SK.safe.open);
+            if (!open) { await page.evaluate(() => { const K = window.SK, S = K.story; K.walkTo(S.sx + 0.4, S.sz, 0); }); await ready(); }
+            else { await page.screenshot({ path: path.join(OUT, 'safe-' + (mi + 1) + '.png') }).catch(() => {}); await page.evaluate(() => { const K = window.SK, F = K.safe; for (let i = 0; i < 6 && F.open; i++) { F.pos = F.code[F.k]; K.safeInput('confirm'); } }); }
+        }
+        else if (t === 'sail') await page.evaluate(([id, x, z]) => { const K = window.SK; let b = K.boats.drive; if (!b) { b = K.boats.list.find(q => q.tag === 'm:' + id); if (!b) return; if (K.drive.on) K.getOut && K.getOut(); K.boardBoat(b); } b.x = x; b.z = z; b.v = 0; }, [s.E[1], s.E[2], s.E[3]]);
+        else if (t === 'coastguard') await page.evaluate(() => { for (const q of window.SK.boats.list) if (q.tag === 'cg') { q.x += 600; } });
         await page.waitForTimeout(t === 'tail' ? 1200 : 400);
     }
     const g = gps.map(q => q.t + '@' + q.step + ' ' + (q.far < 40 ? 'near' : 'route ' + q.rn + ' pts, ends ' + q.end + ' m off') + (q.tlen ? ', clock ' + q.timer + ' s for ' + q.tlen + ' m' : '')).join('; ');
     const bad = gps.filter(q => q.far >= 40 && (q.rn < 2 || q.end > 25) || q.tlen && q.timer < q.tlen / 9);
     await page.screenshot({ path: path.join(OUT, 'mission-' + (mi + 1) + '-' + id + '.png'), timeout: 120000 }).catch(() => {});
-    check('m' + (mi + 1) + ' ' + id, outcome === 'passed' && !bad.length, outcome + (g ? ' | GPS: ' + g : ''));
+    check('m' + (mi + 1) + ' ' + id, outcome === 'passed' && !bad.length, outcome + (g ? ' | GPS: ' + g : '') + (outcome === 'passed' ? '' : ' | steps: ' + log.join(',')));
 }
 check('page errors', !errors.length, errors.slice(0, 3).join(' | '));
 await browser.close(); server.close();

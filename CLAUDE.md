@@ -634,9 +634,26 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   left / right, start, arrived); the helicopter `heli_0..2` loops (`tools/heli-sound.py`, one take a session, `SND.heli`);
   Settings > Audio: Police radio, GPS voice (`mix.radio` / `mix.gps`, labels `a_vradio` / `a_vgps`). Dev: `SK.voice`,
   `SK.radioLine`, `SK.gpsLine`. Check: `tests/voices.mjs` (+ `tests/audio.mjs`).
+- **0.17.0 Act 2** (owner 2026-12-03: "do Act 2's story and Phase 4's systems"): **17 missions m17-m33** (`assets/missions/act2.json`
+  + `act2.<lang>.json`; `loadStory` loads `ACTS` one after the other, missions in one list, looks / texts merged; DESIGN.md 13.1),
+  **heists as mission steps** (missions.js: `own` a business, `photo` = the phone's camera on a place (`storyPhoto` from main.js
+  `camCapture`), `guards` on their rounds (`patrol`) + `sneak` (sight cones, a Seen meter on `mission.foe`, then `fail` or `alarm`:
+  the guards hostile + stars), `disguise` (the guards' uniform `UNIFORM` in main.js: seen only close), `safe` = **the dial**
+  (`src/ui/safe.js`: ◀ ▶ / stick turn, the notch glows and clicks near the number, A sets, 3 wrong = the alarm, B steps away),
+  `split` (the take: the crew's shares shown, his paid), `fire`, `wanted`), **boats** (`src/sim/boat.js`: `SLIPS` port / Corniche
+  beach / east cove, `moor` = the nearest quay (`quay`: above the sea by a street) + the boat out on open water (`water`), planing,
+  heeling, the swell, the shore bumps; `src/world/boat.js` the speedboat shaped in code, `KEY_BOAT`, `fillBoats`; camMode 6 =
+  at the wheel: `boatInput`, `boatCamera`, OK by the quay boards / at a stop near it steps off; mission steps `boat`, `sail`,
+  `coastguard` (`chaseBoat`)). `storyHooks` = what the steps ask of main.js. `?story=N` takes two digits. Strings
+  `src/i18n-act2.js`. Dev: `SK.boats`, `SK.boardBoat`, `SK.leaveBoat`, `SK.safe`, `SK.safeInput`, `SK.storyPhoto`, `SK.storyHooks`.
+  Checks: `tests/missions.mjs` (both acts; `ONLY=17,...,33`), `tests/boat.mjs`.
+  **Shader fallback** (owner's TV, 0.16.36: "shader SHADOW: 0:332: Type mismatch, cannot convert from 'float' to 'vec4'", the
+  game gave up; the line is in the driver's translated source, the browser here accepts it): `program()` in gl.js compiles again
+  with `#define LITE` when a driver rejects a shader (CAR_FS: the C3's per-pixel parts 13 / 15, the dials 16, the driver's view
+  and the accent table under `#ifndef LITE`); bug reports carry `lite` (how many, the first error). Still to find: which line.
 - Next (the plan of every phase: DESIGN.md section 14; the list: `todo.md`): the owner's Step 4 (Detailed 30 steady on the TV,
   garbage while driving, the city bot's counts, recordings), then the advanced NPC intelligence (`docs/npc_ai_request.md`);
-  Phase 4 = Act 2 when the owner approves its outline.
+  Phase 4: Act 2 built (0.17.0); next its systems left in DESIGN.md 14 (a garage to buy, side activities set 2, the phone's extras).
 
 ### Build and checks
 

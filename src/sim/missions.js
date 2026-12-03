@@ -29,21 +29,35 @@ import { fx } from '../world/fx.js';
 import { findRoute, carRoute, walkRoute, snapTo, routeLen } from './route.js';
 import { focusMissionPass, focusMissionFail } from './focus.js';
 import { memPass, memFail } from './memory.js';
+import { boats, makeBoat, removeBoats, chaseBoat, moor } from './boat.js';
 
 export const story = { data: null, text: null, idx: 0, cur: null, step: 0, t: 0, entered: false, cars: {}, near: -1, toast: null, done: null, started: null, routeT: 0, rx: 1e9, rz: 1e9, lastX: 0, lastZ: 0,
-    sub: 0, gx: 0, gz: 0, gs: -1, wn: 0, wi: 0, walkT: 20, timerLen: 0, skip: false, track: true, tod: -1, coolT: 0, clock: -1, hold: 0, warn: 0, closeT: 0, farT: 0, hitT: 0, cargo: -1, cargoCar: '', lastHit: 0, ride: null, npc: {} };
+    sub: 0, gx: 0, gz: 0, gs: -1, wn: 0, wi: 0, walkT: 20, timerLen: 0, skip: false, track: true, tod: -1, coolT: 0, clock: -1, hold: 0, warn: 0, closeT: 0, farT: 0, hitT: 0, cargo: -1, cargoCar: '', lastHit: 0, ride: null, npc: {},
+    ph: null, phOk: false, sx: 0, sz: 0, safeCode: null, cgT: 0, seen: 0, alarm: false, disg: false, safeOn: false, safeT: 0, safeAway: true };
 // the cutscene's camera (src/main.js follows it): from (e0, l0) to (e1, l1) over dur seconds
 export const cine = { on: false, t: 0, dur: 1, e0: new Float32Array(3), e1: new Float32Array(3), l0: new Float32Array(3), l1: new Float32Array(3) };
 const TMP = new Float32Array(4);
 
+// the acts one after the other (0.17.0: Act 2): their missions in one list, their looks and texts merged
+const ACTS = ['act1', 'act2'];
 export async function loadStory(lang, V) {
     try {
-        story.data = await (await fetch('assets/missions/act1.json' + V)).json();
-        let r = await fetch('assets/missions/act1.' + lang + '.json' + V);
-        if (!r.ok) r = await fetch('assets/missions/act1.en.json' + V);
-        story.text = await r.json();
+        let D = null, T = {};
+        for (const a of ACTS) {
+            const r0 = await fetch('assets/missions/' + a + '.json' + V); if (!r0.ok) break;
+            const d = await r0.json();
+            if (!D) D = d; else { D.missions = D.missions.concat(d.missions); Object.assign(D.looks, d.looks || {}); }
+            let r = await fetch('assets/missions/' + a + '.' + lang + '.json' + V);
+            if (!r.ok) r = await fetch('assets/missions/' + a + '.en.json' + V);
+            const tt = await r.json(); const nm = Object.assign({}, T.names || {}, tt.names || {}); Object.assign(T, tt); T.names = nm;
+        }
+        story.data = D; story.text = T;
     } catch (e) { story.data = null; }
 }
+export const ACT2_FIRST = 16;                                   // the first mission of Act 2 (m17)
+// what the steps of Act 2 ask of the rest of the game (main.js fills them): the club given, the uniform on / off, the safe's
+// screen, a fire, the police
+export const storyHooks = { own: null, disguise: null, safeOpen: null, safeClose: null, safeState: null, blaze: null, wanted: null, t: null };
 function tx(k) { return (story.text && story.text[k]) || ''; }
 export function missionTitle(i) { const M = story.data && story.data.missions[i]; return M ? tx(M.id + '.title') : ''; }
 export function missionBrief(i) { const M = story.data && story.data.missions[i]; return M ? tx(M.id + '.brief') : ''; }
@@ -251,10 +265,123 @@ export function missionStep(dt) {
         }
         case 'armour': player.armour = Math.min(100, (player.armour || 0) + S[1]); if (S[2]) toast(tx(S[2])); next(); break;
         case 'pay': why('mission', story.cur ? story.cur.id : ''); game.money = Math.max(0, game.money + S[1]); game.rep += S[2]; story.reward += S[1]; next(); break;   // (a cut: less)
+        // ---- Act 2 (0.17.0)
+        case 'own': if (storyHooks.own) storyHooks.own(S[1]); next(); break;          // a business is his (the club)
+        case 'photo': {                                 // a photo of (x, z) from within r, the phone's camera on it (main.js camCapture -> storyPhoto)
+            if (first) { story.ph = S; story.phOk = false; }
+            goal(true, S[1], S[2]);
+            if (story.phOk) { story.ph = null; next(); }
+            break;
+        }
+        case 'guards': {                                // guards walking their rounds around (x, z): not hostile until they see him (sneak)
+            const n = S[5], r = S[6]; let gx = S[3], gz = S[4]; if (curb(gx, gz, TMP)) { gx = TMP[0]; gz = TMP[2]; }
+            for (let i = 0; i < n; i++) {
+                const a = i / n * 6.2832 + 0.4, x = gx + Math.sin(a) * r * 0.5, z = gz + Math.cos(a) * r * 0.5;
+                const A = spawnAgent(1, S[2], x, z, a); if (!A) continue;
+                A.tag = S[1]; A.aggro = 0; A.pat = 1; A.pcx = gx; A.pcz = gz; A.pr = r; A.patT = 0; storyFoe(A);
+                const L = S[7] && story.data.looks && story.data.looks[S[7]]; if (L) dressAgent(A, L);
+                patrol(A);
+            }
+            next(); break;
+        }
+        case 'sneak': {                                 // to (x, z) on foot within r without the guards (tag) seeing him: seen -> fail or the alarm
+            if (first) { story.sx = S[2]; story.sz = S[3]; if (curb(S[2], S[3], TMP)) { story.sx = TMP[0]; story.sz = TMP[2]; } }   // (on the pavement: where he can walk)
+            if (first && !story.alarm) { story.seen = 0; mission.foe = 0; mission.foeName = tx('gen.seen'); }
+            goal(true, story.sx, story.sz);
+            guardsStep(S[1], dt);
+            if (!story.alarm && story.seen >= 1) {
+                if (S[5] === 'fail') { fail('seen'); return; }
+                alarm(S[1], S[6] || 2);
+            }
+            if (player.on && Math.hypot(h.x - story.sx, h.z - story.sz) < S[4]) { if (!story.alarm) mission.foe = -1; next(); }
+            break;
+        }
+        case 'alarm': alarm(S[1], S[2] || 2); next(); break;   // the alarm goes off (the guards of tag hostile, the police called)
+        case 'safe': {                                  // the safe at (x, z): its dial (src/ui/safe.js); three wrong numbers = the alarm
+            if (first) { story.sx = S[1]; story.sz = S[2]; if (curb(S[1], S[2], TMP)) { story.sx = TMP[0]; story.sz = TMP[2]; } }
+            const d = Math.hypot(h.x - story.sx, h.z - story.sz);
+            if (first) { story.safeOn = false; story.safeAway = true; story.safeCode = []; for (let i = 0; i < (S[3] || 3); i++) story.safeCode.push(5 + Math.floor(Math.random() * 90)); mission.obj = (storyHooks.t && storyHooks.t().hs_safe) || mission.obj; }
+            if (!story.safeOn) {
+                goal(d > 1.8, story.sx, story.sz);
+                if (d > 3) story.safeAway = true;
+                if (player.on && d < 1.8 && story.safeAway && storyHooks.safeOpen) { storyHooks.safeOpen(story.safeCode); story.safeOn = true; story.safeAway = false; }
+                break;
+            }
+            const st = storyHooks.safeState ? storyHooks.safeState() : 1;
+            if (st === 1) { story.safeOn = false; next(); break; }
+            if (st === -1) { if (!story.alarm) alarm(S[4] || '', S[5] || 2); storyHooks.safeOpen(story.safeCode.slice(storyHooks.safeK ? storyHooks.safeK() : 0)); }   // the alarm, then on with the same numbers
+            else if (st === -2) story.safeOn = false;   // he stepped away: back to it later
+            break;
+        }
+        case 'disguise': story.disg = !!S[1]; if (storyHooks.disguise) storyHooks.disguise(story.disg); if (story.disg) toast((storyHooks.t && storyHooks.t().hs_disguise) || ''); next(); break;
+        case 'split': {                                 // the take: the crew's shares (name, percent) shown, his share paid
+            let pct = 100; const T = storyHooks.t ? storyHooks.t() : {}, N = (story.text && story.text.names) || {}, parts = [];
+            for (const c of S[2]) { pct -= c[1]; parts.push((N[c[0]] || c[0]) + ' ' + c[1] + ' %'); }
+            const mine = Math.round(S[1] * pct / 100);
+            why('mission', story.cur ? story.cur.id : ''); game.money += mine; game.rep += S[3] || 0; story.reward += mine;
+            mission.banner = (T.hs_take || 'Take') + '  ' + S[1].toLocaleString() + ' DH'; mission.bannerSub = parts.join('  ·  ') + '  ·  ' + (T.hs_yours || 'Yours') + ' ' + mine.toLocaleString() + ' DH';
+            mission.bannerT = 6; mission.bannerKind = 'start';
+            next(); break;
+        }
+        case 'fire': if (storyHooks.blaze) storyHooks.blaze(S[1], S[2], S[3] || 6, S[4] || 60); next(); break;
+        case 'wanted': if (storyHooks.wanted) storyHooks.wanted(S[1]); next(); break;
+        case 'boat': { const M2 = moor(S[2], S[3]), q = makeBoat(M2[0], M2[1], M2[2], S[5], 'm:' + S[1]); q.qx = M2[3]; q.qz = M2[4]; next(); break; }   // a boat for the mission, at (x, z), heading h
+        case 'sail': {                                  // at the wheel of the mission's boat (or any) to (x, z): within r, slow
+            const b = boats.drive;
+            if (!b) { let B = null; for (const q of boats.list) if (q.tag === 'm:' + S[1]) B = q; if (S[1] && !B) { fail('lost'); return; } if (B) goal(true, B.qx !== undefined ? B.qx : B.x, B.qx !== undefined ? B.qz : B.z); break; }
+            goal(true, S[2], S[3]);
+            if (Math.hypot(b.x - S[2], b.z - S[3]) < S[4] && Math.abs(b.v) < 4) next();
+            break;
+        }
+        case 'coastguard': {                            // the coast guard's boats come out after him (n), until he is far from them all
+            if (first) { const b = boats.drive || { x: h.x, z: h.z, h: 0 }; for (let i = 0; i < S[1]; i++) { const a = b.h + Math.PI + (i - (S[1] - 1) / 2) * 0.6, q = makeBoat(b.x + Math.sin(a) * 160, b.z + Math.cos(a) * 160, b.h, [0.1, 0.16, 0.32], 'cg'); q.npc = true; } }
+            let near = 1e9; const b = boats.drive;
+            for (const q of boats.list) if (q.tag === 'cg' && b) { const d = chaseBoat(q, dt, b.x, b.z, Math.sin(b.h) * b.v, Math.cos(b.h) * b.v); near = Math.min(near, d); if (d < 9) { story.cgT = (story.cgT || 0) + dt; } }
+            mission.foe = near < 1e9 ? Math.max(0, Math.min(1, 1 - (near - 20) / 200)) : -1; mission.foeName = tx('gen.cg');
+            if ((story.cgT || 0) > 4) { story.cgT = 0; fail('caught'); return; }
+            if (near > 260 || story.t > (S[2] || 90)) { removeBoats('cg'); mission.foe = -1; story.cgT = 0; next(); }
+            break;
+        }
         case 'end': pass(); break;
         default: next();
     }
     route(dt);
+}
+// ---------------------------------------------------------------- Act 2: guards on their rounds, being seen, the alarm
+function patrol(A) {                                            // the next point of the round: somewhere within r of the post, on foot
+    const a = Math.random() * 6.2832, r = A.pr * (0.3 + Math.random() * 0.7);
+    walkAgent(A, A.pcx + Math.sin(a) * r, A.pcz + Math.cos(a) * r, 1.15); A.patT = 2 + Math.random() * 4;
+}
+function guardsStep(tag, dt) {
+    let rate = 0;
+    for (let i = 0; i < agents.list.length; i++) {
+        const A = agents.list[i]; if (!A.on || A.tag !== tag || A.P.hp <= 0) continue;
+        if (A.hostile) continue;
+        if (A.mode === 4 && A.pat && (A.patT -= dt) <= 0) patrol(A);   // at the point: a look round, then on
+        if (!player.on || player.dead) continue;
+        const dx = player.x - A.x, dz = player.z - A.z, d = Math.sqrt(dx * dx + dz * dz); if (d > 16) continue;
+        const ahead = (dx * Math.sin(A.h) + dz * Math.cos(A.h)) / (d || 1);
+        const close = story.disg ? 3.2 : 2.4;                   // (in uniform only a close look gives him away)
+        if (d > close && (ahead < 0.45 || story.disg)) continue;
+        if (sightBlocked(A.x, A.y + 1.6, A.z, player.x, player.y + 1.2, player.z)) continue;
+        rate = Math.max(rate, d < close ? 2.5 : (1.6 - d / 12) * (player.speed > 4 ? 1.5 : 1));
+    }
+    if (story.alarm) return;
+    story.seen = Math.max(0, Math.min(1, story.seen + (rate > 0 ? rate * dt : -0.25 * dt)));
+    mission.foe = story.seen;
+}
+function alarm(tag, stars) {
+    story.alarm = true; story.seen = 1; mission.foe = -1; toast((storyHooks.t && storyHooks.t().hs_alarm) || '');
+    if (tag) for (let i = 0; i < agents.list.length; i++) { const A = agents.list[i]; if (A.on && A.tag === tag && A.P.hp > 0) { A.pat = 0; setHostile(A, true); } }
+    if (storyHooks.wanted) storyHooks.wanted(stars);
+}
+// a photo taken (main.js camCapture): on the photo step's place, from within its distance, the lens toward it
+export function storyPhoto(ex, ey, ez, dx, dy, dz) {
+    const P = story.ph; if (!P || !story.cur) return false;
+    const vx = P[1] - ex, vz = P[2] - ez, vy = heightAt(P[1], P[2]) + 2.5 - ey, d = Math.sqrt(vx * vx + vy * vy + vz * vz);
+    if (d > P[3] || d < 1) return false;
+    if ((vx * dx + vy * dy + vz * dz) / d < 0.85) return false;
+    story.phOk = true; return true;
 }
 // the mission's car: IN while he drives it, else its record (parked, or where he left it: the same paint array), null when gone
 const IN = { x: 0, z: 0 };
@@ -481,6 +608,10 @@ export function fail(why) {
     mission.banner = 'fail'; mission.bannerSub = why; mission.bannerT = 5; mission.bannerKind = 'fail';
 }
 function clear() {
+    if (story.disg && storyHooks.disguise) storyHooks.disguise(false);
+    if (story.safeOn && storyHooks.safeClose) storyHooks.safeClose();
+    removeBoats('cg'); for (const q of boats.list.slice()) if (q.tag && q.tag.startsWith('m:') && q !== boats.drive) removeBoats(q.tag);
+    story.ph = null; story.phOk = false; story.seen = 0; story.alarm = false; story.disg = false; story.safeOn = false;
     mission.obj = ''; mission.target = false; mission.rn = 0; fx.goal.on = false;
     cine.on = false; mission.cine = false; story.skip = false; story.clock = -1; story.cargo = -1; mission.timer = -1; mission.foe = -1; story.ride = null;
     for (const id in story.npc) { const c = story.npc[id].c, L = world.cars.left, k = L.indexOf(c); if (k >= 0) L.splice(k, 1); }   // (the story's cars go)
