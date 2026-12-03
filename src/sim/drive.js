@@ -38,7 +38,7 @@ const STYLE_NAMES = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pick
 for (const k in CAR_SPECS) SPECS['strait_' + k] = CAR_SPECS[k];
 let DIMS = dimsOf('hatch');
 
-export const drive = { own: 0, rams: 0, ramCops: 0, crashAt: -1e9, on: false, veh: null, vehs: {}, style: 'hatch', si: 0, dims: DIMS, paint: [0.16, 0.55, 0.66], view: 0, steerNow: 0, hit: 0, eye: new Float32Array(3), look: new Float32Array(3), dir: new Float32Array(2),
+export const drive = { own: 0, rams: 0, ramCops: 0, crashAt: -1e9, on: false, veh: null, vehs: {}, style: 'hatch', si: 0, dims: DIMS, paint: [0.16, 0.55, 0.66], view: 0, behind: false, steerNow: 0, hit: 0, eye: new Float32Array(3), look: new Float32Array(3), dir: new Float32Array(2),
     camInit: false, model: new Float32Array(3), stuckT: 0, kmh: 0, crash: 0, hitX: 0.5, hitZ: 0.5, hitN: 0,
     hp: 100, dmg: 0, knockV: 0, knockT: 0, pull: 0, coughT: 0.5, coughOn: 0, t: 0, fireT: -1, lastDmg: 0 };   // crash: a two-wheeler's hardest hit this step (m/s into it: he comes off above ~6)
 const TMP = new Float32Array(3);
@@ -308,6 +308,11 @@ export function carCamera(dt, eye, look) {
             if (!hit) { IBQ[0] = x + fz * 0.45; IBQ[2] = z - fx * 0.45; hit = insideBuildingQ(); }
             if (hit) { dist = Math.max(1.4, s - 0.6); pulled = true; break; }
         }
+    }
+    if (drive.behind) {                                              // (0.16.34 looking behind, held: from in front of the car back over it)
+        const db = DIMS.bike ? 3.6 : 5.6, hb = DIMS.bike ? 1.6 : 2.1;
+        eye[0] = v.px + fx * db; eye[1] = v.py + hb; eye[2] = v.pz + fz * db;
+        look[0] = v.px - fx * 8; look[1] = v.py + 0.8; look[2] = v.pz - fz * 8; drive.camInit = false; return;
     }
     const tx = v.px - fx * dist, ty = v.py + height, tz = v.pz - fz * dist, E = drive.eye;
     if (!drive.camInit || drive.view === 2) { E[0] = tx; E[1] = ty; E[2] = tz; drive.camInit = true; }

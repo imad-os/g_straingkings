@@ -248,7 +248,10 @@ function updateCamera(dt) {
     } else if (ryde.st === 3 && ryde.N) rydeView(dt, eye, look);       // (0.14.0: riding in the taxi)
     else if (camMode === 4 && BR.on) benchCam(dt);
     else if (camMode === 5 && player.on) {
+        const back = lookBack(); if (back !== wasBack) { player.camInit = false; wasBack = back; }   // (0.16.34 look behind while held: at once, and back at once)
+        if (back) player.camYaw += Math.PI;
         playerCamera(dt, eye, look);
+        if (back) player.camYaw -= Math.PI;
         if (wd.open && room.on) wardrobeView();
         else if (CAM.on) camView();                                   // (0.14.0 the phone's camera: from his eyes, or a selfie)
         else if (phoneFpv()) {                                       // (0.12.0, owner: "while he holds the phone the camera is first person"): from his eyes,
@@ -262,6 +265,8 @@ function updateCamera(dt) {
     }
     else if (camMode === 3 && drive.on && inside.garage && room.on) garageView(eye, look);   // (0.11.0: his car in the respray garage's booth)
     else if (camMode === 3 && drive.on) {
+        const back = lookBack(); if (back !== wasBack) { drive.camInit = false; wasBack = back; }
+        drive.behind = back;
         if (cockpitOn()) cockpitCamera(eye, look); else carCamera(dt, eye, look);
         if (!drive.veh.bike && !seq.on && player.P) player.P.hideCam = true;      // (0.16.33, owner: his body not drawn in a car: his head showed through roofs)
     }
@@ -1548,6 +1553,14 @@ const HELI_POL = [0.1, 0.15, 0.3], HELI_ARMY = [0.36, 0.4, 0.26];
 // ---------------------------------------------------------------- (0.16.33) the view from the driver's seat
 const COCK = { yaw: 0, pitch: 0, dev: false };                   // (dev: SK.COCK.dev = true holds yaw / pitch as set)
 const CQ = new Float64Array(4), CV = new Float64Array(3), CW = new Float64Array(3), CO = new Float32Array(3);
+// (0.16.34, owner: "an action to see what is behind me while the button is held, on foot and in a vehicle")
+let wasBack = false;
+function lookBack() {
+    if (menuState.open || phone.open || seq.on || cine.on || CAM.on) return false;
+    if (camMode === 5 && player.on) return !player.aimCam && down(FOOT, F.behind);
+    if (camMode === 3 && drive.on) return down(DRIVE, D.behind) || (!cockpitOn() && pad(3) > 0.85);
+    return false;
+}
 function cockpitOn() { return camMode === 3 && drive.on && !drive.veh.bike && drive.view === 3 && !seq.on && !cine.on && drive.si !== 8 && !(inside.garage && room.on); }
 function qrotL(q, x, y, z, out) {                                  // a local vector turned by q (x, y, z, w)
     const qx = q[0], qy = q[1], qz = q[2], qw = q[3];
@@ -1564,8 +1577,8 @@ function cockpitCamera(eye, look) {
     bodyPose(); seatLocal(drive.si, SEATL);
     qrotL(CQ, SEATL[0], SEATL[1] + EYE_UP, SEATL[2] - 0.02, CV);
     eye[0] = CO[0] + CV[0]; eye[1] = CO[1] + CV[1]; eye[2] = CO[2] + CV[2];
-    const cp = Math.cos(COCK.pitch);
-    qrotL(CQ, Math.sin(COCK.yaw) * cp, Math.sin(COCK.pitch) - 0.07, Math.cos(COCK.yaw) * cp, CW);
+    const yaw = drive.behind ? Math.PI * 0.94 : COCK.yaw, cp = Math.cos(COCK.pitch);   // (looking back over his shoulder through the rear window)
+    qrotL(CQ, Math.sin(yaw) * cp, Math.sin(COCK.pitch) - 0.07, Math.cos(yaw) * cp, CW);
     look[0] = eye[0] + CW[0] * 10; look[1] = eye[1] + CW[1] * 10; look[2] = eye[2] + CW[2] * 10;
 }
 function cockpitLook(dt) {                                         // (the fixed step) the right stick -> the head's turn, eased

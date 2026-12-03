@@ -64,9 +64,8 @@ fs.rmSync(tmp, { force: true });
 // CC0 tracks from Freesound (credited in assets/LICENSES/music.txt), in raw/music/<id>.ogg (their high-quality previews):
 // cut to a loop of `len` s from `at` (the end cross-faded over 3 s into the start: no gap, no click), -20 LUFS, ~80 kbps
 const MUSIC = [
-    ['607313', 'club_1', 0, 88], ['607314', 'club_2', 0, 88], ['607315', 'club_3', 0, 88], ['607316', 'club_4', 0, 88], ['607317', 'club_5', 0, 88],
-    ['593834', 'club_6', 0, 60], ['51252', 'club_7', 0, 75],
-    ['178443', 'cafe_1', 20, 110], ['160461', 'cafe_2', 0, 70], ['700668', 'cafe_3', 10, 90], ['629174', 'cafe_4', 0, 44], ['425990', 'cafe_5', 10, 100],
+    ['607313', 'club_1', 0, 88], ['593834', 'club_6', 0, 60],                   // (0.16.34, owner: two for the clubs, two for the cafés)
+    ['178443', 'cafe_1', 20, 110], ['160461', 'cafe_2', 0, 70],
     ['701528', 'fight_1', 0, 90],
 ];
 if (fs.existsSync('raw/music') && !process.env.ONLY) {   // (ONLY=...: not the music)

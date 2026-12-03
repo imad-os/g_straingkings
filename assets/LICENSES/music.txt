@@ -1,13 +1,9 @@
-Music in assets/audio/music/ (0.11.0): all CC0 1.0 (public domain dedication) recordings from Freesound (freesound.org),
+Music in assets/audio/music/ (0.11.0; 0.16.34 two tracks for the clubs, two for the cafés, one for the fight halls): all CC0 1.0 (public domain dedication) recordings from Freesound (freesound.org),
 used through their public high-quality previews; cut into seamless loops and levelled by tools/audio-level.mjs.
-  club_1.ogg .. club_5.ogg   "Club Live Concert DJ ... Techno House Music Atmo ... Big Large Hall" (sounds 607313, 607314,
-                             607315, 607316, 607317) by szegvari - https://freesound.org/people/szegvari/
+  club_1.ogg                 "Club Live Concert DJ ... Techno House Music Atmo ... Big Large Hall" (sound 607313) by szegvari
+                             - https://freesound.org/people/szegvari/
   club_6.ogg                 "Sahara dance - Cinematic deep-house edm music beat" (593834) by szegvari
-  club_7.ogg                 "Minimal Techno with Real Drums.wav" (51252) by RutgerMuller
   cafe_1.ogg                 "Moroccan Guimbri Lute" (178443) by iluppai
   cafe_2.ogg                 "Oud.wav" (160461) by a deleted Freesound user
-  cafe_3.ogg                 "Qraqeb.aif" (700668) by ikbenraar
-  cafe_4.ogg                 "Lofi Piano Loop 80 BPM(2).wav" (629174) by holizna
-  cafe_5.ogg                 "Deep House Chords - Morphagene Reely" (425990) by youkon
   fight_1.ogg                "Techno Lite Drums 130 BPM" (701528) by carloseton
 CC0: no attribution is required; credited here all the same.

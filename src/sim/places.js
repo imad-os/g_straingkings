@@ -159,7 +159,8 @@ export function setupPlaces(SHOPS, BIZ) {
         S.tpl = 'club'; S.seed = 100 + i; S.pal = S.id === 'phare' ? PHARE_PAL : clubPal(i);
         S.name = S.id === 'phare' ? { big: 'LE PHARE', small: 'CLUB · LOUNGE  ·  نادي لو فار', bg: ['#0b1626', '#060c16'], ink: '#5fe3d6' }
             : { nm: cap(CLUB_NAMES[(i - 1) % CLUB_NAMES.length][0]), ar: CLUB_NAMES[(i - 1) % CLUB_NAMES.length][1], big: CLUB_NAMES[(i - 1) % CLUB_NAMES.length][0], small: 'CLUB · DANCING  ·  نادي ' + CLUB_NAMES[(i - 1) % CLUB_NAMES.length][1], bg: rgb2(S.pal.wall, 0.8), ink: rgb2(S.pal.n1, 1)[0] };
-        S.music = 'club_' + (1 + i % 7); S.offer = clubOffers[i]; S.crowd = S.id === 'phare' ? 1 : 0.6 + rng(7 + i)() * 0.4; S.open = 20 * 60; S.close = 5 * 60;
+        S.music = i % 2 ? 'club_6' : 'club_1';   // (0.16.34, owner: two tracks for the clubs, two for the cafés: a smaller download)
+        S.offer = clubOffers[i]; S.crowd = S.id === 'phare' ? 1 : 0.6 + rng(7 + i)() * 0.4; S.open = 20 * 60; S.close = 5 * 60;
     });
     const cafeL = SHOPS.filter(S => S.kind === 'biz' && S.id !== 'phare');
     const cafeOffers = chain(MENU.cafe.map(m => m[0]), cafeL.length, 3, 77);
@@ -168,7 +169,7 @@ export function setupPlaces(SHOPS, BIZ) {
         S.tpl = 'cafe'; S.seed = 300 + i; S.pal = cafePal(i);
         const n = CAFE_NAMES[(i - 2 + CAFE_NAMES.length) % CAFE_NAMES.length];
         S.name = OLD[S.id] || { nm: cap(n[0]), ar: n[1], big: 'CAFÉ ' + n[0], small: CAFE_SMALL[i % CAFE_SMALL.length] + '  ·  مقهى ' + n[1], bg: rgb2(S.pal.accent, 0.9), ink: '#f6f1e4' };
-        S.music = 'cafe_' + (1 + i % 5); S.offer = cafeOffers[i]; S.crowd = 0.6 + rng(17 + i)() * 0.4; S.open = 6 * 60; S.close = 24 * 60;
+        S.music = i % 2 ? 'cafe_2' : 'cafe_1'; S.offer = cafeOffers[i]; S.crowd = 0.6 + rng(17 + i)() * 0.4; S.open = 6 * 60; S.close = 24 * 60;
     });
     const gunL = SHOPS.filter(S => S.kind === 'guns'), all = GUN_PRODUCTS.map((_, j) => j);
     const gunOffers = chain(all, gunL.length, 6, 5, all);              // (Hakim: everything, as the story knows him)
@@ -197,7 +198,7 @@ export function setupPlaces(SHOPS, BIZ) {
         S.name = { nm: cap(n[0]), ar: n[1], big: n[0], small: n[2] + '  ·  ' + n[1], bg: rgb2(S.pal.accent, 1), ink: '#f8f4ec' };
         S.offer = boutOffers[i].concat(CUTS.filter(c => c.cat >= 4).map(c => c.id).filter(id => !boutOffers[i].includes(id)));   // (hats, glasses, watches, cases: everywhere)
         if (/DJELLABA/.test(n[2])) for (const id of ['djellaba', 'djhood']) if (!S.offer.includes(id)) S.offer.push(id);
-        S.mult = 0.85 + R() * 0.4; S.open = 9 * 60; S.close = 23 * 60; S.music = 'cafe_' + (1 + i % 5); S.crowd = 0.6 + R() * 0.4;
+        S.mult = 0.85 + R() * 0.4; S.open = 9 * 60; S.close = 23 * 60; S.music = i % 2 ? 'cafe_2' : 'cafe_1'; S.crowd = 0.6 + R() * 0.4;
     });
     SHOPS.filter(S => S.kind === 'safe').forEach((S, i) => { S.tpl = 'flat'; S.seed = 700 + i; S.pal = plainPal(i + 3); S.name = { big: S.id === 'home' ? 'ILYAS' : 'RUE DE FÈS', small: '', bg: ['#203040', '#101820'], ink: '#e8e0d0' }; S.open = 0; S.close = 24 * 60; });
     SHOPS.filter(S => S.kind === 'respray').forEach((S, i) => {

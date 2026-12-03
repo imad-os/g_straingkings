@@ -6,11 +6,11 @@
 export const FOOT = 0, DRIVE = 1;
 // action ids (strings for the menu and its texts, an index each for the game)
 export const ACTS = [
-    ['interact', 'sprint', 'attack', 'aim', 'fire', 'wprev', 'wnext', 'map', 'mup', 'mdown', 'mleft', 'mright', 'jump', 'focus', 'gps', 'phone'],
-    ['accel', 'brake', 'handbrake', 'exit', 'sleft', 'sright', 'camera', 'horn', 'map', 'radio', 'rnext', 'rprev', 'rsrc', 'rwheel', 'focus', 'gps', 'lights', 'phone']
+    ['interact', 'sprint', 'attack', 'aim', 'fire', 'wprev', 'wnext', 'map', 'mup', 'mdown', 'mleft', 'mright', 'jump', 'focus', 'gps', 'phone', 'behind'],
+    ['accel', 'brake', 'handbrake', 'exit', 'sleft', 'sright', 'camera', 'horn', 'map', 'radio', 'rnext', 'rprev', 'rsrc', 'rwheel', 'focus', 'gps', 'lights', 'phone', 'behind']
 ];
-export const F = { interact: 0, sprint: 1, attack: 2, aim: 3, fire: 4, wprev: 5, wnext: 6, map: 7, up: 8, down: 9, left: 10, right: 11, jump: 12, focus: 13, gps: 14, phone: 15 };
-export const D = { accel: 0, brake: 1, hand: 2, exit: 3, left: 4, right: 5, cam: 6, horn: 7, map: 8, radio: 9, rnext: 10, rprev: 11, rsrc: 12, rwheel: 13, focus: 14, gps: 15, lights: 16, phone: 17 };   // (0.9.3: the headlights: auto, dipped, high beam, off)
+export const F = { interact: 0, sprint: 1, attack: 2, aim: 3, fire: 4, wprev: 5, wnext: 6, map: 7, up: 8, down: 9, left: 10, right: 11, jump: 12, focus: 13, gps: 14, phone: 15, behind: 16 };
+export const D = { accel: 0, brake: 1, hand: 2, exit: 3, left: 4, right: 5, cam: 6, horn: 7, map: 8, radio: 9, rnext: 10, rprev: 11, rsrc: 12, rwheel: 13, focus: 14, gps: 15, lights: 16, phone: 17, behind: 18 };   // (0.9.3: the headlights: auto, dipped, high beam, off)
 // 0.9.0 (owner: "the D-pad should not control the character's movements, its buttons are shortcuts for functions"): walking and
 // steering are the left stick's only (the TV remote's arrows still walk and steer); these actions are no longer bound or listed
 export const MOVE_ACTS = [[8, 9, 10, 11], [4, 5]];
@@ -18,7 +18,7 @@ export const RADIO_ACTS = [9, 10, 11, 12, 13];               // (the car radio's
 // the defaults: A get in / out, L3 sprint (a click: he sprints until the stick lets go; owner 2026-11-29: "the stick alone runs
 // slow, with L3 it runs fast"), B handbrake, Y strike / view, ZL aim / brake, ZR fire / gas, L R weapons, − the city map, the
 // D-pad walks / steers, L3 the horn in a car (as in most open-world games)
-export const DEF = [[0, 10, 3, 6, 7, 4, 5, 8, -1, -1, -1, -1, 2, 12, 13, 14], [7, 6, 1, 0, -1, -1, 3, 10, 8, 2, 5, 13, 12, 4, 14, -1, 11, 15]];   // (0.10.0: the phone on ◀ on foot, on ▶ at the wheel in the GPS's place: the phone's Maps does it)   // (0.9.3: R3 the headlights in a car)   // (0.9.0 the D-pad: on foot ▲ Focus, ▼ the GPS, ◀ ▶ free; at the wheel ▲ ▼ the radio, ◀ Focus, ▶ the GPS)   // (0.8.2: jump on X; 0.8.3 the car radio: X play / pause, R next, D-pad down previous, D-pad up Radio / Playlists, L held the radio wheel)
+export const DEF = [[0, 10, 3, 6, 7, 4, 5, 8, -1, -1, -1, -1, 2, 12, 13, 14, 15], [7, 6, 1, 0, -1, -1, 3, 10, 8, 2, 5, 13, 12, 4, 14, -1, 11, 15, -1]];   // (0.16.34 look behind, held: ▶ on foot; at the wheel every button is taken: none by default, the right stick pulled down does it)   // (0.10.0: the phone on ◀ on foot, on ▶ at the wheel in the GPS's place: the phone's Maps does it)   // (0.9.3: R3 the headlights in a car)   // (0.9.0 the D-pad: on foot ▲ Focus, ▼ the GPS, ◀ ▶ free; at the wheel ▲ ▼ the radio, ◀ Focus, ▶ the GPS)   // (0.8.2: jump on X; 0.8.3 the car radio: X play / pause, R next, D-pad down previous, D-pad up Radio / Playlists, L held the radio wheel)
 const OLD_FOOT = '0,1,3,6,7,4,5,8,12,13,14,15';                // 0.6.4's defaults (sprint on B): taken as the new defaults
 // the buttons a player may choose (the standard layout without + and Home)
 export const PICK = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15];
