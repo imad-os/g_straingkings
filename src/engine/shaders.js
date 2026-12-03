@@ -414,14 +414,24 @@ void main() {
     } else if (part == 12) {                // (0.16.27) cloth in the instance's colour (a hat, a strap): matte, a faint sheen
         vec3 base = v_paint.rgb * v_paint.rgb;
         c = base * (u_sunCol * nl * sh + amb) + u_sunCol * sh * 0.025 * pow(nh, 10.0);
-    } else if (part == 13) {                // (0.16.28) his C3's scanned body: the photo (it holds its own soft light), the sun and a clear coat on it
-        vec3 a = texture(u_photo, v_uv).rgb * v_col.rgb; a *= a;   // (vertex colour: the arches' liners darkened, src/world/c3.js)
-        if (v_lz > 0.9 && v_lz < 1.1 && v_loc.y > 0.93 && abs(v_loc.x) < 0.72) a *= 0.04;   // (the black cowl under the windscreen: the scan smeared it white)
-        float fr = 0.04 + 0.96 * pow(1.0 - nv, 5.0), pale = smoothstep(0.25, 0.6, a.g);   // (the paint is pale: a coat on it; the black trim duller)
-        c = a * (u_sunCol * nl * sh * 0.55 + amb * 0.75 + 0.18) * (1.0 - fr * pale) + env * (0.03 + fr * 0.75) * pale
-          + u_sunCol * sh * (pow(nh, 150.0) * 2.2 * pale + pow(nh, 14.0) * 0.06);
+    } else if (part == 13) {                // (0.16.28) his C3's scanned body. The photo only says what each place is: its paint becomes one even
+        vec3 ph = texture(u_photo, v_uv).rgb;   // colour (the instance's, white) lit by the sun with a clear coat, its black trim one black;
+        float L = dot(ph, vec3(0.3, 0.59, 0.11)), sat = max(ph.r, max(ph.g, ph.b)) - min(ph.r, min(ph.g, ph.b));   // the lamps and the grille stay as photographed
+        bool keep = (v_lz > 1.72 && v_loc.y > 0.5 && v_loc.y < 0.98) || (v_lz < -1.75 && sat > 0.2);
+        float paint = keep ? smoothstep(0.52, 0.68, L) * (1.0 - smoothstep(0.08, 0.16, sat)) : smoothstep(0.26, 0.42, L) * (1.0 - smoothstep(0.1, 0.22, sat));
+        float blk = keep ? 0.0 : (1.0 - smoothstep(0.16, 0.28, L)) * (1.0 - smoothstep(0.12, 0.24, sat));
+        if (v_lz > 0.9 && v_lz < 1.1 && v_loc.y > 0.93 && abs(v_loc.x) < 0.72) { paint = 0.0; blk = 1.0; }   // (the black cowl under the windscreen)
+        float liner = v_col.r;                                       // (the arches' liners: black, src/world/c3.js)
+        float fr = 0.04 + 0.96 * pow(1.0 - nv, 5.0);
+        vec3 pb = v_paint.rgb * v_paint.rgb * (0.94 + 0.06 * smoothstep(0.45, 0.9, L));   // (a faint trace of the panel lines)
+        vec3 cp = pb * (u_sunCol * nl * sh + amb) * (1.0 - fr) + env * (0.035 + fr * 0.6) * mix(1.0, 0.6, 0.5 - N.y * 0.5)
+          + u_sunCol * sh * (pow(nh, 160.0) * 1.8 + pow(nh, 18.0) * 0.06);
+        vec3 cb = vec3(0.022) * (u_sunCol * nl * sh + amb) + env * (0.015 + fr * 0.2) + u_sunCol * sh * pow(nh, 30.0) * 0.05;
+        vec3 a = ph * ph, cf = a * (u_sunCol * nl * sh * 0.55 + amb * 0.75 + 0.18) + env * fr * 0.3 + u_sunCol * sh * pow(nh, 150.0) * 1.2;
+        c = mix(mix(cf, cb, blk), cp, paint * (1.0 - blk));
+        c = mix(vec3(0.012) * (amb + u_sunCol * nl * sh), c, liner);
         float on = lit * max(u_night, me);
-        if (v_lz < -1.72 && a.r > 0.12 && a.r > a.g * 2.2) c = mix(c, vec3(0.9, 0.05, 0.03) * max(on * 1.1, brk * 3.6), min(1.0, max(on, brk)));   // the tail lights (red in the photo)
+        if (v_lz < -1.72 && ph.r > 0.35 && ph.r > ph.g * 1.6) c = mix(c, vec3(0.9, 0.05, 0.03) * max(on * 1.1, brk * 3.6), min(1.0, max(on, brk)));   // the tail lights (red in the photo)
     } else if (part == 14) {                // (0.16.28) gloss paint in the vertex colour (his C3's roof, red)
         vec3 base = vcol * vcol;
         float fr = 0.04 + 0.96 * pow(1.0 - nv, 5.0);

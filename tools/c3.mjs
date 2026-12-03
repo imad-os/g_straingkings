@@ -55,6 +55,28 @@ const cnt = new Map(); for (let t = 0; t < keep.length; t++) if (keep[t]) { cons
 let loose = 0; for (let t = 0; t < keep.length; t++) if (keep[t] && cnt.get(find(pid[I0[t * 3]])) < 120) { keep[t] = 0; loose++; }
 const kept = []; for (let t = 0; t < keep.length; t++) if (keep[t]) kept.push(I0[t * 3], I0[t * 3 + 1], I0[t * 3 + 2]);
 console.log('kept:', kept.length / 3, 'triangles (loose pieces removed:', loose + ')');
+// ---- smooth normals (the scan's are lumpy: the clear coat showed every bump): face normals summed on the welded vertices, then
+// averaged with their neighbours three times
+{
+    const W = new Float64Array(nv * 3), nb = new Map();
+    for (let q = 0; q < kept.length; q += 3) {
+        const a = kept[q], b = kept[q + 1], c = kept[q + 2];
+        const ux = P[b * 3] - P[a * 3], uy = P[b * 3 + 1] - P[a * 3 + 1], uz = P[b * 3 + 2] - P[a * 3 + 2], vx = P[c * 3] - P[a * 3], vy = P[c * 3 + 1] - P[a * 3 + 1], vz = P[c * 3 + 2] - P[a * 3 + 2];
+        const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+        for (const i of [a, b, c]) { const w = pid[i]; W[w * 3] += nx; W[w * 3 + 1] += ny; W[w * 3 + 2] += nz; }
+        for (const [i, j] of [[a, b], [b, c], [c, a]]) { const pi = pid[i], pj = pid[j]; if (!nb.has(pi)) nb.set(pi, new Set()); if (!nb.has(pj)) nb.set(pj, new Set()); nb.get(pi).add(pj); nb.get(pj).add(pi); }
+    }
+    // (the face normals' sum must agree with the scan's own: its winding is not always the same)
+    for (let i = 0; i < nv; i++) { const w = pid[i]; if (W[w * 3] * N[i * 3] + W[w * 3 + 1] * N[i * 3 + 1] + W[w * 3 + 2] * N[i * 3 + 2] < 0 && i === w) { W[w * 3] *= -1; W[w * 3 + 1] *= -1; W[w * 3 + 2] *= -1; } }
+    const norm = (A) => { for (const w of nb.keys()) { const l = Math.hypot(A[w * 3], A[w * 3 + 1], A[w * 3 + 2]) || 1; A[w * 3] /= l; A[w * 3 + 1] /= l; A[w * 3 + 2] /= l; } };
+    norm(W);
+    for (let it = 0; it < 3; it++) {
+        const T = new Float64Array(W);
+        for (const [w, S] of nb) { for (const o of S) { const d = W[o * 3] * W[w * 3] + W[o * 3 + 1] * W[w * 3 + 1] + W[o * 3 + 2] * W[w * 3 + 2]; if (d > 0.5) { T[w * 3] += W[o * 3]; T[w * 3 + 1] += W[o * 3 + 1]; T[w * 3 + 2] += W[o * 3 + 2]; } } }   // (not across sharp edges)
+        W.set(T); norm(W);
+    }
+    for (let i = 0; i < nv; i++) { const w = pid[i]; if (!nb.has(w)) continue; N[i * 3] = W[w * 3]; N[i * 3 + 1] = W[w * 3 + 1]; N[i * 3 + 2] = W[w * 3 + 2]; }
+}
 // ---- level, centre: y from the ground, the axles at +/- 1.275 - 0.05 (src/world/car.js STYLES.c3 wb 2.55)
 const DZ = (2.55 / 2 - 0.05) - AX[0];
 let x0 = 9, x1 = -9; for (const i of kept) { x0 = Math.min(x0, P[i * 3]); x1 = Math.max(x1, P[i * 3]); }

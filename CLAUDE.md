@@ -585,6 +585,9 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   on unit 7), 14 (gloss in a colour), 15 (his cabin per pixel); style `c3` index 10 in every style list (`MASS`, `HALF_L`, `CAR_SPECS`
   1.2 PureTech, `MODELS`); `giveC3` / `parkC3` in garage.js (by Ilyas's door on a new game). Dev: `SK.C3`, `SK.parkC3`. Check:
   `tests/c3.mjs` (`TOD=2` at night); `tests/garage.mjs` sets the C3 aside.
+- **0.16.29** (owner: "the whole white body one colour, fix holes, polish"): CAR_FS part 13 uses the scan's photo only to tell what each
+  place is: paint (pale, grey) = one even colour (`C3_PAINT`, the same as the door leaf) lit by the sun with a clear coat, black trim
+  = one black, the lamps / grille / tail lights as photographed; normals smoothed in `tools/c3.mjs` (no lumpy reflections).
 - Next (the plan of every phase: DESIGN.md section 14; the list: `todo.md`): the owner's Step 4 (Detailed 30 steady on the TV,
   garbage while driving, the city bot's counts, recordings), then the advanced NPC intelligence (`docs/npc_ai_request.md`);
   Phase 4 = Act 2 when the owner approves its outline.
