@@ -873,8 +873,11 @@ function frame(ts) {
     }
     if (G.fps === 30 && lastDraw && ts - lastDraw < 29) return;       // locked 30: every other screen refresh
     if (gpuBehind(ts)) return;                                          // the chip is 4 frames behind: no new frame yet (src/engine/gl.js)
+    if (phoneSlow(ts)) { soundFrame(); phoneTick(Math.min(0.1, (ts - phT) / 1000), false); phT = ts; return; }   // (0.16.25: the phone gets the chip)
+    phT = ts;
     lastFrameD = 0;
-    if (lastDraw) { const d = ts - lastDraw; lastFrameD = d; stats.lateN++; if (d > (G.fps === 30 ? 40 : 22)) stats.late++; if (dbg.on) debugFrame(d, ts / 1000); }
+    if (lastDraw) { const d = ts - lastDraw; lastFrameD = d; if (!phSkipped) { stats.lateN++; if (d > (G.fps === 30 ? 40 : 22)) stats.late++; } if (dbg.on) debugFrame(d, ts / 1000); }
+    phSkipped = false;
     lastDraw = ts;
     if (!hold) bigmapPrepare(streamingBusy() ? 0.6 : 1.5);                // (0.10.3: the city map's land, a few rows a frame, ready before it is opened)
     if (!hold) {
@@ -911,6 +914,20 @@ function frame(ts) {
 // behind the menu the city is drawn only for a moment after something there changed (opening, a graphics option, the
 // camera, the time of day), so the change shows live; the rest of the time the last picture stays on screen
 let menuLive = 0;
+// (0.16.25, owner: "the phone is laggy") with the phone in his hand the city was still drawn whole every frame (in first person ~210k
+// triangles, more than the TV draws in a frame at 30), so each press showed only when the chip was done. Now, once it is raised
+// (0.45 s), the city is drawn every other frame at 30 (every third at 60) while the world goes on behind it (Settings > Keep the
+// game running), and not at all while the world waits (that setting off, a mini-game): the last picture stays, the phone is snappy.
+// Not for a live camera (WAiNK, the photo camera). The skipped frames are not counted as late (the resolution stays).
+let phWas = false, phLive = 0, phSkip = 0, phT = 0, phSkipped = false;
+export const PHS = { n: 0, drawn: 0 };                                // (dev: frames skipped / drawn with the phone up)
+function phoneSlow(ts) {
+    if (phone.open !== phWas) { phWas = phone.open; phLive = ts + 450; phSkip = 0; }
+    if (!phone.open || phone.live || CAM.on || LOAD.on || ts < phLive) return false;
+    const skip = !phone.keep || phone.game || (phSkip = (phSkip + 1) % (G.fps === 30 ? 2 : 3)) !== 0;
+    if (skip) { PHS.n++; phSkipped = true; } else PHS.drawn++;
+    return skip;
+}
 // the sound's state this frame (one object, filled in place): the driven car, the nearest traffic car, the nearest horn,
 // footsteps, night; and the knocks (a car's hit, someone knocked down)
 const SND = { music: '', musicGain: 0, musicMuffle: 0, fire: 1e9, car: null, style: 'hatch', traffic: { d: 1e9, v: 0 }, honk: 1e9, siren: 1e9, rain: 0, wind: 0, foot: { speed: 0, phase: 0, lane: false }, night: 0, lane: false };
@@ -2375,7 +2392,7 @@ MyPC.init({
         if (/[?&]debug\b/.test(location.search)) setDebug(true);       // dev: start with the debug overlay
         if (/[?&]nopvs\b/.test(location.search)) G.pvs = false;          // dev: no visibility table
         if (/[?&]route=(\d+)/.test(location.search)) { BR_SEG = +RegExp.$1; setTimeout(startRoute, 300); }   // dev: the benchmark, N s a stretch
-        if (/[?&]dev\b/.test(location.search)) window.SK = { RINGS, shadowAuto: () => ({ off: shAuto, n: stats.shAuto || 0, res: resIdx }), fakeLate: (v) => { devLate = v; }, missionFail: fail, mem, memLine, memGreeting, memSave, memLoad, WIT, silenceWitness, aimHold: (on) => { devAim = !!on; }, routines, socialStep, carAlarm, ringStep, noteSound, alarmOn, ringOn, LERP, talk, talkNear, talkOpen, talkInput, talkClose, MK, askPartner, sendHome, partnerOn, partnerOffer, hero, setMature, matureToggle, text: () => t, rag, streamingBusy, lotsNear: (r) => { let n = 0; for (const c of world.chunks) if (Math.hypot(c.cx - eye[0], c.cz - eye[2]) < r) n += c.lots.length; return n; }, F: FOCUS, clearAgents, hurtPlayer, fate, respawnNow: () => respawn(), focus, focusDebug, setCharacter, focusButton, TITLE_CAM, openMenu, room, club, inside, enterClub, leaveClub, mixNow: () => mix, stopWhen: (f) => { stopWhen = f; }, carDoor, twoHanded, BIZ, bizStep, wreck, damageCar, setCondition, resetPolice, streetHeading, ctl, menuState, bigmap, fire, saveGame: () => saveGame(tod), loadGame, GOODS, openShop: () => padInteract(), shopScreen: () => { shopAt = ''; openShop(); }, world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
+        if (/[?&]dev\b/.test(location.search)) window.SK = { RINGS, PHS, shadowAuto: () => ({ off: shAuto, n: stats.shAuto || 0, res: resIdx }), fakeLate: (v) => { devLate = v; }, missionFail: fail, mem, memLine, memGreeting, memSave, memLoad, WIT, silenceWitness, aimHold: (on) => { devAim = !!on; }, routines, socialStep, carAlarm, ringStep, noteSound, alarmOn, ringOn, LERP, talk, talkNear, talkOpen, talkInput, talkClose, MK, askPartner, sendHome, partnerOn, partnerOffer, hero, setMature, matureToggle, text: () => t, rag, streamingBusy, lotsNear: (r) => { let n = 0; for (const c of world.chunks) if (Math.hypot(c.cx - eye[0], c.cz - eye[2]) < r) n += c.lots.length; return n; }, F: FOCUS, clearAgents, hurtPlayer, fate, respawnNow: () => respawn(), focus, focusDebug, setCharacter, focusButton, TITLE_CAM, openMenu, room, club, inside, enterClub, leaveClub, mixNow: () => mix, stopWhen: (f) => { stopWhen = f; }, carDoor, twoHanded, BIZ, bizStep, wreck, damageCar, setCondition, resetPolice, streetHeading, ctl, menuState, bigmap, fire, saveGame: () => saveGame(tod), loadGame, GOODS, openShop: () => padInteract(), shopScreen: () => { shopAt = ''; openShop(); }, world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
             agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, weaponPose, carCount, kw: () => KEY_WPN, openBigmap, bigmapInput, bigmapButton, weather, SHOPS, shops, jobs, PAINTS, hold: (v) => { hold = v; }, isHeld: () => hold, eye, look, ride, camMode: () => camMode, heightAt, onStreet, insideLot, startFight, FIGHTERS, setWeather, KINDS, nearestRoad, streetAt, cine, getOut,
             inPlaza, crossingPlace, roadsNear, bot, botStart: () => { bot.on = true; world.onTileData = tileData; world.noTraffic = true; crowd.frozen = true; }, botRoads: scanRoads, botDrive, botCoverage, botDriveStart: (x, z, h) => { bot.on = true; setClock(720); clock.rate = 0; todNow = tod = 0; world.noTraffic = true; crowd.frozen = true; if (player.on) hidePlayer(); botDriveStart(x, z, h); camMode = 3; hudText(); }, botCross: scanCrossings, botNet: scanNetwork,   // (the city bot: tools/citybot.mjs)
             lookAt: (x, z) => { freeYaw = Math.atan2(x - camPos[0], z - camPos[2]); }, busy: () => streamingBusy(),

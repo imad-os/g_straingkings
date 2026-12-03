@@ -558,6 +558,10 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   numbers show); **people and he walk on the ground as drawn** (world.js `footAt` = `groundQ`: the tile's drawn ground triangle nearest
   the street surface; was the street surface + 0.15 m, up to 2.8 m under raised pavements / squares in ~15 % of places): player.js
   / agents.js `surfY`, people.js `roadAt` / `ground` / crossings, standing people re-grounded every 32 steps (`crowd.gTick`).
+- **0.16.25** (owner: "the phone is laggy"): with the phone up the city was still drawn whole each frame (first person ~210k
+  triangles, over the TV's budget), so each press showed late; now after the raise (0.45 s) the city is drawn every other frame at
+  30 (every third at 60) while the world runs behind it, and not at all while the world waits (Keep the game running off, a
+  mini-game); not for a live camera (WAiNK, the photo camera); skipped frames not counted as late (main.js `phoneSlow`, `PHS`).
 - Next (the plan of every phase: DESIGN.md section 14; the list: `todo.md`): the owner's Step 4 (Detailed 30 steady on the TV,
   garbage while driving, the city bot's counts, recordings), then the advanced NPC intelligence (`docs/npc_ai_request.md`);
   Phase 4 = Act 2 when the owner approves its outline.
