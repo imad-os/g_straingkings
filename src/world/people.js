@@ -691,13 +691,13 @@ function avoid(P) {
     P.ox += (tx - P.ox) * k; P.oz += (tz - P.oz) * k;
 }
 
-export const LIVE = 12;
+export const LIVE = 20;                                // (COMBAT.md: 8 ragdolls + 6 fighters + guns / the phone)
 // ---------------------------------------------------------------- drawing: fill one instance buffer per body and level
 // the live poses written this frame (rows 0 .. n - 1): uploaded once, before the crowd is drawn
 export function uploadLive(n) {
     if (!n) return;
     const A = crowd.J.anim;
-    gl.bindTexture(gl.TEXTURE_2D, crowd.anim);
+    gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, crowd.anim);   // (its own unit: bound on whichever was active it broke every draw sampling that unit)
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, crowd.liveRow0, A.width, n, gl.RGBA_INTEGER, gl.SHORT, crowd.live);
 }
 export function fillCrowd(eye, planes, D) {          // D: [detail 0 within, detail 1 within, drawn within] (m)

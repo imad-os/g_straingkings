@@ -198,6 +198,7 @@ function toQuat(out, xx, xy, xz, yx, yy, yz, zx, zy, zz) {             // the ro
 // (src/world/people.js uploadLive). Up to LIVE people a frame; nothing is allocated.
 const NB = 22, UA = [11, 7], LA = [12, 8], HA = [13, 9];           // upper arm, forearm, hand (right, left)
 const LF = new Float32Array(LIVE * NB * 12);                         // the live poses' matrices (floats)
+export { LF as liveF };                                              // (COMBAT.md: the fight poses write their rows here too)
 // per gun: the butt's point and the support hand's point in the gun's frame (grip at the origin, barrel +z, up +y)
 const BUTT = { 2: [0, 0, 0], 3: [0, 0.02, -0.3], 5: [0, -0.035, -0.364], 6: [0, 0.026, -0.365] }, FORE = { 2: [0.035, -0.02, 0.0], 3: [0, 0.0, 0.17], 5: [0, 0.017, 0.39], 6: [0, 0.023, 0.32] };
 const V = new Float32Array(48);                                       // scratch vectors

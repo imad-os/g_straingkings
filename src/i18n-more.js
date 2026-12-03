@@ -1,6 +1,7 @@
 // 0.6.4: the texts of the Controls screen (button mapping) and the Missions screen, in the four languages (merged into TEXT).
 export const MORE = {
     en: {
+        n_fightlab: 'Fight lab', p_fightlab: 'Training dummy, slow motion, pause and frame step, the reach and hitbox overlay, the numbers. D-pad: ▲ speed, ▼ pause, ▶ step, ◀ overlay.',   // (COMBAT.md: Developer tools > Fight lab)
         n_hints: 'Button hints', p_hints: 'The line along the bottom of the screen that lists the buttons. Off: a clean picture.',
         clubLeave: 'Leave the club', clubSafe: 'The safe: takings',
         n_audio: 'Audio', p_audio: 'The volume of each kind of sound: effects, vehicles, the city around you, music, the menu.', s_audio: 'Volume',
@@ -64,6 +65,7 @@ export const MORE = {
         ms_job: 'Finish the side job first', ms_away: 'away', ms_allDone: 'Act 1 complete'
     },
     fr: {
+        n_fightlab: 'Labo de combat', p_fightlab: 'Mannequin d’entraînement, ralenti, pause et image par image, portée et zones de frappe à l’écran, les chiffres. Croix : ▲ vitesse, ▼ pause, ▶ image, ◀ affichage.',   // (COMBAT.md: Developer tools > Fight lab)
         n_hints: 'Aide des boutons', p_hints: 'La ligne en bas de l’écran qui liste les boutons. Coupée : une image nette.',
         clubLeave: 'Sortir du club', clubSafe: 'Le coffre : la recette',
         n_audio: 'Son', p_audio: 'Le volume de chaque type de son : effets, véhicules, la ville autour de vous, musique, menus.', s_audio: 'Volume',
@@ -127,6 +129,7 @@ export const MORE = {
         ms_job: 'Terminez d’abord le petit boulot', ms_away: '', ms_allDone: 'Acte 1 terminé'
     },
     es: {
+        n_fightlab: 'Laboratorio de combate', p_fightlab: 'Muñeco de entrenamiento, cámara lenta, pausa y fotograma a fotograma, alcance y zonas de golpe en pantalla, las cifras. Cruceta: ▲ velocidad, ▼ pausa, ▶ fotograma, ◀ capa.',   // (COMBAT.md: Developer tools > Fight lab)
         n_hints: 'Ayuda de botones', p_hints: 'La línea de abajo que lista los botones. Apagada: una imagen limpia.',
         clubLeave: 'Salir del club', clubSafe: 'La caja fuerte: la recaudación',
         n_audio: 'Sonido', p_audio: 'El volumen de cada tipo de sonido: efectos, vehículos, la ciudad a tu alrededor, música, menús.', s_audio: 'Volumen',
@@ -190,6 +193,7 @@ export const MORE = {
         ms_job: 'Termina antes el trabajo extra', ms_away: '', ms_allDone: 'Acto 1 completado'
     },
     ar: {
+        n_fightlab: 'مختبر القتال', p_fightlab: 'دمية تدريب، حركة بطيئة، إيقاف مؤقت وإطار بإطار، المدى ومناطق الضرب على الشاشة، الأرقام. الأسهم: ▲ السرعة، ▼ إيقاف، ▶ إطار، ◀ الطبقة.',   // (COMBAT.md: Developer tools > Fight lab)
         n_hints: 'دليل الأزرار', p_hints: 'السطر أسفل الشاشة الذي يذكر الأزرار. مغلق: صورة نظيفة.',
         clubLeave: 'الخروج من النادي', clubSafe: 'الخزنة: المدخول',
         n_audio: 'الصوت', p_audio: 'مستوى كل نوع من الأصوات: المؤثرات، المركبات، المدينة من حولك، الموسيقى، القوائم.', s_audio: 'مستوى الصوت',

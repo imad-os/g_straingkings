@@ -17,6 +17,7 @@ import { ctl } from '../controls.js';
 import { spawnFx, fx } from '../world/fx.js';
 import { gunshot, punch, ricochet, knifeSound } from '../audio/sound.js';
 import { focusShot, isEnemyP, stats, focus } from './focus.js';
+import { fistInput, fightBusy, fighter } from './fight/fight.js';
 
 // spd: how fast each clip plays (1 = as baked x 0.8); hitAt: when in the clip it lands (one per clip, or one for all);
 // pellets / push: the shotgun's shot and how hard it throws a body; long: a long gun (the muzzle further out); thrown: a bottle
@@ -114,9 +115,11 @@ export function combatStep(dt, aimHeld, fire, fireHit, strike, easy) {
         else if (c) { player.act = 'fight'; const P = player.P; P.clip = c; P.frame = Math.min(c.n - 1, A.actT / A.actDur * (c.n - 1)); P.w2 = 0; }
     }
     // (0.9.7) a melee strike under way plants him (src/sim/player.js): a short step only toward one just out of reach, else none
-    player.strike = A.act === 1; if (!player.strike) MT = null;
+    player.strike = A.act === 1 || fightBusy(); if (!player.strike) MT = null;   // (COMBAT.md: his fists' moves plant him too)
     const ST = T || MT;
-    if (player.strike) { const d = ST ? Math.hypot(ST.rx - player.x, ST.rz - player.z) : 0; player.strikeV = ST && d > W.reach * 0.8 && d < W.reach + 1.2 ? 1.2 : 0; }
+    if (player.strike && !fightBusy()) { const d = ST ? Math.hypot(ST.rx - player.x, ST.rz - player.z) : 0; player.strikeV = ST && d > W.reach * 0.8 && d < W.reach + 1.2 ? 1.2 : 0; }
+    // (COMBAT.md Stage 1) the fists: one button, combo memory, chosen by distance (src/sim/fight/fight.js)
+    if (A.cur === 0 && fighter.on) { fistInput(strike || fireHit || (easy && !!T && Math.hypot(T.rx - player.x, T.rz - player.z) < 1.6), T); return; }
     if (A.cool > 0) return;
     if (W.melee || W.thrown) {
         const go = W.melee ? strike || fireHit || (easy && T && Math.hypot(T.rx - player.x, T.rz - player.z) < W.reach + 0.6) : (strike || fireHit || (easy && T)) && A.ammo[A.cur] > 0;

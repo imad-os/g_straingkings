@@ -83,6 +83,8 @@ import { bank, why, bankStep, bankReset, bankLoad } from './sim/bank.js';
 import { wu, wuAdd, wuCall, wuSaveData, wuLoad } from './sim/msgs.js';
 import { sn, snQueue, snStep, snSaveData, snLoad, ME } from './sim/social.js';
 import { fit, fitStep, fitSaveData, fitLoad } from './sim/fit.js';
+import { fighter, fightTick, fightPoses, fightReset, fistInput, fightDev, reactLevel } from './sim/fight/fight.js';   // (COMBAT.md: street fighting)
+import { lab, labScale, labStep, labToggle, labButton, labTick, labText, labDraw, labDummy, labCamera } from './ui/fightlab.js';
 import { SHOPS, GOODS, shops, setupShops, shopNear, shopRows, goodState, useGood, setShopEnv, BIZ, biz, bizStep, bizIncome } from './sim/shops.js';
 import { jobs, initJobs, jobStep, cancelJob, wantedMatch, wantedText, sellCar, startCourier, startRace, startFight, ringTick, koStep, ringTier, FIGHTERS, fighterName, foeOf } from './sim/jobs.js';
 
@@ -257,7 +259,8 @@ function updateCamera(dt) {
         if (back) player.camYaw += Math.PI;
         playerCamera(dt, eye, look);
         if (back) player.camYaw -= Math.PI;
-        if (wd.open && room.on) wardrobeView();
+        if (labCamera(eye, look)) { /* (COMBAT.md: the fight lab's side / front views) */ }
+        else if (wd.open && room.on) wardrobeView();
         else if (CAM.on) camView();                                   // (0.14.0 the phone's camera: from his eyes, or a selfie)
         else if (phoneFpv()) {                                       // (0.12.0, owner: "while he holds the phone the camera is first person"): from his eyes,
             const P = player.P, s = P.scale || 1, fx = Math.sin(player.camYaw), fz = Math.cos(player.camYaw);   // level, steady (no bob):
@@ -538,6 +541,8 @@ function update(dt) {
         else { if (drive.on) { stepCar(dt, 0, 0, 1, 0); rider(); } if (stepExit(dt) || (!drive.on && camMode === 3 && !seq.own)) { camMode = 5; camFrom(eye, look); hudText(); } if (player.on && !seq.own) syncPlayer(dt); }
     } else if (game.over) fateStep(dt);
     else if (camMode === 5 && player.on) { if (cine.on || talk.on || wd.open || safe.open) stepPlayer(dt, 0, 0, false, 0, 0, false, 0, false); else if (!koStep(dt) && !stepKnock(dt)) footInput(dt); }   // (a cutscene: he stands)   // (knocked out in the ring, thrown off a bike: he gets up first)
+    fightTick(dt, camMode === 5 && player.on && !cine.on && !talk.on && !wd.open && !safe.open && !seq.on && !phone.open && !(room.on && jobs.kind !== 'fight'));   // (COMBAT.md: his fists, the reactions)
+    labTick();
     if (player.hurtT > 0) player.hurtT -= dt;
     if ((player.calmT = (player.calmT || 0) + dt) > 6 && player.hp < 40 && !player.dead) player.hp = Math.min(40, player.hp + dt * 2);   // a slow mend, up to 40
     updateAgents(dt);
@@ -914,7 +919,7 @@ function lerpRestore() {
 function frame(ts) {
     raf = requestAnimationFrame(frame);
     if (!last) last = ts;
-    acc += Math.min(250, ts - last) * focus.scale; last = ts;        // (0.8.7 Focus: the world's clock slowed)
+    acc += Math.min(250, ts - last) * focus.scale * labScale() + labStep() * STEP; last = ts;        // (0.8.7 Focus: the world's clock slowed; the fight lab's slow motion / pause / step)
     const c0 = performance.now();
     while (acc >= STEP) { if (!LOAD.on) { lerpPrev(); update(STEP / 1000); } acc -= STEP; }   // (0.12.0: the world waits behind the loading screen)
     loadWatch();
@@ -960,6 +965,7 @@ function frame(ts) {
     phoneTick(lastFrameD ? Math.min(0.1, lastFrameD / 1000) : 0.016, showHud && !menuState.open && (camMode === 3 || camMode === 5) && !B.on && !BR.on && !cine.on);
     if (dbg.on) { drawDebug(); DBGI.fps = stats.fps; DBGI.draws = stats.draws; DBGI.tris = stats.tris; DBGI.tiles = world.loadedTiles; DBGI.building = world.building;
         DBGI.people = crowd.drawn; let nc = 0; for (let k = 0; k < carKeys; k++) nc += carCount[k]; DBGI.cars = nc; DBGI.cpu = cpuMs; DBGI.hidden = stats.pvsCut; DBGI.labels = t.dbg; debugText(ts / 1000, DBGI); }
+    if (lab.on) { labDraw(VP); labText(ts / 1000, stats.fps, frameUpd); }   // (COMBAT.md: the fight lab's overlay and numbers)
     gpuMark();                                                        // this frame's place on the chip's timeline
     cpuMs = performance.now() - c0; frameUpd = updMs; updMs = 0;  // this frame's JavaScript + WebGL calls (the chip works after)
     if (wantBug) { wantBug = false; sendBug('bug', null); }         // read the picture right after drawing it
@@ -1495,15 +1501,16 @@ function livePoses() {
     LIVE_P.length = 0;
     RAG_VIEW.planes = PLANES;
     let n = ragdollPoses(0, 8, eye[0], eye[2]);                     // people thrown by vehicles first (src/sim/ragdoll.js; 4 rows left for guns)
+    n += fightPoses(n, 6, LIVE_P, eye[0], eye[2]);                   // (COMBAT.md) his fight pose, those reacting to a blow
     const P = player.P;
     if (CAM.on && CAM.selfie) PH_OFF.set(PH_SELFIE); else PH_OFF.set(PH_HELD);   // (0.14.0: a selfie: his arm out toward the lens)
-    if (P && player.on && !player.dead && !seq.on && phoneHold > 0.001 && !phoneFpv() && phonePose(P, n, phoneHold * phoneHold * (3 - 2 * phoneHold))) { LIVE_P.push(P); n++; }   // (0.10.4: his phone in his hand)
-    else if (P && player.on && !player.dead && !seq.on && twoHanded(P, arms.cur) && holdPose(P, arms.cur, n, aimRay.on ? Math.max(-0.9, Math.min(0.9, Math.asin(aimRay.dy))) : arms.aim ? Math.max(-0.5, Math.min(0.5, (player.camPitch - 0.18) * 0.8)) : 0)) { LIVE_P.push(P); n++; };
+    if (P && P.live < 0 && player.on && !player.dead && !seq.on && phoneHold > 0.001 && !phoneFpv() && phonePose(P, n, phoneHold * phoneHold * (3 - 2 * phoneHold))) { LIVE_P.push(P); n++; }   // (0.10.4: his phone in his hand)
+    else if (P && P.live < 0 && player.on && !player.dead && !seq.on && twoHanded(P, arms.cur) && holdPose(P, arms.cur, n, aimRay.on ? Math.max(-0.9, Math.min(0.9, Math.asin(aimRay.dy))) : arms.aim ? Math.max(-0.5, Math.min(0.5, (player.camPitch - 0.18) * 0.8)) : 0)) { LIVE_P.push(P); n++; };
     const A = agents.list;
     for (let i = 0; i < A.length && n < LIVE; i++) {
         const a = A[i]; if (!a.on || a.inCar || !(a.hostile || a.role === 1)) continue;
         const Q = a.P, dx = Q.rx - eye[0], dz = Q.rz - eye[2]; if (dx * dx + dz * dz > 45 * 45 || !Q.on) continue;
-        if (twoHanded(Q, a.w) && holdPose(Q, a.w, n, 0)) { LIVE_P.push(Q); n++; };
+        if (Q.live < 0 && twoHanded(Q, a.w) && holdPose(Q, a.w, n, 0)) { LIVE_P.push(Q); n++; };
     }
     uploadLive(n);
 }
@@ -1871,7 +1878,7 @@ function menuEnv() {
         seasonText: () => t.seasons[season.v] || '', seasonStep: (d) => { setSeason(season.v + (d || 1), true); hudText(); },   // (0.14.6)
         ageText: () => age.v === 2 ? t.age_kid : age.v === 1 ? t.age_adult : t.age_unset, ageToggle: () => { setAge(age.v === 2 ? 1 : 2); ageSave(); applyAge(); },
         matureText: () => age.v !== 1 ? t.mt_adult : age.m ? t.on : t.off, matureToggle: () => { matureToggle(); },
-        debug: () => dbg.on, debugToggle: () => { setDebug(!dbg.on); liveFor(1500); },
+        debug: () => dbg.on, debugToggle: () => { setDebug(!dbg.on); liveFor(1500); }, fightlab: () => lab.on, fightToggle: () => { labToggle(!lab.on, hud); liveFor(1500); },
         onOpen: (on) => { liveFor(400); hudText(); if (MyPC.apiLevel >= 17) MyPC.back(on); held.up = held.down = held.left = held.right = false; }
     };
 }
@@ -2202,6 +2209,7 @@ function onButton(i, pressed) {
     if (!pressed && phone.game) { phoneButtonUp(i); return; }               // (0.12.0: a mini-game's held buttons)
     if (!pressed || menuState.open || B.on || game.over) return;
     if (i >= 17) { wantBug = true; return; }
+    if (lab.on && labButton(i)) return;                                 // (COMBAT.md: the fight lab's D-pad)
     if (i === 11 && playCtx() >= 0 && actAt(playCtx(), 11) < 0) { focusButton(); return; }   // R3 (when no action of his is on it): Focus (0.8.7)                        // Capture: send a bug report with a picture
     if ((i === 10 || i === 11) && MyPC.gamepad.pressed(10) && MyPC.gamepad.pressed(11)) { setDebug(!dbg.on); return; }   // both sticks: the debug overlay
     if (CAM.on && camButton(i)) return;
@@ -2508,7 +2516,7 @@ MyPC.init({
         }
         resIdx = resLock >= 0 ? resLock : G.res >= 0 ? G.res : G.r0; canvas.width = RES[resIdx][0]; canvas.height = RES[resIdx][1];
         try {
-            if (!createContext(canvas, true)) { MyPC.fail(t.nogl); return; }
+            if (!createContext(canvas, !/[?&]nodesync/.test(location.search))) { MyPC.fail(t.nogl); return; }
             MyPC.progress(0.05);
             programs(); MyPC.progress(0.15);
             await initBasis('assets/tex/basis_transcoder.js' + V, 'assets/tex/basis_transcoder.wasm' + V);
@@ -2599,11 +2607,12 @@ MyPC.init({
         if (/[?&]debug\b/.test(location.search)) setDebug(true);       // dev: start with the debug overlay
         if (/[?&]nopvs\b/.test(location.search)) G.pvs = false;          // dev: no visibility table
         if (/[?&]route=(\d+)/.test(location.search)) { BR_SEG = +RegExp.$1; setTimeout(startRoute, 300); }   // dev: the benchmark, N s a stretch
+        if (/[?&]dev\b/.test(location.search) && /[?&]fightlab\b/.test(location.search)) labToggle(true, hud);   // (COMBAT.md: the fight lab from the start)
         if (/[?&]dev\b/.test(location.search)) window.SK = { storyPhoto, safeInput, voice, radioLine, gpsLine, quay, boats, boardBoat, leaveBoat, makeBoat, safe, storyHooks, driveIn: (x, z, h, st, paint) => { if (drive.on) leaveCar(); if (player.on) hidePlayer(); enterCar(x, z, h, st, paint, true); camMode = 3; hudText(); }, COCK, cockpitOn, susMoving, SUS, susNow, susReset, quitSave, spawnVehicle, SPAWN, C3_VARS, shopRows, useGood, goodState, RINGS, PHS, clo, wd, wdInput, openWardrobe: () => openWardrobe(), applyOutfit: (w) => applyOutfit(player.P, w), shadowAuto: () => ({ off: shAuto, n: stats.shAuto || 0, res: resIdx }), fakeLate: (v) => { devLate = v; }, missionFail: fail, mem, memLine, memGreeting, memSave, memLoad, WIT, silenceWitness, aimHold: (on) => { devAim = !!on; }, routines, socialStep, carAlarm, ringStep, noteSound, alarmOn, ringOn, LERP, talk, talkNear, talkOpen, talkInput, talkClose, MK, askPartner, sendHome, partnerOn, partnerOffer, hero, setMature, matureToggle, text: () => t, rag, streamingBusy, lotsNear: (r) => { let n = 0; for (const c of world.chunks) if (Math.hypot(c.cx - eye[0], c.cz - eye[2]) < r) n += c.lots.length; return n; }, F: FOCUS, clearAgents, hurtPlayer, fate, respawnNow: () => respawn(), focus, focusDebug, setCharacter, focusButton, TITLE_CAM, openMenu, room, club, inside, enterClub, leaveClub, mixNow: () => mix, stopWhen: (f) => { stopWhen = f; }, carDoor, twoHanded, BIZ, bizStep, wreck, damageCar, setCondition, resetPolice, streetHeading, ctl, menuState, bigmap, fire, saveGame: () => saveGame(tod), loadGame, GOODS, openShop: () => padInteract(), shopScreen: () => { shopAt = ''; openShop(); }, world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
             agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, weaponPose, carCount, kw: () => KEY_WPN, openBigmap, bigmapInput, bigmapButton, weather, SHOPS, shops, jobs, PAINTS, hold: (v) => { hold = v; }, isHeld: () => hold, eye, look, ride, camMode: () => camMode, heightAt, onStreet, insideLot, startFight, FIGHTERS, setWeather, KINDS, nearestRoad, streetAt, cine, getOut,
             inPlaza, crossingPlace, roadsNear, bot, botStart: () => { bot.on = true; world.onTileData = tileData; world.noTraffic = true; crowd.frozen = true; }, botRoads: scanRoads, botDrive, botCoverage, botDriveStart: (x, z, h) => { bot.on = true; setClock(720); clock.rate = 0; todNow = tod = 0; world.noTraffic = true; crowd.frozen = true; if (player.on) hidePlayer(); botDriveStart(x, z, h); camMode = 3; hudText(); }, botCross: scanCrossings, botNet: scanNetwork,   // (the city bot: tools/citybot.mjs)
             lookAt: (x, z) => { freeYaw = Math.atan2(x - camPos[0], z - camPos[2]); }, busy: () => streamingBusy(),
-            cruise: (v) => { devCruise = v; }, cruiseV: () => devCruise, ragClear, devThrow, HL, cycleLights, myLights, CARL, cpu: () => [cpuMs, frameUpd], TEXT, isOpen, enterPlace: (id) => { const S = SHOPS.find(q => q.id === id); if (!S) return false; shops.near = S; shopOrClub(); return true; }, shopAt: () => shopAt, roomInteract: () => roomInteract(), shake, shakeAt, groundAt, terrainAt, parkInfo, JACK, jackNear: (x, z) => { const Q = ejectPerson(x, heightAt(x, z), z, player.x, player.z); if (Q) carjacked(Q); return !!Q; }, gpsCheck: () => {                                              // (0.13.1, the city bot: every place from Place de France, walking and driving; the old walking way for comparison)
+            cruise: (v) => { devCruise = v; }, cruiseV: () => devCruise, ragClear, devThrow, HL, cycleLights, myLights, CARL, cpu: () => [cpuMs, frameUpd], fighter, fightReset, fistInput, fightDev, reactsOf: reactLevel, lab, labToggle: (on) => labToggle(on, hud), labDummy, TEXT, isOpen, enterPlace: (id) => { const S = SHOPS.find(q => q.id === id); if (!S) return false; shops.near = S; shopOrClub(); return true; }, shopAt: () => shopAt, roomInteract: () => roomInteract(), shake, shakeAt, groundAt, terrainAt, parkInfo, JACK, jackNear: (x, z) => { const Q = ejectPerson(x, heightAt(x, z), z, player.x, player.z); if (Q) carjacked(Q); return !!Q; }, gpsCheck: () => {                                              // (0.13.1, the city bot: every place from Place de France, walking and driving; the old walking way for comparison)
                 const T = world.tour, a = T.path[1], ax = a[0], az = a[2], out = new Float32Array(1024), L = [];
                 const add = (kind, n, x, z) => { if (isFinite(x) && isFinite(z)) L.push({ kind, n, x: Math.round(x), z: Math.round(z) }); };
                 for (const S of SHOPS) add('place', S.id, S.px || S.x, S.pz || S.z);

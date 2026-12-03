@@ -1,0 +1,92 @@
+// Street fighting, Stage 1 (COMBAT.md): the fight lab (?dev&fightlab: a training dummy, the world paused and stepped 60 Hz at a time,
+// the lab's side / front cameras), the jab, the cross and the lead hook each landing on the dummy's head at its contact moment with
+// its hitstop, the one hit reacting, a body shot, one button chaining three blows (presses made early wait for the chain window),
+// the out-of-reach miss, nothing left running afterwards (the layer out, his walk back), the Developer tools row and the fight
+// clubs' own row untouched. Screenshots of each phase. Must print "all passed".
+//   SDK=/path/to/mypc-sdk.js node tests/fight.mjs <out folder>
+import { createRequire } from 'node:module';
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+const req = createRequire(import.meta.url);
+const { chromium } = req('playwright');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const OUT = path.resolve(process.argv[2] || 'shots');
+const SDK = process.env.SDK || path.resolve(ROOT, '../g/sdk/mypc-sdk.js');
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm' };
+fs.mkdirSync(OUT, { recursive: true });
+const server = await new Promise(res => {
+    const s = http.createServer((q, r) => {
+        const u = decodeURIComponent(q.url.split('?')[0]), f = path.join(ROOT, u === '/' ? 'index.html' : u);
+        if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); r.end(); return; }
+        r.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r);
+    }).listen(0, () => res(s));
+});
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+await page.route('**/mypc-sdk.js', r => r.fulfill({ path: SDK, contentType: 'text/javascript' }));
+const errors = [], glErr = [];
+page.on('pageerror', e => errors.push(e.message));
+page.on('console', m => { if (/GL_INVALID|WebGL: /.test(m.text())) glErr.push(m.text()); });
+let fails = 0;
+function check(name, ok, info) { console.log((ok ? 'ok   ' : 'FAIL ') + name.padEnd(16) + ' ' + info); if (!ok) fails++; }
+const shot = (n) => page.screenshot({ path: path.join(OUT, n + '.png'), timeout: 120000 }).catch(() => {});
+
+// (nodesync: an ordinary canvas, so the pictures are whole frames; the game runs a low-latency one)
+await page.goto(`http://localhost:${server.address().port}/index.html?dev&fresh&story=3&fightlab&nostory&tod=0&res=3&nodesync`);
+await page.waitForFunction(() => window.SK && window.SK.player && window.SK.player.on, null, { polling: 1000, timeout: 300000 });
+await page.mouse.click(640, 360).catch(() => {});
+await page.waitForFunction(() => !window.SK.LOAD.on, null, { polling: 500, timeout: 200000 });
+await page.waitForTimeout(2000);
+const lab0 = await page.evaluate(() => { const K = window.SK; return { on: K.lab.on, dummy: !!(K.lab.dummy && K.lab.dummy.on), tag: K.lab.dummy && K.lab.dummy.tag }; });
+check('lab', lab0.on && lab0.dummy && lab0.tag === 'dummy', JSON.stringify(lab0));
+
+// one blow, stepped: returns what happened at each step asked for (and pictures of them)
+async function blow(name, force, dist, cam, steps, presses) {
+    await page.evaluate(([d, f, c]) => { const K = window.SK; K.lab.paused = false; K.fightReset(); K.labDummy(d); K.fightDev.force = f; K.lab.cam = c; const L = K.fighter.last; L.hits = 0; L.misses = 0; L.zone = -1; }, [dist, force, cam]);
+    await page.waitForTimeout(1500);
+    await page.evaluate(() => { window.SK.lab.paused = true; });
+    await page.waitForTimeout(300);
+    await page.evaluate(() => { const K = window.SK; K.fistInput(true, K.lab.dummy.P); });
+    const log = []; let done = 0;
+    const press = presses || [];
+    for (const s of steps) {
+        for (const q of press) if (q > done && q <= s) { await page.evaluate(n => { window.SK.lab.stepReq += n; }, q - done); done = q; await page.waitForTimeout(250); await page.evaluate(() => { const K = window.SK; K.fistInput(true, K.lab.dummy.P); }); }
+        await page.evaluate(n => { window.SK.lab.stepReq += n; }, s - done); done = s;
+        await page.waitForTimeout(450);
+        const st = await page.evaluate(() => {
+            const K = window.SK, F = K.fighter, L = F.last, A = K.lab.dummy, X = K.reactsOf ? K.reactsOf(A.P) : 0;
+            return { m: F.m ? F.m.id : '', t: Math.round(F.t), stop: F.stop > 0, w: F.w, hits: L.hits, misses: L.misses, zone: L.zone, chain: F.chain, react: X };
+        });
+        log.push(st);
+        if (cam >= 0) await shot(name + '-' + String(s).padStart(2, '0'));
+    }
+    return log;
+}
+const jab = await blow('jab', 'jab', 1.0, 2, [3, 8, 11, 24]);
+check('jab', jab[1].hits === 1 && jab[1].zone >= 0 && jab.some(s => s.stop) && jab[3].m === '', 'hit ' + jab[1].hits + ', hitstop ' + jab.some(s => s.stop) + ', over at step 24: ' + (jab[3].m === ''));
+check('reaction', jab.some(s => s.react > 0), 'the dummy reacting: ' + jab.map(s => s.react).join(','));
+const cross = await blow('cross', 'cross', 1.0, 3, [4, 10, 13, 34]);
+check('cross', cross.some(s => s.hits === 1) && cross.some(s => s.stop) && cross[3].m === '', cross.map(s => s.m + ':' + s.t + (s.stop ? ' stop' : '')).join(', '));
+const hook = await blow('hook', 'hook', 0.7, 1, [6, 9, 15, 30]);
+check('hook', hook.some(s => s.hits === 1) && hook.some(s => s.stop), hook.map(s => s.m + ':' + s.t + (s.stop ? ' stop' : '')).join(', '));
+const far = await blow('miss', 'hook', 1.6, -1, [40]);
+check('out of reach', far[0].misses === 1 && far[0].hits === 0 && far[0].m === '', 'a hook at 1.6 m: misses ' + far[0].misses);
+// one button: the first press, then two more made early (during the blow before): three blows chained
+const chain = await blow('chain', '', 1.0, 1, [8, 20, 32, 44, 64], [10, 22]);
+const ids = []; for (const s of chain) if (s.m && ids[ids.length - 1] !== s.m + s.chain) ids.push(s.m + s.chain);
+check('combo', chain.some(s => s.chain === 3) && chain[chain.length - 1].hits >= 3, ids.join(' -> ') + ', hits ' + chain[chain.length - 1].hits);
+// afterwards: let go, the layer out, he walks again (nothing stuck)
+await page.evaluate(() => { const K = window.SK; K.lab.paused = false; K.fightDev.force = ''; K.lab.cam = 0; });
+await page.waitForFunction(() => window.SK.fighter.w < 0.01, null, { polling: 250, timeout: 60000 }).catch(() => {});   // (the guard held 2.5 s of game time, then out)
+const after = await page.evaluate(() => { const K = window.SK, F = K.fighter; return { m: !!F.m, w: F.w, act: K.player.act, strike: K.player.strike }; });
+check('released', !after.m && after.w < 0.01 && after.act !== 'fight' && !after.strike, JSON.stringify(after));
+await shot('after');
+// Developer tools > Fight lab (its own row; the fight clubs' row keeps its name: tests/ring.mjs)
+const rowName = await page.evaluate(() => { const t = window.SK.text(); return [t.n_fightlab, t.n_fight]; });
+check('strings', rowName[0] && rowName[1] && rowName[0] !== rowName[1], rowName.join(' / '));
+check('page', errors.length === 0 && glErr.length === 0, errors.length + ' page errors, ' + glErr.length + ' GL errors ' + (errors[0] || glErr[0] || ''));
+console.log(fails ? fails + ' failed' : 'all passed');
+await browser.close(); server.close();
+process.exit(fails ? 1 : 0);

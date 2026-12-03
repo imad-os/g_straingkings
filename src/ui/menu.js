@@ -30,7 +30,7 @@ export const menuState = { open: false, map: false, title: false, top: false }; 
 // owner 2026-11-28: a short pause menu, everything else in submenus (Settings, Developer tools)
 const MAIN = ['resume', 'missions', 'phone', 'radio', 'settings', 'bug', 'dev'];   // (0.14.1, owner: "the missions in the menu too, I struggle reading them on the phone")   // (0.10.5, owner: Missions, Character and the city map moved to the phone; Story gone; the phone here only without a controller)   // (character: 0.8.8, his level and abilities)   // ('radio' only in a car with MyPC.music, 0.8.3)
 const SETTINGS = ['controls', 'graphics', 'audio', 'hudset', 'season', 'hints', 'blood', 'age', 'mature'];   // (0.15.4: Mature content, turned on with a code)   // (0.14.6: the season)   // (0.13.0: the player's age)   // (0.8.5: HUD is its own screen)
-const DEV = ['camera', 'time', 'goto', 'car', 'spawn', 'bench', 'measure', 'debug', 'weather'];
+const DEV = ['camera', 'time', 'goto', 'car', 'spawn', 'bench', 'measure', 'debug', 'fightlab', 'weather'];   // (fightlab: COMBAT.md's fight lab)
 const TITLE = ['cont', 'newg', 'settings'];                                    // the title screen (0.8.5; Continue only with a save)
 const LISTS = { main: MAIN, settings: SETTINGS, dev: DEV, title: TITLE };
 const PARENT = { settings: 'main', dev: 'main', graphics: 'settings', goto: 'dev', controls: 'settings', missions: 'main', audio: 'settings', hudset: 'settings', character: 'main' };
@@ -314,7 +314,7 @@ function paint() {
                 : id === 'story' ? (newT > performance.now() ? t.newConfirm : E.storyText()) : id === 'settings' ? modeText(S, t)
                 : id === 'controls' ? (isDefault(FOOT) && isDefault(DRIVE) && !ctl.invY && ctl.cam === 2 && ctl.assist === 5 && !ctl.xcol && ctl.xsize === 1 ? t.c_default : t.c_custom) : id === 'missions' ? E.storyText()
                 : id === 'audio' ? t.a_master + '  ·  ' + (E.mix().master ? E.mix().master * 10 + ' %' : t.a_off) : id === 'character' ? charLine(t) : id === 'hudset' ? (hudOpt.on ? t.accents[hudOpt.acc] + '  ·  ' + t.hsizes[hudOpt.size] : t.off) : t['v_' + id] || '';
-            if (!NOV[id]) setText(r.el.lastChild, id === 'debug' ? (E.debug() ? t.on : t.off) : v);
+            if (!NOV[id]) setText(r.el.lastChild, id === 'debug' ? (E.debug() ? t.on : t.off) : id === 'fightlab' ? (E.fightlab() ? t.on : t.off) : v);
             if (id === 'car') setText(r.el.firstChild, E.driving() ? t.n_carOut : t.n_car);
         }
         const id = rows[focus].id;
@@ -636,6 +636,7 @@ export function menuInput(action) {
             else if (id === 'map') { openMenu(false); E.openMap(); }
             else if (id === 'phone') { openMenu(false); E.openPhone(); }   // (0.10.0)
             else if (id === 'debug') { E.debugToggle(); paint(); }
+            else if (id === 'fightlab') { E.fightToggle(); openMenu(false); }
             else if (id === 'bug') { openMenu(false); E.bug(); }
             else if (id === 'hud') { E.hudToggle(); paint(); }
             else if (id === 'hints') { E.hintsToggle(); paint(); }
