@@ -322,7 +322,7 @@ precision highp float; precision mediump sampler2DShadow;   // (0.17.4: highp: t
 uniform sampler2DShadow u_shadow; in vec3 v_sh;
 #endif
 in vec3 v_n; in vec2 v_uv; in vec4 v_col; flat in vec4 v_mat; in vec3 v_view; flat in vec4 v_paint; in vec2 v_loc; in float v_lz;
-uniform float u_flash, u_myT, u_fpv; uniform sampler2D u_photo;
+uniform float u_flash, u_myT, u_fpv, u_dbg; uniform sampler2D u_photo;   // (u_dbg 0.17.9: what the TV gets wrong, Developer tools > Car shader view + the bug report's self-test)
 out vec4 o;
 ${LIGHT}
 void main() {
@@ -497,6 +497,12 @@ void main() {
     }
     if (chm > 0.5) c += vec3(1.0, 0.04, 0.03) * (brk * 3.2 + lit * max(u_night, me) * 0.25);   // (the third brake light lit)
     o = vec4(tonemap(fogged(c, dist)), 1.0);
+    if (u_dbg > 0.5) {                      // (0.17.9) one ingredient shown as a colour: 1 normal, 2 N.V / N.L / N.H, 3 the sky reflected, 4 the paint, 5 part / material / shade,
+        int m = int(u_dbg + 0.5);           // 6 the view direction, 7 the colour before tone mapping, 8 NaN / Inf / the normal's length, 9 the normal's length / distance
+        o = m == 1 ? vec4(N * 0.5 + 0.5, 1.0) : m == 2 ? vec4(nv, nl, nh, 1.0) : m == 3 ? vec4(clamp(env, 0.0, 1.0), 1.0) : m == 4 ? vec4(v_paint.rgb, 1.0)
+          : m == 5 ? vec4(float(part) / 16.0, v_mat.y / 16.0, v_col.a, 1.0) : m == 6 ? vec4(V * 0.5 + 0.5, 1.0) : m == 7 ? vec4(clamp(c, 0.0, 1.0), 1.0)
+          : m == 8 ? vec4(any(isnan(c)) ? 1.0 : 0.0, any(isinf(c)) ? 1.0 : 0.0, clamp(length(v_n), 0.0, 1.0), 1.0) : vec4(clamp(length(v_n) * 0.5, 0.0, 1.0), clamp(dist / 20.0, 0.0, 1.0), clamp(length(v_loc) / 3.0, 0.0, 1.0), 1.0);
+    }
 }`;
 export const CAR_DEPTH_VS = `
 precision highp float;

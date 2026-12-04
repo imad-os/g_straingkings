@@ -675,6 +675,12 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   counted as his no-show; now she moves it 2 h later and says so (`rl_later`), the date's place is on the pavement before the
   door (was inside the wall), a pink heart on the minimap where she will be, early at the place = A **Wait for Salma** (skips to her
   arrival, `relNear` 'wait'), she counts as met within 5 m. Check: `tests/romance.mjs` (+ `tests/partner.mjs`).
+- **0.17.9** (his 0.17.6 report `1bwivmt3ig4h6y9amfb5`: Mali-G31, highp 23 bits, the meshes whole at every level, `err` 1281 =
+  INVALID_VALUE from something before the car uploads, `c3` false = the C3 scan never loaded on the TV): every level looks the same,
+  so the shader. CAR_FS `u_dbg` 1-9 shows one ingredient as a colour (normals, N·V / N·L / N·H, the sky reflected, paint, parts,
+  view direction, raw colour, NaN / Inf, lengths): **Developer tools > Car shader view** (`CARDIAG.view`, `cv_md`) and the bug
+  report's `cars.self` (main.js `carSelfTest`: a red hatch drawn alone into a 48² picture in each view, read back: average r g b,
+  pixels, darkest / brightest). Check: `tests/cardiag.mjs`.
 - **0.17.5** (owner: the fighting arms too close to the body from the game's camera): wider guard and rear hands, elbows out,
   less blading, the fist's centre on the forearm's line (a straight wrist, `fistRest` in `src/sim/fight/pose.js`); lab camera
   "above". COMBAT.md STATUS.

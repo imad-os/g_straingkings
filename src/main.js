@@ -246,7 +246,47 @@ const blobVao = [];
 // (0.17.6, owner's TV: cars drawn as a plain shape up close, the phone fine) what bug reports say about the cars: the GL limits,
 // every car level's size, the nearest car drawn this frame (its distance, style, level and the key used), GL errors after the
 // uploads; Developer tools > Car level forces a level (0 auto, 1 near, 2 middle, 3 far) to see which one the TV gets wrong
-const CARDIAG = { err: -1, qerr: -1, q: -1, qn: 0, built: 0, nd: 1e9, ns: -1, nl: -1, nk: -1, force: 0 };
+const CARDIAG = { err: -1, qerr: -1, q: -1, qn: 0, built: 0, nd: 1e9, ns: -1, nl: -1, nk: -1, force: 0, view: 0 };
+// (0.17.9) the bug report's car self-test: a red hatch drawn alone into a small picture in each Car shader view (u_dbg 0-9, by day,
+// no shadow), read back: per view the average colour of its pixels (0-255) and how many it covered; tells what the TV gets wrong
+// without a photo. Restores what it changes (framebuffer, viewport, the instance buffer it borrows is refilled each frame).
+function carSelfTest() {
+    const N = 48, out = {}; let fb = null, tex = null, rb = null;
+    try {
+        const pc = P.cP; if (!pc || !carVao[0]) return 'none';
+        tex = gl.createTexture(); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, N, N, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        rb = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, N, N);
+        fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb);
+        out.fbo = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE ? 1 : 0; if (!out.fbo) return out;
+        out.e0 = gl.getError();
+        const PJ = new Float32Array(16), VW = new Float32Array(16), M = new Float32Array(16), E = new Float32Array([4.2, 1.9, 3.6]);
+        perspective(PJ, 0.75, 1, 0.1, 50); lookAt(VW, E[0], E[1], E[2], 0, 0.6, 0, 0, 1, 0); mul(M, PJ, VW);
+        const I = new Float32Array([0, 0, 0, 0, 0.8, 0.1, 0.1, 0, 0, 0, 0, 1]);
+        gl.viewport(0, 0, N, N); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
+        gl.useProgram(pc.p); gl.uniformMatrix4fv(pc.u.u_vp, false, M); gl.uniform3fv(pc.u.u_eye, E); setLight(pc);
+        if (pc.u.u_fpv) gl.uniform1f(pc.u.u_fpv, 0); fpvSet = -1;
+        gl.bindBuffer(gl.ARRAY_BUFFER, carInst[0]); gl.bufferSubData(gl.ARRAY_BUFFER, 0, I);
+        const px = new Uint8Array(N * N * 4);
+        for (let m = 0; m < 10; m++) {
+            if (pc.u.u_dbg) gl.uniform1f(pc.u.u_dbg, m);
+            gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+            gl.bindVertexArray(carVao[0].vao); gl.drawElementsInstanced(gl.TRIANGLES, carVao[0].count, gl.UNSIGNED_INT, 0, 1); gl.bindVertexArray(null);
+            gl.readPixels(0, 0, N, N, gl.RGBA, gl.UNSIGNED_BYTE, px);
+            let r = 0, g = 0, b = 0, n = 0, lo = 765, hi = 0;
+            for (let i = 0; i < px.length; i += 4) { if (!px[i + 3]) continue; r += px[i]; g += px[i + 1]; b += px[i + 2]; n++; const v = px[i] + px[i + 1] + px[i + 2]; if (v < lo) lo = v; if (v > hi) hi = v; }
+            out['v' + m] = n ? [Math.round(r / n), Math.round(g / n), Math.round(b / n), n, lo, hi] : [0, 0, 0, 0];
+        }
+        out.e1 = gl.getError();
+        if (pc.u.u_dbg) gl.uniform1f(pc.u.u_dbg, CARDIAG.view);
+    } catch (e) { out.ex = String(e).slice(0, 120); }
+    finally {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+        if (fb) gl.deleteFramebuffer(fb); if (rb) gl.deleteRenderbuffer(rb); if (tex) gl.deleteTexture(tex); gl.activeTexture(gl.TEXTURE0);
+    }
+    return out;
+}
 function carDiag() {
     const C = world.cars, lv = [];
     if (C) for (let si = 0; si < C.styles.length; si++) { const a = []; for (let l = 0; l < 3; l++) { const V = carVao[si * 3 + l]; a.push(V ? V.nv + '/' + Math.round(V.tris) : '-'); } lv.push(C.styles[si] + ' ' + a.join(' ')); }
@@ -254,7 +294,7 @@ function carDiag() {
     const hp = gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT), mp = gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.MEDIUM_FLOAT);
     return { rend, maxIdx: gl.getParameter(gl.MAX_ELEMENT_INDEX), maxVert: gl.getParameter(gl.MAX_ELEMENTS_VERTICES), maxInd: gl.getParameter(gl.MAX_ELEMENTS_INDICES),
         fsHigh: hp ? hp.precision + '/' + hp.rangeMax : 0, fsMed: mp ? mp.precision + '/' + mp.rangeMax : 0, err: CARDIAG.err, qerr: CARDIAG.qerr, q: CARDIAG.q, qn: CARDIAG.qn, built: CARDIAG.built,
-        carq: G.carq, carQ, carL: Array.from(G.carL || []), force: CARDIAG.force, near: [Math.round(CARDIAG.nd), CARDIAG.ns, CARDIAG.nl, CARDIAG.nk], c3: C3.ready, levels: lv, glNow: gl.getError() };
+        carq: G.carq, carQ, carL: Array.from(G.carL || []), force: CARDIAG.force, near: [Math.round(CARDIAG.nd), CARDIAG.ns, CARDIAG.nl, CARDIAG.nk], c3: C3.ready, levels: lv, glNow: gl.getError(), self: carSelfTest() };
 }
 
 // ---------------------------------------------------------------- camera
@@ -1259,6 +1299,7 @@ function render(G) {
     if (useShadow) { gl.uniformMatrix4fv(pc.u.u_shadowVP, false, SVP); gl.uniform1i(pc.u.u_shadow, 2); }
     if (pc.u.u_flash) gl.uniform1f(pc.u.u_flash, policeFlash());          // the police light bars' phase
     if (pc.u.u_myT) gl.uniform1f(pc.u.u_myT, time - HL.enterT);           // (his tail lights' start-up, 0.9.3)
+    if (pc.u.u_dbg) gl.uniform1f(pc.u.u_dbg, CARDIAG.view);              // (0.17.9 Developer tools > Car shader view)
     carU = pc.u; fpvSet = -1;
     if (crowd.ready) livePoses();
     if (DIAG.cars) drawCars(); else for (let k = 0; k < carKeys; k++) carCount[k] = 0;
@@ -1864,7 +1905,8 @@ function menuEnv() {
         radioOk: () => radio.ok, radioWheel: () => openWheel('menu'),
         radioOpt: (id) => id === 'rauto' ? radio.auto : radio.stopQuit, radioOptToggle: (id) => setRadioOpt(id === 'rauto' ? 'auto' : 'stopQuit', id === 'rauto' ? !radio.auto : !radio.stopQuit),
         driving: () => drive.on, car: () => { liveFor(1500); if (drive.on) getOut(); else getIn(); },
-        carlodText: () => t.cl_lv[CARDIAG.force], carlodStep: (d) => { CARDIAG.force = (CARDIAG.force + d + 4) % 4; liveFor(1500); },   // (0.17.6 dev)
+        carlodText: () => t.cl_lv[CARDIAG.force], carlodStep: (d) => { CARDIAG.force = (CARDIAG.force + d + 4) % 4; liveFor(1500); },
+        carviewText: () => t.cv_md[CARDIAG.view], carviewStep: (d) => { CARDIAG.view = (CARDIAG.view + d + 10) % 10; liveFor(1500); },   // (0.17.9 dev)   // (0.17.6 dev)
         spawnText: () => spawnName(spawnIdx), spawnStep: (d) => { spawnIdx = (spawnIdx + d + SPAWN.length) % SPAWN.length; }, spawn: () => { liveFor(1500); spawnVehicle(spawnIdx); },   // (0.16.31 dev)
         todStep: (d) => { liveFor(2500); setTodNow((tod + (d > 0 ? 1 : 2)) % 3); hudText(); },
         weatherText: () => t.weathers[weather.kind], weatherStep: (d) => { liveFor(2500); setWeather((weather.kind + d + KINDS.length) % KINDS.length, true); weather.t = 300; },   // (then the weather goes on changing by itself)
@@ -2627,7 +2669,7 @@ MyPC.init({
         if (/[?&]nopvs\b/.test(location.search)) G.pvs = false;          // dev: no visibility table
         if (/[?&]route=(\d+)/.test(location.search)) { BR_SEG = +RegExp.$1; setTimeout(startRoute, 300); }   // dev: the benchmark, N s a stretch
         if (/[?&]dev\b/.test(location.search) && /[?&]fightlab\b/.test(location.search)) labToggle(true, hud);   // (COMBAT.md: the fight lab from the start)
-        if (/[?&]dev\b/.test(location.search)) window.SK = { CARDIAG, carDiag, lite, storyPhoto, safeInput, voice, radioLine, gpsLine, quay, boats, boardBoat, leaveBoat, makeBoat, safe, storyHooks, driveIn: (x, z, h, st, paint) => { if (drive.on) leaveCar(); if (player.on) hidePlayer(); enterCar(x, z, h, st, paint, true); camMode = 3; hudText(); }, COCK, cockpitOn, susMoving, SUS, susNow, susReset, quitSave, spawnVehicle, SPAWN, C3_VARS, shopRows, useGood, goodState, RINGS, PHS, clo, wd, wdInput, openWardrobe: () => openWardrobe(), applyOutfit: (w) => applyOutfit(player.P, w), shadowAuto: () => ({ off: shAuto, n: stats.shAuto || 0, res: resIdx }), fakeLate: (v) => { devLate = v; }, missionFail: fail, mem, memLine, memGreeting, memSave, memLoad, WIT, silenceWitness, aimHold: (on) => { devAim = !!on; }, routines, socialStep, carAlarm, ringStep, noteSound, alarmOn, ringOn, LERP, talk, talkNear, talkOpen, talkInput, talkClose, MK, askPartner, sendHome, partnerOn, partnerOffer, hero, setMature, matureToggle, text: () => t, rag, streamingBusy, lotsNear: (r) => { let n = 0; for (const c of world.chunks) if (Math.hypot(c.cx - eye[0], c.cz - eye[2]) < r) n += c.lots.length; return n; }, F: FOCUS, clearAgents, hurtPlayer, fate, respawnNow: () => respawn(), focus, focusDebug, setCharacter, focusButton, TITLE_CAM, openMenu, room, club, inside, enterClub, leaveClub, mixNow: () => mix, stopWhen: (f) => { stopWhen = f; }, carDoor, twoHanded, BIZ, bizStep, wreck, damageCar, setCondition, resetPolice, streetHeading, ctl, menuState, bigmap, fire, saveGame: () => saveGame(tod), loadGame, GOODS, openShop: () => padInteract(), shopScreen: () => { shopAt = ''; openShop(); }, world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
+        if (/[?&]dev\b/.test(location.search)) window.SK = { CARDIAG, carDiag, carSelfTest, lite, storyPhoto, safeInput, voice, radioLine, gpsLine, quay, boats, boardBoat, leaveBoat, makeBoat, safe, storyHooks, driveIn: (x, z, h, st, paint) => { if (drive.on) leaveCar(); if (player.on) hidePlayer(); enterCar(x, z, h, st, paint, true); camMode = 3; hudText(); }, COCK, cockpitOn, susMoving, SUS, susNow, susReset, quitSave, spawnVehicle, SPAWN, C3_VARS, shopRows, useGood, goodState, RINGS, PHS, clo, wd, wdInput, openWardrobe: () => openWardrobe(), applyOutfit: (w) => applyOutfit(player.P, w), shadowAuto: () => ({ off: shAuto, n: stats.shAuto || 0, res: resIdx }), fakeLate: (v) => { devLate = v; }, missionFail: fail, mem, memLine, memGreeting, memSave, memLoad, WIT, silenceWitness, aimHold: (on) => { devAim = !!on; }, routines, socialStep, carAlarm, ringStep, noteSound, alarmOn, ringOn, LERP, talk, talkNear, talkOpen, talkInput, talkClose, MK, askPartner, sendHome, partnerOn, partnerOffer, hero, setMature, matureToggle, text: () => t, rag, streamingBusy, lotsNear: (r) => { let n = 0; for (const c of world.chunks) if (Math.hypot(c.cx - eye[0], c.cz - eye[2]) < r) n += c.lots.length; return n; }, F: FOCUS, clearAgents, hurtPlayer, fate, respawnNow: () => respawn(), focus, focusDebug, setCharacter, focusButton, TITLE_CAM, openMenu, room, club, inside, enterClub, leaveClub, mixNow: () => mix, stopWhen: (f) => { stopWhen = f; }, carDoor, twoHanded, BIZ, bizStep, wreck, damageCar, setCondition, resetPolice, streetHeading, ctl, menuState, bigmap, fire, saveGame: () => saveGame(tod), loadGame, GOODS, openShop: () => padInteract(), shopScreen: () => { shopAt = ''; openShop(); }, world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
             agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, weaponPose, carCount, kw: () => KEY_WPN, openBigmap, bigmapInput, bigmapButton, weather, SHOPS, shops, jobs, PAINTS, hold: (v) => { hold = v; }, isHeld: () => hold, eye, look, ride, camMode: () => camMode, heightAt, onStreet, insideLot, startFight, FIGHTERS, setWeather, KINDS, nearestRoad, streetAt, cine, getOut,
             inPlaza, crossingPlace, roadsNear, bot, botStart: () => { bot.on = true; world.onTileData = tileData; world.noTraffic = true; crowd.frozen = true; }, botRoads: scanRoads, botDrive, botCoverage, botDriveStart: (x, z, h) => { bot.on = true; setClock(720); clock.rate = 0; todNow = tod = 0; world.noTraffic = true; crowd.frozen = true; if (player.on) hidePlayer(); botDriveStart(x, z, h); camMode = 3; hudText(); }, botCross: scanCrossings, botNet: scanNetwork,   // (the city bot: tools/citybot.mjs)
             lookAt: (x, z) => { freeYaw = Math.atan2(x - camPos[0], z - camPos[2]); }, busy: () => streamingBusy(),

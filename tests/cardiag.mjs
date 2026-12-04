@@ -64,6 +64,13 @@ check('levels forced', seen[1].startsWith('0') && seen[2].startsWith('1') && see
 const D = await page.evaluate(() => window.SK.carDiag());
 console.log(JSON.stringify(D).slice(0, 900));
 check('diagnostics', D.levels.length >= 10 && D.maxIdx > 0 && D.err === 0, 'err ' + D.err + ' qerr ' + D.qerr);
+// (0.17.9) the self-test: each view read back from a small picture; the views on screen
+const S = D.self || {};
+console.log(JSON.stringify(S));
+const ok = S.fbo === 1 && S.v0 && S.v0[3] > 50 && S.v4 && S.v4[0] > 150 && S.v4[1] < 60 && S.v2 && S.v8 && S.v8[0] === 0;
+check('self-test', ok, 'paint ' + (S.v4 || []).join(',') + ' nan ' + (S.v8 || []).join(','));
+for (const v of [1, 2, 3, 4]) { await page.evaluate((v) => { window.SK.CARDIAG.view = v; window.SK.CARDIAG.force = 1; }, v); await page.waitForTimeout(1500); await shot(page, 'view-' + v + '.png'); }
+await page.evaluate(() => { window.SK.CARDIAG.view = 0; });
 // the menu row
 await page.evaluate(() => window.SK.openMenu(true)); await page.waitForTimeout(500);
 check('no page errors', !page.errors.length, page.errors.slice(0, 2).join(' | '));
