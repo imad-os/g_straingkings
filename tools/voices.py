@@ -6,7 +6,7 @@
 #          texts: tools/voice-lines.mjs), each with its emotion -> assets/audio/voice/talk/<lang>_<who>_<line>.ogg
 #   radio: every dispatch line in the language's police voices (+ one by pitch), through a radio (clear) -> .../radio/<lang>_<line>_<v>.ogg
 #   gps:   one clear voice per language -> assets/audio/voice/gps/<lang>_<line>.ogg
-# Piper has no emotion control: an emotion is its pace and liveliness (length / noise scales), the pitch, a tremble and a drive.
+# Piper has no emotion control: an emotion is its pace and liveliness (length / noise scales), the pitch, loudness and a slight tremble (no distortion: only the radio is processed).
 # Arabic has only a man's Piper voice (ar_JO-kareem): Salma and the women there are that voice raised in pitch (an approximation).
 # assets/audio/voice/index.json lists what was made: { radio: { en: { line: n } }, gps: { en: [lines] }, talk: { en: { who: [lines] } } }
 import glob, json, os, shutil, subprocess, urllib.request, wave
@@ -39,13 +39,13 @@ EMO = {
     'ok':      (1.00, 0.667, 0.80, 1.000, -3.0, 0.0, ''),
     'warm':    (1.00, 0.75, 0.90, 1.015, -3.0, 0.0, 'bass=g=2'),
     'happy':   (0.93, 0.82, 0.98, 1.055, -2.0, 0.0, 'treble=g=2'),
-    'excited': (0.85, 0.90, 1.00, 1.090, -1.2, 1.4, 'treble=g=3'),
+    'excited': (0.85, 0.90, 1.00, 1.090, -1.2, 0.0, 'treble=g=3'),
     'soft':    (1.12, 0.55, 0.75, 0.990, -7.0, 0.0, 'lowpass=f=6800'),
     'cold':    (1.07, 0.40, 0.55, 0.955, -4.0, 0.0, ''),
-    'angry':   (0.87, 0.80, 0.90, 0.975, -2.6, 2.4, 'treble=g=4,acompressor=threshold=0.1:ratio=5:attack=4:release=90'),
-    'scared':  (0.84, 0.92, 1.10, 1.080, -2.0, 0.0, 'vibrato=f=7.5:d=0.22'),
-    'pain':    (0.98, 0.92, 1.05, 1.050, -3.0, 0.0, 'vibrato=f=5:d=0.38'),
-    'scream':  (0.80, 0.92, 1.05, 1.170, -2.6, 2.6, 'vibrato=f=8:d=0.25,treble=g=4'),
+    'angry':   (0.87, 0.80, 0.90, 0.975, -1.8, 0.0, 'treble=g=3,acompressor=threshold=0.1:ratio=5:attack=4:release=90'),
+    'scared':  (0.86, 0.90, 1.05, 1.075, -2.0, 0.0, 'vibrato=f=7:d=0.09'),
+    'pain':    (0.98, 0.90, 1.00, 1.050, -3.0, 0.0, 'vibrato=f=5:d=0.15'),
+    'scream':  (0.82, 0.90, 1.00, 1.160, -1.8, 0.0, 'vibrato=f=8:d=0.10,treble=g=3'),
     'whisper': (1.04, 0.50, 0.70, 1.000, -9.0, 0.0, 'highpass=f=260,lowpass=f=6000'),
 }
 URGENT = {'spotted', 'pursuit', 'onfoot', 'shots', 'down', 'heli', 'roadblock', 'army'}   # (the radio: shouted, faster, driven harder)
