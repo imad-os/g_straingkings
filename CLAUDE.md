@@ -668,6 +668,9 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   highp / mediump precision, GL errors after the car uploads `err` / `qerr`, Vehicle models `carq`, the level distances `carL`,
   the nearest car drawn `near` = [m, style, level, key], every style's three levels as vertices / triangles, `c3`) and **Developer
   tools > Car level** (`CARDIAG.force`: Auto / Near / Middle / Far, `cl_lv`). Check: `tests/cardiag.mjs`.
+- **0.17.7** (owner: "the animation you made is very bad", use the library): his fists play the library's `Punch_Jab` /
+  `Punch_Cross` clips through the Stage 1 system (`TUNE.clips` and each move's `anim` in `src/sim/fight/moves.js`; jab → cross →
+  jab, no hook in the library); the hit one plays `Hit_Chest` / `Hit_Head`. COMBAT.md STATUS.
 - **0.17.5** (owner: the fighting arms too close to the body from the game's camera): wider guard and rear hands, elbows out,
   less blading, the fist's centre on the forearm's line (a straight wrist, `fistRest` in `src/sim/fight/pose.js`); lab camera
   "above". COMBAT.md STATUS.

@@ -390,7 +390,7 @@ function melee(A, W, dt, d) {
 function footFrame(c, body, ph) { const f = c.foot ? c.foot[body] || 0 : 0; let u = ph + f; if (u >= 1) u -= 1; return u * c.n; }
 function animate(A, P, dt) {
     P.x = P.rx = A.x; P.z = P.rz = A.z; P.y = A.y; P.h = P.rh = A.h; P.w2 = 0;
-    if (A.hitT > 0) { const c = clipOf('hit'); P.clip = c; P.frame = Math.min(c.n - 1, (0.34 - A.hitT) * 30); return; }
+    if (A.hitT > 0) { const c = clipOf(P.hitHead ? 'hitHead' : 'hit'); P.clip = c; P.frame = Math.min(c.n - 1, (0.34 - A.hitT) * 30); return; }
     if (A.act === 1) { const c = clipOf(AWP[A.w].clip); P.clip = c; P.frame = Math.min(c.n - 1, A.actT * 30 / 0.8); return; }
     if (A.arrestT > 0.05) { const c = clipOf('interact'); P.clip = c; P.frame = Math.min(c.n - 1, A.arrestT * 30); return; }
     if (A.talk > 0) A.talk -= dt;

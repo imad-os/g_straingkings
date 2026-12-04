@@ -22,6 +22,8 @@ export const fighter = {
     hitDone: false, hit: false,
     ball: new Float32Array(4), ball0: new Float32Array(4), lockH: 0, stepX: 0, stepZ: 0, rootDone: 0,
     idleT: 0, fist: new Float32Array(6),
+    c0: 0, c1: 0, total: 0, chainAt: 0,  // this move's contact window, its end and its chain window's start (ms)
+    clip: null, fade: 0, fc: null, ff: 0, // (TUNE.clips) the punch clip, the crossfade left (ms) from clip fc at frame ff
     last: { id: '', zone: -1, dmg: 0, t: 0, x: 0, y: 0, z: 0, hits: 0, misses: 0 }
 };
 const F = fighter;
@@ -112,10 +114,11 @@ function targetNow() {
 function distTo(T) { if (!T) return 99; const dx = T.rx - player.x, dz = T.rz - player.z; return Math.sqrt(dx * dx + dz * dz); }
 // the next move: an opener by distance, else the best of the routes from the last one (route weight, distance, a little chance)
 function choose(prev, d) {
-    if (!prev) { for (let i = 0; i < OPEN.length; i++) if (d < OPEN[i][0]) return MOVES[OPEN[i][1]]; return MOVES.jab; }
+    if (!prev) { for (let i = 0; i < OPEN.length; i++) if (d < OPEN[i][0] && (!TUNE.clips || MOVES[OPEN[i][1]].anim)) return MOVES[OPEN[i][1]]; return MOVES.jab; }
     let best = null, bs = -1e9;
     for (let i = 0; i < prev.nextM.length; i++) {
         const M = prev.nextM[i]; if (M === prev && F.prev2 === prev) continue;   // never the same three times
+        if (TUNE.clips && !M.anim) continue;                                      // (no clip for it: the hook in the library)
         let fit = 0;
         if (d < 50) fit = d < M.reach[0] ? -(M.reach[0] - d) * 6 : d > M.reach[1] + M.step ? -(d - M.reach[1] - M.step) * 4 : d > M.reach[1] ? -0.3 : 0.5;
         const s = prev.nextW[i] + fit * 2 + rnd() * 0.6;
@@ -125,9 +128,15 @@ function choose(prev, d) {
 }
 function startMove(M, T) {
     const p = player, d = distTo(T);
+    // the crossfade from what he showed (walking, the guard, the punch before)
+    const P = p.P; F.fc = P.clip; F.ff = P.frame; F.fade = TUNE.clips && P.clip ? TUNE.fade : 0;
+    const K = TUNE.clips && M.anim ? M.ct : null;
+    F.c0 = K ? K.c0 : M.c0; F.c1 = K ? K.c1 : M.c1; F.total = K ? K.total : M.total;
+    F.chainAt = K ? K.rec0 : M.rec0 + (M.total - M.rec0) * M.cancelAt;
+    F.clip = K ? clipOf(M.anim.clip) : null;
     F.m = M; F.t = 0; F.stop = 0; F.miss = 0; F.hitDone = false; F.hit = false; F.chain++; F.endT = 0;
     F.prev2 = F.prevM; F.prevM = M; F.side = M.side; F.V = T; F.aimOn = false;
-    F.low = T && (rnd() < M.bodyChance || T.clip === COWER) ? 1 : 0;
+    F.low = T && (TUNE.clips || rnd() < M.bodyChance || T.clip === COWER) ? 1 : 0;   // (the library's punches land at chest height)
     if (T) { p.wantH = p.h = Math.atan2(T.rx - p.x, T.rz - p.z); }
     // a step in when he is just out of reach (never past the move's reach)
     let st = 0; if (T && d > M.reach[1] - 0.05) st = Math.max(0, Math.min(M.step, d - (M.reach[1] - 0.1)));
@@ -146,13 +155,18 @@ function tryStart() {
     const M = F.m;
     if (M) {
         if (F.stop > 0 || F.chain >= TUNE.maxChain) return false;
-        if (F.t < M.rec0 + (M.total - M.rec0) * M.cancelAt) return false;
+        if (F.t < F.chainAt) return false;
     } else if (F.endT * 1000 > TUNE.chainGrace || F.chain >= TUNE.maxChain) { F.chain = 0; F.prevM = null; F.prev2 = null; }
     const T = targetNow();
     startMove(fightDev.force && MOVES[fightDev.force] || choose(F.chain ? F.prevM : null, distTo(T)), T);
     return true;
 }
 // smoothstep between t0 and t1 (ms)
+// (clips) his body on clip c at frame f, crossfaded from what he showed before (F.fc at F.ff) over TUNE.fade
+function showClip(P, c, f, ms) {
+    P.clip = c; P.frame = Math.min(c.n - 1, Math.max(0, f));
+    if (F.fade > 0 && F.fc) { F.fade -= ms; P.clip2 = F.fc; P.frame2 = F.ff; P.w2 = Math.max(0, F.fade / TUNE.fade); } else P.w2 = 0;
+}
 function prog(t, a, b) { const u = Math.max(0, Math.min(1, (t - a) / (b - a))); return u * u * (3 - 2 * u); }
 
 // ---------------------------------------------------------------- the hit (at the contact moment)
@@ -190,6 +204,7 @@ function tryHit() {
     aimAt(best); F.V = best; F.aimOn = true;
     const Q = best, dmg = M.dmg * stats.melee * (bz ? 0.9 : 1), hp0 = Q.hp === undefined ? 100 : Q.hp;
     const dummy = !!(Q.agent && Q.agent.tag === 'dummy');
+    Q.hitHead = !bz;                                             // (agents.js / ragdoll.js: the library's Hit_Head or Hit_Chest)
     hurt(Q, dmg, p.x, p.z, false);
     const real = hp0 - (Q.hp === undefined ? 100 : Q.hp);
     punch(M.heavy);
@@ -230,15 +245,23 @@ export function fightTick(dt, ok) {
             const dr = r - F.rootDone; if (dr !== 0) { p.x += F.stepX * dr; p.z += F.stepZ * dr; F.rootDone = r; collideBody(p, 0.3); }
             // aimed while striking (the IK pull toward him), checked during contact
             if (F.V && !F.hitDone && F.t > M.ends[0] * 0.5) { const e = aimAt(F.V); F.aimOn = e <= TUNE.fitMax + TUNE.fistR + 0.04; }
-            if (!F.hitDone && F.t >= M.c0) { if (tryHit()) F.hitDone = true; else if (F.t >= M.c1) { F.hitDone = true; F.miss = TUNE.missRecovery; F.last.misses++; F.aimOn = false; } }
-            if (F.t >= M.total + F.miss) endMove(false);
-            else if (F.t > M.total + F.miss + 500) endMove(true);   // (the watchdog: never stuck)
+            if (!F.hitDone && F.t >= F.c0) { if (tryHit()) F.hitDone = true; else if (F.t >= F.c1) { F.hitDone = true; F.miss = TUNE.missRecovery; F.last.misses++; F.aimOn = false; } }
+            if (F.t >= F.total + F.miss) endMove(false);
+            else if (F.t > F.total + F.miss + 500) endMove(true);   // (the watchdog: never stuck)
         }
+        if (F.m && F.clip) showClip(P, F.clip, Math.min(F.t, F.total) / (1000 / 30 / M.anim.rate), ms);
         F.fitW = F.aimOn ? strikeW(M, F.t - M.lag[2]) : 0;
         F.lowW = F.low * strikeW(M, F.t - M.lag[1]);
-    } else { F.endT += dt; if (F.guardT > 0) F.guardT -= dt; F.fitW = 0; F.lowW = 0; if (can) stance(p.x, p.z, p.h, P.body); }
+    } else {
+        F.endT += dt; if (F.guardT > 0) F.guardT -= dt; F.fitW = 0; F.lowW = 0; if (can) stance(p.x, p.z, p.h, P.body);
+        // (clips) after a punch, standing: the guard held (the clip's last frame, his fists up); moving or the guard over: his own clips
+        if (TUNE.clips && F.clip) {
+            if (can && F.guardT > 0 && p.speed < 0.3) { p.act = 'fight'; showClip(P, F.clip, F.clip.n - 1, ms); }
+            else { if (p.act === 'fight' && !F.m) p.act = null; F.fc = F.clip; F.ff = F.clip.n - 1; F.fade = TUNE.fade; F.clip = null; F.guardT = 0; }
+        } else if (F.fade > 0 && F.fc && !(P.w2 > 0.001)) { F.fade -= ms; P.clip2 = F.fc; P.frame2 = F.ff; P.w2 = Math.max(0, F.fade / TUNE.fade); }
+    }
     // the layer: in while fighting / guarding (ZL held with the fists too), out when running or not free
-    const want = can && (F.m || F.guardT > 0 || arms.aim) && (F.m || p.speed < TUNE.guardRun) ? 1 : 0;
+    const want = !TUNE.clips && can && (F.m || F.guardT > 0 || arms.aim) && (F.m || p.speed < TUNE.guardRun) ? 1 : 0;   // (clips: no built pose)
     F.w = want ? Math.min(1, F.w + ms / TUNE.blendIn) : Math.max(0, F.w - ms / TUNE.blendOut);
     const legs = F.m || p.speed < 0.3 ? 1 : 0;
     F.legW = legs ? Math.min(1, F.legW + ms / TUNE.legBlend) : Math.max(0, F.legW - ms / TUNE.legBlend);
@@ -257,6 +280,7 @@ export function fightPoses(slot, max, list, eyeX, eyeZ) {
     for (let i = 0; i < RX.length && n < max; i++) {
         const X = RX[i], Q = X.P; if (!Q || Q === P || Q.live >= 0 || Q.rag >= 0 || !Q.on || X.env < 0.001) continue;
         const dx = Q.rx - eyeX, dz = Q.rz - eyeZ; if (dx * dx + dz * dz > 40 * 40) continue;
+        if (TUNE.clips) continue;                                   // (clips: the hit one plays the library's hit clip instead)
         buildReact(Q, X); writeRow(Q, slot + n); list.push(Q); n++;
     }
     return n;

@@ -64,22 +64,22 @@ async function blow(name, force, dist, cam, steps, presses) {
     }
     return log;
 }
-const jab = await blow('jab', 'jab', 1.0, 2, [3, 8, 11, 24]);
-check('jab', jab[1].hits === 1 && jab[1].zone >= 0 && jab.some(s => s.stop) && jab[3].m === '', 'hit ' + jab[1].hits + ', hitstop ' + jab.some(s => s.stop) + ', over at step 24: ' + (jab[3].m === ''));
+const jab = await blow('jab', 'jab', 1.0, 2, [3, 10, 13, 45]);   // (0.17.6: the library's clips: contact ~150 ms, over ~650 ms)
+check('jab', jab[1].hits === 1 && jab[1].zone >= 0 && jab.some(s => s.stop) && jab[3].m === '', 'hit ' + jab[1].hits + ', hitstop ' + jab.some(s => s.stop) + ', over at step 45: ' + (jab[3].m === ''));
 check('reaction', jab.some(s => s.react > 0), 'the dummy reacting: ' + jab.map(s => s.react).join(','));
-const cross = await blow('cross', 'cross', 1.0, 3, [4, 10, 13, 34]);
+const cross = await blow('cross', 'cross', 1.0, 3, [4, 13, 16, 60]);
 check('cross', cross.some(s => s.hits === 1) && cross.some(s => s.stop) && cross[3].m === '', cross.map(s => s.m + ':' + s.t + (s.stop ? ' stop' : '')).join(', '));
 const hook = await blow('hook', 'hook', 0.7, 1, [6, 9, 15, 30]);
 check('hook', hook.some(s => s.hits === 1) && hook.some(s => s.stop), hook.map(s => s.m + ':' + s.t + (s.stop ? ' stop' : '')).join(', '));
 const far = await blow('miss', 'hook', 1.6, -1, [40]);
 check('out of reach', far[0].misses === 1 && far[0].hits === 0 && far[0].m === '', 'a hook at 1.6 m: misses ' + far[0].misses);
 // one button: the first press, then two more made early (during the blow before): three blows chained
-const chain = await blow('chain', '', 1.0, 1, [8, 20, 32, 44, 64], [10, 22]);
+const chain = await blow('chain', '', 1.0, 1, [10, 25, 40, 55, 70, 95], [12, 30]);
 const ids = []; for (const s of chain) if (s.m && ids[ids.length - 1] !== s.m + s.chain) ids.push(s.m + s.chain);
 check('combo', chain.some(s => s.chain === 3) && chain[chain.length - 1].hits >= 3, ids.join(' -> ') + ', hits ' + chain[chain.length - 1].hits);
 // afterwards: let go, the layer out, he walks again (nothing stuck)
 await page.evaluate(() => { const K = window.SK; K.lab.paused = false; K.fightDev.force = ''; K.lab.cam = 0; });
-await page.waitForFunction(() => window.SK.fighter.w < 0.01, null, { polling: 250, timeout: 60000 }).catch(() => {});   // (the guard held 2.5 s of game time, then out)
+await page.waitForFunction(() => { const K = window.SK; return !K.fighter.m && K.fighter.w < 0.01 && K.player.act !== 'fight'; }, null, { polling: 250, timeout: 60000 }).catch(() => {});   // (the guard held 2.5 s of game time, then out)
 const after = await page.evaluate(() => { const K = window.SK, F = K.fighter; return { m: !!F.m, w: F.w, act: K.player.act, strike: K.player.strike }; });
 check('released', !after.m && after.w < 0.01 && after.act !== 'fight' && !after.strike, JSON.stringify(after));
 await shot('after');

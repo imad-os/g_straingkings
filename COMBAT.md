@@ -541,5 +541,15 @@ unchanged or better than the Stage 1 baseline.
   hand is now turned to put the fist's centre on the forearm's line (a straight wrist) and the IK solves the wrist at the real
   fist length (`fistRest` / `FRS` in `pose.js`). Lab camera 4 "above" (behind and over him, as the game's camera) and
   `lab.zoom`. Ready-made arm clips (Mixamo, or MoCap Online + GameDevHero) are still an option: waiting on the owner's choice.
+- **0.17.7 (2026-12-04), the library's clips (owner: "the animation you made is very bad … use them"):** his punches now play
+  the Universal Animation Library's `Punch_Jab` / `Punch_Cross` (already baked as `jab` / `cross`) instead of the built pose
+  (`TUNE.clips: true`; false brings the built pose back). Each move's `anim` gives the clip, its play rate and its frames
+  (contact, the chain window, back in guard); everything else is kept: one button, combo memory (jab → cross → jab: **the library
+  has no hook**, so the hook is never chosen with clips), the step in, the hit at the contact frame, hitstop (the clip's frame
+  held), the guard held 2.5 s after a blow (the clips' first / last frame is a boxing guard), a 110 ms crossfade into each
+  punch and out of the guard (`P.clip2` / `w2`). The hit one plays the library's `Hit_Chest` (`Hit_Head` for a head blow:
+  `P.hitHead`, read by agents.js and ragdoll.js); the clips' punches land at chest height, so with clips every blow is a body
+  blow. The built reactions are not drawn with clips. A hook, kicks, blocks, knockdowns need more clips (Mixamo / MoCap Online /
+  UAL2): the owner's choice.
 - **Next steps:** the owner tests Stage 1 on the TV (Developer tools > Fight lab; a fight club; street fights) and sends
   feedback; tune from it. Stage 2 only on the owner's word.

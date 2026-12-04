@@ -234,7 +234,7 @@ function stagger(P, vx, vz) {
     if (!g) for (let k = 0; k < STG.length; k++) if (!STG[k].P) { g = STG[k]; break; }
     if (!g) return;
     g.P = P; g.t = 0; g.vx = vx * 0.9; g.vz = vz * 0.9; g.next = 0;
-    P.stag = 0.7; P.clip = HIT || clipOf('hit'); P.frame = 0; P.rate = 1; P.w2 = 0; P.stand = true;
+    P.stag = 0.7; P.clip = P.hitHead ? clipOf('hitHead') : HIT || clipOf('hit'); P.hitHead = false; P.frame = 0; P.rate = 1; P.w2 = 0; P.stand = true;   // (COMBAT.md: Hit_Head for a blow to the head)
     P.rh = P.h = Math.atan2(-vx, -vz) + (Math.random() - 0.5) * 0.8;  // (turned to what pushed him, roughly)
     rag.staggers++;
 }
