@@ -681,6 +681,14 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   view direction, raw colour, NaN / Inf, lengths): **Developer tools > Car shader view** (`CARDIAG.view`, `cv_md`) and the bug
   report's `cars.self` (main.js `carSelfTest`: a red hatch drawn alone into a 48² picture in each view, read back: average r g b,
   pixels, darkest / brightest). Check: `tests/cardiag.mjs`.
+- **0.21.0 a helicopter he flies** (owner 2026-12-04: "add a small helicopter that can be driven by the player and add it to
+  dev mode to spawn for tests, get a 3d model and audio for it"): Developer tools > Spawn a vehicle > Light helicopter
+  (`spawnChopper`). A downloaded model (Omkar_suryavanshi, CC BY 4.0, credited on the title screen and in
+  `assets/LICENSES/heli-model.txt`; `tools/heli-model.mjs` -> `assets/heli/light.bin`, 12k / 4k triangles + rotors),
+  flight in `src/sim/chopper.js` (camMode 7: rotor spool, climb / sink / forward / turn, hovers when let go, stopped by
+  buildings, lands on streets and roofs, out only on the ground; remote: arrows, CH + / - steps, Play view), two CC0
+  Robinson R44 recordings (`tools/audio-heli.mjs`). It is not solid to cars or people and not saved. The police
+  helicopter is still its own (`src/sim/heli.js`). Check: `tests/chopper.mjs`.
 - **0.20.0 real crash sounds and backgrounds** (owner 2026-12-04: sounds for crashes on different surfaces, "the ambient
   sound is just noises, get some real made sound"; **never add a sound over 2 MB**): `impact(strength, kind)` in
   `src/audio/sound.js` plays by what was hit (`drive.hitKind`: wall, car, two-wheeler, bus / truck, person; hard above

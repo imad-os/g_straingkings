@@ -55,6 +55,7 @@ const devRow = await page.evaluate(async () => { const K = window.SK; K.menuStat
 const n = await page.evaluate(() => window.SK.SPAWN.length);
 const res = [];
 for (let i = 0; i < n; i++) {
+    if (await page.evaluate((i) => window.SK.SPAWN[i][0] === 'heli', i)) continue;   // (0.21.0: not a street vehicle: tests/chopper.mjs)
     const r = await page.evaluate((i) => { const K = window.SK, L = K.world.cars.left, before = L.length; K.spawnVehicle(i); const c = L[L.length - 1]; const d = Math.hypot(c.x - K.player.x, c.z - K.player.z); const ok = L.length === before + 1 && d < 6; L.pop(); return ok ? '' : i + ':' + d; }, i);
     if (r) res.push(r);
 }

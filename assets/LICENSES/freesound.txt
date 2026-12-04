@@ -34,3 +34,7 @@ sfx/glass:        "BROKEN CAR WINDOW" by thecommondanger, https://freesound.org/
 sfx/hit_body:     "body_hit" by insanity54, https://freesound.org/s/276600/
 sfx/hit_bike:     "bicycle crash 5" by bouncyballblue, https://freesound.org/s/534161/
 sfx/skid:         "tire_skid_02" by loganzsound, https://freesound.org/s/774265/
+
+Added 2026-12-04 for the player's helicopter, from their public previews, CC0 1.0; cut, looped and levelled by tools/audio-heli.mjs:
+loop/fly_idle:   "Robinson R44 helicopter take off" by geoffvt, https://freesound.org/s/810715/
+loop/fly_run:    "Helicopter fly" by geoffvt, https://freesound.org/s/835994/

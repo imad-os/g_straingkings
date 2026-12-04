@@ -1,0 +1,5 @@
+The player's helicopter (assets/heli/light.bin):
+"Lowpoly Helicopter 3D Model" by Omkar_suryavanshi (https://sketchfab.com/Omkar_suryavanshi),
+https://sketchfab.com/3d-models/lowpoly-helicopter-3d-model-f62a1cee604c44f5a4e969cd8eca06a3
+Licence: CC Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/). Fetched through the Objaverse set.
+Changes: rescaled, the rotors separated, simplified, materials turned into vertex colours (tools/heli-model.mjs).

@@ -6,6 +6,8 @@ import { ragdollStep, ragdollPoses, profileOf as carProfile, rag, ragFree, ragCl
 import { buildBike, buildBikeWheel, BIKES } from './world/bike.js';
 import { Builder, gl, caps, createContext, program, loadArray, initBasis, canvasTexture, shadowTarget, gpuBehind, gpuMark, gpu, lite } from './engine/gl.js';
 import { C3, loadC3 } from './world/c3.js';
+import { CHOP, loadChopper } from './world/chopper.js';
+import { chop, stepChopper, putChopper, boardChopper, chopperNear, canLeave, exitSpot, chopperCamera, chopperQuat } from './sim/chopper.js';
 import { C3_VARS, BUS, STYLES as CAR_STYLES } from './world/car.js';
 import { TRUCK_PAINTS } from './world/truck.js';
 import { depotStep, depots } from './sim/depots.js';
@@ -104,7 +106,7 @@ const G = { pvs: true, fps: 30, shadow: true, shadowSize: 1024, nmap: true, lod:
 let resIdx = 0, resGood = 0, resBadT = 0, resBadIdx = -1;
 let camMode = 0, tod = 0, todNow = 0, showHud = true, startFoot = false, hadSave = false, wantTitle = false;
 function moneyText(n) { const s = String(Math.max(0, Math.round(n))); let o = ''; for (let i = 0; i < s.length; i++) { if (i && (s.length - i) % 3 === 0) o += ' '; o += s[i]; } return o + ' DH'; }
-function clockLive() { return (camMode === 5 || camMode === 3 || camMode === 6) && !B.on && !BR.on; }
+function clockLive() { return (camMode === 5 || camMode === 3 || camMode === 6 || camMode === 7) && !B.on && !BR.on; }
 // a whole time of day asked for (the menu, a title card, the dev URL): the clock set to it, the light at once
 function setTodNow(v) { tod = v; setClock(TOD_MIN[v]); todNow = clockLive() ? todOf(clock.min) : v; }
 // (0.16.19, owner: "the graphics look a little yellow, like a desert city; make the atmosphere's colour and warmth a normal
@@ -181,7 +183,7 @@ function cloudTexture() {      // tileable value noise, 4 octaves, drawn once
 // one instanced mesh per car style and detail level (near / middle / far); key = style * 3 + lod; then the driven car's body
 // (KEY_BODY) and its wheels (KEY_WHEEL). Instance: x, y, z, heading | r, g, b, lights | rotation (quaternion)
 const INST = 12;
-let KEY_DASH = 0, KEY_SWHEEL = 0, KEY_HANDS = 0, KEY_CUFFS = 0, KEY_NEEDLE = 0, KEY_ACC = 0, KEY_PHONE = 0, phoneHold = 0, KEY_BODY = 0, KEY_WHEEL = 0, KEY_WPN = 0, KEY_FRONT = 0, KEY_DOOR = 0, KEY_WAY = 0, KEY_HELI = 0, KEY_BOAT = 0;   // KEY_HELI: the helicopter (near, far), its rotor (0.8.4)      // KEY_FRONT: a ridden two-wheeler's front (bars, forks), per bike style from 4
+let KEY_DASH = 0, KEY_SWHEEL = 0, KEY_HANDS = 0, KEY_CUFFS = 0, KEY_NEEDLE = 0, KEY_ACC = 0, KEY_PHONE = 0, phoneHold = 0, KEY_BODY = 0, KEY_WHEEL = 0, KEY_WPN = 0, KEY_FRONT = 0, KEY_DOOR = 0, KEY_WAY = 0, KEY_HELI = 0, KEY_BOAT = 0, KEY_CHOP = 0;   // KEY_HELI: the helicopter (near, far), its rotor (0.8.4)      // KEY_FRONT: a ridden two-wheeler's front (bars, forks), per bike style from 4
 function carBuffers() {
     const C = world.cars, list = [];
     for (let si = 0; si < C.styles.length; si++) for (let lod = 0; lod < 3; lod++) list.push(C.meshes[C.styles[si]][lod]);
@@ -195,6 +197,7 @@ function carBuffers() {
     KEY_PHONE = list.length; list.push(buildWeapon('phone'));                                     // his phone in his hand (0.10.4)
     KEY_HELI = list.length; list.push(buildHeli(0), buildHeli(1), buildRotor());
     KEY_BOAT = list.length; list.push(buildBoat(0), buildBoat(1));                               // the speedboats (0.17.0)
+    KEY_CHOP = list.length; list.push(...CHOP.meshes);                                            // (0.21.0) his helicopter: near, far, rotor, tail rotor
     KEY_ACC = list.length; for (let i = 0; i < ACC_N; i++) list.push(buildAcc(i));
     // (0.16.33) the driver's view: a dashboard per style, the wheel, his hands and cuffs, a needle
     KEY_DASH = list.length; for (let si = 0; si < C.styles.length; si++) { const st = C.styles[si]; if (bike(st) || !CAR_STYLES[st]) { list.push(new Builder(4)); continue; } seatLocal(si, SEATL); list.push(buildDash(CAR_STYLES[st], SEATL)); }
@@ -330,6 +333,7 @@ function updateCamera(dt) {
         if (R.on) { const dx = look[0] - eye[0], dy = look[1] - eye[1], dz = look[2] - eye[2], l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1; R.ox = eye[0]; R.oy = eye[1]; R.oz = eye[2]; R.dx = dx / l; R.dy = dy / l; R.dz = dz / l; }
     }
     else if (camMode === 6 && boats.drive) boatCamera(boats.drive, dt, eye, look);   // (0.17.0 at a boat's wheel)
+    else if (camMode === 7) chopperCamera(dt, eye, look);                             // (0.21.0 flying)
     else if (camMode === 3 && drive.on && inside.garage && room.on) garageView(eye, look);   // (0.11.0: his car in the respray garage's booth)
     else if (camMode === 3 && drive.on) {
         const back = lookBack(); if (back !== wasBack) { drive.camInit = false; wasBack = back; }
@@ -459,6 +463,10 @@ function threatNear() {                                     // someone hostile w
     for (let i = 0; i < crowd.extra.length; i++) { const P = crowd.extra[i]; if (P.on && P.threat && P.hp > 0 && Math.hypot(P.rx - player.x, P.rz - player.z) < 25) return true; }
     return false;
 }             // the car stops, he gets out at the driver's door (src/sim/enter.js)
+function chopHint() {
+    const B = (a) => btnOf(DRIVE, a), it = (a, s) => B(a) >= 0 ? '  ·  ' + glyph(B(a)) + '\u00a0' + s.replace(/ /g, '\u00a0') : '';
+    return '+ ' + t.h_menu + '  ·  ' + t.hc_stick + it(D.accel, t.hc_up) + it(D.brake, t.hc_down) + it(D.cam, t.a_camera) + it(D.exit, t.hc_exit);
+}
 // the prompt over the hints: what A / OK does here (get into the car next to him, get out)
 // the controls line for a controller, from the player's own buttons (Settings > Controls)
 function padHint(c, bike) {
@@ -471,7 +479,7 @@ function padHint(c, bike) {
 function salmaNear() { const S = salmaP(); return S && player.on && talkNear() === S ? S : null; }
 function hudPromptUpdate() {
     if (!hudPrompt) return;
-    const pads = PADS.n, key = pads ? glyph(camMode === 3 ? btnOf(DRIVE, D.exit) : btnOf(FOOT, F.interact)) : 'OK';
+    const pads = PADS.n, key = pads ? glyph(camMode === 3 || camMode === 7 ? btnOf(DRIVE, D.exit) : btnOf(FOOT, F.interact)) : 'OK';
     let k = '';
     const ms = !menuState.open && !seq.on && !room.on && (camMode === 5 || camMode === 3) ? nearStart() : '';   // (not in a boat: OK steps off)
     if (room.on) {                                                  // in the club: its door, its safe
@@ -490,6 +498,8 @@ function hudPromptUpdate() {
     else if (!menuState.open && !seq.on && !talk.on && camMode === 5 && salmaNear()) k = 'S' + key;   // (0.17.16: her before the café's door)
     else if (sh) k = 's' + key + sh.id;
     else if (!menuState.open && !seq.on && !talk.on && camMode === 5 && player.on && talkNear()) k = 'p' + key;   // (0.16.0 talking)
+    else if (!menuState.open && !seq.on && camMode === 5 && player.on && chopperNear(player.x, player.z)) k = 'h' + key;   // (0.21.0 the helicopter)
+    else if (!menuState.open && !seq.on && camMode === 7 && canLeave()) k = 'H' + key;
     else if (!menuState.open && !seq.on && camMode === 5 && player.on && boatNear(player.x, player.z)) k = 'b' + key;   // (0.17.0 a boat)
     else if (!menuState.open && !seq.on && camMode === 6 && boats.drive) k = 'B' + key;
     else if (!menuState.open && !seq.on && camMode === 5 && player.on && player.knockT <= 0 && carNear()) k = (isBike(seq.near.si) ? 'ride' : seq.nearList === world.cars.moving ? 'take' : 'in') + key;
@@ -498,7 +508,7 @@ function hudPromptUpdate() {
     promptK = k; hudPrompt.textContent = '';
     if (!k) { hudPrompt.style.display = 'none'; return; }
     hudPrompt.style.display = 'block';
-    el('span', 'key', key, hudPrompt); hudPrompt.appendChild(document.createTextNode(k[0] === 'm' ? t.startMission + ':  ' + k.slice(1 + key.length) : k[0] === 'g' ? t['rl_p_' + k.slice(1 + key.length)] || '' : k[0] === 's' ? doorText(sh) : k[0] === 'p' ? t.tk_p : k[0] === 'S' ? t.gf_p : k[0] === 'b' ? t.bt_board : k[0] === 'B' ? t.bt_leave : k[0] === 't' ? t.takeCar : k[0] === 'i' ? t.getIn : k[0] === 'r' ? t.ride : k[1] === 'f' ? t.getOff : t.getOut));
+    el('span', 'key', key, hudPrompt); hudPrompt.appendChild(document.createTextNode(k[0] === 'm' ? t.startMission + ':  ' + k.slice(1 + key.length) : k[0] === 'g' ? t['rl_p_' + k.slice(1 + key.length)] || '' : k[0] === 's' ? doorText(sh) : k[0] === 'p' ? t.tk_p : k[0] === 'h' ? t.hc_board : k[0] === 'H' ? t.hc_leave : k[0] === 'S' ? t.gf_p : k[0] === 'b' ? t.bt_board : k[0] === 'B' ? t.bt_leave : k[0] === 't' ? t.takeCar : k[0] === 'i' ? t.getIn : k[0] === 'r' ? t.ride : k[1] === 'f' ? t.getOff : t.getOut));
 }
 // on foot (0.6.4, owner: "the left stick is not correct, make it as games do"): the left stick walks the way it points from the
 // camera (a round dead zone, the speed from how far it is pushed), the D-pad too (Settings > Controls); the right stick turns the
@@ -664,6 +674,8 @@ function update(dt) {
     radioFrame(dt, inCar);
     if (camMode === 6 && boats.drive && !game.over) boatInput(dt);     // (0.17.0 a boat)
     else if (camMode !== 6 && boats.drive) boats.drive = null;          // (put somewhere else: the boat left where it is)
+    if (camMode === 7 && chop.flying && !game.over) { chopperInput(dt); if ((speedT -= dt) <= 0) { speedT = 0.2; chopHud(); } }      // (0.21.0 flying his helicopter)
+    else if (chop.on) { if (camMode !== 7) chop.flying = false; stepChopper(dt, 0, 0, 0); }   // (left: it settles, the rotor runs down)
     if (camMode === 3 && drive.on && !seq.on && !game.over) {
         if (cine.on || (inside.garage && (room.on || inside.dir))) stepCar(dt, 0, 0, 1, 0); else { carInput(dt); focusDrive(dt, Math.abs(drive.veh.fwdSpeed)); }   // (0.11.0: held in the respray garage)   // (a cutscene: the car brakes, no control)   // (0.8.7: the clean minute)
         rider(); paxSeat();
@@ -1020,10 +1032,10 @@ function frame(ts) {
     shakeRestore(eye, look);
     if (lerped) lerpRestore();
     soundFrame();
-    playFrame(lastFrameD ? lastFrameD / 1000 : 0.016, t, eye, Math.atan2(look[0] - eye[0], look[2] - eye[2]), showHud && !CAM.on && !menuState.open && (camMode === 3 || camMode === 5) && !B.on && !BR.on, playWhere());
+    playFrame(lastFrameD ? lastFrameD / 1000 : 0.016, t, eye, Math.atan2(look[0] - eye[0], look[2] - eye[2]), showHud && !CAM.on && !menuState.open && (camMode === 3 || camMode === 5 || camMode === 7) && !B.on && !BR.on, playWhere());
     if (CAM.want) { CAM.want = false; camCapture(); }                  // (0.14.0: the photo, read right after the frame is drawn)
     if (!CAM.on && !wd.open) drawMinimapGL();                                     // the minimap, inside the frame (src/ui/play.js)
-    phoneTick(lastFrameD ? Math.min(0.1, lastFrameD / 1000) : 0.016, showHud && !menuState.open && (camMode === 3 || camMode === 5) && !B.on && !BR.on && !cine.on);
+    phoneTick(lastFrameD ? Math.min(0.1, lastFrameD / 1000) : 0.016, showHud && !menuState.open && (camMode === 3 || camMode === 5 || camMode === 7) && !B.on && !BR.on && !cine.on);
     if (dbg.on) { drawDebug(); DBGI.fps = stats.fps; DBGI.draws = stats.draws; DBGI.tris = stats.tris; DBGI.tiles = world.loadedTiles; DBGI.building = world.building;
         DBGI.people = crowd.drawn; let nc = 0; for (let k = 0; k < carKeys; k++) nc += carCount[k]; DBGI.cars = nc; DBGI.cpu = cpuMs; DBGI.hidden = stats.pvsCut; DBGI.labels = t.dbg; debugText(ts / 1000, DBGI); }
     if (lab.on) { labDraw(VP); labText(ts / 1000, stats.fps, frameUpd); }   // (COMBAT.md: the fight lab's overlay and numbers)
@@ -1055,7 +1067,7 @@ function phoneSlow(ts) {
 }
 // the sound's state this frame (one object, filled in place): the driven car, the nearest traffic car, the nearest horn,
 // footsteps, night; and the knocks (a car's hit, someone knocked down)
-const SND = { heli: 1e9, music: '', musicGain: 0, musicMuffle: 0, fire: 1e9, car: null, style: 'hatch', traffic: { d: 1e9, v: 0 }, honk: 1e9, siren: 1e9, rain: 0, wind: 0, foot: { speed: 0, phase: 0, lane: false }, night: 0, lane: false, amb: 'city' };
+const SND = { fly: 0, flyP: 0, flyD: 1e9, heli: 1e9, music: '', musicGain: 0, musicMuffle: 0, fire: 1e9, car: null, style: 'hatch', traffic: { d: 1e9, v: 0 }, honk: 1e9, siren: 1e9, rain: 0, wind: 0, foot: { speed: 0, phase: 0, lane: false }, night: 0, lane: false, amb: 'city' };
 let sndHit = 0, sndHits = 0, ambT = 0;
 // which background he stands in: by the water the harbour; among the medina's houses (district 0) the alley; else the street
 function place() {
@@ -1070,6 +1082,7 @@ function soundFrame() {
     const open = menuState.open;
     alarmStep(lastFrameD ? Math.min(0.1, lastFrameD / 1000) : 0.016, eye[0], eye[2]);   // (0.16.4 a car alarm, by the distance)
     SND.car = drive.on && !open ? drive.veh : null;
+    SND.fly = chop.on && !open ? chop.rpm : 0; SND.flyP = chop.power; SND.flyD = chop.flying ? 0 : Math.hypot(chop.x - eye[0], chop.y - eye[1], chop.z - eye[2]);
     SND.style = drive.style;
     SND.night = L.night;
     if ((ambT -= 1) <= 0) { ambT = 45; SND.amb = place(); }          // (0.20.0 the place's background: looked at about once a second)
@@ -1483,7 +1496,7 @@ function drawCars() {
     fillCars(C.parked, G.carL, null); fillCars(C.moving, G.carL, susMoving); fillCars(C.left, G.carL, null); fillCars(C.police, G.carL, susPolice);
     if (drive.on) fillDriven();
     if (carDoor.a > 0.001) fillDoor();
-    fillWeapons(); fillHeli(); fillBoats();
+    fillWeapons(); fillHeli(); fillBoats(); fillChopper();
     for (let k = 0; k < carKeys; k++) { if (!carCount[k]) continue; gl.bindBuffer(gl.ARRAY_BUFFER, carInst[k]); gl.bufferSubData(gl.ARRAY_BUFFER, 0, carData[k], 0, carCount[k] * INST); }
     for (let k = 0; k < carKeys; k++) {
         const n = carCount[k]; if (!n) continue;
@@ -1660,6 +1673,51 @@ function fillHeli() {
     d[o + 8] = x * ch - z * sh; d[o + 9] = y * ch + w * sh; d[o + 10] = z * ch + x * sh; d[o + 11] = w * ch - y * sh; carCount[kr]++;
 }
 const HELI_POL = [0.1, 0.15, 0.3], HELI_ARMY = [0.36, 0.4, 0.26];
+// (0.21.0) his helicopter (src/sim/chopper.js): the body, the main rotor on its mast, the tail rotor, each spun about its hub
+const XQ = new Float32Array(4), XO = new Float32Array(3);
+function chopPut(k, x, y, z, qx, qy, qz, qw) {
+    const d = carData[k], o = carCount[k] * INST;
+    d[o] = x; d[o + 1] = y; d[o + 2] = z; d[o + 3] = 0; d[o + 4] = 0.8; d[o + 5] = 0.1; d[o + 6] = 0.08; d[o + 7] = L.night > 0.3 ? 1 : 0;
+    d[o + 8] = qx; d[o + 9] = qy; d[o + 10] = qz; d[o + 11] = qw; carCount[k]++;
+}
+function fillChopper() {
+    if (!chop.on || !CHOP.ready) return;
+    const dx = chop.x - eye[0], dz = chop.z - eye[2], d2 = dx * dx + dz * dz; if (d2 > 900 * 900 || !sphereVisible(PLANES, chop.x, chop.y + 1.5, chop.z, 8)) return;
+    chopperQuat(XQ);
+    const x = XQ[0], y = XQ[1], z = XQ[2], w = XQ[3];
+    if (!(camMode === 7 && chop.view === 2)) chopPut(KEY_CHOP + (d2 > 90 * 90 ? 1 : 0), chop.x, chop.y, chop.z, x, y, z, w);   // (from the nose: the body not drawn)
+    qrotL(XQ, CHOP.main[0], CHOP.main[1], CHOP.main[2], XO);
+    let s = Math.sin(chop.rot * 0.5), c = Math.cos(chop.rot * 0.5);
+    chopPut(KEY_CHOP + 2, chop.x + XO[0], chop.y + XO[1], chop.z + XO[2], x * c - z * s, y * c + w * s, z * c + x * s, w * c - y * s);
+    qrotL(XQ, CHOP.tail[0], CHOP.tail[1], CHOP.tail[2], XO);
+    s = Math.sin(chop.trot * 0.5); c = Math.cos(chop.trot * 0.5);
+    chopPut(KEY_CHOP + 3, chop.x + XO[0], chop.y + XO[1], chop.z + XO[2], x * c + w * s, y * c + z * s, z * c - y * s, w * c - x * s);
+}
+// flying it (camMode 7): a controller's left stick forward / back and turn, gas up, brake down, the right stick looks round;
+// the remote: ▲ ▼ forward / back, ◀ ▶ turn, CH + / CH - up or down a step
+function chopperInput(dt) {
+    const gp = MyPC.gamepad; let ax = 0, ay = 0, rx = 0;
+    if (gp) { const x = gp.axis(0, PADS.dev), y = gp.axis(1, PADS.dev), r = gp.axis(2, PADS.dev); if (Math.abs(x) > 0.14) ax = Math.sign(x) * (Math.min(1, Math.abs(x)) - 0.14) / 0.86; if (Math.abs(y) > 0.14) ay = Math.sign(y) * (Math.min(1, Math.abs(y)) - 0.14) / 0.86; if (Math.abs(r) > 0.2) rx = r; }
+    const turn = ax ? -ax : Math.max(-1, Math.min(1, (held.left ? 1 : 0) - (held.right ? 1 : 0) + (down(DRIVE, D.left) ? 1 : 0) - (down(DRIVE, D.right) ? 1 : 0)));
+    const fwd = ay ? -ay : (held.up ? 1 : 0) - (held.down ? 1 : 0);
+    const lift = cine.on ? 0 : val(DRIVE, D.accel) - val(DRIVE, D.brake);
+    chop.yaw += (-rx * 1.9 - chop.yaw) * Math.min(1, dt * 5);
+    stepChopper(dt, cine.on ? 0 : fwd, cine.on ? 0 : turn, lift);
+    if (chop.knock > 0) impact(chop.knock, 1);
+    if (chop.thump > 0) impact(chop.thump, 1);
+    player.x = chop.x; player.z = chop.z; player.y = chop.y; player.h = chop.h;
+}
+function chopHud() {                                              // speed, and the height above the ground under it
+    if (!hudSpeedN) return;
+    const k = Math.round(Math.hypot(chop.vx, chop.vz) * 3.6), a = Math.max(0, Math.round(chop.y - heightAt(chop.x, chop.z)));
+    if (k !== hudSpeedV) { hudSpeedV = k; hudSpeedN.textContent = k; }
+    if (a !== hudAlt || hudUnit.textContent === t.kmh) { hudAlt = a; hudUnit.textContent = t.kmh + '  ·  ' + t.hc_alt + ' ' + a + ' ' + t.hc_m; }
+}
+function flyChopper() { if (!chopperNear(player.x, player.z)) return; hidePlayer(); boardChopper(); camMode = 7; hudText(); }
+function leaveChopper() {
+    if (!canLeave() || !exitSpot(tmp4)) { toast(t.hc_land || '', 2000); return false; }
+    chop.flying = false; placePlayer(tmp4[0], tmp4[1], chop.h); camMode = 5; camFrom(eye, look); hudText(); return true;
+}
 // (0.17.0) the boats on the bay: each within 900 m and in view, near or far
 const BQ = new Float32Array(4);
 function fillBoats() {
@@ -1832,7 +1890,7 @@ function crossHud() {
     hudX.className = 'xhair' + (v ? ' on' : '') + (v === 2 ? ' hit' : '');
 }
 let hudHL = null, hudHLV = -1;
-let hudSpeed = null, hudSpeedN = null, hudSpeedV = -1, speedT = 0, hudPrompt = null, promptK = '', promptT = 0;
+let hudSpeed = null, hudSpeedN = null, hudUnit = null, hudAlt = -1, hudSpeedV = -1, speedT = 0, hudPrompt = null, promptK = '', promptT = 0;
 let showHints = false;
 let hudMode = null, hudStat = null, hudHint = null, hudToast = null, hudPlace = null, hudStreet = null, hudArea = -1, whereT = 0;
 // the vehicle's condition under the speed (0.7.1): a bar, green -> amber -> red, pulsing below 30 %, burning at 0
@@ -1853,7 +1911,7 @@ function buildHud() {
     hudHint = el('div', 'hint', '', hud);
     hudToast = el('div', 'toast', '', hud); hudToast.style.display = 'none';
     hudPrompt = el('div', 'prompt', null, hud); promptK = '';
-    hudSpeed = el('div', 'speed', null, hud); hudSpeedN = el('b', null, '0', hudSpeed); el('small', null, t.kmh, hudSpeed); hudSpeedV = -1;
+    hudSpeed = el('div', 'speed', null, hud); hudSpeedN = el('b', null, '0', hudSpeed); hudUnit = el('small', null, t.kmh, hudSpeed); hudSpeedV = -1;
     hudHL = el('div', 'hl', null, hudSpeed); hudHL.innerHTML = HL_SVG; hudHLV = -1;   // (the headlights' tell-tale, 0.9.3)
     hudCond = el('div', 'cond', null, hudSpeed); el('span', null, t.cond, hudCond); hudCondF = el('i', null, null, el('u', null, null, hudCond)); hudCondV = -1;
     hudX = el('div', 'xhair', null, hud); for (let k = 0; k < 5; k++) el('i', null, null, hudX); hudXV = -1; hudXVer = -1;   // the crosshair (0.8.2)
@@ -1889,15 +1947,16 @@ function hudWhere() {
 }
 function hudText() {
     if (!hudMode) return;
-    hud.style.display = 'block'; hud.classList.toggle('play', camMode === 3 || camMode === 5 || camMode === 6); hud.classList.toggle('nums', !!S.numbers);
+    hud.style.display = 'block'; hud.classList.toggle('play', camMode === 3 || camMode === 5 || camMode === 6 || camMode === 7); hud.classList.toggle('nums', !!S.numbers);
     for (let k = 0; k < hud.children.length; k++) {           // the menu hides the title box and the hints; the code (toast) always shows
         const c = hud.children[k]; if (c === hudToast || c === dbg.el) continue;
-        c.style.visibility = showHud && !menuState.open && (c !== hudStat || S.numbers) && (c !== hudSpeed || (camMode === 3 && hudOpt.speed)) ? 'visible' : 'hidden';
+        c.style.visibility = showHud && !menuState.open && (c !== hudStat || S.numbers) && (c !== hudSpeed || ((camMode === 3 || camMode === 7) && hudOpt.speed)) ? 'visible' : 'hidden';
     }
-    hudMode.textContent = (camMode === 4 ? t.benching : t.cams[camMode]) + (camMode === 2 ? ' ' + (viewIdx % VIEWS.length + 1) : '') + '  ·  ' + t.tods[tod] + '  ·  ' + modeText(S, t);
+    if (hudSpeed) { hudSpeed.classList.toggle('air', camMode === 7); if (camMode !== 7 && hudUnit) { hudUnit.textContent = t.kmh; hudSpeedV = -1; } }
+    hudMode.textContent = (camMode === 4 ? t.benching : camMode === 7 ? t.hc_title : t.cams[camMode]) + (camMode === 2 ? ' ' + (viewIdx % VIEWS.length + 1) : '') + '  ·  ' + t.tods[tod] + '  ·  ' + modeText(S, t);
     const pads = MyPC.gamepad && MyPC.gamepad.pads ? MyPC.gamepad.pads().length : 0;
     hudHint.style.display = showHints ? '' : 'none';                // (Settings > Button hints: off unless he wants them, 0.8.2)
-    hudHint.textContent = camMode === 3 ? (pads ? padHint(DRIVE, drive.on && drive.veh.bike) : drive.on && drive.veh.bike ? t.hintBikeRemote : t.hintCarRemote) : camMode === 5 ? (pads ? padHint(FOOT, false) : t.hintFootRemote) : pads ? t.hintPad : t.hintRemote;
+    hudHint.textContent = camMode === 3 ? (pads ? padHint(DRIVE, drive.on && drive.veh.bike) : drive.on && drive.veh.bike ? t.hintBikeRemote : t.hintCarRemote) : camMode === 7 ? (pads ? chopHint() : t.hc_remote) : camMode === 5 ? (pads ? padHint(FOOT, false) : t.hintFootRemote) : pads ? t.hintPad : t.hintRemote;
 }
 function hudStats() {
     if (!hudStat || !showHud || !S.numbers) return;
@@ -2217,7 +2276,7 @@ function onInput(action, pressed, repeat, dev) {
     if (LOAD.on && !menuState.open && !menuState.title) return true;   // (0.12.0: no button press behind the loading screen goes through; a held arrow is kept)
     if (pad && action === 'menu' && lastMenuBtn === 8) return true;   // (− alone also comes as 'menu' when let go: it is the city map's button)
     if (phone.game) { if (!pressed) { if (!pad) phoneHeld(action, false); return true; } if (repeat && (action === 'confirm' || action === 'left' || action === 'right')) return true; }   // (0.12.0 a mini-game: held steering / sprint; no key repeats)
-    if (!pressed) return action === 'cancel' ? !menuState.top && (menuState.open || B.on || camMode === 3 || camMode === 5) : true;   // (top: the title screen itself, 0.8.5)
+    if (!pressed) return action === 'cancel' ? !menuState.top && (menuState.open || B.on || camMode === 3 || camMode === 5 || camMode === 7) : true;   // (top: the title screen itself, 0.8.5)
     if (B.on) { if (action === 'cancel') { B.i = BENCH_RUNS.length; endBenchCancel(); return true; } return true; }
     if (BR.on) { if (action === 'cancel') cancelRoute(); return true; }
     if (BR.shown) {                                            // the benchmark's results: A / OK sends them, B / Back closes
@@ -2241,13 +2300,18 @@ function onInput(action, pressed, repeat, dev) {
     if (cine.on && (action === 'confirm' || action === 'cancel' || action === 'jump')) { if (action !== 'jump') story.skip = true; return true; }   // a cutscene: OK / Back skips it
     // in play a controller's buttons do what Settings > Controls says (onButton); only + (the menu) comes through as an action
     // (before 0.6.4 B, the sprint and the handbrake, also arrived as Back and opened the menu)
-    if (pad && (camMode === 5 || camMode === 3 || camMode === 6) && action !== 'menu') return true;
+    if (pad && (camMode === 5 || camMode === 3 || camMode === 6 || camMode === 7) && action !== 'menu') return true;
     if (action === 'confirm' && room.on && jobs.kind !== 'fight') { if (!seq.on && camMode === 5) { if (!inside.near && talkNear()) talkOpen(talkNear()); else roomInteract(); } }   // (in the ring OK strikes: below)
     else if (action === 'confirm' && (camMode === 5 || camMode === 3) && nearStart()) startNear();   // A / OK at a mission's marker: start it
     else if (action === 'confirm' && camMode === 5 && salmaNear()) talkOpen(salmaNear());   // (0.17.16)
     else if (action === 'confirm' && (camMode === 5 || camMode === 3) && jobs.kind !== 'fight' && !heatBlocks() && shopNear()) shopOrClub();   // at a shop / safehouse / garage door
     else if (action === 'confirm' && camMode === 5 && player.knockT > 0) {}                    // (down on the ground: getting up first)
     else if (action === 'confirm' && camMode === 5 && talkNear()) talkOpen(talkNear());   // (0.16.0) A / OK facing someone: talk
+    else if (action === 'confirm' && camMode === 5 && player.on && chopperNear(player.x, player.z)) flyChopper();   // (0.21.0)
+    else if (action === 'confirm' && camMode === 7) leaveChopper();
+    else if (camMode === 7 && (action === 'pageUp' || action === 'pageDown')) chop.hold = action === 'pageUp' ? Math.max(0, chop.hold) + 12 : Math.min(0, chop.hold) - 12;
+    else if (camMode === 7 && action === 'playPause') chop.view = (chop.view + 1) % 3;
+    else if (camMode === 7 && action === 'cancel') openMenu(true);
     else if (action === 'confirm' && camMode === 5 && player.on && boatNear(player.x, player.z)) boardBoat(boatNear(player.x, player.z));   // (0.17.0) at a boat: the wheel
     else if (action === 'confirm' && camMode === 6) leaveBoat();                        // at a stop near the shore: step off
     else if (action === 'confirm' && camMode === 5 && carNear()) startEnter();         // A / OK next to a car: get in
@@ -2271,7 +2335,7 @@ function endBenchCancel() { B.on = false; diagOff(); const Bs = B.saved; tod = t
 // a controller's buttons (MyPC.gamepad): in play the player's own mapping (src/controls.js, Settings > Controls); in the other
 // cameras (developer tools) X day / sunset / night, Y Detailed / Light, − hides the text
 let lastMenuBtn = -1, padMenuT = 0;
-function playCtx() { return camMode === 3 && drive.on ? DRIVE : camMode === 5 && player.on ? FOOT : -1; }
+function playCtx() { return (camMode === 3 && drive.on) || camMode === 7 ? DRIVE : camMode === 5 && player.on ? FOOT : -1; }
 function onButton(i, pressed) {
     if (pressed && (i === 8 || i === 9)) lastMenuBtn = i;
     if (AGEQ.open) { if (pressed) ageInput(i === 0 ? 'confirm' : i === 12 || i === 14 ? 'up' : i === 13 || i === 15 ? 'down' : ''); return; }
@@ -2316,6 +2380,8 @@ function onButton(i, pressed) {
             else if (a === F.phone) openPhone(!phone.open);
             else if (a === F.focus) focusButton();                          // (0.9.0: the D-pad's shortcuts)
             else if (a === F.gps) gpsButton();
+        } else if (camMode === 7) {                                         // (0.21.0 flying)
+            if (a === D.exit) padInteract(); else if (a === D.cam) chop.view = (chop.view + 1) % 3; else if (a === D.map) openBigmap(true); else if (a === D.phone) openPhone(!phone.open); else if (a === D.gps) gpsButton(); else if (a === D.focus) focusButton();
         } else {
             if (a === D.exit) padInteract();
             else if (a === D.cam) { drive.view = (drive.view + 1) % (drive.veh.bike ? 3 : 4); COCK.yaw = COCK.pitch = 0; }   // (0.16.33: 3 = from his seat)
@@ -2346,6 +2412,8 @@ function padInteract() {
     else if (camMode === 5 && salmaNear()) talkOpen(salmaNear());   // (0.17.16)
     else if (jobs.kind !== 'fight' && !heatBlocks() && shopNear()) { padMenuT = performance.now(); shopOrClub(); }
     else if (camMode === 5 && talkNear()) talkOpen(talkNear());     // (0.16.0) facing someone: talk
+    else if (camMode === 5 && player.on && chopperNear(player.x, player.z)) flyChopper();   // (0.21.0)
+    else if (camMode === 7) leaveChopper();
     else if (camMode === 5 && player.on && boatNear(player.x, player.z)) boardBoat(boatNear(player.x, player.z));   // (0.17.0 a boat)
     else if (camMode === 5) { if (player.knockT <= 0 && carNear()) startEnter(); }
     else if (camMode === 6) leaveBoat();
@@ -2490,11 +2558,23 @@ function wardrobeView() {                                               // the c
 }
 // (0.16.31, owner: "in dev mode an option to spawn any car") Developer tools > Spawn a vehicle: ◀ ▶ the kind (every C3 colourway too),
 // OK = parked a few metres in front of him, to get into as any other
-const SPAWN = [['hatch', 0], ['bus', 0], ['truck', 0], ['tipper', 0], ['sedan', 0], ['van', 0], ['pickup', 0], ['suv', 0], ['taxi', 0], ['scooter', 0], ['moto', 0], ['c3', 0], ['c3', 1], ['c3', 2], ['c3', 3], ['c3', 4], ['c3', 5]];
+const SPAWN = [['hatch', 0], ['bus', 0], ['truck', 0], ['tipper', 0], ['sedan', 0], ['van', 0], ['pickup', 0], ['suv', 0], ['taxi', 0], ['scooter', 0], ['moto', 0], ['c3', 0], ['c3', 1], ['c3', 2], ['c3', 3], ['c3', 4], ['c3', 5], ['heli', 0]];
 let spawnIdx = 0;
-function spawnName(i) { const s = SPAWN[i], M = MODELS[s[0]]; return M[0] + ' ' + M[1] + (s[0] === 'c3' ? '  ·  ' + (s[1] + 1) + '/6' : ''); }
+function spawnName(i) { const s = SPAWN[i]; if (s[0] === 'heli') return t.hc_name; const M = MODELS[s[0]]; return M[0] + ' ' + M[1] + (s[0] === 'c3' ? '  ·  ' + (s[1] + 1) + '/6' : ''); }
+// the helicopter: set down on the nearest clear spot of the street in front of him (its rotor wants room)
+function spawnChopper() {
+    if (!CHOP.ready) { toast(CHOP.err || '?', 3000); return; }
+    const h = player.h; let x = player.x + Math.sin(h) * 6, z = player.z + Math.cos(h) * 6;
+    for (let k = 0; k < 24; k++) {                                    // ahead of him first, then round him, farther out
+        const a = h + (k % 8) * 0.785, r = 6 + Math.floor(k / 8) * 3.5, px = player.x + Math.sin(a) * r, pz = player.z + Math.cos(a) * r;
+        let clear = true; for (let j = 0; j < 8 && clear; j++) if (insideBuilding(px + Math.sin(j * 0.785) * 4, heightAt(px, pz) + 1, pz + Math.cos(j * 0.785) * 4)) clear = false;
+        if (clear && !insideBuilding(px, heightAt(px, pz) + 1, pz)) { x = px; z = pz; break; }
+    }
+    putChopper(x, z, h + Math.PI / 2); toast(t.hc_name, 1800);
+}
 function spawnVehicle(i) {
     if (drive.on || !player.on) { toast(t.sp_out || '', 2000); return; }
+    if (SPAWN[i][0] === 'heli') { spawnChopper(); return; }
     const s = SPAWN[i], st = s[0], si = world.cars.styles.indexOf(st), bike = st === 'scooter' || st === 'moto';
     const off = HALF_L[si] > 3 ? 5.5 : 4.5, fx = Math.sin(player.h), fz = Math.cos(player.h), x = player.x + fx * off, z = player.z + fz * off, h = player.h + Math.PI / 2;
     const c = { style: st, si, kvx: 0, kvz: 0, kw: 0, x, y: heightAt(x, z), z, h, c: st === 'c3' ? C3_VARS[s[1]] : st === 'taxi' ? TAXI : st === 'bus' ? BUS : st === 'truck' ? TRUCK_PAINTS[0] : st === 'tipper' ? TRUCK_PAINTS[4] : PAINTS[(i * 3) % PAINTS.length], lights: 0, lean: bike ? -0.13 : 0, hp: 100, dk: 0, wreck: false, fireT: 0 };
@@ -2610,6 +2690,7 @@ MyPC.init({
             albedo = await loadArray('assets/tex/albedo.ktx2' + V, false); MyPC.progress(0.25);
             normals = await loadArray('assets/tex/normal.ktx2' + V, true); MyPC.progress(0.3);
             clouds = cloudTexture(); shadow = shadowTarget(G.shadowSize); shadowBack = shadowTarget(G.shadowSize); if (!shadowBack) shadow = null; emptyVao = gl.createVertexArray();
+            await loadChopper('', V);                                                             // (0.21.0) the helicopter's model
             await loadC3('', V, G.carq > 0);                                                      // (0.16.28) his own C3: the scan, before the cars are built
             await loadCity('assets/city/', V, p => MyPC.progress(0.3 + p * 0.15));
             // every typeface of the HUD and the menu, loaded now (nothing loads later in play; 3 s at most)
@@ -2696,7 +2777,7 @@ MyPC.init({
         if (/[?&]nopvs\b/.test(location.search)) G.pvs = false;          // dev: no visibility table
         if (/[?&]route=(\d+)/.test(location.search)) { BR_SEG = +RegExp.$1; setTimeout(startRoute, 300); }   // dev: the benchmark, N s a stretch
         if (/[?&]dev\b/.test(location.search) && /[?&]fightlab\b/.test(location.search)) labToggle(true, hud);   // (COMBAT.md: the fight lab from the start)
-        if (/[?&]dev\b/.test(location.search)) window.SK = { ambienceNow, depots, CARDIAG, carDiag, carSelfTest, carQuality: (q) => { G.carq = q; carQuality(q); }, lite, storyPhoto, safeInput, voice, radioLine, gpsLine, quay, boats, boardBoat, leaveBoat, makeBoat, safe, storyHooks, driveIn: (x, z, h, st, paint) => { if (drive.on) leaveCar(); if (player.on) hidePlayer(); enterCar(x, z, h, st, paint, true); camMode = 3; hudText(); }, COCK, cockpitOn, susMoving, SUS, susNow, susReset, quitSave, spawnVehicle, SPAWN, C3_VARS, shopRows, useGood, goodState, RINGS, PHS, clo, wd, wdInput, openWardrobe: () => openWardrobe(), applyOutfit: (w) => applyOutfit(player.P, w), shadowAuto: () => ({ off: shAuto, n: stats.shAuto || 0, res: resIdx }), fakeLate: (v) => { devLate = v; }, missionFail: fail, mem, memLine, memGreeting, memSave, memLoad, WIT, silenceWitness, aimHold: (on) => { devAim = !!on; }, routines, socialStep, carAlarm, ringStep, noteSound, alarmOn, ringOn, LERP, talk, talkNear, talkOpen, talkInput, talkClose, salmaP, salmaOpts, salmaPick, MK, askPartner, sendHome, partnerOn, partnerOffer, hero, setMature, matureToggle, text: () => t, rag, streamingBusy, lotsNear: (r) => { let n = 0; for (const c of world.chunks) if (Math.hypot(c.cx - eye[0], c.cz - eye[2]) < r) n += c.lots.length; return n; }, F: FOCUS, clearAgents, hurtPlayer, hurt, fate, respawnNow: () => respawn(), focus, focusDebug, setCharacter, focusButton, TITLE_CAM, openMenu, room, club, inside, enterClub, leaveClub, mixNow: () => mix, stopWhen: (f) => { stopWhen = f; }, carDoor, twoHanded, BIZ, bizStep, wreck, damageCar, setCondition, resetPolice, streetHeading, ctl, menuState, bigmap, fire, saveGame: () => saveGame(tod), loadGame, GOODS, openShop: () => padInteract(), shopScreen: () => { shopAt = ''; openShop(); }, world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
+        if (/[?&]dev\b/.test(location.search)) window.SK = { input: (a) => { onInput(a, true, false, 'remote'); onInput(a, false, false, 'remote'); }, chop, CHOP, putChopper, flyChopper, leaveChopper, spawnChopper, ambienceNow, depots, CARDIAG, carDiag, carSelfTest, carQuality: (q) => { G.carq = q; carQuality(q); }, lite, storyPhoto, safeInput, voice, radioLine, gpsLine, quay, boats, boardBoat, leaveBoat, makeBoat, safe, storyHooks, driveIn: (x, z, h, st, paint) => { if (drive.on) leaveCar(); if (player.on) hidePlayer(); enterCar(x, z, h, st, paint, true); camMode = 3; hudText(); }, COCK, cockpitOn, susMoving, SUS, susNow, susReset, quitSave, spawnVehicle, SPAWN, C3_VARS, shopRows, useGood, goodState, RINGS, PHS, clo, wd, wdInput, openWardrobe: () => openWardrobe(), applyOutfit: (w) => applyOutfit(player.P, w), shadowAuto: () => ({ off: shAuto, n: stats.shAuto || 0, res: resIdx }), fakeLate: (v) => { devLate = v; }, missionFail: fail, mem, memLine, memGreeting, memSave, memLoad, WIT, silenceWitness, aimHold: (on) => { devAim = !!on; }, routines, socialStep, carAlarm, ringStep, noteSound, alarmOn, ringOn, LERP, talk, talkNear, talkOpen, talkInput, talkClose, salmaP, salmaOpts, salmaPick, MK, askPartner, sendHome, partnerOn, partnerOffer, hero, setMature, matureToggle, text: () => t, rag, streamingBusy, lotsNear: (r) => { let n = 0; for (const c of world.chunks) if (Math.hypot(c.cx - eye[0], c.cz - eye[2]) < r) n += c.lots.length; return n; }, F: FOCUS, clearAgents, hurtPlayer, hurt, fate, respawnNow: () => respawn(), focus, focusDebug, setCharacter, focusButton, TITLE_CAM, openMenu, room, club, inside, enterClub, leaveClub, mixNow: () => mix, stopWhen: (f) => { stopWhen = f; }, carDoor, twoHanded, BIZ, bizStep, wreck, damageCar, setCondition, resetPolice, streetHeading, ctl, menuState, bigmap, fire, saveGame: () => saveGame(tod), loadGame, GOODS, openShop: () => padInteract(), shopScreen: () => { shopAt = ''; openShop(); }, world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
             agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, weaponPose, carCount, kw: () => KEY_WPN, openBigmap, bigmapInput, bigmapButton, weather, SHOPS, shops, jobs, PAINTS, hold: (v) => { hold = v; }, isHeld: () => hold, eye, look, ride, camMode: () => camMode, heightAt, onStreet, insideLot, startFight, FIGHTERS, setWeather, KINDS, nearestRoad, streetAt, cine, getOut,
             inPlaza, crossingPlace, roadsNear, bot, botStart: () => { bot.on = true; world.onTileData = tileData; world.noTraffic = true; crowd.frozen = true; }, botRoads: scanRoads, botDrive, botCoverage, botDriveStart: (x, z, h) => { bot.on = true; setClock(720); clock.rate = 0; todNow = tod = 0; world.noTraffic = true; crowd.frozen = true; if (player.on) hidePlayer(); botDriveStart(x, z, h); camMode = 3; hudText(); }, botCross: scanCrossings, botNet: scanNetwork,   // (the city bot: tools/citybot.mjs)
             lookAt: (x, z) => { freeYaw = Math.atan2(x - camPos[0], z - camPos[2]); }, busy: () => streamingBusy(),

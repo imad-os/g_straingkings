@@ -19,7 +19,7 @@ const ENG = ['eng_car', 'eng_diesel', 'eng_bus', 'eng_scooter', 'eng_moto'];    
 const ENG_OF = { hatch: 0, sedan: 0, police: 0, van: 1, pickup: 1, suv: 1, bus: 2, scooter: 3, moto: 4, taxi: 0, c3: 0, truck: 2, tipper: 2 };
 const ENG_RATE = [0.8, 0.75, 0.7, 0.8, 0.75];                                       // playback speed at idle (x1.0 = as recorded)
 const HELI_LOOP = 'heli_' + ((Math.random() * 3) | 0);   // (0.16.36: the helicopter, one of three takes a session, made by tools/heli-sound.py at the owner's word)
-const LOOPS = ['rain', 'wind', 'siren', 'horn', 'fire', HELI_LOOP].concat(ENG);   // recorded loops (assets/audio/loop/<name>.ogg, credited in assets/LICENSES/freesound.txt)
+const LOOPS = ['rain', 'wind', 'siren', 'horn', 'fire', 'fly_idle', 'fly_run', HELI_LOOP].concat(ENG);   // recorded loops (assets/audio/loop/<name>.ogg, credited in assets/LICENSES/freesound.txt)
 const PISTOL = ['pistol_0', 'pistol_1', 'pistol_2'], SMG = ['smg_0', 'smg_1', 'smg_2'];
 const SHOTS = PISTOL.concat(SMG);     // recorded gunshots (assets/audio/sfx/<name>.ogg)
 
@@ -99,6 +99,13 @@ export function updateSound(S) {
     snd.sirenFar = S.siren >= 130;
     loopGain('siren', S.siren < 130 && t - snd.yelpAt > 2.2 ? 0.45 * (1 - S.siren / 130) : 0, t, t - snd.yelpAt < 3 ? 0.4 : 0.1);
     loopGain(HELI_LOOP, S.heli < 260 ? 0.8 * Math.pow(1 - S.heli / 260, 1.3) : 0, t, 0.4);   // (0.16.36: the police helicopter overhead)
+    // (0.21.0) his own helicopter (recordings of a Robinson R44: tools/audio-heli.mjs): on the ground and in flight, the pitch
+    // rising with the rotor as it spools up; left standing, it fades with the distance as it runs down
+    const fr = S.fly, fd = S.flyD < 4 ? 1 : S.flyD < 220 ? Math.pow(1 - S.flyD / 220, 1.5) : 0, fp = S.flyP;
+    if (snd.src.fly_idle) snd.src.fly_idle.playbackRate.setTargetAtTime(0.5 + 0.5 * fr, t, 0.15);
+    if (snd.src.fly_run) snd.src.fly_run.playbackRate.setTargetAtTime(0.7 + 0.3 * fr, t, 0.15);
+    loopGain('fly_idle', 0.75 * Math.min(1, fr * 1.6) * (1 - fp) * fd, t, 0.15);
+    loopGain('fly_run', 0.9 * fr * fp * fd, t, 0.15);
     loopGain('fire', S.fire < 40 ? 0.9 * Math.pow(1 - S.fire / 40, 1.6) : 0, t, 0.3);   // (0.10.11: the nearest fire's crackle)
     musicFrame(S.music || '', S.musicGain || 0, S.musicMuffle || 0, t);
     loopGain('rain', 0.7 * S.rain, t, 0.6);
