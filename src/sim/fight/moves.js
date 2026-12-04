@@ -40,8 +40,9 @@ export const TUNE = {
     stance: [10, 17, -14, -24],    // cm: lead ankle (x, z), rear ankle (x, z) from his axis
     hitPick: 2.4,         // m: who can be hit is looked for within this
     clips: true,
-    chain3Knock: true,    // (Stage 2) the third blow of a chain that lands knocks him down (the library's Hit_Knockback, then LayToIdle)
-    knockLowHp: 30,       // a blow that leaves him under this hp knocks him down
+    chain3Knock: true,    // (Stage 2) the third blow of a chain may knock him down (the library's Hit_Knockback, then LayToIdle), as the lunge
+    knockBal: 70,         // (0.17.11, owner: "a fist fight is long") ...but only once he has taken this much damage lately (his balance:
+    balDecay: 4,          // it drains this much a second): about two full combos, never one or two blows
     knockBack: 1.6,       // m he slides back as he falls
     knockLie: 1.1,        // s on the ground before he gets up          // (0.17.6, owner: "use the animation library") his body plays the library's Punch_Jab / Punch_Cross clips
                           // (anim below) instead of the built pose; false = the built pose (moves without anim: never chosen in clips)

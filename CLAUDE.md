@@ -681,6 +681,8 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   view direction, raw colour, NaN / Inf, lengths): **Developer tools > Car shader view** (`CARDIAG.view`, `cv_md`) and the bug
   report's `cars.self` (main.js `carSelfTest`: a red hatch drawn alone into a 48² picture in each view, read back: average r g b,
   pixels, darkest / brightest). Check: `tests/cardiag.mjs`.
+- **0.17.11 knockdowns made rare** (owner: a fist fight is long): `staggers()` in `src/sim/fight/fight.js` gates every fist
+  knockdown (player's and NPCs') by a balance meter (`bal`, `TUNE.knockBal` / `balDecay` in `moves.js`): about two combos first.
 - **0.17.10 street fighting, Stage 2 part 1** (owner's scope in COMBAT.md): a 2 m reach punch (`MOVES.lunge`, UAL2 `Melee_Hook`),
   knockdowns with `Hit_Knockback` + `LayToIdle` (`knockDown` / `stepKnocks` in `src/sim/fight/fight.js`, `P.knock`), smarter target
   choice, and every fist NPC uses the same moves (`fistStep` in `src/sim/agents.js`). `tools/people.mjs` reads UAL2 (`2:` names;

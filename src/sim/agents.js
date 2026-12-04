@@ -17,7 +17,7 @@ import { game, fate } from './state.js';
 import { weather } from '../world/rain.js';
 import { encHostile, encDeath, encGone, encPlayerHurt } from './focus.js';
 import { MOVES, TUNE as FTUNE } from './fight/moves.js';
-import { knockDown as knockPerson } from './fight/fight.js';
+import { knockDown as knockPerson, staggers } from './fight/fight.js';
 import { knockDown as knockPlayer } from './player.js';
 
 const MAXA = 20, R = rng(5150);                     // (0.8.4: 20, the higher wanted levels' crews)
@@ -113,7 +113,7 @@ export function spawnAgent(role, w, x, z, h) {
     A.unit = 0; A.slot = 0; A.posT = 0;
     A.resist = false; A.lostT = 0; A.civ = false; A.dmgK = 1; A.accK = 1; A.rateK = 1; A.ring = false; A.cheer = 0; A.friend = false; A.talk = 0; A.walkV = 1.4; P.block = -0.5; P.burn = 0;
     A.ally = false; A.tgt = null; A.tgtT = 0; A.onAlly = false; P.noDie = false;
-    P.on = true; P.hp = role === 0 ? 100 : 85; P.down = 0; P.knock = 0; P.threat = false; P.extraLife = 30; P.onHurt = onHurtA; P.onDeath = onDeathA;
+    P.on = true; P.hp = role === 0 ? 100 : 85; P.down = 0; P.knock = 0; P.bal = 0; P.threat = false; P.extraLife = 30; P.onHurt = onHurtA; P.onDeath = onDeathA;
     P.x = P.rx = x; P.z = P.rz = z; P.y = A.y; P.h = P.rh = h; P.clip = clipOf('idle'); P.frame = R() * P.clip.n; P.w2 = 0; P.rate = 1; P.stand = true;
     return A;
 }
@@ -406,9 +406,9 @@ function fistStep(A, W, dt, d) {
     if (!A.actHit && A.actT >= a.hit * f) {
         A.actHit = true;
         const reach = (a.fist ? a.fist[1] + 0.45 : W.reach + 0.45), dmg = W.dmg * M.dmg / MOVES.jab.dmg * 0.5;   // (the jab: half the old punch, the cross 1.75x, the lunge 2x a jab)
-        if (A.ally) { const T = A.tgt; if (T && T.on && Math.hypot(T.x - A.x, T.z - A.z) < reach) { hurt(T.P, dmg * 0.8, A.x, A.z, false); punch(M.heavy); if (M.knock && T.P.hp > 0) knockPerson(T.P, A.x, A.z, M.hitstop); } }
+        if (A.ally) { const T = A.tgt; if (T && T.on && Math.hypot(T.x - A.x, T.z - A.z) < reach) { hurt(T.P, dmg * 0.8, A.x, A.z, false); punch(M.heavy); if (staggers(T.P, dmg * 0.8, M.knock) && T.P.hp > 0) knockPerson(T.P, A.x, A.z, M.hitstop); } }
         else if (A.onAlly) { if (d < reach) { hurt(agents.ally.P, dmg * A.dmgK, A.x, A.z, false); punch(M.heavy); } }
-        else if (player.on && d < reach) { hurtPlayer(dmg * A.dmgK, A.x, A.z); punch(M.heavy); if (M.knock && player.hp > 0 && player.knockT <= 0 && R() < 0.5) knockPlayer(2.6); }
+        else if (player.on && d < reach) { hurtPlayer(dmg * A.dmgK, A.x, A.z); punch(M.heavy); if (staggers(player, dmg * A.dmgK, M.knock) && player.hp > 0 && player.knockT <= 0) knockPlayer(2.6); }
     }
     if (A.actT >= a.end * f) { A.act = 0; A.mv = null; }
 }

@@ -43,8 +43,8 @@ const lab0 = await page.evaluate(() => { const K = window.SK; return { on: K.lab
 check('lab', lab0.on && lab0.dummy && lab0.tag === 'dummy', JSON.stringify(lab0));
 
 // one blow, stepped: returns what happened at each step asked for (and pictures of them)
-async function blow(name, force, dist, cam, steps, presses) {
-    await page.evaluate(([d, f, c]) => { const K = window.SK; K.lab.paused = false; K.fightReset(); K.labDummy(d); K.fightDev.force = f; K.lab.cam = c; const L = K.fighter.last; L.hits = 0; L.misses = 0; L.zone = -1; }, [dist, force, cam]);
+async function blow(name, force, dist, cam, steps, presses, worn) {
+    await page.evaluate(([d, f, c, w]) => { const K = window.SK; K.lab.paused = false; K.fightReset(); K.labDummy(d); if (w) K.lab.dummy.P.bal = 1e6; K.fightDev.force = f; K.lab.cam = c; const L = K.fighter.last; L.hits = 0; L.misses = 0; L.zone = -1; }, [dist, force, cam, !!worn]);
     await page.waitForTimeout(1500);
     await page.evaluate(() => { window.SK.lab.paused = true; });
     await page.waitForTimeout(300);
@@ -77,8 +77,12 @@ check('out of reach', far[0].misses === 1 && far[0].hits === 0 && far[0].m === '
 const chain = await blow('chain', '', 1.0, 1, [10, 25, 40, 55, 70, 95], [12, 30]);
 const ids = []; for (const s of chain) if (s.m && ids[ids.length - 1] !== s.m + s.chain) ids.push(s.m + s.chain);
 check('combo', chain.some(s => s.chain === 3) && chain[chain.length - 1].hits >= 3, ids.join(' -> ') + ', hits ' + chain[chain.length - 1].hits);
-// (Stage 2) the lunge from 2 m: it lands, the dummy is knocked down (the library's knockback), lies, gets up
-const lunge = await blow('lunge', 'lunge', 2.0, 2, [6, 14, 40, 90, 200]);
+// (Stage 2) the lunge from 2 m: it lands; a fresh dummy stays up (0.17.11: one blow never knocks down)
+const lunge0 = await blow('lunge fresh', 'lunge', 2.0, 2, [6, 14, 40, 90, 200]);
+const kn0 = await page.evaluate(() => window.SK.lab.dummy.P.knock);
+check('one blow: up', lunge0.some(s => s.hits === 1) && kn0 === 0, 'knock ' + kn0);
+// ...a worn-down one (his balance gone) is knocked down (the library's knockback), lies, gets up
+const lunge = await blow('lunge', 'lunge', 2.0, 2, [6, 14, 40, 90, 200], null, true);
 const kn = await page.evaluate(() => { const K = window.SK, D = K.lab.dummy; return { knock: D.P.knock, clip: Object.keys(K.crowd.J.clips).find(k => K.crowd.J.clips[k] === D.P.clip) }; });
 check('lunge 2 m', lunge.some(s => s.hits === 1) && lunge.some(s => s.stop), lunge.map(s => s.m + ':' + s.t + (s.stop ? ' stop' : '')).join(', '));
 await page.evaluate(() => { window.SK.lab.stepReq += 200; }); await page.waitForTimeout(3000);
@@ -87,9 +91,9 @@ check('knocked, up', kn.knock > 0 && up.knock === 0, 'during: ' + JSON.stringify
 // (Stage 2) from 2 m one button: the lunge opens the chain
 const far2 = await blow('far chain', '', 2.0, 1, [10, 30], [14]);
 check('opens with lunge', far2[0].m === 'lunge', far2.map(s => s.m + s.chain).join(', '));
-// (Stage 2) a fighter with fists, 2.8 m away, ready: lunges at him, then jab / cross; he is knocked down by it now and then
+// (Stage 2) a fighter with fists, 2.45 m away (inside 2.6 m: his lunge roll, set, is kept), ready: lunges at him, then jab / cross; he is knocked down by it now and then
 const npc = await page.evaluate(() => { const K = window.SK, p = K.player; K.fightReset(); K.lab.paused = true; p.hp = 5000;
-    const A = K.spawnAgent(1, 0, p.x + Math.sin(p.h) * 2.8, p.z + Math.cos(p.h) * 2.8, p.h + Math.PI); K.setHostile(A, true); A.cool = 0; A.lr = 1; window.__A = A; return !!A; });
+    const A = K.spawnAgent(1, 0, p.x + Math.sin(p.h) * 2.45, p.z + Math.cos(p.h) * 2.45, p.h + Math.PI); K.setHostile(A, true); A.cool = 0; A.lr = 1; window.__A = A; return !!A; });
 const nseen = {}; let nk = false;
 for (let k = 0; k < 24 && npc; k++) {
     await page.evaluate(n => { window.SK.lab.stepReq += n; }, k < 10 ? 4 : 15); await page.waitForTimeout(350);

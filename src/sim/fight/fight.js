@@ -73,6 +73,15 @@ export function knockDown(P, fx, fz, stop) {
     P.clip = KB; P.frame = 0;
     return true;
 }
+// (0.17.11) his balance: the damage he has taken lately (draining balDecay a second); a heavy blow knocks him down only past knockBal.
+// O: a person or the player (fields bal, balT). true: down he goes (his balance back to 0)
+let clock = 0;
+export function staggers(O, dmg, heavy) {
+    const b = Math.max(0, (O.bal || 0) - (clock - (O.balT || 0)) * TUNE.balDecay) + dmg;
+    O.balT = clock; O.bal = b;
+    if (!heavy || b < TUNE.knockBal) return false;
+    O.bal = 0; return true;
+}
 export function knockOf(P) { for (let i = 0; i < KN.length; i++) if (KN[i].P === P) return KN[i]; return null; }
 function stepKnocks(dt) {
     for (let i = 0; i < KN.length; i++) {
@@ -259,8 +268,8 @@ function tryHit() {
     // the reaction: head / body, the push from the move's direction (his frame -> world), by the strength
     if (Q.hp > 0 && Q.rag < 0 && Q.down <= 0) {
         const pv = M.push, c = Math.cos(p.h), s = Math.sin(p.h), wx = c * pv[0] + s * pv[2], wz = -s * pv[0] + c * pv[2];
-        // (Stage 2, clips) a heavy blow knocks him down: the lunge, the third blow of a chain, or one that leaves him weak
-        if (TUNE.clips && (M.knock || (TUNE.chain3Knock && F.chain >= 3) || Q.hp < TUNE.knockLowHp)) knockDown(Q, p.x, p.z, M.hitstop);
+        // (Stage 2, clips) a heavy blow (the lunge, the third of a chain) knocks him down once his balance is gone (staggers)
+        if (TUNE.clips && staggers(Q, dummy ? dmg : real, M.knock || (TUNE.chain3Knock && F.chain >= 3))) knockDown(Q, p.x, p.z, M.hitstop);
         let k = Math.max(TUNE.reactMin, Math.min(TUNE.reactMax, dmg / TUNE.refDmg)); if (real < dmg * 0.5 && !dummy) k *= 0.45;   // (blocked: a boxer's guard)
         startReact(Q, bz ? (M.heavy ? 'bodyHeavy' : 'bodyLight') : M.react, k, wx, wz, M.hitstop);
     }
@@ -271,6 +280,7 @@ function tryHit() {
 // ---------------------------------------------------------------- one step (60 Hz). ok: on foot and free to fight (src/main.js)
 export function fightTick(dt, ok) {
     const p = player, P = p.P, ms = dt * 1000;
+    clock += dt;
     stepReacts(ms);
     if (KB) stepKnocks(dt);
     F.last.t += dt;

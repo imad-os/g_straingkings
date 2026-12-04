@@ -502,8 +502,9 @@ unchanged or better than the Stage 1 baseline.
 
 ## 10. STATUS
 
-- **Current stage: Stage 2 (owner's scope, 2026-12-04), part 1 released in 0.17.10 (reach punch, knockdowns, NPCs); the kick waits
-  for the owner's clip files.** Stage 1 started 2026-12-03 on the owner's word ("Pls start now").
+- **Current stage: Stage 2 (owner's scope, 2026-12-04), part 1 released in 0.17.10 (reach punch, knockdowns, NPCs), knockdowns
+  made rare in 0.17.11 (owner: "a fist fight is long"); the kick waits for the owner's clip files. No other punch in UAL1 / UAL2
+  (checked 2026-12-04: only Punch_Jab, Punch_Cross, Melee_Hook; OverhandThrow offered as a haymaker, not taken yet).** Stage 1 started 2026-12-03 on the owner's word ("Pls start now").
 - **Owner's answers (2026-12-03):** punches and all their combo routes on **one button** (attack, Y by default); **X = kicks**
   (Stage 3; X is `jump` on foot today in `src/controls.js`, that clash is settled when Stage 3 starts); **hitstop is part of
   Stage 1**.
@@ -559,6 +560,11 @@ unchanged or better than the Stage 1 baseline.
   `P.hitHead`, read by agents.js and ragdoll.js); the clips' punches land at chest height, so with clips every blow is a body
   blow. The built reactions are not drawn with clips. A hook, kicks, blocks, knockdowns need more clips (Mixamo / MoCap Online /
   UAL2): the owner's choice.
+- **0.17.11 (2026-12-04), knockdowns made rare** (owner: "they can't be knocked with only one or two hits, with no weapon a fight
+  is supposed to be long"): a heavy blow (the lunge, the 3rd of a chain; an NPC's lunge) knocks down only once the one hit has lost
+  his balance: `staggers()` in `fight.js` keeps `bal` (the damage taken lately, draining `TUNE.balDecay` 4 a second; knocked
+  down at `TUNE.knockBal` 70, then back to 0), on people and on the player. About two full combos; never one or two blows. The
+  under-30-hp rule is gone. Tests: 'one blow: up' (a fresh dummy), 'knocked, up' (a worn-down one).
 - **0.17.10 (2026-12-04), Stage 2 part 1 (owner: "only 1 new punch type, the one for a person 2 m away, and one kick; combo can
   be 3 if the person is 2 m away, start with the reach one; smart choice, better reactions; add them to all NPCs"):** clips from
   the owner's **Universal Animation Library 2** (CC0, `tools/people.mjs` reads it as `2:` names; the zip must be in the `Cld`
