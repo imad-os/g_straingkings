@@ -294,7 +294,7 @@ function carDiag() {
     const hp = gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT), mp = gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.MEDIUM_FLOAT);
     return { rend, maxIdx: gl.getParameter(gl.MAX_ELEMENT_INDEX), maxVert: gl.getParameter(gl.MAX_ELEMENTS_VERTICES), maxInd: gl.getParameter(gl.MAX_ELEMENTS_INDICES),
         fsHigh: hp ? hp.precision + '/' + hp.rangeMax : 0, fsMed: mp ? mp.precision + '/' + mp.rangeMax : 0, err: CARDIAG.err, qerr: CARDIAG.qerr, q: CARDIAG.q, qn: CARDIAG.qn, built: CARDIAG.built,
-        carq: G.carq, carQ, carL: Array.from(G.carL || []), force: CARDIAG.force, near: [Math.round(CARDIAG.nd), CARDIAG.ns, CARDIAG.nl, CARDIAG.nk], c3: C3.ready, levels: lv, glNow: gl.getError(), self: carSelfTest() };
+        carq: G.carq, carQ, carL: Array.from(G.carL || []), force: CARDIAG.force, near: [Math.round(CARDIAG.nd), CARDIAG.ns, CARDIAG.nl, CARDIAG.nk], c3: C3.ready ? C3.size + (C3.err ? ' (' + C3.err + ')' : '') : (C3.err || 'not tried'), c3pre: C3.pre || 0, levels: lv, glNow: gl.getError(), self: carSelfTest() };
 }
 
 // ---------------------------------------------------------------- camera

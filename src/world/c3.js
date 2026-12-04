@@ -9,7 +9,7 @@ import { unpack } from './world.js';
 import { carWheel } from './car.js';
 import { tube } from './bike.js';
 
-export const C3 = { ready: false, lv: [], tex: null, roof: [196, 14, 20] };
+export const C3 = { ready: false, err: '', lv: [], tex: null, roof: [196, 14, 20] };
 // the cabin's lines (metres, the car's frame), from the scan: the waist, the roof, the windscreen, the rear window, the widths
 const ZR = -1.79, ZWR = -1.47, ZWF = 0.43, ZF = 0.97;                   // rear window foot, roof's rear end, roof's front end (windscreen top), windscreen foot
 const BELT = (z) => z > 0.6 ? 1.03 + (z - 0.6) * 0.06 : z < -1.45 ? 1.03 + Math.min(1, (-1.45 - z) / 0.34) * 0.06 : 1.03;
@@ -22,6 +22,8 @@ function topY(z) {                                                       // the 
 const WB = 0.79, WT = 0.61, AXLES = [2.55 / 2 - 0.05, -2.55 / 2 - 0.05];                                              // half width at the waist, at the roof's edge
 
 export async function loadC3(base, V, hi) {
+    // (0.17.13: the owner's TV never had it, `c3` false in his reports, the error swallowed: now each step is tried apart, the photo
+    // at 2048 then 1024 (a smaller one where the bigger one fails to load, decode or upload), and the error kept for bug reports)
     try {
         const buf = await unpack(await (await fetch(base + 'assets/cars/c3.bin' + V)).arrayBuffer());
         const dv = new DataView(buf.buffer || buf, buf.byteOffset || 0), u8 = new Uint8Array(buf.buffer || buf, buf.byteOffset || 0);
@@ -31,12 +33,22 @@ export async function loadC3(base, V, hi) {
             const pos = new Float32Array(ab, al(m.nv * 12), m.nv * 3), nor = new Int8Array(ab, al(m.nv * 4), m.nv * 4), uv = new Uint16Array(ab, al(m.nv * 4), m.nv * 2), ind = new Uint16Array(ab, al(m.ni * 2), m.ni);
             C3.lv.push({ pos, nor, uv, ind });
         }
-        const img = new Image(); img.src = base + 'assets/cars/c3_' + (hi ? 2048 : 1024) + '.jpg' + V; await img.decode();
-        const t = C3.tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, img); gl.generateMipmap(gl.TEXTURE_2D);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-        C3.ready = true;
-    } catch (e) { console.warn('c3', e); }
+    } catch (e) { C3.lv.length = 0; C3.err = 'bin: ' + String(e && e.message || e).slice(0, 100); console.warn('c3', e); return; }
+    for (const size of hi ? [2048, 1024] : [1024]) {
+        try {
+            const img = new Image();
+            await new Promise((ok, no) => { img.onload = ok; img.onerror = () => no(new Error('load ' + size)); img.src = base + 'assets/cars/c3_' + size + '.jpg' + V; });
+            if (img.decode) await img.decode().catch(() => {});        // (decode() refused on some browsers: the loaded image is used anyway)
+            for (let g = gl.getError(); g; g = gl.getError()) if (!C3.pre) C3.pre = g;   // (an older error is not this one's: kept, bug reports `c3pre`)
+            const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, img); gl.generateMipmap(gl.TEXTURE_2D);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+            const ge = gl.getError(); gl.bindTexture(gl.TEXTURE_2D, null);
+            if (ge) { gl.deleteTexture(t); throw new Error('gl ' + ge + ' at ' + size); }
+            if (!img.naturalWidth) { gl.deleteTexture(t); throw new Error('empty ' + size); }
+            C3.tex = t; C3.ready = true; C3.size = size; return;
+        } catch (e) { C3.err += (C3.err ? '; ' : '') + String(e && e.message || e).slice(0, 80); console.warn('c3', e); }
+    }
 }
 // the car at a level of detail (0 near .. 2 far); noWheels: the driven car's body (its wheels turn apart)
 export function buildC3(lod, noWheels, q) {
