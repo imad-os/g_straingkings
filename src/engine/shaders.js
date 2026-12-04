@@ -296,7 +296,7 @@ vec3 qrot(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w 
 void main() {
     vec3 lp = a_pos, ln = a_nrm;
     float dl = mod(floor(i_col.a / 256.0 + 0.01), 4.0);           // (0.14.0) the damage level 0-3 (0.16.30: the accent above it): the body dented, more at its ends
-    if (dl > 0.5 && a_mat.y < 1.5) {                              // (paint and glass; moved toward the middle, the same for every
+    if (dl > 0.5 && (a_mat.y < 1.5 || a_mat.y > 17.5)) {          // (paint and glass; moved toward the middle, the same for every
         float w = sin(a_pos.x * 7.3 + a_pos.z * 3.1 + i_pos.w) * sin(a_pos.z * 5.7 - a_pos.y * 4.3) * sin(a_pos.y * 6.1 + a_pos.x * 2.9);   // vertex at a point: no cracks)
         float ends = 0.35 + smoothstep(0.45, 1.0, abs(a_pos.z) / 2.4);
         vec3 inw = normalize(vec3(a_pos.x, (a_pos.y - 0.75) * 0.6, a_pos.z * 0.35) + 1e-4);
@@ -344,7 +344,17 @@ void main() {
     float nv = clamp(dot(N, V), 0.0, 1.0), nl = clamp(dot(N, u_sunDir), 0.0, 1.0);   // (never over 1: pow(1 - nv, k) of a negative is NaN on Mali)   // (skyColor has no sun disc: cheap)
     vec3 H = normalize(u_sunDir + V); float nh = clamp(dot(N, H), 0.0, 1.0);
     vec3 amb = mix(u_gndCol, u_skyCol, N.y * 0.5 + 0.5) * v_col.a;
-    vec3 c, vcol = v_col.rgb; float chm = 0.0;
+    vec3 c, vcol = v_col.rgb; float chm = 0.0, shaped = 0.0;
+    if (part >= 18) {                       // (0.19.0) a window in its own outline (src/world/car.js): d metres inside the glass
+        float d, r = part == 18 ? 0.09 : 0.12;
+        if (part == 18) { float e = min(v_uv.x, v_uv.y), z = (v_col.r - 0.5) * 0.5;
+            if (v_uv.x < r && v_uv.y < r) e = r - length(r - v_uv);
+            d = (e < r && z < r) ? r - length(vec2(r - e, r - z)) : min(e, z); }
+        else d = (v_uv.x < r && v_uv.y < r) ? r - length(r - v_uv) : min(v_uv.x, v_uv.y);
+        if (d > 0.0) { part = 1; shaped = 1.0; }
+        else if (d > (part == 18 ? -0.017 : -0.032)) { part = 3; vcol = vec3(0.025); }   // (the windscreen's frame wider: a thin one flickers)
+        else part = 0;
+    }
 #ifndef LITE
     if (part == 15) {                       // (0.16.28) his C3's cabin: the piece found here (src/world/c3.js); then drawn as that piece
         float a = v_col.r, z = v_lz, s = min(a, 1.0 - a);   // (s: 0 at the waist .. 0.5 over the middle of the roof)
@@ -381,17 +391,15 @@ void main() {
 #else
     if (part == 15) { part = 3; vcol = vec3(0.07); }
     if (part == 13 || part == 16) part = 0;
+    if (u_fpv > 0.5 && v_lz < u_fpv - 10.0) discard;
 #endif
 #ifndef LITE
-    bool inner = u_fpv > 0.5 && dot(N, V) < 0.0;   // (0.16.33 the driver's view: his car's body seen from inside)
-    if (u_fpv > 0.5 && (part == 1 || part == 9 || part == 6)) discard;
-    if (u_fpv > 0.5 && part == 13 && abs(v_loc.x) < 0.7 && v_lz > -1.45 && v_lz < 0.86 && v_loc.y > 0.5) discard;   // (the C3 scan's smeared inside: our dashboard is there)   // (its glass clear from inside; the cabin shape seen through it from outside: none)
+    if (u_fpv > 0.5 && (part == 1 || part == 9 || part == 6 || v_lz < u_fpv - 10.0)) discard;   // (0.19.0: from inside, only what is ahead of the windscreen's foot is drawn; the cabin round him is its own model, src/world/cockpit.js)
 #else
-    bool inner = false;
 #endif
-    if (inner) {                            // the inside of the doors, the pillars, the roof: trim below, the headliner above
-        vec3 base = v_loc.y > 1.12 ? vec3(0.28, 0.27, 0.26) : v_loc.y > 0.95 ? vec3(0.07, 0.07, 0.075) : vec3(0.035, 0.035, 0.04);
-        c = base * (amb * 0.7 + u_sunCol * 0.12 + 0.08);
+    if (part == 17) {                       // (0.19.0) the cabin's trim and cloth: soft light through the windows from every side
+        vec3 base = vcol * vcol;
+        c = base * (mix(u_gndCol, u_skyCol, 0.62 + 0.3 * N.y) * v_col.a * 1.2 + u_sunCol * (0.07 + 0.13 * nl) * v_col.a + 0.012);
     
 #ifndef LITE
 } else if (part == 16) {                // (0.16.33) a dial's face: black, a chrome ring, lit ticks, the red zone on the rev counter
@@ -414,7 +422,8 @@ void main() {
     } else if (part == 1) {                 // glass: dark, reflective
         float fr = 0.12 + 0.88 * pow(1.0 - nv, 4.0);
         c = mix(vec3(0.015, 0.02, 0.025), env, fr) + u_sunCol * sh * pow(nh, 220.0) * 3.0;
-        if (v_mat.y > 14.5) c = mix(vec3(0.01, 0.012, 0.016), mix(vec3(0.015, 0.02, 0.025), env, fr), 0.26 + 0.6 * pow(1.0 - nv, 3.0)) + u_sunCol * sh * pow(nh, 900.0) * 0.9;   // (a flat pane: the sun only as a small glint, not the whole window)   // (his C3: tinted, the sky in it only at a slant)
+        if (shaped > 0.5) c = mix(vec3(0.012, 0.018, 0.024), env, 0.09 + 0.75 * pow(1.0 - nv, 3.0)) + env * 0.07 * smoothstep(0.25, 1.0, sin(v_lz * 3.4 + v_loc.y * 6.5)) + u_sunCol * sh * pow(nh, 220.0) * 2.0;   // (tinted, a soft band of reflection across the pane)
+        if (v_mat.y > 14.5 && shaped < 0.5) c = mix(vec3(0.01, 0.012, 0.016), mix(vec3(0.015, 0.02, 0.025), env, fr), 0.26 + 0.6 * pow(1.0 - nv, 3.0)) + u_sunCol * sh * pow(nh, 900.0) * 0.9;   // (a flat pane: the sun only as a small glint, not the whole window)   // (his C3: tinted, the sky in it only at a slant)
         if (dl > 2.5) {                     // (0.14.0) shattered: a web of cracks catching the light, the panes clouded
             vec2 q = vec2(v_lz + v_loc.x, v_loc.y) * 1.6, f = fract(q) - 0.5;   // (a web round an impact in each 60 cm cell:
             float r = max(length(f), 0.02), an = atan(f.y, f.x), cell = floor(q.x) * 1.7 + floor(q.y) * 2.3;   // floor of a varying: constant per cell)
@@ -428,7 +437,7 @@ void main() {
     } else if (part == 4) {                 // head lights: glass over a reflector; on at night (traffic), as he set them (his car)
         float on = lit * max(u_night, me), k = on * (hi > 0.5 ? 5.5 : 3.0);
         vec3 lc = hi > 0.5 ? vec3(0.9, 0.95, 1.0) : vec3(1.0, 0.95, 0.85);
-        c = mix(env * 0.6 + lc * 0.08, lc * k, min(on, 1.0)) + u_sunCol * sh * pow(nh, 160.0) * 2.0;
+        c = mix(env * 0.85 + lc * (0.12 + 0.2 * (amb.g + nl * 0.3)), lc * k, min(on, 1.0)) + u_sunCol * sh * pow(nh, 160.0) * 2.0;
     } else if (part == 5) {                 // tail lights: running (with the head lights), brighter braking; the inner third white reversing
         float ax = abs(v_loc.x), on = lit * max(u_night, me);
         vec3 lc = vec3(0.9, 0.05, 0.03);
@@ -440,7 +449,7 @@ void main() {
             lc = mix(vec3(1.0, 0.05, 0.03), vec3(1.0, 0.42, 0.2), seg * brk * 0.5);   // (braking: white-hot cores)
         }
         if (rev > 0.5 && ax < 0.57) { lc = vec3(1.0, 0.98, 0.92); k = 3.2; }
-        c = mix(env * 0.6 + lc * 0.08, lc * k, min(k, 1.0)) + u_sunCol * sh * pow(nh, 160.0) * 2.0;
+        c = mix(vec3(0.2, 0.006, 0.004) * (amb + u_sunCol * nl * sh) + env * 0.07 + lc * 0.025, lc * k, min(k, 1.0)) + u_sunCol * sh * pow(nh, 160.0) * 1.4;
     } else if (part == 8) {                 // the light bar's lenses: red (left) and blue (right), flashing in turn
         bool left = v_loc.x > 0.0;
         vec3 lc = left ? vec3(1.0, 0.06, 0.04) : vec3(0.08, 0.25, 1.0);

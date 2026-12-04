@@ -9,7 +9,7 @@ import { C3, loadC3 } from './world/c3.js';
 import { C3_VARS, BUS, STYLES as CAR_STYLES } from './world/car.js';
 import { TRUCK_PAINTS } from './world/truck.js';
 import { depotStep, depots } from './sim/depots.js';
-import { buildDash, buildSteeringWheel, buildHands, buildCuffs, buildNeedle, wheelHub, dialAt, WHEEL_TILT, EYE_UP } from './world/cockpit.js';
+import { buildDash, cabinCut, buildSteeringWheel, buildHands, buildCuffs, buildNeedle, wheelHub, dialAt, WHEEL_TILT, EYE_UP } from './world/cockpit.js';
 import { SUS, susTraffic, susDriven, susStepTraffic, susStepDriven, susMoving, susPolice, susNow, susReset, susOff, OUT as OUTS } from './sim/suspension.js';
 import { MODELS } from './sim/vehdata.js';
 import { WORLD_VS, TEX_FS, GLASS_FS, PLAIN_FS, SEA_FS, CUT_FS, DEPTH_VS, DEPTH_FS, SKY_VS, SKY_FS, CAR_VS, CAR_FS, CAR_DEPTH_VS, GLOW_VS, GLOW_FS, BLOB_VS, BLOB_FS, PEOPLE_VS, PEOPLE_FS, SIGN_FS } from './engine/shaders.js';
@@ -1476,7 +1476,7 @@ function drawCars() {
     for (let k = 0; k < carKeys; k++) { if (!carCount[k]) continue; gl.bindBuffer(gl.ARRAY_BUFFER, carInst[k]); gl.bufferSubData(gl.ARRAY_BUFFER, 0, carData[k], 0, carCount[k] * INST); }
     for (let k = 0; k < carKeys; k++) {
         const n = carCount[k]; if (!n) continue;
-        if (carU && carU.u_fpv) { const f = k === KEY_BODY + drive.si && cockpitOn() ? 1 : 0; if (f !== fpvSet) { gl.uniform1f(carU.u_fpv, f); fpvSet = f; } }   // (0.16.33 his car from inside)
+        if (carU && carU.u_fpv) { const f = k === KEY_BODY + drive.si && cockpitOn() ? 10 + cabinCut(CAR_STYLES[drive.style]) : 0; if (f !== fpvSet) { gl.uniform1f(carU.u_fpv, f); fpvSet = f; } }   // (0.16.33 his car from inside)
         gl.bindVertexArray(carVao[k].vao); gl.drawElementsInstanced(gl.TRIANGLES, carVao[k].count, gl.UNSIGNED_INT, 0, n);
         stats.draws++; stats.tris += carVao[k].tris * n; stats.tc[4] += carVao[k].tris * n;
     }
@@ -1772,7 +1772,7 @@ function fillDriven() {
         d[o + 8] = v.qw * rx + v.qx * rw + v.qy * rz - v.qz * ry; d[o + 9] = v.qw * ry - v.qx * rz + v.qy * rw + v.qz * rx;
         d[o + 10] = v.qw * rz + v.qx * ry - v.qy * rx + v.qz * rw; d[o + 11] = v.qw * rw - v.qx * rx - v.qy * ry - v.qz * rz;
     }
-    carCount[kw] = 4;
+    carCount[kw] = cockpitOn() ? 0 : 4;                               // (0.19.0: from inside they would show through the floor)
 }
 
 // the ridden two-wheeler: its body, its front turned about the raked steering axis, two spinning wheels (the front one steered)

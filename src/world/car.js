@@ -30,6 +30,26 @@ STYLES.c3 = Object.assign({}, STYLES.hatch, { L: 4.0, W: 1.72, H: 1.47, wb: 2.55
 
 function smoothstep(a, b, x) { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
 
+// (0.19.0, owner: "the glasses appear nice shapes") the car's windows as smooth outlines: the roof line, and from it the side
+// glass's top (following the windscreen's slope, so it comes to a rounded point at the front), its bottom (kicked up toward the
+// back), the pillar between the doors and where the glass ends. The body carries the distances to these edges in its vertices and
+// CAR_FS rounds the corners and draws the black seal per pixel (parts 18: the sides, 19: windscreen and rear window)
+export function roofLine(S, z) {
+    const half = S.L / 2;
+    if (z > S.zh) return S.hood - 0.22 * smoothstep(S.zh, half, z) ** 1.6;           // bonnet, rounding down to the nose
+    if (z > S.zf) return S.hood + (S.H - S.hood) * smoothstep(S.zh, S.zf, z);        // windscreen
+    if (z > S.zr) return S.H - 0.02 * Math.abs((z - (S.zf + S.zr) / 2) / (S.zf - S.zr));
+    if (S.bed) return z > S.zt ? S.H + (S.deck - S.H) * smoothstep(S.zr, S.zt, z) : S.deck;             // the cab's back, the bed
+    if (z > S.zt) return S.H + (S.deck - S.H) * smoothstep(S.zr, S.zt, z);           // rear window
+    return S.deck - 0.25 * smoothstep(S.zt, -half, z) ** 1.5;                        // boot, down to the tail
+}
+export function sideGlass(S) {
+    const van = S.H - S.belt > 0.8 && !S.bed;
+    return { zb: S.bed ? S.zr + 0.09 : S.zf - S.zr < 1.5 ? S.zr - 0.1 : S.zr + (van ? 0.2 : 0.1), pillar: (S.zf + S.zr) / 2 + (van ? 0.25 : 0) };
+}
+export function glassTop(S, z) { return Math.min(roofLine(S, z) - 0.115, S.H - 0.12); }
+export function glassBot(S, z) { return S.belt + 0.047 + (S.bed ? 0 : 0.085 * smoothstep(sideGlass(S).zb + 0.55, sideGlass(S).zb, z)); }
+
 // q: the models' quality (0.8.0, Settings > Graphics > Vehicle models: 0 standard, 1 high, 2 ultra): more stations along the
 // body, each cross-section smoothed through more points, rounder wheels
 export function buildCar(style, lod, noWheels, q) {   // lod 0 near (~1.4k triangles), 1 middle (~0.4k), 2 far (~0.2k); noWheels: the driven car's body
@@ -48,17 +68,16 @@ export function buildCar(style, lod, noWheels, q) {   // lod 0 near (~1.4k trian
     {
         const R = S.r + 0.09, K = lod === 2 ? [-0.8, 0, 0.8] : lod ? (q ? [-0.95, -0.55, 0, 0.55, 0.95] : [-0.9, 0, 0.9]) : q ? [-1.02, -0.97, -0.9, -0.8, -0.65, -0.45, -0.22, 0, 0.22, 0.45, 0.65, 0.8, 0.9, 0.97, 1.02] : [-1.02, -0.8, -0.45, 0, 0.45, 0.8, 1.02];
         for (const a of [axF, axR]) for (const k of K) zs.push(a + k * R);
+        if (!S.bus && lod < 2) {                 // (0.19.0) and on the glass's edges, so their distances are exact
+            const G = sideGlass(S);
+            zs.push(G.zb, G.pillar, S.zf + 0.03, S.zh - 0.055);                 // (the middle level: the fewest)
+            if (!lod) zs.push(G.zb + 0.1, G.pillar - 0.12, G.pillar - 0.032, G.pillar + 0.032, G.pillar + 0.12, S.zf + 0.15, S.zh - 0.17);
+            if (!lod && !S.bed) zs.push(S.zr - 0.045, S.zr - 0.16, S.zt + 0.055, S.zt + 0.17);
+        }
         zs.sort((p, q) => p - q);
         for (let i = zs.length - 1; i > 0; i--) if (zs[i] - zs[i - 1] < 0.025) zs.splice(zs[i] === half || zs[i] === -half ? i - 1 : i, 1);
     }
-    const top = (z) => {                         // the roof line / hood / deck height at z
-        if (z > S.zh) return S.hood - 0.22 * smoothstep(S.zh, half, z) ** 1.6;           // bonnet, rounding down to the nose
-        if (z > S.zf) return S.hood + (S.H - S.hood) * smoothstep(S.zh, S.zf, z);        // windscreen
-        if (z > S.zr) return S.H - 0.02 * Math.abs((z - (S.zf + S.zr) / 2) / (S.zf - S.zr));
-        if (S.bed) return z > S.zt ? S.H + (S.deck - S.H) * smoothstep(S.zr, S.zt, z) : S.deck;             // the cab's back, the bed
-        if (z > S.zt) return S.H + (S.deck - S.H) * smoothstep(S.zr, S.zt, z);           // rear window
-        return S.deck - 0.25 * smoothstep(S.zt, -half, z) ** 1.5;                        // boot, down to the tail
-    };
+    const top = (z) => roofLine(S, z);           // the roof line / hood / deck height at z
     const bottom = (z) => {                      // the sill line with the wheel arches cut in
         let y = 0.24 + 0.12 * smoothstep(half - 0.35, half, z) + 0.14 * smoothstep(-half + 0.35, -half, z);
         for (const a of [axF, axR]) { const d = Math.abs(z - a), R = S.r + 0.09; if (d < R) y = Math.max(y, S.r + Math.sqrt(R * R - d * d) * 0.92); }
@@ -128,6 +147,10 @@ export function buildCar(style, lod, noWheels, q) {   // lod 0 near (~1.4k trian
             if (lod === 2) return 1;
             return Math.floor((zs[i + 1] - S.zr) / 1.32) !== Math.floor((zs[i] - S.zr) / 1.32) || zm > S.zf - 0.45 ? 3 : 1;
         }
+        if (!S.bus && lod < 2) {                // (0.19.0) the shaped glass: found per pixel
+            if (j === 5 && zm < S.zh && zm > sideGlass(S).zb - 0.06) return 18;
+            if (j >= 6 && ((zm < S.zh && zm > S.zf) || (!S.bed && zm < S.zr && zm > S.zt))) return 19;
+        }
         if (j === 5 && glassZone(zm)) {         // side windows, cut by the pillars
             const bpil = (S.zf + S.zr) / 2 + (style === 'van' ? 0.25 : 0);
             if (Math.abs(zm - bpil) < 0.07) return 3;
@@ -177,7 +200,16 @@ export function buildCar(style, lod, noWheels, q) {   // lod 0 near (~1.4k trian
             const idx = [];
             for (const [ii, jj] of [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]]) {
                 const p = P[ii][jj], n = nrm[ii][jj];
-                idx.push(b.v(p[0] * sideSign, p[1], zs[ii], n[0] * sideSign, n[1], n[2], ii / NS, jj / NR, col[0], col[1], col[2], ao, 0, pt, 0, 0));
+                let u = ii / NS, w = jj / NR, r = col[0]; const z = zs[ii];
+                if (pt === 18) {                 // up from the glass's bottom, down from its top; along: to the back edge and the pillar
+                    const G = sideGlass(S), dz = Math.min(z - G.zb, Math.abs(z - G.pillar) - 0.032);
+                    u = p[1] - glassBot(S, z); w = glassTop(S, z) - p[1]; r = Math.round(Math.max(0, Math.min(1, dz * 2 + 0.5)) * 255);
+                } else if (pt === 19) {          // along: to the nearer end; across: from the roof's edge
+                    const front = (zs[i] + zs[i + 1]) / 2 > S.zf;
+                    u = front ? Math.min(S.zh - 0.055 - z, z - S.zf - 0.03) : Math.min(S.zr - 0.045 - z, z - S.zt - 0.055);
+                    w = P[ii][6 * (SUB + 1)][0] - 0.056 - p[0];
+                }
+                idx.push(b.v(p[0] * sideSign, p[1], z, n[0] * sideSign, n[1], n[2], u, w, r, col[1], col[2], ao, 0, pt, 0, 0));
             }
             if (sideSign > 0) b.quad(idx[0], idx[3], idx[2], idx[1]); else b.quad(idx[0], idx[1], idx[2], idx[3]);
         }
@@ -193,19 +225,29 @@ export function buildCar(style, lod, noWheels, q) {   // lod 0 near (~1.4k trian
             b.tri(ci, a, d);
         }
     }
-    // bumpers (dark plastic bands), lights, grille, plates
-    const fz = half + 0.005, rz = -half - 0.005;
+    // bumpers (dark plastic bands), lights, grille, plates: just in front of the end caps
+    const fz = half + 0.022, rz = -half - 0.022;
     const plate = (z, dir, y) => quadZ(b, -0.26, 0.26, y, y + 0.12, z + dir * 0.012, dir, [235, 232, 220], 7);
-    quadZ(b, -W2 * 0.8, W2 * 0.8, 0.28, 0.42, fz + 0.01, 1, DARK, 3); quadZ(b, -W2 * 0.8, W2 * 0.8, 0.3, 0.44, rz - 0.01, -1, DARK, 3);
-    const hy = S.hood - 0.2;
-    quadZ(b, -W2 * 0.78, -W2 * 0.42, hy, hy + 0.13, fz - 0.02, 1, [255, 255, 255], 4); quadZ(b, W2 * 0.42, W2 * 0.78, hy, hy + 0.13, fz - 0.02, 1, [255, 255, 255], 4);
-    quadZ(b, -W2 * 0.36, W2 * 0.36, hy - 0.05, hy + 0.1, fz - 0.015, 1, [26, 28, 30], 3);
-    const ty = S.deck - 0.28;
-    quadZ(b, -W2 * 0.86, -W2 * 0.5, ty, ty + 0.14, rz + 0.02, -1, [255, 255, 255], 5); quadZ(b, W2 * 0.5, W2 * 0.86, ty, ty + 0.14, rz + 0.02, -1, [255, 255, 255], 5);
+    shapeZ(b, [[-W2 * 0.8, 0.29], [W2 * 0.8, 0.29], [W2 * 0.76, 0.43], [-W2 * 0.76, 0.43]], fz, 1, DARK, 3);
+    shapeZ(b, [[-W2 * 0.8, 0.3], [W2 * 0.8, 0.3], [W2 * 0.77, 0.45], [-W2 * 0.77, 0.45]], rz, -1, DARK, 3);
+    const hy = Math.max(0.42, top(half) - 0.19), ty = Math.max(0.46, top(-half) - 0.19), bright = [185, 188, 194];   // (below the end caps' top edge)
+    for (const s of [1, -1]) {                   // (0.19.0) shaped lamps: swept back head lamps in a bright surround, rounded tail lamps
+        const H = [[W2 * 0.4, hy + 0.01], [W2 * 0.7, hy - 0.005], [W2 * 0.8, hy + 0.045], [W2 * 0.785, hy + 0.115], [W2 * 0.68, hy + 0.14], [W2 * 0.43, hy + 0.105]].map((p) => [p[0] * s * 0.95, p[1]]);
+        shapeZ(b, grow(H, 1.14), fz + 0.002, 1, bright, 2); shapeZ(b, H, fz + 0.006, 1, [255, 255, 255], 4);
+        const T = [[W2 * 0.52, ty + 0.015], [W2 * 0.8, ty], [W2 * 0.85, ty + 0.055], [W2 * 0.82, ty + 0.15], [W2 * 0.66, ty + 0.145], [W2 * 0.5, ty + 0.09]].map((p) => [p[0] * s * 0.93, p[1]]);
+        shapeZ(b, grow(T, 1.12), rz - 0.002, -1, DARK, 3); shapeZ(b, T, rz - 0.006, -1, [255, 255, 255], 5);
+    }
+    const GR = [[-W2 * 0.34, hy + 0.1], [-W2 * 0.27, hy - 0.04], [W2 * 0.27, hy - 0.04], [W2 * 0.34, hy + 0.1]];
+    shapeZ(b, grow(GR, 1.08), fz + 0.001, 1, bright, 2); shapeZ(b, GR, fz + 0.005, 1, [20, 22, 24], 3);
+    if (lod < 2) for (let k = 0; k < 3; k++) quadZ(b, -W2 * 0.27, W2 * 0.27, hy - 0.01 + k * 0.035, hy - 0.002 + k * 0.035, fz + 0.009, 1, [110, 112, 118], 2);
+    if (S.H - S.belt > 0.8 && !S.bus && !S.bed && lod < 2) for (const s of [1, -1]) {          // (the van: its two rear doors' windows)
+        const y0 = S.belt + 0.09, y1 = roofLine(S, -half) - 0.07, P = [[0.05, y0 + 0.03], [0.08, y0], [W2 * 0.64, y0], [W2 * 0.68, y0 + 0.04], [W2 * 0.64, y1 - 0.03], [W2 * 0.59, y1], [0.08, y1], [0.05, y1 - 0.03]].map((p) => [p[0] * s, p[1]]);
+        shapeZ(b, grow(P, 1.08), rz - 0.003, -1, [16, 16, 18], 3); shapeZ(b, P, rz - 0.007, -1, [34, 34, 36], 1);
+    }
     if (S.bed) for (const sg of [1, -1]) boxPart(b, sg * (W2 - 0.06), S.deck + 0.04, (S.zt - half) / 2, 0.035, 0.035, (half + S.zt) / 2 - 0.15, 2);   // the bed's rails
     if (S.bus && lod < 2) {                      // the bus: its route sign over the windscreen, a door on the right
-        quadZ(b, -W2 * 0.7, W2 * 0.7, S.H - 0.42, S.H - 0.14, half + 0.012, 1, [30, 30, 32], 3);
-        quadZ(b, -W2 * 0.55, W2 * 0.2, S.H - 0.36, S.H - 0.2, half + 0.016, 1, [255, 255, 255], 4);
+        quadZ(b, -W2 * 0.7, W2 * 0.7, S.H - 0.42, S.H - 0.14, half + 0.025, 1, [30, 30, 32], 3);
+        quadZ(b, -W2 * 0.55, W2 * 0.2, S.H - 0.36, S.H - 0.2, half + 0.03, 1, [255, 255, 255], 4);
         for (const dz of [half - 1.25, -0.6]) { const x = -W2 - 0.006; b.quad(b.v(x, 0.35, dz - 0.55, -1, 0, 0, 0, 0, 26, 28, 30, 220, 0, 1, 0, 0), b.v(x, 0.35, dz + 0.55, -1, 0, 0, 0, 0, 26, 28, 30, 220, 0, 1, 0, 0), b.v(x, S.H - 0.35, dz + 0.55, -1, 0, 0, 0, 0, 26, 28, 30, 220, 0, 1, 0, 0), b.v(x, S.H - 0.35, dz - 0.55, -1, 0, 0, 0, 0, 26, 28, 30, 220, 0, 1, 0, 0)); }
     }
     if (S.bus) {                                 // (0.18.0, seen from behind as he drives it) the roof: the air conditioning, hatches, rails
@@ -231,10 +273,37 @@ export function buildCar(style, lod, noWheels, q) {   // lod 0 near (~1.4k trian
     quadY(b, -iw, iw, iz0, iz1, iy0 + 0.25, [40, 38, 36], 6);
     for (const zz of [iz1 - 0.45, (iz0 + iz1) / 2 - 0.2]) quadZ(b, -iw, iw, iy0, iy1, zz, -1, [52, 48, 44], 6);   // seat backs
     // mirrors
-    for (const sg of [1, -1]) boxPart(b, sg * (W2 + 0.07), S.belt + 0.12, S.zf - 0.1, 0.09, 0.07, 0.12, 0);
+    for (const sg of [1, -1]) {                  // (0.19.0) rounded mirrors on stalks, their glass facing back
+        const x = sg * (W2 + 0.085), y = S.belt + 0.13, z = S.zh - 0.34;
+        pod(b, x, y, z, 0.095, 0.068, 0.062, [255, 255, 255], 0, 10);
+        shapeZ(b, [[x - 0.075, y - 0.042], [x + 0.075, y - 0.042], [x + 0.08, y + 0.038], [x - 0.08, y + 0.042]], z - 0.063, -1, [200, 205, 212], 2);
+        boxPart(b, sg * (W2 - 0.005), y - 0.055, z + 0.01, 0.05, 0.016, 0.026, 3);
+    }
     // wheels: a tyre and an alloy rim on each corner (the driven car's turn and steer: buildWheel)
     if (!noWheels) for (const az of [axF, axR]) for (const sg of [1, -1]) wheel(b, sg * (W2 - 0.12), S.r, az, S.r, sg, [12, 24, 32][q], 0, q > 0);
     return b;
+}
+// a flat polygon [x, y] at z facing dir (a fan from its middle)
+function shapeZ(b, P, z, dir, col, pt) {
+    let mx = 0, my = 0; for (const p of P) { mx += p[0] / P.length; my += p[1] / P.length; }
+    const c = b.v(mx, my, z, 0, 0, dir, 0.5, 0.5, col[0], col[1], col[2], 245, 0, pt, 0, 0);
+    const I = P.map((p) => b.v(p[0], p[1], z, 0, 0, dir, 0, 0, col[0], col[1], col[2], 235, 0, pt, 0, 0));
+    for (let i = 0; i < P.length; i++) b.tri(c, I[i], I[(i + 1) % P.length]);
+}
+function grow(P, k) { let mx = 0, my = 0; for (const p of P) { mx += p[0] / P.length; my += p[1] / P.length; } return P.map((p) => [mx + (p[0] - mx) * k, my + (p[1] - my) * (1 + (k - 1) * 1.8)]); }
+// a rounded block (a superellipsoid) with half sizes a, b, c round (x, y, z)
+export function pod(b, x, y, z, a, h, c, col, pt, n, ao) {
+    const M = Math.max(4, n >> 1), e = 0.6, pw = (v) => Math.sign(v) * Math.abs(v) ** e, I = [];
+    for (let j = 0; j <= M; j++) {
+        const t = -Math.PI / 2 + Math.PI * j / M, ct = Math.cos(t), st = Math.sin(t), row = [];
+        for (let k = 0; k <= n; k++) {
+            const p = k / n * 6.2832, cp = Math.cos(p), sp = Math.sin(p);
+            const px = pw(ct) * pw(cp), py = pw(st), pz = pw(ct) * pw(sp), nx = Math.sign(px) * Math.abs(px) ** 2 / a, ny = Math.sign(py) * Math.abs(py) ** 2 / h, nz = Math.sign(pz) * Math.abs(pz) ** 2 / c, l = Math.hypot(nx, ny, nz) || 1;
+            row.push(b.v(x + px * a, y + py * h, z + pz * c, nx / l, ny / l, nz / l, 0, 0, col[0], col[1], col[2], ao || 235, 0, pt, 0, 0));
+        }
+        I.push(row);
+    }
+    for (let j = 0; j < M; j++) for (let k = 0; k < n; k++) b.quad(I[j][k], I[j + 1][k], I[j + 1][k + 1], I[j][k + 1]);
 }
 // one wheel around its own axle (x), its outer side +x: the driven car's four wheels are drawn from it, each turned
 export function buildWheel(style, q) { const S = STYLES[style], b = new Builder(2048); wheel(b, 0, 0, 0, S.r, 1, [12, 24, 32][q || 0], 0, q > 0); return b; }
@@ -355,6 +424,19 @@ export function buildDoor(style) {
     face(b, [[0, y1, -L], [0, y1, 0], [-t, y1, 0], [-t, y1, -L]], [0, 1, 0], PAINT, 220, 0);              // its top
     face(b, [[0, y0, -L], [0, y1, -L], [-t, y1, -L], [-t, y0, -L]], [0, 0, -1], PAINT, 200, 0);            // its back edge
     face(b, [[0, y0, -L], [0, y0, 0], [-t, y0, 0], [-t, y0, -L]], [0, -1, 0], DARK, 120, 3);               // its bottom
+    const S = STYLES[style];
+    if (!S.bus && !S.truck && !S.c3) {           // (0.19.0) the glass in the body's own outline, a seal along its top
+        const N = 8, top = (k) => Math.max(y1 + 0.03, glassTop(S, D.hz - L + L * k / N));
+        for (let k = 0; k < N; k++) {
+            const za = -L + 0.025 + (L - 0.03) * k / N, zb = -L + 0.025 + (L - 0.03) * (k + 1) / N, ta = top(k), tb = top(k + 1);
+            face(b, [[-0.015, y1, za], [-0.015, y1, zb], [-0.015, tb, zb], [-0.015, ta, za]], out, DARK, 230, 1);
+            face(b, [[-0.016, y1, za], [-0.016, y1, zb], [-0.016, tb, zb], [-0.016, ta, za]], inn, DARK, 230, 1);
+            face(b, [[-0.006, ta, za], [-0.006, tb, zb], [-0.006, tb + 0.03, zb], [-0.006, ta + 0.03, za]], out, [18, 18, 20], 220, 3);
+        }
+        face(b, [[-0.006, y1, -L], [-0.006, y1, -L + 0.03], [-0.006, top(0) + 0.03, -L + 0.03], [-0.006, top(0) + 0.03, -L]], out, [18, 18, 20], 220, 3);
+        face(b, [[0.012, y1 - 0.1, -L + 0.12], [0.012, y1 - 0.1, -L + 0.27], [0.012, y1 - 0.07, -L + 0.27], [0.012, y1 - 0.07, -L + 0.12]], out, [210, 210, 214], 240, 2);   // the handle
+        return b;
+    }
     face(b, [[-0.015, y1, -L], [-0.015, y1, 0], [-0.015, y2, -0.06], [-0.015, y2, -L + 0.03]], out, DARK, 230, 1);   // the glass
     face(b, [[-0.016, y1, -L], [-0.016, y1, 0], [-0.016, y2, -0.06], [-0.016, y2, -L + 0.03]], inn, DARK, 230, 1);
     face(b, [[0, y1, -L], [0, y2, -L + 0.03], [-0.035, y2, -L + 0.03], [-0.035, y1, -L]], [0, 0, -1], TRIM, 200, 3);   // the frame

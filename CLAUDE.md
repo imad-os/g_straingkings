@@ -681,6 +681,14 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   view direction, raw colour, NaN / Inf, lengths): **Developer tools > Car shader view** (`CARDIAG.view`, `cv_md`) and the bug
   report's `cars.self` (main.js `carSelfTest`: a red hatch drawn alone into a 48² picture in each view, read back: average r g b,
   pixels, darkest / brightest). Check: `tests/cardiag.mjs`.
+- **0.19.0 inside the car, and the cars' glass** (owner 2026-12-04: "visibility nice and well made, not the current cuts ...
+  fix the cars 3d models so they look better both from inside and outside, the glasses appear nice shapes"): from the driver's
+  seat the body is drawn only ahead of the windscreen's foot (`cabinCut`; CAR_FS discards the rest, `u_fpv` = 10 + the cut) and
+  the cabin is its own model per style (`buildDash` in `src/world/cockpit.js`, part 17: soft cabin light): moulded dashboard,
+  slim pillars, rounded windows with seals, headliner, door panels, seats, mirrors in and out, rear window, wipers; his own
+  wheels not drawn inside. Outside (not the C3, bus, trucks): windows are smooth outlines found per pixel (parts 18 / 19,
+  `roofLine` / `glassTop` / `glassBot` in car.js carry the edge distances), the open door's glass follows them; shaped lamps and
+  grille (they had stood hidden behind the end caps), rounded mirrors, deep red tail lamps, the van's rear windows.
 - **0.18.0 buses and big trucks** (owner 2026-12-04: "add buses and big trucks and make them ridable like cars"): the city bus
   drivable (style 8; its door on the right front, the driver's seat on the left), a box truck (11) and a tipper (12) shaped in
   `src/world/truck.js`; heavy rear-driven diesels (0-50 in ~10 s, 83-94 km/h, turning circles 13-19 m); `isBig(si)`, per-style
