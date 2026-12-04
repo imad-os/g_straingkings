@@ -12,7 +12,7 @@ import { drive, damageCar } from './drive.js';
 import { spawnFx } from '../world/fx.js';
 import { gunshot, impact, punch } from '../audio/sound.js';
 import { rng } from '../engine/math.js';
-import { arms, hurt, crime } from './combat.js';
+import { arms, hurt, crime, mark, WEAPONS } from './combat.js';
 import { game, fate } from './state.js';
 import { weather } from '../world/rain.js';
 import { encHostile, encDeath, encGone, encPlayerHurt } from './focus.js';
@@ -112,7 +112,7 @@ export function spawnAgent(role, w, x, z, h) {
     A.strafeT = 0; A.arrestT = 0; A.warnT = 0; A.stuckT = 0; A.car = null; A.inCar = false; A.wanderT = 0; A.aggro = 0; A.tag = ''; A.onDeath = null; A.dist = 1e9;
     A.unit = 0; A.slot = 0; A.posT = 0;
     A.resist = false; A.lostT = 0; A.civ = false; A.dmgK = 1; A.accK = 1; A.rateK = 1; A.ring = false; A.cheer = 0; A.friend = false; A.talk = 0; A.walkV = 1.4; P.block = -0.5; P.burn = 0;
-    A.ally = false; A.tgt = null; A.tgtT = 0; A.onAlly = false; P.noDie = false;
+    A.ally = false; A.tgt = null; A.tgtT = 0; A.onAlly = false; P.noDie = false; A.hold = false; A.talking = false; A.lagT = 0;
     P.on = true; P.hp = role === 0 ? 100 : 85; P.down = 0; P.knock = 0; P.bal = 0; P.threat = false; P.extraLife = 30; P.onHurt = onHurtA; P.onDeath = onDeathA;
     P.x = P.rx = x; P.z = P.rz = z; P.y = A.y; P.h = P.rh = h; P.clip = clipOf('idle'); P.frame = R() * P.clip.n; P.w2 = 0; P.rate = 1; P.stand = true;
     return A;
@@ -208,8 +208,16 @@ export function updateAgents(dt) {
             if (gd < 0.5) A.mode = 4; else { want = gd < 1.5 ? Math.min(A.walkV, 0.9) : A.walkV; mh = Math.atan2(gx, gz); }
         } else if (A.ally) {                                       // (0.16.0) the partner: an enemy near, she takes it on; else at his side
             if ((A.tgtT -= dt) <= 0) { A.tgtT = 0.4 + R() * 0.2; A.tgt = allyTarget(A); }
-            const T = A.tgt;
-            if (T && T.on && T.hostile && T.P.hp > 0 && T.P.down <= 0) {
+            // (0.17.16) whoever he is attacking, she attacks, with what he fights with: fists and blades -> her fists, a gun -> hers
+            let T = A.tgt;
+            const Q = mark.t > 0 ? mark.P : null;
+            if (Q && Q.on && Q.hp > 0 && Q.down <= 0 && Q !== A.P) {
+                if (Q.agent) T = Q.agent; else { PX.P = Q; PX.x = Q.rx; PX.z = Q.rz; PX.y = Q.y; T = PX; }
+                A.tgt = T;
+            } else if (T === PX) T = A.tgt = null;
+            // (her pistol too against a man with a gun, whatever he holds)
+            { const hw = WEAPONS[arms.cur], his = arms.cur > 0 && !(hw && hw.melee), theirs = !!(T && T !== PX && AWP[T.w] && !AWP[T.w].melee); A.w = his || theirs ? 2 : 0; }
+            if (T && T.on && (T.hostile || T.P === Q) && T.P.hp > 0 && T.P.down <= 0) {
                 const W = AWP[A.w], ex = T.x - A.x, ez = T.z - A.z, ed = Math.sqrt(ex * ex + ez * ez);
                 face = Math.atan2(ex, ez);
                 if (W.melee) {
@@ -227,9 +235,11 @@ export function updateAgents(dt) {
                         if (++A.burst >= W.burst) { A.burst = 0; A.cool = W.pause * (0.9 + R() * 0.7); } else A.cool = W.rate * 1.2;
                     }
                 }
-            } else if (on) {                                        // at his side: a step behind and to his right, walking his pace
+            } else if (on && !A.hold) {                             // at his side: a step behind and to his right, walking his pace
                 const hh = player.on ? player.h : drive.on ? drive.veh.yaw() : A.h;
                 const gx = TGT[0] - Math.sin(hh) * 1.6 + Math.cos(hh) * 1.3 - A.x, gz = TGT[2] - Math.cos(hh) * 1.6 - Math.sin(hh) * 1.3 - A.z, gd = Math.sqrt(gx * gx + gz * gz);
+                // (0.17.16) left behind for 5 s (a wall between them, or he ran off): she catches up behind him, out of the camera's sight
+                if (d > 9 && player.on && !P.inRoom) { if ((A.lagT += dt) > 5) { A.lagT = 0; A.x = TGT[0] - Math.sin(hh) * 2.6; A.z = TGT[2] - Math.cos(hh) * 2.6; A.y = TGT[1]; A.px = A.x; A.pz = A.z; } } else A.lagT = 0;
                 if (d > 2.2 && gd > 0.8) { want = d > 14 ? 5.2 : d > 6 ? 3.6 : Math.max(1.2, Math.min(TGT[3] + 0.4, 3.4)); mh = Math.atan2(gx, gz); }
                 else face = TGT[3] > 0.5 ? hh : Math.atan2(dx, dz);
             }
@@ -362,6 +372,7 @@ function fire(A, W, d) {
     else spawnFx(0, TGT[0] + (R() - 0.5) * 2, TGT[1] + 0.1 + R() * 1.4, TGT[2] + (R() - 0.5) * 2, (R() - 0.5) * 3, R() * 2.5, (R() - 0.5) * 3, 0.2, 0.04, 0.02, 1.8, 1.4, 0.8, 9);
 }
 // (0.16.0) the partner's choice of enemy: the nearest one at him or at her within 28 m that she can see (twice a second)
+const PX = { on: true, hostile: false, speed: 0, x: 0, y: 0, z: 0, P: null };   // (a passer-by he attacks: stood in for a fighter)
 function allyTarget(A) {
     let best = null, bd = 28 * 28;
     for (let i = 0; i < agents.list.length; i++) {

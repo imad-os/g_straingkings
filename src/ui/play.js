@@ -226,7 +226,7 @@ export function playLayout() {
 }
 // after the picture is drawn: the minimap over it (the HUD's ring is the page's, above)
 export function drawMinimapGL() {
-    if (!mmGL || !shown.show || mission.cine || !hudOpt.minimap || MMF[2] <= 0) return;   // (not in a cutscene)
+    if (!mmGL || !shown.show || mission.cine || !hudOpt.minimap || MMF[2] <= 0 || document.body.classList.contains('talkOn')) return;   // (not in a cutscene or a talk)
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, mmGL.tex);
     if (mmDirty) { mmDirty = false; gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, mm); gl.generateMipmap(gl.TEXTURE_2D); }
     const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, w = Math.round(MMF[2] * W), h = Math.round(MMF[3] * H);

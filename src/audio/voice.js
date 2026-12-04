@@ -3,7 +3,7 @@
 // radio lines have several takes (other voices, a second officer), one picked at random and never the same take twice running.
 import { snd, playVoice } from './sound.js';
 
-const V = { idx: null, lang: 'en', ver: '', buf: {}, busy: {}, last: {}, radioAt: -100, gpsAt: -100, src: null, gsrc: null, gkey: '' };
+const V = { idx: null, lang: 'en', ver: '', buf: {}, busy: {}, last: {}, radioAt: -100, gpsAt: -100, src: null, gsrc: null, gkey: '', tsrc: null, tkey: '' };
 export const voice = V;
 
 export function voiceInit(lang, ver) {
@@ -50,3 +50,19 @@ export function gpsVoiceStep(nav, driving, now) {
     else if (G.said < 3 && d <= now0) { G.said = 3; gpsLine(L + '0', now); }
 }
 export function gpsReroute(now) { gpsLine('reroute', now); }
+// (0.17.16, owner: "produce TTS for NPCs and for Salma too, with variants") a person's line, face to face: key = the line's name
+// (tk 'chat_warm_1', hers 'hi_0'); who = 'salma', or one of four voices of strangers (m0 m1 f0 f1, the same person always the
+// same). A new line cuts the one before. At most 48 decoded lines are kept.
+const TK = [];
+export function talkVoice(P, a, her) {
+    talkHush();
+    if (!a || !a.k) return;
+    const who = her ? 'salma' : (P && P.body ? 'f' : 'm') + (P ? P.nm % 2 : 0);
+    const I = V.idx && V.idx.talk && V.idx.talk[V.lang]; if (!I || !I[who] || I[who].indexOf(a.k) < 0) return;
+    const path = 'talk/' + V.lang + '_' + who + '_' + a.k, want = V.tkey = path;
+    load(path, (b) => {
+        const i = TK.indexOf(path); if (i >= 0) TK.splice(i, 1); TK.push(path); if (TK.length > 48) delete V.buf[TK.shift()];
+        if (V.tkey === want) V.tsrc = playVoice(b, 1, 'fx');
+    });
+}
+export function talkHush() { V.tkey = ''; if (V.tsrc) { try { V.tsrc.stop(); } catch (e) { /* ended */ } V.tsrc = null; } }

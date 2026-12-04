@@ -67,7 +67,7 @@ const C = await page.evaluate(async () => { const K = window.SK, P = K.WIT.find(
     return { opts, wit: P.wit }; });
 await page.waitForTimeout(800); await page.screenshot({ path: path.join(OUT, '02-bribe.png') });
 const top = await page.evaluate(() => { const pn = document.querySelector('.talkp'); pn.style.pointerEvents = 'auto'; const r = document.querySelector('.talkp .tk-o'), b = r.getBoundingClientRect(), e = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); pn.style.pointerEvents = '';   // (the panel takes no pointer: for this look only)
-    return { onTop: !!e && e === r, over: e ? (e.tagName + '.' + e.className + '#' + e.id + ' < ' + (e.parentElement ? e.parentElement.tagName + '.' + e.parentElement.className + '#' + e.parentElement.id : '')) : null, text: r.textContent, sel: r.classList.contains('f'), y: Math.round(b.top), panelTop: Math.round(document.querySelector('.talkp').getBoundingClientRect().top) }; });
+    return { onTop: !!e && r.contains(e), over: e ? (e.tagName + '.' + e.className + '#' + e.id + ' < ' + (e.parentElement ? e.parentElement.tagName + '.' + e.parentElement.className + '#' + e.parentElement.id : '')) : null, text: r.textContent, sel: r.classList.contains('f'), y: Math.round(b.top), panelTop: Math.round(document.querySelector('.talkp').getBoundingClientRect().top) }; });
 check('the first answer shown, selected', top.onTop && top.sel && top.y >= top.panelTop, JSON.stringify(top));
 const C2 = await page.evaluate(() => { const K = window.SK; K.talk.sel = K.talk.opts.indexOf('bribe'); K.talkInput('confirm'); return { line: K.talk.line, paid: window.__m0 - K.game.money, wit: window.__W.wit }; });
 await page.waitForTimeout(600); await page.screenshot({ path: path.join(OUT, '03-bribed.png') });

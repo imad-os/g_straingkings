@@ -22,7 +22,7 @@ import { clock } from './clock.js';
 import { crowd, clipOf, alarm } from '../world/people.js';
 import { why } from './bank.js';
 
-export const talk = { on: false, P: null, opts: [], sel: 0, line: '', who: '', tone: '', cool: 0, ask: null, t: 0, near: null, nearT: 0, log: [], first: 0 };
+export const talk = { on: false, P: null, opts: [], slot: {}, sel: 0, line: '', who: '', tone: '', cool: 0, ask: null, t: 0, near: null, nearT: 0, log: [], first: 0, her: false, used: {}, guard: 0, line_k: null, heat: false };
 let E = null, panel = null, elWho = null, elLine = null, elList = null;
 export function talkInit(env) { E = env; talk.first = 40 + Math.random() * 40; }
 
@@ -44,6 +44,9 @@ export function talkNear() {
     if (!player.on || talk.on || talk.cool > 4) return null;
     NB = null; ND = 2.4 * 2.4;
     const hx = Math.sin(player.h), hz = Math.cos(player.h);
+    // (0.17.16, owner: "why can I interact with strangers and not with her?") Salma first: near him and not behind him
+    const S = E.salma && E.salma();
+    if (S) { const dx = S.rx - player.x, dz = S.rz - player.z, d = Math.sqrt(dx * dx + dz * dz); if (d < 2.8 && (d < 0.3 || (dx * hx + dz * hz) / d > 0.1)) return S; }
     if (E.inRoom()) scanNear(crowd.extra, crowd.extra.length, true, hx, hz);
     else scanNear(crowd.list, crowd.active, false, hx, hz);
     return NB;
@@ -62,24 +65,49 @@ function view(P) {
     VIEW.like = like - fear * 0.5; VIEW.fear = Math.min(1, fear); VIEW.known = known; VIEW.fan = known && P.aggr < 0.5 && P.warm > 0.5;
     return VIEW;
 }
-// what can be said here: [id, available]; the order is the list's
+// (0.17.16, owner: "a smart algorithm that picks fewer lines, depending on the situation, the NPC's state and what is going on";
+// his notes on how GTA 6 does it: greet or taunt; a heated moment: calm down or provoke; a gun out: threaten or rob)
+// A moment first (a witness, a gun in his hand, someone squaring up, someone frightened): its two lines. Else every line that
+// fits is scored and the best two are offered, a taunt beside them; each line once a talk, the next best come up after.
+const risky = (id) => id === 'rob' || id === 'insult' || id === 'provoke' || id === 'threat';
+const gunOut = () => { const w = WEAPONS[arms.cur]; return arms.cur > 0 && w && !w.melee; };
+// squaring up to him: after a taunt or an angry word, or a hot head who cannot stand him
+const squaring = (P, V) => talk.heat || (P.aggr > 0.7 && V.like < -0.2 && P.brave > 0.45);
 function options(P) {
-    const pl = E.placeKind(), L = [];
-    const w = WEAPONS[arms.cur], armed = arms.cur > 0 && w && !w.melee;
-    if (P.wit > 0) { L.push('hush'); if (game.money >= 200) L.push('bribe'); }   // (0.16.11 a witness on the phone to the police)
-    L.push(P.met ? 'again' : 'hi');
-    L.push('chat');
-    if (pl === 'street') L.push('way');
-    L.push('news');
-    if (pl === 'cafe' || (pl === 'street' && !E.night())) L.push('eat');
-    if (pl === 'club') { L.push('drink'); if (P.memV > 0.2) L.push('dance'); }
-    if (pl === 'cafe' || pl === 'club' || pl === 'fight' || pl === 'guns' || P.cur > 0.6) L.push('work');
-    L.push('nice');
-    if (game.money >= 50) L.push('give');
-    if (pl === 'street' || armed) L.push('rob');
-    L.push('insult');
-    L.push('bye');
-    return L;
+    const pl = E.placeKind(), V = view(P), used = talk.used;
+    if (P.wit > 0 && !used.hush && !used.bribe) return game.money >= 200 ? ['hush', 'bribe', 'bye'] : ['hush', 'bye'];
+    if (gunOut()) return [used.rob ? '' : 'rob', used.threat ? '' : 'threat', 'bye'].filter(Boolean);
+    const scared = V.fear > 0.55 && P.brave < 0.6;
+    if (!scared && squaring(P, V)) return ['defuse', 'provoke', 'bye'];
+    if (scared) return used.nice ? ['bye'] : ['nice', 'bye'];
+    const cold = V.like < -0.15, warm = V.like > 0.2;
+    const L = [], add = (id, s) => { if (!used[id] && s > 0) L.push([id, s + (((P.nm * 31 + id.length * 7) % 10) / 25)]); };
+    if (cold) { add('nice', 3.4); add('chat', 3); add('give', game.money >= 50 && P.warm < 0.5 ? 1.5 : 0); }
+    else {
+        add('chat', 4);
+        add('way', pl === 'street' && !E.hasRoute() ? 3.4 + (heat.level > 0 ? -2 : 0) : 0);
+        add('news', 3 + P.cur * 0.8 + (heat.level > 0 ? 1.2 : 0));
+        add('eat', (pl === 'cafe' || (pl === 'street' && !E.night())) && game.money >= 40 && heat.level === 0 ? (warm ? 5 : 2.4) + (player.hp < 70 ? 1 : 0) : 0);
+        add('drink', pl === 'club' && game.money >= 60 ? 5 : 0);
+        add('dance', pl === 'club' && P.memV > 0.2 ? 5.5 : 0);
+        add('work', pl === 'cafe' || pl === 'club' || pl === 'fight' || pl === 'guns' ? 3.8 + (game.money < 300 ? 2 : 0) : P.cur > 0.6 ? 2.5 + (game.money < 300 ? 1.5 : 0) : 0);
+        add('nice', warm ? 2.8 : 2);
+        add('give', game.money >= 500 && P.warm > 0.6 ? 1.2 : 0);
+    }
+    L.sort((a, b) => b[1] - a[1]);
+    const out = L.slice(0, 2).map(x => x[0]);
+    if (!used.insult) out.push('insult'); else if (L[2]) out.push(L[2][0]);
+    out.push('bye');
+    return out;
+}
+// the choices as a pad's face buttons lie (and the remote's arrows): the best line below (A, and OK), leaving to the right (B),
+// a risky one to the left (X), the next on top (Y)
+function layout() {
+    const s = talk.slot = { down: '', up: '', left: '', right: '' }, rest = [];
+    for (const o of talk.opts) { if (o === 'bye' || o === 'f_no') s.right = o; else if (risky(o) && !s.left) s.left = o; else rest.push(o); }
+    for (const o of rest) { if (!s.down) s.down = o; else if (!s.up) s.up = o; else if (!s.left) s.left = o; }
+    talk.opts = ['down', 'up', 'left', 'right'].map(k => s[k]).filter(Boolean);
+    if (talk.sel >= talk.opts.length) talk.sel = 0;
 }
 
 // an answer: tone ('warm' | 'ok' | 'cold' | 'scared' | 'angry'), and what it does
@@ -143,10 +171,29 @@ function answer(id, P) {
             fx = fight ? () => E.fightBack(P) : () => E.robbed(P);
             break;
         }
-        case 'insult': {
-            const fight = !scared && P.aggr + P.brave * 0.4 > 0.85;
-            tone = fight ? 'angry' : scared ? 'scared' : 'cold'; dv = -0.6;
-            fx = fight ? () => E.fightBack(P) : () => E.leave(P, tone === 'scared');
+        case 'insult': {                                                  // a taunt: a hot head squares up (calm him or push on)
+            const angry = !scared && P.aggr + P.brave * 0.4 > 0.85;
+            tone = angry ? 'angry' : scared ? 'scared' : 'cold'; dv = -0.6;
+            if (angry) fx = () => { talk.heat = true; };
+            else fx = () => E.leave(P, tone === 'scared');
+            break;
+        }
+        case 'defuse': {                                                  // calming him down: once it may fail, twice and he swings
+            const yes = like + P.warm * 0.4 - P.aggr * 0.35 + R() * 0.5 > -0.1;
+            tone = yes ? 'ok' : 'angry'; dv = yes ? 0.35 : -0.2;
+            fx = yes ? () => { talk.heat = false; talk.used.insult = 1; P.aggr = Math.min(P.aggr, 0.65); } : talk.used.defused ? () => E.fightBack(P) : () => { talk.used.defused = 1; };
+            break;
+        }
+        case 'provoke': {
+            const fight = P.brave + P.aggr * 0.5 - 0.25 > 0.45;
+            tone = fight ? 'angry' : 'scared'; dv = -0.8;
+            fx = fight ? () => E.fightBack(P) : () => E.leave(P, true);
+            break;
+        }
+        case 'threat': {                                                  // a gun in his hand: they run, or the rare brave one goes for him
+            const fight = P.brave + P.aggr * 0.5 > 1.3;
+            tone = fight ? 'angry' : 'scared'; dv = -0.9;
+            fx = fight ? () => E.fightBack(P) : () => E.threaten(P);
             break;
         }
         case 'hush': {                                                    // (0.16.11) a witness told to forget it: fear does it
@@ -165,73 +212,96 @@ function answer(id, P) {
         case 'bye': tone = like > 0.2 ? 'warm' : 'ok'; break;
     }
     P.memV = Math.max(-1, Math.min(1, P.memV * 0.6 + dv)); P.mood = Math.max(0, Math.min(1, P.mood + dv * 0.3));
-    return { tone, fx, line: lineOf(t, id, tone, P) };
+    const a = lineOf(t, id, tone, P); a.tone = tone; a.fx = fx; return a;
 }
 // their line: tk[id][tone] (a list: one picked by who they are, so the same person says the same thing)
 function lineOf(t, id, tone, P) {
-    const T = t.tk[id] || t.tk.chat, L = T[tone] || T.ok || T.warm || [''];
-    return L[(P.nm + P.said++) % L.length];
+    const key = t.tk[id] ? id : 'chat', T = t.tk[key], tn = T[tone] ? tone : T.ok ? 'ok' : 'warm', L = T[tn] || [''], i = (P.nm + P.said++) % L.length;
+    return { line: L[i], tone, k: id === 'news' && tone === 'ok' ? null : key + '_' + tn + '_' + i };
 }
 
 // ---------------------------------------------------------------- the conversation
 const KEEP = 1e9;
 export function talkOpen(P, first) {
     if (!P) return false;
-    const t = E.t();
-    talk.on = true; talk.P = P; talk.sel = 0; talk.t = 0; talk.ask = first || null;
-    P.met++; P.chat = KEEP; P.chatH = Math.atan2(player.x - P.rx, player.z - P.rz);
-    if (!P.seatArr) { P.clip = clipOf('talk'); P.frame = 0; }
+    const t = E.t(), her = !!(E.salma && E.salma() === P);
+    talk.on = true; talk.P = P; talk.sel = 0; talk.t = 0; talk.ending = 0; talk.ask = first || null; talk.her = her; talk.used = {}; talk.heat = false; talk.guard = 0.3;
+    talk.camT = 0; talk.dist0 = player.camDist;
     player.h = Math.atan2(P.rx - player.x, P.rz - player.z);
-    talk.who = (P.body ? t.tk_nf : t.tk_nm)[P.nm % 12];
-    if (first) talk.line = first.line;
-    else if (P.wit > 0) { talk.line = lineOf(t, 'wit', 'cold', P); talk.tone = 'cold'; }   // (0.16.11 a witness, interrupted on the phone)
-    else { const a = answer(P.met > 1 ? 'again' : 'hi', P); talk.line = a.line; talk.tone = a.tone; }
-    talk.opts = first ? first.opts : options(P).filter(o => o !== 'hi' && o !== 'again');
-    paint(); E.sound('open'); document.body.classList.add('talkOn');
+    if (her) { E.salmaHold(true); talk.who = t.rl_name; const a = E.salmaGreet(); say(a); talk.opts = E.salmaOpts(talk.used); }
+    else {
+        P.met++; P.chat = KEEP; P.chatH = Math.atan2(player.x - P.rx, player.z - P.rz);
+        if (!P.seatArr) { P.clip = clipOf('talk'); P.frame = 0; }
+        talk.who = (P.body ? t.tk_nf : t.tk_nm)[P.nm % 12];
+        if (first) say(first);
+        else if (P.wit > 0) { say(lineOf(t, 'wit', 'cold', P)); }   // (0.16.11 a witness, interrupted on the phone)
+        else say(answer(P.met > 1 ? 'again' : 'hi', P));
+        talk.opts = first ? first.opts.slice() : options(P);
+    }
+    layout(); paint(); E.sound('open'); document.body.classList.add('talkOn'); E.hud().classList.add('talking');
     return true;
 }
+// their line a = { line, tone, k (the recording's name) }: shown, and spoken
+function say(a) { talk.line = a.line; talk.tone = a.tone || 'ok'; talk.line_k = a.k || null; E.speak(talk.P, a, talk.her); }
 export function talkClose() {
-    const P = talk.P; talk.on = false; talk.P = null; talk.cool = 6;
-    if (P) { P.chat = P.seatArr || P.stand ? 0.01 : 0.6; if (!P.seatArr && P.clip === clipOf('talk') && !P.stand) P.chat = 0.6; }
+    const P = talk.P, was = talk.on; talk.on = false; talk.P = null; talk.cool = 6;
+    if (was) player.camDist = talk.dist0;
+    if (talk.her) { E.salmaHold(false); talk.cool = 1; }
+    else if (P) { P.chat = P.seatArr || P.stand ? 0.01 : 0.6; if (!P.seatArr && P.clip === clipOf('talk') && !P.stand) P.chat = 0.6; }
+    talk.her = false;
     if (panel) panel.classList.remove('on');
-    document.body.classList.remove('talkOn');
+    document.body.classList.remove('talkOn'); E.hud().classList.remove('talking');
 }
+// the four directions pick their line at once (as modern games do); OK takes the highlighted one, Back leaves
 export function talkInput(action) {
     if (!talk.on) return false;
-    const n = talk.opts.length;
-    if (action === 'up') talk.sel = (talk.sel + n - 1) % n;
-    else if (action === 'down') talk.sel = (talk.sel + 1) % n;
-    else if (action === 'cancel') { talkClose(); return true; }
-    else if (action === 'confirm') { pick(talk.opts[talk.sel]); return true; }
-    else return true;
-    E.sound('move'); paintSel(); return true;
+    if (action === 'cancel' || (action === 'right' && talk.ending > 0)) { talkClose(); return true; }
+    if (talk.guard > 0 || talk.ending > 0) return true;
+    let id = '';
+    if (action === 'confirm') id = talk.opts[talk.sel];
+    else if (talk.slot[action]) { id = talk.slot[action]; talk.sel = talk.opts.indexOf(id); }
+    if (id) pick(id);
+    return true;
 }
 function pick(id) {
     const P = talk.P; if (!P) return;
+    talk.guard = 0.35;
+    if (talk.her) {                                                   // Salma: her answers and what they do (src/sim/romance.js)
+        talk.used[id] = 1; const a = E.salmaPick(id); talk.log.push('gf:' + id); E.sound('ok'); if (!talk.on) return;
+        say(a);
+        if (a.end) { paintLine(); talk.ending = a.endT || 2.4; hideChoices(); return; }
+        talk.opts = E.salmaOpts(talk.used); talk.sel = 0; layout(); paint(); return;
+    }
     if (talk.ask) { const A = talk.ask; talk.ask = null; A.pick(id, P); return; }   // (they spoke first: his answer to that)
     const a = answer(id, P);
-    talk.line = a.line; talk.tone = a.tone; talk.log.push(id + ':' + a.tone); if (talk.log.length > 20) talk.log.shift();
-    E.sound('ok');
-    if (id === 'bye') { paintLine(); talk.t = 0; talk.ending = 1.4; return; }
-    const ends = a.fx && (id === 'eat' || id === 'drink' || id === 'rob' || id === 'insult' || id === 'dance' || id === 'give' || id === 'hush' || id === 'bribe');
-    if (a.fx) { const more = a.fx(); if (typeof more === 'string' && more) talk.line += ' ' + more; }
-    if (ends || a.tone === 'angry' || a.tone === 'scared' && (id === 'rob' || id === 'insult')) { paintLine(); talk.ending = 2.2; return; }
-    if (a.tone === 'scared') { paintLine(); talk.ending = 2; E.leave(P, true); return; }
-    if (id === 'hush' || id === 'bribe') talk.opts = talk.opts.filter(o => o !== 'hush' && o !== 'bribe');   // (refused: once is enough)
-    talk.opts = talk.opts.filter(o => o !== id || id === 'news' || id === 'chat');
-    if (talk.sel >= talk.opts.length) talk.sel = talk.opts.length - 1;
-    paint();
+    talk.log.push(id + ':' + a.tone); if (talk.log.length > 20) talk.log.shift();
+    E.sound('ok'); talk.used[id] = 1;
+    if (id === 'bye') { say(a); paintLine(); hideChoices(); talk.t = 0; talk.ending = 1.4; return; }
+    // what the answer does, then what they say (a fight or a flight closes the talk: the line is still said)
+    const fx = a.fx, ends = fx && (id === 'eat' || id === 'drink' || id === 'rob' || id === 'threat' || id === 'provoke' || id === 'dance' || id === 'give' || id === 'hush' || id === 'bribe' || (id === 'insult' && a.tone !== 'angry'));
+    say(a);
+    if (fx) { const more = fx(); if (typeof more === 'string' && more) talk.line += ' ' + more; }
+    if (!talk.on) return;
+    if (ends) { paintLine(); hideChoices(); talk.ending = 2.2; return; }
+    if (a.tone === 'scared') { paintLine(); hideChoices(); talk.ending = 2; E.leave(P, true); return; }
+    if (id === 'hush' || id === 'bribe') talk.used.hush = talk.used.bribe = 1;   // (refused: once is enough)
+    if (a.tone === 'angry' && id !== 'defuse') talk.heat = true;
+    talk.opts = options(P).filter(o => o !== 'hi' && o !== 'again'); talk.sel = 0; layout(); paint();
 }
 // each step: the talk holds (they stay turned to him); someone may speak first; dt = real seconds
 export function talkStep(dt) {
     if (talk.cool > 0) talk.cool -= dt;
     if (talk.on) {
         const P = talk.P;
-        talk.t += dt;
-        if (!P || !P.on || P.down > 0 || P.fear > 0 || P.free > 0 || P.watch > 0 || P.rag >= 0 || !player.on || Math.hypot(P.rx - player.x, P.rz - player.z) > 4.5) { talkClose(); return; }
+        talk.t += dt; if (talk.guard > 0) talk.guard -= dt;
+        if (!P || !P.on || P.down > 0 || (!talk.her && (P.fear > 0 || P.free > 0 || P.watch > 0)) || P.rag >= 0 || !player.on || Math.hypot(P.rx - player.x, P.rz - player.z) > 4.5 || (talk.her && player.hurtT > 0)) { talkClose(); return; }
+        // the camera moves in over his shoulder, a little to the side, so both are in the picture
+        const want = Math.atan2(P.rx - player.x, P.rz - player.z) + 0.5; let dc = want - player.camYaw; dc -= Math.round(dc / 6.283185) * 6.283185;
+        const k = Math.min(1, dt * 3.5); player.camYaw += dc * k; player.camPitch += (0.08 - player.camPitch) * k; player.camDist += (2.5 - player.camDist) * k; player.lookT = 0;
+        if (talk.ending > 0 && (talk.ending -= dt) <= 0) { talk.ending = 0; talkClose(); return; }
+        if (talk.her) return;
         P.chatH = Math.atan2(player.x - P.rx, player.z - P.rz);
         if (P.inRoom || P.seatArr) { let dh = P.chatH - P.rh; dh -= Math.round(dh / 6.283185) * 6.283185; if (!P.seatArr) { P.rh += dh * Math.min(1, dt * 6); P.h = P.rh; } }
-        if (talk.ending > 0 && (talk.ending -= dt) <= 0) { talk.ending = 0; talkClose(); }
         return;
     }
     // (0.16.0) someone speaks first: now and then, a person passing close who is in the mood (or knows him, or has news)
@@ -254,46 +324,57 @@ function speakFirst(P) {
     if (heat.level > 0 && E.copsNear()) kind = 'warn';
     else if (V.fan) kind = 'fan';
     else { const u = (P.nm * 13 + Math.floor(clock.min)) % 5; kind = ['time', 'light', 'lost', 'time', 'ask'][u]; if (kind === 'ask' && P.warm < 0.4) kind = 'light'; }
-    const line = t.tk_first[kind][(P.nm + P.said++) % t.tk_first[kind].length];
+    const li = (P.nm + P.said++) % t.tk_first[kind].length, line = t.tk_first[kind][li];
     const opts = kind === 'lost' ? ['f_help', 'f_no'] : kind === 'fan' ? ['f_thanks', 'f_photo', 'f_no'] : kind === 'warn' ? ['f_thanks', 'f_no'] : kind === 'ask' ? ['f_give', 'f_no'] : ['f_yes', 'f_no'];
     talkOpen(P, {
-        line, opts, pick: (id, Q) => {
+        line, tone: kind === 'fan' ? 'fan' : kind === 'warn' ? 'scared' : 'ok', k: 'first_' + kind + '_' + li, opts, pick: (id, Q) => {
             const tt = E.t();
-            let k = id === 'f_no' ? 'no' : 'yes', dv = id === 'f_no' ? -0.15 : 0.25;
-            if (kind === 'time' && id === 'f_yes') talk.line = tt.tk_firstR.time.replace('%s', E.clockText());
-            else if (kind === 'lost' && id === 'f_help') { E.helpLost(Q); talk.line = tt.tk_firstR.lost; }
-            else if (kind === 'ask' && id === 'f_give') { E.give(Q, 20); talk.line = tt.tk_firstR.ask; dv = 0.4; }
-            else if (kind === 'fan' && id === 'f_photo') { E.selfie(Q); talk.line = tt.tk_firstR.photo; dv = 0.4; }
-            else talk.line = tt.tk_firstR[k];
+            let k = id === 'f_no' ? 'no' : 'yes', dv = id === 'f_no' ? -0.15 : 0.25, tone = id === 'f_no' ? 'cold' : 'warm', line = null, key = '';
+            if (kind === 'time' && id === 'f_yes') line = tt.tk_firstR.time.replace('%s', E.clockText());
+            else if (kind === 'lost' && id === 'f_help') { E.helpLost(Q); key = 'lost'; }
+            else if (kind === 'ask' && id === 'f_give') { E.give(Q, 20); key = 'ask'; dv = 0.4; }
+            else if (kind === 'fan' && id === 'f_photo') { E.selfie(Q); key = 'photo'; dv = 0.4; tone = 'fan'; }
+            else key = k;
+            if (!talk.on) return;
+            say({ line: line || tt.tk_firstR[key], tone, k: key ? 'firstR_' + key : null });
             Q.memV = Math.max(-1, Math.min(1, Q.memV + dv));
-            talk.opts = options(Q).filter(o => o !== 'hi' && o !== 'again'); talk.sel = talk.opts.length - 1;   // (then he can go on, or Goodbye)
+            talk.opts = options(Q).filter(o => o !== 'hi' && o !== 'again'); talk.sel = talk.opts.length - 1; layout(); talk.sel = talk.opts.length - 1;   // (then he can go on, or Goodbye)
             paint();
         }
     });
     E.sound('first');
 }
 
-// ---------------------------------------------------------------- the panel (AAA style: their name, their line, his answers)
+// ---------------------------------------------------------------- on screen (0.17.16, owner: "not the modal style, immersive like modern
+// games"): cinema bars, their words as a subtitle over the street, his choices as four small lines on the four directions
+const ARROW = { up: '▲', right: '▶', left: '◀', down: '▼' };
+const FACE = { down: 0, right: 1, left: 2, up: 3 };   // (a pad's A, B, X, Y by where they lie)
 function make() {
     panel = document.createElement('div'); panel.className = 'talkp';
-    const head = document.createElement('div'); head.className = 'tk-head'; panel.appendChild(head);
-    elWho = document.createElement('b'); head.appendChild(elWho);
-    elLine = document.createElement('div'); elLine.className = 'tk-line'; panel.appendChild(elLine);
+    for (const c of ['tk-bar tp', 'tk-bar bt']) { const b = document.createElement('div'); b.className = c; panel.appendChild(b); }
+    const sub = document.createElement('div'); sub.className = 'tk-sub'; panel.appendChild(sub);
+    elWho = document.createElement('b'); sub.appendChild(elWho);
+    elLine = document.createElement('div'); elLine.className = 'tk-line'; sub.appendChild(elLine);
     elList = document.createElement('div'); elList.className = 'tk-list'; panel.appendChild(elList);
-    const hint = document.createElement('div'); hint.className = 'tk-hint'; panel.appendChild(hint);
     E.hud().appendChild(panel);
 }
-function paintLine() { if (!panel) make(); elWho.textContent = talk.who; elLine.textContent = '“' + talk.line + '”'; elLine.className = 'tk-line ' + talk.tone; }
+function paintLine() { if (!panel) make(); elWho.textContent = talk.who; elWho.className = talk.her ? 'her' : ''; elLine.textContent = talk.line; elLine.className = 'tk-line ' + talk.tone; }
+function hideChoices() { if (elList) elList.textContent = ''; }
 function paint() {
     if (!panel) make();
     const t = E.t();
     paintLine();
     elList.textContent = '';
-    talk.opts.forEach((o, i) => { const r = document.createElement('div'); r.className = 'tk-o' + (i === talk.sel ? ' f' : '') + (o === 'rob' || o === 'insult' ? ' bad' : ''); r.textContent = t.tk_o[o] || o; elList.appendChild(r); });
-    panel.querySelector('.tk-hint').innerHTML = '<span class="k a">A</span> ' + t.tk_say + '   <span class="k b">B</span> ' + t.tk_leave;
+    for (const k of ['down', 'up', 'left', 'right']) {
+        const o = talk.slot[k]; if (!o) continue;
+        const r = document.createElement('div'); r.className = 'tk-o ' + k + (talk.opts.indexOf(o) === talk.sel ? ' f' : '') + (risky(o) ? ' bad' : '');
+        const key = E.key(FACE[k]), a = document.createElement('i'); a.textContent = key || ARROW[k]; if (key) a.className = 'btn'; r.appendChild(a);   // (the pad's button, or the remote's arrow)
+        if (o === 'bye' || o === 'f_no') r.className += ' bye';
+        const s = document.createElement('span'); s.textContent = (talk.her ? t.gf_o[o] : t.tk_o[o]) || o; r.appendChild(s);
+        elList.appendChild(r);
+    }
     panel.classList.add('on');
 }
-function paintSel() { const L = elList.children; for (let i = 0; i < L.length; i++) L[i].classList.toggle('f', i === talk.sel); }
 
 // ---------------------------------------------------------------- (0.16.7) people with each other
 // One passer-by a step (round the crowd, so ~100 people take ~2 s): one who comes within 2.2 m of another may stop for them. Two

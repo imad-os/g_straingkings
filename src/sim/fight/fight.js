@@ -5,7 +5,7 @@
 import { MOVES, MOVE_LIST, OPEN, TUNE, NP, STANCE, REACT } from './moves.js';
 import { buildFighter, buildReact, writeRow, personScale } from './pose.js';
 import { player, collideBody } from '../player.js';
-import { arms, hurt, crime, pickTarget } from '../combat.js';
+import { arms, hurt, crime, pickTarget, struck, hers } from '../combat.js';
 import { crowd, alarm, clipOf } from '../../world/people.js';
 import { punch } from '../../audio/sound.js';
 import { stats } from '../focus.js';
@@ -273,7 +273,7 @@ function tryHit() {
     const NE = crowd.extra.length;
     for (let k = -NE; k < crowd.active; k++) {
         const Q = k < 0 ? crowd.extra[k + NE] : crowd.list[k];
-        if (!Q.on || Q === p.P || Q.rider || Q.hp <= 0 || Q.down > 0 || Q.rag >= 0 || Q.knock > 0) continue;
+        if (!Q.on || Q === p.P || Q.rider || Q.hp <= 0 || Q.down > 0 || Q.rag >= 0 || Q.knock > 0 || hers(Q)) continue;
         const dx = Q.rx - p.x, dz = Q.rz - p.z; if (dx * dx + dz * dz > TUNE.hitPick * TUNE.hitPick) continue;
         let e = aimAt(Q) - (Q === F.V ? 0.02 : 0);
         // (0.17.12) in front of him and within the blow's reach: it lands (no need to aim exactly)
@@ -289,7 +289,7 @@ function tryHit() {
     const Q = best, dmg = M.dmg * stats.melee * (bz ? 0.9 : 1), hp0 = Q.hp === undefined ? 100 : Q.hp;
     const dummy = !!(Q.agent && Q.agent.tag === 'dummy');
     Q.hitHead = !bz;                                             // (agents.js / ragdoll.js: the library's Hit_Head or Hit_Chest)
-    hurt(Q, dmg, p.x, p.z, false);
+    struck(Q); hurt(Q, dmg, p.x, p.z, false);
     const real = hp0 - (Q.hp === undefined ? 100 : Q.hp);
     punch(M.heavy);
     if (!arms.ring && !dummy) { alarm(p.x, p.z, 25); crime(p.x, p.z, 1); }

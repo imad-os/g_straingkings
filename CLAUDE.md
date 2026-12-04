@@ -681,6 +681,14 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   view direction, raw colour, NaN / Inf, lengths): **Developer tools > Car shader view** (`CARDIAG.view`, `cv_md`) and the bug
   report's `cars.self` (main.js `carSelfTest`: a red hatch drawn alone into a 48² picture in each view, read back: average r g b,
   pixels, darkest / brightest). Check: `tests/cardiag.mjs`.
+- **0.17.16 talking, immersive; Salma face to face, and beside him** (`src/sim/talk.js`, `romance.js`, `src/i18n-salma.js`):
+  cinema bars, subtitle, up to four lines on the four directions = the pad's face buttons (A best, X risky, Y next, B leave) and
+  the remote's arrows (OK = the best). Lines are picked by the moment: witness; gun out (threaten / rob); heated (calm down /
+  provoke); frightened; else the two best + a taunt. LT with empty hands also opens a talk. Salma: at her cafe's terrace
+  17-23 h, "Talk to Salma", walk with me / job / wait / tea / patch me up...; as partner she attacks whom he attacks (`mark` in
+  combat.js; fists, her pistol if he or the target has a gun), shouts, and catches up when left behind. Fixed: tea / sleep set
+  health to NaN (main.js used the renderer's `stats`; the character's is `CS`). Tests: `talk.mjs`, `salma.mjs`.
+- Tests on the owner's PC: use its graphics chip (`--use-angle=d3d11`), not SwiftShader (it loads the processor), one at a time.
 - **0.17.15 three more Mixamo kicks + kick combos:** clips `round` (the long one, from ~2 m), `mma` (high round, finisher),
   `snap` (quick body kick); `CLIPS` in `tools/people.mjs` may give `[from, to]` frames. `kickMove` in fight.js picks the kick
   button's move (far: round; else snap -> kick -> mma by place in the chain); `kicked: true` moves don't count for `shortMax`.

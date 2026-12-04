@@ -1,11 +1,11 @@
-@font-face { font-family: 'Barlow Condensed'; font-weight: 600; src: url(../assets/fonts/barlow-condensed-latin-600-normal.woff2?v=0.17.15) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Barlow Condensed'; font-weight: 700; src: url(../assets/fonts/barlow-condensed-latin-700-normal.woff2?v=0.17.15) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Barlow Condensed'; font-weight: 800; src: url(../assets/fonts/barlow-condensed-latin-800-normal.woff2?v=0.17.15) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Inter'; font-weight: 400; src: url(../assets/fonts/inter-latin-400-normal.woff2?v=0.17.15) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Inter'; font-weight: 500; src: url(../assets/fonts/inter-latin-500-normal.woff2?v=0.17.15) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Inter'; font-weight: 600; src: url(../assets/fonts/inter-latin-600-normal.woff2?v=0.17.15) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Cairo'; font-weight: 400; src: url(../assets/fonts/cairo-arabic-400-normal.woff2?v=0.17.15) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
-@font-face { font-family: 'Cairo'; font-weight: 700; src: url(../assets/fonts/cairo-arabic-700-normal.woff2?v=0.17.15) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 600; src: url(../assets/fonts/barlow-condensed-latin-600-normal.woff2?v=0.17.16) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 700; src: url(../assets/fonts/barlow-condensed-latin-700-normal.woff2?v=0.17.16) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 800; src: url(../assets/fonts/barlow-condensed-latin-800-normal.woff2?v=0.17.16) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Inter'; font-weight: 400; src: url(../assets/fonts/inter-latin-400-normal.woff2?v=0.17.16) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Inter'; font-weight: 500; src: url(../assets/fonts/inter-latin-500-normal.woff2?v=0.17.16) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Inter'; font-weight: 600; src: url(../assets/fonts/inter-latin-600-normal.woff2?v=0.17.16) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Cairo'; font-weight: 400; src: url(../assets/fonts/cairo-arabic-400-normal.woff2?v=0.17.16) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
+@font-face { font-family: 'Cairo'; font-weight: 700; src: url(../assets/fonts/cairo-arabic-700-normal.woff2?v=0.17.16) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
 :root { --acc: 243, 193, 78; --gold: #f3c14e; --hs: 1; --ink: #f4efe6; --mute: #8f9bb0; --deep: #060a11; --ok: #7fe28f; --warn: #ffc457; --bad: #ff6b52;
     --display: 'Barlow Condensed', 'Cairo', Arial, sans-serif; --text: 'Inter', 'Cairo', Arial, sans-serif; }
 html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: var(--text); color: #fff; }
@@ -134,7 +134,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
 #hud.play .top { display: none; }
 #hud.play .toast { bottom: auto; top: 22vh; }
 #hud.play.banOn .toast { top: 64vh; }
-body.talkOn #hud .toast { visibility: hidden; }                     /* (0.16.12: never over the talk panel) */
+#hud.talking .toast { visibility: hidden; }                     /* (0.16.12: never over the talk panel) */
 #hud.play .stat { inset-inline-end: auto; left: 1.5vw; top: 1.2vh; font-size: 2.2vh; padding: 0.6vh 1vw; }
 #hud.play .hint { left: calc(5vw + 32vh); right: calc(5vw + 22vh); }
 #hud:has(.prompt[style*="block"]) .hint { bottom: calc(20px + 7.5vh); }   /* (0.16.22: the A / OK prompt 20 px from the bottom, owner; the hints above it) */
@@ -742,23 +742,30 @@ body.camMode #hud, body.camMode .ph-nav, body.camMode .ply, body.camMode .rad { 
 .ph-card .mlive { display: inline-block; margin-top: 1.2vh; padding: 0.3vh 1vh; border-radius: 0.8vh; background: #ff4e6a; color: #fff; font: 800 1.6vh var(--text); font-style: normal; letter-spacing: 0.06em; }
 .ph-card .mwarn { color: var(--ios-orange); margin-top: 0.8vh; }
 .ph-card .mwhere { margin-top: 1.1vh; text-transform: none; letter-spacing: 0; color: var(--ios-2); }
-/* (0.16.0) talking with people: their name, their line, his answers (src/sim/talk.js) */
-.talkp { position: absolute; left: 50%; bottom: 7vh; transform: translate(-50%, 2vh); width: min(92vw, 112vh); opacity: 0; pointer-events: none; transition: opacity 0.25s ease-out, transform 0.25s ease-out;
-    background: linear-gradient(180deg, rgba(10, 12, 18, 0.86), rgba(6, 8, 12, 0.94)); border-radius: 1.6vh; border: 1px solid rgba(255, 255, 255, 0.08);
-    box-shadow: 0 2vh 6vh rgba(0, 0, 0, 0.55); padding: 2.4vh 3vh 2vh; display: grid; grid-template-columns: 1.25fr 1fr; grid-template-areas: 'head head' 'line list' 'hint hint'; gap: 1.2vh 3vh; }
-.talkp.on { opacity: 1; transform: translate(-50%, 0); }
-.talkp .tk-head { grid-area: head; display: flex; align-items: center; gap: 1.2vh; }
-.talkp .tk-head b { font: 800 2.8vh var(--display); letter-spacing: 0.4vh; text-transform: uppercase; color: var(--acc); unicode-bidi: plaintext; }
-.talkp .tk-head::before { content: ''; width: 0.5vh; height: 2.8vh; border-radius: 0.3vh; background: var(--acc); }
-.talkp .tk-line { grid-area: line; font: 500 3.3vh/1.35 var(--text); color: #f4efe6; unicode-bidi: plaintext; align-self: center; }
-.talkp .tk-line.scared { color: #c9d6ff; } .talkp .tk-line.angry { color: #ff8a7a; } .talkp .tk-line.cold { color: #c8c2b8; } .talkp .tk-line.fan { color: #ffd98a; }
-.talkp .tk-list { grid-area: list; display: flex; flex-direction: column; gap: 0.6vh; }
-.talkp .tk-o { font: 600 2.6vh var(--text); color: rgba(244, 239, 230, 0.82); padding: 0.9vh 1.6vh; border-radius: 1vh; background: rgba(255, 255, 255, 0.04); unicode-bidi: plaintext; transition: background 0.12s; }
-.talkp .tk-o.f { background: var(--acc); color: #0b0d12; }
-.talkp .tk-o.bad { color: #ff9a8c; } .talkp .tk-o.bad.f { background: #d8463a; color: #fff; }
-.talkp .tk-hint { grid-area: hint; font: 600 2vh var(--text); color: rgba(244, 239, 230, 0.6); text-align: end; }
-.talkp .tk-hint .k { display: inline-block; min-width: 2.6vh; height: 2.6vh; line-height: 2.6vh; border-radius: 50%; text-align: center; font: 800 1.6vh var(--display); color: #fff; margin: 0 0.4vh; }
-.talkp .tk-hint .k.a { background: #2ea84f; } .talkp .tk-hint .k.b { background: #d8463a; }
+/* (0.16.0, 0.17.16) talking with people (src/sim/talk.js): cinema bars, their words as a subtitle, his choices on the four directions */
+.talkp { position: absolute; inset: 0; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity 0.35s ease-out, visibility 0.35s; }
+.talkp.on { opacity: 1; visibility: visible; }
+.talkp .tk-bar { position: absolute; left: 0; right: 0; height: 7vh; background: #000; transition: transform 0.4s ease-out; }
+.talkp .tk-bar.tp { top: 0; transform: translateY(-100%); } .talkp .tk-bar.bt { bottom: 0; transform: translateY(100%); }
+.talkp.on .tk-bar { transform: none; }
+.talkp .tk-sub { position: absolute; left: 50%; bottom: 27vh; transform: translateX(-50%); width: min(80vw, 120vh); text-align: center; text-shadow: 0 0.2vh 0.5vh #000, 0 0 2vh rgba(0, 0, 0, 0.85); }
+.talkp .tk-sub b { display: block; font: 800 2.3vh var(--display); letter-spacing: 0.35vh; text-transform: uppercase; color: var(--acc); margin-bottom: 0.4vh; unicode-bidi: plaintext; }
+.talkp .tk-sub b.her { color: #ff7d9c; }
+.talkp .tk-line { font: 600 3.4vh/1.3 var(--text); color: #fff; unicode-bidi: plaintext; }
+.talkp .tk-line.scared { color: #cfdcff; } .talkp .tk-line.angry { color: #ffa094; } .talkp .tk-line.cold { color: #d6d0c6; } .talkp .tk-line.fan, .talkp .tk-line.happy { color: #ffe3a6; }
+.talkp .tk-list { position: absolute; left: 50%; bottom: 8.5vh; transform: translateX(-50%); width: min(96vw, 150vh); height: 17vh; direction: ltr; }
+.talkp .tk-o { position: absolute; display: flex; align-items: center; gap: 1vh; max-width: 47%; font: 600 2.45vh var(--text); color: #f4efe6; padding: 0.8vh 1.8vh; border-radius: 3vh; background: rgba(8, 10, 16, 0.62); border: 0.15vh solid rgba(255, 255, 255, 0.14); }
+.talkp .tk-o span { unicode-bidi: plaintext; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.talkp .tk-o i { font-style: normal; font-size: 1.7vh; color: var(--acc); }
+.talkp .tk-o.up { left: 50%; top: 0; transform: translateX(-50%); }
+.talkp .tk-o.left { right: 53%; top: 5.8vh; flex-direction: row-reverse; }
+.talkp .tk-o.right { left: 53%; top: 5.8vh; }
+.talkp .tk-o.down { left: 50%; top: 11.6vh; transform: translateX(-50%); }
+.talkp .tk-o.bye { color: rgba(244, 239, 230, 0.72); }
+.talkp .tk-o i.btn { display: inline-flex; align-items: center; justify-content: center; width: 2.7vh; height: 2.7vh; border-radius: 50%; border: 0.18vh solid currentColor; font: 800 1.6vh var(--display); }
+.talkp .tk-o.f { border-color: var(--acc); background: rgba(8, 10, 16, 0.85); box-shadow: 0 0 1.6vh rgba(0, 0, 0, 0.5); }
+.talkp .tk-o.bad { color: #ffaa9e; } .talkp .tk-o.bad i { color: #ff6a5a; } .talkp .tk-o.bad.f { border-color: #ff6a5a; }
+#hud.talking .prompt, #hud.talking .hint, #hud.talking .ply .ply-l, #hud.talking .ply .ply-r, #hud.talking .ply .obj, #hud.talking .ply .sub, body.talkOn .ph-nav { visibility: hidden !important; }
 /* 0.16.22: the map icons' rows in Settings > HUD */
 .gs-row .n.mi { display: flex; align-items: center; gap: 1.2vw; }
 .gs-row .n.mi canvas { width: 4.4vh; height: 4.4vh; flex: none; }
@@ -817,7 +824,7 @@ body.wdOn .ph-note { left: 3vw; margin-left: 0; }   /* (0.16.27: in the fitting 
 .sf-box { width: 52vh; height: 52vh; filter: drop-shadow(0 2vh 4vh rgba(0, 0, 0, 0.7)); }
 .sf-svg { width: 100%; height: 100%; }
 .sf-ring { fill: #1b1e24; stroke: #4a4f58; stroke-width: 3; }
-.sf-face { fill: url(#none?v=0.17.15); fill: #2a2e36; stroke: #8b8f97; stroke-width: 2; }
+.sf-face { fill: url(#none?v=0.17.16); fill: #2a2e36; stroke: #8b8f97; stroke-width: 2; }
 .sf-tk { stroke: #9aa0a8; stroke-width: 1.2; }
 .sf-tk.big { stroke: #e8e2d0; stroke-width: 2.2; }
 .sf-n { fill: #e8e2d0; font: 700 13px 'Barlow Condensed', sans-serif; text-anchor: middle; }

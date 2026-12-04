@@ -68,7 +68,7 @@ export function pickTarget(range, cone) {
     bestP = null; bestS = 1e9;
     const hx = Math.sin(player.h), hz = Math.cos(player.h), cc = Math.cos(cone);
     for (let k = -crowd.extra.length; k < crowd.active; k++) {
-        const P = personAt(k); if (!P || P.down > 0 || P.hp <= 0) continue;
+        const P = personAt(k); if (!P || P.down > 0 || P.hp <= 0 || hers(P)) continue;   // (never his own Salma)
         const dx = P.rx - player.x, dz = P.rz - player.z, d = Math.hypot(dx, dz); if (d > range || d < 0.3) continue;
         const c = (dx * hx + dz * hz) / d; if (c < cc) continue;
         const s = (1 - c) * 30 + d * 0.15 - (P.threat ? 12 : 0); if (s >= bestS) continue;
@@ -219,7 +219,7 @@ function shoot(W) {
         let q = 0; while (q < nh && HITP[q] !== hitP) q++;
         if (q < nh) HITD[q] += dmg; else if (nh < 4) { HITP[nh] = hitP; HITD[nh] = dmg; nh++; }
     }
-    for (let q = 0; q < nh; q++) { hurt(HITP[q], HITD[q], gx, gz, true, W.push || 0); HITP[q] = null; }
+    for (let q = 0; q < nh; q++) { struck(HITP[q]); hurt(HITP[q], HITD[q], gx, gz, true, W.push || 0); HITP[q] = null; }
     focusShot(headE, hitE);
 }
 // a punch or a swing: everyone within reach in front (60 degrees) is struck
@@ -228,13 +228,17 @@ function melee(W) {
     const p = player, hx = Math.sin(p.h), hz = Math.cos(p.h);
     let any = false;
     for (let k = -crowd.extra.length; k < crowd.active; k++) {
-        const P = personAt(k); if (!P || P.down > 0) continue;
+        const P = personAt(k); if (!P || P.down > 0 || hers(P)) continue;
         const dx = P.rx - p.x, dz = P.rz - p.z, d = Math.hypot(dx, dz); if (d > W.reach || d < 0.05) continue;
         if ((dx * hx + dz * hz) / d < 0.5) continue;
-        hurt(P, W.dmg * stats.melee, p.x, p.z, !!W.blade); any = true;   // (0.8.8: stronger with his level)
+        struck(P); hurt(P, W.dmg * stats.melee, p.x, p.z, !!W.blade); any = true;   // (0.8.8: stronger with his level)
     }
     if (any) { punch(W.id === 'bat'); if (!arms.ring) { alarm(p.x, p.z, W.blade ? 9 : 25); crime(p.x, p.z, 1); } }
 }
+// (0.17.16, owner: "she should attack when I attack") the one he is attacking, for his partner (src/sim/agents.js): 15 s
+export const mark = { P: null, t: 0 };
+export function hers(P) { const A = P && P.agent; return !!(A && A.friend && A.tag.startsWith('gf')); }
+export function struck(P) { if (!P || hers(P) || (P.agent && (P.agent.role === 0 || P.agent.tag === 'dummy'))) return; mark.P = P; mark.t = 15; }
 // damage to a person: falls back (hit), runs; or dies (the body stays a while, blood when allowed)
 export function hurt(P, dmg, fx0, fz0, shot, push, burn) {    // (burn: fire, src/sim/fire.js: no blood)
     if (P.hp === undefined) P.hp = 100;

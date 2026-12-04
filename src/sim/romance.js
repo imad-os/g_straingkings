@@ -28,11 +28,12 @@ import { mission } from '../ui/play.js';
 import { fx } from '../world/fx.js';
 import { world, nearestRoad } from '../world/world.js';
 import { age } from './age.js';
+import { stats } from './focus.js';
 
 export const GF = 'salma';
 export const rel = { met: false, stage: 0, love: 0, trust: 60, day: 0, nextMsg: 360, waitT: -1, date: null, ver: 0, msg: '', msgArg: '',
     sweetDay: -1, giftDay: -1, alibiDay: -1, nights: 0, danger: null, dangerT: 1440, A: null, hx: -837, hz: -214, cafe: '', lastMin: 0, card: '', gone: 0, goA: null,
-    pt: null, hurtDay: -9 };   // pt (0.16.0): his partner for a while ({ st: 'ask' | 'coming' | 'with', t, x, z, A }); hurtDay: the day she was hurt at his side
+    pt: null, hurtDay: -9, awayT: 0, howDay: -1, patchDay: -1, teaAt: -1e9 };   // pt (0.16.0): his partner for a while ({ st: 'ask' | 'coming' | 'with', t, x, z, A }); hurtDay: the day she was hurt at his side
 export const GIFTS = [[200, 5, 2], [900, 12, 5], [3500, 25, 10]];          // DH, love, trust
 const LOOK = [194, 140, 110, 128, 30, 30, 34, 0, 40, 60, 100, 2, 230, 230, 228, 140, 40, 28, 22, 0, 0, 0, 0, 0];   // (skin, a dark fitted top, jeans, white trainers, long dark hair)
 const T4 = new Float32Array(4);
@@ -112,7 +113,7 @@ export function relTalk() {
     if (n === 'meet') {
         rel.met = true; rel.stage = 1; rel.love = 10; rel.trust = 60; rel.cafe = (cafeOf() || {}).id || '';
         say('rl_hi'); rel.card = 'rl_c_meet'; rel.msg = 'rl_m_met'; rel.nextMsg = now() + 300;
-        walkAgent(rel.A, rel.A.x + 6, rel.A.z + 6, 1.3); rel.A.tag = 'gfGo'; rel.goA = rel.A; rel.gone = 20; rel.A = null; rel.ver++;
+        walkAgent(rel.A, rel.A.x + 6, rel.A.z + 6, 1.3); rel.A.tag = 'gfGo'; rel.goA = rel.A; rel.gone = 20; rel.A = null; rel.awayT = now() + 120; rel.ver++;
     } else if (n === 'dinner') {
         const cost = Math.min(game.money, 150); why('date', ''); game.money -= cost;
         E.timeJump(90); rel.card = 'rl_c_dinner'; add(8, 3); dateEnd(true);
@@ -130,7 +131,7 @@ function dateEnd(ok) {
     mission.obj = ''; mission.target = false; fx.goal.on = false;
     if (gig.pax && gig.pax.gf) gig.pax = null;
     if (rel.A && rel.A.on) { walkAgent(rel.A, rel.A.x + 8, rel.A.z + 8, 1.3); rel.A.tag = 'gfGo'; rel.goA = rel.A; rel.gone = 20; }
-    rel.A = null;
+    rel.A = null; rel.awayT = now() + 120;
     if (ok && D) setTimeout0(D.kind === 'home' ? 'rl_morning' : 'rl_after');   // (its card says it: no toast over it)
     rel.ver++;
 }
@@ -160,7 +161,7 @@ export function romanceStep(dt, hereRoom) {
     }
     partnerStep(dt);                                                  // (0.16.0 his partner for a while)
     if (rel.danger) { dangerStep(dt); return; }
-    const D = rel.date; if (!D) return;
+    const D = rel.date; if (!D) { terrace(t); return; }
     D.t += dt;
     if (D.st === 0) {                                                 // planned: she is there from 30 minutes before
         // (0.17.7, owner: "she never shows up") a story mission or a job at the hour of the date held her back without a word and
@@ -212,9 +213,114 @@ export function romanceStep(dt, hereRoom) {
         if (hereRoom && hereRoom.id === D.where) { free(); rel.nights++; E.timeJump(((8 * 60 + 30) - clock.min + 1440) % 1440); rel.card = 'rl_c_night'; add(10, 5); dateEnd(true); }
     }
 }
+// (0.17.16, owner: "we can go for missions together and hang out") a free evening: she sits at her café's terrace, to talk to
+function terrace(t) {
+    const S = cafeOf(); if (!S || !player.on || rel.pt) return;
+    const evening = clock.min >= 17 * 60 && clock.min < 23 * 60, d = Math.hypot(player.x - S.px, player.z - S.pz);
+    if (evening && d < 90 && !rel.A && !rel.goA && t >= rel.awayT && !jobs.kind) her(S.px + Math.cos(S.h) * 2.2, S.pz - Math.sin(S.h) * 2.2, S.h);
+    else if ((!evening || d > 140) && rel.A) free();
+}
+// ---------------------------------------------------------------- (0.17.16) face to face with her (src/sim/talk.js shows it)
+// where she stands now, if he can talk to her (met; on a date, with him, on her way, at her terrace), or null
+export function salmaP() {
+    if (!rel.met || rel.danger) return null;
+    const A = (rel.pt && rel.pt.A) || rel.A; if (!A || !A.on || A.tag === 'gfGo' || A.P.hp <= 0 || A.P.down > 0) return null;
+    return A.P;
+}
+export function salmaHold(on) { const A = (rel.pt && rel.pt.A) || rel.A; if (A && A.on) A.talking = on; }
+// a line of hers by name (t.gf[k]: variants, never the same twice running)
+const lastV = {};
+function line(k, tone, extra) {
+    const L = E.t().gf[k] || [''];
+    let i = Math.floor(Math.random() * L.length); if (L.length > 1 && i === lastV[k]) i = (i + 1) % L.length; lastV[k] = i;
+    return Object.assign({ line: L[i], tone, k: k + '_' + i }, extra);
+}
+const hurtHim = () => player.hp < stats.hp * 0.7;
+export function salmaGreet() {
+    const P = salmaP();
+    if (P && P.hp < 75) return line('hi_hurt', 'scared');
+    if (heat.level > 0) return line('hi_heat', 'scared');
+    if (rel.waitT >= 0 || rel.trust < 35) return line('hi_upset', 'cold');
+    if (hurtHim()) return line('hi_youhurt', 'scared');
+    if (rel.pt) return line('hi_with', 'happy');
+    if (rel.stage >= 3) return line('hi_love', 'happy');
+    return line(clock.min >= 21 * 60 || clock.min < 6 * 60 ? 'hi_night' : 'hi', 'warm');
+}
+// what he can say to her now: scored from how things are, the best three and Goodbye; each once a talk
+export function salmaOpts(used) {
+    const L = [], add = (id, s) => { if (!used[id] && s > 0) L.push([id, s]); };
+    const P = salmaP(), D = rel.date, pt = rel.pt, A = pt && pt.A;
+    add('sorry', rel.waitT >= 0 || rel.trust < 35 ? 10 : 0);
+    add('ok', P && P.hp < 75 ? 9 : 0);
+    add('patch', hurtHim() && rel.stage >= 2 && rel.patchDay !== rel.day ? 8.5 : 0);
+    if (pt && pt.st === 'with') {
+        if (A && A.on) add(A.hold ? 'follow' : 'wait', heat.level > 0 ? 7 : 5);
+        add('tea', heat.level === 0 && now() - rel.teaAt > 180 ? 6 : 0);
+        add('home', heat.level >= 3 || pt.end < 30 ? 7.5 : 2);
+    } else if (!pt) {
+        add('job', rel.stage >= 2 && heat.level < 3 && !(D && D.kind !== 'walk') ? 7 : 0);
+        add('hang', heat.level === 0 && !D ? (rel.stage >= 2 ? 6 : 6.8) : 0);
+        add('dinner', !D && heat.level === 0 && clock.min >= 11 * 60 && clock.min < 20 * 60 ? 4.8 : 0);
+    }
+    add('sweet', rel.sweetDay !== rel.day && rel.waitT < 0 && heat.level === 0 ? 5.5 : 0);
+    add('how', rel.howDay !== rel.day ? 5.2 : 2.5);
+    L.sort((a, b) => b[1] - a[1]);
+    const out = L.slice(0, heat.level >= 3 ? 2 : 3).map(x => x[0]); out.push('bye');
+    return out;
+}
+// her free in the street to walk with him: the same partner as asked in her thread, from where she stands
+function join() {
+    let A = rel.A && rel.A.on ? rel.A : null;
+    if (rel.date) { rel.date = null; if (jobs.kind === 'date') jobs.kind = ''; mission.obj = ''; mission.target = false; fx.goal.on = false; }
+    if (!A) A = ptAgent(player.x + Math.cos(player.h) * 1.4, player.z - Math.sin(player.h) * 1.4, player.h);
+    if (!A) return false;
+    A.friend = true; A.ally = true; A.tag = 'gfPt'; A.mode = 0; A.w = 2; A.P.noDie = true; A.accK = 1; A.P.hp = Math.max(A.P.hp, 100); A.P.onHurt = null; A.hold = false;
+    agents.ally = A; rel.A = null; rel.pt = { st: 'with', t: 0, x: A.x, z: A.z, A, end: PT_HOURS }; rel.msg = 'rl_m_ptwith'; rel.ver++;
+    return true;
+}
+// his line to her: what happens, and her answer { line, tone, k, end: the talk is over }
+export function salmaPick(id) {
+    const A = rel.pt && rel.pt.A;
+    switch (id) {
+        case 'how': {
+            if (rel.howDay !== rel.day) { rel.howDay = rel.day; add(1, 1); }
+            return line(rel.trust < 45 ? 'how_cold' : clock.min >= 21 * 60 || clock.min < 6 * 60 ? 'how_tired' : 'how', rel.trust < 45 ? 'cold' : 'warm');
+        }
+        case 'sweet': rel.sweetDay = rel.day; add(2, 1); return line('sweet', 'happy');
+        case 'sorry': rel.waitT = -1; add(1, 6); return line('sorry', 'warm');
+        case 'ok': add(1, 2); return line('ok', 'scared');
+        case 'patch': rel.patchDay = rel.day; player.hp = stats.hp; add(2, 2); return line('patch', 'scared');
+        case 'wait': if (A && A.on) A.hold = true; return line('wait', 'ok', { end: true });
+        case 'follow': if (A && A.on) A.hold = false; return line('follow', 'happy', { end: true });
+        case 'tea': rel.teaAt = now() + 30; player.hp = stats.hp; if (A && A.on) A.P.hp = 100; add(4, 3); E.timeJump(30); return line('tea', 'happy', { end: true, endT: 4 });
+        case 'job': case 'hang': {
+            let no = '';
+            if (id === 'job') no = rel.stage < 2 ? 'rl_pt_notyet' : decide(); else if (rel.trust < 35) no = 'rl_pt_trust';
+            if (no) return { line: E.t()[no], tone: 'cold', k: no };
+            if (!join()) return line('bye', 'ok', { end: true });
+            if (id === 'hang') add(2, 1);
+            return line(id === 'job' ? 'job' : 'hang', 'happy', { end: true });
+        }
+        case 'dinner': { const r = askOut('dinner'); return r ? line('no', 'cold') : line('dinner', 'happy'); }
+        case 'home': sendHome(); return line('home', 'warm', { end: true });
+    }
+    return line(rel.trust < 45 ? 'bye_cold' : 'bye', rel.trust < 45 ? 'cold' : 'warm', { end: true, endT: 1.8 });
+}
+// (0.17.16) what she shouts beside him: going in, hurt, when it is over (not on top of each other)
+const BK = { had: false, hp: 100, t: 0 };
+function barks(A, dt) {
+    if (BK.t > 0) BK.t -= dt;
+    const f = !!A.tgt, hp = A.P.hp;
+    if (BK.t <= 0 && !A.talking) {
+        const k = hp < BK.hp - 1 ? 'pain' : f && !BK.had ? 'fight' : !f && BK.had && hp > 0 ? 'win' : '';
+        if (k) { E.bark(line(k, k === 'pain' ? 'scared' : k === 'win' ? 'happy' : 'angry'), A.P); BK.t = 7; }
+    }
+    BK.had = f; BK.hp = hp;
+}
 // she walks beside him (a step to his right), at his pace
 function follow(A, dt) {
     if (!A || !A.on || !player.on) return;
+    if (A.talking) { A.mode = 4; return; }
     const rx = Math.cos(player.h), rz = -Math.sin(player.h), x = player.x + rx * 1.1 - Math.sin(player.h) * 0.4, z = player.z + rz * 1.1 - Math.cos(player.h) * 0.4;
     const d = Math.hypot(A.x - x, A.z - z);
     if (d > 0.6) walkAgent(A, x, z, d > 4 ? 3.2 : d > 1.5 ? 1.9 : 1.3); else A.mode = 4;
@@ -306,7 +412,7 @@ function partnerStep(dt) {
         return;
     }
     // with him
-    P.end -= dt;
+    P.end -= dt; if (P.A && P.A.on) barks(P.A, dt);
     if (P.end <= 0) { ptEnd('rl_pt_late', true); return; }
     if (heat.level >= 4) { ptEnd('rl_pt_hot', false); add(0, -3); return; }
     const A = P.A;
