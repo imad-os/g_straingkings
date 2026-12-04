@@ -6,20 +6,26 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+concurrency: { group: voices, cancel-in-progress: true }
 jobs:
   voices:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
+        with: { ref: main }
       - uses: actions/setup-python@v5
         with: { python-version: '3.11' }
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: pip install piper-tts==1.2.0
       - run: python tools/voices.py
+      # (onto the newest main, whatever was pushed meanwhile: the recordings just made replace the old ones whole)
       - run: |
           git config user.name "voice-bot"
           git config user.email "voice-bot@users.noreply.github.com"
-          git add assets/audio/voice assets/LICENSES/voices
+          mv assets/audio/voice /tmp/voice-new && mv assets/LICENSES/voices /tmp/lic-new
+          git checkout -- . && git fetch origin main && git checkout -B main origin/main
+          rm -rf assets/audio/voice && mv /tmp/voice-new assets/audio/voice
+          mkdir -p assets/LICENSES/voices && cp /tmp/lic-new/* assets/LICENSES/voices/
+          git add -A assets/audio/voice assets/LICENSES/voices
           git commit -m "Voices: people, police radio and GPS (Piper)" || exit 0
-          git pull --rebase origin main
           git push origin HEAD:main

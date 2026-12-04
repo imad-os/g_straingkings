@@ -4,7 +4,7 @@
 # voice's MODEL_CARD is kept in assets/LICENSES/voices/). Runs in the GitHub Action .github/workflows/voices.yml:
 #   talk:  the strangers' lines in four voices (m0 m1 f0 f1) and Salma's in her own (tools/voice-lines.json, from the game's
 #          texts: tools/voice-lines.mjs), each with its emotion -> assets/audio/voice/talk/<lang>_<who>_<line>.ogg
-#   radio: every dispatch line in the language's police voices (+ one by pitch), through a radio -> .../radio/<lang>_<line>_<v>.ogg
+#   radio: every dispatch line in the language's police voices (+ one by pitch), through a radio (clear) -> .../radio/<lang>_<line>_<v>.ogg
 #   gps:   one clear voice per language -> assets/audio/voice/gps/<lang>_<line>.ogg
 # Piper has no emotion control: an emotion is its pace and liveliness (length / noise scales), the pitch, a tremble and a drive.
 # Arabic has only a man's Piper voice (ar_JO-kareem): Salma and the women there are that voice raised in pitch (an approximation).
@@ -198,32 +198,22 @@ def hiss(rng, secs, amp, lo=700, hi=3600):
     n = int(round(SR * secs)); y = band(rng.standard_normal(n + 512), lo, hi)[:n]
     return y / (np.std(y) + 1e-9) * amp
 
-# a voice through a police radio: the key click and squelch opening, the voice narrow, squashed, overdriven and coarse, static
-# and crackle under it, the signal fluttering and now and then breaking up, then the end beep and the squelch tail
+# a voice through a police radio, the words kept clear (owner: "the sample is not clear what he is saying, the effects are too
+# much"): a narrower channel, an even level and a touch of drive; the radio is heard mostly around the words: the key click and
+# squelch opening, a faint static, the end beep and a short squelch tail
 def radio(v, urgent, seed):
     rng = np.random.default_rng(seed)
-    v = level(band(v, 480, 2700), 0)
-    env = np.sqrt(np.convolve(v * v, np.ones(900) / 900, 'same')) + 0.04
-    v = level(v / env ** 0.65, 0)                                    # (the handset's gain control: all of it loud)
-    v = drive(v, 4.8 if urgent else 3.2)
-    held = np.repeat(v[::3], 3)[:len(v)]                             # (coarse: every third sample held, in 8 bits)
-    v = 0.62 * v + 0.38 * np.round(held * 110) / 110
-    v = level(band(v, 430, 2900), -2.5)
-    t = np.arange(len(v)) / SR
-    v *= 1 + 0.10 * np.sin(2 * np.pi * (4.2 + rng.random() * 3) * t + rng.random() * 6)
-    for _ in range(1 + int(rng.random() * 2) if len(v) > SR else 0):  # (the signal breaking up)
-        a = int(rng.random() * (len(v) - SR // 10)); n = int(SR * (0.018 + rng.random() * 0.03))
-        v[a:a + n] = v[a:a + n] * 0.15 + hiss(rng, n / SR, 0.12)[:n]
-    v += hiss(rng, len(v) / SR, 0.032)[:len(v)]
-    for _ in range(int(len(v) / SR * 4)):                             # (crackle)
-        a = int(rng.random() * (len(v) - 60)); v[a:a + 40] += rng.standard_normal(40) * 0.14 * np.linspace(1, 0, 40)
-    v = band(v, 380, 3100)                                            # (all of it through the one narrow channel)
-    open_ = np.concatenate([tone(180, 0.012, 0.7), hiss(rng, 0.07, 0.20), tone(1250 if not urgent else 1600, 0.055, 0.28), hiss(rng, 0.035, 0.05)])
-    tail = hiss(rng, 0.19, 0.30); tail *= np.linspace(1, 0.25, len(tail))
-    end = np.concatenate([hiss(rng, 0.05, 0.04), tone(1750, 0.065, 0.30), tone(1380, 0.065, 0.30), tail, tone(140, 0.014, 0.5)])
+    v = level(band(v, 300, 3600), 0)
+    env = np.sqrt(np.convolve(v * v, np.ones(1100) / 1100, 'same')) + 0.08
+    v = level(v / env ** 0.35, 0)                                    # (the handset's gain control, gently)
+    v = level(drive(v, 1.7 if urgent else 1.2), -2.5)
+    v += hiss(rng, len(v) / SR, 0.006)[:len(v)]
+    open_ = np.concatenate([tone(180, 0.010, 0.35), hiss(rng, 0.055, 0.07), tone(1250 if not urgent else 1600, 0.05, 0.13), hiss(rng, 0.03, 0.012)])
+    tail = hiss(rng, 0.13, 0.10); tail *= np.linspace(1, 0.25, len(tail))
+    end = np.concatenate([hiss(rng, 0.05, 0.006), tone(1750, 0.06, 0.14), tone(1380, 0.06, 0.14), tail, tone(140, 0.012, 0.25)])
     if urgent:                                                        # (an alert tone before an urgent call)
-        open_ = np.concatenate([tone(960, 0.09, 0.30), tone(1280, 0.09, 0.30), open_])
-    return level(np.concatenate([open_, v, end]), -2.5)
+        open_ = np.concatenate([tone(960, 0.085, 0.15), tone(1280, 0.085, 0.15), open_])
+    return level(np.concatenate([open_, v, end]), -2.0)
 
 def main():
     for d in ('radio', 'gps', 'talk'):
@@ -237,8 +227,8 @@ def main():
             takes = [(m, s, 1.0) for m, s in voices] + [(voices[0][0], voices[0][1], 0.9)]   # + the first voice pitched (a second officer)
             for (m, s, pitch) in takes:
                 w = TMP + '/r.wav'
-                if not say(m, s, texts[lang], w, 0.80 if hot else 0.93, 0.9 if hot else 0.7, 1.0 if hot else 0.8): continue
-                x = shaped(w, pitch * (1.085 if hot else 1.0), '')
+                if not say(m, s, texts[lang], w, 0.88 if hot else 0.98, 0.75 if hot else 0.667, 0.85 if hot else 0.8): continue
+                x = shaped(w, pitch * (1.06 if hot else 1.0), '')
                 encode(radio(x, hot, 100 * len(line) + n + len(lang)), f'{OUT}/radio/{lang}_{line}_{n}.ogg')
                 n += 1
             index['radio'][lang][line] = n
