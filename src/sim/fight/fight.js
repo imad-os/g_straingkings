@@ -157,7 +157,7 @@ export function fistInput(press, T) { if (press) { F.buf = TUNE.buffer / 1000; w
 export function kickTry() {
     const p = player;
     if (!F.on || arms.cur !== 0 || !p.on || p.dead || p.air || p.knockT > 0 || !MOVES.kick.anim) return false;
-    const T = pickTarget(meetAt(MOVES.kick) + MOVES.kick.step + TUNE.hitSlack, 0.95); if (!T || T.knock > 0) return false;
+    const T = pickTarget(meetAt(MOVES.round) + MOVES.round.step + 0.15, 0.95); if (!T || T.knock > 0) return false;
     F.buf = TUNE.buffer / 1000; wantT = T; F.kick = true; return true;
 }
 export function fightBusy() { return F.on && !!F.m; }
@@ -174,7 +174,7 @@ function distTo(T) { if (!T) return 99; const dx = T.rx - player.x, dz = T.rz - 
 // the next move: an opener by distance, else the best of the routes from the last one (route weight, distance, a little chance)
 // (0.17.12, owner: "it punches normal punches even when the enemy is not in my reach") the short blows reach this far (with
 // their step in); past it, the lunge, in a chain too
-function shortMax() { let m = 0; for (let i = 0; i < MOVE_LIST.length; i++) { const M = MOVE_LIST[i]; if (M.knock || (TUNE.clips && !M.anim)) continue; m = Math.max(m, M.reach[1] + M.step); } return m; }
+function shortMax() { let m = 0; for (let i = 0; i < MOVE_LIST.length; i++) { const M = MOVE_LIST[i]; if (M.knock || M.kicked || (TUNE.clips && !M.anim)) continue; m = Math.max(m, M.reach[1] + M.step); } return m; }
 function choose(prev, d) {
     if (TUNE.clips && MOVES.lunge.anim && d < 50 && d > shortMax() + 0.05 && !(prev === MOVES.lunge && F.prev2 === MOVES.lunge)) return MOVES.lunge;
     if (!prev) { for (let i = 0; i < OPEN.length; i++) if (d < OPEN[i][0] && (!TUNE.clips || MOVES[OPEN[i][1]].anim)) return MOVES[OPEN[i][1]]; return MOVES.jab; }
@@ -188,6 +188,12 @@ function choose(prev, d) {
         if (s > bs) { bs = s; best = M; }
     }
     return best || MOVES.jab;
+}
+// (0.17.15) the kick button's combo: from far, the long roundhouse (it closes the gap); in reach, by the blow's place in the chain:
+// the quick body kick, then the front kick, then the high round kick as the finisher (punches then kicks ends on the finisher too)
+function kickMove(d, n) {
+    if (d > meetAt(MOVES.kick) + 0.15 && !(n && F.prevM === MOVES.round)) return MOVES.round;
+    return n === 0 ? MOVES.snap : n === 1 ? MOVES.kick : MOVES.mma;
 }
 function meetAt(M) { const K = TUNE.clips && M.anim && M.anim.fist; return K ? TUNE.chestR + K[1] * personScale(player.P) : M.reach[1] - 0.1; }
 function startMove(M, T) {
@@ -224,7 +230,7 @@ function tryStart() {
         if (F.t < F.chainAt) return false;
     } else if (F.endT * 1000 > TUNE.chainGrace || F.chain >= TUNE.maxChain) { F.chain = 0; F.prevM = null; F.prev2 = null; }
     const T = targetNow();
-    if (F.kick) { F.kick = false; if (T) { startMove(MOVES.kick, T); return true; } }
+    if (F.kick) { F.kick = false; if (T) startMove(kickMove(distTo(T), F.chain), T); return true; }   // (him down meanwhile: the press dropped, no blow into the air)
     if (T && !fightDev.force && distTo(T) > meetAt(MOVES.lunge) + MOVES.lunge.step + TUNE.hitSlack) {   // (too far for any blow: he turns to him)
         player.wantH = player.h = Math.atan2(T.rx - player.x, T.rz - player.z); if (!F.m) F.chain = 0; return true;
     }

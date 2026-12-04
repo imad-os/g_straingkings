@@ -110,7 +110,7 @@ export const MOVES = {
         side: 1, phases: [[70, 'in', 'cross_load'], [110, 'outC', 'cross_ext'], [50, 'hold', 'cross_ext'], [220, 'inOut', 'guard']],
         lag: [0, 30, 55], reach: [0.55, 0.95], step: 0.22, stepT: [40, 190], dragT: [200, 380],
         dmg: 14, stam: 7, react: 'headHeavy', bodyChance: 0.25, hitstop: 60, push: [0.15, 0, 1], heavy: false,
-        next: { power: 3, jab: 1, lunge: 1 }, cancelAt: 0.4,
+        next: { power: 3, mma: 2.8, jab: 1, lunge: 1 }, cancelAt: 0.4,
         anim: { clip: 'cross', rate: 1.25, hit: 8, chain: 18, end: 29 }
     },
     hook: {
@@ -144,9 +144,35 @@ export const MOVES = {
     kick: {
         side: 1, phases: [[80, 'in', 'jab_load'], [160, 'outC', 'jab_ext'], [60, 'hold', 'jab_ext'], [400, 'inOut', 'guard']],
         lag: [0, 15, 30], reach: [0.9, 1.45], step: 0.3, stepT: [40, 300], dragT: [40, 300],
-        dmg: 20, stam: 12, react: 'headHeavy', bodyChance: 1, hitstop: 85, push: [0, 0, 1], heavy: true, knock: true,
+        dmg: 20, stam: 12, react: 'headHeavy', bodyChance: 1, hitstop: 85, push: [0, 0, 1], heavy: true, kicked: true,   // (0.17.15: knocks down only as a third blow)
         next: { jab: 2, cross: 2 }, cancelAt: 0.5,
         anim: { clip: 'kick', rate: 1.15, hit: 19, chain: 32, end: 43, fist: [-0.08, 1.25, 1.35] }
+    },
+    // (0.17.15, owner: "best 3 kicks, one that hits from 2 m, and combos") the owner's Mixamo kicks, all with the right leg, picked by
+    // the kick button (fight.js kickMove). kicked: true = not a punch (it doesn't count for the punches' reach, shortMax).
+    // "Roundhouse Kick": the long one, the hips driving in ~0.55 m, the foot out ~1.45 m: with its step it meets a man 2 m away
+    round: {
+        side: 1, phases: [[80, 'in', 'jab_load'], [160, 'outC', 'jab_ext'], [60, 'hold', 'jab_ext'], [400, 'inOut', 'guard']],
+        lag: [0, 15, 30], reach: [1.5, 2.0], step: 0.5, stepT: [60, 420], dragT: [60, 420],
+        dmg: 22, stam: 14, react: 'headHeavy', bodyChance: 1, hitstop: 95, push: [0.8, 0, 0.6], heavy: true, kicked: true,
+        next: { jab: 2, cross: 2 }, cancelAt: 0.5,
+        anim: { clip: 'round', rate: 1.35, hit: 17, chain: 31, end: 48, fist: [-0.12, 1.44, 1.35] }
+    },
+    // "Mma Kick": a high round kick swinging across, the combo's finisher
+    mma: {
+        side: 1, phases: [[80, 'in', 'jab_load'], [160, 'outC', 'jab_ext'], [60, 'hold', 'jab_ext'], [400, 'inOut', 'guard']],
+        lag: [0, 15, 30], reach: [0.8, 1.3], step: 0.35, stepT: [40, 300], dragT: [40, 300],
+        dmg: 21, stam: 12, react: 'headHeavy', bodyChance: 1, hitstop: 90, push: [1, 0, 0.4], heavy: true, knock: true, kicked: true,
+        next: { jab: 2, cross: 1 }, cancelAt: 0.5,
+        anim: { clip: 'mma', rate: 1.2, hit: 12, chain: 21, end: 30, fist: [0, 1.15, 1.4] }
+    },
+    // "Kicking": the quick one at body height, a combo's opener
+    snap: {
+        side: 1, phases: [[60, 'in', 'jab_load'], [120, 'outC', 'jab_ext'], [50, 'hold', 'jab_ext'], [300, 'inOut', 'guard']],
+        lag: [0, 15, 30], reach: [0.7, 1.15], step: 0.35, stepT: [20, 260], dragT: [20, 260],
+        dmg: 12, stam: 7, react: 'headLight', bodyChance: 1, hitstop: 55, push: [0, 0, 1], heavy: false, kicked: true,
+        next: { jab: 3, cross: 2 }, cancelAt: 0.5,
+        anim: { clip: 'snap', rate: 1.3, hit: 12, chain: 20, end: 32, fist: [-0.02, 1.04, 0.97] }
     }
 };
 // the opener (no chain running): by distance (m centre to centre); a target farther than all: the jab

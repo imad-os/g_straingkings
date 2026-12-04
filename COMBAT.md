@@ -503,7 +503,7 @@ unchanged or better than the Stage 1 baseline.
 ## 10. STATUS
 
 - **Current stage: Stage 2 (owner's scope, 2026-12-04), part 1 released in 0.17.10 (reach punch, knockdowns, NPCs), knockdowns
-  made rare in 0.17.11 (owner: "a fist fight is long"), auto aim in 0.17.12; the owner's Mixamo power hand + kick in 0.17.14 (Stage 2's scope done); No other punch in UAL1 / UAL2
+  made rare in 0.17.11 (owner: "a fist fight is long"), auto aim in 0.17.12; the owner's Mixamo power hand + kick in 0.17.14 (Stage 2's scope done), three more kicks and kick combos in 0.17.15; No other punch in UAL1 / UAL2
   (checked 2026-12-04: only Punch_Jab, Punch_Cross, Melee_Hook; OverhandThrow offered as a haymaker, not taken yet).** Stage 1 started 2026-12-03 on the owner's word ("Pls start now").
 - **Owner's answers (2026-12-03):** punches and all their combo routes on **one button** (attack, Y by default); **X = kicks**
   (Stage 3; X is `jump` on foot today in `src/controls.js`, that clash is settled when Stage 3 starts); **hitstop is part of
@@ -560,6 +560,16 @@ unchanged or better than the Stage 1 baseline.
   `P.hitHead`, read by agents.js and ragdoll.js); the clips' punches land at chest height, so with clips every blow is a body
   blow. The built reactions are not drawn with clips. A hook, kicks, blocks, knockdowns need more clips (Mixamo / MoCap Online /
   UAL2): the owner's choice.
+- **0.17.15 (2026-12-04), three more kicks and combos** (owner: "best 3, one that hits from 2 m, and make combos"):
+  - From the owner's four files: "Roundhouse Kick" = `round`, "Mma Kick" = `mma`, "Kicking" = `snap` (idle lead-ins cut).
+    Not used: "Roundhouse Kick (1)" (ends 0.6 m forward on the other leg: needs root motion).
+  - **Kick button:** farther than ~1.55 m (up to ~2.3 m): the long roundhouse. Closer, by place in the chain: quick body kick ->
+    front kick -> high round kick. After a roundhouse: front kick -> high round kick.
+  - **Attack button:** jab -> cross -> power hand or the high round kick. Kick presses mix with punches.
+  - **Knockdown:** the front kick no longer knocks down as a first or second blow (nor the roundhouse): only a third blow, the
+    high round kick or the lunge, and only once the balance is gone. A kick pressed at someone just knocked down is dropped.
+  - **NPCs:** the long roundhouse from 1.5-2.15 m, short kicks close, snap / high round kick inside their chains.
+  - Tests: 'kick round / mma / snap', 'kick combo 2 m'; the fight test now waits for its steps to run (the old timing flakes).
 - **0.17.14 (2026-12-04), the owner's Mixamo clips: the power hand and the kick** (Stage 2's kick):
   - `tools/lib/fbx.mjs` reads binary FBX (Mixamo: T-pose rest, cm, Y up, +Z forward); `tools/people.mjs` retargets `mx:<name>`
     (`raw/mixamo/<name>.fbx`, not committed: Punching.fbx, Kick.fbx) bone by bone: each kept bone turns in the world as its

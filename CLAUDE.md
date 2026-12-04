@@ -681,6 +681,10 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   view direction, raw colour, NaN / Inf, lengths): **Developer tools > Car shader view** (`CARDIAG.view`, `cv_md`) and the bug
   report's `cars.self` (main.js `carSelfTest`: a red hatch drawn alone into a 48² picture in each view, read back: average r g b,
   pixels, darkest / brightest). Check: `tests/cardiag.mjs`.
+- **0.17.15 three more Mixamo kicks + kick combos:** clips `round` (the long one, from ~2 m), `mma` (high round, finisher),
+  `snap` (quick body kick); `CLIPS` in `tools/people.mjs` may give `[from, to]` frames. `kickMove` in fight.js picks the kick
+  button's move (far: round; else snap -> kick -> mma by place in the chain); `kicked: true` moves don't count for `shortMax`.
+  Only `mma` and the lunge have `knock` (others knock only as a third blow). COMBAT.md STATUS.
 - **0.17.14 Mixamo clips** (owner's files): `tools/lib/fbx.mjs` + `mx:` clips in `tools/people.mjs` (files in `raw/mixamo/`, not
   committed: re-running needs them) -> clips `power` / `kick`; `MOVES.power` (the combo's third blow), `MOVES.kick` (X with the
   fists and someone in reach: `kickTry` in fight.js, else jump), NPCs `reachMove` in agents.js. COMBAT.md STATUS.

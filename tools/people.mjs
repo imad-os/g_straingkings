@@ -74,7 +74,9 @@ const CLIPS = [['Idle_Loop', 'idle', 1], ['Idle_Talking_Loop', 'talk', 1], ['Wal
     ['2:Melee_Hook+Melee_Hook_Rec', 'lunge', 0], ['2:Hit_Knockback', 'knockback', 0], ['2:LayToIdle', 'getUp', 0],
     // (COMBAT.md Stage 2, the owner's Mixamo files 2026-12-04, 'mx:' = raw/mixamo/<name>.fbx, retargeted below): a power right hand
     // (Mixamo "Punching": the fist dips, drives straight, sweeps across) and a high front kick with the right leg
-    ['mx:Punching', 'power', 0], ['mx:Kick', 'kick', 0]];
+    ['mx:Punching', 'power', 0], ['mx:Kick', 'kick', 0],
+    // (0.17.15, three more kicks; the 4th value: the frames kept, the clip's idle lead-in and tail cut off)
+    ['mx:Roundhouse', 'round', 0, [14, 62]], ['mx:MmaKick', 'mma', 0, [10, 40]], ['mx:Kicking', 'snap', 0, [8, 40]]];
 if (process.env.CAND) for (const c of process.env.CAND.split(',')) CLIPS.push(['2:' + c, 'cand_' + c, 0]);   // (dev: clips to look at)
 const FPS = 30;
 
@@ -566,9 +568,10 @@ const clipsOut = {};
 const rowsPer = [];
 let rows = 0;
 const frames = [];   // per clip: [frame][bone] = { D (3x3 rotation change), P (pelvis change) }
-for (const [src0, id, loop] of CLIPS) {
+for (const [src0, id, loop, cut] of CLIPS) {
     if (src0.startsWith('mx:')) {                                 // (a Mixamo file, above)
         const M = mixamoFrames(src0.slice(3));
+        if (cut) { M.fr = M.fr.slice(cut[0], cut[1] + 1); M.dur = (M.fr.length - 1) / FPS; }
         clipsOut[id] = { row: rows, n: M.fr.length, loop: !!loop, dur: +M.dur.toFixed(3), speed: 0 };
         frames.push(M.fr); rows += M.fr.length; continue;
     }

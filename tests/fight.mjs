@@ -42,18 +42,22 @@ await page.waitForTimeout(2000);
 const lab0 = await page.evaluate(() => { const K = window.SK; return { on: K.lab.on, dummy: !!(K.lab.dummy && K.lab.dummy.on), tag: K.lab.dummy && K.lab.dummy.tag }; });
 check('lab', lab0.on && lab0.dummy && lab0.tag === 'dummy', JSON.stringify(lab0));
 
+// every step asked for taken (SwiftShader is slow: a fixed wait read it too soon)
+const drained = () => page.waitForFunction(() => !(window.SK.lab.stepReq > 0), null, { polling: 100, timeout: 60000 });
 // one blow, stepped: returns what happened at each step asked for (and pictures of them)
-async function blow(name, force, dist, cam, steps, presses, worn) {
-    await page.evaluate(([d, f, c, w]) => { const K = window.SK; K.lab.paused = false; K.fightReset(); K.labDummy(d); if (w) K.lab.dummy.P.bal = 1e6; K.fightDev.force = f; K.lab.cam = c; const L = K.fighter.last; L.hits = 0; L.misses = 0; L.zone = -1; }, [dist, force, cam, !!worn]);
+async function blow(name, force, dist, cam, steps, presses, worn, kick) {
+    await page.evaluate(([d, f, c, w]) => { const K = window.SK; K.lab.paused = false; K.fightReset(); K.labDummy(d); K.lab.dummy.P.bal = w ? 1e6 : 0; K.fightDev.force = f; K.lab.cam = c; const L = K.fighter.last; L.hits = 0; L.misses = 0; L.zone = -1; }, [dist, force, cam, !!worn]);
     await page.waitForTimeout(1500);
     await page.evaluate(() => { window.SK.lab.paused = true; });
     await page.waitForTimeout(300);
-    await page.evaluate(() => { const K = window.SK; K.fistInput(true, K.lab.dummy.P); });
+    const hit1 = (k) => { const K = window.SK; if (k) { K.lab.dummy.P.threat = true; K.kickTry(); } else K.fistInput(true, K.lab.dummy.P); };
+    await page.evaluate(hit1, !!kick);
     const log = []; let done = 0;
     const press = presses || [];
     for (const s of steps) {
-        for (const q of press) if (q > done && q <= s) { await page.evaluate(n => { window.SK.lab.stepReq += n; }, q - done); done = q; await page.waitForTimeout(250); await page.evaluate(() => { const K = window.SK; K.fistInput(true, K.lab.dummy.P); }); }
+        for (const q of press) if (q > done && q <= s) { await page.evaluate(n => { window.SK.lab.stepReq += n; }, q - done); done = q; await drained(); await page.waitForTimeout(250); await page.evaluate(hit1, !!kick); }
         await page.evaluate(n => { window.SK.lab.stepReq += n; }, s - done); done = s;
+        await drained();
         await page.waitForTimeout(450);
         const st = await page.evaluate(() => {
             const K = window.SK, F = K.fighter, L = F.last, A = K.lab.dummy, X = K.reactsOf ? K.reactsOf(A.P) : 0;
@@ -93,6 +97,17 @@ const pw = await blow('power', 'power', 0.9, 2, [8, 14, 30, 60]);
 check('power hand', pw.some(s => s.hits === 1) && pw.some(s => s.m === 'power'), pw.map(s => s.m + ':' + s.t + (s.stop ? ' stop' : '')).join(', '));
 const kk = await blow('kick', 'kick', 1.3, 1, [10, 18, 30, 80]);
 check('kick', kk.some(s => s.hits === 1) && kk.some(s => s.m === 'kick'), kk.map(s => s.m + ':' + s.t + (s.stop ? ' stop' : '')).join(', '));
+// (0.17.15) the three more kicks: the long roundhouse from 2 m, the high round kick, the quick body kick; then the kick button's
+// combo from 2 m (the roundhouse, then two more)
+await page.evaluate(() => { const K = window.SK, C = K.crowd; window.__hid2 = []; for (let k = 0; k < C.active; k++) { const Q = C.list[k]; if (Q.on && Q !== K.player.P && Q.down <= 0) { window.__hid2.push(Q); Q.down = 9; } } });
+for (const [id, d] of [['round', 2.0], ['mma', 1.3], ['snap', 1.1]]) {
+    const r = await blow(id, id, d, 1, [8, 16, 24, 30, 90]);
+    check('kick ' + id, r.some(s => s.hits === 1 && s.m === id) && r[4].m === '', d + ' m: ' + r.map(s => s.m + ':' + s.t + (s.stop ? ' stop' : '')).join(', '));
+}
+const kc = await blow('kcombo', '', 2.0, 1, [14, 30, 40, 50, 60, 70, 80, 90, 105, 130, 137, 145, 160], [20, 55], false, true);
+const kids = []; for (const s of kc) if (s.m && kids[kids.length - 1] !== s.m) kids.push(s.m);
+check('kick combo 2 m', kids.join() === 'round,kick,mma' && kc.some(s => s.chain === 3) && kc[kc.length - 1].hits >= 3, kids.join(' -> ') + ', hits ' + kc[kc.length - 1].hits + '  ' + kc.map(s => s.m + s.chain + ':' + s.t + ' h' + s.hits + ' x' + s.misses).join(' | '));
+await page.evaluate(() => { for (const Q of window.__hid2) Q.down = 0; });
 // X: the kick with someone in reach in front, the jump with no one (kickTry false)
 const kx = await page.evaluate(async () => { const K = window.SK, C = K.crowd, hid = []; for (let k = 0; k < C.active; k++) { const Q = C.list[k]; if (Q.on && Q.down <= 0) { hid.push(Q); Q.down = 9; } } K.lab.paused = false; K.fightReset(); K.fightDev.force = ''; K.labDummy(1.3); K.lab.dummy.P.threat = true; await new Promise(r => setTimeout(r, 800)); const near = K.kickTry();
     K.fightReset(); const D = K.lab.dummy, x = D.P.rx, z = D.P.rz; K.labDummy(6); await new Promise(r => setTimeout(r, 800)); const far = K.kickTry(); K.fightReset(); for (const Q of hid) Q.down = 0; return { near, far }; });
@@ -129,7 +144,7 @@ for (let k = 0; k < 24 && npc; k++) {
     if (r.mv) nseen[r.mv] = 1; if (r.kt > 0) nk = true;
 }
 const nhp = await page.evaluate(() => { const K = window.SK, A = window.__A, p = K.player, h = p.hp; if (A) K.clearAgents(); p.hp = 100; p.knockT = 0; return h; });
-check('npc moves', nseen.lunge && (nseen.jab || nseen.cross) && nhp < 5000, Object.keys(nseen).join(', ') + ', he lost ' + Math.round(5000 - nhp) + ' hp, knocked down: ' + nk);
+check('npc moves', nseen.lunge && (nseen.jab || nseen.cross || nseen.snap) && nhp < 5000, Object.keys(nseen).join(', ') + ', he lost ' + Math.round(5000 - nhp) + ' hp, knocked down: ' + nk);
 // afterwards: let go, the layer out, he walks again (nothing stuck)
 await page.evaluate(() => { const K = window.SK; K.lab.paused = false; K.fightDev.force = ''; K.lab.cam = 0; });
 await page.waitForFunction(() => { const K = window.SK; return !K.fighter.m && K.fighter.w < 0.01 && K.player.act !== 'fight'; }, null, { polling: 250, timeout: 60000 }).catch(() => {});   // (the guard held 2.5 s of game time, then out)

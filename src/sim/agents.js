@@ -389,16 +389,19 @@ function fistMove(A, M, d) {
     A.mvSt = M.anim.fist ? Math.max(0, Math.min(M.step, d - 0.17 - M.anim.fist[1] * (A.P.scale || 1))) : 0;
 }
 // coming in to 1.3-2.3 m: decided once per approach whether he lunges (about one time in two); out past 2.6 m: again
-// (Stage 2) decided once per approach: the lunge from 1.3-2.3 m (3 in 10), the kick from 1.0-1.65 m (3 in 10), or neither
+// (Stage 2, 0.17.15) decided once per approach: the lunge from 1.3-2.3 m, the long roundhouse from 1.5-2.15 m, a short kick from
+// 1.0-1.6 m (about 1 in 4 each), or neither
 let RM = null;
 function reachMove(A, d) {
-    if (A.lr < 0) A.lr = R() < 0.6 ? (R() < 0.5 ? 1 : 2) : 0;
+    if (A.lr < 0) A.lr = R() < 0.75 ? 1 + (R() * 3 | 0) : 0;
     if (A.lr === 1 && d > 1.3 && d < 2.3) { A.lr = 0; return MOVES.lunge; }
-    if (A.lr === 2 && d > 1.0 && d < 1.65) { A.lr = 0; return MOVES.kick; }
+    if (A.lr === 2 && d > 1.0 && d < 1.6) { A.lr = 0; return R() < 0.5 ? MOVES.kick : MOVES.snap; }
+    if (A.lr === 3 && d > 1.5 && d < 2.15) { A.lr = 0; return MOVES.round; }
     return null;
 }
 function fistChain(A, W, d, k) {
-    const M = A.chainN === 2 && R() < 0.6 ? MOVES.power : A.chainN & 1 ? MOVES.cross : MOVES.jab;   // jab, cross, then the power hand (or a jab)
+    // jab, cross (now and then a quick kick), then the power hand, the high round kick or a jab
+    const r = R(), M = A.chainN === 2 ? (r < 0.4 ? MOVES.power : r < 0.7 ? MOVES.mma : MOVES.jab) : A.chainN & 1 ? (r < 0.25 ? MOVES.snap : MOVES.cross) : MOVES.jab;
     fistMove(A, M, d); A.chainN++;
     // (the chain: the next after a breath; after it, a longer pause than one old punch: about the old damage per second)
     if (A.chainN >= 3 || R() < 0.3) { A.chainN = 0; A.cool = W.rate * k * (1.6 + R() * 0.8); } else A.cool = 0.3;
