@@ -503,7 +503,7 @@ unchanged or better than the Stage 1 baseline.
 ## 10. STATUS
 
 - **Current stage: Stage 2 (owner's scope, 2026-12-04), part 1 released in 0.17.10 (reach punch, knockdowns, NPCs), knockdowns
-  made rare in 0.17.11 (owner: "a fist fight is long"), auto aim in 0.17.12; the kick waits for the owner's clip files. No other punch in UAL1 / UAL2
+  made rare in 0.17.11 (owner: "a fist fight is long"), auto aim in 0.17.12; the owner's Mixamo power hand + kick in 0.17.14 (Stage 2's scope done); No other punch in UAL1 / UAL2
   (checked 2026-12-04: only Punch_Jab, Punch_Cross, Melee_Hook; OverhandThrow offered as a haymaker, not taken yet).** Stage 1 started 2026-12-03 on the owner's word ("Pls start now").
 - **Owner's answers (2026-12-03):** punches and all their combo routes on **one button** (attack, Y by default); **X = kicks**
   (Stage 3; X is `jump` on foot today in `src/controls.js`, that clash is settled when Stage 3 starts); **hitstop is part of
@@ -560,6 +560,19 @@ unchanged or better than the Stage 1 baseline.
   `P.hitHead`, read by agents.js and ragdoll.js); the clips' punches land at chest height, so with clips every blow is a body
   blow. The built reactions are not drawn with clips. A hook, kicks, blocks, knockdowns need more clips (Mixamo / MoCap Online /
   UAL2): the owner's choice.
+- **0.17.14 (2026-12-04), the owner's Mixamo clips: the power hand and the kick** (Stage 2's kick):
+  - `tools/lib/fbx.mjs` reads binary FBX (Mixamo: T-pose rest, cm, Y up, +Z forward); `tools/people.mjs` retargets `mx:<name>`
+    (`raw/mixamo/<name>.fbx`, not committed: Punching.fbx, Kick.fbx) bone by bone: each kept bone turns in the world as its
+    Mixamo bone turns from the T-pose, after a fixed turn laying our rest bone along Mixamo's (`MX`, `AIM`, `arc`); the pelvis as
+    the hips, scaled by the pelvis heights. Clips `power` (31 frames) and `kick` (44).
+  - **`MOVES.power`** (the power right hand: dips, drives straight ~0.65 m at chest height at frame 12, sweeps across; 18 dmg,
+    heavy): the combo's third blow (cross -> power 3, lunge -> power 1): jab -> cross -> power.
+  - **`MOVES.kick`** (a high front kick, right leg, the foot ~1.25 m out at head height at frame 19; 20 dmg, heavy, can knock
+    down past the balance): **X** with the fists when someone is within its reach in front (`kickTry`), else X jumps as before
+    (in a room X only kicks).
+  - **NPCs:** per approach 3 in 10 lunge (1.3-2.3 m), 3 in 10 kick (1.0-1.65 m) (`reachMove`, was `lungeRoll`); a chain's third
+    blow is the power hand 6 in 10.
+  - Tests: 'power hand', 'kick', 'X kicks / jumps'; the combo now ends with the power hand.
 - **0.17.12 (2026-12-04), auto aim** (owner: "the punches miss a lot, I don't have to aim perfectly, it needs to auto aim as long as
   the npc is in front of me; it also throws normal punches when the enemy isn't in my reach"):
   - **Target:** anyone within a blow's reach first (the lunge's meeting point + its step + `hitSlack`, ~2.8 m), then out to

@@ -15,6 +15,7 @@ import { execFileSync } from 'node:child_process';
 import sharp from 'sharp';
 import { MeshoptSimplifier } from 'meshoptimizer';
 import { loadGltf, invert, worldMats, mul, trs as trsM } from './lib/gltf.mjs';
+import { readFbx } from './lib/fbx.mjs';
 
 const INFO = process.argv.includes('--info');
 const RAW = 'raw/quaternius', OUT = 'assets/people', REL = 'https://github.com/imad-os/g_straingkings/releases/download/Cld/';
@@ -70,7 +71,10 @@ const CLIPS = [['Idle_Loop', 'idle', 1], ['Idle_Talking_Loop', 'talk', 1], ['Wal
     ['Sword_Attack', 'swing', 0], ['Sword_Idle', 'swingIdle', 1], ['Push_Loop', 'push', 1], ['PickUp_Table', 'pickup', 0], ['Sitting_Enter', 'sitEnter', 0], ['Sitting_Exit', 'sitExit', 0],
     // (COMBAT.md Stage 2) from Universal Animation Library 2 ('2:' = that file; 'A+B' = the clips played one after the other)
     // the lunge (a diving punch that reaches a man ~2 m away; its recovery ends in the jab / cross guard), knocked down, getting up
-    ['2:Melee_Hook+Melee_Hook_Rec', 'lunge', 0], ['2:Hit_Knockback', 'knockback', 0], ['2:LayToIdle', 'getUp', 0]];
+    ['2:Melee_Hook+Melee_Hook_Rec', 'lunge', 0], ['2:Hit_Knockback', 'knockback', 0], ['2:LayToIdle', 'getUp', 0],
+    // (COMBAT.md Stage 2, the owner's Mixamo files 2026-12-04, 'mx:' = raw/mixamo/<name>.fbx, retargeted below): a power right hand
+    // (Mixamo "Punching": the fist dips, drives straight, sweeps across) and a high front kick with the right leg
+    ['mx:Punching', 'power', 0], ['mx:Kick', 'kick', 0]];
 if (process.env.CAND) for (const c of process.env.CAND.split(',')) CLIPS.push(['2:' + c, 'cand_' + c, 0]);   // (dev: clips to look at)
 const FPS = 30;
 
@@ -520,12 +524,54 @@ const LIBS = [ANIM, ANIM2].map((G, li) => {
     return { G, sk, keep, restR: keep.map(i => rot3(sk.W[i])), pelvis0: pos4(sk.W[keep[0]]) };
 });
 if (Math.abs(LIBS[0].pelvis0[1] - LIBS[1].pelvis0[1]) > 0.005) throw new Error('UAL2 pelvis height ' + LIBS[1].pelvis0[1] + ' vs ' + LIBS[0].pelvis0[1]);
+// (Stage 2) a Mixamo clip on our skeleton: each kept bone turns in the world as its Mixamo bone turns from Mixamo's T-pose,
+// after a fixed turn that lays our rest bone along the Mixamo rest bone (our rest is not a T-pose); the pelvis moves as the hips,
+// scaled by the two pelvis heights. Both skeletons face +Z with Y up (Mixamo's own frame; ours turned by Q).
+const MX = { pelvis: 'Hips', spine_01: 'Spine', spine_02: 'Spine1', spine_03: 'Spine2', neck_01: 'Neck', Head: 'Head' };
+for (const [s, S] of [['l', 'Left'], ['r', 'Right']]) Object.assign(MX, { ['clavicle_' + s]: S + 'Shoulder', ['upperarm_' + s]: S + 'Arm', ['lowerarm_' + s]: S + 'ForeArm',
+    ['hand_' + s]: S + 'Hand', ['thigh_' + s]: S + 'UpLeg', ['calf_' + s]: S + 'Leg', ['foot_' + s]: S + 'Foot', ['ball_' + s]: S + 'ToeBase' });
+// the bone's direction at rest (to this child), ours and Mixamo's, for the bones with no kept child
+const AIM = { Head: null, hand_l: ['middle_01_l', 'LeftHandMiddle1'], hand_r: ['middle_01_r', 'RightHandMiddle1'], foot_l: ['ball_l', 'LeftToeBase'], foot_r: ['ball_r', 'RightToeBase'],
+    ball_l: ['ball_leaf_l', 'LeftToe_End'], ball_r: ['ball_leaf_r', 'RightToe_End'] };
+function arc(a, b) {   // the shortest turn taking unit a onto unit b (3x3, columns)
+    const c = dot(a, b); if (c > 0.99999) return [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+    let ax = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; if (len(ax) < 1e-6) ax = Math.abs(a[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0];
+    const [x, y, z] = norm(ax), an = Math.acos(Math.max(-1, Math.min(1, c))), C = Math.cos(an), S = Math.sin(an), t = 1 - C;
+    return [[t * x * x + C, t * x * y + S * z, t * x * z - S * y], [t * x * y - S * z, t * y * y + C, t * y * z + S * x], [t * x * z + S * y, t * y * z - S * x, t * z * z + C]];
+}
+function mixamoFrames(name) {
+    const file = path.join('raw/mixamo', name + '.fbx');
+    if (!fs.existsSync(file)) throw new Error(file + ' missing: the owner Mixamo download (Without Skin, 30 fps), named ' + name + '.fbx');
+    const F = readFbx(file), Lb = LIBS[0], sk = Lb.sk, R0 = F.world(0, true), mxn = (n) => 'mixamorig:' + n;
+    const P = (W, n) => { const m = W.get(mxn(n)); return [m[12], m[13], m[14]]; };
+    const ual = (n) => pos4(sk.W[sk.byName[n]]);
+    const A = KEEP.map((n, k) => {
+        let ours, theirs;
+        if (n in AIM) { if (!AIM[n]) return [[1, 0, 0], [0, 1, 0], [0, 0, 1]]; ours = sub(ual(AIM[n][0]), ual(n)); theirs = sub(P(R0, AIM[n][1]), P(R0, MX[n])); }
+        else { const c = CHILD[n] || KEEP[k + 1]; if (!CHILD[n] && n !== 'pelvis') return [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+            if (n === 'pelvis') return [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+            ours = sub(ual(c), ual(n)); theirs = sub(P(R0, MX[c]), P(R0, MX[n])); }
+        return arc(norm(ours), norm(theirs));
+    });
+    const restS = KEEP.map(n => rot3(R0.get(mxn(MX[n])))), hips0 = P(R0, 'Hips'), k = Lb.pelvis0[1] / hips0[1];
+    const m = Math.max(2, Math.round(F.dur * FPS) + 1), fr = [];
+    for (let f = 0; f < m; f++) {
+        const W = F.world(Math.min(F.dur, f / FPS));
+        fr.push(KEEP.map((n, i) => ({ D: m3mul(m3mul(rot3(W.get(mxn(MX[n]))), m3T(restS[i])), A[i]), P: i ? null : sub(P(W, 'Hips'), hips0).map(v => v * k) })));
+    }
+    return { fr, dur: F.dur };
+}
 const keptParent = KEEP.map((n, k) => { if (!k) return -1; const sk = bodyRest[0].sk; return keptOf(sk, sk.parent[sk.byName[n]]); });
 const clipsOut = {};
 const rowsPer = [];
 let rows = 0;
 const frames = [];   // per clip: [frame][bone] = { D (3x3 rotation change), P (pelvis change) }
 for (const [src0, id, loop] of CLIPS) {
+    if (src0.startsWith('mx:')) {                                 // (a Mixamo file, above)
+        const M = mixamoFrames(src0.slice(3));
+        clipsOut[id] = { row: rows, n: M.fr.length, loop: !!loop, dur: +M.dur.toFixed(3), speed: 0 };
+        frames.push(M.fr); rows += M.fr.length; continue;
+    }
     const Lb = LIBS[src0.startsWith('2:') ? 1 : 0], names = src0.replace(/^2:/, '').split('+');
     const fr = []; let dur = 0, n = 0;
     for (let q = 0; q < names.length; q++) {                       // (a clip and its recovery: one after the other, the join once)

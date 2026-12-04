@@ -152,7 +152,14 @@ function stance(x, z, h, body) {
 // ---------------------------------------------------------------- input (src/sim/combat.js, fists): a press, his locked target
 let wantT = null;
 export const fightDev = { force: '' };   // (dev / checks: every press this move, e.g. 'cross')
-export function fistInput(press, T) { if (press) { F.buf = TUNE.buffer / 1000; wantT = T; } }
+export function fistInput(press, T) { if (press) { F.buf = TUNE.buffer / 1000; wantT = T; F.kick = false; } }
+// (Stage 2) the kick: X with the fists when someone is within its reach in front (true: taken; else X jumps, src/main.js)
+export function kickTry() {
+    const p = player;
+    if (!F.on || arms.cur !== 0 || !p.on || p.dead || p.air || p.knockT > 0 || !MOVES.kick.anim) return false;
+    const T = pickTarget(meetAt(MOVES.kick) + MOVES.kick.step + TUNE.hitSlack, 0.95); if (!T || T.knock > 0) return false;
+    F.buf = TUNE.buffer / 1000; wantT = T; F.kick = true; return true;
+}
 export function fightBusy() { return F.on && !!F.m; }
 export function fightGuard() { return F.on && F.w > 0.01; }
 
@@ -217,6 +224,7 @@ function tryStart() {
         if (F.t < F.chainAt) return false;
     } else if (F.endT * 1000 > TUNE.chainGrace || F.chain >= TUNE.maxChain) { F.chain = 0; F.prevM = null; F.prev2 = null; }
     const T = targetNow();
+    if (F.kick) { F.kick = false; if (T) { startMove(MOVES.kick, T); return true; } }
     if (T && !fightDev.force && distTo(T) > meetAt(MOVES.lunge) + MOVES.lunge.step + TUNE.hitSlack) {   // (too far for any blow: he turns to him)
         player.wantH = player.h = Math.atan2(T.rx - player.x, T.rz - player.z); if (!F.m) F.chain = 0; return true;
     }

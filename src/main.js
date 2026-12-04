@@ -83,7 +83,7 @@ import { bank, why, bankStep, bankReset, bankLoad } from './sim/bank.js';
 import { wu, wuAdd, wuCall, wuSaveData, wuLoad } from './sim/msgs.js';
 import { sn, snQueue, snStep, snSaveData, snLoad, ME } from './sim/social.js';
 import { fit, fitStep, fitSaveData, fitLoad } from './sim/fit.js';
-import { fighter, fightTick, fightPoses, fightReset, fistInput, fightDev, reactLevel } from './sim/fight/fight.js';   // (COMBAT.md: street fighting)
+import { fighter, fightTick, fightPoses, fightReset, fistInput, kickTry, fightDev, reactLevel } from './sim/fight/fight.js';   // (COMBAT.md: street fighting)
 import { lab, labScale, labStep, labToggle, labButton, labTick, labText, labDraw, labDummy, labCamera } from './ui/fightlab.js';
 import { SHOPS, GOODS, shops, setupShops, shopNear, shopRows, goodState, useGood, setShopEnv, BIZ, biz, bizStep, bizIncome } from './sim/shops.js';
 import { jobs, initJobs, jobStep, cancelJob, wantedMatch, wantedText, sellCar, startCourier, startRace, startFight, ringTick, koStep, ringTier, FIGHTERS, fighterName, foeOf } from './sim/jobs.js';
@@ -2289,7 +2289,7 @@ function onButton(i, pressed) {
             if (a === F.interact) padInteract();
             else if (a === F.sprint) { if (isClick(FOOT, F.sprint)) { sprintOn = !sprintOn; sprintOffT = 0; } }
             else if (a === F.attack) strikeHit = true;
-            else if (a === F.jump && !room.on) jump();                     // (0.8.2, src/sim/player.js)
+            else if (a === F.jump) { if (!kickTry() && !room.on) jump(); }   // (0.8.2, src/sim/player.js; Stage 2: a kick when one is in reach, fight.js)
             else if (a === F.wprev || a === F.wnext) nextWeapon(a === F.wnext ? 1 : -1);
             else if (a === F.map) openBigmap(true);
             else if (a === F.phone) openPhone(!phone.open);
@@ -2673,7 +2673,7 @@ MyPC.init({
             agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, weaponPose, carCount, kw: () => KEY_WPN, openBigmap, bigmapInput, bigmapButton, weather, SHOPS, shops, jobs, PAINTS, hold: (v) => { hold = v; }, isHeld: () => hold, eye, look, ride, camMode: () => camMode, heightAt, onStreet, insideLot, startFight, FIGHTERS, setWeather, KINDS, nearestRoad, streetAt, cine, getOut,
             inPlaza, crossingPlace, roadsNear, bot, botStart: () => { bot.on = true; world.onTileData = tileData; world.noTraffic = true; crowd.frozen = true; }, botRoads: scanRoads, botDrive, botCoverage, botDriveStart: (x, z, h) => { bot.on = true; setClock(720); clock.rate = 0; todNow = tod = 0; world.noTraffic = true; crowd.frozen = true; if (player.on) hidePlayer(); botDriveStart(x, z, h); camMode = 3; hudText(); }, botCross: scanCrossings, botNet: scanNetwork,   // (the city bot: tools/citybot.mjs)
             lookAt: (x, z) => { freeYaw = Math.atan2(x - camPos[0], z - camPos[2]); }, busy: () => streamingBusy(),
-            cruise: (v) => { devCruise = v; }, cruiseV: () => devCruise, ragClear, devThrow, HL, cycleLights, myLights, CARL, cpu: () => [cpuMs, frameUpd], fighter, fightReset, fistInput, fightDev, reactsOf: reactLevel, lab, labToggle: (on) => labToggle(on, hud), labDummy, TEXT, isOpen, enterPlace: (id) => { const S = SHOPS.find(q => q.id === id); if (!S) return false; shops.near = S; shopOrClub(); return true; }, shopAt: () => shopAt, roomInteract: () => roomInteract(), shake, shakeAt, groundAt, terrainAt, parkInfo, JACK, jackNear: (x, z) => { const Q = ejectPerson(x, heightAt(x, z), z, player.x, player.z); if (Q) carjacked(Q); return !!Q; }, gpsCheck: () => {                                              // (0.13.1, the city bot: every place from Place de France, walking and driving; the old walking way for comparison)
+            cruise: (v) => { devCruise = v; }, cruiseV: () => devCruise, ragClear, devThrow, HL, cycleLights, myLights, CARL, cpu: () => [cpuMs, frameUpd], fighter, fightReset, fistInput, kickTry, fightDev, reactsOf: reactLevel, lab, labToggle: (on) => labToggle(on, hud), labDummy, TEXT, isOpen, enterPlace: (id) => { const S = SHOPS.find(q => q.id === id); if (!S) return false; shops.near = S; shopOrClub(); return true; }, shopAt: () => shopAt, roomInteract: () => roomInteract(), shake, shakeAt, groundAt, terrainAt, parkInfo, JACK, jackNear: (x, z) => { const Q = ejectPerson(x, heightAt(x, z), z, player.x, player.z); if (Q) carjacked(Q); return !!Q; }, gpsCheck: () => {                                              // (0.13.1, the city bot: every place from Place de France, walking and driving; the old walking way for comparison)
                 const T = world.tour, a = T.path[1], ax = a[0], az = a[2], out = new Float32Array(1024), L = [];
                 const add = (kind, n, x, z) => { if (isFinite(x) && isFinite(z)) L.push({ kind, n, x: Math.round(x), z: Math.round(z) }); };
                 for (const S of SHOPS) add('place', S.id, S.px || S.x, S.pz || S.z);

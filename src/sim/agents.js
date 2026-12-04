@@ -214,7 +214,7 @@ export function updateAgents(dt) {
                 face = Math.atan2(ex, ez);
                 if (W.melee) {
                     if (A.act) { /* the strike plays */ }
-                    else if (W.fists && FTUNE.clips && A.cool <= 0 && ed > 1.3 && ed < 2.3 && lungeRoll(A)) { fistMove(A, MOVES.lunge, ed); A.cool = W.rate * 1.3 * (1 + R() * 0.5); }
+                    else if (W.fists && FTUNE.clips && A.cool <= 0 && (RM = reachMove(A, ed))) { fistMove(A, RM, ed); A.cool = W.rate * 1.3 * (1 + R() * 0.5); }
                     else if (ed > W.reach * 0.85) { want = ed > 6 ? 4.6 : 3.2; mh = face; face = -99; }
                     else if (A.cool <= 0) { if (W.fists && FTUNE.clips) fistChain(A, W, ed, 1.3); else { A.act = 1; A.actT = 0; A.actHit = false; A.cool = W.rate * 1.3 * (0.8 + R() * 0.5); } }
                 } else if (ed > W.range * 0.6) { want = 4.2; mh = face; face = -99; }
@@ -249,7 +249,7 @@ export function updateAgents(dt) {
             } else if (W.melee) {                                   // close in and strike
                 if (A.act) { face = Math.atan2(dx, dz); }
                 // (Stage 2) fists: from 1.3-2.3 m now and then the lunge (it reaches him there), close in jab / cross chains of up to 3
-                else if (W.fists && FTUNE.clips && A.cool <= 0 && player.on && d > 1.3 && d < 2.3 && lungeRoll(A)) { fistMove(A, MOVES.lunge, d); A.cool = W.rate * A.rateK * (1 + R() * 0.5); face = Math.atan2(dx, dz); }
+                else if (W.fists && FTUNE.clips && A.cool <= 0 && player.on && (RM = reachMove(A, d))) { fistMove(A, RM, d); A.cool = W.rate * A.rateK * (1 + R() * 0.5); face = Math.atan2(dx, dz); }
                 else if (d > W.reach * 0.85) { want = d > 6 ? 4.6 : 3.2; mh = A.sees ? Math.atan2(dx, dz) : Math.atan2(A.lx - A.x, A.lz - A.z); }
                 else if (A.cool <= 0 && player.on) { if (W.fists && FTUNE.clips) fistChain(A, W, d, A.rateK); else { A.act = 1; A.actT = 0; A.actHit = false; A.cool = W.rate * A.rateK * (0.8 + R() * 0.5); } face = Math.atan2(dx, dz); }
                 else if (A.ring) {                                  // a boxer between punches: circles him, now and then the other way
@@ -389,9 +389,16 @@ function fistMove(A, M, d) {
     A.mvSt = M.anim.fist ? Math.max(0, Math.min(M.step, d - 0.17 - M.anim.fist[1] * (A.P.scale || 1))) : 0;
 }
 // coming in to 1.3-2.3 m: decided once per approach whether he lunges (about one time in two); out past 2.6 m: again
-function lungeRoll(A) { if (A.lr < 0) A.lr = R() < 0.5 ? 1 : 0; if (A.lr === 1) { A.lr = 0; return true; } return false; }
+// (Stage 2) decided once per approach: the lunge from 1.3-2.3 m (3 in 10), the kick from 1.0-1.65 m (3 in 10), or neither
+let RM = null;
+function reachMove(A, d) {
+    if (A.lr < 0) A.lr = R() < 0.6 ? (R() < 0.5 ? 1 : 2) : 0;
+    if (A.lr === 1 && d > 1.3 && d < 2.3) { A.lr = 0; return MOVES.lunge; }
+    if (A.lr === 2 && d > 1.0 && d < 1.65) { A.lr = 0; return MOVES.kick; }
+    return null;
+}
 function fistChain(A, W, d, k) {
-    const M = A.chainN & 1 ? MOVES.cross : MOVES.jab;                  // jab, cross, jab
+    const M = A.chainN === 2 && R() < 0.6 ? MOVES.power : A.chainN & 1 ? MOVES.cross : MOVES.jab;   // jab, cross, then the power hand (or a jab)
     fistMove(A, M, d); A.chainN++;
     // (the chain: the next after a breath; after it, a longer pause than one old punch: about the old damage per second)
     if (A.chainN >= 3 || R() < 0.3) { A.chainN = 0; A.cool = W.rate * k * (1.6 + R() * 0.8); } else A.cool = 0.3;

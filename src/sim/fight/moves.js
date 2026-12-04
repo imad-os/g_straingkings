@@ -110,7 +110,7 @@ export const MOVES = {
         side: 1, phases: [[70, 'in', 'cross_load'], [110, 'outC', 'cross_ext'], [50, 'hold', 'cross_ext'], [220, 'inOut', 'guard']],
         lag: [0, 30, 55], reach: [0.55, 0.95], step: 0.22, stepT: [40, 190], dragT: [200, 380],
         dmg: 14, stam: 7, react: 'headHeavy', bodyChance: 0.25, hitstop: 60, push: [0.15, 0, 1], heavy: false,
-        next: { hook: 3, jab: 1, lunge: 1 }, cancelAt: 0.4,
+        next: { power: 3, jab: 1, lunge: 1 }, cancelAt: 0.4,
         anim: { clip: 'cross', rate: 1.25, hit: 8, chain: 18, end: 29 }
     },
     hook: {
@@ -127,8 +127,26 @@ export const MOVES = {
         side: 0, phases: [[80, 'in', 'jab_load'], [160, 'outC', 'jab_ext'], [60, 'hold', 'jab_ext'], [400, 'inOut', 'guard']],
         lag: [0, 15, 30], reach: [1.2, 1.45], step: 0.9, stepT: [40, 240], dragT: [40, 240],
         dmg: 16, stam: 10, react: 'headHeavy', bodyChance: 1, hitstop: 70, push: [0, 0, 1], heavy: true, knock: true,
-        next: { cross: 3, jab: 2 }, cancelAt: 0.5,
+        next: { cross: 3, jab: 2, power: 1 }, cancelAt: 0.5,
         anim: { clip: 'lunge', rate: 1.1, hit: 8, chain: 22, end: 32, fist: [0, 1.38, 0.72], back: 0.33, backF: [14, 32] }
+    },
+    // (Stage 2, the owner's Mixamo "Punching", 2026-12-04) the power right hand: the fist dips, drives straight (frame 12, ~0.65 m
+    // out at chest height), sweeps across; the combo's heavy third blow (jab -> cross -> power, lunge -> cross -> power)
+    power: {
+        side: 1, phases: [[70, 'in', 'cross_load'], [110, 'outC', 'cross_ext'], [50, 'hold', 'cross_ext'], [220, 'inOut', 'guard']],
+        lag: [0, 30, 55], reach: [0.5, 1.0], step: 0.25, stepT: [40, 220], dragT: [200, 400],
+        dmg: 18, stam: 9, react: 'headHeavy', bodyChance: 0.3, hitstop: 80, push: [-0.4, 0, 1], heavy: true,
+        next: { jab: 2, cross: 1 }, cancelAt: 0.5,
+        anim: { clip: 'power', rate: 1.2, hit: 12, chain: 22, end: 30 }
+    },
+    // (Stage 2, the owner's Mixamo "Standing Melee Kick") a high front kick with the right leg: the knee up, the foot out ~1.25 m at
+    // head height (frame 19), back into the stance. Its own button (fight.js kickTry: X with the fists and him in range, else jump)
+    kick: {
+        side: 1, phases: [[80, 'in', 'jab_load'], [160, 'outC', 'jab_ext'], [60, 'hold', 'jab_ext'], [400, 'inOut', 'guard']],
+        lag: [0, 15, 30], reach: [0.9, 1.45], step: 0.3, stepT: [40, 300], dragT: [40, 300],
+        dmg: 20, stam: 12, react: 'headHeavy', bodyChance: 1, hitstop: 85, push: [0, 0, 1], heavy: true, knock: true,
+        next: { jab: 2, cross: 2 }, cancelAt: 0.5,
+        anim: { clip: 'kick', rate: 1.15, hit: 19, chain: 32, end: 43, fist: [-0.08, 1.25, 1.35] }
     }
 };
 // the opener (no chain running): by distance (m centre to centre); a target farther than all: the jab

@@ -681,6 +681,9 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   view direction, raw colour, NaN / Inf, lengths): **Developer tools > Car shader view** (`CARDIAG.view`, `cv_md`) and the bug
   report's `cars.self` (main.js `carSelfTest`: a red hatch drawn alone into a 48² picture in each view, read back: average r g b,
   pixels, darkest / brightest). Check: `tests/cardiag.mjs`.
+- **0.17.14 Mixamo clips** (owner's files): `tools/lib/fbx.mjs` + `mx:` clips in `tools/people.mjs` (files in `raw/mixamo/`, not
+  committed: re-running needs them) -> clips `power` / `kick`; `MOVES.power` (the combo's third blow), `MOVES.kick` (X with the
+  fists and someone in reach: `kickTry` in fight.js, else jump), NPCs `reachMove` in agents.js. COMBAT.md STATUS.
 - **0.17.13 his C3 on the TV** (owner's PC screenshots of the scanned C3 vs the TV's plain white car): the TV never loaded the scan
   (`c3` false in every report since 0.17.6; `loadC3` swallowed the error and `car.js` then builds the plain stand-in). `loadC3` now
   loads the mesh and the photo apart, the photo at 2048 then 1024 (onload, not only `decode()`; a GL error on upload = next size),

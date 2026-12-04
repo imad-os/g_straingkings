@@ -88,6 +88,15 @@ check('lunge 2 m', lunge.some(s => s.hits === 1) && lunge.some(s => s.stop), lun
 await page.evaluate(() => { window.SK.lab.stepReq += 200; }); await page.waitForTimeout(3000);
 const up = await page.evaluate(() => { const K = window.SK, D = K.lab.dummy; return { knock: D.P.knock, clip: Object.keys(K.crowd.J.clips).find(k => K.crowd.J.clips[k] === D.P.clip) }; });
 check('knocked, up', kn.knock > 0 && up.knock === 0, 'during: ' + JSON.stringify(kn) + ', after: ' + JSON.stringify(up));
+// (Stage 2, the owner's Mixamo clips) the power right hand at 0.9 m, the kick at 1.3 m: each lands
+const pw = await blow('power', 'power', 0.9, 2, [8, 14, 30, 60]);
+check('power hand', pw.some(s => s.hits === 1) && pw.some(s => s.m === 'power'), pw.map(s => s.m + ':' + s.t + (s.stop ? ' stop' : '')).join(', '));
+const kk = await blow('kick', 'kick', 1.3, 1, [10, 18, 30, 80]);
+check('kick', kk.some(s => s.hits === 1) && kk.some(s => s.m === 'kick'), kk.map(s => s.m + ':' + s.t + (s.stop ? ' stop' : '')).join(', '));
+// X: the kick with someone in reach in front, the jump with no one (kickTry false)
+const kx = await page.evaluate(async () => { const K = window.SK, C = K.crowd, hid = []; for (let k = 0; k < C.active; k++) { const Q = C.list[k]; if (Q.on && Q.down <= 0) { hid.push(Q); Q.down = 9; } } K.lab.paused = false; K.fightReset(); K.fightDev.force = ''; K.labDummy(1.3); K.lab.dummy.P.threat = true; await new Promise(r => setTimeout(r, 800)); const near = K.kickTry();
+    K.fightReset(); const D = K.lab.dummy, x = D.P.rx, z = D.P.rz; K.labDummy(6); await new Promise(r => setTimeout(r, 800)); const far = K.kickTry(); K.fightReset(); for (const Q of hid) Q.down = 0; return { near, far }; });
+check('X kicks / jumps', kx.near === true && kx.far === false, JSON.stringify(kx));
 // (0.17.12) auto aim (the dummy marked a threat: chosen over people passing in front, as an enemy is): the dummy 35 degrees off his facing, 1.1 m: one press (no forced move) lands; 3.5 m away: faced, no blow
 async function offAim(dist, turn) {
     await page.evaluate(([d, a]) => { const K = window.SK, p = K.player; K.lab.paused = false; K.fightReset(); K.labDummy(d); K.lab.dummy.P.threat = true; K.fightDev.force = ''; const L = K.fighter.last; L.hits = 0; L.misses = 0; }, [dist, turn]);

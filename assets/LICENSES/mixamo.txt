@@ -1,0 +1,4 @@
+Animations from Adobe Mixamo (https://www.mixamo.com), downloaded by the game's owner:
+  "Punching" (the power right hand, clip `power`) and "Standing Melee Kick" (clip `kick`).
+Mixamo's terms allow its animations in games and other projects; the original FBX files are not distributed with the game,
+only the motion retargeted onto the game's own skeleton (tools/people.mjs) inside assets/people/people.bin.
