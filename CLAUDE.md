@@ -681,6 +681,13 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   view direction, raw colour, NaN / Inf, lengths): **Developer tools > Car shader view** (`CARDIAG.view`, `cv_md`) and the bug
   report's `cars.self` (main.js `carSelfTest`: a red hatch drawn alone into a 48² picture in each view, read back: average r g b,
   pixels, darkest / brightest). Check: `tests/cardiag.mjs`.
+- **0.20.0 real crash sounds and backgrounds** (owner 2026-12-04: sounds for crashes on different surfaces, "the ambient
+  sound is just noises, get some real made sound"; **never add a sound over 2 MB**): `impact(strength, kind)` in
+  `src/audio/sound.js` plays by what was hit (`drive.hitKind`: wall, car, two-wheeler, bus / truck, person; hard above
+  ~19 km/h into it, glass above ~23), metal scraping and sliding tyres (`drive.scrape` / `drive.slide`). The city's single
+  noise loop is gone: street / medina / harbour recordings by where he stands (`place()` in main.js, loaded when first near,
+  two kept decoded). All CC0 Freesound, made by `tools/audio-street.mjs`. Lamps, trees and bins are not solid: no sound of
+  their own. Check: `tests/crashes.mjs`.
 - **0.19.0 inside the car, and the cars' glass** (owner 2026-12-04: "visibility nice and well made, not the current cuts ...
   fix the cars 3d models so they look better both from inside and outside, the glasses appear nice shapes"): from the driver's
   seat the body is drawn only ahead of the windscreen's foot (`cabinCut`; CAR_FS discards the rest, `u_fpv` = 10 + the cut) and

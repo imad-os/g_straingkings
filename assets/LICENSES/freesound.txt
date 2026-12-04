@@ -2,7 +2,6 @@ Recordings from Freesound (https://freesound.org), all CC0 1.0 (public domain), 
 Trimmed, looped (cross-faded), levelled and encoded to Ogg Vorbis mono; no audio is generated.
 
 loop/rain:   "Rain Loop 1" by richwise, https://freesound.org/s/584945/
-loop/city:   "CITY AMBIENCE for CLEAN LOOP" by ListenTonyBoy, https://freesound.org/s/325506/
 loop/wind:   "Wind Through Leaves" by craigsmith, https://freesound.org/s/817192/
 loop/horn:   "Car Horn" by yfjesse, https://freesound.org/s/734253/
 sfx/pistol_0: "Glock 19X" by areniporgen, https://freesound.org/s/828786/
@@ -21,3 +20,17 @@ Provided by the game's owner (2026-11-30), recordings of a Moroccan police car's
 (cross-faded), levelled and encoded to Ogg Vorbis mono:
 loop/siren:      "police-sirin-loop" (the long wail, during chases)
 sfx/siren_yelp:  "police-sirin-hong" (the short yelp, when a unit closes in)
+
+Added 2026-12-04, from their public previews, all CC0 1.0; cut, levelled and encoded to Ogg Vorbis mono by tools/audio-street.mjs:
+loop/amb_city:    "street traffic soft constant radio music distant voices Tangier, Morocco" by kyles, https://freesound.org/s/451117/
+loop/amb_medina:  "Derb Aznati AlleyCats Marrakesh 5.1" by blaukreuz, https://freesound.org/s/520236/ (hiss reduced)
+loop/amb_harbour: "Genaral Habour Ambience" by Kinoton, https://freesound.org/s/561815/ (hiss reduced)
+sfx/crash_0:      "Car Crash" by squareal, https://freesound.org/s/237375/
+sfx/crash_1:      "Car Crash (with Glass)" by magnuswaker, https://freesound.org/s/592388/
+sfx/crash_light:  "Metal_Grid_Hit_02" by Valenspire, https://freesound.org/s/699587/
+sfx/hit_wall:     "Concrete Hit" by dslrguide, https://freesound.org/s/321477/
+sfx/scrape:       "Metal Resonant Scrape Impact" by SoundDesignForYou, https://freesound.org/s/697758/
+sfx/glass:        "BROKEN CAR WINDOW" by thecommondanger, https://freesound.org/s/587928/
+sfx/hit_body:     "body_hit" by insanity54, https://freesound.org/s/276600/
+sfx/hit_bike:     "bicycle crash 5" by bouncyballblue, https://freesound.org/s/534161/
+sfx/skid:         "tire_skid_02" by loganzsound, https://freesound.org/s/774265/

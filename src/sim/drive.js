@@ -8,7 +8,7 @@ import { Vehicle, SPECS } from './vehicle.js';
 import { Bike, BIKE_SPECS } from './bike.js';
 import { STYLES } from '../world/car.js';
 import { BIKES } from '../world/bike.js';
-import { world, heightAt, GQ, groundQ, onStreet, nearestRoad, COLL_R, COLL_S, HALF_L, BOX_W, insideBuilding, IBQ, insideBuildingQ } from '../world/world.js';
+import { world, heightAt, GQ, groundQ, onStreet, nearestRoad, COLL_R, COLL_S, HALF_L, BOX_W, isBig, insideBuilding, IBQ, insideBuildingQ } from '../world/world.js';
 import { focusCollision } from './focus.js';
 import { carDamage } from './wreck.js';
 
@@ -44,7 +44,7 @@ for (const k in CAR_SPECS) SPECS['strait_' + k] = CAR_SPECS[k];
 let DIMS = dimsOf('hatch');
 
 export const drive = { own: 0, rams: 0, ramCops: 0, crashAt: -1e9, on: false, veh: null, vehs: {}, style: 'hatch', si: 0, dims: DIMS, paint: [0.16, 0.55, 0.66], view: 0, behind: false, steerNow: 0, hit: 0, eye: new Float32Array(3), look: new Float32Array(3), dir: new Float32Array(2),
-    camInit: false, model: new Float32Array(3), stuckT: 0, kmh: 0, crash: 0, hitX: 0.5, hitZ: 0.5, hitN: 0,
+    camInit: false, model: new Float32Array(3), stuckT: 0, kmh: 0, hitKind: 0, scrape: 0, slide: 0, crash: 0, hitX: 0.5, hitZ: 0.5, hitN: 0,
     hp: 100, dmg: 0, knockV: 0, knockT: 0, pull: 0, coughT: 0.5, coughOn: 0, t: 0, fireT: -1, lastDmg: 0 };   // crash: a two-wheeler's hardest hit this step (m/s into it: he comes off above ~6)
 const TMP = new Float32Array(3);
 
@@ -139,6 +139,7 @@ export function stepCar(dt, steer, throttle, brake, handbrake) {
     v.input.steer = IN[0]; v.input.throttle = IN[1]; v.input.brake = brake; v.input.handbrake = handbrake; v.input.nitro = 0;
     v.step(dt, track, Q);
     drive.hit = Math.max(0, drive.hit - dt * 2); drive.crash = 0;
+    drive.scrape = 0;
     drive.dmg = 0;
     walls(v);
     parkedCars(v);
@@ -147,6 +148,9 @@ export function stepCar(dt, steer, throttle, brake, handbrake) {
     if ((drive.knockT -= dt) <= 0) drive.knockV = 0;
     if (drive.dmg > 4 && drive.dmg > drive.knockV) { damageCar((drive.dmg - Math.max(4, drive.knockV)) * 3.2); drive.knockV = drive.dmg; drive.knockT = 0.4; }
     drive.kmh = Math.abs(v.fwdSpeed) * 3.6;
+    // (0.20.0) sliding on its tyres (for their sound): sideways faster than they hold, or the brakes locked at speed
+    const side = Math.abs(v.vx * v.R[0] + v.vz * v.R[2]);
+    drive.slide = DIMS.bike || Math.abs(v.R[4]) < 0.8 || v.speed < 6 ? 0 : Math.max(0, Math.min(1, (side - 3.2) / 5), handbrake && v.speed > 9 ? 0.6 : 0, brake > 0.9 && v.fwdSpeed > 17 ? 0.5 : 0);
     // in the sea or far under the street: back on the nearest street
     if (v.py < world.I.seaY - 2 || v.py < heightAt(v.px, v.pz) - 6) enterCar(v.px, v.pz, v.yaw(), drive.style, null, true, true);
 }
@@ -257,7 +261,9 @@ function pushDyn(v, o, x, z, nx, nz, depth, traffic) {
         if ((o.si === 4 || o.si === 5) && Math.abs(-vn) > 2 && Math.abs(o.lean) < 1) o.lean = (cx * Math.cos(o.h) - cz * Math.sin(o.h)) > 0 ? -1.42 : 1.42;   // (a bike goes over)
         if (KN.indexOf(o) < 0) { if (KN.length >= KN_MAX) { const q = KN.shift(); q.kvx = q.kvz = q.kw = 0; } KN.push(o); }
     }
-    drive.hit = Math.max(drive.hit, Math.min(1, felt / 8)); if (DIMS.bike) drive.crash = Math.max(drive.crash, felt);
+    const hk = Math.min(1, felt / 8); if (hk > drive.hit) drive.hitKind = o.si === 4 || o.si === 5 ? 3 : isBig(o.si) ? 4 : 2;
+    if (tl > 3 && -vn < 4) drive.scrape = Math.max(drive.scrape, tl);
+    drive.hit = Math.max(drive.hit, hk); if (DIMS.bike) drive.crash = Math.max(drive.crash, felt);
     if (felt > 1) focusCollision();                                  // (a car or a bike struck)
     if (felt > drive.dmg) drive.dmg = felt;
     if (felt > 4) { drive.hitX = x; drive.hitZ = z; drive.hitN = 2; }
@@ -286,7 +292,9 @@ function push(v, x, z, nx, nz, depth, bounce) {
     v.impulse(nx * j, 0, nz * j, rx, ry, rz);
     const tx = pvx - nx * vn, tz = pvz - nz * vn, tl = Math.sqrt(tx * tx + tz * tz);   // scraping along the wall
     if (tl > 0.05) { const jt = Math.min(j * 0.35, tl / im); v.impulse(-tx / tl * jt, 0, -tz / tl * jt, rx, ry, rz); }
-    drive.hit = Math.max(drive.hit, Math.min(1, -vn / 8)); if (DIMS.bike) drive.crash = Math.max(drive.crash, -vn);
+    const hk = Math.min(1, -vn / 8); if (hk > drive.hit) drive.hitKind = 1;
+    if (tl > 3 && -vn < 4) drive.scrape = Math.max(drive.scrape, tl);
+    drive.hit = Math.max(drive.hit, hk); if (DIMS.bike) drive.crash = Math.max(drive.crash, -vn);
     if (-vn > 1) focusCollision();                                   // (a wall, a lamp, a tree, a parked car)
     if (-vn > drive.dmg) drive.dmg = -vn;
     if (-vn > 4) { drive.hitX = x; drive.hitZ = z; drive.hitN = OV[0] || OV[1] ? 2 : 1; }   // (where the last hard knock was: 1 a wall, 2 a moving car; the checks print it)

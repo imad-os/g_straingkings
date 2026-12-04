@@ -4,7 +4,7 @@
 // closed in onDestroy (the guide's rule), suspended while My PC pauses the app.
 //  - one-shots (assets/audio/sfx): footsteps on concrete (5 takes), punches, bullet hits, car impacts, the menu's clicks
 //    (Kenney, CC0)
-//  - loops (assets/audio/loop: rain, the wind, the city's background, the siren, a car horn) and gunshots: played when their
+//  - loops (assets/audio/loop: rain, the wind, the places' backgrounds (amb_*), the siren, a car horn) and gunshots: played when their
 //    recordings are in the game (LOOPS / SHOTS below list what is there; a missing one stays silent)
 //  - the engines: a recording per kind of vehicle (car, diesel van / pickup / SUV, bus, scooter, motorbike), looped, its speed
 //    following the revs (owner 2026-11-29: one synthesised engine for every vehicle was not good enough)
@@ -13,12 +13,13 @@ const SFX = ['impactMetal_heavy_000', 'impactMetal_heavy_001', 'impactMetal_heav
     'footstep_concrete_000', 'footstep_concrete_001', 'footstep_concrete_002', 'footstep_concrete_003', 'footstep_concrete_004',
     'impactPunch_medium_000', 'impactPunch_medium_001', 'impactPunch_medium_002', 'impactPunch_heavy_000', 'impactPunch_heavy_001',
     'impactGeneric_light_000', 'impactGeneric_light_001', 'impactGeneric_light_002', 'siren_yelp',
+    'crash_0', 'crash_1', 'crash_light', 'hit_wall', 'scrape', 'glass', 'hit_body', 'hit_bike', 'skid',   // (0.20.0 real crashes: tools/audio-street.mjs)
     'knife', 'rifle', 'shotgun', 'blast', 'bt_on', 'bt_off', 'ring_1', 'ring_2', 'note_1', 'note_2', 'car_alarm'];   // (0.16.4 the owner's ringtones, notification sounds, a car alarm)   // (0.14.4 bt_on / bt_off: the phone connecting to a vehicle and leaving it, Kenney CC0)   // (0.10.11: the owner's recordings, levelled by tools/audio-level.mjs: knife -14, guns -10..-6, the blast loudest)
 const ENG = ['eng_car', 'eng_diesel', 'eng_bus', 'eng_scooter', 'eng_moto'];     // one recorded engine per kind of vehicle, its pitch follows the revs
 const ENG_OF = { hatch: 0, sedan: 0, police: 0, van: 1, pickup: 1, suv: 1, bus: 2, scooter: 3, moto: 4, taxi: 0, c3: 0, truck: 2, tipper: 2 };
 const ENG_RATE = [0.8, 0.75, 0.7, 0.8, 0.75];                                       // playback speed at idle (x1.0 = as recorded)
 const HELI_LOOP = 'heli_' + ((Math.random() * 3) | 0);   // (0.16.36: the helicopter, one of three takes a session, made by tools/heli-sound.py at the owner's word)
-const LOOPS = ['rain', 'wind', 'city', 'siren', 'horn', 'fire', HELI_LOOP].concat(ENG);   // recorded loops (assets/audio/loop/<name>.ogg, credited in assets/LICENSES/freesound.txt)
+const LOOPS = ['rain', 'wind', 'siren', 'horn', 'fire', HELI_LOOP].concat(ENG);   // recorded loops (assets/audio/loop/<name>.ogg, credited in assets/LICENSES/freesound.txt)
 const PISTOL = ['pistol_0', 'pistol_1', 'pistol_2'], SMG = ['smg_0', 'smg_1', 'smg_2'];
 const SHOTS = PISTOL.concat(SMG);     // recorded gunshots (assets/audio/sfx/<name>.ogg)
 
@@ -27,7 +28,7 @@ const SHOTS = PISTOL.concat(SMG);     // recorded gunshots (assets/audio/sfx/<na
 export const MIX_KEYS = ['master', 'fx', 'veh', 'amb', 'music', 'ui', 'radio', 'gps'];   // (0.16.36 the police radio's voices, the GPS voice)
 export const mix = { master: 8, fx: 8, veh: 8, amb: 8, music: 8, ui: 8, radio: 8, gps: 8 };
 const BUS = { fx: null, veh: null, amb: null, music: null, ui: null, radio: null, gps: null };
-const KIND = { rain: 'amb', wind: 'amb', city: 'amb', fire: 'fx' };              // (loops not named here: vehicles)
+const KIND = { rain: 'amb', wind: 'amb', fire: 'fx' };              // (loops not named here: vehicles)
 function level(v) { return v <= 0 ? 0 : Math.pow(v / 8, 1.7); }
 export function applyMix() {
     if (!snd.ctx || !snd.master) return;
@@ -102,7 +103,7 @@ export function updateSound(S) {
     musicFrame(S.music || '', S.musicGain || 0, S.musicMuffle || 0, t);
     loopGain('rain', 0.7 * S.rain, t, 0.6);
     loopGain('wind', 0.6 * Math.max(0, S.wind - 0.2) / 0.8, t, 1.2);
-    loopGain('city', (0.25 + 0.25 * (1 - S.night)) * (S.lane ? 0.45 : 1) * (1 - 0.4 * S.rain), t, 0.5);
+    ambience(S.amb, (0.3 + 0.25 * (1 - S.night)) * (S.lane ? 0.45 : 1) * (1 - 0.4 * S.rain), t);
     // a recorded footstep each time a foot lands (twice per walk cycle), one of five takes, a little varied
     const F = S.foot;
     if (F && F.speed > 0.3) {
@@ -133,6 +134,26 @@ function musicFrame(name, gain, muffle, t) {
     }
     if (M.src) { M.g.gain.setTargetAtTime(gain, t, 0.3); M.lp.frequency.setTargetAtTime(muffle > 0 ? 18000 - 17600 * muffle : 18000, t, 0.2); }
 }
+// (0.20.0, owner: "the ambient sound is just noises, get some real made sound") the place's background, a recording each: 'city'
+// (a street in Tangier), 'medina' (an old town alley), 'harbour' (by the water). Fetched when first near; only the one heard
+// and the one fading out stay decoded (a minute of sound is ~7 MB in memory)
+const AMB = { name: '', g: null, src: null, buf: {}, busy: {}, old: '' };
+function ambience(name, gain, t) {
+    const c = snd.ctx; name = name || 'city';
+    if (!AMB.buf[name] && !AMB.busy[name]) {
+        AMB.busy[name] = true;
+        fetch('assets/audio/loop/amb_' + name + '.ogg' + snd.V).then(r => r.ok ? r.arrayBuffer() : null).then(a => a && snd.ctx ? snd.ctx.decodeAudioData(a) : null).then(b => { if (b) AMB.buf[name] = b; AMB.busy[name] = false; }).catch(() => { AMB.busy[name] = false; });
+    }
+    if (name !== AMB.name && AMB.buf[name]) {
+        if (AMB.src) { AMB.g.gain.setTargetAtTime(0, t, 0.8); AMB.src.stop(t + 4); }
+        if (AMB.old && AMB.old !== name) delete AMB.buf[AMB.old];
+        AMB.old = AMB.name;
+        const s = c.createBufferSource(), g = c.createGain(); s.buffer = AMB.buf[name]; s.loop = true; g.gain.value = 0;
+        s.connect(g); g.connect(BUS.amb || snd.master); s.start(0, Math.random() * AMB.buf[name].duration); AMB.src = s; AMB.g = g; AMB.name = name;
+    }
+    if (AMB.g) AMB.g.gain.setTargetAtTime(gain, t, 0.7);
+}
+export function ambienceNow() { return AMB.name; }
 export function playSfx(name, gain, rate, bus) {               // bus: the kind (Settings > Audio), effects by default
     const b = snd.buf[name]; if (!b || !snd.ctx) return;
     if (snd.log) { snd.log.push(name); if (snd.log.length > 40) snd.log.shift(); }   // (dev checks: what played)
@@ -140,14 +161,30 @@ export function playSfx(name, gain, rate, bus) {               // bus: the kind 
     const g = snd.ctx.createGain(); g.gain.value = gain === undefined ? 1 : gain;
     s.connect(g); g.connect(BUS[bus || 'fx'] || snd.master); s.start();
 }
-export function impact(strength) {                                  // a car hitting a wall, a car or a person (0..1)
+let shotK = 0;
+export function impact(strength, kind) {                            // (0.20.0) by what was hit: 1 a wall, 2 a car, 3 a two-wheeler, 4 a bus / truck, 5 a person
     if (!snd.ctx || strength < 0.1) return;
-    const now = snd.ctx.currentTime; if (now - snd.lastHit < 0.15) return; snd.lastHit = now;
-    playSfx(strength > 0.5 ? 'impactMetal_heavy_00' + ((Math.random() * 3) | 0) : 'impactMetal_light_000', 0.4 + strength * 0.6, 0.9 + Math.random() * 0.2, 'veh');
-    if (strength > 0.8) playSfx('impactGlass_heavy_000', 0.5, 1, 'veh');
+    const now = snd.ctx.currentTime; if (now - snd.lastHit < 0.18) return; snd.lastHit = now;
+    const k = strength > 1 ? 1 : strength, r = 0.93 + Math.random() * 0.14, hard = k > 0.65;   // (above ~19 km/h into it)
+    if (kind === 5) { playSfx('hit_body', 0.55 + 0.45 * k, r, 'veh'); return; }
+    if (kind === 3) { playSfx('hit_bike', 0.4 + 0.6 * k, r, 'veh'); if (hard) playSfx('crash_light', 0.5 * k, r, 'veh'); return; }
+    if (kind === 1) {                                                // masonry: a dull blow, the body folding on a hard one
+        playSfx('hit_wall', 0.35 + 0.65 * k, hard ? 0.85 * r : 1.1 * r, 'veh');
+        if (hard) playSfx('crash_0', 0.3 + 0.6 * k, 0.95 * r, 'veh');
+    } else if (hard) playSfx((shotK++ & 1) ? 'crash_1' : 'crash_0', 0.4 + 0.6 * k, (kind === 4 ? 0.8 : 1) * r, 'veh');   // metal on metal
+    else playSfx('crash_light', 0.25 + 1.1 * k, (kind === 4 ? 0.75 : 1) * r, 'veh');
+    if (k > 0.8) playSfx('glass', 0.65, r, 'veh');
+}
+let scrapeAt = -9, skidAt = -9;
+export function scrapeSound(speed) {                                // metal dragged along a wall or a car (m/s along it)
+    if (!snd.ctx) return; const now = snd.ctx.currentTime; if (now - scrapeAt < 1.1) return; scrapeAt = now;
+    playSfx('scrape', Math.min(0.8, 0.2 + speed / 22), 0.85 + Math.random() * 0.3, 'veh');
+}
+export function skidSound(k) {                                      // his tyres sliding (0..1)
+    if (!snd.ctx) return; const now = snd.ctx.currentTime; if (now - skidAt < 1.15) return; skidAt = now;
+    playSfx('skid', 0.2 + 0.4 * k, 0.9 + Math.random() * 0.2, 'veh');
 }
 // a gunshot: a recorded one when the game has them (SHOTS), else nothing (no synthesised stand-in)
-let shotK = 0;
 export function gunshot(size, smg, pitch, id) {    // id 'shotgun' / 'rifle': their own recordings (0.10.11); else the pistol's / SMG's
     const r = 0.96 + Math.random() * 0.08;
     if (id === 'shotgun' && snd.buf.shotgun) { playSfx('shotgun', 0.8 * size, r); return; }
