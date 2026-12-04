@@ -370,6 +370,14 @@ new check `tests/fight.mjs`.
 in the checklist fails, and the FPS is unchanged.
 
 ### Stage 2: CONTENDER (better)
+
+> **Owner's scope for Stage 2 (2026-12-04), replacing the list below where they differ:** only **one new punch, a long-reach
+> one for a man ~2 m away** (a step / lunge punch), and **one kick**; with someone ~2 m away a 3-blow combo **opens with the
+> reach punch, then two others** (jab / cross / hook); **smart choice** (distance, angle, the blow before) and **better
+> reactions** (direction and strength, the library's knockback for heavy blows); **all NPC fighters use the same moves**. All
+> movement from **real clips** (the owner rejected the built pose): the free Quaternius UAL2 Standard (CC0, our skeleton:
+> `Melee_Hook` (+`_Rec`) as a bonus punch, `Knockback` for heavy reactions) and Mixamo (free; the reach punch and the kick,
+> retargeted to our skeleton by a tool; Mixamo's raw files stay out of the public repo, only the baked clips go in).
 **Goals:** a fuller boxing and street set chosen by context; varied routes; reactions that tell how hard and from where.
 
 **Features**
