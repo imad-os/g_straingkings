@@ -39,6 +39,12 @@ export const TUNE = {
     reactMin: 0.45, reactMax: 1.5,
     stance: [10, 17, -14, -24],    // cm: lead ankle (x, z), rear ankle (x, z) from his axis
     hitPick: 2.4,         // m: who can be hit is looked for within this
+    faceRange: 4.5,       // (0.17.12, owner: "auto aim as long as the npc is in front of me") m: a press looks for him this far; out of
+                          // every blow's reach he is turned to, no blow into the air
+    hitSlack: 0.35,       // m past the distance a blow meets him at where it still lands (in front: hitCone)
+    hitCone: 0.5,         // cos: in front of him (60 degrees each side)
+    turnRate: 9,          // rad/s: he turns onto him until the contact
+    slide: 0.45, slideV: 3,   // m (per blow), m/s: slid in after him when he stepped back
     clips: true,
     chain3Knock: true,    // (Stage 2) the third blow of a chain may knock him down (the library's Hit_Knockback, then LayToIdle), as the lunge
     knockBal: 70,         // (0.17.11, owner: "a fist fight is long") ...but only once he has taken this much damage lately (his balance:

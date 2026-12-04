@@ -158,13 +158,18 @@ export function fightGuard() { return F.on && F.w > 0.01; }
 
 function targetNow() {
     let T = wantT && wantT.on && wantT.hp > 0 && wantT.down <= 0 && !(wantT.knock > 0) ? wantT : null;
-    if (!T) T = pickTarget(TUNE.hitPick + 0.2, 0.95);
+    if (!T) T = pickTarget(meetAt(MOVES.lunge) + MOVES.lunge.step + TUNE.hitSlack, 0.95);   // (anyone within a blow's reach first)
+    if (!T) T = pickTarget(TUNE.faceRange, 0.95);   // (0.17.12: farther than any blow: faced, no blow into the air)
     if (T && T.knock > 0) T = null;                                   // (on the ground: no blow at him)
     return T;
 }
 function distTo(T) { if (!T) return 99; const dx = T.rx - player.x, dz = T.rz - player.z; return Math.sqrt(dx * dx + dz * dz); }
 // the next move: an opener by distance, else the best of the routes from the last one (route weight, distance, a little chance)
+// (0.17.12, owner: "it punches normal punches even when the enemy is not in my reach") the short blows reach this far (with
+// their step in); past it, the lunge, in a chain too
+function shortMax() { let m = 0; for (let i = 0; i < MOVE_LIST.length; i++) { const M = MOVE_LIST[i]; if (M.knock || (TUNE.clips && !M.anim)) continue; m = Math.max(m, M.reach[1] + M.step); } return m; }
 function choose(prev, d) {
+    if (TUNE.clips && MOVES.lunge.anim && d < 50 && d > shortMax() + 0.05 && !(prev === MOVES.lunge && F.prev2 === MOVES.lunge)) return MOVES.lunge;
     if (!prev) { for (let i = 0; i < OPEN.length; i++) if (d < OPEN[i][0] && (!TUNE.clips || MOVES[OPEN[i][1]].anim)) return MOVES[OPEN[i][1]]; return MOVES.jab; }
     let best = null, bs = -1e9;
     for (let i = 0; i < prev.nextM.length; i++) {
@@ -177,6 +182,7 @@ function choose(prev, d) {
     }
     return best || MOVES.jab;
 }
+function meetAt(M) { const K = TUNE.clips && M.anim && M.anim.fist; return K ? TUNE.chestR + K[1] * personScale(player.P) : M.reach[1] - 0.1; }
 function startMove(M, T) {
     const p = player, d = distTo(T);
     // the crossfade from what he showed (walking, the guard, the punch before)
@@ -193,7 +199,7 @@ function startMove(M, T) {
     let st = 0; if (T && d > M.reach[1] - 0.05) st = Math.max(0, Math.min(M.step, d - (M.reach[1] - 0.1)));
     const KF = TUNE.clips && M.anim && M.anim.fist;                  // (the lunge: the fist onto his body's front)
     if (KF && T) st = Math.max(0, Math.min(M.step, d - TUNE.chestR - KF[1] * personScale(p.P)));
-    F.stepX = Math.sin(p.h) * st; F.stepZ = Math.cos(p.h) * st; F.rootDone = 0; F.backDone = 0;
+    F.stepX = Math.sin(p.h) * st; F.stepZ = Math.cos(p.h) * st; F.rootDone = 0; F.backDone = 0; F.slid = 0;
     stance(p.x, p.z, p.h, p.P.body); F.ball0.set(F.ball);
     p.act = 'fight'; p.strike = true; p.strikeV = 0; p.speed = 0;
     F.last.id = M.id;
@@ -211,6 +217,9 @@ function tryStart() {
         if (F.t < F.chainAt) return false;
     } else if (F.endT * 1000 > TUNE.chainGrace || F.chain >= TUNE.maxChain) { F.chain = 0; F.prevM = null; F.prev2 = null; }
     const T = targetNow();
+    if (T && !fightDev.force && distTo(T) > meetAt(MOVES.lunge) + MOVES.lunge.step + TUNE.hitSlack) {   // (too far for any blow: he turns to him)
+        player.wantH = player.h = Math.atan2(T.rx - player.x, T.rz - player.z); if (!F.m) F.chain = 0; return true;
+    }
     startMove(fightDev.force && MOVES[fightDev.force] || (!T && TUNE.clips ? MOVES.jab : choose(F.chain ? F.prevM : null, distTo(T))), T);   // (no one: a jab in the air)
     return true;
 }
@@ -252,11 +261,17 @@ function tryHit() {
         const Q = k < 0 ? crowd.extra[k + NE] : crowd.list[k];
         if (!Q.on || Q === p.P || Q.rider || Q.hp <= 0 || Q.down > 0 || Q.rag >= 0 || Q.knock > 0) continue;
         const dx = Q.rx - p.x, dz = Q.rz - p.z; if (dx * dx + dz * dz > TUNE.hitPick * TUNE.hitPick) continue;
-        const e = aimAt(Q) - (Q === F.V ? 0.02 : 0);
+        let e = aimAt(Q) - (Q === F.V ? 0.02 : 0);
+        // (0.17.12) in front of him and within the blow's reach: it lands (no need to aim exactly)
+        if (e > TUNE.fitMax + TUNE.fistR + 0.04) { const d = Math.sqrt(dx * dx + dz * dz) || 1, c = (dx * Math.sin(p.h) + dz * Math.cos(p.h)) / d; if (c >= TUNE.hitCone && d <= meetAt(M) + TUNE.hitSlack) e = TUNE.fitMax + d * 0.01 - (Q === F.V ? 0.02 : 0); }
         if (e < be) { be = e; best = Q; }
     }
     if (!best || be > TUNE.fitMax + TUNE.fistR + 0.04) return false;
-    aimAt(best); F.V = best; F.aimOn = true;
+    if (aimAt(best) > TUNE.fitMax + TUNE.fistR + 0.04) {               // (the lenient one: the blow put on his surface)
+        let dx = p.x - best.rx, dz = p.z - best.rz; const dl = Math.sqrt(dx * dx + dz * dz) || 1, rr = F.low ? TUNE.chestR : TUNE.headR;
+        F.aim[0] = best.rx + dx / dl * rr; F.aim[1] = zoneY(best, F.low); F.aim[2] = best.rz + dz / dl * rr;
+    }
+    F.V = best; F.aimOn = true;
     const Q = best, dmg = M.dmg * stats.melee * (bz ? 0.9 : 1), hp0 = Q.hp === undefined ? 100 : Q.hp;
     const dummy = !!(Q.agent && Q.agent.tag === 'dummy');
     Q.hitHead = !bz;                                             // (agents.js / ragdoll.js: the library's Hit_Head or Hit_Chest)
@@ -306,6 +321,16 @@ export function fightTick(dt, ok) {
             if (F.clip && M.anim.back) {
                 const K = M.ct, b = prog(F.t, K.b0, K.b1) * M.anim.back * personScale(P), db = b - F.backDone;
                 if (db !== 0) { p.x += Math.sin(p.h) * db; p.z += Math.cos(p.h) * db; F.backDone = b; collideBody(p, 0.3); }
+            }
+            // (0.17.12, owner: "it needs to auto aim as long as the npc is in front of me") until the contact: turned onto him, and slid in
+            // when he stepped back (at most TUNE.slide m a blow)
+            const V = F.V;
+            if (V && !F.hitDone && V.on && V.hp > 0 && !(V.knock > 0) && V.rag < 0) {
+                const dx = V.rx - p.x, dz = V.rz - p.z, dv = Math.sqrt(dx * dx + dz * dz) || 1;
+                let da = Math.atan2(dx, dz) - p.h; da -= Math.round(da / 6.2832) * 6.2832;
+                const tr = TUNE.turnRate * dt; p.h += Math.max(-tr, Math.min(tr, da)); p.wantH = p.h;
+                const want = dv - meetAt(M) - (1 - F.rootDone) * Math.hypot(F.stepX, F.stepZ);
+                if (want > 0.02 && F.slid < TUNE.slide) { const sv = Math.min(want, TUNE.slideV * dt, TUNE.slide - F.slid); p.x += dx / dv * sv; p.z += dz / dv * sv; F.slid += sv; collideBody(p, 0.3); }
             }
             // aimed while striking (the IK pull toward him), checked during contact
             if (F.V && !F.hitDone && F.t > M.ends[0] * 0.5) { const e = aimAt(F.V); F.aimOn = e <= TUNE.fitMax + TUNE.fistR + 0.04; }

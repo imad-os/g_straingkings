@@ -681,6 +681,11 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   view direction, raw colour, NaN / Inf, lengths): **Developer tools > Car shader view** (`CARDIAG.view`, `cv_md`) and the bug
   report's `cars.self` (main.js `carSelfTest`: a red hatch drawn alone into a 48² picture in each view, read back: average r g b,
   pixels, darkest / brightest). Check: `tests/cardiag.mjs`.
+- **0.17.12 fist auto aim** (owner: punches missed, jabs thrown out of reach): `targetNow` / `choose` / the tracking in `fightTick`
+  / the lenient gate in `tryHit` (`src/sim/fight/fight.js`; `TUNE.faceRange`, `hitSlack`, `hitCone`, `turnRate`, `slide`). Also
+  `SK.carQuality(q)` (dev): the car models' detail switched live. The owner's 0.17.11 car report: the TV's car self-test matches
+  SwiftShader at the same car detail and hour (66,27,34 vs 67,27,34): the TV draws cars right; the "flat white" car is white
+  paint blown out (fix offered: white / silver toned down, trim stronger; not started).
 - **0.17.11 knockdowns made rare** (owner: a fist fight is long): `staggers()` in `src/sim/fight/fight.js` gates every fist
   knockdown (player's and NPCs') by a balance meter (`bal`, `TUNE.knockBal` / `balDecay` in `moves.js`): about two combos first.
 - **0.17.10 street fighting, Stage 2 part 1** (owner's scope in COMBAT.md): a 2 m reach punch (`MOVES.lunge`, UAL2 `Melee_Hook`),

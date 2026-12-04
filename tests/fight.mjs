@@ -71,12 +71,12 @@ const cross = await blow('cross', 'cross', 1.0, 3, [4, 13, 16, 60]);
 check('cross', cross.some(s => s.hits === 1) && cross.some(s => s.stop) && cross[3].m === '', cross.map(s => s.m + ':' + s.t + (s.stop ? ' stop' : '')).join(', '));
 const hook = await blow('hook', 'hook', 0.7, 1, [6, 9, 15, 30]);
 check('hook', hook.some(s => s.hits === 1) && hook.some(s => s.stop), hook.map(s => s.m + ':' + s.t + (s.stop ? ' stop' : '')).join(', '));
-const far = await blow('miss', 'hook', 1.6, -1, [40]);
-check('out of reach', far[0].misses === 1 && far[0].hits === 0 && far[0].m === '', 'a hook at 1.6 m: misses ' + far[0].misses);
+const far = await blow('miss', 'hook', 2.2, -1, [40]);   // (0.17.12: he slides in up to 0.45 m after him: 2.2 m is still out of reach)
+check('out of reach', far[0].misses === 1 && far[0].hits === 0 && far[0].m === '', 'a hook at 2.2 m: misses ' + far[0].misses);
 // one button: the first press, then two more made early (during the blow before): three blows chained
 const chain = await blow('chain', '', 1.0, 1, [10, 25, 40, 55, 70, 95], [12, 30]);
 const ids = []; for (const s of chain) if (s.m && ids[ids.length - 1] !== s.m + s.chain) ids.push(s.m + s.chain);
-check('combo', chain.some(s => s.chain === 3) && chain[chain.length - 1].hits >= 3, ids.join(' -> ') + ', hits ' + chain[chain.length - 1].hits);
+check('combo', chain.some(s => s.chain === 3) && chain[chain.length - 1].hits >= 3, ids.join(' -> ') + ', hits ' + chain[chain.length - 1].hits + '  ' + chain.map(s => s.m + s.chain + ':' + s.t).join(' '));
 // (Stage 2) the lunge from 2 m: it lands; a fresh dummy stays up (0.17.11: one blow never knocks down)
 const lunge0 = await blow('lunge fresh', 'lunge', 2.0, 2, [6, 14, 40, 90, 200]);
 const kn0 = await page.evaluate(() => window.SK.lab.dummy.P.knock);
@@ -88,6 +88,25 @@ check('lunge 2 m', lunge.some(s => s.hits === 1) && lunge.some(s => s.stop), lun
 await page.evaluate(() => { window.SK.lab.stepReq += 200; }); await page.waitForTimeout(3000);
 const up = await page.evaluate(() => { const K = window.SK, D = K.lab.dummy; return { knock: D.P.knock, clip: Object.keys(K.crowd.J.clips).find(k => K.crowd.J.clips[k] === D.P.clip) }; });
 check('knocked, up', kn.knock > 0 && up.knock === 0, 'during: ' + JSON.stringify(kn) + ', after: ' + JSON.stringify(up));
+// (0.17.12) auto aim (the dummy marked a threat: chosen over people passing in front, as an enemy is): the dummy 35 degrees off his facing, 1.1 m: one press (no forced move) lands; 3.5 m away: faced, no blow
+async function offAim(dist, turn) {
+    await page.evaluate(([d, a]) => { const K = window.SK, p = K.player; K.lab.paused = false; K.fightReset(); K.labDummy(d); K.lab.dummy.P.threat = true; K.fightDev.force = ''; const L = K.fighter.last; L.hits = 0; L.misses = 0; }, [dist, turn]);
+    await page.waitForTimeout(1500); await page.evaluate(() => { window.SK.lab.paused = true; }); await page.waitForTimeout(300);
+    await page.evaluate(a => { const p = window.SK.player; p.h += a; p.wantH = p.h; }, turn);
+    await page.evaluate(() => { window.SK.fistInput(true, null); });
+    await page.evaluate(() => { window.SK.lab.stepReq += 3; }); await page.waitForTimeout(400);
+    const mid = await page.evaluate(() => { const F = window.SK.fighter; return F.m ? F.m.id : ''; });
+    await page.evaluate(() => { window.SK.lab.stepReq += 60; }); await page.waitForTimeout(1200);
+    return await page.evaluate(([m]) => { const K = window.SK, p = K.player, A = K.lab.dummy, L = K.fighter.last; return { m, hits: L.hits, misses: L.misses, turned: Math.abs(Math.atan2(A.P.rx - p.x, A.P.rz - p.z) - p.h) < 0.15 }; }, [mid]);
+}
+const off = await offAim(1.1, 0.6);
+check('auto aim', off.hits === 1 && off.turned, JSON.stringify(off));
+// (passers-by within reach would rightly be punched: kept out of it for this one)
+await page.evaluate(() => { const K = window.SK, C = K.crowd, D = K.lab.dummy; window.__hid = []; for (let k = 0; k < C.active; k++) { const Q = C.list[k]; if (Q.on && Q !== K.player.P && Q.down <= 0) { window.__hid.push(Q); Q.down = 9; } } });
+const far3 = await offAim(3.5, 0.4);
+await page.evaluate(() => { for (const Q of window.__hid) Q.down = 0; });
+check('too far: faced', far3.m === '' && far3.hits === 0 && far3.misses === 0 && far3.turned, JSON.stringify(far3));
+await page.evaluate(() => { window.SK.lab.paused = false; });
 // (Stage 2) from 2 m one button: the lunge opens the chain
 const far2 = await blow('far chain', '', 2.0, 1, [10, 30], [14]);
 check('opens with lunge', far2[0].m === 'lunge', far2.map(s => s.m + s.chain).join(', '));

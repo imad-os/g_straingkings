@@ -503,7 +503,7 @@ unchanged or better than the Stage 1 baseline.
 ## 10. STATUS
 
 - **Current stage: Stage 2 (owner's scope, 2026-12-04), part 1 released in 0.17.10 (reach punch, knockdowns, NPCs), knockdowns
-  made rare in 0.17.11 (owner: "a fist fight is long"); the kick waits for the owner's clip files. No other punch in UAL1 / UAL2
+  made rare in 0.17.11 (owner: "a fist fight is long"), auto aim in 0.17.12; the kick waits for the owner's clip files. No other punch in UAL1 / UAL2
   (checked 2026-12-04: only Punch_Jab, Punch_Cross, Melee_Hook; OverhandThrow offered as a haymaker, not taken yet).** Stage 1 started 2026-12-03 on the owner's word ("Pls start now").
 - **Owner's answers (2026-12-03):** punches and all their combo routes on **one button** (attack, Y by default); **X = kicks**
   (Stage 3; X is `jump` on foot today in `src/controls.js`, that clash is settled when Stage 3 starts); **hitstop is part of
@@ -560,6 +560,18 @@ unchanged or better than the Stage 1 baseline.
   `P.hitHead`, read by agents.js and ragdoll.js); the clips' punches land at chest height, so with clips every blow is a body
   blow. The built reactions are not drawn with clips. A hook, kicks, blocks, knockdowns need more clips (Mixamo / MoCap Online /
   UAL2): the owner's choice.
+- **0.17.12 (2026-12-04), auto aim** (owner: "the punches miss a lot, I don't have to aim perfectly, it needs to auto aim as long as
+  the npc is in front of me; it also throws normal punches when the enemy isn't in my reach"):
+  - **Target:** anyone within a blow's reach first (the lunge's meeting point + its step + `hitSlack`, ~2.8 m), then out to
+    `TUNE.faceRange` 4.5 m; within 60 degrees of his facing (`pickTarget`, an enemy preferred).
+  - **Too far for any blow:** the press turns him to face the enemy; no blow into the air. No one there at all: a jab in the air.
+  - **Past the short blows' reach** (jab 1.3 m with its step): the lunge, in a chain too (`choose`, `shortMax`).
+  - **Until the contact:** he turns onto the target (`turnRate` 9 rad/s) and slides in after him if he stepped back (up to
+    `slide` 0.45 m a blow, `slideV` 3 m/s).
+  - **The hit:** lands when the target is in front (`hitCone` cos 0.5) and within the blow's meeting distance + `hitSlack`
+    0.35 m, exact aim or not.
+  - Tests: 'auto aim' (the dummy 35 degrees off: a jab lands, he turned) and 'too far: faced' (3.5 m: no blow, faced); 'out of
+    reach' is now a hook at 2.2 m.
 - **0.17.11 (2026-12-04), knockdowns made rare** (owner: "they can't be knocked with only one or two hits, with no weapon a fight
   is supposed to be long"): a heavy blow (the lunge, the 3rd of a chain; an NPC's lunge) knocks down only once the one hit has lost
   his balance: `staggers()` in `fight.js` keeps `bal` (the damage taken lately, draining `TUNE.balDecay` 4 a second; knocked
