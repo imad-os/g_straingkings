@@ -1,5 +1,6 @@
 // The fight lab (COMBAT.md Stage 1, developer tools): Developer tools > Fight lab, or ?dev&fightlab.
-//  - a training dummy 1.6 m ahead (stands, turns to him, takes every blow, never falls, never calls the police)
+//  - a training dummy 1.6 m ahead (stands, turns to him, takes every blow, never dies, never calls the police; a heavy blow
+//    knocks it down and it gets up: Stage 2)
 //  - slow motion 1 / 0.5 / 0.25 / 0.1 (the world's fixed step, as Focus does), pause, one 60 Hz step at a time
 //  - the overlay: his fists, the point the move aims at, the reach on the ground, the dummy's head and chest, the last hit
 //  - the numbers: FPS, update ms, the move, its phase and time, the chain, the last hit (zone, damage), hits / misses

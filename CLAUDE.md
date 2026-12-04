@@ -681,6 +681,10 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   view direction, raw colour, NaN / Inf, lengths): **Developer tools > Car shader view** (`CARDIAG.view`, `cv_md`) and the bug
   report's `cars.self` (main.js `carSelfTest`: a red hatch drawn alone into a 48² picture in each view, read back: average r g b,
   pixels, darkest / brightest). Check: `tests/cardiag.mjs`.
+- **0.17.10 street fighting, Stage 2 part 1** (owner's scope in COMBAT.md): a 2 m reach punch (`MOVES.lunge`, UAL2 `Melee_Hook`),
+  knockdowns with `Hit_Knockback` + `LayToIdle` (`knockDown` / `stepKnocks` in `src/sim/fight/fight.js`, `P.knock`), smarter target
+  choice, and every fist NPC uses the same moves (`fistStep` in `src/sim/agents.js`). `tools/people.mjs` reads UAL2 (`2:` names;
+  its zip goes in the `Cld` release). Kick pending (owner's Mixamo files). Check: `tests/fight.mjs`. COMBAT.md STATUS.
 - **0.17.5** (owner: the fighting arms too close to the body from the game's camera): wider guard and rear hands, elbows out,
   less blading, the fist's centre on the forearm's line (a straight wrist, `fistRest` in `src/sim/fight/pose.js`); lab camera
   "above". COMBAT.md STATUS.

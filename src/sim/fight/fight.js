@@ -9,6 +9,7 @@ import { arms, hurt, crime, pickTarget } from '../combat.js';
 import { crowd, alarm, clipOf } from '../../world/people.js';
 import { punch } from '../../audio/sound.js';
 import { stats } from '../focus.js';
+import { insideBuilding, footAt } from '../../world/world.js';
 
 // his fighting state (one fighter in Stage 1: him)
 export const fighter = {
@@ -19,7 +20,7 @@ export const fighter = {
     prevM: null, prev2: null,
     side: -1, lowW: 0, low: 0, fitW: 0, // the striking hand (0 left, 1 right), the body aim (0 / 1) and its weight now, the IK pull
     V: null, aimOn: false, aim: new Float32Array(3),   // the one aimed at, the point aimed at (world)
-    hitDone: false, hit: false,
+    hitDone: false, hit: false, backDone: 0,
     ball: new Float32Array(4), ball0: new Float32Array(4), lockH: 0, stepX: 0, stepZ: 0, rootDone: 0,
     idleT: 0, fist: new Float32Array(6),
     c0: 0, c1: 0, total: 0, chainAt: 0,  // this move's contact window, its end and its chain window's start (ms)
@@ -54,6 +55,46 @@ function stepReacts(ms) {
         if (t < D.inMs) { const u = t / D.inMs; X.env = 1 - (1 - u) * (1 - u); }
         else if (t < D.inMs + D.hold) X.env = 1;
         else { const u = (t - D.inMs - D.hold) / D.out; X.env = 1 - u * u * (3 - 2 * u); }
+    }
+}
+// ---------------------------------------------------------------- (Stage 2) knocked down: the library's Hit_Knockback (sliding
+// back), a moment on the ground, LayToIdle; then handed back (agents.js: agentUp; the crowd: as he was, afraid). P.knock > 0 while
+// this runs: people.js / agents.js / ragdoll.js leave him to it. Anyone (him excepted), by him or by a fighter.
+const KN = []; for (let i = 0; i < 8; i++) KN.push({ P: null, t: 0, stop: 0, dx: 0, dz: 0, done: 0, ph: 0 });
+let KB = null, GU = null;
+export function knockDown(P, fx, fz, stop) {
+    if (!P || !P.on || P.hero || P.rag >= 0 || P.down > 0 || P.seatArr || P.rider || P.knock > 0) return false;
+    if (!KB) { KB = clipOf('knockback'); GU = clipOf('getUp'); } if (!KB || !GU) return false;
+    let X = null, xi = 0; for (let i = 0; i < KN.length; i++) if (!KN[i].P) { X = KN[i]; xi = i; break; }
+    if (!X) return false;
+    let dx = P.rx - fx, dz = P.rz - fz; const d = Math.sqrt(dx * dx + dz * dz) || 1; dx /= d; dz /= d;
+    X.P = P; X.t = 0; X.stop = stop || 0; X.dx = dx; X.dz = dz; X.done = 0; X.ph = 0;
+    P.knock = xi + 1; P.stag = 0;   // (its slot + 1: a person reused by the crowd meanwhile has 0 and is let go) P.w2 = 0; P.speed = 0; P.h = P.rh = Math.atan2(-dx, -dz);   // (facing the blow: he falls away from it)
+    P.clip = KB; P.frame = 0;
+    return true;
+}
+export function knockOf(P) { for (let i = 0; i < KN.length; i++) if (KN[i].P === P) return KN[i]; return null; }
+function stepKnocks(dt) {
+    for (let i = 0; i < KN.length; i++) {
+        const X = KN[i], P = X.P; if (!P) continue;
+        if (P.knock !== i + 1) { X.P = null; continue; }                                  // (reused meanwhile)
+        if (!P.on || P.rag >= 0 || P.hp <= 0) { X.P = null; P.knock = 0; continue; }   // (thrown by a car, dead: their own code)
+        if (X.stop > 0) { X.stop -= dt * 1000; continue; }
+        X.t += dt;
+        const fall = KB.n / 30, lie = TUNE.knockLie, up = GU.n / 30 * 0.9;
+        if (X.t < fall) {
+            // slides back, fast then slowing (the clip's own travel, ~3 m, taken down to knockBack), not into a wall
+            const u = X.t / fall, b = (1 - (1 - u) * (1 - u) * (1 - u)) * TUNE.knockBack * personScale(P), db = b - X.done;
+            const nx = P.rx + X.dx * db, nz = P.rz + X.dz * db;
+            if (!insideBuilding(nx, P.y + 0.6, nz)) { P.rx = P.x = nx; P.rz = P.z = nz; P.y = footAt(nx, nz); }
+            X.done = b; P.clip = KB; P.frame = Math.min(KB.n - 1, X.t * 30);
+        } else if (X.t < fall + lie) { P.clip = KB; P.frame = KB.n - 1; }
+        else if (X.t < fall + lie + up) { P.clip = GU; P.frame = Math.min(GU.n - 1, (X.t - fall - lie) / up * (GU.n - 1)); }
+        else {                                                        // up again: handed back
+            X.P = null; P.knock = 0; P.w2 = 0;
+            if (P.agent) P.agentUp = true; else { P.stand = true; P.clip = clipOf('idle'); P.frame = 0; P.rate = 1; }
+        }
+        if (P.knock) P.w2 = 0;
     }
 }
 export function reactLevel(P) { const X = reactOf(P); return X ? X.env : 0; }   // (checks: how far into its reaction one hit is)
@@ -107,8 +148,9 @@ export function fightBusy() { return F.on && !!F.m; }
 export function fightGuard() { return F.on && F.w > 0.01; }
 
 function targetNow() {
-    let T = wantT && wantT.on && wantT.hp > 0 && wantT.down <= 0 ? wantT : null;
-    if (!T) T = pickTarget(TUNE.hitPick, 0.95);
+    let T = wantT && wantT.on && wantT.hp > 0 && wantT.down <= 0 && !(wantT.knock > 0) ? wantT : null;
+    if (!T) T = pickTarget(TUNE.hitPick + 0.2, 0.95);
+    if (T && T.knock > 0) T = null;                                   // (on the ground: no blow at him)
     return T;
 }
 function distTo(T) { if (!T) return 99; const dx = T.rx - player.x, dz = T.rz - player.z; return Math.sqrt(dx * dx + dz * dz); }
@@ -140,7 +182,9 @@ function startMove(M, T) {
     if (T) { p.wantH = p.h = Math.atan2(T.rx - p.x, T.rz - p.z); }
     // a step in when he is just out of reach (never past the move's reach)
     let st = 0; if (T && d > M.reach[1] - 0.05) st = Math.max(0, Math.min(M.step, d - (M.reach[1] - 0.1)));
-    F.stepX = Math.sin(p.h) * st; F.stepZ = Math.cos(p.h) * st; F.rootDone = 0;
+    const KF = TUNE.clips && M.anim && M.anim.fist;                  // (the lunge: the fist onto his body's front)
+    if (KF && T) st = Math.max(0, Math.min(M.step, d - TUNE.chestR - KF[1] * personScale(p.P)));
+    F.stepX = Math.sin(p.h) * st; F.stepZ = Math.cos(p.h) * st; F.rootDone = 0; F.backDone = 0;
     stance(p.x, p.z, p.h, p.P.body); F.ball0.set(F.ball);
     p.act = 'fight'; p.strike = true; p.strikeV = 0; p.speed = 0;
     F.last.id = M.id;
@@ -158,7 +202,7 @@ function tryStart() {
         if (F.t < F.chainAt) return false;
     } else if (F.endT * 1000 > TUNE.chainGrace || F.chain >= TUNE.maxChain) { F.chain = 0; F.prevM = null; F.prev2 = null; }
     const T = targetNow();
-    startMove(fightDev.force && MOVES[fightDev.force] || choose(F.chain ? F.prevM : null, distTo(T)), T);
+    startMove(fightDev.force && MOVES[fightDev.force] || (!T && TUNE.clips ? MOVES.jab : choose(F.chain ? F.prevM : null, distTo(T))), T);   // (no one: a jab in the air)
     return true;
 }
 // smoothstep between t0 and t1 (ms)
@@ -173,15 +217,17 @@ function prog(t, a, b) { const u = Math.max(0, Math.min(1, (t - a) / (b - a))); 
 function zoneY(Q, z) { const r = crowd.J.rest[Q.body], sc = personScale(Q); return Q.y + (z ? r[3][1] + 0.06 : r[5][1] + 0.08) * sc; }
 // the contact point of move M's strike (world) into F.aim: the strike pose's fist, in his frame
 function contactPoint(M) {
-    const p = player, v = M.pv[1], o = M.side ? 23 : 12, sc = personScale(p.P);
-    const a = v[o], r = v[o + 1], h = v[o + 2] + F.low * (-0.32);
-    const mx = r * Math.sin(a), mz = r * Math.cos(a), c = Math.cos(p.h), s = Math.sin(p.h);
+    const p = player, v = M.pv[1], o = M.side ? 23 : 12, sc = personScale(p.P), K = TUNE.clips && M.anim && M.anim.fist;
+    const a = v[o], r = v[o + 1], h = K ? K[2] : v[o + 2] + F.low * (-0.32);
+    const mx = K ? K[0] : r * Math.sin(a), mz = K ? K[1] : r * Math.cos(a), c = Math.cos(p.h), s = Math.sin(p.h);
     F.aim[0] = p.x + (c * mx + s * mz) * sc; F.aim[1] = p.y + h * sc; F.aim[2] = p.z + (-s * mx + c * mz) * sc;
 }
 // the target's zone point as seen from him (the surface toward him) into F.aim, if the strike can reach it (within fitMax)
 function aimAt(Q) {
     contactPoint(F.m);
-    const zx = Q.rx, zy = zoneY(Q, F.low), zz = Q.rz, rr = F.low ? TUNE.chestR : TUNE.headR;
+    let zy = zoneY(Q, F.low);
+    if (TUNE.clips && F.m.anim && F.m.anim.fist) { const lo = Q.y + 0.85 * personScale(Q); zy = Math.max(lo, Math.min(zy, F.aim[1])); }   // (the lunge: low on his body)
+    const zx = Q.rx, zz = Q.rz, rr = F.low ? TUNE.chestR : TUNE.headR;
     let dx = player.x - zx, dz = player.z - zz; const dl = Math.sqrt(dx * dx + dz * dz) || 1; dx /= dl; dz /= dl;
     const sx = zx + dx * rr, sz = zz + dz * rr, ex = sx - F.aim[0], ey = zy - F.aim[1], ez = sz - F.aim[2];
     const e = Math.sqrt(ex * ex + ey * ey + ez * ez);
@@ -195,7 +241,7 @@ function tryHit() {
     const NE = crowd.extra.length;
     for (let k = -NE; k < crowd.active; k++) {
         const Q = k < 0 ? crowd.extra[k + NE] : crowd.list[k];
-        if (!Q.on || Q === p.P || Q.rider || Q.hp <= 0 || Q.down > 0 || Q.rag >= 0) continue;
+        if (!Q.on || Q === p.P || Q.rider || Q.hp <= 0 || Q.down > 0 || Q.rag >= 0 || Q.knock > 0) continue;
         const dx = Q.rx - p.x, dz = Q.rz - p.z; if (dx * dx + dz * dz > TUNE.hitPick * TUNE.hitPick) continue;
         const e = aimAt(Q) - (Q === F.V ? 0.02 : 0);
         if (e < be) { be = e; best = Q; }
@@ -213,6 +259,8 @@ function tryHit() {
     // the reaction: head / body, the push from the move's direction (his frame -> world), by the strength
     if (Q.hp > 0 && Q.rag < 0 && Q.down <= 0) {
         const pv = M.push, c = Math.cos(p.h), s = Math.sin(p.h), wx = c * pv[0] + s * pv[2], wz = -s * pv[0] + c * pv[2];
+        // (Stage 2, clips) a heavy blow knocks him down: the lunge, the third blow of a chain, or one that leaves him weak
+        if (TUNE.clips && (M.knock || (TUNE.chain3Knock && F.chain >= 3) || Q.hp < TUNE.knockLowHp)) knockDown(Q, p.x, p.z, M.hitstop);
         let k = Math.max(TUNE.reactMin, Math.min(TUNE.reactMax, dmg / TUNE.refDmg)); if (real < dmg * 0.5 && !dummy) k *= 0.45;   // (blocked: a boxer's guard)
         startReact(Q, bz ? (M.heavy ? 'bodyHeavy' : 'bodyLight') : M.react, k, wx, wz, M.hitstop);
     }
@@ -224,6 +272,7 @@ function tryHit() {
 export function fightTick(dt, ok) {
     const p = player, P = p.P, ms = dt * 1000;
     stepReacts(ms);
+    if (KB) stepKnocks(dt);
     F.last.t += dt;
     if (!P || !F.on) { F.w = 0; return; }
     if (!IDLE) { IDLE = clipOf('idle'); COWER = clipOf('cower'); }
@@ -243,6 +292,11 @@ export function fightTick(dt, ok) {
             F.ball[0] = F.ball0[0] + F.stepX * a; F.ball[1] = F.ball0[1] + F.stepZ * a;
             F.ball[2] = F.ball0[2] + F.stepX * b; F.ball[3] = F.ball0[3] + F.stepZ * b;
             const dr = r - F.rootDone; if (dr !== 0) { p.x += F.stepX * dr; p.z += F.stepZ * dr; F.rootDone = r; collideBody(p, 0.3); }
+            // (clips) a clip whose recovery takes its own pelvis travel back (the lunge): he moves on as it does, so he stays forward
+            if (F.clip && M.anim.back) {
+                const K = M.ct, b = prog(F.t, K.b0, K.b1) * M.anim.back * personScale(P), db = b - F.backDone;
+                if (db !== 0) { p.x += Math.sin(p.h) * db; p.z += Math.cos(p.h) * db; F.backDone = b; collideBody(p, 0.3); }
+            }
             // aimed while striking (the IK pull toward him), checked during contact
             if (F.V && !F.hitDone && F.t > M.ends[0] * 0.5) { const e = aimAt(F.V); F.aimOn = e <= TUNE.fitMax + TUNE.fistR + 0.04; }
             if (!F.hitDone && F.t >= F.c0) { if (tryHit()) F.hitDone = true; else if (F.t >= F.c1) { F.hitDone = true; F.miss = TUNE.missRecovery; F.last.misses++; F.aimOn = false; } }
@@ -267,7 +321,10 @@ export function fightTick(dt, ok) {
     F.legW = legs ? Math.min(1, F.legW + ms / TUNE.legBlend) : Math.max(0, F.legW - ms / TUNE.legBlend);
 }
 // every press reset (a weapon change, a car, death, the ring left): nothing carried over
-export function fightReset() { if (F.m) endMove(true); F.buf = 0; F.guardT = 0; F.w = 0; F.chain = 0; for (let i = 0; i < RX.length; i++) RX[i].P = null; }
+export function fightReset() {
+    if (F.m) endMove(true); F.buf = 0; F.guardT = 0; F.w = 0; F.chain = 0; for (let i = 0; i < RX.length; i++) RX[i].P = null;
+    for (let i = 0; i < KN.length; i++) if (KN[i].P) { const P = KN[i].P; KN[i].P = null; P.knock = 0; if (P.agent) P.agentUp = true; }
+}
 
 // ---------------------------------------------------------------- the poses, each drawn frame (src/main.js livePoses)
 // him first, then those reacting near the camera; rows from `slot`, at most `max`; each one drawn is pushed into `list`

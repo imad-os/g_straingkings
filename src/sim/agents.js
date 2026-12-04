@@ -16,6 +16,9 @@ import { arms, hurt, crime } from './combat.js';
 import { game, fate } from './state.js';
 import { weather } from '../world/rain.js';
 import { encHostile, encDeath, encGone, encPlayerHurt } from './focus.js';
+import { MOVES, TUNE as FTUNE } from './fight/moves.js';
+import { knockDown as knockPerson } from './fight/fight.js';
+import { knockDown as knockPlayer } from './player.js';
 
 const MAXA = 20, R = rng(5150);                     // (0.8.4: 20, the higher wanted levels' crews)
 // their weapons (the same index as WEAPONS): 0 fists, 1 bat, 2 pistol, 3 SMG, 4 knife, 5 shotgun (deadly close, weak far:
@@ -31,6 +34,7 @@ const AWP = [
     { melee: false, reach: 0, dmg: 9, rate: 0.12, clip: '', hitAt: 0, range: 50, burst: 5, pause: 1.4, acc: 0.42, size: 1.1 },
     { melee: true, reach: 1.35, dmg: 7, rate: 0.95, clip: 'jab', hitAt: 0.4, range: 1.4, burst: 1, pause: 0, acc: 1, size: 0 }
 ];
+for (const W of AWP) W.fists = W.melee && (W.clip === 'jab' || W.clip === 'cross');   // (Stage 2: fists fight with his moves)
 const LOCO = [['idle', 0], ['walk', 1.35], ['jog', 3.3], ['run', 6.2]];
 export const agents = { list: [], seen: false, armedSeen: false, level: 0, ally: null };   // ally (0.16.0): the partner at his side (src/sim/romance.js)   // level: the stars (src/sim/police.js sets it)
 // the law's units (0.8.4): police, the intervention unit, the army: their aim, their weapons' harm, how much they take
@@ -42,6 +46,7 @@ const ACC_S = [1, 0.35, 0.55, 0.8, 1, 1], DMG_S = [1, 0.55, 0.75, 0.9, 1, 1], PA
 function agent() {
     return { on: false, P: null, role: 0, w: 2, hostile: false, mode: 0, arrest: false, t: 0, cool: 0, burst: 0, seeT: 0, sees: false, seenT: 0,
         lx: 0, lz: 0, x: 0, y: 0, z: 0, h: 0, speed: 0, phase: 0, idleT: 0, act: 0, actT: 0, actHit: false, hitT: 0, strafeT: 0, side: 1,
+        mv: null, mvSt: 0, mvDone: 0, chainN: 0, lr: -1,   // (lr: the lunge decided for this approach: -1 not yet, 0 no, 1 yes)       // (COMBAT.md Stage 2) the fist move playing (moves.js), its step in, blows in this chain
         arrestT: 0, warnT: 0, dist: 1e9, stuckT: 0, px: 0, pz: 0, car: null, inCar: false, wanderT: 0, gx: 0, gz: 0, aggro: 0, tag: '', onDeath: null,
         dmgK: 1.5, rateK: 1.5, ring: false, cheer: 0,     // the fight club (src/sim/jobs.js): damage and pace, a fighter in the ring, a spectator's way of watching
         friend: false, talk: 0, walkV: 1.4,             // the story's people (src/sim/missions.js): on his side; talking (seconds left)
@@ -108,7 +113,7 @@ export function spawnAgent(role, w, x, z, h) {
     A.unit = 0; A.slot = 0; A.posT = 0;
     A.resist = false; A.lostT = 0; A.civ = false; A.dmgK = 1; A.accK = 1; A.rateK = 1; A.ring = false; A.cheer = 0; A.friend = false; A.talk = 0; A.walkV = 1.4; P.block = -0.5; P.burn = 0;
     A.ally = false; A.tgt = null; A.tgtT = 0; A.onAlly = false; P.noDie = false;
-    P.on = true; P.hp = role === 0 ? 100 : 85; P.down = 0; P.threat = false; P.extraLife = 30; P.onHurt = onHurtA; P.onDeath = onDeathA;
+    P.on = true; P.hp = role === 0 ? 100 : 85; P.down = 0; P.knock = 0; P.threat = false; P.extraLife = 30; P.onHurt = onHurtA; P.onDeath = onDeathA;
     P.x = P.rx = x; P.z = P.rz = z; P.y = A.y; P.h = P.rh = h; P.clip = clipOf('idle'); P.frame = R() * P.clip.n; P.w2 = 0; P.rate = 1; P.stand = true;
     return A;
 }
@@ -118,7 +123,7 @@ export function setHostile(A, on) { A.hostile = on; A.P.threat = on; if (on) { e
 function surfY(x, z, A) { return A && A.P.inRoom && room.on ? room.y : footAt(x, z); }   // (0.16.24: the ground as drawn; 0.12.1: someone in a room: its floor)
 
 function onHurtA(P, fx, fz) {                     // shot or struck (and still standing): flinch, and fight back
-    const A = P.agent; A.hitT = 0.34; A.act = 0; A.strafeT = 0;
+    const A = P.agent; A.hitT = 0.34; A.act = 0; A.mv = null; A.strafeT = 0;
     if (!A.hostile && !A.friend) setHostile(A, true);     // (one of his people hit by mistake: no fight with him)
     A.arrest = false;
     if (A.role === 0) crime(P.rx, P.rz, 4);         // an attack on an officer
@@ -163,6 +168,7 @@ export function updateAgents(dt) {
             if (P.hp <= 0 && (P.down -= dt) <= 0) freeAgent(A);
             continue;
         }
+        if (P.knock > 0) { A.x = P.rx; A.z = P.rz; A.y = P.y; A.act = 0; continue; }   // knocked down by a blow (src/sim/fight/fight.js)
         if (P.agentUp) { P.agentUp = false; A.x = P.rx; A.z = P.rz; A.h = P.rh; A.hitT = 0.6; }   // back on his feet
         if (P.down > 0) {                                           // dead: the fall plays out, the body lies there a while
             P.frame = Math.min(P.clip.n - 1.01, P.frame + dt * 30 * 1.2);
@@ -171,6 +177,7 @@ export function updateAgents(dt) {
             continue;
         }
         let dx = TGT[0] - A.x, dz = TGT[2] - A.z, d = Math.hypot(dx, dz); A.dist = d;
+        if (d > 2.6) A.lr = -1;                                     // (Stage 2: the lunge decided again on the next approach)
         if (on && (A.seeT -= dt) <= 0) {                             // a look at him, 4 times a second
             A.seeT = 0.22 + R() * 0.08;
             A.sees = d < 80 - 45 * weather.fog - 12 * weather.rain && (d < 2 || P.inRoom || !sightBlocked(A.x, A.y + 1.6, A.z, TGT[0], TGT[1] + 1.3, TGT[2]));   // (less far in the sea fog, the rain)
@@ -207,8 +214,9 @@ export function updateAgents(dt) {
                 face = Math.atan2(ex, ez);
                 if (W.melee) {
                     if (A.act) { /* the strike plays */ }
+                    else if (W.fists && FTUNE.clips && A.cool <= 0 && ed > 1.3 && ed < 2.3 && lungeRoll(A)) { fistMove(A, MOVES.lunge, ed); A.cool = W.rate * 1.3 * (1 + R() * 0.5); }
                     else if (ed > W.reach * 0.85) { want = ed > 6 ? 4.6 : 3.2; mh = face; face = -99; }
-                    else if (A.cool <= 0) { A.act = 1; A.actT = 0; A.actHit = false; A.cool = W.rate * 1.3 * (0.8 + R() * 0.5); }
+                    else if (A.cool <= 0) { if (W.fists && FTUNE.clips) fistChain(A, W, ed, 1.3); else { A.act = 1; A.actT = 0; A.actHit = false; A.cool = W.rate * 1.3 * (0.8 + R() * 0.5); } }
                 } else if (ed > W.range * 0.6) { want = 4.2; mh = face; face = -99; }
                 else if (ed < 4) { want = 2.2; mh = face + Math.PI; face = -99; }
                 else if (A.strafeT > 0) { A.strafeT -= dt; want = 2.4; mh = face + 1.57 * A.side; face = -99; }
@@ -240,8 +248,10 @@ export function updateAgents(dt) {
                 else A.arrestT = Math.max(0, A.arrestT - dt);
             } else if (W.melee) {                                   // close in and strike
                 if (A.act) { face = Math.atan2(dx, dz); }
+                // (Stage 2) fists: from 1.3-2.3 m now and then the lunge (it reaches him there), close in jab / cross chains of up to 3
+                else if (W.fists && FTUNE.clips && A.cool <= 0 && player.on && d > 1.3 && d < 2.3 && lungeRoll(A)) { fistMove(A, MOVES.lunge, d); A.cool = W.rate * A.rateK * (1 + R() * 0.5); face = Math.atan2(dx, dz); }
                 else if (d > W.reach * 0.85) { want = d > 6 ? 4.6 : 3.2; mh = A.sees ? Math.atan2(dx, dz) : Math.atan2(A.lx - A.x, A.lz - A.z); }
-                else if (A.cool <= 0 && player.on) { A.act = 1; A.actT = 0; A.actHit = false; A.cool = W.rate * A.rateK * (0.8 + R() * 0.5); face = Math.atan2(dx, dz); }
+                else if (A.cool <= 0 && player.on) { if (W.fists && FTUNE.clips) fistChain(A, W, d, A.rateK); else { A.act = 1; A.actT = 0; A.actHit = false; A.cool = W.rate * A.rateK * (0.8 + R() * 0.5); } face = Math.atan2(dx, dz); }
                 else if (A.ring) {                                  // a boxer between punches: circles him, now and then the other way
                     face = Math.atan2(dx, dz); if (R() < dt * 0.6) A.side = -A.side;
                     want = 1.5; mh = face + (d < W.reach * 0.6 ? Math.PI * 0.75 : 1.57) * A.side;
@@ -373,8 +383,38 @@ function fireAt(A, W, d, T) {
     else spawnFx(0, T.x + (R() - 0.5) * 2, T.y + 0.1 + R() * 1.4, T.z + (R() - 0.5) * 2, (R() - 0.5) * 3, R() * 2.5, (R() - 0.5) * 3, 0.2, 0.04, 0.02, 1.8, 1.4, 0.8, 9);
 }
 // a punch or a swing at its moment: still within reach, he is hit
+// (Stage 2) a fist move (moves.js, the library's clips): its step in (the lunge), the hit at its contact frame, a heavy one knocks down
+function fistMove(A, M, d) {
+    A.act = 1; A.actT = 0; A.actHit = false; A.mv = M; A.mvDone = 0;
+    A.mvSt = M.anim.fist ? Math.max(0, Math.min(M.step, d - 0.17 - M.anim.fist[1] * (A.P.scale || 1))) : 0;
+}
+// coming in to 1.3-2.3 m: decided once per approach whether he lunges (about one time in two); out past 2.6 m: again
+function lungeRoll(A) { if (A.lr < 0) A.lr = R() < 0.5 ? 1 : 0; if (A.lr === 1) { A.lr = 0; return true; } return false; }
+function fistChain(A, W, d, k) {
+    const M = A.chainN & 1 ? MOVES.cross : MOVES.jab;                  // jab, cross, jab
+    fistMove(A, M, d); A.chainN++;
+    // (the chain: the next after a breath; after it, a longer pause than one old punch: about the old damage per second)
+    if (A.chainN >= 3 || R() < 0.3) { A.chainN = 0; A.cool = W.rate * k * (1.6 + R() * 0.8); } else A.cool = 0.3;
+}
+function fprog(t, a, b) { const u = Math.max(0, Math.min(1, (t - a) / (b - a))); return u * u * (3 - 2 * u); }
+function fistStep(A, W, dt, d) {
+    const M = A.mv, a = M.anim, f = 1 / 30 / a.rate, sc = A.P.scale || 1;
+    if (A.mvSt > 0 || a.back) {
+        const s1 = fprog(A.actT, 0.04, a.hit * f) * A.mvSt + (a.back ? fprog(A.actT, a.backF[0] * f, a.backF[1] * f) * a.back * sc : 0), ds = s1 - A.mvDone;
+        A.x += Math.sin(A.h) * ds; A.z += Math.cos(A.h) * ds; A.mvDone = s1;
+    }
+    if (!A.actHit && A.actT >= a.hit * f) {
+        A.actHit = true;
+        const reach = (a.fist ? a.fist[1] + 0.45 : W.reach + 0.45), dmg = W.dmg * M.dmg / MOVES.jab.dmg * 0.5;   // (the jab: half the old punch, the cross 1.75x, the lunge 2x a jab)
+        if (A.ally) { const T = A.tgt; if (T && T.on && Math.hypot(T.x - A.x, T.z - A.z) < reach) { hurt(T.P, dmg * 0.8, A.x, A.z, false); punch(M.heavy); if (M.knock && T.P.hp > 0) knockPerson(T.P, A.x, A.z, M.hitstop); } }
+        else if (A.onAlly) { if (d < reach) { hurt(agents.ally.P, dmg * A.dmgK, A.x, A.z, false); punch(M.heavy); } }
+        else if (player.on && d < reach) { hurtPlayer(dmg * A.dmgK, A.x, A.z); punch(M.heavy); if (M.knock && player.hp > 0 && player.knockT <= 0 && R() < 0.5) knockPlayer(2.6); }
+    }
+    if (A.actT >= a.end * f) { A.act = 0; A.mv = null; }
+}
 function melee(A, W, dt, d) {
     A.actT += dt;
+    if (A.act === 1 && A.mv) { fistStep(A, W, dt, d); return; }
     if (A.act === 1) {
         const c = clipOf(W.clip), dur = c ? c.n / 30 * 0.8 : 0.6;
         if (!A.actHit && A.actT >= dur * W.hitAt) {
@@ -391,6 +431,7 @@ function footFrame(c, body, ph) { const f = c.foot ? c.foot[body] || 0 : 0; let 
 function animate(A, P, dt) {
     P.x = P.rx = A.x; P.z = P.rz = A.z; P.y = A.y; P.h = P.rh = A.h; P.w2 = 0;
     if (A.hitT > 0) { const c = clipOf(P.hitHead ? 'hitHead' : 'hit'); P.clip = c; P.frame = Math.min(c.n - 1, (0.34 - A.hitT) * 30); return; }
+    if (A.act === 1 && A.mv) { const a = A.mv.anim, c = clipOf(a.clip); P.clip = c; P.frame = Math.min(c.n - 1, A.actT * 30 * a.rate); return; }   // (Stage 2)
     if (A.act === 1) { const c = clipOf(AWP[A.w].clip); P.clip = c; P.frame = Math.min(c.n - 1, A.actT * 30 / 0.8); return; }
     if (A.arrestT > 0.05) { const c = clipOf('interact'); P.clip = c; P.frame = Math.min(c.n - 1, A.arrestT * 30); return; }
     if (A.talk > 0) A.talk -= dt;

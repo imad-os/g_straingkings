@@ -39,7 +39,11 @@ export const TUNE = {
     reactMin: 0.45, reactMax: 1.5,
     stance: [10, 17, -14, -24],    // cm: lead ankle (x, z), rear ankle (x, z) from his axis
     hitPick: 2.4,         // m: who can be hit is looked for within this
-    clips: true,          // (0.17.6, owner: "use the animation library") his body plays the library's Punch_Jab / Punch_Cross clips
+    clips: true,
+    chain3Knock: true,    // (Stage 2) the third blow of a chain that lands knocks him down (the library's Hit_Knockback, then LayToIdle)
+    knockLowHp: 30,       // a blow that leaves him under this hp knocks him down
+    knockBack: 1.6,       // m he slides back as he falls
+    knockLie: 1.1,        // s on the ground before he gets up          // (0.17.6, owner: "use the animation library") his body plays the library's Punch_Jab / Punch_Cross clips
                           // (anim below) instead of the built pose; false = the built pose (moves without anim: never chosen in clips)
     fade: 110             // ms: the crossfade into a punch clip (from walking, or from the punch before in a chain)
 };
@@ -91,7 +95,7 @@ export const MOVES = {
         side: 0, phases: [[40, 'in', 'jab_load'], [90, 'outC', 'jab_ext'], [45, 'hold', 'jab_ext'], [150, 'inOut', 'guard']],
         lag: [0, 15, 30], reach: [0.55, 1.05], step: 0.25, stepT: [20, 140], dragT: [150, 300],
         dmg: 8, stam: 4, react: 'headLight', bodyChance: 0.15, hitstop: 40, push: [0, 0, 1], heavy: false,
-        next: { cross: 3, jab: 1.2, hook: 1 }, cancelAt: 0.35,
+        next: { cross: 3, jab: 1.2, hook: 1, lunge: 1 }, cancelAt: 0.35,
         // the clip (TUNE.clips): its name, play rate, and frames (30 / s of the clip): contact, the next blow may start, back in guard
         anim: { clip: 'jab', rate: 1.3, hit: 6, chain: 14, end: 24 }
     },
@@ -99,7 +103,7 @@ export const MOVES = {
         side: 1, phases: [[70, 'in', 'cross_load'], [110, 'outC', 'cross_ext'], [50, 'hold', 'cross_ext'], [220, 'inOut', 'guard']],
         lag: [0, 30, 55], reach: [0.55, 0.95], step: 0.22, stepT: [40, 190], dragT: [200, 380],
         dmg: 14, stam: 7, react: 'headHeavy', bodyChance: 0.25, hitstop: 60, push: [0.15, 0, 1], heavy: false,
-        next: { hook: 3, jab: 1 }, cancelAt: 0.4,
+        next: { hook: 3, jab: 1, lunge: 1 }, cancelAt: 0.4,
         anim: { clip: 'cross', rate: 1.25, hit: 8, chain: 18, end: 29 }
     },
     hook: {
@@ -107,10 +111,21 @@ export const MOVES = {
         lag: [0, 35, 60], reach: [0.35, 0.8], step: 0.1, stepT: [30, 160], dragT: [250, 420],
         dmg: 18, stam: 9, react: 'headHeavy', bodyChance: 0.35, hitstop: 75, push: [-1, 0, 0.35], heavy: true,
         next: { cross: 3, jab: 1 }, cancelAt: 0.4
+    },
+    // (Stage 2, owner 2026-12-04: "a punch for a man 2 m away") the lunge: Universal Animation Library 2's Melee_Hook + its
+    // recovery: a dive forward, the lead fist at body height ~1.4 m ahead; the chain goes on with the jab / cross (its recovery
+    // ends in their guard). Clips only (its built pose below is the jab's, never shown). step: up to 0.9 m during the dive;
+    // anim.back: the clip's own pelvis travel (m) that its recovery takes back, kept by moving him forward as it does
+    lunge: {
+        side: 0, phases: [[80, 'in', 'jab_load'], [160, 'outC', 'jab_ext'], [60, 'hold', 'jab_ext'], [400, 'inOut', 'guard']],
+        lag: [0, 15, 30], reach: [1.2, 1.45], step: 0.9, stepT: [40, 240], dragT: [40, 240],
+        dmg: 16, stam: 10, react: 'headHeavy', bodyChance: 1, hitstop: 70, push: [0, 0, 1], heavy: true, knock: true,
+        next: { cross: 3, jab: 2 }, cancelAt: 0.5,
+        anim: { clip: 'lunge', rate: 1.1, hit: 8, chain: 22, end: 32, fist: [0, 1.38, 0.72], back: 0.33, backF: [14, 32] }
     }
 };
 // the opener (no chain running): by distance (m centre to centre); a target farther than all: the jab
-export const OPEN = [[0.72, 'hook'], [0.95, 'cross'], [99, 'jab']];
+export const OPEN = [[0.72, 'hook'], [0.95, 'cross'], [1.3, 'jab'], [99, 'lunge']];   // (Stage 2: farther than 1.3 m, the lunge)
 
 // reactions (on the one hit): head [pitch back, roll, yaw] and chest [pitch back, roll, yaw] in degrees per unit of push (from
 // the front: pitch; from the side: roll and yaw), fold (deg: the chest bending forward over a body blow), back (cm the whole
@@ -166,5 +181,5 @@ for (const M of MOVE_LIST) M.nextM = M.nextIds.map(k => MOVES[k]);
 // the clip timings (ms) when TUNE.clips: contact window, the chain window's start, the total (back in guard)
 for (const M of MOVE_LIST) if (M.anim) {
     const a = M.anim, f = 1000 / 30 / a.rate;
-    M.ct = { c0: a.hit * f - 20, c1: a.hit * f + 70, rec0: a.chain * f, total: a.end * f };
+    M.ct = { c0: a.hit * f - 20, c1: a.hit * f + 70, rec0: a.chain * f, total: a.end * f, b0: (a.backF ? a.backF[0] : 0) * f, b1: (a.backF ? a.backF[1] : 1) * f };
 }

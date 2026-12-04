@@ -18,7 +18,7 @@ import { loadGltf, invert, worldMats, mul, trs as trsM } from './lib/gltf.mjs';
 
 const INFO = process.argv.includes('--info');
 const RAW = 'raw/quaternius', OUT = 'assets/people', REL = 'https://github.com/imad-os/g_straingkings/releases/download/Cld/';
-const ZIPS = ['Universal.Base.Characters.Standard.zip', 'Universal.Animation.Library.Standard.zip'];
+const ZIPS = ['Universal.Base.Characters.Standard.zip', 'Universal.Animation.Library.Standard.zip', 'Universal.Animation.Library.2.Standard.zip'];
 fs.mkdirSync(RAW, { recursive: true }); fs.mkdirSync(OUT, { recursive: true });
 for (const z of ZIPS) {
     const f = path.join(RAW, z), d = path.join(RAW, z.replace('.zip', ''));
@@ -27,6 +27,7 @@ for (const z of ZIPS) {
 }
 const UBC = path.join(RAW, 'Universal.Base.Characters.Standard', 'Universal Base Characters[Standard]');
 const UAL = path.join(RAW, 'Universal.Animation.Library.Standard', 'Universal Animation Library[Standard]');
+const UAL2 = path.join(RAW, 'Universal.Animation.Library.2.Standard', 'Universal Animation Library 2[Standard]');   // (0.17.8, COMBAT.md Stage 2)
 const BODY_DIR = path.join(UBC, 'Base Characters', 'Godot - UE');
 const HAIR_DIR = path.join(UBC, 'Hairstyles', 'Rigged to Head Bone', 'glTF (Godot -Unreal)');
 const TEX_DIR = path.join(UBC, 'Base Characters', 'Textures');
@@ -66,7 +67,11 @@ const CLIPS = [['Idle_Loop', 'idle', 1], ['Idle_Talking_Loop', 'talk', 1], ['Wal
     // sitting down into a car seat and getting up out of it
     ['Crouch_Fwd_Loop', 'crouchWalk', 1], ['Hit_Head', 'hitHead', 0], ['Jump_Start', 'jumpStart', 0], ['Jump_Loop', 'jumpLoop', 1], ['Jump_Land', 'jumpLand', 0],
     ['Pistol_Aim_Neutral', 'aim', 0], ['Pistol_Aim_Up', 'aimUp', 0], ['Pistol_Aim_Down', 'aimDown', 0], ['Pistol_Reload', 'reload', 0], ['Roll', 'roll', 0],
-    ['Sword_Attack', 'swing', 0], ['Sword_Idle', 'swingIdle', 1], ['Push_Loop', 'push', 1], ['PickUp_Table', 'pickup', 0], ['Sitting_Enter', 'sitEnter', 0], ['Sitting_Exit', 'sitExit', 0]];
+    ['Sword_Attack', 'swing', 0], ['Sword_Idle', 'swingIdle', 1], ['Push_Loop', 'push', 1], ['PickUp_Table', 'pickup', 0], ['Sitting_Enter', 'sitEnter', 0], ['Sitting_Exit', 'sitExit', 0],
+    // (COMBAT.md Stage 2) from Universal Animation Library 2 ('2:' = that file; 'A+B' = the clips played one after the other)
+    // the lunge (a diving punch that reaches a man ~2 m away; its recovery ends in the jab / cross guard), knocked down, getting up
+    ['2:Melee_Hook+Melee_Hook_Rec', 'lunge', 0], ['2:Hit_Knockback', 'knockback', 0], ['2:LayToIdle', 'getUp', 0]];
+if (process.env.CAND) for (const c of process.env.CAND.split(',')) CLIPS.push(['2:' + c, 'cand_' + c, 0]);   // (dev: clips to look at)
 const FPS = 30;
 
 // ---------------------------------------------------------------- small vector helpers
@@ -236,6 +241,7 @@ const ANIM = loadGltf(path.join(UAL, 'Unreal-Godot', 'UAL1_Standard.glb'));
     if (INFO) console.log('toes', fw.map(v => v.toFixed(3)).join(','), 'turned', fw[2] < 0);
 }
 const animSk = skeleton(ANIM);
+const ANIM2 = loadGltf(path.join(UAL2, 'Unreal-Godot', 'UAL2_Standard.glb')), animSk2 = skeleton(ANIM2);
 
 const meshesOut = [], bodyRest = [];
 for (const BD of BODIES) {
@@ -508,23 +514,32 @@ function poseAt(sk, ch, t) {
     return W.map(m => mul(Q, m));
 }
 
-const aRestW = animSk.W, aKeep = KEEP.map(n => animSk.byName[n]);
-const aRestR = aKeep.map(i => rot3(aRestW[i])), aPelvis0 = pos4(aRestW[aKeep[0]]);
+// each library: its skeleton, the kept bones, their rest rotations, the pelvis at rest
+const LIBS = [ANIM, ANIM2].map((G, li) => {
+    const sk = li ? animSk2 : animSk, keep = KEEP.map(n => sk.byName[n]);
+    return { G, sk, keep, restR: keep.map(i => rot3(sk.W[i])), pelvis0: pos4(sk.W[keep[0]]) };
+});
+if (Math.abs(LIBS[0].pelvis0[1] - LIBS[1].pelvis0[1]) > 0.005) throw new Error('UAL2 pelvis height ' + LIBS[1].pelvis0[1] + ' vs ' + LIBS[0].pelvis0[1]);
 const keptParent = KEEP.map((n, k) => { if (!k) return -1; const sk = bodyRest[0].sk; return keptOf(sk, sk.parent[sk.byName[n]]); });
 const clipsOut = {};
 const rowsPer = [];
 let rows = 0;
 const frames = [];   // per clip: [frame][bone] = { D (3x3 rotation change), P (pelvis change) }
-for (const [src, id, loop] of CLIPS) {
-    const anim = ANIM.J.animations.find(a => a.name === src); if (!anim) throw new Error('no clip ' + src);
-    const ch = channelsOf(ANIM, anim);
-    let dur = 0; for (const c of ch.values()) for (const k in c) dur = Math.max(dur, c[k].t[c[k].t.length - 1]);
-    const n = loop ? Math.max(2, Math.round(dur * FPS)) : Math.max(2, Math.round(dur * FPS) + 1);
-    const fr = [];
-    for (let f = 0; f < n; f++) {
-        const W = poseAt(animSk, ch, Math.min(dur, f / FPS * (loop ? dur / (n / FPS) : 1)));
-        fr.push(aKeep.map((i, k) => ({ D: m3mul(rot3(W[i]), m3T(aRestR[k])), P: k ? null : sub(pos4(W[i]), aPelvis0) })));
+for (const [src0, id, loop] of CLIPS) {
+    const Lb = LIBS[src0.startsWith('2:') ? 1 : 0], names = src0.replace(/^2:/, '').split('+');
+    const fr = []; let dur = 0, n = 0;
+    for (let q = 0; q < names.length; q++) {                       // (a clip and its recovery: one after the other, the join once)
+        const anim = Lb.G.J.animations.find(a => a.name === names[q]); if (!anim) throw new Error('no clip ' + names[q]);
+        const ch = channelsOf(Lb.G, anim);
+        let d = 0; for (const c of ch.values()) for (const k in c) d = Math.max(d, c[k].t[c[k].t.length - 1]);
+        const m = loop ? Math.max(2, Math.round(d * FPS)) : Math.max(2, Math.round(d * FPS) + 1);
+        for (let f = q ? 1 : 0; f < m; f++) {
+            const W = poseAt(Lb.sk, ch, Math.min(d, f / FPS * (loop ? d / (m / FPS) : 1)));
+            fr.push(Lb.keep.map((i, k) => ({ D: m3mul(rot3(W[i]), m3T(Lb.restR[k])), P: k ? null : sub(pos4(W[i]), Lb.pelvis0) })));
+        }
+        dur += d;
     }
+    n = fr.length;
     clipsOut[id] = { row: rows, n, loop: !!loop, dur: +dur.toFixed(3), speed: 0 };
     frames.push(fr); rows += n;
 }
@@ -555,7 +570,7 @@ const W3 = NB * 3, anim = new Int16Array(BODIES.length * rows * W3 * 4);
 const speeds = {};
 const foots = {};
 BODIES.forEach((BD, b) => {
-    const { RP } = bodyRest[b], hr = RP[0][1] / aPelvis0[1];
+    const { RP } = bodyRest[b], hr = RP[0][1] / LIBS[0].pelvis0[1];   // (both libraries: the same rig, the same pelvis height: checked below)
     let row = b * rows;
     for (let c = 0; c < frames.length; c++) {
     const fr = frames[c], id = CLIPS[c][1], feet = [];
@@ -613,4 +628,4 @@ for (let i = 0; i < TEX.length; i++) { const f = path.join(TMP, 'people' + i + '
 execFileSync('node_modules/basis_universal/bin/basisu', ['-ktx2', '-q', '255', '-comp_level', '2', '-mipmap', '-tex_type', '2darray', ...pngs, '-output_file', path.join(OUT, 'people.ktx2')], { stdio: ['ignore', 'ignore', 'inherit'] });
 console.log('people.ktx2', (fs.statSync(path.join(OUT, 'people.ktx2')).size / 1024).toFixed(0) + ' KB');
 fs.mkdirSync('assets/LICENSES', { recursive: true });
-fs.writeFileSync('assets/LICENSES/quaternius.txt', 'People: Universal Base Characters and Universal Animation Library by Quaternius (https://quaternius.com), CC0 1.0 (public domain).\nReworked for Strait Kings by tools/people.mjs (proportions, clothes, fewer triangles, baked animation).\n');
+fs.writeFileSync('assets/LICENSES/quaternius.txt', 'People: Universal Base Characters and Universal Animation Library 1 and 2 by Quaternius (https://quaternius.com), CC0 1.0 (public domain).\nReworked for Strait Kings by tools/people.mjs (proportions, clothes, fewer triangles, baked animation).\n');

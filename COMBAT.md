@@ -502,8 +502,8 @@ unchanged or better than the Stage 1 baseline.
 
 ## 10. STATUS
 
-- **Current stage: Stage 1 (ROOKIE), built and checked in the browser; waiting for the owner's TV test.** Started 2026-12-03 on
-  the owner's word ("Pls start now"). Stage 2 is not started and will not be without the owner's word.
+- **Current stage: Stage 2 (owner's scope, 2026-12-04), part 1 released in 0.17.10 (reach punch, knockdowns, NPCs); the kick waits
+  for the owner's clip files.** Stage 1 started 2026-12-03 on the owner's word ("Pls start now").
 - **Owner's answers (2026-12-03):** punches and all their combo routes on **one button** (attack, Y by default); **X = kicks**
   (Stage 3; X is `jump` on foot today in `src/controls.js`, that clash is settled when Stage 3 starts); **hitstop is part of
   Stage 1**.
@@ -559,5 +559,23 @@ unchanged or better than the Stage 1 baseline.
   `P.hitHead`, read by agents.js and ragdoll.js); the clips' punches land at chest height, so with clips every blow is a body
   blow. The built reactions are not drawn with clips. A hook, kicks, blocks, knockdowns need more clips (Mixamo / MoCap Online /
   UAL2): the owner's choice.
+- **0.17.10 (2026-12-04), Stage 2 part 1 (owner: "only 1 new punch type, the one for a person 2 m away, and one kick; combo can
+  be 3 if the person is 2 m away, start with the reach one; smart choice, better reactions; add them to all NPCs"):** clips from
+  the owner's **Universal Animation Library 2** (CC0, `tools/people.mjs` reads it as `2:` names; the zip must be in the `Cld`
+  release as `Universal.Animation.Library.2.Standard.zip` for a fresh clone): `lunge` = `Melee_Hook` + `Melee_Hook_Rec` (a long,
+  low lunging punch, the fist ~1.4 m out), `knockback` = `Hit_Knockback`, `getUp` = `LayToIdle`.
+  - **The reach punch** (`MOVES.lunge`): opens when the target is 1.3 m away or more (`OPEN`), steps in by what the fist lacks
+    (`anim.fist`), the body carried forward while the clip's recovery pulls back (`anim.back`, `backF`); heavy, 16 dmg, always
+    knocks down. Routes: lunge → cross → jab (a 3-blow combo from 2 m), and jab / cross can go to the lunge.
+  - **Knockdowns** (`fight.js` `knockDown` / `stepKnocks`, 8 at once): the lunge, the 3rd blow of a chain (`TUNE.chain3Knock`) or a
+    blow under 30 hp knocks the one hit back 1.6 m (walls checked), down ~1.1 s, then up with `getUp`. A person down is not
+    targeted. The player knocked down plays the same two clips (`player.js` `stepKnock`).
+  - **Smart choice:** the target picked in front by distance and angle, a person down skipped; no one in reach = a jab in the air.
+  - **All NPCs** (`agents.js`, fist fighters, hostile and allies, the fight clubs): the same moves and clips: from 1.3-2.3 m a lunge
+    (half the approaches), then jab / cross chains of up to 3, a pause after; the lunge can knock him (or the ally's target) down.
+    Damage kept near the old pace (~8 hp/s).
+  - Checks: `tests/fight.mjs` (+ lunge at 2 m, knocked and up, opens with lunge, npc moves), `tests/ring.mjs`.
+  - **Waiting:** the kick (UAL1/2 have none we like: the owner sends Mixamo files, Collada / FBX, without skin, 30 fps, not "In
+    Place"); the lunge is a low, dramatic dive: the owner's eye.
 - **Next steps:** the owner tests Stage 1 on the TV (Developer tools > Fight lab; a fight club; street fights) and sends
   feedback; tune from it. Stage 2 only on the owner's word.

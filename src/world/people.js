@@ -81,7 +81,7 @@ function person() {
     const p = { on: false, body: 0, x: 0, y: 0, z: 0, h: 0, rx: 0, rz: 0, rh: 0, road: -1, s: 0, dir: 1, side: 1, lane: 0.5, speed: 1, rate: 1,
         clip: null, frame: 0, clip2: null, frame2: 0, w2: 0, stand: false, free: 0, ox: 0, oz: 0, vx: 0, vz: 0, down: 0, fear: 0, base: null, seatArr: null, seatI: 0, hp: 100, threat: false, onHurt: null, onDeath: null, extraLife: 0, west: false, fstyle: 0, walk2: false, fbot: new Uint8Array(3), col: new Uint8Array(24), scale: 1,
         hurtT: 0.5, headShot: false, agent: null, blockT: 0.5, block: -0.5, lean: 0.5, rider: false, burn: 0.5, live: -1, inRoom: false, hideCam: false, brave: 0.5, probeT: 0.5, watch: 0.5,
-        rag: -1, limp: 0.5, stag: 0.5, agentUp: false, dodge: true, hero: false, gy: -1e9, vic: false,
+        rag: -1, limp: 0.5, stag: 0.5, knock: 0, hitHead: false, agentUp: false, dodge: true, hero: false, gy: -1e9, vic: false,
         soc: 0.5, warm: 0.5, aggr: 0.5, cur: 0.5, mood: 0.5, met: 0.5, memV: 0.5, chat: 0.5, chatH: 0.5, nm: 0.5, said: 0.5, socT: 0.5, argue: false, lead: null, dx: 0.5, dz: 0.5, goIn: false, crs: 0, crT: 0.5, crS: 0.5, wit: 0, witH: 0.5 };   // (0.16.0 a mind: src/sim/talk.js)   // (0.9.2 src/sim/ragdoll.js: its ragdoll, seconds of limping / stumbling left)   // (every field from the start: one shape;
     p.lean = 0; p.burn = 0; p.limp = 0; p.stag = 0; p.hurtT = 0; p.met = 0; p.memV = 0; p.chat = 0; p.chatH = 0; p.nm = 0; p.said = 0; p.socT = 0; p.crT = 0; p.crS = 0; p.witH = 0; return p;          // block: a boxer's chance to block a punch, none below 0; lean: a rider's roll with his bike, rad; burn: seconds on fire left, src/sim/fire.js)
 }
@@ -344,7 +344,7 @@ function seat(P, eyeX, eyeZ, minD, maxD, planes) {
     if (!arr) return false;
     dress(P, R);
     arr[idx + 4] = 1; P.seatArr = arr; P.seatI = idx; P.crs = 0; P.wit = 0;
-    P.on = true; P.stand = true; P.free = 0; P.w2 = 0; P.ox = P.oz = P.vx = P.vz = 0; P.down = 0; P.fear = 0; P.road = -1; P.speed = 0; P.burn = 0;
+    P.on = true; P.stand = true; P.free = 0; P.w2 = 0; P.ox = P.oz = P.vx = P.vz = 0; P.down = 0; P.knock = 0; P.fear = 0; P.road = -1; P.speed = 0; P.burn = 0;
     P.x = P.rx = arr[idx]; P.y = arr[idx + 1]; P.z = P.rz = arr[idx + 2]; P.h = P.rh = arr[idx + 3];
     P.clip = clip(R() < 0.65 ? 'sitTalk' : 'sit'); P.frame = R() * P.clip.n; P.rate = 0.9 + R() * 0.2;
     return true;
@@ -356,7 +356,7 @@ function spawn(P, eyeX, eyeZ, minD, maxD, planes) {
     if (R() < crowd.seatP && seat(P, eyeX, eyeZ, minD, maxD, planes)) return;      // some sit at a café terrace (by the hour: 0.16.10)
     if (!place(P, eyeX, eyeZ, minD, maxD, planes)) { P.on = false; return; }
     dress(P, R);
-    P.on = true; P.free = 0; P.w2 = 0; P.ox = P.oz = P.vx = P.vz = 0; P.down = 0; P.fear = 0; P.burn = 0; P.dodge = true; P.crs = 0; P.wit = 0;
+    P.on = true; P.free = 0; P.w2 = 0; P.ox = P.oz = P.vx = P.vz = 0; P.down = 0; P.knock = 0; P.fear = 0; P.burn = 0; P.dodge = true; P.crs = 0; P.wit = 0;
     P.stand = R() < 0.22;
     const c = P.stand ? clip(R() < 0.6 ? 'talk' : 'idle') : walkClipOf(P);
     P.clip = c; P.frame = R() * c.n;
@@ -433,7 +433,7 @@ function wantsIn(P) {
 function companion(Q, P) {
     const R = crowd.rand;
     dress(Q, R);
-    Q.on = true; Q.stand = false; Q.road = P.road; Q.side = P.side; Q.dir = P.dir; Q.free = 0; Q.w2 = 0; Q.ox = Q.oz = Q.vx = Q.vz = 0; Q.down = 0; Q.fear = 0; Q.burn = 0; Q.dodge = true;
+    Q.on = true; Q.stand = false; Q.road = P.road; Q.side = P.side; Q.dir = P.dir; Q.free = 0; Q.w2 = 0; Q.ox = Q.oz = Q.vx = Q.vz = 0; Q.down = 0; Q.knock = 0; Q.fear = 0; Q.burn = 0; Q.dodge = true;
     Q.lane = P.lane > 0.55 ? P.lane - 0.3 : P.lane + 0.3;
     const r = crowd.roads[Q.road]; Q.s = Math.max(0.05, Math.min(r.len - 0.05, P.s - 0.2 * P.dir));
     roadAt(r, Q.s, Q.side * (r.hw + r.pave * Q.lane));
@@ -567,6 +567,7 @@ export function updateCrowd(dt, eyeX, eyeZ, planes) {
             continue;
         }
         if (P.stag > 0) continue;                                       // a stumble (src/sim/ragdoll.js)
+        if (P.knock > 0) continue;                                      // knocked down by a blow (src/sim/fight/fight.js moves him)
         if (P.stand && !P.seatArr && !P.inRoom && P.down <= 0 && ((i + crowd.gTick) & 31) === 0) P.y = footAt(P.rx, P.rz);   // (0.16.24: standing people kept on the drawn ground, its tile may come after them)
         if ((P.fear > 0 || P.watch > 0 || P.free > 0) && !P.seatArr && P.down <= 0) {   // (cowering, watching, running off: still hit by a car)
             AV[0] = dt; AV[1] = eyeX; AV[2] = eyeZ; avoid(P); if (P.rag >= 0 || P.stag > 0) continue;

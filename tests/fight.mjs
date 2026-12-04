@@ -77,6 +77,27 @@ check('out of reach', far[0].misses === 1 && far[0].hits === 0 && far[0].m === '
 const chain = await blow('chain', '', 1.0, 1, [10, 25, 40, 55, 70, 95], [12, 30]);
 const ids = []; for (const s of chain) if (s.m && ids[ids.length - 1] !== s.m + s.chain) ids.push(s.m + s.chain);
 check('combo', chain.some(s => s.chain === 3) && chain[chain.length - 1].hits >= 3, ids.join(' -> ') + ', hits ' + chain[chain.length - 1].hits);
+// (Stage 2) the lunge from 2 m: it lands, the dummy is knocked down (the library's knockback), lies, gets up
+const lunge = await blow('lunge', 'lunge', 2.0, 2, [6, 14, 40, 90, 200]);
+const kn = await page.evaluate(() => { const K = window.SK, D = K.lab.dummy; return { knock: D.P.knock, clip: Object.keys(K.crowd.J.clips).find(k => K.crowd.J.clips[k] === D.P.clip) }; });
+check('lunge 2 m', lunge.some(s => s.hits === 1) && lunge.some(s => s.stop), lunge.map(s => s.m + ':' + s.t + (s.stop ? ' stop' : '')).join(', '));
+await page.evaluate(() => { window.SK.lab.stepReq += 200; }); await page.waitForTimeout(3000);
+const up = await page.evaluate(() => { const K = window.SK, D = K.lab.dummy; return { knock: D.P.knock, clip: Object.keys(K.crowd.J.clips).find(k => K.crowd.J.clips[k] === D.P.clip) }; });
+check('knocked, up', kn.knock > 0 && up.knock === 0, 'during: ' + JSON.stringify(kn) + ', after: ' + JSON.stringify(up));
+// (Stage 2) from 2 m one button: the lunge opens the chain
+const far2 = await blow('far chain', '', 2.0, 1, [10, 30], [14]);
+check('opens with lunge', far2[0].m === 'lunge', far2.map(s => s.m + s.chain).join(', '));
+// (Stage 2) a fighter with fists, 2.8 m away, ready: lunges at him, then jab / cross; he is knocked down by it now and then
+const npc = await page.evaluate(() => { const K = window.SK, p = K.player; K.fightReset(); K.lab.paused = true; p.hp = 5000;
+    const A = K.spawnAgent(1, 0, p.x + Math.sin(p.h) * 2.8, p.z + Math.cos(p.h) * 2.8, p.h + Math.PI); K.setHostile(A, true); A.cool = 0; A.lr = 1; window.__A = A; return !!A; });
+const nseen = {}; let nk = false;
+for (let k = 0; k < 24 && npc; k++) {
+    await page.evaluate(n => { window.SK.lab.stepReq += n; }, k < 10 ? 4 : 15); await page.waitForTimeout(350);
+    const r = await page.evaluate(() => { const A = window.__A, p = window.SK.player; return { mv: A.mv ? A.mv.anim.clip : '', kt: p.knockT }; });
+    if (r.mv) nseen[r.mv] = 1; if (r.kt > 0) nk = true;
+}
+const nhp = await page.evaluate(() => { const K = window.SK, A = window.__A, p = K.player, h = p.hp; if (A) K.clearAgents(); p.hp = 100; p.knockT = 0; return h; });
+check('npc moves', nseen.lunge && (nseen.jab || nseen.cross) && nhp < 5000, Object.keys(nseen).join(', ') + ', he lost ' + Math.round(5000 - nhp) + ' hp, knocked down: ' + nk);
 // afterwards: let go, the layer out, he walks again (nothing stuck)
 await page.evaluate(() => { const K = window.SK; K.lab.paused = false; K.fightDev.force = ''; K.lab.cam = 0; });
 await page.waitForFunction(() => { const K = window.SK; return !K.fighter.m && K.fighter.w < 0.01 && K.player.act !== 'fight'; }, null, { polling: 250, timeout: 60000 }).catch(() => {});   // (the guard held 2.5 s of game time, then out)

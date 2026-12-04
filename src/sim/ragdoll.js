@@ -242,7 +242,7 @@ function stepStaggers(dt) {
     for (let q = 0; q < STG.length; q++) {
         const g = STG[q];
         const P = g.P; if (!P) continue;
-        if (!P.on || P.rag >= 0) { g.P = null; continue; }
+        if (!P.on || P.rag >= 0 || P.knock > 0) { g.P = null; continue; }   // (knocked down by a blow: src/sim/fight/fight.js)
         g.t += dt; const k = Math.exp(-dt * 5); g.vx *= k; g.vz *= k;
         const nx = P.rx + g.vx * dt, nz = P.rz + g.vz * dt;
         if (!insideBuilding(nx, P.y + 0.8, nz)) { P.rx = P.x = nx; P.rz = P.z = nz; P.y = groundAt(nx, nz); }

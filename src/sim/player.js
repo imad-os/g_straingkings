@@ -51,9 +51,17 @@ export function knockDown(sec) { player.knockT = player.knockDur = sec; player.s
 export function stepKnock(dt) {
     if (player.knockT <= 0) return false;
     player.knockT -= dt;
-    const T = player.knockDur - player.knockT, P = player.P, c = clipOf('die'), up = 1.2, fall = 1.1;
-    player.act = 'down'; player.speed = 0; P.clip = c; P.w2 = 0;
-    P.frame = T < fall ? Math.min(c.n - 1.01, T / fall * (c.n - 1)) : T < player.knockDur - up ? c.n - 1.01 : Math.max(0, (player.knockT / up) * (c.n - 1.01));
+    const T = player.knockDur - player.knockT, P = player.P, KB = clipOf('knockback'), GU = clipOf('getUp');
+    player.act = 'down'; player.speed = 0; P.w2 = 0;
+    if (KB && GU) {                                                 // (Stage 2) the library's knockback, then its getting up
+        const fall = KB.n / 30, up = Math.min(GU.n / 30 * 0.9, player.knockDur - fall);
+        if (T < fall) { P.clip = KB; P.frame = Math.min(KB.n - 1, T * 30); }
+        else if (player.knockT > up) { P.clip = KB; P.frame = KB.n - 1; }
+        else { P.clip = GU; P.frame = Math.min(GU.n - 1, (1 - player.knockT / up) * (GU.n - 1)); }
+    } else {
+        const c = clipOf('die'), up = 1.2, fall = 1.1; P.clip = c;
+        P.frame = T < fall ? Math.min(c.n - 1.01, T / fall * (c.n - 1)) : T < player.knockDur - up ? c.n - 1.01 : Math.max(0, (player.knockT / up) * (c.n - 1.01));
+    }
     syncPlayer(dt);
     if (player.knockT <= 0) player.act = null;
     return true;
