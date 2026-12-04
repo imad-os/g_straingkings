@@ -3,7 +3,7 @@ export const VICETXT = {
     en: {
         in_vip: 'VIP area · 500 DH', vip_in: 'Welcome to the VIP', vip_money: 'The VIP is %d DH', bk_vip: 'VIP area',
         rl_name: 'Salma', rl_stages: ['', 'Talking', 'Dating', 'Together'], rl_love: 'Love', rl_trust: 'Trust',
-        rl_p_meet: 'Talk to her', rl_p_dinner: 'Have dinner together',
+        rl_p_meet: 'Talk to her', rl_p_dinner: 'Have dinner together', rl_p_wait: 'Wait for Salma', rl_later: 'You’re busy, I can tell 🙂 Let’s say %t then, same place (%s).',
         rl_c_meet: 'Salma, a nurse at the hospital. She laughs at your jokes, and gives you her number.', rl_m_met: 'Salma is in your WhatUp now',
         rl_hi: 'It was nice to meet you 🙂 Salma', rl_text: ['How was your day?', 'Twelve-hour shift. I need a coffee and a quiet man 😄', 'I saw a car like yours today. Was it you?', 'Thinking of you.', 'The sea was beautiful this morning.', 'Did you eat? Eat something.', 'My mother asks who keeps texting me 🙈', 'Are you being careful out there?'],
         rl_ignored: 'Are you ignoring me?', rl_breakup: 'I can’t do this anymore. Don’t call me.', rl_m_breakup: 'Salma ended it', rl_m_dating: 'You and Salma are dating', rl_m_together: 'You and Salma are together', rl_m_date: 'A good time with Salma',
@@ -38,7 +38,7 @@ export const VICETXT = {
     fr: {
         in_vip: 'Carré VIP · 500 DH', vip_in: 'Bienvenue au carré VIP', vip_money: 'Le carré VIP coûte %d DH', bk_vip: 'Carré VIP',
         rl_name: 'Salma', rl_stages: ['', 'Vous discutez', 'Vous sortez ensemble', 'En couple'], rl_love: 'Amour', rl_trust: 'Confiance',
-        rl_p_meet: 'Lui parler', rl_p_dinner: 'Dîner ensemble',
+        rl_p_meet: 'Lui parler', rl_p_dinner: 'Dîner ensemble', rl_p_wait: 'Attendre Salma', rl_later: 'Tu es occupé, je le sens 🙂 Disons %t alors, même endroit (%s).',
         rl_c_meet: 'Salma, infirmière à l’hôpital. Elle rit à vos blagues, et vous donne son numéro.', rl_m_met: 'Salma est dans votre WhatUp',
         rl_hi: 'Ravie de t’avoir rencontré 🙂 Salma', rl_text: ['Ta journée s’est bien passée ?', 'Garde de douze heures. J’ai besoin d’un café et d’un homme calme 😄', 'J’ai vu une voiture comme la tienne aujourd’hui. C’était toi ?', 'Je pense à toi.', 'La mer était magnifique ce matin.', 'Tu as mangé ? Mange quelque chose.', 'Ma mère demande qui m’écrit sans arrêt 🙈', 'Tu fais attention dehors ?'],
         rl_ignored: 'Tu m’ignores ?', rl_breakup: 'Je n’en peux plus. Ne m’appelle plus.', rl_m_breakup: 'Salma a rompu', rl_m_dating: 'Salma et vous sortez ensemble', rl_m_together: 'Salma et vous êtes en couple', rl_m_date: 'Un bon moment avec Salma',
@@ -73,7 +73,7 @@ export const VICETXT = {
     es: {
         in_vip: 'Zona VIP · 500 DH', vip_in: 'Bienvenido a la zona VIP', vip_money: 'La zona VIP cuesta %d DH', bk_vip: 'Zona VIP',
         rl_name: 'Salma', rl_stages: ['', 'Habláis', 'Salís juntos', 'Juntos'], rl_love: 'Amor', rl_trust: 'Confianza',
-        rl_p_meet: 'Hablar con ella', rl_p_dinner: 'Cenar juntos',
+        rl_p_meet: 'Hablar con ella', rl_p_dinner: 'Cenar juntos', rl_p_wait: 'Esperar a Salma', rl_later: 'Estás ocupado, se nota 🙂 Entonces a las %t, en el mismo sitio (%s).',
         rl_c_meet: 'Salma, enfermera en el hospital. Se ríe de tus bromas y te da su número.', rl_m_met: 'Salma está en tu WhatUp',
         rl_hi: 'Encantada de conocerte 🙂 Salma', rl_text: ['¿Qué tal tu día?', 'Turno de doce horas. Necesito un café y un hombre tranquilo 😄', 'Hoy vi un coche como el tuyo. ¿Eras tú?', 'Pienso en ti.', 'El mar estaba precioso esta mañana.', '¿Has comido? Come algo.', 'Mi madre pregunta quién me escribe tanto 🙈', '¿Tienes cuidado ahí fuera?'],
         rl_ignored: '¿Me estás ignorando?', rl_breakup: 'No puedo más. No me llames.', rl_m_breakup: 'Salma lo ha dejado', rl_m_dating: 'Salma y tú salís juntos', rl_m_together: 'Salma y tú estáis juntos', rl_m_date: 'Un buen rato con Salma',
@@ -108,7 +108,7 @@ export const VICETXT = {
     ar: {
         in_vip: 'منطقة VIP · 500 درهم', vip_in: 'مرحبًا بك في منطقة VIP', vip_money: 'منطقة VIP بـ %d درهم', bk_vip: 'منطقة VIP',
         rl_name: 'سلمى', rl_stages: ['', 'تتحدثان', 'تتواعدان', 'معًا'], rl_love: 'الحب', rl_trust: 'الثقة',
-        rl_p_meet: 'تحدث إليها', rl_p_dinner: 'تناولا العشاء معًا',
+        rl_p_meet: 'تحدث إليها', rl_p_dinner: 'تناولا العشاء معًا', rl_p_wait: 'انتظر سلمى', rl_later: 'أنت مشغول، أفهم 🙂 لنقل %t إذن، في نفس المكان (%s).',
         rl_c_meet: 'سلمى، ممرضة في المستشفى. تضحك على نكاتك، وتعطيك رقمها.', rl_m_met: 'سلمى في واتساب الآن',
         rl_hi: 'سعدت بلقائك 🙂 سلمى', rl_text: ['كيف كان يومك؟', 'مناوبة اثنتي عشرة ساعة. أحتاج قهوة ورجلًا هادئًا 😄', 'رأيت اليوم سيارة مثل سيارتك. هل كنت أنت؟', 'أفكر فيك.', 'كان البحر جميلًا هذا الصباح.', 'هل أكلت؟ كُل شيئًا.', 'أمي تسأل من يراسلني طوال الوقت 🙈', 'هل أنت حذر هناك؟'],
         rl_ignored: 'هل تتجاهلني؟', rl_breakup: 'لم أعد أحتمل. لا تتصل بي.', rl_m_breakup: 'أنهت سلمى العلاقة', rl_m_dating: 'أنت وسلمى تتواعدان', rl_m_together: 'أنت وسلمى معًا', rl_m_date: 'وقت جميل مع سلمى',

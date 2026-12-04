@@ -128,6 +128,20 @@ const nextTo = (page) => page.evaluate(() => { const K = window.SK, A = K.rel.A;
     await until(page, () => !window.SK.rel.date, 15000);
     r = await R(page);
     check('a date missed: trust down', r.trust <= t0 - 7 && r.last === 'rl_noshow', t0 + ' -> ' + r.trust);
+    // (0.17.7) busy at the hour (a job): she moves it two hours later and says so, no no-show
+    await page.evaluate(() => { const K = window.SK; K.rel.date = null; K.askOut('walk'); const D = K.rel.date; K.rel.day = Math.floor(D.at / 1440); K.setClock((D.at - 10) % 1440); K.jobs.kind = 'courier'; });
+    await page.waitForTimeout(1500);
+    const lat = await page.evaluate(() => { const K = window.SK, L = K.wu.th.salma, m = L[L.length - 1]; K.jobs.kind = ''; return { k: m.k, date: !!K.rel.date, at: K.rel.date && K.rel.date.at }; });
+    check('busy at the hour: moved later', lat.k === 'rl_later' && lat.date, JSON.stringify(lat));
+    // (0.17.7) early at the place: Wait for Salma, then she comes
+    await page.evaluate(() => { const K = window.SK, D = K.rel.date; K.setClock((D.at - 100 + 1440) % 1440); K.walkTo(D.x + 3, D.z + 3, 0); });
+    await settle(page); await page.waitForTimeout(1200);
+    const pw = await page.textContent('#hud .prompt').catch(() => '');
+    await page.evaluate(() => window.SK.relTalk());
+    const came = await until(page, () => window.SK.rel.A && window.SK.rel.A.on && window.SK.rel.date && window.SK.rel.date.st === 1, 30000);
+    await shot(page, '08-waited');
+    check('early: wait for her, she comes', /Wait for Salma/.test(pw) && came, pw);
+    await page.evaluate(() => { const K = window.SK; K.rel.date = null; K.jobs.kind = ''; });
     // the save
     await page.evaluate(() => window.SK.saveGame());
     const sv = await page.evaluate(() => MyPC.load('auto', null).gf);

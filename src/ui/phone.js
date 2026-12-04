@@ -630,7 +630,7 @@ function msgText(m) {
     if (m.k === 'wu_photo') return '📷 ' + t.wu_photo;
     if (m.k === 'wu_photoR') return t.wu_photoR[(m.p | 0) % t.wu_photoR.length];
     if (m.k === 'rl_text') return t.rl_text[(m.p | 0) % t.rl_text.length];                       // (0.15.1 Salma)
-    if (m.k.startsWith('rl_ok_')) return (t[m.k] || '').replace('%t', hhmm(m.p | 0)).replace('%s', m.x !== undefined ? E.where(m.x, m.z) : '');
+    if (m.k.startsWith('rl_ok_') || m.k === 'rl_later') return (t[m.k] || '').replace('%t', hhmm(m.p | 0)).replace('%s', m.x !== undefined ? E.where(m.x, m.z) : '');
     if (m.k.startsWith('wu_mem_')) { const L = t[m.k] || ['']; return L[(m.p | 0) % L.length].replace('%m', E.storyText((m.q || '') + '.title')).replace('%d', m.p | 0); }   // (0.16.13 the story's people remember)
     if (m.k === 'wu_ring') return t.wu_ring.replace('%s', typeof m.p === 'string' ? m.p : t.fighters[m.p] || '');   // (0.12.1: the fighter's name, any hall)
     return t[m.k] || '';

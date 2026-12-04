@@ -671,6 +671,10 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
 - **0.17.7** (owner: "the animation you made is very bad", use the library): his fists play the library's `Punch_Jab` /
   `Punch_Cross` clips through the Stage 1 system (`TUNE.clips` and each move's `anim` in `src/sim/fight/moves.js`; jab → cross →
   jab, no hook in the library); the hit one plays `Hit_Chest` / `Hit_Head`. COMBAT.md STATUS.
+- **0.17.8** (owner: "Salma never shows up for a date"): a story mission or a job at the date's hour held her back silently and then
+  counted as his no-show; now she moves it 2 h later and says so (`rl_later`), the date's place is on the pavement before the
+  door (was inside the wall), a pink heart on the minimap where she will be, early at the place = A **Wait for Salma** (skips to her
+  arrival, `relNear` 'wait'), she counts as met within 5 m. Check: `tests/romance.mjs` (+ `tests/partner.mjs`).
 - **0.17.5** (owner: the fighting arms too close to the body from the game's camera): wider guard and rear hands, elbows out,
   less blading, the fist's centre on the forearm's line (a straight wrist, `fistRest` in `src/sim/fight/pose.js`); lab camera
   "above". COMBAT.md STATUS.

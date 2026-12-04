@@ -74,9 +74,9 @@ export function askOut(kind) {
     const hour = { dinner: 20 * 60, walk: 18 * 60 + 30, club: 23 * 60, drive: 21 * 60, home: 22 * 60 }[kind];
     let at = rel.day * 1440 + hour; if (at - now() < 45) at += 1440;
     let x = 0, z = 0, where = '';
-    if (kind === 'dinner') { const S = cafeOf(); x = S.px; z = S.pz; where = S.id; }
+    if (kind === 'dinner') { const S = cafeOf(); x = S.px + Math.cos(S.h) * 2.2; z = S.pz - Math.sin(S.h) * 2.2; where = S.id; }   // (0.17.7: on the pavement before its door, not in the wall)
     else if (kind === 'walk') { const C = corniche(); x = C[0]; z = C[1]; }
-    else if (kind === 'club') { const S = SHOPS.filter(s => s.kind === 'club').sort((a, b) => Math.hypot(a.px - rel.hx, a.pz - rel.hz) - Math.hypot(b.px - rel.hx, b.pz - rel.hz))[0]; x = S.px; z = S.pz; where = S.id; }
+    else if (kind === 'club') { const S = SHOPS.filter(s => s.kind === 'club').sort((a, b) => Math.hypot(a.px - rel.hx, a.pz - rel.hz) - Math.hypot(b.px - rel.hx, b.pz - rel.hz))[0]; x = S.px + Math.cos(S.h) * 2.2; z = S.pz - Math.sin(S.h) * 2.2; where = S.id; }
     else if (kind === 'drive') { x = rel.hx; z = rel.hz; }
     else { const S = SHOPS.find(s => s.id === 'fes' && shops.owned.fes) || SHOPS.find(s => s.id === 'home'); x = S.px; z = S.pz; where = S.id; }   // (his own flat once he has one; else the safehouse)
     rel.date = { kind, at, x, z, where, st: 0, t: 0 };
@@ -98,6 +98,7 @@ let replyK = '', replyT = 0;
 function setTimeout0(k) { replyK = k; replyT = 6; }                    // her answer a few seconds later
 // she is near and something can be done with A / OK: 'meet' (at the café), 'dinner', 'in' (into his car), or ''
 export function relNear() {
+    if (rel.date && rel.date.st === 0 && rel.date.early && player.on) return 'wait';   // (0.17.7 early at the place: wait for her)
     const A = rel.A; if (!A || !A.on || !player.on) return '';
     const d = Math.hypot(player.x - A.x, player.z - A.z);
     if (!rel.met) return d < 2.6 ? 'meet' : '';
@@ -107,6 +108,7 @@ export function relNear() {
 }
 export function relTalk() {
     const n = relNear();
+    if (n === 'wait') { const D = rel.date; E.timeJump(Math.max(1, Math.round(D.at - 25 - now()))); D.early = false; return; }
     if (n === 'meet') {
         rel.met = true; rel.stage = 1; rel.love = 10; rel.trust = 60; rel.cafe = (cafeOf() || {}).id || '';
         say('rl_hi'); rel.card = 'rl_c_meet'; rel.msg = 'rl_m_met'; rel.nextMsg = now() + 300;
@@ -161,13 +163,22 @@ export function romanceStep(dt, hereRoom) {
     const D = rel.date; if (!D) return;
     D.t += dt;
     if (D.st === 0) {                                                 // planned: she is there from 30 minutes before
+        // (0.17.7, owner: "she never shows up") a story mission or a job at the hour of the date held her back without a word and
+        // then counted as his no-show: now she moves it two hours later and says so; a no-show only when he was free
+        const busy = E.storyOn() || (jobs.kind && jobs.kind !== 'date');
+        if (busy && t >= D.at - 30) { D.at = t + 120; say('rl_later', Math.floor(D.at % 1440), D.x, D.z); rel.ver++; return; }
         if (t > D.at + 60) { say('rl_noshow'); add(-5, -15); dateEnd(false); return; }
-        if (t >= D.at - 30 && !E.storyOn() && (!jobs.kind || jobs.kind === 'date')) {
+        if (t < D.at - 30) {                                          // early: the place on the maps; there already, he can wait for her
+            const d0 = player.on ? Math.hypot(player.x - D.x, player.z - D.z) : 1e9;
+            D.early = d0 < 25;
+            return;
+        }
+        if (t >= D.at - 30) {
             jobs.kind = 'date';
             goal(D.x, D.z, 'rl_o_meet', E.where(D.x, D.z));
             const d = player.on ? Math.hypot(player.x - D.x, player.z - D.z) : drive.on ? Math.hypot(drive.veh.px - D.x, drive.veh.pz - D.z) : 1e9;
-            if (d < 120 && !rel.A) her(D.x, D.z, 0);
-            if (rel.A && d < (D.kind === 'drive' ? 12 : 3.2)) { D.st = 1; D.t = 0; rel.ver++; if (D.kind === 'heal') { E.heal(); rel.card = 'rl_c_heal'; add(2, 2); dateEnd(true); } }
+            if (d < 160 && !rel.A) her(D.x, D.z, 0);
+            if (rel.A && d < (D.kind === 'drive' ? 12 : 5)) { D.st = 1; D.t = 0; rel.ver++; if (D.kind === 'heal') { E.heal(); rel.card = 'rl_c_heal'; add(2, 2); dateEnd(true); } }
         }
         return;
     }
