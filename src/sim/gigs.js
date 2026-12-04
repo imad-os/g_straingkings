@@ -12,7 +12,7 @@
 //    tipped off: a star on the way)
 // One gig at a time (jobs.kind = 'gig', so no other side job, nor a story mission, at the same time). Offers come every
 // 15-35 s while an app is online and he is free; they wait a minute. No allocation per step (offers are made rarely).
-import { world, insideLot, onStreet } from '../world/world.js';
+import { isBig, world, insideLot, onStreet } from '../world/world.js';
 import { player } from './player.js';
 import { drive, leaveCar } from './drive.js';
 import { spawnAgent, freeAgent, walkAgent } from './agents.js';
@@ -144,7 +144,7 @@ export function gigStep(dt, t, storyOn, night) {
 // Returns '' when it started, else why not: 'car', 'busy', 'declined'
 export function gigAccept(O, ask) {
     if (gig.cur || jobs.kind) return 'busy';
-    if (O.app === 'yalla' && (!drive.on || drive.veh.bike || drive.style === 'bus')) return 'car';
+    if (O.app === 'yalla' && (!drive.on || drive.veh.bike || isBig(drive.si))) return 'car';
     if (ask) { const ok = rnd() < (ask === 1 ? 0.7 : 0.4); gig.offers.splice(gig.offers.indexOf(O), 1); gig.ver++; if (!ok) return 'declined'; O.pay = Math.round(O.pay * (ask === 1 ? 1.15 : 1.3) / 5) * 5; }
     else { const i = gig.offers.indexOf(O); if (i >= 0) gig.offers.splice(i, 1); }
     gig.cur = { O, s: 0, t: 0, A: null, B: null, t1: null, hpLast: 0, door: new Float32Array(2), doorOk: false, hp0: drive.on ? drive.hp : 100, lim: 0, handT: 0, outT: 0, tip: 0, tipped: false, tipT: 0, off: 0, sp: 0 };

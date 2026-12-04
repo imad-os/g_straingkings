@@ -328,7 +328,7 @@ function gather(L) {
         const c = L[i], dx = c.x - x, dz = c.z - z; if (dx * dx + dz * dz > 225 || typeof c.y !== 'number') continue;
         const si = c.si, o = nearN++ * 7;
         NB[o] = c.x; NB[o + 1] = c.z; NB[o + 2] = Math.sin(c.h); NB[o + 3] = Math.cos(c.h); NB[o + 4] = HALF_L[si] + 0.2; NB[o + 5] = BOX_W[si] + 0.25;
-        NB[o + 6] = c.y + (si === 8 ? 3.3 : si === 2 || si === 6 || si === 7 ? 2.0 : si === 4 || si === 5 ? 1.3 : 1.6) + 0.15;
+        NB[o + 6] = c.y + (si === 8 || si === 11 ? 3.4 : si === 12 ? 3.0 : si === 2 || si === 6 || si === 7 ? 2.0 : si === 4 || si === 5 ? 1.3 : 1.6) + 0.15;
     }
 }
 function blocked() {

@@ -6,7 +6,9 @@ import { ragdollStep, ragdollPoses, profileOf as carProfile, rag, ragFree, ragCl
 import { buildBike, buildBikeWheel, BIKES } from './world/bike.js';
 import { Builder, gl, caps, createContext, program, loadArray, initBasis, canvasTexture, shadowTarget, gpuBehind, gpuMark, gpu, lite } from './engine/gl.js';
 import { C3, loadC3 } from './world/c3.js';
-import { C3_VARS, STYLES as CAR_STYLES } from './world/car.js';
+import { C3_VARS, BUS, STYLES as CAR_STYLES } from './world/car.js';
+import { TRUCK_PAINTS } from './world/truck.js';
+import { depotStep, depots } from './sim/depots.js';
 import { buildDash, buildSteeringWheel, buildHands, buildCuffs, buildNeedle, wheelHub, dialAt, WHEEL_TILT, EYE_UP } from './world/cockpit.js';
 import { SUS, susTraffic, susDriven, susStepTraffic, susStepDriven, susMoving, susPolice, susNow, susReset, susOff, OUT as OUTS } from './sim/suspension.js';
 import { MODELS } from './sim/vehdata.js';
@@ -14,7 +16,7 @@ import { WORLD_VS, TEX_FS, GLASS_FS, PLAIN_FS, SEA_FS, CUT_FS, DEPTH_VS, DEPTH_F
 import { fronts, updateShopFronts } from './world/shopfront.js';
 import { mat4, perspective, ortho, lookAt, mul, invert, frustum, sphereVisible, rng } from './engine/math.js';
 import { detailBusy, IBQ, insideBuildingQ } from './world/world.js';
-import { world, RINGS, isBike, loadCity, preload, updateStreaming, updateDetail, updateCars, tourAt, heightAt, nearestRoad, onStreet, streetAt, tileReady, streetHeading, streamingBusy, pvsAt, pvsSees, insideLot , inPlaza, crossingPlace, roadsNear, insideBuilding, onBuiltLand, sightBlocked, parkStep, parkInfo, groundAt, terrainAt } from './world/world.js';
+import { world, RINGS, isBike, HALF_L, loadCity, preload, updateStreaming, updateDetail, updateCars, tourAt, heightAt, nearestRoad, onStreet, streetAt, tileReady, streetHeading, streamingBusy, pvsAt, pvsSees, insideLot , inPlaza, crossingPlace, roadsNear, insideBuilding, onBuiltLand, sightBlocked, parkStep, parkInfo, groundAt, terrainAt } from './world/world.js';
 import { refitCrowd, crowd, loadPeople, setupCrowd, startCrowd, setCrowdSize, updateCrowd, fillCrowd, drawCrowd, drawCrowdBlobs, lineup, clipOf, newPerson, dress, uploadLive, LIVE, flee, ejectPerson, alarm } from './world/people.js';
 import { TEXT } from './i18n.js';
 import { talk, talkInit, talkNear, talkOpen, talkClose, talkInput, talkStep, socialStep } from './sim/talk.js';
@@ -138,7 +140,7 @@ const FOGC = [0.74, 0.77, 0.8], FOGN = [0.15, 0.155, 0.17];     // the sea fog's
 
 // ---------------------------------------------------------------- GPU state
 let P = {}, albedo = null, normals = null, clouds = null, shadow = null, shadowBack = null, peopleTex = null;
-const carVao = [], carInst = [], carData = [], carCount = new Int32Array(128);     // (keys: 9 styles x 3 levels, 9 bodies, 9 wheels, 2 bike fronts, 9 doors, 9 doorways, 7 weapons = 72; 0.8.2: was 64, so the weapons in hands were never drawn since 0.8.0)
+const carVao = [], carInst = [], carData = [], carCount = new Int32Array(192);     // (keys: 9 styles x 3 levels, 9 bodies, 9 wheels, 2 bike fronts, 9 doors, 9 doorways, 7 weapons = 72; 0.8.2: was 64, so the weapons in hands were never drawn since 0.8.0)
 const VP = mat4(), PROJ = mat4(), VIEW = mat4(), INV = mat4(), SVP = mat4(), SPROJ = mat4(), SVIEW = mat4(), PLANES = new Float32Array(24), SPLANES = new Float32Array(24);
 const eye = new Float32Array(3), look = new Float32Array(3), tmp4 = new Float32Array(4), tmp4b = new Float32Array(4);
 const CAR_MAX = 160;
@@ -195,7 +197,7 @@ function carBuffers() {
     KEY_BOAT = list.length; list.push(buildBoat(0), buildBoat(1));                               // the speedboats (0.17.0)
     KEY_ACC = list.length; for (let i = 0; i < ACC_N; i++) list.push(buildAcc(i));
     // (0.16.33) the driver's view: a dashboard per style, the wheel, his hands and cuffs, a needle
-    KEY_DASH = list.length; for (let si = 0; si < C.styles.length; si++) { const st = C.styles[si]; if (bike(st) || st === 'bus' || !CAR_STYLES[st]) { list.push(new Builder(4)); continue; } seatLocal(si, SEATL); list.push(buildDash(CAR_STYLES[st], SEATL)); }
+    KEY_DASH = list.length; for (let si = 0; si < C.styles.length; si++) { const st = C.styles[si]; if (bike(st) || !CAR_STYLES[st]) { list.push(new Builder(4)); continue; } seatLocal(si, SEATL); list.push(buildDash(CAR_STYLES[st], SEATL)); }
     KEY_SWHEEL = list.length; list.push(buildSteeringWheel()); KEY_HANDS = list.length; list.push(buildHands()); KEY_CUFFS = list.length; list.push(buildCuffs()); KEY_NEEDLE = list.length; list.push(buildNeedle());                // (0.16.27) his hat, glasses, watch (src/world/weapons.js)                  // the police helicopter (src/world/heli.js)
     for (let key = 0; key < list.length; key++) {
         const b = list[key];
@@ -587,7 +589,7 @@ function update(dt) {
     if (CAM.on && (camMode !== 5 || !player.on || seq.on || cine.on || game.over || player.dead)) camClose(false);   // (0.14.0: the camera put away: in a car, a cutscene, down)
     fitStep(dt, player.on && camMode === 5, player.speed || 0, player.air, drive.on, drive.on ? Math.abs(drive.veh.fwdSpeed || 0) : 0, clock.min);   // (0.10.5 Fitness)
     bankStep(game.money, clock.min);                                   // (0.10.2 BuckMe: every change of his money, with why)
-    if ((parkT -= dt) <= 0) { parkT = 0.5; const px = player.on ? player.x : drive.on ? drive.veh.px : eye[0], pz = player.on ? player.z : drive.on ? drive.veh.pz : eye[2]; parkStep(px, pz, Math.min(170, G.carL[2]), parkSeen); }   // (0.10.8: 2-4 parked vehicles near him)
+    if ((parkT -= dt) <= 0) { parkT = 0.5; const px = player.on ? player.x : drive.on ? drive.veh.px : eye[0], pz = player.on ? player.z : drive.on ? drive.veh.pz : eye[2]; parkStep(px, pz, Math.min(170, G.carL[2]), parkSeen); depotStep(px, pz, parkSeen, LOAD.on); }   // (0.10.8: 2-4 parked vehicles near him)
     if ((phoneEvT -= dt) <= 0) { phoneEvT = 0.25; phoneEvents(); }      // (0.10.2: WhatUp / Snapmatic from what happened)
     nav.hide = !!(story.cur && mission.target) || ryde.walk;            // (a mission's own route first; 0.16.20: the way to the waiting taxi)
     if (!nav.hide) navStep(dt, player.on ? player.x : drive.on ? drive.veh.px : eye[0], player.on ? player.z : drive.on ? drive.veh.pz : eye[2], drive.on);   // (0.10.0 the phone's GPS)
@@ -1623,9 +1625,9 @@ function fillDoor() {
         d[o + 8] = 0; d[o + 9] = Math.sin(yaw * 0.5); d[o + 10] = 0; d[o + 11] = Math.cos(yaw * 0.5); carCount[key] = n + 1;
     };
     put(KEY_WAY + carDoor.si, x, z, h);
-    put(KEY_DOOR + carDoor.si, x + D.hx * cs + D.hz * sn, z - D.hx * sn + D.hz * cs, h - a);
+    put(KEY_DOOR + carDoor.si, x + D.hx * D.side * cs + D.hz * sn, z - D.hx * D.side * sn + D.hz * cs, h - a * D.side);
 }
-const STYLE_NAMES9 = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pickup', 'suv', 'bus', 'taxi', 'c3'];
+const STYLE_NAMES9 = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pickup', 'suv', 'bus', 'taxi', 'c3', 'truck', 'tipper'];
 // the driven car: its body turned by the physics (pitch and roll too), and four wheels that steer, spin and follow the springs
 const ORG = new Float32Array(3);
 // the helicopter (src/sim/heli.js): its body tilted with its flight, the rotor spinning on its mast (0.8.4)
@@ -1691,7 +1693,7 @@ function lookBack() {
     if (camMode === 3 && drive.on) return down(DRIVE, D.behind) || (!cockpitOn() && pad(3) > 0.85);
     return false;
 }
-function cockpitOn() { return camMode === 3 && drive.on && !drive.veh.bike && drive.view === 3 && !seq.on && !cine.on && drive.si !== 8 && !(inside.garage && room.on); }
+function cockpitOn() { return camMode === 3 && drive.on && !drive.veh.bike && drive.view === 3 && !seq.on && !cine.on && !(inside.garage && room.on); }
 function qrotL(q, x, y, z, out) {                                  // a local vector turned by q (x, y, z, w)
     const qx = q[0], qy = q[1], qz = q[2], qw = q[3];
     const tx = 2 * (qy * z - qz * y), ty = 2 * (qz * x - qx * z), tz = 2 * (qx * y - qy * x);
@@ -2477,14 +2479,14 @@ function wardrobeView() {                                               // the c
 }
 // (0.16.31, owner: "in dev mode an option to spawn any car") Developer tools > Spawn a vehicle: ◀ ▶ the kind (every C3 colourway too),
 // OK = parked a few metres in front of him, to get into as any other
-const SPAWN = [['hatch', 0], ['sedan', 0], ['van', 0], ['pickup', 0], ['suv', 0], ['taxi', 0], ['scooter', 0], ['moto', 0], ['c3', 0], ['c3', 1], ['c3', 2], ['c3', 3], ['c3', 4], ['c3', 5]];
+const SPAWN = [['hatch', 0], ['bus', 0], ['truck', 0], ['tipper', 0], ['sedan', 0], ['van', 0], ['pickup', 0], ['suv', 0], ['taxi', 0], ['scooter', 0], ['moto', 0], ['c3', 0], ['c3', 1], ['c3', 2], ['c3', 3], ['c3', 4], ['c3', 5]];
 let spawnIdx = 0;
 function spawnName(i) { const s = SPAWN[i], M = MODELS[s[0]]; return M[0] + ' ' + M[1] + (s[0] === 'c3' ? '  ·  ' + (s[1] + 1) + '/6' : ''); }
 function spawnVehicle(i) {
     if (drive.on || !player.on) { toast(t.sp_out || '', 2000); return; }
     const s = SPAWN[i], st = s[0], si = world.cars.styles.indexOf(st), bike = st === 'scooter' || st === 'moto';
-    const fx = Math.sin(player.h), fz = Math.cos(player.h), x = player.x + fx * 4.5, z = player.z + fz * 4.5, h = player.h + Math.PI / 2;
-    const c = { style: st, si, kvx: 0, kvz: 0, kw: 0, x, y: heightAt(x, z), z, h, c: st === 'c3' ? C3_VARS[s[1]] : st === 'taxi' ? TAXI : PAINTS[(i * 3) % PAINTS.length], lights: 0, lean: bike ? -0.13 : 0, hp: 100, dk: 0, wreck: false, fireT: 0 };
+    const off = HALF_L[si] > 3 ? 5.5 : 4.5, fx = Math.sin(player.h), fz = Math.cos(player.h), x = player.x + fx * off, z = player.z + fz * off, h = player.h + Math.PI / 2;
+    const c = { style: st, si, kvx: 0, kvz: 0, kw: 0, x, y: heightAt(x, z), z, h, c: st === 'c3' ? C3_VARS[s[1]] : st === 'taxi' ? TAXI : st === 'bus' ? BUS : st === 'truck' ? TRUCK_PAINTS[0] : st === 'tipper' ? TRUCK_PAINTS[4] : PAINTS[(i * 3) % PAINTS.length], lights: 0, lean: bike ? -0.13 : 0, hp: 100, dk: 0, wreck: false, fireT: 0 };
     world.cars.left.push(c); toast(spawnName(i), 1800);
 }
 // the respray garage (0.11.0): once in, its screen opens; closed again, he drives back out (his car's colour follows the screen)
@@ -2683,7 +2685,7 @@ MyPC.init({
         if (/[?&]nopvs\b/.test(location.search)) G.pvs = false;          // dev: no visibility table
         if (/[?&]route=(\d+)/.test(location.search)) { BR_SEG = +RegExp.$1; setTimeout(startRoute, 300); }   // dev: the benchmark, N s a stretch
         if (/[?&]dev\b/.test(location.search) && /[?&]fightlab\b/.test(location.search)) labToggle(true, hud);   // (COMBAT.md: the fight lab from the start)
-        if (/[?&]dev\b/.test(location.search)) window.SK = { CARDIAG, carDiag, carSelfTest, carQuality: (q) => { G.carq = q; carQuality(q); }, lite, storyPhoto, safeInput, voice, radioLine, gpsLine, quay, boats, boardBoat, leaveBoat, makeBoat, safe, storyHooks, driveIn: (x, z, h, st, paint) => { if (drive.on) leaveCar(); if (player.on) hidePlayer(); enterCar(x, z, h, st, paint, true); camMode = 3; hudText(); }, COCK, cockpitOn, susMoving, SUS, susNow, susReset, quitSave, spawnVehicle, SPAWN, C3_VARS, shopRows, useGood, goodState, RINGS, PHS, clo, wd, wdInput, openWardrobe: () => openWardrobe(), applyOutfit: (w) => applyOutfit(player.P, w), shadowAuto: () => ({ off: shAuto, n: stats.shAuto || 0, res: resIdx }), fakeLate: (v) => { devLate = v; }, missionFail: fail, mem, memLine, memGreeting, memSave, memLoad, WIT, silenceWitness, aimHold: (on) => { devAim = !!on; }, routines, socialStep, carAlarm, ringStep, noteSound, alarmOn, ringOn, LERP, talk, talkNear, talkOpen, talkInput, talkClose, salmaP, salmaOpts, salmaPick, MK, askPartner, sendHome, partnerOn, partnerOffer, hero, setMature, matureToggle, text: () => t, rag, streamingBusy, lotsNear: (r) => { let n = 0; for (const c of world.chunks) if (Math.hypot(c.cx - eye[0], c.cz - eye[2]) < r) n += c.lots.length; return n; }, F: FOCUS, clearAgents, hurtPlayer, hurt, fate, respawnNow: () => respawn(), focus, focusDebug, setCharacter, focusButton, TITLE_CAM, openMenu, room, club, inside, enterClub, leaveClub, mixNow: () => mix, stopWhen: (f) => { stopWhen = f; }, carDoor, twoHanded, BIZ, bizStep, wreck, damageCar, setCondition, resetPolice, streetHeading, ctl, menuState, bigmap, fire, saveGame: () => saveGame(tod), loadGame, GOODS, openShop: () => padInteract(), shopScreen: () => { shopAt = ''; openShop(); }, world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
+        if (/[?&]dev\b/.test(location.search)) window.SK = { depots, CARDIAG, carDiag, carSelfTest, carQuality: (q) => { G.carq = q; carQuality(q); }, lite, storyPhoto, safeInput, voice, radioLine, gpsLine, quay, boats, boardBoat, leaveBoat, makeBoat, safe, storyHooks, driveIn: (x, z, h, st, paint) => { if (drive.on) leaveCar(); if (player.on) hidePlayer(); enterCar(x, z, h, st, paint, true); camMode = 3; hudText(); }, COCK, cockpitOn, susMoving, SUS, susNow, susReset, quitSave, spawnVehicle, SPAWN, C3_VARS, shopRows, useGood, goodState, RINGS, PHS, clo, wd, wdInput, openWardrobe: () => openWardrobe(), applyOutfit: (w) => applyOutfit(player.P, w), shadowAuto: () => ({ off: shAuto, n: stats.shAuto || 0, res: resIdx }), fakeLate: (v) => { devLate = v; }, missionFail: fail, mem, memLine, memGreeting, memSave, memLoad, WIT, silenceWitness, aimHold: (on) => { devAim = !!on; }, routines, socialStep, carAlarm, ringStep, noteSound, alarmOn, ringOn, LERP, talk, talkNear, talkOpen, talkInput, talkClose, salmaP, salmaOpts, salmaPick, MK, askPartner, sendHome, partnerOn, partnerOffer, hero, setMature, matureToggle, text: () => t, rag, streamingBusy, lotsNear: (r) => { let n = 0; for (const c of world.chunks) if (Math.hypot(c.cx - eye[0], c.cz - eye[2]) < r) n += c.lots.length; return n; }, F: FOCUS, clearAgents, hurtPlayer, hurt, fate, respawnNow: () => respawn(), focus, focusDebug, setCharacter, focusButton, TITLE_CAM, openMenu, room, club, inside, enterClub, leaveClub, mixNow: () => mix, stopWhen: (f) => { stopWhen = f; }, carDoor, twoHanded, BIZ, bizStep, wreck, damageCar, setCondition, resetPolice, streetHeading, ctl, menuState, bigmap, fire, saveGame: () => saveGame(tod), loadGame, GOODS, openShop: () => padInteract(), shopScreen: () => { shopAt = ''; openShop(); }, world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
             agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, weaponPose, carCount, kw: () => KEY_WPN, openBigmap, bigmapInput, bigmapButton, weather, SHOPS, shops, jobs, PAINTS, hold: (v) => { hold = v; }, isHeld: () => hold, eye, look, ride, camMode: () => camMode, heightAt, onStreet, insideLot, startFight, FIGHTERS, setWeather, KINDS, nearestRoad, streetAt, cine, getOut,
             inPlaza, crossingPlace, roadsNear, bot, botStart: () => { bot.on = true; world.onTileData = tileData; world.noTraffic = true; crowd.frozen = true; }, botRoads: scanRoads, botDrive, botCoverage, botDriveStart: (x, z, h) => { bot.on = true; setClock(720); clock.rate = 0; todNow = tod = 0; world.noTraffic = true; crowd.frozen = true; if (player.on) hidePlayer(); botDriveStart(x, z, h); camMode = 3; hudText(); }, botCross: scanCrossings, botNet: scanNetwork,   // (the city bot: tools/citybot.mjs)
             lookAt: (x, z) => { freeYaw = Math.atan2(x - camPos[0], z - camPos[2]); }, busy: () => streamingBusy(),

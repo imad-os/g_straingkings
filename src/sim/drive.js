@@ -20,8 +20,9 @@ function dimsOf(style) {
         wheels: [{ x: 0, y: B.r, z: B.wb / 2, r: B.r }, { x: 0, y: B.r, z: -B.wb / 2, r: B.r }] };
     const ST = STYLES[style], W2 = ST.W / 2, WB = ST.wb, zf = WB / 2 - 0.05 + (style === 'van' ? 0.1 : 0), zr = -WB / 2 - 0.05;
     const si = STYLE_NAMES.indexOf(style);
+    const wx = W2 - (ST.truck ? 0.17 : 0.12);
     return { bike: false, cr: COLL_R[si], cs: COLL_S[si], w: ST.W, l: ST.L, h: ST.H, cg: Math.min(0.62, ST.H * 0.38), front: ST.L / 2, back: -ST.L / 2,
-        wheels: [{ x: W2 - 0.12, y: ST.r, z: zf, r: ST.r }, { x: -(W2 - 0.12), y: ST.r, z: zf, r: ST.r }, { x: W2 - 0.12, y: ST.r, z: zr, r: ST.r }, { x: -(W2 - 0.12), y: ST.r, z: zr, r: ST.r }] };
+        wheels: [{ x: wx, y: ST.r, z: zf, r: ST.r }, { x: -wx, y: ST.r, z: zf, r: ST.r }, { x: wx, y: ST.r, z: zr, r: ST.r }, { x: -wx, y: ST.r, z: zr, r: ST.r }] };
 }
 const CITY = { cl: 0, nitro: 0, drive: 'f', turbo: 1, cyl: 4, diesel: 1, shift: 0.4, steerFade: 0.02, steerSlack: 0.03, steerCatch: 0, steerRate: 3.6 };
 const CAR_SPECS = {
@@ -32,9 +33,13 @@ const CAR_SPECS = {
     pickup: Object.assign({ model: 'pickup', cls: 'T', mass: 1950, power: 110, torque: 350, rpm: 4000, gears: [4.2, 2.4, 1.5, 1.0, 0.8, 0.66], final: 3.9, cda: 1.02, mu: 0.98, steer: 0.58 }, CITY),   // a 2.4 diesel double cab
     taxi: Object.assign({ model: 'taxi', cls: 'T', mass: 1180, power: 66, torque: 200, rpm: 4600, gears: [3.73, 2.05, 1.32, 0.97, 0.76], final: 4.21, cda: 0.7, mu: 1.0, steer: 0.7 }, CITY),   // (a petit taxi: the hatch's 1.5 diesel)
     c3: Object.assign({ model: 'c3', cls: 'T', mass: 1090, power: 61, torque: 118, rpm: 5750, gears: [3.42, 1.95, 1.36, 1.05, 0.85], final: 4.19, cda: 0.66, mu: 1.0, steer: 0.72 }, CITY, { diesel: 0, turbo: 0, cyl: 3 }),   // (his own Citroën C3: the 1.2 PureTech 82)
+    // (0.18.0) the big ones: heavy, rear-driven diesels geared for ~80-90 km/h
+    bus: Object.assign({ model: 'bus', cls: 'T', mass: 10500, power: 175, torque: 760, rpm: 2500, gears: [5.6, 3.3, 2.1, 1.45, 1.05, 0.8], final: 4.8, cda: 4.6, mu: 0.92, steer: 0.68 }, CITY, { drive: 'r', cyl: 6, shift: 0.55, steerRate: 2.4 }),
+    truck: Object.assign({ model: 'truck', cls: 'T', mass: 7500, power: 155, torque: 640, rpm: 2700, gears: [5.8, 3.4, 2.15, 1.45, 1.05, 0.8], final: 4.6, cda: 4.4, mu: 0.93, steer: 0.66 }, CITY, { drive: 'r', cyl: 6, shift: 0.55, steerRate: 2.6 }),
+    tipper: Object.assign({ model: 'tipper', cls: 'T', mass: 9000, power: 175, torque: 780, rpm: 2600, gears: [5.8, 3.4, 2.15, 1.45, 1.05, 0.8], final: 4.7, cda: 4.2, mu: 0.93, steer: 0.66 }, CITY, { drive: 'r', cyl: 6, shift: 0.55, steerRate: 2.6 }),
     suv: Object.assign({ model: 'suv', cls: 'T', mass: 1760, power: 125, torque: 320, rpm: 4800, gears: [3.8, 2.1, 1.4, 1.0, 0.8, 0.66], final: 3.9, cda: 0.95, mu: 1.0, steer: 0.62 }, CITY)   // a 2.0 diesel
 };
-const STYLE_NAMES = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pickup', 'suv', 'bus', 'taxi', 'c3'];
+const STYLE_NAMES = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pickup', 'suv', 'bus', 'taxi', 'c3', 'truck', 'tipper'];
 for (const k in CAR_SPECS) SPECS['strait_' + k] = CAR_SPECS[k];
 let DIMS = dimsOf('hatch');
 
@@ -90,7 +95,7 @@ export function enterCar(x, z, heading, style, paint, snap, keep) {
 //   more often the worse it gets) and the car wanders
 //   at 0 the engine dies and catches fire: 9 s to get out before the tank goes (src/sim/wreck.js)
 // Mended at the respray garages (src/sim/shops.js); a car he gets into keeps the condition he left it in.
-const TOUGH = { hatch: 1, sedan: 1.05, van: 1.25, police: 1.15, scooter: 0.85, moto: 0.9, pickup: 1.35, suv: 1.3, bus: 2.2 };
+const TOUGH = { hatch: 1, sedan: 1.05, van: 1.25, police: 1.15, scooter: 0.85, moto: 0.9, pickup: 1.35, suv: 1.3, bus: 2.2, truck: 1.9, tipper: 2.1 };
 export function setCondition(hp) {
     drive.hp = hp; drive.fireT = hp > 0 ? -1 : 0; drive.coughOn = 0; drive.coughT = 0.5; drive.dmg = 0;
     drive.pull = Math.random() < 0.5 ? -1 : 1;
@@ -148,7 +153,8 @@ export function stepCar(dt, steer, throttle, brake, handbrake) {
 
 // the car's footprint: 4 corners + the middle of each end and side, against every building near it (lots of the chunks
 // within 70 m): a point inside a building is pushed out through the nearest wall, with an impulse that stops the car there
-const PTS = new Float32Array(16);
+const PTS = new Float32Array(24);
+let npts = 16;                                     // (a long vehicle, 0.18.0: two more points down each side)
 function footprint(v) {
     const R = v.R, hx = DIMS.w / 2 + 0.03, hz = DIMS.l / 2;
     let ax = R[0], az = R[2], al = Math.sqrt(ax * ax + az * az) || 1; ax /= al; az /= al;
@@ -159,6 +165,11 @@ function footprint(v) {
         const sx = i < 4 ? (i & 1 ? 1 : -1) : i < 6 ? 0 : (i === 6 ? 1 : -1), sz = i < 4 ? (i & 2 ? 1 : -1) : i < 6 ? (i === 4 ? 1 : -1) : 0;
         PTS[k++] = cx + ax * hx * sx + fx * hz * sz; PTS[k++] = cz + az * hx * sx + fz * hz * sz;
     }
+    if (DIMS.l > 6) for (let i = 0; i < 4; i++) {
+        const sx = i & 1 ? 1 : -1, sz = i & 2 ? 0.5 : -0.5;
+        PTS[k++] = cx + ax * hx * sx + fx * hz * sz; PTS[k++] = cz + az * hx * sx + fz * hz * sz;
+    }
+    npts = k;
 }
 function walls(v) {
     footprint(v);
@@ -169,7 +180,7 @@ function walls(v) {
         const lots = ch.lots;
         for (let l = 0; l < lots.length; l++) {
             const p = lots[l].p, n = p.length;
-            for (let k = 0; k < 16; k += 2) {
+            for (let k = 0; k < npts; k += 2) {
                 const x = PTS[k], z = PTS[k + 1];
                 let inside = false, best = 1e9, nx = 0, nz = 0;
                 for (let i = 0, j = n - 2; i < n; j = i, i += 2) {
@@ -198,9 +209,10 @@ function against(v, P) {
     const cx = v.px - R[6] * v.cgZ, cz = v.pz - R[8] * v.cgZ, r = DIMS.cr, cs = DIMS.cs;   // (a two-wheeler: smaller circles closer together)
     for (let i = 0; i < P.length; i++) {
         const o = P[i], dx = o.x - cx, dz = o.z - cz;
-        if (dx * dx + dz * dz > 100) continue;                             // (10 m: a bus's end)
+        if (dx * dx + dz * dz > 196) continue;                             // (14 m: two buses end to end)
         const ox = Math.sin(o.h), oz = Math.cos(o.h), r2 = COLL_R[o.si], os = COLL_S[o.si];   // (its size: a bike, a car, a bus)
-        for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+        const da = DIMS.l > 6 ? 0.5 : 1, db = os > 2 ? 0.5 : 1;   // (long ones: five circles, no gap between them)
+        for (let a = -1; a <= 1; a += da) for (let b = -1; b <= 1; b += db) {
             const px = cx + fx * cs * a, pz = cz + fz * cs * a, qx = o.x + ox * os * b, qz = o.z + oz * os * b;
             const ex = px - qx, ez = pz - qz, d = Math.sqrt(ex * ex + ez * ez);
             if (d >= r + r2 || d < 1e-4) continue;
@@ -215,7 +227,7 @@ function against(v, P) {
 // car hardly slows; a parked car is shoved and turned, his car loses as much as it gives; a bus barely moves. What was hit
 // slides on, turning, and stops with the tyres' grip (knockStep); a car in traffic loses its speed and stops. His damage is
 // the knock as felt: a light thing hit hard hurts his car little. The pushing out of the overlap is shared the same way.
-export const MASS = new Float32Array([1150, 1350, 1900, 1450, 130, 210, 2000, 2100, 11500, 1150, 1090]);
+export const MASS = new Float32Array([1150, 1350, 1900, 1450, 130, 210, 2000, 2100, 11500, 1150, 1090, 7500, 9000]);
 const KN = []; const KN_MAX = 12; const KO = { o: null, t: 0 };                     // what is sliding after a knock (records with kvx, kvz, kw)
 function pushDyn(v, o, x, z, nx, nz, depth, traffic) {
     const mo = MASS[o.si], ms = MASS[drive.si], share = mo / (ms + mo);
@@ -295,6 +307,10 @@ export function carCamera(dt, eye, look) {
     else if (drive.view === 2) { dist = -0.6; height = 1.05; ahead = 30; }
     else if (DIMS.bike) { dist = 3.9 + sp * 0.03; height = 1.75 + sp * 0.004; ahead = 5; }
     else { dist = 6.2 + sp * 0.022; height = 2.25 + sp * 0.004; ahead = 5; }
+    if (!DIMS.bike && DIMS.l > 6) {                                   // (0.18.0) a bus or a truck: further back and higher; the bonnet view from its nose
+        if (drive.view === 2) { dist = -(DIMS.l / 2 + 0.25 - (v.cgZ || 0)); height = 1.45; }
+        else { dist += (DIMS.l - 4.4) * 1.1 + 1; height += (DIMS.h - 1.5) * 1.9; ahead += 5; }
+    }
     // (0.13.1, owner: "the camera goes inside walls in a car") pulled in before a building between the car and where the camera
     // wants to be: along the line from the roof back to it, and a little to either side (the screen's width near the camera);
     // in at once, out again smoothly; never nearer than 1.4 m

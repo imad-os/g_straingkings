@@ -6,6 +6,7 @@
 import { Builder } from '../engine/gl.js';
 
 import { C3, buildC3 } from './c3.js';
+import { TRUCKS, truckStyle, buildTruck } from './truck.js';
 export const STYLES = {
     //            length width height wheelbase wheel  hood  roofF roofR rear  belt  hoodH deckH
     hatch: { L: 3.95, W: 1.72, H: 1.47, wb: 2.48, r: 0.3, zh: 0.95, zf: 0.22, zr: -1.35, zt: -1.78, belt: 0.88, hood: 0.86, deck: 0.98 },
@@ -17,6 +18,8 @@ export const STYLES = {
     suv:   { L: 4.62, W: 1.86, H: 1.72, wb: 2.72, r: 0.36, zh: 1.22, zf: 0.62, zr: -1.62, zt: -2.05, belt: 1.04, hood: 1.02, deck: 1.52 },
     bus:   { L: 11.2, W: 2.5, H: 3.05, wb: 5.9, r: 0.5, zh: 5.52, zf: 5.28, zr: -5.38, zt: -5.52, belt: 1.32, hood: 1.05, deck: 2.85, bus: true }
 };
+// (0.18.0) the big trucks (src/world/truck.js): the box truck, the tipper
+for (const k in TRUCKS) STYLES[k] = truckStyle(TRUCKS[k]);
 // the police saloon (fictional livery: white, a dark blue lower body, a light bar on the roof): the saloon's body
 STYLES.police = Object.assign({}, STYLES.sedan, { bar: true });
 // Tangier's petit taxi (0.8.2): the small hatch in the city's light blue with a yellow band (src/engine/shaders.js CAR_FS, flag 8),
@@ -32,6 +35,7 @@ function smoothstep(a, b, x) { const t = Math.max(0, Math.min(1, (x - a) / (b - 
 export function buildCar(style, lod, noWheels, q) {   // lod 0 near (~1.4k triangles), 1 middle (~0.4k), 2 far (~0.2k); noWheels: the driven car's body
     q = q || 0;
     if (style === 'c3' && C3.ready) return buildC3(lod, noWheels, q);
+    if (TRUCKS[style]) return buildTruck(style, lod, noWheels, q, wheel);
     const S = STYLES[style], b = new Builder(4000);
     const L = S.L, half = L / 2, W2 = S.W / 2;
     // stations along z (rear -> front), denser near the ends and the glass edges
@@ -204,6 +208,11 @@ export function buildCar(style, lod, noWheels, q) {   // lod 0 near (~1.4k trian
         quadZ(b, -W2 * 0.55, W2 * 0.2, S.H - 0.36, S.H - 0.2, half + 0.016, 1, [255, 255, 255], 4);
         for (const dz of [half - 1.25, -0.6]) { const x = -W2 - 0.006; b.quad(b.v(x, 0.35, dz - 0.55, -1, 0, 0, 0, 0, 26, 28, 30, 220, 0, 1, 0, 0), b.v(x, 0.35, dz + 0.55, -1, 0, 0, 0, 0, 26, 28, 30, 220, 0, 1, 0, 0), b.v(x, S.H - 0.35, dz + 0.55, -1, 0, 0, 0, 0, 26, 28, 30, 220, 0, 1, 0, 0), b.v(x, S.H - 0.35, dz - 0.55, -1, 0, 0, 0, 0, 26, 28, 30, 220, 0, 1, 0, 0)); }
     }
+    if (S.bus) {                                 // (0.18.0, seen from behind as he drives it) the roof: the air conditioning, hatches, rails
+        quadY(b, -W2 * 0.62, W2 * 0.62, -2.9, -0.5, S.H + 0.2, [205, 207, 210], 3);
+        boxPart(b, 0, S.H + 0.08, -1.7, W2 * 0.62, 0.11, 1.2, 3);
+        if (lod < 2) { for (const z of [1.2, 3.4, -4.3]) boxPart(b, 0, S.H + 0.015, z, 0.36, 0.025, 0.36, 3); for (const sg of [1, -1]) boxPart(b, sg * (W2 - 0.42), S.H + 0.015, 0, 0.02, 0.02, 4.9, 2); }
+    }
     if (S.sign) {                                // the taxi's roof sign: a dark rack, a white box across the roof
         const bz = (S.zf + S.zr) / 2 + 0.12, by = S.H + 0.02;
         boxPart(b, 0, by, bz, 0.5, 0.02, 0.16, 3);
@@ -326,30 +335,36 @@ export const POLICE = [0.94, 0.94, 0.93];        // the police livery's white (t
 // open the door, get inside and then sit"). The body keeps its door shut; while he gets in or out a door leaf swings open on
 // its hinge and the doorway behind it is drawn dark. Both on the driver's side (+x). The leaf in its hinge's frame: the hinge
 // at the origin, the leaf back along -z, its outer face +x; the doorway in the car's frame.
+// side: +1 the driver's own door on the left; -1 (the bus, 0.18.0) the front door on the right, the driver's seat across from it.
+// sx, sz: the driver's seat
 export function doorDims(style) {
-    const S = STYLES[style]; if (!S || S.bus) return null;
+    const S = STYLES[style]; if (!S) return null;
+    const half = S.L / 2, W2 = S.W / 2;
+    if (S.bus) return { side: -1, hz: half - 0.7, bz: half - 1.8, hx: W2 + 0.01, belt: S.belt, top: S.H - 0.37, bot: 0.35, W2, sx: W2 - 0.55, sz: half - 1.05 };
+    if (S.truck) return { side: 1, hz: half - 0.24, bz: half - S.cab + 0.44, hx: W2 + 0.012, belt: S.belt, top: S.cabH - 0.36, bot: 0.92, W2, sx: W2 - 0.58, sz: half - 1.12 };
     const bz = (S.zf + S.zr) / 2 + (style === 'van' ? 0.25 : 0), hz = S.zf + 0.04;
-    return { hz, bz, hx: S.W / 2 + 0.004, belt: S.belt, top: S.H - 0.09 - (style === 'van' ? 0.05 : 0), bot: 0.33, W2: S.W / 2 };
+    return { side: 1, hz, bz, hx: W2 + 0.004, belt: S.belt, top: S.H - 0.09 - (style === 'van' ? 0.05 : 0), bot: 0.33, W2, sx: W2 - 0.5, sz: bz + 0.05 };
 }
 export function buildDoor(style) {
     const b = new Builder(256), D = doorDims(style); if (!D) return b;
     const L = D.hz - D.bz, y0 = D.bot, y1 = D.belt, y2 = D.top, t = 0.06, PAINT = [255, 255, 255], TRIM = [44, 40, 38], DARK = [20, 20, 22];
-    const out = [1, 0, 0], inn = [-1, 0, 0];
-    face3(b, [[0, y0, -L], [0, y0, 0], [0, y1, 0], [0, y1, -L]], out, PAINT, 240, 0);                       // the outer skin
-    face3(b, [[-t, y0, -L], [-t, y0, 0], [-t, y1, 0], [-t, y1, -L]], inn, TRIM, 170, 3);                    // the trim inside
-    face3(b, [[0, y1, -L], [0, y1, 0], [-t, y1, 0], [-t, y1, -L]], [0, 1, 0], PAINT, 220, 0);              // its top
-    face3(b, [[0, y0, -L], [0, y1, -L], [-t, y1, -L], [-t, y0, -L]], [0, 0, -1], PAINT, 200, 0);            // its back edge
-    face3(b, [[0, y0, -L], [0, y0, 0], [-t, y0, 0], [-t, y0, -L]], [0, -1, 0], DARK, 120, 3);               // its bottom
-    face3(b, [[-0.015, y1, -L], [-0.015, y1, 0], [-0.015, y2, -0.06], [-0.015, y2, -L + 0.03]], out, DARK, 230, 1);   // the glass
-    face3(b, [[-0.016, y1, -L], [-0.016, y1, 0], [-0.016, y2, -0.06], [-0.016, y2, -L + 0.03]], inn, DARK, 230, 1);
-    face3(b, [[0, y1, -L], [0, y2, -L + 0.03], [-0.035, y2, -L + 0.03], [-0.035, y1, -L]], [0, 0, -1], TRIM, 200, 3);   // the frame
-    face3(b, [[0, y2, -L + 0.03], [0, y2, -0.06], [-0.035, y2, -0.06], [-0.035, y2, -L + 0.03]], [0, 1, 0], TRIM, 200, 3);
-    face3(b, [[0.012, y1 - 0.1, -L + 0.12], [0.012, y1 - 0.1, -L + 0.27], [0.012, y1 - 0.07, -L + 0.27], [0.012, y1 - 0.07, -L + 0.12]], out, [210, 210, 214], 240, 2);   // the handle
+    const sg = D.side, out = [sg, 0, 0], inn = [-sg, 0, 0];
+    const face = (bb, P, n, col, ao, pt) => face3(bb, sg > 0 ? P : P.map(p => [-p[0], p[1], p[2]]), n, col, ao, pt);   // (a door on the right: mirrored)
+    face(b, [[0, y0, -L], [0, y0, 0], [0, y1, 0], [0, y1, -L]], out, PAINT, 240, 0);                       // the outer skin
+    face(b, [[-t, y0, -L], [-t, y0, 0], [-t, y1, 0], [-t, y1, -L]], inn, TRIM, 170, 3);                    // the trim inside
+    face(b, [[0, y1, -L], [0, y1, 0], [-t, y1, 0], [-t, y1, -L]], [0, 1, 0], PAINT, 220, 0);              // its top
+    face(b, [[0, y0, -L], [0, y1, -L], [-t, y1, -L], [-t, y0, -L]], [0, 0, -1], PAINT, 200, 0);            // its back edge
+    face(b, [[0, y0, -L], [0, y0, 0], [-t, y0, 0], [-t, y0, -L]], [0, -1, 0], DARK, 120, 3);               // its bottom
+    face(b, [[-0.015, y1, -L], [-0.015, y1, 0], [-0.015, y2, -0.06], [-0.015, y2, -L + 0.03]], out, DARK, 230, 1);   // the glass
+    face(b, [[-0.016, y1, -L], [-0.016, y1, 0], [-0.016, y2, -0.06], [-0.016, y2, -L + 0.03]], inn, DARK, 230, 1);
+    face(b, [[0, y1, -L], [0, y2, -L + 0.03], [-0.035, y2, -L + 0.03], [-0.035, y1, -L]], [0, 0, -1], TRIM, 200, 3);   // the frame
+    face(b, [[0, y2, -L + 0.03], [0, y2, -0.06], [-0.035, y2, -0.06], [-0.035, y2, -L + 0.03]], [0, 1, 0], TRIM, 200, 3);
+    face(b, [[0.012, y1 - 0.1, -L + 0.12], [0.012, y1 - 0.1, -L + 0.27], [0.012, y1 - 0.07, -L + 0.27], [0.012, y1 - 0.07, -L + 0.12]], out, [210, 210, 214], 240, 2);   // the handle
     return b;
 }
 export function buildDoorway(style) {
     const b = new Builder(64), D = doorDims(style); if (!D) return b;
-    const x = D.hx + 0.006, z0 = D.bz + 0.02, z1 = D.hz - 0.01, c = [30, 26, 24];   // (the cabin's dim inside)
-    face3(b, [[x, D.bot + 0.02, z0], [x, D.bot + 0.02, z1], [x, D.belt - 0.005, z1], [x, D.belt - 0.005, z0]], [1, 0, 0], c, 90, 3);
+    const x = (D.hx + 0.006) * D.side, z0 = D.bz + 0.02, z1 = D.hz - 0.01, c = [30, 26, 24];   // (the cabin's dim inside)
+    face3(b, [[x, D.bot + 0.02, z0], [x, D.bot + 0.02, z1], [x, D.belt - 0.005, z1], [x, D.belt - 0.005, z0]], [D.side, 0, 0], c, 90, 3);
     return b;
 }

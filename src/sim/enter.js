@@ -5,7 +5,7 @@
 // there (world.cars.left, the 8 most recent). Two-wheelers (Phase 3): he steps to its left side and swings onto the seat,
 // rides it in sight (src/sim/player.js rideSync), gets off at a stop and leaves it on its stand; a hard hit throws him off
 // (it lies on its side, he falls and gets up, hurt by the speed of the hit). No allocation per step.
-import { world, isBike } from '../world/world.js';
+import { world, isBike, isBig, HALF_L, BOX_W } from '../world/world.js';
 import { ejectPerson, clipOf } from '../world/people.js';
 import { player, placePlayer, hidePlayer, knockDown } from './player.js';
 import { hurtPlayer } from './agents.js';
@@ -15,7 +15,7 @@ import { takePoliceCar } from './police.js';
 import { crime } from './combat.js';
 import { doorDims } from '../world/car.js';
 
-const STYLES = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pickup', 'suv', 'bus', 'taxi', 'c3'];
+const STYLES = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pickup', 'suv', 'bus', 'taxi', 'c3', 'truck', 'tipper'];
 const LISTS = [];
 // (0.10.8) what the pulled-out driver does next: main.js (resist, attack, or run)
 export const enterHooks = { jacked: null, alarm: null };
@@ -23,11 +23,11 @@ export const seq = { on: false, kind: 0, list: null, car: null, t: 0, phase: 0, 
 // the driver's door (0.8.0, owner: "he sits outside; he should open the door, get inside, then sit"): a: 0 shut .. 1 open;
 // car: the record it belongs to, or null = his car (src/main.js draws the leaf and the doorway: src/world/car.js buildDoor)
 export const carDoor = { a: 0, car: null, si: 0, close: false };
-const SEAT_Y = { hatch: -0.1, sedan: -0.12, police: -0.12, van: 0.12, pickup: 0.14, suv: 0.1, taxi: -0.1, c3: -0.06 };   // his origin (the feet) when seated
+const SEAT_Y = { hatch: -0.1, sedan: -0.12, police: -0.12, van: 0.12, pickup: 0.14, suv: 0.1, taxi: -0.1, c3: -0.06, bus: 0.35, truck: 0.8, tipper: 0.8 };   // his origin (the feet) when seated
 // the driver's seat in the car's frame (x toward the door, y up, z ahead)
 export function seatLocal(si, out) {
     const st = STYLES[si], D = doorDims(st);
-    out[0] = D ? D.W2 - 0.5 : 0.35; out[1] = SEAT_Y[st] || 0.1; out[2] = D ? D.bz + 0.05 : 0;
+    out[0] = D ? D.sx : 0.35; out[1] = SEAT_Y[st] || 0.1; out[2] = D ? D.sz : 0;
     return out;
 }
 export function doorStep(dt) {                                       // the door swinging shut after him
@@ -51,16 +51,33 @@ export function carNear() {
     for (let l = 0; l < LISTS.length; l++) {
         const list = LISTS[l];
         for (let i = 0; i < list.length; i++) {
-            const c = list[i], dx = c.x - player.x, dz = c.z - player.z, d = dx * dx + dz * dz;
-            if (d < best && c.si !== 8 && !c.npc && !c.wreck && c !== wreck.rec && !(c.hp <= 0) && (list === C.parked || list === C.left || c.v < 1.5 && (list === C.moving || c.mode >= 3 && c.mode !== 4))) { best = d; seq.near = c; seq.nearList = list; }
+            const c = list[i], dx = c.x - player.x, dz = c.z - player.z;
+            let d = dx * dx + dz * dz;
+            if (isBig(c.si) && d < 100) {                                // (0.18.0 a bus or a truck: from its side, not its middle)
+                const s = Math.sin(c.h), k = Math.cos(c.h), ex = Math.max(0, Math.abs(dz * s - dx * k) - BOX_W[c.si]), ez = Math.max(0, Math.abs(dx * s + dz * k) - HALF_L[c.si]);
+                const e = Math.sqrt(ex * ex + ez * ez) + 1.0; d = e * e;
+            }
+            if (d < best && !c.npc && !c.wreck && c !== wreck.rec && !(c.hp <= 0) && (list === C.parked || list === C.left || c.v < 1.5 && (list === C.moving || c.mode >= 3 && c.mode !== 4))) { best = d; seq.near = c; seq.nearList = list; }
         }
     }
     return seq.near;
 }
 // the driver's door of a car at (x, z) facing h: 1.25 m to its left, 0.35 m ahead of its middle
 function door(c) {
-    const hx = Math.sin(c.h), hz = Math.cos(c.h), b = isBike(c.si), side = b ? 0.72 : 1.25, ahead = b ? -0.15 : 0.35;   // (a bike: beside its seat)
+    const hx = Math.sin(c.h), hz = Math.cos(c.h), b = isBike(c.si), D = isBig(c.si) ? doorDims(STYLES[c.si]) : null;
+    const side = b ? 0.72 : D ? D.side * (D.W2 + 0.45) : 1.25, ahead = b ? -0.15 : D ? (D.hz + D.bz) / 2 : 0.35;   // (a bike: beside its seat)
     seq.dx = c.x + hz * side + hx * ahead; seq.dz = c.z - hx * side + hz * ahead;
+}
+// (0.18.0) the way round a long vehicle's nose when he is on the other side of it from its door: two points to walk first
+const VIA = new Float32Array(4);
+let via = 0, viaN = 0;
+function around(c) {
+    via = viaN = 0; if (!isBig(c.si)) return;
+    const D = doorDims(STYLES[c.si]), s = Math.sin(c.h), k = Math.cos(c.h), lx = (player.x - c.x) * k - (player.z - c.z) * s, lz = (player.x - c.x) * s + (player.z - c.z) * k;
+    if (lx * D.side >= D.W2 || lz > HALF_L[c.si] + 0.4) { if (lx * D.side >= 0) return; }
+    const x = D.W2 + 0.8, z = HALF_L[c.si] + 0.9;
+    if (lz <= HALF_L[c.si] + 0.4) { VIA[0] = c.x - k * D.side * x + s * z; VIA[1] = c.z + s * D.side * x + k * z; viaN = 1; }
+    VIA[viaN * 2] = c.x + k * D.side * x + s * z; VIA[viaN * 2 + 1] = c.z - s * D.side * x + k * z; viaN++;
 }
 
 export function startEnter() {
@@ -68,7 +85,7 @@ export function startEnter() {
     seq.on = true; seq.kind = 0; seq.car = c; seq.list = seq.nearList; seq.t = 0; seq.phase = 0; seq.steal = seq.list === world.cars.moving; seq.own = false;
     if (seq.steal) c.v = 0;
     else if (seq.list === world.cars.parked && !c.own && enterHooks.alarm) enterHooks.alarm(c);   // (0.16.4: a parked car broken into: maybe its alarm)
-    door(c);
+    door(c); around(c);
     return true;
 }
 // one step of getting in; returns true when he is in (main switches to the car)
@@ -76,9 +93,10 @@ export function stepEnter(dt) {
     const c = seq.car, p = player;
     seq.t += dt;
     if (seq.phase === 0) {                                           // walk to the door
-        const dx = seq.dx - p.x, dz = seq.dz - p.z, d = Math.hypot(dx, dz);
+        const walk = via < viaN, dx = (walk ? VIA[via * 2] : seq.dx) - p.x, dz = (walk ? VIA[via * 2 + 1] : seq.dz) - p.z, d = Math.hypot(dx, dz);
         if (seq.steal) c.v = 0;
-        if (d < 0.25 || seq.t > 2.5) {
+        if (walk && (d < 0.3 || seq.t > 3.5)) { if (seq.t > 3.5) { p.x += dx; p.z += dz; } via++; seq.t = 0; return false; }
+        if (!walk && (d < 0.25 || seq.t > 2.5)) {
             p.x = seq.dx; p.z = seq.dz; p.h = p.wantH = Math.atan2(c.x - p.x, c.z - p.z); p.speed = 0;   // facing the car
             seq.phase = seq.steal ? 1 : 2; seq.t = 0;
             act(seq.steal ? 'push' : 'interact', 0);
@@ -123,6 +141,7 @@ export function stepEnter(dt) {
             const cown = c.own | 0;
             enterCar(cx, cz, ch, STYLES[cs] || 'hatch', cc, false);
             drive.own = cown;                                               // (0.14.0: one of his own vehicles: src/sim/garage.js)
+            if (c.depot) crime(cx, cz, 12);
             if (list === world.cars.parked && !c.fixed && !c.mission) crime(cx, cz, 12);   // a parked car stolen (seen from near: src/sim/police.js)
             if (chp != null && list === world.cars.left) setCondition(chp);   // (the condition he left it in)
             p.act = null; hidePlayer(); player.P.on = true;                 // (he stays in sight, in the seat: main.js rider)
@@ -172,9 +191,9 @@ export function stepExit(dt) {
         if (n > 8) for (let i = 0; i < C.left.length; i++) if (!C.left[i].fixed && !C.left[i].own) { C.left.splice(i, 1); break; }
         leaveCar();
         carDoor.car = rec; exitRec = rec;
-        const cs = Math.cos(yaw), sn = Math.sin(yaw);
-        seq.dx = ORG[0] + cs * 1.25 + sn * 0.35; seq.dz = ORG[2] - sn * 1.25 + cs * 0.35;   // where he will stand: by the door
-        placePlayer(seq.dx, seq.dz, yaw - Math.PI / 2); seq.own = true; seq.phase = 5; seq.t = 0;
+        door(rec);                                                   // where he will stand: by the door
+        const D = doorDims(STYLES[rec.si]);
+        placePlayer(seq.dx, seq.dz, yaw - Math.PI / 2 * (D ? D.side : 1)); seq.own = true; seq.phase = 5; seq.t = 0;
         return false;
     }
     if (seq.phase === 5) {                                           // out of the seat, through the doorway, standing up
@@ -182,9 +201,9 @@ export function stepExit(dt) {
         seatLocal(c.si, SL);
         const sx = c.x + SL[0] * cs + SL[2] * sn, sz = c.z - SL[0] * sn + SL[2] * cs, gy = player.y;
         act('sitExit', seq.t * 1.4);
-        placeBody(sx + (seq.dx - sx) * k, c.y + SL[1] + (gy - c.y - SL[1]) * smooth(seq.t / 0.45), sz + (seq.dz - sz) * k, turnTo(c.h, c.h - Math.PI / 2, smooth(seq.t / 0.7)));
+        placeBody(sx + (seq.dx - sx) * k, c.y + SL[1] + (gy - c.y - SL[1]) * smooth(seq.t / 0.45), sz + (seq.dz - sz) * k, turnTo(c.h, c.h - Math.PI / 2 * doorDims(STYLES[c.si]).side, smooth(seq.t / 0.7)));
         if (seq.t < 0.8) return false;
-        player.x = seq.dx; player.z = seq.dz; player.h = player.wantH = c.h - Math.PI / 2; carDoor.close = true; seq.own = false;
+        player.x = seq.dx; player.z = seq.dz; player.h = player.wantH = c.h - Math.PI / 2 * doorDims(STYLES[c.si]).side; carDoor.close = true; seq.own = false;
         player.act = null; seq.on = false; return true;
     }
     act('sitExit', seq.t * 1.5);

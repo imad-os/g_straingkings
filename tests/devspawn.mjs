@@ -61,7 +61,7 @@ for (let i = 0; i < n; i++) {
 await page.evaluate(() => window.SK.openMenu(false));
 check('every kind spawns in front of him', res.length === 0, n + ' kinds ' + res.join(' '));
 // one C3 (black + white) spawned, looked at, got into
-await page.evaluate(() => { const K = window.SK; K.spawnVehicle(13); });
+await page.evaluate(() => { const K = window.SK; K.spawnVehicle(16); });
 await page.waitForTimeout(2500); await shot(page, 'spawned.png');
 await page.evaluate(() => { const K = window.SK, c = K.world.cars.left[K.world.cars.left.length - 1]; for (const q of K.world.cars.parked) if (Math.hypot(q.x - c.x, q.z - c.z) < 12) { q.x += 300; } K.walkTo(c.x + Math.cos(c.h) * 2.1, c.z - Math.sin(c.h) * 2.1, 0); });
 await page.waitForTimeout(2500);

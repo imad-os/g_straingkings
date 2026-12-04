@@ -681,6 +681,14 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   view direction, raw colour, NaN / Inf, lengths): **Developer tools > Car shader view** (`CARDIAG.view`, `cv_md`) and the bug
   report's `cars.self` (main.js `carSelfTest`: a red hatch drawn alone into a 48² picture in each view, read back: average r g b,
   pixels, darkest / brightest). Check: `tests/cardiag.mjs`.
+- **0.18.0 buses and big trucks** (owner 2026-12-04: "add buses and big trucks and make them ridable like cars"): the city bus
+  drivable (style 8; its door on the right front, the driver's seat on the left), a box truck (11) and a tipper (12) shaped in
+  `src/world/truck.js`; heavy rear-driven diesels (0-50 in ~10 s, 83-94 km/h, turning circles 13-19 m); `isBig(si)`, per-style
+  door side / seat in `doorDims` (car.js), he walks round the nose when on the wrong side (`around` in enter.js), longer
+  collision shape, chase camera further and higher, driver's view with a dashboard; no resprays or inDrive rides in them.
+  Ten parked round the city (`src/sim/depots.js`: bus at Iberia, trucks near the start, Casabarata, ...), two lorries in
+  traffic, Developer tools > Spawn a vehicle. wreck.js's engine tables sized to the styles (were 10: the C3 had none).
+  Check: `tests/trucks.mjs`. His 0.17.17 report: the C3 scan loads on the TV (`c3` 2048).
 - **0.17.17 spoken people** (`tools/voice-lines.mjs` -> `tools/voice-lines.json`, `tools/voices.py`, `src/audio/voice.js`
   `talkVoice` / `bark`): strangers in four voices per language (m0 m1 f0 f1), Salma in her own; emotions by pace / pitch /
   loudness / a slight tremble (no distortion: the owner found effects unclear); Arabic has only a man's Piper voice (women =

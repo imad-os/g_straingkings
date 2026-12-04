@@ -21,9 +21,9 @@ import { playSfx, blastSound } from '../audio/sound.js';
 import { shakeAt } from './shake.js';
 
 export const BLOW_T = 9;
-const NAMES = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pickup', 'suv', 'bus', 'taxi', 'c3'];
+const NAMES = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pickup', 'suv', 'bus', 'taxi', 'c3', 'truck', 'tipper'];
 // where the engine is, in the body's frame: height, distance ahead of the middle (per style index)
-const ENG_Y = new Float32Array(10), ENG_Z = new Float32Array(10);
+const ENG_Y = new Float32Array(NAMES.length), ENG_Z = new Float32Array(NAMES.length);   // (was 10: the C3's engine nowhere)
 for (let i = 0; i < NAMES.length; i++) {
     const B = BIKES[NAMES[i]], S = STYLES[NAMES[i]];
     if (B) { ENG_Y[i] = 0.5; ENG_Z[i] = 0.05; }
@@ -274,7 +274,7 @@ function othersStep(dt) {
 }
 // the first vehicle on the line from (gx, gy, gz) along (lx, ly, lz) within t < tmax (0..1 of the line): its record, the
 // point's t in LINE[0] (src/sim/combat.js: a bullet stops in it); the box of each style, in its own frame
-const HGT = new Float32Array([1.45, 1.45, 2.2, 1.5, 1.15, 1.2, 1.8, 1.75, 3.1, 1.45]);
+const HGT = new Float32Array([1.45, 1.45, 2.2, 1.5, 1.15, 1.2, 1.8, 1.75, 3.1, 1.45, 1.47, 3.35, 2.95]);
 export const LINE = new Float32Array(1);
 export function carOnLine(gx, gy, gz, lx, ly, lz, tmax) {
     const W = world.cars; if (!W) return null;

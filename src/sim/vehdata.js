@@ -8,12 +8,13 @@ export const MODELS = {
     hatch: ['Ranel', 'Piko 1.5 dCi', 'compact', 52000], sedan: ['Ranel', 'Sela 1.6', 'saloon', 78000], van: ['Kargo', 'Duo L2', 'van', 69000],
     police: ['Ranel', 'Sela Interceptor', 'police', 0], pickup: ['Hayato', 'Ridge 2.4 D', 'pickup', 128000], suv: ['Hayato', 'Atlas X 2.0 D', 'suv', 165000],
     taxi: ['Ranel', 'Piko 1.5 dCi', 'taxi', 46000], scooter: ['Volta', 'Città 125', 'scooter', 14000], moto: ['Kazan', 'Strada 250', 'moto', 34000],
-    bus: ['Ostrava', 'Urbis 12', 'bus', 0], c3: ['Citroën', 'C3', 'compact', 98000]
+    bus: ['Ostrava', 'Urbis 12', 'bus', 0], truck: ['Kargo', 'Titan 7.5', 'truck', 260000], tipper: ['Hayato', 'Goliath Tipper', 'tipper', 310000],
+    c3: ['Citroën', 'C3', 'compact', 98000]
 };
 // ratings 0..10 and their figures: top speed (km/h), 0-100 km/h (s), handling, durability
 export function ratings(style, hp, out) {
     const S = specOf(style);
-    if (!S) { out.top = 85; out.acc = 30; out.r = [2, 1, 2, 9]; return out; }      // (the bus)
+    if (!S) { out.top = 85; out.acc = 30; out.r = [2, 1, 2, 9]; return out; }
     const top = S.top ? S.top * 3.6 : Math.min(205, Math.cbrt(2 * S.power * 1000 * 0.82 / (1.2 * S.cda)) * 3.6 * 0.86);
     const acc = S.top ? 100 / 3.6 / (S.power * 1000 / S.mass * 0.9) * 2.4 : S.mass * 772 / (2 * S.power * 1000 * 0.55);
     const hand = S.mu * (0.6 + S.steer * 0.6) * (1500 / (S.mass + 300));

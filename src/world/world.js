@@ -11,6 +11,7 @@ import { L, K } from './materials.js';
 import { buildLot } from './facade.js';
 import { lamp, palm, tree } from './props.js';
 import { buildCar, PAINTS, TAXI, BUS, C3_VARS } from './car.js';
+import { TRUCK_PAINTS } from './truck.js';
 import { buildBike } from './bike.js';
 import { signals, setupSignals, signalPole, lightState } from './signals.js';
 import { terraces } from './terrace.js';
@@ -119,10 +120,11 @@ function roadGrid(roads) {
 // 0.4.8), each road found once (a stamp); the cells are whole numbers, so no number is boxed on the way
 let RSTAMP = 1;
 // per style (world.cars.styles): half length, collision circle radius and spacing (3 circles along it), the box people walk round
-export const HALF_L = new Float32Array([1.98, 2.28, 2.19, 2.28, 0.92, 1.02, 2.58, 2.31, 5.6, 1.98, 1.98]);
-export const COLL_R = new Float32Array([0.93, 0.93, 0.93, 0.93, 0.42, 0.42, 0.95, 0.95, 1.28, 0.93, 0.93]);
-export const COLL_S = new Float32Array([1.3, 1.3, 1.3, 1.3, 0.5, 0.5, 1.65, 1.4, 4.3, 1.3, 1.3]);
-export const BOX_W = new Float32Array([0.92, 0.92, 0.92, 0.92, 0.32, 0.32, 0.95, 0.95, 1.28, 0.92, 0.92]);
+export const HALF_L = new Float32Array([1.98, 2.28, 2.19, 2.28, 0.92, 1.02, 2.58, 2.31, 5.6, 1.98, 1.98, 3.66, 3.36]);   // (11 the box truck, 12 the tipper)
+export const COLL_R = new Float32Array([0.93, 0.93, 0.93, 0.93, 0.42, 0.42, 0.95, 0.95, 1.28, 0.93, 0.93, 1.25, 1.25]);
+export const COLL_S = new Float32Array([1.3, 1.3, 1.3, 1.3, 0.5, 0.5, 1.65, 1.4, 4.3, 1.3, 1.3, 2.45, 2.15]);
+export const BOX_W = new Float32Array([0.92, 0.92, 0.92, 0.92, 0.32, 0.32, 0.95, 0.95, 1.28, 0.92, 0.92, 1.24, 1.24]);
+export function isBig(si) { return si === 8 || si === 11 || si === 12; }   // (the bus and the trucks)
 export function isBike(si) { return si === 4 || si === 5; }
 export function roadsNearN(x, z, out) { return roadsNearC(Math.floor(x / RC), Math.floor(z / RC), out); }
 function roadsNearC(ci, cj, out) {
@@ -842,7 +844,7 @@ function roundabouts(roads) {
 // the car ahead, and is smoothed through the junction. Cars that fall far behind the camera come back near it.
 function cars(A) {
     const R = rng(4242);
-    const styles = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pickup', 'suv', 'bus', 'taxi', 'c3'];   // (4, 5: two-wheelers, src/world/bike.js; 8: buses, traffic only)
+    const styles = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pickup', 'suv', 'bus', 'taxi', 'c3', 'truck', 'tipper'];   // (4, 5: two-wheelers, src/world/bike.js; 8: buses; 11, 12: trucks)
     // left: cars the player got out of (they stay where they are); police: the police cars (src/sim/police.js moves them)
     const C = { styles, meshes: {}, parked: [], moving: [], left: [], police: [], drive: null, R };
     for (const s of styles) C.meshes[s] = s === 'scooter' || s === 'moto' ? [buildBike(s, 0, 0), buildBike(s, 1, 0), buildBike(s, 2, 0)] : [buildCar(s, 0), buildCar(s, 1), buildCar(s, 2)];
@@ -870,8 +872,9 @@ function cars(A) {
         const rs = R(); let st = k === 5 || k === 18 ? 'bus' : k % 4 === 3 ? (R() < 0.75 ? 'scooter' : 'moto') : rs < 0.5 ? 'hatch' : rs < 0.76 ? 'sedan' : rs < 0.86 ? 'van' : rs < 0.93 ? 'pickup' : 'suv';
         const taxi = st === 'hatch' && R() < 0.45; if (taxi) st = 'taxi';        // (0.8.2: Tangier's petit taxis, their own style: the band, the roof sign)
         if (st === 'hatch' && (k === 1 || k === 8 || k === 14 || k === 22)) st = 'c3';   // (0.16.30: some hatchbacks are Citroën C3s)
+        if (k === 10) st = 'truck'; else if (k === 21) st = 'tipper';       // (0.18.0: lorries in the traffic)
         const si = styles.indexOf(st);
-        const m = { style: st, si, kvx: 0, kvz: 0, kw: 0, road: null, s: 0, dir: 1, v: 0, vMax: st === 'moto' ? 11.5 : st === 'bus' ? 8.5 : 10, c: st === 'bus' ? BUS : taxi ? TAXI : st === 'c3' ? C3_VARS[k % C3_VARS.length] : PAINTS[Math.floor(R() * PAINTS.length)],
+        const m = { style: st, si, kvx: 0, kvz: 0, kw: 0, road: null, s: 0, dir: 1, v: 0, vMax: st === 'moto' ? 11.5 : st === 'bus' || st === 'truck' || st === 'tipper' ? 8.5 : 10, c: st === 'bus' ? BUS : st === 'truck' ? TRUCK_PAINTS[0] : st === 'tipper' ? TRUCK_PAINTS[4] : taxi ? TAXI : st === 'c3' ? C3_VARS[k % C3_VARS.length] : PAINTS[Math.floor(R() * PAINTS.length)],
             x: 1e9, y: 0.5, z: 1e9, h: 0.5, tx: 0.5, ty: 0.5, tz: 0.5, th: 0.5, lights: 1, far: true, snap: false, blockT: 0.5, honk: false, hitT: 0.5, lean: 0.5, hl: 0.5, pv: 0.5, bk: 0.5, hp: 100, dk: 0,
             nx: null, nf: 0, nAng: 0.5, nSg: 0.5, turnAcc: 0.5, dead: false, park: 0.5,
             jx: 0.5, jz: 0.5, jd: 0.5, lx: 0.5, lz: 0.5, ld: 0.5, yT: 0.5, yGo: false, waitT: 0.5, hT: 0.5, tem: 0.5, why: 0 };   // (0.16.11: the junction ahead / behind, giving way, waiting, a tap of the horn, temper)   // (0.16.8: the next street chosen ahead, its turn, a dead end ahead, waiting there)
