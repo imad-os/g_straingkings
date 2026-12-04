@@ -47,7 +47,7 @@ import { initSignals, drawSignals } from './world/signals.js';
 import { buildWeapon, weaponPose, WEAPON_MESH, WEAPON_TIP, twoHanded, holdPose, phonePose, PH_OFF, gripDbg, buildAcc, accPose, ACC_N } from './world/weapons.js';
 import { clo, look as LOOK, applyOutfit } from './sim/clothes.js';
 import { weather, KINDS, setWeather, initRain, updateWeather, drawRain, season, setSeason, loadSeason } from './world/rain.js';
-import { voice, voiceInit, radioLine, gpsLine, gpsVoiceStep, talkVoice } from './audio/voice.js';
+import { voice, voiceInit, radioLine, gpsLine, gpsVoiceStep, talkVoice, bark } from './audio/voice.js';
 import { snd, playSfx, startSound, updateSound, impact, uiSound, ringStep, noteSound, carAlarm, alarmStep, alarmOn, ringOn, pauseSound, resumeSound, closeSound, mix, MIX_KEYS, applyMix, loadMix, mixSample } from './audio/sound.js';
 import { agents, initAgents, updateAgents, spawnAgent, setHostile, clearAgents, hurtPlayer, freeAgent } from './sim/agents.js';
 import { mem, memLine, memGreeting, memSave, memLoad } from './sim/memory.js';
@@ -2648,6 +2648,7 @@ MyPC.init({
         initDebug(hud); initSignals(); initCarLights(); initFx(); initFire(); initRain(); buildHud();
         initRadio();                                   // (0.8.3: the car radio, only with MyPC.music: src/audio/radio.js)
         initRadioUI(hud, { t: () => t, glyph, btn: (a) => ctl.b[DRIVE][D[a]] });
+        hooks.bark = (P, k) => bark(P, k, Math.hypot(P.rx - eye[0], P.rz - eye[2]), performance.now() / 1000);
         hooks.fightBack = fightBack; enterHooks.jacked = carjacked; wreckHooks.copDown = policeCarDown;
         enterHooks.alarm = wreckHooks.alarm = (c) => { if (!isBike(c.si) && isFinite(c.x) && isFinite(c.z) && (((c.x * 7 + c.z * 3) | 0) % 5 + 5) % 5 < 3) { carAlarm(c.x, c.z); alarm(c.x, c.z, 14); } };   // (0.16.4: three parked cars in five have an alarm: it sounds, people near look round)
         if (/[?&]rain\b/.test(location.search)) { setWeather(2, true); weather.rain = weather.want = 1; weather.held = true; }   // dev: rain

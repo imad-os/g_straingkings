@@ -66,3 +66,15 @@ export function talkVoice(P, a, her) {
     });
 }
 export function talkHush() { V.tkey = ''; if (V.tsrc) { try { V.tsrc.stop(); } catch (e) { /* ended */ } V.tsrc = null; } }
+// (0.17.16) a passer-by's cry when struck or setting on him ('hurt' | 'scared' | 'angry', 3 takes), louder the nearer; at most
+// one every 1.2 s, never the same take twice running
+const BARK = { at: -10, last: -1 };
+export function bark(P, kind, dist, now) {
+    if (now - BARK.at < 1.2 || dist > 28 || !P) return;
+    const who = (P.body ? 'f' : 'm') + ((P.nm | 0) % 2);
+    let i = (Math.random() * 3) | 0; if (i === BARK.last) i = (i + 1) % 3;
+    const k = 'bark_' + kind + '_' + i;
+    const I = V.idx && V.idx.talk && V.idx.talk[V.lang]; if (!I || !I[who] || I[who].indexOf(k) < 0) return;
+    BARK.at = now; BARK.last = i;
+    load('talk/' + V.lang + '_' + who + '_' + k, (b) => { playVoice(b, Math.max(0.15, 1 - dist / 30), 'fx'); });
+}

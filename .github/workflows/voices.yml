@@ -1,8 +1,8 @@
-name: Voices (police radio, GPS)
+name: Voices (people, police radio, GPS)
 on:
   push:
     branches: [main]
-    paths: ['tools/voices.py']
+    paths: ['tools/voices.py', 'tools/voice-lines.json']
   workflow_dispatch:
 permissions:
   contents: write
@@ -20,6 +20,6 @@ jobs:
           git config user.name "voice-bot"
           git config user.email "voice-bot@users.noreply.github.com"
           git add assets/audio/voice assets/LICENSES/voices
-          git commit -m "Voices: police radio and GPS (Piper)" || exit 0
+          git commit -m "Voices: people, police radio and GPS (Piper)" || exit 0
           git pull --rebase origin main
           git push origin HEAD:main

@@ -1,0 +1,3466 @@
+{
+ "en": {
+  "npc": {
+   "wit_cold_0": [
+    "Hold on, I’m on the phone…",
+    "cold"
+   ],
+   "wit_cold_1": [
+    "What? I’m on a call.",
+    "cold"
+   ],
+   "wit_cold_2": [
+    "Not now, I’m calling someone.",
+    "cold"
+   ],
+   "hush_scared_0": [
+    "Nothing! I saw nothing, I swear.",
+    "scared"
+   ],
+   "hush_scared_1": [
+    "OK, OK… I’m hanging up.",
+    "scared"
+   ],
+   "hush_cold_0": [
+    "I know what I saw.",
+    "cold"
+   ],
+   "hush_cold_1": [
+    "Don’t threaten me.",
+    "cold"
+   ],
+   "hush_angry_0": [
+    "Get away from me! Police? Yes, he’s right here!",
+    "angry"
+   ],
+   "bribe_warm_0": [
+    "…What phone call? Have a good day.",
+    "happy"
+   ],
+   "bribe_warm_1": [
+    "Fine. I was never here.",
+    "happy"
+   ],
+   "bribe_cold_0": [
+    "Keep your money.",
+    "cold"
+   ],
+   "bribe_cold_1": [
+    "You can’t buy me.",
+    "cold"
+   ],
+   "hi_warm_0": [
+    "Salam! Nice to meet you.",
+    "happy"
+   ],
+   "hi_warm_1": [
+    "Hello there, how can I help?",
+    "happy"
+   ],
+   "hi_warm_2": [
+    "Ahlan! Beautiful day, no?",
+    "happy"
+   ],
+   "hi_ok_0": [
+    "Hello.",
+    "ok"
+   ],
+   "hi_ok_1": [
+    "Salam. Yes?",
+    "ok"
+   ],
+   "hi_ok_2": [
+    "Hi.",
+    "ok"
+   ],
+   "hi_cold_0": [
+    "Do I know you?",
+    "cold"
+   ],
+   "hi_cold_1": [
+    "What do you want?",
+    "cold"
+   ],
+   "hi_cold_2": [
+    "Make it quick.",
+    "cold"
+   ],
+   "hi_scared_0": [
+    "P-please, I don’t want trouble.",
+    "scared"
+   ],
+   "hi_scared_1": [
+    "Put that away, please…",
+    "scared"
+   ],
+   "hi_fan_0": [
+    "Wait… it’s you! Everyone talks about you!",
+    "excited"
+   ],
+   "hi_fan_1": [
+    "No way, you’re that guy from the news!",
+    "excited"
+   ],
+   "again_warm_0": [
+    "You again! Good to see you.",
+    "happy"
+   ],
+   "again_warm_1": [
+    "Ah, my friend from the other day!",
+    "happy"
+   ],
+   "again_ok_0": [
+    "You again.",
+    "ok"
+   ],
+   "again_ok_1": [
+    "Hello again.",
+    "ok"
+   ],
+   "again_cold_0": [
+    "You again? What now?",
+    "cold"
+   ],
+   "again_cold_1": [
+    "Not you again.",
+    "cold"
+   ],
+   "again_scared_0": [
+    "Please, leave me alone…",
+    "scared"
+   ],
+   "again_fan_0": [
+    "Twice in one day! Wait till I tell my cousin.",
+    "excited"
+   ],
+   "chat_warm_0": [
+    "Alhamdulillah, all good. The sea air does wonders.",
+    "happy"
+   ],
+   "chat_warm_1": [
+    "Can’t complain! Work, family, the usual.",
+    "happy"
+   ],
+   "chat_warm_2": [
+    "Good, good. Tangier in this weather, what more do you want?",
+    "happy"
+   ],
+   "chat_ok_0": [
+    "Fine. Busy day.",
+    "ok"
+   ],
+   "chat_ok_1": [
+    "Same as always.",
+    "ok"
+   ],
+   "chat_cold_0": [
+    "Why do you care?",
+    "cold"
+   ],
+   "chat_cold_1": [
+    "I’m busy, brother.",
+    "cold"
+   ],
+   "chat_scared_0": [
+    "I… I just want to go home.",
+    "scared"
+   ],
+   "way_warm_0": [
+    "Easy. Here, I’ll put it on your phone.",
+    "happy"
+   ],
+   "way_warm_1": [
+    "Sure, it’s not far. Look.",
+    "happy"
+   ],
+   "way_cold_0": [
+    "Use your phone like everyone.",
+    "cold"
+   ],
+   "way_cold_1": [
+    "I’m not a tourist office.",
+    "cold"
+   ],
+   "way_scared_0": [
+    "Th-that way! Just go!",
+    "scared"
+   ],
+   "news_cold_0": [
+    "I mind my own business.",
+    "cold"
+   ],
+   "news_cold_1": [
+    "Nothing I’d tell you.",
+    "cold"
+   ],
+   "news_scared_0": [
+    "I don’t know anything, I swear.",
+    "scared"
+   ],
+   "eat_warm_0": [
+    "Why not! I know a place with the best msemen.",
+    "happy"
+   ],
+   "eat_warm_1": [
+    "Yallah, a mint tea won’t hurt.",
+    "happy"
+   ],
+   "eat_cold_0": [
+    "No thanks, I’ve eaten.",
+    "cold"
+   ],
+   "eat_cold_1": [
+    "I don’t eat with strangers.",
+    "cold"
+   ],
+   "eat_scared_0": [
+    "N-no, thank you…",
+    "scared"
+   ],
+   "drink_warm_0": [
+    "A drink? You’re sweet. Let’s go.",
+    "happy"
+   ],
+   "drink_warm_1": [
+    "Sure, the bar’s this way.",
+    "happy"
+   ],
+   "drink_cold_0": [
+    "I’m with friends, thanks.",
+    "cold"
+   ],
+   "drink_cold_1": [
+    "Not interested.",
+    "cold"
+   ],
+   "drink_scared_0": [
+    "No, no, it’s fine.",
+    "scared"
+   ],
+   "dance_warm_0": [
+    "Show me what you’ve got!",
+    "happy"
+   ],
+   "dance_warm_1": [
+    "I love this song!",
+    "happy"
+   ],
+   "dance_cold_0": [
+    "Not with you.",
+    "cold"
+   ],
+   "dance_cold_1": [
+    "Maybe later.",
+    "cold"
+   ],
+   "work_ok_0": [
+    "Maybe. I know someone who needs help.",
+    "ok"
+   ],
+   "work_ok_1": [
+    "There’s always work for those who don’t ask questions.",
+    "ok"
+   ],
+   "work_cold_0": [
+    "Find it yourself.",
+    "cold"
+   ],
+   "work_cold_1": [
+    "Do I look like an agency?",
+    "cold"
+   ],
+   "work_scared_0": [
+    "I don’t know anything about that.",
+    "scared"
+   ],
+   "nice_warm_0": [
+    "Thank you! That’s kind.",
+    "happy"
+   ],
+   "nice_warm_1": [
+    "Ha, you’re not bad yourself.",
+    "happy"
+   ],
+   "nice_cold_0": [
+    "Okay…",
+    "cold"
+   ],
+   "nice_cold_1": [
+    "Right. Bye.",
+    "cold"
+   ],
+   "nice_angry_0": [
+    "Watch yourself.",
+    "angry"
+   ],
+   "nice_angry_1": [
+    "Keep walking, brother.",
+    "angry"
+   ],
+   "nice_scared_0": [
+    "Th-thanks…",
+    "scared"
+   ],
+   "give_warm_0": [
+    "May God reward you!",
+    "happy"
+   ],
+   "give_warm_1": [
+    "You have a good heart, thank you.",
+    "happy"
+   ],
+   "rob_angry_0": [
+    "You picked the wrong person!",
+    "angry"
+   ],
+   "rob_angry_1": [
+    "Try it then!",
+    "angry"
+   ],
+   "rob_scared_0": [
+    "Take it, take it! Don’t hurt me!",
+    "scared"
+   ],
+   "rob_scared_1": [
+    "Here, everything I have!",
+    "scared"
+   ],
+   "insult_angry_0": [
+    "What did you say?!",
+    "angry"
+   ],
+   "insult_angry_1": [
+    "Say that again!",
+    "angry"
+   ],
+   "insult_cold_0": [
+    "Whatever.",
+    "cold"
+   ],
+   "insult_cold_1": [
+    "Animal.",
+    "cold"
+   ],
+   "insult_scared_0": [
+    "Sorry, sorry…",
+    "scared"
+   ],
+   "bye_warm_0": [
+    "Bslama! Take care.",
+    "happy"
+   ],
+   "bye_warm_1": [
+    "Go in peace, my friend.",
+    "happy"
+   ],
+   "bye_ok_0": [
+    "Bye.",
+    "ok"
+   ],
+   "bye_ok_1": [
+    "See you.",
+    "ok"
+   ],
+   "defuse_ok_0": [
+    "…Alright. Forget it.",
+    "ok"
+   ],
+   "defuse_ok_1": [
+    "Fine. Just watch your mouth.",
+    "ok"
+   ],
+   "defuse_ok_2": [
+    "OK, OK. We’re good.",
+    "ok"
+   ],
+   "defuse_angry_0": [
+    "Too late for that!",
+    "angry"
+   ],
+   "defuse_angry_1": [
+    "Don’t you calm me down!",
+    "angry"
+   ],
+   "provoke_angry_0": [
+    "That’s it! Come here!",
+    "angry"
+   ],
+   "provoke_angry_1": [
+    "You asked for it!",
+    "angry"
+   ],
+   "provoke_scared_0": [
+    "I don’t want trouble!",
+    "scared"
+   ],
+   "provoke_scared_1": [
+    "Forget it, I’m leaving!",
+    "scared"
+   ],
+   "threat_angry_0": [
+    "You think that scares me?!",
+    "angry"
+   ],
+   "threat_angry_1": [
+    "Put it down and say that!",
+    "angry"
+   ],
+   "threat_scared_0": [
+    "Don’t shoot! I’m going, I’m going!",
+    "scared"
+   ],
+   "threat_scared_1": [
+    "Please, no! I have children!",
+    "scared"
+   ],
+   "first_time_0": [
+    "Excuse me, do you have the time?",
+    "ok"
+   ],
+   "first_time_1": [
+    "Sorry, what time is it?",
+    "ok"
+   ],
+   "first_light_0": [
+    "Got a light, brother?",
+    "ok"
+   ],
+   "first_light_1": [
+    "Hey, do you have a lighter?",
+    "ok"
+   ],
+   "first_lost_0": [
+    "Excuse me… I’m lost, where’s the Petit Socco?",
+    "soft"
+   ],
+   "first_lost_1": [
+    "Sorry, is the beach this way? I’m not from here.",
+    "soft"
+   ],
+   "first_ask_0": [
+    "Brother, could you help me with a few dirhams for the bus?",
+    "soft"
+   ],
+   "first_ask_1": [
+    "Sorry to ask… I need 20 dirhams to get home.",
+    "soft"
+   ],
+   "first_fan_0": [
+    "Hey! You’re him, right? The one everyone talks about!",
+    "excited"
+   ],
+   "first_fan_1": [
+    "Wait, aren’t you… yes! It’s you!",
+    "excited"
+   ],
+   "first_warn_0": [
+    "Psst, careful, the police are just around the corner.",
+    "whisper"
+   ],
+   "first_warn_1": [
+    "Hey, cops nearby. Just so you know.",
+    "whisper"
+   ],
+   "firstR_lost": [
+    "Thank you so much, God bless you!",
+    "happy"
+   ],
+   "firstR_ask": [
+    "May God reward you, brother.",
+    "happy"
+   ],
+   "firstR_photo": [
+    "My friends won’t believe it!",
+    "excited"
+   ],
+   "firstR_yes": [
+    "Thanks, have a good day.",
+    "happy"
+   ],
+   "firstR_no": [
+    "Okay, okay. Sorry to bother you.",
+    "cold"
+   ],
+   "bark_hurt_0": [
+    "Ow!",
+    "pain"
+   ],
+   "bark_hurt_1": [
+    "Ah! Stop!",
+    "pain"
+   ],
+   "bark_hurt_2": [
+    "Hey, that hurts!",
+    "pain"
+   ],
+   "bark_scared_0": [
+    "Help! Somebody help!",
+    "scream"
+   ],
+   "bark_scared_1": [
+    "Oh my God!",
+    "scream"
+   ],
+   "bark_scared_2": [
+    "No, no, please!",
+    "scream"
+   ],
+   "bark_angry_0": [
+    "Hey! You want some?!",
+    "angry"
+   ],
+   "bark_angry_1": [
+    "Come here, you!",
+    "angry"
+   ],
+   "bark_angry_2": [
+    "Big mistake!",
+    "angry"
+   ]
+  },
+  "salma": {
+   "hi_0": [
+    "Hey, you! I was just thinking about you.",
+    "warm"
+   ],
+   "hi_1": [
+    "There you are. I like this surprise.",
+    "warm"
+   ],
+   "hi_2": [
+    "Salam! Look who found me.",
+    "warm"
+   ],
+   "hi_night_0": [
+    "Out this late? Me too, I couldn’t sleep.",
+    "soft"
+   ],
+   "hi_night_1": [
+    "Tangier at night, and now you. Nice.",
+    "soft"
+   ],
+   "hi_night_2": [
+    "Hey… the city is quiet tonight, isn’t it?",
+    "soft"
+   ],
+   "hi_love_0": [
+    "My love! Come here, I missed you.",
+    "happy"
+   ],
+   "hi_love_1": [
+    "Finally! I was counting the minutes.",
+    "happy"
+   ],
+   "hi_love_2": [
+    "Habibi! You have no idea how happy I am to see you.",
+    "happy"
+   ],
+   "hi_with_0": [
+    "I’m right beside you. What’s the plan?",
+    "warm"
+   ],
+   "hi_with_1": [
+    "Yes? I’m listening.",
+    "warm"
+   ],
+   "hi_with_2": [
+    "Tell me, partner. What do we do now?",
+    "warm"
+   ],
+   "hi_hurt_0": [
+    "I’m hit… it hurts, I need a second.",
+    "pain"
+   ],
+   "hi_hurt_1": [
+    "Don’t look like that… but yes, I’m bleeding a little.",
+    "pain"
+   ],
+   "hi_hurt_2": [
+    "Ahh… stay close to me, please.",
+    "pain"
+   ],
+   "hi_youhurt_0": [
+    "Oh my God, you’re hurt! Let me see.",
+    "scared"
+   ],
+   "hi_youhurt_1": [
+    "You’re bleeding! What happened to you?",
+    "scared"
+   ],
+   "hi_youhurt_2": [
+    "Look at you… you can barely stand.",
+    "scared"
+   ],
+   "hi_heat_0": [
+    "The police! Are they after you? Tell me!",
+    "scared"
+   ],
+   "hi_heat_1": [
+    "Not now, there are sirens everywhere!",
+    "scared"
+   ],
+   "hi_heat_2": [
+    "I’m scared… what did you do?",
+    "scared"
+   ],
+   "hi_upset_0": [
+    "Oh. So now you remember I exist.",
+    "cold"
+   ],
+   "hi_upset_1": [
+    "I waited for you. I really did.",
+    "cold"
+   ],
+   "hi_upset_2": [
+    "What do you want?",
+    "cold"
+   ],
+   "how_0": [
+    "Long shift, but a good one. A little girl drew me a picture!",
+    "happy"
+   ],
+   "how_1": [
+    "Better now. The hospital was crazy this morning.",
+    "happy"
+   ],
+   "how_2": [
+    "Good! I had mint tea on the terrace and watched the sea.",
+    "happy"
+   ],
+   "how_tired_0": [
+    "Exhausted. Twelve hours on my feet… but I’m happy you asked.",
+    "soft"
+   ],
+   "how_tired_1": [
+    "Sleepy. Talk to me so I stay awake.",
+    "soft"
+   ],
+   "how_tired_2": [
+    "It was a hard night. A patient gave me a real fright.",
+    "soft"
+   ],
+   "how_cold_0": [
+    "It was fine.",
+    "cold"
+   ],
+   "how_cold_1": [
+    "You really want to know? Fine, I guess.",
+    "cold"
+   ],
+   "how_cold_2": [
+    "Busy. Like you.",
+    "cold"
+   ],
+   "sweet_0": [
+    "Stop it… you’re making me blush!",
+    "happy"
+   ],
+   "sweet_1": [
+    "Ha! Say that again, slowly.",
+    "happy"
+   ],
+   "sweet_2": [
+    "You always know what to say. I love it.",
+    "happy"
+   ],
+   "sorry_0": [
+    "Alright… I forgive you. Just don’t do it again.",
+    "soft"
+   ],
+   "sorry_1": [
+    "Hmm. You’re lucky you’re cute. OK.",
+    "soft"
+   ],
+   "sorry_2": [
+    "Thank you for saying it. It matters to me.",
+    "soft"
+   ],
+   "ok_0": [
+    "I will be. Just don’t leave me.",
+    "scared"
+   ],
+   "ok_1": [
+    "It’s only a scratch… I think.",
+    "scared"
+   ],
+   "ok_2": [
+    "I’m a nurse, remember? I’ll live. I’m just shaking.",
+    "scared"
+   ],
+   "patch_0": [
+    "Hold still! There… you scared me, you know.",
+    "scared"
+   ],
+   "patch_1": [
+    "Don’t move. This will sting a little… good, done.",
+    "scared"
+   ],
+   "patch_2": [
+    "You’re lucky I carry bandages. Please be careful!",
+    "scared"
+   ],
+   "wait_0": [
+    "OK, I’ll stay right here. Don’t be long!",
+    "ok"
+   ],
+   "wait_1": [
+    "Fine. But if you’re not back, I’m coming for you.",
+    "ok"
+   ],
+   "wait_2": [
+    "I’ll wait. Be careful, please.",
+    "ok"
+   ],
+   "follow_0": [
+    "Let’s go! Right behind you.",
+    "happy"
+   ],
+   "follow_1": [
+    "I thought you’d never ask.",
+    "happy"
+   ],
+   "follow_2": [
+    "Coming! Don’t walk so fast.",
+    "happy"
+   ],
+   "tea_0": [
+    "This is perfect. Just you, me and the tea.",
+    "happy"
+   ],
+   "tea_1": [
+    "I love these moments. Can we do this more often?",
+    "happy"
+   ],
+   "tea_2": [
+    "Mmm, so much mint! I feel alive again.",
+    "happy"
+   ],
+   "job_0": [
+    "A job? My heart is racing already. I’m in!",
+    "excited"
+   ],
+   "job_1": [
+    "OK, partner. Nobody touches you while I’m here.",
+    "excited"
+   ],
+   "job_2": [
+    "Let’s do it! Just promise we come back together.",
+    "excited"
+   ],
+   "hang_0": [
+    "A walk with you? Yes, please!",
+    "excited"
+   ],
+   "hang_1": [
+    "Yallah! Show me your Tangier.",
+    "excited"
+   ],
+   "hang_2": [
+    "I’d love to. Take me somewhere nice.",
+    "excited"
+   ],
+   "dinner_0": [
+    "Dinner? Yes! I’ll send you the place.",
+    "happy"
+   ],
+   "dinner_1": [
+    "I was hoping you’d say that. Check your messages.",
+    "happy"
+   ],
+   "no_0": [
+    "Not tonight. Another time, OK?",
+    "ok"
+   ],
+   "no_1": [
+    "Mmm… no, not right now.",
+    "ok"
+   ],
+   "home_0": [
+    "Alright, I’m going. Message me!",
+    "soft"
+   ],
+   "home_1": [
+    "OK. Goodnight, take care of yourself.",
+    "soft"
+   ],
+   "home_2": [
+    "I’ll take a taxi. Don’t get into trouble without me.",
+    "soft"
+   ],
+   "bye_0": [
+    "Bslama! Don’t be a stranger.",
+    "warm"
+   ],
+   "bye_1": [
+    "See you soon, I hope.",
+    "warm"
+   ],
+   "bye_2": [
+    "Take care of yourself, OK?",
+    "warm"
+   ],
+   "bye_cold_0": [
+    "Sure. Bye.",
+    "cold"
+   ],
+   "bye_cold_1": [
+    "Yes, go.",
+    "cold"
+   ],
+   "fight_0": [
+    "Leave him alone!",
+    "angry"
+   ],
+   "fight_1": [
+    "Hey! Get away from him!",
+    "angry"
+   ],
+   "fight_2": [
+    "You picked the wrong couple!",
+    "angry"
+   ],
+   "pain_0": [
+    "Ah! That hurt!",
+    "pain"
+   ],
+   "pain_1": [
+    "I’m hit!",
+    "pain"
+   ],
+   "pain_2": [
+    "Watch out!",
+    "pain"
+   ],
+   "win_0": [
+    "Did you see that? We’re a good team!",
+    "excited"
+   ],
+   "win_1": [
+    "It’s over… are you alright?",
+    "excited"
+   ],
+   "win_2": [
+    "Ha! That will teach him.",
+    "excited"
+   ],
+   "rl_pt_trust": [
+    "After the way you’ve been with me? Not tonight.",
+    "cold"
+   ],
+   "rl_pt_notyet": [
+    "I don’t know you well enough for that yet.",
+    "cold"
+   ],
+   "rl_pt_police": [
+    "With the police all over you? No. Call me when it’s quiet.",
+    "cold"
+   ],
+   "rl_pt_shift": [
+    "I’m on the night shift at the hospital. Another time.",
+    "cold"
+   ],
+   "rl_pt_hurt": [
+    "I’m still sore from last time. Give me a couple of days.",
+    "cold"
+   ]
+  }
+ },
+ "fr": {
+  "npc": {
+   "wit_cold_0": [
+    "Attendez, je suis au téléphone…",
+    "cold"
+   ],
+   "wit_cold_1": [
+    "Quoi ? Je suis en ligne.",
+    "cold"
+   ],
+   "wit_cold_2": [
+    "Pas maintenant, j’appelle quelqu’un.",
+    "cold"
+   ],
+   "hush_scared_0": [
+    "Rien ! Je n’ai rien vu, je le jure.",
+    "scared"
+   ],
+   "hush_scared_1": [
+    "D’accord, d’accord… je raccroche.",
+    "scared"
+   ],
+   "hush_cold_0": [
+    "Je sais ce que j’ai vu.",
+    "cold"
+   ],
+   "hush_cold_1": [
+    "Ne me menace pas.",
+    "cold"
+   ],
+   "hush_angry_0": [
+    "Lâche-moi ! La police ? Oui, il est juste là !",
+    "angry"
+   ],
+   "bribe_warm_0": [
+    "…Quel appel ? Bonne journée.",
+    "happy"
+   ],
+   "bribe_warm_1": [
+    "Bon. Je n’étais pas là.",
+    "happy"
+   ],
+   "bribe_cold_0": [
+    "Garde ton argent.",
+    "cold"
+   ],
+   "bribe_cold_1": [
+    "On ne m’achète pas.",
+    "cold"
+   ],
+   "hi_warm_0": [
+    "Salam ! Enchanté.",
+    "happy"
+   ],
+   "hi_warm_1": [
+    "Bonjour, je peux vous aider ?",
+    "happy"
+   ],
+   "hi_warm_2": [
+    "Ahlan ! Belle journée, non ?",
+    "happy"
+   ],
+   "hi_ok_0": [
+    "Bonjour.",
+    "ok"
+   ],
+   "hi_ok_1": [
+    "Salam. Oui ?",
+    "ok"
+   ],
+   "hi_ok_2": [
+    "Salut.",
+    "ok"
+   ],
+   "hi_cold_0": [
+    "On se connaît ?",
+    "cold"
+   ],
+   "hi_cold_1": [
+    "Qu’est-ce que vous voulez ?",
+    "cold"
+   ],
+   "hi_cold_2": [
+    "Faites vite.",
+    "cold"
+   ],
+   "hi_scared_0": [
+    "S-s’il vous plaît, je ne veux pas d’ennuis.",
+    "scared"
+   ],
+   "hi_scared_1": [
+    "Rangez ça, s’il vous plaît…",
+    "scared"
+   ],
+   "hi_fan_0": [
+    "Attendez… c’est vous ! Tout le monde parle de vous !",
+    "excited"
+   ],
+   "hi_fan_1": [
+    "Non ! Vous êtes le type des infos !",
+    "excited"
+   ],
+   "again_warm_0": [
+    "Encore vous ! Content de vous voir.",
+    "happy"
+   ],
+   "again_warm_1": [
+    "Ah, mon ami de l’autre jour !",
+    "happy"
+   ],
+   "again_ok_0": [
+    "Encore vous.",
+    "ok"
+   ],
+   "again_ok_1": [
+    "Re-bonjour.",
+    "ok"
+   ],
+   "again_cold_0": [
+    "Encore vous ? Quoi encore ?",
+    "cold"
+   ],
+   "again_cold_1": [
+    "Pas encore vous.",
+    "cold"
+   ],
+   "again_scared_0": [
+    "S’il vous plaît, laissez-moi tranquille…",
+    "scared"
+   ],
+   "again_fan_0": [
+    "Deux fois dans la journée ! Attendez que je le dise à mon cousin.",
+    "excited"
+   ],
+   "chat_warm_0": [
+    "Hamdoullah, tout va bien. L’air de la mer fait du bien.",
+    "happy"
+   ],
+   "chat_warm_1": [
+    "Je ne me plains pas ! Le travail, la famille, comme d’habitude.",
+    "happy"
+   ],
+   "chat_warm_2": [
+    "Bien, bien. Tanger par ce temps, que demander de plus ?",
+    "happy"
+   ],
+   "chat_ok_0": [
+    "Ça va. Journée chargée.",
+    "ok"
+   ],
+   "chat_ok_1": [
+    "Comme toujours.",
+    "ok"
+   ],
+   "chat_cold_0": [
+    "Ça vous regarde ?",
+    "cold"
+   ],
+   "chat_cold_1": [
+    "Je suis occupé, mon frère.",
+    "cold"
+   ],
+   "chat_scared_0": [
+    "Je… je veux juste rentrer chez moi.",
+    "scared"
+   ],
+   "way_warm_0": [
+    "Facile. Tenez, je le mets sur votre téléphone.",
+    "happy"
+   ],
+   "way_warm_1": [
+    "Bien sûr, ce n’est pas loin. Regardez.",
+    "happy"
+   ],
+   "way_cold_0": [
+    "Prenez votre téléphone comme tout le monde.",
+    "cold"
+   ],
+   "way_cold_1": [
+    "Je ne suis pas l’office du tourisme.",
+    "cold"
+   ],
+   "way_scared_0": [
+    "P-par là ! Allez-y !",
+    "scared"
+   ],
+   "news_cold_0": [
+    "Je m’occupe de mes affaires.",
+    "cold"
+   ],
+   "news_cold_1": [
+    "Rien que je vous dirais.",
+    "cold"
+   ],
+   "news_scared_0": [
+    "Je ne sais rien, je le jure.",
+    "scared"
+   ],
+   "eat_warm_0": [
+    "Pourquoi pas ! Je connais un endroit avec les meilleurs msemen.",
+    "happy"
+   ],
+   "eat_warm_1": [
+    "Yallah, un thé à la menthe ne fera pas de mal.",
+    "happy"
+   ],
+   "eat_cold_0": [
+    "Non merci, j’ai déjà mangé.",
+    "cold"
+   ],
+   "eat_cold_1": [
+    "Je ne mange pas avec des inconnus.",
+    "cold"
+   ],
+   "eat_scared_0": [
+    "N-non, merci…",
+    "scared"
+   ],
+   "drink_warm_0": [
+    "Un verre ? C’est gentil. Allons-y.",
+    "happy"
+   ],
+   "drink_warm_1": [
+    "Avec plaisir, le bar est par là.",
+    "happy"
+   ],
+   "drink_cold_0": [
+    "Je suis avec des amis, merci.",
+    "cold"
+   ],
+   "drink_cold_1": [
+    "Pas intéressé.",
+    "cold"
+   ],
+   "drink_scared_0": [
+    "Non, non, ça va.",
+    "scared"
+   ],
+   "dance_warm_0": [
+    "Montre-moi ce que tu sais faire !",
+    "happy"
+   ],
+   "dance_warm_1": [
+    "J’adore cette chanson !",
+    "happy"
+   ],
+   "dance_cold_0": [
+    "Pas avec vous.",
+    "cold"
+   ],
+   "dance_cold_1": [
+    "Plus tard peut-être.",
+    "cold"
+   ],
+   "work_ok_0": [
+    "Peut-être. Je connais quelqu’un qui a besoin d’aide.",
+    "ok"
+   ],
+   "work_ok_1": [
+    "Il y a toujours du travail pour ceux qui ne posent pas de questions.",
+    "ok"
+   ],
+   "work_cold_0": [
+    "Cherchez vous-même.",
+    "cold"
+   ],
+   "work_cold_1": [
+    "J’ai l’air d’une agence ?",
+    "cold"
+   ],
+   "work_scared_0": [
+    "Je ne sais rien de tout ça.",
+    "scared"
+   ],
+   "nice_warm_0": [
+    "Merci ! C’est gentil.",
+    "happy"
+   ],
+   "nice_warm_1": [
+    "Ha, vous n’êtes pas mal non plus.",
+    "happy"
+   ],
+   "nice_cold_0": [
+    "D’accord…",
+    "cold"
+   ],
+   "nice_cold_1": [
+    "Bon. Au revoir.",
+    "cold"
+   ],
+   "nice_angry_0": [
+    "Fais attention à toi.",
+    "angry"
+   ],
+   "nice_angry_1": [
+    "Continue ton chemin, mon frère.",
+    "angry"
+   ],
+   "nice_scared_0": [
+    "M-merci…",
+    "scared"
+   ],
+   "give_warm_0": [
+    "Que Dieu vous le rende !",
+    "happy"
+   ],
+   "give_warm_1": [
+    "Vous avez bon cœur, merci.",
+    "happy"
+   ],
+   "rob_angry_0": [
+    "Tu es mal tombé !",
+    "angry"
+   ],
+   "rob_angry_1": [
+    "Essaie donc !",
+    "angry"
+   ],
+   "rob_scared_0": [
+    "Prends, prends ! Ne me fais pas de mal !",
+    "scared"
+   ],
+   "rob_scared_1": [
+    "Tiens, tout ce que j’ai !",
+    "scared"
+   ],
+   "insult_angry_0": [
+    "Qu’est-ce que tu as dit ?!",
+    "angry"
+   ],
+   "insult_angry_1": [
+    "Répète un peu !",
+    "angry"
+   ],
+   "insult_cold_0": [
+    "Si tu veux.",
+    "cold"
+   ],
+   "insult_cold_1": [
+    "Animal.",
+    "cold"
+   ],
+   "insult_scared_0": [
+    "Pardon, pardon…",
+    "scared"
+   ],
+   "bye_warm_0": [
+    "Bslama ! Prenez soin de vous.",
+    "happy"
+   ],
+   "bye_warm_1": [
+    "Allez en paix, mon ami.",
+    "happy"
+   ],
+   "bye_ok_0": [
+    "Au revoir.",
+    "ok"
+   ],
+   "bye_ok_1": [
+    "À plus.",
+    "ok"
+   ],
+   "defuse_ok_0": [
+    "…Ça va. Laisse tomber.",
+    "ok"
+   ],
+   "defuse_ok_1": [
+    "Bon. Surveille ta bouche.",
+    "ok"
+   ],
+   "defuse_ok_2": [
+    "OK, OK. C’est réglé.",
+    "ok"
+   ],
+   "defuse_angry_0": [
+    "Trop tard pour ça !",
+    "angry"
+   ],
+   "defuse_angry_1": [
+    "Ne me dis pas de me calmer !",
+    "angry"
+   ],
+   "provoke_angry_0": [
+    "Ça suffit ! Viens là !",
+    "angry"
+   ],
+   "provoke_angry_1": [
+    "Tu l’auras cherché !",
+    "angry"
+   ],
+   "provoke_scared_0": [
+    "Je ne veux pas d’ennuis !",
+    "scared"
+   ],
+   "provoke_scared_1": [
+    "Laisse tomber, je pars !",
+    "scared"
+   ],
+   "threat_angry_0": [
+    "Tu crois que ça me fait peur ?!",
+    "angry"
+   ],
+   "threat_angry_1": [
+    "Pose ça et redis-le !",
+    "angry"
+   ],
+   "threat_scared_0": [
+    "Ne tire pas ! Je pars, je pars !",
+    "scared"
+   ],
+   "threat_scared_1": [
+    "Non, pitié ! J’ai des enfants !",
+    "scared"
+   ],
+   "first_time_0": [
+    "Excusez-moi, vous avez l’heure ?",
+    "ok"
+   ],
+   "first_time_1": [
+    "Pardon, il est quelle heure ?",
+    "ok"
+   ],
+   "first_light_0": [
+    "Tu as du feu, mon frère ?",
+    "ok"
+   ],
+   "first_light_1": [
+    "Eh, tu as un briquet ?",
+    "ok"
+   ],
+   "first_lost_0": [
+    "Excusez-moi… je suis perdu, où est le Petit Socco ?",
+    "soft"
+   ],
+   "first_lost_1": [
+    "Pardon, la plage, c’est par là ? Je ne suis pas d’ici.",
+    "soft"
+   ],
+   "first_ask_0": [
+    "Mon frère, tu peux m’aider avec quelques dirhams pour le bus ?",
+    "soft"
+   ],
+   "first_ask_1": [
+    "Désolé de demander… il me faut 20 dirhams pour rentrer.",
+    "soft"
+   ],
+   "first_fan_0": [
+    "Eh ! C’est toi, non ? Celui dont tout le monde parle !",
+    "excited"
+   ],
+   "first_fan_1": [
+    "Attends, tu n’es pas… si ! C’est toi !",
+    "excited"
+   ],
+   "first_warn_0": [
+    "Psst, attention, la police est juste au coin.",
+    "whisper"
+   ],
+   "first_warn_1": [
+    "Eh, des flics pas loin. Je dis ça comme ça.",
+    "whisper"
+   ],
+   "firstR_lost": [
+    "Merci beaucoup, que Dieu vous bénisse !",
+    "happy"
+   ],
+   "firstR_ask": [
+    "Que Dieu te le rende, mon frère.",
+    "happy"
+   ],
+   "firstR_photo": [
+    "Mes amis ne vont pas me croire !",
+    "excited"
+   ],
+   "firstR_yes": [
+    "Merci, bonne journée.",
+    "happy"
+   ],
+   "firstR_no": [
+    "D’accord, d’accord. Désolé de vous déranger.",
+    "cold"
+   ],
+   "bark_hurt_0": [
+    "Aïe !",
+    "pain"
+   ],
+   "bark_hurt_1": [
+    "Ah ! Arrête !",
+    "pain"
+   ],
+   "bark_hurt_2": [
+    "Hé, ça fait mal !",
+    "pain"
+   ],
+   "bark_scared_0": [
+    "Au secours ! À l’aide !",
+    "scream"
+   ],
+   "bark_scared_1": [
+    "Oh mon Dieu !",
+    "scream"
+   ],
+   "bark_scared_2": [
+    "Non, non, pitié !",
+    "scream"
+   ],
+   "bark_angry_0": [
+    "Hé ! Tu en veux ?!",
+    "angry"
+   ],
+   "bark_angry_1": [
+    "Viens là, toi !",
+    "angry"
+   ],
+   "bark_angry_2": [
+    "Grosse erreur !",
+    "angry"
+   ]
+  },
+  "salma": {
+   "hi_0": [
+    "Hé, toi ! Je pensais justement à toi.",
+    "warm"
+   ],
+   "hi_1": [
+    "Te voilà. J’aime cette surprise.",
+    "warm"
+   ],
+   "hi_2": [
+    "Salam ! Regarde qui m’a trouvée.",
+    "warm"
+   ],
+   "hi_night_0": [
+    "Dehors si tard ? Moi aussi, je n’arrivais pas à dormir.",
+    "soft"
+   ],
+   "hi_night_1": [
+    "Tanger la nuit, et maintenant toi. Sympa.",
+    "soft"
+   ],
+   "hi_night_2": [
+    "Hé… la ville est calme ce soir, non ?",
+    "soft"
+   ],
+   "hi_love_0": [
+    "Mon amour ! Viens là, tu m’as manqué.",
+    "happy"
+   ],
+   "hi_love_1": [
+    "Enfin ! Je comptais les minutes.",
+    "happy"
+   ],
+   "hi_love_2": [
+    "Habibi ! Tu n’imagines pas comme je suis heureuse de te voir.",
+    "happy"
+   ],
+   "hi_with_0": [
+    "Je suis juste à côté. C’est quoi le plan ?",
+    "warm"
+   ],
+   "hi_with_1": [
+    "Oui ? Je t’écoute.",
+    "warm"
+   ],
+   "hi_with_2": [
+    "Dis-moi, partenaire. On fait quoi ?",
+    "warm"
+   ],
+   "hi_hurt_0": [
+    "Je suis touchée… ça fait mal, attends.",
+    "pain"
+   ],
+   "hi_hurt_1": [
+    "Ne fais pas cette tête… mais oui, je saigne un peu.",
+    "pain"
+   ],
+   "hi_hurt_2": [
+    "Aïe… reste près de moi, s’il te plaît.",
+    "pain"
+   ],
+   "hi_youhurt_0": [
+    "Mon Dieu, tu es blessé ! Fais voir.",
+    "scared"
+   ],
+   "hi_youhurt_1": [
+    "Tu saignes ! Qu’est-ce qui t’est arrivé ?",
+    "scared"
+   ],
+   "hi_youhurt_2": [
+    "Regarde-toi… tu tiens à peine debout.",
+    "scared"
+   ],
+   "hi_heat_0": [
+    "La police ! Ils sont après toi ? Dis-moi !",
+    "scared"
+   ],
+   "hi_heat_1": [
+    "Pas maintenant, il y a des sirènes partout !",
+    "scared"
+   ],
+   "hi_heat_2": [
+    "J’ai peur… qu’est-ce que tu as fait ?",
+    "scared"
+   ],
+   "hi_upset_0": [
+    "Ah. Maintenant tu te souviens que j’existe.",
+    "cold"
+   ],
+   "hi_upset_1": [
+    "Je t’ai attendu. Vraiment.",
+    "cold"
+   ],
+   "hi_upset_2": [
+    "Qu’est-ce que tu veux ?",
+    "cold"
+   ],
+   "how_0": [
+    "Longue garde, mais belle. Une petite fille m’a fait un dessin !",
+    "happy"
+   ],
+   "how_1": [
+    "Mieux maintenant. L’hôpital était fou ce matin.",
+    "happy"
+   ],
+   "how_2": [
+    "Bien ! J’ai pris un thé à la menthe en regardant la mer.",
+    "happy"
+   ],
+   "how_tired_0": [
+    "Épuisée. Douze heures debout… mais je suis contente que tu demandes.",
+    "soft"
+   ],
+   "how_tired_1": [
+    "J’ai sommeil. Parle-moi pour que je reste réveillée.",
+    "soft"
+   ],
+   "how_tired_2": [
+    "Nuit difficile. Un patient m’a fait très peur.",
+    "soft"
+   ],
+   "how_cold_0": [
+    "Ça allait.",
+    "cold"
+   ],
+   "how_cold_1": [
+    "Tu veux vraiment savoir ? Ça va, je suppose.",
+    "cold"
+   ],
+   "how_cold_2": [
+    "Chargée. Comme la tienne.",
+    "cold"
+   ],
+   "sweet_0": [
+    "Arrête… tu me fais rougir !",
+    "happy"
+   ],
+   "sweet_1": [
+    "Ha ! Redis-le, doucement.",
+    "happy"
+   ],
+   "sweet_2": [
+    "Tu sais toujours quoi dire. J’adore.",
+    "happy"
+   ],
+   "sorry_0": [
+    "D’accord… je te pardonne. Ne recommence pas.",
+    "soft"
+   ],
+   "sorry_1": [
+    "Hmm. Heureusement que tu es mignon. Ça va.",
+    "soft"
+   ],
+   "sorry_2": [
+    "Merci de le dire. Ça compte pour moi.",
+    "soft"
+   ],
+   "ok_0": [
+    "Ça ira. Ne me laisse pas, c’est tout.",
+    "scared"
+   ],
+   "ok_1": [
+    "Ce n’est qu’une égratignure… je crois.",
+    "scared"
+   ],
+   "ok_2": [
+    "Je suis infirmière, tu sais. Je survivrai. Je tremble juste.",
+    "scared"
+   ],
+   "patch_0": [
+    "Ne bouge pas ! Voilà… tu m’as fait peur, tu sais.",
+    "scared"
+   ],
+   "patch_1": [
+    "Reste tranquille. Ça va piquer un peu… voilà, fini.",
+    "scared"
+   ],
+   "patch_2": [
+    "Heureusement que j’ai des pansements. Fais attention, s’il te plaît !",
+    "scared"
+   ],
+   "wait_0": [
+    "D’accord, je reste ici. Ne tarde pas !",
+    "ok"
+   ],
+   "wait_1": [
+    "Bon. Mais si tu ne reviens pas, je viens te chercher.",
+    "ok"
+   ],
+   "wait_2": [
+    "J’attends. Sois prudent.",
+    "ok"
+   ],
+   "follow_0": [
+    "On y va ! Je te suis.",
+    "happy"
+   ],
+   "follow_1": [
+    "Je croyais que tu ne demanderais jamais.",
+    "happy"
+   ],
+   "follow_2": [
+    "J’arrive ! Pas si vite.",
+    "happy"
+   ],
+   "tea_0": [
+    "C’est parfait. Toi, moi et le thé.",
+    "happy"
+   ],
+   "tea_1": [
+    "J’adore ces moments. On peut le faire plus souvent ?",
+    "happy"
+   ],
+   "tea_2": [
+    "Mmm, que de menthe ! Je revis.",
+    "happy"
+   ],
+   "job_0": [
+    "Un coup ? Mon cœur bat déjà. J’en suis !",
+    "excited"
+   ],
+   "job_1": [
+    "D’accord, partenaire. Personne ne te touche tant que je suis là.",
+    "excited"
+   ],
+   "job_2": [
+    "On y va ! Promets qu’on revient ensemble.",
+    "excited"
+   ],
+   "hang_0": [
+    "Une balade avec toi ? Oui !",
+    "excited"
+   ],
+   "hang_1": [
+    "Yallah ! Montre-moi ton Tanger.",
+    "excited"
+   ],
+   "hang_2": [
+    "Avec plaisir. Emmène-moi dans un joli coin.",
+    "excited"
+   ],
+   "dinner_0": [
+    "Dîner ? Oui ! Je t’envoie l’adresse.",
+    "happy"
+   ],
+   "dinner_1": [
+    "J’espérais que tu le dises. Regarde tes messages.",
+    "happy"
+   ],
+   "no_0": [
+    "Pas ce soir. Une autre fois, d’accord ?",
+    "ok"
+   ],
+   "no_1": [
+    "Mmm… non, pas maintenant.",
+    "ok"
+   ],
+   "home_0": [
+    "D’accord, j’y vais. Écris-moi !",
+    "soft"
+   ],
+   "home_1": [
+    "OK. Bonne nuit, prends soin de toi.",
+    "soft"
+   ],
+   "home_2": [
+    "Je prends un taxi. Pas de bêtises sans moi.",
+    "soft"
+   ],
+   "bye_0": [
+    "Bslama ! Donne des nouvelles.",
+    "warm"
+   ],
+   "bye_1": [
+    "À très vite, j’espère.",
+    "warm"
+   ],
+   "bye_2": [
+    "Prends soin de toi, d’accord ?",
+    "warm"
+   ],
+   "bye_cold_0": [
+    "Oui. Salut.",
+    "cold"
+   ],
+   "bye_cold_1": [
+    "C’est ça, vas-y.",
+    "cold"
+   ],
+   "fight_0": [
+    "Laisse-le tranquille !",
+    "angry"
+   ],
+   "fight_1": [
+    "Hé ! Éloigne-toi de lui !",
+    "angry"
+   ],
+   "fight_2": [
+    "Vous vous êtes attaqués au mauvais couple !",
+    "angry"
+   ],
+   "pain_0": [
+    "Aïe ! Ça fait mal !",
+    "pain"
+   ],
+   "pain_1": [
+    "Je suis touchée !",
+    "pain"
+   ],
+   "pain_2": [
+    "Attention !",
+    "pain"
+   ],
+   "win_0": [
+    "Tu as vu ça ? On fait une bonne équipe !",
+    "excited"
+   ],
+   "win_1": [
+    "C’est fini… ça va ?",
+    "excited"
+   ],
+   "win_2": [
+    "Ha ! Ça lui apprendra.",
+    "excited"
+   ],
+   "rl_pt_trust": [
+    "Après ta façon de te comporter avec moi ? Pas ce soir.",
+    "cold"
+   ],
+   "rl_pt_notyet": [
+    "Je ne te connais pas encore assez pour ça.",
+    "cold"
+   ],
+   "rl_pt_police": [
+    "Avec la police partout derrière toi ? Non. Appelle-moi quand ce sera calme.",
+    "cold"
+   ],
+   "rl_pt_shift": [
+    "Je suis de garde de nuit à l’hôpital. Une autre fois.",
+    "cold"
+   ],
+   "rl_pt_hurt": [
+    "J’ai encore mal depuis la dernière fois. Laisse-moi deux jours.",
+    "cold"
+   ]
+  }
+ },
+ "es": {
+  "npc": {
+   "wit_cold_0": [
+    "Espera, estoy al teléfono…",
+    "cold"
+   ],
+   "wit_cold_1": [
+    "¿Qué? Estoy en una llamada.",
+    "cold"
+   ],
+   "wit_cold_2": [
+    "Ahora no, estoy llamando a alguien.",
+    "cold"
+   ],
+   "hush_scared_0": [
+    "¡Nada! No he visto nada, lo juro.",
+    "scared"
+   ],
+   "hush_scared_1": [
+    "Vale, vale… cuelgo.",
+    "scared"
+   ],
+   "hush_cold_0": [
+    "Sé lo que he visto.",
+    "cold"
+   ],
+   "hush_cold_1": [
+    "No me amenaces.",
+    "cold"
+   ],
+   "hush_angry_0": [
+    "¡Aléjate! ¿Policía? ¡Sí, está aquí mismo!",
+    "angry"
+   ],
+   "bribe_warm_0": [
+    "…¿Qué llamada? Que tengas buen día.",
+    "happy"
+   ],
+   "bribe_warm_1": [
+    "Vale. Yo no estaba aquí.",
+    "happy"
+   ],
+   "bribe_cold_0": [
+    "Guárdate tu dinero.",
+    "cold"
+   ],
+   "bribe_cold_1": [
+    "A mí no me compras.",
+    "cold"
+   ],
+   "hi_warm_0": [
+    "¡Salam! Encantado.",
+    "happy"
+   ],
+   "hi_warm_1": [
+    "Hola, ¿en qué te ayudo?",
+    "happy"
+   ],
+   "hi_warm_2": [
+    "¡Ahlan! Bonito día, ¿no?",
+    "happy"
+   ],
+   "hi_ok_0": [
+    "Hola.",
+    "ok"
+   ],
+   "hi_ok_1": [
+    "Salam. ¿Sí?",
+    "ok"
+   ],
+   "hi_ok_2": [
+    "Buenas.",
+    "ok"
+   ],
+   "hi_cold_0": [
+    "¿Te conozco?",
+    "cold"
+   ],
+   "hi_cold_1": [
+    "¿Qué quieres?",
+    "cold"
+   ],
+   "hi_cold_2": [
+    "Rápido.",
+    "cold"
+   ],
+   "hi_scared_0": [
+    "P-por favor, no quiero problemas.",
+    "scared"
+   ],
+   "hi_scared_1": [
+    "Guarda eso, por favor…",
+    "scared"
+   ],
+   "hi_fan_0": [
+    "Espera… ¡eres tú! ¡Todo el mundo habla de ti!",
+    "excited"
+   ],
+   "hi_fan_1": [
+    "¡No puede ser, eres el de las noticias!",
+    "excited"
+   ],
+   "again_warm_0": [
+    "¡Tú otra vez! Me alegro de verte.",
+    "happy"
+   ],
+   "again_warm_1": [
+    "¡Ah, mi amigo del otro día!",
+    "happy"
+   ],
+   "again_ok_0": [
+    "Tú otra vez.",
+    "ok"
+   ],
+   "again_ok_1": [
+    "Hola de nuevo.",
+    "ok"
+   ],
+   "again_cold_0": [
+    "¿Tú otra vez? ¿Y ahora qué?",
+    "cold"
+   ],
+   "again_cold_1": [
+    "Otra vez tú no.",
+    "cold"
+   ],
+   "again_scared_0": [
+    "Por favor, déjame en paz…",
+    "scared"
+   ],
+   "again_fan_0": [
+    "¡Dos veces en un día! Ya verás cuando se lo cuente a mi primo.",
+    "excited"
+   ],
+   "chat_warm_0": [
+    "Hamdulillah, todo bien. El aire del mar hace milagros.",
+    "happy"
+   ],
+   "chat_warm_1": [
+    "¡No me quejo! Trabajo, familia, lo de siempre.",
+    "happy"
+   ],
+   "chat_warm_2": [
+    "Bien, bien. Tánger con este tiempo, ¿qué más quieres?",
+    "happy"
+   ],
+   "chat_ok_0": [
+    "Bien. Día ajetreado.",
+    "ok"
+   ],
+   "chat_ok_1": [
+    "Como siempre.",
+    "ok"
+   ],
+   "chat_cold_0": [
+    "¿Y a ti qué te importa?",
+    "cold"
+   ],
+   "chat_cold_1": [
+    "Estoy ocupado, hermano.",
+    "cold"
+   ],
+   "chat_scared_0": [
+    "Yo… solo quiero irme a casa.",
+    "scared"
+   ],
+   "way_warm_0": [
+    "Fácil. Mira, te lo pongo en el móvil.",
+    "happy"
+   ],
+   "way_warm_1": [
+    "Claro, no está lejos. Mira.",
+    "happy"
+   ],
+   "way_cold_0": [
+    "Usa el móvil como todo el mundo.",
+    "cold"
+   ],
+   "way_cold_1": [
+    "No soy la oficina de turismo.",
+    "cold"
+   ],
+   "way_scared_0": [
+    "¡P-por allí! ¡Vete!",
+    "scared"
+   ],
+   "news_cold_0": [
+    "Yo me ocupo de lo mío.",
+    "cold"
+   ],
+   "news_cold_1": [
+    "Nada que te fuera a contar.",
+    "cold"
+   ],
+   "news_scared_0": [
+    "No sé nada, lo juro.",
+    "scared"
+   ],
+   "eat_warm_0": [
+    "¡Por qué no! Conozco un sitio con el mejor msemen.",
+    "happy"
+   ],
+   "eat_warm_1": [
+    "Yalah, un té con menta no hace daño.",
+    "happy"
+   ],
+   "eat_cold_0": [
+    "No, gracias, ya he comido.",
+    "cold"
+   ],
+   "eat_cold_1": [
+    "No como con desconocidos.",
+    "cold"
+   ],
+   "eat_scared_0": [
+    "N-no, gracias…",
+    "scared"
+   ],
+   "drink_warm_0": [
+    "¿Una copa? Qué detalle. Vamos.",
+    "happy"
+   ],
+   "drink_warm_1": [
+    "Claro, la barra está por aquí.",
+    "happy"
+   ],
+   "drink_cold_0": [
+    "Estoy con amigos, gracias.",
+    "cold"
+   ],
+   "drink_cold_1": [
+    "No me interesa.",
+    "cold"
+   ],
+   "drink_scared_0": [
+    "No, no, está bien.",
+    "scared"
+   ],
+   "dance_warm_0": [
+    "¡A ver qué sabes hacer!",
+    "happy"
+   ],
+   "dance_warm_1": [
+    "¡Me encanta esta canción!",
+    "happy"
+   ],
+   "dance_cold_0": [
+    "Contigo no.",
+    "cold"
+   ],
+   "dance_cold_1": [
+    "Quizá luego.",
+    "cold"
+   ],
+   "work_ok_0": [
+    "Puede. Conozco a alguien que necesita ayuda.",
+    "ok"
+   ],
+   "work_ok_1": [
+    "Siempre hay trabajo para quien no hace preguntas.",
+    "ok"
+   ],
+   "work_cold_0": [
+    "Búscalo tú.",
+    "cold"
+   ],
+   "work_cold_1": [
+    "¿Tengo pinta de agencia?",
+    "cold"
+   ],
+   "work_scared_0": [
+    "No sé nada de eso.",
+    "scared"
+   ],
+   "nice_warm_0": [
+    "¡Gracias! Qué amable.",
+    "happy"
+   ],
+   "nice_warm_1": [
+    "Ja, tú tampoco estás mal.",
+    "happy"
+   ],
+   "nice_cold_0": [
+    "Vale…",
+    "cold"
+   ],
+   "nice_cold_1": [
+    "Bueno. Adiós.",
+    "cold"
+   ],
+   "nice_angry_0": [
+    "Cuidado con lo que dices.",
+    "angry"
+   ],
+   "nice_angry_1": [
+    "Sigue tu camino, hermano.",
+    "angry"
+   ],
+   "nice_scared_0": [
+    "G-gracias…",
+    "scared"
+   ],
+   "give_warm_0": [
+    "¡Que Dios te lo pague!",
+    "happy"
+   ],
+   "give_warm_1": [
+    "Tienes buen corazón, gracias.",
+    "happy"
+   ],
+   "rob_angry_0": [
+    "¡Te has equivocado de persona!",
+    "angry"
+   ],
+   "rob_angry_1": [
+    "¡Inténtalo!",
+    "angry"
+   ],
+   "rob_scared_0": [
+    "¡Toma, toma! ¡No me hagas daño!",
+    "scared"
+   ],
+   "rob_scared_1": [
+    "¡Ten, todo lo que tengo!",
+    "scared"
+   ],
+   "insult_angry_0": [
+    "¿¡Qué has dicho!?",
+    "angry"
+   ],
+   "insult_angry_1": [
+    "¡Repítelo!",
+    "angry"
+   ],
+   "insult_cold_0": [
+    "Lo que tú digas.",
+    "cold"
+   ],
+   "insult_cold_1": [
+    "Animal.",
+    "cold"
+   ],
+   "insult_scared_0": [
+    "Perdón, perdón…",
+    "scared"
+   ],
+   "bye_warm_0": [
+    "¡Bslama! Cuídate.",
+    "happy"
+   ],
+   "bye_warm_1": [
+    "Ve en paz, amigo.",
+    "happy"
+   ],
+   "bye_ok_0": [
+    "Adiós.",
+    "ok"
+   ],
+   "bye_ok_1": [
+    "Hasta luego.",
+    "ok"
+   ],
+   "defuse_ok_0": [
+    "…Vale. Olvídalo.",
+    "ok"
+   ],
+   "defuse_ok_1": [
+    "Bien. Cuida esa boca.",
+    "ok"
+   ],
+   "defuse_ok_2": [
+    "Ya, ya. Estamos en paz.",
+    "ok"
+   ],
+   "defuse_angry_0": [
+    "¡Tarde para eso!",
+    "angry"
+   ],
+   "defuse_angry_1": [
+    "¡No me digas que me calme!",
+    "angry"
+   ],
+   "provoke_angry_0": [
+    "¡Se acabó! ¡Ven aquí!",
+    "angry"
+   ],
+   "provoke_angry_1": [
+    "¡Tú lo has querido!",
+    "angry"
+   ],
+   "provoke_scared_0": [
+    "¡No quiero líos!",
+    "scared"
+   ],
+   "provoke_scared_1": [
+    "¡Déjalo, me voy!",
+    "scared"
+   ],
+   "threat_angry_0": [
+    "¿Crees que eso me asusta?",
+    "angry"
+   ],
+   "threat_angry_1": [
+    "¡Suelta eso y repítelo!",
+    "angry"
+   ],
+   "threat_scared_0": [
+    "¡No dispares! ¡Me voy, me voy!",
+    "scared"
+   ],
+   "threat_scared_1": [
+    "¡No, por favor! ¡Tengo hijos!",
+    "scared"
+   ],
+   "first_time_0": [
+    "Perdona, ¿tienes hora?",
+    "ok"
+   ],
+   "first_time_1": [
+    "Disculpa, ¿qué hora es?",
+    "ok"
+   ],
+   "first_light_0": [
+    "¿Tienes fuego, hermano?",
+    "ok"
+   ],
+   "first_light_1": [
+    "Oye, ¿tienes mechero?",
+    "ok"
+   ],
+   "first_lost_0": [
+    "Perdona… me he perdido, ¿dónde está el Zoco Chico?",
+    "soft"
+   ],
+   "first_lost_1": [
+    "Disculpa, ¿la playa es por aquí? No soy de aquí.",
+    "soft"
+   ],
+   "first_ask_0": [
+    "Hermano, ¿me ayudas con unos dírhams para el autobús?",
+    "soft"
+   ],
+   "first_ask_1": [
+    "Siento pedirlo… necesito 20 dírhams para volver a casa.",
+    "soft"
+   ],
+   "first_fan_0": [
+    "¡Eh! Eres tú, ¿verdad? ¡Del que habla todo el mundo!",
+    "excited"
+   ],
+   "first_fan_1": [
+    "Espera, ¿no eres…? ¡Sí! ¡Eres tú!",
+    "excited"
+   ],
+   "first_warn_0": [
+    "Psst, cuidado, la policía está a la vuelta de la esquina.",
+    "whisper"
+   ],
+   "first_warn_1": [
+    "Oye, hay policía cerca. Que lo sepas.",
+    "whisper"
+   ],
+   "firstR_lost": [
+    "¡Muchas gracias, que Dios te bendiga!",
+    "happy"
+   ],
+   "firstR_ask": [
+    "Que Dios te lo pague, hermano.",
+    "happy"
+   ],
+   "firstR_photo": [
+    "¡Mis amigos no se lo van a creer!",
+    "excited"
+   ],
+   "firstR_yes": [
+    "Gracias, que tengas buen día.",
+    "happy"
+   ],
+   "firstR_no": [
+    "Vale, vale. Perdona la molestia.",
+    "cold"
+   ],
+   "bark_hurt_0": [
+    "¡Ay!",
+    "pain"
+   ],
+   "bark_hurt_1": [
+    "¡Ah! ¡Para!",
+    "pain"
+   ],
+   "bark_hurt_2": [
+    "¡Eh, eso duele!",
+    "pain"
+   ],
+   "bark_scared_0": [
+    "¡Socorro! ¡Ayuda!",
+    "scream"
+   ],
+   "bark_scared_1": [
+    "¡Dios mío!",
+    "scream"
+   ],
+   "bark_scared_2": [
+    "¡No, no, por favor!",
+    "scream"
+   ],
+   "bark_angry_0": [
+    "¡Eh! ¿Quieres pelea?",
+    "angry"
+   ],
+   "bark_angry_1": [
+    "¡Ven aquí, tú!",
+    "angry"
+   ],
+   "bark_angry_2": [
+    "¡Gran error!",
+    "angry"
+   ]
+  },
+  "salma": {
+   "hi_0": [
+    "¡Eh, tú! Justo estaba pensando en ti.",
+    "warm"
+   ],
+   "hi_1": [
+    "Ahí estás. Me gusta esta sorpresa.",
+    "warm"
+   ],
+   "hi_2": [
+    "¡Salam! Mira quién me ha encontrado.",
+    "warm"
+   ],
+   "hi_night_0": [
+    "¿Tan tarde en la calle? Yo tampoco podía dormir.",
+    "soft"
+   ],
+   "hi_night_1": [
+    "Tánger de noche, y ahora tú. Qué bien.",
+    "soft"
+   ],
+   "hi_night_2": [
+    "Eh… la ciudad está tranquila esta noche, ¿verdad?",
+    "soft"
+   ],
+   "hi_love_0": [
+    "¡Mi amor! Ven aquí, te he echado de menos.",
+    "happy"
+   ],
+   "hi_love_1": [
+    "¡Por fin! Estaba contando los minutos.",
+    "happy"
+   ],
+   "hi_love_2": [
+    "¡Habibi! No sabes lo feliz que me hace verte.",
+    "happy"
+   ],
+   "hi_with_0": [
+    "Estoy a tu lado. ¿Cuál es el plan?",
+    "warm"
+   ],
+   "hi_with_1": [
+    "¿Sí? Te escucho.",
+    "warm"
+   ],
+   "hi_with_2": [
+    "Dime, compañero. ¿Qué hacemos?",
+    "warm"
+   ],
+   "hi_hurt_0": [
+    "Me han dado… duele, espera.",
+    "pain"
+   ],
+   "hi_hurt_1": [
+    "No pongas esa cara… pero sí, sangro un poco.",
+    "pain"
+   ],
+   "hi_hurt_2": [
+    "Ay… quédate cerca, por favor.",
+    "pain"
+   ],
+   "hi_youhurt_0": [
+    "¡Dios mío, estás herido! Déjame ver.",
+    "scared"
+   ],
+   "hi_youhurt_1": [
+    "¡Estás sangrando! ¿Qué te ha pasado?",
+    "scared"
+   ],
+   "hi_youhurt_2": [
+    "Mírate… casi no te tienes en pie.",
+    "scared"
+   ],
+   "hi_heat_0": [
+    "¡La policía! ¿Van a por ti? ¡Dímelo!",
+    "scared"
+   ],
+   "hi_heat_1": [
+    "¡Ahora no, hay sirenas por todas partes!",
+    "scared"
+   ],
+   "hi_heat_2": [
+    "Tengo miedo… ¿qué has hecho?",
+    "scared"
+   ],
+   "hi_upset_0": [
+    "Ah. Ahora te acuerdas de que existo.",
+    "cold"
+   ],
+   "hi_upset_1": [
+    "Te esperé. De verdad.",
+    "cold"
+   ],
+   "hi_upset_2": [
+    "¿Qué quieres?",
+    "cold"
+   ],
+   "how_0": [
+    "Turno largo, pero bonito. ¡Una niña me hizo un dibujo!",
+    "happy"
+   ],
+   "how_1": [
+    "Mejor ahora. El hospital estaba loco esta mañana.",
+    "happy"
+   ],
+   "how_2": [
+    "¡Bien! Tomé un té con menta mirando el mar.",
+    "happy"
+   ],
+   "how_tired_0": [
+    "Agotada. Doce horas de pie… pero me alegra que preguntes.",
+    "soft"
+   ],
+   "how_tired_1": [
+    "Tengo sueño. Háblame para no dormirme.",
+    "soft"
+   ],
+   "how_tired_2": [
+    "Noche difícil. Un paciente me dio un buen susto.",
+    "soft"
+   ],
+   "how_cold_0": [
+    "Bien.",
+    "cold"
+   ],
+   "how_cold_1": [
+    "¿De verdad quieres saberlo? Bien, supongo.",
+    "cold"
+   ],
+   "how_cold_2": [
+    "Ocupado. Como el tuyo.",
+    "cold"
+   ],
+   "sweet_0": [
+    "Para… ¡me vas a poner colorada!",
+    "happy"
+   ],
+   "sweet_1": [
+    "¡Ja! Dilo otra vez, despacio.",
+    "happy"
+   ],
+   "sweet_2": [
+    "Siempre sabes qué decir. Me encanta.",
+    "happy"
+   ],
+   "sorry_0": [
+    "Vale… te perdono. No lo vuelvas a hacer.",
+    "soft"
+   ],
+   "sorry_1": [
+    "Mmm. Suerte que eres mono. Está bien.",
+    "soft"
+   ],
+   "sorry_2": [
+    "Gracias por decirlo. Me importa.",
+    "soft"
+   ],
+   "ok_0": [
+    "Lo estaré. No me dejes sola.",
+    "scared"
+   ],
+   "ok_1": [
+    "Es solo un rasguño… creo.",
+    "scared"
+   ],
+   "ok_2": [
+    "Soy enfermera, ¿recuerdas? Sobreviviré. Solo estoy temblando.",
+    "scared"
+   ],
+   "patch_0": [
+    "¡No te muevas! Ya está… me has asustado.",
+    "scared"
+   ],
+   "patch_1": [
+    "Quieto. Esto va a escocer un poco… listo.",
+    "scared"
+   ],
+   "patch_2": [
+    "Suerte que llevo vendas. ¡Ten cuidado, por favor!",
+    "scared"
+   ],
+   "wait_0": [
+    "Vale, me quedo aquí. ¡No tardes!",
+    "ok"
+   ],
+   "wait_1": [
+    "Bien. Pero si no vuelves, voy a buscarte.",
+    "ok"
+   ],
+   "wait_2": [
+    "Te espero. Ten cuidado.",
+    "ok"
+   ],
+   "follow_0": [
+    "¡Vamos! Voy detrás de ti.",
+    "happy"
+   ],
+   "follow_1": [
+    "Pensé que nunca lo pedirías.",
+    "happy"
+   ],
+   "follow_2": [
+    "¡Voy! No camines tan rápido.",
+    "happy"
+   ],
+   "tea_0": [
+    "Esto es perfecto. Tú, yo y el té.",
+    "happy"
+   ],
+   "tea_1": [
+    "Me encantan estos momentos. ¿Más a menudo?",
+    "happy"
+   ],
+   "tea_2": [
+    "Mmm, ¡cuánta menta! He revivido.",
+    "happy"
+   ],
+   "job_0": [
+    "¿Un trabajo? Ya me late el corazón. ¡Me apunto!",
+    "excited"
+   ],
+   "job_1": [
+    "Vale, compañero. Nadie te toca mientras esté yo.",
+    "excited"
+   ],
+   "job_2": [
+    "¡Vamos! Prométeme que volvemos juntos.",
+    "excited"
+   ],
+   "hang_0": [
+    "¿Un paseo contigo? ¡Sí!",
+    "excited"
+   ],
+   "hang_1": [
+    "¡Yallah! Enséñame tu Tánger.",
+    "excited"
+   ],
+   "hang_2": [
+    "Me encantaría. Llévame a un sitio bonito.",
+    "excited"
+   ],
+   "dinner_0": [
+    "¿Cenar? ¡Sí! Te mando el sitio.",
+    "happy"
+   ],
+   "dinner_1": [
+    "Esperaba que lo dijeras. Mira tus mensajes.",
+    "happy"
+   ],
+   "no_0": [
+    "Esta noche no. Otro día, ¿vale?",
+    "ok"
+   ],
+   "no_1": [
+    "Mmm… no, ahora no.",
+    "ok"
+   ],
+   "home_0": [
+    "Vale, me voy. ¡Escríbeme!",
+    "soft"
+   ],
+   "home_1": [
+    "Está bien. Buenas noches, cuídate.",
+    "soft"
+   ],
+   "home_2": [
+    "Cojo un taxi. No te metas en líos sin mí.",
+    "soft"
+   ],
+   "bye_0": [
+    "¡Bslama! No desaparezcas.",
+    "warm"
+   ],
+   "bye_1": [
+    "Hasta pronto, espero.",
+    "warm"
+   ],
+   "bye_2": [
+    "Cuídate, ¿vale?",
+    "warm"
+   ],
+   "bye_cold_0": [
+    "Ya. Adiós.",
+    "cold"
+   ],
+   "bye_cold_1": [
+    "Sí, vete.",
+    "cold"
+   ],
+   "fight_0": [
+    "¡Déjalo en paz!",
+    "angry"
+   ],
+   "fight_1": [
+    "¡Eh! ¡Aléjate de él!",
+    "angry"
+   ],
+   "fight_2": [
+    "¡Os habéis metido con la pareja equivocada!",
+    "angry"
+   ],
+   "pain_0": [
+    "¡Ay! ¡Eso duele!",
+    "pain"
+   ],
+   "pain_1": [
+    "¡Me han dado!",
+    "pain"
+   ],
+   "pain_2": [
+    "¡Cuidado!",
+    "pain"
+   ],
+   "win_0": [
+    "¿Has visto? ¡Hacemos buen equipo!",
+    "excited"
+   ],
+   "win_1": [
+    "Se acabó… ¿estás bien?",
+    "excited"
+   ],
+   "win_2": [
+    "¡Ja! Así aprenderá.",
+    "excited"
+   ],
+   "rl_pt_trust": [
+    "¿Después de cómo te has portado conmigo? Esta noche no.",
+    "cold"
+   ],
+   "rl_pt_notyet": [
+    "Todavía no te conozco lo bastante para eso.",
+    "cold"
+   ],
+   "rl_pt_police": [
+    "¿Con la policía encima de ti? No. Llámame cuando esté tranquilo.",
+    "cold"
+   ],
+   "rl_pt_shift": [
+    "Tengo turno de noche en el hospital. Otro día.",
+    "cold"
+   ],
+   "rl_pt_hurt": [
+    "Todavía me duele lo de la última vez. Dame un par de días.",
+    "cold"
+   ]
+  }
+ },
+ "ar": {
+  "npc": {
+   "wit_cold_0": [
+    "لحظة، أنا على الهاتف…",
+    "cold"
+   ],
+   "wit_cold_1": [
+    "ماذا؟ أنا في مكالمة.",
+    "cold"
+   ],
+   "wit_cold_2": [
+    "ليس الآن، أتصل بأحدهم.",
+    "cold"
+   ],
+   "hush_scared_0": [
+    "لا شيء! لم أرَ شيئاً، أقسم.",
+    "scared"
+   ],
+   "hush_scared_1": [
+    "حسناً، حسناً… سأغلق الهاتف.",
+    "scared"
+   ],
+   "hush_cold_0": [
+    "أعرف ما رأيت.",
+    "cold"
+   ],
+   "hush_cold_1": [
+    "لا تهدّدني.",
+    "cold"
+   ],
+   "hush_angry_0": [
+    "ابتعد عني! الشرطة؟ نعم، إنه هنا!",
+    "angry"
+   ],
+   "bribe_warm_0": [
+    "…أيّ مكالمة؟ يومك سعيد.",
+    "happy"
+   ],
+   "bribe_warm_1": [
+    "حسناً. لم أكن هنا.",
+    "happy"
+   ],
+   "bribe_cold_0": [
+    "احتفظ بمالك.",
+    "cold"
+   ],
+   "bribe_cold_1": [
+    "لا أُشترى.",
+    "cold"
+   ],
+   "hi_warm_0": [
+    "السلام! تشرفنا.",
+    "happy"
+   ],
+   "hi_warm_1": [
+    "أهلاً، كيف أساعدك؟",
+    "happy"
+   ],
+   "hi_warm_2": [
+    "أهلاً! يوم جميل، أليس كذلك؟",
+    "happy"
+   ],
+   "hi_ok_0": [
+    "مرحباً.",
+    "ok"
+   ],
+   "hi_ok_1": [
+    "السلام. نعم؟",
+    "ok"
+   ],
+   "hi_ok_2": [
+    "أهلاً.",
+    "ok"
+   ],
+   "hi_cold_0": [
+    "هل أعرفك؟",
+    "cold"
+   ],
+   "hi_cold_1": [
+    "ماذا تريد؟",
+    "cold"
+   ],
+   "hi_cold_2": [
+    "باختصار.",
+    "cold"
+   ],
+   "hi_scared_0": [
+    "أرجوك، لا أريد مشاكل.",
+    "scared"
+   ],
+   "hi_scared_1": [
+    "أبعد ذلك، أرجوك…",
+    "scared"
+   ],
+   "hi_fan_0": [
+    "لحظة… إنه أنت! الكل يتحدث عنك!",
+    "excited"
+   ],
+   "hi_fan_1": [
+    "غير معقول، أنت الرجل الذي في الأخبار!",
+    "excited"
+   ],
+   "again_warm_0": [
+    "أنت مجدداً! سعيد برؤيتك.",
+    "happy"
+   ],
+   "again_warm_1": [
+    "آه، صديقي من ذلك اليوم!",
+    "happy"
+   ],
+   "again_ok_0": [
+    "أنت مجدداً.",
+    "ok"
+   ],
+   "again_ok_1": [
+    "مرحباً مرة أخرى.",
+    "ok"
+   ],
+   "again_cold_0": [
+    "أنت مجدداً؟ ماذا الآن؟",
+    "cold"
+   ],
+   "again_cold_1": [
+    "ليس أنت مجدداً.",
+    "cold"
+   ],
+   "again_scared_0": [
+    "أرجوك، دعني وشأني…",
+    "scared"
+   ],
+   "again_fan_0": [
+    "مرتين في يوم واحد! انتظر حتى أخبر ابن عمي.",
+    "excited"
+   ],
+   "chat_warm_0": [
+    "الحمد لله، كل شيء بخير. هواء البحر يصنع العجائب.",
+    "happy"
+   ],
+   "chat_warm_1": [
+    "لا أشتكي! العمل والعائلة، كالعادة.",
+    "happy"
+   ],
+   "chat_warm_2": [
+    "بخير، بخير. طنجة في هذا الطقس، ماذا تريد أكثر؟",
+    "happy"
+   ],
+   "chat_ok_0": [
+    "بخير. يوم مزدحم.",
+    "ok"
+   ],
+   "chat_ok_1": [
+    "كالعادة.",
+    "ok"
+   ],
+   "chat_cold_0": [
+    "وما شأنك؟",
+    "cold"
+   ],
+   "chat_cold_1": [
+    "أنا مشغول يا أخي.",
+    "cold"
+   ],
+   "chat_scared_0": [
+    "أنا… أريد فقط أن أعود إلى البيت.",
+    "scared"
+   ],
+   "way_warm_0": [
+    "سهل. تفضّل، سأضعه في هاتفك.",
+    "happy"
+   ],
+   "way_warm_1": [
+    "طبعاً، ليس بعيداً. انظر.",
+    "happy"
+   ],
+   "way_cold_0": [
+    "استعمل هاتفك مثل الجميع.",
+    "cold"
+   ],
+   "way_cold_1": [
+    "لست مكتب سياحة.",
+    "cold"
+   ],
+   "way_scared_0": [
+    "م-من هناك! اذهب!",
+    "scared"
+   ],
+   "news_cold_0": [
+    "لا أتدخل في ما لا يعنيني.",
+    "cold"
+   ],
+   "news_cold_1": [
+    "لا شيء أقوله لك.",
+    "cold"
+   ],
+   "news_scared_0": [
+    "لا أعرف شيئاً، أقسم.",
+    "scared"
+   ],
+   "eat_warm_0": [
+    "ولمَ لا! أعرف مكاناً فيه أطيب مسمن.",
+    "happy"
+   ],
+   "eat_warm_1": [
+    "يالله، كأس أتاي بالنعناع لن يضر.",
+    "happy"
+   ],
+   "eat_cold_0": [
+    "لا شكراً، أكلت.",
+    "cold"
+   ],
+   "eat_cold_1": [
+    "لا آكل مع الغرباء.",
+    "cold"
+   ],
+   "eat_scared_0": [
+    "ل-لا، شكراً…",
+    "scared"
+   ],
+   "drink_warm_0": [
+    "مشروب؟ لطيف منك. هيا.",
+    "happy"
+   ],
+   "drink_warm_1": [
+    "طبعاً، البار من هنا.",
+    "happy"
+   ],
+   "drink_cold_0": [
+    "أنا مع أصدقائي، شكراً.",
+    "cold"
+   ],
+   "drink_cold_1": [
+    "لا يهمني.",
+    "cold"
+   ],
+   "drink_scared_0": [
+    "لا، لا، لا بأس.",
+    "scared"
+   ],
+   "dance_warm_0": [
+    "أرني ما عندك!",
+    "happy"
+   ],
+   "dance_warm_1": [
+    "أحب هذه الأغنية!",
+    "happy"
+   ],
+   "dance_cold_0": [
+    "ليس معك.",
+    "cold"
+   ],
+   "dance_cold_1": [
+    "ربما لاحقاً.",
+    "cold"
+   ],
+   "work_ok_0": [
+    "ربما. أعرف شخصاً يحتاج إلى مساعدة.",
+    "ok"
+   ],
+   "work_ok_1": [
+    "هناك دائماً عمل لمن لا يطرح الأسئلة.",
+    "ok"
+   ],
+   "work_cold_0": [
+    "ابحث بنفسك.",
+    "cold"
+   ],
+   "work_cold_1": [
+    "هل أبدو وكالة تشغيل؟",
+    "cold"
+   ],
+   "work_scared_0": [
+    "لا أعرف شيئاً عن ذلك.",
+    "scared"
+   ],
+   "nice_warm_0": [
+    "شكراً! هذا لطف منك.",
+    "happy"
+   ],
+   "nice_warm_1": [
+    "ها، وأنت لست سيئاً أيضاً.",
+    "happy"
+   ],
+   "nice_cold_0": [
+    "حسناً…",
+    "cold"
+   ],
+   "nice_cold_1": [
+    "طيب. مع السلامة.",
+    "cold"
+   ],
+   "nice_angry_0": [
+    "انتبه لنفسك.",
+    "angry"
+   ],
+   "nice_angry_1": [
+    "تابع طريقك يا أخي.",
+    "angry"
+   ],
+   "nice_scared_0": [
+    "ش-شكراً…",
+    "scared"
+   ],
+   "give_warm_0": [
+    "الله يخلف عليك!",
+    "happy"
+   ],
+   "give_warm_1": [
+    "قلبك طيب، شكراً.",
+    "happy"
+   ],
+   "rob_angry_0": [
+    "اخترت الشخص الخطأ!",
+    "angry"
+   ],
+   "rob_angry_1": [
+    "جرّب إذن!",
+    "angry"
+   ],
+   "rob_scared_0": [
+    "خذ، خذ! لا تؤذني!",
+    "scared"
+   ],
+   "rob_scared_1": [
+    "تفضل، كل ما عندي!",
+    "scared"
+   ],
+   "insult_angry_0": [
+    "ماذا قلت؟!",
+    "angry"
+   ],
+   "insult_angry_1": [
+    "أعدها إن كنت رجلاً!",
+    "angry"
+   ],
+   "insult_cold_0": [
+    "كما تشاء.",
+    "cold"
+   ],
+   "insult_cold_1": [
+    "حيوان.",
+    "cold"
+   ],
+   "insult_scared_0": [
+    "آسف، آسف…",
+    "scared"
+   ],
+   "bye_warm_0": [
+    "بسلامة! اعتنِ بنفسك.",
+    "happy"
+   ],
+   "bye_warm_1": [
+    "اذهب بسلام يا صديقي.",
+    "happy"
+   ],
+   "bye_ok_0": [
+    "مع السلامة.",
+    "ok"
+   ],
+   "bye_ok_1": [
+    "إلى اللقاء.",
+    "ok"
+   ],
+   "defuse_ok_0": [
+    "…حسناً. انسَ الأمر.",
+    "ok"
+   ],
+   "defuse_ok_1": [
+    "طيب. انتبه لكلامك.",
+    "ok"
+   ],
+   "defuse_ok_2": [
+    "خلاص، خلاص. انتهى.",
+    "ok"
+   ],
+   "defuse_angry_0": [
+    "فات الأوان!",
+    "angry"
+   ],
+   "defuse_angry_1": [
+    "لا تقل لي اهدأ!",
+    "angry"
+   ],
+   "provoke_angry_0": [
+    "كفى! تعال هنا!",
+    "angry"
+   ],
+   "provoke_angry_1": [
+    "أنت أردت ذلك!",
+    "angry"
+   ],
+   "provoke_scared_0": [
+    "لا أريد مشاكل!",
+    "scared"
+   ],
+   "provoke_scared_1": [
+    "انسَ الأمر، أنا ذاهب!",
+    "scared"
+   ],
+   "threat_angry_0": [
+    "تظن أن هذا يخيفني؟!",
+    "angry"
+   ],
+   "threat_angry_1": [
+    "ضعه وقلها مرة أخرى!",
+    "angry"
+   ],
+   "threat_scared_0": [
+    "لا تطلق النار! سأذهب، سأذهب!",
+    "scared"
+   ],
+   "threat_scared_1": [
+    "أرجوك لا! عندي أطفال!",
+    "scared"
+   ],
+   "first_time_0": [
+    "عفواً، كم الساعة؟",
+    "ok"
+   ],
+   "first_time_1": [
+    "المعذرة، كم الساعة الآن؟",
+    "ok"
+   ],
+   "first_light_0": [
+    "عندك ولاعة يا أخي؟",
+    "ok"
+   ],
+   "first_light_1": [
+    "هل معك ولاعة؟",
+    "ok"
+   ],
+   "first_lost_0": [
+    "عفواً… ضللت الطريق، أين السوق الداخل؟",
+    "soft"
+   ],
+   "first_lost_1": [
+    "المعذرة، هل الشاطئ من هنا؟ لست من هنا.",
+    "soft"
+   ],
+   "first_ask_0": [
+    "يا أخي، هل تساعدني ببعض الدراهم للحافلة؟",
+    "soft"
+   ],
+   "first_ask_1": [
+    "آسف على السؤال… أحتاج 20 درهماً لأعود إلى البيت.",
+    "soft"
+   ],
+   "first_fan_0": [
+    "هيه! إنه أنت، صحيح؟ الذي يتحدث عنه الجميع!",
+    "excited"
+   ],
+   "first_fan_1": [
+    "لحظة، ألست… نعم! إنه أنت!",
+    "excited"
+   ],
+   "first_warn_0": [
+    "بسّ، انتبه، الشرطة عند الزاوية.",
+    "whisper"
+   ],
+   "first_warn_1": [
+    "هيه، الشرطة قريبة. للعلم فقط.",
+    "whisper"
+   ],
+   "firstR_lost": [
+    "شكراً جزيلاً، بارك الله فيك!",
+    "happy"
+   ],
+   "firstR_ask": [
+    "الله يخلف عليك يا أخي.",
+    "happy"
+   ],
+   "firstR_photo": [
+    "أصدقائي لن يصدقوا!",
+    "excited"
+   ],
+   "firstR_yes": [
+    "شكراً، نهارك سعيد.",
+    "happy"
+   ],
+   "firstR_no": [
+    "حسناً، حسناً. آسف على الإزعاج.",
+    "cold"
+   ],
+   "bark_hurt_0": [
+    "آي!",
+    "pain"
+   ],
+   "bark_hurt_1": [
+    "آه! توقف!",
+    "pain"
+   ],
+   "bark_hurt_2": [
+    "هذا يؤلم!",
+    "pain"
+   ],
+   "bark_scared_0": [
+    "النجدة! ساعدوني!",
+    "scream"
+   ],
+   "bark_scared_1": [
+    "يا إلهي!",
+    "scream"
+   ],
+   "bark_scared_2": [
+    "لا، لا، أرجوك!",
+    "scream"
+   ],
+   "bark_angry_0": [
+    "تريد عراكاً؟!",
+    "angry"
+   ],
+   "bark_angry_1": [
+    "تعال هنا!",
+    "angry"
+   ],
+   "bark_angry_2": [
+    "غلطة كبيرة!",
+    "angry"
+   ]
+  },
+  "salma": {
+   "hi_0": [
+    "أهلاً! كنت أفكر فيك للتو.",
+    "warm"
+   ],
+   "hi_1": [
+    "ها أنت. تعجبني هذه المفاجأة.",
+    "warm"
+   ],
+   "hi_2": [
+    "سلام! انظر من وجدني.",
+    "warm"
+   ],
+   "hi_night_0": [
+    "في الخارج في هذا الوقت؟ أنا أيضاً لم أستطع النوم.",
+    "soft"
+   ],
+   "hi_night_1": [
+    "طنجة في الليل، والآن أنت. جميل.",
+    "soft"
+   ],
+   "hi_night_2": [
+    "المدينة هادئة الليلة، أليس كذلك؟",
+    "soft"
+   ],
+   "hi_love_0": [
+    "حبيبي! تعال، اشتقت إليك.",
+    "happy"
+   ],
+   "hi_love_1": [
+    "أخيراً! كنت أعدّ الدقائق.",
+    "happy"
+   ],
+   "hi_love_2": [
+    "لا تتخيل كم أنا سعيدة برؤيتك!",
+    "happy"
+   ],
+   "hi_with_0": [
+    "أنا بجانبك. ما الخطة؟",
+    "warm"
+   ],
+   "hi_with_1": [
+    "نعم؟ أسمعك.",
+    "warm"
+   ],
+   "hi_with_2": [
+    "قل لي يا شريكي. ماذا نفعل الآن؟",
+    "warm"
+   ],
+   "hi_hurt_0": [
+    "أُصبت… يؤلمني، أمهلني لحظة.",
+    "pain"
+   ],
+   "hi_hurt_1": [
+    "لا تنظر هكذا… لكن نعم، أنزف قليلاً.",
+    "pain"
+   ],
+   "hi_hurt_2": [
+    "آه… ابقَ قريباً مني، أرجوك.",
+    "pain"
+   ],
+   "hi_youhurt_0": [
+    "يا إلهي، أنت مصاب! دعني أرى.",
+    "scared"
+   ],
+   "hi_youhurt_1": [
+    "أنت تنزف! ماذا حدث لك؟",
+    "scared"
+   ],
+   "hi_youhurt_2": [
+    "انظر إلى نفسك… بالكاد تقف.",
+    "scared"
+   ],
+   "hi_heat_0": [
+    "الشرطة! هل يطاردونك؟ قل لي!",
+    "scared"
+   ],
+   "hi_heat_1": [
+    "ليس الآن، صفارات الإنذار في كل مكان!",
+    "scared"
+   ],
+   "hi_heat_2": [
+    "أنا خائفة… ماذا فعلت؟",
+    "scared"
+   ],
+   "hi_upset_0": [
+    "آه. تذكرت الآن أنني موجودة.",
+    "cold"
+   ],
+   "hi_upset_1": [
+    "انتظرتك. انتظرتك حقاً.",
+    "cold"
+   ],
+   "hi_upset_2": [
+    "ماذا تريد؟",
+    "cold"
+   ],
+   "how_0": [
+    "مناوبة طويلة لكنها جميلة. طفلة رسمت لي رسمة!",
+    "happy"
+   ],
+   "how_1": [
+    "أفضل الآن. كان المستشفى مجنوناً هذا الصباح.",
+    "happy"
+   ],
+   "how_2": [
+    "جيد! شربت شاياً بالنعناع وأنا أتأمل البحر.",
+    "happy"
+   ],
+   "how_tired_0": [
+    "منهكة. اثنتا عشرة ساعة واقفة… لكن يسعدني سؤالك.",
+    "soft"
+   ],
+   "how_tired_1": [
+    "أشعر بالنعاس. حدّثني حتى أبقى مستيقظة.",
+    "soft"
+   ],
+   "how_tired_2": [
+    "كانت ليلة صعبة. أخافني أحد المرضى كثيراً.",
+    "soft"
+   ],
+   "how_cold_0": [
+    "كان عادياً.",
+    "cold"
+   ],
+   "how_cold_1": [
+    "تريد أن تعرف حقاً؟ لا بأس.",
+    "cold"
+   ],
+   "how_cold_2": [
+    "مزدحم. مثل يومك.",
+    "cold"
+   ],
+   "sweet_0": [
+    "كفى… ستجعلني أحمرّ خجلاً!",
+    "happy"
+   ],
+   "sweet_1": [
+    "ها! قلها مرة أخرى، ببطء.",
+    "happy"
+   ],
+   "sweet_2": [
+    "دائماً تعرف ماذا تقول. أحب ذلك.",
+    "happy"
+   ],
+   "sorry_0": [
+    "حسناً… سامحتك. لا تكررها.",
+    "soft"
+   ],
+   "sorry_1": [
+    "من حظك أنك لطيف. لا بأس.",
+    "soft"
+   ],
+   "sorry_2": [
+    "شكراً لأنك قلتها. هذا يهمني.",
+    "soft"
+   ],
+   "ok_0": [
+    "سأكون بخير. فقط لا تتركني.",
+    "scared"
+   ],
+   "ok_1": [
+    "إنه مجرد خدش… على ما أظن.",
+    "scared"
+   ],
+   "ok_2": [
+    "أنا ممرضة، أتذكر؟ سأعيش. أنا فقط أرتجف.",
+    "scared"
+   ],
+   "patch_0": [
+    "لا تتحرك! ها قد انتهيت… لقد أخفتني.",
+    "scared"
+   ],
+   "patch_1": [
+    "اثبت. سيلسعك قليلاً… تم.",
+    "scared"
+   ],
+   "patch_2": [
+    "من حظك أنني أحمل ضمادات. انتبه أرجوك!",
+    "scared"
+   ],
+   "wait_0": [
+    "حسناً، سأبقى هنا. لا تتأخر!",
+    "ok"
+   ],
+   "wait_1": [
+    "طيب. لكن إن لم تعد سآتي إليك.",
+    "ok"
+   ],
+   "wait_2": [
+    "سأنتظر. كن حذراً.",
+    "ok"
+   ],
+   "follow_0": [
+    "هيا بنا! أنا خلفك.",
+    "happy"
+   ],
+   "follow_1": [
+    "ظننت أنك لن تطلب أبداً.",
+    "happy"
+   ],
+   "follow_2": [
+    "قادمة! لا تمشِ بسرعة.",
+    "happy"
+   ],
+   "tea_0": [
+    "هذا رائع. أنا وأنت والشاي.",
+    "happy"
+   ],
+   "tea_1": [
+    "أحب هذه اللحظات. هل نكررها أكثر؟",
+    "happy"
+   ],
+   "tea_2": [
+    "ما أطيب النعناع! عادت إليّ الروح.",
+    "happy"
+   ],
+   "job_0": [
+    "مهمة؟ قلبي يخفق منذ الآن. أنا معك!",
+    "excited"
+   ],
+   "job_1": [
+    "حسناً يا شريكي. لن يلمسك أحد وأنا هنا.",
+    "excited"
+   ],
+   "job_2": [
+    "هيا! عدني أن نعود معاً.",
+    "excited"
+   ],
+   "hang_0": [
+    "نزهة معك؟ نعم!",
+    "excited"
+   ],
+   "hang_1": [
+    "يالله! أرني طنجتك.",
+    "excited"
+   ],
+   "hang_2": [
+    "بكل سرور. خذني إلى مكان جميل.",
+    "excited"
+   ],
+   "dinner_0": [
+    "عشاء؟ نعم! سأرسل لك المكان.",
+    "happy"
+   ],
+   "dinner_1": [
+    "كنت أتمنى أن تقولها. راجع رسائلك.",
+    "happy"
+   ],
+   "no_0": [
+    "ليس الليلة. مرة أخرى، حسناً؟",
+    "ok"
+   ],
+   "no_1": [
+    "لا… ليس الآن.",
+    "ok"
+   ],
+   "home_0": [
+    "حسناً، سأذهب. راسلني!",
+    "soft"
+   ],
+   "home_1": [
+    "طيب. ليلة سعيدة، اعتنِ بنفسك.",
+    "soft"
+   ],
+   "home_2": [
+    "سآخذ سيارة أجرة. لا تقع في المشاكل من دوني.",
+    "soft"
+   ],
+   "bye_0": [
+    "بسلامة! لا تغب طويلاً.",
+    "warm"
+   ],
+   "bye_1": [
+    "أراك قريباً، أتمنى ذلك.",
+    "warm"
+   ],
+   "bye_2": [
+    "اعتنِ بنفسك، حسناً؟",
+    "warm"
+   ],
+   "bye_cold_0": [
+    "حسناً. وداعاً.",
+    "cold"
+   ],
+   "bye_cold_1": [
+    "نعم، اذهب.",
+    "cold"
+   ],
+   "fight_0": [
+    "اتركه وشأنه!",
+    "angry"
+   ],
+   "fight_1": [
+    "ابتعد عنه!",
+    "angry"
+   ],
+   "fight_2": [
+    "اخترتم الثنائي الخطأ!",
+    "angry"
+   ],
+   "pain_0": [
+    "آه! هذا يؤلم!",
+    "pain"
+   ],
+   "pain_1": [
+    "أُصبت!",
+    "pain"
+   ],
+   "pain_2": [
+    "انتبه!",
+    "pain"
+   ],
+   "win_0": [
+    "رأيت ذلك؟ نحن فريق رائع!",
+    "excited"
+   ],
+   "win_1": [
+    "انتهى الأمر… هل أنت بخير؟",
+    "excited"
+   ],
+   "win_2": [
+    "ها! سيتعلم الدرس.",
+    "excited"
+   ],
+   "rl_pt_trust": [
+    "بعد طريقتك معي؟ ليس الليلة.",
+    "cold"
+   ],
+   "rl_pt_notyet": [
+    "لا أعرفك بما يكفي لذلك بعد.",
+    "cold"
+   ],
+   "rl_pt_police": [
+    "والشرطة في كل مكان خلفك؟ لا. اتصل بي حين يهدأ الوضع.",
+    "cold"
+   ],
+   "rl_pt_shift": [
+    "عندي مناوبة ليلية في المستشفى. مرة أخرى.",
+    "cold"
+   ],
+   "rl_pt_hurt": [
+    "ما زلت أتألم من المرة الماضية. أمهلني يومين.",
+    "cold"
+   ]
+  }
+ }
+}

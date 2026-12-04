@@ -3,6 +3,7 @@
 // Her recordings are made from these lines (tools/voice-lines.mjs, tools/voices.py). Merged into TEXT by src/i18n.js.
 export const SALMATXT = {
     en: {
+        tk_bark: { hurt: ['Ow!', 'Ah! Stop!', 'Hey, that hurts!'], scared: ['Help! Somebody help!', 'Oh my God!', 'No, no, please!'], angry: ['Hey! You want some?!', 'Come here, you!', 'Big mistake!'] },
         tk_o2: { defuse: 'Easy, easy. No problem.', provoke: 'Come on, then!', threat: 'Get out of here!' },
         tk2: { defuse: { ok: ['…Alright. Forget it.', 'Fine. Just watch your mouth.', 'OK, OK. We’re good.'], angry: ['Too late for that!', 'Don’t you calm me down!'] }, provoke: { angry: ['That’s it! Come here!', 'You asked for it!'], scared: ['I don’t want trouble!', 'Forget it, I’m leaving!'] }, threat: { angry: ['You think that scares me?!', 'Put it down and say that!'], scared: ['Don’t shoot! I’m going, I’m going!', 'Please, no! I have children!'] } },
         gf_p: 'Talk to Salma',
@@ -39,6 +40,7 @@ export const SALMATXT = {
         }
     },
     fr: {
+        tk_bark: { hurt: ['Aïe !', 'Ah ! Arrête !', 'Hé, ça fait mal !'], scared: ['Au secours ! À l’aide !', 'Oh mon Dieu !', 'Non, non, pitié !'], angry: ['Hé ! Tu en veux ?!', 'Viens là, toi !', 'Grosse erreur !'] },
         tk_o2: { defuse: 'Doucement. Pas de problème.', provoke: 'Viens, alors !', threat: 'Dégage d’ici !' },
         tk2: { defuse: { ok: ['…Ça va. Laisse tomber.', 'Bon. Surveille ta bouche.', 'OK, OK. C’est réglé.'], angry: ['Trop tard pour ça !', 'Ne me dis pas de me calmer !'] }, provoke: { angry: ['Ça suffit ! Viens là !', 'Tu l’auras cherché !'], scared: ['Je ne veux pas d’ennuis !', 'Laisse tomber, je pars !'] }, threat: { angry: ['Tu crois que ça me fait peur ?!', 'Pose ça et redis-le !'], scared: ['Ne tire pas ! Je pars, je pars !', 'Non, pitié ! J’ai des enfants !'] } },
         gf_p: 'Parler à Salma',
@@ -75,6 +77,7 @@ export const SALMATXT = {
         }
     },
     es: {
+        tk_bark: { hurt: ['¡Ay!', '¡Ah! ¡Para!', '¡Eh, eso duele!'], scared: ['¡Socorro! ¡Ayuda!', '¡Dios mío!', '¡No, no, por favor!'], angry: ['¡Eh! ¿Quieres pelea?', '¡Ven aquí, tú!', '¡Gran error!'] },
         tk_o2: { defuse: 'Tranquilo. No pasa nada.', provoke: '¡Venga, ven!', threat: '¡Lárgate de aquí!' },
         tk2: { defuse: { ok: ['…Vale. Olvídalo.', 'Bien. Cuida esa boca.', 'Ya, ya. Estamos en paz.'], angry: ['¡Tarde para eso!', '¡No me digas que me calme!'] }, provoke: { angry: ['¡Se acabó! ¡Ven aquí!', '¡Tú lo has querido!'], scared: ['¡No quiero líos!', '¡Déjalo, me voy!'] }, threat: { angry: ['¿Crees que eso me asusta?', '¡Suelta eso y repítelo!'], scared: ['¡No dispares! ¡Me voy, me voy!', '¡No, por favor! ¡Tengo hijos!'] } },
         gf_p: 'Hablar con Salma',
@@ -111,6 +114,7 @@ export const SALMATXT = {
         }
     },
     ar: {
+        tk_bark: { hurt: ['آي!', 'آه! توقف!', 'هذا يؤلم!'], scared: ['النجدة! ساعدوني!', 'يا إلهي!', 'لا، لا، أرجوك!'], angry: ['تريد عراكاً؟!', 'تعال هنا!', 'غلطة كبيرة!'] },
         tk_o2: { defuse: 'على مهلك. لا مشكلة.', provoke: 'تعال إذن!', threat: 'ابتعد من هنا!' },
         tk2: { defuse: { ok: ['…حسناً. انسَ الأمر.', 'طيب. انتبه لكلامك.', 'خلاص، خلاص. انتهى.'], angry: ['فات الأوان!', 'لا تقل لي اهدأ!'] }, provoke: { angry: ['كفى! تعال هنا!', 'أنت أردت ذلك!'], scared: ['لا أريد مشاكل!', 'انسَ الأمر، أنا ذاهب!'] }, threat: { angry: ['تظن أن هذا يخيفني؟!', 'ضعه وقلها مرة أخرى!'], scared: ['لا تطلق النار! سأذهب، سأذهب!', 'أرجوك لا! عندي أطفال!'] } },
         gf_p: 'تحدّث مع سلمى',

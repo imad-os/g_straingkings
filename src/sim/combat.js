@@ -36,7 +36,7 @@ export const GUNS = [2, 3, 5, 6, 7];                        // what the police t
 export const arms = { have: [true, false, false, false, false, false, false, false], ammo: [0, 0, 0, 0, 0, 0, 0, 0], mag: [0, 0, 0, 0, 0, 0, 0, 0], cur: 0, cool: 0, reloadT: 0, aim: false, target: null,
     act: 0, actT: 0, actDur: 0, actHit: false, combo: 0, blood: true, crimes: 0, cq: new Float32Array(48), cn: 0, kills: 0, shots: 0,
     ring: false };              // a fight in the ring (src/sim/jobs.js): fists only, nobody calls the police, nobody runs
-export const hooks = { throwAt: null, fightBack: null };   // fightBack: src/main.js (a civilian who hits back)                     // src/sim/fire.js: a bottle leaves his hand (x, y, z, aim x, y, z)
+export const hooks = { throwAt: null, fightBack: null, bark: null };   // fightBack: src/main.js (a civilian who hits back)                     // src/sim/fire.js: a bottle leaves his hand (x, y, z, aim x, y, z)
 // free aim (0.8.2, owner: "the aim is not really aiming, make it right like real games"; a controller, a gun or a bottle): the
 // camera's line through the middle of the screen, set each frame by src/main.js; the shot goes where it points. A light
 // assist: a person within ~2.5 degrees of it is the target (the crosshair turns red, the aim slows over him: src/sim/player.js,
@@ -262,7 +262,8 @@ export function hurt(P, dmg, fx0, fz0, shot, push, burn) {    // (burn: fire, sr
     // bold ones (about one in five) hit back (src/main.js makes them a fighter); others back off walking; the rest run, as when shot
     // 0.9.4 (owner: "they do nothing when I hit them and keep walking till they die"): every blow shows (a recoil, the hit clip),
     // the bold still healthy fight back (about 4 in 10), the others cover up a moment or run for it; shot, badly hurt or timid: run
-    if (!shot && !burn && !arms.ring && P.brave > 0.62 && P.hp > 35 && hooks.fightBack && hooks.fightBack(P)) return;
+    if (!shot && !burn && !arms.ring && P.brave > 0.62 && P.hp > 35 && hooks.fightBack && hooks.fightBack(P)) { if (hooks.bark) hooks.bark(P, 'angry'); return; }
+    if (!P.agent && !burn && !arms.ring && hooks.bark) hooks.bark(P, shot || P.brave < 0.4 ? 'scared' : 'hurt');   // (0.17.16: heard)
     if (!P.agent && !P.seatArr && P.stand !== undefined) { hitStagger(P, dx / d * 2.4, dz / d * 2.4, shot || burn || P.hp < 50 || P.brave < 0.35 ? 1 : (P.brave < 0.5 ? 2 : 1)); return; }
     flee(P, Math.atan2(dx, dz), 2);
 }
