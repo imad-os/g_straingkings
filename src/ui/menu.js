@@ -30,7 +30,7 @@ export const menuState = { open: false, map: false, title: false, top: false }; 
 // owner 2026-11-28: a short pause menu, everything else in submenus (Settings, Developer tools)
 const MAIN = ['resume', 'missions', 'phone', 'radio', 'settings', 'bug', 'dev'];   // (0.14.1, owner: "the missions in the menu too, I struggle reading them on the phone")   // (0.10.5, owner: Missions, Character and the city map moved to the phone; Story gone; the phone here only without a controller)   // (character: 0.8.8, his level and abilities)   // ('radio' only in a car with MyPC.music, 0.8.3)
 const SETTINGS = ['controls', 'graphics', 'audio', 'hudset', 'season', 'hints', 'blood', 'age', 'mature'];   // (0.15.4: Mature content, turned on with a code)   // (0.14.6: the season)   // (0.13.0: the player's age)   // (0.8.5: HUD is its own screen)
-const DEV = ['camera', 'time', 'goto', 'car', 'spawn', 'bench', 'measure', 'debug', 'fightlab', 'weather'];   // (fightlab: COMBAT.md's fight lab)
+const DEV = ['camera', 'time', 'goto', 'car', 'spawn', 'carlod', 'bench', 'measure', 'debug', 'fightlab', 'weather'];   // (fightlab: COMBAT.md's fight lab)
 const TITLE = ['cont', 'newg', 'settings'];                                    // the title screen (0.8.5; Continue only with a save)
 const LISTS = { main: MAIN, settings: SETTINGS, dev: DEV, title: TITLE };
 const PARENT = { settings: 'main', dev: 'main', graphics: 'settings', goto: 'dev', controls: 'settings', missions: 'main', audio: 'settings', hudset: 'settings', character: 'main' };
@@ -309,7 +309,7 @@ function paint() {
         for (let k = 0; k < rows.length; k++) {
             const r = rows[k], id = r.id;
             r.el.classList.toggle('f', k === focus);
-            const v = id === 'goto' ? E.placeName(placeIdx) + '  ·  ' + t.heights[heightIdx] : id === 'camera' ? '◀  ' + E.camText() + '  ▶' : id === 'time' ? '◀  ' + t.tods[E.tod()] + '  ▶' : id === 'weather' ? '◀  ' + E.weatherText() + '  ▶' : id === 'spawn' ? '◀  ' + E.spawnText() + '  ▶'
+            const v = id === 'goto' ? E.placeName(placeIdx) + '  ·  ' + t.heights[heightIdx] : id === 'camera' ? '◀  ' + E.camText() + '  ▶' : id === 'time' ? '◀  ' + t.tods[E.tod()] + '  ▶' : id === 'weather' ? '◀  ' + E.weatherText() + '  ▶' : id === 'spawn' ? '◀  ' + E.spawnText() + '  ▶' : id === 'carlod' ? '◀  ' + E.carlodText() + '  ▶'
                 : id === 'graphics' ? modeText(S, t) : id === 'hud' ? (E.hud() ? t.on : t.off) : id === 'hints' ? (E.hints() ? t.on : t.off) : id === 'blood' ? (E.blood() ? t.on : t.off) : id === 'age' ? E.ageText() : id === 'mature' ? E.matureText() : id === 'season' ? '◀  ' + E.seasonText() + '  ▶'
                 : id === 'story' ? (newT > performance.now() ? t.newConfirm : E.storyText()) : id === 'settings' ? modeText(S, t)
                 : id === 'controls' ? (isDefault(FOOT) && isDefault(DRIVE) && !ctl.invY && ctl.cam === 2 && ctl.assist === 5 && !ctl.xcol && ctl.xsize === 1 ? t.c_default : t.c_custom) : id === 'missions' ? E.storyText()
@@ -612,7 +612,7 @@ export function menuInput(action) {
     if (LISTS[screen]) {
         const id = rows[focus].id;
         if (d) {
-            if (id === 'camera') E.camStep(d); else if (id === 'time') E.todStep(d); else if (id === 'weather') E.weatherStep(d); else if (id === 'spawn') E.spawnStep(d);
+            if (id === 'camera') E.camStep(d); else if (id === 'time') E.todStep(d); else if (id === 'weather') E.weatherStep(d); else if (id === 'spawn') E.spawnStep(d); else if (id === 'carlod') E.carlodStep(d);
             else if (id === 'hud') E.hudToggle(); else if (id === 'hints') E.hintsToggle(); else if (id === 'blood') E.bloodToggle(); else if (id === 'age') E.ageToggle(); else if (id === 'season') E.seasonStep(d);
             else if (id === 'goto') { const m = E.places().length; placeIdx = (placeIdx + d + m) % m; }
             else if (id === 'graphics') { step(S, 'preset', d); E.changed(false); E.save(); }

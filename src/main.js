@@ -218,9 +218,10 @@ function carBuffers() {
         gl.bindBuffer(gl.ARRAY_BUFFER, blobQuad); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 8, 0);
         gl.bindBuffer(gl.ARRAY_BUFFER, inst); gl.enableVertexAttribArray(5); gl.vertexAttribPointer(5, 4, gl.FLOAT, false, INST * 4, 0); gl.vertexAttribDivisor(5, 1);
         gl.bindVertexArray(null); blobVao[key] = bv;
-        carVao[key] = { vao, count: b.ni, tris: b.ni / 3, vb, ib }; carInst[key] = inst; carData[key] = new Float32Array(CAR_MAX * INST); carCount[key] = 0;
+        carVao[key] = { vao, count: b.ni, tris: b.ni / 3, vb, ib, nv: b.n }; carInst[key] = inst; carData[key] = new Float32Array(CAR_MAX * INST); carCount[key] = 0;
     }
     carKeys = list.length; if (carKeys > carCount.length) throw new Error("carCount too small: " + carKeys);
+    CARDIAG.err = gl.getError(); CARDIAG.built++;
 }
 let carKeys = 0, blobQuad = null, carQ = 0;
 // the vehicle models at another quality (Settings > Graphics > Vehicle models): every car style's three levels, the driven
@@ -232,15 +233,29 @@ function carQuality(q) {
         const V = carVao[key]; gl.bindVertexArray(V.vao);
         gl.bindBuffer(gl.ARRAY_BUFFER, V.vb); gl.bufferData(gl.ARRAY_BUFFER, b.f.subarray(0, b.n * 8), gl.STATIC_DRAW);
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, V.ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, b.indices().out, gl.STATIC_DRAW);
-        gl.bindVertexArray(null); V.count = b.ni; V.tris = b.ni / 3;
+        gl.bindVertexArray(null); V.count = b.ni; V.tris = b.ni / 3; V.nv = b.n;
     };
     for (let si = 0; si < C.styles.length; si++) {
         const st = C.styles[si]; if (bike(st)) continue;
         for (let lod = 0; lod < 3; lod++) put(si * 3 + lod, buildCar(st, lod, false, q));
         put(KEY_BODY + si, buildCar(st, 0, true, q)); put(KEY_WHEEL + si, buildWheel(st, q));
     }
+    CARDIAG.qerr = gl.getError(); CARDIAG.q = q; CARDIAG.qn++;
 }
 const blobVao = [];
+// (0.17.6, owner's TV: cars drawn as a plain shape up close, the phone fine) what bug reports say about the cars: the GL limits,
+// every car level's size, the nearest car drawn this frame (its distance, style, level and the key used), GL errors after the
+// uploads; Developer tools > Car level forces a level (0 auto, 1 near, 2 middle, 3 far) to see which one the TV gets wrong
+const CARDIAG = { err: -1, qerr: -1, q: -1, qn: 0, built: 0, nd: 1e9, ns: -1, nl: -1, nk: -1, force: 0 };
+function carDiag() {
+    const C = world.cars, lv = [];
+    if (C) for (let si = 0; si < C.styles.length; si++) { const a = []; for (let l = 0; l < 3; l++) { const V = carVao[si * 3 + l]; a.push(V ? V.nv + '/' + Math.round(V.tris) : '-'); } lv.push(C.styles[si] + ' ' + a.join(' ')); }
+    let rend = ''; try { const e = gl.getExtension('WEBGL_debug_renderer_info'); rend = e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); } catch (e) { rend = '?'; }
+    const hp = gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT), mp = gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.MEDIUM_FLOAT);
+    return { rend, maxIdx: gl.getParameter(gl.MAX_ELEMENT_INDEX), maxVert: gl.getParameter(gl.MAX_ELEMENTS_VERTICES), maxInd: gl.getParameter(gl.MAX_ELEMENTS_INDICES),
+        fsHigh: hp ? hp.precision + '/' + hp.rangeMax : 0, fsMed: mp ? mp.precision + '/' + mp.rangeMax : 0, err: CARDIAG.err, qerr: CARDIAG.qerr, q: CARDIAG.q, qn: CARDIAG.qn, built: CARDIAG.built,
+        carq: G.carq, carQ, carL: Array.from(G.carL || []), force: CARDIAG.force, near: [Math.round(CARDIAG.nd), CARDIAG.ns, CARDIAG.nl, CARDIAG.nk], c3: C3.ready, levels: lv, glNow: gl.getError() };
+}
 
 // ---------------------------------------------------------------- camera
 let tourS = 0, freeYaw = 0, freePitch = -0.05, viewIdx = 0, camAt = null;
@@ -1389,7 +1404,7 @@ function sendBug(kind, extra) {
     shotCanvas.getContext('2d').drawImage(canvas, 0, 0, 960, 540);
     const img = shotCanvas.toDataURL('image/jpeg', 0.7);
     const data = { v: VERSION, mode: modeText(S, TEXT.en), settings: code(S), tod, cam: camMode, view: viewIdx, eye: Array.from(eye, v => +v.toFixed(2)), look: Array.from(look, v => +v.toFixed(2)),
-        fps: +stats.fps.toFixed(1), draws: stats.draws, tris: Math.round(stats.tris), people: crowd.drawn, w: RES[resIdx][0], h: RES[resIdx][1], late: +stats.lateShown.toFixed(3), cpu: +cpuMs.toFixed(2), upd: +frameUpd.toFixed(2), tc: Array.from(stats.tc, v => +(v / 1000).toFixed(1)), gpuWaits: gpu.waits, gpuLag: gpu.lagN ? +(gpu.lagSum / gpu.lagN).toFixed(2) : 0, gpuLagMax: gpu.lagMax, gpuOff: gpu.off, lite: lite.n ? lite.n + ' ' + lite.why : 0, desync: caps.desync, astc: caps.astc,
+        fps: +stats.fps.toFixed(1), draws: stats.draws, tris: Math.round(stats.tris), people: crowd.drawn, w: RES[resIdx][0], h: RES[resIdx][1], late: +stats.lateShown.toFixed(3), cpu: +cpuMs.toFixed(2), upd: +frameUpd.toFixed(2), tc: Array.from(stats.tc, v => +(v / 1000).toFixed(1)), gpuWaits: gpu.waits, gpuLag: gpu.lagN ? +(gpu.lagSum / gpu.lagN).toFixed(2) : 0, gpuLagMax: gpu.lagMax, gpuOff: gpu.off, lite: lite.n ? lite.n + ' ' + lite.why : 0, cars: carDiag(), desync: caps.desync, astc: caps.astc,
         tier: info && info.quality ? info.quality.tier : '?', ua: navigator.userAgent.slice(0, 160), kind, extra };
     if (info && info.standalone) { toast(t.bugStandalone + (kind === 'measure' ? '  ·  ' + extra.runs.map(r => Math.round(r.fps)).join(' / ') + ' FPS' : '')); return; }
     if (!(MyPC.apiLevel >= 22) || !MyPC.bug) { toast(t.bugFail + 'old My PC'); return; }
@@ -1407,6 +1422,7 @@ function bikeKey(k) { return (k >= 12 && k < 18) || k === KEY_BODY + 4 || k === 
 function drawCars() {
     const C = world.cars; if (!C) return;
     for (let k = 0; k < carKeys; k++) carCount[k] = 0;
+    CARDIAG.nd = 1e9;
     fillCars(C.parked, G.carL, null); fillCars(C.moving, G.carL, susMoving); fillCars(C.left, G.carL, null); fillCars(C.police, G.carL, susPolice);
     if (drive.on) fillDriven();
     if (carDoor.a > 0.001) fillDoor();
@@ -1424,7 +1440,8 @@ function fillCars(list, D, T) {
     for (let i = 0; i < list.length; i++) {
         const c = list[i], dx = c.x - eye[0], dz = c.z - eye[2], d2 = dx * dx + dz * dz;
         if (d2 > D[2] * D[2] || !sphereVisible(PLANES, c.x, c.y + 0.7, c.z, 3) || !pvsSees(Math.floor((c.x - world.bx) / 64), Math.floor((c.z - world.bz) / 64))) continue;
-        const lv = d2 < D[0] * D[0] ? 0 : d2 < D[1] * D[1] ? 1 : 2, k = c.si * 3 + (lv === 0 && c.si === 10 && !c.own ? 1 : lv), n = carCount[k]; if (n >= CAR_MAX) continue;   // (0.16.30: another's C3 near at its middle level, 15k)
+        const lv = CARDIAG.force ? CARDIAG.force - 1 : d2 < D[0] * D[0] ? 0 : d2 < D[1] * D[1] ? 1 : 2, k = c.si * 3 + (lv === 0 && c.si === 10 && !c.own && !CARDIAG.force ? 1 : lv), n = carCount[k]; if (n >= CAR_MAX) continue;
+        if (d2 < CARDIAG.nd * CARDIAG.nd) { CARDIAG.nd = Math.sqrt(d2); CARDIAG.ns = c.si; CARDIAG.nl = lv; CARDIAG.nk = k; }   // (0.17.6 the nearest, for bug reports)   // (0.16.30: another's C3 near at its middle level, 15k)
         const d = carData[k], o = n * INST;
         const sk = 1 - (c.dk || 0);                                   // (soot: a damaged or burnt-out car he left, src/sim/wreck.js)
         d[o] = c.x; d[o + 1] = c.y; d[o + 2] = c.z; d[o + 3] = c.h; d[o + 4] = c.c[0] * sk; d[o + 5] = c.c[1] * sk; d[o + 6] = c.c[2] * sk; d[o + 7] = c.lights + (c.si === 9 ? 8 : 0) + (c.bk > 0 ? 16 : 0) + (c.hp < 75 || c.dk > 0 ? dentOf(c.hp === undefined ? 100 : c.hp, c.dk || 0) * 256 : 0) + (c.si === 10 ? (c.c[3] || 0) * 1024 : 0);   // (0.14.0: dents, broken glass; 0.16.30 the C3's accent)
@@ -1847,6 +1864,7 @@ function menuEnv() {
         radioOk: () => radio.ok, radioWheel: () => openWheel('menu'),
         radioOpt: (id) => id === 'rauto' ? radio.auto : radio.stopQuit, radioOptToggle: (id) => setRadioOpt(id === 'rauto' ? 'auto' : 'stopQuit', id === 'rauto' ? !radio.auto : !radio.stopQuit),
         driving: () => drive.on, car: () => { liveFor(1500); if (drive.on) getOut(); else getIn(); },
+        carlodText: () => t.cl_lv[CARDIAG.force], carlodStep: (d) => { CARDIAG.force = (CARDIAG.force + d + 4) % 4; liveFor(1500); },   // (0.17.6 dev)
         spawnText: () => spawnName(spawnIdx), spawnStep: (d) => { spawnIdx = (spawnIdx + d + SPAWN.length) % SPAWN.length; }, spawn: () => { liveFor(1500); spawnVehicle(spawnIdx); },   // (0.16.31 dev)
         todStep: (d) => { liveFor(2500); setTodNow((tod + (d > 0 ? 1 : 2)) % 3); hudText(); },
         weatherText: () => t.weathers[weather.kind], weatherStep: (d) => { liveFor(2500); setWeather((weather.kind + d + KINDS.length) % KINDS.length, true); weather.t = 300; },   // (then the weather goes on changing by itself)
@@ -2609,7 +2627,7 @@ MyPC.init({
         if (/[?&]nopvs\b/.test(location.search)) G.pvs = false;          // dev: no visibility table
         if (/[?&]route=(\d+)/.test(location.search)) { BR_SEG = +RegExp.$1; setTimeout(startRoute, 300); }   // dev: the benchmark, N s a stretch
         if (/[?&]dev\b/.test(location.search) && /[?&]fightlab\b/.test(location.search)) labToggle(true, hud);   // (COMBAT.md: the fight lab from the start)
-        if (/[?&]dev\b/.test(location.search)) window.SK = { lite, storyPhoto, safeInput, voice, radioLine, gpsLine, quay, boats, boardBoat, leaveBoat, makeBoat, safe, storyHooks, driveIn: (x, z, h, st, paint) => { if (drive.on) leaveCar(); if (player.on) hidePlayer(); enterCar(x, z, h, st, paint, true); camMode = 3; hudText(); }, COCK, cockpitOn, susMoving, SUS, susNow, susReset, quitSave, spawnVehicle, SPAWN, C3_VARS, shopRows, useGood, goodState, RINGS, PHS, clo, wd, wdInput, openWardrobe: () => openWardrobe(), applyOutfit: (w) => applyOutfit(player.P, w), shadowAuto: () => ({ off: shAuto, n: stats.shAuto || 0, res: resIdx }), fakeLate: (v) => { devLate = v; }, missionFail: fail, mem, memLine, memGreeting, memSave, memLoad, WIT, silenceWitness, aimHold: (on) => { devAim = !!on; }, routines, socialStep, carAlarm, ringStep, noteSound, alarmOn, ringOn, LERP, talk, talkNear, talkOpen, talkInput, talkClose, MK, askPartner, sendHome, partnerOn, partnerOffer, hero, setMature, matureToggle, text: () => t, rag, streamingBusy, lotsNear: (r) => { let n = 0; for (const c of world.chunks) if (Math.hypot(c.cx - eye[0], c.cz - eye[2]) < r) n += c.lots.length; return n; }, F: FOCUS, clearAgents, hurtPlayer, fate, respawnNow: () => respawn(), focus, focusDebug, setCharacter, focusButton, TITLE_CAM, openMenu, room, club, inside, enterClub, leaveClub, mixNow: () => mix, stopWhen: (f) => { stopWhen = f; }, carDoor, twoHanded, BIZ, bizStep, wreck, damageCar, setCondition, resetPolice, streetHeading, ctl, menuState, bigmap, fire, saveGame: () => saveGame(tod), loadGame, GOODS, openShop: () => padInteract(), shopScreen: () => { shopAt = ''; openShop(); }, world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
+        if (/[?&]dev\b/.test(location.search)) window.SK = { CARDIAG, carDiag, lite, storyPhoto, safeInput, voice, radioLine, gpsLine, quay, boats, boardBoat, leaveBoat, makeBoat, safe, storyHooks, driveIn: (x, z, h, st, paint) => { if (drive.on) leaveCar(); if (player.on) hidePlayer(); enterCar(x, z, h, st, paint, true); camMode = 3; hudText(); }, COCK, cockpitOn, susMoving, SUS, susNow, susReset, quitSave, spawnVehicle, SPAWN, C3_VARS, shopRows, useGood, goodState, RINGS, PHS, clo, wd, wdInput, openWardrobe: () => openWardrobe(), applyOutfit: (w) => applyOutfit(player.P, w), shadowAuto: () => ({ off: shAuto, n: stats.shAuto || 0, res: resIdx }), fakeLate: (v) => { devLate = v; }, missionFail: fail, mem, memLine, memGreeting, memSave, memLoad, WIT, silenceWitness, aimHold: (on) => { devAim = !!on; }, routines, socialStep, carAlarm, ringStep, noteSound, alarmOn, ringOn, LERP, talk, talkNear, talkOpen, talkInput, talkClose, MK, askPartner, sendHome, partnerOn, partnerOffer, hero, setMature, matureToggle, text: () => t, rag, streamingBusy, lotsNear: (r) => { let n = 0; for (const c of world.chunks) if (Math.hypot(c.cx - eye[0], c.cz - eye[2]) < r) n += c.lots.length; return n; }, F: FOCUS, clearAgents, hurtPlayer, fate, respawnNow: () => respawn(), focus, focusDebug, setCharacter, focusButton, TITLE_CAM, openMenu, room, club, inside, enterClub, leaveClub, mixNow: () => mix, stopWhen: (f) => { stopWhen = f; }, carDoor, twoHanded, BIZ, bizStep, wreck, damageCar, setCondition, resetPolice, streetHeading, ctl, menuState, bigmap, fire, saveGame: () => saveGame(tod), loadGame, GOODS, openShop: () => padInteract(), shopScreen: () => { shopAt = ''; openShop(); }, world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
             agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, weaponPose, carCount, kw: () => KEY_WPN, openBigmap, bigmapInput, bigmapButton, weather, SHOPS, shops, jobs, PAINTS, hold: (v) => { hold = v; }, isHeld: () => hold, eye, look, ride, camMode: () => camMode, heightAt, onStreet, insideLot, startFight, FIGHTERS, setWeather, KINDS, nearestRoad, streetAt, cine, getOut,
             inPlaza, crossingPlace, roadsNear, bot, botStart: () => { bot.on = true; world.onTileData = tileData; world.noTraffic = true; crowd.frozen = true; }, botRoads: scanRoads, botDrive, botCoverage, botDriveStart: (x, z, h) => { bot.on = true; setClock(720); clock.rate = 0; todNow = tod = 0; world.noTraffic = true; crowd.frozen = true; if (player.on) hidePlayer(); botDriveStart(x, z, h); camMode = 3; hudText(); }, botCross: scanCrossings, botNet: scanNetwork,   // (the city bot: tools/citybot.mjs)
             lookAt: (x, z) => { freeYaw = Math.atan2(x - camPos[0], z - camPos[2]); }, busy: () => streamingBusy(),

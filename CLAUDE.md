@@ -663,6 +663,11 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
 - **0.17.4** (owner's photo of the TV on Ultra: a car's body flat white, no shading / lamps / trim, the glass a flat blue panel; the
   phone fine): CAR_FS in `highp` (mediump = 16-bit on the TV's Mali) and its `nv` / `nl` / `nh` clamped to 0..1 (`pow(1 - nv, k)` of a
   value rounded past 1 is NaN on Mali); GLASS's `nv` too. **Rule: clamp every dot product that goes into `pow(1 - x, k)`.**
+- **0.17.6** (owner: 0.17.4 changed nothing, the TV still draws cars as a plain white shape with one blue window up close; asked for
+  diagnosis first): bug reports carry `cars` (main.js `carDiag`: the GPU's name, index / vertex limits, the fragment shader's
+  highp / mediump precision, GL errors after the car uploads `err` / `qerr`, Vehicle models `carq`, the level distances `carL`,
+  the nearest car drawn `near` = [m, style, level, key], every style's three levels as vertices / triangles, `c3`) and **Developer
+  tools > Car level** (`CARDIAG.force`: Auto / Near / Middle / Far, `cl_lv`). Check: `tests/cardiag.mjs`.
 - **0.17.5** (owner: the fighting arms too close to the body from the game's camera): wider guard and rear hands, elbows out,
   less blading, the fist's centre on the forearm's line (a straight wrist, `fistRest` in `src/sim/fight/pose.js`); lab camera
   "above". COMBAT.md STATUS.
