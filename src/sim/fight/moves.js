@@ -42,11 +42,11 @@ export const TUNE = {
 };
 
 const GUARD = {
-    hip: [1, -4, -2, -28, 2, 0],
-    chest: [-6, 4, 0],
-    head: [33, 4, 0],
-    L: [8, 40, 150, 0.35, -1, -0.1, 0.8, 0.1, 0.5, 8, 0],
-    R: [-14, 24, 150, 0.3, -1, 0, 0.8, 0.1, 0.5, 0, 0],
+    hip: [1, -4, -2, -20, 2, 0],
+    chest: [-4, 4, 0],
+    head: [24, 4, 0],
+    L: [20, 38, 150, 0.8, -1, -0.1, 0.8, 0.1, 0.5, 3, 0],
+    R: [-27, 30, 146, 0.8, -1, 0, 0.8, 0.1, 0.5, 0, 0],
     feet: [-15, 0, -45, 12]
 };
 
@@ -54,20 +54,20 @@ export const POSES = {
     guard: GUARD,
     // the jab: a short push off the rear foot, the lead shoulder turned in and up to cover the chin, the arm out straight, the fist
     // turned palm down at the end; the rear hand never leaves the chin
-    jab_load: { hip: [1, -5, -1, -30, 2, 0], chest: [-8, 5, 0], head: [35, 5, 0], L: [6, 37, 149, 0.4, -1, -0.1, 0.7, 0.2, 0.5, 4, 0] },
+    jab_load: { hip: [1, -5, -1, -22, 2, 0], chest: [-6, 5, 0], head: [26, 5, 0], L: [16, 36, 149, 0.8, -1, -0.1, 0.7, 0.2, 0.5, 2, 0] },
     jab_ext: {
-        hip: [2, -5, 4, -34, 3, 0], chest: [-14, 4, 5], head: [40, 5, 0],
-        L: [2, 76, 158, 0.9, -0.6, -0.2, 0, 1, 0, 22, 6],
-        R: [-12, 22, 151, 0.3, -1, 0, 0.8, 0.1, 0.5, 0, 0],
+        hip: [2, -5, 4, -26, 3, 0], chest: [-12, 4, 5], head: [32, 5, 0],
+        L: [8, 76, 156, 1, -0.5, -0.2, 0, 1, 0, 14, 6],
+        R: [-27, 30, 147, 0.8, -1, 0, 0.8, 0.1, 0.5, 0, 0],
         feet: [-15, 0, -45, 20]
     },
     // the cross: the rear heel turns out, the hips then the shoulders turn through (~60 degrees), the weight goes onto the lead leg,
     // the rear shoulder ends over the lead knee, the head moves off the centre line; the lead hand comes back to the face
-    cross_load: { hip: [-1, -6, -3, -31, 2, 0], chest: [-9, 5, 0], head: [38, 5, 0], R: [-17, 21, 147, 0.3, -1, 0, 0.8, 0.1, 0.5, -4, 0], feet: [-15, 0, -48, 16] },
+    cross_load: { hip: [-1, -6, -3, -23, 2, 0], chest: [-7, 5, 0], head: [29, 5, 0], R: [-30, 28, 146, 0.8, -1, 0, 0.8, 0.1, 0.5, -2, 0], feet: [-15, 0, -48, 16] },
     cross_ext: {
         hip: [3, -7, 7, 12, 5, 0], chest: [14, 6, -5], head: [-22, 5, 4],
-        L: [16, 22, 151, 0.35, -1, 0, 0.8, 0.1, 0.5, 0, 0],
-        R: [-1, 80, 158, 0.6, -0.6, -0.2, 0, 1, 0, 24, 4],
+        L: [26, 30, 149, 0.8, -1, 0, 0.8, 0.1, 0.5, 0, 0],
+        R: [-6, 80, 156, 1, -0.5, -0.2, 0, 1, 0, 16, 4],
         feet: [-15, 0, 3, 32]
     },
     // the lead hook: the weight onto the lead leg, the arm bent at about 90 degrees with the elbow up level with the fist, and the
@@ -76,7 +76,7 @@ export const POSES = {
     hook_ext: {
         hip: [4, -7, 2, -52, 3, 0], chest: [-20, 5, -6], head: [58, 5, 0],
         L: [-6, 50, 158, 1, 0.35, -0.2, 0, 1, 0, 14, 8],
-        R: [-10, 22, 151, 0.3, -1, 0, 0.8, 0.1, 0.5, 0, 0],
+        R: [-27, 30, 147, 0.8, -1, 0, 0.8, 0.1, 0.5, 0, 0],
         feet: [-55, 16, -40, 10]
     }
 };

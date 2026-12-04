@@ -518,7 +518,7 @@ unchanged or better than the Stage 1 baseline.
     and never calls the police, slow motion ×1 / 0.5 / 0.25 / 0.1, pause, one 60 Hz step, the overlay (fists, the aimed point,
     the reach rings, the feet's spots, the dummy's head / chest, the hit), the numbers (FPS, update ms, move, phase, ms, chain,
     hitstop, layer, last hit, hits / misses). Controller: D-pad ▲ speed, ▼ pause, ▶ step, ◀ overlay. Keyboard: 1-4, P, N, H,
-    R new dummy, **C the lab camera** (game / his left / his right / front three-quarter).
+    R new dummy, **C the lab camera** (game / his left / his right / front three-quarter / above).
   - `tests/fight.mjs` (all passed): the jab, cross and hook landing with hitstop, the reaction, the out-of-reach miss, three
     blows chained from one button (jab → cross → hook), released afterwards, the strings, no page / GL errors. Also passed:
     `tests/ring.mjs`, `tests/grip.mjs`, `tests/ragdoll.mjs`.
@@ -534,5 +534,12 @@ unchanged or better than the Stage 1 baseline.
 - **Tuning values now:** `src/sim/fight/moves.js` (`TUNE`, `POSES`, `MOVES`). Changed while looking at the pictures: the forward
   lean halved in every pose (hip / chest / head pitch), the cross's reach 0.6-1.1 → 0.55-0.95 m with a 0.22 m step (it fell
   15 cm short at 1 m).
+- **0.17.5 (2026-12-04), the arms (owner: "from top down they look bad, arms are too close to body"):** seen from above the
+  fists sat on his centre line with the elbows on his ribs. Now: the guard wider (fists ~ shoulder width, elbows out), the
+  clavicles less forward, less blading (hip yaw -28 → -20 in the guard, the head counter-turn to match); the jab / cross rear
+  hand stays out at the guard. **The wrist:** the curled fist sits ~22° below the forearm line (people.json `grip`), so the
+  hand is now turned to put the fist's centre on the forearm's line (a straight wrist) and the IK solves the wrist at the real
+  fist length (`fistRest` / `FRS` in `pose.js`). Lab camera 4 "above" (behind and over him, as the game's camera) and
+  `lab.zoom`. Ready-made arm clips (Mixamo, or MoCap Online + GameDevHero) are still an option: waiting on the owner's choice.
 - **Next steps:** the owner tests Stage 1 on the TV (Developer tools > Fight lab; a fight club; street fights) and sends
   feedback; tune from it. Stage 2 only on the owner's word.

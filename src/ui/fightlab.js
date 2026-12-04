@@ -12,7 +12,7 @@ import { crowd } from '../world/people.js';
 import { IBQ, insideBuildingQ } from '../world/world.js';
 
 const SCALES = [1, 0.5, 0.25, 0.1];
-export const lab = { on: false, si: 0, paused: false, stepReq: 0, overlay: true, cam: 0, dummy: null, el: null, cv: null, cx: null, t: 0, keys: false };
+export const lab = { on: false, si: 0, paused: false, stepReq: 0, overlay: true, cam: 0, zoom: 1, dummy: null, el: null, cv: null, cx: null, t: 0, keys: false };
 
 export function labScale() { return !lab.on ? 1 : lab.paused ? 0 : SCALES[lab.si]; }
 export function labStep() { const n = lab.stepReq; lab.stepReq = 0; return n; }   // 60 Hz steps asked for while paused
@@ -55,7 +55,7 @@ function labKey(e) {
     else if (k === 'n' || k === 'N') { if (lab.paused) lab.stepReq++; }
     else if (k === 'h' || k === 'H') lab.overlay = !lab.overlay;
     else if (k === 'r' || k === 'R') labDummy();
-    else if (k === 'c' || k === 'C') lab.cam = (lab.cam + 1) % 4;
+    else if (k === 'c' || k === 'C') lab.cam = (lab.cam + 1) % 5;
 }
 // the controller's D-pad while the lab is on (true: taken)
 export function labButton(i) {
@@ -67,20 +67,20 @@ export function labButton(i) {
     else return false;
     return true;
 }
-// the lab's cameras (C): 0 the game's, 1 his left side, 2 his right side, 3 in front of him at three quarters; framed on him
+// the lab's cameras (C): 0 the game's, 1 his left side, 2 his right side, 3 in front of him at three quarters, 4 above and behind; framed on him
 // and the dummy, at chest height, held still (no collision: a lab view)
-const CAMS = [0, 1.5708, -1.5708, 1.05];
+const CAMS = [0, 1.5708, -1.5708, 1.05, 3.1416];
 export function labCamera(eye, look) {
     if (!lab.on || !lab.cam || !player.on) return false;
     const p = player, A = lab.dummy, a = p.h + CAMS[lab.cam];
     let mx = p.x, mz = p.z;
     if (A && A.on) { const dx = A.P.rx - p.x, dz = A.P.rz - p.z; if (dx * dx + dz * dz < 9) { mx = (p.x + A.P.rx) * 0.5; mz = (p.z + A.P.rz) * 0.5; } }
-    let d = lab.cam === 3 ? 3.2 : 3.0;
+    let d = (lab.cam === 3 ? 3.2 : 3.0) * lab.zoom;
     for (let s = 0.6; s <= d; s += 0.2) {                               // pulled in before a wall (a lab view in a narrow street)
         IBQ[0] = mx + Math.sin(a) * s; IBQ[1] = p.y + 1.25; IBQ[2] = mz + Math.cos(a) * s;
         if (insideBuildingQ()) { d = Math.max(0.6, s - 0.3); break; }
     }
-    eye[0] = mx + Math.sin(a) * d; eye[1] = p.y + (lab.cam === 3 ? 1.55 : 1.25); eye[2] = mz + Math.cos(a) * d;
+    eye[0] = mx + Math.sin(a) * d; eye[1] = p.y + (lab.cam === 4 ? 3.4 * lab.zoom : lab.cam === 3 ? 1.55 : 1.25); eye[2] = mz + Math.cos(a) * d;
     look[0] = mx; look[1] = p.y + 1.05; look[2] = mz;
     if (p.P) p.P.hideCam = false;
     return true;
@@ -102,7 +102,7 @@ export function labText(now, fps, upd) {
     let rn = 0; for (let i = 0; i < reacts.length; i++) if (reacts[i].P) rn++;
     lab.el.textContent = 'FIGHT LAB' + (lab.paused ? '   [PAUSED]' : '') + '\n'
         + Math.round(fps) + ' FPS   update ' + upd.toFixed(2) + ' ms\n'
-        + 'speed x' + (lab.paused ? 0 : SCALES[lab.si]) + '   overlay ' + (lab.overlay ? 'on' : 'off') + '   cam ' + ['game', 'left', 'right', 'front'][lab.cam] + '\n'
+        + 'speed x' + (lab.paused ? 0 : SCALES[lab.si]) + '   overlay ' + (lab.overlay ? 'on' : 'off') + '   cam ' + ['game', 'left', 'right', 'front', 'above'][lab.cam] + '\n'
         + 'move ' + (M ? M.id : '-') + '   chain ' + F.chain + '\n'
         + ph + (F.stop > 0 ? '   HITSTOP' : '') + '\n'
         + 'layer ' + F.w.toFixed(2) + '  legs ' + F.legW.toFixed(2) + '   reacting ' + rn + '\n'

@@ -178,6 +178,19 @@ function toWorld(P, sc, o, out, oo) {
 }
 export function personScale(P) { return 0.9 + P.col[3] / 255 * 0.2; }
 
+// the curled fist's centre in the rest pose (people.json grip): it sits ~22 degrees below the forearm's line, so the hand is turned to
+// put that centre on the line (a straight wrist), not the hand bone. FRS[(body * 2 + side) * 7]: along (3), back (3), length
+const FRS = new Float32Array(28); let frOk = false;
+function fistRest() {
+    const G = crowd.J.grip; if (!G) return false;
+    for (let b = 0; b < 2; b++) for (let s = 0; s < 2; s++) {
+        const g = G[b][s ? 1 : 0], r = crowd.J.rest[b][s ? 9 : 13], o = (b * 2 + s) * 7;   // s 0: right hand (-x) = grip[0], 1: left
+        let ax = g[0] - r[0], ay = g[1] - r[1], az = g[2] - r[2]; const l = Math.sqrt(ax * ax + ay * ay + az * az) || 1; ax /= l; ay /= l; az /= l;
+        let bx = -ay * ax, by = 1 - ay * ay, bz = -ay * az; const bl = Math.sqrt(bx * bx + by * by + bz * bz) || 1;
+        FRS[o] = ax; FRS[o + 1] = ay; FRS[o + 2] = az; FRS[o + 3] = bx / bl; FRS[o + 4] = by / bl; FRS[o + 5] = bz / bl; FRS[o + 6] = l;
+    }
+    return true;
+}
 // the fist's target (model) from the pose vector: cylinder (angle, radius, height) at PV[o]
 function fistTarget(o, low, oo) {
     const a = PV[o], r = PV[o + 1], h = PV[o + 2] + low * LOWV.fistY;
@@ -223,16 +236,19 @@ export function buildFighter(P, F, evalPose, react) {
         }
         jp(M, u, body, 26);                                       // the shoulder
         let dx = V[20] - V[26], dy = V[21] - V[27], dz = V[22] - V[28]; const dl = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
-        V[40] = V[20] - dx / dl * 0.085; V[41] = V[21] - dy / dl * 0.085; V[42] = V[22] - dz / dl * 0.085;   // the wrist: 8.5 cm behind the fist
+        if (!frOk) frOk = fistRest();
+        const fo = ((body & 1) * 2 + (s ? 0 : 1)) * 7, fl = frOk ? FRS[fo + 6] : 0.085;
+        V[40] = V[20] - dx / dl * fl; V[41] = V[21] - dy / dl * fl; V[42] = V[22] - dz / dl * fl;   // the wrist: the fist's length behind the fist
         sideVec(PV[o], side, PV[o + 3], PV[o + 4], PV[o + 5], 43);
         limbIK(body, u, u + 1, u + 2, u + 2);
         // the hand in line with the forearm, the back of the hand where the pose says
         jp(M, u + 2, body, 56); V[34] = V[56] - V[46]; V[35] = V[57] - V[47]; V[36] = V[58] - V[48];
         sideVec(PV[o], side, PV[o + 6], PV[o + 7], PV[o + 8], 37);
-        orient(u + 2, body, 34, 37, side, 0, 0, 0, 1, 0);
+        if (frOk) orient(u + 2, body, 34, 37, FRS[fo], FRS[fo + 1], FRS[fo + 2], FRS[fo + 3], FRS[fo + 4], FRS[fo + 5]);   // (the fist's centre on the forearm's line)
+        else orient(u + 2, body, 34, 37, side, 0, 0, 0, 1, 0);
         // the fist's centre for the hit test and the overlay (world)
         let ax = V[34], ay = V[35], az = V[36]; const al = Math.sqrt(ax * ax + ay * ay + az * az) || 1;
-        V[60] = V[56] + ax / al * 0.085; V[61] = V[57] + ay / al * 0.085; V[62] = V[58] + az / al * 0.085;
+        V[60] = V[56] + ax / al * fl; V[61] = V[57] + ay / al * fl; V[62] = V[58] + az / al * fl;
         toWorld(P, sc, 60, F.fist, s * 3);
     }
     // 4 the feet on their locked spots (lead = left)
