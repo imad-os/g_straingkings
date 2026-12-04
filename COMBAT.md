@@ -508,6 +508,7 @@ unchanged or better than the Stage 1 baseline.
 - **Owner's answers (2026-12-03):** punches and all their combo routes on **one button** (attack, Y by default); **X = kicks**
   (Stage 3; X is `jump` on foot today in `src/controls.js`, that clash is settled when Stage 3 starts); **hitstop is part of
   Stage 1**.
+- **0.21.1 (owner 2026-12-04):** `kick` is its own foot action, X by default; `jump` moved to B.
 - **Done (Stage 1):**
   - `src/sim/fight/moves.js`: all the data. `TUNE` (every tuning number), `POSES` (guard, jab / cross / hook load + extended:
     hips, chest, head, each hand as a target on a cylinder round him + the elbow's pole, the feet), `MOVES` (phase ms, the kinetic

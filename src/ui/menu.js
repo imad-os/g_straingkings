@@ -131,7 +131,9 @@ function show(name, f) {
         const t2 = t;
         for (let c = 0; c < 2; c++) {
             el('div', 'gs-sec', c ? t2.c_drive : t2.c_foot, elList);
-            for (let a = 0; a < ACTS[c].length; a++) {
+            const order = ACTS[c].map((id, i) => i), k = ACTS[c].indexOf('kick');       // (0.21.1: the kick listed right under the strike)
+            if (k >= 0) { order.splice(k, 1); order.splice(ACTS[c].indexOf('attack') + 1, 0, k); }
+            for (const a of order) {
                 if (c === DRIVE && RADIO_ACTS.indexOf(a) >= 0 && !E.radioOk()) continue;   // (the car radio: only with MyPC.music)
                 if (MOVE_ACTS[c].indexOf(a) >= 0) continue;                                  // (0.9.0: the D-pad is shortcuts, not walking)
                 const r = el('div', 'gs-row ck', null, elList);

@@ -108,10 +108,10 @@ const kc = await blow('kcombo', '', 2.0, 1, [14, 30, 40, 50, 60, 70, 80, 90, 105
 const kids = []; for (const s of kc) if (s.m && kids[kids.length - 1] !== s.m) kids.push(s.m);
 check('kick combo 2 m', kids.join() === 'round,kick,mma' && kc.some(s => s.chain === 3) && kc[kc.length - 1].hits >= 3, kids.join(' -> ') + ', hits ' + kc[kc.length - 1].hits + '  ' + kc.map(s => s.m + s.chain + ':' + s.t + ' h' + s.hits + ' x' + s.misses).join(' | '));
 await page.evaluate(() => { for (const Q of window.__hid2) Q.down = 0; });
-// X: the kick with someone in reach in front, the jump with no one (kickTry false)
+// the kick button (X): a kick with someone in reach in front, nothing with no one (kickTry false)
 const kx = await page.evaluate(async () => { const K = window.SK, C = K.crowd, hid = []; for (let k = 0; k < C.active; k++) { const Q = C.list[k]; if (Q.on && Q.down <= 0) { hid.push(Q); Q.down = 9; } } K.lab.paused = false; K.fightReset(); K.fightDev.force = ''; K.labDummy(1.3); K.lab.dummy.P.threat = true; await new Promise(r => setTimeout(r, 800)); const near = K.kickTry();
     K.fightReset(); const D = K.lab.dummy, x = D.P.rx, z = D.P.rz; K.labDummy(6); await new Promise(r => setTimeout(r, 800)); const far = K.kickTry(); K.fightReset(); for (const Q of hid) Q.down = 0; return { near, far }; });
-check('X kicks / jumps', kx.near === true && kx.far === false, JSON.stringify(kx));
+check('kick needs reach', kx.near === true && kx.far === false, JSON.stringify(kx));
 // (0.17.12) auto aim (the dummy marked a threat: chosen over people passing in front, as an enemy is): the dummy 35 degrees off his facing, 1.1 m: one press (no forced move) lands; 3.5 m away: faced, no blow
 async function offAim(dist, turn) {
     await page.evaluate(([d, a]) => { const K = window.SK, p = K.player; K.lab.paused = false; K.fightReset(); K.labDummy(d); K.lab.dummy.P.threat = true; K.fightDev.force = ''; const L = K.fighter.last; L.hits = 0; L.misses = 0; }, [dist, turn]);

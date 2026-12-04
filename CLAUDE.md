@@ -681,6 +681,10 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   view direction, raw colour, NaN / Inf, lengths): **Developer tools > Car shader view** (`CARDIAG.view`, `cv_md`) and the bug
   report's `cars.self` (main.js `carSelfTest`: a red hatch drawn alone into a 48² picture in each view, read back: average r g b,
   pixels, darkest / brightest). Check: `tests/cardiag.mjs`.
+- **0.21.1 the kick its own button** (owner 2026-12-04: "the kick button is not on the list"; he chose X): `kick` is a foot
+  action (index 17, X by default), listed under Strike in Settings > Controls and in the foot pad hint; the jump moved to B.
+  Saved pads are migrated (jump on X with B free -> jump B, kick X; else kick X or R3 if free). Unbound, the jump button
+  kicks as before. Still only with the fists and someone in reach (kickTry).
 - **0.21.0 a helicopter he flies** (owner 2026-12-04: "add a small helicopter that can be driven by the player and add it to
   dev mode to spawn for tests, get a 3d model and audio for it"): Developer tools > Spawn a vehicle > Light helicopter
   (`spawnChopper`). A downloaded model (Omkar_suryavanshi, CC BY 4.0, credited on the title screen and in

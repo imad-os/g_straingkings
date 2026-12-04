@@ -471,7 +471,7 @@ function chopHint() {
 // the controls line for a controller, from the player's own buttons (Settings > Controls)
 function padHint(c, bike) {
     const B = (a) => btnOf(c, a), it = (a, s) => B(a) >= 0 ? '  ·  ' + glyph(B(a)) + '\u00a0' + s.replace(/ /g, '\u00a0') : '';
-    if (c === FOOT) return '+ ' + t.h_menu + '  ·  ' + t.h_walk + it(F.sprint, t.a_sprint) + it(F.aim, t.a_aim) + it(F.fire, t.a_fire) + it(F.attack, t.a_attack)
+    if (c === FOOT) return '+ ' + t.h_menu + '  ·  ' + t.h_walk + it(F.sprint, t.a_sprint) + it(F.aim, t.a_aim) + it(F.fire, t.a_fire) + it(F.attack, t.a_attack) + it(F.kick, t.a_kick) + it(F.jump, t.a_jump)
         + (B(F.wprev) >= 0 && B(F.wnext) >= 0 ? '  ·  ' + glyph(B(F.wprev)) + '\u00a0/\u00a0' + glyph(B(F.wnext)) + '\u00a0' + t.h_weapon : it(F.wprev, t.a_wprev) + it(F.wnext, t.a_wnext)) + it(F.interact, t.h_interact);
     return '+ ' + t.h_menu + it(D.accel, bike ? t.b_accel : t.a_accel) + it(D.brake, bike ? t.b_brake : t.a_brake) + it(D.hand, bike ? t.b_handbrake : t.a_handbrake) + it(D.cam, t.a_camera) + it(D.exit, bike ? t.b_exit : t.a_exit);
 }
@@ -2374,7 +2374,8 @@ function onButton(i, pressed) {
             else if (a === F.aim && camMode === 5 && player.on && arms.cur === 0 && talkNear()) talkOpen(talkNear());   // (0.17.16: empty hands, LT on someone: talk)
             else if (a === F.sprint) { if (isClick(FOOT, F.sprint)) { sprintOn = !sprintOn; sprintOffT = 0; } }
             else if (a === F.attack) strikeHit = true;
-            else if (a === F.jump) { if (!kickTry() && !room.on) jump(); }   // (0.8.2, src/sim/player.js; Stage 2: a kick when one is in reach, fight.js)
+            else if (a === F.kick) kickTry();                               // (0.21.1 the kick's own button: with the fists, someone in reach in front; src/sim/fight/fight.js)
+            else if (a === F.jump) { if (!(btnOf(FOOT, F.kick) < 0 && kickTry()) && !room.on) jump(); }   // (0.8.2, src/sim/player.js; a kick here too only when it has no button)
             else if (a === F.wprev || a === F.wnext) nextWeapon(a === F.wnext ? 1 : -1);
             else if (a === F.map) openBigmap(true);
             else if (a === F.phone) openPhone(!phone.open);

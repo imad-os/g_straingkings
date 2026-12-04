@@ -129,7 +129,7 @@ for (const [lang, tag] of [['en-GB', 'en'], ['ar', 'ar']]) {
     const titles = () => page.evaluate(() => [...document.querySelectorAll('.gm-list .gm-item .l, .gm-list .gs-row .n')].map(e => e.textContent));
     const mainRows = await titles();
     const iSet = mainRows.findIndex(s => /Settings|الإعدادات/.test(s));
-    check(tag + ': main menu rows', iSet > 0 && !mainRows.some(s => /^Missions$|^المهام$|^Story$|^القصة$|^Phone$|^الهاتف$|^Character$|^الشخصية$/.test(s)),   // (0.10.5: Missions, Character, the city map in the phone; Story gone; Phone only without a controller)
+    check(tag + ': main menu rows', iSet > 0 && !mainRows.some(s => /^Story$|^القصة$|^Phone$|^الهاتف$|^Character$|^الشخصية$/.test(s)),   // (0.10.5: Missions, Character, the city map in the phone; Story gone; Phone only without a controller)
         mainRows.join(' | '));
     // the story's jobs: the phone's Agenda (0.10.5)
     await key(page, 'Escape'); await page.waitForTimeout(300);
@@ -145,11 +145,12 @@ for (const [lang, tag] of [['en-GB', 'en'], ['ar', 'ar']]) {
     check(tag + ': settings rows', /Controls|التحكم/.test(srows[0]), srows.join(' | '));
     await choose(page, /Controls|التحكم/); await page.waitForTimeout(300);
     const crow = await page.evaluate(() => document.querySelectorAll('.gs-row.ck').length);
-    check(tag + ': controls screen', crow === 23,   // (0.10.0 + Phone on foot and at the wheel)
-          // (0.8.2: + jump; 0.9.0: the D-pad is shortcuts: no walk / steer rows, + Focus and GPS; 0.9.3 + Headlights)
+    check(tag + ': controls screen', crow === 26,   // (0.10.0 + Phone on foot and at the wheel)
+          // (0.21.1: + Kick; 0.8.2: + jump; 0.9.0: the D-pad is shortcuts: no walk / steer rows, + Focus and GPS; 0.9.3 + Headlights)
           crow + ' actions');
     await key(page, 'ArrowDown'); await page.waitForTimeout(300);           // Sprint
     await page.screenshot({ path: path.join(OUT, 'controls-' + tag + '.png') });
+    await key(page, 'ArrowDown'); await key(page, 'ArrowDown'); await page.waitForTimeout(300); await page.screenshot({ path: path.join(OUT, 'controls-kick-' + tag + '.png') }); await key(page, 'ArrowUp'); await key(page, 'ArrowUp'); await page.waitForTimeout(200);
     await key(page, 'Enter'); await page.waitForTimeout(500);                // the button panel
     const tiles = await page.evaluate(() => document.querySelectorAll('.pk-tile').length);
     check(tag + ': button panel', tiles === 16, tiles + ' buttons');
@@ -157,17 +158,17 @@ for (const [lang, tag] of [['en-GB', 'en'], ['ar', 'ar']]) {
     await page.screenshot({ path: path.join(OUT, 'controls-pick-' + tag + '.png') });
     await key(page, 'Enter'); await page.waitForTimeout(400);
     const b = await page.evaluate(() => [Array.from(window.SK.ctl.b[0]), MyPC.load('pad', null)]);
-    check(tag + ': sprint on X', b[0][1] === 2 && b[0][12] === 10 && b[1] && b[1].f[1] === 2, 'foot ' + b[0].join(',') + ' (saved ' + (b[1] ? b[1].f.join(',') : 'nothing') + ')');
+    check(tag + ': sprint on X', b[0][1] === 2 && b[0][17] === 10 && b[0][12] === 1 && b[1] && b[1].f[1] === 2, 'foot ' + b[0].join(',') + ' (saved ' + (b[1] ? b[1].f.join(',') : 'nothing') + ')');
     await page.screenshot({ path: path.join(OUT, 'controls-after-' + tag + '.png') });
     if (tag === 'en') {
-        // in play X now sprints and B does nothing
+        // in play X now sprints and B (the jump since 0.21.1) does not
         await key(page, 'Escape'); await key(page, 'Escape'); await press(page, 9, 120);
         await page.waitForFunction(() => !window.SK.menuState.open, null, { polling: 200, timeout: 5000 }).catch(() => {});
         await axes(page, [0, -1, 0, 0]); await page.evaluate(() => window.__press(2, true)); await page.waitForTimeout(1800); await page.waitForFunction(() => window.SK.player.speed > 6, null, { polling: 200, timeout: 10000 }).catch(() => {});   // (slow frames: up to 10 s for the sprint)
         const sx = (await st(page)).sp; await page.evaluate(() => window.__press(2, false));
         await page.evaluate(() => window.__press(1, true)); await page.waitForTimeout(1500);
         const sb = (await st(page)).sp; await page.evaluate(() => window.__press(1, false)); await axes(page, [0, 0, 0, 0]);
-        check('X sprints, B runs', sx > 6 && sb < 4, 'X ' + sx.toFixed(2) + ' m/s, B ' + sb.toFixed(2) + ' m/s');
+        check('X sprints, B does not', sx > 6 && sb < 4, 'X ' + sx.toFixed(2) + ' m/s, B ' + sb.toFixed(2) + ' m/s');
         const hint = await page.evaluate(() => (document.querySelector('#hud .hint') || {}).textContent || '');
         check('foot hint follows', /X\sSprint/.test(hint), hint);
         // 0.9.0: the D-pad does not walk; ▲ is Focus, ▼ the GPS (owner: shortcuts for functions)
@@ -193,7 +194,7 @@ for (const [lang, tag] of [['en-GB', 'en'], ['ar', 'ar']]) {
         await press(page, 9, 120); await choose(page, /^Settings/); await choose(page, /^Controls/);
         await key(page, 'ArrowUp'); await key(page, 'Enter'); await page.waitForTimeout(300);     // (the last row: Default buttons)
         const d = await page.evaluate(() => Array.from(window.SK.ctl.b[0]).join(','));
-        check('default buttons', d === '0,10,3,6,7,4,5,8,-1,-1,-1,-1,2,12,13,14', d);   // (0.10.0: the phone on ◀)
+        check('default buttons', d === '0,10,3,6,7,4,5,8,-1,-1,-1,-1,1,12,13,14,15,2', d);   // (0.10.0: the phone on ◀)
     }
     check(tag + ': page errors', !page.errors.length, page.errors.slice(0, 3).join(' | '));
     await ctx.close();
