@@ -1,5 +1,5 @@
 // 0.16.36 (owner: "recordings: generate them, multiple versions"): the police radio's voices, the GPS voice, the helicopter's
-// sound, in English and Arabic. Must print "all passed".   SDK=/path/to/mypc-sdk.js node tests/voices.mjs <out folder>
+// sound, in English and Arabic; 0.17.16: strangers' and Salma's spoken lines, a passer-by's cry. Must print "all passed".   SDK=/path/to/mypc-sdk.js node tests/voices.mjs <out folder>
 import { createRequire } from 'node:module';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -60,6 +60,20 @@ for (const loc of ['en-US', 'ar']) {
     await page.evaluate(() => { const K = window.SK; K.resetPolice(); K.snd.log = []; const p = K.player; K.navSet('pin', 'x', 'test', p.x + 400, p.z + 300); });
     const gps = await page.waitForFunction(() => window.SK.snd.log.indexOf('voice:gps') >= 0, null, { polling: 300, timeout: 20000 }).then(() => true).catch(() => false);
     check(loc + ': the GPS speaks', gps, JSON.stringify(await page.evaluate(() => Object.keys(window.SK.voice.buf).filter(k => k.startsWith('gps')))));
+    // (0.17.17) people: a stranger's line, then Salma's, each in a voice of their own; a cry
+    await page.evaluate(() => { const K = window.SK; K.navClear(); K.resetPolice(); K.snd.log = []; K.talk.first = 1e9; });
+    const said = await page.evaluate(() => { const K = window.SK, P = K.crowd.list.slice(0, K.crowd.active).find(P => P.on && !P.agent && !P.seatArr); K.talk.cool = 0; K.talkOpen(P); return { who: (P.body ? 'f' : 'm') + (P.nm % 2), k: K.talk.line_k }; });
+    const npc = await page.waitForFunction(() => window.SK.snd.log.indexOf('voice:fx') >= 0 && Object.keys(window.SK.voice.buf).find(k => k.startsWith('talk/') && !k.includes('salma')), null, { polling: 300, timeout: 20000 }).then(h => h.jsonValue()).catch(() => '');
+    check(loc + ': a stranger speaks', !!npc && npc.includes('_' + said.who + '_' + said.k), npc + ' ' + JSON.stringify(said));
+    await page.evaluate(() => { const K = window.SK; K.talkClose(); K.snd.log = []; const p = K.player, d = (P) => Math.hypot(P.rx - p.x, P.rz - p.z); const P = K.crowd.list.filter(P => P.on && !P.agent && P.hp !== 0).sort((a, b) => d(a) - d(b))[0]; P.brave = 0.1; P.down = 0; P.seatArr = 0; K.hurt(P, 5, P.rx + 1, P.rz, false); K.__V = P; });
+    const cry = await page.waitForFunction(() => Object.keys(window.SK.voice.buf).find(k => k.includes('_bark_')), null, { polling: 300, timeout: 20000 }).then(h => h.jsonValue()).catch(() => '');
+    const near = await page.evaluate(() => Math.round(Math.hypot(window.SK.__V.rx - window.SK.player.x, window.SK.__V.rz - window.SK.player.z)));
+    check(loc + ': a cry when struck', !!cry || near > 28, cry + ' at ' + near + ' m');
+    await page.evaluate(() => { const K = window.SK, r = K.rel; K.talkClose(); r.met = true; r.stage = 2; r.trust = 75; r.dangerT = 1e9; r.nextMsg = 1e9; r.awayT = 0; K.setClock(18 * 60); const S = K.cafeOf(); K.walkTo(S.px, S.pz, S.h); });
+    await page.waitForFunction(() => !!window.SK.salmaP(), null, { polling: 300, timeout: 60000 }).catch(() => {});
+    await page.evaluate(() => { const K = window.SK, P = K.salmaP(), a = K.player.h; K.walkTo(P.rx - Math.sin(a) * 1.5, P.rz - Math.cos(a) * 1.5, a); K.talk.cool = 0; K.snd.log = []; K.talkOpen(K.salmaP()); });
+    const her = await page.waitForFunction(() => window.SK.snd.log.indexOf('voice:fx') >= 0 && Object.keys(window.SK.voice.buf).find(k => k.includes('_salma_')), null, { polling: 300, timeout: 20000 }).then(h => h.jsonValue()).catch(() => '');
+    check(loc + ': Salma speaks, her voice', !!her, her);
     await ctx.close();
 }
 check('no page errors', !errors.length, errors.slice(0, 3).join(' | '));

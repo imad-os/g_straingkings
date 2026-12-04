@@ -681,6 +681,11 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   view direction, raw colour, NaN / Inf, lengths): **Developer tools > Car shader view** (`CARDIAG.view`, `cv_md`) and the bug
   report's `cars.self` (main.js `carSelfTest`: a red hatch drawn alone into a 48² picture in each view, read back: average r g b,
   pixels, darkest / brightest). Check: `tests/cardiag.mjs`.
+- **0.17.17 spoken people** (`tools/voice-lines.mjs` -> `tools/voice-lines.json`, `tools/voices.py`, `src/audio/voice.js`
+  `talkVoice` / `bark`): strangers in four voices per language (m0 m1 f0 f1), Salma in her own; emotions by pace / pitch /
+  loudness / a slight tremble (no distortion: the owner found effects unclear); Arabic has only a man's Piper voice (women =
+  pitched up). Police radio: clear voice, key click, faint static, end beep. After changing spoken texts run
+  `node tools/voice-lines.mjs` and push: the Action `voices.yml` regenerates (~18 min) and commits as voice-bot; `git pull`.
 - **0.17.16 talking, immersive; Salma face to face, and beside him** (`src/sim/talk.js`, `romance.js`, `src/i18n-salma.js`):
   cinema bars, subtitle, up to four lines on the four directions = the pad's face buttons (A best, X risky, Y next, B leave) and
   the remote's arrows (OK = the best). Lines are picked by the moment: witness; gun out (threaten / rob); heated (calm down /
