@@ -681,6 +681,13 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   view direction, raw colour, NaN / Inf, lengths): **Developer tools > Car shader view** (`CARDIAG.view`, `cv_md`) and the bug
   report's `cars.self` (main.js `carSelfTest`: a red hatch drawn alone into a 48² picture in each view, read back: average r g b,
   pixels, darkest / brightest). Check: `tests/cardiag.mjs`.
+- **0.22.2 long loading screens and missing place signs** (owner 2026-12-05): one cause. `updateStreaming` waits while the sun's
+  shadow map is being redrawn (`SJOB.on`), and a redraw left half done never ended when nothing drew it: under a loading screen
+  (then 12 s, its limit, with nothing built), at night, with the automatic shadow guard, inside a room. Now dropped in all
+  those cases. Also a tile dropped half built stayed counted (`world.building`: "busy" for good), and shop fronts waited for
+  all streaming to stop (hardly ever at the wheel). **Rule: whatever holds the streaming must end when it is not advancing.**
+  Places: a sign over every door (safehouses too), the ring and badge on the pavement as drawn (`footAt`), larger, seen to
+  ~130 m. Check: `tests/loadfix.mjs`.
 - **0.22.1 music from some buildings** (owner 2026-12-05: "the ambience alone, without music; music added sometimes near a
   building, not all the time nor all buildings"): `src/audio/streetmusic.js` = half the cafes, a third of the clothes shops
   (open) and a house window here and there (09:00-23:30), in spells of 150 s, four in ten with music; the places' own tracks,

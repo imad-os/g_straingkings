@@ -461,6 +461,7 @@ function fetchTile(t) {
 }
 function unloadTile(t) {
     if (active === t) active = null;
+    if (t.st === 3) world.building--;                                   // (0.22.2: dropped half built: it stayed counted, the city 'busy' for good)
     for (const ch of t.chunks) {
         freeMesh(ch.mBase); freeMesh(ch.mProp); freeMesh(ch.mBaseA); freeMesh(ch.mGlow); freeMesh(ch.lod1); freeMesh(ch.m0); freeMesh(ch.m0a);
         const k = world.chunks.indexOf(ch); if (k >= 0) world.chunks.splice(k, 1);
@@ -687,6 +688,10 @@ export function pvsSees(gi, gj) {
     const k = kz * W + kx;
     return (world.pvs.d[PVS.base + (k >> 3)] & (1 << (k & 7))) !== 0;
 }
+// (dev: tests/loadfix.mjs) the tile being built right now is dropped, as when he is suddenly far from it
+export function dropHalfBuilt() { if (!active) return null; const before = world.building; unloadTile(active); return { before, after: world.building }; }
+// (0.22.2) look for what is wanted on the very next step (a loading screen must not lift before anything has been asked for)
+export function replan() { frameCount = 14; }
 export function streamingBusy() { return world.building > 0 || inFlight > 0; }
 
 // road paint on the asphalt of one chunk: centre dashes, edge lines on main streets, zebra crossings before junctions

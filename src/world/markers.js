@@ -4,12 +4,12 @@
 //    turning slowly inside it, a soft glow in the middle (added light, stronger at night);
 //  - over the door, a badge facing the camera: a dark rounded square with a coloured rim and the place's icon (a cocktail glass,
 //    a coffee cup, a pistol, a house, a spray can, a parcel, a chequered flag, a fist), drawn once into a small atlas; it fades
-//    out from 45 to 75 m and grows a little with the distance so it stays readable.
+//    out from 100 to 130 m and grows with the distance so it stays readable from a car (0.22.2).
 // A race start (on the street, no building) gets the ring and the badge on the street. One instanced draw for the rings, one
 // for the badges; nothing allocated per frame.
 import { gl, program, canvasTexture } from '../engine/gl.js';
 
-const MAX = 16;
+const MAX = 24;
 export const marks = { n: 0, d: new Float32Array(MAX * 8), t: 0, night: 0, on: true };   // x, y, z, size, r, g, b, icon (a < 0: the ring)
 // the icons' order in the atlas (8 across, 128 px each)
 export const ICON = { club: 0, biz: 1, guns: 2, safe: 3, respray: 4, courier: 5, race: 6, fight: 7, clothes: 8 };
@@ -130,7 +130,7 @@ export function drawMarkers(vp, view, eye, stats) {
     let n = 0;
     for (let i = 0; i < MK.n; i++) {
         const o = n * 8, c = MARK_COL_L[MK.kind[i]];
-        BUF[o] = MK.ring[i * 3]; BUF[o + 1] = MK.ring[i * 3 + 1]; BUF[o + 2] = MK.ring[i * 3 + 2]; BUF[o + 3] = 1.15;
+        BUF[o] = MK.ring[i * 3]; BUF[o + 1] = MK.ring[i * 3 + 1]; BUF[o + 2] = MK.ring[i * 3 + 2]; BUF[o + 3] = 1.7;
         BUF[o + 4] = c[0]; BUF[o + 5] = c[1]; BUF[o + 6] = c[2]; BUF[o + 7] = 0; n++;
     }
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, BUF, 0, n * 8);
@@ -141,8 +141,8 @@ export function drawMarkers(vp, view, eye, stats) {
     n = 0;
     for (let i = 0; i < MK.n; i++) {
         const bx = MK.badge[i * 3], by = MK.badge[i * 3 + 1], bz = MK.badge[i * 3 + 2], dx = bx - eye[0], dy = by - eye[1], dz = bz - eye[2], d = Math.sqrt(dx * dx + dy * dy + dz * dz);
-        if (d > 75) continue;
-        const o = n * 8, c = MARK_COL_L[MK.kind[i]], s = Math.min(1.1, Math.max(0.42, d * 0.02)), a = d < 45 ? 1 : 1 - (d - 45) / 30;
+        if (d > 130) continue;
+        const o = n * 8, c = MARK_COL_L[MK.kind[i]], s = Math.min(2.0, Math.max(0.46, d * 0.021)), a = d < 100 ? 1 : 1 - (d - 100) / 30;
         BUF[o] = bx; BUF[o + 1] = by; BUF[o + 2] = bz; BUF[o + 3] = s;
         BUF[o + 4] = c[0]; BUF[o + 5] = c[1]; BUF[o + 6] = c[2]; BUF[o + 7] = MK.kind[i] + Math.max(0.02, a) * 0.99; n++;
     }

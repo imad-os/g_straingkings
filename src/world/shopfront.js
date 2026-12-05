@@ -7,7 +7,7 @@
 // SIGN_FS). Built once, nothing per frame but the draw.
 import { Builder, mesh, canvasTexture } from '../engine/gl.js';
 import { K } from './materials.js';
-import { world, heightAt, onStreet } from './world.js';
+import { world, onStreet, footAt } from './world.js';
 
 // the signs (0.11.0: one small texture per place, drawn from its name when its front is built: src/sim/places.js S.name)
 const DOORS = { safe: [[24, 58, 44], [32, 72, 56]], guns: [[58, 36, 22], [72, 46, 30]], courier: [[20, 42, 80], [28, 56, 102]], club: [[16, 16, 20], [30, 30, 36]], biz: [[22, 70, 128], [30, 88, 156]], clothes: [[30, 32, 36], [44, 46, 52]] };
@@ -136,16 +136,16 @@ function built(x, z, r) {
     r = r || 30;
     for (let a = -1; a <= 1; a += 2) for (let b = -1; b <= 1; b += 2) {
         const t = world.tiles.get(Math.floor((x + a * r - world.bx) / world.T) * 1000 + Math.floor((z + b * r - world.bz) / world.T));
-        if (!t || t.st !== 4) return false;
+        if (t && t.st !== 4) return false;                              // (no tile there: sea or open land, nothing to wait for)
     }
     return true;
 }
-// each second: the places near the camera whose building is loaded get their front (once)
-let streaming = () => false;
-export function updateShopFronts(SHOPS, ex, ez, busy) {
-    if (busy) streaming = busy;
-    if (streaming()) return;                                                   // (tiles still building: their lots may be nearer)
-    for (let i = 0; i < SHOPS.length; i++) {
+// each second: the places near the camera whose building is loaded get their front (once; at most three a second)
+// (0.22.2, owner: "places should have a ring on the ground and a banner over the door, now none": it waited until nothing at all
+// was streaming, which hardly happens at the wheel; the tiles round the place, checked by built(), are what it needs)
+export function updateShopFronts(SHOPS, ex, ez) {
+    let made = 0;
+    for (let i = 0; i < SHOPS.length && made < 3; i++) {
         const S = SHOPS[i];
         if (S.front || S.px === undefined || S.kind === 'race') continue;
         const d2 = (S.px - ex) ** 2 + (S.pz - ez) ** 2; if (d2 > 220 * 220 || !built(S.px, S.pz)) continue;
@@ -158,13 +158,12 @@ export function updateShopFronts(SHOPS, ex, ez, busy) {
         if (S.kind !== 'respray' && !(S.kind === 'safe' && S.garage)) {        // (0.15.5) the place's spot: on the pavement at its door, facing in
             S.px = F.ax + F.nx * 1.3; S.pz = F.az + F.nz * 1.3; S.h = Math.atan2(F.nz, -F.nx); S.moved = true;
         }
-        const y = heightAt(F.ax + F.nx * 0.8, F.az + F.nz * 0.8);
+        const y = footAt(F.ax + F.nx * 0.8, F.az + F.nz * 0.8) - 0.12;   // (0.22.2: the door stands on the pavement as drawn)
         const b = new Builder(1024), face = new Builder(16);
         if (S.kind === 'respray' || S.kind === 'fight') shutter(b, F, y); else door(b, F, y, S.id === 'phare' ? 'club' : S.kind, S.pal);
-        const sg = S.kind !== 'safe';                                           // (a sign over every place but the safehouses)
-        if (sg) sign(b, face, F, y + (S.kind === 'respray' || S.kind === 'fight' ? 3.3 : 2.95), S.kind === 'respray' || S.kind === 'fight' ? 3.6 : 3.0);
+        sign(b, face, F, y + (S.kind === 'respray' || S.kind === 'fight' ? 3.3 : 2.95), S.kind === 'respray' || S.kind === 'fight' ? 3.6 : 3.0);
         if (S.kind === 'club' || S.id === 'phare') neon(b, F, y, S.pal);
-        const f = { m: mesh(b), face: sg ? mesh(face) : null, tex: sg ? signTexture(S) : null, x: F.ax, y: y + 1.6, z: F.az, nx: F.nx, nz: F.nz, vis: false };
-        S.front = f; fronts.list.push(f);
+        const f = { m: mesh(b), face: mesh(face), tex: signTexture(S), x: F.ax, y: y + 1.6, z: F.az, nx: F.nx, nz: F.nz, vis: false };
+        S.front = f; fronts.list.push(f); made++;
     }
 }
