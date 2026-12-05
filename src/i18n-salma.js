@@ -7,7 +7,7 @@ export const SALMATXT = {
         tk_o2: { defuse: 'Easy, easy. No problem.', provoke: 'Come on, then!', threat: 'Get out of here!' },
         tk2: { defuse: { ok: ['…Alright. Forget it.', 'Fine. Just watch your mouth.', 'OK, OK. We’re good.'], angry: ['Too late for that!', 'Don’t you calm me down!'] }, provoke: { angry: ['That’s it! Come here!', 'You asked for it!'], scared: ['I don’t want trouble!', 'Forget it, I’m leaving!'] }, threat: { angry: ['You think that scares me?!', 'Put it down and say that!'], scared: ['Don’t shoot! I’m going, I’m going!', 'Please, no! I have children!'] } },
         gf_p: 'Talk to Salma',
-        gf_o: { sorry: 'I’m sorry', ok: 'Are you OK?', patch: 'Can you patch me up?', wait: 'Wait here', follow: 'Come with me', tea: 'Let’s sit for a tea', home: 'Go home', job: 'Ride with me on a job', hang: 'Walk with me', sweet: 'You look beautiful', dinner: 'Dinner tonight?', how: 'How was your day?', bye: 'See you' },
+        gf_o: { sorry: 'I’m sorry', ok: 'Are you OK?', patch: 'Can you patch me up?', wait: 'Wait here', follow: 'Come with me', tea: 'Let’s sit for a tea', home: 'Go home', job: 'Ride with me on a job', hang: 'Walk with me', sweet: 'You look beautiful', dinner: 'Dinner tonight?', how: 'How was your day?', on: 'Let’s go', bye: 'See you' },
         gf_rem: 'Remember:', rl_pt_arrest: 'They let me go this morning. My hands are still shaking. Are you OK?',
         gf: {
             leave_meet: ['I have to run. Write to me, OK?', 'I’m walking home now. You have my number.'],
@@ -72,7 +72,7 @@ export const SALMATXT = {
         tk_o2: { defuse: 'Doucement. Pas de problème.', provoke: 'Viens, alors !', threat: 'Dégage d’ici !' },
         tk2: { defuse: { ok: ['…Ça va. Laisse tomber.', 'Bon. Surveille ta bouche.', 'OK, OK. C’est réglé.'], angry: ['Trop tard pour ça !', 'Ne me dis pas de me calmer !'] }, provoke: { angry: ['Ça suffit ! Viens là !', 'Tu l’auras cherché !'], scared: ['Je ne veux pas d’ennuis !', 'Laisse tomber, je pars !'] }, threat: { angry: ['Tu crois que ça me fait peur ?!', 'Pose ça et redis-le !'], scared: ['Ne tire pas ! Je pars, je pars !', 'Non, pitié ! J’ai des enfants !'] } },
         gf_p: 'Parler à Salma',
-        gf_o: { sorry: 'Je suis désolé', ok: 'Ça va ?', patch: 'Tu peux me soigner ?', wait: 'Attends ici', follow: 'Viens avec moi', tea: 'On prend un thé ?', home: 'Rentre chez toi', job: 'Fais ce coup avec moi', hang: 'Marche avec moi', sweet: 'Tu es magnifique', dinner: 'On dîne ce soir ?', how: 'Ta journée ?', bye: 'À bientôt' },
+        gf_o: { sorry: 'Je suis désolé', ok: 'Ça va ?', patch: 'Tu peux me soigner ?', wait: 'Attends ici', follow: 'Viens avec moi', tea: 'On prend un thé ?', home: 'Rentre chez toi', job: 'Fais ce coup avec moi', hang: 'Marche avec moi', sweet: 'Tu es magnifique', dinner: 'On dîne ce soir ?', how: 'Ta journée ?', on: 'On y va', bye: 'À bientôt' },
         gf_rem: 'N’oublie pas :', rl_pt_arrest: 'Ils m’ont relâchée ce matin. J’ai encore les mains qui tremblent. Tu vas bien ?',
         gf: {
             leave_meet: ['Je dois filer. Écris-moi, d’accord ?', 'Je rentre à pied. Tu as mon numéro.'],
@@ -137,7 +137,7 @@ export const SALMATXT = {
         tk_o2: { defuse: 'Tranquilo. No pasa nada.', provoke: '¡Venga, ven!', threat: '¡Lárgate de aquí!' },
         tk2: { defuse: { ok: ['…Vale. Olvídalo.', 'Bien. Cuida esa boca.', 'Ya, ya. Estamos en paz.'], angry: ['¡Tarde para eso!', '¡No me digas que me calme!'] }, provoke: { angry: ['¡Se acabó! ¡Ven aquí!', '¡Tú lo has querido!'], scared: ['¡No quiero líos!', '¡Déjalo, me voy!'] }, threat: { angry: ['¿Crees que eso me asusta?', '¡Suelta eso y repítelo!'], scared: ['¡No dispares! ¡Me voy, me voy!', '¡No, por favor! ¡Tengo hijos!'] } },
         gf_p: 'Hablar con Salma',
-        gf_o: { sorry: 'Lo siento', ok: '¿Estás bien?', patch: '¿Me curas?', wait: 'Espera aquí', follow: 'Ven conmigo', tea: '¿Tomamos un té?', home: 'Vete a casa', job: 'Ven a un trabajo', hang: 'Pasea conmigo', sweet: 'Estás preciosa', dinner: '¿Cenamos hoy?', how: '¿Qué tal tu día?', bye: 'Hasta luego' },
+        gf_o: { sorry: 'Lo siento', ok: '¿Estás bien?', patch: '¿Me curas?', wait: 'Espera aquí', follow: 'Ven conmigo', tea: '¿Tomamos un té?', home: 'Vete a casa', job: 'Ven a un trabajo', hang: 'Pasea conmigo', sweet: 'Estás preciosa', dinner: '¿Cenamos hoy?', how: '¿Qué tal tu día?', on: 'Vamos', bye: 'Hasta luego' },
         gf_rem: 'Recuerda:', rl_pt_arrest: 'Me soltaron esta mañana. Todavía me tiemblan las manos. ¿Estás bien?',
         gf: {
             leave_meet: ['Tengo que irme. Escríbeme, ¿vale?', 'Me voy andando a casa. Tienes mi número.'],
@@ -202,7 +202,7 @@ export const SALMATXT = {
         tk_o2: { defuse: 'على مهلك. لا مشكلة.', provoke: 'تعال إذن!', threat: 'ابتعد من هنا!' },
         tk2: { defuse: { ok: ['…حسناً. انسَ الأمر.', 'طيب. انتبه لكلامك.', 'خلاص، خلاص. انتهى.'], angry: ['فات الأوان!', 'لا تقل لي اهدأ!'] }, provoke: { angry: ['كفى! تعال هنا!', 'أنت أردت ذلك!'], scared: ['لا أريد مشاكل!', 'انسَ الأمر، أنا ذاهب!'] }, threat: { angry: ['تظن أن هذا يخيفني؟!', 'ضعه وقلها مرة أخرى!'], scared: ['لا تطلق النار! سأذهب، سأذهب!', 'أرجوك لا! عندي أطفال!'] } },
         gf_p: 'تحدّث مع سلمى',
-        gf_o: { sorry: 'أنا آسف', ok: 'هل أنتِ بخير؟', patch: 'هل تعالجينني؟', wait: 'انتظري هنا', follow: 'تعالي معي', tea: 'نشرب شاياً؟', home: 'عودي إلى البيت', job: 'رافقيني في مهمة', hang: 'تمشّي معي', sweet: 'تبدين رائعة', dinner: 'عشاء الليلة؟', how: 'كيف كان يومك؟', bye: 'إلى اللقاء' },
+        gf_o: { sorry: 'أنا آسف', ok: 'هل أنتِ بخير؟', patch: 'هل تعالجينني؟', wait: 'انتظري هنا', follow: 'تعالي معي', tea: 'نشرب شاياً؟', home: 'عودي إلى البيت', job: 'رافقيني في مهمة', hang: 'تمشّي معي', sweet: 'تبدين رائعة', dinner: 'عشاء الليلة؟', how: 'كيف كان يومك؟', on: 'هيا بنا', bye: 'إلى اللقاء' },
         gf_rem: 'تذكّر:', rl_pt_arrest: 'أطلقوا سراحي هذا الصباح. ما زالت يداي ترتجفان. هل أنت بخير؟',
         gf: {
             leave_meet: ['يجب أن أذهب. راسلني، حسناً؟', 'سأمشي إلى البيت الآن. معك رقمي.'],

@@ -5,7 +5,7 @@
 //
 // What this adds, without touching any force the car is driven by (its acceleration, steering, grip, collisions and crashes stay
 // exactly as they were): the body drawn above the wheels as a sprung mass, three spring-damper modes per car (pitch, roll, heave)
-// at a real car's body frequency (~1.4 Hz) and damping (ζ ~ 0.42: one soft overshoot, then still). Each is pushed by what the
+// at a firm car's body frequency (~1.6 Hz) and damping (ζ ~ 0.42: one soft overshoot, then still). Each is pushed by what the
 // chassis does: braking dives the nose, pulling away squats the tail, a bend rolls the body outward, a bump or a dip in the street
 // heaves it (the vertical acceleration of the chassis, which for his car comes from the physics' own wheel springs on the drawn
 // ground: no new ground queries; for traffic from the street heights it already follows). The wheels stay where the physics /
@@ -13,7 +13,7 @@
 //
 // Cost: a few multiplications per car per frame, state in typed arrays (no allocation), and only for cars within the middle
 // level of detail (G.carL[1]); farther cars are drawn as before and their state starts again when they come near.
-export const SUS = { on: true, w: 8.8, z: 0.42 };       // (dev: SK.SUS.on = false shows the cars without it)
+export const SUS = { on: true, w: 10, z: 0.42 };       // (dev: SK.SUS.on = false shows the cars without it)
 const N = 6;                                            // per car: pitch, its speed, roll, its speed, heave, its speed
 const P = 8;                                            // per car: last x, z, y, h, speed, vertical speed, its frames seen, (spare)
 // traffic: a slot per index of world.cars.moving / police (fixed lists, records reused)
@@ -22,9 +22,10 @@ export const susMoving = { s: new Float64Array(SLOTS * N), p: new Float64Array(S
 export const susPolice = { s: new Float64Array(SLOTS * N), p: new Float64Array(SLOTS * P) };
 const DRV = new Float64Array(N), DP = new Float64Array(8);      // his car
 export const OUT = new Float64Array(5);                         // the drawn rotation (qx, qy, qz, qw) and the heave (m, up)
-// the targets per m/s² of acceleration (pitch / roll in radians, about 2° / 2.5° a g for his car, whose rigid body already
-// pitches a little on its springs; 2.6° / 2.9° for traffic, which has nothing else; its accelerations clamped at 6 m/s²), and the heave per m/s² of vertical acceleration
-const KP_D = 0.0035, KR_D = 0.0045, KH_D = 0.0028, KP_T = 0.0045, KR_T = 0.005, KH_T = 0.004, AT = 6;   // (AT: traffic's accelerations clamped: its speed is set, not driven, and steps)
+// (0.24.0, owner: "too soft": 30 % firmer, w up by the root of 1.3 and every lean / 1.3)
+// the targets per m/s² of acceleration (pitch / roll in radians, about 1.5° / 2° a g for his car, whose rigid body already
+// pitches a little on its springs; 2° / 2.2° for traffic, which has nothing else; its accelerations clamped at 6 m/s²), and the heave per m/s² of vertical acceleration
+const KP_D = 0.0027, KR_D = 0.0035, KH_D = 0.00215, KP_T = 0.0035, KR_T = 0.0038, KH_T = 0.0031, AT = 6;   // (AT: traffic's accelerations clamped: its speed is set, not driven, and steps)
 const AMAX = 11, ANG = 0.075, HMAX = 0.05;              // (clamped: a crash's spike never folds the body)
 
 function clamp(v, a) { return v > a ? a : v < -a ? -a : v; }

@@ -77,7 +77,7 @@ check('rifle', rShots >= 3 && g.peak > 0.1 && g.peak < 1, rShots + ' shots of it
 await reset(); await fireGun(2, 200); g = await got();
 check('pistol', g.log.some(n => n.startsWith('pistol')) && g.peak < sg / 3, 'played ' + g.log.join(' ') + ' · shake ' + g.peak + ' (shotgun ' + sg + ')');
 // ---- the knife: the slash
-await reset(); await page.evaluate(() => { window.SK.arms.cur = 4; }); await page.waitForTimeout(500); await hold(7, 150); await page.waitForTimeout(900); g = await got();
+await reset(); await page.evaluate(() => { window.SK.arms.cur = 4; }); await page.waitForTimeout(500); await hold(3, 150); await page.waitForTimeout(900); g = await got();
 check('knife', g.log.includes('knife'), 'played ' + g.log.join(' '));
 // ---- a petrol bomb: the blast (smaller), a shake
 await reset(); await page.evaluate(() => { const K = window.SK; K.arms.cur = 7; K.arms.ammo[7] = 5; }); await page.waitForTimeout(500);

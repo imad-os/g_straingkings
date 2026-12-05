@@ -688,6 +688,16 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   all streaming to stop (hardly ever at the wheel). **Rule: whatever holds the streaming must end when it is not advancing.**
   Places: a sign over every door (safehouses too), the ring and badge on the pavement as drawn (`footAt`), larger, seen to
   ~130 m. Check: `tests/loadfix.mjs`.
+- **0.24.0 orders, one thing to a button, solid people** (owner 2026-12-05). Salma: "wait here" is always offered and holds a
+  spot (`rel.pt.wait`, saved) through his driving, rooms and long distances; "see you" sends her home; "let's go" only closes
+  the talk. Her double in the car after getting out: `paxSeat()` ran only while driving, so it runs every step now. Controller:
+  ZR (the fire button) talks without a gun and fires with one, never punches; Y strikes; ZL aims only; A is places and vehicles
+  (it talks only with a gun out, or the fire button unset). The prompt shows the button that works. People within `SOLID` (45 m)
+  are pushed out of buildings and cars (`world.solid`, set by player.js); agents out of moving cars too. Suspension 30 % firmer
+  (owner: "too soft"): `FIRM` in vehicle.js (same ride height, same damping ratio), the drawn body's leans / 1.3 and `SUS.w` 10.
+  Already failing on 0.23.0 too (not looked into): aim.mjs jump, impact.mjs rifle, suspension.mjs traffic (0 samples);
+  jumps.mjs needs bot_log/drive/report.json. Test:
+  `SDK=... node tests/salmaorders.mjs <out>` (a fake pad; must print "all passed").
 - **0.23.0 shorter loading, a detail guard, the boats made real** (owner 2026-12-05). Loading lifts when the tiles within
   `NEAR_TILES` (120 m) and the detail within `NEAR_DETAIL` (60 m) are built; the rest comes while he plays. 30 lock off and
   a 22 ms building budget under the cover. `detailGuard`: on 30 fps with the resolution already at its smallest and >10%

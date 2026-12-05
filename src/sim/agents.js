@@ -7,7 +7,7 @@
 import { vehicleHits } from './ragdoll.js';
 import { crowd, newPerson, clipOf, alarm } from '../world/people.js';
 import { world, sightBlocked, heightAt, onStreet, insideLot, footAt } from '../world/world.js';
-import { player, collideBody, room } from './player.js';
+import { player, collideBody, collideTraffic, room } from './player.js';
 import { drive, damageCar } from './drive.js';
 import { spawnFx } from '../world/fx.js';
 import { gunshot, impact, punch } from '../audio/sound.js';
@@ -241,6 +241,7 @@ export function updateAgents(dt) {
                     }
                 }
                 if (d > ROAM && want > 0 && (Math.sin(mh) * dx + Math.cos(mh) * dz) < 0) { want = 0; face = Math.atan2(ex, ez); }
+                if (A.hold) { want = 0; face = Math.atan2(ex, ez); }   // (0.24.0 told to wait: she defends herself where she stands)
             } else if (on && !A.hold) {                             // at his side: a step behind and to his right, walking his pace
                 const hh = player.on ? player.h : drive.on ? drive.veh.yaw() : A.h;
                 const gx = TGT[0] - Math.sin(hh) * 1.6 + Math.cos(hh) * 1.3 - A.x, gz = TGT[2] - Math.cos(hh) * 1.6 - Math.sin(hh) * 1.3 - A.z, gd = Math.sqrt(gx * gx + gz * gz);
@@ -311,7 +312,7 @@ export function updateAgents(dt) {
             const e = Math.sqrt(e2), k = (0.7 - e) * 0.5 / e; A.x += ex * k; A.z += ez * k;
         }
         if (on && player.on && d < 0.7 && d > 1e-3) { A.x -= dx / d * (0.7 - d); A.z -= dz / d * (0.7 - d); }
-        if (P.inRoom) { if (room.on) room.collide(A, 0.3); } else if (d < 150) collideBody(A, 0.3);   // (0.12.1: the fight halls: the room's walls)
+        if (P.inRoom) { if (room.on) room.collide(A, 0.3); } else if (d < 150) { collideBody(A, 0.3); collideTraffic(A, 0.3); }   // (0.12.1: the fight halls: the room's walls; 0.24.0 moving cars too)
         // stuck against something while running: a side step
         const moved = Math.hypot(A.x - A.px, A.z - A.pz); A.px = A.x; A.pz = A.z;
         if (want > 2 && moved < want * dt * 0.3) { if ((A.stuckT += dt) > 0.8) { A.strafeT = 0.9; A.side = -A.side; A.stuckT = 0; } } else A.stuckT = 0;

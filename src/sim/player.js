@@ -6,7 +6,7 @@
 // in step with his feet. Nothing is allocated per step.
 import { crowd, newPerson, dress, clipOf } from '../world/people.js';
 import { applyOutfit } from './clothes.js';
-import { world, heightAt, onStreet, BOX_W, HALF_L, IBQ, insideBuildingQ, footAt } from '../world/world.js';
+import { world, heightAt, onStreet, BOX_W, HALF_L, IBQ, insideBuildingQ, footAt, pushLots } from '../world/world.js';
 import { rng } from '../engine/math.js';
 import { ctl } from '../controls.js';
 import { focus } from './focus.js';
@@ -196,6 +196,36 @@ export function collideBody(p, rad) {
     }
     boxes(p, W.left, rad); boxes(p, W.police, rad);
 }
+// (0.24.0, owner 2026-12-05: "NPCs can't be overlapped by cars or anything: why do they go through cars and walls?") people are
+// kept out of the cars on the move too, and of his own car while it all but stands (moving faster, it hits them:
+// src/sim/ragdoll.js). No allocation.
+export function collideTraffic(p, rad) {
+    const W = world.cars; if (W) boxes(p, W.moving, rad);
+    const C = world.pcar; if (!C.on || C.speed > 0.8) return;
+    const rx = p.x - C.x, rz = p.z - C.z; if (rx * rx + rz * rz > 49) return;
+    const fx = C.fx, fz = C.fz, lx = rx * fz - rz * fx, lz = rx * fx + rz * fz, HX = C.hw, HZ = C.hl + 0.05;
+    let mx = 0, mz = 0;
+    if (Math.abs(lx) < HX && Math.abs(lz) < HZ) { const a = HX - Math.abs(lx), b = HZ - Math.abs(lz); if (a < b) mx = (lx < 0 ? -1 : 1) * (a + rad); else mz = (lz < 0 ? -1 : 1) * (b + rad); }
+    else { const ex = lx - Math.max(-HX, Math.min(HX, lx)), ez = lz - Math.max(-HZ, Math.min(HZ, lz)), d = Math.sqrt(ex * ex + ez * ez); if (d >= rad) return; mx = ex / d * (rad - d); mz = ez / d * (rad - d); }
+    p.x += fz * mx + fx * mz; p.z += -fx * mx + fz * mz;
+}
+// the street's people (src/world/people.js asks through world.solid): out of the walls near them, the standing cars, the moving
+const Q = { x: 0, z: 0 };
+function solidPerson(P, target) {
+    Q.x = target ? P.x + P.ox : P.rx; Q.z = target ? P.z + P.oz : P.rz;
+    const x = Q.x, z = Q.z;
+    pushLots(Q, 0.28); const W = world.cars;
+    if (W) {
+        const T = world.T, ti = Math.floor((Q.x - world.bx) / T), tj = Math.floor((Q.z - world.bz) / T), fx = Q.x - world.bx - ti * T, fz = Q.z - world.bz - tj * T;
+        const di = fx < 7 ? -1 : fx > T - 7 ? 1 : 0, dj = fz < 7 ? -1 : fz > T - 7 ? 1 : 0;
+        for (let a = 0; a <= (di ? 1 : 0); a++) for (let b = 0; b <= (dj ? 1 : 0); b++) { const t = world.tiles.get((ti + a * di) * 1000 + tj + b * dj); if (t && t.parked.length) boxes(Q, t.parked, 0.28); }
+        boxes(Q, W.left, 0.28); boxes(Q, W.police, 0.28);
+    }
+    collideTraffic(Q, 0.28);
+    if (Q.x === x && Q.z === z) return;
+    if (target) { P.ox += Q.x - x; P.oz += Q.z - z; } else { P.rx = Q.x; P.rz = Q.z; }
+}
+world.solid = solidPerson;
 // cars standing still (parked, left, police): each a box 1.84 x 4.2; o pushed out of it
 function boxes(p, P, rad) {
     for (let i = 0; i < P.length; i++) {

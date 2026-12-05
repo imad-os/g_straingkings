@@ -477,40 +477,54 @@ function padHint(c, bike) {
         + (B(F.wprev) >= 0 && B(F.wnext) >= 0 ? '  ·  ' + glyph(B(F.wprev)) + '\u00a0/\u00a0' + glyph(B(F.wnext)) + '\u00a0' + t.h_weapon : it(F.wprev, t.a_wprev) + it(F.wnext, t.a_wnext)) + it(F.interact, t.h_interact);
     return '+ ' + t.h_menu + it(D.accel, bike ? t.b_accel : t.a_accel) + it(D.brake, bike ? t.b_brake : t.a_brake) + it(D.hand, bike ? t.b_handbrake : t.a_handbrake) + it(D.cam, t.a_camera) + it(D.exit, bike ? t.b_exit : t.a_exit);
 }
+// (0.24.0, owner 2026-12-05: "ZL talks to people too; interaction is A's button; talking to people can have its own, like ZR;
+// ZR punches and Y punches too") one thing to a button on a controller: A the places and vehicles, Y the strike, ZL the aim,
+// ZR shooting with a gun in hand and talking to people without one. With a gun out (or the fire button unset) A talks as before.
+function gunOut() { return !WEAPONS[arms.cur].melee; }
+function aTalks() { return btnOf(FOOT, F.fire) < 0 || gunOut(); }
+function padTalk() {                                       // the talk button: Salma first, then whoever he faces
+    if (camMode !== 5 || !player.on || player.knockT > 0) return;
+    const g = relNear(); if (g === 'meet' || g === 'dinner') { relTalk(); return; }
+    const S = salmaNear() || talkNear(); if (S) talkOpen(S);
+}
 // (0.17.16) Salma within reach, to talk to (src/sim/talk.js)
 function salmaNear() { const S = salmaP(); return S && player.on && talkNear() === S ? S : null; }
 function hudPromptUpdate() {
     if (!hudPrompt) return;
     const pads = PADS.n, key = pads ? glyph(camMode === 3 || camMode === 7 ? btnOf(DRIVE, D.exit) : btnOf(FOOT, F.interact)) : 'OK';
+    const tkey = pads && !aTalks() ? glyph(btnOf(FOOT, F.fire)) : key, own = tkey !== key;   // (0.24.0 talking's button; own: not the interact one)
     let k = '';
     const ms = !menuState.open && !seq.on && !room.on && (camMode === 5 || camMode === 3) ? nearStart() : '';   // (not in a boat: OK steps off)
     if (room.on) {                                                  // in the club: its door, its safe
         const tp2 = !menuState.open && !inside.near && !talk.on && camMode === 5 && talkNear();
-        const k2 = !menuState.open && inside.near && !inside.garage ? 'y' + key + inside.near : tp2 ? 'p' + key : '';
+        const k2 = !menuState.open && inside.near && !inside.garage ? 'y' + key + inside.near : tp2 ? 'p' + tkey : '';
         if (k2 === promptK) return;
         promptK = k2; hudPrompt.textContent = '';
         if (!k2) { hudPrompt.style.display = 'none'; return; }
-        hudPrompt.style.display = 'block'; el('span', 'key', key, hudPrompt); hudPrompt.appendChild(document.createTextNode(k2[0] === 'p' ? t.tk_p : t['in_' + inside.near] || ''));
+        hudPrompt.style.display = 'block'; el('span', 'key', k2[0] === 'p' ? tkey : key, hudPrompt); hudPrompt.appendChild(document.createTextNode(k2[0] === 'p' ? t.tk_p : t['in_' + inside.near] || ''));
         return;
     }
     const sh = !ms && !menuState.open && !seq.on && jobs.kind !== 'fight' && (camMode === 5 || camMode === 3) ? shopNear() : null;
     const gn = !menuState.open && !seq.on && camMode === 5 ? relNear() : '';   // (0.15.1 Salma first: she stands by a café's door)
+    const gk = gn === 'wait' ? key : tkey;
     if (ms) k = 'm' + key + ms;
-    else if (gn) k = 'g' + key + gn;
-    else if (!menuState.open && !seq.on && !talk.on && camMode === 5 && salmaNear()) k = 'S' + key;   // (0.17.16: her before the café's door)
+    else if (gn) k = 'g' + gk + gn;
+    else if (!own && !menuState.open && !seq.on && !talk.on && camMode === 5 && salmaNear()) k = 'S' + key;   // (0.17.16: her before the café's door)
     else if (sh) k = 's' + key + sh.id;
-    else if (!menuState.open && !seq.on && !talk.on && camMode === 5 && player.on && talkNear()) k = 'p' + key;   // (0.16.0 talking)
+    else if (!own && !menuState.open && !seq.on && !talk.on && camMode === 5 && player.on && talkNear()) k = 'p' + key;   // (0.16.0 talking)
     else if (!menuState.open && !seq.on && camMode === 5 && player.on && chopperNear(player.x, player.z)) k = 'h' + key;   // (0.21.0 the helicopter)
     else if (!menuState.open && !seq.on && camMode === 7 && canLeave()) k = 'H' + key;
     else if (!menuState.open && !seq.on && camMode === 5 && player.on && boatNear(player.x, player.z)) k = 'b' + key;   // (0.17.0 a boat)
     else if (!menuState.open && !seq.on && camMode === 6 && boats.drive) k = 'B' + key;
     else if (!menuState.open && !seq.on && camMode === 5 && player.on && player.knockT <= 0 && carNear()) k = (isBike(seq.near.si) ? 'ride' : seq.nearList === world.cars.moving ? 'take' : 'in') + key;
     else if (!menuState.open && !seq.on && camMode === 3 && drive.on) k = (drive.veh.bike ? 'off' : 'out') + key;
+    // (0.24.0: where talking has a button of its own, a place or a car beside him keeps the interact prompt)
+    if (!k && own && !menuState.open && !seq.on && !talk.on && camMode === 5 && player.on) k = salmaNear() ? 'S' + tkey : talkNear() ? 'p' + tkey : '';
     if (k === promptK) return;
     promptK = k; hudPrompt.textContent = '';
     if (!k) { hudPrompt.style.display = 'none'; return; }
     hudPrompt.style.display = 'block';
-    el('span', 'key', key, hudPrompt); hudPrompt.appendChild(document.createTextNode(k[0] === 'm' ? t.startMission + ':  ' + k.slice(1 + key.length) : k[0] === 'g' ? t['rl_p_' + k.slice(1 + key.length)] || '' : k[0] === 's' ? doorText(sh) : k[0] === 'p' ? t.tk_p : k[0] === 'h' ? t.hc_board : k[0] === 'H' ? t.hc_leave : k[0] === 'S' ? t.gf_p : k[0] === 'b' ? t.bt_board : k[0] === 'B' ? t.bt_leave : k[0] === 't' ? t.takeCar : k[0] === 'i' ? t.getIn : k[0] === 'r' ? t.ride : k[1] === 'f' ? t.getOff : t.getOut));
+    el('span', 'key', k[0] === 'S' || k[0] === 'p' ? tkey : k[0] === 'g' ? gk : key, hudPrompt); hudPrompt.appendChild(document.createTextNode(k[0] === 'm' ? t.startMission + ':  ' + k.slice(1 + key.length) : k[0] === 'g' ? t['rl_p_' + k.slice(1 + gk.length)] || '' : k[0] === 's' ? doorText(sh) : k[0] === 'p' ? t.tk_p : k[0] === 'h' ? t.hc_board : k[0] === 'H' ? t.hc_leave : k[0] === 'S' ? t.gf_p : k[0] === 'b' ? t.bt_board : k[0] === 'B' ? t.bt_leave : k[0] === 't' ? t.takeCar : k[0] === 'i' ? t.getIn : k[0] === 'r' ? t.ride : k[1] === 'f' ? t.getOff : t.getOut));
 }
 // on foot (0.6.4, owner: "the left stick is not correct, make it as games do"): the left stick walks the way it points from the
 // camera (a round dead zone, the speed from how far it is pushed), the D-pad too (Settings > Controls); the right stick turns the
@@ -525,7 +539,7 @@ function focusLook(rdt) {
 let devAim = false;                                                 // (dev: SK.aimHold(true) holds the aim button: checks)
 function footInput(dt) {
     const pads = PADS.n, turn = (held.left ? 1 : 0) - (held.right ? 1 : 0);
-    const aim = val(FOOT, F.aim) > 0.3 || devAim, fire = val(FOOT, F.fire) > 0.3;
+    const aim = val(FOOT, F.aim) > 0.3 || devAim, fire = gunOut() && val(FOOT, F.fire) > 0.3;   // (0.24.0: without a gun the fire button talks, it does not punch)
     const fireHit = fire && !fireWas; fireWas = fire;
     const easy = easyT > 0; if (easyT > 0) easyT -= dt;
     game.dmgK = pads ? 1 : 0.6;                                     // the remote alone (Easy controls): hits hurt less
@@ -680,12 +694,13 @@ function update(dt) {
     else if (chop.on) { if (camMode !== 7) chop.flying = false; stepChopper(dt, 0, 0, 0); }   // (left: it settles, the rotor runs down)
     if (camMode === 3 && drive.on && !seq.on && !game.over) {
         if (cine.on || (inside.garage && (room.on || inside.dir))) stepCar(dt, 0, 0, 1, 0); else { carInput(dt); focusDrive(dt, Math.abs(drive.veh.fwdSpeed)); }   // (0.11.0: held in the respray garage)   // (a cutscene: the car brakes, no control)   // (0.8.7: the clean minute)
-        rider(); paxSeat();
+        rider();
         if (drive.crash > 6.5) { playSfx('hit_bike', 0.9, 0.92 + Math.random() * 0.16, 'veh'); bailOut(drive.crash); camMode = 5; camFrom(eye, look); hudText(); }      // thrown off the bike by a hard hit
         if ((speedT -= dt) <= 0 && hudSpeedN) { speedT = 0.2; const k = Math.round(drive.kmh); if (k !== hudSpeedV) { hudSpeedV = k; hudSpeedN.textContent = k; } condHud(); hlHud(); }
         lightsStep(dt);
     }
     if (!(focus.scale < 0.999 && camMode === 5 && player.on && !cine.on)) updateCamera(dt);   // (in Focus on foot: each drawn frame, below)
+    paxSeat();                                                          // (0.24.0: every step, so a passenger who has got out is not left drawn in the seat)
     updateCars(dt, eye[0], eye[2]); seatRiders();
     if (world.cars) { susStepTraffic(world.cars.moving, susMoving, dt, eye[0], eye[2], G.carL[1]); susStepTraffic(world.cars.police, susPolice, dt, eye[0], eye[2], G.carL[1]); }   // (0.16.32 the sprung bodies, near cars only)
     if (drive.on && !drive.veh.bike) susStepDriven(drive.veh, dt); else susOff();
@@ -2397,7 +2412,7 @@ function onButton(i, pressed) {
         const a = actAt(c, i);
         if (c === FOOT) {
             if (a === F.interact) padInteract();
-            else if (a === F.aim && camMode === 5 && player.on && arms.cur === 0 && talkNear()) talkOpen(talkNear());   // (0.17.16: empty hands, LT on someone: talk)
+            else if (a === F.fire) { if (!gunOut()) padTalk(); }          // (0.24.0: ZR without a gun talks; with one it fires, in footInput)
             else if (a === F.sprint) { if (isClick(FOOT, F.sprint)) { sprintOn = !sprintOn; sprintOffT = 0; } }
             else if (a === F.attack) strikeHit = true;
             else if (a === F.kick) kickTry();                               // (0.21.1 the kick's own button: with the fists, someone in reach in front; src/sim/fight/fight.js)
@@ -2432,13 +2447,13 @@ function onButton(i, pressed) {
 const PAD_DIR = ['up', 'down', 'left', 'right'], PAD_FACE = ['down', 'right', 'left', 'up'];
 // the interact button (A by default): a mission's marker, a shop's door, a car next to him, or out of the car
 function padInteract() {
-    if (relNear()) { relTalk(); return; }                             // (0.15.1 Salma: meeting her, dinner)
+    const g = relNear(); if (g && (g === 'wait' || aTalks())) { relTalk(); return; }   // (0.15.1 Salma: waiting for her; meeting, dinner)
     if (rydeNear()) { rydeBoard(); rydeViewReset(); return; }       // (0.14.0: into the taxi)
-    if (room.on) { if (!inside.near && talkNear()) talkOpen(talkNear()); else roomInteract(); return; }   // (0.16.0: someone in the place)
+    if (room.on) { if (!inside.near && aTalks() && talkNear()) talkOpen(talkNear()); else roomInteract(); return; }   // (0.16.0: someone in the place)
     if (nearStart()) startNear();
-    else if (camMode === 5 && salmaNear()) talkOpen(salmaNear());   // (0.17.16)
+    else if (camMode === 5 && aTalks() && salmaNear()) talkOpen(salmaNear());   // (0.17.16)
     else if (jobs.kind !== 'fight' && !heatBlocks() && shopNear()) { padMenuT = performance.now(); shopOrClub(); }
-    else if (camMode === 5 && talkNear()) talkOpen(talkNear());     // (0.16.0) facing someone: talk
+    else if (camMode === 5 && aTalks() && talkNear()) talkOpen(talkNear());     // (0.16.0) facing someone: talk
     else if (camMode === 5 && player.on && chopperNear(player.x, player.z)) flyChopper();   // (0.21.0)
     else if (camMode === 7) leaveChopper();
     else if (camMode === 5 && player.on && boatNear(player.x, player.z)) boardBoat(boatNear(player.x, player.z));   // (0.17.0 a boat)

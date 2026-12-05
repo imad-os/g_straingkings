@@ -53,7 +53,7 @@ for (const [w, name, d] of [[4, 'knife', 1.1], [5, 'shotgun', 6], [6, 'rifle', 1
         await page.waitForTimeout(500);
     }
     const h0 = await foeHp();
-    if (w === 4) { await hold(7, 450); await page.waitForTimeout(900); await hold(7, 450); await page.waitForTimeout(900); }   // (held long enough to be seen at the cloud's 4 frames a second)
+    if (w === 4) { await hold(3, 450); await page.waitForTimeout(900); await hold(3, 450); await page.waitForTimeout(900); }   // (held long enough to be seen at the cloud's 4 frames a second)
     else {
         await page.evaluate(() => window.__press(7, true)); await page.waitForTimeout(w === 6 ? 3000 : 450);
         await page.evaluate(() => window.__press(7, false)); await page.waitForTimeout(400); await page.evaluate(() => window.__press(6, false));

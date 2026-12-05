@@ -246,14 +246,17 @@ export function romanceStep(dt, hereRoom) {
         return;
     }
     if (D.kind === 'drive') {                                         // into his car, to the cliffs, a while there, home again
+        if (D.st >= 2 && !drive.on && player.on && gig.pax && gig.pax.gf) {   // (0.24.0) he got out: so does she, and walks with him
+            const B = stepOut(); if (B) { B.tag = 'gf'; B.mode = 4; rel.A = B; D.back = D.st; D.st = 1; D.board = 0; } return;
+        }
         if (D.st === 1) {
+            if (D.back && !drive.on) { follow(A, dt); mission.obj = E.t().rl_o_car; return; }
             if (!drive.on || drive.veh.bike) { mission.obj = E.t().rl_o_car; return; }
             mission.obj = E.t().rl_o_pick; fx.goal.on = false;
-            if (A && A.on && Math.hypot(drive.veh.px - A.x, drive.veh.pz - A.z) < 14 && Math.hypot(drive.veh.vx, drive.veh.vz) < 1) { A.dest = null; if (boarding(A, dt, D)) { gig.pax = { body: 1, col: A.P.col.slice(), gf: true }; freeAgent(A); rel.A = null; D.st = 2; D.t = 0; herSay('car_in'); } }
+            if (A && A.on && Math.hypot(drive.veh.px - A.x, drive.veh.pz - A.z) < 14 && Math.hypot(drive.veh.vx, drive.veh.vz) < 1) { A.dest = null; if (boarding(A, dt, D)) { gig.pax = { body: 1, col: A.P.col.slice(), gf: true }; freeAgent(A); rel.A = null; D.st = D.back || 2; D.back = 0; D.t = 0; herSay('car_in'); } }
         } else if (D.st === 2) { goal(VIEW[0], VIEW[1], 'rl_o_view'); if (Math.hypot(drive.veh.px - VIEW[0], drive.veh.pz - VIEW[1]) < 40 && Math.hypot(drive.veh.vx, drive.veh.vz) < 1) { D.st = 3; D.t = 0; } }
         else if (D.st === 3) { mission.obj = E.t().rl_o_viewing; fx.goal.on = false; if (D.t > 8) { rel.card = 'rl_c_drive'; add(9, 3); D.st = 4; } }
         else if (D.st === 4) { goal(rel.hx, rel.hz, 'rl_o_takeHome'); if (Math.hypot(drive.veh.px - rel.hx, drive.veh.pz - rel.hz) < 15 && Math.hypot(drive.veh.vx, drive.veh.vz) < 1) { gig.pax = null; add(2, 2); dateEnd(true); } }
-        if (D.st >= 2 && !drive.on && rel.date) mission.obj = E.t().rl_o_car;       // (0.22.0: out of the car, she waits in it)
         return;
     }
     if (D.kind === 'home') {                                          // with her into his safehouse: a fade to black, the morning after
@@ -301,11 +304,9 @@ export function salmaOpts(used) {
     add('sorry', rel.waitT >= 0 || rel.trust < 35 ? 10 : 0);
     add('ok', P && P.hp < 75 ? 9 : 0);
     add('patch', hurtHim() && rel.stage >= 2 && rel.patchDay !== rel.day ? 8.5 : 0);
-    if (pt && pt.st === 'with') {
-        if (A && A.on) add(A.hold ? 'follow' : 'wait', heat.level > 0 ? 7 : 5);
-        add('tea', heat.level === 0 && now() - rel.teaAt > 180 ? 6 : 0);
-        add('home', heat.level >= 3 || pt.age > PT_LONG ? 7.5 : 2);
-    } else if (!pt) {
+    const mine = pt && pt.st === 'with' && A && A.on;
+    if (mine) add('tea', heat.level === 0 && now() - rel.teaAt > 180 ? 6 : 0);
+    else if (!pt) {
         add('job', rel.stage >= 2 && heat.level < 3 && !(D && D.kind !== 'walk') ? 7 : 0);
         add('hang', heat.level === 0 && !D ? (rel.stage >= 2 ? 6 : 6.8) : 0);
         add('dinner', !D && heat.level === 0 && clock.min >= 11 * 60 && clock.min < 20 * 60 ? 4.8 : 0);
@@ -313,6 +314,10 @@ export function salmaOpts(used) {
     add('sweet', rel.sweetDay !== rel.day && rel.waitT < 0 && heat.level === 0 ? 5.5 : 0);
     add('how', rel.howDay !== rel.day ? 5.2 : 2.5);
     L.sort((a, b) => b[1] - a[1]);
+    // (0.24.0, owner 2026-12-05: "I tell her to wait here but she always follows me; she says goodbye but still follows me") with
+    // him: "wait here" / "come with me" is always offered (it used to lose its place to other lines), "never mind" closes the
+    // talk, and "see you" sends her home
+    if (mine) return [pt.wait ? 'follow' : 'wait'].concat(L.slice(0, 1).map(x => x[0]), ['on', 'bye']);
     const out = L.slice(0, heat.level >= 3 ? 2 : 3).map(x => x[0]); out.push('bye');
     return out;
 }
@@ -338,8 +343,9 @@ export function salmaPick(id) {
         case 'sorry': rel.waitT = -1; add(1, 6); return line('sorry', 'warm');
         case 'ok': add(1, 2); return line('ok', 'scared');
         case 'patch': rel.patchDay = rel.day; player.hp = stats.hp; add(2, 2); return line('patch', 'scared');
-        case 'wait': if (A && A.on) A.hold = true; return line('wait', 'ok', { end: true });
-        case 'follow': if (A && A.on) A.hold = false; return line('follow', 'happy', { end: true });
+        case 'wait': if (A && A.on) waitHere(A); return line('wait', 'ok', { end: true });
+        case 'follow': if (rel.pt) rel.pt.wait = null; if (A && A.on) A.hold = false; return line('follow', 'happy', { end: true });
+        case 'on': return line(rel.pt && rel.pt.wait ? 'wait' : 'follow', 'ok', { end: true });
         case 'tea': rel.teaAt = now() + 30; player.hp = stats.hp; if (A && A.on) A.P.hp = PT_HP; add(4, 3); E.timeJump(30); return line('tea', 'happy', { end: true, endT: 4 });
         case 'job': case 'hang': {
             let no = '';
@@ -350,7 +356,11 @@ export function salmaPick(id) {
             return line(id === 'job' ? 'job' : 'hang', 'happy', { end: true });
         }
         case 'dinner': { const r = askOut('dinner'); return r ? line('no', 'cold') : line('dinner', 'happy'); }
-        case 'home': sendHome(); return line('home', 'warm', { end: true });
+        case 'home': sendHome(true); return line('home', 'warm', { end: true });
+        case 'bye':                                                    // (0.24.0) "see you" to her beside him: she goes
+            if (rel.pt && rel.pt.st !== 'ask') { sendHome(true); return line('home', 'warm', { end: true, endT: 1.8 }); }
+            if (rel.date && rel.date.st > 0 && rel.date.kind !== 'dinner') { partDate(); return line('home', 'warm', { end: true, endT: 1.8 }); }
+            break;
     }
     return line(rel.trust < 45 ? 'bye_cold' : 'bye', rel.trust < 45 ? 'cold' : 'warm', { end: true, endT: 1.8 });
 }
@@ -439,7 +449,20 @@ export function askPartner() {
     if (!partnerOffer()) return false;
     me('rl_ask_pt'); rel.pt = { st: 'ask', t: 5 + Math.random() * 6, x: 0, z: 0, A: null, age: 0, arrests: game.arrests }; rel.ver++; return true;
 }
-export function sendHome() { if (!rel.pt || rel.pt.st === 'ask') return false; me('rl_pt_bye'); ptEnd(rel.pt.st === 'with' ? 'rl_pt_byeR' : '', rel.pt.st === 'with'); return true; }
+export function sendHome(face) { if (!rel.pt || rel.pt.st === 'ask') return false; me('rl_pt_bye'); ptEnd(rel.pt.st === 'with' ? 'rl_pt_byeR' : '', rel.pt.st === 'with', face); rel.awayT = now() + 120; return true; }
+// "wait here": that spot is where she stays, until he tells her to come (also while he drives off, goes in somewhere, or goes so
+// far that she is no longer simulated: back there when he returns)
+function waitHere(A) { asAlly(A); A.hold = true; A.dest = null; newWay(A); if (rel.pt) rel.pt.wait = { x: A.x, z: A.z, h: A.h, in: room.on }; }
+function waitStep(P) {
+    const S = P.wait, A = P.A, px = hereX(), pz = hereZ(), d = Math.hypot(px - S.x, pz - S.z);
+    if (A) { A.hold = true; if (S.in !== room.on || (d > 200 && !seen(A.x, A.z))) { if (agents.ally === A) agents.ally = null; freeAgent(A); P.A = null; } else { P.x = S.x; P.z = S.z; } return; }
+    if (S.in === room.on && d < 120) { P.A = ptAgent(S.x, S.z, S.h); if (P.A) P.A.hold = true; }
+}
+// parting in the middle of an outing: she walks off, no hard feelings
+function partDate() {
+    rel.date = null; if (jobs.kind === 'date') jobs.kind = ''; mission.obj = ''; mission.target = false; fx.goal.on = false;
+    free(); rel.awayT = now() + 120; rel.ver++;
+}
 // her answer: '' yes, or the reason she gives
 function decide() {
     if (rel.day - rel.hurtDay < 2) return 'rl_pt_hurt';
@@ -449,9 +472,9 @@ function decide() {
     if (want >= 0.5) return '';
     return rel.trust < rel.love ? 'rl_pt_trust' : 'rl_pt_notyet';
 }
-function ptEnd(reply, good) {
+function ptEnd(reply, good, face) {                                 // face: said to her face (the talk speaks her goodbye)
     const P = rel.pt; rel.pt = null;
-    if (P && P.A && P.A.on) { if (Math.hypot(P.A.x - hereX(), P.A.z - hereZ()) < 30 && reply !== 'rl_pt_late') herSay('home', undefined, P.A.P); walkOff(P.A, hereX(), hereZ()); }
+    if (P && P.A && P.A.on) { if (!face && Math.hypot(P.A.x - hereX(), P.A.z - hereZ()) < 30 && reply !== 'rl_pt_late') herSay('home', undefined, P.A.P); walkOff(P.A, hereX(), hereZ()); }
     else if (gig.pax && gig.pax.pt) { rel.drop = true; herSay('home'); }
     if (agents.ally && (!P || agents.ally === P.A)) agents.ally = null;
     if (reply) say(reply);
@@ -460,7 +483,7 @@ function ptEnd(reply, good) {
     rel.ver++;
 }
 function asAlly(A) { A.friend = true; A.ally = true; A.tag = 'gfPt'; A.mode = 0; A.P.noDie = false; A.accK = 1; A.P.onHurt = null; A.ring = false; agents.ally = A; }
-function withHim(A) { return { st: 'with', t: 0, x: A ? A.x : 0, z: A ? A.z : 0, A, age: 0, arrests: game.arrests, lag: 0, board: 0, away: 0, still: 0 }; }
+function withHim(A) { return { st: 'with', wait: null, t: 0, x: A ? A.x : 0, z: A ? A.z : 0, A, age: 0, arrests: game.arrests, lag: 0, board: 0, away: 0, still: 0 }; }
 function ptAgent(x, z, h) {
     const A = spawnAgent(1, 2, x, z, h || 0); if (!A) return null;
     dress(A); asAlly(A); A.P.hp = PT_HP; newWay(A); return A;
@@ -500,6 +523,7 @@ function partnerStep(dt) {
     }
     // with him
     P.age += dt;
+    if (P.wait && !(P.A && Math.hypot(P.A.x - px, P.A.z - pz) < 30)) P.arrests = game.arrests;   // (waiting somewhere else: not taken with him)
     if (game.arrests > P.arrests) {                                     // arrested with him
         herSay('arrest'); if (P.A && P.A.on) freeAgent(P.A); if (gig.pax && gig.pax.pt) gig.pax = null; agents.ally = null; rel.pt = null; rel.ver++; add(-2, -4); setTimeout0('rl_pt_arrest'); return;
     }
@@ -509,6 +533,7 @@ function partnerStep(dt) {
         rel.hurtDay = rel.day + 1; add(0, -5); A.tag = 'gfDown'; A.ally = false; agents.ally = null; rel.pt = null; rel.ver++; rel.msg = 'rl_m_ptout'; setTimeout0('rl_pt_out'); replyT = 40; return;
     }
     if (A) barks(A, dt);
+    if (P.wait) { waitStep(P); return; }                            // told to wait: nothing brings her after him
     if (drive.on && !drive.veh.bike && !(gig.pax && !gig.pax.pt)) {    // in his car: the passenger seat, by its door
         if (gig.pax && gig.pax.pt) return;
         if (A) {
@@ -533,7 +558,6 @@ function partnerStep(dt) {
         return;
     }
     const d = Math.hypot(px - A.x, pz - A.z);
-    if (A.hold) return;
     if (A.ally) {                                                       // left behind a wall, or far: along the streets to him
         if (!A.tgt && !room.on && (d > 30 || (d > 8 && !A.sees))) P.lag += dt; else P.lag = 0;
         if (P.lag > 2) { walking(A); newWay(A); P.lag = 0; }
@@ -545,13 +569,13 @@ function partnerStep(dt) {
 export function partnerOn() { return !!(rel.pt && rel.pt.st === 'with'); }
 // (dev / the checks) someone follows her now
 export function dangerNow() { rel.danger = { t: 240, st: 0, men: [] }; wuCall(GF, 0, 18); say('rl_scared', undefined, rel.hx, rel.hz); jobs.kind = 'date'; rel.ver++; }
-export function romanceSave() { const D = rel.date; return { p: rel.pt && rel.pt.st === 'with' ? Math.round(rel.pt.age) + 1 : 0, m: rel.met ? 1 : 0, s: rel.stage, l: rel.love, tr: rel.trust, d: rel.day, n: rel.nights, c: rel.cafe, sw: rel.sweetDay, g: rel.giftDay, a: rel.alibiDay, dt: D ? [D.kind, D.at, D.x, D.z, D.where] : null }; }
+export function romanceSave() { const D = rel.date, S = rel.pt && rel.pt.wait; return { pw: S && !S.in ? [Math.round(S.x * 10) / 10, Math.round(S.z * 10) / 10, Math.round(S.h * 100) / 100] : 0, p: rel.pt && rel.pt.st === 'with' ? Math.round(rel.pt.age) + 1 : 0, m: rel.met ? 1 : 0, s: rel.stage, l: rel.love, tr: rel.trust, d: rel.day, n: rel.nights, c: rel.cafe, sw: rel.sweetDay, g: rel.giftDay, a: rel.alibiDay, dt: D ? [D.kind, D.at, D.x, D.z, D.where] : null }; }
 export function romanceLoad(o) {
     if (!o || typeof o !== 'object') return;
     rel.met = !!o.m; rel.stage = o.s | 0; rel.love = +o.l || 0; rel.trust = o.tr === undefined ? 60 : +o.tr; rel.day = o.d | 0; rel.nights = o.n | 0; rel.cafe = o.c || '';
     rel.sweetDay = o.sw === undefined ? -1 : o.sw; rel.giftDay = o.g === undefined ? -1 : o.g; rel.alibiDay = o.a === undefined ? -1 : o.a;
     rel.date = Array.isArray(o.dt) ? { kind: o.dt[0], at: o.dt[1], x: o.dt[2], z: o.dt[3], where: o.dt[4], st: 0, t: 0 } : null;
     rel.nextMsg = now() + 240; rel.ver++;
-    rel.pt = null; rel.drop = false; if (o.p) { rel.pt = withHim(null); rel.pt.age = o.p - 1; }      // (0.22.0: she was with him: she still is)
+    rel.pt = null; rel.drop = false; if (o.p) { rel.pt = withHim(null); rel.pt.age = o.p - 1; if (Array.isArray(o.pw)) rel.pt.wait = { x: o.pw[0], z: o.pw[1], h: o.pw[2], in: false }; }      // (0.22.0: she was with him: she still is)
 }
 export function romanceHome() { if (nearestRoad(-837, -214, T4)) { rel.hx = T4[0]; rel.hz = T4[2]; } }   // her flat: a street in Iberia

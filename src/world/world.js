@@ -20,7 +20,7 @@ export const CH = 64;
 const TILES = [];                                    // every tile, to loop over without an iterator (no garbage)
 const TREE_GAP = typeof location !== "undefined" && /[?&]trees=all\b/.test(location.search) ? 0 : 20, TREEK = [];   // (dev ?trees=all: every tree, as before)
 export const world = { peds: new Float32Array(48), pedN: 0, treeStat: [0, 0], treeLog: typeof location !== 'undefined' && /[?&]dev\b/.test(location.search) ? [] : null, walker: { on: false, x: 0, z: 0 }, pcar: { on: false, x: 0, z: 0, vx: 0, vz: 0, speed: 0, fx: 0.5, fz: 1, hl: 2, hw: 0.9 }, time: 0, I: null, area: null, chunks: [], farGroups: [], terrainRing: null, sea: null, cars: null, tour: null, half: 0, tiles: new Map(), pvs: null,
-    T: 256, bx: 0, bz: 0, NX: 0, NZ: 0, loadedTiles: 0, building: 0, onTileData: null, noTraffic: false };   // (dev: onTileData the city bot; noTraffic the checks that need empty streets)
+    T: 256, bx: 0, bz: 0, NX: 0, NZ: 0, loadedTiles: 0, building: 0, onTileData: null, noTraffic: false, solid: null };   // (dev: onTileData the city bot; noTraffic the checks that need empty streets)
 
 import { surfaceGrid, surfaceAt } from './surface.js';
 let SURFG = null; const SIO = new Float64Array(4);            // the street surface (src/world/surface.js): the same the city was built on
@@ -1276,6 +1276,29 @@ export async function preload(cx, cz, radius, near, progress) {
 // so the 3 x 3 round the point), each lot's box first. The point comes in IBQ: called with numbers from a hot loop (the camera's
 // probes, ~200 a frame) the arguments would be boxed each call; insideBuilding(x, y, z) for the rest.
 export const IBQ = new Float64Array(3);
+// (0.24.0) a circle of radius rad at p pushed out of the buildings round it (the 3 x 3 chunks, each lot's box first): the
+// street's people, many a step. No allocation.
+export function pushLots(p, rad) {
+    const gi = Math.floor((p.x - world.bx) / CH), gj = Math.floor((p.z - world.bz) / CH);
+    for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
+        const ch = CHM.get((gi + di) * 4096 + gj + dj); if (!ch) continue;
+        const lots = ch.lots;
+        for (let l = 0; l < lots.length; l++) {
+            const L = lots[l];
+            if (p.x < L.x0 - rad || p.x > L.x1 + rad || p.z < L.z0 - rad || p.z > L.z1 + rad) continue;
+            const q = L.p, n = q.length;
+            let inside = false, best = 1e9, nx = 0, nz = 0;
+            for (let i = 0, j = n - 2; i < n; j = i, i += 2) {
+                const ax = q[j], az = q[j + 1], ex = q[i] - ax, ez = q[i + 1] - az, l2 = ex * ex + ez * ez || 1e-9;
+                if ((q[i + 1] > p.z) !== (az > p.z) && p.x < (ax - q[i]) * (p.z - q[i + 1]) / (az - q[i + 1]) + q[i]) inside = !inside;
+                const t = Math.max(0, Math.min(1, ((p.x - ax) * ex + (p.z - az) * ez) / l2)), qx = ax + ex * t - p.x, qz = az + ez * t - p.z, d = Math.sqrt(qx * qx + qz * qz);
+                if (d < best) { best = d; nx = qx / (d || 1); nz = qz / (d || 1); }
+            }
+            if (inside) { p.x += nx * (best + rad); p.z += nz * (best + rad); }
+            else if (best < rad) { p.x -= nx * (rad - best); p.z -= nz * (rad - best); }
+        }
+    }
+}
 export function insideBuildingQ() {
     const x = IBQ[0], y = IBQ[1], z = IBQ[2], gi = Math.floor((x - world.bx) / CH), gj = Math.floor((z - world.bz) / CH);
     for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {

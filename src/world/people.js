@@ -596,7 +596,9 @@ export function updateCrowd(dt, eyeX, eyeZ, planes) {
             P.free -= dt; steer(P, dt);
             if (P.limp > 0) limpStep(P, dt);                            // hurt by a car: limping away (0.9.2)
             else if (P.speed > 3.4 && P.free < 4) { P.speed = 3.2; P.clip = clip('jog'); }   // (out of breath: a jog)
-            P.x += Math.sin(P.h) * P.speed * dt; P.z += Math.cos(P.h) * P.speed * dt; P.rx = P.x; P.rz = P.z; P.rh = P.h; ground(P);
+            P.x += Math.sin(P.h) * P.speed * dt; P.z += Math.cos(P.h) * P.speed * dt; P.rx = P.x; P.rz = P.z; P.rh = P.h;
+            if (world.solid) { world.solid(P, false); P.x = P.rx; P.z = P.rz; }   // (0.24.0 running off: round the cars, not through)
+            ground(P);
             if (P.free <= 0) { if (canGo(P, eyeX, eyeZ, planes)) P.on = false; else { P.free = 1.5; if (P.speed > 2) { P.speed = 1.5; P.clip = walkClipOf(P); } } }
             continue;
         }
@@ -648,8 +650,12 @@ export function updateCrowd(dt, eyeX, eyeZ, planes) {
         // the player: they make room for him on foot, and jump clear of his car when it comes at them (or are hit)
         if (!P.seatArr) { AV[0] = dt; AV[1] = eyeX; AV[2] = eyeZ; avoid(P); }                       // (seated people stay in their chair)
         if (!P.on || P.down > 0 || P.free > 0) continue;
+        // (0.24.0) near enough to be seen: neither where he walks to nor where he is drawn may be in a wall or a car
+        const solid = !P.seatArr && !P.inRoom && world.solid && (P.rx - eyeX) * (P.rx - eyeX) + (P.rz - eyeZ) * (P.rz - eyeZ) < SOLID * SOLID;
+        if (solid) world.solid(P, true);
         // smoothed position and heading (corners, a new street's sidewalk), plus the step aside
         P.rx += (P.x + P.ox - P.rx) * k; P.rz += (P.z + P.oz - P.rz) * k;
+        if (solid) world.solid(P, false);
         let dh = P.h - P.rh; dh -= Math.round(dh / 6.283185) * 6.283185; P.rh += dh * k;
         const dx = P.rx - eyeX, dz = P.rz - eyeZ;
         if (dx * dx + dz * dz > 130 * 130 && !crowd.frozen) P.on = false;   // far: comes back near the camera, out of view
@@ -692,6 +698,7 @@ function avoid(P) {
     P.ox += (tx - P.ox) * k; P.oz += (tz - P.oz) * k;
 }
 
+export const SOLID = 45;                              // (0.24.0) people nearer than this to the camera are kept out of walls and cars
 export const LIVE = 20;                                // (COMBAT.md: 8 ragdolls + 6 fighters + guns / the phone)
 // ---------------------------------------------------------------- drawing: fill one instance buffer per body and level
 // the live poses written this frame (rows 0 .. n - 1): uploaded once, before the crowd is drawn

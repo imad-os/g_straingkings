@@ -30,6 +30,9 @@ function curve(a) { // tyre force shape vs slip angle (rad): peak at ~0.13 rad (
     return Math.sin(1.45 * Math.atan(14 * a));
 }
 
+// (0.24.0, owner 2026-12-05: "the suspension a bit firmer, about 30 %: too soft now") springs FIRM times stiffer than the sag of
+// SAG0 gave; the dampers follow (same damping ratio) and the rest length is shortened by what the sag lost: same ride height
+const SAG0 = 0.11, FIRM = 1.3;
 export class Vehicle {
     constructor(spec, dims, upgrades) {
         this.spec = spec;
@@ -70,7 +73,7 @@ export class Vehicle {
             const d = dims.wheels[k];
             const W = {
                 mx: d.x + 0.5, my: d.y - this.cgY + 0.18, mz: d.z - this.cgZ + 0.5, r: d.r + 0.5, front: k < 2,
-                rest: 0.36, comp: 0.5, prevComp: 0.5, contact: false, load: 0.5,
+                rest: 0.36 - SAG0 + SAG0 / FIRM, comp: 0.5, prevComp: 0.5, contact: false, load: 0.5,
                 spin: 0.5, spinAngle: 0.5, steer: 0.5, slipLat: 0.5, slipLong: 0.5,
                 cx: 0.5, cy: 0.5, cz: 0.5, surf: 0, hint: 0, travel: 0.5
             };
@@ -78,7 +81,7 @@ export class Vehicle {
             W.comp = W.prevComp = W.load = W.spin = W.spinAngle = W.steer = W.slipLat = W.slipLong = W.cx = W.cy = W.cz = W.travel = 0;
             this.wheels.push(W);
         }
-        const sag = 0.11;
+        const sag = SAG0 / FIRM;
         this.k = spec.mass * G / 4 / sag;
         this.c = 2 * 0.32 * Math.sqrt(this.k * spec.mass / 4);
         this.input = { throttle: 0.5, brake: 0.5, steer: 0.5, handbrake: 0.5, nitro: 0.5 };
