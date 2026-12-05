@@ -681,6 +681,12 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   view direction, raw colour, NaN / Inf, lengths): **Developer tools > Car shader view** (`CARDIAG.view`, `cv_md`) and the bug
   report's `cars.self` (main.js `carSelfTest`: a red hatch drawn alone into a 48² picture in each view, read back: average r g b,
   pixels, darkest / brightest). Check: `tests/cardiag.mjs`.
+- **0.22.1 music from some buildings** (owner 2026-12-05: "the ambience alone, without music; music added sometimes near a
+  building, not all the time nor all buildings"): `src/audio/streetmusic.js` = half the cafes, a third of the clothes shops
+  (open) and a house window here and there (09:00-23:30), in spells of 150 s, four in ten with music; the places' own tracks,
+  quiet and muffled, within 24 / 18 m; not in a car, flying, on a boat or with his own music playing. Open night clubs are as
+  before. **Still to do:** `loop/amb_city` is a recording with a radio all through it (451117): a music-free one needs a new
+  download (asked). Check: `tests/streetmusic.mjs`.
 - **0.22.0 Salma behaves like a person** (owner 2026-12-04: "she never spawns from nowhere and never disappears, comes and
   goes walking and says what she is doing; she can't leave me mid walk / drive / mission: only mission done, arrested or
   killed; she can't follow a runner far; reacts to what I do only sometimes; reminds the mission, on arriving, reacts at the
