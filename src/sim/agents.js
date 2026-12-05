@@ -20,6 +20,7 @@ import { MOVES, TUNE as FTUNE } from './fight/moves.js';
 import { knockDown as knockPerson, staggers } from './fight/fight.js';
 import { knockDown as knockPlayer } from './player.js';
 
+const LEASH = 11, ROAM = 9;                         // (0.22.0) his partner: how far from him an enemy may be, how far she goes
 const MAXA = 20, R = rng(5150);                     // (0.8.4: 20, the higher wanted levels' crews)
 // their weapons (the same index as WEAPONS): 0 fists, 1 bat, 2 pistol, 3 SMG, 4 knife, 5 shotgun (deadly close, weak far:
 // fall), 6 assault rifle (bursts, then a pause; accuracy before distance, his speed, his car); 7 a bottle (not thrown by them
@@ -112,7 +113,7 @@ export function spawnAgent(role, w, x, z, h) {
     A.strafeT = 0; A.arrestT = 0; A.warnT = 0; A.stuckT = 0; A.car = null; A.inCar = false; A.wanderT = 0; A.aggro = 0; A.tag = ''; A.onDeath = null; A.dist = 1e9;
     A.unit = 0; A.slot = 0; A.posT = 0;
     A.resist = false; A.lostT = 0; A.civ = false; A.dmgK = 1; A.accK = 1; A.rateK = 1; A.ring = false; A.cheer = 0; A.friend = false; A.talk = 0; A.walkV = 1.4; P.block = -0.5; P.burn = 0;
-    A.ally = false; A.tgt = null; A.tgtT = 0; A.onAlly = false; P.noDie = false; A.hold = false; A.talking = false; A.lagT = 0;
+    A.ally = false; A.tgt = null; A.tgtT = 0; A.onAlly = false; P.noDie = false; A.hold = false; A.talking = false; A.gone = false; A.letgo = false; A.dest = null;
     P.on = true; P.hp = role === 0 ? 100 : 85; P.down = 0; P.knock = 0; P.bal = 0; P.threat = false; P.extraLife = 30; P.onHurt = onHurtA; P.onDeath = onDeathA;
     P.x = P.rx = x; P.z = P.rz = z; P.y = A.y; P.h = P.rh = h; P.clip = clipOf('idle'); P.frame = R() * P.clip.n; P.w2 = 0; P.rate = 1; P.stand = true;
     return A;
@@ -131,7 +132,7 @@ function onHurtA(P, fx, fz) {                     // shot or struck (and still s
 }
 function onDeathA(P) {
     const A = P.agent; A.hostile = false; P.threat = false; A.act = 0;
-    if (!A.ring) game.kills++;                       // (a knockout in the ring is not a kill)
+    if (!A.ring && !A.friend) game.kills++;                       // (a knockout in the ring is not a kill)
     encDeath(A);                                     // (0.8.7 Focus: an encounter's kill)
     if (A.role === 0) crime(P.rx, P.rz, 5);
     if (A.onDeath) A.onDeath(A);
@@ -217,6 +218,10 @@ export function updateAgents(dt) {
             } else if (T === PX) T = A.tgt = null;
             // (her pistol too against a man with a gun, whatever he holds)
             { const hw = WEAPONS[arms.cur], his = arms.cur > 0 && !(hw && hw.melee), theirs = !!(T && T !== PX && AWP[T.w] && !AWP[T.w].melee); A.w = his || theirs ? 2 : 0; }
+            // (0.22.0, owner: "when I attack someone and he runs away she follows him forever; she can't go far away from me")
+            // an enemy further than LEASH from him is let go (a gun reaches further), and she never goes more than ROAM from him
+            const W0 = AWP[A.w];
+            if (T && T.on && Math.hypot(T.x - TGT[0], T.z - TGT[2]) > (W0.melee ? LEASH : LEASH * 2)) { if (A.act === 0 && T.P.hp > 0 && !A.gone) { A.gone = true; A.letgo = true; } T = A.tgt = null; } else if (T) A.gone = false;
             if (T && T.on && (T.hostile || T.P === Q) && T.P.hp > 0 && T.P.down <= 0) {
                 const W = AWP[A.w], ex = T.x - A.x, ez = T.z - A.z, ed = Math.sqrt(ex * ex + ez * ez);
                 face = Math.atan2(ex, ez);
@@ -235,11 +240,10 @@ export function updateAgents(dt) {
                         if (++A.burst >= W.burst) { A.burst = 0; A.cool = W.pause * (0.9 + R() * 0.7); } else A.cool = W.rate * 1.2;
                     }
                 }
+                if (d > ROAM && want > 0 && (Math.sin(mh) * dx + Math.cos(mh) * dz) < 0) { want = 0; face = Math.atan2(ex, ez); }
             } else if (on && !A.hold) {                             // at his side: a step behind and to his right, walking his pace
                 const hh = player.on ? player.h : drive.on ? drive.veh.yaw() : A.h;
                 const gx = TGT[0] - Math.sin(hh) * 1.6 + Math.cos(hh) * 1.3 - A.x, gz = TGT[2] - Math.cos(hh) * 1.6 - Math.sin(hh) * 1.3 - A.z, gd = Math.sqrt(gx * gx + gz * gz);
-                // (0.17.16) left behind for 5 s (a wall between them, or he ran off): she catches up behind him, out of the camera's sight
-                if (d > 9 && player.on && !P.inRoom) { if ((A.lagT += dt) > 5) { A.lagT = 0; A.x = TGT[0] - Math.sin(hh) * 2.6; A.z = TGT[2] - Math.cos(hh) * 2.6; A.y = TGT[1]; A.px = A.x; A.pz = A.z; } } else A.lagT = 0;
                 if (d > 2.2 && gd > 0.8) { want = d > 14 ? 5.2 : d > 6 ? 3.6 : Math.max(1.2, Math.min(TGT[3] + 0.4, 3.4)); mh = Math.atan2(gx, gz); }
                 else face = TGT[3] > 0.5 ? hh : Math.atan2(dx, dz);
             }
@@ -376,7 +380,7 @@ const PX = { on: true, hostile: false, speed: 0, x: 0, y: 0, z: 0, P: null };   
 function allyTarget(A) {
     let best = null, bd = 28 * 28;
     for (let i = 0; i < agents.list.length; i++) {
-        const B = agents.list[i]; if (B === A || !B.on || !B.hostile || B.inCar || B.P.hp <= 0 || B.P.down > 0 || B.ring || B.role === 0) continue;   // (never the police)
+        const B = agents.list[i]; if (B === A || !B.on || !B.hostile || B.inCar || B.P.hp <= 0 || B.P.down > 0 || B.ring || B.role === 0 || Math.hypot(B.x - TGT[0], B.z - TGT[2]) > LEASH * 2) continue;   // (never the police; near him)
         const ex = B.x - A.x, ez = B.z - A.z, e2 = ex * ex + ez * ez; if (e2 >= bd) continue;
         if (e2 > 4 && !B.P.inRoom && sightBlocked(A.x, A.y + 1.5, A.z, B.x, B.y + 1.3, B.z)) continue;
         bd = e2; best = B;

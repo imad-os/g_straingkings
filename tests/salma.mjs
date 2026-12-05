@@ -59,7 +59,7 @@ const until = (fn, ms) => page.waitForFunction(fn, null, { polling: 300, timeout
 // 1 an evening: she is at her cafe's terrace; walk up to her
 await page.evaluate(() => { const K = window.SK, r = K.rel; r.met = true; r.stage = 2; r.trust = 75; r.love = 60; r.dangerT = 1e9; r.nextMsg = 1e9; r.awayT = 0; K.setClock(18 * 60); const S = K.cafeOf(); K.walkTo(S.px, S.pz, S.h); });
 await page.waitForFunction(() => !window.SK.streamingBusy(), null, { polling: 400, timeout: 90000 }).catch(() => {});
-check('evening: she is at her terrace', await until(() => !!window.SK.salmaP()), '');
+check('evening: she walks to her terrace', await until(() => !!window.SK.salmaP() && !window.SK.rel.A.dest, 120000), '');
 const walkUp = () => page.evaluate(() => { const K = window.SK, P = K.salmaP(); const a = K.player.h; K.walkTo(P.rx - Math.sin(a) * 1.5, P.rz - Math.cos(a) * 1.5, a); K.player.h = a; K.talk.cool = 0; });
 await walkUp(); await until(() => /Salma/.test((document.querySelector('#hud .prompt') || {}).textContent || ''), 15000);
 const pr = await page.evaluate(() => (document.querySelector('#hud .prompt') || {}).textContent || '');

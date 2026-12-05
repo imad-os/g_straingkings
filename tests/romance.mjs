@@ -57,7 +57,7 @@ const nextTo = (page) => page.evaluate(() => { const K = window.SK, A = K.rel.A;
     const { page, ctx } = await open('en-US', '&tod=1', true);
     await page.evaluate(() => { const K = window.SK; K.game.money = 5000; K.game.rep = 500; K.rel.dangerT = 1e9; K.setClock(18 * 60); K.world.noTraffic = true; const S = K.cafeOf(); K.walkTo(S.px + Math.cos(S.h) * 9, S.pz - Math.sin(S.h) * 9, S.h + Math.PI / 2); });
     await settle(page);
-    const met0 = await until(page, () => window.SK.rel.A && window.SK.rel.A.on, 30000);
+    const met0 = await until(page, () => window.SK.rel.A && window.SK.rel.A.on && !window.SK.rel.A.dest, 120000);   // (0.22.0: she walks there)
     await nextTo(page); await page.waitForTimeout(1500);
     const prompt = await page.textContent('#hud .prompt').catch(() => '');
     await shot(page, '01-meet');
@@ -77,7 +77,7 @@ const nextTo = (page) => page.evaluate(() => { const K = window.SK, A = K.rel.A;
     const txt = await page.evaluate(() => { const L = window.SK.wu.th.salma, m = L[L.length - 1]; return m.k + ' ' + m.p; });
     await page.evaluate(() => { const K = window.SK; K.setClock(19 * 60 + 45); const S = K.cafeOf(); K.walkTo(S.px + Math.cos(S.h) * 12, S.pz - Math.sin(S.h) * 12, S.h); });
     await settle(page);
-    const there = await until(page, () => window.SK.rel.A && window.SK.rel.A.on && window.SK.rel.date && window.SK.rel.date.st === 0, 30000);
+    const there = await until(page, () => window.SK.rel.A && window.SK.rel.A.on && !window.SK.rel.A.dest && window.SK.rel.date && window.SK.rel.date.st === 0, 120000);
     await nextTo(page); await page.waitForTimeout(1500);
     const pr2 = await page.textContent('#hud .prompt').catch(() => '');
     const m0 = (await R(page)).money;
@@ -88,7 +88,7 @@ const nextTo = (page) => page.evaluate(() => { const K = window.SK, A = K.rel.A;
     // a walk on the Corniche: she walks beside him to the end
     await page.evaluate(() => { const K = window.SK; K.rel.date = null; K.askOut('walk'); const D = K.rel.date; K.setClock(18 * 60 + 15); K.rel.day = Math.floor(D.at / 1440); K.walkTo(D.x + 8, D.z + 8, 0); });
     await settle(page);
-    await until(page, () => window.SK.rel.A && window.SK.rel.A.on, 30000);
+    await until(page, () => window.SK.rel.A && window.SK.rel.A.on && !window.SK.rel.A.dest, 120000);
     await nextTo(page); await page.waitForTimeout(800);
     await until(page, () => window.SK.rel.date && window.SK.rel.date.st === 1, 20000);
     const C = await page.evaluate(() => { const K = window.SK, D = K.rel.date; return D ? [D.x, D.z, K.mission.tx, K.mission.tz] : null; });
@@ -105,7 +105,7 @@ const nextTo = (page) => page.evaluate(() => { const K = window.SK, A = K.rel.A;
     // together: a night at his place
     await page.evaluate(() => { const K = window.SK; K.age.v = 1; K.age.kid = false; K.setMature(true); K.rel.love = 80; K.rel.trust = 70; K.rel.stage = 3; K.rel.date = null; K.askOut('home'); const D = K.rel.date; K.rel.day = Math.floor(D.at / 1440); K.setClock(21 * 60 + 50); K.walkTo(D.x + 5, D.z + 5, 0); });
     await settle(page);
-    await until(page, () => window.SK.rel.A && window.SK.rel.A.on, 30000);
+    await until(page, () => window.SK.rel.A && window.SK.rel.A.on && !window.SK.rel.A.dest, 120000);
     await nextTo(page); await page.waitForTimeout(1200);
     await page.evaluate(() => window.SK.enterPlace('home'));
     await until(page, () => window.SK.rel.nights > 0, 40000);
@@ -113,6 +113,7 @@ const nextTo = (page) => page.evaluate(() => { const K = window.SK, A = K.rel.A;
     r = await R(page);
     check('a night together: the morning after', r.stage === 3 && r.nights === 1 && r.clock >= 8 * 60 && r.clock < 10 * 60, JSON.stringify(r));
     await page.evaluate(() => window.SK.leaveClub()); await page.waitForTimeout(3000);
+    await until(page, () => window.SK.wu.th.salma.some(m => m.k === 'rl_morning'), 30000);   // (her morning message comes a few seconds later)
     // danger: someone follows her; the men dealt with
     await page.evaluate(() => { const K = window.SK; K.dangerNow(); K.walkTo(K.rel.hx + 20, K.rel.hz + 20, 0); });
     await settle(page);
@@ -131,14 +132,14 @@ const nextTo = (page) => page.evaluate(() => { const K = window.SK, A = K.rel.A;
     // (0.17.7) busy at the hour (a job): she moves it two hours later and says so, no no-show
     await page.evaluate(() => { const K = window.SK; K.rel.date = null; K.askOut('walk'); const D = K.rel.date; K.rel.day = Math.floor(D.at / 1440); K.setClock((D.at - 10) % 1440); K.jobs.kind = 'courier'; });
     await page.waitForTimeout(1500);
-    const lat = await page.evaluate(() => { const K = window.SK, L = K.wu.th.salma, m = L[L.length - 1]; K.jobs.kind = ''; return { k: m.k, date: !!K.rel.date, at: K.rel.date && K.rel.date.at }; });
+    const lat = await page.evaluate(() => { const K = window.SK, L = K.wu.th.salma, m = L[L.length - 1]; K.jobs.kind = ''; return { k: m.k, date: !!K.rel.date, at: K.rel.date && K.rel.date.at, th: L.slice(-12).map(x => x.k + '@' + Math.round(x.m)).join(' ') }; });
     check('busy at the hour: moved later', lat.k === 'rl_later' && lat.date, JSON.stringify(lat));
     // (0.17.7) early at the place: Wait for Salma, then she comes
     await page.evaluate(() => { const K = window.SK, D = K.rel.date; K.setClock((D.at - 100 + 1440) % 1440); K.walkTo(D.x + 3, D.z + 3, 0); });
     await settle(page); await page.waitForTimeout(1200);
     const pw = await page.textContent('#hud .prompt').catch(() => '');
     await page.evaluate(() => window.SK.relTalk());
-    const came = await until(page, () => window.SK.rel.A && window.SK.rel.A.on && window.SK.rel.date && window.SK.rel.date.st === 1, 30000);
+    const came = await until(page, () => window.SK.rel.A && window.SK.rel.A.on && !window.SK.rel.A.dest && window.SK.rel.date && window.SK.rel.date.st === 1, 120000);
     await shot(page, '08-waited');
     check('early: wait for her, she comes', /Wait for Salma/.test(pw) && came, pw);
     await page.evaluate(() => { const K = window.SK; K.rel.date = null; K.jobs.kind = ''; });

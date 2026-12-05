@@ -519,6 +519,246 @@
    ]
   },
   "salma": {
+   "leave_meet_0": [
+    "I have to run. Write to me, OK?",
+    "happy"
+   ],
+   "leave_meet_1": [
+    "I’m walking home now. You have my number.",
+    "happy"
+   ],
+   "leave_date_0": [
+    "I’m going to walk home now. Thank you for tonight.",
+    "soft"
+   ],
+   "leave_date_1": [
+    "That’s me. I’m heading home, message me.",
+    "soft"
+   ],
+   "leave_late_0": [
+    "We did it. I’ve been out all day, I’m walking home now.",
+    "warm"
+   ],
+   "leave_late_1": [
+    "That’s enough adventure for me. I’m going home, call me.",
+    "warm"
+   ],
+   "come_0": [
+    "I’m on my way, I’m walking to you.",
+    "happy"
+   ],
+   "come_1": [
+    "Stay around, I’m coming on foot.",
+    "happy"
+   ],
+   "here_0": [
+    "Here I am. So, where are we going?",
+    "happy"
+   ],
+   "here_1": [
+    "Found you! I’m with you now.",
+    "happy"
+   ],
+   "catch_0": [
+    "Wait for me! I’m coming.",
+    "excited"
+   ],
+   "catch_1": [
+    "There you are. Don’t run off like that.",
+    "excited"
+   ],
+   "catch_2": [
+    "I’m here, I had to catch up.",
+    "excited"
+   ],
+   "car_in_0": [
+    "I’m in. Drive.",
+    "ok"
+   ],
+   "car_in_1": [
+    "OK, I’m sitting next to you.",
+    "ok"
+   ],
+   "air_0": [
+    "I’m not getting on that. I’ll wait for you here.",
+    "ok"
+   ],
+   "air_1": [
+    "Go ahead, I’ll stay here. Come back for me.",
+    "ok"
+   ],
+   "arrest_0": [
+    "No, wait! I didn’t do anything!",
+    "scream"
+   ],
+   "arrest_1": [
+    "They’re taking me too! Oh my God!",
+    "scream"
+   ],
+   "m_go_0": [
+    "OK, we have a job. I’m with you.",
+    "ok"
+   ],
+   "m_go_1": [
+    "Let’s focus. I’m right behind you.",
+    "ok"
+   ],
+   "m_win_0": [
+    "We did it! I can’t believe it!",
+    "excited"
+   ],
+   "m_win_1": [
+    "That went well! You were amazing.",
+    "excited"
+   ],
+   "m_win_2": [
+    "Done! My heart is still racing.",
+    "excited"
+   ],
+   "m_fail_0": [
+    "It didn’t work… we’re alive, that’s what counts.",
+    "soft"
+   ],
+   "m_fail_1": [
+    "Oh no. We can try again.",
+    "soft"
+   ],
+   "m_fail_2": [
+    "That went badly. Are you alright?",
+    "soft"
+   ],
+   "arrive_0": [
+    "We’re here.",
+    "ok"
+   ],
+   "arrive_1": [
+    "This is the place.",
+    "ok"
+   ],
+   "rem_0": [
+    "Don’t forget what we came to do.",
+    "ok"
+   ],
+   "rem_1": [
+    "Stay on it, we still have work.",
+    "ok"
+   ],
+   "rem_2": [
+    "Remember the plan.",
+    "ok"
+   ],
+   "r_letgo_0": [
+    "Let him run. I’m staying with you.",
+    "ok"
+   ],
+   "r_letgo_1": [
+    "He’s gone. Leave it.",
+    "ok"
+   ],
+   "r_car_0": [
+    "A little drive? I like it.",
+    "happy"
+   ],
+   "r_car_1": [
+    "Where are you taking me?",
+    "happy"
+   ],
+   "r_bike_0": [
+    "A motorbike? I’ll meet you where you stop.",
+    "scared"
+   ],
+   "r_bike_1": [
+    "Careful on that thing!",
+    "scared"
+   ],
+   "r_crash_0": [
+    "Ouch! Watch the road!",
+    "scream"
+   ],
+   "r_crash_1": [
+    "My God! Are you trying to kill us?",
+    "scream"
+   ],
+   "r_fast_0": [
+    "Slow down, please!",
+    "scared"
+   ],
+   "r_fast_1": [
+    "You’re driving too fast!",
+    "scared"
+   ],
+   "r_heat_0": [
+    "The police saw that!",
+    "scared"
+   ],
+   "r_heat_1": [
+    "Now they’re looking for us.",
+    "scared"
+   ],
+   "r_kill_0": [
+    "What did you do…",
+    "scared"
+   ],
+   "r_kill_1": [
+    "Oh God. We have to leave, now.",
+    "scared"
+   ],
+   "r_attack_0": [
+    "Hey! Easy, what are you doing?",
+    "angry"
+   ],
+   "r_attack_1": [
+    "Was that really necessary?",
+    "angry"
+   ],
+   "r_hurt_0": [
+    "You’re hurt badly! Be careful!",
+    "scared"
+   ],
+   "r_hurt_1": [
+    "Stop, you’re bleeding. Take cover!",
+    "scared"
+   ],
+   "r_rain_0": [
+    "It’s raining! I love Tangier like this.",
+    "happy"
+   ],
+   "r_rain_1": [
+    "Rain… and no umbrella, of course.",
+    "happy"
+   ],
+   "r_run_0": [
+    "Not so fast, I’m not an athlete!",
+    "happy"
+   ],
+   "r_run_1": [
+    "Are we in a race now?",
+    "happy"
+   ],
+   "r_idle_0": [
+    "What are we waiting for?",
+    "warm"
+   ],
+   "r_idle_1": [
+    "It’s nice, just standing here with you.",
+    "warm"
+   ],
+   "r_idle_2": [
+    "A penny for your thoughts.",
+    "warm"
+   ],
+   "r_chat_0": [
+    "I could walk around this city all day with you.",
+    "warm"
+   ],
+   "r_chat_1": [
+    "Smell that? Fresh bread from somewhere.",
+    "warm"
+   ],
+   "r_chat_2": [
+    "Tell me something nobody knows about you.",
+    "warm"
+   ],
    "hi_0": [
     "Hey, you! I was just thinking about you.",
     "warm"
@@ -862,6 +1102,350 @@
    "rl_pt_hurt": [
     "I’m still sore from last time. Give me a couple of days.",
     "cold"
+   ],
+   "obj_m1_o1": [
+    "Remember: Take a car: walk up to one and press A.",
+    "ok"
+   ],
+   "obj_m1_o2": [
+    "Remember: Drive to Rue de la Kasbah and stop by Ilyas.",
+    "ok"
+   ],
+   "obj_m2_o1": [
+    "Remember: Steal the grey saloon near Boulevard Pasteur.",
+    "ok"
+   ],
+   "obj_m2_o2": [
+    "Remember: Lose the police: stay out of sight and leave the circle on the map.",
+    "ok"
+   ],
+   "obj_m2_o3": [
+    "Remember: Take the saloon to Mourad's garage on Avenue Mohammed VI, by the port.",
+    "ok"
+   ],
+   "obj_m3_o1": [
+    "Remember: Go to Dradeb and find the Saha crew.",
+    "ok"
+   ],
+   "obj_m3_o2": [
+    "Remember: Teach the Saha crew a lesson.",
+    "ok"
+   ],
+   "obj_m3_o3": [
+    "Remember: Lose the police.",
+    "ok"
+   ],
+   "obj_m4_o2": [
+    "Remember: Take a car and pick up Yassine: stop next to him.",
+    "ok"
+   ],
+   "obj_m4_o3": [
+    "Remember: Drive Yassine to the Kasbah gate before the clock runs out.",
+    "ok"
+   ],
+   "obj_m4_o4": [
+    "Remember: Wait for Yassine: he is running back to the car.",
+    "ok"
+   ],
+   "obj_m4_o5": [
+    "Remember: Get Yassine back to Mourad’s garage.",
+    "ok"
+   ],
+   "obj_m5_o1": [
+    "Remember: Steal the black SUV on the Corniche.",
+    "ok"
+   ],
+   "obj_m5_o2": [
+    "Remember: Lose the police.",
+    "ok"
+   ],
+   "obj_m5_o3": [
+    "Remember: Bring the SUV to Mourad’s garage.",
+    "ok"
+   ],
+   "obj_m6_o1": [
+    "Remember: Find the collector’s red hatchback in Iberia.",
+    "ok"
+   ],
+   "obj_m6_o2": [
+    "Remember: Follow the collector. Not too close, and do not lose him.",
+    "ok"
+   ],
+   "obj_m7_o1": [
+    "Remember: Go to the Saha stash house in Dradeb.",
+    "ok"
+   ],
+   "obj_m7_o2": [
+    "Remember: Take out the guards.",
+    "ok"
+   ],
+   "obj_m7_o3": [
+    "Remember: Grab the money: walk to the door.",
+    "ok"
+   ],
+   "obj_m7_o4": [
+    "Remember: Lose the police.",
+    "ok"
+   ],
+   "obj_m7_o5": [
+    "Remember: Get back to Ilyas’s flat.",
+    "ok"
+   ],
+   "obj_m8_o1": [
+    "Remember: Meet El Haj Tarik on the quay.",
+    "ok"
+   ],
+   "obj_m9_o1": [
+    "Remember: Get in the van.",
+    "ok"
+   ],
+   "obj_m9_o2": [
+    "Remember: Drive the van to Charf. Gently: every knock breaks something.",
+    "ok"
+   ],
+   "obj_m10_o1": [
+    "Remember: Get a car, catch the black saloon and ram it until it stops.",
+    "ok"
+   ],
+   "obj_m10_o3": [
+    "Remember: Deal with the kidnappers.",
+    "ok"
+   ],
+   "obj_m10_o4": [
+    "Remember: Pick up Ilyas.",
+    "ok"
+   ],
+   "obj_m10_o5": [
+    "Remember: Take Ilyas home.",
+    "ok"
+   ],
+   "obj_m11_o1": [
+    "Remember: Steal a fast saloon for the getaway: the navy one in Iberia.",
+    "ok"
+   ],
+   "obj_m11_o2": [
+    "Remember: Park it on the street behind the bureau.",
+    "ok"
+   ],
+   "obj_m12_o0": [
+    "Remember: Walk into the bureau de change on Boulevard Pasteur.",
+    "ok"
+   ],
+   "obj_m12_o1": [
+    "Remember: Empty the safe: stay inside the circle until the clock reaches zero.",
+    "ok"
+   ],
+   "obj_m12_o2": [
+    "Remember: Run to the getaway car.",
+    "ok"
+   ],
+   "obj_m12_o3": [
+    "Remember: Lose the police.",
+    "ok"
+   ],
+   "obj_m12_o4": [
+    "Remember: Bring the money to Mourad’s garage.",
+    "ok"
+   ],
+   "obj_m13_o1": [
+    "Remember: Meet the buyer at Malabata.",
+    "ok"
+   ],
+   "obj_m13_o2": [
+    "Remember: Fight your way out.",
+    "ok"
+   ],
+   "obj_m13_o3": [
+    "Remember: Lose the police.",
+    "ok"
+   ],
+   "obj_m14_o1": [
+    "Remember: Find Hamza’s white hatchback in Dradeb. When he runs, ram him until his car stops.",
+    "ok"
+   ],
+   "obj_m14_o3": [
+    "Remember: Finish Hamza and his friend.",
+    "ok"
+   ],
+   "obj_m14_o4": [
+    "Remember: Lose the police.",
+    "ok"
+   ],
+   "obj_m16_o2": [
+    "Remember: Take a car and pick up Ilyas.",
+    "ok"
+   ],
+   "obj_m16_o3": [
+    "Remember: Drive to the meeting at the Kasbah.",
+    "ok"
+   ],
+   "obj_m17_o1": [
+    "Remember: Drive to Le Phare on the Corniche.",
+    "ok"
+   ],
+   "obj_m18_o1": [
+    "Remember: Throw the Saha crew off the terrace.",
+    "ok"
+   ],
+   "obj_m18_o2": [
+    "Remember: Take Tarik his first envelope at the port.",
+    "ok"
+   ],
+   "obj_m19_o1": [
+    "Remember: Take the wheel of Samir's boat and cross the bay to the cove.",
+    "ok"
+   ],
+   "obj_m19_o3": [
+    "Remember: Hold her steady while they load.",
+    "ok"
+   ],
+   "obj_m19_o4": [
+    "Remember: The coast guard! Lose them.",
+    "ok"
+   ],
+   "obj_m19_o5": [
+    "Remember: Bring the boat back into the port.",
+    "ok"
+   ],
+   "obj_m20_o1": [
+    "Remember: Bring Benali his money.",
+    "ok"
+   ],
+   "obj_m20_o2": [
+    "Remember: Follow Benali's car. See where Brigade Nine meets. Not too close.",
+    "ok"
+   ],
+   "obj_m21_o1": [
+    "Remember: Take a photo of the jeweller's front (phone > Camera).",
+    "ok"
+   ],
+   "obj_m21_o2": [
+    "Remember: Now the alley behind it.",
+    "ok"
+   ],
+   "obj_m22_o1": [
+    "Remember: Steal the black saloon in Iberia.",
+    "ok"
+   ],
+   "obj_m22_o2": [
+    "Remember: Lose the police.",
+    "ok"
+   ],
+   "obj_m22_o3": [
+    "Remember: Hide it in the lane behind the jeweller's.",
+    "ok"
+   ],
+   "obj_m23_o1": [
+    "Remember: Meet Karim on the Rue de Fès.",
+    "ok"
+   ],
+   "obj_m24_o1": [
+    "Remember: Get to the back door without being seen.",
+    "ok"
+   ],
+   "obj_m24_o2": [
+    "Remember: Open the safe.",
+    "ok"
+   ],
+   "obj_m24_o3": [
+    "Remember: Get to the getaway car.",
+    "ok"
+   ],
+   "obj_m24_o4": [
+    "Remember: Lose the police.",
+    "ok"
+   ],
+   "obj_m24_o5": [
+    "Remember: Bring the jewels to Hamza's lock-up by the port.",
+    "ok"
+   ],
+   "obj_m25_o1": [
+    "Remember: Slip into the Saha yard without being seen.",
+    "ok"
+   ],
+   "obj_m25_o2": [
+    "Remember: Plant the phone in Driss's car.",
+    "ok"
+   ],
+   "obj_m25_o3": [
+    "Remember: Get out of the Saha's streets.",
+    "ok"
+   ],
+   "obj_m26_o1": [
+    "Remember: Stop the laundry van: ram it until it stops.",
+    "ok"
+   ],
+   "obj_m27_o1": [
+    "Remember: Take a photo of the site's yard.",
+    "ok"
+   ],
+   "obj_m27_o2": [
+    "Remember: Now the gate.",
+    "ok"
+   ],
+   "obj_m28_o1": [
+    "Remember: Walk into the site office.",
+    "ok"
+   ],
+   "obj_m28_o2": [
+    "Remember: Open the safe.",
+    "ok"
+   ],
+   "obj_m28_o3": [
+    "Remember: Get away from the site.",
+    "ok"
+   ],
+   "obj_m28_o4": [
+    "Remember: Lose the police.",
+    "ok"
+   ],
+   "obj_m29_o1": [
+    "Remember: Follow the truck. Not too close.",
+    "ok"
+   ],
+   "obj_m30_o1": [
+    "Remember: Steal the van.",
+    "ok"
+   ],
+   "obj_m30_o2": [
+    "Remember: Leave it at the bend.",
+    "ok"
+   ],
+   "obj_m31_o1": [
+    "Remember: Take out the escort.",
+    "ok"
+   ],
+   "obj_m31_o2": [
+    "Remember: Take the cargo truck.",
+    "ok"
+   ],
+   "obj_m31_o3": [
+    "Remember: Drive it to the Corniche beach. Gently: the load breaks.",
+    "ok"
+   ],
+   "obj_m31_o4": [
+    "Remember: Take Samir's boat to the cove past Malabata.",
+    "ok"
+   ],
+   "obj_m31_o5": [
+    "Remember: Lose the coast guard and reach the cove.",
+    "ok"
+   ],
+   "obj_m32_o1": [
+    "Remember: Go to Mourad's garage.",
+    "ok"
+   ],
+   "obj_m32_o2": [
+    "Remember: Brigade Nine is here. Survive.",
+    "ok"
+   ],
+   "obj_m33_o1": [
+    "Remember: Mourad is getting away. Ram his car until it stops.",
+    "ok"
+   ],
+   "obj_m33_o2": [
+    "Remember: Lose them.",
+    "ok"
    ]
   }
  },
@@ -1385,6 +1969,246 @@
    ]
   },
   "salma": {
+   "leave_meet_0": [
+    "Je dois filer. Écris-moi, d’accord ?",
+    "happy"
+   ],
+   "leave_meet_1": [
+    "Je rentre à pied. Tu as mon numéro.",
+    "happy"
+   ],
+   "leave_date_0": [
+    "Je vais rentrer à pied. Merci pour ce soir.",
+    "soft"
+   ],
+   "leave_date_1": [
+    "Je te laisse. Je rentre, écris-moi.",
+    "soft"
+   ],
+   "leave_late_0": [
+    "On a réussi. J’ai passé la journée dehors, je rentre à pied.",
+    "warm"
+   ],
+   "leave_late_1": [
+    "Assez d’aventure pour moi. Je rentre, appelle-moi.",
+    "warm"
+   ],
+   "come_0": [
+    "J’arrive, je viens à pied.",
+    "happy"
+   ],
+   "come_1": [
+    "Reste dans le coin, je viens te rejoindre.",
+    "happy"
+   ],
+   "here_0": [
+    "Me voilà. Alors, on va où ?",
+    "happy"
+   ],
+   "here_1": [
+    "Je t’ai trouvé ! Je reste avec toi.",
+    "happy"
+   ],
+   "catch_0": [
+    "Attends-moi ! J’arrive.",
+    "excited"
+   ],
+   "catch_1": [
+    "Te voilà. Ne file pas comme ça.",
+    "excited"
+   ],
+   "catch_2": [
+    "Je suis là, j’ai dû te rattraper.",
+    "excited"
+   ],
+   "car_in_0": [
+    "Je suis montée. Roule.",
+    "ok"
+   ],
+   "car_in_1": [
+    "Voilà, je suis à côté de toi.",
+    "ok"
+   ],
+   "air_0": [
+    "Je ne monte pas là-dedans. Je t’attends ici.",
+    "ok"
+   ],
+   "air_1": [
+    "Vas-y, je reste ici. Reviens me chercher.",
+    "ok"
+   ],
+   "arrest_0": [
+    "Non, attendez ! Je n’ai rien fait !",
+    "scream"
+   ],
+   "arrest_1": [
+    "Ils m’emmènent aussi ! Mon Dieu !",
+    "scream"
+   ],
+   "m_go_0": [
+    "D’accord, on a un travail. Je suis avec toi.",
+    "ok"
+   ],
+   "m_go_1": [
+    "Concentrons-nous. Je te suis.",
+    "ok"
+   ],
+   "m_win_0": [
+    "On a réussi ! Je n’en reviens pas !",
+    "excited"
+   ],
+   "m_win_1": [
+    "Ça s’est bien passé ! Tu as été génial.",
+    "excited"
+   ],
+   "m_win_2": [
+    "C’est fait ! Mon cœur bat encore.",
+    "excited"
+   ],
+   "m_fail_0": [
+    "Ça n’a pas marché… on est vivants, c’est ce qui compte.",
+    "soft"
+   ],
+   "m_fail_1": [
+    "Oh non. On peut réessayer.",
+    "soft"
+   ],
+   "m_fail_2": [
+    "Ça a mal tourné. Ça va ?",
+    "soft"
+   ],
+   "arrive_0": [
+    "On y est.",
+    "ok"
+   ],
+   "arrive_1": [
+    "C’est ici.",
+    "ok"
+   ],
+   "rem_0": [
+    "N’oublie pas pourquoi on est venus.",
+    "ok"
+   ],
+   "rem_1": [
+    "Reste concentré, on n’a pas fini.",
+    "ok"
+   ],
+   "rem_2": [
+    "Rappelle-toi le plan.",
+    "ok"
+   ],
+   "r_letgo_0": [
+    "Laisse-le courir. Je reste avec toi.",
+    "ok"
+   ],
+   "r_letgo_1": [
+    "Il est parti. Laisse tomber.",
+    "ok"
+   ],
+   "r_car_0": [
+    "Une petite balade ? J’aime ça.",
+    "happy"
+   ],
+   "r_car_1": [
+    "Tu m’emmènes où ?",
+    "happy"
+   ],
+   "r_bike_0": [
+    "Une moto ? Je te rejoins quand tu t’arrêtes.",
+    "scared"
+   ],
+   "r_bike_1": [
+    "Fais attention avec ce truc !",
+    "scared"
+   ],
+   "r_crash_0": [
+    "Aïe ! Regarde la route !",
+    "scream"
+   ],
+   "r_crash_1": [
+    "Mon Dieu ! Tu veux nous tuer ?",
+    "scream"
+   ],
+   "r_fast_0": [
+    "Ralentis, s’il te plaît !",
+    "scared"
+   ],
+   "r_fast_1": [
+    "Tu roules trop vite !",
+    "scared"
+   ],
+   "r_heat_0": [
+    "La police a vu ça !",
+    "scared"
+   ],
+   "r_heat_1": [
+    "Maintenant ils nous cherchent.",
+    "scared"
+   ],
+   "r_kill_0": [
+    "Qu’est-ce que tu as fait…",
+    "scared"
+   ],
+   "r_kill_1": [
+    "Mon Dieu. Il faut partir, tout de suite.",
+    "scared"
+   ],
+   "r_attack_0": [
+    "Hé ! Doucement, qu’est-ce que tu fais ?",
+    "angry"
+   ],
+   "r_attack_1": [
+    "C’était vraiment nécessaire ?",
+    "angry"
+   ],
+   "r_hurt_0": [
+    "Tu es gravement blessé ! Attention !",
+    "scared"
+   ],
+   "r_hurt_1": [
+    "Arrête, tu saignes. Mets-toi à l’abri !",
+    "scared"
+   ],
+   "r_rain_0": [
+    "Il pleut ! J’adore Tanger comme ça.",
+    "happy"
+   ],
+   "r_rain_1": [
+    "La pluie… et pas de parapluie, bien sûr.",
+    "happy"
+   ],
+   "r_run_0": [
+    "Pas si vite, je ne suis pas une athlète !",
+    "happy"
+   ],
+   "r_run_1": [
+    "On fait la course ?",
+    "happy"
+   ],
+   "r_idle_0": [
+    "On attend quoi ?",
+    "warm"
+   ],
+   "r_idle_1": [
+    "C’est agréable, juste être là avec toi.",
+    "warm"
+   ],
+   "r_idle_2": [
+    "À quoi tu penses ?",
+    "warm"
+   ],
+   "r_chat_0": [
+    "Je pourrais me promener toute la journée avec toi.",
+    "warm"
+   ],
+   "r_chat_1": [
+    "Tu sens ça ? Du pain frais quelque part.",
+    "warm"
+   ],
+   "r_chat_2": [
+    "Dis-moi une chose que personne ne sait.",
+    "warm"
+   ],
    "hi_0": [
     "Hé, toi ! Je pensais justement à toi.",
     "warm"
@@ -1728,6 +2552,350 @@
    "rl_pt_hurt": [
     "J’ai encore mal depuis la dernière fois. Laisse-moi deux jours.",
     "cold"
+   ],
+   "obj_m1_o1": [
+    "N’oublie pas : Prenez une voiture : approchez-vous-en et appuyez sur A.",
+    "ok"
+   ],
+   "obj_m1_o2": [
+    "N’oublie pas : Allez rue de la Kasbah et arrêtez-vous près d’Ilyas.",
+    "ok"
+   ],
+   "obj_m2_o1": [
+    "N’oublie pas : Volez la berline grise près du boulevard Pasteur.",
+    "ok"
+   ],
+   "obj_m2_o2": [
+    "N’oublie pas : Semez la police : restez hors de vue et sortez du cercle sur la carte.",
+    "ok"
+   ],
+   "obj_m2_o3": [
+    "N’oublie pas : Amenez la berline au garage de Mourad, avenue Mohammed VI, près du port.",
+    "ok"
+   ],
+   "obj_m3_o1": [
+    "N’oublie pas : Allez à Dradeb et trouvez la bande de Saha.",
+    "ok"
+   ],
+   "obj_m3_o2": [
+    "N’oublie pas : Donnez une leçon à la bande de Saha.",
+    "ok"
+   ],
+   "obj_m3_o3": [
+    "N’oublie pas : Semez la police.",
+    "ok"
+   ],
+   "obj_m4_o2": [
+    "N’oublie pas : Prenez une voiture et allez chercher Yassine : arrêtez-vous à côté de lui.",
+    "ok"
+   ],
+   "obj_m4_o3": [
+    "N’oublie pas : Conduisez Yassine à la porte de la Kasbah avant la fin du chrono.",
+    "ok"
+   ],
+   "obj_m4_o4": [
+    "N’oublie pas : Attendez Yassine : il revient en courant vers la voiture.",
+    "ok"
+   ],
+   "obj_m4_o5": [
+    "N’oublie pas : Ramenez Yassine au garage de Mourad.",
+    "ok"
+   ],
+   "obj_m5_o1": [
+    "N’oublie pas : Volez le SUV noir sur la Corniche.",
+    "ok"
+   ],
+   "obj_m5_o2": [
+    "N’oublie pas : Semez la police.",
+    "ok"
+   ],
+   "obj_m5_o3": [
+    "N’oublie pas : Amenez le SUV au garage de Mourad.",
+    "ok"
+   ],
+   "obj_m6_o1": [
+    "N’oublie pas : Trouvez la citadine rouge du collecteur à Iberia.",
+    "ok"
+   ],
+   "obj_m6_o2": [
+    "N’oublie pas : Suivez le collecteur. Pas trop près, et ne le perdez pas.",
+    "ok"
+   ],
+   "obj_m7_o1": [
+    "N’oublie pas : Allez à la planque de Saha à Dradeb.",
+    "ok"
+   ],
+   "obj_m7_o2": [
+    "N’oublie pas : Éliminez les gardes.",
+    "ok"
+   ],
+   "obj_m7_o3": [
+    "N’oublie pas : Prenez l’argent : marchez jusqu’à la porte.",
+    "ok"
+   ],
+   "obj_m7_o4": [
+    "N’oublie pas : Semez la police.",
+    "ok"
+   ],
+   "obj_m7_o5": [
+    "N’oublie pas : Retournez à l’appartement d’Ilyas.",
+    "ok"
+   ],
+   "obj_m8_o1": [
+    "N’oublie pas : Retrouvez El Haj Tarik sur le quai.",
+    "ok"
+   ],
+   "obj_m9_o1": [
+    "N’oublie pas : Montez dans la camionnette.",
+    "ok"
+   ],
+   "obj_m9_o2": [
+    "N’oublie pas : Conduisez la camionnette à Charf. Doucement : chaque choc casse quelque chose.",
+    "ok"
+   ],
+   "obj_m10_o1": [
+    "N’oublie pas : Prenez une voiture, rattrapez la berline noire et percutez-la jusqu’à ce qu’elle s’arrête.",
+    "ok"
+   ],
+   "obj_m10_o3": [
+    "N’oublie pas : Occupez-vous des ravisseurs.",
+    "ok"
+   ],
+   "obj_m10_o4": [
+    "N’oublie pas : Faites monter Ilyas.",
+    "ok"
+   ],
+   "obj_m10_o5": [
+    "N’oublie pas : Ramenez Ilyas chez lui.",
+    "ok"
+   ],
+   "obj_m11_o1": [
+    "N’oublie pas : Volez une berline rapide pour la fuite : la bleu marine à Iberia.",
+    "ok"
+   ],
+   "obj_m11_o2": [
+    "N’oublie pas : Garez-la dans la rue derrière le bureau de change.",
+    "ok"
+   ],
+   "obj_m12_o0": [
+    "N’oublie pas : Entrez dans le bureau de change du boulevard Pasteur.",
+    "ok"
+   ],
+   "obj_m12_o1": [
+    "N’oublie pas : Videz le coffre : restez dans le cercle jusqu’à la fin du chrono.",
+    "ok"
+   ],
+   "obj_m12_o2": [
+    "N’oublie pas : Courez jusqu’à la voiture de fuite.",
+    "ok"
+   ],
+   "obj_m12_o3": [
+    "N’oublie pas : Semez la police.",
+    "ok"
+   ],
+   "obj_m12_o4": [
+    "N’oublie pas : Apportez l’argent au garage de Mourad.",
+    "ok"
+   ],
+   "obj_m13_o1": [
+    "N’oublie pas : Retrouvez l’acheteur à Malabata.",
+    "ok"
+   ],
+   "obj_m13_o2": [
+    "N’oublie pas : Frayez-vous un chemin.",
+    "ok"
+   ],
+   "obj_m13_o3": [
+    "N’oublie pas : Semez la police.",
+    "ok"
+   ],
+   "obj_m14_o1": [
+    "N’oublie pas : Trouvez la citadine blanche de Hamza à Dradeb. Quand il fuit, percutez-le jusqu’à ce que sa voiture s’arrête.",
+    "ok"
+   ],
+   "obj_m14_o3": [
+    "N’oublie pas : Finissez-en avec Hamza et son ami.",
+    "ok"
+   ],
+   "obj_m14_o4": [
+    "N’oublie pas : Semez la police.",
+    "ok"
+   ],
+   "obj_m16_o2": [
+    "N’oublie pas : Prenez une voiture et allez chercher Ilyas.",
+    "ok"
+   ],
+   "obj_m16_o3": [
+    "N’oublie pas : Allez au rendez-vous à la Kasbah.",
+    "ok"
+   ],
+   "obj_m17_o1": [
+    "N’oublie pas : Rendez-vous au Phare, sur la Corniche.",
+    "ok"
+   ],
+   "obj_m18_o1": [
+    "N’oublie pas : Virez la bande de la Saha de la terrasse.",
+    "ok"
+   ],
+   "obj_m18_o2": [
+    "N’oublie pas : Apportez sa première enveloppe à Tarik, au port.",
+    "ok"
+   ],
+   "obj_m19_o1": [
+    "N’oublie pas : Prenez la barre du bateau de Samir et traversez la baie jusqu’à la crique.",
+    "ok"
+   ],
+   "obj_m19_o3": [
+    "N’oublie pas : Tenez le bateau immobile pendant le chargement.",
+    "ok"
+   ],
+   "obj_m19_o4": [
+    "N’oublie pas : Les garde-côtes ! Semez-les.",
+    "ok"
+   ],
+   "obj_m19_o5": [
+    "N’oublie pas : Ramenez le bateau au port.",
+    "ok"
+   ],
+   "obj_m20_o1": [
+    "N’oublie pas : Apportez son argent à Benali.",
+    "ok"
+   ],
+   "obj_m20_o2": [
+    "N’oublie pas : Suivez la voiture de Benali jusqu’au repaire de la Brigade Neuf. Pas trop près.",
+    "ok"
+   ],
+   "obj_m21_o1": [
+    "N’oublie pas : Photographiez la façade de la bijouterie (téléphone > Appareil photo).",
+    "ok"
+   ],
+   "obj_m21_o2": [
+    "N’oublie pas : Maintenant la ruelle derrière.",
+    "ok"
+   ],
+   "obj_m22_o1": [
+    "N’oublie pas : Volez la berline noire à Iberia.",
+    "ok"
+   ],
+   "obj_m22_o2": [
+    "N’oublie pas : Semez la police.",
+    "ok"
+   ],
+   "obj_m22_o3": [
+    "N’oublie pas : Cachez-la dans la ruelle derrière la bijouterie.",
+    "ok"
+   ],
+   "obj_m23_o1": [
+    "N’oublie pas : Retrouvez Karim rue de Fès.",
+    "ok"
+   ],
+   "obj_m24_o1": [
+    "N’oublie pas : Atteignez la porte de derrière sans être vu.",
+    "ok"
+   ],
+   "obj_m24_o2": [
+    "N’oublie pas : Ouvrez le coffre.",
+    "ok"
+   ],
+   "obj_m24_o3": [
+    "N’oublie pas : Rejoignez la voiture.",
+    "ok"
+   ],
+   "obj_m24_o4": [
+    "N’oublie pas : Semez la police.",
+    "ok"
+   ],
+   "obj_m24_o5": [
+    "N’oublie pas : Apportez les bijoux au dépôt de Hamza, près du port.",
+    "ok"
+   ],
+   "obj_m25_o1": [
+    "N’oublie pas : Entrez dans la cour de la Saha sans être vu.",
+    "ok"
+   ],
+   "obj_m25_o2": [
+    "N’oublie pas : Placez le téléphone dans la voiture de Driss.",
+    "ok"
+   ],
+   "obj_m25_o3": [
+    "N’oublie pas : Quittez les rues de la Saha.",
+    "ok"
+   ],
+   "obj_m26_o1": [
+    "N’oublie pas : Arrêtez la camionnette : percutez-la jusqu’à ce qu’elle s’arrête.",
+    "ok"
+   ],
+   "obj_m27_o1": [
+    "N’oublie pas : Photographiez la cour du chantier.",
+    "ok"
+   ],
+   "obj_m27_o2": [
+    "N’oublie pas : Maintenant le portail.",
+    "ok"
+   ],
+   "obj_m28_o1": [
+    "N’oublie pas : Entrez dans le bureau de chantier.",
+    "ok"
+   ],
+   "obj_m28_o2": [
+    "N’oublie pas : Ouvrez le coffre.",
+    "ok"
+   ],
+   "obj_m28_o3": [
+    "N’oublie pas : Éloignez-vous du chantier.",
+    "ok"
+   ],
+   "obj_m28_o4": [
+    "N’oublie pas : Semez la police.",
+    "ok"
+   ],
+   "obj_m29_o1": [
+    "N’oublie pas : Suivez le camion. Pas trop près.",
+    "ok"
+   ],
+   "obj_m30_o1": [
+    "N’oublie pas : Volez la camionnette.",
+    "ok"
+   ],
+   "obj_m30_o2": [
+    "N’oublie pas : Laissez-la au virage.",
+    "ok"
+   ],
+   "obj_m31_o1": [
+    "N’oublie pas : Éliminez l’escorte.",
+    "ok"
+   ],
+   "obj_m31_o2": [
+    "N’oublie pas : Prenez le camion.",
+    "ok"
+   ],
+   "obj_m31_o3": [
+    "N’oublie pas : Conduisez-le jusqu’à la plage de la Corniche. Doucement : le chargement casse.",
+    "ok"
+   ],
+   "obj_m31_o4": [
+    "N’oublie pas : Prenez le bateau de Samir jusqu’à la crique après Malabata.",
+    "ok"
+   ],
+   "obj_m31_o5": [
+    "N’oublie pas : Semez les garde-côtes et atteignez la crique.",
+    "ok"
+   ],
+   "obj_m32_o1": [
+    "N’oublie pas : Allez au garage de Mourad.",
+    "ok"
+   ],
+   "obj_m32_o2": [
+    "N’oublie pas : La Brigade Neuf est là. Survivez.",
+    "ok"
+   ],
+   "obj_m33_o1": [
+    "N’oublie pas : Mourad s’échappe. Percutez sa voiture jusqu’à ce qu’elle s’arrête.",
+    "ok"
+   ],
+   "obj_m33_o2": [
+    "N’oublie pas : Semez-les.",
+    "ok"
    ]
   }
  },
@@ -2251,6 +3419,246 @@
    ]
   },
   "salma": {
+   "leave_meet_0": [
+    "Tengo que irme. Escríbeme, ¿vale?",
+    "happy"
+   ],
+   "leave_meet_1": [
+    "Me voy andando a casa. Tienes mi número.",
+    "happy"
+   ],
+   "leave_date_0": [
+    "Me voy andando a casa. Gracias por esta noche.",
+    "soft"
+   ],
+   "leave_date_1": [
+    "Yo me quedo aquí. Me voy a casa, escríbeme.",
+    "soft"
+   ],
+   "leave_late_0": [
+    "Lo logramos. Llevo todo el día fuera, me voy andando a casa.",
+    "warm"
+   ],
+   "leave_late_1": [
+    "Ya es suficiente aventura. Me voy a casa, llámame.",
+    "warm"
+   ],
+   "come_0": [
+    "Voy para allá, voy andando.",
+    "happy"
+   ],
+   "come_1": [
+    "No te alejes, voy a pie.",
+    "happy"
+   ],
+   "here_0": [
+    "Aquí estoy. ¿Adónde vamos?",
+    "happy"
+   ],
+   "here_1": [
+    "¡Te encontré! Ahora me quedo contigo.",
+    "happy"
+   ],
+   "catch_0": [
+    "¡Espérame! Ya voy.",
+    "excited"
+   ],
+   "catch_1": [
+    "Ahí estás. No te escapes así.",
+    "excited"
+   ],
+   "catch_2": [
+    "Ya estoy aquí, tuve que alcanzarte.",
+    "excited"
+   ],
+   "car_in_0": [
+    "Ya estoy dentro. Arranca.",
+    "ok"
+   ],
+   "car_in_1": [
+    "Vale, estoy a tu lado.",
+    "ok"
+   ],
+   "air_0": [
+    "Yo no me subo a eso. Te espero aquí.",
+    "ok"
+   ],
+   "air_1": [
+    "Ve tú, yo me quedo. Vuelve a por mí.",
+    "ok"
+   ],
+   "arrest_0": [
+    "¡No, esperen! ¡Yo no he hecho nada!",
+    "scream"
+   ],
+   "arrest_1": [
+    "¡Me llevan a mí también! ¡Dios mío!",
+    "scream"
+   ],
+   "m_go_0": [
+    "Vale, tenemos trabajo. Estoy contigo.",
+    "ok"
+   ],
+   "m_go_1": [
+    "Concentrémonos. Voy detrás de ti.",
+    "ok"
+   ],
+   "m_win_0": [
+    "¡Lo hemos conseguido! ¡No me lo creo!",
+    "excited"
+   ],
+   "m_win_1": [
+    "¡Ha salido bien! Has estado increíble.",
+    "excited"
+   ],
+   "m_win_2": [
+    "¡Hecho! Todavía me late el corazón.",
+    "excited"
+   ],
+   "m_fail_0": [
+    "No ha salido… estamos vivos, eso es lo que cuenta.",
+    "soft"
+   ],
+   "m_fail_1": [
+    "Oh, no. Podemos intentarlo otra vez.",
+    "soft"
+   ],
+   "m_fail_2": [
+    "Ha salido mal. ¿Estás bien?",
+    "soft"
+   ],
+   "arrive_0": [
+    "Ya estamos.",
+    "ok"
+   ],
+   "arrive_1": [
+    "Este es el sitio.",
+    "ok"
+   ],
+   "rem_0": [
+    "No olvides a qué hemos venido.",
+    "ok"
+   ],
+   "rem_1": [
+    "Concéntrate, aún nos queda trabajo.",
+    "ok"
+   ],
+   "rem_2": [
+    "Acuérdate del plan.",
+    "ok"
+   ],
+   "r_letgo_0": [
+    "Déjalo que corra. Yo me quedo contigo.",
+    "ok"
+   ],
+   "r_letgo_1": [
+    "Se ha ido. Déjalo.",
+    "ok"
+   ],
+   "r_car_0": [
+    "¿Un paseo en coche? Me gusta.",
+    "happy"
+   ],
+   "r_car_1": [
+    "¿Adónde me llevas?",
+    "happy"
+   ],
+   "r_bike_0": [
+    "¿Una moto? Te alcanzo cuando pares.",
+    "scared"
+   ],
+   "r_bike_1": [
+    "¡Cuidado con ese trasto!",
+    "scared"
+   ],
+   "r_crash_0": [
+    "¡Ay! ¡Mira la carretera!",
+    "scream"
+   ],
+   "r_crash_1": [
+    "¡Dios! ¿Quieres matarnos?",
+    "scream"
+   ],
+   "r_fast_0": [
+    "¡Frena, por favor!",
+    "scared"
+   ],
+   "r_fast_1": [
+    "¡Vas demasiado rápido!",
+    "scared"
+   ],
+   "r_heat_0": [
+    "¡La policía lo ha visto!",
+    "scared"
+   ],
+   "r_heat_1": [
+    "Ahora nos están buscando.",
+    "scared"
+   ],
+   "r_kill_0": [
+    "¿Qué has hecho…?",
+    "scared"
+   ],
+   "r_kill_1": [
+    "Dios mío. Hay que irse ya.",
+    "scared"
+   ],
+   "r_attack_0": [
+    "¡Eh! Tranquilo, ¿qué haces?",
+    "angry"
+   ],
+   "r_attack_1": [
+    "¿De verdad era necesario?",
+    "angry"
+   ],
+   "r_hurt_0": [
+    "¡Estás muy herido! ¡Ten cuidado!",
+    "scared"
+   ],
+   "r_hurt_1": [
+    "Para, estás sangrando. ¡Cúbrete!",
+    "scared"
+   ],
+   "r_rain_0": [
+    "¡Está lloviendo! Me encanta Tánger así.",
+    "happy"
+   ],
+   "r_rain_1": [
+    "Lluvia… y sin paraguas, claro.",
+    "happy"
+   ],
+   "r_run_0": [
+    "¡No tan rápido, que no soy atleta!",
+    "happy"
+   ],
+   "r_run_1": [
+    "¿Estamos haciendo una carrera?",
+    "happy"
+   ],
+   "r_idle_0": [
+    "¿A qué esperamos?",
+    "warm"
+   ],
+   "r_idle_1": [
+    "Se está bien, aquí contigo.",
+    "warm"
+   ],
+   "r_idle_2": [
+    "¿En qué piensas?",
+    "warm"
+   ],
+   "r_chat_0": [
+    "Podría pasear contigo todo el día.",
+    "warm"
+   ],
+   "r_chat_1": [
+    "¿Hueles eso? Pan recién hecho.",
+    "warm"
+   ],
+   "r_chat_2": [
+    "Cuéntame algo que nadie sepa de ti.",
+    "warm"
+   ],
    "hi_0": [
     "¡Eh, tú! Justo estaba pensando en ti.",
     "warm"
@@ -2594,6 +4002,350 @@
    "rl_pt_hurt": [
     "Todavía me duele lo de la última vez. Dame un par de días.",
     "cold"
+   ],
+   "obj_m1_o1": [
+    "Recuerda: Coge un coche: acércate a uno y pulsa A.",
+    "ok"
+   ],
+   "obj_m1_o2": [
+    "Recuerda: Conduce hasta la calle de la Kasbah y para junto a Ilyas.",
+    "ok"
+   ],
+   "obj_m2_o1": [
+    "Recuerda: Roba la berlina gris cerca del bulevar Pasteur.",
+    "ok"
+   ],
+   "obj_m2_o2": [
+    "Recuerda: Despista a la policía: que no te vean y sal del círculo del mapa.",
+    "ok"
+   ],
+   "obj_m2_o3": [
+    "Recuerda: Lleva la berlina al taller de Mourad, en la avenida Mohammed VI, junto al puerto.",
+    "ok"
+   ],
+   "obj_m3_o1": [
+    "Recuerda: Ve a Dradeb y encuentra a la banda de Saha.",
+    "ok"
+   ],
+   "obj_m3_o2": [
+    "Recuerda: Dale una lección a la banda de Saha.",
+    "ok"
+   ],
+   "obj_m3_o3": [
+    "Recuerda: Despista a la policía.",
+    "ok"
+   ],
+   "obj_m4_o2": [
+    "Recuerda: Coge un coche y recoge a Yassine: para a su lado.",
+    "ok"
+   ],
+   "obj_m4_o3": [
+    "Recuerda: Lleva a Yassine a la puerta de la Kasbah antes de que se acabe el tiempo.",
+    "ok"
+   ],
+   "obj_m4_o4": [
+    "Recuerda: Espera a Yassine: vuelve corriendo al coche.",
+    "ok"
+   ],
+   "obj_m4_o5": [
+    "Recuerda: Lleva a Yassine de vuelta al taller de Mourad.",
+    "ok"
+   ],
+   "obj_m5_o1": [
+    "Recuerda: Roba el SUV negro de la Corniche.",
+    "ok"
+   ],
+   "obj_m5_o2": [
+    "Recuerda: Despista a la policía.",
+    "ok"
+   ],
+   "obj_m5_o3": [
+    "Recuerda: Lleva el SUV al taller de Mourad.",
+    "ok"
+   ],
+   "obj_m6_o1": [
+    "Recuerda: Encuentra el utilitario rojo del cobrador en Iberia.",
+    "ok"
+   ],
+   "obj_m6_o2": [
+    "Recuerda: Sigue al cobrador. Ni demasiado cerca, ni lo pierdas.",
+    "ok"
+   ],
+   "obj_m7_o1": [
+    "Recuerda: Ve al escondite de Saha en Dradeb.",
+    "ok"
+   ],
+   "obj_m7_o2": [
+    "Recuerda: Acaba con los guardias.",
+    "ok"
+   ],
+   "obj_m7_o3": [
+    "Recuerda: Coge el dinero: camina hasta la puerta.",
+    "ok"
+   ],
+   "obj_m7_o4": [
+    "Recuerda: Despista a la policía.",
+    "ok"
+   ],
+   "obj_m7_o5": [
+    "Recuerda: Vuelve al piso de Ilyas.",
+    "ok"
+   ],
+   "obj_m8_o1": [
+    "Recuerda: Reúnete con El Haj Tarik en el muelle.",
+    "ok"
+   ],
+   "obj_m9_o1": [
+    "Recuerda: Sube a la furgoneta.",
+    "ok"
+   ],
+   "obj_m9_o2": [
+    "Recuerda: Lleva la furgoneta a Charf. Con cuidado: cada golpe rompe algo.",
+    "ok"
+   ],
+   "obj_m10_o1": [
+    "Recuerda: Coge un coche, alcanza la berlina negra y embístela hasta que se pare.",
+    "ok"
+   ],
+   "obj_m10_o3": [
+    "Recuerda: Encárgate de los secuestradores.",
+    "ok"
+   ],
+   "obj_m10_o4": [
+    "Recuerda: Recoge a Ilyas.",
+    "ok"
+   ],
+   "obj_m10_o5": [
+    "Recuerda: Lleva a Ilyas a casa.",
+    "ok"
+   ],
+   "obj_m11_o1": [
+    "Recuerda: Roba una berlina rápida para la huida: la azul marino de Iberia.",
+    "ok"
+   ],
+   "obj_m11_o2": [
+    "Recuerda: Apárcala en la calle de detrás de la casa de cambio.",
+    "ok"
+   ],
+   "obj_m12_o0": [
+    "Recuerda: Entra en la casa de cambio del bulevar Pasteur.",
+    "ok"
+   ],
+   "obj_m12_o1": [
+    "Recuerda: Vacía la caja fuerte: quédate dentro del círculo hasta que el reloj llegue a cero.",
+    "ok"
+   ],
+   "obj_m12_o2": [
+    "Recuerda: Corre al coche de huida.",
+    "ok"
+   ],
+   "obj_m12_o3": [
+    "Recuerda: Despista a la policía.",
+    "ok"
+   ],
+   "obj_m12_o4": [
+    "Recuerda: Lleva el dinero al taller de Mourad.",
+    "ok"
+   ],
+   "obj_m13_o1": [
+    "Recuerda: Reúnete con el comprador en Malabata.",
+    "ok"
+   ],
+   "obj_m13_o2": [
+    "Recuerda: Ábrete paso a tiros.",
+    "ok"
+   ],
+   "obj_m13_o3": [
+    "Recuerda: Despista a la policía.",
+    "ok"
+   ],
+   "obj_m14_o1": [
+    "Recuerda: Encuentra el utilitario blanco de Hamza en Dradeb. Cuando huya, embístelo hasta que su coche se pare.",
+    "ok"
+   ],
+   "obj_m14_o3": [
+    "Recuerda: Acaba con Hamza y su amigo.",
+    "ok"
+   ],
+   "obj_m14_o4": [
+    "Recuerda: Despista a la policía.",
+    "ok"
+   ],
+   "obj_m16_o2": [
+    "Recuerda: Coge un coche y recoge a Ilyas.",
+    "ok"
+   ],
+   "obj_m16_o3": [
+    "Recuerda: Ve a la cita en la Kasbah.",
+    "ok"
+   ],
+   "obj_m17_o1": [
+    "Recuerda: Conduce hasta Le Phare, en la Corniche.",
+    "ok"
+   ],
+   "obj_m18_o1": [
+    "Recuerda: Echa a la banda de la Saha de la terraza.",
+    "ok"
+   ],
+   "obj_m18_o2": [
+    "Recuerda: Lleva a Tarik su primer sobre al puerto.",
+    "ok"
+   ],
+   "obj_m19_o1": [
+    "Recuerda: Toma el timón del barco de Samir y cruza la bahía hasta la cala.",
+    "ok"
+   ],
+   "obj_m19_o3": [
+    "Recuerda: Mantén el barco quieto mientras cargan.",
+    "ok"
+   ],
+   "obj_m19_o4": [
+    "Recuerda: ¡Los guardacostas! Despístalos.",
+    "ok"
+   ],
+   "obj_m19_o5": [
+    "Recuerda: Devuelve el barco al puerto.",
+    "ok"
+   ],
+   "obj_m20_o1": [
+    "Recuerda: Lleva a Benali su dinero.",
+    "ok"
+   ],
+   "obj_m20_o2": [
+    "Recuerda: Sigue el coche de Benali hasta donde se reúne la Brigada Nueve. No demasiado cerca.",
+    "ok"
+   ],
+   "obj_m21_o1": [
+    "Recuerda: Haz una foto de la fachada de la joyería (teléfono > Cámara).",
+    "ok"
+   ],
+   "obj_m21_o2": [
+    "Recuerda: Ahora el callejón de atrás.",
+    "ok"
+   ],
+   "obj_m22_o1": [
+    "Recuerda: Roba la berlina negra en Iberia.",
+    "ok"
+   ],
+   "obj_m22_o2": [
+    "Recuerda: Despista a la policía.",
+    "ok"
+   ],
+   "obj_m22_o3": [
+    "Recuerda: Escóndela en el callejón detrás de la joyería.",
+    "ok"
+   ],
+   "obj_m23_o1": [
+    "Recuerda: Reúnete con Karim en la calle de Fès.",
+    "ok"
+   ],
+   "obj_m24_o1": [
+    "Recuerda: Llega a la puerta de atrás sin que te vean.",
+    "ok"
+   ],
+   "obj_m24_o2": [
+    "Recuerda: Abre la caja fuerte.",
+    "ok"
+   ],
+   "obj_m24_o3": [
+    "Recuerda: Ve al coche de huida.",
+    "ok"
+   ],
+   "obj_m24_o4": [
+    "Recuerda: Despista a la policía.",
+    "ok"
+   ],
+   "obj_m24_o5": [
+    "Recuerda: Lleva las joyas al almacén de Hamza junto al puerto.",
+    "ok"
+   ],
+   "obj_m25_o1": [
+    "Recuerda: Entra en el patio de la Saha sin que te vean.",
+    "ok"
+   ],
+   "obj_m25_o2": [
+    "Recuerda: Pon el teléfono en el coche de Driss.",
+    "ok"
+   ],
+   "obj_m25_o3": [
+    "Recuerda: Sal de las calles de la Saha.",
+    "ok"
+   ],
+   "obj_m26_o1": [
+    "Recuerda: Detén la furgoneta: embístela hasta que se pare.",
+    "ok"
+   ],
+   "obj_m27_o1": [
+    "Recuerda: Haz una foto del patio de la obra.",
+    "ok"
+   ],
+   "obj_m27_o2": [
+    "Recuerda: Ahora la verja.",
+    "ok"
+   ],
+   "obj_m28_o1": [
+    "Recuerda: Entra en la oficina de obra.",
+    "ok"
+   ],
+   "obj_m28_o2": [
+    "Recuerda: Abre la caja fuerte.",
+    "ok"
+   ],
+   "obj_m28_o3": [
+    "Recuerda: Aléjate de la obra.",
+    "ok"
+   ],
+   "obj_m28_o4": [
+    "Recuerda: Despista a la policía.",
+    "ok"
+   ],
+   "obj_m29_o1": [
+    "Recuerda: Sigue al camión. No demasiado cerca.",
+    "ok"
+   ],
+   "obj_m30_o1": [
+    "Recuerda: Roba la furgoneta.",
+    "ok"
+   ],
+   "obj_m30_o2": [
+    "Recuerda: Déjala en la curva.",
+    "ok"
+   ],
+   "obj_m31_o1": [
+    "Recuerda: Acaba con la escolta.",
+    "ok"
+   ],
+   "obj_m31_o2": [
+    "Recuerda: Llévate el camión de carga.",
+    "ok"
+   ],
+   "obj_m31_o3": [
+    "Recuerda: Llévalo a la playa de la Corniche. Con cuidado: la carga se rompe.",
+    "ok"
+   ],
+   "obj_m31_o4": [
+    "Recuerda: Lleva el barco de Samir a la cala pasado Malabata.",
+    "ok"
+   ],
+   "obj_m31_o5": [
+    "Recuerda: Despista a los guardacostas y llega a la cala.",
+    "ok"
+   ],
+   "obj_m32_o1": [
+    "Recuerda: Ve al garaje de Mourad.",
+    "ok"
+   ],
+   "obj_m32_o2": [
+    "Recuerda: La Brigada Nueve está aquí. Sobrevive.",
+    "ok"
+   ],
+   "obj_m33_o1": [
+    "Recuerda: Mourad se escapa. Embiste su coche hasta que se pare.",
+    "ok"
+   ],
+   "obj_m33_o2": [
+    "Recuerda: Despístalos.",
+    "ok"
    ]
   }
  },
@@ -3117,6 +4869,246 @@
    ]
   },
   "salma": {
+   "leave_meet_0": [
+    "يجب أن أذهب. راسلني، حسناً؟",
+    "happy"
+   ],
+   "leave_meet_1": [
+    "سأمشي إلى البيت الآن. معك رقمي.",
+    "happy"
+   ],
+   "leave_date_0": [
+    "سأعود إلى البيت مشياً. شكراً على هذه الليلة.",
+    "soft"
+   ],
+   "leave_date_1": [
+    "سأتركك الآن. أنا عائدة، راسلني.",
+    "soft"
+   ],
+   "leave_late_0": [
+    "نجحنا. قضيت اليوم كله خارجاً، سأمشي إلى البيت.",
+    "warm"
+   ],
+   "leave_late_1": [
+    "تكفيني المغامرة اليوم. سأعود إلى البيت، اتصل بي.",
+    "warm"
+   ],
+   "come_0": [
+    "أنا في الطريق، قادمة إليك مشياً.",
+    "happy"
+   ],
+   "come_1": [
+    "ابقَ قريباً، أنا قادمة على قدمي.",
+    "happy"
+   ],
+   "here_0": [
+    "ها أنا. إذن، إلى أين نذهب؟",
+    "happy"
+   ],
+   "here_1": [
+    "وجدتك! أنا معك الآن.",
+    "happy"
+   ],
+   "catch_0": [
+    "انتظرني! أنا قادمة.",
+    "excited"
+   ],
+   "catch_1": [
+    "ها أنت. لا تهرب هكذا.",
+    "excited"
+   ],
+   "catch_2": [
+    "وصلت، كان عليّ اللحاق بك.",
+    "excited"
+   ],
+   "car_in_0": [
+    "ركبت. انطلق.",
+    "ok"
+   ],
+   "car_in_1": [
+    "حسناً، أنا بجانبك.",
+    "ok"
+   ],
+   "air_0": [
+    "لن أركب هذا الشيء. سأنتظرك هنا.",
+    "ok"
+   ],
+   "air_1": [
+    "اذهب، سأبقى هنا. عد لأخذي.",
+    "ok"
+   ],
+   "arrest_0": [
+    "لا، انتظروا! لم أفعل شيئاً!",
+    "scream"
+   ],
+   "arrest_1": [
+    "سيأخذونني أيضاً! يا إلهي!",
+    "scream"
+   ],
+   "m_go_0": [
+    "حسناً، عندنا مهمة. أنا معك.",
+    "ok"
+   ],
+   "m_go_1": [
+    "لنركّز. أنا خلفك تماماً.",
+    "ok"
+   ],
+   "m_win_0": [
+    "نجحنا! لا أصدق!",
+    "excited"
+   ],
+   "m_win_1": [
+    "سار الأمر جيداً! كنت رائعاً.",
+    "excited"
+   ],
+   "m_win_2": [
+    "انتهينا! ما زال قلبي يخفق.",
+    "excited"
+   ],
+   "m_fail_0": [
+    "لم ينجح الأمر… المهم أننا أحياء.",
+    "soft"
+   ],
+   "m_fail_1": [
+    "يا للأسف. يمكننا المحاولة من جديد.",
+    "soft"
+   ],
+   "m_fail_2": [
+    "ساءت الأمور. هل أنت بخير؟",
+    "soft"
+   ],
+   "arrive_0": [
+    "وصلنا.",
+    "ok"
+   ],
+   "arrive_1": [
+    "هذا هو المكان.",
+    "ok"
+   ],
+   "rem_0": [
+    "لا تنسَ لماذا جئنا.",
+    "ok"
+   ],
+   "rem_1": [
+    "ركّز، لم ننتهِ بعد.",
+    "ok"
+   ],
+   "rem_2": [
+    "تذكّر الخطة.",
+    "ok"
+   ],
+   "r_letgo_0": [
+    "دعه يهرب. أنا باقية معك.",
+    "ok"
+   ],
+   "r_letgo_1": [
+    "ذهب. اتركه.",
+    "ok"
+   ],
+   "r_car_0": [
+    "جولة بالسيارة؟ يعجبني ذلك.",
+    "happy"
+   ],
+   "r_car_1": [
+    "إلى أين تأخذني؟",
+    "happy"
+   ],
+   "r_bike_0": [
+    "دراجة نارية؟ ألحق بك حين تتوقف.",
+    "scared"
+   ],
+   "r_bike_1": [
+    "احذر من هذا الشيء!",
+    "scared"
+   ],
+   "r_crash_0": [
+    "آي! انتبه للطريق!",
+    "scream"
+   ],
+   "r_crash_1": [
+    "يا إلهي! هل تريد قتلنا؟",
+    "scream"
+   ],
+   "r_fast_0": [
+    "خفّف السرعة، أرجوك!",
+    "scared"
+   ],
+   "r_fast_1": [
+    "أنت تسوق بسرعة كبيرة!",
+    "scared"
+   ],
+   "r_heat_0": [
+    "الشرطة رأت ذلك!",
+    "scared"
+   ],
+   "r_heat_1": [
+    "الآن يبحثون عنا.",
+    "scared"
+   ],
+   "r_kill_0": [
+    "ماذا فعلت…",
+    "scared"
+   ],
+   "r_kill_1": [
+    "يا إلهي. يجب أن نغادر الآن.",
+    "scared"
+   ],
+   "r_attack_0": [
+    "مهلاً! ماذا تفعل؟",
+    "angry"
+   ],
+   "r_attack_1": [
+    "هل كان ذلك ضرورياً حقاً؟",
+    "angry"
+   ],
+   "r_hurt_0": [
+    "إصابتك خطيرة! احذر!",
+    "scared"
+   ],
+   "r_hurt_1": [
+    "توقف، أنت تنزف. احتمِ!",
+    "scared"
+   ],
+   "r_rain_0": [
+    "إنها تمطر! أحب طنجة هكذا.",
+    "happy"
+   ],
+   "r_rain_1": [
+    "المطر… وبلا مظلة طبعاً.",
+    "happy"
+   ],
+   "r_run_0": [
+    "ليس بهذه السرعة، لست رياضية!",
+    "happy"
+   ],
+   "r_run_1": [
+    "هل نحن في سباق؟",
+    "happy"
+   ],
+   "r_idle_0": [
+    "ماذا ننتظر؟",
+    "warm"
+   ],
+   "r_idle_1": [
+    "جميل أن أقف هنا معك فقط.",
+    "warm"
+   ],
+   "r_idle_2": [
+    "بماذا تفكر؟",
+    "warm"
+   ],
+   "r_chat_0": [
+    "أستطيع التجول معك طوال اليوم.",
+    "warm"
+   ],
+   "r_chat_1": [
+    "أتشمّ ذلك؟ خبز طازج من مكان ما.",
+    "warm"
+   ],
+   "r_chat_2": [
+    "أخبرني شيئاً لا يعرفه أحد عنك.",
+    "warm"
+   ],
    "hi_0": [
     "أهلاً! كنت أفكر فيك للتو.",
     "warm"
@@ -3460,6 +5452,350 @@
    "rl_pt_hurt": [
     "ما زلت أتألم من المرة الماضية. أمهلني يومين.",
     "cold"
+   ],
+   "obj_m1_o1": [
+    "تذكّر: خذ سيارة: اقترب من واحدة واضغط A.",
+    "ok"
+   ],
+   "obj_m1_o2": [
+    "تذكّر: اذهب إلى زنقة القصبة وتوقف قرب إلياس.",
+    "ok"
+   ],
+   "obj_m2_o1": [
+    "تذكّر: اسرق السيارة الرمادية قرب شارع باستور.",
+    "ok"
+   ],
+   "obj_m2_o2": [
+    "تذكّر: أفلت من الشرطة: ابقَ بعيدًا عن الأنظار واخرج من الدائرة على الخريطة.",
+    "ok"
+   ],
+   "obj_m2_o3": [
+    "تذكّر: خذ السيارة إلى مرأب مراد في شارع محمد السادس، قرب الميناء.",
+    "ok"
+   ],
+   "obj_m3_o1": [
+    "تذكّر: اذهب إلى درادب وابحث عن عصابة الساحة.",
+    "ok"
+   ],
+   "obj_m3_o2": [
+    "تذكّر: لقّن عصابة الساحة درسًا.",
+    "ok"
+   ],
+   "obj_m3_o3": [
+    "تذكّر: أفلت من الشرطة.",
+    "ok"
+   ],
+   "obj_m4_o2": [
+    "تذكّر: خذ سيارة واصطحب ياسين: توقف بجانبه.",
+    "ok"
+   ],
+   "obj_m4_o3": [
+    "تذكّر: أوصل ياسين إلى باب القصبة قبل أن ينتهي الوقت.",
+    "ok"
+   ],
+   "obj_m4_o4": [
+    "تذكّر: انتظر ياسين: إنه يركض عائدًا إلى السيارة.",
+    "ok"
+   ],
+   "obj_m4_o5": [
+    "تذكّر: أعد ياسين إلى مرآب مراد.",
+    "ok"
+   ],
+   "obj_m5_o1": [
+    "تذكّر: اسرق السيارة الرباعية السوداء على الكورنيش.",
+    "ok"
+   ],
+   "obj_m5_o2": [
+    "تذكّر: أفلت من الشرطة.",
+    "ok"
+   ],
+   "obj_m5_o3": [
+    "تذكّر: أحضر السيارة الرباعية إلى مرآب مراد.",
+    "ok"
+   ],
+   "obj_m6_o1": [
+    "تذكّر: ابحث عن السيارة الحمراء للجابي في إيبيريا.",
+    "ok"
+   ],
+   "obj_m6_o2": [
+    "تذكّر: اتبع الجابي. لا تقترب كثيرًا، ولا تفقده.",
+    "ok"
+   ],
+   "obj_m7_o1": [
+    "تذكّر: اذهب إلى مخبأ الساحة في درادب.",
+    "ok"
+   ],
+   "obj_m7_o2": [
+    "تذكّر: تخلّص من الحراس.",
+    "ok"
+   ],
+   "obj_m7_o3": [
+    "تذكّر: خذ المال: امشِ إلى الباب.",
+    "ok"
+   ],
+   "obj_m7_o4": [
+    "تذكّر: أفلت من الشرطة.",
+    "ok"
+   ],
+   "obj_m7_o5": [
+    "تذكّر: عد إلى شقة إلياس.",
+    "ok"
+   ],
+   "obj_m8_o1": [
+    "تذكّر: قابل الحاج طارق على الرصيف.",
+    "ok"
+   ],
+   "obj_m9_o1": [
+    "تذكّر: اركب الشاحنة الصغيرة.",
+    "ok"
+   ],
+   "obj_m9_o2": [
+    "تذكّر: قد الشاحنة إلى الشرف. بلطف: كل صدمة تكسر شيئًا.",
+    "ok"
+   ],
+   "obj_m10_o1": [
+    "تذكّر: خذ سيارة، والحق بالسيدان السوداء واصدمها حتى تتوقف.",
+    "ok"
+   ],
+   "obj_m10_o3": [
+    "تذكّر: تعامل مع الخاطفين.",
+    "ok"
+   ],
+   "obj_m10_o4": [
+    "تذكّر: اصطحب إلياس.",
+    "ok"
+   ],
+   "obj_m10_o5": [
+    "تذكّر: أوصل إلياس إلى البيت.",
+    "ok"
+   ],
+   "obj_m11_o1": [
+    "تذكّر: اسرق سيارة سيدان سريعة للهروب: الزرقاء الداكنة في إيبيريا.",
+    "ok"
+   ],
+   "obj_m11_o2": [
+    "تذكّر: اركنها في الشارع خلف مكتب الصرف.",
+    "ok"
+   ],
+   "obj_m12_o0": [
+    "تذكّر: ادخل مكتب الصرف في شارع باستور.",
+    "ok"
+   ],
+   "obj_m12_o1": [
+    "تذكّر: أفرغ الخزنة: ابقَ داخل الدائرة حتى يصل العداد إلى الصفر.",
+    "ok"
+   ],
+   "obj_m12_o2": [
+    "تذكّر: اركض إلى سيارة الهروب.",
+    "ok"
+   ],
+   "obj_m12_o3": [
+    "تذكّر: أفلت من الشرطة.",
+    "ok"
+   ],
+   "obj_m12_o4": [
+    "تذكّر: أحضر المال إلى مرآب مراد.",
+    "ok"
+   ],
+   "obj_m13_o1": [
+    "تذكّر: قابل المشتري في ملاباطا.",
+    "ok"
+   ],
+   "obj_m13_o2": [
+    "تذكّر: شُقّ طريقك للخروج.",
+    "ok"
+   ],
+   "obj_m13_o3": [
+    "تذكّر: أفلت من الشرطة.",
+    "ok"
+   ],
+   "obj_m14_o1": [
+    "تذكّر: ابحث عن سيارة حمزة البيضاء في درادب. حين يهرب، اصدمه حتى تتوقف سيارته.",
+    "ok"
+   ],
+   "obj_m14_o3": [
+    "تذكّر: انتهِ من حمزة وصديقه.",
+    "ok"
+   ],
+   "obj_m14_o4": [
+    "تذكّر: أفلت من الشرطة.",
+    "ok"
+   ],
+   "obj_m16_o2": [
+    "تذكّر: خذ سيارة واصطحب إلياس.",
+    "ok"
+   ],
+   "obj_m16_o3": [
+    "تذكّر: اذهب إلى الموعد في القصبة.",
+    "ok"
+   ],
+   "obj_m17_o1": [
+    "تذكّر: اذهب إلى لو فار على الكورنيش.",
+    "ok"
+   ],
+   "obj_m18_o1": [
+    "تذكّر: اطرد عصابة الصحة من التراس.",
+    "ok"
+   ],
+   "obj_m18_o2": [
+    "تذكّر: خذ إلى طارق ظرفه الأول في الميناء.",
+    "ok"
+   ],
+   "obj_m19_o1": [
+    "تذكّر: أمسك دفة قارب سمير واعبر الخليج إلى الخليج الصغير.",
+    "ok"
+   ],
+   "obj_m19_o3": [
+    "تذكّر: ثبّت القارب أثناء التحميل.",
+    "ok"
+   ],
+   "obj_m19_o4": [
+    "تذكّر: خفر السواحل! تخلص منهم.",
+    "ok"
+   ],
+   "obj_m19_o5": [
+    "تذكّر: أعد القارب إلى الميناء.",
+    "ok"
+   ],
+   "obj_m20_o1": [
+    "تذكّر: خذ إلى بنعلي ماله.",
+    "ok"
+   ],
+   "obj_m20_o2": [
+    "تذكّر: اتبع سيارة بنعلي إلى حيث يجتمع اللواء التاسع. ليس قريبا جدا.",
+    "ok"
+   ],
+   "obj_m21_o1": [
+    "تذكّر: التقط صورة لواجهة الصائغ (الهاتف > الكاميرا).",
+    "ok"
+   ],
+   "obj_m21_o2": [
+    "تذكّر: الآن الزقاق خلفها.",
+    "ok"
+   ],
+   "obj_m22_o1": [
+    "تذكّر: اسرق سيارة الصالون السوداء في إيبيريا.",
+    "ok"
+   ],
+   "obj_m22_o2": [
+    "تذكّر: تخلص من الشرطة.",
+    "ok"
+   ],
+   "obj_m22_o3": [
+    "تذكّر: خبئها في الزقاق خلف الصائغ.",
+    "ok"
+   ],
+   "obj_m23_o1": [
+    "تذكّر: قابل كريم في شارع فاس.",
+    "ok"
+   ],
+   "obj_m24_o1": [
+    "تذكّر: اصل إلى الباب الخلفي دون أن يراك أحد.",
+    "ok"
+   ],
+   "obj_m24_o2": [
+    "تذكّر: افتح الخزنة.",
+    "ok"
+   ],
+   "obj_m24_o3": [
+    "تذكّر: اذهب إلى سيارة الهروب.",
+    "ok"
+   ],
+   "obj_m24_o4": [
+    "تذكّر: تخلص من الشرطة.",
+    "ok"
+   ],
+   "obj_m24_o5": [
+    "تذكّر: خذ المجوهرات إلى مخزن حمزة قرب الميناء.",
+    "ok"
+   ],
+   "obj_m25_o1": [
+    "تذكّر: ادخل ساحة الصحة دون أن يراك أحد.",
+    "ok"
+   ],
+   "obj_m25_o2": [
+    "تذكّر: ضع الهاتف في سيارة إدريس.",
+    "ok"
+   ],
+   "obj_m25_o3": [
+    "تذكّر: اخرج من شوارع الصحة.",
+    "ok"
+   ],
+   "obj_m26_o1": [
+    "تذكّر: أوقف شاحنة الغسيل: اصدمها حتى تتوقف.",
+    "ok"
+   ],
+   "obj_m27_o1": [
+    "تذكّر: التقط صورة لساحة الورشة.",
+    "ok"
+   ],
+   "obj_m27_o2": [
+    "تذكّر: الآن البوابة.",
+    "ok"
+   ],
+   "obj_m28_o1": [
+    "تذكّر: ادخل مكتب الورشة.",
+    "ok"
+   ],
+   "obj_m28_o2": [
+    "تذكّر: افتح الخزنة.",
+    "ok"
+   ],
+   "obj_m28_o3": [
+    "تذكّر: ابتعد عن الورشة.",
+    "ok"
+   ],
+   "obj_m28_o4": [
+    "تذكّر: تخلص من الشرطة.",
+    "ok"
+   ],
+   "obj_m29_o1": [
+    "تذكّر: اتبع الشاحنة. ليس قريبا جدا.",
+    "ok"
+   ],
+   "obj_m30_o1": [
+    "تذكّر: اسرق الشاحنة الصغيرة.",
+    "ok"
+   ],
+   "obj_m30_o2": [
+    "تذكّر: اتركها عند المنعطف.",
+    "ok"
+   ],
+   "obj_m31_o1": [
+    "تذكّر: تخلص من المرافقين.",
+    "ok"
+   ],
+   "obj_m31_o2": [
+    "تذكّر: خذ شاحنة البضاعة.",
+    "ok"
+   ],
+   "obj_m31_o3": [
+    "تذكّر: قدها إلى شاطئ الكورنيش. برفق: الحمولة تنكسر.",
+    "ok"
+   ],
+   "obj_m31_o4": [
+    "تذكّر: خذ قارب سمير إلى الخليج الصغير بعد ملاباطا.",
+    "ok"
+   ],
+   "obj_m31_o5": [
+    "تذكّر: تخلص من خفر السواحل واصل إلى الخليج الصغير.",
+    "ok"
+   ],
+   "obj_m32_o1": [
+    "تذكّر: اذهب إلى مرآب مراد.",
+    "ok"
+   ],
+   "obj_m32_o2": [
+    "تذكّر: اللواء التاسع هنا. انجُ بحياتك.",
+    "ok"
+   ],
+   "obj_m33_o1": [
+    "تذكّر: مراد يهرب. اصدم سيارته حتى تتوقف.",
+    "ok"
+   ],
+   "obj_m33_o2": [
+    "تذكّر: تخلص منهم.",
+    "ok"
    ]
   }
  }

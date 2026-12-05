@@ -598,7 +598,8 @@ function pass() {
     focusMissionPass(M.id);                                  // (0.8.7 Focus: once per mission)
     memPass(M);                                              // (0.16.13 the story's people remember)
     clear();
-    mission.banner = 'pass'; mission.bannerSub = story.reward ? (story.reward > 0 ? '+' : '−') + Math.abs(story.reward) + ' DH' : '';   // (a cut taken: minus) mission.bannerT = 5; mission.bannerKind = 'pass';
+    mission.banner = 'pass'; mission.bannerSub = story.reward ? (story.reward > 0 ? '+' : '−') + Math.abs(story.reward) + ' DH' : '';   // (a cut taken: minus)
+    mission.bannerT = 5; mission.bannerKind = 'pass';
     story.done = M.id;                                       // main.js: the score, the save, the voice
 }
 export function fail(why) {
@@ -616,7 +617,7 @@ function clear() {
     cine.on = false; mission.cine = false; story.skip = false; story.clock = -1; story.cargo = -1; mission.timer = -1; mission.foe = -1; story.ride = null;
     for (const id in story.npc) { const c = story.npc[id].c, L = world.cars.left, k = L.indexOf(c); if (k >= 0) L.splice(k, 1); }   // (the story's cars go)
     story.npc = {};
-    for (let i = 0; i < agents.list.length; i++) { const A = agents.list[i]; if (A.on && A.tag && A.tag !== 'keep' && A.tag !== 'gfPt') { A.tag = ''; A.aggro = 0; A.friend = false; if (!A.hostile) freeAgent(A); } }
+    for (let i = 0; i < agents.list.length; i++) { const A = agents.list[i]; if (A.on && A.tag && A.tag !== 'keep' && A.tag !== 'gfPt' && A.tag !== 'gf' && A.tag !== 'gfGo' && A.tag !== 'gfDown') { A.tag = ''; A.aggro = 0; A.friend = false; if (!A.hostile) freeAgent(A); } }
 }
 // from a save: the next mission's index
 export function setStory(i) { story.idx = Math.max(0, Math.min(i | 0, story.data ? story.data.missions.length : 99)); story.cur = null; }

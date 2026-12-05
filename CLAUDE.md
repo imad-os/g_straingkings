@@ -681,6 +681,15 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   view direction, raw colour, NaN / Inf, lengths): **Developer tools > Car shader view** (`CARDIAG.view`, `cv_md`) and the bug
   report's `cars.self` (main.js `carSelfTest`: a red hatch drawn alone into a 48² picture in each view, read back: average r g b,
   pixels, darkest / brightest). Check: `tests/cardiag.mjs`.
+- **0.22.0 Salma behaves like a person** (owner 2026-12-04: "she never spawns from nowhere and never disappears, comes and
+  goes walking and says what she is doing; she can't leave me mid walk / drive / mission: only mission done, arrested or
+  killed; she can't follow a runner far; reacts to what I do only sometimes; reminds the mission, on arriving, reacts at the
+  end"). `src/sim/salmawalk.js`: appears only out of sight, walks the streets (`goTo`), leaves with `walkOff` (taken once
+  unseen). Partner: no time / police / wound exits; mortal (P.hp 160); goes only sent home, after a mission once PT_LONG (480
+  game min) out, arrested, or killed; left behind she catches up from round a corner; waits during boat / helicopter; state
+  saved ('p'). `agents.js` LEASH 11 / ROAM 9. `src/sim/salmatalk.js`: reactions (chance + cooldown), mission start / objective /
+  arrival / end; story objectives recorded as `obj_<mission>_<objective>` (tools/voice-lines.mjs reads assets/missions).
+  Also fixed: the story's "mission passed" banner (two statements sat inside a comment). Checks: partner, salma, romance.
 - **0.21.1 the kick its own button** (owner 2026-12-04: "the kick button is not on the list"; he chose X): `kick` is a foot
   action (index 17, X by default), listed under Strike in Settings > Controls and in the foot pad hint; the jump moved to B.
   Saved pads are migrated (jump on X with B free -> jump B, kick X; else kick X or R3 if free). Unbound, the jump button
