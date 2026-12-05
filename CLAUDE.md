@@ -688,6 +688,15 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   all streaming to stop (hardly ever at the wheel). **Rule: whatever holds the streaming must end when it is not advancing.**
   Places: a sign over every door (safehouses too), the ring and badge on the pavement as drawn (`footAt`), larger, seen to
   ~130 m. Check: `tests/loadfix.mjs`.
+- **0.23.0 shorter loading, a detail guard, the boats made real** (owner 2026-12-05). Loading lifts when the tiles within
+  `NEAR_TILES` (120 m) and the detail within `NEAR_DETAIL` (60 m) are built; the rest comes while he plays. 30 lock off and
+  a 22 ms building budget under the cover. `detailGuard`: on 30 fps with the resolution already at its smallest and >10%
+  late, the near-detail, car and people detail distances go to 0.7 (stats show ◇). Bug reports carry `times` (boot steps,
+  loading covers) and `detailCut`. Ambience: a street recording without music (freesound 451118).
+  Boats: the 0.17.0 slips had two boats under drawn ground and one in open sea, and `tests/boat.mjs` passed anyway (it
+  never looked). Now four moorings on real quay edges (`MOORS`, found from the tile walls), water = what is drawn as sea
+  (`openSea`), boats on both maps, the map shown at the wheel. **Rule: a test of something visible looks at the picture and
+  checks it against what is drawn.** Checks: `tests/boat.mjs`, `tests/perfload.mjs`.
 - **0.22.1 music from some buildings** (owner 2026-12-05: "the ambience alone, without music; music added sometimes near a
   building, not all the time nor all buildings"): `src/audio/streetmusic.js` = half the cafes, a third of the clothes shops
   (open) and a house window here and there (09:00-23:30), in spells of 150 s, four in ten with music; the places' own tracks,

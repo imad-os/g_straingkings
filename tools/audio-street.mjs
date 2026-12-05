@@ -37,7 +37,8 @@ for (const [id, name, a, b, level, fade] of [
 // the backgrounds: [id, name, from s, length s, loudness (LUFS), cleaning]; the end cross-faded over 3 s into the start
 // (no gap, no click). (A night recording was tried and left out: little but a hum and hiss.)
 for (const [id, name, at, len, level, clean] of [
-    ['451117', 'amb_city', 4, 56, -23, 'highpass=f=45'],       // a street in Tangier: traffic, voices, a radio somewhere (kyles)
+    ['451118', 'amb_city', 6, 33, -24, 'highpass=f=45'],       // a busy street in Casablanca: traffic, mopeds, no music (kyles; 0.23.0: the
+    //                                                          Tangier one, 451117, had a radio all through it; 6-42 s: before a steady whine)
     ['520236', 'amb_medina', 20, 56, -27, 'highpass=f=80,afftdn=nr=14:nf=-62:tn=1'],    // an alley of the old town (Marrakesh): its recorder's hiss taken down
     ['561815', 'amb_harbour', 30, 56, -24, 'highpass=f=60,afftdn=nr=8:nf=-62:tn=1'],   // a harbour
 ]) {

@@ -6,6 +6,7 @@
 // The minimap's canvas is not on the page: it goes into a texture and is drawn inside the game's own WebGL frame (a round
 // quad, drawMinimapGL). A canvas or image layer over the low-latency game canvas made Chromium keep one full-screen image per
 // frame (0.4.7: 15 MB a second, the browser check crashed); it also saves the compositor a blended layer every frame.
+import { boats } from '../sim/boat.js';
 import { clock, clockText } from '../sim/clock.js';
 import { player, room } from '../sim/player.js';
 import { club } from '../world/interior.js';
@@ -359,6 +360,12 @@ function drawMinimap(eye, yaw) {
             const lim = MMR - 18, f = d > lim ? lim / d : 1; mapIcon(c, 8, cx + sx * f, cx + sz * f, d > lim ? 16 : 19);
         }
     }
+    // (0.23.0) the boats waiting
+    if (!room.on) for (let i = 0; i < boats.list.length; i++) {
+        const q = boats.list[i]; if (q.npc || q === boats.drive) continue;
+        const dx = q.x - px, dz = q.z - pz, a = yaw - Math.PI, sx = (dx * Math.cos(a) - dz * Math.sin(a)) * k, sz = (dx * Math.sin(a) + dz * Math.cos(a)) * k;
+        if (sx * sx + sz * sz < (MMR - 16) * (MMR - 16)) boatTag(c, cx + sx, cx + sz, 1);
+    }
     // (0.16.20) the inDrive taxi coming or waiting: a light-blue taxi tag on the map, or on the rim pointing at it
     if ((ryde.st === 1 || ryde.st === 2) && ryde.N) {
         const q = ryde.N.c, dx = q.x - px, dz = q.z - pz, a = yaw - Math.PI, sx = (dx * Math.cos(a) - dz * Math.sin(a)) * k, sz = (dx * Math.sin(a) + dz * Math.cos(a)) * k, d = Math.hypot(sx, sz);
@@ -401,6 +408,11 @@ export function heartTag(c, x, y, s) {                              // (0.16.26)
     const r = 17 * s; c.beginPath(); c.arc(x, y, r, 0, 6.2832); c.fillStyle = 'rgba(20,6,14,0.9)'; c.fill(); c.lineWidth = 3 * s; c.strokeStyle = '#ff5c9a'; c.stroke();
     const u = r * 0.55; c.beginPath(); c.moveTo(x, y + u * 0.95); c.bezierCurveTo(x - u * 1.6, y - u * 0.2, x - u * 0.7, y - u * 1.3, x, y - u * 0.45);
     c.bezierCurveTo(x + u * 0.7, y - u * 1.3, x + u * 1.6, y - u * 0.2, x, y + u * 0.95); c.fillStyle = '#ff5c9a'; c.fill();
+}
+export function boatTag(c, x, y, s) {                               // (0.23.0) a boat waiting: a white boat in a sea-blue badge
+    const r = 14 * s; c.beginPath(); c.arc(x, y, r, 0, 6.2832); c.fillStyle = '#1668a8'; c.fill(); c.lineWidth = 2.5 * s; c.strokeStyle = '#04121c'; c.stroke();
+    const u = r * 0.62; c.fillStyle = '#ffffff'; c.beginPath(); c.moveTo(x - u, y + u * 0.15); c.lineTo(x + u, y + u * 0.15); c.lineTo(x + u * 0.6, y + u * 0.72); c.lineTo(x - u * 0.7, y + u * 0.72); c.fill();
+    c.beginPath(); c.moveTo(x + u * 0.05, y - u * 0.9); c.lineTo(x + u * 0.7, y - u * 0.1); c.lineTo(x + u * 0.05, y - u * 0.1); c.fill();
 }
 export function taxiTag(c, x, y, s) {
     const w = 46 * s, h = 24 * s;

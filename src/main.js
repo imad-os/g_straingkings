@@ -18,7 +18,7 @@ import { WORLD_VS, TEX_FS, GLASS_FS, PLAIN_FS, SEA_FS, CUT_FS, DEPTH_VS, DEPTH_F
 import { fronts, updateShopFronts } from './world/shopfront.js';
 import { mat4, perspective, ortho, lookAt, mul, invert, frustum, sphereVisible, rng } from './engine/math.js';
 import { detailBusy, IBQ, insideBuildingQ } from './world/world.js';
-import { world, RINGS, isBike, HALF_L, loadCity, preload, updateStreaming, updateDetail, updateCars, tourAt, heightAt, nearestRoad, onStreet, streetAt, tileReady, streetHeading, streamingBusy, dropHalfBuilt, replan, footAt, pvsAt, pvsSees, insideLot , inPlaza, crossingPlace, roadsNear, insideBuilding, onBuiltLand, sightBlocked, parkStep, parkInfo, groundAt, terrainAt } from './world/world.js';
+import { world, RINGS, isBike, HALF_L, loadCity, preload, updateStreaming, updateDetail, updateCars, tourAt, heightAt, nearestRoad, onStreet, streetAt, tileReady, streetHeading, streamingBusy, dropHalfBuilt, replan, footAt, nearReady, openSea, pvsAt, pvsSees, insideLot , inPlaza, crossingPlace, roadsNear, insideBuilding, onBuiltLand, sightBlocked, parkStep, parkInfo, groundAt, terrainAt } from './world/world.js';
 import { refitCrowd, crowd, loadPeople, setupCrowd, startCrowd, setCrowdSize, updateCrowd, fillCrowd, drawCrowd, drawCrowdBlobs, lineup, clipOf, newPerson, dress, uploadLive, LIVE, flee, ejectPerson, alarm } from './world/people.js';
 import { TEXT } from './i18n.js';
 import { talk, talkInit, talkNear, talkOpen, talkClose, talkInput, talkStep, socialStep } from './sim/talk.js';
@@ -60,7 +60,7 @@ import { heat, initPolice, policeStep, resetPolice, policeFlash, loseHeat, setWa
 import { heli, heliQuat } from './sim/heli.js';
 import { buildHeli, buildRotor, HELI } from './world/heli.js';
 import { buildBoat } from './world/boat.js';
-import { boats, BOAT, setupBoats, boatNear, stepBoat, landNear, boatCamera, boatQuat, makeBoat, quay, water } from './sim/boat.js';
+import { boats, BOAT, setupBoats, boatNear, stepBoat, landNear, boatCamera, boatQuat, makeBoat, quay, water, moor, MOORS } from './sim/boat.js';
 import { game, fate } from './sim/state.js';
 import { initPlay, playFrame, drawMinimapGL, mission } from './ui/play.js';
 import { radio, initRadio, readLists, closeRadio, radioAct, setRadioOpt, radioCarIn, radioCarOut, playing as radioPlaying } from './audio/radio.js';
@@ -932,6 +932,12 @@ function ageInput(a) {
 // teleport), at a place's door (src/sim/club.js inside.cover) and on a respawn; the world waits behind it; it lifts once the
 // tiles and the detailed buildings round the camera are built and three frames have been drawn under it
 const LOAD = { on: true, t: 0, t0: 0, drawn: 0, x: NaN, y: 0, z: 0, el: null, tip: null, n: 0 };
+// (0.23.0, owner: "pay attention to the too long loading screen") how long it really takes on his TV, sent with every report:
+// the start's steps (seconds since the game's code began) and the last loading screens ([seconds, tiles, was it complete])
+const TIMES = { boot: [], covers: [] };
+function bootMark(name) { TIMES.boot.push([name, +(performance.now() / 1000).toFixed(2)]); }
+// what a loading screen waits for: the map's tiles this close, the detailed buildings this close
+const NEAR_TILES = 120, NEAR_DETAIL = 60;
 function loadShow() {
     if (!LOAD.el) {
         LOAD.el = document.createElement('div'); LOAD.el.id = 'ldc';
@@ -952,9 +958,9 @@ function loadWatch() {                                                // a far j
 }
 function loadStep(dt) {                                               // true: draw this frame (under the cover, or it is lifting)
     LOAD.t = (performance.now() - LOAD.t0) / 1000;                     // (real time: a slow frame rate does not stretch it)
-    const ready = (!streamingBusy() && !detailBusy(eye[0], eye[2], G.lod + 50)) || LOAD.t > 12;
+    const ready = (nearReady(eye[0], eye[2], NEAR_TILES) && !detailBusy(eye[0], eye[2], NEAR_DETAIL)) || LOAD.t > 12;   // (0.23.0: what is close; the rest comes while he plays)
     if (!ready || LOAD.t < 0.5) return false;
-    if (++LOAD.drawn > 3) { LOAD.on = false; LOAD.el.classList.remove('on'); setTimeout(() => { if (!LOAD.on) LOAD.el.style.display = 'none'; }, 400); }
+    if (++LOAD.drawn > 3) { TIMES.covers.push([+LOAD.t.toFixed(1), world.loadedTiles, LOAD.t > 12 ? 0 : 1]); if (TIMES.covers.length > 8) TIMES.covers.shift(); LOAD.on = false; LOAD.el.classList.remove('on'); setTimeout(() => { if (!LOAD.on) LOAD.el.style.display = 'none'; }, 400); }
     return true;
 }
 // (0.16.2, owner: "sprinting and turning, sometimes not smooth, like shaking") the world steps at a fixed 60 Hz but is drawn at
@@ -1011,17 +1017,17 @@ function frame(ts) {
         phoneTick(0.016, false);                                        // (0.10.0: the GPS banner off behind the menu / the city map)
         lastDraw = 0; stats.frames = 0; stats.t0 = ts; stats.late = stats.lateN = 0; return;   // whole chip (nothing counted)
     }
-    if (G.fps === 30 && lastDraw && ts - lastDraw < 29) return;       // locked 30: every other screen refresh
+    if (G.fps === 30 && lastDraw && ts - lastDraw < 29 && !LOAD.on) return;       // locked 30: every other screen refresh
     if (gpuBehind(ts)) return;                                          // the chip is 4 frames behind: no new frame yet (src/engine/gl.js)
     if (phoneSlow(ts)) { soundFrame(); phoneTick(Math.min(0.1, (ts - phT) / 1000), false); phT = ts; return; }   // (0.16.25: the phone gets the chip)
     phT = ts;
     lastFrameD = 0;
-    if (lastDraw) { const d = ts - lastDraw; lastFrameD = d; if (!phSkipped) { stats.lateN++; if (d > (G.fps === 30 ? 40 : 22)) stats.late++; } if (dbg.on) debugFrame(d, ts / 1000); }
+    if (lastDraw) { const d = ts - lastDraw; lastFrameD = d; if (!phSkipped && !LOAD.on) { stats.lateN++; if (d > (G.fps === 30 ? 40 : 22)) stats.late++; } if (dbg.on) debugFrame(d, ts / 1000); }
     phSkipped = false;
     lastDraw = ts;
     if (!hold) bigmapPrepare(streamingBusy() ? 0.6 : 1.5);                // (0.10.3: the city map's land, a few rows a frame, ready before it is opened)
     if (!hold) {
-        const bud = LOAD.on ? 14 : G.fps === 30 ? 4 : 2;                // (behind the loading screen: nothing drawn, the time goes to building)
+        const bud = LOAD.on ? 22 : G.fps === 30 ? 4 : 2;                // (behind the loading screen: nothing drawn, the time goes to building)
         updateStreaming(eye[0], eye[2], G.load, bud, SJOB.on);      // the city's tiles around the camera
         updateDetail(eye[0], eye[2], G.lod + 50, G.lod + 110, bud);
     }
@@ -1036,7 +1042,7 @@ function frame(ts) {
     shakeRestore(eye, look);
     if (lerped) lerpRestore();
     soundFrame();
-    playFrame(lastFrameD ? lastFrameD / 1000 : 0.016, t, eye, Math.atan2(look[0] - eye[0], look[2] - eye[2]), showHud && !CAM.on && !menuState.open && (camMode === 3 || camMode === 5 || camMode === 7) && !B.on && !BR.on, playWhere());
+    playFrame(lastFrameD ? lastFrameD / 1000 : 0.016, t, eye, Math.atan2(look[0] - eye[0], look[2] - eye[2]), showHud && !CAM.on && !menuState.open && (camMode === 3 || camMode === 5 || camMode === 6 || camMode === 7) && !B.on && !BR.on, playWhere());   // (0.23.0: the map at a boat's wheel too)
     if (CAM.want) { CAM.want = false; camCapture(); }                  // (0.14.0: the photo, read right after the frame is drawn)
     if (!CAM.on && !wd.open) drawMinimapGL();                                     // the minimap, inside the frame (src/ui/play.js)
     phoneTick(lastFrameD ? Math.min(0.1, lastFrameD / 1000) : 0.016, showHud && !menuState.open && (camMode === 3 || camMode === 5 || camMode === 7) && !B.on && !BR.on && !cine.on);
@@ -1134,11 +1140,23 @@ function shadowGuard(late) {
     if (late < 0.02) { if (++shGood >= 15 && time - shAutoT > 60) { shAuto = false; shGood = 0; } } else shGood = 0;
     return false;
 }
+// (0.23.0, owner: "pay attention to the performance") his own settings on the TV (shadows off, 768x432) were still late in busy
+// places: when frames come late at the smallest picture, the far end of the detail comes in for the moment (detailed buildings,
+// near cars and near people at 7 / 10 of their distance; not saved) and goes back after 20 s on time, a minute at least after
+const DC = { k: 1, at: -1e9, good: 0, n: 0, ppl: new Float32Array(3), car: new Float32Array(3) };
+function detailGuard(late) {
+    if (!SH_AUTO || G.fps !== 30 || B.on || resLock >= 0 || G.res >= 0) { DC.k = 1; return false; }
+    if (DC.k === 1) { if (late > 0.1 && resIdx >= RES.length - 1) { DC.k = 0.7; DC.at = time; DC.good = 0; DC.n++; return true; } return false; }
+    if (late < 0.02) { if (++DC.good >= 20 && time - DC.at > 60) { DC.k = 1; DC.good = 0; } } else DC.good = 0;
+    return false;
+}
+function cutDist(out, from) { for (let i = 0; i < 3; i++) out[i] = from[i] * (i ? 1 : DC.k); return out; }   // (only the nearest, dearest level)
 function adapt() {
     let late = stats.lateN ? stats.late / stats.lateN : 0;
     if (devLate >= 0) late = devLate;
     stats.lateShown = late; stats.late = 0; stats.lateN = 0;
     if (shadowGuard(late)) return;                                  // (the shadows went off: the resolution waits a second)
+    if (detailGuard(late)) { hudText(); return; }
     if (resLock >= 0) { resIdx = resLock; return; }
     if (B.on && B.lockRes >= 0) { resIdx = B.lockRes; return; }
     if (G.res >= 0) { resIdx = G.res; return; }
@@ -1277,7 +1295,7 @@ function renderRoom(G) {
         const pp = P.pP;
         gl.useProgram(pp.p); gl.uniformMatrix4fv(pp.u.u_vp, false, VP); gl.uniform3fv(pp.u.u_eye, eye); setLight(pp);
         gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D_ARRAY, peopleTex.tex); gl.uniform1i(pp.u.u_alb, 5); gl.uniform1i(pp.u.u_anim, 4);
-        fillCrowd(eye, PLANES, G.pplL); const t0 = stats.tris; drawCrowd(stats, pp); stats.tc[5] += stats.tris - t0;
+        fillCrowd(eye, PLANES, cutDist(DC.ppl, G.pplL)); const t0 = stats.tris; drawCrowd(stats, pp); stats.tc[5] += stats.tris - t0;
         gl.enable(gl.BLEND); gl.blendFunc(gl.DST_COLOR, gl.ZERO); gl.depthMask(false);
         gl.useProgram(P.pblob.p); gl.uniformMatrix4fv(P.pblob.u.u_vp, false, VP); gl.uniform2f(P.pblob.u.u_blob, 0.42, 0.42); gl.uniform1f(P.pblob.u.u_strength, 0.5); drawCrowdBlobs(stats);
         gl.disable(gl.BLEND); gl.depthMask(true);
@@ -1296,7 +1314,7 @@ function render(G) {
     lookAt(VIEW, eye[0], eye[1], eye[2], look[0], look[1], look[2], 0, 1, 0);
     mul(VP, PROJ, VIEW); invert(INV, VP); frustum(PLANES, VP);
     const vx = look[0] - eye[0], vz = look[2] - eye[2], fl = Math.sqrt(vx * vx + vz * vz) || 1;   // (0.14.5: not 'fx', which hid the effects' fx here: their night was always 0)
-    const useShadow = G.shadow && !shAuto && shadow && L.night < 0.9, lod = DIAG.detail ? G.lod : -1;
+    const useShadow = G.shadow && !shAuto && shadow && L.night < 0.9, lod = DIAG.detail ? G.lod * DC.k : -1;
     if (useShadow) shadowPass(vx, vz, fl); else SJOB.on = false;      // (0.22.2: a redraw left half done held the city's loading for good: night, the guard, Settings)
     collect(G);
     gl.viewport(0, 0, W, H);
@@ -1316,7 +1334,7 @@ function render(G) {
     tcat = 3; drawFar(G, 2); drawRange(world.terrainRing, 2);
     // 2b the shop fronts (src/world/shopfront.js): doors, shutters, sign boards, then the signs' lettered faces
     const FL = fronts.list;
-    tcat = 0; for (let i = 0; i < FL.length; i++) { const f = FL[i]; f.vis = (f.x - eye[0]) ** 2 + (f.z - eye[2]) ** 2 < 250 * 250 && sphereVisible(PLANES, f.x, f.y, f.z, 4); if (f.vis) drawRange(f.m, 2); }
+    tcat = 0; for (let i = 0; i < FL.length; i++) { const f = FL[i]; f.vis = (f.x - eye[0]) ** 2 + (f.z - eye[2]) ** 2 < 150 * 150 && sphereVisible(PLANES, f.x, f.y, f.z, 4); if (f.vis) drawRange(f.m, 2); }
     if (FL.length) {
         worldProgram(useShadow ? P.signS : P.signP);
         gl.activeTexture(gl.TEXTURE6); gl.uniform1i((useShadow ? P.signS : P.signP).u.u_sign, 6);
@@ -1347,7 +1365,7 @@ function render(G) {
         gl.useProgram(pp.p); gl.uniformMatrix4fv(pp.u.u_vp, false, VP); gl.uniform3fv(pp.u.u_eye, eye); setLight(pp);
         if (useShadow) { gl.uniformMatrix4fv(pp.u.u_shadowVP, false, SVP); gl.uniform1i(pp.u.u_shadow, 2); }
         gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D_ARRAY, peopleTex.tex); gl.uniform1i(pp.u.u_alb, 5); gl.uniform1i(pp.u.u_anim, 4);
-        fillCrowd(eye, PLANES, G.pplL); const t0 = stats.tris; drawCrowd(stats, pp); stats.tc[5] += stats.tris - t0;
+        fillCrowd(eye, PLANES, cutDist(DC.ppl, G.pplL)); const t0 = stats.tris; drawCrowd(stats, pp); stats.tc[5] += stats.tris - t0;
     }
     gl.enable(gl.BLEND); gl.blendFunc(gl.DST_COLOR, gl.ZERO); gl.depthMask(false);
     gl.useProgram(P.blob.p); gl.uniformMatrix4fv(P.blob.u.u_vp, false, VP); gl.uniform1f(P.blob.u.u_strength, 0.55 * (1 - L.night * 0.5)); gl.uniform2f(P.blob.u.u_blob, 1.15, 2.55);
@@ -1482,7 +1500,7 @@ function sendBug(kind, extra) {
     shotCanvas.getContext('2d').drawImage(canvas, 0, 0, 960, 540);
     const img = shotCanvas.toDataURL('image/jpeg', 0.7);
     const data = { v: VERSION, mode: modeText(S, TEXT.en), settings: code(S), tod, cam: camMode, view: viewIdx, eye: Array.from(eye, v => +v.toFixed(2)), look: Array.from(look, v => +v.toFixed(2)),
-        fps: +stats.fps.toFixed(1), draws: stats.draws, tris: Math.round(stats.tris), people: crowd.drawn, w: RES[resIdx][0], h: RES[resIdx][1], late: +stats.lateShown.toFixed(3), cpu: +cpuMs.toFixed(2), upd: +frameUpd.toFixed(2), tc: Array.from(stats.tc, v => +(v / 1000).toFixed(1)), gpuWaits: gpu.waits, gpuLag: gpu.lagN ? +(gpu.lagSum / gpu.lagN).toFixed(2) : 0, gpuLagMax: gpu.lagMax, gpuOff: gpu.off, lite: lite.n ? lite.n + ' ' + lite.why : 0, cars: carDiag(), desync: caps.desync, astc: caps.astc,
+        fps: +stats.fps.toFixed(1), draws: stats.draws, tris: Math.round(stats.tris), people: crowd.drawn, w: RES[resIdx][0], h: RES[resIdx][1], late: +stats.lateShown.toFixed(3), cpu: +cpuMs.toFixed(2), upd: +frameUpd.toFixed(2), tc: Array.from(stats.tc, v => +(v / 1000).toFixed(1)), gpuWaits: gpu.waits, gpuLag: gpu.lagN ? +(gpu.lagSum / gpu.lagN).toFixed(2) : 0, gpuLagMax: gpu.lagMax, gpuOff: gpu.off, lite: lite.n ? lite.n + ' ' + lite.why : 0, cars: carDiag(), times: TIMES, detailCut: [DC.k, DC.n], desync: caps.desync, astc: caps.astc,
         tier: info && info.quality ? info.quality.tier : '?', ua: navigator.userAgent.slice(0, 160), kind, extra };
     if (info && info.standalone) { toast(t.bugStandalone + (kind === 'measure' ? '  ·  ' + extra.runs.map(r => Math.round(r.fps)).join(' / ') + ' FPS' : '')); return; }
     if (!(MyPC.apiLevel >= 22) || !MyPC.bug) { toast(t.bugFail + 'old My PC'); return; }
@@ -1501,7 +1519,7 @@ function drawCars() {
     const C = world.cars; if (!C) return;
     for (let k = 0; k < carKeys; k++) carCount[k] = 0;
     CARDIAG.nd = 1e9;
-    fillCars(C.parked, G.carL, null); fillCars(C.moving, G.carL, susMoving); fillCars(C.left, G.carL, null); fillCars(C.police, G.carL, susPolice);
+    const CL = cutDist(DC.car, G.carL); fillCars(C.parked, CL, null); fillCars(C.moving, CL, susMoving); fillCars(C.left, CL, null); fillCars(C.police, CL, susPolice);
     if (drive.on) fillDriven();
     if (carDoor.a > 0.001) fillDoor();
     fillWeapons(); fillHeli(); fillBoats(); fillChopper();
@@ -1961,15 +1979,15 @@ function hudText() {
         c.style.visibility = showHud && !menuState.open && (c !== hudStat || S.numbers) && (c !== hudSpeed || ((camMode === 3 || camMode === 7) && hudOpt.speed)) ? 'visible' : 'hidden';
     }
     if (hudSpeed) { hudSpeed.classList.toggle('air', camMode === 7); if (camMode !== 7 && hudUnit) { hudUnit.textContent = t.kmh; hudSpeedV = -1; } }
-    hudMode.textContent = (camMode === 4 ? t.benching : camMode === 7 ? t.hc_title : t.cams[camMode]) + (camMode === 2 ? ' ' + (viewIdx % VIEWS.length + 1) : '') + '  ·  ' + t.tods[tod] + '  ·  ' + modeText(S, t);
+    hudMode.textContent = (camMode === 4 ? t.benching : camMode === 7 ? t.hc_title : camMode === 6 ? t.bt_title : t.cams[camMode]) + (camMode === 2 ? ' ' + (viewIdx % VIEWS.length + 1) : '') + '  ·  ' + t.tods[tod] + '  ·  ' + modeText(S, t);
     const pads = MyPC.gamepad && MyPC.gamepad.pads ? MyPC.gamepad.pads().length : 0;
     hudHint.style.display = showHints ? '' : 'none';                // (Settings > Button hints: off unless he wants them, 0.8.2)
-    hudHint.textContent = camMode === 3 ? (pads ? padHint(DRIVE, drive.on && drive.veh.bike) : drive.on && drive.veh.bike ? t.hintBikeRemote : t.hintCarRemote) : camMode === 7 ? (pads ? chopHint() : t.hc_remote) : camMode === 5 ? (pads ? padHint(FOOT, false) : t.hintFootRemote) : pads ? t.hintPad : t.hintRemote;
+    hudHint.textContent = camMode === 3 ? (pads ? padHint(DRIVE, drive.on && drive.veh.bike) : drive.on && drive.veh.bike ? t.hintBikeRemote : t.hintCarRemote) : camMode === 7 ? (pads ? chopHint() : t.hc_remote) : camMode === 6 ? (pads ? padHint(DRIVE, false) : t.hintCarRemote) : camMode === 5 ? (pads ? padHint(FOOT, false) : t.hintFootRemote) : pads ? t.hintPad : t.hintRemote;
 }
 function hudStats() {
     if (!hudStat || !showHud || !S.numbers) return;
     const late = Math.round(stats.lateShown * 100);
-    const s = Math.round(stats.fps) + ' FPS  ·  ' + late + '% ' + t.late + '  ·  ' + RES[resIdx][0] + '×' + RES[resIdx][1] + '  ·  ' + stats.draws + ' draws  ·  ' + Math.round(stats.tris / 1000) + 'k ▲' + (caps.desync ? '' : '  ·  !LL') + (shAuto ? '  ·  ☀✕' : '');
+    const s = Math.round(stats.fps) + ' FPS  ·  ' + late + '% ' + t.late + '  ·  ' + RES[resIdx][0] + '×' + RES[resIdx][1] + '  ·  ' + stats.draws + ' draws  ·  ' + Math.round(stats.tris / 1000) + 'k ▲' + (caps.desync ? '' : '  ·  !LL') + (shAuto ? '  ·  ☀✕' : '') + (DC.k < 1 ? '  ·  ◇' : '');
     if (s !== stats.shown) { hudStat.textContent = s; stats.shown = s; }
 }
 
@@ -2692,21 +2710,27 @@ MyPC.init({
             const v = +RegExp.$1; resLock = RES_W.indexOf(v < 10 ? [1280, 1152, 1024, 960, 854, 768][v] : v);
         }
         resIdx = resLock >= 0 ? resLock : G.res >= 0 ? G.res : G.r0; canvas.width = RES[resIdx][0]; canvas.height = RES[resIdx][1];
+        bootMark('start');
         try {
             if (!createContext(canvas, !/[?&]nodesync/.test(location.search))) { MyPC.fail(t.nogl); return; }
             MyPC.progress(0.05);
             programs(); MyPC.progress(0.15);
+            bootMark('shaders');
             await initBasis('assets/tex/basis_transcoder.js' + V, 'assets/tex/basis_transcoder.wasm' + V);
             albedo = await loadArray('assets/tex/albedo.ktx2' + V, false); MyPC.progress(0.25);
             normals = await loadArray('assets/tex/normal.ktx2' + V, true); MyPC.progress(0.3);
+            bootMark('textures');
             clouds = cloudTexture(); shadow = shadowTarget(G.shadowSize); shadowBack = shadowTarget(G.shadowSize); if (!shadowBack) shadow = null; emptyVao = gl.createVertexArray();
             await loadChopper('', V);                                                             // (0.21.0) the helicopter's model
             await loadC3('', V, G.carq > 0);                                                      // (0.16.28) his own C3: the scan, before the cars are built
             await loadCity('assets/city/', V, p => MyPC.progress(0.3 + p * 0.15));
+            bootMark('city index + models');
             // every typeface of the HUD and the menu, loaded now (nothing loads later in play; 3 s at most)
             if (document.fonts && document.fonts.load) await Promise.race([Promise.all(['600', '700', '800'].map(w => document.fonts.load(w + ' 20px "Barlow Condensed"', 'Ab'))
                 .concat(['400', '500', '600'].map(w => document.fonts.load(w + ' 20px Inter', 'Ab')), ['400', '700'].map(w => document.fonts.load(w + ' 20px Cairo', 'طنجة')))), new Promise(r => setTimeout(r, 3000))]).catch(() => {});
+            bootMark('fonts');
             carBuffers(); if (G.carq) carQuality(G.carq);
+            bootMark('vehicles');
             peopleTex = await loadArray('assets/people/people.ktx2' + V, false);
             await loadPeople('assets/people/', V); setupCrowd(world.area, 777, onStreet); romanceHome(); makePlayer(); initAgents(); makeRiders(); initPolice(); setupShops(); setupBoats(); initJobs(); jobs.venue = SHOPS.find(S => S.kind === 'fight') || null; MyPC.progress(0.95);
             // viewpoints: down the boulevard from Place de France, over the bay, above the boulevard
@@ -2744,9 +2768,11 @@ MyPC.init({
             }
             if (/[?&]car\b/.test(location.search)) getIn();         // dev: start in the test car
             updateCamera(0); blendLight();
-            await preload(eye[0], eye[2], G.load, p => MyPC.progress(0.5 + p * 0.4));     // the tiles around the start
+            await preload(eye[0], eye[2], G.load, NEAR_TILES, p => MyPC.progress(0.5 + p * 0.4));     // the tiles close round the start
+            bootMark('tiles');
             if (!crowd.frozen) startCrowd(G.ppl, eye[0], eye[2]);
-            updateDetail(eye[0], eye[2], G.lod + 50, G.lod + 110, 1e9);
+            updateDetail(eye[0], eye[2], NEAR_DETAIL, G.lod + 110, 1e9);
+            bootMark('detail');
             MyPC.progress(1);
         } catch (e) { MyPC.report(e, { where: 'load' }); MyPC.fail(String(e && e.message || e).slice(0, 200)); return; }
         initDebug(hud); initSignals(); initCarLights(); initFx(); initFire(); initRain(); buildHud();
@@ -2787,7 +2813,7 @@ MyPC.init({
         if (/[?&]nopvs\b/.test(location.search)) G.pvs = false;          // dev: no visibility table
         if (/[?&]route=(\d+)/.test(location.search)) { BR_SEG = +RegExp.$1; setTimeout(startRoute, 300); }   // dev: the benchmark, N s a stretch
         if (/[?&]dev\b/.test(location.search) && /[?&]fightlab\b/.test(location.search)) labToggle(true, hud);   // (COMBAT.md: the fight lab from the start)
-        if (/[?&]dev\b/.test(location.search)) window.SK = { SJOB, dropHalfBuilt, street, streetPick, shopPlays, housePlays, spellOf, soundNow: () => SND, shopList: SHOPS, minute: () => clock.min, gameTime: () => time, beginStory: begin, salmaSaid, salmaSeen, goneCount, heatNow: heat, mis: mission, storyNow: story, input: (a) => { onInput(a, true, false, 'remote'); onInput(a, false, false, 'remote'); }, chop, CHOP, putChopper, flyChopper, leaveChopper, spawnChopper, ambienceNow, depots, CARDIAG, carDiag, carSelfTest, carQuality: (q) => { G.carq = q; carQuality(q); }, lite, storyPhoto, safeInput, voice, radioLine, gpsLine, quay, boats, boardBoat, leaveBoat, makeBoat, safe, storyHooks, driveIn: (x, z, h, st, paint) => { if (drive.on) leaveCar(); if (player.on) hidePlayer(); enterCar(x, z, h, st, paint, true); camMode = 3; hudText(); }, COCK, cockpitOn, susMoving, SUS, susNow, susReset, quitSave, spawnVehicle, SPAWN, C3_VARS, shopRows, useGood, goodState, RINGS, PHS, clo, wd, wdInput, openWardrobe: () => openWardrobe(), applyOutfit: (w) => applyOutfit(player.P, w), shadowAuto: () => ({ off: shAuto, n: stats.shAuto || 0, res: resIdx }), fakeLate: (v) => { devLate = v; }, missionFail: fail, mem, memLine, memGreeting, memSave, memLoad, WIT, silenceWitness, aimHold: (on) => { devAim = !!on; }, routines, socialStep, carAlarm, ringStep, noteSound, alarmOn, ringOn, LERP, talk, talkNear, talkOpen, talkInput, talkClose, salmaP, salmaOpts, salmaPick, MK, askPartner, sendHome, partnerOn, partnerOffer, hero, setMature, matureToggle, text: () => t, rag, streamingBusy, lotsNear: (r) => { let n = 0; for (const c of world.chunks) if (Math.hypot(c.cx - eye[0], c.cz - eye[2]) < r) n += c.lots.length; return n; }, F: FOCUS, clearAgents, hurtPlayer, hurt, fate, respawnNow: () => respawn(), focus, focusDebug, setCharacter, focusButton, TITLE_CAM, openMenu, room, club, inside, enterClub, leaveClub, mixNow: () => mix, stopWhen: (f) => { stopWhen = f; }, carDoor, twoHanded, BIZ, bizStep, wreck, damageCar, setCondition, resetPolice, streetHeading, ctl, menuState, bigmap, fire, saveGame: () => saveGame(tod), loadGame, GOODS, openShop: () => padInteract(), shopScreen: () => { shopAt = ''; openShop(); }, world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
+        if (/[?&]dev\b/.test(location.search)) window.SK = { openSea, moor, MOORS, TIMES, DC, nearReady, SJOB, dropHalfBuilt, street, streetPick, shopPlays, housePlays, spellOf, soundNow: () => SND, shopList: SHOPS, minute: () => clock.min, gameTime: () => time, beginStory: begin, salmaSaid, salmaSeen, goneCount, heatNow: heat, mis: mission, storyNow: story, input: (a) => { onInput(a, true, false, 'remote'); onInput(a, false, false, 'remote'); }, chop, CHOP, putChopper, flyChopper, leaveChopper, spawnChopper, ambienceNow, depots, CARDIAG, carDiag, carSelfTest, carQuality: (q) => { G.carq = q; carQuality(q); }, lite, storyPhoto, safeInput, voice, radioLine, gpsLine, quay, boats, boardBoat, leaveBoat, makeBoat, safe, storyHooks, driveIn: (x, z, h, st, paint) => { if (drive.on) leaveCar(); if (player.on) hidePlayer(); enterCar(x, z, h, st, paint, true); camMode = 3; hudText(); }, COCK, cockpitOn, susMoving, SUS, susNow, susReset, quitSave, spawnVehicle, SPAWN, C3_VARS, shopRows, useGood, goodState, RINGS, PHS, clo, wd, wdInput, openWardrobe: () => openWardrobe(), applyOutfit: (w) => applyOutfit(player.P, w), shadowAuto: () => ({ off: shAuto, n: stats.shAuto || 0, res: resIdx }), fakeLate: (v) => { devLate = v; }, missionFail: fail, mem, memLine, memGreeting, memSave, memLoad, WIT, silenceWitness, aimHold: (on) => { devAim = !!on; }, routines, socialStep, carAlarm, ringStep, noteSound, alarmOn, ringOn, LERP, talk, talkNear, talkOpen, talkInput, talkClose, salmaP, salmaOpts, salmaPick, MK, askPartner, sendHome, partnerOn, partnerOffer, hero, setMature, matureToggle, text: () => t, rag, streamingBusy, lotsNear: (r) => { let n = 0; for (const c of world.chunks) if (Math.hypot(c.cx - eye[0], c.cz - eye[2]) < r) n += c.lots.length; return n; }, F: FOCUS, clearAgents, hurtPlayer, hurt, fate, respawnNow: () => respawn(), focus, focusDebug, setCharacter, focusButton, TITLE_CAM, openMenu, room, club, inside, enterClub, leaveClub, mixNow: () => mix, stopWhen: (f) => { stopWhen = f; }, carDoor, twoHanded, BIZ, bizStep, wreck, damageCar, setCondition, resetPolice, streetHeading, ctl, menuState, bigmap, fire, saveGame: () => saveGame(tod), loadGame, GOODS, openShop: () => padInteract(), shopScreen: () => { shopAt = ''; openShop(); }, world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
             agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, weaponPose, carCount, kw: () => KEY_WPN, openBigmap, bigmapInput, bigmapButton, weather, SHOPS, shops, jobs, PAINTS, hold: (v) => { hold = v; }, isHeld: () => hold, eye, look, ride, camMode: () => camMode, heightAt, onStreet, insideLot, startFight, FIGHTERS, setWeather, KINDS, nearestRoad, streetAt, cine, getOut,
             inPlaza, crossingPlace, roadsNear, bot, botStart: () => { bot.on = true; world.onTileData = tileData; world.noTraffic = true; crowd.frozen = true; }, botRoads: scanRoads, botDrive, botCoverage, botDriveStart: (x, z, h) => { bot.on = true; setClock(720); clock.rate = 0; todNow = tod = 0; world.noTraffic = true; crowd.frozen = true; if (player.on) hidePlayer(); botDriveStart(x, z, h); camMode = 3; hudText(); }, botCross: scanCrossings, botNet: scanNetwork,   // (the city bot: tools/citybot.mjs)
             lookAt: (x, z) => { freeYaw = Math.atan2(x - camPos[0], z - camPos[2]); }, busy: () => streamingBusy(),

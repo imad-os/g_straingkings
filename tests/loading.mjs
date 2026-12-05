@@ -70,7 +70,7 @@ async function lifted(page, sec) { for (let i = 0; i < sec * 5; i++) { const s =
     check('teleport: covered, world held', s.on && s.vis && s2.t === t0, 'world ' + (s2.t - t0).toFixed(2) + ' s');
     await shot(page, '03-teleport-cover');
     s = await lifted(page, 60);
-    check('teleport: lifted when built', !!s && !s.busy);
+    check('teleport: lifted when what is close is built', !!s && await page.evaluate(() => { const K = window.SK; return K.nearReady(K.eye[0], K.eye[2], 100); }));   // (0.23.0: the far tiles come while he plays)
     await page.waitForTimeout(500); await shot(page, '04-teleport-ready');
     // a place's door: in and out
     await page.evaluate(() => { const K = window.SK; K.setClock && K.setClock(22 * 60); K.enterPlace('club2'); });

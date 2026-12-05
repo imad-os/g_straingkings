@@ -22,7 +22,7 @@ loop/siren:      "police-sirin-loop" (the long wail, during chases)
 sfx/siren_yelp:  "police-sirin-hong" (the short yelp, when a unit closes in)
 
 Added 2026-12-04, from their public previews, all CC0 1.0; cut, levelled and encoded to Ogg Vorbis mono by tools/audio-street.mjs:
-loop/amb_city:    "street traffic soft constant radio music distant voices Tangier, Morocco" by kyles, https://freesound.org/s/451117/
+loop/amb_city:    "traffic heavy dense close city big street center throaty mopeds horns Casablanca, Morocco" by kyles, https://freesound.org/s/451118/
 loop/amb_medina:  "Derb Aznati AlleyCats Marrakesh 5.1" by blaukreuz, https://freesound.org/s/520236/ (hiss reduced)
 loop/amb_harbour: "Genaral Habour Ambience" by Kinoton, https://freesound.org/s/561815/ (hiss reduced)
 sfx/crash_0:      "Car Crash" by squareal, https://freesound.org/s/237375/

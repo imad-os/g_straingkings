@@ -328,6 +328,32 @@ export function groundQ() {
     OQ[0] = x; OQ[1] = z; OQ[2] = 0; return hint + (onStreetQ() ? 0 : 0.15);
 }
 const tileKeyAt = (x, z) => Math.floor((x - world.bx) / world.T) * 1000 + Math.floor((z - world.bz) / world.T);
+// (0.23.0, the boats) is the sea what is seen at (x, z)? In a built tile: no drawn ground there above the water. Elsewhere: the
+// far hills as drawn (cells of 80 m, their corners under the water sunk) lie below it. No allocation.
+export function openSea(x, z) {
+    const t = TER; if (!t || !world.I) return false;
+    const sea = world.I.seaY, tl = world.tiles.get(tileKeyAt(x, z)), g = tl && tl.gnd;
+    if (g) {
+        const ca = Math.floor((x - g.gx) / 8), cb = Math.floor((z - g.gz) / 8);
+        if (ca >= 0 && cb >= 0 && ca < g.NC && cb < g.NC) {
+            const T = g.tri, c = cb * g.NC + ca, L = g.list, q1 = g.start[c + 1];
+            for (let q = g.start[c]; q < q1; q++) {
+                const o = L[q] * 9, ax = T[o], az = T[o + 2], bx = T[o + 3], bz = T[o + 5], cx = T[o + 6], cz = T[o + 8];
+                const d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz); if (d > -1e-9 && d < 1e-9) continue;
+                const u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d, v = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d, w = 1 - u - v;
+                if (u < -1e-4 || v < -1e-4 || w < -1e-4) continue;
+                if (T[o + 1] * u + T[o + 4] * v + T[o + 7] * w > sea - 0.3) return false;
+            }
+        }
+        return true;
+    }
+    const i = Math.floor((x - t.x0) / t.step / 2) * 2, j = Math.floor((z - t.z0) / t.step / 2) * 2;
+    if (i < 0 || j < 0 || i >= t.nx - 2 || j >= t.nz - 2) return true;
+    const a = (x - t.x0 - i * t.step) / (2 * t.step), b = (z - t.z0 - j * t.step) / (2 * t.step);
+    const A = farY(i, j, sea), C = farY(i, j + 2, sea), D = farY(i + 2, j + 2, sea), E = farY(i + 2, j, sea);
+    return (b >= a ? A + (C - A) * (b - a) + (D - A) * a : A + (D - A) * b + (E - A) * (a - b)) < sea - 0.2;
+}
+function farY(i, j, sea) { const y = TER.h[j * TER.nx + i] / 10; return y < sea + 0.6 ? sea - 4 : y; }
 
 // ---------------------------------------------------------------- the far view: skyline + hills per tile, in 4 x 4 tile groups
 let GSH = 0;
@@ -1216,8 +1242,19 @@ export function tourAt(T, s, out) {          // position on the tour at distance
     out[3] = m < L ? 1 : -1;
 }
 // load the tiles around a place now (start-up): resolves when they are built
-export async function preload(cx, cz, radius, progress) {
-    plan(cx, cz, radius);
+// (0.23.0, owner: "too long a loading screen") only the tiles within `near` m are waited for (about a quarter of those within
+// the view distance); the rest stream in while he plays, the skyline standing in for them until then
+export function nearReady(x, z, near) {
+    const h = world.T * 0.5;
+    for (let k = 0; k < TILES.length; k++) {
+        const t = TILES[k]; if (t.st === 4) continue;
+        const dx = Math.max(0, Math.abs(world.bx + (t.ti + 0.5) * world.T - x) - h), dz = Math.max(0, Math.abs(world.bz + (t.tj + 0.5) * world.T - z) - h);
+        if (dx * dx + dz * dz < near * near) return false;
+    }
+    return true;
+}
+export async function preload(cx, cz, radius, near, progress) {
+    let most = 1;
     for (let guard = 0; guard < 4000; guard++) {
         plan(cx, cz, radius);
         if (active) { if (stepTile(active, performance.now(), 50)) active = null; }
@@ -1225,11 +1262,11 @@ export async function preload(cx, cz, radius, progress) {
             let best = null; for (let k = 0; k < TILES.length; k++) { const t = TILES[k]; if (t.st === 2 && (!best || t.d < best.d)) best = t; }
             if (best) startTile(best);
         }
-        let want = 0, done = 0;
-        const r2 = (radius + world.T * 0.71) ** 2;
-        for (let k = 0; k < TILES.length; k++) { const t = TILES[k]; if (t.d < r2) { want++; if (t.st === 4) done++; } }
-        progress(want ? done / want : 1);
-        if (want && done === want) return;
+        let left = 0; const h = world.T * 0.5;
+        for (let k = 0; k < TILES.length; k++) { const t = TILES[k]; if (t.st !== 4 && Math.max(0, Math.abs(world.bx + (t.ti + 0.5) * world.T - cx) - h) ** 2 + Math.max(0, Math.abs(world.bz + (t.tj + 0.5) * world.T - cz) - h) ** 2 < near * near) left++; }
+        if (left > most) most = left;
+        progress(1 - left / most);
+        if (!left) return;
         await new Promise(r => setTimeout(r, inFlight && !active ? 8 : 0));
     }
 }

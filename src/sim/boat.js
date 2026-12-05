@@ -2,17 +2,20 @@
 // on the water of the bay (the terrain under the sea's level): thrust along the hull, a strong grip sideways (it carves), drag
 // that grows with the speed, the bow lifting as it planes, heeling into turns, bobbing on the swell; the shore stops it with a
 // bump. He takes the wheel standing next to it on the water's edge (A / OK), steps off at a stop near the shore (A / OK again):
-// onto the nearest dry ground. Boats wait at the slips (SLIPS) and where the story puts them; the coast guard chases him at
+// onto the nearest dry ground. Boats wait at the moorings (MOORS) and where the story puts them; the coast guard chases him at
 // heat (story step 'coastguard'). All state in plain numbers on a few records: no allocation per step.
-import { world, heightAt, onStreet } from '../world/world.js';
+import { world, heightAt, onStreet, openSea } from '../world/world.js';
 
 export const BOAT = { len: 7.2, beam: 2.4, vmax: 21, accel: 6.5, turn: 0.85 };
-// the slips where a boat waits: the port's inner basin, the Corniche's beach, the far cove east of Malabata
-export const SLIPS = [[600, -620, 3.14], [2500, -70, 3.14], [4470, -1000, -1.57]];
+// (0.23.0, owner 2026-12-05: "did you add boats?": the old slips had two boats under the drawn ground and one out in the open sea)
+// the moorings: real quay edges of the city's data (the walls where the land ends at the water, tools run over assets/city/t/),
+// each x, z of the edge and the way out to sea: the port's quay, the marina's pontoon by the Corniche, the Corniche's beach, the
+// cove past Malabata
+export const MOORS = [[469.8, -596, 1, 0], [873.7, -294.4, 0.82, -0.58], [2642.2, 427.3, -0.26, -0.97], [4594.8, -929.2, -0.47, -0.88]];
 export const boats = { list: [], drive: null, eye: new Float32Array(3), dir: new Float32Array(2), camInit: false, t: 0, wake: 0 };
 function sea() { return world.I ? world.I.seaY : -57.6; }
-// open water: below the sea's level, or (the port's aprons and the like, under no drawn ground) low and far from any street
-export function water(x, z) { const h = heightAt(x, z); return h < sea() - 0.4 || (h < sea() + 3.2 && !onStreet(x, z, 26)); }
+// open water: where the sea is what is drawn (src/world/world.js openSea)
+export function water(x, z) { return openSea(x, z); }
 // dry ground he can stand on: above the water by a street (its pavement, a quay's road): always drawn
 export function quay(x, z) { return heightAt(x, z) > sea() + 0.8 && onStreet(x, z, 3); }
 export function makeBoat(x, z, h, paint, tag) {
@@ -20,16 +23,23 @@ export function makeBoat(x, z, h, paint, tag) {
     boats.list.push(b); return b;
 }
 export function removeBoats(tag) { const L = boats.list; for (let i = L.length - 1; i >= 0; i--) if (L[i].tag === tag && L[i] !== boats.drive) L.splice(i, 1); }
-export function setupBoats() { if (boats.list.length) return; for (const s of SLIPS) { moor(s[0], s[1]); const b = makeBoat(MO[0], MO[1], MO[2], null, 'slip'); b.qx = MO[3]; b.qz = MO[4]; } }
-// moored: the nearest quay (a street's edge above the water) to (x, z), and the boat on the first deep water out from it
-// toward (x, z): MO = boat x, z, heading (its side to the quay), quay x, z
+export function setupBoats() { if (boats.list.length) return; for (const m of MOORS) { moorAt(m, 0); const b = makeBoat(MO[0], MO[1], MO[2], null, 'slip'); b.qx = MO[3]; b.qz = MO[4]; } }
+// moored side on at mooring m, `along` m along its quay: MO = boat x, z, heading, quay x, z
 const MO = new Float32Array(5);
+function moorAt(m, along) {
+    const ux = m[2], uz = m[3], l = Math.sqrt(ux * ux + uz * uz), a = ux / l, c = uz / l, x = m[0] - c * along, z = m[1] + a * along;
+    MO[0] = x + a * 3; MO[1] = z + c * 3; MO[2] = Math.atan2(c, -a); MO[3] = x - a * 2; MO[4] = z - c * 2;
+    return MO;
+}
+// the mooring nearest (x, z); beside a boat already there when its place is taken
 export function moor(x, z) {
-    let lx = x, lz = z, best = 1e9;
-    for (let r = 4; r <= 400 && best === 1e9; r += 6) for (let k = 0; k < 48; k++) { const a = k / 48 * 6.283185, px = x + Math.sin(a) * r, pz = z + Math.cos(a) * r; if (quay(px, pz)) { best = r; lx = px; lz = pz; break; } }
-    const dx = x - lx, dz = z - lz, d = Math.sqrt(dx * dx + dz * dz) || 1, ux = dx / d, uz = dz / d;
-    let t = 2; while (t < d + 60 && !(water(lx + ux * t, lz + uz * t) && water(lx + ux * (t + 5), lz + uz * (t + 5)) && water(lx + ux * t + uz * 4, lz + uz * t - ux * 4) && water(lx + ux * t - uz * 4, lz + uz * t + ux * 4))) t += 1;
-    MO[0] = lx + ux * (t + 1.5); MO[1] = lz + uz * (t + 1.5); MO[2] = Math.atan2(uz, -ux); MO[3] = lx; MO[4] = lz;
+    let m = MOORS[0], best = 1e18;
+    for (const q of MOORS) { const d = (q[0] - x) * (q[0] - x) + (q[1] - z) * (q[1] - z); if (d < best) { best = d; m = q; } }
+    for (let k = 0; k < 5; k++) {
+        moorAt(m, (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 8.5);
+        let free = true; for (const b of boats.list) if ((b.x - MO[0]) * (b.x - MO[0]) + (b.z - MO[1]) * (b.z - MO[1]) < 36) { free = false; break; }
+        if (free) break;
+    }
     return MO;
 }
 // the boat he can take: on foot by its quay (within 8 m) or beside it (12 m)
@@ -38,7 +48,7 @@ export function boatNear(x, z) {
     for (const b of boats.list) {
         if (b.npc) continue;
         const d = (b.x - x) * (b.x - x) + (b.z - z) * (b.z - z), q = b.qx !== undefined ? (b.qx - x) * (b.qx - x) + (b.qz - z) * (b.qz - z) : 1e9;
-        if ((d < 144 || q < 64) && Math.min(d, q) < bd) { bd = Math.min(d, q); best = b; }
+        if ((d < 144 || (q < 64 && d < 225)) && Math.min(d, q) < bd) { bd = Math.min(d, q); best = b; }
     }
     return best;
 }

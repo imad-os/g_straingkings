@@ -66,7 +66,7 @@ check('shadows off mid-redraw: still loads', n && went, JSON.stringify(await pag
 await page.evaluate(() => { window.SK.G.shadow = true; });
 // a tile dropped while half built
 await idle();
-const leak = await page.evaluate(() => new Promise((res) => { const K = window.SK, v = window.FAR[5]; K.walkTo(v[0], v[1], 0); const t0 = performance.now(); const f = () => { const r = K.dropHalfBuilt(); if (r) res(r); else if (performance.now() - t0 > 20000) res(null); else setTimeout(f, 4); }; f(); }));
+const leak = await page.evaluate(() => new Promise((res) => { const K = window.SK, F = window.FAR; let n = 0; const go = () => { const v = F[F.length - 1 - (n * 11) % F.length]; K.walkTo(v[0], v[1], 0); const t0 = performance.now(); const f = () => { const r = K.dropHalfBuilt(); if (r) res(r); else if (performance.now() - t0 < 1500) setTimeout(f, 2); else if (++n < 12) go(); else res(null); }; f(); }; go(); }));   // (far places one after another until a tile is caught half built)
 check('a half-built tile dropped: not busy', leak && leak.after === leak.before - 1, JSON.stringify(leak));
 // the places: a door and a sign built, the ring and badge in view
 const KINDS = ['biz', 'clothes', 'guns', 'courier', 'club', 'safe', 'respray', 'fight'];
