@@ -4,9 +4,10 @@
 // camera follows behind. He walks on the surface the city draws (the street's height, kerbs, steps), stops at building walls
 // and parked cars, and is drawn by the crowd's renderer with two clips blended: idle / walk / jog / sprint by his speed,
 // in step with his feet. Nothing is allocated per step.
+import { hullPush, hullTop } from './boat.js';
 import { crowd, newPerson, dress, clipOf } from '../world/people.js';
 import { applyOutfit } from './clothes.js';
-import { world, heightAt, onStreet, BOX_W, HALF_L, IBQ, insideBuildingQ, footAt, pushLots, pushPosts } from '../world/world.js';
+import { world, heightAt, onStreet, BOX_W, HALF_L, IBQ, insideBuildingQ, footAt, pushLots, pushPosts, openSea } from '../world/world.js';
 import { rng } from '../engine/math.js';
 import { ctl } from '../controls.js';
 import { focus } from './focus.js';
@@ -18,6 +19,7 @@ const LOCO = [['idle', 0], ['walk', WALK], ['jog', JOG], ['run', SPRINT]];
 
 export const player = { on: false, strike: false, strikeV: 0, P: null, x: 0, y: 0, z: 0, h: 0, vx: 0, vz: 0, speed: 0, want: 0, wantH: 0, phase: 0, idleT: 0,
     aimPose: false, aimCam: false, aimK: 0, assist: false, over: false, back: false, air: false, vy: 0, airT: 0, landT: 0, hp: 100, armour: 0, calmT: 0, dead: false, hurtT: 0, camBlend: 0, camYaw: 0, camPitch: 0.18, camDist: 3.6, lookT: 9, eye: new Float32Array(3), look: new Float32Array(3), camInit: false, upT: 0, turnT: 0, act: null, actT: 0,
+    swim: false, swimPh: 0, swimK: 0,                                   // (0.25.0) in the water
     knockT: 0, knockDur: 3.5 };   // knocked down (thrown off a bike): he falls, lies there, gets up (s left)
 
 export function makePlayer() {
@@ -40,7 +42,8 @@ export function makePlayer() {
 
 // put him at (x, z) facing heading h (on the nearest surface); the camera behind him
 export function placePlayer(x, z, h) {
-    player.x = x; player.z = z; player.h = player.wantH = h; player.y = surfY(x, z);
+    player.x = x; player.z = z; player.h = player.wantH = h; player.y = surfY(x, z); player.swim = false;
+    if (!room.on && openSea(x, z)) { player.swim = true; player.y = swimY(0); }
     player.vx = player.vz = player.speed = 0; player.camYaw = h; player.camPitch = 0.18; player.camInit = false; player.air = false; player.vy = 0; player.landT = 0;
     player.on = true; player.P.on = true; player.P.lean = 0; syncPerson(0);
 }
@@ -79,7 +82,7 @@ function surfY(x, z) { return room.on ? room.y : footAt(x, z); }   // (0.16.24: 
 // (a little steering in the air), the clips: the take-off, in the air, the landing
 export function jump() {
     const p = player;
-    if (!p.on || p.air || p.landT > 0.12 || p.act || p.dead || p.knockT > 0) return false;
+    if (!p.on || p.air || p.swim || p.landT > 0.12 || p.act || p.dead || p.knockT > 0) return false;
     p.air = true; p.vy = 4.3 + Math.min(0.6, p.speed * 0.08); p.airT = 0; return true;
 }
 // inside a building (0.8.1, src/world/interior.js): its floor, its walls, its camera instead of the city's
@@ -100,6 +103,15 @@ export function lookFrame(dt, cx, cy) {
     const p = player; if (!p.on) return;
     lookStep(dt, cx, cy, p.aimCam ? (p.assist ? 0.62 - 0.02 * ctl.assist : 0.62) : 1);
     if (p.aimCam) { p.h = p.camYaw; p.wantH = p.camYaw; }
+}
+// swimming: how deep his feet are (upright treading: his shoulders at the surface; lying in the stroke: higher)
+const CLIMB = 3.8;
+function seaY() { return world.I ? world.I.seaY : -57.6; }
+function swimY(k) { return seaY() - 1.42 + 0.34 * k; }
+function swimCam(dt, pad) {                                         // the remote: the camera follows him round
+    const p = player; if (pad) return;
+    let dy = p.h - p.camYaw; dy -= Math.round(dy / 6.283185) * 6.283185;
+    p.camYaw += dy * Math.min(1, 2 * dt); p.camPitch += (0.25 - p.camPitch) * Math.min(1, dt * 0.8);
 }
 export function stepPlayer(dt, mx, mz, sprint, cx, cy, fwd, turn, pad) {
     if (!player.on) return;
@@ -134,20 +146,39 @@ export function stepPlayer(dt, mx, mz, sprint, cx, cy, fwd, turn, pad) {
     // (0.9.7, owner: "when I hit he goes forward a lot and misses"): a punch, a swing, a stab plants his feet: he stops at once,
     // only a short step in (a little more when the one he strikes is just out of reach)
     if (p.strike) ws = Math.min(ws, p.strikeV);
-    const acc = (p.strike ? 22 : ws > p.speed ? (p.speed < WALK ? 6 : 4.5) : 9) * (p.air ? 0.15 : 1);   // (in the air: hardly any)
+    if (p.swim) ws = ws > 0 ? (sprint ? 2.8 : Math.min(1.9, ws)) : 0;
+    const acc = p.swim ? 2.5 : (p.strike ? 22 : ws > p.speed ? (p.speed < WALK ? 6 : 4.5) : 9) * (p.air ? 0.15 : 1);   // (in the air: hardly any)
     p.speed += Math.max(-acc * dt, Math.min(acc * dt, ws - p.speed));
     // he moves the way he faces (the turn above is quick), so the feet and the body agree; aiming: he faces the aim and moves
     // the way the stick points
     if (p.aimCam && pad) { p.h = p.camYaw; p.wantH = p.camYaw; }
     const hx = p.aimCam && pad && ws > 0 ? wx : Math.sin(p.h), hz = p.aimCam && pad && ws > 0 ? wz : Math.cos(p.h);
     p.vx = hx * p.speed; p.vz = hz * p.speed;
+    const ox0 = p.x, oz0 = p.z;
     p.x += p.vx * dt; p.z += p.vz * dt;
     if (room.on) room.collide(p, R0); else collideBody(p, R0);
-    const ty = surfY(p.x, p.z);
+    // (0.25.0) the water: where the sea is what is drawn he swims; he climbs out onto a shore or a quay no higher than CLIMB
+    const wet = !room.on && openSea(p.x, p.z);
+    if (p.swim) {
+        if (!wet && surfY(p.x, p.z) - seaY() < CLIMB) { p.swim = false; p.y = surfY(p.x, p.z); p.speed = Math.min(p.speed, 1.2); }
+        else {
+            if (!wet) { p.x = ox0; p.z = oz0; p.speed = 0; }             // a cliff, a high wall: not up there
+            hullPush(p);
+            p.swimK += ((p.speed > 0.5 ? 1 : 0) - p.swimK) * Math.min(1, dt * 3);
+            p.swimPh = (p.swimPh + dt * (0.5 + p.speed * 0.28)) % 1;
+            p.y += (swimY(p.swimK) - p.y) * Math.min(1, dt * 5);
+            p.air = false; p.vy = 0; p.landT = 0;
+        }
+    } else if (wet && !p.air) {
+        if (p.y > seaY() + 0.3) { p.air = true; p.vy = 0; p.airT = 0.3; }   // off the quay's edge: he drops in
+        else { p.swim = true; p.swimK = 0; }
+    }
+    if (p.swim) { if (!pad && !fwd && p.lookT > 0) p.lookT = 9; swimCam(dt, pad); syncPerson(dt); return; }
+    const ty = wet ? swimY(0) : surfY(p.x, p.z);
     if (p.landT > 0) p.landT -= dt;
     if (p.air) {                                                    // up and down under gravity, landing on whatever is below
         p.airT += dt; p.vy -= 13 * dt; p.y += p.vy * dt;
-        if (p.y <= ty && p.vy < 0) { p.y = ty; p.air = false; p.vy = 0; p.landT = 0.32; p.speed *= 0.7; }
+        if (p.y <= ty && p.vy < 0) { p.y = ty; p.air = false; p.vy = 0; p.landT = 0.32; p.speed *= 0.7; if (wet) { p.swim = true; p.swimK = 0; p.landT = 0; } }
     } else p.y += (ty - p.y) * Math.min(1, dt * (ty > p.y ? 18 : 10));    // up a kerb quickly, down a little softer
     if (!pad && !fwd && p.lookT > 0) p.lookT = 9;                   // the remote: the camera always follows
     if (!pad) {
@@ -254,6 +285,7 @@ function syncPerson(dt) {
     const p = player, P = p.P, v = p.speed;
     P.x = P.rx = p.x; P.y = p.y; P.z = P.rz = p.z; P.h = P.rh = p.h; P.gy = p.air ? surfY(p.x, p.z) : -1e9;   // (0.9.7: in the air his shadow stays on the ground)
     if (p.act) return;                                              // an action clip (an attack, getting in) plays itself
+    if (p.swim) { P.clip = clipOf('idle'); P.frame = p.idleT; P.w2 = 0; P.gy = -1e9; p.idleT = (p.idleT + dt * 30) % P.clip.n; return; }   // (the stroke: src/sim/fight/pose.js buildSwim)
     if (p.air || p.landT > 0) {                                     // jumping: the take-off, the air, the landing
         const c = p.air ? (p.airT < 0.25 ? clipOf('jumpStart') : clipOf('jumpLoop')) : clipOf('jumpLand');
         P.clip = c; P.w2 = 0;
@@ -329,7 +361,7 @@ export function playerCamera(dt, eye, look) {
     }
     if (room.on) room.camera(E, tx, tz);
     else { const g = heightAt(E[0], E[2]) + 0.4; if (E[1] < g) E[1] = g; }
-    eye[0] = E[0]; eye[1] = E[1]; eye[2] = E[2];
+    eye[0] = E[0]; eye[1] = p.swim ? Math.max(E[1], seaY() + 0.6, hullTop(E[0], E[2])) : E[1]; eye[2] = E[2];   // (swimming: never under the water)
     { const hx = E[0] - p.x, hy = E[1] - p.y - 1.55, hz = E[2] - p.z; p.P.hideCam = hx * hx + hy * hy + hz * hz < 0.62 * 0.62; }   // (still that close: not drawn, src/world/people.js)
     // where it looks: ahead of him (aiming: straight along the aim, so the middle of the screen is where the shot goes)
     const lf = Math.max(0, lift), la = lift < 0 ? 0.9 : 6 - lf * 3.2, lx = (lift < 0 ? p.x : tx) + fx * cp * la, ly = ty - sp * 1.5 + 0.1 - lf * 0.6 - (lift < 0 ? 0.25 : 0), lz = (lift < 0 ? p.z : tz) + fz * cp * la;   // (lifted: looking down nearer; from his side: a little ahead of him: he stays in sight)

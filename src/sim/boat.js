@@ -42,6 +42,21 @@ export function moor(x, z) {
     }
     return MO;
 }
+// (0.25.0) a swimmer is kept out of the hulls: p pushed out of any boat's outline
+export function hullPush(p) {
+    for (let i = 0; i < boats.list.length; i++) {
+        const b = boats.list[i], rx = p.x - b.x, rz = p.z - b.z; if (rx * rx + rz * rz > 36) continue;
+        const fx = Math.sin(b.h), fz = Math.cos(b.h), lx = rx * fz - rz * fx, lz = rx * fx + rz * fz, HX = BOAT.beam / 2 + 0.35, HZ = BOAT.len / 2 + 0.3;
+        if (Math.abs(lx) >= HX || Math.abs(lz) >= HZ) continue;
+        let mx = 0, mz = 0; if (HX - Math.abs(lx) < HZ - Math.abs(lz)) mx = (lx < 0 ? -HX : HX) - lx; else mz = (lz < 0 ? -HZ : HZ) - lz;
+        p.x += fz * mx + fx * mz; p.z += -fx * mx + fz * mz;
+    }
+}
+// over a hull at (x, z): the height the camera must be above (else -1e9)
+export function hullTop(x, z) {
+    for (let i = 0; i < boats.list.length; i++) { const b = boats.list[i]; if ((x - b.x) * (x - b.x) + (z - b.z) * (z - b.z) < 20) return b.y + 2.9; }
+    return -1e9;
+}
 // the boat he can take: on foot by its quay (within 8 m) or beside it (12 m)
 export function boatNear(x, z) {
     let best = null, bd = 1e9;

@@ -89,7 +89,8 @@ import { bank, why, bankStep, bankReset, bankLoad } from './sim/bank.js';
 import { wu, wuAdd, wuCall, wuSaveData, wuLoad } from './sim/msgs.js';
 import { sn, snQueue, snStep, snSaveData, snLoad, ME } from './sim/social.js';
 import { fit, fitStep, fitSaveData, fitLoad } from './sim/fit.js';
-import { fighter, fightTick, fightPoses, fightReset, fistInput, kickTry, fightDev, reactLevel } from './sim/fight/fight.js';   // (COMBAT.md: street fighting)
+import { fighter, fightTick, fightPoses, fightReset, fistInput, kickTry, fightDev, reactLevel } from './sim/fight/fight.js';
+import { buildSwim, writeRow } from './sim/fight/pose.js';   // (COMBAT.md: street fighting)
 import { lab, labScale, labStep, labToggle, labButton, labTick, labText, labDraw, labDummy, labCamera } from './ui/fightlab.js';
 import { SHOPS, GOODS, shops, setupShops, shopNear, shopRows, goodState, useGood, setShopEnv, BIZ, biz, bizStep, bizIncome } from './sim/shops.js';
 import { jobs, initJobs, jobStep, cancelJob, wantedMatch, wantedText, sellCar, startCourier, startRace, startFight, ringTick, koStep, ringTier, FIGHTERS, fighterName, foeOf } from './sim/jobs.js';
@@ -491,7 +492,7 @@ function padTalk() {                                       // the talk button: S
 function salmaNear() { const S = salmaP(); return S && player.on && talkNear() === S ? S : null; }
 function hudPromptUpdate() {
     if (!hudPrompt) return;
-    const pads = PADS.n, key = pads ? glyph(camMode === 3 || camMode === 7 ? btnOf(DRIVE, D.exit) : btnOf(FOOT, F.interact)) : 'OK';
+    const pads = PADS.n, key = pads ? glyph(camMode === 3 || camMode === 6 || camMode === 7 ? btnOf(DRIVE, D.exit) : btnOf(FOOT, F.interact)) : 'OK';
     const tkey = pads && !aTalks() ? glyph(btnOf(FOOT, F.fire)) : key, own = tkey !== key;   // (0.24.0 talking's button; own: not the interact one)
     let k = '';
     const ms = !menuState.open && !seq.on && !room.on && (camMode === 5 || camMode === 3) ? nearStart() : '';   // (not in a boat: OK steps off)
@@ -543,7 +544,7 @@ function footInput(dt) {
     const fireHit = fire && !fireWas; fireWas = fire;
     const easy = easyT > 0; if (easyT > 0) easyT -= dt;
     game.dmgK = pads ? 1 : 0.6;                                     // the remote alone (Easy controls): hits hurt less
-    if ((room.on && jobs.kind !== 'fight') || phone.open) combatStep(dt, false, false, false, false, false);   // (no fighting in a place but in its ring (0.12.1), nor with the phone in his hand: 0.10.4)
+    if ((room.on && jobs.kind !== 'fight') || phone.open || player.swim) combatStep(dt, false, false, false, false, false);   // (no fighting in a place but in its ring (0.12.1), nor with the phone in his hand: 0.10.4)
     else combatStep(dt, aim, fire, fireHit, strikeHit, easy);
     strikeHit = false;
     player.aimPose = arms.aim && !WEAPONS[arms.cur].melee;
@@ -1630,8 +1631,9 @@ function livePoses() {
     LIVE_P.length = 0;
     RAG_VIEW.planes = PLANES;
     let n = ragdollPoses(0, 8, eye[0], eye[2]);                     // people thrown by vehicles first (src/sim/ragdoll.js; 4 rows left for guns)
-    n += fightPoses(n, 6, LIVE_P, eye[0], eye[2]);                   // (COMBAT.md) his fight pose, those reacting to a blow
     const P = player.P;
+    if (P && player.on && player.swim && !player.dead && P.live < 0) { buildSwim(P, player.swimPh, player.swimK); writeRow(P, n); LIVE_P.push(P); n++; }   // (0.25.0)
+    n += fightPoses(n, 6, LIVE_P, eye[0], eye[2]);                   // (COMBAT.md) his fight pose, those reacting to a blow
     if (CAM.on && CAM.selfie) PH_OFF.set(PH_SELFIE); else PH_OFF.set(PH_HELD);   // (0.14.0: a selfie: his arm out toward the lens)
     if (P && P.live < 0 && player.on && !player.dead && !seq.on && phoneHold > 0.001 && !phoneFpv() && phonePose(P, n, phoneHold * phoneHold * (3 - 2 * phoneHold))) { LIVE_P.push(P); n++; }   // (0.10.4: his phone in his hand)
     else if (P && P.live < 0 && player.on && !player.dead && !seq.on && twoHanded(P, arms.cur) && holdPose(P, arms.cur, n, aimRay.on ? Math.max(-0.9, Math.min(0.9, Math.asin(aimRay.dy))) : arms.aim ? Math.max(-0.5, Math.min(0.5, (player.camPitch - 0.18) * 0.8)) : 0)) { LIVE_P.push(P); n++; };
@@ -1786,10 +1788,13 @@ function boatInput(dt) {
         spawnFx(0, b.x - sx * 3.9, b.y, b.z - sz * 3.9, -sx * 2, 0.4, -sz * 2, 0.9, 0.12, 0.55, 0.85, 0.9, 0.95, 2);
     }
 }
-function boardBoat(b) { if (!b) return; hidePlayer(); boats.drive = b; b.v = 0; boats.camInit = false; camMode = 6; hudText(); }
+function boardBoat(b) { if (!b) return; hidePlayer(); player.swim = false; boats.drive = b; b.v = 0; boats.camInit = false; camMode = 6; hudText(); }
 function leaveBoat() {
-    const b = boats.drive; if (!b || Math.abs(b.v) > 2.5) return false;
-    if (!landNear(b, tmp4)) { story.toast = t.bt_far || ''; return false; }
+    const b = boats.drive; if (!b) return false;
+    if (Math.abs(b.v) > 4) { story.toast = t.bt_stop; return false; }
+    // (0.25.0, owner: "in the boat I could not get out") by a quay: onto it; anywhere else: over the side, and swim
+    const quayBy = landNear(b, tmp4) && Math.hypot(tmp4[0] - b.x, tmp4[1] - b.z) < 14;
+    if (!quayBy) { let sd = 1; if (!water(b.x + Math.cos(b.h) * 2.6, b.z - Math.sin(b.h) * 2.6)) sd = -1; tmp4[0] = b.x + Math.cos(b.h) * 2.6 * sd; tmp4[1] = b.z - Math.sin(b.h) * 2.6 * sd; }
     boats.drive = null; b.v = 0; placePlayer(tmp4[0], tmp4[1], b.h); camMode = 5; camFrom(eye, look); hudText(); return true;
 }
 // ---------------------------------------------------------------- (0.16.33) the view from the driver's seat
@@ -2376,7 +2381,8 @@ function endBenchCancel() { B.on = false; diagOff(); const Bs = B.saved; tod = t
 // a controller's buttons (MyPC.gamepad): in play the player's own mapping (src/controls.js, Settings > Controls); in the other
 // cameras (developer tools) X day / sunset / night, Y Detailed / Light, − hides the text
 let lastMenuBtn = -1, padMenuT = 0;
-function playCtx() { return (camMode === 3 && drive.on) || camMode === 7 ? DRIVE : camMode === 5 && player.on ? FOOT : -1; }
+// (0.25.0: the boat too: no button did anything in it on a controller, A to get off included)
+function playCtx() { return (camMode === 3 && drive.on) || camMode === 7 || (camMode === 6 && boats.drive) ? DRIVE : camMode === 5 && player.on ? FOOT : -1; }
 function onButton(i, pressed) {
     if (pressed && (i === 8 || i === 9)) lastMenuBtn = i;
     if (AGEQ.open) { if (pressed) ageInput(i === 0 ? 'confirm' : i === 12 || i === 14 ? 'up' : i === 13 || i === 15 ? 'down' : ''); return; }
@@ -2422,6 +2428,8 @@ function onButton(i, pressed) {
             else if (a === F.phone) openPhone(!phone.open);
             else if (a === F.focus) focusButton();                          // (0.9.0: the D-pad's shortcuts)
             else if (a === F.gps) gpsButton();
+        } else if (camMode === 6) {                                         // (0.25.0 at a boat's wheel)
+            if (a === D.exit) padInteract(); else if (a === D.map) openBigmap(true); else if (a === D.phone) openPhone(!phone.open); else if (a === D.gps) gpsButton(); else if (a === D.focus) focusButton();
         } else if (camMode === 7) {                                         // (0.21.0 flying)
             if (a === D.exit) padInteract(); else if (a === D.cam) chop.view = (chop.view + 1) % 3; else if (a === D.map) openBigmap(true); else if (a === D.phone) openPhone(!phone.open); else if (a === D.gps) gpsButton(); else if (a === D.focus) focusButton();
         } else {

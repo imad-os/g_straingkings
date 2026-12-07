@@ -290,6 +290,24 @@ export function buildReact(P, X) {
     sampleBase(P);
     addReact(P, X, P.body, personScale(P));
 }
+// (0.25.0, owner 2026-12-07: "swimming feature please") in the water: k 0 treading water upright, 1 a crawl lying flat; ph the
+// stroke (0..1). His idle pose with the arms and legs turned about their joints, then the whole body tipped forward at the hips.
+export function buildSwim(P, ph, k) {
+    const body = P.body, t = ph * 6.283185, c = 1 - k;
+    sampleBase(P);
+    for (let s = 0; s < 2; s++) {
+        const up = s ? 11 : 7, low = up + 1, sg = s ? -1 : 1, a = t + s * 3.14159;
+        // the crawl: each arm round at the shoulder, forward over the water and back under it; treading: out to the sides, sculling
+        const wheel = -((a % 6.283185) * k);
+        turnLocal(up, up - 1, body, sg * c * 0.5 * Math.sin(t * 2), wheel - c * 0.5, sg * (c * (1.05 + 0.15 * Math.sin(t * 2)) + k * 0.12));
+        turnLocal(low, up, body, 0, -0.35 - c * 0.45, 0);
+        const th = s ? 18 : 14;
+        turnLocal(th, 0, body, 0, Math.sin(a * (1 + k * 2)) * (0.18 + 0.22 * k) - c * 0.35, sg * c * 0.2);
+        turnLocal(th + 1, th, body, 0, c * (0.75 + 0.35 * Math.sin(a)) + k * 0.2, 0);
+    }
+    turnLocal(4, 3, body, 0, -0.55 * k, 0); turnLocal(5, 4, body, Math.sin(t) * 0.18 * k, -0.45 * k, 0);   // his face out of the water
+    jp(M, 0, body, 0); euler(Rw, 0, 0.12 + 1.15 * k, Math.sin(t) * 0.16 * k); rotSub(0, 21, Rw, V[0], V[1], V[2]);
+}
 // the pose into live row `slot` (floats for the hands' things: src/world/weapons.js; integers for the GPU)
 export function writeRow(P, slot) {
     const L = liveF, o = slot * NB * 12;

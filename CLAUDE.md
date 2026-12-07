@@ -688,6 +688,11 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   all streaming to stop (hardly ever at the wheel). **Rule: whatever holds the streaming must end when it is not advancing.**
   Places: a sign over every door (safehouses too), the ring and badge on the pavement as drawn (`footAt`), larger, seen to
   ~130 m. Check: `tests/loadfix.mjs`.
+- **0.25.0 getting off boats, swimming** (owner 2026-12-07: "in the boat I could not get out"). Cause: `playCtx()` had no case
+  for the boat (camMode 6), so no controller button did anything there (the old boat test used only the remote's OK). A: onto a
+  quay within 14 m, else over the side. Swimming (`player.swim`): where `openSea` is true; stroke pose `buildSwim`
+  (fight/pose.js); climbs out up to `CLIMB` m; boats are solid to a swimmer; no fighting or jumping; agents stop at the shore.
+  Test: `SDK=... node tests/swim.mjs <out>`.
 - **0.24.0 orders, one thing to a button, solid people** (owner 2026-12-05). Salma: "wait here" is always offered and holds a
   spot (`rel.pt.wait`, saved) through his driving, rooms and long distances; "see you" sends her home; "let's go" only closes
   the talk. Her double in the car after getting out: `paxSeat()` ran only while driving, so it runs every step now. Controller:
