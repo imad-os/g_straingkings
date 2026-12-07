@@ -26,7 +26,7 @@ function axes(q) {
     U[0] = 2 * (x * y - w * z); U[1] = 1 - 2 * (x * x + z * z); U[2] = 2 * (y * z + w * x);
     F[0] = 2 * (x * z + w * y); F[1] = 2 * (y * z - w * x); F[2] = 1 - 2 * (x * x + y * y);
 }
-function angles(P) {                                       // heading, pitch (+ nose up), bank (+ right wing down)
+export function angles(P) {                                       // heading, pitch (+ nose up), bank (+ right wing down)
     axes(P.q);
     P.pitch = Math.asin(Math.max(-1, Math.min(1, F[1])));
     if (Math.abs(F[1]) < 0.995) P.h = Math.atan2(F[0], F[2]);
@@ -38,12 +38,12 @@ export function setAngles(P, h, p, r) {                    // q = yaw h, then pi
     q[0] = x1 * cr + y1 * sr; q[1] = y1 * cr - x1 * sr; q[2] = w1 * sr + z1 * cr; q[3] = w1 * cr - z1 * sr;
     P.h = h; P.pitch = p; P.bank = r;
 }
-function turnBody(q, wx, wy, wz, dt) {                     // q = q * (a small turn about the body's own axes)
+export function turnBody(q, wx, wy, wz, dt) {                     // q = q * (a small turn about the body's own axes)
     const ax = wx * dt / 2, ay = wy * dt / 2, az = wz * dt / 2, x = q[0], y = q[1], z = q[2], w = q[3];
     q[0] = x + w * ax + y * az - z * ay; q[1] = y + w * ay + z * ax - x * az; q[2] = z + w * az + x * ay - y * ax; q[3] = w - x * ax - y * ay - z * az;
     norm(q);
 }
-function turnWorld(q, a) {                                 // q = (a turn about the world's up) * q
+export function turnWorld(q, a) {                                 // q = (a turn about the world's up) * q
     const s = Math.sin(a / 2), c = Math.cos(a / 2), x = q[0], y = q[1], z = q[2], w = q[3];
     q[0] = c * x + s * z; q[1] = c * y + s * w; q[2] = c * z - s * x; q[3] = c * w - s * y;
 }

@@ -22,7 +22,7 @@ import { SHOPS, shops } from '../sim/shops.js';
 import { ageHidden } from '../sim/age.js';
 import { ryde } from '../sim/ryde.js';
 import { story } from '../sim/missions.js';
-import { MAP_CATS, catOf, mapShow, mapIcon } from './mapicons.js';
+import { MAP_CATS, catOf, mapShow, mapIcon, ownTag } from './mapicons.js';
 import { gl, program } from '../engine/gl.js';
 import { strokeRoute } from './gps.js';
 import { nav } from '../sim/nav.js';
@@ -359,6 +359,12 @@ function drawMinimap(eye, yaw) {
             const dx = M.start[0] - px, dz = M.start[1] - pz, a = yaw - Math.PI, sx = (dx * Math.cos(a) - dz * Math.sin(a)) * k, sz = (dx * Math.sin(a) + dz * Math.cos(a)) * k, d = Math.hypot(sx, sz);
             const lim = MMR - 18, f = d > lim ? lim / d : 1; mapIcon(c, 8, cx + sx * f, cx + sz * f, d > lim ? 16 : 19);
         }
+    }
+    // (0.30.0) his own vehicles standing in the city: a blue car tag, on the rim when far
+    if (!room.on && world.cars) for (let i = 0; i < world.cars.left.length; i++) {
+        const q = world.cars.left[i]; if (!q.own) continue;
+        const dx = q.x - px, dz = q.z - pz, a = yaw - Math.PI, sx = (dx * Math.cos(a) - dz * Math.sin(a)) * k, sz = (dx * Math.sin(a) + dz * Math.cos(a)) * k, d = Math.hypot(sx, sz);
+        const lim = MMR - 16, f = d > lim ? lim / d : 1; ownTag(c, cx + sx * f, cx + sz * f, 1.8);
     }
     // (0.23.0) the boats waiting
     if (!room.on) for (let i = 0; i < boats.list.length; i++) {

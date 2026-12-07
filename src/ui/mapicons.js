@@ -110,3 +110,11 @@ export function foodIcon(c, x, y, r, shop) {
         c.beginPath(); c.moveTo(0.5 * u, 0.9 * u); c.lineTo(0.5 * u, -0.9 * u); c.quadraticCurveTo(0.95 * u, -0.5 * u, 0.5 * u, 0); c.stroke(); }
     c.restore();
 }
+
+// (0.30.0) one of his own vehicles: a red car on a white disc ringed red (his C3; no place's badge looks like it)
+export function ownTag(c, x, y, s) {
+    c.save(); c.translate(x, y); c.scale(s, s);
+    c.beginPath(); c.arc(0, 0, 11, 0, 6.2832); c.fillStyle = '#f6f7fb'; c.fill(); c.lineWidth = 3; c.strokeStyle = '#d11f3a'; c.stroke();
+    c.fillStyle = '#b5132c'; c.fillRect(-7, -1, 14, 5); c.fillRect(-4, -5, 8, 4); c.fillRect(-6, 4, 3, 2); c.fillRect(3, 4, 3, 2);
+    c.restore();
+}

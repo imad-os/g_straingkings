@@ -688,6 +688,10 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   all streaming to stop (hardly ever at the wheel). **Rule: whatever holds the streaming must end when it is not advancing.**
   Places: a sign over every door (safehouses too), the ring and badge on the pavement as drawn (`footAt`), larger, seen to
   ~130 m. Check: `tests/loadfix.mjs`.
+- **0.30.0 RC vehicles + his car kept where he left it** (owner 2026-12-07): `sim/rc.js` (quadcopter, RC plane, RC car;
+  camMode 7, `airK` 2), taken from the trunk of any own vehicle (ZR / remote CH +; not with a gun out). `sim/garage.js`
+  saves where each own vehicle stands and its condition (`out`, `restoreOut`); burnt out = towed home at 15 %. Tag on both
+  maps (`ownTag`). Check: `tests/rc.mjs`.
 - **0.29.0 Act 1 finale** (m16): the airport, the Cessna, over the Kasbah, ditch off the beach, swim (steps `plane`, `pfly`,
   `ditch`).
 - **0.28.0 the airplane** (owner 2026-12-07): a Cessna at Ibn Battouta airport (`world/bases.js` BASES[2]: compound,

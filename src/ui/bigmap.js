@@ -22,7 +22,7 @@ import { strokeRoute } from './gps.js';
 import { nav } from '../sim/nav.js';
 import { setWaypoint } from './phone.js';
 import { gig } from '../sim/gigs.js';
-import { MAP_CATS, CAT_N, catOf, mapShow, mapIcon, toggleMap, foodIcon } from './mapicons.js';
+import { MAP_CATS, CAT_N, catOf, mapShow, mapIcon, toggleMap, foodIcon, ownTag } from './mapicons.js';
 import { saveHud } from './theme.js';
 
 const W = 1280, H = 720, SC = W / 1600;                         // (the canvas; SC: sizes were made for 1600 wide)
@@ -175,6 +175,7 @@ function frame() {
         mapIcon(c, ci, x, z, ir, S.kind === 'biz' && !!shops.owned[S.id]);
     }
     if (!story.cur && story.data && mapShow(8, 2)) { const M = story.data.missions[story.idx]; if (M && Array.isArray(M.start)) mapIcon(c, 8, SX(M.start[0]), SZ(M.start[1]), ir * 1.15); }
+    if (world.cars) for (let i = 0; i < world.cars.left.length; i++) { const q = world.cars.left[i]; if (q.own) ownTag(c, SX(q.x), SZ(q.z), 1.7 * SC); }   // (0.30.0 his vehicles)
     // him: a white arrow
     const me = E.me(), mx = SX(me[0]), mz = SZ(me[1]);
     c.save(); c.translate(mx, mz); c.rotate(Math.PI - me[2]); c.scale(SC, SC);

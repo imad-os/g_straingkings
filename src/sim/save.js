@@ -20,6 +20,7 @@ import { clothesSave, clothesLoad, resetClothes, applyOutfit } from './clothes.j
 export function saveGame(tod, keepPos) {
     const on = player.on, x = on ? player.x : drive.on ? drive.veh.px : player.x, z = on ? player.z : drive.on ? drive.veh.pz : player.z, h = on ? player.h : drive.on ? drive.veh.yaw() : player.h;
     let p = [Math.round(x * 10), Math.round(z * 10), Math.round(h * 100)];
+    if (!on && drive.on && drive.own) p = [Math.round((x + Math.cos(h) * 1.9) * 10), Math.round((z - Math.sin(h) * 1.9) * 10), p[2]];   // (0.30.0: his own car is saved where it is: he stands by its door)
     if (keepPos) { const old = MyPC.load('auto', null); if (old && old.p) p = old.p; }   // (0.16.31: in a room: the last place outside)
     MyPC.save('auto', { v: 1, m: story.idx, money: Math.round(game.money), rep: game.rep, d: game.deaths, a: game.arrests, k: game.kills,
         w: arms.have.map(b => (b ? 1 : 0)), ammo: Array.from(arms.ammo), mag: Array.from(arms.mag), cur: arms.cur, ar: Math.round(player.armour || 0), own: Object.keys(shops.owned), bz: bizSave(), jobs: jobsSave(), gg: gigSave(), gv: garageSave(), gf: romanceSave(), vc: viceSave(), mm: memSave(), cl: clothesSave(),

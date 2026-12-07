@@ -99,12 +99,35 @@ export function parkC3() {
 }
 let courier = null, courierT = 0;
 export function courierStep(dt) { if (!courier) return; courierT += dt; if (courierT > 25 || courier.tag !== 'courier') { if (courier.tag === 'courier') freeAgent(courier); courier = null; } }
-export function garageSave() { return { c3: 1, n: garage.next, l: garage.list.map(g => [g.id, g.style, g.plate, g.paint, g.hp, g.at, g.rgb ? g.rgb.map(v => Math.round(v * 1000) / 1000) : null]) }; }
+// (0.30.0, owner 2026-12-07: "the owned car's position in the map must be saved, and its state") Where one of his vehicles
+// stands out in the city: [x dm, z dm, heading crad, condition, burnt out], from the car he left or the one he is driving
+function outOf(g) {
+    if (g.gone) return [0, 0, 0, 0, 1];
+    if (drive.on && drive.own === g.id && drive.veh) return [Math.round(drive.veh.px * 10), Math.round(drive.veh.pz * 10), Math.round(drive.veh.yaw() * 100), Math.round(drive.hp), 0];
+    const L = world.cars && world.cars.left;
+    if (L) for (const c of L) if (c.own === g.id) return [Math.round(c.x * 10), Math.round(c.z * 10), Math.round(c.h * 100), Math.round(c.hp == null ? g.hp : c.hp), c.wreck ? 1 : 0];
+    return null;
+}
+export function garageSave() { return { c3: 1, n: garage.next, l: garage.list.map(g => { const o = outOf(g); return [g.id, g.style, g.plate, g.paint, o ? o[3] : g.hp, o ? '' : g.at, g.rgb ? g.rgb.map(v => Math.round(v * 1000) / 1000) : null, o]; }) }; }
+// the vehicles he had left out put back where they stood (after the save is read; on a new game: nothing, only cleared)
+export function restoreOut() {
+    const L = world.cars && world.cars.left; if (!L) return;
+    for (let i = L.length - 1; i >= 0; i--) if (L[i].own) L.splice(i, 1);
+    for (const g of garage.list) {
+        const o = g.out; g.out = null; if (!o) continue;
+        const si = world.cars.styles.indexOf(g.style), x = o[0] / 10, z = o[1] / 10, bike = g.style === 'scooter' || g.style === 'moto';
+        if (o[4]) { g.at = 'home'; g.hp = 15; g.gone = false; continue; }   // (burnt out: towed home, barely alive; his C3 and the RC kit in it are never lost for good)
+        if (si < 0) { g.at = 'home'; continue; }
+        L.push({ style: g.style, si, kvx: 0, kvz: 0, kw: 0, x, y: heightAt(x, z), z, h: o[2] / 100, c: g.rgb ? g.rgb.slice() : PAINTS[g.paint] || PAINTS[0], lights: 0, lean: bike ? -0.13 : 0, hp: o[3], dk: 0, wreck: false, fireT: 0, own: g.id });
+        g.at = '';
+    }
+    garage.ver++;
+}
 export function garageLoad(o) {
     garage.list = []; garage.next = 1;
     if (o && Array.isArray(o.l)) {
         garage.next = o.n | 0 || 1;
-        for (const a of o.l) if (Array.isArray(a)) garage.list.push({ id: a[0] | 0, style: String(a[1] || 'hatch'), plate: String(a[2] || ''), paint: a[3] | 0, hp: a[4] | 0, at: String(a[5] || 'home'), rgb: Array.isArray(a[6]) ? a[6] : null });
+        for (const a of o.l) if (Array.isArray(a)) garage.list.push({ id: a[0] | 0, style: String(a[1] || 'hatch'), plate: String(a[2] || ''), paint: a[3] | 0, hp: a[4] | 0, at: Array.isArray(a[7]) ? '' : String(a[5] || 'home'), rgb: Array.isArray(a[6]) ? a[6] : null, out: Array.isArray(a[7]) ? a[7] : null });
     }
     if (!o || !o.c3) giveC3();                                        // (0.16.28) his own C3, once: in the garage at home
     garage.ver++;
