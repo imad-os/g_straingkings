@@ -693,7 +693,8 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   the talk. Her double in the car after getting out: `paxSeat()` ran only while driving, so it runs every step now. Controller:
   ZR (the fire button) talks without a gun and fires with one, never punches; Y strikes; ZL aims only; A is places and vehicles
   (it talks only with a gun out, or the fire button unset). The prompt shows the button that works. People within `SOLID` (45 m)
-  are pushed out of buildings and cars (`world.solid`, set by player.js); agents out of moving cars too. Suspension 30 % firmer
+  are pushed out of buildings and cars (`world.solid`, set by player.js); agents out of moving cars too. 0.24.1: and out of lamp posts, signal poles, trunks and
+  café tables (`chunk.posts`, `pushPosts`; people only, not the player). Suspension 30 % firmer
   (owner: "too soft"): `FIRM` in vehicle.js (same ride height, same damping ratio), the drawn body's leans / 1.3 and `SUS.w` 10.
   Already failing on 0.23.0 too (not looked into): aim.mjs jump, impact.mjs rifle, suspension.mjs traffic (0 samples);
   jumps.mjs needs bot_log/drive/report.json. Test:

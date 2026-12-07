@@ -7,7 +7,7 @@ import { rng } from '../engine/math.js';
 const CHAIRS = [[236, 236, 232], [44, 92, 148], [200, 60, 50], [40, 120, 90]], PARASOL = [[230, 226, 214], [170, 40, 36], [36, 96, 60], [32, 70, 130]];
 // lots of the chunk -> terraces (into b) and seats [x, y, z, heading toward the table, ...] (into seats); onStreet(x, z, m),
 // inLot(x, z): is that point in a building
-export function terraces(b, lots, seats, onStreet, inLot, kindPaint) {
+export function terraces(b, lots, seats, onStreet, inLot, kindPaint, posts) {
     let made = 0;
     for (let l = 0; l < lots.length && made < 3; l++) {
         const L = lots[l]; if (!L.s || L.d > 2 || !L.f.length) continue;       // a shop in the medina, the centre or on the corniche
@@ -25,6 +25,7 @@ export function terraces(b, lots, seats, onStreet, inLot, kindPaint) {
             if (onStreet(cx + nx * 1.2, cz + nz * 1.2, 0.6) || onStreet(cx, cz, 0.6) || inLot(cx + nx * 1.2, cz + nz * 1.2)) continue;
             const ch = CHAIRS[Math.floor(R() * CHAIRS.length)], pa = PARASOL[Math.floor(R() * PARASOL.length)];
             table(b, cx, y, cz, tx, tz, nx, nz, pa, kindPaint);
+            if (posts) posts.push(cx, cz, 0.4);
             for (let side = -1; side <= 1; side += 2) {                       // a chair each side, facing the table
                 const sx = cx + tx * 0.72 * side, sz = cz + tz * 0.72 * side;
                 chair(b, sx, y, sz, -tx * side, -tz * side, ch, kindPaint);

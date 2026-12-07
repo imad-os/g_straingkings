@@ -124,6 +124,7 @@ await page.evaluate(() => {
             if (!P.on || P.down > 0 || P.free > 0 || P.seatArr || P.inRoom || Math.hypot(P.rx - p.x, P.rz - p.z) > 35) continue;
             C.n++;
             if (K.inBuilding(P.rx, p.y + 0.8, P.rz)) C.wall++;
+            for (const ch of W.chunks) { let hit = false; for (let i = 0; i < ch.posts.length; i += 3) if (Math.hypot(P.rx - ch.posts[i], P.rz - ch.posts[i + 1]) < ch.posts[i + 2]) { hit = true; break; } if (hit) { C.post = (C.post || 0) + 1; break; } }
             for (const c of cars) { const ox = Math.sin(c.h), oz = Math.cos(c.h), rx = P.rx - c.x, rz = P.rz - c.z, lx = rx * oz - rz * ox, lz = rx * ox + rz * oz; if (Math.abs(lx) < 0.75 && Math.abs(lz) < 1.8) { C.car++; break; } }
         }
         if (window.__w2) setTimeout(f, 100);
@@ -142,6 +143,10 @@ const put = await page.evaluate(() => {
     return { car: Math.round(Math.hypot(Q.rx - car.x, Q.rz - car.z) * 100) / 100, walls: n, out };
 });
 check('inside a car or a wall: moved out', put.car > 0.55 && put.walls > 10 && put.out >= put.walls * 0.85, JSON.stringify(put));
+// put people on the posts round him: moved off
+const po = await page.evaluate(() => { const K = window.SK, W = K.world, p = K.player; let n = 0, out = 0; for (const ch of W.chunks) for (let i = 0; i < ch.posts.length; i += 3) { const x = ch.posts[i], z = ch.posts[i + 1]; if (Math.hypot(x - p.x, z - p.z) > 60) continue; const R = { x: 0, z: 0, ox: 0, oz: 0, rx: x + 0.05, rz: z }; W.solid(R, false); n++; if (Math.hypot(R.rx - x, R.rz - z) > ch.posts[i + 2] + 0.1) out++; } return { n, out }; });
+check('on a pole, a trunk, a table: off', po.n > 8 && po.out >= po.n * 0.85, JSON.stringify(po));
+check('people: not in posts', (c.post || 0) <= c.n * 0.004, JSON.stringify(c));
 check('people: not in walls', c.n > 200 && c.wall <= c.n * 0.002, JSON.stringify(c));
 check('people: not in cars', c.n > 200 && c.car <= c.n * 0.004, JSON.stringify(c));
 check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));

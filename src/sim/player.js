@@ -6,7 +6,7 @@
 // in step with his feet. Nothing is allocated per step.
 import { crowd, newPerson, dress, clipOf } from '../world/people.js';
 import { applyOutfit } from './clothes.js';
-import { world, heightAt, onStreet, BOX_W, HALF_L, IBQ, insideBuildingQ, footAt, pushLots } from '../world/world.js';
+import { world, heightAt, onStreet, BOX_W, HALF_L, IBQ, insideBuildingQ, footAt, pushLots, pushPosts } from '../world/world.js';
 import { rng } from '../engine/math.js';
 import { ctl } from '../controls.js';
 import { focus } from './focus.js';
@@ -214,7 +214,7 @@ const Q = { x: 0, z: 0 };
 function solidPerson(P, target) {
     Q.x = target ? P.x + P.ox : P.rx; Q.z = target ? P.z + P.oz : P.rz;
     const x = Q.x, z = Q.z;
-    pushLots(Q, 0.28); const W = world.cars;
+    pushLots(Q, 0.28); pushPosts(Q, 0.25); const W = world.cars;
     if (W) {
         const T = world.T, ti = Math.floor((Q.x - world.bx) / T), tj = Math.floor((Q.z - world.bz) / T), fx = Q.x - world.bx - ti * T, fz = Q.z - world.bz - tj * T;
         const di = fx < 7 ? -1 : fx > T - 7 ? 1 : 0, dj = fz < 7 ? -1 : fz > T - 7 ? 1 : 0;

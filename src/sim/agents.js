@@ -6,7 +6,7 @@
 // No allocation per step.
 import { vehicleHits } from './ragdoll.js';
 import { crowd, newPerson, clipOf, alarm } from '../world/people.js';
-import { world, sightBlocked, heightAt, onStreet, insideLot, footAt } from '../world/world.js';
+import { world, sightBlocked, heightAt, onStreet, insideLot, footAt, pushPosts } from '../world/world.js';
 import { player, collideBody, collideTraffic, room } from './player.js';
 import { drive, damageCar } from './drive.js';
 import { spawnFx } from '../world/fx.js';
@@ -312,7 +312,7 @@ export function updateAgents(dt) {
             const e = Math.sqrt(e2), k = (0.7 - e) * 0.5 / e; A.x += ex * k; A.z += ez * k;
         }
         if (on && player.on && d < 0.7 && d > 1e-3) { A.x -= dx / d * (0.7 - d); A.z -= dz / d * (0.7 - d); }
-        if (P.inRoom) { if (room.on) room.collide(A, 0.3); } else if (d < 150) { collideBody(A, 0.3); collideTraffic(A, 0.3); }   // (0.12.1: the fight halls: the room's walls; 0.24.0 moving cars too)
+        if (P.inRoom) { if (room.on) room.collide(A, 0.3); } else if (d < 150) { collideBody(A, 0.3); collideTraffic(A, 0.3); pushPosts(A, 0.25); }   // (0.12.1: the fight halls: the room's walls; 0.24.0 moving cars too)
         // stuck against something while running: a side step
         const moved = Math.hypot(A.x - A.px, A.z - A.pz); A.px = A.x; A.pz = A.z;
         if (want > 2 && moved < want * dt * 0.3) { if ((A.stuckT += dt) > 0.8) { A.strafeT = 0.9; A.side = -A.side; A.stuckT = 0; } } else A.stuckT = 0;

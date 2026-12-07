@@ -629,8 +629,14 @@ function stepTile(t, t0, budget) {
             for (const p of d.lamps) lamp(sbP, p[0], p[1], p[2], p[3], p[4], GLOW);
             const poles = signals.byChunk.get(Math.floor((ccx - world.bx) / CH) * 4096 + Math.floor((ccz - world.bz) / CH));
             if (poles) for (const pl of poles) signalPole(sbP, pl, K.paint);
+            const P = [];                                               // (0.24.1) what stands on the pavement: x, z, radius (pushPosts)
+            for (const p of d.lamps) P.push(p[0], p[2], 0.22);
+            if (poles) for (const pl of poles) P.push(pl.x, pl.z, 0.14);
+            for (const p of d.palms) P.push(p[0], p[2], 0.36);
+            for (const p of d.trees) P.push(p[0], p[2], 0.18);
             d.seats = [];                                               // café terraces in front of some shops: their chairs are seats
-            terraces(sbP, d.lots, d.seats, onStreet, (x, z) => inLots(d.lots, x, z), K.paint);
+            terraces(sbP, d.lots, d.seats, onStreet, (x, z) => inLots(d.lots, x, z), K.paint, P);
+            const posts = new Float32Array(P);
             for (let k = 0; k < d.palms.length; k++) { const p = d.palms[k]; palm(sbP, sbA, p[0], p[1], p[2], (p[0] * 7 + p[2] * 13) | 0); }
             for (let k = 0; k < d.trees.length; k++) { const p = d.trees[k]; tree(sbP, sbA, p[0], p[1], p[2], p[3] + ((p[0] * 3) | 0), p[4]); }
             glowB.reset();
@@ -650,7 +656,7 @@ function stepTile(t, t0, budget) {
                     glowB.quad(i0, i1, i2, i3); glowB.quad(i0, i3, i2, i1);   // (both faces: no culling, but either way round)
                 }
             }
-            d.chunk = { tile: t, cx: ccx, cz: ccz, seats: d.seats, gi: Math.floor((ccx - world.bx) / CH), gj: Math.floor((ccz - world.bz) / CH), lots: d.lots, mBase: mesh(sb), mProp: mesh(sbP), mBaseA: mesh(sbA), mGlow: mesh(glowB), lod1: null, m0: null, m0a: null, has0: false };
+            d.chunk = { tile: t, cx: ccx, cz: ccz, seats: d.seats, posts, gi: Math.floor((ccx - world.bx) / CH), gj: Math.floor((ccz - world.bz) / CH), lots: d.lots, mBase: mesh(sb), mProp: mesh(sbP), mBaseA: mesh(sbA), mGlow: mesh(glowB), lod1: null, m0: null, m0a: null, has0: false };
             job.step = 1; job.lot = 0; sbL.reset();
             continue;
         }
@@ -1276,6 +1282,21 @@ export async function preload(cx, cz, radius, near, progress) {
 // so the 3 x 3 round the point), each lot's box first. The point comes in IBQ: called with numbers from a hot loop (the camera's
 // probes, ~200 a frame) the arguments would be boxed each call; insideBuilding(x, y, z) for the rest.
 export const IBQ = new Float64Array(3);
+// (0.24.1, owner 2026-12-05: "NPCs can't be overlapped by cars or by anything") out of the lamp posts, signal poles, trunks and
+// café tables: pushed off, and a little round (so someone walking straight at one gets past it). No allocation.
+export function pushPosts(p, rad) {
+    const gi = Math.floor((p.x - world.bx) / CH), gj = Math.floor((p.z - world.bz) / CH);
+    for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
+        const ch = CHM.get((gi + di) * 4096 + gj + dj); if (!ch) continue;
+        const q = ch.posts;
+        for (let i = 0; i < q.length; i += 3) {
+            const dx = p.x - q[i], dz = p.z - q[i + 1], r = rad + q[i + 2], d2 = dx * dx + dz * dz;
+            if (d2 >= r * r) continue;
+            const d = Math.sqrt(d2), nx = d > 1e-4 ? dx / d : 1, nz = d > 1e-4 ? dz / d : 0, k = r - d;
+            p.x += (nx - nz * 0.35) * k; p.z += (nz + nx * 0.35) * k;
+        }
+    }
+}
 // (0.24.0) a circle of radius rad at p pushed out of the buildings round it (the 3 x 3 chunks, each lot's box first): the
 // street's people, many a step. No allocation.
 export function pushLots(p, rad) {
