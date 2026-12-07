@@ -17,7 +17,7 @@ import { ryde } from '../sim/ryde.js';
 import { heat, policeCars } from '../sim/police.js';
 import { story } from '../sim/missions.js';
 import { SHOPS, shops } from '../sim/shops.js';
-import { ageHidden } from '../sim/age.js';
+import { age, ageHidden } from '../sim/age.js';
 import { strokeRoute } from './gps.js';
 import { nav } from '../sim/nav.js';
 import { setWaypoint } from './phone.js';
@@ -153,7 +153,7 @@ function frame() {
         flag(SX(mission.tx), SZ(mission.tz), story.cur ? '#f3c14e' : '#ffd86b');
         const G = gig.cur; if (G && G.O.app === 'yummo' && G.s < 2) foodIcon(c, SX(mission.tx) + 26 * SC, SZ(mission.tz) - 30 * SC, 15 * SC, G.O.kind === 'shop');   // (0.16.22: the Glovo pick-up)
     }
-    { const S = !rel.met && cafeOf(); if (S && S.px !== undefined) heartTag(c, SX(S.px), SZ(S.pz), SC * 1.3); }   // (0.16.26: where to meet Salma)
+    { const S = age.love && !rel.met && cafeOf(); if (S && S.px !== undefined) heartTag(c, SX(S.px), SZ(S.pz), SC * 1.3); }   // (0.16.26: where to meet Salma)
     for (const q of boats.list) if (!q.npc && q !== boats.drive) boatTag(c, SX(q.x), SZ(q.z), SC);      // (0.23.0 the boats waiting)
     if ((ryde.st === 1 || ryde.st === 2) && ryde.N) { if (ryde.st === 1) taxiLine(c, ryde.N, Math.max(4, 6 * SC), SX, SZ); taxiTag(c, SX(ryde.N.c.x), SZ(ryde.N.c.z), SC * 1.1); }   // (0.16.20: the inDrive taxi)
     if (heat.level) {

@@ -638,6 +638,7 @@ function msgText(m) {
 function wuEvents() {                                        // a notice for each new message from someone (not his own)
     wuVer = wu.ver; let unread = 0;
     for (const who of wu.order) {
+        if (who === GF && !age.love) continue;                            // (0.31.0: under 16, her thread is not there)
         const L = wu.th[who]; unread += wuUnread(who);
         for (let i = 0; i < L.length; i++) { const m = L[i]; if (m.me || m.n) continue; m.n = 1; if (!(phone.open && screen && screen.who === who)) notify('msg', cname(who), msgText(m).slice(0, 90)); }
     }
@@ -668,8 +669,9 @@ function msgMain() {
         rows: () => {
             const t = T(), R = [];
             if (wu.call) R.push({ t: t.wu_calling.replace('%s', cname(wu.call.who)), cls: 'good', act: () => push(callScreen()) });
-            if (!wu.order.length) R.push({ t: t.wu_none, cls: 'dim' });
+            if (!wu.order.some(w => w !== GF || age.love)) R.push({ t: t.wu_none, cls: 'dim' });
             for (const who of wu.order) {
+                if (who === GF && !age.love) continue;
                 const L = wu.th[who], last = L[L.length - 1], n = wuUnread(who);
                 R.push({ t: cname(who), s: (last.me ? t.wu_you + ': ' : '') + msgText(last).slice(0, 70), r: n ? '● ' + n : hhmm(last.m || 0), cls: n ? 'unread' : '', act: () => push(thread(who)) });
             }
@@ -681,7 +683,7 @@ function thread(who) {
     return {
         app: 'msg', who, title: () => cname(who),
         rows: () => {
-            const t = T(), L = wu.th[who] || [], R = []; wuRead(who); badges.msg = 0; for (const w of wu.order) badges.msg += wuUnread(w);
+            const t = T(), L = wu.th[who] || [], R = []; wuRead(who); badges.msg = 0; for (const w of wu.order) if (w !== GF || age.love) badges.msg += wuUnread(w);
             for (let i = 0; i < L.length; i++) {
                 const m = L[i], txt = msgText(m), loc = m.x !== undefined && m.x !== null && (m.x || m.z);
                 R.push({ img: m.ph ? photoUrl(m.ph, true) : undefined, t: txt, s: loc ? E.where(m.x, m.z) : '', r: hhmm(m.m || 0), cls: 'msg bub' + (m.me ? ' me' : '') + (m.k === 'wu_missed' ? ' warn' : ''), act: loc ? () => go({ k: m.inv !== undefined ? 'mission' : 'msg', id: who + i, n: m.inv !== undefined ? E.missionTitle(m.inv) || cname(who) : E.where(m.x, m.z), x: m.x, z: m.z }) : null, go: '›' });
@@ -1065,7 +1067,7 @@ function sendScreen(id) {
     return {
         app: 'photos', title: () => T().ph_send,
         rows: () => {
-            const t = T(), L = wu.order.length ? wu.order.slice(0, 10) : ['ilyas', 'mourad'];
+            const t = T(), K = wu.order.filter(w => w !== GF || age.love), L = K.length ? K.slice(0, 10) : ['ilyas', 'mourad'];
             return L.map(who => ({ t: cname(who), act: () => { wuAdd(who, { k: 'wu_photo', me: 1, ph: id, m: clock.min }); REPLY.push({ who, at: E.time() + 6 + Math.random() * 10, n: Math.floor(Math.random() * 6) }); E.save(); notify('msg', cname(who), t.ph_sent.replace('%s', cname(who))); goBack(); } }));
         }
     };

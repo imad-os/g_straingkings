@@ -37,7 +37,7 @@ import { drive, enterCar, leaveCar, stepCar, carCamera, carOrigin, damageCar, se
 import { player, makePlayer, placePlayer, hidePlayer, stepPlayer, lookFrame, playerCamera, camFrom, syncPlayer, stepKnock, rideSync, room, jump } from './sim/player.js';
 import { inside, enterClub, leaveClub, clubStep, garageView, vipOpen } from './sim/club.js';
 import { vc, viceInit, viceStep, vicePhoto, viceTake, viceOffer } from './sim/vice.js';
-import { rel, romanceInit, romanceStep, romanceHome, relNear, relTalk, askOut, sendSweet, sendGift, dangerNow, cafeOf, askPartner, sendHome, partnerOn, partnerOffer, salmaP, salmaHold, salmaGreet, salmaOpts, salmaPick, said as salmaSaid } from './sim/romance.js';
+import { rel, romanceInit, romanceStep, romanceHome, relNear, relTalk, askOut, sendSweet, sendGift, dangerNow, cafeOf, askPartner, sendHome, partnerOn, partnerOffer, salmaP, salmaHold, salmaGreet, salmaOpts, salmaPick, said as salmaSaid, romanceOff } from './sim/romance.js';
 import { seen as salmaSeen, goneCount } from './sim/salmawalk.js';
 import { isOpen } from './sim/places.js';
 import { signTexture } from './world/shopfront.js';
@@ -84,7 +84,7 @@ import { parkC3, restoreOut } from './sim/garage.js';
 import { rc, RC_KINDS, RANGE, rcLaunch, rcEnd, rcStep, rcCamera, setSea } from './sim/rc.js';
 import { garage, storeCar, deliver, whereOf, garageStep as ownVehStep, courierStep, DELIVER } from './sim/garage.js';
 import { ryde, rydeOrder, rydeCancel, rydeStep, rydeNear, rydeBoard, rydeSkip, rydeView, rydeViewReset } from './sim/ryde.js';
-import { age, setAge, ageLoad, ageSave, ageHidden, setMature, MATURE_CODES } from './sim/age.js';
+import { age, AGES, setAge, ageLoad, ageSave, ageHidden, setMature, MATURE_CODES } from './sim/age.js';
 import { gig, gigStep, gigAccept, gigCancel, gigEnv, gigOffer , gigPhoto } from './sim/gigs.js';
 import { mg, mgState } from './ui/minigames.js';
 import { phone, initPhone, openAppId, openPhone, phoneInput, phoneButton, phoneButtonUp, phoneHeld, phoneTick, phoneSaveData, phoneLoad, phoneRefresh, setWaypoint, notify } from './ui/phone.js';
@@ -945,6 +945,7 @@ let bloodPref = true;
 const AGEQ = { open: false, sel: 0, el: null, b: [] };
 function applyAge() {
     arms.blood = age.kid ? false : bloodPref;
+    if (!age.love) romanceOff();                                     // (0.31.0: under 16, no romance)
     refitCrowd();                                                    // (0.14.7: the Western style's fitted cut 18+ only)
     if (age.kid) { gig.on.ghost = false; for (let i = gig.offers.length - 1; i >= 0; i--) if (gig.offers[i].app === 'ghost') gig.offers.splice(i, 1); if (gig.cur && gig.cur.O.app === 'ghost') gigCancel(); gig.ver++; }
     phoneRefresh();
@@ -963,19 +964,21 @@ async function matureToggle() {
 function ageAsk() {
     if (!AGEQ.el) {
         const e = AGEQ.el = document.createElement('div'); e.id = 'ageq';
-        e.innerHTML = '<div class="ageq-in"><b></b><span></span><div class="ageq-b"><i></i><i></i></div></div>';
+        e.innerHTML = '<div class="ageq-in"><b></b><span></span><div class="ageq-b"><i></i><i></i><i></i></div></div>';
         document.body.appendChild(e); AGEQ.b = Array.from(e.querySelectorAll('.ageq-b i'));
         AGEQ.b.forEach((B, k) => { B.onclick = () => { AGEQ.sel = k; ageInput('confirm'); }; });
     }
     const e = AGEQ.el; e.querySelector('b').textContent = t.age_q; e.querySelector('span').textContent = t.age_d;
-    AGEQ.b[0].textContent = t.age_adult; AGEQ.b[1].textContent = t.age_kid;
+    AGES.forEach((v, k) => { AGEQ.b[k].textContent = ageName(v); });
     AGEQ.open = true; AGEQ.sel = 0; e.style.display = 'flex'; ageFocus();
 }
+function ageName(v) { return v === 1 ? t.age_adult : v === 3 ? t.age_teen : v === 2 ? t.age_kid : t.age_unset; }
+function ageStep(d) { setAge(AGES[(AGES.indexOf(age.v) + (d < 0 ? 2 : 1)) % 3]); ageSave(); applyAge(); }
 function ageFocus() { AGEQ.b.forEach((B, k) => B.classList.toggle('f', k === AGEQ.sel)); }
 function ageInput(a) {
-    if (a === 'up' || a === 'left') { AGEQ.sel = 0; ageFocus(); uiSound('select'); }
-    else if (a === 'down' || a === 'right') { AGEQ.sel = 1; ageFocus(); uiSound('select'); }
-    else if (a === 'confirm') { setAge(AGEQ.sel ? 2 : 1); ageSave(); applyAge(); AGEQ.open = false; AGEQ.el.style.display = 'none'; uiSound('ok'); }
+    if (a === 'up' || a === 'left') { AGEQ.sel = Math.max(0, AGEQ.sel - 1); ageFocus(); uiSound('select'); }
+    else if (a === 'down' || a === 'right') { AGEQ.sel = Math.min(2, AGEQ.sel + 1); ageFocus(); uiSound('select'); }
+    else if (a === 'confirm') { setAge(AGES[AGEQ.sel]); ageSave(); applyAge(); AGEQ.open = false; AGEQ.el.style.display = 'none'; uiSound('ok'); }
 }
 // ---------------------------------------------------------------- the loading screen (0.12.0, owner: "every time it changes places
 // (in / out of a place, the start, the hospital after a death, the police station after an arrest) a cheap loading screen, then
@@ -2207,7 +2210,7 @@ function menuEnv() {
         hints: () => showHints, hintsToggle: () => { showHints = !showHints; MyPC.save('ui', { hints: showHints }); hudText(); },
         blood: () => arms.blood, bloodToggle: () => { if (age.kid) return; arms.blood = bloodPref = !arms.blood; MyPC.save('opts', { blood: arms.blood }); },   // (0.13.0: no blood under 18)
         seasonText: () => t.seasons[season.v] || '', seasonStep: (d) => { setSeason(season.v + (d || 1), true); hudText(); },   // (0.14.6)
-        ageText: () => age.v === 2 ? t.age_kid : age.v === 1 ? t.age_adult : t.age_unset, ageToggle: () => { setAge(age.v === 2 ? 1 : 2); ageSave(); applyAge(); },
+        ageText: () => ageName(age.v), ageToggle: (d) => ageStep(d),
         matureText: () => age.v !== 1 ? t.mt_adult : age.m ? t.on : t.off, matureToggle: () => { matureToggle(); },
         debug: () => dbg.on, debugToggle: () => { setDebug(!dbg.on); liveFor(1500); }, fightlab: () => lab.on, fightToggle: () => { labToggle(!lab.on, hud); liveFor(1500); },
         onOpen: (on) => { liveFor(400); hudText(); if (MyPC.apiLevel >= 17) MyPC.back(on); held.up = held.down = held.left = held.right = false; }
@@ -2969,7 +2972,7 @@ MyPC.init({
             onOpen: (on) => { hudText(); if (MyPC.apiLevel >= 17) MyPC.back(on); held.up = held.down = held.left = held.right = false; if (!on) liveFor(300); } });
         arms.blood = !(info && info.config && info.config.blood === false);       // app_config.blood (on by default)
         { const o = MyPC.load('opts', null); if (o && typeof o.blood === 'boolean') arms.blood = o.blood; }   // the player's own choice (Settings)
-        bloodPref = arms.blood; ageLoad(); applyAge();                 // (0.13.0: under 18, no blood whatever the setting)
+        bloodPref = arms.blood; ageLoad(/[?&]dev\b/.test(location.search) && !/[?&]age\b/.test(location.search) ? 1 : 0); applyAge();                 // (0.13.0: under 18, no blood whatever the setting)
         if (/[?&]arms\b/.test(location.search)) { arms.have.fill(true); arms.cur = 2; arms.mag[2] = 12; arms.ammo[2] = 36; arms.mag[3] = 30; arms.ammo[3] = 90; arms.mag[5] = 6; arms.ammo[5] = 18; arms.mag[6] = 30; arms.ammo[6] = 90; arms.ammo[7] = 5; }   // dev: every weapon
         initMenu(menuEnvCache = menuEnv());
         initPhone({ ring: (on, w) => ringStep(on && !menuState.open, w), note: (w) => noteSound(w), ringTry: (w) => { ringStep(true, w); setTimeout(() => { if (!wu.call) ringStep(false, w); }, 2600); },   // (0.16.4 the owner's ringtones / notification sounds)
@@ -3009,7 +3012,7 @@ MyPC.init({
                 return { build: Math.round(build), walkMs: +(ms / Math.max(1, L.length)).toFixed(1), list: L };
             },
             storyBegin: (i) => { setStory(i); begin(i); }, foeAt: (i) => { const A = { accK: 1, dmgK: 1 }, i0 = story.idx; story.idx = i; storyFoe(A); story.idx = i0; return A; },
-            CAM, L, dress, refitCrowd, club, vipOpen, vc, viceTake, viceOffer, rel, askOut, sendSweet, sendGift, relNear, relTalk, dangerNow, cafeOf, applyAge: () => applyAge(), season, setSeason, camOpen, camClose, camInput, photos, addBurn, carDamage, carOnLine, garage, storeCar, deliver, whereOf, parkC3, C3, ryde, rydeOrder, rydeCancel, rydeNear, rydeBoard, rydeSkipNow: () => rydeSkipNow(), phoneHold: () => phoneHold, inBuilding: (x, y, z) => { IBQ[0] = x; IBQ[1] = y; IBQ[2] = z; return insideBuildingQ(); }, LOAD, loadShow, detailBusy: () => detailBusy(eye[0], eye[2], G.lod + 50), buildingN: () => world.building, age, setAge, ageAsk, AGEQ, applyAge, ageToggle: () => { setAge(age.v === 2 ? 1 : 2); ageSave(); applyAge(); }, phone, nav, gig, gigAccept, gigCancel, gigOffer, mg, mgState, PH_OFF, R: { findRoute, carRoute, walkRoute, snapTo, routeLen, routeInfo }, gripDbg, gripAt: () => { weaponPose(player.P, WP, arms.cur); return [WP[0], WP[1], WP[2]]; }, supportGap: () => gripDbg.sup, paxP: () => PAXP, setPaxY: (v) => { PAX_Y = v; }, openPhone, openAppId, fit, phoneInput, phoneButton, setWaypoint, navSet, navClear, navAlong, notify, scan, bank, wu, sn, wuAdd, wuCall, snQueue, phoneEvents, savePhone,
+            CAM, L, dress, refitCrowd, club, vipOpen, vc, viceTake, viceOffer, rel, askOut, sendSweet, sendGift, relNear, relTalk, dangerNow, cafeOf, applyAge: () => applyAge(), season, setSeason, camOpen, camClose, camInput, photos, addBurn, carDamage, carOnLine, garage, storeCar, deliver, whereOf, parkC3, C3, ryde, rydeOrder, rydeCancel, rydeNear, rydeBoard, rydeSkipNow: () => rydeSkipNow(), phoneHold: () => phoneHold, inBuilding: (x, y, z) => { IBQ[0] = x; IBQ[1] = y; IBQ[2] = z; return insideBuildingQ(); }, LOAD, loadShow, detailBusy: () => detailBusy(eye[0], eye[2], G.lod + 50), buildingN: () => world.building, age, setAge, ageAsk, AGEQ, applyAge, ageToggle: (d) => ageStep(d), phone, nav, gig, gigAccept, gigCancel, gigOffer, mg, mgState, PH_OFF, R: { findRoute, carRoute, walkRoute, snapTo, routeLen, routeInfo }, gripDbg, gripAt: () => { weaponPose(player.P, WP, arms.cur); return [WP[0], WP[1], WP[2]]; }, supportGap: () => gripDbg.sup, paxP: () => PAXP, setPaxY: (v) => { PAX_Y = v; }, openPhone, openAppId, fit, phoneInput, phoneButton, setWaypoint, navSet, navClear, navAlong, notify, scan, bank, wu, sn, wuAdd, wuCall, snQueue, phoneEvents, savePhone,
             placePed: (x, z, h, speed) => {                          // (tests/ragdoll.mjs: someone standing / walking there)
                 // (someone not on, else the one farthest from there who is not in a ragdoll nor placed in the last seconds)
                 let P = null, bd = -1; const now = performance.now(); placed = placed.filter(q => now - q[1] < 4000);

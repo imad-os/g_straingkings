@@ -688,6 +688,9 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   all streaming to stop (hardly ever at the wheel). **Rule: whatever holds the streaming must end when it is not advancing.**
   Places: a sign over every door (safehouses too), the ring and badge on the pavement as drawn (`footAt`), larger, seen to
   ~130 m. Check: `tests/loadfix.mjs`.
+- **0.31.0 three age groups** (owner 2026-12-07): `sim/age.js` v 2 under 16 (default; also for answers saved before, `g: 2`
+  marks new ones), 3 16-17, 1 18+. `age.love` (16+): romance (Salma); `age.kid` (not 18+ or unknown): clubs, blood, Ghost.
+  New romance entry points must check `age.love` (`romanceOff`). Dev without `?age` and nothing saved: 18+. `tests/age.mjs`.
 - **0.30.0 RC vehicles + his car kept where he left it** (owner 2026-12-07): `sim/rc.js` (quadcopter, RC plane, RC car;
   camMode 7, `airK` 2), taken from the trunk of any own vehicle (ZR / remote CH +; not with a gun out). `sim/garage.js`
   saves where each own vehicle stands and its condition (`out`, `restoreOut`); burnt out = towed home at 15 %. Tag on both

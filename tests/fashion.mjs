@@ -42,7 +42,7 @@ page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if 
 await page.goto(`http://localhost:${server.address().port}/index.html?dev&fresh&nostory&lineup=walk&gfx=2&res=5&tod=0&weather=clear&nosound`);
 await page.waitForFunction(() => window.SK && document.querySelector('#hud .title'), null, { polling: 1000, timeout: 300000 });
 await page.waitForFunction(() => !window.SK.streamingBusy(), null, { polling: 300, timeout: 120000 }).catch(() => {});
-const setAge = (v) => page.evaluate((v) => { const K = window.SK; K.age.v = v; K.age.kid = v === 2; K.setMature(true); K.applyAge(); }, v);
+const setAge = (v) => page.evaluate((v) => { const K = window.SK; K.age.v = v; K.age.kid = v !== 1; K.setMature(true); K.applyAge(); }, v);
 await setAge(1);
 await page.evaluate(() => {
     const K = window.SK, L = K.crowd.list;

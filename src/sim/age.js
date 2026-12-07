@@ -7,10 +7,19 @@
 // m: Settings > Mature content, off by default, turned on only by typing the code (src/main.js matureToggle); x = what the 18+
 // looks and jobs read: 18 or older AND the switch on (the fashion looks and the runway walk, the sequinned club looks, the club
 // date and the nights with Salma, the photo jobs, Nadia's arc).
-export const age = { v: 0, kid: false, m: false, x: false };
-export function setAge(v) { age.v = v; age.kid = v === 2; age.x = v === 1 && age.m; }
+// (0.31.0, owner 2026-12-07: "age selection: under 16 no romance, under 18 [no] more adult content; under 16 is the default
+// for existing users") v: 0 not asked yet, 1 18 or older, 2 under 16, 3 16 or 17. love: romance (Salma) from 16; kid: not an
+// adult, or not known (no night clubs, blood or Ghost app).
+export const age = { v: 0, kid: true, m: false, x: false, get love() { return this.v === 1 || this.v === 3; } };
+export const AGES = [2, 3, 1];                                      // in the order shown: under 16 first (the default)
+export function setAge(v) { age.v = v; age.kid = v !== 1; age.x = v === 1 && age.m; }
 export function setMature(on) { age.m = !!on; age.x = age.v === 1 && age.m; }
 export const MATURE_CODES = ['free', 'libre', 'gratis', 'مجاني', 'حر'];
 export function ageHidden(S) { return age.kid && !!S && S.tpl === 'club'; }      // a place a child does not see
-export function ageLoad() { let o = null; try { o = MyPC.load('age', null); } catch (e) { /* standalone */ } age.m = !!(o && o.m); setAge(o && (o.v === 1 || o.v === 2) ? o.v : 0); }
-export function ageSave() { try { MyPC.save('age', { v: age.v, m: age.m ? 1 : 0 }); } catch (e) { /* standalone */ } }
+// an answer saved before 0.31.0 (no g): under 16 until chosen again, Mature content off. fallback: nothing saved (dev: 18+)
+export function ageLoad(fallback) {
+    let o = null; try { o = MyPC.load('age', null); } catch (e) { /* standalone */ }
+    const now = !!(o && o.g === 2);
+    age.m = !!(now && o.m); setAge(now && AGES.indexOf(o.v) >= 0 ? o.v : o && o.v ? 2 : fallback || 0);
+}
+export function ageSave() { try { MyPC.save('age', { v: age.v, m: age.m ? 1 : 0, g: 2 }); } catch (e) { /* standalone */ } }

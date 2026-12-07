@@ -73,7 +73,7 @@ function corniche() {                                                 // the wal
 const VIEW = [-700, -770];                                            // the cliffs at Marchan over the strait (the drive's end)
 // a date asked from her thread: kind 'dinner' | 'walk' | 'club' | 'drive' | 'home'; '' when she says yes, else why not
 export function askOut(kind) {
-    if (!rel.met) return 'none';
+    if (!age.love || !rel.met) return 'none';
     if (rel.date || rel.pt) return 'busy';
     me('rl_ask_' + kind);
     if (rel.trust < 30) { say('rl_no'); return 'no'; }
@@ -92,21 +92,36 @@ export function askOut(kind) {
     say('rl_ok_' + kind, Math.floor(at % 1440), x, z);
     rel.ver++; return '';
 }
-export function sendSweet() { if (!rel.met || rel.sweetDay === rel.day) return false; rel.sweetDay = rel.day; me('rl_sweet'); add(2, 1); setTimeout0('rl_sweetR'); return true; }
+export function sendSweet() { if (!age.love || !rel.met || rel.sweetDay === rel.day) return false; rel.sweetDay = rel.day; me('rl_sweet'); add(2, 1); setTimeout0('rl_sweetR'); return true; }
 export function sendGift(i) {
-    if (!rel.met) return 'day';                                       // (0.16.26, owner: gifts without a daily limit; money is the limit)
+    if (!age.love || !rel.met) return 'day';                                       // (0.16.26, owner: gifts without a daily limit; money is the limit)
     const G = GIFTS[i]; if (game.money < G[0]) return 'money';
     why('gift', ''); game.money -= G[0]; rel.giftDay = rel.day; me('rl_gift' + i); add(G[1], G[2]); setTimeout0('rl_thanks' + i); return '';
 }
-export function askHeal() { if (rel.stage < 2 || rel.date) return false; me('rl_ask_heal'); say('rl_heal', undefined, rel.hx, rel.hz); rel.date = { kind: 'heal', at: now(), x: rel.hx, z: rel.hz, where: '', st: 0, t: 0 }; rel.ver++; return true; }
+export function askHeal() { if (!age.love || rel.stage < 2 || rel.date) return false; me('rl_ask_heal'); say('rl_heal', undefined, rel.hx, rel.hz); rel.date = { kind: 'heal', at: now(), x: rel.hx, z: rel.hz, where: '', st: 0, t: 0 }; rel.ver++; return true; }
 export function askAlibi() {
-    if (rel.stage < 3 || rel.alibiDay === rel.day || !(heat.level > 0 && heat.level <= 2)) return false;
+    if (!age.love || rel.stage < 3 || rel.alibiDay === rel.day || !(heat.level > 0 && heat.level <= 2)) return false;
     rel.alibiDay = rel.day; me('rl_ask_alibi'); say('rl_alibi'); add(0, -5); E.loseHeat(); return true;
 }
 let replyK = '', replyT = 0;
 function setTimeout0(k) { replyK = k; replyT = 6; }                    // her answer a few seconds later
+// (0.31.0) under 16: no romance. Whatever was going on stops (no message, no hard feelings; what there was is kept in the
+// save for when the age says otherwise), and nothing of hers happens, shows or can be asked
+export function romanceOff() {
+    const D = rel.date, P = rel.pt, X = rel.danger;
+    if (X) { for (const m of X.men) if (m && m.on) freeAgent(m); rel.danger = null; }
+    if (P && P.st === 'coming') { mission.obj = ''; mission.target = false; fx.goal.on = false; }
+    if (P) { if (P.A) { if (agents.ally === P.A) agents.ally = null; if (P.A.on) freeAgent(P.A); } rel.pt = null; }
+    if (rel.A) { if (rel.A.on) freeAgent(rel.A); rel.A = null; }
+    if (D || X) { rel.date = null; if (jobs.kind === 'date') jobs.kind = ''; mission.obj = ''; mission.target = false; fx.goal.on = false; }
+    if (gig.pax && (gig.pax.gf || gig.pax.pt)) gig.pax = null;
+    if (wu.call && wu.call.who === GF) { wu.call = null; wu.ver++; }
+    if (D || P || X) rel.ver++;
+    rel.drop = false; rel.waitT = -1; rel.msg = ''; rel.card = ''; replyK = '';
+}
 // she is near and something can be done with A / OK: 'meet' (at the café), 'dinner', 'in' (into his car), or ''
 export function relNear() {
+    if (!age.love) return '';
     if (rel.date && rel.date.st === 0 && rel.date.early && player.on) return 'wait';   // (0.17.7 early at the place: wait for her)
     const A = rel.A; if (!A || !A.on || !player.on) return '';
     const d = Math.hypot(player.x - A.x, player.z - A.z);
@@ -184,6 +199,7 @@ function goal(x, z, objK, arg) { jobTarget(x, z); mission.obj = E.t()[objK].repl
 // each step: dt seconds (= game minutes); hereRoom: the place he is inside now (or null)
 export function romanceStep(dt, hereRoom) {
     tick();
+    if (!age.love) { romanceOff(); return; }
     if (replyT > 0 && (replyT -= dt) <= 0 && replyK) { say(replyK); replyK = ''; }
     goneStep(dt, hereX(), hereZ()); herStep(dt); dropStep();
     if (drive.on) { rel.car[0] = drive.veh.px; rel.car[1] = drive.veh.pz; rel.car[2] = drive.veh.yaw(); }
@@ -274,7 +290,7 @@ function terrace(t) {
 // ---------------------------------------------------------------- (0.17.16) face to face with her (src/sim/talk.js shows it)
 // where she stands now, if he can talk to her (met; on a date, with him, on her way, at her terrace), or null
 export function salmaP() {
-    if (!rel.met || rel.danger) return null;
+    if (!age.love || !rel.met || rel.danger) return null;
     const A = (rel.pt && rel.pt.A) || rel.A; if (!A || !A.on || A.tag === 'gfGo' || A.P.hp <= 0 || A.P.down > 0) return null;
     return A.P;
 }
@@ -444,7 +460,7 @@ function dangerStep(dt) {
 // mission ends once she has been out with him a long while (PT_LONG); arrested with him; or killed. Left behind (a fast car, the
 // boat, the helicopter, a motorbike), she waits or catches up, coming round a corner on foot, never appearing in front of him.
 const PT_HP = 160;
-export function partnerOffer() { return rel.met && rel.stage >= 2 && !rel.pt && !rel.date && !rel.danger; }
+export function partnerOffer() { return age.love && rel.met && rel.stage >= 2 && !rel.pt && !rel.date && !rel.danger; }
 export function askPartner() {
     if (!partnerOffer()) return false;
     me('rl_ask_pt'); rel.pt = { st: 'ask', t: 5 + Math.random() * 6, x: 0, z: 0, A: null, age: 0, arrests: game.arrests }; rel.ver++; return true;
@@ -568,7 +584,7 @@ function partnerStep(dt) {
 }
 export function partnerOn() { return !!(rel.pt && rel.pt.st === 'with'); }
 // (dev / the checks) someone follows her now
-export function dangerNow() { rel.danger = { t: 240, st: 0, men: [] }; wuCall(GF, 0, 18); say('rl_scared', undefined, rel.hx, rel.hz); jobs.kind = 'date'; rel.ver++; }
+export function dangerNow() { if (!age.love) return; rel.danger = { t: 240, st: 0, men: [] }; wuCall(GF, 0, 18); say('rl_scared', undefined, rel.hx, rel.hz); jobs.kind = 'date'; rel.ver++; }
 export function romanceSave() { const D = rel.date, S = rel.pt && rel.pt.wait; return { pw: S && !S.in ? [Math.round(S.x * 10) / 10, Math.round(S.z * 10) / 10, Math.round(S.h * 100) / 100] : 0, p: rel.pt && rel.pt.st === 'with' ? Math.round(rel.pt.age) + 1 : 0, m: rel.met ? 1 : 0, s: rel.stage, l: rel.love, tr: rel.trust, d: rel.day, n: rel.nights, c: rel.cafe, sw: rel.sweetDay, g: rel.giftDay, a: rel.alibiDay, dt: D ? [D.kind, D.at, D.x, D.z, D.where] : null }; }
 export function romanceLoad(o) {
     if (!o || typeof o !== 'object') return;

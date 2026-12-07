@@ -615,7 +615,7 @@ export function menuInput(action) {
         const id = rows[focus].id;
         if (d) {
             if (id === 'camera') E.camStep(d); else if (id === 'time') E.todStep(d); else if (id === 'weather') E.weatherStep(d); else if (id === 'spawn') E.spawnStep(d); else if (id === 'carlod') E.carlodStep(d); else if (id === 'carview') E.carviewStep(d);
-            else if (id === 'hud') E.hudToggle(); else if (id === 'hints') E.hintsToggle(); else if (id === 'blood') E.bloodToggle(); else if (id === 'age') E.ageToggle(); else if (id === 'season') E.seasonStep(d);
+            else if (id === 'hud') E.hudToggle(); else if (id === 'hints') E.hintsToggle(); else if (id === 'blood') E.bloodToggle(); else if (id === 'age') E.ageToggle(d); else if (id === 'season') E.seasonStep(d);
             else if (id === 'goto') { const m = E.places().length; placeIdx = (placeIdx + d + m) % m; }
             else if (id === 'graphics') { step(S, 'preset', d); E.changed(false); E.save(); }
             paint(); return true;

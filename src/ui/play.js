@@ -19,7 +19,7 @@ import { agents } from '../sim/agents.js';
 import { game } from '../sim/state.js';
 import { world, roadsNear, heightAt } from '../world/world.js';
 import { SHOPS, shops } from '../sim/shops.js';
-import { ageHidden } from '../sim/age.js';
+import { age, ageHidden } from '../sim/age.js';
 import { ryde } from '../sim/ryde.js';
 import { story } from '../sim/missions.js';
 import { MAP_CATS, catOf, mapShow, mapIcon, ownTag } from './mapicons.js';
@@ -380,7 +380,7 @@ function drawMinimap(eye, yaw) {
     // (0.16.26) where to meet Salma until he has: a pink heart at her café (on the rim while she is there, 17:00-23:00)
     // (0.17.7) a date planned: the heart where she will be, on the rim when far
     if (rel.date && rel.date.st === 0 && !room.on) { const D = rel.date, dx = D.x - px, dz = D.z - pz, a = yaw - Math.PI, sx = (dx * Math.cos(a) - dz * Math.sin(a)) * k, sz = (dx * Math.sin(a) + dz * Math.cos(a)) * k, d = Math.sqrt(sx * sx + sz * sz), lim = MMR - 18, f = d > lim ? lim / d : 1; heartTag(c, cx + sx * f, cx + sz * f, d > lim ? 0.8 : 1); }
-    { const S = !rel.met && !room.on && cafeOf(); if (S && S.px !== undefined) {
+    { const S = age.love && !rel.met && !room.on && cafeOf(); if (S && S.px !== undefined) {
         const dx = S.px - px, dz = S.pz - pz, a = yaw - Math.PI, sx = (dx * Math.cos(a) - dz * Math.sin(a)) * k, sz = (dx * Math.sin(a) + dz * Math.cos(a)) * k, d = Math.sqrt(sx * sx + sz * sz);
         const lim = MMR - 18, ev = clock.min >= 1020 && clock.min < 1380;
         if (d <= lim || ev) { const f = d > lim ? lim / d : 1; heartTag(c, cx + sx * f, cx + sz * f, d > lim ? 0.8 : 1); } } }

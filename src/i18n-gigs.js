@@ -3,7 +3,7 @@
 export const GIGSTXT = {
     en: {
         m_keepL: 'Keep left', m_keepR: 'Keep right',
-        age_q: 'How old are you?', age_d: 'Under 18, the night clubs stay closed, there is no blood and the Ghost app is not on the phone. You can change it in Settings.', age_adult: '18 or older', age_kid: 'Under 18', age_unset: 'Not set', n_age: 'Age', p_age: 'Under 18: the night clubs are closed and off the maps, no blood, no Ghost app.', pr_locked: 'Closed',
+        age_q: 'How old are you?', age_d: 'Under 16: no romance. Under 18: the night clubs stay closed, there is no blood and the Ghost app is not on the phone. You can change it in Settings.', age_adult: '18 or older', age_kid: 'Under 16', age_teen: '16 or 17', age_unset: 'Not set', n_age: 'Age', p_age: 'Under 16: no romance. Under 18: night clubs closed, no blood, no Ghost app.', pr_locked: 'Closed',
         tp_fight: 'Fight club · %s', in_fight: 'Talk to the promoter', fnick: '%s “%n”', nicks: ['the Hammer', 'the Bull', 'Lightning', 'the Shark', 'Iron Jaw', 'the Storm', 'the Wolf', 'the Butcher', 'the Rock', 'Cobra', 'the Tank', 'the Ghost', 'Scorpion', 'the Lion', 'Thunder', 'the Viper', 'Stone Fist', 'the Eagle', 'the Bear', 'Nitro'],
         ld_tips: ["Glovo pays a tip when the food arrives fast and in one piece.", "inDrive: ask a passenger for more and they may choose another driver.", "Ghost contracts pay the most, and come mostly at night.", "Open the phone on foot: you see it in your own hands.", "Dood Arena: make the other worms crash into your body.", "A coffee or an energy drink gives you your breath back."],
         ap_yummo: 'Glovo', ap_yalla: 'inDrive', ap_ghost: 'Ghost', ap_games: 'Arcade',
@@ -30,7 +30,7 @@ export const GIGSTXT = {
     },
     fr: {
         m_keepL: 'Serrez à gauche', m_keepR: 'Serrez à droite',
-        age_q: 'Quel âge avez-vous ?', age_d: 'Avant 18 ans, les boîtes de nuit restent fermées, il n’y a pas de sang et l’appli Ghost n’est pas sur le téléphone. Modifiable dans les Réglages.', age_adult: '18 ans ou plus', age_kid: 'Moins de 18 ans', age_unset: 'Non indiqué', n_age: 'Âge', p_age: 'Moins de 18 ans : boîtes de nuit fermées et absentes des cartes, pas de sang, pas d’appli Ghost.', pr_locked: 'Fermé',
+        age_q: 'Quel âge avez-vous ?', age_d: 'Avant 16 ans : pas de romance. Avant 18 ans : boîtes de nuit fermées, pas de sang, pas d’appli Ghost sur le téléphone. Modifiable dans les Réglages.', age_adult: '18 ans ou plus', age_kid: 'Moins de 16 ans', age_teen: '16 ou 17 ans', age_unset: 'Non indiqué', n_age: 'Âge', p_age: 'Moins de 16 ans : pas de romance. Moins de 18 ans : boîtes fermées, pas de sang, pas d’appli Ghost.', pr_locked: 'Fermé',
         tp_fight: 'Club de combat · %s', in_fight: 'Parler à l’organisateur', fnick: '%s « %n »', nicks: ['le Marteau', 'le Taureau', 'l’Éclair', 'le Requin', 'Mâchoire de fer', 'la Tempête', 'le Loup', 'le Boucher', 'le Roc', 'Cobra', 'le Tank', 'le Fantôme', 'Scorpion', 'le Lion', 'Tonnerre', 'la Vipère', 'Poing de pierre', 'l’Aigle', 'l’Ours', 'Nitro'],
         ld_tips: ["Glovo donne un pourboire quand le repas arrive vite et intact.", "inDrive : demandez plus et le passager peut choisir un autre chauffeur.", "Les contrats Ghost paient le plus, surtout la nuit.", "Ouvrez le téléphone à pied : vous le voyez dans vos mains.", "Dood Arena : faites percuter votre corps aux autres vers.", "Un café ou une boisson énergisante vous rend votre souffle."],
         ap_yummo: 'Glovo', ap_yalla: 'inDrive', ap_ghost: 'Ghost', ap_games: 'Arcade',
@@ -57,7 +57,7 @@ export const GIGSTXT = {
     },
     es: {
         m_keepL: 'Mantente a la izquierda', m_keepR: 'Mantente a la derecha',
-        age_q: '¿Cuántos años tienes?', age_d: 'Con menos de 18, las discotecas están cerradas, no hay sangre y la app Ghost no está en el móvil. Puedes cambiarlo en Ajustes.', age_adult: '18 o más', age_kid: 'Menos de 18', age_unset: 'Sin indicar', n_age: 'Edad', p_age: 'Menos de 18: discotecas cerradas y fuera de los mapas, sin sangre, sin la app Ghost.', pr_locked: 'Cerrado',
+        age_q: '¿Cuántos años tienes?', age_d: 'Con menos de 16: sin romance. Con menos de 18: discotecas cerradas, sin sangre y sin la app Ghost en el móvil. Puedes cambiarlo en Ajustes.', age_adult: '18 o más', age_kid: 'Menos de 16', age_teen: '16 o 17', age_unset: 'Sin indicar', n_age: 'Edad', p_age: 'Menos de 16: sin romance. Menos de 18: sin discotecas, sin sangre, sin la app Ghost.', pr_locked: 'Cerrado',
         tp_fight: 'Club de lucha · %s', in_fight: 'Hablar con el organizador', fnick: '%s «%n»', nicks: ['el Martillo', 'el Toro', 'el Rayo', 'el Tiburón', 'Mandíbula de Hierro', 'la Tormenta', 'el Lobo', 'el Carnicero', 'la Roca', 'Cobra', 'el Tanque', 'el Fantasma', 'Escorpión', 'el León', 'Trueno', 'la Víbora', 'Puño de Piedra', 'el Águila', 'el Oso', 'Nitro'],
         ld_tips: ["Glovo da propina cuando la comida llega rápido y entera.", "inDrive: pide más y el pasajero puede elegir a otro conductor.", "Los contratos de Ghost pagan más, sobre todo de noche.", "Abre el móvil a pie: lo ves en tus propias manos.", "Dood Arena: haz que los demás gusanos choquen contra tu cuerpo.", "Un café o una bebida energética te devuelve el aliento."],
         ap_yummo: 'Glovo', ap_yalla: 'inDrive', ap_ghost: 'Ghost', ap_games: 'Arcade',
@@ -84,7 +84,7 @@ export const GIGSTXT = {
     },
     ar: {
         m_keepL: 'الزم اليسار', m_keepR: 'الزم اليمين',
-        age_q: 'كم عمرك؟', age_d: 'تحت 18 سنة تبقى الملاهي الليلية مغلقة، ولا دم، ولا يظهر تطبيق غوست في الهاتف. يمكنك تغييره في الإعدادات.', age_adult: '18 سنة أو أكثر', age_kid: 'أقل من 18 سنة', age_unset: 'غير محدد', n_age: 'العمر', p_age: 'أقل من 18: الملاهي الليلية مغلقة وغير ظاهرة في الخرائط، لا دم، لا تطبيق غوست.', pr_locked: 'مغلق',
+        age_q: 'كم عمرك؟', age_d: 'أقل من 16: لا علاقات عاطفية. أقل من 18: الملاهي الليلية مغلقة، لا دم، ولا تطبيق غوست في الهاتف. يمكنك تغييره في الإعدادات.', age_adult: '18 سنة أو أكثر', age_kid: 'أقل من 16 سنة', age_teen: '16 أو 17 سنة', age_unset: 'غير محدد', n_age: 'العمر', p_age: 'أقل من 16: لا علاقات عاطفية. أقل من 18: لا ملاهي ليلية، لا دم، لا تطبيق غوست.', pr_locked: 'مغلق',
         tp_fight: 'نادي القتال · %s', in_fight: 'كلم المنظم', fnick: '%s «%n»', nicks: ['المطرقة', 'الثور', 'البرق', 'القرش', 'الفك الحديدي', 'العاصفة', 'الذئب', 'الجزار', 'الصخرة', 'الكوبرا', 'الدبابة', 'الشبح', 'العقرب', 'الأسد', 'الرعد', 'الأفعى', 'قبضة الحجر', 'النسر', 'الدب', 'نيترو'],
         ld_tips: ["غلوفو يعطيك بقشيشا عندما يصل الأكل بسرعة وسليما.", "إندرايف: اطلب أكثر وقد يختار الراكب سائقا آخر.", "عقود غوست تدفع أكثر، وغالبا في الليل.", "افتح الهاتف وأنت تمشي: تراه في يديك.", "ساحة الدود: اجعل الديدان الأخرى تصطدم بجسمك.", "القهوة أو مشروب الطاقة يرجع لك نفسك."],
         ap_yummo: 'غلوفو', ap_yalla: 'إندرايف', ap_ghost: 'غوست', ap_games: 'ألعاب',
