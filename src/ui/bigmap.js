@@ -9,6 +9,7 @@
 //    controller: left stick moves, right stick zooms, A / R zoom in, L zoom out, X waypoint, Y the icons panel, L3 / R3 back
 //    on him, B or − closes. A legend of the icons shown; the icons panel (Y) chooses which kinds the city map shows
 import { world, heightAt, onBuiltLand } from '../world/world.js';
+import { BASES } from '../world/bases.js';
 import { mission, taxiLine, taxiTag, heartTag, boatTag } from './play.js';
 import { boats } from '../sim/boat.js';
 import { rel, cafeOf } from '../sim/romance.js';
@@ -158,6 +159,12 @@ function frame() {
     if (heat.level) {
         const PC = policeCars(); for (let i = 0; i < PC.length; i++) { const q = PC[i]; if (!q.mode) continue; c.fillStyle = '#ff4646'; c.fillRect(SX(q.x) - 6, SZ(q.z) - 6, 12, 12); }
         if (!heat.seen) { c.beginPath(); c.arc(SX(heat.cx), SZ(heat.cz), heat.r / m, 0, 6.2832); c.lineWidth = 3; c.strokeStyle = 'rgba(255,90,90,0.8)'; c.stroke(); }
+    }
+    // (0.26.0) the military bases: their ground and name
+    for (let i = 0; i < BASES.length; i++) {
+        const B = BASES[i], x0 = SX(B.x - B.hw), z0 = SZ(B.z - B.hd), w = SX(B.x + B.hw) - x0, h = SZ(B.z + B.hd) - z0;
+        c.fillStyle = 'rgba(122,140,72,0.45)'; c.fillRect(x0, z0, w, h); c.lineWidth = 2 * SC; c.strokeStyle = '#b9c77a'; c.strokeRect(x0, z0, w, h);
+        if (zl > 0.6) { const n = E.t()['mil_' + B.id] || ''; c.font = '600 ' + Math.round(15 * SC) + 'px sans-serif'; c.textAlign = 'center'; c.lineWidth = 4; c.strokeStyle = '#060a11'; c.strokeText(n, x0 + w / 2, z0 - 6 * SC); c.fillStyle = '#e3ecb8'; c.fillText(n, x0 + w / 2, z0 - 6 * SC); c.textAlign = 'start'; }
     }
     // the places (the kinds chosen for the city map), bigger as one zooms in; the next story mission: a star
     const ir = (12 + 4 * Math.min(3, zl)) * SC;

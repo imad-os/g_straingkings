@@ -15,6 +15,7 @@ import { TRUCK_PAINTS } from './truck.js';
 import { buildBike } from './bike.js';
 import { signals, setupSignals, signalPole, lightState } from './signals.js';
 import { terraces } from './terrace.js';
+import { baseChunk, BASES, inBase } from './bases.js';
 
 export const CH = 64;
 const TILES = [];                                    // every tile, to loop over without an iterator (no garbage)
@@ -598,6 +599,35 @@ function startTile(t) {
 const GROUND = [[150, 150, 152, L.asphalt, 6], [222, 216, 204, L.paving, 2], [176, 170, 160, L.curb, 8], [222, 210, 190, L.cobble, 2.6],
     [150, 168, 118, L.grass, 5], [238, 224, 196, L.sand, 7], [226, 218, 204, L.paving, 3], [188, 184, 176, L.curb, 6]];
 const NEARR = [];
+// is any ground drawn at (x, z) in this tile?
+function drawnAt(g, x, z) {
+    const ca = Math.floor((x - g.gx) / 8), cb = Math.floor((z - g.gz) / 8); if (ca < 0 || cb < 0 || ca >= g.NC || cb >= g.NC) return null;
+    const T = g.tri, c = cb * g.NC + ca;
+    for (let q = g.start[c]; q < g.start[c + 1]; q++) {
+        const o = g.list[q] * 9, ax = T[o], az = T[o + 2], bx = T[o + 3], bz = T[o + 5], cx = T[o + 6], cz = T[o + 8];
+        const d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz); if (d > -1e-9 && d < 1e-9) continue;
+        const u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d, v = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d, w = 1 - u - v;
+        if (u >= -1e-4 && v >= -1e-4 && w >= -1e-4) return T[o + 1] * u + T[o + 4] * v + T[o + 7] * w;
+    }
+    return null;
+}
+// (0.26.0) a tile draws its own ground in place of the far hills, but open fields have none: the sea showed through the city's
+// floor there. Those 8 m squares get dry earth, a little under the terrain so that it never covers a street.
+const FS = [0.5, 0.5, 7.5, 0.5, 4, 4, 0.5, 7.5, 7.5, 7.5], FC = [0, 0, 0, 8, 8, 8, 8, 0], FY = [0, 0, 0, 0];
+function fillHoles(b, t, ux, uz) {
+    const g = t.gnd, sea = world.I.seaY; if (!g) return;
+    for (let j = 0; j < CH; j += 8) for (let i = 0; i < CH; i += 8) {
+        const x = ux + i, z = uz + j; let open = false, low = 1e9;
+        for (let s = 0; s < FS.length; s += 2) { const y = drawnAt(g, x + FS[s], z + FS[s + 1]); if (y === null) open = true; else if (y < low) low = y; }
+        if (!open) continue;
+        let land = true;
+        for (let c = 0; c < 4; c++) { FY[c] = terrainAt(x + FC[c * 2], z + FC[c * 2 + 1]); if (FY[c] < sea + 8) land = false; }
+        if (!land) continue;
+        const a = b.n;
+        for (let c = 0; c < 4; c++) { const px = x + FC[c * 2], pz = z + FC[c * 2 + 1]; b.v(px, Math.min(FY[c], low) - 0.3, pz, 0, 1, 0, (px - ux) / 7, (pz - uz) / 7, 186, 178, 140, 235, L.grass, K.tex, 0, 0); }
+        b.quad(a, a + 1, a + 2, a + 3);
+    }
+}
 function stepTile(t, t0, budget) {
     const job = t.job;
     while (job.k < 16) {
@@ -626,6 +656,9 @@ function stepTile(t, t0, budget) {
                 sb.quad(i0, i1, i2, i3);
             }
             roadPaint(sb, ccx, ccz);
+            fillHoles(sb, t, ux, uz);
+            for (const B of BASES) if (Math.abs(B.x - ccx) < B.hw + CH && Math.abs(B.z - ccz) < B.hd + CH) for (const k of ['lamps', 'palms', 'trees']) d[k] = d[k].filter(p => !inBase(B, p[0], p[2], 3));
+            baseChunk(sb, d.lots, ux, uz, groundAt);                       // (0.26.0) the military bases
             // 0.9.4: the props (lamps, signal poles, terraces, trunks) in their own mesh: drawn only as far as the leaves (G.cut);
             // they were drawn to the end of the streets (400 m) and were most of the triangles on the TV (the Corniche: 98k of 172k)
             for (const p of d.lamps) lamp(sbP, p[0], p[1], p[2], p[3], p[4], GLOW);

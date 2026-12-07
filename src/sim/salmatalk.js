@@ -66,7 +66,7 @@ export function banterStep(dt, long) {
         if (T.objT > 0 && (T.objT -= dt) <= 0 && (T.first || T.cool <= 8)) remind();      // (the first objective: always)
         if ((T.rem -= dt) <= 0) { T.rem = 80 + Math.random() * 40; if (T.cool <= 0) remind(); }
         if (mission.target) {
-            const x = player.on ? player.x : drive.veh.px, z = player.on ? player.z : drive.veh.pz;
+            const x = drive.on ? drive.veh.px : player.x, z = drive.on ? drive.veh.pz : player.z;
             const id = Math.round(mission.tx / 20) + ',' + Math.round(mission.tz / 20);
             if (id !== T.arr && Math.hypot(x - mission.tx, z - mission.tz) < (drive.on ? 18 : 10)) { T.arr = id; if (must('arrive')) { T.qk = 'rem'; T.qt = 3; } }
         }

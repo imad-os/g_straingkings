@@ -420,7 +420,7 @@ function dangerStep(dt) {
     const G = rel.danger, x = rel.hx, z = rel.hz; G.t -= dt;
     if (G.st === 0) {
         goal(x, z, 'rl_o_help', Math.ceil(Math.max(0, G.t)) + ' s');
-        const px = player.on ? player.x : drive.veh.px, pz = player.on ? player.z : drive.veh.pz, d = Math.hypot(px - x, pz - z);
+        const px = drive.on ? drive.veh.px : player.x, pz = drive.on ? drive.veh.pz : player.z, d = Math.hypot(px - x, pz - z);
         if (d < 70) {
             her(x, z, 0); if (rel.A) rel.A.P.fear = 30;
             for (let k = 0; k < 3; k++) { const a = k * 2.1, M = spawnAgent(1, k === 0 ? 1 : 0, x + Math.sin(a) * 3, z + Math.cos(a) * 3, a + Math.PI); if (M) { M.tag = 'gfThug'; setHostile(M, true); G.men.push(M); } }

@@ -37,7 +37,7 @@ export function streetPick(x, z, minute, t) {
         const c = C[i], cx = c.cx - x, cz = c.cz - z; if (cx * cx + cz * cz > 90 * 90) continue;
         const L = c.lots;
         for (let l = 0; l < L.length; l++) {
-            const B = L[l]; if (!housePlays(B)) continue;
+            const B = L[l]; if (B.mil || !housePlays(B)) continue;
             const dx = Math.max(B.x0 - x, 0, x - B.x1), dz = Math.max(B.z0 - z, 0, z - B.z1), q = dx * dx + dz * dz;
             if (q > 18 * 18 || !spellOf(B.k | 0, t)) continue;
             take(Math.sqrt(q) / 18, B.k | 0, true, mix(B.k | 0, 5) & 1 ? 'cafe_1' : 'cafe_2', 0.8, 0.26, 18, B.x0, B.z0, B.x1, B.z1);

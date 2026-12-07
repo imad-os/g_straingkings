@@ -688,6 +688,12 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   all streaming to stop (hardly ever at the wheel). **Rule: whatever holds the streaming must end when it is not advancing.**
   Places: a sign over every door (safehouses too), the ring and badge on the pavement as drawn (`footAt`), larger, seen to
   ~130 m. Check: `tests/loadfix.mjs`.
+- **0.26.0 two military bases** (owner 2026-12-07: "military guards in military bases; the helicopter only there"):
+  `src/world/bases.js` (navy at the port, air base at Oum Banin; our own design, no photographs found; walls and buildings are
+  collision-only lots, `mil: 1`; move a base by its x / z), `src/sim/military.js` (soldiers, "Seen" meter, alarm = fire + 3
+  stars, uniform passes, taking off raises it; the helicopter waits on the pad and is gone when left elsewhere; `mil.hold` for
+  a mission). Open fields inside a tile now get dry ground (`fillHoles`): the water showing under the city there is gone.
+  Fixed: `storyHooks.wanted` threw in the helicopter / a boat. Test: `SDK=... node tests/bases.mjs <out>`.
 - **0.25.1 inland "sea"**: a built tile can have no drawn ground inland (open fields); `openSea` called that sea, so he dropped
   under the city and swam (0.25.0). Now high terrain (> sea + 8 m) is land. (Those holes still SHOW the water far below: an
   older rendering gap, not fixed.)

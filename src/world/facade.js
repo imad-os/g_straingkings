@@ -98,6 +98,7 @@ function frame(poly, i, base) {
 }
 
 export function buildLot(b, bA, lot, lod) {
+    if (lot.mil) return;                                    // (a military base's wall: drawn by src/world/bases.js)
     const R = rng(lot.k + 17);
     const poly = lot.p, nv = poly.length / 2;
     const top = (lot.fy && lot.fy.length ? Math.max.apply(null, lot.fy) : lot.y + 0.75);   // floors start above every street they face
