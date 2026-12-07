@@ -100,6 +100,7 @@ const settle = async (page) => { await page.waitForFunction(() => window.SK.LOAD
     // home again: back in the garage
     await page.evaluate((S) => { const K = window.SK, v = K.drive.veh; v.setPose(S.x + Math.cos(S.h) * 3, K.heightAt(S.x, S.z) + 1, S.z - Math.sin(S.h) * 3, S.h + 1.57); v.vx = v.vz = 0; }, S);
     await settle(page); await page.waitForTimeout(1500);
+    await page.waitForFunction(() => window.SK.drive.veh.speed < 0.5 && /Into the garage/.test((document.querySelector('#hud .prompt') || {}).textContent || ''), null, { polling: 200, timeout: 30000 }).catch(() => {});   // (stopped: not while it still rolls on its springs)
     await page.keyboard.press('Enter'); await page.waitForTimeout(1500);
     v = await V(page);
     check('back in the garage', v.n === 1 && v.g.at === 'home' && !v.drive, JSON.stringify(v.g));

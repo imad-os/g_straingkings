@@ -44,7 +44,7 @@ import { signTexture } from './world/shopfront.js';
 import { clock, todOf, setClock, stepClock, TOD_MIN, clockText } from './sim/clock.js';
 import { club, toWorld } from './world/interior.js';
 import { wd, wdOpen, wdClose, wdInput, wdButton } from './ui/wardrobe.js';
-import { seq, enterHooks, carNear, startEnter, stepEnter, startExit, stepExit, bailOut, carDoor, doorStep, seatLocal } from './sim/enter.js';
+import { STYLES as SI_NAMES, seq, enterHooks, carNear, startEnter, stepEnter, startExit, stepExit, bailOut, carDoor, doorStep, seatLocal } from './sim/enter.js';
 import { arms, WEAPONS, GUNS, combatStep, nextWeapon, pickTarget, crime, hurt, aimRay, hooks } from './sim/combat.js';
 import { fire, initFire, fireStep, clearFire, bottlePose, blaze } from './sim/fire.js';
 import { wreck, wreckStep, clearWreck, dropDriven, drivenSoot, addBurn, carDamage, carOnLine, dentOf, wreckHooks } from './sim/wreck.js';
@@ -75,6 +75,8 @@ import { shake, shakeStep, shakeApply, shakeRestore, shakeAt } from './sim/shake
 import { botDrive, botDriveStart, botControls, botWatch, botReady, botHeld, botCoverage } from './sim/botdrive.js';
 import { story, cine, loadStory, missionStep, nearStart, startNear, fail, missionTitle, setStory, missionBrief, missionObjs, trackStory, begin, storyFoe, storyHooks, storyPhoto } from './sim/missions.js';
 import { safe, safeSetup, safeOpen, safeClose, safeInput, safeButton, safeStep } from './ui/safe.js';
+import { lock, lockSetup, pickOpen, hackOpen, lockClose, lockInput, lockButton, lockStep } from './ui/lock.js';
+import { locks, lockOf } from './sim/locks.js';
 import { saveGame, loadGame, clearSave } from './sim/save.js';
 import { FOOT, DRIVE, F, D, ACTS, ctl, CAM_SPEEDS, XCOLS, XSIZES, loadControls, val, down, actAt, btnOf, glyph, stick, isClick, pads as PADS } from './controls.js';
 import { bigmap, initBigmap, openBigmap, bigmapInput, bigmapPad, bigmapButton, bigmapPrepare } from './ui/bigmap.js';
@@ -529,7 +531,7 @@ function hudPromptUpdate() {
     else if (!menuState.open && !seq.on && camMode === 7 && (airK === 2 || (airK === 1 ? planeStopped(plane) : canLeave()))) k = (airK === 2 ? 'R' : 'H') + key;
     else if (!menuState.open && !seq.on && camMode === 5 && player.on && boatNear(player.x, player.z)) k = 'b' + key;   // (0.17.0 a boat)
     else if (!menuState.open && !seq.on && camMode === 6 && boats.drive) k = 'B' + key;
-    else if (!menuState.open && !seq.on && camMode === 5 && player.on && player.knockT <= 0 && carNear()) k = (isBike(seq.near.si) ? 'ride' : seq.nearList === world.cars.moving ? 'take' : 'in') + key;
+    else if (!menuState.open && !seq.on && camMode === 5 && player.on && player.knockT <= 0 && carNear()) k = (lockNear() ? 'L' + lockNear() + (seq.near.hacked ? 'h' : '') + (seq.nearList === world.cars.moving ? 'm' : '') : isBike(seq.near.si) ? 'ride' : seq.nearList === world.cars.moving ? 'take' : 'in') + key;
     else if (!menuState.open && !seq.on && camMode === 3 && drive.on) k = (drive.veh.bike ? 'off' : 'out') + key;
     // (0.24.0: where talking has a button of its own, a place or a car beside him keeps the interact prompt)
     if (!k && own && !menuState.open && !seq.on && !talk.on && camMode === 5 && player.on) k = salmaNear() ? 'S' + tkey : talkNear() ? 'p' + tkey : '';
@@ -544,7 +546,7 @@ function hudPromptUpdate() {
         if (!k) { hudPrompt.style.display = 'block'; el('span', 'key', rk, hudPrompt); hudPrompt.appendChild(document.createTextNode(t.rc_kit)); return; }
     }
     hudPrompt.style.display = 'block';
-    el('span', 'key', k[0] === 'S' || k[0] === 'p' ? tkey : k[0] === 'g' ? gk : key, hudPrompt); hudPrompt.appendChild(document.createTextNode(k[0] === 'm' ? t.startMission + ':  ' + k.slice(1 + key.length) : k[0] === 'g' ? t['rl_p_' + k.slice(1 + gk.length)] || '' : k[0] === 's' ? doorText(sh) : k[0] === 'p' ? t.tk_p : k[0] === 'h' ? t.hc_board : k[0] === 'a' ? t.pl_board : k[0] === 'R' ? t.rc_exit : k[0] === 'H' ? t.hc_leave : k[0] === 'S' ? t.gf_p : k[0] === 'b' ? t.bt_board : k[0] === 'B' ? t.bt_leave : k[0] === 't' ? t.takeCar : k[0] === 'i' ? t.getIn : k[0] === 'r' ? t.ride : k[1] === 'f' ? t.getOff : t.getOut));
+    el('span', 'key', k[0] === 'S' || k[0] === 'p' ? tkey : k[0] === 'g' ? gk : key, hudPrompt); hudPrompt.appendChild(document.createTextNode(k[0] === 'm' ? t.startMission + ':  ' + k.slice(1 + key.length) : k[0] === 'g' ? t['rl_p_' + k.slice(1 + gk.length)] || '' : k[0] === 's' ? doorText(sh) : k[0] === 'p' ? t.tk_p : k[0] === 'h' ? t.hc_board : k[0] === 'a' ? t.pl_board : k[0] === 'R' ? t.rc_exit : k[0] === 'H' ? t.hc_leave : k[0] === 'S' ? t.gf_p : k[0] === 'L' ? (k[2] === 'm' || (k[2] === 'h' && k[3] === 'm') ? (+k[1] >= 2 && !gunOut() ? t.lk_pDriver : t.takeCar) : +k[1] >= 2 && k[2] !== 'h' ? t.lk_pHack : t.lk_pPick) : k[0] === 'b' ? t.bt_board : k[0] === 'B' ? t.bt_leave : k[0] === 't' ? t.takeCar : k[0] === 'i' ? t.getIn : k[0] === 'r' ? t.ride : k[1] === 'f' ? t.getOff : t.getOut));
     if (kit) { el('span', 'key', pads ? glyph(btnOf(FOOT, F.fire)) : 'CH +', hudPrompt).style.marginLeft = '18px'; hudPrompt.appendChild(document.createTextNode(t.rc_kit)); }
 }
 // on foot (0.6.4, owner: "the left stick is not correct, make it as games do"): the left stick walks the way it points from the
@@ -648,8 +650,8 @@ function update(dt) {
         if (seq.kind === 0) { if (stepEnter(dt)) { camMode = 3; drive.camInit = false; rider(); hudText(); } else if (!seq.own) syncPlayer(dt); }
         else { if (drive.on) { stepCar(dt, 0, 0, 1, 0); rider(); } if (stepExit(dt) || (!drive.on && camMode === 3 && !seq.own)) { camMode = 5; camFrom(eye, look); hudText(); if (drive.own) saveGame(tod); } if (player.on && !seq.own) syncPlayer(dt); }
     } else if (game.over) fateStep(dt);
-    else if (camMode === 5 && player.on) { if (cine.on || talk.on || wd.open || safe.open) stepPlayer(dt, 0, 0, false, 0, 0, false, 0, false); else if (!koStep(dt) && !stepKnock(dt)) footInput(dt); }   // (a cutscene: he stands)   // (knocked out in the ring, thrown off a bike: he gets up first)
-    fightTick(dt, camMode === 5 && player.on && !cine.on && !talk.on && !wd.open && !safe.open && !seq.on && !phone.open && !(room.on && jobs.kind !== 'fight'));   // (COMBAT.md: his fists, the reactions)
+    else if (camMode === 5 && player.on) { if (cine.on || talk.on || wd.open || safe.open || lock.open) stepPlayer(dt, 0, 0, false, 0, 0, false, 0, false); else if (!koStep(dt) && !stepKnock(dt)) footInput(dt); }   // (a cutscene: he stands)   // (knocked out in the ring, thrown off a bike: he gets up first)
+    fightTick(dt, camMode === 5 && player.on && !cine.on && !talk.on && !wd.open && !safe.open && !lock.open && !seq.on && !phone.open && !(room.on && jobs.kind !== 'fight'));   // (COMBAT.md: his fists, the reactions)
     labTick();
     if (player.hurtT > 0) player.hurtT -= dt;
     if ((player.calmT = (player.calmT || 0) + dt) > 6 && player.hp < 40 && !player.dead) player.hp = Math.min(40, player.hp + dt * 2);   // a slow mend, up to 40
@@ -686,6 +688,7 @@ function update(dt) {
     if (garage.msg) { toast(t['msg_' + garage.msg] || garage.msg, 4000); notify('wink', t.ap_wink, t['msg_' + garage.msg] || ''); if (garage.msg === 'vehNear') setWaypoint(garage.wx, garage.wz); garage.msg = ''; saveGame(tod); }
     if (ryde.msg) { toast((t['msg_' + ryde.msg] || ryde.msg).replace('%d', ryde.paid), 4000); if (ryde.msg === 'rydeHere') notify('yalla', t.ap_yalla, t.msg_rydeHere); ryde.msg = ''; if (ryde.st === 4 || ryde.st === 0) { camMode = 5; hudText(); } }
     if (jobs.kind) jobStep(dt, t); else if (!B.on && !BR.on) missionStep(dt);
+    lockTick(dt);                                                        // (0.34.0: breaking into a car)
     safeStep(dt, safe.open ? pad(0) : 0);                                 // (0.17.0: the left stick turns the safe's dial)
     if (jobs.msg) jobEnded();
     if (story.toast) { toast(story.toast, 3500); story.toast = null; }
@@ -1463,6 +1466,7 @@ function render(G) {
 }
 // (0.10.1, the phone's WAiNK) the vehicle in the middle of the screen within 40 m, in sight: its record into SCAN
 const SCAN = { rec: null, d: 0, kind: '' };
+let hackAim = null;                     // (0.34.0: the car he just tried: WAiNK holds on to it while he stays beside it)
 function scanList(L, kind, fx, fy, fz) {
     for (let i = 0; i < L.length; i++) {
         const c = L[i]; if (!c || c.x > 1e8 || (kind === 'police' && !c.mode)) continue;
@@ -1474,6 +1478,11 @@ function scanList(L, kind, fx, fy, fz) {
 function scanCar() {
     const fx0 = look[0] - eye[0], fy0 = look[1] - eye[1], fz0 = look[2] - eye[2], l = Math.sqrt(fx0 * fx0 + fy0 * fy0 + fz0 * fz0) || 1, fx = fx0 / l, fy = fy0 / l, fz = fz0 / l;
     SCAN.rec = null; SCAN.s = 1e9; const W = world.cars; if (!W) return SCAN;
+    if (hackAim) {
+        const d = player.on ? Math.hypot(hackAim.x - player.x, hackAim.z - player.z) : 99;
+        if (d < 6 && phone.open && W.parked.indexOf(hackAim) >= 0) { SCAN.rec = hackAim; SCAN.d = d; SCAN.kind = 'parked'; return SCAN; }
+        if (phone.open) hackAim = null;
+    }
     scanList(W.moving, 'traffic', fx, fy, fz); scanList(W.parked, 'parked', fx, fy, fz); scanList(W.left, 'left', fx, fy, fz); scanList(policeCars(), 'police', fx, fy, fz);
     if (SCAN.rec && sightBlocked(eye[0], eye[1], eye[2], SCAN.rec.x, SCAN.rec.y + 0.9, SCAN.rec.z)) SCAN.rec = null;
     return SCAN;
@@ -2476,7 +2485,8 @@ function onInput(action, pressed, repeat, dev) {
     if (AGEQ.open) { if (pressed) ageInput(action); return true; }          // (0.13.0: the age question first)
     // the remote's / keyboard's / touch pad's arrows drive and walk (held.*); a controller's stick and D-pad are read from MyPC.gamepad
     // (0.6.4: they used to land here too and turned his walk into the remote's turn-on-the-spot controls)
-    if (action === 'up' || action === 'down' || action === 'left' || action === 'right') { if (!pad) held[action] = pressed && !talk.on && !menuState.open && !wheel.open && !phone.open && !wd.open && !safe.open; }
+    if (action === 'up' || action === 'down' || action === 'left' || action === 'right') { if (!pad) held[action] = pressed && !talk.on && !menuState.open && !wheel.open && !phone.open && !wd.open && !safe.open && !lock.open; }
+    if (lock.open && !menuState.open && !LOAD.on) { if (pad && action !== 'menu') return true; return lockInput(action, pressed); }   // (0.34.0)
     if (LOAD.on && !menuState.open && !menuState.title) return true;   // (0.12.0: no button press behind the loading screen goes through; a held arrow is kept)
     if (pad && action === 'menu' && lastMenuBtn === 8) return true;   // (− alone also comes as 'menu' when let go: it is the city map's button)
     if (phone.game) { if (!pressed) { if (!pad) phoneHeld(action, false); return true; } if (repeat && (action === 'confirm' || action === 'left' || action === 'right')) return true; }   // (0.12.0 a mini-game: held steering / sprint; no key repeats)
@@ -2521,7 +2531,7 @@ function onInput(action, pressed, repeat, dev) {
     else if (camMode === 7 && action === 'cancel') openMenu(true);
     else if (action === 'confirm' && camMode === 5 && player.on && boatNear(player.x, player.z)) boardBoat(boatNear(player.x, player.z));   // (0.17.0) at a boat: the wheel
     else if (action === 'confirm' && camMode === 6) leaveBoat();                        // at a stop near the shore: step off
-    else if (action === 'confirm' && camMode === 5 && carNear()) startEnter();         // A / OK next to a car: get in
+    else if (action === 'confirm' && camMode === 5 && carNear()) tryEnter();         // A / OK next to a car: get in
     else if (action === 'confirm' && camMode === 5 && !pad && threatNear()) easyT = 0.45;   // OK with someone to fight near: attack (full aim)
     else if (action === 'confirm' && camMode === 3) startExit();                       // A / OK in the car: stop and get out
     else if (action === 'menu' || (action === 'confirm' && !pad)) openMenu(true);       // + on a controller, OK on the remote
@@ -2564,6 +2574,7 @@ function onButton(i, pressed) {
     if ((i === 10 || i === 11) && MyPC.gamepad.pressed(10) && MyPC.gamepad.pressed(11)) { setDebug(!dbg.on); return; }   // both sticks: the debug overlay
     if (CAM.on && camButton(i)) return;
     if (ryde.st === 3 && (i === 0 || i === 1) && !menuState.open) { rydeSkipNow(); return; }   // (0.14.0: A / B skip the ride)                                // (0.14.0 the camera: A, B, X, D-pad ▲ ▼; the sticks still play)
+    if (lock.open && lockButton(i)) return;                              // (0.34.0 the lock / the immobiliser)
     if (safe.open && safeButton(i)) return;                              // (0.17.0 the safe's dial)
     if (wd.open && wdButton(i)) return;                                  // (0.16.27 the clothes shop's screen)
     if (talk.on) {                                                     // (0.17.16, as GTA 6: each line on its face button; the D-pad too)
@@ -2615,6 +2626,43 @@ function onButton(i, pressed) {
     else if (i === 8) { showHud = !showHud; hudText(); }             // −: hide the text
 }
 const PAD_DIR = ['up', 'down', 'left', 'right'], PAD_FACE = ['down', 'right', 'left', 'up'];
+// ---------------------------------------------------------------- 0.34.0: locked cars (src/sim/locks.js, src/ui/lock.js)
+let lockCar = null;
+function lockFor(c, list) { return lockOf(c, list === world.cars.moving || list === 'traffic', list === world.cars.left || list === world.cars.police || list === 'left' || list === 'police'); }
+function lockNear() { return seq.near ? lockFor(seq.near, seq.nearList) : 0; }
+function carName(c) { const M = MODELS[SI_NAMES[c.si]]; return M ? M[0] + ' ' + M[1] : ''; }
+// A / OK beside a car: in, or what stands in the way
+function tryEnter() {
+    const c = carNear(); if (!c) return;
+    const L = lockNear();
+    if (!L) { startEnter(); return; }
+    if (seq.nearList === world.cars.moving) {                       // a driver who locked up: a gun in his hand opens it
+        if (L < 2 || gunOut()) { startEnter(); return; }
+        toast(t.lk_driver, 3000); uiSound('select'); return;
+    }
+    if (L >= 2 && !c.hacked) { toast(t.lk_needHack, 4000); hackAim = c; openAppId('wink'); return; }
+    lockCar = c; pickOpen(L, carName(c)); held.up = held.left = held.right = false; if (MyPC.apiLevel >= 17) MyPC.back(true);
+}
+// the WAiNK row: the immobiliser of the car in its sights
+function hackCar(c) {
+    if (!c || !player.on || camMode !== 5) return;
+    const L = lockFor(c, world.cars.parked.indexOf(c) >= 0 ? 'parked' : 'left'); if (L < 2 || c.hacked) return;
+    openPhone(false); hackAim = null; lockCar = c; hackOpen(L, carName(c)); if (MyPC.apiLevel >= 17) MyPC.back(true);
+}
+function lockEnd(done, mode) {
+    if (MyPC.apiLevel >= 17) MyPC.back(false);
+    const c = lockCar; lockCar = null; if (!c) return;
+    if (done === 1 && mode === 'hack') { c.hacked = true; toast(t.lk_nowPick, 3500); promptK = ''; return; }
+    if (done === 1) { c.picked = true; if (carNear() === c) startEnter(); return; }
+    if (done === -1) { carAlarm(c.x, c.z); alarm(c.x, c.z, 18); crime(c.x, c.z, lock.tier >= 2 ? 6 : 12); }   // the alarm: people look, someone may call
+}
+function lockTick(dt) {
+    if (!lock.open) return;
+    if (!player.on || camMode !== 5 || player.knockT > 0 || game.over || !lockCar || Math.hypot(lockCar.x - player.x, lockCar.z - player.z) > 12) { lockCar = null; lockClose(); return; }
+    const G = MyPC.gamepad, held9 = (i) => !!(G && PADS.n && G.pressed(i));
+    const lx = pad(0) || (held9(15) ? 0.7 : held9(14) ? -0.7 : 0), ry = pad(3), rx = pad(2), ly = pad(1);
+    lockStep(dt, lx, ry > 0.5 || held9(7) || held9(0), Math.abs(rx) + Math.abs(ry) > Math.abs(pad(0)) + Math.abs(ly) ? rx : pad(0), Math.abs(rx) + Math.abs(ry) > Math.abs(pad(0)) + Math.abs(ly) ? ry : ly);
+}
 // the interact button (A by default): a mission's marker, a shop's door, a car next to him, or out of the car
 function padInteract() {
     const g = relNear(); if (g && (g === 'wait' || aTalks())) { relTalk(); return; }   // (0.15.1 Salma: waiting for her; meeting, dinner)
@@ -2628,7 +2676,7 @@ function padInteract() {
     else if (camMode === 5 && player.on && planeNear(plane, player.x, player.z, 6.5)) flyPlane();   // (0.28.0)
     else if (camMode === 7) leaveAir();
     else if (camMode === 5 && player.on && boatNear(player.x, player.z)) boardBoat(boatNear(player.x, player.z));   // (0.17.0 a boat)
-    else if (camMode === 5) { if (player.knockT <= 0 && carNear()) startEnter(); }
+    else if (camMode === 5) { if (player.knockT <= 0 && carNear()) tryEnter(); }
     else if (camMode === 6) leaveBoat();
     else if (camMode === 3) startExit();
 }
@@ -3012,11 +3060,13 @@ MyPC.init({
             missionOn: () => !!story.cur, trackMission: (on) => { if (story.track !== on) trackStory(on); },
             pickOnMap: () => openBigmap(true, 'pick'), hideNav: () => !!(story.cur && mission.target) || ryde.st === 3,
             onOpen: (on) => { held.up = held.down = held.left = held.right = false; if (on && MyPC.apiLevel >= 17) MyPC.back(true); else if (!on && MyPC.apiLevel >= 17) MyPC.back(false); if (!phone.keep && !on) liveFor(300); },
-            adult: () => age.x, save: savePhone, click: () => uiSound('ok'), tick: () => uiSound('select'), scanCar, missions: missionList, hp: () => [player.hp, player.armour || 0], openMap: () => openBigmap(true), where: whereText, storyText: (k) => (story.text && story.text[k]) || '', personName: (id) => (story.text && story.text.names && story.text.names[id]) || '',
+            lockOf: (c, kind) => lockFor(c, kind), hack: (c) => hackCar(c), adult: () => age.x, save: savePhone, click: () => uiSound('ok'), tick: () => uiSound('select'), scanCar, missions: missionList, hp: () => [player.hp, player.armour || 0], openMap: () => openBigmap(true), where: whereText, storyText: (k) => (story.text && story.text[k]) || '', personName: (id) => (story.text && story.text.names && story.text.names[id]) || '',
             shopNameId: (id) => { const S = SHOPS.find(q => q.id === id); return S ? shopNameOf(S) : ''; }, missionTitle: (i) => missionTitle(i), storyIdx: () => story.cur ? -1 : story.idx,
             money: () => game.money, time: () => world.time, turn: (d) => { if (player.on) { player.h -= d * 0.22; player.wantH = player.h; player.camYaw = player.h; } }, wanted: () => heat, policeCars, driving: () => drive.on,
             objective: () => mission.obj || '', stickX: () => pad(0), camera: () => camOpen(), storyOn: () => !!story.cur, safeName: (id) => { const S = SHOPS.find(q => q.id === id); return S ? shopNameOf(S) : ''; }, fpv: phoneFpv, skin: () => player.P ? player.P.col : null,
             keyboard: (label) => (MyPC.text && MyPC.text.keyboard && MyPC.apiLevel >= 17) ? MyPC.text.keyboard({ kind: 'search', label, value: '' }) : Promise.resolve(window.prompt(label) || null) });
+        lockSetup({ t: () => t, end: lockEnd, sound: (k) => { if (k === 'tick') playSfx('switch_001', 0.4, 1.4, 'ui'); else if (k === 'click') playSfx('select_001', 0.9, 0.8, 'ui'); else uiSound(k === 'ok' ? 'ok' : 'select'); } });
+    locks.on = !/[?&]dev\b/.test(location.search) || /[?&]locks\b/.test(location.search);   // (0.34.0; the older checks take cars freely: ?locks turns them on in dev)
         photosInit();                                                   // (0.14.0: the photos on the USB drive)
         gigEnv.placeOut = (x, z, h) => { placePlayer(x, z, h); camMode = 5; hudText(); }; gigEnv.shopName = shopNameOf; gigEnv.room = () => room.on ? club.S : null;   // (0.15.2)
         { const o = MyPC.load('phone', null); phoneLoad(o); if (o) { navLoad(o.g); wuLoad(o.w); bankLoad(o.b); snLoad(o.s, 0); fitLoad(o.f); } }
@@ -3025,7 +3075,7 @@ MyPC.init({
         if (/[?&]nopvs\b/.test(location.search)) G.pvs = false;          // dev: no visibility table
         if (/[?&]route=(\d+)/.test(location.search)) { BR_SEG = +RegExp.$1; setTimeout(startRoute, 300); }   // dev: the benchmark, N s a stretch
         if (/[?&]dev\b/.test(location.search) && /[?&]fightlab\b/.test(location.search)) labToggle(true, hud);   // (COMBAT.md: the fight lab from the start)
-        if (/[?&]dev\b/.test(location.search)) window.SK = { bay, BAYS, rc, rcStart, ownCarNear, pick, garageList: () => garage.list, plane, AIRM, flyPlane, leavePlane, putPlane, airKind: () => airK, mil, BASES, parkAtBase, clearGuards, milAlarm, openSea, moor, MOORS, TIMES, DC, nearReady, SJOB, dropHalfBuilt, street, streetPick, shopPlays, housePlays, spellOf, soundNow: () => SND, shopList: SHOPS, minute: () => clock.min, gameTime: () => time, beginStory: begin, salmaSaid, salmaSeen, goneCount, heatNow: heat, mis: mission, storyNow: story, input: (a) => { onInput(a, true, false, 'remote'); onInput(a, false, false, 'remote'); }, chop, CHOP, putChopper, flyChopper, leaveChopper, spawnChopper, ambienceNow, depots, CARDIAG, carDiag, carSelfTest, carQuality: (q) => { G.carq = q; carQuality(q); }, lite, storyPhoto, safeInput, voice, radioLine, gpsLine, quay, boats, boardBoat, leaveBoat, makeBoat, safe, storyHooks, driveIn: (x, z, h, st, paint) => { if (drive.on) leaveCar(); if (player.on) hidePlayer(); enterCar(x, z, h, st, paint, true); camMode = 3; hudText(); }, COCK, cockpitOn, susMoving, SUS, susNow, susReset, quitSave, spawnVehicle, SPAWN, C3_VARS, shopRows, useGood, goodState, RINGS, PHS, clo, wd, wdInput, openWardrobe: () => openWardrobe(), applyOutfit: (w) => applyOutfit(player.P, w), shadowAuto: () => ({ off: shAuto, n: stats.shAuto || 0, res: resIdx }), fakeLate: (v) => { devLate = v; }, missionFail: fail, mem, memLine, memGreeting, memSave, memLoad, WIT, silenceWitness, aimHold: (on) => { devAim = !!on; }, routines, socialStep, carAlarm, ringStep, noteSound, alarmOn, ringOn, LERP, talk, talkNear, talkOpen, talkInput, talkClose, salmaP, salmaOpts, salmaPick, MK, askPartner, sendHome, partnerOn, partnerOffer, hero, setMature, matureToggle, text: () => t, rag, streamingBusy, lotsNear: (r) => { let n = 0; for (const c of world.chunks) if (Math.hypot(c.cx - eye[0], c.cz - eye[2]) < r) n += c.lots.length; return n; }, F: FOCUS, clearAgents, hurtPlayer, hurt, fate, respawnNow: () => respawn(), focus, focusDebug, setCharacter, focusButton, TITLE_CAM, openMenu, room, club, inside, enterClub, leaveClub, mixNow: () => mix, stopWhen: (f) => { stopWhen = f; }, carDoor, twoHanded, BIZ, bizStep, wreck, damageCar, setCondition, resetPolice, streetHeading, ctl, menuState, bigmap, fire, saveGame: () => saveGame(tod), loadGame, GOODS, openShop: () => padInteract(), shopScreen: () => { shopAt = ''; openShop(); }, world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
+        if (/[?&]dev\b/.test(location.search)) window.SK = { locks, lock, lockOf, tryEnter, carNear, seq, bay, BAYS, rc, rcStart, ownCarNear, pick, garageList: () => garage.list, plane, AIRM, flyPlane, leavePlane, putPlane, airKind: () => airK, mil, BASES, parkAtBase, clearGuards, milAlarm, openSea, moor, MOORS, TIMES, DC, nearReady, SJOB, dropHalfBuilt, street, streetPick, shopPlays, housePlays, spellOf, soundNow: () => SND, shopList: SHOPS, minute: () => clock.min, gameTime: () => time, beginStory: begin, salmaSaid, salmaSeen, goneCount, heatNow: heat, mis: mission, storyNow: story, input: (a) => { onInput(a, true, false, 'remote'); onInput(a, false, false, 'remote'); }, chop, CHOP, putChopper, flyChopper, leaveChopper, spawnChopper, ambienceNow, depots, CARDIAG, carDiag, carSelfTest, carQuality: (q) => { G.carq = q; carQuality(q); }, lite, storyPhoto, safeInput, voice, radioLine, gpsLine, quay, boats, boardBoat, leaveBoat, makeBoat, safe, storyHooks, driveIn: (x, z, h, st, paint) => { if (drive.on) leaveCar(); if (player.on) hidePlayer(); enterCar(x, z, h, st, paint, true); camMode = 3; hudText(); }, COCK, cockpitOn, susMoving, SUS, susNow, susReset, quitSave, spawnVehicle, SPAWN, C3_VARS, shopRows, useGood, goodState, RINGS, PHS, clo, wd, wdInput, openWardrobe: () => openWardrobe(), applyOutfit: (w) => applyOutfit(player.P, w), shadowAuto: () => ({ off: shAuto, n: stats.shAuto || 0, res: resIdx }), fakeLate: (v) => { devLate = v; }, missionFail: fail, mem, memLine, memGreeting, memSave, memLoad, WIT, silenceWitness, aimHold: (on) => { devAim = !!on; }, routines, socialStep, carAlarm, ringStep, noteSound, alarmOn, ringOn, LERP, talk, talkNear, talkOpen, talkInput, talkClose, salmaP, salmaOpts, salmaPick, MK, askPartner, sendHome, partnerOn, partnerOffer, hero, setMature, matureToggle, text: () => t, rag, streamingBusy, lotsNear: (r) => { let n = 0; for (const c of world.chunks) if (Math.hypot(c.cx - eye[0], c.cz - eye[2]) < r) n += c.lots.length; return n; }, F: FOCUS, clearAgents, hurtPlayer, hurt, fate, respawnNow: () => respawn(), focus, focusDebug, setCharacter, focusButton, TITLE_CAM, openMenu, room, club, inside, enterClub, leaveClub, mixNow: () => mix, stopWhen: (f) => { stopWhen = f; }, carDoor, twoHanded, BIZ, bizStep, wreck, damageCar, setCondition, resetPolice, streetHeading, ctl, menuState, bigmap, fire, saveGame: () => saveGame(tod), loadGame, GOODS, openShop: () => padInteract(), shopScreen: () => { shopAt = ''; openShop(); }, world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
             agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, weaponPose, carCount, kw: () => KEY_WPN, openBigmap, bigmapInput, bigmapButton, weather, SHOPS, shops, jobs, PAINTS, hold: (v) => { hold = v; }, isHeld: () => hold, eye, look, ride, camMode: () => camMode, heightAt, onStreet, insideLot, startFight, FIGHTERS, setWeather, KINDS, nearestRoad, streetAt, cine, getOut,
             inPlaza, crossingPlace, roadsNear, bot, botStart: () => { bot.on = true; world.onTileData = tileData; world.noTraffic = true; crowd.frozen = true; }, botRoads: scanRoads, botDrive, botCoverage, botDriveStart: (x, z, h) => { bot.on = true; setClock(720); clock.rate = 0; todNow = tod = 0; world.noTraffic = true; crowd.frozen = true; if (player.on) hidePlayer(); botDriveStart(x, z, h); camMode = 3; hudText(); }, botCross: scanCrossings, botNet: scanNetwork,   // (the city bot: tools/citybot.mjs)
             lookAt: (x, z) => { freeYaw = Math.atan2(x - camPos[0], z - camPos[2]); }, busy: () => streamingBusy(),

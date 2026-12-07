@@ -15,7 +15,7 @@ import { takePoliceCar } from './police.js';
 import { crime } from './combat.js';
 import { doorDims } from '../world/car.js';
 
-const STYLES = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pickup', 'suv', 'bus', 'taxi', 'c3', 'truck', 'tipper'];
+export const STYLES = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pickup', 'suv', 'bus', 'taxi', 'c3', 'truck', 'tipper'];
 const LISTS = [];
 // (0.10.8) what the pulled-out driver does next: main.js (resist, attack, or run)
 export const enterHooks = { jacked: null, alarm: null };
@@ -84,7 +84,7 @@ export function startEnter() {
     const c = carNear(); if (!c || seq.on) return false;
     seq.on = true; seq.kind = 0; seq.car = c; seq.list = seq.nearList; seq.t = 0; seq.phase = 0; seq.steal = seq.list === world.cars.moving; seq.own = false;
     if (seq.steal) c.v = 0;
-    else if (seq.list === world.cars.parked && !c.own && enterHooks.alarm) enterHooks.alarm(c);   // (0.16.4: a parked car broken into: maybe its alarm)
+    else if (seq.list === world.cars.parked && !c.own && !c.picked && enterHooks.alarm) enterHooks.alarm(c);   // (0.34.0: a picked lock stays quiet)   // (0.16.4: a parked car broken into: maybe its alarm)
     door(c); around(c);
     return true;
 }

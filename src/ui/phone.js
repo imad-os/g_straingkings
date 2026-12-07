@@ -514,7 +514,13 @@ function winkMain() {
             if (!c) return [mine, { t: t.wk_aim, s: t.wk_aimD, cls: 'dim' }];
             const M = MODELS[c.style] || MODELS.hatch, hp = c.hp === undefined ? 100 : Math.max(0, c.hp), pn = paintName(c.c), R = ratings(c.style, hp, RT);
             const sp = t.wk_special[c.style], ex = M[3] ? exportPrice(c.style, c.c) : 0, val = valueOf(c.style, hp);
-            return [mine,
+            // (0.34.0) how it is secured, and the immobiliser's hack
+            const L = E.lockOf(c, scanKind), sec = [];
+            sec.push({ t: t.wk_sec, r: t.wk_lock[L && c.hacked ? 1 : L], cls: L >= 2 && !c.hacked ? 'warn' : L ? '' : 'good' });
+            if (L >= 2 && !c.hacked && scanKind === 'parked') sec.push(E.scanCar().d < 9 ? { t: t.wk_hack, s: t.wk_hackD, cls: 'good', act: () => E.hack(c) } : { t: t.wk_hack, s: t.wk_hackFar, cls: 'dim' });
+            // (a car to hack: the hack first, under his thumb; else My vehicles stays on top)
+            const top = sec.length > 1 ? [sec[1], sec[0], mine] : [mine, sec[0]];
+            return top.concat([
                 { t: t.wk_paint, r: sp || (pn ? t['col_' + pn] : '—') },
                 { t: t.wk_cond, r: Math.round(hp) + '%', bar: hp / 100 },
                 { t: t.wk_value, r: val ? val.toLocaleString('en-US') + ' DH' : t.wk_noSale },
@@ -522,8 +528,8 @@ function winkMain() {
                 { t: t.wk_top, s: R.top + ' km/h', bar: R.r[0] / 10, r: R.r[0] + '/10' },
                 { t: t.wk_acc, s: R.acc + ' s', bar: R.r[1] / 10, r: R.r[1] + '/10' },
                 { t: t.wk_hand, bar: R.r[2] / 10, r: R.r[2] + '/10' },
-                { t: t.wk_dur, bar: R.r[3] / 10, r: R.r[3] + '/10' }   // (0.10.6: no security row: vehicle theft removed by the owner)
-            ];
+                { t: t.wk_dur, bar: R.r[3] / 10, r: R.r[3] + '/10' }
+            ]);
         }
     };
 }

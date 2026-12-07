@@ -1,11 +1,11 @@
-@font-face { font-family: 'Barlow Condensed'; font-weight: 600; src: url(../assets/fonts/barlow-condensed-latin-600-normal.woff2?v=0.33.0) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Barlow Condensed'; font-weight: 700; src: url(../assets/fonts/barlow-condensed-latin-700-normal.woff2?v=0.33.0) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Barlow Condensed'; font-weight: 800; src: url(../assets/fonts/barlow-condensed-latin-800-normal.woff2?v=0.33.0) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Inter'; font-weight: 400; src: url(../assets/fonts/inter-latin-400-normal.woff2?v=0.33.0) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Inter'; font-weight: 500; src: url(../assets/fonts/inter-latin-500-normal.woff2?v=0.33.0) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Inter'; font-weight: 600; src: url(../assets/fonts/inter-latin-600-normal.woff2?v=0.33.0) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Cairo'; font-weight: 400; src: url(../assets/fonts/cairo-arabic-400-normal.woff2?v=0.33.0) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
-@font-face { font-family: 'Cairo'; font-weight: 700; src: url(../assets/fonts/cairo-arabic-700-normal.woff2?v=0.33.0) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 600; src: url(../assets/fonts/barlow-condensed-latin-600-normal.woff2?v=0.34.0) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 700; src: url(../assets/fonts/barlow-condensed-latin-700-normal.woff2?v=0.34.0) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 800; src: url(../assets/fonts/barlow-condensed-latin-800-normal.woff2?v=0.34.0) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Inter'; font-weight: 400; src: url(../assets/fonts/inter-latin-400-normal.woff2?v=0.34.0) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Inter'; font-weight: 500; src: url(../assets/fonts/inter-latin-500-normal.woff2?v=0.34.0) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Inter'; font-weight: 600; src: url(../assets/fonts/inter-latin-600-normal.woff2?v=0.34.0) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Cairo'; font-weight: 400; src: url(../assets/fonts/cairo-arabic-400-normal.woff2?v=0.34.0) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
+@font-face { font-family: 'Cairo'; font-weight: 700; src: url(../assets/fonts/cairo-arabic-700-normal.woff2?v=0.34.0) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
 :root { --acc: 243, 193, 78; --gold: #f3c14e; --hs: 1; --ink: #f4efe6; --mute: #8f9bb0; --deep: #060a11; --ok: #7fe28f; --warn: #ffc457; --bad: #ff6b52;
     --display: 'Barlow Condensed', 'Cairo', Arial, sans-serif; --text: 'Inter', 'Cairo', Arial, sans-serif; }
 html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: var(--text); color: #fff; }
@@ -825,7 +825,7 @@ body.wdOn .ph-note { left: 3vw; margin-left: 0; }   /* (0.16.27: in the fitting 
 .sf-box { width: 52vh; height: 52vh; filter: drop-shadow(0 2vh 4vh rgba(0, 0, 0, 0.7)); }
 .sf-svg { width: 100%; height: 100%; }
 .sf-ring { fill: #1b1e24; stroke: #4a4f58; stroke-width: 3; }
-.sf-face { fill: url(#none?v=0.33.0); fill: #2a2e36; stroke: #8b8f97; stroke-width: 2; }
+.sf-face { fill: url(#none?v=0.34.0); fill: #2a2e36; stroke: #8b8f97; stroke-width: 2; }
 .sf-tk { stroke: #9aa0a8; stroke-width: 1.2; }
 .sf-tk.big { stroke: #e8e2d0; stroke-width: 2.2; }
 .sf-n { fill: #e8e2d0; font: 700 13px 'Barlow Condensed', sans-serif; text-anchor: middle; }
@@ -842,3 +842,18 @@ body.wdOn .ph-note { left: 3vw; margin-left: 0; }   /* (0.16.27: in the fitting 
 .sf-wrong { height: 3vh; margin-top: 1.6vh; color: #ff7a7a; font-size: 2.4vh; letter-spacing: 0.06em; }
 .sf-hint { margin-top: 1.4vh; font-size: 2.2vh; opacity: 0.75; letter-spacing: 0.05em; }
 body.safeOn #hud .ply { opacity: 0; }
+/* (0.34.0) breaking into a car: the lock and the immobiliser (src/ui/lock.js) */
+.lk-sub { font-size: 2.4vh; opacity: 0.8; margin: -1.2vh 0 2vh; }
+.lk-pickbox { width: 44vh; height: 40vh; display: flex; align-items: center; justify-content: center; }
+.lk-face { position: relative; width: 32vh; height: 32vh; border-radius: 50%; background: radial-gradient(circle, #3a3f49 0%, #1b1e24 75%); border: 0.6vh solid #8b8f97; }
+.lk-cyl { position: absolute; left: 6vh; top: 6vh; width: 18.8vh; height: 18.8vh; border-radius: 50%; background: radial-gradient(circle, #c9a35a 0%, #8a6a30 80%); }
+.lk-slot { position: absolute; left: 50%; top: 4vh; width: 2vh; height: 11vh; margin-left: -1vh; background: #15120c; border-radius: 1vh; }
+.lk-wrench { position: absolute; left: 50%; top: 14vh; width: 1.2vh; height: 12vh; margin-left: -0.6vh; background: #9aa0a8; border-radius: 0.6vh; }
+.lk-pick { position: absolute; left: 15.2vh; top: -3vh; width: 1vh; height: 18.4vh; background: #e8e2d0; border-radius: 0.5vh; transform-origin: 50% 100%; }
+.lk-hack { display: flex; flex-direction: column; align-items: center; margin: 4vh 0; }
+.lk-code { display: flex; direction: ltr; }
+.lk-key { width: 10vh; height: 10vh; margin: 0 0.8vh; display: flex; align-items: center; justify-content: center; font-size: 5vh; border-radius: 1.4vh; border: 0.3vh solid #8d6bd6; background: rgba(60, 30, 110, 0.45); }
+.lk-key.see { background: #6a3fc0; }
+.lk-key.ok { background: #1f7a48; border-color: #7dffb0; }
+.lk-bar { width: 50vh; height: 1.2vh; margin-top: 3vh; background: rgba(255, 255, 255, 0.15); border-radius: 1vh; overflow: hidden; }
+.lk-bar i { display: block; height: 100%; background: #b26bff; transform-origin: left; }
