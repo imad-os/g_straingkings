@@ -10,7 +10,8 @@
 //    on him, B or − closes. A legend of the icons shown; the icons panel (Y) chooses which kinds the city map shows
 import { world, heightAt, onBuiltLand } from '../world/world.js';
 import { BASES } from '../world/bases.js';
-import { mission, taxiLine, taxiTag, heartTag, boatTag } from './play.js';
+import { mission, taxiLine, taxiTag, heartTag, boatTag, droneTag, meDot, rangeRing } from './play.js';
+import { rc, RANGE } from '../sim/rc.js';
 import { boats } from '../sim/boat.js';
 import { rel, cafeOf } from '../sim/romance.js';
 import { ryde } from '../sim/ryde.js';
@@ -50,7 +51,7 @@ export function openBigmap(on, mode) {
     if (!root || on === bigmap.open) return;
     pick = on && mode === 'pick';                                   // (0.10.0: opened from the phone's Maps to pick a waypoint)
     bigmap.open = on; root.style.display = on ? 'block' : 'none';
-    if (on) { const p = E.me(); zl = tzl = 1; cx = tx = p[0]; cz = tz = p[1]; panel = false; panelEl.style.display = 'none'; cache.ok = false; hints(); frame(); }
+    if (on) { const p = rc.on ? [rc.o.x, rc.o.z] : E.me(); zl = tzl = rc.on ? 2.4 : 1; cx = tx = p[0]; cz = tz = p[1]; panel = false; panelEl.style.display = 'none'; cache.ok = false; hints(); frame(); }
     E.onOpen(on);
 }
 function hints() {
@@ -176,11 +177,16 @@ function frame() {
     }
     if (!story.cur && story.data && mapShow(8, 2)) { const M = story.data.missions[story.idx]; if (M && Array.isArray(M.start)) mapIcon(c, 8, SX(M.start[0]), SZ(M.start[1]), ir * 1.15); }
     if (world.cars) for (let i = 0; i < world.cars.left.length; i++) { const q = world.cars.left[i]; if (q.own) ownTag(c, SX(q.x), SZ(q.z), 1.7 * SC); }   // (0.30.0 his vehicles)
-    // him: a white arrow
-    const me = E.me(), mx = SX(me[0]), mz = SZ(me[1]);
-    c.save(); c.translate(mx, mz); c.rotate(Math.PI - me[2]); c.scale(SC, SC);
-    c.beginPath(); c.moveTo(0, -30); c.lineTo(21, 22); c.lineTo(0, 11); c.lineTo(-21, 22); c.closePath();   // (0.10.3, owner: bigger)
-    c.fillStyle = '#fff'; c.shadowColor = 'rgba(0,0,0,0.6)'; c.shadowBlur = 10; c.fill(); c.shadowBlur = 0; c.lineWidth = 4.5; c.strokeStyle = '#060a11'; c.stroke(); c.restore();
+    // him: a white arrow (flying a drone: its range round where he stands, a dot for him, the drone where it is)
+    if (rc.on) {
+        rangeRing(c, SX(rc.hx), SZ(rc.hz), RANGE[rc.kind] / m, 3 * SC);
+        meDot(c, SX(rc.hx), SZ(rc.hz), SC * 1.2); droneTag(c, SX(rc.o.x), SZ(rc.o.z), Math.PI - rc.o.h, SC * 1.1);
+    } else {
+        const me = E.me(), mx = SX(me[0]), mz = SZ(me[1]);
+        c.save(); c.translate(mx, mz); c.rotate(Math.PI - me[2]); c.scale(SC, SC);
+        c.beginPath(); c.moveTo(0, -30); c.lineTo(21, 22); c.lineTo(0, 11); c.lineTo(-21, 22); c.closePath();   // (0.10.3, owner: bigger)
+        c.fillStyle = '#fff'; c.shadowColor = 'rgba(0,0,0,0.6)'; c.shadowBlur = 10; c.fill(); c.shadowBlur = 0; c.lineWidth = 4.5; c.strokeStyle = '#060a11'; c.stroke(); c.restore();
+    }
     // the legend: the kinds shown, bottom left
     if (!panel) {
         c.font = '600 ' + Math.round(16 * SC * 1.25) + 'px Inter, Cairo, Arial'; c.textBaseline = 'middle';

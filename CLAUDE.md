@@ -688,6 +688,8 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   all streaming to stop (hardly ever at the wheel). **Rule: whatever holds the streaming must end when it is not advancing.**
   Places: a sign over every door (safehouses too), the ring and badge on the pavement as drawn (`footAt`), larger, seen to
   ~130 m. Check: `tests/loadfix.mjs`.
+- **0.35.0 drone screen** (`ui/rchud.js`): battery (240/300/360 s, recharges in the car), signal, range, speed, height,
+  warnings at 80 / 92 % range and 25 / 10 % battery; drone, him and the range ring on both maps. Test `tests/dronehud.mjs`.
 - **0.34.0 locked cars** (`sim/locks.js` tiers by model/paint/place, `ui/lock.js`): pick (left stick angle, right stick down /
   ZR / ▲ turns), immobiliser hacked from WAiNK (arrow codes, stick flicks), traffic drivers lock up unless a gun is out.
   Own / left / mission / depot / police cars open. Off in `?dev` unless `&locks`. Test `tests/locks.mjs`.

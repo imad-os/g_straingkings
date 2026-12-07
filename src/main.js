@@ -85,7 +85,8 @@ import { photos, photosInit, photoAdd } from './sim/photos.js';
 import { parkC3, restoreOut } from './sim/garage.js';
 import { BAYS, BAY_H, bayLz } from './world/bays.js';
 import { bay, bayStep, bayPose, bayView, bayReset, bayLeaving, bayOutView } from './sim/bay.js';
-import { rc, RC_KINDS, RANGE, rcLaunch, rcEnd, rcStep, rcCamera, setSea } from './sim/rc.js';
+import { rc, RC_KINDS, RANGE, rcLaunch, rcEnd, rcStep, rcCamera, setSea, rcCharge } from './sim/rc.js';
+import { rchud, rchudOff } from './ui/rchud.js';
 import { garage, storeCar, deliver, whereOf, garageStep as ownVehStep, courierStep, DELIVER } from './sim/garage.js';
 import { ryde, rydeOrder, rydeCancel, rydeStep, rydeNear, rydeBoard, rydeSkip, rydeView, rydeViewReset } from './sim/ryde.js';
 import { age, AGES, setAge, ageLoad, ageSave, ageHidden, setMature, MATURE_CODES } from './sim/age.js';
@@ -535,14 +536,14 @@ function hudPromptUpdate() {
     else if (!menuState.open && !seq.on && camMode === 3 && drive.on) k = (drive.veh.bike ? 'off' : 'out') + key;
     // (0.24.0: where talking has a button of its own, a place or a car beside him keeps the interact prompt)
     if (!k && own && !menuState.open && !seq.on && !talk.on && camMode === 5 && player.on) k = salmaNear() ? 'S' + tkey : talkNear() ? 'p' + tkey : '';
-    const kit = !menuState.open && !seq.on && !talk.on && !(pads && gunOut()) && ownCarNear() ? (pick.open ? 'P' + pick.i : 'c') : '';   // (with a gun out ZR fires: no trunk)
+    const kit = !menuState.open && !seq.on && !talk.on && !(pads && gunOut()) && ownCarNear() ? (pick.open ? 'P' + pick.i + Math.floor(rc.bat[pick.i]) : 'c') : '';   // (with a gun out ZR fires: no trunk)
     if (pick.open) k = '';
     if (k + '|' + kit === promptK) return;
     promptK = k + '|' + kit; hudPrompt.textContent = '';
     if (!k && !kit) { hudPrompt.style.display = 'none'; return; }
     if (kit) {
         const rk = pads ? glyph(btnOf(FOOT, F.fire)) : 'CH +';
-        if (kit[0] === 'P') { hudPrompt.style.display = 'block'; el('span', 'key', '◀ ' + t['rc_' + RC_KINDS[pick.i]] + ' ▶', hudPrompt); hudPrompt.appendChild(document.createTextNode(t.rc_pick)); return; }
+        if (kit[0] === 'P') { hudPrompt.style.display = 'block'; el('span', 'key', '◀ ' + t['rc_' + RC_KINDS[pick.i]] + '  ' + Math.floor(rc.bat[pick.i]) + '% ▶', hudPrompt); hudPrompt.appendChild(document.createTextNode(t.rc_pick)); return; }
         if (!k) { hudPrompt.style.display = 'block'; el('span', 'key', rk, hudPrompt); hudPrompt.appendChild(document.createTextNode(t.rc_kit)); return; }
     }
     hudPrompt.style.display = 'block';
@@ -715,6 +716,7 @@ function update(dt) {
     radioFrame(dt, inCar);
     if (camMode === 6 && boats.drive && !game.over) boatInput(dt);     // (0.17.0 a boat)
     else if (camMode !== 6 && boats.drive) boats.drive = null;          // (put somewhere else: the boat left where it is)
+    rcCharge(dt); if (!rc.on) rchudOff();                                 // (0.35.0)
     if (camMode !== 7) { airK = 0; if (rc.on) rcEnd(''); }
     else if (airK === 2) { if (rc.on && !game.over) { rcInput(dt); if ((speedT -= dt) <= 0) { speedT = 0.2; rcHud(); } } if (!rc.on) rcDone(); }
     if (pick.open && !ownCarNear()) rcOpen(false);
@@ -1823,6 +1825,7 @@ function rcButton(a) {                                              // while the
 }
 function rcStart(kind) {
     if (!ownCarNear() || !AIRM.kinds[1 + kind].ready) return;
+    if (rc.bat[kind] < 8) { toast(t.rh_charging.replace('%d', Math.floor(rc.bat[kind])), 3000); return; }
     setSea(world.I.seaY); rcLaunch(kind, player.x, player.y, player.z, player.h);
     airK = 2; camMode = 7; rcLift = 0; rcHp = player.hp; hudText(); toast(t['rc_' + RC_KINDS[kind]] + (kind < 2 ? '  ·  ' + (rc.o.manual ? t.pl_manual : t.pl_stab) : ''), 2500);
 }
@@ -1851,11 +1854,14 @@ function rcInput(dt) {
 }
 function rcHud() {
     if (!hudSpeedN || !rc.on) return;
-    const o = rc.o, k = Math.round(o.v * 3.6), a = Math.max(0, Math.round(o.y - heightAt(o.x, o.z)));
-    if (k !== hudSpeedV) { hudSpeedV = k; hudSpeedN.textContent = k; }
-    const u = t.kmh + '  ·  ' + (rc.kind < 2 ? t.hc_alt + ' ' + a + ' ' + t.hc_m + '  ·  ' : '') + t.rc_dist + ' ' + Math.round(rc.d) + ' / ' + RANGE[rc.kind] + ' ' + t.hc_m;
-    if (hudUnit.textContent !== u) hudUnit.textContent = u;
+    const o = rc.o, bat = rc.bat[rc.kind], far = rc.d / RANGE[rc.kind];
+    const bad = far > 0.92 || bat < 10 ? 2 : far > 0.8 || bat < 25 ? 1 : 0;
+    const warn = bat <= 0 ? t.rh_wFlat : far > 0.92 ? t.rh_wEdge : bat < 10 ? t.rh_wBat2 : far > 0.8 ? t.rh_wFar : bat < 25 ? t.rh_wBat : '';
+    rchud({ t, name: t['rc_' + RC_KINDS[rc.kind]], bat, dist: rc.d, range: RANGE[rc.kind], kmh: Math.round(Math.abs(o.v) * 3.6), alt: rc.kind < 2 ? Math.max(0, Math.round(o.y - heightAt(o.x, o.z))) : null, warn, bad });
+    if (bad && (rcBeep -= 0.2) <= 0) { rcBeep = bad > 1 ? 0.8 : 3; uiSound('select'); }      // (the transmitter's beep)
+    if (!bad) rcBeep = 0;
 }
+let rcBeep = 0;
 function rcHint() {
     const B = (a) => btnOf(DRIVE, a), it = (a, s) => B(a) >= 0 ? '  ·  ' + glyph(B(a)) + '\u00a0' + s.replace(/ /g, '\u00a0') : '';
     return '+ ' + t.h_menu + '  ·  ' + (rc.kind === 2 ? t.rc_c : rc.kind === 1 ? t.pl_sticks : rc.o.manual ? t.rc_qm : t.rc_q) + (rc.kind < 2 ? it(D.hand, t.pl_mode) : '') + it(D.cam, t.a_camera) + it(D.exit, t.rc_exit);

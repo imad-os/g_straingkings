@@ -16,7 +16,10 @@ const RCPLANE = { vstall: 7.5, vmax: 22, thrust: 7, roll: 3.2, pitch: 2.1, yaw: 
     pts: [0, 1.4, 3.9, 5.3, 1.9, 0.3, -5.3, 1.9, 0.3, 0, 1.2, -3.8], tough: 1.4, size: 0.17 };
 const toy = () => ({ on: true, x: 0, y: 0, z: 0, q: new Float32Array([0, 0, 0, 1]), h: 0, pitch: 0, bank: 0, vx: 0, vy: 0, vz: 0, v: 0, ground: true, wreck: false, manual: false, rot: 0, rpm: 0, knock: 0, view: 0, camInit: false, eye: new Float32Array(3), dir: new Float32Array(3), S: null });
 const quad = toy(), car = toy(), wing = makePlane(RCPLANE);
-export const rc = { on: false, kind: 0, o: quad, hx: 0, hz: 0, d: 0, t: 0, msg: '' };   // kind 0 quad, 1 plane, 2 car; msg: why it ended
+export const rc = { on: false, kind: 0, o: quad, hx: 0, hz: 0, d: 0, t: 0, msg: '', bat: [100, 100, 100] };   // kind 0 quad, 1 plane, 2 car; msg: why it ended
+// (0.35.0) the batteries: seconds of use from full at a middling pace; flat, it comes down by itself; charged again in the car
+const LASTS = [240, 300, 360], CHARGE = 100 / 90;
+export function rcCharge(dt) { for (let i = 0; i < 3; i++) if ((!rc.on || rc.kind !== i) && rc.bat[i] < 100) rc.bat[i] = Math.min(100, rc.bat[i] + CHARGE * dt); }
 const sea = () => groundSea;
 let groundSea = -57.6;
 export function setSea(y) { groundSea = y; }
@@ -101,6 +104,9 @@ export function rcStep(dt, lx, ly, rx, ry, gas) {
     if (!rc.on) return;
     const o = rc.o;
     rc.t += dt;
+    rc.bat[rc.kind] = Math.max(0, rc.bat[rc.kind] - dt * 100 / LASTS[rc.kind] * (0.6 + 0.6 * o.rpm));
+    const flat = rc.bat[rc.kind] <= 0;
+    if (flat) { o.manual = false; lx = 0; rx = 0; ry = rc.kind === 1 ? -0.1 : 0; ly = rc.kind === 0 ? 0.45 : 0; gas = 0; if (rc.kind === 1) o.thr = 0; }
     if (rc.kind === 1 && rc.t < 2.5 && !o.manual && Math.abs(ry) < 0.1) ry = 0.7;   // (the throw: it climbs out by itself, over the street's slope)
     if (rc.kind === 0) stepQuad(o, dt, lx, Math.max(-1, Math.min(1, ly - gas)), rx, ry);
     else if (rc.kind === 1) { stepPlane(o, dt, Math.max(-1, Math.min(1, -ly + gas)), lx, ry, rx); if (o.wet) o.wreck = true; }
@@ -108,6 +114,7 @@ export function rcStep(dt, lx, ly, rx, ry, gas) {
     rc.d = Math.hypot(o.x - rc.hx, o.z - rc.hz);
     if (o.wreck) rcEnd('rc_broke');
     else if (rc.d > RANGE[rc.kind]) rcEnd('rc_lost');
+    else if (flat && (rc.kind === 2 ? Math.abs(o.v) < 0.5 : o.ground)) rcEnd('rc_flat');
 }
 export function rcCamera(dt, eye, look) {
     const o = rc.o;

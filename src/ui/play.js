@@ -26,6 +26,7 @@ import { MAP_CATS, catOf, mapShow, mapIcon, ownTag } from './mapicons.js';
 import { gl, program } from '../engine/gl.js';
 import { strokeRoute } from './gps.js';
 import { nav } from '../sim/nav.js';
+import { rc, RANGE } from '../sim/rc.js';
 import { rel, cafeOf } from '../sim/romance.js';
 import { hudOpt, theme } from './theme.js';
 import { focus, focusMax, stamina, abilityAt } from '../sim/focus.js';
@@ -298,8 +299,8 @@ function roomMap(c, k) {
     for (let i = 0; i < PL.length; i++) { const P = PL[i]; if (!P.on || !P.inRoom) continue; c.beginPath(); c.arc(P.x, P.z, 3 / k, 0, 6.2832); c.fillStyle = '#aeb6c6'; c.fill(); }
 }
 function drawMinimap(eye, yaw) {
-    const inRoom = room.on && !!club.T, c = mmc, cx = MMPX / 2, k = MMR / (inRoom ? ROOM_VIEW : VIEW);
-    const px = player.on ? player.x : drive.on ? drive.veh.px : eye[0], pz = player.on ? player.z : drive.on ? drive.veh.pz : eye[2];
+    const inRoom = room.on && !!club.T, c = mmc, cx = MMPX / 2, view = rc.on ? 320 : VIEW, k = MMR / (inRoom ? ROOM_VIEW : view);   // (0.35.0: wider while he flies a drone, round the drone)
+    const px = rc.on ? rc.o.x : player.on ? player.x : drive.on ? drive.veh.px : eye[0], pz = rc.on ? rc.o.z : player.on ? player.z : drive.on ? drive.veh.pz : eye[2];
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.fillStyle = inRoom ? '#10141b' : '#0d2236'; c.fillRect(0, 0, MMPX, MMPX);
     c.save();
@@ -307,9 +308,10 @@ function drawMinimap(eye, yaw) {
     c.translate(cx, cx); c.rotate(yaw - Math.PI); c.scale(k, k); c.translate(-px, -pz);   // the camera's way up
     if (inRoom) roomMap(c, k);
     else {
-    const i0 = Math.floor((px - VIEW) / TILE) + 2048, i1 = Math.floor((px + VIEW) / TILE) + 2048, j0 = Math.floor((pz - VIEW) / TILE) + 2048, j1 = Math.floor((pz + VIEW) / TILE) + 2048;
+    const i0 = Math.floor((px - view) / TILE) + 2048, i1 = Math.floor((px + view) / TILE) + 2048, j0 = Math.floor((pz - view) / TILE) + 2048, j1 = Math.floor((pz + view) / TILE) + 2048;
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const T = needTile(i, j); if (T.ready) c.drawImage(T.cv, T.x0, T.z0); }
     if (tiles.size > 24) { oldK = -1; oldT = performance.now() - 20000; tiles.forEach(oldest); if (oldK >= 0) tiles.delete(oldK); }   // the oldest unused goes
+    if (rc.on) rangeRing(c, rc.hx, rc.hz, RANGE[rc.kind], 2.5 / k);
     // the search circle (wanted, out of sight): red and blue in turn
     if (heat.level > 0 && !heat.seen) {
         c.beginPath(); c.arc(heat.cx, heat.cz, heat.r, 0, 6.2832);
@@ -348,7 +350,7 @@ function drawMinimap(eye, yaw) {
     // story mission as a star (on the rim when out of view)
     if (shops.ready) for (let i = 0; i < SHOPS.length; i++) {
         const S = SHOPS[i], ci = catOf(S); if (!mapShow(ci, 1) || ageHidden(S)) continue;
-        const dx = S.px - px, dz = S.pz - pz; if (Math.abs(dx) > VIEW * 1.5 || Math.abs(dz) > VIEW * 1.5) continue;
+        const dx = S.px - px, dz = S.pz - pz; if (Math.abs(dx) > view * 1.5 || Math.abs(dz) > view * 1.5) continue;
         const a = yaw - Math.PI, sx = (dx * Math.cos(a) - dz * Math.sin(a)) * k, sz = (dx * Math.sin(a) + dz * Math.cos(a)) * k;
         if (sx * sx + sz * sz > (MMR - 16) * (MMR - 16)) continue;
         mapIcon(c, ci, cx + sx, cx + sz, 19, S.kind === 'biz' && !!shops.owned[S.id]);
@@ -391,10 +393,16 @@ function drawMinimap(eye, yaw) {
         c.beginPath(); c.arc(X, Z, d > lim ? 11 : 13, 0, 6.2832); c.fillStyle = '#2fd18f'; c.fill(); c.lineWidth = 3.5; c.strokeStyle = '#04160e'; c.stroke();
         if (d > lim) { const u = sx / d, v = sz / d; c.beginPath(); c.moveTo(X + u * 19, Z + v * 19); c.lineTo(X + v * 9, Z - u * 9); c.lineTo(X - v * 9, Z + u * 9); c.closePath(); c.fillStyle = '#2fd18f'; c.fill(); }
     }
-    // him: a white arrow (the way he faces, against the camera's)
-    c.save(); c.translate(cx, cx); c.rotate(yaw - (player.on ? player.h : drive.on ? drive.veh.yaw() : yaw));
-    c.beginPath(); c.moveTo(0, -26); c.lineTo(19, 20); c.lineTo(0, 9); c.lineTo(-19, 20); c.closePath();   // (0.10.3 / 0.10.5, owner: bigger)
-    c.fillStyle = '#ffffff'; c.fill(); c.lineWidth = 4; c.strokeStyle = '#0b0f18'; c.stroke(); c.restore();
+    // him: a white arrow (the way he faces, against the camera's); flying a drone: the drone in the middle, "he" where he stands
+    if (rc.on) {
+        const dx = rc.hx - px, dz = rc.hz - pz, a = yaw - Math.PI, sx = (dx * Math.cos(a) - dz * Math.sin(a)) * k, sz = (dx * Math.sin(a) + dz * Math.cos(a)) * k, d = Math.hypot(sx, sz);
+        const lim = MMR - 14, f = d > lim ? lim / d : 1; meDot(c, cx + sx * f, cx + sz * f, 1);
+        droneTag(c, cx, cx, yaw - rc.o.h, 1.1);
+    } else {
+        c.save(); c.translate(cx, cx); c.rotate(yaw - (player.on ? player.h : drive.on ? drive.veh.yaw() : yaw));
+        c.beginPath(); c.moveTo(0, -26); c.lineTo(19, 20); c.lineTo(0, 9); c.lineTo(-19, 20); c.closePath();   // (0.10.3 / 0.10.5, owner: bigger)
+        c.fillStyle = '#ffffff'; c.fill(); c.lineWidth = 4; c.strokeStyle = '#0b0f18'; c.stroke(); c.restore();
+    }
     // north on the rim
     const na = yaw - Math.PI, nx = cx + Math.sin(na) * (MMR - 16), nz = cx - Math.cos(na) * (MMR - 16);
     c.beginPath(); c.arc(nx, nz, 17, 0, 6.2832); c.fillStyle = 'rgba(6,10,18,0.88)'; c.fill();
@@ -409,6 +417,23 @@ export function taxiLine(c, N, w, SX, SZ) {
     c.lineCap = 'round'; c.lineJoin = 'round';
     c.lineWidth = w * 1.6; c.strokeStyle = 'rgba(4,14,24,0.85)'; c.stroke();
     c.lineWidth = w; c.strokeStyle = '#5cc4f0'; c.stroke();
+}
+// (0.35.0) the drone on the maps (its nose the way it flies: rot, clockwise from up), the man flying it, the range
+export function droneTag(c, x, y, rot, s) {
+    c.save(); c.translate(x, y); c.rotate(rot); c.scale(s, s);
+    c.beginPath(); c.arc(0, 0, 21, 0, 6.2832); c.fillStyle = '#082436'; c.fill(); c.lineWidth = 3.5; c.strokeStyle = '#5ed6ff'; c.stroke();
+    c.beginPath(); c.moveTo(-10, -10); c.lineTo(10, 10); c.moveTo(10, -10); c.lineTo(-10, 10); c.lineWidth = 3; c.strokeStyle = '#ffffff'; c.stroke();
+    for (let i = 0; i < 4; i++) { c.beginPath(); c.arc(i & 1 ? 10 : -10, i & 2 ? 10 : -10, 4.6, 0, 6.2832); c.fillStyle = '#ffffff'; c.fill(); }
+    c.beginPath(); c.moveTo(0, -31); c.lineTo(7, -21); c.lineTo(-7, -21); c.closePath(); c.fillStyle = '#5ed6ff'; c.fill();
+    c.restore();
+}
+export function meDot(c, x, y, s) {
+    c.beginPath(); c.arc(x, y, 11 * s, 0, 6.2832); c.fillStyle = '#ffffff'; c.fill(); c.lineWidth = 3.5 * s; c.strokeStyle = '#0b0f18'; c.stroke();
+    c.beginPath(); c.arc(x, y, 5.5 * s, 0, 6.2832); c.fillStyle = '#2f7bff'; c.fill();
+}
+export function rangeRing(c, x, y, r, w) {
+    c.beginPath(); c.arc(x, y, r, 0, 6.2832); c.fillStyle = 'rgba(94,214,255,0.07)'; c.fill(); c.lineWidth = w * 2; c.strokeStyle = 'rgba(6,10,18,0.7)'; c.stroke(); c.lineWidth = w; c.strokeStyle = '#5ed6ff'; c.stroke();
+    c.beginPath(); c.arc(x, y, r * 0.8, 0, 6.2832); c.lineWidth = w * 0.7; c.strokeStyle = 'rgba(255,201,74,0.75)'; c.stroke();   // (the warning starts here)
 }
 export function heartTag(c, x, y, s) {                              // (0.16.26) Salma's café: a pink heart in a dark ring
     const r = 17 * s; c.beginPath(); c.arc(x, y, r, 0, 6.2832); c.fillStyle = 'rgba(20,6,14,0.9)'; c.fill(); c.lineWidth = 3 * s; c.strokeStyle = '#ff5c9a'; c.stroke();
