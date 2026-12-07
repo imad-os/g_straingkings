@@ -31,7 +31,8 @@ import { focusMissionPass, focusMissionFail } from './focus.js';
 import { memPass, memFail } from './memory.js';
 import { boats, makeBoat, removeBoats, chaseBoat, moor } from './boat.js';
 import { chop } from './chopper.js';
-import { BASES } from '../world/bases.js';
+import { BASES, baseOf } from '../world/bases.js';
+import { plane } from './flight.js';
 
 export const story = { data: null, text: null, idx: 0, cur: null, step: 0, t: 0, entered: false, cars: {}, near: -1, toast: null, done: null, started: null, routeT: 0, rx: 1e9, rz: 1e9, lastX: 0, lastZ: 0,
     sub: 0, gx: 0, gz: 0, gs: -1, wn: 0, wi: 0, walkT: 20, timerLen: 0, skip: false, track: true, tod: -1, coolT: 0, clock: -1, hold: 0, warn: 0, closeT: 0, farT: 0, hitT: 0, cargo: -1, cargoCar: '', lastHit: 0, ride: null, npc: {},
@@ -376,8 +377,29 @@ export function missionStep(dt) {
             break;
         case 'out':                                     // out of the boat or the helicopter, on dry land
             goal(false);
-            if (player.on && !player.swim && !chop.flying && !boats.drive) next();
+            if (player.on && !player.swim && !chop.flying && !plane.flying && !boats.drive) next();
             break;
+        // (0.28.0) the airplane: at its controls; flying within r of (x, z); put down on the water (or landed) near (x, z)
+        case 'plane': {
+            if (plane.flying) { next(); break; }
+            if (plane.on && (plane.wreck || plane.wet) && Math.hypot(h.x - plane.x, h.z - plane.z) < 60) { fail('lost'); return; }
+            const B = baseOf('airport'), here2 = plane.on && !plane.wreck && !plane.wet;
+            goal(true, here2 ? plane.x : B.x + B.park[0], here2 ? plane.z : B.z + B.park[1]);
+            break;
+        }
+        case 'pfly':
+            if (plane.wreck || plane.wet || !plane.on) { fail('lost'); return; }
+            if (!plane.flying) { goal(true, plane.x, plane.z); break; }
+            goal(true, S[1], S[2]);
+            if (Math.hypot(plane.x - S[1], plane.z - S[2]) < S[3]) next();
+            break;
+        case 'ditch': {
+            if (plane.wet) { if (!plane.flying) next(); else goal(false); break; }          // (wherever he put it in the sea: he swims from there)
+            if (plane.wreck) { fail('lost'); return; }
+            if (!plane.flying && Math.hypot(h.x - S[1], h.z - S[2]) < S[3]) { next(); break; }   // (landed on the shore instead: good enough)
+            goal(true, plane.flying || !plane.on ? S[1] : plane.x, plane.flying || !plane.on ? S[2] : plane.z);
+            break;
+        }
         case 'end': pass(); break;
         default: next();
     }
@@ -594,7 +616,7 @@ function route(dt) {
     story.routeT = 3; story.lastX = h.x; story.lastZ = h.z;
     // (0.16.20, owner: "the GPS stops on the way, the place far from where it ends") the same ways as the phone's Maps: driving, the
     // car's streets (one-way kept) to the nearest point a car reaches; on foot, every street, lane and flight of steps
-    const R = mission.route, far = Math.hypot(mission.tx - h.x, mission.tz - h.z) >= 40, off = chop.flying || boats.drive || player.swim;
+    const R = mission.route, far = Math.hypot(mission.tx - h.x, mission.tz - h.z) >= 40, off = chop.flying || plane.flying || boats.drive || player.swim;
     let n = !far ? 0 : off ? 0 : drive.on ? carRoute(h.x, h.z, mission.tx, mission.tz, R, 512) : walkRoute(h.x, h.z, mission.tx, mission.tz, R, 512, false);
     // (0.27.0) in the air, on the water, or to a place no street goes near (a beach, inside a base): a straight line to it
     if (far && (off || (!drive.on && (n < 2 || Math.hypot(R[n * 2 - 2] - mission.tx, R[n * 2 - 1] - mission.tz) > 40)))) { R[0] = h.x; R[1] = h.z; R[2] = mission.tx; R[3] = mission.tz; n = 2; }

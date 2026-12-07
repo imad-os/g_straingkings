@@ -688,6 +688,8 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   all streaming to stop (hardly ever at the wheel). **Rule: whatever holds the streaming must end when it is not advancing.**
   Places: a sign over every door (safehouses too), the ring and badge on the pavement as drawn (`footAt`), larger, seen to
   ~130 m. Check: `tests/loadfix.mjs`.
+- **0.29.0 Act 1 finale** (m16): the airport, the Cessna, over the Kasbah, ditch off the beach, swim (steps `plane`, `pfly`,
+  `ditch`).
 - **0.28.0 the airplane** (owner 2026-12-07): a Cessna at Ibn Battouta airport (`world/bases.js` BASES[2]: compound,
   runway; guards in `sim/military.js`), flown by `sim/flight.js` (stabilised / manual; radio-transmitter sticks). camMode 7 is
   any aircraft, `airK` in main.js says which. Models `tools/air-models.mjs` -> `assets/air/` (also quad, RC plane, RC car for
