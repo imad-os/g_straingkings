@@ -688,6 +688,9 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   all streaming to stop (hardly ever at the wheel). **Rule: whatever holds the streaming must end when it is not advancing.**
   Places: a sign over every door (safehouses too), the ring and badge on the pavement as drawn (`footAt`), larger, seen to
   ~130 m. Check: `tests/loadfix.mjs`.
+- **0.25.1 inland "sea"**: a built tile can have no drawn ground inland (open fields); `openSea` called that sea, so he dropped
+  under the city and swam (0.25.0). Now high terrain (> sea + 8 m) is land. (Those holes still SHOW the water far below: an
+  older rendering gap, not fixed.)
 - **0.25.0 getting off boats, swimming** (owner 2026-12-07: "in the boat I could not get out"). Cause: `playCtx()` had no case
   for the boat (camMode 6), so no controller button did anything there (the old boat test used only the remote's OK). A: onto a
   quay within 14 m, else over the side. Swimming (`player.swim`): where `openSea` is true; stroke pose `buildSwim`

@@ -345,7 +345,9 @@ export function openSea(x, z) {
                 if (T[o + 1] * u + T[o + 4] * v + T[o + 7] * w > sea - 0.3) return false;
             }
         }
-        return true;
+        // (0.25.1) inland too there are places with no drawn ground (open fields: the far hills show there): high ground is land,
+        // not sea. Without this he fell "swimming" under the city there.
+        PQ[0] = x; PQ[1] = z; terrainQ(); return !(PQ[3] > sea + 8);
     }
     const i = Math.floor((x - t.x0) / t.step / 2) * 2, j = Math.floor((z - t.z0) / t.step / 2) * 2;
     if (i < 0 || j < 0 || i >= t.nx - 2 || j >= t.nz - 2) return true;
