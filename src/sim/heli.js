@@ -49,14 +49,14 @@ export function heliStep(dt, T, onMap, seenNow, cx, cz, level, night) {
     if (H.leaving && Math.hypot(H.x - T[0], H.z - T[2]) > 400) { H.on = false; H.sees = false; return; }
     // the searchlight: onto him when the crew knows where he is, else sweeping round the search point
     H.sweep += dt * 0.7;
-    const sx = known ? T[0] : cx + Math.sin(H.sweep) * 22 + Math.sin(H.sweep * 2.3) * 9, sz = known ? T[2] : cz + Math.cos(H.sweep * 0.8) * 22;
-    const lx = sx - H.lx, lz = sz - H.lz, ll = Math.sqrt(lx * lx + lz * lz), lm = (known ? 24 : 14) * dt;
+    const sx = known ? T[0] : cx + Math.sin(H.sweep) * 34 + Math.sin(H.sweep * 2.3) * 13, sz = known ? T[2] : cz + Math.cos(H.sweep * 0.8) * 34;
+    const lx = sx - H.lx, lz = sz - H.lz, ll = Math.sqrt(lx * lx + lz * lz), lm = (known ? 32 : 22) * dt;
     if (ll > lm) { H.lx += lx / ll * lm; H.lz += lz / ll * lm; } else { H.lx = sx; H.lz = sz; }
     H.ly = heightAt(H.lx, H.lz);
     // does it see him: within the light (wider by day, the crew's eyes), nothing between
     if ((H.seeT -= dt) <= 0) {
         H.seeT = 0.3;
-        const ex = T[0] - H.lx, ez = T[2] - H.lz, inLight = ex * ex + ez * ez < (night > 0.5 ? 13 * 13 : 17 * 17);
+        const ex = T[0] - H.lx, ez = T[2] - H.lz, inLight = ex * ex + ez * ez < (night > 0.5 ? 18 * 18 : 24 * 24);
         H.sees = !H.leaving && inLight && !sightBlocked(H.x, H.y - 1, H.z, T[0], T[1] + 1.2, T[2]);
     }
     // (0.14.5, owner: "weird shaped lights at 4 stars: smooth the edges, make it realistic") the light on the ground: a pool laid

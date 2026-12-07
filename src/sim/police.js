@@ -6,6 +6,9 @@
 //  ★★★★ heavy: the intervention unit (a dark van of three with rifles), more cars, roadblocks of three, the helicopter
 //  ★★★★★ the army: olive SUVs and pickups of soldiers (rifles, armour, accurate, deadly), army roadblocks, the helicopter
 //      with a marksman. Hard to survive, harder to lose.
+// 0.33.0 (owner: "adjust the police level, now they are easy, 5 star escape is not that hard"): longer searches, the count
+// running slowly inside the search circle, units and helicopter searching the way he went, longer sight, more and faster
+// cars, roadblocks more often.
 // A crime counts only when someone sees (or hears) it: an officer or a police unit near and in sight at once; a passer-by near
 // it calls (the stars come a few seconds later). Each crime is worth points and a floor of stars (CRIMES: the owner's table,
 // 2026-11-30); the points add up while he is wanted (STAR_AT). Losing them: out of sight of every unit (and of the
@@ -29,10 +32,13 @@ import { nextRoad, NEXT } from './route.js';
 import { heli, heliStep, heliOff } from './heli.js';
 import { radioLine } from '../audio/voice.js';
 
-const R = rng(9119), MAXC = 9;
-export const SEARCH = [0, 30, 45, 60, 75, 90];               // s out of sight to lose them, by stars (owner 2026-11-30)
+const R = rng(9119), MAXC = 11;
+export const SEARCH = [0, 30, 45, 75, 115, 170];             // s out of sight to lose them, by stars (0.33.0)
+const ZONE = [0, 80, 110, 180, 250, 320];                     // the search circle (m, on the maps) round where he was last seen
+const IN_ZONE = [1, 1, 1, 0.7, 0.5, 0.4];                     // how fast the count runs while he is still inside it
+const SIGHT = [90, 90, 90, 105, 120, 140];                    // how far a car's crew knows him (m)
 const STAR_AT = [0, 1, 4, 9, 18, 32];                         // points for each star
-const CARS_AT = [0, 1, 2, 3, 4, 6];                           // cars chasing at once
+const CARS_AT = [0, 1, 2, 3, 5, 7];                           // cars chasing at once
 // each crime (src/sim/combat.js crime types): [points, the stars it brings at least, how near a passer-by must be to report it]
 const CRIMES = [null,
     [1, 1, 30],      // 1 a punch / a swing at someone
@@ -58,7 +64,8 @@ for (let i = 0; i < 4; i++) WIT.push({ P: null, t: 0, pts: 0, lvl: 0, k: 0, x: 0
 // pend*: a passer-by's call on its way; kills: officers killed while wanted
 export const heat = { grace: 0, level: 0, pts: 0, unseen: 0, cx: 0, cz: 0, r: 0, seen: false, pendL: 0, pendP: 0, pendT: 0, pendK: 0, pendX: 0, pendZ: 0, dispT: 0, blockT: 0,
     siren: 1e9, flash: 0, event: '', calls: 0, kills: 0, left: 0, unit: '',
-    wev: '', silenced: 0, dsc: 0, dSi: 0, dPaint: null };   // (0.16.11 witnesses: an event for the HUD, calls stopped; the description: 1 on foot, 2 a vehicle (style, paint))
+    wev: '', silenced: 0, dsc: 0, dSi: 0, dPaint: null,
+    vx: 0.5, vz: 0.5, told: false };   // (0.33.0: the way he was going when last seen; told: the circle explained this chase)   // (0.16.11 witnesses: an event for the HUD, calls stopped; the description: 1 on foot, 2 a vehicle (style, paint))
 const CARS = [];
 const TMP = new Float32Array(2), T = new Float32Array(4), V = new Float32Array(2);
 let routeBudget = 0;
@@ -171,18 +178,19 @@ export function policeStep(dt, planes) {
     else if (drive.on) { const v = drive.veh; T[0] = v.px; T[1] = v.py; T[2] = v.pz; T[3] = v.speed; V[0] = v.vx; V[1] = v.vz; }
     // seen by an officer, a car in sight, the helicopter's light?
     let seen = agents.seen;
-    for (let i = 0; i < CARS.length; i++) { const c = CARS[i]; if ((c.mode === 1 || c.mode === 2 || c.mode === 5) && c.sees && c.near < 90) seen = true; }
+    for (let i = 0; i < CARS.length; i++) { const c = CARS[i]; if ((c.mode === 1 || c.mode === 2 || c.mode === 5) && c.sees && c.near < SIGHT[heat.level]) seen = true; }
     if (heli.on && heli.sees) seen = true;
     heat.seen = seen && heat.level > 0; agents.level = heat.level;
     // (the radio: 'searching' once he has been out of sight 4 s, 'spotted' when a unit sees him again after that: no chatter)
     if (heat.level > 0) {
         if (heat.seen) { if (scan.searching) { scan.searching = false; log('spotted', T[0], T[2], heat.level, 0); } }
-        else if (!scan.searching && heat.unseen > 4) { scan.searching = true; log('search', heat.cx, heat.cz, heat.level, 0); }
+        else if (!scan.searching && heat.unseen > 4) { scan.searching = true; log('search', heat.cx, heat.cz, heat.level, 0); if (heat.level >= 3 && !heat.told) { heat.told = true; heat.event = heat.event || 'zone'; } }
     }
     if (heli.on !== scan.heli) { scan.heli = heli.on; if (heli.on && heat.level > 0) log('heli', heat.cx, heat.cz, heli.army ? 1 : 0, 0); }
     if (heat.level > 0) {
-        heat.r = 50 + 30 * heat.level;
-        if (heat.seen) { heat.cx = T[0]; heat.cz = T[2]; heat.unseen = 0; heat.dsc = 0; } else heat.unseen += dt;
+        heat.r = ZONE[heat.level];
+        if (heat.seen) { heat.cx = T[0]; heat.cz = T[2]; heat.vx = V[0]; heat.vz = V[1]; if (player.on) heat.vx = heat.vz = 0; heat.unseen = 0; heat.dsc = 0; }
+        else heat.unseen += dt * ((T[0] - heat.cx) * (T[0] - heat.cx) + (T[2] - heat.cz) * (T[2] - heat.cz) < heat.r * heat.r ? IN_ZONE[heat.level] : 1);
         // (0.16.11) still only the witness's word to go on, and he no longer looks like it (out of the car, another one, a new
         // paint): the search ends sooner
         if (!heat.seen && heat.dsc && (heat.dsc === 1 ? drive.on : !drive.on || drive.si !== heat.dSi || drive.paint !== heat.dPaint)) heat.unseen += dt * 0.8;
@@ -193,9 +201,10 @@ export function policeStep(dt, planes) {
     if (heat.level > 0 && on) {
         let active = 0; for (let i = 0; i < CARS.length; i++) { const c = CARS[i]; if (c.mode >= 1 && c.mode <= 3) active++; }
         if (active < CARS_AT[heat.level] && (heat.dispT -= dt) <= 0) { heat.dispT = (7 - heat.level) * (0.7 + R() * 0.5); dispatch(planes, active); }
-        if (heat.level >= 3 && drive.on && T[3] > 8 && (heat.blockT -= dt) <= 0) { heat.blockT = heat.level >= 5 ? 20 : heat.level >= 4 ? 25 : 32; roadblock(); }
+        if (heat.level >= 3 && drive.on && T[3] > 8 && (heat.blockT -= dt) <= 0) { heat.blockT = heat.level >= 5 ? 13 : heat.level >= 4 ? 18 : 28; roadblock(); }
     }
-    heliStep(dt, T, on && heat.level > 0, seen && !heli.sees, heat.cx, heat.cz, heat.level, fx.night);
+    const ahead = Math.min(heat.unseen, 8);                        // (the helicopter looks down the way he went)
+    heliStep(dt, T, on && heat.level > 0, seen && !heli.sees, heat.cx + heat.vx * ahead, heat.cz + heat.vz * ahead, heat.level, fx.night);
     heat.flash = (heat.flash + dt * 2.1) % 1;
     heat.siren = 1e9;
     for (let i = 0; i < CARS.length; i++) { const c = CARS[i]; if (c.mode) stepCar(c, dt, planes, on); }
@@ -204,13 +213,13 @@ export function policeStep(dt, planes) {
 export function loseHeat() {
     if (heat.level > 0) log('lost', heat.cx, heat.cz, heat.level, 0); scan.searching = false;
     dropWitnesses(); heat.dsc = 0;
-    heat.level = 0; heat.pts = 0; heat.unseen = 0; heat.pendL = 0; heat.pendP = 0; heat.pendT = 0; heat.event = 'lost'; heat.kills = 0; heat.left = 0; agents.armedSeen = false;
+    heat.level = 0; heat.pts = 0; heat.unseen = 0; heat.pendL = 0; heat.pendP = 0; heat.pendT = 0; heat.event = 'lost'; heat.kills = 0; heat.left = 0; heat.told = false; heat.vx = heat.vz = 0; agents.armedSeen = false;
     for (let i = 0; i < CARS.length; i++) { const c = CARS[i]; if (!c.mode) continue; if (c.mode === 3 || c.mode === 5) board(c); else if (c.mode !== 6) c.mode = 4; }
     for (let i = 0; i < agents.list.length; i++) { const A = agents.list[i]; if (A.on && A.role === 0 && !A.car && !A.inCar) { A.hostile = false; A.P.threat = false; A.mode = 3; } }
 }
 // clear everything (a new life, a mission's start)
 export function resetPolice() {
-    heat.level = 0; heat.pts = 0; heat.unseen = 0; heat.pendL = 0; heat.pendP = 0; heat.pendT = 0; heat.dispT = 0; heat.blockT = 0; heat.event = ''; heat.kills = 0; heat.left = 0; agents.armedSeen = false;
+    heat.level = 0; heat.pts = 0; heat.unseen = 0; heat.pendL = 0; heat.pendP = 0; heat.pendT = 0; heat.dispT = 0; heat.blockT = 0; heat.event = ''; heat.kills = 0; heat.left = 0; heat.told = false; heat.vx = heat.vz = 0; agents.armedSeen = false;
     arms.cn = 0;
     for (let i = 0; i < CARS.length; i++) offCar(CARS[i]);
     for (let i = 0; i < agents.list.length; i++) { const A = agents.list[i]; if (A.on && A.role === 0) freeAgent(A); }
@@ -319,12 +328,13 @@ function goal(c, dt, d) {
         else { c.gx = T[0]; c.gz = T[2]; }
         c.goalT = 0;
     } else if ((c.goalT -= dt) <= 0 || Math.hypot(c.gx - c.x, c.gz - c.z) < 20) {
-        const a = R() * 6.2832, rr = Math.sqrt(R()) * heat.r; c.gx = heat.cx + Math.sin(a) * rr; c.gz = heat.cz + Math.cos(a) * rr; c.goalT = 12 + R() * 8;
+        const a = R() * 6.2832, rr = Math.sqrt(R()) * heat.r * 0.7, k = c.role ? 6 + R() * 6 : 0;   // (the others than the followers: ahead, the way he went)
+        c.gx = heat.cx + heat.vx * k + Math.sin(a) * rr; c.gz = heat.cz + heat.vz * k + Math.cos(a) * rr; c.goalT = 9 + R() * 6;
     }
 }
 function stepCar(c, dt, planes, on) {
     const dx = T[0] - c.x, dz = T[2] - c.z, d = Math.hypot(dx, dz); c.near = d;
-    if (on && (c.seeT -= dt) <= 0) { c.seeT = 0.25; c.sees = d < 100 && !sightBlocked(c.x, c.y + 1.4, c.z, T[0], T[1] + 1.2, T[2]); }
+    if (on && (c.seeT -= dt) <= 0) { c.seeT = 0.25; c.sees = d < SIGHT[heat.level] + 10 && !sightBlocked(c.x, c.y + 1.4, c.z, T[0], T[1] + 1.2, T[2]); }
     if (c.hitT > 0) c.hitT -= dt;
     const vis = sphereVisible(planes, c.x, c.y + 1, c.z, 3);
     if (c.mode >= 3) {
@@ -333,7 +343,7 @@ function stepCar(c, dt, planes, on) {
     if (c.mode === 1 || c.mode === 2) {
         if (d < 110) heat.siren = Math.min(heat.siren, d);
         if (d > 220) c.farT += dt; else c.farT = 0;
-        if (c.farT > 30 && !vis) { offCar(c); return; }           // lost on the way: another comes
+        if (c.farT > (heat.level >= 4 ? 10 : 30) && !vis) { offCar(c); return; }           // lost on the way: another comes
     }
     if (c.mode === 4 && d > 260 && !vis) { offCar(c); return; }
     if (c.mode === 3) {                                            // stopped, the crew out: back in when he drives away
@@ -361,7 +371,7 @@ function stepCar(c, dt, planes, on) {
     const r = c.road;
     // the speed: fast on the big streets when they know where he is, a patrol's pace while searching; slower into a corner
     let want = chase ? (heat.seen ? (r.cls >= 4 ? 13 : r.cls >= 3 ? 18 : 23) : (r.cls >= 4 ? 9 : 12)) : 10;
-    if (heat.level >= 4 && chase && heat.seen) want *= 1.1;
+    if (heat.level >= 4 && chase && heat.seen) want *= heat.level >= 5 ? 1.28 : 1.16;
     if (c.hp < 30) want *= 0.6;                                     // (0.14.0: a badly damaged car limps on)
     const rest = c.dir > 0 ? r.len - c.s : c.s;
     if (!c.nr && rest < 45) plan(c, chase);                         // the next street, early enough to brake for it
@@ -433,7 +443,7 @@ function direct(c, dt, d) {
         const sx = fz * c.side, sz = -fx * c.side;                                            // his rear quarter, on its side
         ax = v.px - fx * 1.6 + sx * 1.0 + v.vx * 0.35 - c.x; az = v.pz - fz * 1.6 + sz * 1.0 + v.vz * 0.35 - c.z;
     }
-    const want = d > 12 ? Math.min(heat.level >= 4 ? 29 : 26, v.speed + 7) : v.speed + 2.5;
+    const want = d > 12 ? Math.min(heat.level >= 5 ? 34 : heat.level >= 4 ? 31 : 26, v.speed + 7) : v.speed + 2.5;
     c.h += Math.max(-dt * 1.7, Math.min(dt * 1.7, angle(Math.atan2(ax, az) - c.h)));
     c.v += Math.max(-9 * dt, Math.min(4.8 * dt, want - c.v));
     // a wall ahead: swing to the freer side and slide along it; walled in: stuck

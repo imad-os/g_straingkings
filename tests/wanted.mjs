@@ -100,15 +100,24 @@ const witness = () => page.evaluate(() => { const K = window.SK, p = K.player, C
 }
 // ---------------------------------------------------------------- 2. the search times
 {
-    const want = [30, 45, 60, 75, 90], got = [];
+    const want = [30, 45, 75, 115, 170], got = [];   // (0.33.0)
     for (let l = 1; l <= 5; l++) { await page.evaluate((l) => { window.SK.setWanted(l); window.SK.heat.unseen = 0.01; }, l); await frames(page, 2); const s = await page.evaluate(() => window.SK.heat.left); got.push(Math.round(s)); }
     check('search times', got.every((v, i) => Math.abs(v - want[i]) <= 1), got.join(' / ') + ' s');
     // out of sight long enough: lost
     await page.evaluate(() => { const K = window.SK; K.resetPolice(); K.setWanted(2); K.heat.cx += 5000; });   // (no helicopter left from the 5 stars above to see him)
-    await page.evaluate(() => { window.SK.heat.unseen = 44; });
+    await page.evaluate(() => { window.SK.heat.unseen = 44; });                      // (outside the circle: the full rate)
     await simWait(page, 3);
     const s = await st();
     check('lost after the search', s.l === 0, s.l + ' stars ' + JSON.stringify(s) + ' ' + JSON.stringify(await page.evaluate(() => { const K = window.SK; return { cars: K.policeCars().filter(c => c.mode).map(c => c.mode + ':' + Math.round(Math.hypot(c.x - K.player.x, c.z - K.player.z)) + (c.sees ? 's' : '')), heli: K.heli && K.heli.on, agentsSeen: K.agents.seen }; })));
+    await reset();
+}
+// (0.33.0) inside the search circle the count runs slower than outside it
+{
+    const rate = async (off) => { await page.evaluate((off) => { const K = window.SK; K.resetPolice(); K.setWanted(5); K.heat.cx += off; K.heat.unseen = 0.01; for (const c of K.policeCars()) c.sees = false; }, off);
+        await page.evaluate(() => { window.__w = window.SK.world.time; window.__u = window.SK.heat.unseen; }); await page.waitForTimeout(2000);
+        return page.evaluate(() => +((window.SK.heat.unseen - window.__u) / (window.SK.world.time - window.__w)).toFixed(2)); };
+    const inside = await rate(0), outside = await rate(5000);
+    check('the circle: slow inside', inside > 0.3 && inside < 0.55 && outside > 0.85, 'inside ' + inside + ', outside ' + outside);
     await reset();
 }
 // ---------------------------------------------------------------- 3. a chase at 3 stars: the cars come by the streets, roles, ramming
