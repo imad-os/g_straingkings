@@ -30,6 +30,8 @@ import { findRoute, carRoute, walkRoute, snapTo, routeLen } from './route.js';
 import { focusMissionPass, focusMissionFail } from './focus.js';
 import { memPass, memFail } from './memory.js';
 import { boats, makeBoat, removeBoats, chaseBoat, moor } from './boat.js';
+import { chop } from './chopper.js';
+import { BASES } from '../world/bases.js';
 
 export const story = { data: null, text: null, idx: 0, cur: null, step: 0, t: 0, entered: false, cars: {}, near: -1, toast: null, done: null, started: null, routeT: 0, rx: 1e9, rz: 1e9, lastX: 0, lastZ: 0,
     sub: 0, gx: 0, gz: 0, gs: -1, wn: 0, wi: 0, walkT: 20, timerLen: 0, skip: false, track: true, tod: -1, coolT: 0, clock: -1, hold: 0, warn: 0, closeT: 0, farT: 0, hitT: 0, cargo: -1, cargoCar: '', lastHit: 0, ride: null, npc: {},
@@ -198,11 +200,11 @@ export function missionStep(dt) {
         case 'obj': mission.obj = tx(S[1]); next(); break;
         case 'anycar': goal(false); if (drive.on) next(); break;
         case 'goto': {                                  // (a place off the street: on it, or on its pavement on foot)
-            if (first) { story.gx = S[1]; story.gz = S[2]; if (S[4] === 'foot' ? curb(S[1], S[2], TMP) && Math.hypot(TMP[0] - S[1], TMP[2] - S[2]) > 3 : nearestRoad(S[1], S[2], TMP) && Math.hypot(TMP[0] - S[1], TMP[2] - S[2]) > 8) { story.gx = TMP[0]; story.gz = TMP[2]; }
+            if (first) { story.gx = S[1]; story.gz = S[2]; if (S[4] === 'ashore') { /* (0.27.0) the very spot: a beach, inside a base */ } else if (S[4] === 'foot' ? curb(S[1], S[2], TMP) && Math.hypot(TMP[0] - S[1], TMP[2] - S[2]) > 3 : nearestRoad(S[1], S[2], TMP) && Math.hypot(TMP[0] - S[1], TMP[2] - S[2]) > 8) { story.gx = TMP[0]; story.gz = TMP[2]; }
                 if (S[4] === 'stop') carPlace(story.gx, story.gz); }   // (0.16.20: a stop in a car where a car can get)
             goal(true, story.gx, story.gz);
             const d = Math.hypot(h.x - story.gx, h.z - story.gz);
-            if (d < S[3] && (S[4] !== 'stop' || !drive.on || drive.veh.speed < 2.5) && (S[4] !== 'foot' || player.on)) next();
+            if (d < S[3] && (S[4] !== 'stop' || !drive.on || drive.veh.speed < 2.5) && (S[4] !== 'foot' || player.on) && (S[4] !== 'ashore' || (player.on && !player.swim))) next();
             break;
         }
         case 'car': {                                   // a parked car for the mission: at the kerb of the street nearest (x, z)
@@ -313,7 +315,8 @@ export function missionStep(dt) {
             else if (st === -2) story.safeOn = false;   // he stepped away: back to it later
             break;
         }
-        case 'disguise': story.disg = !!S[1]; if (storyHooks.disguise) storyHooks.disguise(story.disg); if (story.disg) toast((storyHooks.t && storyHooks.t().hs_disguise) || ''); next(); break;
+        case 'disguise': story.disg = !!S[1]; if (storyHooks.disguise) storyHooks.disguise(S[1]);   // (1 a guard's, 2 a soldier's)
+            if (story.disg) toast((storyHooks.t && storyHooks.t().hs_disguise) || ''); next(); break;
         case 'split': {                                 // the take: the crew's shares (name, percent) shown, his share paid
             let pct = 100; const T = storyHooks.t ? storyHooks.t() : {}, N = (story.text && story.text.names) || {}, parts = [];
             for (const c of S[2]) { pct -= c[1]; parts.push((N[c[0]] || c[0]) + ' ' + c[1] + ' %'); }
@@ -328,20 +331,53 @@ export function missionStep(dt) {
         case 'boat': { const M2 = moor(S[2], S[3]), q = makeBoat(M2[0], M2[1], M2[2], S[5], 'm:' + S[1]); q.qx = M2[3]; q.qz = M2[4]; next(); break; }   // a boat for the mission, at (x, z), heading h
         case 'sail': {                                  // at the wheel of the mission's boat (or any) to (x, z): within r, slow
             const b = boats.drive;
-            if (!b) { let B = null; for (const q of boats.list) if (q.tag === 'm:' + S[1]) B = q; if (S[1] && !B) { fail('lost'); return; } if (B) goal(true, B.qx !== undefined ? B.qx : B.x, B.qx !== undefined ? B.qz : B.z); break; }
+            if (!b) { let B = null; for (const q of boats.list) if (q.tag === 'm:' + S[1]) B = q; if (S[1] && !B) { fail('lost'); return; } if (B) { const q = B.qx !== undefined && !player.swim && Math.hypot(B.x - B.qx, B.z - B.qz) < 20; goal(true, q ? B.qx : B.x, q ? B.qz : B.z); } break; }
             goal(true, S[2], S[3]);
-            if (Math.hypot(b.x - S[2], b.z - S[3]) < S[4] && Math.abs(b.v) < 4) next();
+            if (Math.hypot(b.x - S[2], b.z - S[3]) < S[4] && Math.abs(b.v) < (S[5] || 4)) next();
             break;
         }
         case 'coastguard': {                            // the coast guard's boats come out after him (n), until he is far from them all
             if (first) { const b = boats.drive || { x: h.x, z: h.z, h: 0 }; for (let i = 0; i < S[1]; i++) { const a = b.h + Math.PI + (i - (S[1] - 1) / 2) * 0.6, q = makeBoat(b.x + Math.sin(a) * 160, b.z + Math.cos(a) * 160, b.h, [0.1, 0.16, 0.32], 'cg'); q.npc = true; } }
-            let near = 1e9; const b = boats.drive;
-            for (const q of boats.list) if (q.tag === 'cg' && b) { const d = chaseBoat(q, dt, b.x, b.z, Math.sin(b.h) * b.v, Math.cos(b.h) * b.v); near = Math.min(near, d); if (d < 9) { story.cgT = (story.cgT || 0) + dt; } }
+            let near = 1e9; const b = boats.drive, tx0 = b ? b.x : player.x, tz0 = b ? b.z : player.z;
+            for (const q of boats.list) if (q.tag === 'cg') { const d = chaseBoat(q, dt, tx0, tz0, b ? Math.sin(b.h) * b.v : 0, b ? Math.cos(b.h) * b.v : 0); near = Math.min(near, d); if (d < 9) { story.cgT = (story.cgT || 0) + dt; } }
             mission.foe = near < 1e9 ? Math.max(0, Math.min(1, 1 - (near - 20) / 200)) : -1; mission.foeName = tx('gen.cg');
             if ((story.cgT || 0) > 4) { story.cgT = 0; fail('caught'); return; }
             if (near > 260 || story.t > (S[2] || 90)) { removeBoats('cg'); mission.foe = -1; story.cgT = 0; next(); }
             break;
         }
+        // ---- 0.27.0: swimming, the helicopter
+        case 'swim':                                    // in the water, within r of (x, z)
+            goal(true, S[1], S[2]);
+            if (player.swim && Math.hypot(player.x - S[1], player.z - S[2]) < S[3]) next();
+            break;
+        case 'near': {                                  // find the story's car (parked): within r of it
+            const N = story.npc[S[1]]; if (!N) { next(); break; }
+            goal(true, N.c.x, N.c.z);
+            if (Math.hypot(h.x - N.c.x, h.z - N.c.z) < S[2]) next();
+            break;
+        }
+        case 'board': {                                 // at the stick of a helicopter (the one waiting at base S[1])
+            if (chop.flying) { next(); break; }
+            if (chop.on && chop.hp <= 0) { fail('lost'); return; }
+            const B = BASES.find(q => q.id === S[1]) || BASES[0];
+            goal(true, chop.on ? chop.x : B.x + B.pad[0], chop.on ? chop.z : B.z + B.pad[1]);
+            break;
+        }
+        case 'fly':                                     // flying, within r of (x, z)
+            if (chop.on && chop.hp <= 0) { fail('lost'); return; }
+            if (!chop.flying) { goal(true, chop.x, chop.z); break; }
+            goal(true, S[1], S[2]);
+            if (Math.hypot(chop.x - S[1], chop.z - S[2]) < S[3]) next();
+            break;
+        case 'land':                                    // set down within r of (x, z)
+            if (chop.on && chop.hp <= 0) { fail('lost'); return; }
+            goal(true, S[1], S[2]);
+            if (chop.on && chop.ground && !chop.roof && Math.hypot(chop.x - S[1], chop.z - S[2]) < S[3] && Math.hypot(chop.vx, chop.vz) < 1.5) next();
+            break;
+        case 'out':                                     // out of the boat or the helicopter, on dry land
+            goal(false);
+            if (player.on && !player.swim && !chop.flying && !boats.drive) next();
+            break;
         case 'end': pass(); break;
         default: next();
     }
@@ -558,7 +594,11 @@ function route(dt) {
     story.routeT = 3; story.lastX = h.x; story.lastZ = h.z;
     // (0.16.20, owner: "the GPS stops on the way, the place far from where it ends") the same ways as the phone's Maps: driving, the
     // car's streets (one-way kept) to the nearest point a car reaches; on foot, every street, lane and flight of steps
-    mission.rn = Math.hypot(mission.tx - h.x, mission.tz - h.z) < 40 ? 0 : drive.on ? carRoute(h.x, h.z, mission.tx, mission.tz, mission.route, 512) : walkRoute(h.x, h.z, mission.tx, mission.tz, mission.route, 512, false);
+    const R = mission.route, far = Math.hypot(mission.tx - h.x, mission.tz - h.z) >= 40, off = chop.flying || boats.drive || player.swim;
+    let n = !far ? 0 : off ? 0 : drive.on ? carRoute(h.x, h.z, mission.tx, mission.tz, R, 512) : walkRoute(h.x, h.z, mission.tx, mission.tz, R, 512, false);
+    // (0.27.0) in the air, on the water, or to a place no street goes near (a beach, inside a base): a straight line to it
+    if (far && (off || (!drive.on && (n < 2 || Math.hypot(R[n * 2 - 2] - mission.tx, R[n * 2 - 1] - mission.tz) > 40)))) { R[0] = h.x; R[1] = h.z; R[2] = mission.tx; R[3] = mission.tz; n = 2; }
+    mission.rn = n;
 }
 
 // a side job's target (src/sim/jobs.js): the route follows mission.tx / tz
@@ -617,7 +657,7 @@ function clear() {
     cine.on = false; mission.cine = false; story.skip = false; story.clock = -1; story.cargo = -1; mission.timer = -1; mission.foe = -1; story.ride = null;
     for (const id in story.npc) { const c = story.npc[id].c, L = world.cars.left, k = L.indexOf(c); if (k >= 0) L.splice(k, 1); }   // (the story's cars go)
     story.npc = {};
-    for (let i = 0; i < agents.list.length; i++) { const A = agents.list[i]; if (A.on && A.tag && A.tag !== 'keep' && A.tag !== 'gfPt' && A.tag !== 'gf' && A.tag !== 'gfGo' && A.tag !== 'gfDown') { A.tag = ''; A.aggro = 0; A.friend = false; if (!A.hostile) freeAgent(A); } }
+    for (let i = 0; i < agents.list.length; i++) { const A = agents.list[i]; if (A.on && A.tag && A.tag !== 'keep' && A.tag !== 'mil' && A.tag !== 'gfPt' && A.tag !== 'gf' && A.tag !== 'gfGo' && A.tag !== 'gfDown') { A.tag = ''; A.aggro = 0; A.friend = false; if (!A.hostile) freeAgent(A); } }
 }
 // from a save: the next mission's index
 export function setStory(i) { story.idx = Math.max(0, Math.min(i | 0, story.data ? story.data.missions.length : 99)); story.cur = null; }

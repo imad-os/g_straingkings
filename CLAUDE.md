@@ -688,6 +688,11 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   all streaming to stop (hardly ever at the wheel). **Rule: whatever holds the streaming must end when it is not advancing.**
   Places: a sign over every door (safehouses too), the ring and badge on the pavement as drawn (`footAt`), larger, seen to
   ~130 m. Check: `tests/loadfix.mjs`.
+- **0.27.0 Act 2 rework** (owner 2026-12-07: boat and helicopter introduced in Act 2, multi-step, doable): m19 boat + swim,
+  m29 and m33 helicopter, m30 boat + swim + base infiltration; m21, m26, m27 longer. Ids and order unchanged (saves keep place).
+  New steps in `sim/missions.js`: `swim`, `near`, `board`, `fly`, `land`, `out`, goto mode `ashore`, `disguise 2` (army).
+  Boat steering had been reversed: `boatInput` passes `-steer`. Tests: `tests/act2play.mjs` plays m19/29/30/33 by controller
+  (ONLY=..), `tests/missions.mjs` teleport bot. A teleported helicopter needs `ground = false` in tests.
 - **0.26.0 two military bases** (owner 2026-12-07: "military guards in military bases; the helicopter only there"):
   `src/world/bases.js` (navy at the port, air base at Oum Banin; our own design, no photographs found; walls and buildings are
   collision-only lots, `mil: 1`; move a base by its x / z), `src/sim/military.js` (soldiers, "Seen" meter, alarm = fire + 3

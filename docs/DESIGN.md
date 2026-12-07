@@ -605,6 +605,17 @@ the bay, the coast guard), 32 Mourad's Price (the ledger names him: he sold Raya
 arrives), 33 Heat Five (Mourad chased down, his garage burning, five stars, End of Act 2). New characters: Leila (Le Phare's
 manager), Rais Samir (the boat), Hamza's inside man Karim, Monsieur Lahlou (the Consortium).
 
+**Reworked (0.27.0, owner 2026-12-07: "boat in a mission to introduce it, the helicopter too, only at military bases; Act 2
+more advanced, multi-step, doable").** Same ids and order (saves keep their place). **Two military bases** (`src/world/bases.js`,
+`src/sim/military.js`): the navy's on the port mole, an air base at Oum Banin; sentries and rounds, a "Seen" meter, the alarm
+opens fire; a soldier's uniform passes at arm's length; the helicopter exists only on their pads.
+19 Night Crossing teaches the boat and swimming (marks in the harbour, stop by a floating bale, dive and swim, climb back, the
+cove, the coast guard, tie up and step ashore). 21 adds tailing the jeweller's runner; 26 the guards from the van, the police,
+the shirts to Hamza; 27 the night round counted unseen and the way out. 29 **Eyes in the Sky**: the uniform, the drive to Oum
+Banin, past the sentries to the helicopter, the truck followed from the air, landing. 30 **Blind the Coast Guard**: the boat
+round the mole, swimming ashore, in uniform to the naval base's radio mast, out the same way. 33 ends with the escape in the
+navy's helicopter past Malabata. The old "Route" and "Roadblock" preps are replaced by 29 and 30.
+
 **Content (owner decision 2026-11-27: "brutal", the player is an adult):** brutal combat. Blood and gore **on by
 default** (`app_config.blood: true`, also a setting): blood spray and pools, bodies that stay (pooled, the oldest
 removed), hit reactions by body part, finishers on downed enemies, fire. The hashish trade across the Strait is part of

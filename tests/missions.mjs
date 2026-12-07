@@ -79,7 +79,8 @@ for (let mi = 0; mi < N; mi++) {
         if (t === 'anycar') await page.evaluate(() => { const K = window.SK, P = K.player, o = new Float32Array(4); if (K.nearestRoad(P.x, P.z, o)) K.drv(o[0], o[2], 0, null); });
         else if (t === 'goto') {
             if (Date.now() - since < 1500) { await page.waitForTimeout(300); continue; }
-            const foot = s.E[4] === 'foot';
+            const foot = s.E[4] === 'foot' || s.E[4] === 'ashore';
+            if (s.E[4] === 'ashore') await page.evaluate(() => { const K = window.SK; if (K.boats.drive) K.leaveBoat(); });
             await page.evaluate(([x, z, foot]) => { const K = window.SK; if (foot) K.walkTo(x, z, 0); else { const o = new Float32Array(4); if (K.nearestRoad(x, z, o) && Math.hypot(o[0] - x, o[2] - z) < 6) { x = o[0]; z = o[2]; } K.drv(x, z, 0, K.drive.on ? K.drive.paint : null); const v = K.drive.veh; v.vx = v.vz = 0; } }, [s.gx, s.gz, foot]);
             await page.waitForTimeout(150); await ready();
         } else if (t === 'enter') {
@@ -99,11 +100,11 @@ for (let mi = 0; mi < N; mi++) {
             await page.evaluate(() => { const v = window.SK.drive.veh; if (v) { v.vx = v.vz = 0; } });
         } else if (t === 'kill') await page.evaluate((tag) => { const K = window.SK; for (const A of K.agents.list) if (A.on && A.tag === tag && A.P.hp > 0) K.hurt(A.P, 999, A.x + 1, A.z, true); }, s.E[1]);
         else if (t === 'lose') await page.evaluate(() => { window.SK.heat.level = 0; });
-        else if (t === 'tail') await page.evaluate((nm) => { const K = window.SK, N = K.story.npc[nm]; if (!N) return; const c = N.c, b = 45, o = new Float32Array(4); if (K.nearestRoad(c.x - Math.sin(c.h) * b, c.z - Math.cos(c.h) * b, o)) K.drv(o[0], o[2], c.h, K.drive.on ? K.drive.paint : null); }, s.E[1]);
+        else if (t === 'tail') await page.evaluate((nm) => { const K = window.SK, N = K.story.npc[nm]; if (!N) return; if (K.chop.flying) { K.chop.x = N.c.x - 40; K.chop.z = N.c.z; K.chop.y = N.c.y + 40; K.chop.vx = K.chop.vz = 0; return; } const c = N.c, b = 45, o = new Float32Array(4); if (K.nearestRoad(c.x - Math.sin(c.h) * b, c.z - Math.cos(c.h) * b, o)) K.drv(o[0], o[2], c.h, K.drive.on ? K.drive.paint : null); }, s.E[1]);
         else if (t === 'chase') await page.evaluate(([nm, r]) => { const K = window.SK, N = K.story.npc[nm]; if (!N) return; const c = N.c;
             if (!N.go || Math.hypot(c.x - (K.drive.on ? K.drive.veh.px : K.player.x), c.z - (K.drive.on ? K.drive.veh.pz : K.player.z)) > 60) { const o = new Float32Array(4); if (K.nearestRoad(c.x - Math.sin(c.h) * 20, c.z - Math.cos(c.h) * 20, o)) K.drv(o[0], o[2], c.h, K.drive.on ? K.drive.paint : null); }
             else N.hp = 0; }, [s.E[1], s.E[5] || 0]);
-        else if (t === 'hold') await page.evaluate(([x, z]) => { const K = window.SK, P = K.player, b = K.boats.drive; if (b) { b.x = x; b.z = z; b.v = 0; return; } if (K.drive.on || Math.hypot(P.x - x, P.z - z) > 3) K.walkTo(x, z, 0); }, [s.E[1], s.E[2]]);
+        else if (t === 'hold') await page.evaluate(([x, z]) => { const K = window.SK, P = K.player, b = K.boats.drive; if (b) { if (K.openSea(x, z)) { b.x = x; b.z = z; b.v = 0; return; } K.leaveBoat(); } if (P.swim && Math.hypot(P.x - x, P.z - z) < 4) return; if (K.drive.on || Math.hypot(P.x - x, P.z - z) > 3) K.walkTo(x, z, 0); }, [s.E[1], s.E[2]]);
         // (Act 2) a photo from the pavement near the place, the lens on it; to the place unseen; the safe's numbers; the boat
         else if (t === 'photo') { await page.evaluate(([x, z]) => { const K = window.SK, o = new Float32Array(4); if (K.nearestRoad(x, z, o)) K.walkTo(o[0], o[2], 0); }, [s.E[1], s.E[2]]); await ready();
             await page.evaluate(([x, z]) => { const K = window.SK, P = K.player, ey = P.y + 1.6, dx = x - P.x, dz = z - P.z, dy = K.heightAt(x, z) + 2.5 - ey, l = Math.hypot(dx, dy, dz) || 1; K.storyPhoto(P.x, ey, P.z, dx / l, dy / l, dz / l); }, [s.E[1], s.E[2]]); }
@@ -114,6 +115,14 @@ for (let mi = 0; mi < N; mi++) {
             else { await page.screenshot({ path: path.join(OUT, 'safe-' + (mi + 1) + '.png') }).catch(() => {}); await page.evaluate(() => { const K = window.SK, F = K.safe; for (let i = 0; i < 6 && F.open; i++) { F.pos = F.code[F.k]; K.safeInput('confirm'); } }); }
         }
         else if (t === 'sail') await page.evaluate(([id, x, z]) => { const K = window.SK; let b = K.boats.drive; if (!b) { b = K.boats.list.find(q => q.tag === 'm:' + id); if (!b) return; if (K.drive.on) K.getOut && K.getOut(); K.boardBoat(b); } b.x = x; b.z = z; b.v = 0; }, [s.E[1], s.E[2], s.E[3]]);
+        // (0.27.0) swimming and the helicopter: off the boat into the water there; to the helicopter and aboard; flown there and
+        // set down; out
+        else if (t === 'swim') await page.evaluate(([x, z]) => { const K = window.SK; if (K.boats.drive) { K.boats.drive.v = 0; K.leaveBoat(); } if (Math.hypot(K.player.x - x, K.player.z - z) > 3) K.walkTo(x, z, 0); }, [s.E[1], s.E[2]]);
+        else if (t === 'near') await page.evaluate((nm) => { const K = window.SK, N = K.story.npc[nm]; if (!N) return; if (K.chop.flying) { K.chop.x = N.c.x - 30; K.chop.z = N.c.z; K.chop.y = N.c.y + 30; return; } const o = new Float32Array(4); if (K.nearestRoad(N.c.x - 25, N.c.z - 5, o)) K.drv(o[0], o[2], 0, null); }, s.E[1]);
+        else if (t === 'board') { await page.evaluate(([id]) => { const K = window.SK, c = K.chop, B = K.BASES.find(q => q.id === id) || K.BASES[0]; if (K.drive.on) K.getOut(); if (!c.on || Math.hypot(c.x - K.player.x, c.z - K.player.z) > 6) K.walkTo(c.on ? c.x - 4 : B.x, c.on ? c.z : B.z - B.hd - 6, 0); }, [s.E[1]]); await page.waitForTimeout(1500); await ready(); await page.evaluate(() => window.SK.flyChopper()); }
+        else if (t === 'fly') await page.evaluate(([x, z]) => { const c = window.SK.chop; c.x = x; c.z = z; c.y = window.SK.groundAt(x, z) + 60; c.vx = c.vz = c.vy = 0; }, [s.E[1], s.E[2]]);
+        else if (t === 'land') await page.evaluate(([x, z]) => { const K = window.SK, c = K.chop; if (Math.hypot(c.x - x, c.z - z) > 8) { c.x = x; c.z = z; c.y = K.groundAt(x, z) + 0.2; } c.vx = c.vz = 0; c.vy = -1; }, [s.E[1], s.E[2]]);
+        else if (t === 'out') await page.evaluate(() => { const K = window.SK; if (K.chop.flying) { K.leaveChopper(); return; } const b = K.boats.drive; if (b) { const M = K.moor(b.x, b.z); b.x = M[0]; b.z = M[1]; b.v = 0; K.leaveBoat(); return; } if (K.player.swim) K.walkTo(340, -560, 0); });
         else if (t === 'coastguard') await page.evaluate(() => { for (const q of window.SK.boats.list) if (q.tag === 'cg') { q.x += 600; } });
         await page.waitForTimeout(t === 'tail' ? 1200 : 400);
     }

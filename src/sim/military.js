@@ -73,10 +73,10 @@ export function militaryStep(dt, x, y, z, flying, disg, indoors, wanted) {
         else if (P && P.length === 4 && A.mode === 4) A.h = P[2];
         if (mil.alarm || !mil.inside) continue;
         const dx = x - A.x, dz = z - A.z, d = Math.sqrt(dx * dx + dz * dz); if (d > 22) continue;
-        const close = disg ? 2.6 : 3;
+        const close = disg ? 2.2 : 3;
         if (d > close && (disg || (dx * Math.sin(A.h) + dz * Math.cos(A.h)) / (d || 1) < 0.45)) continue;
         if (sightBlocked(A.x, A.y + 1.6, A.z, x, y + 1.2, z)) continue;
-        rate = Math.max(rate, d < close ? (disg ? 0.7 : 1.5) : 1.15 - d / 24);
+        rate = Math.max(rate, d < close ? (disg ? 0.45 : 1.5) : 1.15 - d / 24);   // (in uniform: over 2 s right beside him)
     }
     if (!mil.alarm) {
         mil.seen = Math.max(0, Math.min(1, mil.seen + (rate > 0 ? rate * dt : -0.3 * dt)));

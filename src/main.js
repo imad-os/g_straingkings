@@ -719,20 +719,23 @@ let sndHits0 = 0, respawned = false, saveT = 30;
 // title, not dead; inside a place his spot outside its door is kept (the room is under the street), in a mission the mission restarts
 // (0.17.0) what Act 2's steps ask of the game: the club his, the guard's uniform on and off (his own clothes back), the safe's dial,
 // a fire, the police at a level
+const ARMY = { tops: 'shirt.olive', bottoms: 'cargo.olive', shoes: 'leather.black', trad: '', hats: 'cap.olive', glasses: '', watches: '', cases: '' };
 const UNIFORM = { tops: 'shirt.navy', bottoms: 'chinos.navy', shoes: 'leather.black', trad: '', hats: 'cap.navy', glasses: '', watches: '', cases: '' };
 // (0.26.0) the soldiers' step: their warnings, and the "Seen" meter when no mission shows its own
 function milTick(dt) {
     militaryStep(dt, player.on || chop.flying ? player.x : drive.on ? drive.veh.px : player.x, player.on || chop.flying ? player.y : drive.on ? drive.veh.py - 0.5 : player.y,
-        player.on || chop.flying ? player.z : drive.on ? drive.veh.pz : player.z, camMode === 7 && chop.flying, !!story.disg, room.on, storyHooks.wanted);
+        player.on || chop.flying ? player.z : drive.on ? drive.veh.pz : player.z, camMode === 7 && chop.flying, !!story.disg, room.on, milWanted);
     if (mil.msg) { toast(t[mil.msg] || '', 3500); MyPC.announce(t[mil.msg] || ''); mil.msg = ''; }
     if (mil.meter) { mission.foe = mil.seen; mission.foeName = t.hs_seen; milShown = true; }
     else if (milShown) { mission.foe = -1; milShown = false; }
 }
 let milShown = false;
+// (the soldiers' alarm never lowers the stars he already has)
+function milWanted(l) { if (heat.level < l) storyHooks.wanted(l); }
 function actHooks() {
     storyHooks.t = () => t;
     storyHooks.own = (id) => { shops.owned[id] = true; };
-    storyHooks.disguise = (on) => { if (player.P) applyOutfit(player.P, on ? UNIFORM : clo.wear); };
+    storyHooks.disguise = (on) => { if (player.P) applyOutfit(player.P, on === 2 ? ARMY : on ? UNIFORM : clo.wear); };
     storyHooks.safeOpen = (code) => safeOpen(code);
     storyHooks.safeClose = () => safeClose();
     storyHooks.safeState = () => safe.open ? 0 : safe.done;
@@ -1792,7 +1795,7 @@ function boatInput(dt) {
     const digital = (held.left ? 1 : 0) - (held.right ? 1 : 0) + (down(DRIVE, D.left) ? 1 : 0) - (down(DRIVE, D.right) ? 1 : 0);
     const steer = ax ? -ax : Math.max(-1, Math.min(1, digital));
     const thr = cine.on ? 0 : Math.max(val(DRIVE, D.accel), held.up ? 1 : 0), brk = cine.on ? 1 : Math.max(val(DRIVE, D.brake), held.down ? 1 : 0);
-    stepBoat(b, dt, steer, thr, brk);
+    stepBoat(b, dt, -steer, thr, brk);                 // (0.27.0: stick right turned it left)
     player.x = b.x; player.z = b.z; player.y = b.y + 0.4; player.h = b.h;
     if (b.v > 6 && (boats.wake -= dt) <= 0) {                     // spray off the bow and the wake behind
         boats.wake = 0.035; const sx = Math.sin(b.h), sz = Math.cos(b.h);
