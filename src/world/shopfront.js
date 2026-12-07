@@ -8,6 +8,7 @@
 import { Builder, mesh, canvasTexture } from '../engine/gl.js';
 import { K } from './materials.js';
 import { world, onStreet, footAt } from './world.js';
+import { bayAt } from './bays.js';
 
 // the signs (0.11.0: one small texture per place, drawn from its name when its front is built: src/sim/places.js S.name)
 const DOORS = { safe: [[24, 58, 44], [32, 72, 56]], guns: [[58, 36, 22], [72, 46, 30]], courier: [[20, 42, 80], [28, 56, 102]], club: [[16, 16, 20], [30, 30, 36]], biz: [[22, 70, 128], [30, 88, 156]], clothes: [[30, 32, 36], [44, 46, 52]] };
@@ -149,19 +150,27 @@ export function updateShopFronts(SHOPS, ex, ez) {
         const S = SHOPS[i];
         if (S.front || S.px === undefined || S.kind === 'race') continue;
         const d2 = (S.px - ex) ** 2 + (S.pz - ez) ** 2; if (d2 > 220 * 220 || !built(S.px, S.pz)) continue;
+        if (S.kind === 'respray') {                                             // (0.32.0) a workshop: only its sign, over its door
+            const B = bayAt(S.id); if (!B || B.y === null) continue;
+            const F = { ax: B.x - B.fx * 4.37, az: B.z - B.fz * 4.37, tx: -B.fz, tz: B.fx, nx: -B.fx, nz: -B.fz };
+            const b = new Builder(64), face = new Builder(16);
+            sign(b, face, F, B.y + 3.14, 1.9);
+            const f = { m: mesh(b), face: mesh(face), tex: signTexture(S), x: F.ax, y: B.y + 3.4, z: F.az, nx: F.nx, nz: F.nz, vis: false };
+            S.front = f; fronts.list.push(f); made++; continue;
+        }
         const dx = Math.cos(S.h), dz = -Math.sin(S.h);                         // (shops.js: the pavement, then the building, lie that way from the street)
         let F = null;                                                           // straight in, then a fan either side, then behind
         for (const a of FAN) { const c = Math.cos(a), s = Math.sin(a); F = faceBehind(S.px, S.pz, dx * c - dz * s, dx * s + dz * c); if (F) break; }
         if (!F) F = faceBehind(S.px, S.pz, -dx, -dz);
         if (!F) { if (!built(S.px, S.pz, 100)) continue; F = nearestFace(S.px, S.pz, SHOPS); }   // (0.15.5: no wall there: the nearest one that looks onto a street)
         if (!F) continue;                                                       // (its building not loaded yet: tried again next time)
-        if (S.kind !== 'respray' && !(S.kind === 'safe' && S.garage)) {        // (0.15.5) the place's spot: on the pavement at its door, facing in
+        if (!(S.kind === 'safe' && S.garage)) {        // (0.15.5) the place's spot: on the pavement at its door, facing in
             S.px = F.ax + F.nx * 1.3; S.pz = F.az + F.nz * 1.3; S.h = Math.atan2(F.nz, -F.nx); S.moved = true;
         }
         const y = footAt(F.ax + F.nx * 0.8, F.az + F.nz * 0.8) - 0.12;   // (0.22.2: the door stands on the pavement as drawn)
         const b = new Builder(1024), face = new Builder(16);
-        if (S.kind === 'respray' || S.kind === 'fight') shutter(b, F, y); else door(b, F, y, S.id === 'phare' ? 'club' : S.kind, S.pal);
-        sign(b, face, F, y + (S.kind === 'respray' || S.kind === 'fight' ? 3.3 : 2.95), S.kind === 'respray' || S.kind === 'fight' ? 3.6 : 3.0);
+        if (S.kind === 'fight') shutter(b, F, y); else door(b, F, y, S.id === 'phare' ? 'club' : S.kind, S.pal);
+        sign(b, face, F, y + (S.kind === 'fight' ? 3.3 : 2.95), S.kind === 'fight' ? 3.6 : 3.0);
         if (S.kind === 'club' || S.id === 'phare') neon(b, F, y, S.pal);
         const f = { m: mesh(b), face: mesh(face), tex: signTexture(S), x: F.ax, y: y + 1.6, z: F.az, nx: F.nx, nz: F.nz, vis: false };
         S.front = f; fronts.list.push(f); made++;

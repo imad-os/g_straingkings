@@ -688,6 +688,9 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   all streaming to stop (hardly ever at the wheel). **Rule: whatever holds the streaming must end when it is not advancing.**
   Places: a sign over every door (safehouses too), the ring and badge on the pavement as drawn (`footAt`), larger, seen to
   ~130 m. Check: `tests/loadfix.mjs`.
+- **0.32.0 drive-in repair garages** (`world/bays.js` 7 spots + walls, `sim/bay.js` roller door): repair, 7 paints, engine /
+  brakes / tyres / armour (3 levels, `drive.up`, saved with his cars). Unseen when the door starts down: a new colour loses
+  the police. New bay spots must be checked against `ch.lots` polygons. Test `tests/garagebay.mjs`.
 - **0.31.0 three age groups** (owner 2026-12-07): `sim/age.js` v 2 under 16 (default; also for answers saved before, `g: 2`
   marks new ones), 3 16-17, 1 18+. `age.love` (16+): romance (Salma); `age.kid` (not 18+ or unknown): clubs, blood, Ghost.
   New romance entry points must check `age.love` (`romanceOff`). Dev without `?age` and nothing saved: 18+. `tests/age.mjs`.

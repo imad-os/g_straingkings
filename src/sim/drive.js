@@ -43,7 +43,7 @@ const STYLE_NAMES = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pick
 for (const k in CAR_SPECS) SPECS['strait_' + k] = CAR_SPECS[k];
 let DIMS = dimsOf('hatch');
 
-export const drive = { own: 0, rams: 0, ramCops: 0, crashAt: -1e9, on: false, veh: null, vehs: {}, style: 'hatch', si: 0, dims: DIMS, paint: [0.16, 0.55, 0.66], view: 0, behind: false, steerNow: 0, hit: 0, eye: new Float32Array(3), look: new Float32Array(3), dir: new Float32Array(2),
+export const drive = { up: 0, safe: false, own: 0, rams: 0, ramCops: 0, crashAt: -1e9, on: false, veh: null, vehs: {}, style: 'hatch', si: 0, dims: DIMS, paint: [0.16, 0.55, 0.66], view: 0, behind: false, steerNow: 0, hit: 0, eye: new Float32Array(3), look: new Float32Array(3), dir: new Float32Array(2),
     camInit: false, model: new Float32Array(3), stuckT: 0, kmh: 0, hitKind: 0, scrape: 0, slide: 0, crash: 0, hitX: 0.5, hitZ: 0.5, hitN: 0,
     hp: 100, dmg: 0, knockV: 0, knockT: 0, pull: 0, coughT: 0.5, coughOn: 0, t: 0, fireT: -1, lastDmg: 0 };   // crash: a two-wheeler's hardest hit this step (m/s into it: he comes off above ~6)
 const TMP = new Float32Array(3);
@@ -77,6 +77,7 @@ export function enterCar(x, z, heading, style, paint, snap, keep) {
     if (!drive.vehs[style]) { drive.vehs[style] = BIKES[style] ? new Bike(BIKE_SPECS[style], dimsOf(style)) : new Vehicle(CAR_SPECS[style], dimsOf(style)); drive.vehs[style].hint = 0; }
     drive.veh = drive.vehs[style]; drive.style = style; drive.si = STYLE_NAMES.indexOf(style); drive.dims = DIMS = drive.veh.dims || (drive.veh.dims = dimsOf(style));
     if (paint) drive.paint = paint;
+    setUpgrades(0);                 // (0.32.0: the vehicle objects are kept per style: no tuning carried over)
     if (snap !== false && nearestRoad(x, z, TMP)) { x = TMP[0]; z = TMP[2]; }
     const v = drive.veh;
     v.setPose(x, surfY(x, z) + DIMS.cg + 0.35, z, heading);
@@ -96,6 +97,13 @@ export function enterCar(x, z, heading, style, paint, snap, keep) {
 //   at 0 the engine dies and catches fire: 9 s to get out before the tank goes (src/sim/wreck.js)
 // Mended at the respray garages (src/sim/shops.js); a car he gets into keeps the condition he left it in.
 const TOUGH = { hatch: 1, sedan: 1.05, van: 1.25, police: 1.15, scooter: 0.85, moto: 0.9, pickup: 1.35, suv: 1.3, bus: 2.2, truck: 1.9, tipper: 2.1 };
+// (0.32.0) the workshop's upgrades, two bits each: engine, brakes, tyres, armour (0..3)
+export function upLevel(up, k) { return (up >> (k * 2)) & 3; }
+export function setUpgrades(up) {
+    drive.up = up | 0; const v = drive.veh; if (!v || v.bike || !v.spec) return;
+    const e = upLevel(drive.up, 0), b = upLevel(drive.up, 1), g = upLevel(drive.up, 2);
+    v.power = v.spec.power * (1 + 0.14 * e); v.torqueMax = v.spec.torque * (1 + 0.14 * e); v.brakeGrip = 1 + 0.12 * b; v.mu = v.spec.mu * (1 + 0.07 * g);
+}
 export function setCondition(hp) {
     drive.hp = hp; drive.fireT = hp > 0 ? -1 : 0; drive.coughOn = 0; drive.coughT = 0.5; drive.dmg = 0;
     drive.pull = Math.random() < 0.5 ? -1 : 1;
@@ -104,7 +112,8 @@ export function setCondition(hp) {
 // d points off (no lower than 0); returns what it took
 export function damageCar(d) {
     if (!drive.on || drive.hp <= 0 || !(d > 0)) return 0;
-    d = Math.min(drive.hp, d / (TOUGH[drive.style] || 1));
+    if (drive.safe) return 0;                                           // (behind a workshop's shut door)
+    d = Math.min(drive.hp, d / (TOUGH[drive.style] || 1) / (1 + 0.45 * upLevel(drive.up, 3)));
     drive.hp -= d; drive.lastDmg = d; focusCollision();                   // (0.8.7 Focus: damage ends a clean drive)
     if (drive.hp < 0.5) { drive.hp = 0; drive.fireT = 0; drive.veh.fuelCut = true; }
     return d;

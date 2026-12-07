@@ -16,6 +16,7 @@ import { buildBike } from './bike.js';
 import { signals, setupSignals, signalPole, lightState } from './signals.js';
 import { terraces } from './terrace.js';
 import { baseChunk, BASES, baseClear } from './bases.js';
+import { bayChunk, BAYS, bayClear } from './bays.js';
 
 export const CH = 64;
 const TILES = [];                                    // every tile, to loop over without an iterator (no garbage)
@@ -659,6 +660,8 @@ function stepTile(t, t0, budget) {
             fillHoles(sb, t, ux, uz);
             for (const B of BASES) if ((B.run ? ccx > B.run - CH && ccx < B.x + B.hw + CH : Math.abs(B.x - ccx) < B.hw + CH) && Math.abs(B.z - ccz) < B.hd + CH) for (const k of ['lamps', 'palms', 'trees']) d[k] = d[k].filter(p => !baseClear(B, p[0], p[2]));
             baseChunk(sb, d.lots, ux, uz, groundAt);                       // (0.26.0) the military bases
+            for (const B of BAYS) if (Math.abs(B.x - ccx) < CH && Math.abs(B.z - ccz) < CH) for (const k of ['lamps', 'palms', 'trees']) d[k] = d[k].filter(p => !bayClear(B, p[0], p[2]));
+            bayChunk(sb, d.lots, ux, uz, groundAt);                        // (0.32.0) the drive-in workshops
             // 0.9.4: the props (lamps, signal poles, terraces, trunks) in their own mesh: drawn only as far as the leaves (G.cut);
             // they were drawn to the end of the streets (400 m) and were most of the triangles on the TV (the Corniche: 98k of 172k)
             for (const p of d.lamps) lamp(sbP, p[0], p[1], p[2], p[3], p[4], GLOW);

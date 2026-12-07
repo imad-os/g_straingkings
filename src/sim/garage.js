@@ -25,7 +25,7 @@ export function storeCar(S) {
         if (garage.list.length >= MAX_VEH) return 'full';
         G = { id: garage.next++, style: drive.style, plate: '', paint: 0, hp: 100, at: '' }; G.plate = plate(G.id); garage.list.push(G);
     }
-    G.style = drive.style; G.paint = Math.max(0, PAINTS.indexOf(drive.paint)); G.rgb = drive.paint.slice ? Array.from(drive.paint) : null; G.hp = Math.round(drive.hp); G.at = S.id;
+    G.style = drive.style; G.paint = Math.max(0, PAINTS.indexOf(drive.paint)); G.rgb = drive.paint.slice ? Array.from(drive.paint) : null; G.hp = Math.round(drive.hp); G.at = S.id; G.up = drive.up;
     removeOut(G.id);
     leaveCar(); garage.ver++;
     return '';
@@ -55,7 +55,7 @@ export function deliver(G) {
         if (score < best) { if (N) npcFree(N); N = M; best = score; } else npcFree(M);
         if (end < 30 && len < r * 2.2) break;
     }
-    N.c.mission = 'own'; N.c.own = G.id; N.c.hp = G.hp;
+    N.c.mission = 'own'; N.c.own = G.id; N.c.hp = G.hp; N.c.up = G.up | 0;
     garage.del = { G, N, t: 0 }; G.at = ''; garage.ver++;
     return '';
 }
@@ -108,7 +108,18 @@ function outOf(g) {
     if (L) for (const c of L) if (c.own === g.id) return [Math.round(c.x * 10), Math.round(c.z * 10), Math.round(c.h * 100), Math.round(c.hp == null ? g.hp : c.hp), c.wreck ? 1 : 0];
     return null;
 }
-export function garageSave() { return { c3: 1, n: garage.next, l: garage.list.map(g => { const o = outOf(g); return [g.id, g.style, g.plate, g.paint, o ? o[3] : g.hp, o ? '' : g.at, g.rgb ? g.rgb.map(v => Math.round(v * 1000) / 1000) : null, o]; }) }; }
+// the car itself, when it is out: the one he drives or the record he left (its colour and upgrades may be newer than G's)
+function nowOf(g) {
+    if (drive.on && drive.own === g.id) return { c: drive.paint, up: drive.up };
+    const L = world.cars && world.cars.left; if (L) for (const c of L) if (c.own === g.id) return c;
+    return null;
+}
+export function garageSave() {
+    return { c3: 1, n: garage.next, l: garage.list.map(g => {
+        const o = outOf(g), n = nowOf(g), col = n && n.c ? Array.from(n.c) : g.rgb;     // (0.32.0: a respray and the upgrades are kept)
+        return [g.id, g.style, g.plate, g.paint, o ? o[3] : g.hp, o ? '' : g.at, col ? col.map(v => Math.round(v * 1000) / 1000) : null, o, n ? n.up | 0 : g.up | 0];
+    }) };
+}
 // the vehicles he had left out put back where they stood (after the save is read; on a new game: nothing, only cleared)
 export function restoreOut() {
     const L = world.cars && world.cars.left; if (!L) return;
@@ -118,7 +129,7 @@ export function restoreOut() {
         const si = world.cars.styles.indexOf(g.style), x = o[0] / 10, z = o[1] / 10, bike = g.style === 'scooter' || g.style === 'moto';
         if (o[4]) { g.at = 'home'; g.hp = 15; g.gone = false; continue; }   // (burnt out: towed home, barely alive; his C3 and the RC kit in it are never lost for good)
         if (si < 0) { g.at = 'home'; continue; }
-        L.push({ style: g.style, si, kvx: 0, kvz: 0, kw: 0, x, y: heightAt(x, z), z, h: o[2] / 100, c: g.rgb ? g.rgb.slice() : PAINTS[g.paint] || PAINTS[0], lights: 0, lean: bike ? -0.13 : 0, hp: o[3], dk: 0, wreck: false, fireT: 0, own: g.id });
+        L.push({ style: g.style, si, kvx: 0, kvz: 0, kw: 0, x, y: heightAt(x, z), z, h: o[2] / 100, c: g.rgb ? g.rgb.slice() : PAINTS[g.paint] || PAINTS[0], lights: 0, lean: bike ? -0.13 : 0, hp: o[3], dk: 0, wreck: false, fireT: 0, own: g.id, up: g.up | 0 });
         g.at = '';
     }
     garage.ver++;
@@ -127,7 +138,7 @@ export function garageLoad(o) {
     garage.list = []; garage.next = 1;
     if (o && Array.isArray(o.l)) {
         garage.next = o.n | 0 || 1;
-        for (const a of o.l) if (Array.isArray(a)) garage.list.push({ id: a[0] | 0, style: String(a[1] || 'hatch'), plate: String(a[2] || ''), paint: a[3] | 0, hp: a[4] | 0, at: Array.isArray(a[7]) ? '' : String(a[5] || 'home'), rgb: Array.isArray(a[6]) ? a[6] : null, out: Array.isArray(a[7]) ? a[7] : null });
+        for (const a of o.l) if (Array.isArray(a)) garage.list.push({ id: a[0] | 0, style: String(a[1] || 'hatch'), plate: String(a[2] || ''), paint: a[3] | 0, hp: a[4] | 0, at: Array.isArray(a[7]) ? '' : String(a[5] || 'home'), rgb: Array.isArray(a[6]) ? a[6] : null, out: Array.isArray(a[7]) ? a[7] : null, up: a[8] | 0 });
     }
     if (!o || !o.c3) giveC3();                                        // (0.16.28) his own C3, once: in the garage at home
     garage.ver++;

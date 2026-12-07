@@ -202,8 +202,9 @@ export function setupPlaces(SHOPS, BIZ) {
     });
     SHOPS.filter(S => S.kind === 'safe').forEach((S, i) => { S.tpl = 'flat'; S.seed = 700 + i; S.pal = plainPal(i + 3); S.name = { big: S.id === 'home' ? 'ILYAS' : 'RUE DE FÈS', small: '', bg: ['#203040', '#101820'], ink: '#e8e0d0' }; S.open = 0; S.close = 24 * 60; });
     SHOPS.filter(S => S.kind === 'respray').forEach((S, i) => {
-        S.tpl = 'garage'; S.seed = 800 + i; S.pal = plainPal(i, i ? 215 : 2); S.pal.accent = i ? [30, 70, 150] : [170, 30, 26]; S.open = 0; S.close = 24 * 60;
-        S.name = S.id === 'mourad' ? { big: 'GARAGE MOURAD', small: 'CARROSSERIE · PEINTURE  ·  مرآب مراد', bg: ['#8e1f1a', '#661511'], ink: '#fff4e2' } : { big: 'GARAGE ATLAS', small: 'CARROSSERIE · PEINTURE  ·  مرآب الأطلس', bg: ['#173f73', '#0f2c52'], ink: '#f2f5fa' };
+        const blue = !!(S.id === 'atlas' || i % 2); S.open = 0; S.close = 24 * 60;   // (0.32.0: no room: driven into, src/sim/bay.js)
+        const nm = 'Garage ' + (S.id === 'benimakada' ? 'Beni Makada' : S.id[0].toUpperCase() + S.id.slice(1)), AR = { mourad: 'مرآب مراد', atlas: 'مرآب أطلس', iberia: 'مرآب إيبيريا', marchan: 'مرآب مرشان', souani: 'مرآب السواني', benimakada: 'مرآب بني مكادة', malabata: 'مرآب ملاباطا' };
+        S.name = { nm, ar: AR[S.id], big: nm.toUpperCase(), small: 'CARROSSERIE · PEINTURE  ·  ' + AR[S.id], bg: blue ? ['#1f4a8e', '#153466'] : ['#8e1f1a', '#661511'], ink: '#fff4e2' };
     });
 }
 function cap(s) { return s.toLowerCase().replace(/(^|[ '])(\S)/g, (m, a, b) => a + b.toUpperCase()); }

@@ -21,7 +21,7 @@ export function baseClear(B, x, z) { return inBase(B, x, z, 3) || (!!B.run && x 
 
 const OLIVE = [92, 100, 62], DARK = [46, 48, 44], SAND = [164, 146, 104], WHITE = [226, 224, 214], RED = [170, 40, 36], ROOF = [112, 106, 90];
 
-function box(b, x0, y0, z0, x1, y1, z1, col, kind, layer, ao) {
+export function box(b, x0, y0, z0, x1, y1, z1, col, kind, layer, ao) {
     const T = kind === K.tex, A = ao || 235;
     const face = (ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz, nx, ny, nz, w, h) => {
         const u = T ? w / 3 : 0, v = T ? h / 3 : 0, lo = A - 45;

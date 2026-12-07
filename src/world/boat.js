@@ -43,6 +43,13 @@ function hull(b, lod) {
     const T = [[w, 0.62], [w * 0.88, -0.02], [0, t[1]], [-w * 0.88, -0.02], [-w, 0.62]].map(p => b.v(p[0], p[1], z, 0, 0, -1, 0, 0, 240, 240, 238, 230, 0, 3, 0, 0));
     b.tri(T[0], T[1], T[2]); b.tri(T[0], T[2], T[4]); b.tri(T[2], T[3], T[4]);
 }
+// (0.32.0) one slat of a workshop's roller door, 5 m across (here for the vehicle vertex format)
+export function buildSlat() {
+    const b = new Builder(200);
+    box(b, 0, 0, 0, 2.5, 0.113, 0.035, [150, 156, 164], 3);
+    box(b, 0, -0.07, -0.045, 2.5, 0.016, 0.012, [92, 98, 108], 3); box(b, 0, -0.07, 0.045, 2.5, 0.016, 0.012, [92, 98, 108], 3);
+    return b;
+}
 export function buildBoat(lod) {
     const b = new Builder(lod ? 2000 : 8000);
     hull(b, lod);

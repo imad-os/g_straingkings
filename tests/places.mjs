@@ -38,9 +38,9 @@ const sum = await page.evaluate(() => { const K = window.SK, S = K.SHOPS, n = {}
     let minD = 1e9; const C = S.filter(s => s.kind === 'club'); for (let i = 0; i < C.length; i++) for (let j = i + 1; j < C.length; j++) minD = Math.min(minD, Math.hypot(C[i].px - C[j].px, C[i].pz - C[j].pz));
     const diff = (a, b) => a.filter(x => !b.includes(x)).length + b.filter(x => !a.includes(x)).length;
     const chains = {}; for (const k of ['club', 'biz', 'guns', 'courier']) { const L = S.filter(s => (k === 'club' ? s.kind === 'club' || s.id === 'phare' : s.kind === k && s.id !== 'phare') && s.offer); chains[k] = L.slice(1).map((s, i) => diff(L[i].offer, s.offer)); }
-    const tpl = S.filter(s => s.kind !== 'race' && s.kind !== 'fight' && !s.tpl).map(s => s.id);
+    const tpl = S.filter(s => s.kind !== 'race' && s.kind !== 'fight' && s.kind !== 'respray' && !s.tpl).map(s => s.id);
     return { n, clubs, minD: Math.round(minD), chains, tpl, offers: S.filter(s => s.offer).slice(0, 4).map(s => s.id + ':' + s.offer.join('/')) }; });
-check('counts', sum.clubs === 20 && sum.n.biz === 11 && sum.n.guns === 2 && sum.n.courier === 3 && sum.n.race === 6 && sum.n.safe === 2 && sum.n.respray === 2, JSON.stringify(sum.n) + ' clubs ' + sum.clubs);
+check('counts', sum.clubs === 20 && sum.n.biz === 11 && sum.n.guns === 2 && sum.n.courier === 3 && sum.n.race === 6 && sum.n.safe === 2 && sum.n.respray === 7, JSON.stringify(sum.n) + ' clubs ' + sum.clubs);
 check('spread', sum.minD > 300, 'night clubs at least ' + sum.minD + ' m apart');
 check('offers by one', Object.values(sum.chains).every(c => c.every(d => d === 1)), JSON.stringify(sum.chains) + ' · ' + sum.offers.join('  '));
 check('every place a room', sum.tpl.length === 0, sum.tpl.join(', '));
@@ -78,15 +78,7 @@ await page.keyboard.press('Escape').catch(() => {}); await page.evaluate(() => w
 for (const [id, name, tpl, minP] of [['hakim', 'guns', 'guns', 2], ['colis', 'office', 'office', 1], ['home', 'flat', 'flat', 1]]) {
     v = await visit(id, false, name); check('room ' + name, v.inOk && v.tpl === tpl && v.people >= minP, JSON.stringify(v)); await leave();
 }
-// ---- the respray garage: driven in, his car in the booth, the screen, out
-const gar = await page.evaluate(async () => { const K = window.SK, S = K.SHOPS.find(q => q.id === 'mourad'); K.clock.min = 11 * 60; K.drv(S.px, S.pz, S.h + Math.PI / 2); await new Promise(r => setTimeout(r, 2500)); return K.enterPlace('mourad'); });
-const gIn = await page.waitForFunction(() => window.SK.room.on && window.SK.inside.garage && window.SK.club.cars.length === 1, null, { polling: 300, timeout: 30000 }).then(() => true).catch(() => false);
-await page.waitForTimeout(2600);
-await page.screenshot({ path: path.join(OUT, 'room-garage.png'), timeout: 120000 });
-const gMenu = await page.evaluate(() => window.SK.menuState.open);
-await page.evaluate(() => window.SK.openMenu(false));
-const gOut = await page.waitForFunction(() => !window.SK.room.on && !window.SK.inside.dir && window.SK.drive.on, null, { polling: 300, timeout: 20000 }).then(() => true).catch(() => false);
-check('garage', gar && gIn && gMenu && gOut, JSON.stringify({ gar, gIn, gMenu, gOut }));
+// (0.32.0: the repair garages are driven into, no longer rooms: tests/garagebay.mjs)
 // ---- texts
 const tx = await page.evaluate(() => { const T = window.SK.TEXT || null; return T ? ['en', 'fr', 'es', 'ar'].map(l => ['tp_club', 'tp_cafe', 'in_menu', 'n_m_tea', 'p_m_harira', 'n_c_fragile', 'msg_ate'].filter(k => !T[l][k]).length) : null; });
 check('texts', !tx || tx.every(n => n === 0), JSON.stringify(tx));
