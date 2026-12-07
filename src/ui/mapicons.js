@@ -15,7 +15,8 @@ export const MAP_CATS = [
     ['race', '#f1f1ef', 'mi_race'],          // street races
     ['courier', '#f59e0b', 'mi_courier'],    // couriers
     ['mission', '#facc15', 'mi_mission'],    // the next story mission
-    ['clothes', '#22c3e6', 'mi_clothes']     // clothes shops (0.16.27)
+    ['clothes', '#22c3e6', 'mi_clothes'],    // clothes shops (0.16.27)
+    ['drones', '#0d9488', 'mi_drones']       // drone shops (0.36.0)
 ];
 export const CAT_N = MAP_CATS.length;
 const IDX = {}; MAP_CATS.forEach((c, i) => { IDX[c[0]] = i; });
@@ -24,7 +25,7 @@ export function catIndex(id) { return IDX[id] != null ? IDX[id] : -1; }
 export function catOf(S) {
     if (S.kind === 'safe') return 0; if (S.kind === 'guns') return 1; if (S.kind === 'respray') return 2;
     if (S.kind === 'club' || S.id === 'phare') return 3; if (S.kind === 'biz') return 4; if (S.kind === 'fight') return 5;
-    if (S.kind === 'race') return 6; if (S.kind === 'courier') return 7; if (S.kind === 'clothes') return 9; return -1;
+    if (S.kind === 'race') return 6; if (S.kind === 'courier') return 7; if (S.kind === 'clothes') return 9; if (S.kind === 'drones') return 10; return -1;
 }
 // shown on the minimap (map 1) / the city map (map 2)?
 export function mapShow(cat, map) { if (cat < 0) return false; const v = hudOpt.mapi; return !!(((v >> (cat * 2)) & 3) & map); }
@@ -99,6 +100,11 @@ const GLYPH = [
     (c, u) => {                                                     // a T-shirt (the clothes shops, 0.16.27)
         c.beginPath(); c.moveTo(-0.32 * u, -0.85 * u); c.lineTo(-0.95 * u, -0.5 * u); c.lineTo(-0.7 * u, 0.0); c.lineTo(-0.48 * u, -0.12 * u); c.lineTo(-0.48 * u, 0.85 * u);
         c.lineTo(0.48 * u, 0.85 * u); c.lineTo(0.48 * u, -0.12 * u); c.lineTo(0.7 * u, 0.0); c.lineTo(0.95 * u, -0.5 * u); c.lineTo(0.32 * u, -0.85 * u); c.quadraticCurveTo(0, -0.55 * u, -0.32 * u, -0.85 * u); c.closePath(); c.fill();
+    },
+    (c, u) => {                                                     // a quadcopter seen from above (the drone shops, 0.36.0)
+        c.lineWidth = 0.2 * u; c.beginPath(); c.moveTo(-0.62 * u, -0.62 * u); c.lineTo(0.62 * u, 0.62 * u); c.moveTo(0.62 * u, -0.62 * u); c.lineTo(-0.62 * u, 0.62 * u); c.stroke();
+        c.lineWidth = 0.14 * u; for (let i = 0; i < 4; i++) { c.beginPath(); c.arc((i & 1 ? 0.62 : -0.62) * u, (i & 2 ? 0.62 : -0.62) * u, 0.32 * u, 0, 6.2832); c.stroke(); }
+        c.beginPath(); c.arc(0, 0, 0.26 * u, 0, 6.2832); c.fill();
     }
 ];
 // the Glovo pick-up / delivery badges (0.16.22): a fork and knife / a basket on Glovo's yellow

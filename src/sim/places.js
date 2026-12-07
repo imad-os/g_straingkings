@@ -152,6 +152,15 @@ export function setupPlaces(SHOPS, BIZ) {
     });
     spread(C, taken, 19, 900, -700).forEach((c, i) => add({ id: 'ring' + (i + 2), kind: 'fight', x: c[0], z: c[1] }));   // (0.12.1: the fight halls)
     spread(C, taken, 30, 150, 160, 95).forEach((c, i) => add({ id: 'shop' + (i + 1), kind: 'clothes', x: c[0], z: c[1] }));   // (0.16.27: the clothes shops)
+    // (0.36.0) two drone shops: one near his home, one in town (spread last, so every older place stays where it was)
+    spread(C, taken, 1, -870, -640, 95).forEach((c) => add({ id: 'drones1', kind: 'drones', x: c[0], z: c[1] }));
+    spread(C, taken, 1, 700, 250, 95).forEach((c) => add({ id: 'drones2', kind: 'drones', x: c[0], z: c[1] }));
+    SHOPS.filter(S => S.kind === 'drones').forEach((S) => {
+        const n = S.id === 'drones1' ? ['Aéro Détroit', 'أيرو المضيق', ['#0d6e66', '#084a45']] : ['Pixel RC', 'بيكسل', ['#4a2a8a', '#321b60']];
+        S.name = { nm: n[0], ar: n[1], big: n[0].toUpperCase(), small: 'DRONES · MODÉLISME  ·  ' + n[1], bg: n[2], ink: '#eafff9' };
+        S.tpl = 'hobby'; S.seed = S.id === 'drones1' ? 1301 : 1302; S.pal = plainPal(S.id === 'drones1' ? 6 : 9, S.id === 'drones1' ? 172 : 262);
+        S.open = 9 * 60; S.close = 22 * 60; S.music = 'cafe_1'; S.crowd = 0.8;
+    });
     // ---- settings for every place
     const clubL = SHOPS.filter(S => S.kind === 'club' || S.id === 'phare');
     const clubOffers = chain(MENU.club.map(m => m[0]), clubL.length, 3, 41);

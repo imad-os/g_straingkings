@@ -272,7 +272,7 @@ function needTile(i, j) {
 }
 // (0.15.4, owner: "inside, the minimap shows the place's map, only the place's space") the room's plan: its rooms, the
 // furniture, what can be used (bar, safe, VIP, counter...) with a mark each, the way out; drawn in the room's own frame
-const USE_COL = { bar: '#e9a23b', safe: '#3fbf62', vip: '#e04fa8', menu: '#e9a23b', till: '#3f7fe0', guns: '#e0483a', job: '#f3c14e', respray: '#3f7fe0', sleep: '#3fbf62', save: '#3fbf62', fight: '#b14fe0' };
+const USE_COL = { bar: '#e9a23b', safe: '#3fbf62', vip: '#e04fa8', menu: '#e9a23b', till: '#3f7fe0', guns: '#e0483a', job: '#f3c14e', respray: '#3f7fe0', sleep: '#3fbf62', save: '#3fbf62', fight: '#b14fe0', drones: '#14b8a6' };
 const ROOM_VIEW = 11;                                                 // metres from him to the minimap's rim, inside
 function roomMap(c, k) {
     const T = club.T;

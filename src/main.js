@@ -102,7 +102,7 @@ import { fit, fitStep, fitSaveData, fitLoad } from './sim/fit.js';
 import { fighter, fightTick, fightPoses, fightReset, fistInput, kickTry, fightDev, reactLevel } from './sim/fight/fight.js';
 import { buildSwim, writeRow } from './sim/fight/pose.js';   // (COMBAT.md: street fighting)
 import { lab, labScale, labStep, labToggle, labButton, labTick, labText, labDraw, labDummy, labCamera } from './ui/fightlab.js';
-import { SHOPS, GOODS, shops, setupShops, shopNear, shopRows, goodState, useGood, setShopEnv, BIZ, biz, bizStep, bizIncome } from './sim/shops.js';
+import { SHOPS, GOODS, shops, setupShops, shopNear, shopRows, goodState, useGood, setShopEnv, BIZ, biz, bizStep, bizIncome, rcShop, rcOwned } from './sim/shops.js';
 import { jobs, initJobs, jobStep, cancelJob, wantedMatch, wantedText, sellCar, startCourier, startRace, startFight, ringTick, koStep, ringTier, FIGHTERS, fighterName, foeOf } from './sim/jobs.js';
 
 const VERSION = __VERSION__;
@@ -814,6 +814,7 @@ function shopNameOf(S) {
     if (S.kind === 'fight' && S.id !== 'ring' && nm) return t.tp_fight.replace('%s', nm);   // (0.12.1: the fight halls)
     if (S.kind === 'biz' && nm) return t.tp_cafe.replace('%s', nm);
     if (S.kind === 'clothes') return t.tp_clothes.replace('%s', nm);   // (0.16.27)
+    if (S.kind === 'drones') return nm;
     if (S.kind === 'guns' && S.id !== 'hakim') return t.tp_guns.replace('%s', nm);
     if (S.kind === 'courier' && S.id !== 'colis') return t.tp_colis.replace('%s', areaAt(S.px || S.x, S.pz || S.z) || '');
     if (S.kind === 'race' && !t['sh_' + S.id]) return t.tp_race.replace('%s', areaAt(S.px || S.x, S.pz || S.z) || '');
@@ -821,6 +822,7 @@ function shopNameOf(S) {
 }
 function shopNameOld(S) { return S.kind === 'guns' ? t.sh_guns : S.kind === 'respray' ? (S.id === 'mourad' ? t.sh_mourad : t.sh_atlas) : S.kind === 'courier' ? t.sh_colis : S.kind === 'race' ? t['sh_' + S.id] : S.kind === 'fight' ? t.sh_ring : S.id === 'home' ? t.sh_home : S.kind === 'biz' ? t['sh_' + S.id] : t.sh_fes; }
 function goodName(id) {
+    if (id[0] === 'd' && id[1] === 'r') return t['rc_' + RC_KINDS[+id[2]]];   // (0.36.0)
     if (id.length === 2 && id[0] === 'w') return t.n_wanted + ': ' + wantedText(+id[1], t);
     if (id[0] === 'u' && shops.near && shops.near.kind === 'biz') return t['u_' + BIZ[shops.near.id].ups[+id[2]][0]];   // (a business's improvement)
     if (id[0] === 'u' && id[1] === 'g') { const n = upLevel(drive.up, +id[2]); return t['n_' + id] + '  ' + '●'.repeat(n) + '○'.repeat(3 - n); }   // (0.32.0)
@@ -880,7 +882,7 @@ function goodText(id) {
 function goodUse(id) {
     const S = shops.near; if (!S) return;
     const r = useGood(S, id, shopEnv);
-    if (r) { toast((t['msg_' + r] || r).replace('%d', biz.got).replace('%s', t['sh_' + S.id] || ''), 2500); if (r === 'bought' || r === 'resprayed' || r === 'accent' || r === 'slept' || r === 'saved' || r === 'bizBought' || r === 'collected' || r === 'upgraded' || r === 'tuned' || r === 'repaired' || r === 'shaken' || r === 'sawYou') uiSound('ok'); }
+    if (r) { toast((t['msg_' + r] || r).replace('%d', biz.got).replace('%s', t['sh_' + S.id] || ''), 2500); if (r === 'bought' || r === 'resprayed' || r === 'accent' || r === 'slept' || r === 'saved' || r === 'bizBought' || r === 'collected' || r === 'upgraded' || r === 'tuned' || r === 'repaired' || r === 'shaken' || r === 'sawYou' || r === 'droneBought') uiSound('ok'); }
 }
 // (0.15.5) the places' markers within 75 m: a ring of light on the pavement at the door, a badge with the place's icon over it
 // (src/world/markers.js); only a place whose door is on a building (src/world/shopfront.js), a race start on its street
@@ -1330,6 +1332,7 @@ function swapLight(into) {
     if (into) { L_SAVE.den = L.den; L_SAVE.night = L.night; L_SAVE.lit = L.lit; L.den = 0.004; L.night = 1; L.lit = 1; }
     else { L.den = L_SAVE.den; L.night = L_SAVE.night; L.lit = L_SAVE.lit; }
 }
+const SHOWN = [0, 1, 2].map(() => ({ x: 0, y: 0, z: 0, q: new Float32Array([0, 0, 0, 1]), rot: 0 })), TW = new Float32Array(2);
 function renderRoom(G) {
     stats.draws = 0; stats.tris = 0; stats.tc.fill(0); tcat = 0;
     const W = RES[resIdx][0], H = RES[resIdx][1];
@@ -1350,6 +1353,11 @@ function renderRoom(G) {
         drawMesh(club.sign); gl.activeTexture(gl.TEXTURE0);
     }
     for (let k = 0; k < carKeys; k++) carCount[k] = 0;
+    if (club.T && club.T.show) for (let i = 0; i < 3; i++) {          // (0.36.0: the drone shop's three on their tables)
+        const D = SHOWN[i]; toWorld(club.T.show[i][0], club.T.show[i][1], TW); D.x = TW[0]; D.z = TW[1]; D.y = club.oy + 0.85;
+        const h = club.h + 2.5; D.q[1] = Math.sin(h * 0.5); D.q[3] = Math.cos(h * 0.5);
+        fillCraft(1 + i, D, 300, i === 0 ? 'up' : 'nose');
+    }
     for (let i = 0; i < club.cars.length; i++) {                     // (0.11.0: his car in the respray garage's booth, its colour live)
         const c = club.cars[i], k = drive.si * 3, d = carData[k], o = carCount[k] * INST, sy = Math.sin(c.h * 0.5), cy = Math.cos(c.h * 0.5);
         d[o] = c.x; d[o + 1] = c.y; d[o + 2] = c.z; d[o + 3] = c.h; d[o + 4] = c.c[0]; d[o + 5] = c.c[1]; d[o + 6] = c.c[2]; d[o + 7] = (c.c[3] || 0) * 1024;
@@ -1817,14 +1825,26 @@ function ownCarNear() {
     for (let i = 0; i < L.length; i++) { const q = L[i]; if (q.own && !q.wreck && (q.x - player.x) * (q.x - player.x) + (q.z - player.z) * (q.z - player.z) < 4.2 * 4.2) return q; }
     return null;
 }
-function rcOpen(on) { pick.open = on; promptK = '?'; if (on) uiSound('ok'); }
+function rcOpen(on) {
+    if (on && !rcOwned(pick.i)) {                                    // (0.36.0) only what he has bought; nothing yet: where to
+        const k = [0, 1, 2].find(rcOwned);
+        if (k === undefined) { const S = droneShop(); toast(t.rc_none.replace('%s', S ? shopNameOf(S) : ''), 4000); return; }
+        pick.i = k;
+    }
+    pick.open = on; promptK = '?'; if (on) uiSound('ok');
+}
+function droneShop() {                                              // the nearest one
+    let best = null, bd = 1e18;
+    for (let i = 0; i < SHOPS.length; i++) { const S = SHOPS[i]; if (S.kind !== 'drones') continue; const d = (S.px - player.x) ** 2 + (S.pz - player.z) ** 2; if (d < bd) { bd = d; best = S; } }
+    return best;
+}
 function rcButton(a) {                                              // while the trunk is open: 'left' 'right' 'ok' 'back'
-    if (a === 'left' || a === 'right') { pick.i = (pick.i + (a === 'left' ? 2 : 1)) % 3; promptK = '?'; uiSound('ok'); }
+    if (a === 'left' || a === 'right') { const d = a === 'left' ? 2 : 1; do pick.i = (pick.i + d) % 3; while (!rcOwned(pick.i)); promptK = '?'; uiSound('ok'); }
     else if (a === 'back') rcOpen(false);
     else if (a === 'ok') { rcOpen(false); rcStart(pick.i); }
 }
 function rcStart(kind) {
-    if (!ownCarNear() || !AIRM.kinds[1 + kind].ready) return;
+    if (!ownCarNear() || !rcOwned(kind) || !AIRM.kinds[1 + kind].ready) return;
     if (rc.bat[kind] < 8) { toast(t.rh_charging.replace('%d', Math.floor(rc.bat[kind])), 3000); return; }
     setSea(world.I.seaY); rcLaunch(kind, player.x, player.y, player.z, player.h);
     airK = 2; camMode = 7; rcLift = 0; rcHp = player.hp; hudText(); toast(t['rc_' + RC_KINDS[kind]] + (kind < 2 ? '  ·  ' + (rc.o.manual ? t.pl_manual : t.pl_stab) : ''), 2500);
@@ -3072,6 +3092,7 @@ MyPC.init({
             objective: () => mission.obj || '', stickX: () => pad(0), camera: () => camOpen(), storyOn: () => !!story.cur, safeName: (id) => { const S = SHOPS.find(q => q.id === id); return S ? shopNameOf(S) : ''; }, fpv: phoneFpv, skin: () => player.P ? player.P.col : null,
             keyboard: (label) => (MyPC.text && MyPC.text.keyboard && MyPC.apiLevel >= 17) ? MyPC.text.keyboard({ kind: 'search', label, value: '' }) : Promise.resolve(window.prompt(label) || null) });
         lockSetup({ t: () => t, end: lockEnd, sound: (k) => { if (k === 'tick') playSfx('switch_001', 0.4, 1.4, 'ui'); else if (k === 'click') playSfx('select_001', 0.9, 0.8, 'ui'); else uiSound(k === 'ok' ? 'ok' : 'select'); } });
+    rcShop.all = /[?&]dev\b/.test(location.search) && !/[?&]rcshop\b/.test(location.search);   // (0.36.0; the older checks have the drones: ?rcshop to buy them in dev)
     locks.on = !/[?&]dev\b/.test(location.search) || /[?&]locks\b/.test(location.search);   // (0.34.0; the older checks take cars freely: ?locks turns them on in dev)
         photosInit();                                                   // (0.14.0: the photos on the USB drive)
         gigEnv.placeOut = (x, z, h) => { placePlayer(x, z, h); camMode = 5; hudText(); }; gigEnv.shopName = shopNameOf; gigEnv.room = () => room.on ? club.S : null;   // (0.15.2)

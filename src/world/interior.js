@@ -174,6 +174,13 @@ export const TPL = {
         block: [[-5.5, -4.55, 1.6, 10.4], [4.6, 5.5, 1.6, 10.4], [-1.1, 1.1, 3.4, 4.6], [-1.1, 1.1, 6.6, 7.8], [2.4, 5.5, 11.1, 12.0], [-5.5, -3.0, 11.4, 13],
             [-3.3, -2.7, 1.4, 2.0], [2.7, 3.3, 1.4, 2.0]],
         exit: [0, 0.9], uses: [[-1.4, 9.7, 'wardrobe'], [3.6, 10.5, 'wardrobe']], light: SHOP_L, build: buildBoutique, mirror: [-1.4, 9.7]
+    },
+    // (0.36.0) the drone shop: the three he can buy on lit tables (their real models, src/main.js renderRoom), boxed kits on the
+    // shelves, the counter at the back
+    hobby: {
+        rects: [[-5, 5, 0, 10]], h: [3.4],
+        block: [[-3.5, -2.1, 4.3, 5.5], [-0.7, 0.7, 4.3, 5.5], [2.1, 3.5, 4.3, 5.5], [-2.4, 2.4, 7.4, 8.2], [-5, -4.2, 1.5, 9.8], [4.2, 5, 1.5, 9.8]],
+        exit: [0, 0.9], uses: [[0, 3.4, 'drones']], light: WORK_L, build: buildHobby, show: [[-2.8, 4.9], [0, 4.9], [2.8, 4.9]]
     }
 };
 
@@ -485,6 +492,31 @@ function buildFight(b, sg, P, R) {
 }
 
 // built at the place's door: S the place (src/sim/places.js: its template, its palette, its sign)
+function buildHobby(b, sg, P, R) {
+    const DARK = [30, 32, 36], WHITE = [232, 234, 236];
+    shell(b, [-5, 5, 0, 10], 3.4, P.floor, TL.paving, P.wall, [205, 206, 210], []);
+    doorFrame(b, [80, 84, 90], [180, 200, 210]);
+    band(b, [-5, 5, 0, 10], 0, 0.12, 0.01, P.accent);
+    for (const x of [-2.8, 0, 2.8]) {                                // the display tables: a plinth, a white top, a lit rim
+        box(b, x - 0.55, x + 0.55, 0, 0.76, 4.5, 5.3, DARK); box(b, x - 0.7, x + 0.7, 0.76, 0.84, 4.3, 5.5, WHITE);
+        box(b, x - 0.7, x + 0.7, 0.72, 0.76, 4.3, 4.34, P.accent, K.light);
+    }
+    for (const s of [-1, 1]) {                                       // the shelves of boxed kits, a window on each box
+        const x0 = s < 0 ? -5 : 4.2, x1 = s < 0 ? -4.2 : 5, front = s < 0 ? x1 : x0;
+        for (let y = 0.35; y < 2.8; y += 0.62) {
+            box(b, x0, x1, y, y + 0.04, 1.5, 9.8, [150, 154, 160]);
+            for (let z = 1.7; z < 9.2; z += 0.72 + R() * 0.2) {
+                const w = 0.5 + R() * 0.15, h = 0.3 + R() * 0.18, col = [[24, 130, 120], [90, 60, 170], [220, 90, 40], [40, 90, 190]][(R() * 4) | 0];
+                box(b, x0 + 0.1, x1 - 0.1, y + 0.04, y + 0.04 + h, z, z + w, col);
+                box(b, s < 0 ? front - 0.1 : front + 0.09, s < 0 ? front - 0.09 : front + 0.1, y + 0.12, y + h - 0.05, z + 0.08, z + w - 0.08, WHITE);
+            }
+        }
+    }
+    box(b, -2.4, 2.4, 0, 1.0, 7.4, 8.2, P.accent); box(b, -2.45, 2.45, 1.0, 1.05, 7.35, 8.25, WHITE);
+    box(b, -1.4, -0.8, 1.05, 1.45, 7.9, 7.96, DARK); quad(b, [-1.37, 1.08, 7.89], [-0.83, 1.08, 7.89], [-0.83, 1.42, 7.89], [-1.37, 1.42, 7.89], [0, 0, -1], [90, 160, 230], K.light, 0, 255);
+    box(b, -1.66, 1.66, 2.29, 2.81, 9.9, 9.96, DARK); signFace(sg, -1.6, 1.6, 2.35, 2.75, 9.88, -1);
+    for (const z of [2.5, 4.8, 7.6]) box(b, -2.2, 2.2, 3.34, 3.4, z, z + 0.25, [240, 244, 255], K.light);
+}
 export function buildRoom(S, groundY) {
     const T = TPL[S.tpl || 'club'];
     if (club.m) { freeMesh(club.m); freeMesh(club.sign); club.m = null; club.sign = null; }

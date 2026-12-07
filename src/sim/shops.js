@@ -55,6 +55,10 @@ export const GOODS = [
     { id: 'vest', armour: 100, price: 600 }
 ];
 export const shops = { near: null, owned: { home: true }, ready: false };
+// (0.36.0) the RC vehicles are bought at the drone shops (kept with what he owns: 'rc0' quadcopter, 'rc1' plane, 'rc2' car).
+// all: every one his (the older checks; src/main.js)
+export const rcShop = { all: false, price: [3000, 4500, 1200] };
+export const rcOwned = (k) => rcShop.all || !!shops.owned['rc' + k];
 let env0 = { state: () => 0, act: () => 1 };                       // the side jobs' states (src/main.js: the export list, courier, races)
 export function setShopEnv(e) { env0 = e; }
 const TMP = new Float32Array(4);
@@ -110,6 +114,7 @@ export function shopRows(S, at) {
         return r;
     }   // (0.16.30: a C3's accent colour)
     if (S.kind === 'courier') return ['courier'];
+    if (S.kind === 'drones') return ['dr0', 'dr1', 'dr2'];
     if (S.kind === 'race') return ['race'];
     if (S.kind === 'fight') return ['fight'];
     if (S.kind === 'biz') return shops.owned[S.id] ? ['collect', 'up0', 'up1'] : ['buybiz'];
@@ -126,6 +131,7 @@ export function goodState(S, id) {                 // 'owned', 'full' or the pri
         if (g.armour && (player.armour || 0) >= 100) return 'full';
         return g.price;
     }
+    if (S.kind === 'drones') return shops.owned['rc' + id[2]] ? 'owned' : rcShop.price[+id[2]];
     if (id === 'respray') return S.price;
     if (id === 'repair') return drive.hp >= 99.5 ? 'full' : Math.max(80, Math.round((100 - drive.hp) * 6));
     if (id[0] === 'p' && id[1] === 't') return drive.paint === PAINTS[PT[+id[2]]] || (drive.si === 10 && sameColour(drive.paint, PAINTS[PT[+id[2]]])) ? 'owned' : S.price;
@@ -157,6 +163,7 @@ export function useGood(S, id, env) {
     if (st === 'cash') { const m = Math.floor(S.cash); S.cash -= m; why('takings', S.id); game.money += m; biz.got = m; env.save(); return 'collected'; }
     const price = typeof st === 'number' ? st : 0;
     if (price > game.money) return 'noMoney';
+    if (S.kind === 'drones') { why('drones', S.id); game.money -= price; shops.owned['rc' + id[2]] = true; env.save(); return 'droneBought'; }
     if (S.kind === 'guns') {
         const g = GOODS.find(q => q.id === id);
         why('guns', S.id); game.money -= price;
