@@ -1,0 +1,7 @@
+The airplane and the RC vehicles (assets/air/*.bin), all Creative Commons Attribution 4.0
+(http://creativecommons.org/licenses/by/4.0/), fetched through the Objaverse set:
+plane:   "Cessna L19 - O1" by helijah, https://sketchfab.com/3d-models/5384c2bdc82f44749d324785d43a1463
+quad:    "DJI Spark - Low Poly Medium" by anybody, https://sketchfab.com/3d-models/2fb4314a4f69432f99cb634b5b203e1f
+rcplane: "RC Plane Alpha" by mr.trevisol1, https://sketchfab.com/3d-models/a20bcaabdfec4903a3b9a870c61423ce
+rccar:   "RC Shvan - Low poly model" by DanielZhabotinsky, https://sketchfab.com/3d-models/ab8ebb3435504ec0b44982c93c5c6c30
+Changes: rescaled and turned, propellers separated, textures turned into vertex colours, simplified (tools/air-models.mjs).

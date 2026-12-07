@@ -12,7 +12,7 @@ export const chop = { on: false, flying: false, x: 0, y: 0, z: 0, h: 0, vx: 0, v
 function sea() { return world.I ? world.I.seaY : -57.6; }
 
 // the roof under (x, z) that is below y + 1.5 (a building higher than that is a wall to it, not a floor)
-function roofUnder(x, z, y) {
+export function roofUnder(x, z, y) {
     const C = world.chunks; let top = -1e9;
     for (let i = 0; i < C.length; i++) {
         const c = C[i], cx = c.cx - x, cz = c.cz - z; if (cx * cx + cz * cz > 90 * 90) continue;

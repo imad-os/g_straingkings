@@ -9,10 +9,15 @@ import { tube } from './props.js';
 export const BASES = [
     // gate: which side of the wall is open ('n' = toward -z, 'w' = toward -x); pad: the helipad (from the centre)
     { id: 'air', x: -2465, z: 4030, hw: 55, hd: 42, gate: 'n', pad: [10, 16], padR: 9 },
-    { id: 'navy', x: 600, z: -1088, hw: 38, hd: 28, gate: 'w', pad: [-8, 2], padR: 8 }
+    { id: 'navy', x: 600, z: -1088, hw: 38, hd: 28, gate: 'w', pad: [-8, 2], padR: 8 },
+    // (0.28.0) Ibn Battouta airport: the compound by the real terminal's road, the runway west of it (park: his Cessna on the
+    // apron, nose west; open: the side left open to the runway; run: the runway's west end)
+    { id: 'airport', x: -9345, z: 6420, hw: 70, hd: 45, gate: 'e', open: 'w', park: [-38, 0], run: -10120 }
 ];
-export function baseOf(id) { return BASES[0].id === id ? BASES[0] : BASES[1]; }
+export function baseOf(id) { return BASES.find(B => B.id === id) || BASES[0]; }
 export function inBase(B, x, z, m) { return Math.abs(x - B.x) < B.hw + (m || 0) && Math.abs(z - B.z) < B.hd + (m || 0); }
+// where no tree or lamp may stand: inside a compound, on the runway
+export function baseClear(B, x, z) { return inBase(B, x, z, 3) || (!!B.run && x > B.run - 30 && x < B.x - B.hw + 4 && Math.abs(z - B.z) < 24); }
 
 const OLIVE = [92, 100, 62], DARK = [46, 48, 44], SAND = [164, 146, 104], WHITE = [226, 224, 214], RED = [170, 40, 36], ROOF = [112, 106, 90];
 
@@ -61,11 +66,12 @@ function perimeter(B) {
         for (let i = 0; i < n; i++) {
             const t = -half + len * (i + 0.5);
             if (name === B.gate && Math.abs(t) < 5.5) continue;
+            if (name === B.open && Math.abs(t) < 15) continue;
             wall(B.x + (alongX ? t : ox), B.z + (alongX ? oz : t), alongX, len);
         }
     }
     // the gate: two pillars, a raised red-and-white barrier
-    const gx = B.gate === 'w' ? B.x - B.hw : B.x, gz = B.gate === 'n' ? B.z - B.hd : B.z, ax = B.gate === 'n';
+    const gx = B.gate === 'w' ? B.x - B.hw : B.gate === 'e' ? B.x + B.hw : B.x, gz = B.gate === 'n' ? B.z - B.hd : B.z, ax = B.gate === 'n';
     for (const s of [-1, 1]) {
         const x = gx + (ax ? s * 6 : 0), z = gz + (ax ? 0 : s * 6);
         piece(x, z, (b, y) => { box(b, x - 0.55, y - 0.5, z - 0.55, x + 0.55, y + 3.3, z + 0.55, OLIVE, K.tex, L.plaster); box(b, x - 0.65, y + 3.3, z - 0.65, x + 0.65, y + 3.5, z + 0.65, WHITE, K.paint); }, [0.55, 0.55, 3.3]);
@@ -193,9 +199,43 @@ function yard(B, ground) {
     }
 }
 
+// a strip laid on the ground from (x0, z0) to (x1, z1), w wide, in pieces of 8 m (each with its own chunk)
+function strip(x0, z0, x1, z1, w, lift, col, layer) {
+    const len = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(len / 8), dx = (x1 - x0) / len, dz = (z1 - z0) / len, ox = -dz * w / 2, oz = dx * w / 2;
+    for (let i = 0; i < n; i++) {
+        const a = len / n * i, c = len / n * (i + 1), ax = x0 + dx * a, az = z0 + dz * a, cx = x0 + dx * c, cz = z0 + dz * c;
+        piece((ax + cx) / 2, (az + cz) / 2, (b) => {
+            const quad = (px, pz, qx, qz, rx, rz, sx, sz) => {
+                const v = (x, z) => b.v(x, baseGround(x, z) + lift, z, 0, 1, 0, layer ? x / 6 : 0, layer ? z / 6 : 0, col[0], col[1], col[2], 240, layer || 0, layer ? K.tex : K.paint, 0, 0);
+                b.quad(v(px, pz), v(qx, qz), v(rx, rz), v(sx, sz));
+            };
+            // (two lanes across, so a cross slope is followed)
+            quad(ax - ox, az - oz, cx - ox, cz - oz, cx, cz, ax, az); quad(ax, az, cx, cz, cx + ox, cz + oz, ax + ox, az + oz);
+        });
+    }
+}
+function runway(B) {
+    const east = B.x - B.hw, z = B.z, west = B.run;
+    strip(west, z, east, z, 30, 0.2, [120, 122, 124], L.curb);
+    for (let x = west + 30; x < east - 20; x += 24) strip(x, z, x + 11, z, 0.9, 0.24, [236, 236, 230]);
+    for (const s of [-13.5, 13.5]) strip(west + 4, z + s, east - 4, z + s, 0.5, 0.24, [232, 188, 46]);
+    for (let k = -5; k <= 5; k += 2) strip(west + 4, z + k * 2, west + 18, z + k * 2, 1.4, 0.24, [236, 236, 230]);
+    // edge lamps
+    for (let x = west; x < east; x += 40) for (const s of [-16, 16]) piece(x, z + s, (b, y) => { box(b, x - 0.12, y - 0.1, z + s - 0.12, x + 0.12, y + 0.35, z + s + 0.12, [255, 214, 120], K.light); });
+}
+function controlTower(x, z) {
+    piece(x, z, (b, y) => {
+        box(b, x - 2.2, y - 1, z - 2.2, x + 2.2, y + 13, z + 2.2, WHITE, K.tex, L.plaster);
+        box(b, x - 3.4, y + 13, z - 3.4, x + 3.4, y + 13.4, z + 3.4, ROOF, K.paint);
+        box(b, x - 3, y + 13.4, z - 3, x + 3, y + 15.8, z + 3, [60, 90, 112], K.glass);
+        box(b, x - 3.6, y + 15.8, z - 3.6, x + 3.6, y + 16.3, z + 3.6, WHITE, K.paint);
+        box(b, x - 0.08, y + 16.3, z - 0.08, x + 0.08, y + 19, z + 0.08, DARK, K.paint);
+        box(b, x - 0.2, y + 19, z - 0.2, x + 0.2, y + 19.4, z + 0.2, [255, 60, 50], K.light);
+    }, [2.2, 2.2, 15.8]);
+}
 function build(ground) {
-    const [A, N] = BASES;
-    for (const B of BASES) { yard(B, ground); perimeter(B); helipad(B); for (const sx of [-1, 1]) for (const sz of [-1, 1]) tower(B.x + sx * (B.hw - 3.2), B.z + sz * (B.hd - 3.2)); }
+    const [A, N, P] = BASES;
+    for (const B of BASES) { yard(B, ground); perimeter(B); if (B.pad) helipad(B); for (const sx of [-1, 1]) for (const sz of [-1, 1]) tower(B.x + sx * (B.hw - 3.2), B.z + sz * (B.hd - 3.2)); }
     // the air base at Oum Banin
     let x = A.x, z = A.z;
     block(x - 32, z - 20, 26, 9, 4.2, [178, 166, 128]); block(x - 32, z - 3, 26, 9, 4.2, [178, 166, 128]);
@@ -212,13 +252,29 @@ function build(ground) {
     sandbags(x - 30, z - 8, false, 4.5);
     crates(x + 29, z - 4, [52, 74, 110], 6, 2.5, 2.6); crates(x + 29, z + 1, [64, 98, 80], 6, 2.5, 2.6); crates(x + 18, z - 2, [140, 66, 46], 6, 2.5, 2.6);
     mast(x + 32, z + 9); flag(x - 30, z - 14);
+    // the airport: the terminal along the north wall, the hangar and the stores south, the control tower by the gate
+    x = P.x; z = P.z;
+    block(x + 2, z - 33, 48, 11, 7.2, [226, 224, 214]);
+    controlTower(x + 52, z - 30);
+    hangar(x + 6, z + 33);
+    block(x + 52, z + 30, 12, 9, 4.2, [178, 166, 128]);
+    truck(x - 40, z + 34); crates(x - 22, z + 36, [52, 74, 110], 4.8, 2.4, 2.2); tank(x + 40, z + 36);
+    sandbags(x + 62, z - 10, false, 4.5); sandbags(x + 62, z + 10, false, 4.5);
+    flag(x + 60, z - 20); mast(x + 62, z + 24);
+    runway(P);
+    // the way in from the terminal's road
+    strip(P.x + P.hw, P.z, -9238, P.z, 9, 0.09, [92, 92, 94], L.curb);
+    strip(-9242, P.z - 2, -9118, 6501, 9, 0.095, [92, 92, 94], L.curb);
 }
 
 let built = false;
 // a chunk being built (its corner ux, uz; 64 m): draw the pieces standing in it into its ground mesh, add what is solid
 export function baseChunk(sb, lots, ux, uz, ground) {
     let any = false;
-    for (let i = 0; i < BASES.length; i++) { const B = BASES[i]; if (B.x + B.hw + 8 > ux && B.x - B.hw - 8 < ux + 64 && B.z + B.hd + 8 > uz && B.z - B.hd - 8 < uz + 64) any = true; }
+    for (let i = 0; i < BASES.length; i++) {
+        const B = BASES[i];
+        if (B.x + B.hw + (B.run ? 110 : 8) > ux && (B.run ? B.run - 10 : B.x - B.hw - 8) < ux + 64 && B.z + B.hd + 8 > uz && B.z - B.hd - (B.run ? 210 : 8) < uz + 64) any = true;
+    }
     if (!any) return;
     if (!built) { built = true; build((x, z) => baseGround(x, z)); }
     baseGround = ground;

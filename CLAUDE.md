@@ -688,6 +688,10 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   all streaming to stop (hardly ever at the wheel). **Rule: whatever holds the streaming must end when it is not advancing.**
   Places: a sign over every door (safehouses too), the ring and badge on the pavement as drawn (`footAt`), larger, seen to
   ~130 m. Check: `tests/loadfix.mjs`.
+- **0.28.0 the airplane** (owner 2026-12-07): a Cessna at Ibn Battouta airport (`world/bases.js` BASES[2]: compound,
+  runway; guards in `sim/military.js`), flown by `sim/flight.js` (stabilised / manual; radio-transmitter sticks). camMode 7 is
+  any aircraft, `airK` in main.js says which. Models `tools/air-models.mjs` -> `assets/air/` (also quad, RC plane, RC car for
+  next step), loops `tools/audio-air.mjs`. Check: `tests/plane.mjs`. Far west of the airport only the tile row z 6332..6588 exists.
 - **0.27.0 Act 2 rework** (owner 2026-12-07: boat and helicopter introduced in Act 2, multi-step, doable): m19 boat + swim,
   m29 and m33 helicopter, m30 boat + swim + base infiltration; m21, m26, m27 longer. Ids and order unchanged (saves keep place).
   New steps in `sim/missions.js`: `swim`, `near`, `board`, `fly`, `land`, `out`, goto mode `ashore`, `disguise 2` (army).

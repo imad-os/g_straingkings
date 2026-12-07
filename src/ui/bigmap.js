@@ -160,7 +160,8 @@ function frame() {
         const PC = policeCars(); for (let i = 0; i < PC.length; i++) { const q = PC[i]; if (!q.mode) continue; c.fillStyle = '#ff4646'; c.fillRect(SX(q.x) - 6, SZ(q.z) - 6, 12, 12); }
         if (!heat.seen) { c.beginPath(); c.arc(SX(heat.cx), SZ(heat.cz), heat.r / m, 0, 6.2832); c.lineWidth = 3; c.strokeStyle = 'rgba(255,90,90,0.8)'; c.stroke(); }
     }
-    // (0.26.0) the military bases: their ground and name
+    // (0.26.0) the military bases: their ground and name; (0.28.0) the airport's runway
+    for (let i = 0; i < BASES.length; i++) { const B = BASES[i]; if (B.run) { c.fillStyle = 'rgba(180,184,190,0.7)'; c.fillRect(SX(B.run), SZ(B.z - 15), SX(B.x - B.hw) - SX(B.run), SZ(B.z + 15) - SZ(B.z - 15)); } }
     for (let i = 0; i < BASES.length; i++) {
         const B = BASES[i], x0 = SX(B.x - B.hw), z0 = SZ(B.z - B.hd), w = SX(B.x + B.hw) - x0, h = SZ(B.z + B.hd) - z0;
         c.fillStyle = 'rgba(122,140,72,0.45)'; c.fillRect(x0, z0, w, h); c.lineWidth = 2 * SC; c.strokeStyle = '#b9c77a'; c.strokeRect(x0, z0, w, h);

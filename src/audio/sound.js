@@ -18,8 +18,9 @@ const SFX = ['impactMetal_heavy_000', 'impactMetal_heavy_001', 'impactMetal_heav
 const ENG = ['eng_car', 'eng_diesel', 'eng_bus', 'eng_scooter', 'eng_moto'];     // one recorded engine per kind of vehicle, its pitch follows the revs
 const ENG_OF = { hatch: 0, sedan: 0, police: 0, van: 1, pickup: 1, suv: 1, bus: 2, scooter: 3, moto: 4, taxi: 0, c3: 0, truck: 2, tipper: 2 };
 const ENG_RATE = [0.8, 0.75, 0.7, 0.8, 0.75];                                       // playback speed at idle (x1.0 = as recorded)
+const AIRL = ['air_plane', 'air_quad', 'air_rcplane', 'air_rccar'];
 const HELI_LOOP = 'heli_' + ((Math.random() * 3) | 0);   // (0.16.36: the helicopter, one of three takes a session, made by tools/heli-sound.py at the owner's word)
-const LOOPS = ['rain', 'wind', 'siren', 'horn', 'fire', 'fly_idle', 'fly_run', HELI_LOOP].concat(ENG);   // recorded loops (assets/audio/loop/<name>.ogg, credited in assets/LICENSES/freesound.txt)
+const LOOPS = ['rain', 'wind', 'siren', 'horn', 'fire', 'fly_idle', 'fly_run', 'air_plane', 'air_quad', 'air_rcplane', 'air_rccar', HELI_LOOP].concat(ENG);   // recorded loops (assets/audio/loop/<name>.ogg, credited in assets/LICENSES/freesound.txt)
 const PISTOL = ['pistol_0', 'pistol_1', 'pistol_2'], SMG = ['smg_0', 'smg_1', 'smg_2'];
 const SHOTS = PISTOL.concat(SMG);     // recorded gunshots (assets/audio/sfx/<name>.ogg)
 
@@ -106,6 +107,12 @@ export function updateSound(S) {
     if (snd.src.fly_run) snd.src.fly_run.playbackRate.setTargetAtTime(0.7 + 0.3 * fr, t, 0.15);
     loopGain('fly_idle', 0.75 * Math.min(1, fr * 1.6) * (1 - fp) * fd, t, 0.15);
     loopGain('fly_run', 0.9 * fr * fp * fd, t, 0.15);
+    // (0.28.0) the airplane / an RC vehicle (S.air: its motor 0..1, S.airK: which, S.airD: how far from the listener)
+    for (let i = 0; i < AIRL.length; i++) {
+        const on = S.airK === i && S.air > 0.02, far = i ? 70 : 260, k = on ? (S.airD < 4 ? 1 : S.airD < far ? Math.pow(1 - S.airD / far, 1.5) : 0) : 0;
+        if (on && snd.src[AIRL[i]]) snd.src[AIRL[i]].playbackRate.setTargetAtTime(0.65 + 0.6 * S.air, t, 0.12);
+        loopGain(AIRL[i], on ? 0.8 * k * Math.min(1, 0.25 + S.air) : 0, t, 0.15);
+    }
     loopGain('fire', S.fire < 40 ? 0.9 * Math.pow(1 - S.fire / 40, 1.6) : 0, t, 0.3);   // (0.10.11: the nearest fire's crackle)
     musicFrame(S.music || '', S.musicGain || 0, S.musicMuffle || 0, t);
     loopGain('rain', 0.7 * S.rain, t, 0.6);

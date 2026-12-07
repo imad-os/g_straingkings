@@ -38,3 +38,9 @@ sfx/skid:         "tire_skid_02" by loganzsound, https://freesound.org/s/774265/
 Added 2026-12-04 for the player's helicopter, from their public previews, CC0 1.0; cut, looped and levelled by tools/audio-heli.mjs:
 loop/fly_idle:   "Robinson R44 helicopter take off" by geoffvt, https://freesound.org/s/810715/
 loop/fly_run:    "Helicopter fly" by geoffvt, https://freesound.org/s/835994/
+
+Added 2026-12-07 for the airplane and the RC vehicles, from their public previews, CC0 1.0; cut, looped and levelled by tools/audio-air.mjs:
+loop/air_plane:   "A small propeller plane.wav", https://freesound.org/s/403316/
+loop/air_quad:    "Parrot AR.Drone 2.0 indoors.mp3", https://freesound.org/s/246351/
+loop/air_rcplane: "S25-01 Gas-powered model airplane flies until motor dies.wav", https://freesound.org/s/675746/
+loop/air_rccar:   "Driving sounds of remoted controlled toy car", https://freesound.org/s/455105/
