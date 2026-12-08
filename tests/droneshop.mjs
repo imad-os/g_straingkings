@@ -73,7 +73,7 @@ await page.evaluate(() => { const K = window.SK, c = K.club; K.walkTo(c.ox + c.z
 await shot('display'); check('the display says see the drones', /See the drones/.test(await prompt()), await prompt());
 await press(0); await page.waitForTimeout(1200);
 const rows = () => page.evaluate(() => Array.from(document.querySelectorAll('.gm-item')).filter(e => e.offsetParent).map(e => e.textContent));
-let r = await rows(); check('the shop screen: three, with prices', r.length === 3 && /3000 DH/.test(r[0]) && /4500 DH/.test(r[1]) && /1200 DH/.test(r[2]), r.join(' | '));
+let r = await rows(); check('the shop screen: three vehicles, priced', r.length === 7 && /3000 DH/.test(r[0]) && /4500 DH/.test(r[1]) && /1200 DH/.test(r[2]), r.join(' | '));
 await press(0); st = await state(); check('no money: nothing bought', !st.own.length && st.money < 3000, JSON.stringify(st) + ' ' + await T());
 await page.evaluate(() => { window.SK.game.money = 5000; }); await page.waitForTimeout(500);
 await press(0); st = await state(); check('quadcopter bought', st.own.join() === '0' && st.money === 2000, JSON.stringify(st) + ' ' + await T()); await shot('shop');

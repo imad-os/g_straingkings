@@ -299,7 +299,7 @@ function roomMap(c, k) {
     for (let i = 0; i < PL.length; i++) { const P = PL[i]; if (!P.on || !P.inRoom) continue; c.beginPath(); c.arc(P.x, P.z, 3 / k, 0, 6.2832); c.fillStyle = '#aeb6c6'; c.fill(); }
 }
 function drawMinimap(eye, yaw) {
-    const inRoom = room.on && !!club.T, c = mmc, cx = MMPX / 2, view = rc.on ? 320 : VIEW, k = MMR / (inRoom ? ROOM_VIEW : view);   // (0.35.0: wider while he flies a drone, round the drone)
+    const inRoom = room.on && !!club.T, c = mmc, cx = MMPX / 2, view = rc.on ? (mission.look ? 60 : 320) : VIEW, k = MMR / (inRoom ? ROOM_VIEW : view);   // (0.35.0: wider while he flies a drone, round the drone)
     const px = rc.on ? rc.o.x : player.on ? player.x : drive.on ? drive.veh.px : eye[0], pz = rc.on ? rc.o.z : player.on ? player.z : drive.on ? drive.veh.pz : eye[2];
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.fillStyle = inRoom ? '#10141b' : '#0d2236'; c.fillRect(0, 0, MMPX, MMPX);
@@ -338,6 +338,12 @@ function drawMinimap(eye, yaw) {
     for (let i = 0; i < A.length; i++) {
         const a = A[i]; if (!a.on || a.inCar || a.P.hp <= 0 || (!a.hostile && a.role !== 0)) continue;
         c.beginPath(); c.arc(a.x, a.z, 4 / k, 0, 6.2832); c.fillStyle = a.role === 0 ? '#5d8cff' : '#ff4d4d'; c.fill();
+    }
+    const LK = mission.look;                                         // (0.37.0) a lookout he must keep out of: where he is looking
+    if (LK && LK.on) {
+        const a0 = 1.5708 - LK.h;
+        c.beginPath(); c.moveTo(LK.x, LK.z); c.arc(LK.x, LK.z, 13, a0 - 0.6, a0 + 0.6); c.closePath(); c.fillStyle = 'rgba(255,77,77,0.35)'; c.fill();
+        c.beginPath(); c.arc(LK.x, LK.z, 4 / k, 0, 6.2832); c.fillStyle = '#ff4d4d'; c.fill();
     }
     c.restore();
     // the target: on the map, or an arrow on the rim

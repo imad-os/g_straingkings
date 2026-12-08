@@ -114,7 +114,7 @@ export function shopRows(S, at) {
         return r;
     }   // (0.16.30: a C3's accent colour)
     if (S.kind === 'courier') return ['courier'];
-    if (S.kind === 'drones') return ['dr0', 'dr1', 'dr2'];
+    if (S.kind === 'drones') return ['dr0', 'dr1', 'dr2', 'sp0', 'sp1', 'sp2', 'sp3'];   // (0.37.0: and the spy contracts)
     if (S.kind === 'race') return ['race'];
     if (S.kind === 'fight') return ['fight'];
     if (S.kind === 'biz') return shops.owned[S.id] ? ['collect', 'up0', 'up1'] : ['buybiz'];
@@ -131,6 +131,7 @@ export function goodState(S, id) {                 // 'owned', 'full' or the pri
         if (g.armour && (player.armour || 0) >= 100) return 'full';
         return g.price;
     }
+    if (id[0] === 's' && id[1] === 'p') return env0.state(S, id);
     if (S.kind === 'drones') return shops.owned['rc' + id[2]] ? 'owned' : rcShop.price[+id[2]];
     if (id === 'respray') return S.price;
     if (id === 'repair') return drive.hp >= 99.5 ? 'full' : Math.max(80, Math.round((100 - drive.hp) * 6));
@@ -156,6 +157,7 @@ export function useGood(S, id, env) {
         if (m[1] > game.money) return 'noMoney';
         why('food', S.id); game.money -= m[1]; player.hp = Math.min(stats.hp, player.hp + m[2]); biz.got = m[2]; env.ate(id.slice(2)); return 'ate';
     }
+    if (id[0] === 's' && id[1] === 'p') return env.job(S, id);                                        // (a spy contract)
     if (id === 'sell' || id === 'courier' || id === 'race' || id === 'fight') return env.job(S, id);     // side jobs: paid by them, not paying
     if (id.length === 2 && id[0] === 'w') return '';                                    // the export list: information only
     const st = goodState(S, id);
