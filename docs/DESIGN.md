@@ -392,7 +392,13 @@ when a player uses the remote.
 - **Back** opens the game's own pause menu during play (Back twice quickly is My PC's menu). On the title screen,
   `onInput` returns `false` for `cancel`, so My PC's menu opens.
 - **Touch pad:** sends the same actions, so the Easy scheme works on a phone. A phone in the Game controller's Buttons
-  mode is a real gamepad and gets the full scheme.
+  mode is a real gamepad and gets the full scheme. **0.38.0, on foot with the touch pad (device `'touch'`), PUBG-style
+  (`src/touch.js`):** the pad's one stick is only the run (its four directions as a camera-relative direction, a diagonal =
+  two; never the remote's turn on the spot, no drift of the camera in behind him: `player.touch`), and a finger dragged on the
+  picture turns the camera (`lookBy`: the whole width = 3.4 rad, the whole height = 1.9 rad; only the right 65 % of the screen
+  starts it; not under a menu, the phone, a talk...). In a car, in menus and in the phone the pad is the arrows as before.
+  The touches of a phone used as a controller for the TV never reach the game (the game runs on the TV): there the stick
+  reaches it as a gamepad's left stick, and the camera needs a right stick (My PC's pad has none).
 
 ## 7. Screens, HUD, languages
 
@@ -1837,3 +1843,14 @@ late frame; Detailed 30 28.9 FPS (7 % late) by day at the automatic resolution, 
   the building's own corner (not world coordinates), distances under a few hundred metres, local positions per tile.
 - **Never feed an interpolated value into a hash** (`fract(sin(x) * 43758.5)`): tiny rounding differences between
   pixels become noise. Round it first, or pass ids as `flat` varyings.
+
+
+### Locked cars (0.34.0, reworked 0.38.0)
+`src/sim/locks.js`: every parked or driving car has a fixed lock from its model, paint and place. **Old models** (the petit
+taxi, the lorries, the two-wheelers, most hatches / vans / pickups) have a **key lock**: tier 1, picked on `src/ui/lock.js`'s
+pick screen with **2-4 pins** (`pinsOf`; more pins = a narrower sweet spot, two picks instead of three at four). **Modern
+models** (saloon, SUV, the C3, some hatches / vans / pickups) have an **electronic lock**: tier 2 (tier 3 hardened: another
+code, less time), opened only by the WAiNK hack (arrow codes); a hack that goes through opens the doors, no pick after it.
+Pick screen: a tube per pin with an LED (off = far, amber = near the place, green = on it, with a tick), the lifted driver pin
+and a green tube once set, the picks left as small pick icons. Traffic drivers of modern cars lock up unless a gun is out.
+Check: `tests/touchlock.mjs`.

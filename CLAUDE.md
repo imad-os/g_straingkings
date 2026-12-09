@@ -688,6 +688,12 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   all streaming to stop (hardly ever at the wheel). **Rule: whatever holds the streaming must end when it is not advancing.**
   Places: a sign over every door (safehouses too), the ring and badge on the pavement as drawn (`footAt`), larger, seen to
   ~130 m. Check: `tests/loadfix.mjs`.
+- **0.38.0 phone touch + locks** (owner 2026-12-09): the phone's touch pad on foot, PUBG-style (`src/touch.js`, `touchPlay` / `TCH` in main.js,
+  `lookBy` / `player.touch` in player.js): the stick only runs (camera-relative, no turn on the spot, no camera drift), a finger dragged
+  on the picture (right 65 %) turns the camera. **Locks:** old models have a key lock (tier 1, picked, 2-4 pins), modern ones an
+  electronic lock (tier 2 / 3, hacked from WAiNK, the doors open when the code is through, no pick); the pick screen has a tube + LED
+  per pin, picks-left icons and a tick when the pick is on the pin's place (`lock.ticks`; `src/sim/locks.js` `pinsOf`). Strings in
+  `src/i18n-act2.js` (`lk_*`, `wk_lock`). Test `tests/touchlock.mjs` (replaces the pre-0.38 `tests/locks.mjs`).
 - **0.37.0 spy contracts** (owner: missions that use the drones): src/sim/spy.js, taken at a drone shop's counter (rows sp0..sp3; `jobs.kind 'spy'`, one at a time, the taken row cancels): meet 900 DH (quad, film two men 15 s from 15-60 m), tail 1400 (quad, follow the man in red; 20 s out of view loses him), survey 1100 (plane, three sites), ear 1200 (RC car beside two men, outside the lookout's cone). The quad's camera tilts and zooms on the target while it has it (spyCamera). Test tests/spy.mjs.
 
 **0.36.0 drone shops** (owner: "they need to be bought from shops"): kind 'drones' (Aéro Détroit, Pixel RC; their own room 'hobby' with the real models on tables; spread last in src/sim/places.js so older places keep their spots); quadcopter 3000, plane 4500, RC car 1200 DH; kept as 'rc0'..'rc2' in shops.owned (saved with `own`); the trunk offers only what he owns. In `?dev` all are his unless `&rcshop`. Test tests/droneshop.mjs.

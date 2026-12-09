@@ -1,12 +1,16 @@
 // (0.34.0) Breaking into a car (src/sim/locks.js), on the screen. Two games, built once, redrawn only when they change.
-//  pick: the left stick (◀ ▶) sets the pick's angle; pull the right stick down (▲, ZR or A) to turn the cylinder. Near the
-//        right angle it turns further; forced where it will not go, the pick bends and breaks. All pins set: the door opens.
-//  hack: (from WAiNK) a code of arrows shows for a moment, then he enters it: the D-pad, the arrows or flicks of a stick.
+//  pick: (a traditional key lock, 2-4 pins) the left stick (◀ ▶) sets the pick's angle; pull the right stick down (▲, ZR or A) to
+//        turn the cylinder. Near the right angle it turns further; forced where it will not go, the pick bends and breaks.
+//        0.38.0: each pin has its own indicator (waiting / the one being picked / set), its LED goes amber when the pick is
+//        near the right place and green, with a tick, when it is there. All pins set: the door opens.
+//  hack: (a modern electronic lock, from WAiNK) a code of arrows shows for a moment, then he enters it: the D-pad, the arrows
+//        or flicks of a stick. Through the last code the doors open.
 // done: 1 opened, -1 failed (the alarm), -2 stepped away. B / Back steps away.
-export const lock = { open: false, mode: '', tier: 1, done: 0, ang: 90, sweet: 90, tol: 12, pins: 2, k: 0, turn: 0, stress: 0, picks: 3,
-    hl: false, hr: false, ht: false, armed: false, code: [], round: 0, rounds: 2, at: 0, show: 0, left: 0, strikes: 0, flick: false };
+export const lock = { open: false, mode: '', tier: 1, done: 0, ang: 90, sweet: 90, tol: 12, pins: 2, picks0: 3, ticks: 0, k: 0, turn: 0, stress: 0, picks: 3,
+    hl: false, hr: false, ht: false, armed: false, zone: 0, code: [], round: 0, rounds: 2, at: 0, show: 0, left: 0, strikes: 0, flick: false };
 const DIRS = ['up', 'right', 'down', 'left'], GLYPH = { up: '▲', right: '▶', down: '▼', left: '◀' };
-let E = null, root = null, elTitle, elSub, elHint, elState, pickBox, hackBox, elPick, elCyl, elPins, elCode, elBar, rnd = Math.random;
+let E = null, root = null, elTitle, elSub, elHint, elState, pickBox, hackBox, elPick, elCyl, elPins, elPicks, elCode, elBar, rnd = Math.random;
+const PINC = [];                                  // (the class last written to each pin: nothing is rewritten that did not change)
 function el(tag, cls, text, parent) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; }
 export function lockSetup(env) { E = env; }   // { t(): the strings, sound(kind), end(done, mode) }
 function build() {
@@ -15,7 +19,7 @@ function build() {
     pickBox = el('div', 'lk-pickbox', null, root);
     const face = el('div', 'lk-face', null, pickBox); elCyl = el('div', 'lk-cyl', null, face); el('i', 'lk-slot', null, elCyl); el('i', 'lk-wrench', null, elCyl);
     elPick = el('div', 'lk-pick', null, face);
-    elPins = el('div', 'sf-slots', null, root);
+    elPins = el('div', 'lk-pins', null, root); elPicks = el('div', 'lk-picks', null, root);
     hackBox = el('div', 'lk-hack', null, root); elCode = el('div', 'lk-code', null, hackBox); const bar = el('div', 'lk-bar', null, hackBox); elBar = el('i', null, null, bar);
     elState = el('div', 'sf-wrong', '', root);
     elHint = el('div', 'sf-hint', '', root);
@@ -25,14 +29,17 @@ function open(mode, tier, name) {
     lock.open = true; lock.mode = mode; lock.tier = tier; lock.done = 0; lock.hl = lock.hr = lock.ht = false; lock.armed = false;
     const t = E.t(); elSub.textContent = name || ''; elState.textContent = '';
     elTitle.textContent = mode === 'pick' ? t.lk_pick : t.lk_hack; elHint.textContent = mode === 'pick' ? t.lk_pickHint : t.lk_hackHint;
-    pickBox.style.display = elPins.style.display = mode === 'pick' ? '' : 'none'; hackBox.style.display = mode === 'hack' ? '' : 'none';
+    pickBox.style.display = elPins.style.display = elPicks.style.display = mode === 'pick' ? '' : 'none'; hackBox.style.display = mode === 'hack' ? '' : 'none';
     root.classList.add('on'); document.body.classList.add('safeOn');
 }
-export function pickOpen(tier, name) {
+// pins: the lock's levels (2-4, src/sim/locks.js pinsOf): more pins = a narrower sweet spot and two picks instead of three at four
+export function pickOpen(tier, name, pins) {
     open('pick', tier, name);
-    lock.tol = tier >= 3 ? 6 : tier === 2 ? 9 : 12; lock.pins = tier >= 3 ? 3 : 2; lock.k = 0; lock.picks = tier >= 3 ? 2 : 3; lock.ang = 90; lock.turn = lock.stress = 0;
-    elPins.textContent = ''; for (let i = 0; i < lock.pins; i++) el('div', 'sf-slot' + (i ? '' : ' now'), '—', elPins);
-    sweet(); picksText(); PAINTED.a = -1; paintPick();
+    lock.pins = Math.max(2, Math.min(4, pins | 0 || 2)); lock.tol = 12 - (lock.pins - 2) * 2; lock.k = 0; lock.picks = lock.pins >= 4 ? 2 : 3; lock.picks0 = lock.picks;
+    lock.ang = 90; lock.turn = lock.stress = 0; lock.zone = 0;
+    elPins.textContent = ''; PINC.length = 0;
+    for (let i = 0; i < lock.pins; i++) { const p = el('div', 'lk-pin', null, elPins); el('i', 'lk-led', null, p); const tube = el('div', 'lk-tube', null, p); el('b', 'lk-drv', null, tube); el('span', 'lk-n', String(i + 1), p); PINC.push(''); }
+    sweet(); picksText(); PAINTED.a = -1; paintPick(); paintPins();
 }
 export function hackOpen(tier, name) {
     open('hack', tier, name);
@@ -46,8 +53,20 @@ function finish(done) {
     if (done === -2) { lockClose(); E.end(done, mode); return; }
     setTimeout(() => { lockClose(); E.end(done, mode); }, 700);
 }
-function sweet() { let s; do { s = 15 + rnd() * 150; } while (Math.abs(s - lock.ang) < 25); lock.sweet = s; }
-function picksText() { elState.textContent = E.t().lk_picks.replace('%d', lock.picks); }
+function sweet() { let s; do { s = 15 + rnd() * 150; } while (Math.abs(s - lock.ang) < 32); lock.sweet = s; }
+function picksText() {
+    elState.textContent = E.t().lk_picks.replace('%d', lock.picks);
+    elPicks.textContent = ''; for (let i = 0; i < lock.picks0; i++) el('i', 'lk-pk' + (i < lock.picks ? '' : ' gone'), null, elPicks);
+}
+// each pin: waiting, the one being picked (its LED amber near the right place, green on it), or set (its driver pin lifted)
+function paintPins() {
+    for (let i = 0; i < lock.pins; i++) {
+        const c = 'lk-pin' + (i < lock.k ? ' set' : i === lock.k ? ' now' + (lock.zone === 2 ? ' hot' : lock.zone === 1 ? ' warm' : '') : '');
+        if (PINC[i] !== c) { PINC[i] = c; elPins.children[i].className = c; }
+    }
+}
+// 0 far from the pin's place, 1 near it (the LED glows amber), 2 on it (green: the cylinder will turn all the way)
+function zoneNow() { const d = Math.abs(lock.ang - lock.sweet); return d <= lock.tol ? 2 : d <= lock.tol * 2.3 ? 1 : 0; }
 const PAINTED = { a: -1, t: -1, s: -1 };
 function paintPick() {
     if (PAINTED.a === lock.ang && PAINTED.t === lock.turn && PAINTED.s === lock.stress) return;   // (nothing moved: nothing written)
@@ -112,8 +131,8 @@ export function lockStep(dt, lx, pull, sx, sy) {
         const max = reach();
         lock.turn = Math.min(max, lock.turn + dt * 1.5);
         if (lock.turn >= 1) {
-            const s = elPins.children[lock.k]; s.textContent = '✓'; s.className = 'sf-slot ok'; E.sound('click'); lock.turn = 0; lock.stress = 0; lock.armed = false;
-            if (++lock.k >= lock.pins) finish(1); else { elPins.children[lock.k].classList.add('now'); sweet(); }
+            E.sound('click'); lock.turn = 0; lock.stress = 0; lock.armed = false;
+            if (++lock.k >= lock.pins) { lock.zone = 0; paintPins(); finish(1); } else { sweet(); lock.zone = zoneNow(); paintPins(); }
         } else if (lock.turn >= max && (lock.stress += dt / 0.9) >= 1) {
             lock.stress = 0; lock.turn = 0; lock.armed = false; E.sound('bad');
             if (--lock.picks <= 0) finish(-1); else picksText();
@@ -122,5 +141,7 @@ export function lockStep(dt, lx, pull, sx, sy) {
         lock.turn = Math.max(0, lock.turn - dt * 4); lock.stress = Math.max(0, lock.stress - dt * 0.6);
         if (move) lock.ang = Math.max(0, Math.min(180, lock.ang + move * dt));
     }
+    const z = zoneNow();
+    if (z !== lock.zone) { const was = lock.zone; lock.zone = z; if (z === 2 && was < 2) { lock.ticks++; E.sound('tick'); } paintPins(); }   // (the tick: the pick has just found the pin's place)
     paintPick();
 }

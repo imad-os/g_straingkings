@@ -17,7 +17,7 @@ const WALK = 1.35, JOG = 3.6, SPRINT = 6.6, AIM_RUN = 2.5, R0 = 0.3;          //
 // changing its rate would make them look hurried, so the blend follows the speed and the phase is shared
 const LOCO = [['idle', 0], ['walk', WALK], ['jog', JOG], ['run', SPRINT]];
 
-export const player = { on: false, strike: false, strikeV: 0, P: null, x: 0, y: 0, z: 0, h: 0, vx: 0, vz: 0, speed: 0, want: 0, wantH: 0, phase: 0, idleT: 0,
+export const player = { on: false, touch: false, strike: false, strikeV: 0, P: null, x: 0, y: 0, z: 0, h: 0, vx: 0, vz: 0, speed: 0, want: 0, wantH: 0, phase: 0, idleT: 0,
     aimPose: false, aimCam: false, aimK: 0, assist: false, over: false, back: false, air: false, vy: 0, airT: 0, landT: 0, hp: 100, armour: 0, calmT: 0, dead: false, hurtT: 0, camBlend: 0, camYaw: 0, camPitch: 0.18, camDist: 3.6, lookT: 9, eye: new Float32Array(3), look: new Float32Array(3), camInit: false, upT: 0, turnT: 0, act: null, actT: 0,
     swim: false, swimPh: 0, swimK: 0,                                   // (0.25.0) in the water
     knockT: 0, knockDur: 3.5 };   // knocked down (thrown off a bike): he falls, lies there, gets up (s left)
@@ -96,6 +96,12 @@ function lookStep(dt, cx, cy, ak) {
     if (Math.abs(cx) > 0.01 || Math.abs(cy) > 0.01) { p.camYaw -= cx * dt * 2.6 * ak; p.camPitch = Math.max(p.aimCam ? -0.7 : -0.35, Math.min(p.aimCam ? 0.6 : 0.75, p.camPitch + cy * dt * 1.6 * ak)); p.lookT = 0; }
     else p.lookT += dt;
     p.aimK += ((p.aimCam ? 1 : 0) - p.aimK) * Math.min(1, dt * 9);
+}
+// 0.38.0 a finger dragged on the picture (src/touch.js): the camera turned straight away, in radians (finger right = look right,
+// finger up = look up), and it stays where it is put (no drift in behind him while touch is the input)
+export function lookBy(dyaw, dpitch) {
+    const p = player; if (!p.on) return;
+    p.camYaw -= dyaw; p.camPitch = Math.max(p.aimCam ? -0.7 : -0.35, Math.min(p.aimCam ? 0.6 : 0.75, p.camPitch + dpitch)); p.lookT = 0;
 }
 // (0.9.7, owner: "in Focus the aiming became slow motion too") in Focus the world steps slowly (a third as many game steps),
 // so his look and aim move here, once per drawn frame with the real time, and the camera follows each frame (main.js)
@@ -185,7 +191,7 @@ export function stepPlayer(dt, mx, mz, sprint, cx, cy, fwd, turn, pad) {
         let dy = p.h - p.camYaw; dy -= Math.round(dy / 6.283185) * 6.283185;
         p.camYaw += dy * Math.min(1, 3 * dt * Math.min(1, 0.25 + p.speed / 2));
         p.camPitch += (0.18 - p.camPitch) * Math.min(1, dt * 0.8);
-    } else if (p.lookT > 1.5 && p.speed > 0.6) {
+    } else if (!p.touch && p.lookT > 1.5 && p.speed > 0.6) {
         // a controller: the camera drifts in behind him only while he walks away from it (as in most third-person games), never
         // while he walks across or toward it, so a sideways push walks a straight line instead of a circle; standing still it stays
         let dy = p.h - p.camYaw; dy -= Math.round(dy / 6.283185) * 6.283185;
