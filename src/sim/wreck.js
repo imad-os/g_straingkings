@@ -21,7 +21,7 @@ import { playSfx, blastSound } from '../audio/sound.js';
 import { shakeAt } from './shake.js';
 
 export const BLOW_T = 9;
-const NAMES = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pickup', 'suv', 'bus', 'taxi', 'c3', 'truck', 'tipper'];
+const NAMES = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pickup', 'suv', 'bus', 'taxi', 'c3', 'truck', 'tipper', 'tesla'];
 // where the engine is, in the body's frame: height, distance ahead of the middle (per style index)
 const ENG_Y = new Float32Array(NAMES.length), ENG_Z = new Float32Array(NAMES.length);   // (was 10: the C3's engine nowhere)
 for (let i = 0; i < NAMES.length; i++) {

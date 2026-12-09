@@ -10,6 +10,9 @@
 //  - Ghost (the dark one, black and red): contracts for far more money: a hit (a man and his guard on a street), a car to bring
 //    to a drop (a body and colour, as on Mourad's list) and a package (a contact hands it over; the police may have been
 //    tipped off: a star on the way)
+//    (0.39.0, owner: "a killing job for 3000 DH is not realistic, at least 10-15k; more Ghost jobs with the drones"): the
+//    underworld's prices (a hit 12-18 thousand), and drone contracts (src/sim/spy.js through spy.via 'ghost'): film a meeting,
+//    tail a man, photograph sites from the RC plane, bug a talk with the RC car, drop a package on a roof terrace
 // One gig at a time (jobs.kind = 'gig', so no other side job, nor a story mission, at the same time). Offers come every
 // 15-35 s while an app is online and he is free; they wait a minute. No allocation per step (offers are made rarely).
 import { isBig, world, insideLot, onStreet } from '../world/world.js';
@@ -32,6 +35,8 @@ import { setHostile } from './agents.js';
 import { vipOpen } from './club.js';
 import { toLocal } from '../world/interior.js';
 import { partyDress } from '../world/people.js';
+import { rcOwned } from './shops.js';
+import { SPY, spyHooks } from './spy.js';
 
 export const FOOD = ['Snack Al Boughaz', 'Pizza Malabata', 'Tacos du Détroit', 'Chez Hadj Poisson', 'Burger Tanja', 'Dar Tajine', 'Sandwich Spartel', 'La Brochette d’Or', 'Msemen Lalla Fatima', 'Sushi Marina Bay'];
 export const SHOPN = ['Supérette Atlas', 'Hanout Souani', 'Mini-Marché Iberia', 'Épicerie du Marshan'];
@@ -97,31 +102,43 @@ function makeOffer(app) {
         // (0.15.2) the night's vice jobs too: protection money from a club, a deal in a club's VIP booth, photos of a man who should
         // not be seen leaving a club, a debt to collect (hurt, not killed)
         const k = rnd(); O.kind = k < 0.22 ? 'hit' : k < 0.42 ? 'steal' : k < 0.58 ? 'pkg' : k < 0.72 || !isNight ? 'debt' : k < 0.82 ? 'protect' : k < 0.91 || !age.x ? 'vip' : 'photo'; O.left = 90;
+        if (rnd() < droneShare()) {                                   // (0.39.0) a drone contract, for a drone he owns
+            const L = []; for (let i = 0; i < DRONE_K.length; i++) if (rcOwned(SPY[i].kind)) L.push(i);
+            const i = pick(L); O.kind = DRONE_K[i]; O.dk = i; O.drone = true; O.mark = i === 2 || i === 4 ? '' : pick(MARKS); O.sx = Math.floor(rnd() * 4);   // (a site / roof terrace: gg_sites / gg_roofs[O.sx])
+            O.pay = Math.round((DRONE_PAY[i] + rnd() * 4000) / 100) * 100; O.d0 = 300;
+            return O;
+        }
         if (O.kind === 'protect' || O.kind === 'vip' || O.kind === 'photo') {
             const L = SHOPS.filter(S => S.kind === 'club' && isOpen(S, clock.min) && Math.hypot(S.px - x, S.pz - z) > 250 && Math.hypot(S.px - x, S.pz - z) < 2600);
             if (!L.length) return null;
             const S = pick(L); O.from = S.id; O.ax = S.px; O.az = S.pz; O.anx = -Math.cos(S.h); O.anz = Math.sin(S.h);
             O.mark = O.kind === 'photo' ? pick(MARKS2) : '';
-            O.pay = Math.round((O.kind === 'protect' ? 1500 + rnd() * 1000 : O.kind === 'vip' ? 2600 + rnd() * 1000 : 1800 + rnd() * 1000) / 100) * 100;
+            O.pay = Math.round((O.kind === 'protect' ? 8000 + rnd() * 4000 : O.kind === 'vip' ? 12000 + rnd() * 4000 : 9000 + rnd() * 4000) / 100) * 100;
         } else if (O.kind === 'debt') {
             O.mark = pick(MARKS); if (!streetPoint(x, z, 400, 2000, true)) return null; O.ax = PT[0]; O.az = PT[1]; O.anx = PT[2]; O.anz = PT[3]; O.aSt = streetName; O.aStAr = streetNameAr;
-            O.pay = Math.round((1200 + rnd() * 800) / 100) * 100;
+            O.pay = Math.round((6000 + rnd() * 3000) / 100) * 100;
         } else if (O.kind === 'hit') {
             O.mark = pick(MARKS); if (!streetPoint(x, z, 500, 2200, true)) return null; O.ax = PT[0]; O.az = PT[1]; O.anx = PT[2]; O.anz = PT[3]; O.aSt = streetName; O.aStAr = streetNameAr;
-            O.pay = Math.round((2400 + rnd() * 2200) / 100) * 100;
+            O.pay = Math.round((12000 + rnd() * 6000) / 100) * 100;
         } else if (O.kind === 'steal') {
             O.si = Math.floor(rnd() * STYLES.length); O.p = [0, 2, 3, 4, 5, 6, 7, 8][Math.floor(rnd() * 8)];
             if (!streetPoint(x, z, 800, 2600, true)) return null; O.bx = PT[0]; O.bz = PT[1]; O.bnx = PT[2]; O.bnz = PT[3]; O.bSt = streetName; O.bStAr = streetNameAr;
-            O.pay = Math.round(BASE[O.si] * (1.9 + rnd() * 0.6) / 100) * 100;
+            O.pay = Math.round(BASE[O.si] * (1.25 + rnd() * 0.4) / 100) * 100;
         } else {
             if (!streetPoint(x, z, 200, 1200, true)) return null; O.ax = PT[0]; O.az = PT[1]; O.anx = PT[2]; O.anz = PT[3]; O.aSt = streetName; O.aStAr = streetNameAr;
             if (!streetPoint(O.ax, O.az, 1000, 2600, true)) return null; O.bx = PT[0]; O.bz = PT[1]; O.bnx = PT[2]; O.bnz = PT[3]; O.bSt = streetName; O.bStAr = streetNameAr;
-            O.d = Math.hypot(O.bx - O.ax, O.bz - O.az); O.pay = Math.round((1400 + O.d * 0.5) / 100) * 100;
+            O.d = Math.hypot(O.bx - O.ax, O.bz - O.az); O.pay = Math.round((4000 + O.d * 2) / 100) * 100;
         }
     }
     O.d0 = Math.hypot((O.ax || O.bx) - x, (O.az || O.bz) - z);
     return O;
 }
+// (0.39.0) the drone contracts (src/sim/spy.js SPY order), their base pay, and the share of Ghost offers they make when he owns
+// a drone (a third with one, half with all three)
+const DRONE_K = ['dmeet', 'dtail', 'dsurvey', 'dear', 'ddrop'], DRONE_PAY = [9000, 12000, 10000, 11000, 13000];
+function droneShare() { let n = 0; for (let i = 0; i < 3; i++) if (rcOwned(i)) n++; return n ? 0.2 + n * 0.1 : 0; }
+// a Ghost drone job done (or failed) through src/sim/spy.js: counted in the app
+spyHooks.ghost = (pay) => { const S = gig.st.ghost; if (pay > 0) { S.n++; S.earn += pay; S.stars += 5; } else S.stars += 1; S.rated++; gig.ver++; };
 // dev / the checks: an offer of this app (and kind) now
 export function gigOffer(app, kind) { for (let i = 0; i < 60; i++) { const O = makeOffer(app); if (O && (!kind || O.kind === kind)) { gig.offers.push(O); gig.ver++; gig.note = O; return O; } } return null; }
 export function gigFree(storyOn) { return !gig.cur && !jobs.kind && !storyOn; }
@@ -144,6 +161,12 @@ export function gigStep(dt, t, storyOn, night) {
 // Returns '' when it started, else why not: 'car', 'busy', 'declined'
 export function gigAccept(O, ask) {
     if (gig.cur || jobs.kind) return 'busy';
+    if (O.drone) {                                                    // (0.39.0) a drone contract: src/sim/spy.js runs it
+        if (!rcOwned(SPY[O.dk].kind)) return 'drone';
+        if (!gigEnv.drone || !gigEnv.drone(O)) return 'busy';
+        const i = gig.offers.indexOf(O); if (i >= 0) gig.offers.splice(i, 1); gig.ver++;
+        return '';
+    }
     if (O.app === 'yalla' && (!drive.on || drive.veh.bike || isBig(drive.si))) return 'car';
     if (ask) { const ok = rnd() < (ask === 1 ? 0.7 : 0.4); gig.offers.splice(gig.offers.indexOf(O), 1); gig.ver++; if (!ok) return 'declined'; O.pay = Math.round(O.pay * (ask === 1 ? 1.15 : 1.3) / 5) * 5; }
     else { const i = gig.offers.indexOf(O); if (i >= 0) gig.offers.splice(i, 1); }
@@ -400,7 +423,7 @@ function finish(msg, pay, stars, tip) {
     jobEnd(msg, pay); jobs.msgTip = tip || 0; jobs.msgStars = stars || 0; jobs.msgApp = O.app;
 }
 export function gigRating(app) { const S = gig.st[app]; return S.rated ? Math.min(5, (S.stars + 4.8 * 5) / (S.rated + 5)) : 4.8; }   // (starts at 4.8, five reviews' weight)
-export const gigEnv = { placeOut: null, shopName: (S) => S.id, room: () => null };
+export const gigEnv = { placeOut: null, shopName: (S) => S.id, room: () => null, drone: null };
 // for the save
 export function gigSave() { const o = {}; for (const a of APPS3) { const S = gig.st[a]; o[a] = [S.n, S.earn, S.stars, S.rated, gig.on[a] ? 1 : 0]; } return o; }
 export function gigLoad(o) {

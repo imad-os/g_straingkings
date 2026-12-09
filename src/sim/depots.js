@@ -16,7 +16,7 @@ const T = new Float32Array(3);
 // the street's width each side of its middle, along (sx, sz)
 function edge(x, z, sx, sz) { let o = 0; while (o < 14 && onStreet(x + sx * o, z + sz * o, 0)) o += 0.25; return o; }
 // a kerbside place near (x, z) wide enough for it: [x, z, heading] or null
-function findSpot(x0, z0) {
+export function findSpot(x0, z0) {
     let fallback = null;
     for (let ring = 0; ring < 6; ring++) for (let a = 0; a < (ring ? 8 : 1); a++) {
         let x = x0 + Math.cos(a * 0.785) * ring * 28, z = z0 + Math.sin(a * 0.785) * ring * 28;

@@ -16,7 +16,7 @@ const SFX = ['impactMetal_heavy_000', 'impactMetal_heavy_001', 'impactMetal_heav
     'crash_0', 'crash_1', 'crash_light', 'hit_wall', 'scrape', 'glass', 'hit_body', 'hit_bike', 'skid',   // (0.20.0 real crashes: tools/audio-street.mjs)
     'knife', 'rifle', 'shotgun', 'blast', 'bt_on', 'bt_off', 'ring_1', 'ring_2', 'note_1', 'note_2', 'car_alarm'];   // (0.16.4 the owner's ringtones, notification sounds, a car alarm)   // (0.14.4 bt_on / bt_off: the phone connecting to a vehicle and leaving it, Kenney CC0)   // (0.10.11: the owner's recordings, levelled by tools/audio-level.mjs: knife -14, guns -10..-6, the blast loudest)
 const ENG = ['eng_car', 'eng_diesel', 'eng_bus', 'eng_scooter', 'eng_moto'];     // one recorded engine per kind of vehicle, its pitch follows the revs
-const ENG_OF = { hatch: 0, sedan: 0, police: 0, van: 1, pickup: 1, suv: 1, bus: 2, scooter: 3, moto: 4, taxi: 0, c3: 0, truck: 2, tipper: 2 };
+const ENG_OF = { hatch: 0, sedan: 0, police: 0, van: 1, pickup: 1, suv: 1, bus: 2, scooter: 3, moto: 4, taxi: 0, c3: 0, truck: 2, tipper: 2, tesla: -1 };   // (0.39.0: the Tesla is electric: no engine recording, silent but its tyres)
 const ENG_RATE = [0.8, 0.75, 0.7, 0.8, 0.75];                                       // playback speed at idle (x1.0 = as recorded)
 const AIRL = ['air_plane', 'air_quad', 'air_rcplane', 'air_rccar'];
 const HELI_LOOP = 'heli_' + ((Math.random() * 3) | 0);   // (0.16.36: the helicopter, one of three takes a session, made by tools/heli-sound.py at the owner's word)

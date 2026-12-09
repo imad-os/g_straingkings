@@ -65,7 +65,7 @@ for (let i = 0; i < 4; i++) WIT.push({ P: null, t: 0, pts: 0, lvl: 0, k: 0, x: 0
 export const heat = { grace: 0, level: 0, pts: 0, unseen: 0, cx: 0, cz: 0, r: 0, seen: false, pendL: 0, pendP: 0, pendT: 0, pendK: 0, pendX: 0, pendZ: 0, dispT: 0, blockT: 0,
     siren: 1e9, flash: 0, event: '', calls: 0, kills: 0, left: 0, unit: '',
     wev: '', silenced: 0, dsc: 0, dSi: 0, dPaint: null,
-    vx: 0.5, vz: 0.5, told: false };   // (0.33.0: the way he was going when last seen; told: the circle explained this chase)   // (0.16.11 witnesses: an event for the HUD, calls stopped; the description: 1 on foot, 2 a vehicle (style, paint))
+    vx: 0.5, vz: 0.5, told: false, trk: false };   // (0.39.0 trk: he drives a tracked Tesla: they always know where he is)   // (0.33.0: the way he was going when last seen; told: the circle explained this chase)   // (0.16.11 witnesses: an event for the HUD, calls stopped; the description: 1 on foot, 2 a vehicle (style, paint))
 const CARS = [];
 const TMP = new Float32Array(2), T = new Float32Array(4), V = new Float32Array(2);
 let routeBudget = 0;
@@ -180,6 +180,7 @@ export function policeStep(dt, planes) {
     let seen = agents.seen;
     for (let i = 0; i < CARS.length; i++) { const c = CARS[i]; if ((c.mode === 1 || c.mode === 2 || c.mode === 5) && c.sees && c.near < SIGHT[heat.level]) seen = true; }
     if (heli.on && heli.sees) seen = true;
+    if (heat.trk && drive.on) seen = true;                          // (0.39.0: the Tesla's tracker gives him away)
     heat.seen = seen && heat.level > 0; agents.level = heat.level;
     // (the radio: 'searching' once he has been out of sight 4 s, 'spotted' when a unit sees him again after that: no chatter)
     if (heat.level > 0) {

@@ -200,8 +200,13 @@ void main() {
         float cap = smoothstep(0.82, 1.0, sin(w.x * 1.1 + w.y * 0.7) * 0.6 + sin(w2.x * 0.9 - w2.y * 1.2) * 0.4) * (u_wind - 0.3) * 1.4;
         c += (u_skyCol + u_sunCol * 0.12) * cap * 0.5;
     }
-    float fog = 1.0 - exp(-length(v_view) * u_fogDen);                  // per pixel: the sea is one quad 9 km out (its corners' fog is ~1)
-    o = vec4(tonemap(mix(c, u_fogCol, fog * 0.8)), 1.0);
+    float dv = length(v_view), fog = 1.0 - exp(-dv * u_fogDen);        // per pixel: the sea is one quad 9 km out (its corners' fog is ~1)
+    // (0.39.0, owner: "the water a little transparent, so swimming is not one full blue") near the eye the water lets what is
+    // under it show (his body, the boat's hull, the sand of the shallows), greener as it gets clearer; opaque far off and at
+    // grazing angles (drawn after the people with blending: main.js render)
+    float al = max(mix(0.5, 1.0, smoothstep(3.0, 45.0, dv)), min(1.0, fr * 1.6));
+    c = mix(c + vec3(0.0, 0.05, 0.045) * (u_skyCol + 0.2), c, al);
+    o = vec4(tonemap(mix(c, u_fogCol, fog * 0.8)), al);
 }`;
 
 // cut-outs: iron railings (extra 1) and palm fronds (extra 2), shaped by the UVs

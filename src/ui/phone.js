@@ -18,7 +18,7 @@ import { bank } from '../sim/bank.js';
 import { wu, wuAdd, wuUnread, wuRead } from '../sim/msgs.js';
 import { sn, ACC, likesOf, accOf, snPost } from '../sim/social.js';
 import { ryde, rydeOrder, rydeCancel, rydeFare } from '../sim/ryde.js';
-import { garage, deliver, whereOf, DELIVER } from '../sim/garage.js';
+import { garage, deliver, whereOf, DELIVER, capacity, towReq, towPlan, recoverCost } from '../sim/garage.js';
 import { radio, musicPlay, musicAct, songPos } from '../audio/radio.js';
 import { vc, NADIA, viceOffer, viceTake } from '../sim/vice.js';
 import { rel, GF, GIFTS, askOut, sendSweet, sendGift, askHeal, askAlibi, partnerOffer, askPartner, sendHome } from '../sim/romance.js';
@@ -26,6 +26,8 @@ import { photos, photoUrl, photoDelete, photoById, photoRelease } from '../sim/p
 import { fit } from '../sim/fit.js';
 import { focus as FO, stats as CS, abilityAt, NEXT_XP, MAX_LEVEL } from '../sim/focus.js';
 import { scan } from '../sim/scanner.js';
+import { tesla, autoOn, autoOff } from '../sim/tesla.js';
+import { drive as DRV } from '../sim/drive.js';
 import { gig, gigAccept, gigCancel, gigRating, APPS3 } from '../sim/gigs.js';
 import { mg, mgInit, mgOpen, mgClose, mgInput, mgTick } from './minigames.js';
 import { age, ageHidden } from '../sim/age.js';
@@ -403,6 +405,7 @@ function mapsMain() {
             const t = T(), R = [];
             if (nav.on) {
                 R.push({ t: t.m_cancel, act: () => { navClear(); E.save(); paint(); }, cls: 'warn' });
+                if (DRV.on && DRV.style === 'tesla') R.push(tesla.auto ? { t: t.ts_autoStop, act: () => { autoOff(); paint(); }, cls: 'warn' } : { t: t.ts_auto, s: t.ts_autoD, act: () => { if (autoOn()) { notify('maps', t.ts_auto, t.ts_autoOn); openPhone(false); } else notify('maps', t.ts_auto, t.ts_autoNo); }, cls: 'good' });   // (0.39.0: the Tesla drives itself along the route)
                 if (!navIsSaved()) R.push({ t: t.m_save, act: () => { navSave(); E.save(); paint(); } }); else R.push({ t: t.m_savedOk, cls: 'dim' });
             }
             R.push({ t: t.mp_city, s: t.mp_cityD, act: () => { openPhone(false); E.openMap(); } });   // (0.10.5: the city map, from the phone)
@@ -536,11 +539,11 @@ function winkMain() {
 // ---------------------------------------------------------------- My vehicles (0.14.0, src/sim/garage.js): his registered
 // vehicles, where each one is (a safehouse's garage, out in the city, under him), its condition; Scooter Bros brings one
 function vehName(G) { const M = MODELS[G.style] || MODELS.hatch; return M[0] + ' ' + M[1]; }
-function vehWhere(G) { const t = T(), w = whereOf(G); return G.gone ? t.veh_gone : w === 'driving' ? t.veh_driving : w === 'out' ? (G.x !== undefined ? E.where(G.x, G.z) : t.veh_out) : t.veh_in.replace('%s', E.safeName(w)); }
+function vehWhere(G) { const t = T(), w = whereOf(G); return G.gone ? t.veh_wreck : garage.tow && garage.tow.G === G ? t.veh_towing : w === 'driving' ? t.veh_driving : w === 'out' ? (G.x !== undefined ? E.where(G.x, G.z) : t.veh_out) : t.veh_in.replace('%s', E.safeName(w)); }
 function vehList() {
     return {
         app: 'wink', title: () => T().veh_mine,
-        card: (cd) => { const t = T(); el('small', null, t.veh_count.replace('%d', garage.list.length).replace('%m', 6), cd); el('span', null, t.veh_how, cd); },
+        card: (cd) => { const t = T(); el('small', null, t.veh_count.replace('%d', garage.list.length).replace('%m', capacity()), cd); el('span', null, t.veh_how, cd); },
         rows: () => {
             const t = T(); if (!garage.list.length) return [{ t: t.veh_none, s: t.veh_how, cls: 'dim' }];
             return garage.list.map(G => ({ t: vehName(G), s: LTR(G.plate) + '  ·  ' + vehWhere(G), bar: G.hp / 100, r: G.hp + '%', act: () => push(vehScreen(G.id)) }));
@@ -558,6 +561,16 @@ function vehScreen(id) {
             if (garage.del && garage.del.G === g) R.push({ t: t.veh_coming, cls: 'good' });
             else if (w !== 'driving' && !g.gone) R.push({ t: t.veh_deliver, s: t.veh_deliverD.replace('%d', DELIVER), cls: 'good', act: () => { const r = deliver(g); notify('wink', T().ap_wink, r ? (r === 'money' ? t.veh_money : t.gg_busy) : t.veh_onWay); E.save(); paint(); } });
             if (w === 'out' && g.x !== undefined) R.push({ t: t.ph_go, s: E.where(g.x, g.z), act: () => go({ k: 'pin', id: 'veh' + id, n: vehName(g), x: g.x, z: g.z }) });
+            // (0.39.0) the tow truck (dépannage) and, for a burnt-out one, its recovery rebuilt
+            const towed = (r, ok) => { notify('wink', T().ap_wink, r ? (r === 'money' ? t.veh_money : r === 'none' ? t.veh_noSpace : r === 'here' ? t.veh_getOut : t.gg_busy) : ok); E.save(); paint(); };
+            if (garage.tow && garage.tow.G === g) R.push({ t: t.veh_towing, s: t.veh_towingD.replace('%d', Math.max(1, Math.ceil(garage.tow.t))), cls: 'good' });
+            else if (g.gone) R.push({ t: t.veh_recover, s: t.veh_recoverD, r: E.money$(recoverCost(g)), cls: 'good', act: () => towed(towReq(g, 'shop'), t.veh_recovering) });
+            else if (w === 'out' || w === 'driving') {
+                const A = towPlan(g, 'shop'), H = towPlan(g, 'home');
+                if (A) R.push({ t: t.veh_towShop, s: t.veh_towShopD, r: E.money$(A.cost), act: () => towed(towReq(g, 'shop'), t.veh_towOrdered) });
+                if (H) R.push({ t: t.veh_towHome, s: t.veh_towHomeD.replace('%s', E.safeName(H.key)), r: E.money$(H.cost), act: () => towed(towReq(g, 'home'), t.veh_towOrdered) });
+            }
+            if (g.trk) R.push({ t: t.veh_tracked, s: t.veh_trackedD, cls: 'warn' });
             return R;
         }
     };
@@ -899,11 +912,12 @@ function fitMain() {
 // ---------------------------------------------------------------- the gig apps (0.12.0, src/sim/gigs.js): Glovo, inDrive, Ghost
 function stars(v) { return '★ ' + v.toFixed(1); }
 function streetOf(O, w) { return E.lang() === 'ar' ? (w ? O.bStAr : O.aStAr) || (w ? O.bSt : O.aSt) : (w ? O.bSt : O.aSt); }
-function offerTitle(O) { const t = T(); return O.kind === 'protect' || O.kind === 'vip' ? E.shopNameId(O.from) : O.kind === 'photo' || O.kind === 'debt' ? O.mark : O.kind === 'hit' ? O.mark : O.kind === 'steal' ? t.bodies[O.si] + ' · ' + t['col_' + COLOR[O.p]] : O.kind === 'pkg' ? t.gg_kind.pkg : O.kind === 'ride' ? O.who : O.from; }
+function offerTitle(O) { const t = T(); return O.drone ? (O.dk === 2 ? t.gg_sites[O.sx] : O.dk === 4 ? t.gg_roofs[O.sx] : O.mark) : O.kind === 'protect' || O.kind === 'vip' ? E.shopNameId(O.from) : O.kind === 'photo' || O.kind === 'debt' ? O.mark : O.kind === 'hit' ? O.mark : O.kind === 'steal' ? t.bodies[O.si] + ' · ' + t['col_' + COLOR[O.p]] : O.kind === 'pkg' ? t.gg_kind.pkg : O.kind === 'ride' ? O.who : O.from; }
 function offerLine(O) {
     const t = T();
     if (O.kind === 'food' || O.kind === 'shop') return t.gg_foodD.replace('%s', O.from).replace('%c', O.who).replace('%t', streetOf(O, 1));
     if (O.kind === 'ride') return t.gg_rideD.replace('%s', O.who).replace('%t', streetOf(O, 0)).replace('%u', streetOf(O, 1));
+    if (O.drone) return t.gg_droneD[O.dk].replace('%s', offerTitle(O)) + '  ·  ' + t.gg_needs.replace('%s', t['rc_' + ['quad', 'rcplane', 'rccar'][[0, 0, 1, 2, 0][O.dk]]]);   // (0.39.0)
     if (O.kind === 'hit') return t.gg_hitD.replace('%s', O.mark).replace('%t', streetOf(O, 0));
     if (O.kind === 'protect') return t.gg_protectD.replace('%c', E.shopNameId(O.from));                     // (0.15.2 the vice jobs)
     if (O.kind === 'vip') return t.gg_vipD.replace('%c', E.shopNameId(O.from));
@@ -952,7 +966,7 @@ function offerScreen(O) {
     const done = (r) => {
         const t = T();
         if (r === '') { notify(O.app, T()['ap_' + O.app], t.gg_started); E.save(); openPhone(false); return; }
-        notify(O.app, T()['ap_' + O.app], r === 'car' ? t.gg_needCar : r === 'declined' ? t.gg_declined : t.gg_busy);
+        notify(O.app, T()['ap_' + O.app], r === 'car' ? t.gg_needCar : r === 'drone' ? t.gg_needDrone : r === 'declined' ? t.gg_declined : t.gg_busy);
         if (r === 'declined') goBack(); else paint();
     };
     return {

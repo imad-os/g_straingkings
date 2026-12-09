@@ -1854,3 +1854,10 @@ code, less time), opened only by the WAiNK hack (arrow codes); a hack that goes 
 Pick screen: a tube per pin with an LED (off = far, amber = near the place, green = on it, with a tick), the lifted driver pin
 and a green tube once set, the picks left as small pick icons. Traffic drivers of modern cars lock up unless a gun is out.
 Check: `tests/touchlock.mjs`.
+
+
+### 0.39.0 the owner's list of 2026-12-09
+Economy x5-x10 (missions, Ghost, businesses, repairs by hp), cars registered and kept (place, hp, paint, upgrades), tow / recovery,
+the Tesla (rare, tracked, autopilot), race rivals (prize by place), drone training circuits (parks for the quadcopter, avenues for the
+plane), a see-through sea near the eye, the swim stroke forwards, traffic knocked by mass. Car parks and his own garages postponed
+(todo.md). See CLAUDE.md 0.39.0.

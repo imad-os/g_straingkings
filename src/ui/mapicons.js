@@ -16,7 +16,9 @@ export const MAP_CATS = [
     ['courier', '#f59e0b', 'mi_courier'],    // couriers
     ['mission', '#facc15', 'mi_mission'],    // the next story mission
     ['clothes', '#22c3e6', 'mi_clothes'],    // clothes shops (0.16.27)
-    ['drones', '#0d9488', 'mi_drones']       // drone shops (0.36.0)
+    ['drones', '#0d9488', 'mi_drones'],      // drone shops (0.36.0)
+    ['parking', '#1d5fd1', 'mi_parking'],    // car parks (0.39.0)
+    ['garage', '#3f7d58', 'mi_garage']       // his garages, to buy (0.39.0)
 ];
 export const CAT_N = MAP_CATS.length;
 const IDX = {}; MAP_CATS.forEach((c, i) => { IDX[c[0]] = i; });
@@ -25,7 +27,7 @@ export function catIndex(id) { return IDX[id] != null ? IDX[id] : -1; }
 export function catOf(S) {
     if (S.kind === 'safe') return 0; if (S.kind === 'guns') return 1; if (S.kind === 'respray') return 2;
     if (S.kind === 'club' || S.id === 'phare') return 3; if (S.kind === 'biz') return 4; if (S.kind === 'fight') return 5;
-    if (S.kind === 'race') return 6; if (S.kind === 'courier') return 7; if (S.kind === 'clothes') return 9; if (S.kind === 'drones') return 10; return -1;
+    if (S.kind === 'race') return 6; if (S.kind === 'courier') return 7; if (S.kind === 'clothes') return 9; if (S.kind === 'drones') return 10; if (S.kind === 'parking') return 11; if (S.kind === 'garage') return 12; return -1;
 }
 // shown on the minimap (map 1) / the city map (map 2)?
 export function mapShow(cat, map) { if (cat < 0) return false; const v = hudOpt.mapi; return !!(((v >> (cat * 2)) & 3) & map); }
@@ -105,6 +107,14 @@ const GLYPH = [
         c.lineWidth = 0.2 * u; c.beginPath(); c.moveTo(-0.62 * u, -0.62 * u); c.lineTo(0.62 * u, 0.62 * u); c.moveTo(0.62 * u, -0.62 * u); c.lineTo(-0.62 * u, 0.62 * u); c.stroke();
         c.lineWidth = 0.14 * u; for (let i = 0; i < 4; i++) { c.beginPath(); c.arc((i & 1 ? 0.62 : -0.62) * u, (i & 2 ? 0.62 : -0.62) * u, 0.32 * u, 0, 6.2832); c.stroke(); }
         c.beginPath(); c.arc(0, 0, 0.26 * u, 0, 6.2832); c.fill();
+    },
+    (c, u) => {                                                     // (0.39.0) a P: the car parks
+        c.lineWidth = u * 0.36; c.beginPath(); c.moveTo(-0.42 * u, 0.9 * u); c.lineTo(-0.42 * u, -0.85 * u); c.lineTo(0.12 * u, -0.85 * u);
+        c.arc(0.12 * u, -0.33 * u, 0.52 * u, -1.5708, 1.5708); c.lineTo(-0.42 * u, 0.19 * u); c.stroke();
+    },
+    (c, u) => {                                                     // (0.39.0) a garage: a roof over a roller door
+        c.beginPath(); c.moveTo(-u, -0.25 * u); c.lineTo(0, -u); c.lineTo(u, -0.25 * u); c.closePath(); c.fill();
+        for (let k = 0; k < 4; k++) c.fillRect(-0.68 * u, -0.12 * u + k * 0.27 * u, 1.36 * u, 0.17 * u);
     }
 ];
 // the Glovo pick-up / delivery badges (0.16.22): a fork and knife / a basket on Glovo's yellow

@@ -13,7 +13,7 @@ export const locks = { on: true };
 // by style: the share (%) left open, the share (%) of its locked ones that are MODERN (electronic), and the share (%) of those
 // that are hardened. Old diesels, the petit taxi, the lorries and the two-wheelers have key locks only.
 const BY = { hatch: [55, 30, 20], taxi: [50, 0, 0], sedan: [30, 100, 25], van: [35, 20, 15], pickup: [20, 50, 25], suv: [10, 100, 45],
-    truck: [30, 0, 0], tipper: [30, 0, 0], scooter: [45, 0, 0], moto: [20, 0, 0], c3: [40, 100, 15] };
+    truck: [30, 0, 0], tipper: [30, 0, 0], scooter: [45, 0, 0], moto: [20, 0, 0], c3: [40, 100, 15], tesla: [0, 100, 100] };   // (0.39.0: the Tesla: never open, always electronic and hardened)
 // c: the vehicle; traffic: it is driving (no place of its own); free: his, left, a mission's or a police car
 function hashOf(c, traffic) {
     let h = c.si * 7919 + (c.c ? Math.round(c.c[0] * 97) * 131 + Math.round(c.c[1] * 89) * 17 + Math.round(c.c[2] * 83) : 0);
@@ -21,7 +21,8 @@ function hashOf(c, traffic) {
     h = Math.imul(h ^ (h >>> 13), 0x5bd1e995); h ^= h >>> 15; h = Math.imul(h, 0x27d4eb2d); return (h ^ (h >>> 16)) >>> 0;
 }
 export function lockOf(c, traffic, free) {
-    if (!locks.on || !c || free || c.picked || c.own || c.mission || c.fixed || c.depot) return 0;
+    if (!locks.on || !c || free || c.picked || c.own || c.mission || (c.fixed && !c.tesla) || c.depot) return 0;
+    if (c.tesla) return 3;                                          // (0.39.0: the Tesla: always the hardened electronic lock)
     const T = BY[STYLES[c.si]]; if (!T) return 0;
     const h = hashOf(c, traffic);
     if (h % 100 < T[0]) return 0;

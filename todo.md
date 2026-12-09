@@ -32,3 +32,8 @@ Done (0.16.7-0.16.13).
 10. **The city bot's remaining counts** (`tools/citybot.mjs`, `tools/citybot-drive.mjs`, `bot_log/`): the steepest crests (72
     wheels off per 100 km), streets that end into a kerb or a building corner (47), cross-slopes, crossings on a bend, lamps
     near a kerb, one-way dead ends, people on the asphalt, traffic stuck. Each fixed or explained in the report.
+
+
+## 0.39.0 left (owner 2026-12-09)
+- The 10 real Tangier car parks and his own garages: coded (`src/world/parkings.js` PARK_PLAN, `addOwnBay` in bays.js), postponed by the owner: find their places with `tests/spots.mjs` (slow: ~4 min a place), paste them in, check pictures, then `PARKS = PARK_PLAN`.
+- Drone circuits are not on the maps yet (a hint toast when a drone goes up).

@@ -26,6 +26,8 @@ STYLES.police = Object.assign({}, STYLES.sedan, { bar: true });
 // the sign on its roof lit at night
 STYLES.taxi = Object.assign({}, STYLES.hatch, { sign: true });
 // his own Citroën C3 (0.16.28): a cleaned scan + a cabin built by the game (src/world/c3.js); these numbers for the door, the lights, the physics
+// (0.39.0) the Tesla Model 3 (owner's request): a low nose without a grille, a long raked windscreen, a glass roof, a fastback
+STYLES.tesla = { L: 4.69, W: 1.85, H: 1.44, wb: 2.875, r: 0.34, zh: 1.22, zf: 0.3, zr: -0.72, zt: -1.78, belt: 0.86, hood: 0.76, deck: 0.96, ev: true };
 STYLES.c3 = Object.assign({}, STYLES.hatch, { L: 4.0, W: 1.72, H: 1.47, wb: 2.55, r: 0.31, belt: 1.03, hood: 0.8, deck: 1.1, c3: true });
 
 function smoothstep(a, b, x) { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
@@ -232,14 +234,18 @@ export function buildCar(style, lod, noWheels, q) {   // lod 0 near (~1.4k trian
     shapeZ(b, [[-W2 * 0.8, 0.3], [W2 * 0.8, 0.3], [W2 * 0.77, 0.45], [-W2 * 0.77, 0.45]], rz, -1, DARK, 3);
     const hy = Math.max(0.42, top(half) - 0.19), ty = Math.max(0.46, top(-half) - 0.19), bright = [185, 188, 194];   // (below the end caps' top edge)
     for (const s of [1, -1]) {                   // (0.19.0) shaped lamps: swept back head lamps in a bright surround, rounded tail lamps
-        const H = [[W2 * 0.4, hy + 0.01], [W2 * 0.7, hy - 0.005], [W2 * 0.8, hy + 0.045], [W2 * 0.785, hy + 0.115], [W2 * 0.68, hy + 0.14], [W2 * 0.43, hy + 0.105]].map((p) => [p[0] * s * 0.95, p[1]]);
+        const H = (S.ev ? [[W2 * 0.5, hy + 0.06], [W2 * 0.74, hy + 0.04], [W2 * 0.86, hy + 0.08], [W2 * 0.84, hy + 0.12], [W2 * 0.7, hy + 0.125], [W2 * 0.52, hy + 0.1]] : [[W2 * 0.4, hy + 0.01], [W2 * 0.7, hy - 0.005], [W2 * 0.8, hy + 0.045], [W2 * 0.785, hy + 0.115], [W2 * 0.68, hy + 0.14], [W2 * 0.43, hy + 0.105]]).map((p) => [p[0] * s * 0.95, p[1]]);   // (0.39.0: the Tesla's slim swept lamps)
         shapeZ(b, grow(H, 1.14), fz + 0.002, 1, bright, 2); shapeZ(b, H, fz + 0.006, 1, [255, 255, 255], 4);
         const T = [[W2 * 0.52, ty + 0.015], [W2 * 0.8, ty], [W2 * 0.85, ty + 0.055], [W2 * 0.82, ty + 0.15], [W2 * 0.66, ty + 0.145], [W2 * 0.5, ty + 0.09]].map((p) => [p[0] * s * 0.93, p[1]]);
         shapeZ(b, grow(T, 1.12), rz - 0.002, -1, DARK, 3); shapeZ(b, T, rz - 0.006, -1, [255, 255, 255], 5);
     }
     const GR = [[-W2 * 0.34, hy + 0.1], [-W2 * 0.27, hy - 0.04], [W2 * 0.27, hy - 0.04], [W2 * 0.34, hy + 0.1]];
-    shapeZ(b, grow(GR, 1.08), fz + 0.001, 1, bright, 2); shapeZ(b, GR, fz + 0.005, 1, [20, 22, 24], 3);
-    if (lod < 2) for (let k = 0; k < 3; k++) quadZ(b, -W2 * 0.27, W2 * 0.27, hy - 0.01 + k * 0.035, hy - 0.002 + k * 0.035, fz + 0.009, 1, [110, 112, 118], 2);
+    if (S.ev) {                                  // (0.39.0) the Tesla: no grille, a slim intake low down; a dark glass roof
+        const IN = [[-W2 * 0.42, 0.33], [W2 * 0.42, 0.33], [W2 * 0.38, 0.4], [-W2 * 0.38, 0.4]];
+        shapeZ(b, IN, fz + 0.005, 1, [18, 19, 21], 3);
+        if (lod < 2) for (let k = 0; k < 4; k++) { const z0 = S.zr + 0.18 + (S.zf - S.zr - 0.36) * k / 4, z1 = S.zr + 0.18 + (S.zf - S.zr - 0.36) * (k + 1) / 4; quadY(b, -W2 * 0.58, W2 * 0.58, z0, z1, roofLine(S, (z0 + z1) / 2) + 0.008, [14, 16, 20], 1); }
+    } else { shapeZ(b, grow(GR, 1.08), fz + 0.001, 1, bright, 2); shapeZ(b, GR, fz + 0.005, 1, [20, 22, 24], 3); }
+    if (lod < 2 && !S.ev) for (let k = 0; k < 3; k++) quadZ(b, -W2 * 0.27, W2 * 0.27, hy - 0.01 + k * 0.035, hy - 0.002 + k * 0.035, fz + 0.009, 1, [110, 112, 118], 2);
     if (S.H - S.belt > 0.8 && !S.bus && !S.bed && lod < 2) for (const s of [1, -1]) {          // (the van: its two rear doors' windows)
         const y0 = S.belt + 0.09, y1 = roofLine(S, -half) - 0.07, P = [[0.05, y0 + 0.03], [0.08, y0], [W2 * 0.64, y0], [W2 * 0.68, y0 + 0.04], [W2 * 0.64, y1 - 0.03], [W2 * 0.59, y1], [0.08, y1], [0.05, y1 - 0.03]].map((p) => [p[0] * s, p[1]]);
         shapeZ(b, grow(P, 1.08), rz - 0.003, -1, [16, 16, 18], 3); shapeZ(b, P, rz - 0.007, -1, [34, 34, 36], 1);

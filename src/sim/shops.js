@@ -8,26 +8,31 @@ import { world, nearestRoad, streetHeading, onStreet, heightAt } from '../world/
 import { PAINTS, ACCENTS } from '../world/car.js';
 import { player } from './player.js';
 import { drive, setCondition, setUpgrades, upLevel } from './drive.js';
-import { bayAt } from '../world/bays.js';
+import { bayAt, bayX, bayZ, BAY_D, OWN_BAYS } from '../world/bays.js';
+import { PARKS, parkAt } from '../world/parkings.js';
+import { garage, regState, regCar, storeAt, takeOut, spacesAt, usedAt, GAR_UP, PARK_MAX } from './garage.js';
 import { arms, WEAPONS } from './combat.js';
 import { heat } from './police.js';
 import { game } from './state.js';
 import { stats } from './focus.js';
 import { setupPlaces, MENU } from './places.js';
+import { repairCost } from './econ.js';
+import { UNTRACK } from './tesla.js';
 
+export const RESPRAY = 6500;                                        // (0.39.0) a respray: 5-15 thousand in a real workshop
 // kind: safe / guns / respray; x, z: near where it stands; price: a safehouse to buy (0: his from the start)
 const RING_X = 410, RING_Z = -852;                                   // the fight club's ring (an empty lot behind the port's gate)
 export const SHOPS = [
     { id: 'home', kind: 'safe', x: -656, z: -812, price: 0, name: 'Ilyas' },
-    { id: 'fes', kind: 'safe', x: 60, z: 420, price: 30000, name: 'Rue de Fès' },
+    { id: 'fes', kind: 'safe', x: 60, z: 420, price: 950000, name: 'Rue de Fès' },
     { id: 'hakim', kind: 'guns', x: -1095, z: 1772, name: 'Hakim' },
-    { id: 'mourad', kind: 'respray', x: 326, z: -470, price: 400, name: 'Mourad' },
-    { id: 'atlas', kind: 'respray', x: -650, z: 3240, price: 400, name: 'Atlas' },
-    { id: 'iberia', kind: 'respray', x: -728, z: -255, price: 400, name: 'Iberia' },      // (0.32.0: five more workshops; src/world/bays.js)
-    { id: 'marchan', kind: 'respray', x: -1305, z: -522, price: 400, name: 'Marchan' },
-    { id: 'souani', kind: 'respray', x: 369, z: 708, price: 400, name: 'Souani' },
-    { id: 'benimakada', kind: 'respray', x: -216, z: 1478, price: 400, name: 'Beni Makada' },
-    { id: 'malabata', kind: 'respray', x: 2332, z: 544, price: 400, name: 'Malabata' },
+    { id: 'mourad', kind: 'respray', x: 326, z: -470, price: RESPRAY, name: 'Mourad' },
+    { id: 'atlas', kind: 'respray', x: -650, z: 3240, price: RESPRAY, name: 'Atlas' },
+    { id: 'iberia', kind: 'respray', x: -728, z: -255, price: RESPRAY, name: 'Iberia' },      // (0.32.0: five more workshops; src/world/bays.js)
+    { id: 'marchan', kind: 'respray', x: -1305, z: -522, price: RESPRAY, name: 'Marchan' },
+    { id: 'souani', kind: 'respray', x: 369, z: 708, price: RESPRAY, name: 'Souani' },
+    { id: 'benimakada', kind: 'respray', x: -216, z: 1478, price: RESPRAY, name: 'Beni Makada' },
+    { id: 'malabata', kind: 'respray', x: 2332, z: 544, price: RESPRAY, name: 'Malabata' },
     { id: 'colis', kind: 'courier', x: 40, z: 75, name: 'Colis Rapide' },                    // side jobs (src/sim/jobs.js)
     { id: 'corniche', kind: 'race', x: 650, z: 80, fx: 2600, fz: 900 },
     { id: 'montagne', kind: 'race', x: -1500, z: -540, fx: 120, fz: 1100 },
@@ -39,25 +44,31 @@ export const SHOPS = [
 ];
 // what each business costs, pays a day (DH) and its two improvements [id, price, more income]; act: from which act it is sold
 // (Le Phare: after Act 1, until Act 2's first mission gives it)
+// (0.39.0, owner 2026-12-09: "buying a business for 3500 DH is not realistic") prices as in Tangier today: a café on a good
+// street 300-450 thousand, a night club on the Corniche over a million and a half; a day's takings in proportion
+// (0.39.0) his garages to buy (src/world/bays.js OWN_BAYS) and the city's car parks, spots rented (src/world/parkings.js)
+for (const B of OWN_BAYS) SHOPS.push({ id: B.id, kind: 'garage', x: B.x, z: B.z, price: GAR_UP[1], name: { nm: B.name, ar: B.ar, big: 'GARAGE', small: B.name + '  ·  ' + B.ar, bg: ['#2c6b4a', '#17402b'], ink: '#ffffff' } });
+for (const P of PARKS) SHOPS.push({ id: P.id, kind: 'parking', x: P.x, z: P.z, price: P.price, name: { nm: P.name, ar: P.ar, big: 'PARKING', small: P.name, bg: ['#1d5fd1', '#123c86'], ink: '#ffffff' } });
 export const BIZ = {
-    phare: { price: 12000, day: 900, ups: [['sound', 3000, 0.35], ['vip', 5000, 0.5]], act: 2 },
-    zarqa: { price: 3500, day: 220, ups: [['terrace', 1200, 0.4], ['espresso', 800, 0.25]], act: 1 },
-    nejma: { price: 2800, day: 180, ups: [['terrace', 1000, 0.4], ['pastry', 700, 0.3]], act: 1 }
+    phare: { price: 1600000, day: 60000, ups: [['sound', 140000, 0.35], ['vip', 260000, 0.5]], act: 2 },
+    zarqa: { price: 380000, day: 14000, ups: [['terrace', 55000, 0.4], ['espresso', 32000, 0.25]], act: 1 },
+    nejma: { price: 320000, day: 12000, ups: [['terrace', 48000, 0.4], ['pastry', 28000, 0.3]], act: 1 }
 };
 export const BIZ_DAY = 1200;            // seconds of play for one day's takings (sleeping counts a day); the safe holds three days
 export const biz = { full: '', got: 0 };        // full: the id of a business whose safe has just filled (src/main.js tells him)
 // the gun dealer's goods: weapon (index in WEAPONS) or ammo / armour, price (DH), how many rounds
+// (0.39.0: black-market prices, in step with what the jobs now pay)
 export const GOODS = [
-    { id: 'bat', w: 1, price: 150 }, { id: 'pistol', w: 2, price: 1200, rounds: 24 }, { id: 'pammo', w: 2, ammo: 24, price: 120 },
-    { id: 'smg', w: 3, price: 4500, rounds: 60 }, { id: 'sammo', w: 3, ammo: 60, price: 300 },
-    { id: 'knife', w: 4, price: 250 }, { id: 'shotgun', w: 5, price: 6500, rounds: 18 }, { id: 'shells', w: 5, ammo: 12, price: 240 },   // Phase 4
-    { id: 'rifle', w: 6, price: 12000, rounds: 90 }, { id: 'rammo', w: 6, ammo: 60, price: 420 }, { id: 'molotov', w: 7, bottles: 3, price: 360 },
-    { id: 'vest', armour: 100, price: 600 }
+    { id: 'bat', w: 1, price: 300 }, { id: 'pistol', w: 2, price: 9000, rounds: 24 }, { id: 'pammo', w: 2, ammo: 24, price: 600 },
+    { id: 'smg', w: 3, price: 28000, rounds: 60 }, { id: 'sammo', w: 3, ammo: 60, price: 1200 },
+    { id: 'knife', w: 4, price: 400 }, { id: 'shotgun', w: 5, price: 22000, rounds: 18 }, { id: 'shells', w: 5, ammo: 12, price: 900 },   // Phase 4
+    { id: 'rifle', w: 6, price: 55000, rounds: 90 }, { id: 'rammo', w: 6, ammo: 60, price: 1800 }, { id: 'molotov', w: 7, bottles: 3, price: 600 },
+    { id: 'vest', armour: 100, price: 7500 }
 ];
 export const shops = { near: null, owned: { home: true }, ready: false };
 // (0.36.0) the RC vehicles are bought at the drone shops (kept with what he owns: 'rc0' quadcopter, 'rc1' plane, 'rc2' car).
 // all: every one his (the older checks; src/main.js)
-export const rcShop = { all: false, price: [3000, 4500, 1200] };
+export const rcShop = { all: false, price: [8500, 12000, 2500] };   // (0.39.0: a camera quadcopter, a fixed-wing FPV plane, a hobby RC car as sold today)
 export const rcOwned = (k) => rcShop.all || !!shops.owned['rc' + k];
 let env0 = { state: () => 0, act: () => 1 };                       // the side jobs' states (src/main.js: the export list, courier, races)
 export function setShopEnv(e) { env0 = e; }
@@ -67,8 +78,11 @@ const TMP = new Float32Array(4);
 export function setupShops() {
     setupPlaces(SHOPS, BIZ);                                          // (0.11.0: the clubs, the cafés, the second dealer, more couriers and races)
     for (const S of SHOPS) {
-        const B = S.kind === 'respray' && bayAt(S.id);               // (0.32.0: a workshop stands on its own spot)
+        const B = (S.kind === 'respray' || S.kind === 'garage') && bayAt(S.id);   // (0.32.0: a workshop stands on its own spot)
+        if (B && S.kind === 'garage') { S.px = bayX(B, 0, -BAY_D - 1.4); S.pz = bayZ(B, 0, -BAY_D - 1.4); S.h = B.h + Math.PI; continue; }   // (0.39.0: his garage: its door)
         if (B) { S.px = B.x; S.pz = B.z; S.h = B.h; continue; }
+        const P = S.kind === 'parking' && parkAt(S.id);
+        if (P) { S.px = P.ex; S.pz = P.ez; S.h = P.hd + Math.PI; continue; }   // (0.39.0: a car park: its barrier / booth)
         let x = S.x, z = S.z; if (nearestRoad(x, z, TMP)) { x = TMP[0]; z = TMP[2]; }
         let h = streetHeading(x, z), sx = Math.cos(h), sz = -Math.sin(h);
         if (S.land && seaward(x, z, sx, sz) > seaward(x, z, -sx, -sz)) { h += Math.PI; sx = -sx; sz = -sz; }   // (the side of the avenue away from the sea)
@@ -90,6 +104,8 @@ export function shopNear() {
     for (let i = 0; i < SHOPS.length; i++) {
         const S = SHOPS[i];
         if (S.kind === 'respray' && (S.id !== 'mourad' || drive.on)) continue;
+        if (S.kind === 'garage' && drive.on) continue;               // (0.39.0: driven into, as a workshop)
+        if (S.kind === 'parking') { const d = Math.hypot((drive.on ? drive.veh.px : player.x) - S.px, (drive.on ? drive.veh.pz : player.z) - S.pz); if (drive.on ? d < 8 && drive.veh.speed < 3 : player.on && d < 3) shops.near = S; continue; }
         if (S.kind === 'race' || (S.kind === 'safe' && drive.on && shops.owned[S.id] && !drive.veh.bike)) { if (drive.on && Math.hypot(drive.veh.px - S.px, drive.veh.pz - S.pz) < (S.kind === 'safe' ? 9 : 7) && drive.veh.speed < 3) shops.near = S; }   // (0.14.0: his safehouse's garage, in a car)
         else if (player.on && Math.hypot(player.x - S.px, player.z - S.pz) < (S.kind === 'fight' ? 3 : 2.5)) shops.near = S;
     }
@@ -100,7 +116,7 @@ export function shopNear() {
 // (0.32.0) the colours offered (PAINTS: white, silver, black, blue, red, sand, green) and the upgrades' prices: engine,
 // brakes, tyres, armour, three steps each
 const PT = [0, 2, 4, 5, 6, 7, 8];
-const UG_PRICE = [[1500, 3500, 7000], [800, 1800, 3500], [900, 2000, 4000], [2000, 4500, 9000]];
+const UG_PRICE = [[15000, 35000, 70000], [6000, 14000, 28000], [5000, 12000, 24000], [40000, 90000, 180000]];   // (0.39.0: a workshop's real prices)
 const sameColour = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) < 0.02;
 export function shopRows(S, at) {
     if (at === 'menu' || at === 'bar') return (S.offer || []).map(id => 'm_' + id);
@@ -109,18 +125,59 @@ export function shopRows(S, at) {
     if (S.kind === 'courier' && S.offer) return S.offer.map(k => 'c_' + k);
     if (S.kind === 'respray') {                                      // (0.32.0) in a car: repair, colours, upgrades
         const r = [];
+        if (drive.on && !drive.own) r.push('reg');                 // (0.39.0: the car made his)
         if (drive.on) { r.push('repair', 'pt0', 'pt1', 'pt2', 'pt3', 'pt4', 'pt5', 'pt6'); if (drive.si === 10) r.push('accent'); r.push('ug0', 'ug1', 'ug2', 'ug3'); }
-        if (S.id === 'mourad') { if (drive.on) r.push('sell'); r.push('w0', 'w1', 'w2'); }
+        if (S.id === 'mourad') { if (drive.on && drive.style === 'tesla' && drive.trk) r.push('untrack'); if (drive.on) r.push('sell'); r.push('w0', 'w1', 'w2'); }   // (0.39.0: the Tesla's tracker taken out)
         return r;
     }   // (0.16.30: a C3's accent colour)
     if (S.kind === 'courier') return ['courier'];
+    if (S.kind === 'garage' || S.kind === 'parking') {               // (0.39.0) his garage / a car park: buy, store, take out
+        const key = keyOf(S), r = [];
+        if (S.kind === 'garage' && !garage.gar[S.id]) return ['gbuy'];
+        if (drive.on) { r.push(S.kind === 'garage' ? 'gst' : 'pkst'); if (!drive.own) r.push('reg'); }
+        r.push(S.kind === 'garage' ? 'gup' : 'pkbuy');
+        if (!drive.on) for (const G of garage.list) if (G.at === key) r.push('ko' + G.id);
+        if (S.kind === 'garage' && drive.on) r.push('repair');
+        return r;
+    }
     if (S.kind === 'drones') return ['dr0', 'dr1', 'dr2', 'sp0', 'sp1', 'sp2', 'sp3'];   // (0.37.0: and the spy contracts)
     if (S.kind === 'race') return ['race'];
     if (S.kind === 'fight') return ['fight'];
     if (S.kind === 'biz') return shops.owned[S.id] ? ['collect', 'up0', 'up1'] : ['buybiz'];
     return shops.owned[S.id] ? ['save', 'sleep'] : ['buyhome'];
 }
+export const ownsPlace = (S) => S.kind === 'biz' ? !!shops.owned[S.id] : S.kind === 'garage' ? !!garage.gar[S.id] : S.kind === 'parking' ? !!garage.spots[S.id] : false;   // (the $ on the maps)
+export const keyOf = (S) => (S.kind === 'garage' ? 'g:' : S.kind === 'parking' ? 'pk:' : '') + S.id;
+function garState(S, id) {
+    if (id === 'reg') return regState();
+    if (id === 'gbuy') return S.price;
+    if (id === 'gup') { const l = garage.gar[S.id] | 0; return l >= 3 ? 'max' : GAR_UP[l + 1]; }
+    if (id === 'pkbuy') return (garage.spots[S.id] | 0) >= PARK_MAX ? 'max' : S.price;
+    if (id === 'gst' || id === 'pkst') { const k = keyOf(S); return !drive.own ? 'unreg' : usedAt(k) >= spacesAt(k) ? 'full' : 'store'; }
+    if (id[0] === 'k' && id[1] === 'o') return 'take';
+    return 0;
+}
+export const isGarId = (id) => id === 'reg' || id === 'gbuy' || id === 'gup' || id === 'pkbuy' || id === 'gst' || id === 'pkst' || (id[0] === 'k' && id[1] === 'o');
+function garUse(S, id, env) {
+    const st = garState(S, id);
+    if (id === 'reg') { const r = regCar(); if (r === 'registered') env.save(); return r === 'full' ? 'regFull' : r; }
+    if (st === 'full') return 'spaceFull';
+    if (st === 'max' || st === 'unreg' || st === 'owned' || st === 'police') return st;
+    if (id === 'gst' || id === 'pkst') { const r = storeAt(keyOf(S)); if (!r) { env.stored(S); env.save(); return 'storedHere'; } return r === 'full' ? 'spaceFull' : r; }
+    if (id[0] === 'k' && id[1] === 'o') {
+        const G = garage.list.find(g => g.id === +id.slice(2)); if (!G) return '';
+        const P = env.outPos(S); if (takeOut(G, P[0], P[1], P[2])) return 'busy';
+        env.save(); return 'takenOut';
+    }
+    if (typeof st !== 'number') return '';
+    if (st > game.money) return 'noMoney';
+    if (id === 'gbuy') { why('garage', S.id); game.money -= st; garage.gar[S.id] = 1; garage.ver++; env.save(); return 'garBought'; }
+    if (id === 'gup') { why('garage', S.id); game.money -= st; garage.gar[S.id] = (garage.gar[S.id] | 0) + 1; garage.ver++; env.save(); return 'garBigger'; }
+    if (id === 'pkbuy') { why('parking', S.id); game.money -= st; garage.spots[S.id] = (garage.spots[S.id] | 0) + 1; garage.ver++; env.save(); return 'spotBought'; }
+    return '';
+}
 export function goodState(S, id) {                 // 'owned', 'full' or the price
+    if (isGarId(id)) return garState(S, id);
     if (id[1] === '_' && id[0] === 'm') { const m = menuItem(S, id.slice(2)); return m ? m[1] : 0; }   // (a café's / a bar's menu)
     if (id[1] === '_' && id[0] === 'c') return env0.state(S, 'courier');
     if (S.kind === 'guns') {
@@ -134,7 +191,8 @@ export function goodState(S, id) {                 // 'owned', 'full' or the pri
     if (id[0] === 's' && id[1] === 'p') return env0.state(S, id);
     if (S.kind === 'drones') return shops.owned['rc' + id[2]] ? 'owned' : rcShop.price[+id[2]];
     if (id === 'respray') return S.price;
-    if (id === 'repair') return drive.hp >= 99.5 ? 'full' : Math.max(80, Math.round((100 - drive.hp) * 6));
+    if (id === 'repair') return drive.hp >= 99.5 ? 'full' : repairCost(drive.hp, drive.style);
+    if (id === 'untrack') return drive.trk ? UNTRACK : 'owned';
     if (id[0] === 'p' && id[1] === 't') return drive.paint === PAINTS[PT[+id[2]]] || (drive.si === 10 && sameColour(drive.paint, PAINTS[PT[+id[2]]])) ? 'owned' : S.price;
     if (id[0] === 'u' && id[1] === 'g') { const k = +id[2], n = upLevel(drive.up, k); return n >= 3 ? 'max' : UG_PRICE[k][n]; }
     if (id === 'accent') return Math.round(S.price * 0.6);
@@ -158,6 +216,7 @@ export function useGood(S, id, env) {
         why('food', S.id); game.money -= m[1]; player.hp = Math.min(stats.hp, player.hp + m[2]); biz.got = m[2]; env.ate(id.slice(2)); return 'ate';
     }
     if (id[0] === 's' && id[1] === 'p') return env.job(S, id);                                        // (a spy contract)
+    if (isGarId(id)) return garUse(S, id, env);                                                     // (0.39.0 his cars' places)
     if (id === 'sell' || id === 'courier' || id === 'race' || id === 'fight') return env.job(S, id);     // side jobs: paid by them, not paying
     if (id.length === 2 && id[0] === 'w') return '';                                    // the export list: information only
     const st = goodState(S, id);
@@ -183,15 +242,16 @@ export function useGood(S, id, env) {
         const acc = drive.paint[3] || 0; drive.paint = env.newPaint(drive.paint);
         if (drive.si === 10) drive.paint = [drive.paint[0], drive.paint[1], drive.paint[2], acc];   // (a C3 keeps its accent)
         if (drive.hp > 0) setCondition(100);                         // a new colour and the body mended (0.7.1)
-        if (heat.level && !(env.seen ? env.seen() : heat.seen)) env.loseHeat();
+        if (heat.level && !heat.trk && !(env.seen ? env.seen() : heat.seen)) env.loseHeat();
         env.save(); return 'resprayed';
     }
     if (id === 'repair') { why('respray', S.id); game.money -= price; setCondition(100); env.save(); return 'repaired'; }
+    if (id === 'untrack') { why('untrack', S.id); game.money -= price; drive.trk = 0; heat.trk = false; const G = drive.own ? garage.list.find(g => g.id === drive.own) : null; if (G) G.trk = 0; env.save(); return 'untracked'; }
     if (id[0] === 'p' && id[1] === 't') {                             // (0.32.0) a colour of his choosing: and the police, if they
         why('respray', S.id); game.money -= price;                    // did not see him drive in, no longer know the car
         const c = PAINTS[PT[+id[2]]];
         drive.paint = drive.si === 10 ? [c[0], c[1], c[2], drive.paint[3] || 0] : c;
-        if (heat.level && (env.seen ? env.seen() : heat.seen)) { env.save(); return 'sawYou'; }
+        if (heat.level && (heat.trk || (env.seen ? env.seen() : heat.seen))) { env.save(); return 'sawYou'; }
         if (heat.level) { env.loseHeat(); env.save(); return 'shaken'; }
         env.save(); return 'resprayed';
     }

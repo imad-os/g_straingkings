@@ -4,7 +4,9 @@
 //   tail   (quadcopter): a man in a red top walks off; keep him in view to where he is going
 //   survey (RC plane):   fly low over three sites (one picture each)
 //   ear    (RC car):     park beside two men and record, without their lookout seeing it
-// Every man here is invented. One job at a time (jobs.kind 'spy'). No allocation per step.
+//   drop   (quadcopter, 0.39.0, the Ghost app only): carry a package onto a roof terrace and set it down on the mark
+// (0.39.0, owner: "more jobs on the Ghost app using the drones") the same contracts come through the Ghost app too, for the
+// underworld's money (spy.via 'ghost': paid as a Ghost job). Every man here is invented. One job at a time (jobs.kind 'spy'). No allocation per step.
 import { why } from './bank.js';
 import { world, sightBlocked, heightAt, onStreet, insideLot } from '../world/world.js';
 import { agents, spawnAgent, freeAgent, walkAgent, dressAgent } from './agents.js';
@@ -14,10 +16,13 @@ import { mission } from '../ui/play.js';
 import { fx } from '../world/fx.js';
 import { jobs, jobTarget, jobEnd } from './jobs.js';
 import { rc } from './rc.js';
+import { roofUnder } from './chopper.js';
 
-export const SPY = [{ id: 'meet', kind: 0, pay: 900 }, { id: 'tail', kind: 0, pay: 1400 }, { id: 'survey', kind: 1, pay: 1100 }, { id: 'ear', kind: 2, pay: 1200 }];
+// pay: at a drone shop's counter (0.39.0: a private detective's fee); the Ghost app names its own (spy.pay)
+export const SPY = [{ id: 'meet', kind: 0, pay: 7500 }, { id: 'tail', kind: 0, pay: 11000 }, { id: 'survey', kind: 1, pay: 9000 }, { id: 'ear', kind: 2, pay: 9500 }, { id: 'drop', kind: 0, pay: 14000 }];
+export const spyHooks = { ghost: null };                             // (src/sim/gigs.js: a Ghost job done counts in the app)
 const NEAR = 15, FAR = 60, LIMIT = 600;
-export const spy = { m: -1, x: 0, z: 0, nx: 0, nz: 0, lock: false, aim: 0, p: 0, sus: 0, lost: 0, seen: 0, walk: 0, t: 0, watching: false, A: null, B: null, L: null, h0: 0,
+export const spy = { pay: 0, via: '', hold: 0, ry: 0, m: -1, x: 0, z: 0, nx: 0, nz: 0, lock: false, aim: 0, p: 0, sus: 0, lost: 0, seen: 0, walk: 0, t: 0, watching: false, A: null, B: null, L: null, h0: 0,
     path: new Float32Array(128), n: 0, i: 0, pts: new Float32Array(6), got: 0, ping: false };
 let seed = 4177;
 function rnd() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }
@@ -48,7 +53,7 @@ function candidates(from) {
     return n;
 }
 // one of them with a pavement; walk: with 120 m of it to walk along
-function pick(from, walk) {
+function pick(from, walk, roof) {
     const D = world.cars.drive, nc = candidates(from);
     for (let tries = 0; nc && tries < 600; tries++) {
         const c = Math.floor(rnd() * nc) % nc, r = D[CR[c]], k = CK[c];
@@ -65,15 +70,25 @@ function pick(from, walk) {
             }
             if (len < 120) continue;
         }
+        if (roof) {                                                   // (0.39.0 the drop) a roof terrace behind that pavement
+            let rx = x, rz = z, k2 = 0; while (k2 < 40 && !insideLot(rx, rz)) { rx += spy.nx * 0.75; rz += spy.nz * 0.75; k2++; }
+            if (k2 >= 40) continue;
+            rx += spy.nx * 5; rz += spy.nz * 5;
+            const ry = roofUnder(rx, rz, 400); if (ry < heightAt(rx, rz) + 5) continue;
+            spy.x = rx; spy.z = rz; spy.ry = ry; spy.h0 = h; spy.n = 0;
+            return true;
+        }
         spy.x = x; spy.z = z; spy.h0 = h; spy.n = m;
         return true;
     }
     return false;
 }
 
-export function startSpy(i, from) {
-    if (jobs.kind || !SPY[i] || !pick(from, i === 1)) return false;
-    jobs.kind = 'spy'; jobs.t = 0; jobs.pay = SPY[i].pay;
+// via: '' a drone shop's contract, 'ghost' the Ghost app's (pay: its own)
+export function startSpy(i, from, pay, via) {
+    if (jobs.kind || !SPY[i] || !pick(from, i === 1, i === 4)) return false;
+    spy.pay = pay || SPY[i].pay; spy.via = via || ''; spy.hold = 0;
+    jobs.kind = 'spy'; jobs.t = 0; jobs.pay = spy.pay;
     spy.m = i; spy.p = spy.sus = spy.lost = spy.seen = spy.walk = spy.t = 0; spy.i = 0; spy.got = 0; spy.A = spy.B = spy.L = null; spy.watching = false; spy.lock = false; spy.aim = 0;
     if (i === 2) for (let k = 0; k < 3; k++) {                       // three sites round the spot, 130 m apart
         const a = spy.h0 + k * 2.094; spy.pts[k * 2] = spy.x + Math.sin(a) * 75; spy.pts[k * 2 + 1] = spy.z + Math.cos(a) * 75;
@@ -104,10 +119,11 @@ function release(run) {
 }
 export function spyDrop() { release(false); spy.m = -1; }             // cancelled from outside (jobs ended)
 function finish(msg) {
-    const S = SPY[spy.m];
-    if (msg === 'spyDone') { why('spy', S.id); game.money += S.pay; game.rep += 15; }
+    const S = SPY[spy.m], ok = msg === 'spyDone', pay = spy.pay || S.pay;
+    if (ok) { why(spy.via === 'ghost' ? 'ghost' : 'spy', spy.via === 'ghost' ? 'ghost' : S.id); game.money += pay; game.rep += spy.via === 'ghost' ? 30 : 15; }
+    if (spy.via === 'ghost' && spyHooks.ghost) spyHooks.ghost(ok ? pay : 0);
     release(msg === 'spyBlown'); spy.m = -1;
-    jobEnd(msg, msg === 'spyDone' ? S.pay : 0);
+    jobEnd(msg, ok ? pay : 0);
 }
 
 // does the flying camera have (x, y, z) in view? (and how near it is: -1 not seeing)
@@ -131,7 +147,7 @@ export function spyStep(dt, t) {
     mission.timer = -1;
     // where he is and where the camera is: close enough, the men are there
     const ex = flying ? rc.o.x : player.x, ez = flying ? rc.o.z : player.z;
-    if (m !== 2 && !spy.A && Math.hypot(ex - spy.x, ez - spy.z) < 260) people();
+    if (m !== 2 && m !== 4 && !spy.A && Math.hypot(ex - spy.x, ez - spy.z) < 260) people();
     if (spy.A && (!spy.A.on || spy.A.P.hp <= 0 || (spy.B && spy.B.P.hp <= 0))) { finish('spyBlown'); return; }
     const k = m === 2 ? spy.got : 0, tx = m === 2 ? spy.pts[k * 2] : spy.A ? spy.A.x : spy.x, tz = m === 2 ? spy.pts[k * 2 + 1] : spy.A ? spy.A.z : spy.z;
     const dT = Math.hypot(ex - tx, ez - tz);
@@ -168,6 +184,17 @@ export function spyStep(dt, t) {
             mission.obj = t.spy_survey.replace('%p', Math.min(3, spy.got));
         }
         if (spy.got >= 3) { finish('spyDone'); return; }
+    } else if (m === 4) {                                            // (0.39.0) the drop: onto the roof's mark, still, 2 s
+        fx.goal.y = spy.ry;
+        if (flying) {
+            const o = rc.o, dh = Math.hypot(o.x - spy.x, o.z - spy.z), up = o.y - spy.ry, v = Math.hypot(o.vx, o.vz);
+            const on = dh < 2.6 && up > -0.5 && up < 3.5 && v < 1.6;
+            spy.hold = on ? spy.hold + dt : Math.max(0, spy.hold - dt * 2);
+            spy.watching = on; spy.p = Math.min(1, spy.hold / 2);
+            if (dh < 40 && up > 25) spy.sus = Math.min(1, spy.sus + dt / 40); else spy.sus = Math.max(0, spy.sus - dt / 20);   // (seen against the sky from the street when it lingers high above)
+            mission.obj = line(t.spy_drop);
+        }
+        if (spy.p >= 1) { spy.ping = true; finish('spyDone'); return; }
     } else {
         const L = spy.L;
         mission.look = L;

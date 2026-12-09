@@ -12,8 +12,8 @@ import { gl, program, canvasTexture } from '../engine/gl.js';
 const MAX = 24;
 export const marks = { n: 0, d: new Float32Array(MAX * 8), t: 0, night: 0, on: true };   // x, y, z, size, r, g, b, icon (a < 0: the ring)
 // the icons' order in the atlas (8 across, 128 px each)
-export const ICON = { club: 0, biz: 1, guns: 2, safe: 3, respray: 4, courier: 5, race: 6, fight: 7, clothes: 8 };
-export const MARK_COL = { club: [1.0, 0.25, 0.72], biz: [0.15, 0.85, 0.7], safe: [0.25, 0.9, 0.45], guns: [1.0, 0.3, 0.22], respray: [0.3, 0.6, 1.0], courier: [1.0, 0.76, 0.18], race: [0.95, 0.95, 0.95], fight: [0.72, 0.32, 1.0], clothes: [0.2, 0.85, 0.95] };
+export const ICON = { club: 0, biz: 1, guns: 2, safe: 3, respray: 4, courier: 5, race: 6, fight: 7, clothes: 8, parking: 9, garage: 10 };
+export const MARK_COL = { club: [1.0, 0.25, 0.72], biz: [0.15, 0.85, 0.7], safe: [0.25, 0.9, 0.45], guns: [1.0, 0.3, 0.22], respray: [0.3, 0.6, 1.0], courier: [1.0, 0.76, 0.18], race: [0.95, 0.95, 0.95], fight: [0.72, 0.32, 1.0], clothes: [0.2, 0.85, 0.95], parking: [0.2, 0.5, 1.0], garage: [0.3, 0.78, 0.5] };
 
 const VS = `
 precision highp float;
@@ -103,6 +103,13 @@ function atlas() {
     cell(8, () => {                                                   // a T-shirt on its hanger (the clothes shops, 0.16.27)
         c.lineWidth = 5; c.beginPath(); c.arc(0, -40, 6, 3.4, 6.6); c.stroke(); c.beginPath(); c.moveTo(0, -34); c.lineTo(-30, -18); c.lineTo(30, -18); c.closePath(); c.stroke();
         c.beginPath(); c.moveTo(-14, -18); c.lineTo(-40, -6); c.lineTo(-30, 10); c.lineTo(-20, 4); c.lineTo(-20, 40); c.lineTo(20, 40); c.lineTo(20, 4); c.lineTo(30, 10); c.lineTo(40, -6); c.lineTo(14, -18); c.quadraticCurveTo(0, -8, -14, -18); c.closePath(); c.fill();
+    });
+    cell(9, () => {                                                   // (0.39.0) a P: the car parks
+        c.lineWidth = 15; c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath(); c.moveTo(-18, 40); c.lineTo(-18, -38); c.lineTo(6, -38); c.arc(6, -14, 24, -1.5708, 1.5708); c.lineTo(-18, 10); c.stroke();
+    });
+    cell(10, () => {                                                  // (0.39.0) a garage: a roof over a roller door
+        c.beginPath(); c.moveTo(0, -42); c.lineTo(44, -12); c.lineTo(-44, -12); c.closePath(); c.fill();
+        for (let k = 0; k < 4; k++) c.fillRect(-32, -4 + k * 11, 64, 7);
     });
     return canvasTexture(cv, false);
 }

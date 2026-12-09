@@ -298,7 +298,7 @@ export function buildSwim(P, ph, k) {
     for (let s = 0; s < 2; s++) {
         const up = s ? 11 : 7, low = up + 1, sg = s ? -1 : 1, a = t + s * 3.14159;
         // the crawl: each arm round at the shoulder, forward over the water and back under it; treading: out to the sides, sculling
-        const wheel = -((a % 6.283185) * k);
+        const wheel = (a % 6.283185) * k;                               // (0.39.0, owner: the stroke went backwards: forward over the water now)
         turnLocal(up, up - 1, body, sg * c * 0.5 * Math.sin(t * 2), wheel - c * 0.5, sg * (c * (1.05 + 0.15 * Math.sin(t * 2)) + k * 0.12));
         turnLocal(low, up, body, 0, -0.35 - c * 0.45, 0);
         const th = s ? 18 : 14;

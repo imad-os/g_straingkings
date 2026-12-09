@@ -44,7 +44,7 @@ export function loadGame() {
 }
 export function clearSave() {
     MyPC.save('auto', null);
-    setStory(0); story.track = true; bankReset(); game.money = 350; game.rep = 0; game.deaths = game.arrests = game.kills = 0;
+    setStory(0); story.track = true; bankReset(); game.money = 2000; game.rep = 0; game.deaths = game.arrests = game.kills = 0;
     for (let i = 0; i < arms.have.length; i++) { arms.have[i] = i === 0; arms.ammo[i] = arms.mag[i] = 0; } arms.cur = 0; player.armour = 0;
     for (const k in shops.owned) delete shops.owned[k]; shops.owned.home = true; bizLoad(null); garageLoad(null); memReset(); resetClothes(); applyOutfit(player.P);
 }

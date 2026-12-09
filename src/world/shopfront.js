@@ -148,9 +148,9 @@ export function updateShopFronts(SHOPS, ex, ez) {
     let made = 0;
     for (let i = 0; i < SHOPS.length && made < 3; i++) {
         const S = SHOPS[i];
-        if (S.front || S.px === undefined || S.kind === 'race') continue;
+        if (S.front || S.px === undefined || S.kind === 'race' || S.kind === 'parking') continue;   // (0.39.0: a car park has its own signs)
         const d2 = (S.px - ex) ** 2 + (S.pz - ez) ** 2; if (d2 > 220 * 220 || !built(S.px, S.pz)) continue;
-        if (S.kind === 'respray') {                                             // (0.32.0) a workshop: only its sign, over its door
+        if (S.kind === 'respray' || S.kind === 'garage') {                      // (0.32.0) a workshop: only its sign, over its door (0.39.0: his garages too)
             const B = bayAt(S.id); if (!B || B.y === null) continue;
             const F = { ax: B.x - B.fx * 4.37, az: B.z - B.fz * 4.37, tx: -B.fz, tz: B.fx, nx: -B.fx, nz: -B.fz };
             const b = new Builder(64), face = new Builder(16);

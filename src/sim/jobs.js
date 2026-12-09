@@ -25,8 +25,9 @@ import { PAINTS } from '../world/car.js';
 import { focusJobEnd, challengeStart } from './focus.js';
 import { room } from './player.js';
 import { FIRST } from './places.js';
+import { racersStart, racersStep, racersFinish, racersStop, PRIZE } from './racers.js';
 
-export const STYLES = ['hatch', 'sedan', 'van', 'pickup', 'suv'], BASE = [900, 1500, 1300, 1900, 2400];   // (the export list's bodies: t.bodies)
+export const STYLES = ['hatch', 'sedan', 'van', 'pickup', 'suv'], BASE = [6000, 9500, 8500, 12000, 15500];   // (0.39.0: a chop shop's real prices)   // (the export list's bodies: t.bodies)
 // paint index -> colour name key (PAINTS: white, white, silver, grey, black, dark blue, red, beige, green, white)
 export const COLOR = ['white', 'white', 'silver', 'grey', 'black', 'blue', 'red', 'beige', 'green', 'white'];
 export const jobs = { kind: '', t: 0, limit: 0, tx: 0, tz: 0, pay: 0, dist: 0, courierN: 0, wanted: [], best: {}, cps: new Float32Array(128), cpN: 0, cp: 0, race: null, msg: '', count: 0, R: null,
@@ -37,7 +38,7 @@ function rnd() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 
 
 
 export function initJobs() { if (!jobs.wanted.length) for (let i = 0; i < 3; i++) jobs.wanted.push(newWanted()); }
-function newWanted() { const si = Math.floor(rnd() * STYLES.length), p = [0, 2, 3, 4, 5, 6, 7, 8][Math.floor(rnd() * 8)]; return { si, p, price: BASE[si] + Math.round(rnd() * 5) * 100 }; }
+function newWanted() { const si = Math.floor(rnd() * STYLES.length), p = [0, 2, 3, 4, 5, 6, 7, 8][Math.floor(rnd() * 8)]; return { si, p, price: BASE[si] + Math.round(rnd() * 5) * 600 }; }
 function here() { return player.on ? player : drive.on ? { x: drive.veh.px, z: drive.veh.pz } : player; }
 
 // ---------------------------------------------------------------- the export list
@@ -58,7 +59,7 @@ export function sellCar(env) {
 }
 
 // ---------------------------------------------------------------- courier runs
-export function courierPay(d) { return Math.round((150 + d * 0.3) / 10) * 10; }
+export function courierPay(d) { return Math.round((250 + d * 0.45) / 10) * 10; }
 // (0.11.0) kind: 'parcel', 'express' (a quarter less time, 60 % more pay) or 'fragile' (35 % more; broken if he is hurt)
 export function startCourier(from, kind) {
     if (jobs.kind) return false;
@@ -90,6 +91,7 @@ export function startRace(R) {
     }
     let len = 0; for (let i = 1; i < n; i++) len += Math.hypot(ROUTE[i * 2] - ROUTE[i * 2 - 2], ROUTE[i * 2 + 1] - ROUTE[i * 2 - 1]);
     jobs.kind = 'race'; jobs.race = R; jobs.cpN = k; jobs.cp = 0; jobs.t = -3; jobs.limit = len / 15.5; jobs.dist = len; challengeStart();
+    racersStart(R, ROUTE, n); jobs.place = 4;                         // (0.39.0: three rivals on the same way)
     return true;
 }
 export function raceTarget(R) { return R.target || 0; }
@@ -113,16 +115,18 @@ export function jobStep(dt, t) {
         if (!drive.on) { end('raceOut', 0); return; }
         const i = jobs.cp, x = jobs.cps[i * 2], z = jobs.cps[i * 2 + 1];
         target(x, z);
-        mission.obj = jobs.t < 0 ? t.job_ready + ' ' + Math.ceil(-jobs.t) : t.job_race.replace('%n', (i + 1) + ' / ' + jobs.cpN);
+        if (jobs.t >= 0) jobs.place = racersStep(dt, jobs.t, drive.veh.px, drive.veh.pz);
+        mission.obj = jobs.t < 0 ? t.job_ready + ' ' + Math.ceil(-jobs.t) : t.rc_pos.replace('%p', jobs.place).replace('%n', 4) + '  ·  ' + t.job_race.replace('%n', (i + 1) + ' / ' + jobs.cpN);
         mission.timer = Math.max(0, jobs.t);
         if (jobs.t < 0) { drive.veh.vx *= 0.9; drive.veh.vz *= 0.9; return; }   // the countdown: held at the line
         if (Math.hypot(h.x - x, h.z - z) < 14) {
             jobs.cp++;
             if (jobs.cp >= jobs.cpN) {
-                const tm = jobs.t, L = jobs.limit, medal = tm <= L ? 3 : tm <= L * 1.15 ? 2 : tm <= L * 1.3 ? 1 : 0, pay = [0, 300, 600, 1000][medal];
+                const tm = jobs.t, place = racersFinish(), medal = place <= 3 ? 4 - place : 0, pay = PRIZE[place - 1];   // (0.39.0: paid by his place against the rivals)
+                jobs.msgPlace = place;
                 const id = jobs.race.id; jobs.raceId = id; if (!jobs.best[id] || tm < jobs.best[id]) jobs.best[id] = Math.round(tm * 10) / 10;
                 why('race', jobs.raceId || ''); game.money += pay; game.rep += medal * 15;
-                end(medal ? 'medal' + medal : 'slow', pay, tm);
+                end(medal ? 'medal' + medal : 'raceLast', pay, tm);
             }
         }
     }
@@ -139,11 +143,11 @@ export { target as jobTarget, end as jobEnd };   // (0.12.0: the gig apps, src/s
 // the fighters (names in the texts: t.fighters): health, punch (x), pace (x the time between punches), guard (chance to
 // block a punch: 80 % less), the purse (DH); after the fifth, the title is defended against him again
 export const FIGHTERS = [
-    { hp: 140, dmg: 1.0, rate: 1.0, block: 0, purse: 250 },
-    { hp: 185, dmg: 1.3, rate: 0.88, block: 0.12, purse: 450 },
-    { hp: 235, dmg: 1.6, rate: 0.78, block: 0.22, purse: 700 },
-    { hp: 300, dmg: 1.9, rate: 0.68, block: 0.32, purse: 1000 },
-    { hp: 380, dmg: 2.3, rate: 0.58, block: 0.42, purse: 1600 }
+    { hp: 140, dmg: 1.0, rate: 1.0, block: 0, purse: 1500 },          // (0.39.0: purses with the bets of the night)
+    { hp: 185, dmg: 1.3, rate: 0.88, block: 0.12, purse: 2700 },
+    { hp: 235, dmg: 1.6, rate: 0.78, block: 0.22, purse: 4200 },
+    { hp: 300, dmg: 1.9, rate: 0.68, block: 0.32, purse: 6000 },
+    { hp: 380, dmg: 2.3, rate: 0.58, block: 0.42, purse: 9600 }
 ];
 const RING_R = 6.2, OUT_R = 9;
 // (0.12.1, 20 indoor halls) each hall its own five fighters (S.roster: a first name, a nickname) and its own progress; the halls
@@ -234,6 +238,7 @@ function fightEnd(won) {
 }
 function end(msg, pay, tm) {
     focusJobEnd(jobs.kind, msg, jobs.kind === 'race' && jobs.race ? jobs.race.id : jobs.kind === 'fight' ? jobs.tier : '');   // (0.8.7 Focus)
+    if (jobs.kind === 'race') racersStop();
     jobs.kind = ''; jobs.race = null; jobs.msg = msg; jobs.msgPay = pay; jobs.msgT = tm || 0;
     mission.obj = ''; mission.timer = -1; mission.target = false; mission.rn = 0; fx.goal.on = false;
 }

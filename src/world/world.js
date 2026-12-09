@@ -17,6 +17,7 @@ import { signals, setupSignals, signalPole, lightState } from './signals.js';
 import { terraces } from './terrace.js';
 import { baseChunk, BASES, baseClear } from './bases.js';
 import { bayChunk, BAYS, bayClear } from './bays.js';
+import { parkChunk, PARKS, parkClear } from './parkings.js';
 
 export const CH = 64;
 const TILES = [];                                    // every tile, to loop over without an iterator (no garbage)
@@ -122,10 +123,10 @@ function roadGrid(roads) {
 // 0.4.8), each road found once (a stamp); the cells are whole numbers, so no number is boxed on the way
 let RSTAMP = 1;
 // per style (world.cars.styles): half length, collision circle radius and spacing (3 circles along it), the box people walk round
-export const HALF_L = new Float32Array([1.98, 2.28, 2.19, 2.28, 0.92, 1.02, 2.58, 2.31, 5.6, 1.98, 1.98, 3.66, 3.36]);   // (11 the box truck, 12 the tipper)
-export const COLL_R = new Float32Array([0.93, 0.93, 0.93, 0.93, 0.42, 0.42, 0.95, 0.95, 1.28, 0.93, 0.93, 1.25, 1.25]);
-export const COLL_S = new Float32Array([1.3, 1.3, 1.3, 1.3, 0.5, 0.5, 1.65, 1.4, 4.3, 1.3, 1.3, 2.45, 2.15]);
-export const BOX_W = new Float32Array([0.92, 0.92, 0.92, 0.92, 0.32, 0.32, 0.95, 0.95, 1.28, 0.92, 0.92, 1.24, 1.24]);
+export const HALF_L = new Float32Array([1.98, 2.28, 2.19, 2.28, 0.92, 1.02, 2.58, 2.31, 5.6, 1.98, 1.98, 3.66, 3.36, 2.35]);   // (11 the box truck, 12 the tipper, 13 the Tesla: 0.39.0)
+export const COLL_R = new Float32Array([0.93, 0.93, 0.93, 0.93, 0.42, 0.42, 0.95, 0.95, 1.28, 0.93, 0.93, 1.25, 1.25, 0.95]);
+export const COLL_S = new Float32Array([1.3, 1.3, 1.3, 1.3, 0.5, 0.5, 1.65, 1.4, 4.3, 1.3, 1.3, 2.45, 2.15, 1.4]);
+export const BOX_W = new Float32Array([0.92, 0.92, 0.92, 0.92, 0.32, 0.32, 0.95, 0.95, 1.28, 0.92, 0.92, 1.24, 1.24, 0.95]);
 export function isBig(si) { return si === 8 || si === 11 || si === 12; }   // (the bus and the trucks)
 export function isBike(si) { return si === 4 || si === 5; }
 export function roadsNearN(x, z, out) { return roadsNearC(Math.floor(x / RC), Math.floor(z / RC), out); }
@@ -662,6 +663,8 @@ function stepTile(t, t0, budget) {
             baseChunk(sb, d.lots, ux, uz, groundAt);                       // (0.26.0) the military bases
             for (const B of BAYS) if (Math.abs(B.x - ccx) < CH && Math.abs(B.z - ccz) < CH) for (const k of ['lamps', 'palms', 'trees']) d[k] = d[k].filter(p => !bayClear(B, p[0], p[2]));
             bayChunk(sb, d.lots, ux, uz, groundAt);                        // (0.32.0) the drive-in workshops
+            for (const P of PARKS) if (Math.abs(P.x - ccx) < CH && Math.abs(P.z - ccz) < CH) for (const k of ['lamps', 'palms', 'trees']) d[k] = d[k].filter(p => !parkClear(P, p[0], p[2]));
+            parkChunk(sb, d.lots, ux, uz, groundAt);                       // (0.39.0) the car parks
             // 0.9.4: the props (lamps, signal poles, terraces, trunks) in their own mesh: drawn only as far as the leaves (G.cut);
             // they were drawn to the end of the streets (400 m) and were most of the triangles on the TV (the Corniche: 98k of 172k)
             for (const p of d.lamps) lamp(sbP, p[0], p[1], p[2], p[3], p[4], GLOW);
@@ -919,7 +922,7 @@ function roundabouts(roads) {
 // the car ahead, and is smoothed through the junction. Cars that fall far behind the camera come back near it.
 function cars(A) {
     const R = rng(4242);
-    const styles = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pickup', 'suv', 'bus', 'taxi', 'c3', 'truck', 'tipper'];   // (4, 5: two-wheelers, src/world/bike.js; 8: buses; 11, 12: trucks)
+    const styles = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pickup', 'suv', 'bus', 'taxi', 'c3', 'truck', 'tipper', 'tesla'];   // (4, 5: two-wheelers, src/world/bike.js; 8: buses; 11, 12: trucks)
     // left: cars the player got out of (they stay where they are); police: the police cars (src/sim/police.js moves them)
     const C = { styles, meshes: {}, parked: [], moving: [], left: [], police: [], drive: null, R };
     for (const s of styles) C.meshes[s] = s === 'scooter' || s === 'moto' ? [buildBike(s, 0, 0), buildBike(s, 1, 0), buildBike(s, 2, 0)] : [buildCar(s, 0), buildCar(s, 1), buildCar(s, 2)];

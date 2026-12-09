@@ -34,7 +34,7 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
 
 - **Owner decisions (2026-11-27):** name Strait Kings, id `strait-kings` (never changes), repo `imad-os/g_straingkings`;
   real Tangier names (districts, streets), while every person, gang, police unit, business and brand is fictional (one
-  exception, owner 2026-12-01, a private non-commercial game: the phone's delivery and ride apps are named Glovo and inDrive);
+  exception, owner 2026-12-01, a private non-commercial game: the phone's delivery and ride apps are named Glovo and inDrive; 2026-12-09: the Tesla Model 3, besides his own Citroën C3);
   **brutal**, blood on by default (`app_config.blood`); scores = Reputation (`MyPC.submitScore`); no multiplayer in 1.0.
   Content limits that stay: no sexual content or sexual violence, no children in the world, places of worship are never
   battlegrounds, no real person or organisation depicted.
@@ -688,6 +688,21 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   all streaming to stop (hardly ever at the wheel). **Rule: whatever holds the streaming must end when it is not advancing.**
   Places: a sign over every door (safehouses too), the ring and badge on the pavement as drawn (`footAt`), larger, seen to
   ~130 m. Check: `tests/loadfix.mjs`.
+- **0.39.0 money, cars kept, Tesla, rivals, drone circuits** (owner 2026-12-09): **money rebalanced** (`src/sim/econ.js`: repair 100 DH - 50 000
+  by hp and class, tow 500 - 1 000, rebuild, registration; missions x8, Ghost hits 10-15k, businesses, shops). **Cars:** stolen cars are temporary
+  (`strayStep` in garage.js removes left ones far and old); **register a car** at a workshop / garage (`regCar`, row `reg`), registered cars kept
+  with place, hp, paint, upgrades (`garageSave`); wrecks recovered for a fee and **tow truck** (phone WAiNK > My vehicles: `towReq` / `towStep`:
+  to the nearest workshop or his space); spaces = 2 + safehouses + garages + car-park spots (`capacity`). **His own garages** (`addOwnBay` in
+  bays.js: a building with the door, storeys, side block) and **10 real car parks** (`src/world/parkings.js` `PARK_PLAN`: underground / open,
+  drawn after the real ones) are coded but **postponed by the owner**: none placed yet (`PARKS` empty; places to find with `tests/spots.mjs`).
+  **The Tesla** (style 13 in every style table; `src/sim/tesla.js`): one at a time at upmarket kerbs, after Act 1 and level 8; lock tier 3;
+  tracker: a stolen one calls the police 12 s after moving off, and while wanted in it they always see him (`heat.trk`); Mourad removes it
+  (25 000 DH, row `untrack`); **autopilot** from the phone's Maps (along `nav.route`, steering / brake takes over). **Race rivals**
+  (`src/sim/racers.js`): three cars wait at each race start, race the same way, position on the HUD, prize by place 18 000 / 7 000 / 3 000.
+  **Drone circuits** (`src/sim/circuits.js`, gates `src/world/gates.js` with the glow shader): quadcopter in four real parks (OSM outlines),
+  RC plane over three avenues; the gold start gate shows within 300 m; medals pay once; bests in `jobs.best`. **The sea see-through near
+  the eye** (SEA_FS alpha, drawn after the people), **the swim stroke forwards** (`buildSwim`), **traffic knocked out of the traffic** by his
+  vehicle by mass (`detach` in drive.js; a bike's rider thrown: `throwRider`). Strings `src/i18n-cars.js`. Check: `tests/v039.mjs`.
 - **0.38.0 phone touch + locks** (owner 2026-12-09): the phone's touch pad on foot, PUBG-style (`src/touch.js`, `touchPlay` / `TCH` in main.js,
   `lookBy` / `player.touch` in player.js): the stick only runs (camera-relative, no turn on the spot, no camera drift), a finger dragged
   on the picture (right 65 %) turns the camera. **Locks:** old models have a key lock (tier 1, picked, 2-4 pins), modern ones an

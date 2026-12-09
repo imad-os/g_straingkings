@@ -1,7 +1,7 @@
 // The run's state (Phase 2): money, how hard the fights are, the player's fate (down / arrested) while its screen plays, and
 // the counters a save keeps (src/sim/save.js). Plain numbers only: saved with MyPC.save.
 export const game = {
-    money: 350,                 // dirhams (DH)
+    money: 2000,                // dirhams (DH) (0.39.0: 2000 to start, the prices are real now)
     rep: 0,                     // reputation (the score: MyPC.submitScore after a mission)
     deaths: 0, arrests: 0, kills: 0,
     dmgK: 1,                    // damage taken (Easy controls on the remote: less)

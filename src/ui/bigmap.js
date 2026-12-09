@@ -17,7 +17,7 @@ import { rel, cafeOf } from '../sim/romance.js';
 import { ryde } from '../sim/ryde.js';
 import { heat, policeCars } from '../sim/police.js';
 import { story } from '../sim/missions.js';
-import { SHOPS, shops } from '../sim/shops.js';
+import { SHOPS, shops, ownsPlace } from '../sim/shops.js';
 import { age, ageHidden } from '../sim/age.js';
 import { strokeRoute } from './gps.js';
 import { nav } from '../sim/nav.js';
@@ -173,7 +173,7 @@ function frame() {
     if (shops.ready) for (let i = 0; i < SHOPS.length; i++) {
         const S = SHOPS[i], ci = catOf(S); if (!mapShow(ci, 2) || ageHidden(S)) continue;
         const x = SX(S.px), z = SZ(S.pz); if (x < -30 || x > W + 30 || z < -30 || z > H + 30) continue;
-        mapIcon(c, ci, x, z, ir, S.kind === 'biz' && !!shops.owned[S.id]);
+        mapIcon(c, ci, x, z, ir, ownsPlace(S));
     }
     if (!story.cur && story.data && mapShow(8, 2)) { const M = story.data.missions[story.idx]; if (M && Array.isArray(M.start)) mapIcon(c, 8, SX(M.start[0]), SZ(M.start[1]), ir * 1.15); }
     if (world.cars) for (let i = 0; i < world.cars.left.length; i++) { const q = world.cars.left[i]; if (q.own) ownTag(c, SX(q.x), SZ(q.z), 1.7 * SC); }   // (0.30.0 his vehicles)

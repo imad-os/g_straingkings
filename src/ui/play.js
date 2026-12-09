@@ -18,7 +18,7 @@ import { heli } from '../sim/heli.js';
 import { agents } from '../sim/agents.js';
 import { game } from '../sim/state.js';
 import { world, roadsNear, heightAt } from '../world/world.js';
-import { SHOPS, shops } from '../sim/shops.js';
+import { SHOPS, shops, ownsPlace } from '../sim/shops.js';
 import { age, ageHidden } from '../sim/age.js';
 import { ryde } from '../sim/ryde.js';
 import { story } from '../sim/missions.js';
@@ -359,7 +359,7 @@ function drawMinimap(eye, yaw) {
         const dx = S.px - px, dz = S.pz - pz; if (Math.abs(dx) > view * 1.5 || Math.abs(dz) > view * 1.5) continue;
         const a = yaw - Math.PI, sx = (dx * Math.cos(a) - dz * Math.sin(a)) * k, sz = (dx * Math.sin(a) + dz * Math.cos(a)) * k;
         if (sx * sx + sz * sz > (MMR - 16) * (MMR - 16)) continue;
-        mapIcon(c, ci, cx + sx, cx + sz, 19, S.kind === 'biz' && !!shops.owned[S.id]);
+        mapIcon(c, ci, cx + sx, cx + sz, 19, ownsPlace(S));
     }
     if (!story.cur && story.data && mapShow(8, 1)) {
         const M = story.data.missions[story.idx];
