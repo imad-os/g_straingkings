@@ -752,6 +752,13 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   140, was 18 / 55); their indices in the vertex cache's order at load (`src/engine/vcache.js`, Forsyth). Tried and dropped: a
   bone palette (no gain). Calm street at Ultra 1080p 15.5 -> 12.0 ms of the chip, chase on foot 14.0 -> 11.8; pictures A / B
   identical (people: 130 pixels round one far person). Dev: `SK.DIAG`. tests/look.mjs finds Measure & send by its name.
+- **0.45.1** (owner 2026-12-10: "the last update promised better performance, the opposite happened", his TV's measure of 0.45.0):
+  the depth pre-pass only on desktop chips. On the TV (Mali-G31, tile-based: it already shades only what shows) it cost 17-36 k
+  triangles a frame and Light 60's worst frame went 16.8 -> 33 ms. `zpreDefault()` (main.js, after the context): off on TVs,
+  phones and Mali / Adreno / PowerVR / Apple-type chips, 60 m elsewhere; `?zpre=N` overrides; `ZPRE_DEF` is what Measure & send
+  restores. Measure & send: 18 runs (15-18 = the pass off / on at Light 60 960 and Detailed 30 1280), `zpre` per run and in the
+  report. docs/ULTRA60.md section 0. **Rule from this: a performance change is measured on the TV (Measure & send) before it is
+  called faster; a PC-only gain is switched on for PCs only.**
 - **0.44.1** (owner: "the arm badge is not ok, it must look as one badge, not cut"; "the helicopter: keep it, just the colours:
   white with green and yellow stripes like the police car"; "fix low detail at distance"): the patch placed by its angle round the
   arm's own axis (`PATCH_AT`, `PATCH_X` in PEOPLE_FS: the rest pose is a T-pose, the old `y > 0` window put it on the sleeve's
