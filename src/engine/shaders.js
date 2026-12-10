@@ -327,7 +327,17 @@ precision highp float; precision mediump sampler2DShadow;   // (0.17.4: highp: t
 uniform sampler2DShadow u_shadow; in vec3 v_sh;
 #endif
 in vec3 v_n; in vec2 v_uv; in vec4 v_col; flat in vec4 v_mat; in vec3 v_view; flat in vec4 v_paint; in vec2 v_loc; in float v_lz;
-uniform float u_flash, u_myT, u_fpv, u_dbg; uniform sampler2D u_photo;   // (u_dbg 0.17.9: what the TV gets wrong, Developer tools > Car shader view + the bug report's self-test)
+uniform float u_flash, u_myT, u_fpv, u_dbg, u_heli; uniform sampler2D u_photo;
+// (0.44.1, owner: "the helicopter: keep it, just the colours: white with green and yellow stripes like the police car") a police
+// helicopter (flag 2 on a helicopter's draw, u_heli 1 the police's own, 2 the light one he flies): white, a green band and a
+// yellow line under it along the cabin, rising along the tail boom
+vec3 heliLivery() {
+    float y = v_loc.y, z = v_lz, y0 = u_heli > 1.5 ? 1.02 : 1.52, zb = u_heli > 1.5 ? -1.6 : -1.5, k = u_heli > 1.5 ? 0.2 : 0.1;
+    float d = y - (y0 + max(0.0, zb - z) * k);
+    if (d > 0.0 && d < 0.17) return vec3(0.0, 0.2, 0.08);
+    if (d > -0.075 && d <= 0.0) return vec3(0.85, 0.6, 0.02);
+    return vec3(0.86);
+}   // (u_dbg 0.17.9: what the TV gets wrong, Developer tools > Car shader view + the bug report's self-test)
 // (0.44.0, the owner's photos) the Sûreté Nationale's livery on a police car (flag 2; v_loc: x across, y up; v_lz: along, front +):
 // a red band with a green line over both bumpers, rising to the wheel arches; a red and a green stripe slanting down each side
 // twice; the shield with the star on the front doors; the Arabic name over SURETE NATIONALE in red on the rear doors; POLICE on
@@ -484,7 +494,7 @@ void main() {
 } else if (part == 0) {                 // paint with a clear coat: colour + sharp reflection, brighter at grazing angles
         vec3 base = v_paint.rgb * v_paint.rgb;
         if (taxi > 0.5 && v_loc.y > 0.7 && v_loc.y < 0.79) base = vec3(0.92, 0.62, 0.04);       // the taxi's yellow band
-        if (cop > 0.5) base = copLivery(base);                                                   // (0.44.0: the Sûreté Nationale's livery)
+        if (cop > 0.5) base = u_heli > 0.5 ? heliLivery() : copLivery(base);                                                   // (0.44.0: the Sûreté Nationale's livery)
         float fr = 0.04 + 0.96 * pow(1.0 - nv, 5.0), coat = 1.0 - dl * 0.18;   // (damaged: the coat scuffed, duller)
         c = base * (u_sunCol * nl * sh + amb) * (1.0 - fr) + env * (0.08 + fr * 0.9) * mix(1.0, 0.55, 1.0 - N.y * 0.5 - 0.5) * coat
           + u_sunCol * sh * (pow(nh, 180.0) * 3.0 * coat + pow(nh, 16.0) * 0.12);
@@ -562,7 +572,7 @@ void main() {
     
 #endif
 } else if (part == 14) {                // (0.16.28) gloss paint in the vertex colour (his C3's roof, red)
-        vec3 base = vcol * vcol;
+        vec3 base = cop > 0.5 && u_heli > 1.5 ? heliLivery() : vcol * vcol;   // (0.44.1: his helicopter in the police's colours)
         float fr = 0.04 + 0.96 * pow(1.0 - nv, 5.0);
         c = base * (u_sunCol * nl * sh + amb * 0.8) * (1.0 - fr) + env * (0.018 + fr * 0.55)
           + u_sunCol * sh * (pow(nh, 200.0) * 2.4 + pow(nh, 20.0) * 0.05);   // (little sky in it: deep red, not pink)
@@ -818,16 +828,23 @@ float star5(vec2 p, float r) {                                      // (0.44.0) 
     }
     return d;
 }
+bool starIn(vec2 p, float r) {                                       // (0.44.1) inside a solid five-pointed star of radius r, point up (reads at a few pixels)
+    float an = atan(p.x, p.y), k = abs(fract(an / 1.2566 + 0.5) - 0.5) * 2.0;   // 0 at a point, 1 between two
+    return length(p) < r * mix(1.0, 0.4, smoothstep(0.0, 1.0, k));
+}
 float beltAt(vec3 c0) { return abs(v_rp.y - u_b1.y - 0.01) < 0.022 ? 1.0 : 0.0; }
+const float PATCH_AT = -0.45, PATCH_X = 0.125;                      // (0.44.1) the patch: its angle round the arm (0 = the T-pose's top), its middle down the arm
 vec3 uniTop(int reg, int u) {
     vec3 c = v_top, sc = v_scarf; float x = v_g.x, y = v_g.y, z = v_g.z; bool front = z > 0.0;
+    float str = fwidth(x) + fwidth(z);                                // (0.44.1) how fast the rest pose runs across a pixel: large on the stretched seam at the shoulder
     vec3 RED = vec3(0.66, 0.1, 0.12), GOLD = vec3(0.86, 0.68, 0.26), SILV = vec3(0.8, 0.82, 0.85), NAVY = vec3(0.09, 0.11, 0.21), BLK = vec3(0.05, 0.055, 0.065), WHT = vec3(0.93);
     if (reg <= 1) return u == 6 ? sc : c;                            // (the neck: the balaclava's, or the collar)
     if (reg == 2 || reg == 3) {                                                   // the arms: gloves, the unit's patch high on the outside of each sleeve
         float at = (abs(v_rp.x) - u_b0.x) / (u_b0.y - u_b0.x) * 2.0;
         if (at > 1.86) return u == 2 || u == 3 ? WHT : BLK;
-        if (u != 5 && y > 0.0) {                                      // (0.44.0, the owner's photo) the police's shield: red, a green edge, الشرطة in white,
-            float a = (x - 0.095) / 0.044, b = z / 0.033 * sign(v_rp.x);  // the star's five green lines, POLICE in white; a: -1 at the top (shoulder) to the point
+        float ph = atan(z + 0.02, y) - PATCH_AT;                      // (0.44.1) round the arm's own axis (2 cm behind the neck's line): the outside of a hanging arm
+        if (u != 5 && abs(ph) < 0.9 && length(vec2(z + 0.02, y)) > 0.068 && str < 0.012) {   // (only the sleeve's outer surface: not the shoulder's fold above it)                                // (0.44.0, the owner's photo) the police's shield: red, a green edge, الشرطة in white,
+            float a = (x - PATCH_X) / 0.05, b = -ph * 0.046 / 0.037 * sign(v_rp.x);  // the star's five green lines, POLICE in white; a: -1 at the top (shoulder) to the point
             float w = a < 0.2 ? 1.0 : 1.0 - pow(clamp((a - 0.2) / 0.8, 0.0, 1.0), 1.7);
             if (a > -1.0 && abs(b) < w) {
                 vec3 PR = vec3(0.74, 0.08, 0.1), PG = vec3(0.16, 0.6, 0.44);
@@ -836,8 +853,8 @@ vec3 uniTop(int reg, int u) {
                     float bl = abs(a + 0.54), up = abs(fract(b * 3.2 + 0.3) - 0.5);
                     if ((bl < 0.045 && abs(b + 0.08) > 0.05) || (up < 0.09 && a < -0.5 && a > -0.78 && fract(b * 1.6 + 0.15) < 0.5)) return WHT;
                 }
-                if (star5(vec2(b, -(a - 0.03)), 0.3) < 0.045) return PG;
-                if (a > 0.4 && a < 0.62 && abs(b) < 0.62 && word(vec2((b + 0.62) / 1.24, (a - 0.4) / 0.22)) > 0.5) return WHT;
+                if (starIn(vec2(b, -(a + 0.08)), 0.36)) return PG;
+                if (a > 0.3 && a < 0.52 && abs(b) < 0.6 && word(vec2((b + 0.6) / 1.2, (a - 0.3) / 0.22)) > 0.5) return WHT;
                 return PR;
             }
         }

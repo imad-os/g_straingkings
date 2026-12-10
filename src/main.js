@@ -303,7 +303,7 @@ function carSelfTest() {
         const I = new Float32Array([0, 0, 0, 0, 0.8, 0.1, 0.1, 0, 0, 0, 0, 1]);
         gl.viewport(0, 0, N, N); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
         gl.useProgram(pc.p); gl.uniformMatrix4fv(pc.u.u_vp, false, M); gl.uniform3fv(pc.u.u_eye, E); setLight(pc);
-        if (pc.u.u_fpv) gl.uniform1f(pc.u.u_fpv, 0); fpvSet = -1;
+        if (pc.u.u_fpv) gl.uniform1f(pc.u.u_fpv, 0); fpvSet = -1; if (pc.u.u_heli) gl.uniform1f(pc.u.u_heli, 0); heliSet = -1;
         gl.bindBuffer(gl.ARRAY_BUFFER, carInst[0]); gl.bufferSubData(gl.ARRAY_BUFFER, 0, I);
         const px = new Uint8Array(N * N * 4);
         for (let m = 0; m < 10; m++) {
@@ -1547,7 +1547,7 @@ function render(G) {
     if (pc.u.u_flash) gl.uniform1f(pc.u.u_flash, policeFlash());          // the police light bars' phase
     if (pc.u.u_myT) gl.uniform1f(pc.u.u_myT, time - HL.enterT);           // (his tail lights' start-up, 0.9.3)
     if (pc.u.u_dbg) gl.uniform1f(pc.u.u_dbg, CARDIAG.view);              // (0.17.9 Developer tools > Car shader view)
-    carU = pc.u; fpvSet = -1;
+    carU = pc.u; fpvSet = -1; heliSet = -1;
     if (crowd.ready) livePoses();
     if (DIAG.cars) drawCars(); else for (let k = 0; k < carKeys; k++) carCount[k] = 0;
     // 6 people (skinned on the GPU), then the soft shadows of cars and people on the ground
@@ -1733,12 +1733,14 @@ function drawCars() {
     for (let k = 0; k < carKeys; k++) { if (!carCount[k]) continue; gl.bindBuffer(gl.ARRAY_BUFFER, carInst[k]); gl.bufferSubData(gl.ARRAY_BUFFER, 0, carData[k], 0, carCount[k] * INST); }
     for (let k = 0; k < carKeys; k++) {
         const n = carCount[k]; if (!n) continue;
+        if (carU && carU.u_heli !== undefined) { const hv = k === KEY_HELI || k === KEY_HELI + 1 ? 1 : k === KEY_CHOP || k === KEY_CHOP + 1 ? 2 : 0; if (hv !== heliSet) { gl.uniform1f(carU.u_heli, hv); heliSet = hv; } }   // (0.44.1)
         if (carU && carU.u_fpv) { const f = k === ((drive.mdl | 0) > 1 ? KEY_PMB + drive.mdl - 2 : KEY_BODY + drive.si) && cockpitOn() ? 10 + cabinCut(CAR_STYLES[drive.style]) : 0; if (f !== fpvSet) { gl.uniform1f(carU.u_fpv, f); fpvSet = f; } }   // (0.16.33 his car from inside)
         gl.bindVertexArray(carVao[k].vao); gl.drawElementsInstanced(gl.TRIANGLES, carVao[k].count, gl.UNSIGNED_INT, 0, n);
         stats.draws++; stats.tris += carVao[k].tris * n; stats.tc[4] += carVao[k].tris * n;
     }
+    if (heliSet > 0 && carU && carU.u_heli) { gl.uniform1f(carU.u_heli, 0); heliSet = 0; }   // (0.44.1: nothing drawn after it a helicopter)
 }
-let carU = null, fpvSet = -1;
+let carU = null, fpvSet = -1, heliSet = -1;
 function fillCars(list, D, T) {
     for (let i = 0; i < list.length; i++) {
         const c = list[i], dx = c.x - eye[0], dz = c.z - eye[2], d2 = dx * dx + dz * dz;
@@ -1896,9 +1898,9 @@ function fillHeli() {
     if (!heli.on) return;
     const dx = heli.x - eye[0], dz = heli.z - eye[2], d2 = dx * dx + dz * dz; if (d2 > 700 * 700 || !sphereVisible(PLANES, heli.x, heli.y + 1.5, heli.z, 8)) return;
     heliQuat(HQ);
-    const kb = KEY_HELI + (d2 > 120 * 120 ? 1 : 0), kr = KEY_HELI + 2, P = heli.army ? HELI_ARMY : HELI_POL;
+    const kb = KEY_HELI + (d2 > 120 * 120 ? 1 : 0), kr = KEY_HELI + 2, P = heli.army ? HELI_ARMY : HELI_POL, cf = heli.army ? 0 : 2;
     let d = carData[kb], o = carCount[kb] * INST;
-    d[o] = heli.x; d[o + 1] = heli.y; d[o + 2] = heli.z; d[o + 3] = 0; d[o + 4] = P[0]; d[o + 5] = P[1]; d[o + 6] = P[2]; d[o + 7] = L.night > 0.3 ? 1 : 0;
+    d[o] = heli.x; d[o + 1] = heli.y; d[o + 2] = heli.z; d[o + 3] = 0; d[o + 4] = P[0]; d[o + 5] = P[1]; d[o + 6] = P[2]; d[o + 7] = (L.night > 0.3 ? 1 : 0) + cf;   // (0.44.1: the police's in their colours)
     d[o + 8] = HQ[0]; d[o + 9] = HQ[1]; d[o + 10] = HQ[2]; d[o + 11] = HQ[3]; carCount[kb]++;
     // the mast's top: the body's rotation applied to (0, mast, 0); the rotor: the body's rotation times its spin about y
     const x = HQ[0], y = HQ[1], z = HQ[2], w = HQ[3], m = HELI.mast;
@@ -1908,12 +1910,12 @@ function fillHeli() {
     d[o] = heli.x + ux; d[o + 1] = heli.y + uy; d[o + 2] = heli.z + uz; d[o + 3] = 0; d[o + 4] = 1; d[o + 5] = 1; d[o + 6] = 1; d[o + 7] = 0;
     d[o + 8] = x * ch - z * sh; d[o + 9] = y * ch + w * sh; d[o + 10] = z * ch + x * sh; d[o + 11] = w * ch - y * sh; carCount[kr]++;
 }
-const HELI_POL = [0.1, 0.15, 0.3], HELI_ARMY = [0.36, 0.4, 0.26];
+const HELI_POL = [0.93, 0.94, 0.95], HELI_ARMY = [0.36, 0.4, 0.26];
 // (0.21.0) his helicopter (src/sim/chopper.js): the body, the main rotor on its mast, the tail rotor, each spun about its hub
 const XQ = new Float32Array(4), XO = new Float32Array(3);
 function chopPut(k, x, y, z, qx, qy, qz, qw) {
     const d = carData[k], o = carCount[k] * INST;
-    d[o] = x; d[o + 1] = y; d[o + 2] = z; d[o + 3] = 0; d[o + 4] = 0.8; d[o + 5] = 0.1; d[o + 6] = 0.08; d[o + 7] = L.night > 0.3 ? 1 : 0;
+    d[o] = x; d[o + 1] = y; d[o + 2] = z; d[o + 3] = 0; d[o + 4] = 0.8; d[o + 5] = 0.1; d[o + 6] = 0.08; d[o + 7] = (L.night > 0.3 ? 1 : 0) + (isPolice() ? 2 : 0);   // (0.44.1: an officer's in the police's colours)
     d[o + 8] = qx; d[o + 9] = qy; d[o + 10] = qz; d[o + 11] = qw; carCount[k]++;
 }
 function fillChopper() {

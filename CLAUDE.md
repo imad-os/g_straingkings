@@ -720,6 +720,15 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   `SK.switchCareer`, `SK.stationUse(id)`, `SK.career`. Check: `SDK=... node tests/career.mjs <out>` (26 checks, pictures per career).
   **Not done yet** (todo.md "Police career"): the officer's own 3D model and patrol car model (CC0 candidates found on Poly Pizza),
   dispatch calls, incidents, arrests, traffic stops, pursuits, his own radio, animations and sounds (Stages 2-5).
+- **0.44.1** (owner: "the arm badge is not ok, it must look as one badge, not cut"; "the helicopter: keep it, just the colours:
+  white with green and yellow stripes like the police car"; "fix low detail at distance"): the patch placed by its angle round the
+  arm's own axis (`PATCH_AT`, `PATCH_X` in PEOPLE_FS: the rest pose is a T-pose, the old `y > 0` window put it on the sleeve's
+  front edge, cut), only on the sleeve's outer surface and never on the stretched shoulder seam (`str` = fwidth of the rest pose),
+  25 % larger, a solid star (`starIn`); both helicopters in the police's colours (CAR_FS `heliLivery`, uniform `u_heli` set per
+  draw in main.js: 1 the police's own, KEY_HELI, white instead of navy; 2 the light one, KEY_CHOP part 14, when he is an officer);
+  the police models' middle / far levels really simplified (~50 % / ~22 %: `reduce` in tools/police-cars.mjs welds corners by
+  place and part, then flat-shades again; each level its own vertices in police.bin). Checks: `tests/patch.mjs` (close-ups of
+  both arms), `tests/livery.mjs` (+ the forced middle / far levels, the helicopters).
 - **0.44.0 the Moroccan police's look** (owner 2026-12-10, his photos: the arm patch, a black SUV and a white Dacia Logan of the
   Sûreté Nationale; then "use the new 3D models we added, they have multiple police car models"). **Owner exception to the
   fictional rule (2026-12-10): the real Moroccan police's arm patch and the Sûreté Nationale's livery** (drawn by the game's

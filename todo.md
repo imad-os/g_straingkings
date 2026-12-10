@@ -11,9 +11,11 @@ release notes of `docs/DESIGN.md` / `CLAUDE.md`. The phone's plan stays in `docs
   off duty a crime nearby every 150-260 s), the L command wheel (stop, hands up, get down, cuff, search, arrest, take the call,
   backup), suspects calm / fleeing / fighting, tackles, arrests with pay + XP, backup officers, colleagues greeting him, the
   rogue officer (they hunt him; XP lost), the police HUD and call card, three stations with a shield marker. `tests/cop.mjs`.
+- **Done in 0.44.1:** the arm patch one whole badge on the outside of each sleeve; the helicopters white with green and yellow
+  stripes for the police; the police models' far levels simplified (~200-300 triangles).
 - **Done in 0.44.0:** the real Moroccan police arm patch and the Sûreté Nationale livery (owner's photos, drawn by the shaders), the
   owner's four police car models (saloon, SUV, muscle car, coupé) for traffic police and his patrol cars. Left: the pack's licence
-  from the owner; the police helicopter still the civilian model; the far level of the models not simplified (~900-1100 triangles).
+  from the owner.
 - **Done in 0.43.0:** the police story: a case a game day from the commissioner, each the other side of a crime mission (the AI
   plays the criminals), with the drone, the helicopter, chases, raids with the anti-gang brigade. Left: more cases (Act 2's
   heists from the police side: the port, the bank, the boat chase), the crime story telling of the police cases back (a news
