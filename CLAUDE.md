@@ -708,7 +708,7 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   with place, hp, paint, upgrades (`garageSave`); wrecks recovered for a fee and **tow truck** (phone WAiNK > My vehicles: `towReq` / `towStep`:
   to the nearest workshop or his space); spaces = 2 + safehouses + garages + car-park spots (`capacity`). **His own garages** (`addOwnBay` in
   bays.js: a building with the door, storeys, side block) and **10 real car parks** (`src/world/parkings.js` `PARK_PLAN`: underground / open,
-  drawn after the real ones) are coded but **postponed by the owner**: none placed yet (`PARKS` empty; places to find with `tests/spots.mjs`).
+  drawn after the real ones) are coded; the car parks were placed in 0.39.2, his own garages still have no places.
   **The Tesla** (style 13 in every style table; `src/sim/tesla.js`): one at a time at upmarket kerbs, after Act 1 and level 8; lock tier 3;
   tracker: a stolen one calls the police 12 s after moving off, and while wanted in it they always see him (`heat.trk`); Mourad removes it
   (25 000 DH, row `untrack`); **autopilot** from the phone's Maps (along `nav.route`, steering / brake takes over). **Race rivals**
