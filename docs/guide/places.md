@@ -1,0 +1,86 @@
+# Places
+
+[Back to the guide](README.md)
+
+Sources: `src/sim/places.js`, `src/sim/shops.js`, `src/world/parkings.js`, `src/world/bays.js`, `src/world/bases.js`, `src/sim/boat.js`, `src/sim/tesla.js`, `src/main.js` (`HOSP`).
+
+Every place below shows on the minimap and the city map unless you turned its kind off (Settings > HUD > Map icons, see [World and settings](world-and-settings.md#hud)). Players under 18 do not see night clubs; in the police career there are no gun dealers, drone shops, workshops (resprays), fight halls, races, businesses or clubs, and the police stations are only for the police career.
+
+Positions are given as the game's own map coordinates (x east, z south, metres) only where a place has no name you can see in the game.
+
+## Police stations
+
+| Station | Where |
+|---|---|
+| Main station | Marchan (the first one; a new police career starts here) |
+| West station | West of the centre (map position about −2880, 1180) |
+| East station | East, towards Malabata (about 3700, 1100) |
+
+At a station: start / end your shift, change uniform, take your patrol car, read your service record. See [Police career](police-career.md).
+
+## Where you wake up after dying or being arrested
+
+You come back at the nearest of six points: the three police stations and three others (about −180, 520 in the centre; −600, 3050 in the south; 2850, 3420 in the south-east). Costs: see [Money and jobs](money-and-jobs.md).
+
+## Workshops (repair and paint garages)
+
+Seven drive-in workshops with a roller door: **Mourad's** (by the port, Avenue Mohammed VI), **Atlas** (far south), **Iberia**, **Marchan**, **Souani**, **Beni Makada**, **Malabata**. Drive in and stop: repair, paint, accent colour (C3), upgrades, register your car, remove the Tesla's tracker (Mourad). Details and prices: [Vehicles](vehicles.md#workshops-repair-paint-upgrades).
+
+## Car parks
+
+You can rent spots here to keep more registered cars (up to 3 per car park).
+
+| Car park | Kind | Price of a spot |
+|---|---|---|
+| Place des Nations | Underground | 135 000 DH |
+| Grand Socco – 9 Avril | Underground | 130 000 DH |
+| Cervantes | Underground | 120 000 DH |
+| Ligue Arabe | Underground | 110 000 DH |
+| Corniche | Underground | 145 000 DH |
+| Iberia – Place du Koweït | Underground | 115 000 DH |
+| Kasbah | Open | 60 000 DH |
+| Bab El Marsa | Open | 55 000 DH |
+| Casabarata | Open | 42 000 DH |
+| Grand Stade | Open | 40 000 DH |
+
+Your own private garages exist in the code but **none is placed in the city yet**, so they cannot be bought.
+
+## Safehouses
+
+- **Ilyas's flat**: yours from the start, free.
+- **Rue de Fès**: 950 000 DH; gives 2 extra car spaces.
+
+Sleep (8 hours) and save. See [City life](city-life.md).
+
+## Shops and places to go
+
+| Kind | How many | Hours | Notes |
+|---|---|---|---|
+| Gun dealers | 2 | — | **Hakim** (near Casabarata, everything) and **Driss** (south-east). [Combat](combat-and-police.md) |
+| Drone shops | 2 | 09:00-22:00 | **Aéro Détroit** (west, near home) and **Pixel RC** (in town). [Drones](drones.md) |
+| Courier offices (Colis Rapide) | 3 | — | The first is on Place de France. [Money and jobs](money-and-jobs.md) |
+| Street races | 6 | — | Including the Corniche and the mountain road. |
+| Fight halls | 20 | 20:00-04:00 | Le Hangar behind the port gate is the first. |
+| Night clubs | 20 | 20:00-05:00 | 18+ only. Le Phare on the Corniche is a business you can buy after Act 1. |
+| Cafés | 10 | 06:00-24:00 | Café Zarqa (Marchan, over the strait) and Café Nejma (Centre-ville) can be bought. Salma sits at hers in the evening. |
+| Clothes shops | 30 | 09:00-23:00 | [City life](city-life.md) |
+
+## Military bases and the airport
+
+- **Air base** at Oum Banin (helicopter).
+- **Naval base** on the port's mole (helicopter).
+- **Ibn Battouta Airport** (the Cessna).
+
+Guarded: see [Air and sea](air-and-sea.md).
+
+## Boat moorings
+
+Four moorings on quay edges: one in the port near the start (about 470, −596), one a little further east along the port (about 874, −294), one on the east bay (about 2642, 427) and one far east (about 4595, −929). See [Air and sea](air-and-sea.md).
+
+## Drone circuits
+
+Seven: four quadcopter circuits in parks, three RC plane courses over avenues. Names and medals: [Drones](drones.md).
+
+## Tesla kerbs
+
+The Tesla appears at one of five upmarket kerbs (only after Act 1 and character level 8). See [Vehicles](vehicles.md#the-tesla).

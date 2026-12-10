@@ -1,0 +1,133 @@
+# The police career
+
+[Back to the guide](README.md)
+
+A second way to play: you are an officer of Tangier's police. It is a career of its own with **its own save**; the crime
+story is untouched. Start it from the title screen (**Police career**); go back with **Street life**. The game shows the
+real Moroccan police arm patch and the Sûreté Nationale livery; every person in it (the commissioner, colleagues) is
+invented. Source: `src/sim/career.js`, `src/sim/cop.js`, `src/sim/uniforms.js`, `assets/missions/police*.json`.
+
+## Where to start
+
+A new police career starts **at the police station** (the Commissariat in Marchan) in uniform. There are **three
+stations** (shield icon on the maps): Marchan, one in the west and one in the east ([Places](places.md#police-stations)).
+At a station's door press **A / OK** for its screen:
+
+| Row | Does |
+|---|---|
+| **Start a shift** / **End the shift and get paid** | A shift is counted in game hours (1 game hour = 1 real minute) |
+| Uniforms (8) and **Civilian clothes** | Wear a unit's uniform (by rank, below) or your own clothes (off duty, undercover) |
+| Patrol cars (4) | Your patrol car by rank, parked outside the station for you |
+| **Service record** | Arrests, traffic stops, calls, pursuits, failed calls, shifts |
+
+## Ranks, XP and pay
+
+| Rank | Police XP needed | Salary per game hour on shift |
+|---|---|---|
+| Cadet | 0 | 60 DH |
+| Officer | 600 | 85 DH |
+| Senior Officer | 1 600 | 115 DH |
+| Sergeant | 3 200 | 150 DH |
+| Lieutenant | 5 600 | 200 DH |
+
+- **A shift** pays the salary of your rank for each game hour worked, plus **40 police XP per game hour**, when you end it
+  at a station ("Shift over: +… DH, +… police XP"). An 8-hour shift is 8 real minutes.
+- **Calls** and **arrests** pay XP (and money on a shift); the **daily case** pays the most (below).
+- Promotion is automatic when your XP reaches the next rank ("Promoted: …"). XP can be lost (going rogue), and then the
+  rank can drop too.
+- The HUD shows your rank, XP bar, on / off duty and the shift clock instead of the wanted stars; the minimap is square.
+
+## Uniforms (station rows)
+
+| Uniform | From rank |
+|---|---|
+| Urban police (navy jacket, cap) | Cadet |
+| Urban police · summer (white shirt, navy tie) | Cadet |
+| Traffic police (white, white gloves and belt) | Cadet |
+| Motorcycle squad (white helmet) | Officer |
+| Tourist police (orange reflective vest) | Officer |
+| Judicial police (plain clothes, black POLICE vest) | Senior Officer |
+| Anti-gang brigade (helmet, balaclava, plate carrier) | Sergeant |
+| Intervention group (black, cap, tactical vest) | Lieutenant |
+
+## Patrol cars (station rows)
+
+| Car | From rank |
+|---|---|
+| Patrol car (white saloon) | Cadet |
+| Patrol SUV (black) | Senior Officer |
+| Pursuit car | Sergeant |
+| Rapid response coupé | Lieutenant |
+
+Only **your own patrol car** can be driven: colleagues' police cars stay theirs ("A colleague's car. Take your own patrol
+car at the station."). **The police drone (quadcopter) comes with the patrol car**: open its trunk like any of your own
+cars ([Drones](drones.md#launching-a-drone)). You do not need to buy it.
+
+## Dispatch calls
+
+- **On shift**, dispatch offers a call every **45-110 seconds**, 180-480 m away, of any kind. **Off duty**, a crime
+  happens near you every 150-260 s (70-150 m away, only the lighter kinds); off duty a call pays XP only.
+- A call shows on the call card, the minimap (a beacon) and the phone's **Dispatch** app. Take it with the **command wheel
+  → Take the call** (hold L) or from **Dispatch**; the GPS is set. An offered call expires (another unit takes it).
+
+| Call | Suspects | Pay on shift | XP |
+|---|---|---|---|
+| Robbery in progress | 1, criminal, pistol or knife | 320 DH | 140 |
+| Street fight | 2, aggressive, fists | 220 DH | 100 |
+| Stolen vehicle | 1, criminal, fists or knife | 280 DH | 130 |
+| Suspicious person | 1, cooperative or aggressive | 140 DH | 70 |
+| Armed criminal | 2, criminal, pistol or rifle | 520 DH | 220 |
+
+Suspects are **cooperative** (obey), **nervous** (run when ordered; chase and tackle them) or **criminal** (fight or
+shoot). Force against a suspect of your call is your job, not misconduct.
+
+## The command wheel
+
+**Hold L** on a controller (a quick tap of L still changes weapon), choose with the **right stick**, **let go of L** to
+give the order. With the remote: **Pause menu > Police commands**.
+
+| Order | Use |
+|---|---|
+| Stop! | Stops a person (civilians stop for you for a moment) |
+| Hands up | Then cuff |
+| Get down | Then cuff |
+| Cuff | Needs hands up or on the ground first |
+| Search | After cuffing; may find a knife, stolen phones, a pistol or contraband cigarettes |
+| Arrest | After cuffing: a van takes the suspect to the station; the call pays |
+| Take the call | Accept the offered dispatch call |
+| Backup | Officers come to your side |
+
+Talking to people as an officer adds orders (stop, papers, frisk). Colleagues greet you in the street.
+
+## Misconduct and going rogue
+
+An officer is **never wanted**: a crime you commit (a punch, a shot, a killing, a stolen car...) is **misconduct** on
+your record ("An officer does not do that"). Enough of it (a killing counts much more than a punch) and you go
+**rogue**: your colleagues turn on you and the normal wanted system hunts you. When they lose you, it goes on your
+record: **−300 police XP**. Today misconduct has no other ladder (reprimand, suspension, demotion are not in the game yet).
+
+What an officer does not have: gun dealers, drone shops, respray garages, fight halls, street races, businesses, night
+clubs, the **Ghost** and **Cop Scanner** apps, the crime story's missions. What both careers keep: Salma, Glovo, inDrive,
+the Tesla, clothes shops, cafés, the phone's other apps.
+
+## The case of the day (c1-c5)
+
+Once a **game day**, while you are **on shift**, not rogue and not on a call, **Commissioner Haddou** calls you on WhatUp:
+a case waits at the station's door. Each case is the other side of a crime-story mission: the same places and people,
+the criminals played by the game. Its marker is at the station; press A / OK there. The cases come in order; after c5
+there are no more cases yet.
+
+| Case | Mirror of | What you do | Pay |
+|---|---|---|---|
+| c1 **Stolen to Order** | m2 The Export List | Drive to where the grey saloon was taken, **film it from the drone** as it drives off, follow it to the garage, arrest the garage crew (hold L: hands up, cuff, arrest) | +3 500 DH, +450 XP |
+| c2 **Exchange Alarm** | m12 Cash Exchange | Silent alarm at the exchange office on Boulevard Pasteur: stop the robbers, stop the getaway car, arrest the driver | +4 000 DH, +550 XP |
+| c3 **Follow the Money** | m6 Follow the Money | Drive towards Iberia, film the red hatchback from the drone, follow it to the handover, arrest the men there | +3 500 DH, +500 XP |
+| c4 **The Deal** | m13 Bad Deal | Join the anti-gang brigade at a weapons deal in the east and arrest the buyers | +5 000 DH, +700 XP |
+| c5 **Air Support** | m14 Hamza | Get into the **police helicopter**, keep Hamza's white hatchback in sight from the air until a roadblock stops it, land near the car, get out, arrest Hamza and his man | +6 000 DH, +900 XP |
+
+Inspector Benali works the cases with you. A failed case can be started again.
+
+## Not in the game yet
+
+Traffic stops (ID, licence, ticket), car pursuits of a suspect driving off, a misconduct ladder, more cases (Act 2's
+heists from the police side), a police boat. See `todo.md` ("Police career").

@@ -68,6 +68,7 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   in `onDestroy`), saves only through `MyPC.save` (64 KB), input only through `onInput` / `MyPC.gamepad`, download up to
   ~60 MB (first ~10 MB playable), textures as KTX2 / Basis. Shaders: `mediump` is 16-bit on TVs, so keep UVs / positions local and small, and never put an
   interpolated value into a hash (round it or use `flat`) (DESIGN.md section 19).
+- **Docs for players:** `docs/guide/README.md` (how to play, controls, both careers, every system, places, FAQ; checked against the code). **Every future release updates the guide** for what it changes (and its version line in the README).
 
 ### Status
 
