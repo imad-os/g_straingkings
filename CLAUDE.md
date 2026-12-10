@@ -720,6 +720,20 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   `SK.switchCareer`, `SK.stationUse(id)`, `SK.career`. Check: `SDK=... node tests/career.mjs <out>` (26 checks, pictures per career).
   **Not done yet** (todo.md "Police career"): the officer's own 3D model and patrol car model (CC0 candidates found on Poly Pizza),
   dispatch calls, incidents, arrests, traffic stops, pursuits, his own radio, animations and sounds (Stages 2-5).
+- **0.43.0 the police story: a case a game day** (owner 2026-12-10: "higher missions that use the drones, helicopter and other
+  vehicles; once a game day a big mission from my boss, with scenes; the villain like the criminal mode: the same missions done by
+  the AI so the police me plays the other side; both sides the same story"). `assets/missions/police.json` + `police.<lang>.json`:
+  five cases (c1-c5), each the other side of a crime-story mission (`mirror`: m2, m12, m6, m13, m14; the same places and people:
+  Mourad's garage, the exchange office, Saha's collector, the deal, Hamza), with the commissioner (Haddou, fictional) and Inspector
+  Benali. Same engine (`src/sim/missions.js`): `loadStory` loads both stories, `useStory(career)` swaps them (`story.which`);
+  the police one's progress = `career.caseIdx` (saved in the career, the slot's `m` ignored). New steps: `flee` (the other side's
+  car drives by itself, `BG`; 'wait' = once a watch starts), `watch` (keep it in sight from the drone or the helicopter for s
+  seconds: `mission.foe` = footage), `arrive`, `halt` (a roadblock), `suspects` / `arrest` (cop.js `caseScene` / `caseAdd` /
+  `caseCount` / `caseEnd`: the L wheel's orders work on them), `team` (colleagues of a unit as backup), `chopper` (a helicopter at
+  the station), `landnear`, `free`, `xp`. 'station' in a case = the station's door (`storyHooks.gate` / `station`). The gate:
+  on duty, not rogue, no call under way, `career.caseDay !== career.day` (`career.day` counts midnights); the commissioner rings
+  (WhatUp `boss`) when it opens. The police drone comes with the patrol car (`rcOwned(0)`, trunk of a `patrol` car). Check:
+  `SDK=... node tests/cases.mjs <out>`.
 - **0.42.0 police units' uniforms + the police HUD's own design** (owner 2026-12-10: "search Moroccan police suits ... the police who
   specialise in criminals, many types, realistic"; "the whole HUD's styles, the minimap square, not the accent colour"). `src/sim/uniforms.js`
   `UNITS` (after the 2017 uniform reform, press photos): 0 urban (navy jacket), 1 summer (white shirt, navy tie), 2 traffic (white, white

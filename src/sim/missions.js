@@ -33,6 +33,8 @@ import { boats, makeBoat, removeBoats, chaseBoat, moor } from './boat.js';
 import { chop } from './chopper.js';
 import { BASES, baseOf } from '../world/bases.js';
 import { plane } from './flight.js';
+import { cop, caseScene, caseAdd, caseCount, caseEnd } from './cop.js';
+import { rc } from './rc.js';
 
 export const story = { data: null, text: null, idx: 0, cur: null, step: 0, t: 0, entered: false, cars: {}, near: -1, toast: null, done: null, started: null, routeT: 0, rx: 1e9, rz: 1e9, lastX: 0, lastZ: 0,
     sub: 0, gx: 0, gz: 0, gs: -1, wn: 0, wi: 0, walkT: 20, timerLen: 0, skip: false, track: true, tod: -1, coolT: 0, clock: -1, hold: 0, warn: 0, closeT: 0, farT: 0, hitT: 0, cargo: -1, cargoCar: '', lastHit: 0, ride: null, npc: {},
@@ -42,8 +44,19 @@ export const cine = { on: false, t: 0, dur: 1, e0: new Float32Array(3), e1: new 
 const TMP = new Float32Array(4);
 
 // the acts one after the other (0.17.0: Act 2): their missions in one list, their looks and texts merged
-const ACTS = ['act1', 'act2'];
+const ACTS = ['act1', 'act2'], POLICE = ['police'];
+const STORIES = { underworld: null, badge: null };
 export async function loadStory(lang, V) {
+    await loadActs(lang, V, ACTS, 'underworld'); await loadActs(lang, V, POLICE, 'badge');
+    useStory('underworld');
+}
+// (0.43.0) the story of the career in play: the crime story's 33 missions, or the police career's cases (the same engine, the same
+// steps; its progress saved in the career's own slot)
+export function useStory(id) {
+    const S = STORIES[id] || STORIES.underworld; if (story.cur) fail('left');
+    story.data = S ? S.data : null; story.text = S ? S.text : null; story.which = id; story.idx = 0; story.cur = null;
+}
+async function loadActs(lang, V, ACTS, id) {
     try {
         let D = null, T = {};
         for (const a of ACTS) {
@@ -54,13 +67,13 @@ export async function loadStory(lang, V) {
             if (!r.ok) r = await fetch('assets/missions/' + a + '.en.json' + V);
             const tt = await r.json(); const nm = Object.assign({}, T.names || {}, tt.names || {}); Object.assign(T, tt); T.names = nm;
         }
-        story.data = D; story.text = T;
-    } catch (e) { story.data = null; }
+        STORIES[id] = D ? { data: D, text: T } : null;
+    } catch (e) { STORIES[id] = null; }
 }
 export const ACT2_FIRST = 16;                                   // the first mission of Act 2 (m17)
 // what the steps of Act 2 ask of the rest of the game (main.js fills them): the club given, the uniform on / off, the safe's
 // screen, a fire, the police
-export const storyHooks = { own: null, disguise: null, safeOpen: null, safeClose: null, safeState: null, blaze: null, wanted: null, t: null };
+export const storyHooks = { gate: null, chopper: null, xp: null, own: null, disguise: null, safeOpen: null, safeClose: null, safeState: null, blaze: null, wanted: null, t: null };
 function tx(k) { return (story.text && story.text[k]) || ''; }
 export function missionTitle(i) { const M = story.data && story.data.missions[i]; return M ? tx(M.id + '.title') : ''; }
 export function missionBrief(i) { const M = story.data && story.data.missions[i]; return M ? tx(M.id + '.brief') : ''; }
@@ -103,6 +116,7 @@ export function missionStep(dt) {
     }
     if (story.hitT > 0) story.hitT -= dt;
     for (let i = 0; i < agents.list.length; i++) { const A = agents.list[i]; if (A.on && A.friend && A.P.hp <= 0) { fail('friendDown'); return; } }
+    for (let i = 0; i < BG.length; i++) { const N = BG[i]; if (N.bg === 1 && !N.arrived && npcDrive(N, dt, N.vmax)) N.arrived = true; }   // (0.43.0: the other side's cars, driving on their own)
     switch (S[0]) {
         case 'wait': if (story.t > S[1]) next(); break;
         case 'say': if (first) say(S[1], S[2], S[3]); if (story.t > S[3]) next(); break;
@@ -400,6 +414,66 @@ export function missionStep(dt) {
             goal(true, plane.flying || !plane.on ? S[1] : plane.x, plane.flying || !plane.on ? S[2] : plane.z);
             break;
         }
+        // ---- 0.43.0 the police cases: the other side played by the game (its cars drive on by themselves), the suspects, the drone, the helicopter
+        case 'flee': {                                  // its car is to drive to (x, z) at up to v m/s, by itself (from now, or once a 'watch' starts it: S[5] 'wait')
+            const N = story.npc[S[1]]; if (!N) { next(); break; }
+            npcRoute(N, S[2], S[3]); N.vmax = S[4] || 11; N.arrived = false; N.bg = S[5] === 'wait' ? 2 : 1; if (BG.indexOf(N) < 0) BG.push(N);
+            next(); break;
+        }
+        case 'watch': {                                 // keep its car (or a person) in sight from the drone / the helicopter (S[4]) within r for s seconds
+            const N = story.npc[S[1]], A = N ? null : actor(S[1]); if (!N && !A) { next(); break; }
+            const tx0 = N ? N.c.x : A.x, ty0 = (N ? N.c.y : A.y) + 1, tz0 = N ? N.c.z : A.z, heli = S[4] === 'heli';
+            if (first) { story.wt = 0; story.lostT = 0; story.seenOnce = false; mission.foeName = tx(heli ? 'gen.track' : 'gen.film'); mission.foe = 0; }
+            const up = heli ? chop.flying : rc.on && rc.kind === 0, src = heli ? chop : rc.o;
+            if (N && N.bg === 2 && ((up && Math.hypot(src.x - tx0, src.z - tz0) < S[3] * 2.2) || story.t > 90)) N.bg = 1;   // (it sets off once he is up and near, or after a while anyway)
+            goal(true, tx0, tz0);
+            let ok = false;
+            if (up) { const d = Math.hypot(src.x - tx0, src.z - tz0); ok = d < S[3] && !sightBlocked(src.x, src.y - 0.3, src.z, tx0, ty0, tz0); }
+            if (ok) { story.wt += dt; story.lostT = 0; story.seenOnce = true; } else if (story.seenOnce) story.lostT += dt;
+            mission.foe = Math.min(1, story.wt / S[2]);
+            const w = !up ? 3 : ok ? 0 : 4;
+            if (w !== story.warn) { story.warn = w; mission.sub = w ? tx(w === 3 ? (heli ? 'gen.needHeli' : 'gen.needDrone') : 'gen.lost') : ''; mission.subT = w ? 99 : 0; }
+            if (story.lostT > (S[5] || 25)) { mission.sub = ''; mission.foe = -1; fail('lostTail'); break; }
+            if (story.wt >= S[2] || (N && N.arrived && story.wt >= S[2] * 0.5)) { mission.sub = ''; mission.subT = 0; mission.foe = -1; story.warn = -1; next(); }
+            break;
+        }
+        case 'arrive': {                                // its car reaches where it was driving (he follows it on the GPS)
+            const N = story.npc[S[1]]; if (!N) { next(); break; }
+            if (N.bg !== 1) N.bg = 1;
+            goal(true, N.c.x, N.c.z);
+            if (N.arrived) next();
+            break;
+        }
+        case 'halt': { const N = story.npc[S[1]]; if (N) { N.n = Math.min(N.n, N.i + 2); N.vmax = 0; } next(); break; }   // (a roadblock: it pulls up)
+        case 'free': { const A = actor(S[1]); if (A) freeAgent(A); next(); break; }
+        case 'team': {                                  // colleagues at (x, z) (or by a car): n officers of a unit, on his side
+            const N = typeof S[2] === 'string' && S[2] !== 'me' ? story.npc[S[2]] : null, cx = S[2] === 'me' ? h.x : N ? N.c.x : S[2], cz = S[2] === 'me' ? h.z : N ? N.c.z : S[3];
+            agents.uni = S[5] === undefined ? 6 : S[5];
+            for (let i = 0; i < S[4]; i++) { const a = i / S[4] * 6.2832, A = spawnAgent(0, 2, cx + Math.sin(a) * 3, cz + Math.cos(a) * 3, a); if (!A) continue; A.tag = 'backup'; A.friend = true; A.bt = 240; walkAgent(A, h.x + Math.sin(a) * 2, h.z + Math.cos(a) * 2, 3.6); cop.backup.push(A); }
+            agents.uni = -1; next(); break;
+        }
+        case 'suspects': {                              // those of tag (spawned or actors) become the case's suspects: 0 cooperative, 1 aggressive, 2 criminal
+            caseScene(h.x, h.z);
+            for (let i = 0; i < agents.list.length; i++) { const A = agents.list[i]; if (A.on && A.tag === S[1] && A.P.hp > 0 && !A.sus) { A.friend = false; A.aggro = 0; if (A.hostile) setHostile(A, false); caseAdd(A, S[2], S[1]); } }
+            next(); break;
+        }
+        case 'arrest': {                                // every suspect of tag cuffed and booked (or down); all of them got away: failed
+            caseCount(S[1], CC);
+            if (CC[0] === 0) { if (CC[1] + CC[2] === 0 && CC[3] > 0) { fail('escaped'); break; } story.booked = (story.booked || 0) + CC[1]; mission.foe = -1; next(); break; }
+            let cx = 0, cz = 0, n = 0; for (let i = 0; i < agents.list.length; i++) { const A = agents.list[i]; if (A.on && A.ctag === S[1] && A.sus && A.P.hp > 0) { cx += A.x; cz += A.z; n++; } }
+            if (n) goal(true, cx / n, cz / n);
+            mission.foeName = tx('gen.suspects'); mission.foe = (CC[1] + CC[2] + CC[3]) / Math.max(1, CC[0] + CC[1] + CC[2] + CC[3]);
+            break;
+        }
+        case 'chopper': if (storyHooks.chopper) storyHooks.chopper(S[1], S[2]); next(); break;   // a helicopter for him at (x, z)
+        case 'landnear': {                              // set down within r of its car
+            const N = story.npc[S[1]]; if (!N) { next(); break; }
+            if (chop.on && chop.hp <= 0) { fail('lost'); return; }
+            goal(true, N.c.x, N.c.z);
+            if (chop.on && chop.ground && !chop.roof && Math.hypot(chop.x - N.c.x, chop.z - N.c.z) < S[2] && Math.hypot(chop.vx, chop.vz) < 1.5) next();
+            break;
+        }
+        case 'xp': if (storyHooks.xp) storyHooks.xp(S[1]); next(); break;
         case 'end': pass(); break;
         default: next();
     }
@@ -449,6 +523,7 @@ function carRec(id) {
     const L = world.cars.left; for (let i = 0; i < L.length; i++) if (L[i].c === c.c && !L[i].wreck) { story.cars[id] = L[i]; return L[i]; }   // (burnt out: gone, src/sim/wreck.js)
     return null;
 }
+const BG = [], CC = new Int32Array(4);
 function next() { story.step++; story.t = 0; story.entered = false; story.sub = 0; story.gs = -1; }
 // (0.16.20) where a car really gets nearest to (x, z): into story.gx / gz (for this step)
 const SN = [0, 0];
@@ -635,6 +710,7 @@ function markers() {
     const D = story.data, M = D.missions[story.idx];
     fx.start.on = false; story.near = -1;
     if (!M || game.over) return;
+    if (storyHooks.gate && !storyHooks.gate(M)) return;      // (0.43.0: the police career's case of the day, on duty)
     if (M.start === 'auto') { if (!heat.level) begin(story.idx); return; }
     fx.start.on = true; fx.start.x = M.start[0]; fx.start.z = M.start[1]; fx.start.y = heightAt(M.start[0], M.start[1]);
     mission.on = true; mission.obj = '';
@@ -649,8 +725,9 @@ export function nearStart() { return story.near >= 0 && !story.cur && story.cool
 export function startNear() { if (story.near >= 0 && !story.cur && story.coolT <= 0) { begin(story.near); return true; } return false; }
 export function begin(i) {                                          // (exported for the checks: tests/foes.mjs)
     const M = story.data.missions[i];
+    if (storyHooks.station) for (const S of M.steps) if (S[0] === 'actor' && S[2] === 'station') storyHooks.station(S);   // (0.43.0: the police station's door)
     story.cur = M; story.step = 0; story.t = 0; story.entered = false; story.gs = -1; story.cars = {}; story.reward = 0; story.rx = 1e9;
-    story.sub = 0; story.skip = false; story.clock = -1; story.cargo = -1; story.ride = null; story.npc = {}; mission.timer = -1; mission.foe = -1;
+    story.sub = 0; story.skip = false; story.clock = -1; story.cargo = -1; story.ride = null; story.npc = {}; BG.length = 0; story.booked = 0; story.warn = -1; mission.timer = -1; mission.foe = -1;
     mission.on = true; mission.obj = ''; mission.sub = ''; mission.target = false; mission.rn = 0; mission.title = tx(M.id + '.title');
     fx.start.on = false; fx.goal.on = false;
     mission.banner = mission.title; mission.bannerSub = ''; mission.bannerT = 3.5; mission.bannerKind = 'start'; story.started = M;   // (main.js: the giver's line from memory)
@@ -678,7 +755,7 @@ function clear() {
     mission.obj = ''; mission.target = false; mission.rn = 0; fx.goal.on = false;
     cine.on = false; mission.cine = false; story.skip = false; story.clock = -1; story.cargo = -1; mission.timer = -1; mission.foe = -1; story.ride = null;
     for (const id in story.npc) { const c = story.npc[id].c, L = world.cars.left, k = L.indexOf(c); if (k >= 0) L.splice(k, 1); }   // (the story's cars go)
-    story.npc = {};
+    story.npc = {}; BG.length = 0; caseEnd();
     for (let i = 0; i < agents.list.length; i++) { const A = agents.list[i]; if (A.on && A.tag && A.tag !== 'keep' && A.tag !== 'mil' && A.tag !== 'gfPt' && A.tag !== 'gf' && A.tag !== 'gfGo' && A.tag !== 'gfDown') { A.tag = ''; A.aggro = 0; A.friend = false; if (!A.hostile) freeAgent(A); } }
 }
 // from a save: the next mission's index

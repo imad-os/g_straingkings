@@ -152,7 +152,8 @@ function focusTexts(t) {
             if (e) { L[1].textContent = '+' + e.xp; L[2].textContent = t['fx_' + e.kind] || ''; }
         }
     }
-    const up = focus.upT > 0;
+    const ban = mission.bannerT > 0.2 && !!mission.banner; if (ban && focus.upT > 0) focus.upT = Math.max(focus.upT, 4);   // (0.43.0: a level-up waits for the mission's banner, never over it)
+    const up = focus.upT > 0 && !ban;
     if (up !== shown.up) {
         shown.up = up; E.up.classList.toggle('on', up);
         if (up) { const L = focus.upLevel; E.upK.textContent = t.ch_level; E.upT.textContent = L >= 20 ? t.ch_max : t.lv_up.replace('%n', L); E.upS.textContent = abilityAt('hp', L) + ' HP  ·  ' + t.st_sprint + ' ' + Math.round(abilityAt('sprint', L)) + ' s  ·  ' + t.fo_name + ' ' + abilityAt('focus', L).toFixed(1) + ' s'; }
@@ -233,8 +234,8 @@ function texts(t, where) {
         shown.banner = bk; E.ban.className = 'mban' + (bk ? ' on ' + (K === 'jobpass' ? 'pass' : K === 'jobfail' ? 'fail' : K) : '');
         const H = E.ban.closest('#hud'); if (H) H.classList.toggle('banOn', !!bk);   // a toast moves below a banner, never over it
         if (bk) {
-            E.banK.textContent = K === 'start' ? t.mStory : job ? mission.bannerHead : '';
-            E.banT.textContent = job ? mission.banner : K === 'pass' ? t.mPassed : K === 'fail' ? t.mFailed : mission.banner;
+            E.banK.textContent = K === 'start' ? (isPolice() ? t.mCase : t.mStory) : job ? mission.bannerHead : '';
+            E.banT.textContent = job ? mission.banner : K === 'pass' ? (isPolice() ? t.mCaseOk : t.mPassed) : K === 'fail' ? (isPolice() ? t.mCaseBad : t.mFailed) : mission.banner;
             E.banS.textContent = job ? mission.bannerSub : K === 'fail' ? t['fail_' + mission.bannerSub] || '' : mission.bannerSub;
         }
     }

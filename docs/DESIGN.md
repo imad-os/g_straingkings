@@ -1865,6 +1865,11 @@ plane), a see-through sea near the eye, the swim stroke forwards, traffic knocke
 
 ## Police career (0.40.0, owner 2026-12-10; 0.41.0 calls, the L wheel, the police HUD, colleagues)
 
+0.43.0: the police story. Once a game day on duty the commissioner calls with a case; each case is a crime-story mission seen
+from the police side, its criminals played by the game (their cars drive their own routes): film the stolen saloon from the drone
+to Mourad's garage, the exchange office robbery and its getaway car, Saha's collector to the handover, the weapons deal with the
+anti-gang brigade, Hamza from the police helicopter to a roadblock. Same engine and steps as the crime story.
+
 0.42.0: the units' uniforms (src/sim/uniforms.js, after the 2017 uniform reform's press photos): the stars choose who comes (1-2 urban
 police, 3 the anti-gang brigade, 4-5 anti-gang / intervention), a robbery's backup is the judicial police, armed men the anti-gang
 brigade; he picks his own at the station by rank. The police HUD is a patrol terminal: square map, one status panel, angular frames.

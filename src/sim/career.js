@@ -18,7 +18,7 @@ export const UNIFORMS = [
     { tops: 'hoodie.black', bottoms: 'cargo.black', shoes: 'leather.black', trad: '', hats: 'cap.black', glasses: '', watches: '', cases: '' },
 ];
 
-export const career = {
+export const career = { day: 0, caseDay: -1, caseIdx: 0,
     id: 'underworld',
     rank: 0, xp: 0, uni: 0, car: 0,
     shift: false, shiftMin: 0,                                  // on shift, and the game minutes worked in it
@@ -87,15 +87,16 @@ export function appHidden(id) {
 export function mayTakePolice(own) { return isCriminal() || !!own; }
 
 export function careerSave() {
-    return isPolice() ? { r: career.rank, x: career.xp, u: career.uni, c: career.car, s: career.shift ? 1 : 0, m: Math.round(career.shiftMin), st: Object.assign({}, career.st), mc: career.misconduct } : null;
+    return isPolice() ? { d: career.day, cd: career.caseDay, k: career.caseIdx, r: career.rank, x: career.xp, u: career.uni, c: career.car, s: career.shift ? 1 : 0, m: Math.round(career.shiftMin), st: Object.assign({}, career.st), mc: career.misconduct } : null;
 }
 export function careerLoad(o) {
-    career.rank = 0; career.xp = 0; career.uni = 0; career.car = 0; career.shift = false; career.shiftMin = 0; career.misconduct = 0;
+    career.day = 0; career.caseDay = -1; career.caseIdx = 0; career.rank = 0; career.xp = 0; career.uni = 0; career.car = 0; career.shift = false; career.shiftMin = 0; career.misconduct = 0;
     const S = career.st; S.arr = S.stops = S.calls = S.purs = S.fail = S.shifts = S.pay = 0;
     if (o && typeof o === 'object') {
         career.xp = Math.max(0, o.x | 0); career.rank = rankOf(career.xp); career.uni = Math.min(7, Math.max(-1, o.u === undefined ? 0 : o.u | 0));   // (0.42.0: the 8 units of src/sim/uniforms.js, -1 his own clothes)
         career.car = Math.max(0, Math.min(PATROL.length - 1, o.c | 0)); career.shift = !!o.s; career.shiftMin = Math.max(0, +o.m || 0); career.misconduct = o.mc | 0;
         if (o.st) for (const k in S) S[k] = Math.max(0, o.st[k] | 0);
+        career.day = Math.max(0, o.d | 0); career.caseDay = o.cd === undefined ? -1 : o.cd | 0; career.caseIdx = Math.max(0, o.k | 0);   // (0.43.0 the cases: the day, the last case's day, the next case)
     }
     career.ver++;
 }

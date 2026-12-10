@@ -122,7 +122,7 @@ export function strayStep(dt, t, px, pz) {
     strayT += dt; if (strayT < 1) return; strayT = 0;
     const L = world.cars && world.cars.left; if (!L) return;
     for (let i = L.length - 1; i >= 0; i--) {
-        const c = L[i]; if (c.own || c.fixed || c.npc || c.mission || c.deco || (c.fireT > 0 && !c.wreck)) continue;
+        const c = L[i]; if (c.own || c.patrol || c.fixed || c.npc || c.mission || c.deco || (c.fireT > 0 && !c.wreck)) continue;
         if (c.lt === undefined) { c.lt = t; continue; }
         if (t - c.lt > 90 && (c.x - px) * (c.x - px) + (c.z - pz) * (c.z - pz) > 350 * 350) L.splice(i, 1);
     }

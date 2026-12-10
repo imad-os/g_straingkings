@@ -11,6 +11,10 @@ release notes of `docs/DESIGN.md` / `CLAUDE.md`. The phone's plan stays in `docs
   off duty a crime nearby every 150-260 s), the L command wheel (stop, hands up, get down, cuff, search, arrest, take the call,
   backup), suspects calm / fleeing / fighting, tackles, arrests with pay + XP, backup officers, colleagues greeting him, the
   rogue officer (they hunt him; XP lost), the police HUD and call card, three stations with a shield marker. `tests/cop.mjs`.
+- **Done in 0.43.0:** the police story: a case a game day from the commissioner, each the other side of a crime mission (the AI
+  plays the criminals), with the drone, the helicopter, chases, raids with the anti-gang brigade. Left: more cases (Act 2's
+  heists from the police side: the port, the bank, the boat chase), the crime story telling of the police cases back (a news
+  post, Benali's lines), a boat for the police.
 - **Done in 0.42.0:** eight units' uniforms (urban, summer, traffic, motorcycle, tourist, judicial, anti-gang, intervention) for him
   and every officer, by the stars and the call; the police HUD's own design (square map, status panel). Left: white gloves are drawn
   only with long sleeves; no traffic officers posted at junctions yet; motorcycle squads have no motorbikes in pursuits yet.

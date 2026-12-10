@@ -50,6 +50,30 @@ function newCall() {
     E.offered(cop.call);
     return true;
 }
+// (0.43.0) a case of the police story (src/sim/missions.js steps 'suspects' / 'arrest'): its suspects as one scene under way,
+// so the wheel's commands, the chase on foot and the cuffs work on them as on a call's; it never pays nor ends by itself
+export function caseScene(x, z) {
+    if (cop.call && cop.call.kind === 'case') return;
+    if (cop.call) endCall('gone');
+    cop.call = { kind: 'case', x, z, h: 0, st: 2, t: 1e9, sus: [], street: E ? E.street(x, z) : '', dist: 0, met: true, car: null }; cop.ver++;
+}
+export function caseAdd(A, nat, tag) { if (!cop.call || cop.call.kind !== 'case') return; A.ctag = tag; A.booked = A.escaped = false; A.sus = { nat, st: 'calm', t: 0, hold: 0, found: '' }; A.P.noDie = false; cop.call.sus.push(A); cop.ver++; }
+// how the case's suspects (tag) stand: out = [still in play, booked, down, escaped]
+export function caseCount(tag, out) {
+    out[0] = out[1] = out[2] = out[3] = 0; const C = cop.call; if (!C || C.kind !== 'case') return out;
+    for (const A of C.sus) {
+        if (A.ctag !== tag) continue;
+        const S = A.sus;
+        if (!S) { if (A.booked) out[1]++; else if (A.escaped) out[3]++; else out[2]++; continue; }
+        if (S.st === 'booked') out[1]++; else if (S.st === 'dead' || !A.on || A.P.hp <= 0) out[2]++; else if (S.st === 'escaped') out[3]++; else out[0]++;
+    }
+    return out;
+}
+export function caseEnd() {
+    const C = cop.call; if (!C || C.kind !== 'case') return;
+    for (const A of C.sus) if (A.on && A.sus) { A.sus = null; A.pose = ''; if (A.P.hp > 0) freeAgent(A); }
+    cop.call = null; cop.ver++; cop.nextT = 60 + R() * 60;
+}
 export function acceptCall() {
     const C = cop.call; if (!C || C.st !== 0) return false;
     C.st = 1; C.t = 300; cop.ver++; E.gps(C.x, C.z, E.callName(C)); E.radio(KINDS[C.kind].radio); career.st.calls++;
@@ -191,16 +215,17 @@ export function copStep(dt) {
         if (S.st === 'flee') {
             if (d < 2.2 && player.on) { if ((S.hold += 0.1) > 0.8) stopped(A, 'down'); } else S.hold = 0;   // (caught up with: tackled down)
             if (A.P.hp < 60 || A.P.knock > 0) stopped(A, 'down');
-            if (d > 140) { S.st = 'escaped'; freeAgent(A); A.sus = null; gone++; continue; }
+            if (d > 140) { S.st = 'escaped'; A.escaped = true; freeAgent(A); A.sus = null; gone++; continue; }
             if (A.mode === 4 && S.st === 'flee') flee(A);           // (reached where he ran to: on again)
             live++; continue;
         }
         if (S.st === 'hostile') { if (A.P.hp < 45) stopped(A, 'hands'); live++; continue; }
         if (S.st === 'cuffed') { if (d > 2.4 && player.on && (S.hold -= 0.1) <= 0) { S.hold = 0.5; walkAgent(A, player.x - Math.sin(player.h) * 1.3, player.z - Math.cos(player.h) * 1.3, Math.min(4.5, 1.4 + d * 0.5)); A.pose = ''; } else if (A.mode === 4) A.pose = 'idle'; live++; continue; }
-        if (S.st === 'booked') { if (S.t > 1.5) { freeAgent(A); A.sus = null; } booked++; continue; }
+        if (S.st === 'booked') { if (S.t > 1.5) { A.booked = true; freeAgent(A); A.sus = null; } booked++; continue; }
         if (d > 60 && (S.st === 'stopped' || S.st === 'hands' || S.st === 'down')) { if (S.nat > 0) flee(A); }   // (left alone, a suspect slips away)
         live++;
     }
+    if (C.kind === 'case') return;                              // (0.43.0: the case's own steps decide)
     if (!live) {
         const K = KINDS[C.kind], ok = booked > 0;
         if (ok) {
