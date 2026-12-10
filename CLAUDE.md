@@ -759,6 +759,14 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   and those runs (back to 14). People's levels by size on screen, the vertex cache order and the GPU timers of 0.45.0 stay.
   docs/ULTRA60.md section 0. **Rule from this: a performance change is measured on the TV (Measure & send) before it is called
   faster.**
+- **0.45.3 drones** (owner 2026-12-10: "on a drone the interaction with people, doors or cars must be disabled completely so I
+  can use A to return"; "how to change the fly mode, manual and auto? Needs an indication, changed with the D-pad up"):
+  `padInteract()` flying (camMode 7: drones, Cessna, helicopter) = only `leaveAir()`; before, the checks of where he stands ran
+  first (a door took him into the place with the drone still up). The mode (Stabilized / Manual, quadcopter, RC plane, Cessna):
+  **controller ▲ (button 12) before its own binding** in `onButton`'s flying branch (B / `D.hand` no longer); the remote's ▲
+  still flies. The drone's screen (`src/ui/rchud.js`) shows `▲ STABILIZED` (green) / `▲ MANUAL` (orange) under its name; the
+  hints say ▲. Player guide (controls, drones, air-and-sea) updated. Checked with a controller through `MyPC.gamepad._message`
+  at a door: old build A entered the place, new build A packs it up.
 - **0.44.1** (owner: "the arm badge is not ok, it must look as one badge, not cut"; "the helicopter: keep it, just the colours:
   white with green and yellow stripes like the police car"; "fix low detail at distance"): the patch placed by its angle round the
   arm's own axis (`PATCH_AT`, `PATCH_X` in PEOPLE_FS: the rest pose is a T-pose, the old `y > 0` window put it on the sleeve's

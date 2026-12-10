@@ -118,11 +118,13 @@ ZR faster, ZL slower, left stick steer, **A** step off (onto a quay within reach
 | Left stick | fly forward / back and turn | throttle and rudder | climb / sink and turn | as the Cessna | throttle |
 | Right stick | turn | pitch and roll (pull back to climb) | fly the way it is pushed | as the Cessna | steering |
 | ZR / ZL | climb / descend | | | | |
-| **B** | | Stabilized / Manual | Stabilized / Manual | Stabilized / Manual | |
+| **D-pad ▲** | | Stabilized / Manual | Stabilized / Manual | Stabilized / Manual | |
 | **Y** | camera view | camera view | camera view | camera view | camera view |
 | **A** | get out (on the ground) | get out (stopped) | pack it up | pack it up | pack it up |
 
-On the quadcopter, **Manual** means: left stick = throttle (centre hovers) and turn, right stick tips it and it stays tipped.
+While flying, A only does that: people, doors and cars near where you stand are left alone.
+
+On the quadcopter, **Manual** means: left stick = throttle (centre hovers) and turn, right stick tips it and it stays tipped. The mode in use shows under the drone's name on its screen (top left).
 
 ### Screens with their own keys
 

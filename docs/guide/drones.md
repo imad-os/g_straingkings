@@ -38,7 +38,8 @@ In the **police career** the drone shops are closed to you, but **the police qua
 If you own none: "Nothing in the trunk yet. … sells drones (see the map)".
 
 Flying: see [Controls](controls.md#helicopter-cessna-and-drones-use-the-driving-set). **A / OK packs it up** (back in
-the trunk). **B** switches the quadcopter / plane between **Stabilized** and **Manual**. **Y** (remote Play / Pause)
+the trunk); while flying, A does nothing else (people, doors and cars near you are left alone). **D-pad ▲** switches the
+quadcopter / plane between **Stabilized** and **Manual**; the mode shows under the drone's name on its screen. **Y** (remote Play / Pause)
 changes the camera view.
 
 ## Battery and range

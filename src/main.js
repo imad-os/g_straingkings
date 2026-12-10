@@ -2090,14 +2090,14 @@ function rcHud() {
     const o = rc.o, bat = rc.bat[rc.kind], far = rc.d / RANGE[rc.kind];
     const bad = far > 0.92 || bat < 10 ? 2 : far > 0.8 || bat < 25 ? 1 : 0;
     const warn = bat <= 0 ? t.rh_wFlat : far > 0.92 ? t.rh_wEdge : bat < 10 ? t.rh_wBat2 : far > 0.8 ? t.rh_wFar : bat < 25 ? t.rh_wBat : '';
-    rchud({ t, name: t['rc_' + RC_KINDS[rc.kind]], bat, dist: rc.d, range: RANGE[rc.kind], kmh: Math.round(Math.abs(o.v) * 3.6), alt: rc.kind < 2 ? Math.max(0, Math.round(o.y - heightAt(o.x, o.z))) : null, warn, bad });
+    rchud({ t, name: t['rc_' + RC_KINDS[rc.kind]], mode: rc.kind < 2 ? (o.manual ? 2 : 1) : 0, bat, dist: rc.d, range: RANGE[rc.kind], kmh: Math.round(Math.abs(o.v) * 3.6), alt: rc.kind < 2 ? Math.max(0, Math.round(o.y - heightAt(o.x, o.z))) : null, warn, bad });
     if (bad && (rcBeep -= 0.2) <= 0) { rcBeep = bad > 1 ? 0.8 : 3; uiSound('select'); }      // (the transmitter's beep)
     if (!bad) rcBeep = 0;
 }
 let rcBeep = 0;
 function rcHint() {
     const B = (a) => btnOf(DRIVE, a), it = (a, s) => B(a) >= 0 ? '  ·  ' + glyph(B(a)) + '\u00a0' + s.replace(/ /g, '\u00a0') : '';
-    return '+ ' + t.h_menu + '  ·  ' + (rc.kind === 2 ? t.rc_c : rc.kind === 1 ? t.pl_sticks : rc.o.manual ? t.rc_qm : t.rc_q) + (rc.kind < 2 ? it(D.hand, t.pl_mode) : '') + it(D.cam, t.a_camera) + it(D.exit, t.rc_exit);
+    return '+ ' + t.h_menu + '  ·  ' + (rc.kind === 2 ? t.rc_c : rc.kind === 1 ? t.pl_sticks : rc.o.manual ? t.rc_qm : t.rc_q) + (rc.kind < 2 ? '  ·  ▲\u00a0' + t.pl_mode.replace(/ /g, '\u00a0') : '') + it(D.cam, t.a_camera) + it(D.exit, t.rc_exit);
 }
 function flyPlane() { if (!planeNear(plane, player.x, player.z, 6.5)) return; hidePlayer(); plane.flying = true; plane.camInit = false; airK = 1; camMode = 7; hudText(); toast(t.pl_title + '  ·  ' + (plane.manual ? t.pl_manual : t.pl_stab), 2500); }
 const EXIT = [0, 0];
@@ -2140,7 +2140,7 @@ function planeHud() {
 }
 function planeHint() {
     const B = (a) => btnOf(DRIVE, a), it = (a, s) => B(a) >= 0 ? '  ·  ' + glyph(B(a)) + '\u00a0' + s.replace(/ /g, '\u00a0') : '';
-    return '+ ' + t.h_menu + '  ·  ' + t.pl_sticks + it(D.hand, t.pl_mode) + it(D.cam, t.a_camera) + it(D.exit, t.pl_exit);
+    return '+ ' + t.h_menu + '  ·  ' + t.pl_sticks + '  ·  ▲\u00a0' + t.pl_mode.replace(/ /g, '\u00a0') + it(D.cam, t.a_camera) + it(D.exit, t.pl_exit);
 }
 // flying it (camMode 7): a controller's left stick forward / back and turn, gas up, brake down, the right stick looks round;
 // the remote: ▲ ▼ forward / back, ◀ ▶ turn, CH + / CH - up or down a step
@@ -2925,7 +2925,9 @@ function onButton(i, pressed) {
         } else if (camMode === 6) {                                         // (0.25.0 at a boat's wheel)
             if (a === D.exit) padInteract(); else if (a === D.map) openBigmap(true); else if (a === D.phone) openPhone(!phone.open); else if (a === D.gps) gpsButton(); else if (a === D.focus) focusButton();
         } else if (camMode === 7) {                                         // (0.21.0 flying)
-            if (a === D.exit) padInteract(); else if (a === D.cam) airView(); else if (a === D.hand) airMode(); else if (a === D.map) openBigmap(true); else if (a === D.phone) openPhone(!phone.open); else if (a === D.gps) gpsButton(); else if (a === D.focus) focusButton();
+            // (0.45.3, owner: "the fly mode, manual or auto, changed with the D-pad up") ▲ before its own binding; the helicopter has no mode
+            if (i === 12 && (airK === 1 || (airK === 2 && rc.kind < 2))) { airMode(); return; }
+            if (a === D.exit) padInteract(); else if (a === D.cam) airView(); else if (a === D.map) openBigmap(true); else if (a === D.phone) openPhone(!phone.open); else if (a === D.gps) gpsButton(); else if (a === D.focus) focusButton();
         } else {
             if (a === D.exit) padInteract();
             else if (a === D.cam) { drive.view = (drive.view + 1) % (drive.veh.bike ? 3 : 4); COCK.yaw = COCK.pitch = 0; }   // (0.16.33: 3 = from his seat)
@@ -2987,6 +2989,9 @@ function lockTick(dt) {
 }
 // the interact button (A by default): a mission's marker, a shop's door, a car next to him, or out of the car
 function padInteract() {
+    // (0.45.3, owner: "on a drone the interaction with people, doors or cars must be disabled completely so A returns") flying,
+    // A only lands / packs up: nothing near where he stands (Salma, a taxi, a door, a mission, a car) takes it
+    if (camMode === 7) { leaveAir(); return; }
     const g = relNear(); if (g && (g === 'wait' || aTalks())) { relTalk(); return; }   // (0.15.1 Salma: waiting for her; meeting, dinner)
     if (rydeNear()) { rydeBoard(); rydeViewReset(); return; }       // (0.14.0: into the taxi)
     if (room.on) { if (!inside.near && aTalks() && talkNear()) talkOpen(talkNear()); else roomInteract(); return; }   // (0.16.0: someone in the place)

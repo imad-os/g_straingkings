@@ -9,6 +9,7 @@ function row(k, bar) {
 }
 function build() {
     root = el('div', 'rh', null, document.body); E.name = el('div', 'rh-name', '', root);
+    E.mode = el('div', 'rh-mode', null, root); el('i', null, '▲', E.mode); E.modeT = el('b', null, '', E.mode);   // (0.45.3 the fly mode, ▲ changes it)
     row('bat', true); row('sig', true); row('dist', true); row('spd'); row('alt');
     warn = el('div', 'rh-warn', '', document.body);
 }
@@ -18,11 +19,13 @@ function bar(k, share, cls) {
     if (was[k + 'b'] !== q) { was[k + 'b'] = q; E[k].f.style.transform = 'scaleX(' + q / 100 + ')'; }
     if (was[k + 'c'] !== cls) { was[k + 'c'] = cls; E[k].r.className = 'rh-row ' + cls; }
 }
-// d: { t, name, bat 0..100, dist, range, kmh, alt (null: it does not fly), warn: '' or the text, bad: how bad (1 / 2) }
+// d: { t, name, mode (0 none: the car, 1 stabilised, 2 manual), bat 0..100, dist, range, kmh, alt (null: it does not fly), warn: '' or the text, bad: how bad (1 / 2) }
 export function rchud(d) {
     if (!root) build();
     if (was.on !== true) { was = { on: true }; root.classList.add('on'); document.body.classList.add('rcOn');
         E.name.textContent = d.name; for (const k of ['bat', 'sig', 'dist', 'spd', 'alt']) E[k].l.textContent = d.t['rh_' + k]; }
+    if (was.mode !== d.mode) { was.mode = d.mode; E.mode.style.display = d.mode ? '' : 'none'; E.mode.className = 'rh-mode' + (d.mode === 2 ? ' man' : '');
+        if (d.mode) E.modeT.textContent = d.mode === 2 ? d.t.pl_manual : d.t.pl_stab; }
     const far = d.dist / d.range, sig = far < 0.5 ? 1 : Math.max(0.05, 1 - (far - 0.5) * 1.9);
     set('bat', Math.ceil(d.bat) + '%'); bar('bat', d.bat / 100, d.bat < 10 ? 'bad' : d.bat < 25 ? 'low' : '');
     set('sig', Math.round(sig * 100) + '%'); bar('sig', sig, far > 0.92 ? 'bad' : far > 0.8 ? 'low' : '');

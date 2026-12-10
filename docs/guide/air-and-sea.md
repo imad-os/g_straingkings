@@ -28,7 +28,7 @@ Sources: `src/sim/chopper.js`, `src/sim/flight.js`, `src/sim/boat.js`, `src/sim/
   plane moves.
 - **Getting in:** walk up to it and press A / OK ("Fly the airplane").
 - **Flying:** like a real radio transmitter: **left stick throttle and rudder, right stick pitch and roll** (pull back to
-  climb). **B** switches **Stabilized** (the default, it levels itself) and **Manual**. Remote: ▲ ▼ climb / dive,
+  climb). **D-pad ▲** switches **Stabilized** (the default, it levels itself) and **Manual**. Remote: ▲ ▼ climb / dive,
   ◀ ▶ bank, CH + / CH − throttle.
 - **Getting out:** land and stop ("Land and stop to get out"), then A / OK. It can be set down on the sea (the story does
   it), then you swim.
