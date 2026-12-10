@@ -307,7 +307,10 @@ export function groundAt(x, z) { GQ[0] = x; GQ[1] = z; return groundQ(); }
 // (0.16.24) where feet stand: the ground as drawn (pavements, squares, lawns raised above the street surface were drawn over people's
 // feet, legs, sometimes whole people, where the street surface + 0.15 m was used); off any drawn ground the street surface + a kerb
 export function footAt(x, z) { GQ[0] = x; GQ[1] = z; return groundQ(); }
-export function groundQ() {
+export function groundQ() { groundV(); return GQ[2]; }
+// (0.44.3) the same, the height left in GQ[2] and nothing returned: a number returned (or passed) across a call that is not inlined
+// is boxed, garbage every call; the per-step callers (people running off, officers) use this
+export function groundV() {
     const x = GQ[0], z = GQ[1];
     SIO[0] = x; SIO[1] = z;                                          // (the height it would have, kept in a typed array: never boxed)
     if (SURFG && surfaceAt(SURFG, SIO)) GQ[2] = SIO[2]; else { PQ[0] = x; PQ[1] = z; terrainQ(); GQ[2] = PQ[3]; }
@@ -325,10 +328,10 @@ export function groundQ() {
                 const y = T[o + 1] * u + T[o + 4] * v + T[o + 7] * w, e = y > hint ? y - hint : hint - y;
                 if (e < best) { best = e; by = y; }
             }
-            if (best < 3) return by;
+            if (best < 3) { GQ[2] = by; return; }
         }
     }
-    OQ[0] = x; OQ[1] = z; OQ[2] = 0; return hint + (onStreetQ() ? 0 : 0.15);
+    OQ[0] = x; OQ[1] = z; OQ[2] = 0; GQ[2] = hint + (onStreetQ() ? 0 : 0.15);
 }
 const tileKeyAt = (x, z) => Math.floor((x - world.bx) / world.T) * 1000 + Math.floor((z - world.bz) / world.T);
 // (0.23.0, the boats) is the sea what is seen at (x, z)? In a built tile: no drawn ground there above the water. Elsewhere: the

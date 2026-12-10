@@ -5,7 +5,7 @@
 import { vehicleHits, ragDead, limpStep, ragFree } from '../sim/ragdoll.js';
 import { gl } from '../engine/gl.js';
 import { rng, sphereVisible } from '../engine/math.js';
-import { world, pvsSees, unpack, insideBuilding, heightAt, onStreet, footAt } from './world.js';
+import { world, pvsSees, unpack, insideBuilding, heightAt, onStreet, footAt, GQ, groundV } from './world.js';
 import { season } from './rain.js';
 import { age } from '../sim/age.js';
 import { lightState } from './signals.js';
@@ -138,7 +138,7 @@ function roadAt(r, s, o) {
     const p = r.p, a = (i - 1) * 3, b = i * 3, l = r.cum[i] - r.cum[i - 1] || 1, t = (s - r.cum[i - 1]) / l;
     const dx = (p[b] - p[a]) / l, dz = (p[b + 2] - p[a + 2]) / l;
     OUT[0] = p[a] + (p[b] - p[a]) * t - dz * o; OUT[2] = p[a + 2] + (p[b + 2] - p[a + 2]) * t + dx * o;
-    OUT[1] = footAt(OUT[0], OUT[2]); OUT[3] = dx; OUT[4] = dz;   // (0.16.24: the pavement as drawn, not the street's line + 0.15 m)
+    GQ[0] = OUT[0]; GQ[1] = OUT[2]; groundV(); OUT[1] = GQ[2]; OUT[3] = dx; OUT[4] = dz;   // (0.16.24: the pavement as drawn, not the street's line + 0.15 m)
 }
 
 // ---------------------------------------------------------------- looks: Tangier street clothes
@@ -528,7 +528,7 @@ function steer(P, dt) {
     }
     P.h += Math.PI;
 }
-function ground(P) { P.y = footAt(P.rx, P.rz); }   // (0.16.24: on the ground as drawn)
+function ground(P) { GQ[0] = P.rx; GQ[1] = P.rz; groundV(); P.y = GQ[2]; }   // (0.44.3: no number boxed)   // (0.16.24: on the ground as drawn)
 // hit by a car moving (vx, vz): thrown along it, falls and lies there, then is gone
 export function knockDown(P, vx, vz) {
     P.down = 7; P.free = 0; P.fear = 0; P.vx = vx * 0.8; P.vz = vz * 0.8; P.clip = clip('die'); P.frame = 0; P.rate = 1.4; P.w2 = 0; P.stand = true; P.speed = 0;

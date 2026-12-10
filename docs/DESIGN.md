@@ -509,6 +509,15 @@ The table below is the original plan for the two modes (still the targets of the
 | Audio parameters, HUD writes on change | 0.5 | 0.5 |
 | **Total** | **≤ 13.5** | **≤ 9.0** |
 
+**The heaviest moments (0.44.3, `tests/perfchase.mjs`):** a chase at 3-5 stars (police cars, officers on foot shooting, the
+helicopter, traffic and crowd) may cost no more than ~1.3 x a calm street in JavaScript, measured on the owner's PC by system
+(dev profiler `SK.prof`). Rules that came out of it: per-step work that grows with officers or cars goes through grids (3 x 3
+chunks, never every loaded chunk), caches (the searchlight's ground lattice) or half rates (the crowd at locked 30, a far
+gunman's arm IK every other frame); hot calls pass and return numbers through typed arrays (`GQ` / `groundV`), never as
+arguments to a function that may not be inlined; objects of many shapes (agents, people) are copied into one scratch object
+before a hot loop; a late frame runs at most 4 steps. On the PC, a foot chase went from 2.7-3.2 to 1.4-1.9 ms a frame (calm
+1.3-1.8), the police step from ~0.6 ms to ~0.06-0.17 ms.
+
 The rest is left to the browser and My PC. Chip time is measured with timer queries (TV test 0.0.2 and the debug
 overlay). **Garbage collections during play: zero.** A test runs the game for 60 s with GC tracing and fails on any minor
 collection in steady state.

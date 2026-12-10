@@ -58,6 +58,9 @@ Done (0.16.7-0.16.13).
 10. **The city bot's remaining counts** (`tools/citybot.mjs`, `tools/citybot-drive.mjs`, `bot_log/`): the steepest crests (72
     wheels off per 100 km), streets that end into a kerb or a building corner (47), cross-slopes, crossings on a bend, lamps
     near a kerb, one-way dead ends, people on the asphalt, traffic stuck. Each fixed or explained in the report.
+11. **Chases on the TV** (0.44.3 `tests/perfchase.mjs`: the chase's JavaScript ~halved on the PC): waiting for the owner's TV
+   (a chase at 4-5 stars on Light, Detailed and Ultra, "Measure and send" / the numbers line). Left: major GCs now and then
+   (10-25 ms on the PC, not from the chase), the car physics step's garbage (`step` in vehicle.js, the bits counted in item 9).
 
 
 ## 0.39.0 left (owner 2026-12-09)

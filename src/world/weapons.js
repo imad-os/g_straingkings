@@ -374,6 +374,22 @@ export function holdPose(P, w, slot, pitch) {
     return true;
 }
 
+// (0.44.3, tests/perfchase.mjs) a gunman's held pose kept a frame: a chase's officers beyond ~18 m get their arm IK every other
+// frame, the frame between draws the pose built the frame before (the matrices and the texture row). Cache k: one per agent.
+const HCN = 24;
+let HCF = null, HCD = null;
+export function holdSave(k, slot) {                               // (loops, not subarray views: nothing allocated)
+    const W = crowd.J.anim.width * 4, R = NB * 12, D = crowd.live;
+    if (!HCF) { HCF = new Float32Array(HCN * R); HCD = new Int16Array(HCN * W); }
+    for (let i = 0, a = slot * R, b = k * R; i < R; i++) HCF[b + i] = LF[a + i];
+    for (let i = 0, a = slot * W, b = k * W; i < W; i++) HCD[b + i] = D[a + i];
+}
+export function holdLoad(P, k, slot) {
+    const W = crowd.J.anim.width * 4, R = NB * 12, D = crowd.live;
+    for (let i = 0, a = slot * R, b = k * R; i < R; i++) LF[a + i] = HCF[b + i];
+    for (let i = 0, a = slot * W, b = k * W; i < W; i++) D[a + i] = HCD[b + i];
+    P.live = slot;
+}
 // ---------------------------------------------------------------- holding his phone (0.10.4, owner: "the phone actually held by the
 // character while walking, like the screenshot; no tapping with his fingers"): the clip as usual (he walks on), then the right arm
 // raised by the same two-bone IK so the phone lies in front of his chest, its screen toward his eyes, and the head bowed to it.

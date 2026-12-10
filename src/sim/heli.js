@@ -19,6 +19,7 @@ export const heli = { on: false, x: 0, y: 0, z: 0, h: 0, vx: 0, vz: 0, pitch: 0,
 export function heliStep(dt, T, onMap, seenNow, cx, cz, level, night) {
     const H = heli; fx.spot.on = false;                          // (on again below while it flies here: spotGrid)
     if (level >= 4 && onMap && !H.on) {                          // in from ~280 m away, high
+        LK.fill(0x7fffffff);                                       // (the lattice measured afresh: the tiles round him may have changed)
         const a = R() * 6.2832; H.on = true; H.leaving = false; H.x = T[0] + Math.sin(a) * 280; H.z = T[2] + Math.cos(a) * 280;
         H.y = heightAt(H.x, H.z) + 70; H.vx = H.vz = 0; H.h = a + Math.PI; H.lx = cx; H.lz = cz; H.sees = false; H.orbit = R() * 6.2832; H.fireT = 3;
     }
@@ -84,6 +85,15 @@ export function heliQuat(q, extraYaw) {
     q[0] = x1 * cr + y1 * sr; q[1] = y1 * cr - x1 * sr; q[2] = w1 * sr + z1 * cr; q[3] = w1 * cr - z1 * sr;
 }
 
+// (0.44.3, tests/perfchase.mjs) the pool's ground from a 1 m lattice round it, each lattice point measured once (the drawn ground
+// and the street surface, the higher) and kept while the pool is over it: 225 points x 2 ground queries every step were a quarter
+// of a chase's JavaScript; now a few new lattice points a step. Between them: bilinear (a kerb's edge within the 0.18 m lift).
+const LN = 64, LK = new Int32Array(LN * LN).fill(0x7fffffff), LY = new Float32Array(LN * LN);
+function latS(i, j) {                                             // (integers in, a slot out: no number boxed across the call)
+    const s = (i & (LN - 1)) * LN + (j & (LN - 1)), key = ((i & 0xffff) << 16) | (j & 0xffff);
+    if (LK[s] !== key) { LK[s] = key; LY[s] = Math.max(groundAt(i, j), heightAt(i, j)); }
+    return s;
+}
 function spotGrid(H, night) {
     const S = fx.spot;
     if (H.leaving || !H.on) { S.on = false; return; }
@@ -94,7 +104,9 @@ function spotGrid(H, night) {
     let k = 0;
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
         const u = i / (N - 1) * 2 - 1, v = j / (N - 1) * 2 - 1, x = H.lx + fxx * u * r * st - fzz * v * r, z = H.lz + fzz * u * r * st + fxx * v * r;
-        V[k] = x; V[k + 1] = Math.max(groundAt(x, z), heightAt(x, z)) + 0.18; V[k + 2] = z; V[k + 3] = u; V[k + 4] = v; k += 5;
+        const gi = Math.floor(x), gj = Math.floor(z), a = x - gi, b = z - gj;
+        const y = (LY[latS(gi, gj)] * (1 - a) + LY[latS(gi + 1, gj)] * a) * (1 - b) + (LY[latS(gi, gj + 1)] * (1 - a) + LY[latS(gi + 1, gj + 1)] * a) * b;
+        V[k] = x; V[k + 1] = y + 0.18; V[k + 2] = z; V[k + 3] = u; V[k + 4] = v; k += 5;
     }
     const wet = weather && (weather.kind === 2 || weather.kind === 3) ? 1.6 : 1;
     S.on = true; S.r = r; S.k = 0.12 + 2.6 * night * night; S.kc = 0.07 * night * wet;

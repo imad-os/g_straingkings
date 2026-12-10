@@ -203,26 +203,8 @@ export function stepPlayer(dt, mx, mz, sprint, cx, cy, fwd, turn, pad) {
 
 // walls and parked cars: a circle of radius rad pushed out of every building near o (o.x, o.z: him, an officer, a gang member)
 export function collideBody(p, rad) {
-    const C = world.chunks;
-    for (let c = 0; c < C.length; c++) {
-        const ch = C[c], ddx = ch.cx - p.x, ddz = ch.cz - p.z;
-        if (ddx * ddx + ddz * ddz > 60 * 60) continue;
-        const lots = ch.lots;
-        for (let l = 0; l < lots.length; l++) {
-            const Lt = lots[l];
-            if (p.x < Lt.x0 - rad || p.x > Lt.x1 + rad || p.z < Lt.z0 - rad || p.z > Lt.z1 + rad) continue;   // (0.9.4: its box first: most are far)
-            const q = Lt.p, n = q.length;
-            let inside = false, best = 1e9, nx = 0, nz = 0;
-            for (let i = 0, j = n - 2; i < n; j = i, i += 2) {
-                const ax = q[j], az = q[j + 1], ex = q[i] - ax, ez = q[i + 1] - az, l2 = ex * ex + ez * ez || 1e-9;
-                if ((q[i + 1] > p.z) !== (az > p.z) && p.x < (ax - q[i]) * (p.z - q[i + 1]) / (az - q[i + 1]) + q[i]) inside = !inside;
-                const t = Math.max(0, Math.min(1, ((p.x - ax) * ex + (p.z - az) * ez) / l2)), qx = ax + ex * t - p.x, qz = az + ez * t - p.z, d = Math.sqrt(qx * qx + qz * qz);
-                if (d < best) { best = d; nx = qx / (d || 1); nz = qz / (d || 1); }
-            }
-            if (inside) { p.x += nx * (best + rad); p.z += nz * (best + rad); }
-            else if (best < rad) { p.x -= nx * (rad - best); p.z -= nz * (rad - best); }
-        }
-    }
+    pushLots(p, rad);                                               // (0.44.3: the 3 x 3 chunks round it, as the street's people: it walked every
+                                                                    //  loaded chunk for each officer each step; the same push, tests/perfchase.mjs)
     const W = world.cars; if (!W) return;
     // the parked cars: those of the tile he is on, and of the next ones when he is within 7 m of their edge (0.9.4: not every
     // parked car in the city for each person each step)

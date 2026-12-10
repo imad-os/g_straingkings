@@ -8,7 +8,7 @@ import { Vehicle, SPECS } from './vehicle.js';
 import { Bike, BIKE_SPECS } from './bike.js';
 import { STYLES } from '../world/car.js';
 import { BIKES } from '../world/bike.js';
-import { world, heightAt, GQ, groundQ, onStreet, nearestRoad, COLL_R, COLL_S, HALF_L, BOX_W, isBig, insideBuilding, IBQ, insideBuildingQ } from '../world/world.js';
+import { world, heightAt, GQ, groundQ, groundV, onStreet, nearestRoad, COLL_R, COLL_S, HALF_L, BOX_W, isBig, insideBuilding, IBQ, insideBuildingQ } from '../world/world.js';
 import { focusCollision } from './focus.js';
 import { carDamage } from './wreck.js';
 
@@ -61,8 +61,8 @@ function queryQ(q) {
     {
         // the ground as drawn (src/world/world.js groundAt: the asphalt and the kerbs on screen); its slope from four points around
         const x = TQ[0], z = TQ[1], e = 0.7, on = onStreet(x, z, 0);
-        GQ[0] = x; GQ[1] = z; const h0 = groundQ();
-        GQ[0] = x + e; const ge = groundQ(); GQ[0] = x - e; const gw = groundQ(); GQ[0] = x; GQ[1] = z + e; const gs = groundQ(); GQ[1] = z - e; const gn = groundQ();
+        GQ[0] = x; GQ[1] = z; groundV(); const h0 = GQ[2];             // (0.44.3: groundV, the height left in GQ[2]: no number boxed)
+        GQ[0] = x + e; groundV(); const ge = GQ[2]; GQ[0] = x - e; groundV(); const gw = GQ[2]; GQ[0] = x; GQ[1] = z + e; groundV(); const gs = GQ[2]; GQ[1] = z - e; groundV(); const gn = GQ[2];
         const gx = (ge - gw) / (2 * e), gz = (gs - gn) / (2 * e);
         const l = Math.sqrt(gx * gx + 1 + gz * gz);
         q.y = h0; q.nx = -gx / l; q.ny = 1 / l; q.nz = -gz / l;
@@ -188,13 +188,16 @@ function footprint(v) {
 }
 function walls(v) {
     footprint(v);
+    let bx0 = 1e9, bx1 = -1e9, bz0 = 1e9, bz1 = -1e9;                  // (0.44.3) the footprint's box: a lot whose box misses it is skipped
+    for (let k = 0; k < npts; k += 2) { const x = PTS[k], z = PTS[k + 1]; if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (z < bz0) bz0 = z; if (z > bz1) bz1 = z; }
     const C = world.chunks;
     for (let c = 0; c < C.length; c++) {
         const ch = C[c], dx = ch.cx - v.px, dz = ch.cz - v.pz;
         if (dx * dx + dz * dz > 70 * 70) continue;
         const lots = ch.lots;
         for (let l = 0; l < lots.length; l++) {
-            const p = lots[l].p, n = p.length;
+            const Lt = lots[l]; if (bx1 < Lt.x0 || bx0 > Lt.x1 || bz1 < Lt.z0 || bz0 > Lt.z1) continue;   // (no point of it can be inside)
+            const p = Lt.p, n = p.length;
             for (let k = 0; k < npts; k += 2) {
                 const x = PTS[k], z = PTS[k + 1];
                 let inside = false, best = 1e9, nx = 0, nz = 0;

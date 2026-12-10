@@ -721,6 +721,25 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   `SK.switchCareer`, `SK.stationUse(id)`, `SK.career`. Check: `SDK=... node tests/career.mjs <out>` (26 checks, pictures per career).
   **Not done yet** (todo.md "Police career"): the officer's own 3D model and patrol car model (CC0 candidates found on Poly Pizza),
   dispatch calls, incidents, arrests, traffic stops, pursuits, his own radio, animations and sounds (Stages 2-5).
+- **0.44.3 a chase holds its frame rate** (owner 2026-12-10: "even on low graphics it drops to 20 fps when the police chase me or
+  shoot at me"; locked 30 on a 60 Hz screen falls to 20 as soon as a frame misses 33 ms). Measured first: **`tests/perfchase.mjs`**
+  (3-5 stars on foot with officers shooting and the helicopter, then at the wheel at 5 stars, by day and night, Light / Detailed /
+  Ultra at 30; per phase the dev profiler `SK.prof(1)` / `SK.prof(0)` = main.js `PF` / `PF_NAMES`: µs per system in the 60 Hz step
+  and the drawing, steps per frame, late frames; draw calls, `stats.tc`; GCs and allocation sites over CDP; `CPUPROF=n` the top
+  functions, inclusive times and `CALLERS`; `SURV=1` only what outlives a scavenge; `GAMEJS=` another build, e.g. the one before).
+  Causes found and fixed, nothing removed: (1) the helicopter's searchlight pool asked the ground 450 times a step (a quarter of a
+  chase's JavaScript): now a 1 m lattice cache (`latS` in heli.js, integers in / slot out); (2) officers' wall push walked every
+  loaded chunk (`collideBody` = `pushLots`, the 3 x 3 chunks) and ran deoptimised on agents of many shapes, boxing every number
+  (~8 MB/s of garbage): their collisions go through one scratch object (`AQ` in agents.js); (3) ground heights for people running
+  off, officers and the car's wheels through `groundV()` (world.js: the height left in `GQ[2]`, nothing passed or returned: a number
+  across a call not inlined is boxed); (4) the arm IK of officers' long guns only on screen, and beyond 18 m every other frame
+  (`holdSave` / `holdLoad` in weapons.js, main.js `HC_*`); (5) the street's people at 30 Hz when the rate is locked at 30
+  (`crowdAcc` in main.js: one move per drawn frame, the same picture; 60 FPS unchanged); (6) the car's `walls()` skips lots whose
+  box misses its footprint; (7) a late frame runs at most `CATCH` = 4 steps (no spiral). On the owner's PC (ANGLE d3d11), JavaScript
+  per frame in a chase on foot: Detailed by day 2.74 -> 1.82 ms (update 3.51 -> 1.46), by night 3.16 -> 1.41; Ultra by day 2.72 ->
+  1.71; Light by night 3.09 -> 1.57 (worst frame 37.7 -> 5.9); police step 450-710 -> 55-170 µs, officers 150-380 -> 60-135, the
+  crowd 2-3 x cheaper, garbage in a foot chase 68-170 -> 24-28 MB per 15 s. Left (todo.md): major GCs now and then (10-25 ms
+  here, not from the chase: what outlives a scavenge is ~0.5 MB per 15 s), the car's physics step's own garbage.
 - **0.44.1** (owner: "the arm badge is not ok, it must look as one badge, not cut"; "the helicopter: keep it, just the colours:
   white with green and yellow stripes like the police car"; "fix low detail at distance"): the patch placed by its angle round the
   arm's own axis (`PATCH_AT`, `PATCH_X` in PEOPLE_FS: the rest pose is a T-pose, the old `y > 0` window put it on the sleeve's
@@ -978,6 +997,8 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
 - Release: bump `version` in `mypc-app.json`, then `npm run build` (esbuild -> `dist/game.js`, commit it; `tools/stamp.mjs`:
   `?v=` in `index.html` / `probe/index.html` and `VERSION` in `probe/probe.js`; `--check` only checks). `npm install` first.
 - City data (only when the map changes): `node tools/import-roads.mjs && node tools/build-city.mjs && node tools/build-pvs.mjs`.
+- Performance in the heaviest moments: `PWCHROME=... SDK=... node tests/perfchase.mjs <out> [light,detailed,ultra] [day,night] [s]` on the
+  owner's PC GPU (one test at a time); compare runs with each other (before / after a change: `GAMEJS=` the old build).
 - Browser check (Playwright, SDK from a local copy of `https://imad-os.github.io/g/sdk/mypc-sdk.js`, e.g. fetched from
   `raw.githubusercontent.com/imad-os/g/main/sdk/mypc-sdk.js`): `SDK=... node tests/look.mjs <out>` (must print "all passed"),
   `SDK=... node tests/gc.mjs` (no garbage collection in steady state), `SDK=... node tests/play.mjs <out>` (on foot by day and

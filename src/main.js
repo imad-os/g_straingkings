@@ -59,7 +59,7 @@ import { dbg, initDebug, setDebug, debugFrame, drawDebug, debugText } from './ui
 import { makeFollower, startFollow, stepFollow } from './sim/follow.js';
 import { buildCar, buildWheel, buildDoor, buildDoorway, doorDims, TAXI, PAINTS } from './world/car.js';
 import { initSignals, drawSignals } from './world/signals.js';
-import { buildWeapon, weaponPose, WEAPON_MESH, WEAPON_TIP, twoHanded, holdPose, phonePose, PH_OFF, gripDbg, buildAcc, accPose, ACC_N } from './world/weapons.js';
+import { buildWeapon, weaponPose, WEAPON_MESH, WEAPON_TIP, twoHanded, holdPose, holdSave, holdLoad, phonePose, PH_OFF, gripDbg, buildAcc, accPose, ACC_N } from './world/weapons.js';
 import { clo, look as LOOK, applyOutfit } from './sim/clothes.js';
 import { weather, KINDS, setWeather, initRain, updateWeather, drawRain, season, setSeason, loadSeason } from './world/rain.js';
 import { voice, voiceInit, radioLine, gpsLine, gpsVoiceStep, talkVoice, bark } from './audio/voice.js';
@@ -633,10 +633,15 @@ function onFoot() {                                        // from another camer
 }
 
 // ---------------------------------------------------------------- frame
+// (0.44.2) the dev profiler (tests/perfchase.mjs): ms per system summed while SK.prof(1) (slots in PF_NAMES); off, it costs a test
+const PF = new Float64Array(40), PF_NAMES = ['head', 'agents', 'fireWreck', 'ragdoll', 'places', 'police', 'gigsMil', 'social', 'jobsMissions', 'weatherInput', 'cars', 'crowd',
+    'stream', 'shadow', 'collect', 'worldDraw', 'livePoses', 'drawCars', 'crowdDraw', 'renderRest', 'hud', 'frames', 'steps', 'cpu', 'upd', 'cpuMax', 'multi', 'steps3', 'gpuWait', 'lockSkip', 'gapSum', 'late', 'slow'];
+let pfOn = false, pfT = 0;
+function pf(k) { const n = performance.now(); PF[k] += n - pfT; pfT = n; }
 let last0 = 0, time = 0, raf = 0, last = 0, acc = 0, lastDraw = 0, cpuMs = 0, updMs = 0, frameUpd = 0, lastFrameD = 0;
 // cost tests of "Measure and send" switch parts off: people, cars, detailed buildings, sun shadows
 const DIAG = { cars: 1, detail: 1 };
-const STEP = 1000 / 60;
+const STEP = 1000 / 60, CATCH = 4;
 const held = { up: false, down: false, left: false, right: false };
 const stats = { frames: 0, t0: 0, fps: 0, late: 0, lateN: 0, draws: 0, tris: 0, shown: '', shadowFrames: 0, lateShown: 0, shAuto: 0,
     tc: new Float32Array(8) };   // triangles by kind: 0 ground + street props, 1 detailed buildings, 2 simple buildings, 3 far city, 4 cars, 5 people, 6 palm fronds + railings, 7 sun shadows
@@ -658,6 +663,7 @@ function titleCamera(dt) {
 function update(dt) {
     if (stopWhen && stopWhen()) { hold = true; stopWhen = null; }
     if (hold) return;
+    if (pfOn) pfT = performance.now();
     // the time of day: in play from the clock (src/sim/clock.js), elsewhere (the tour, the measurements) the time asked for
     if (clockLive()) { todNow = todOf(clock.min); tod = Math.round(todNow); }
     else todNow += Math.max(-dt * 0.6, Math.min(dt * 0.6, tod - todNow));
@@ -691,34 +697,42 @@ function update(dt) {
     else if (camMode === 5 && player.on) { if (cine.on || talk.on || wd.open || safe.open || lock.open) stepPlayer(dt, 0, 0, false, 0, 0, false, 0, false); else if (!koStep(dt) && !stepKnock(dt)) footInput(dt); }   // (a cutscene: he stands)   // (knocked out in the ring, thrown off a bike: he gets up first)
     fightTick(dt, camMode === 5 && player.on && !cine.on && !talk.on && !wd.open && !safe.open && !lock.open && !seq.on && !phone.open && !(room.on && jobs.kind !== 'fight'));   // (COMBAT.md: his fists, the reactions)
     labTick();
+    if (pfOn) pf(0);
     if (player.hurtT > 0) player.hurtT -= dt;
     if ((player.calmT = (player.calmT || 0) + dt) > 6 && player.hp < 40 && !player.dead) player.hp = Math.min(40, player.hp + dt * 2);   // a slow mend, up to 40
     updateAgents(dt);
+    if (pfOn) pf(1);
     fireStep(dt);                                                   // petrol bombs in flight, fires, people burning (src/sim/fire.js)
     wreckStep(dt);                                                  // his vehicle's smoke and fire, the tank going up (src/sim/wreck.js)
     doorStep(dt);                                                   // the car door shutting after him (src/sim/enter.js)
     knockStep(dt);                                                  // cars and bikes he knocked, sliding to a stop (src/sim/drive.js)
     if (drive.thrownN) { for (let k = 0; k < drive.thrownN; k++) throwRider(k * 6); drive.thrownN = 0; }   // (0.39.0: a knocked bike's rider)
+    if (pfOn) pf(2);
     RAGCAR.veh = drive.on ? drive.veh : null; RAGCAR.style = drive.style; RAGCAR.cg = drive.dims.cg;
     ragdollStep(dt, eye[0], eye[2], RAGCAR);                        // people thrown by vehicles (src/sim/ragdoll.js, 0.9.2)
+    if (pfOn) pf(3);
     clubStep(dt, clock.min);                                        // in / out of a place, its people and lights (src/sim/club.js)
     garageStep(dt);
     if (inside.fade !== fadeV) { fadeV = inside.fade; if (!fadeEl) { fadeEl = document.createElement('div'); fadeEl.style.cssText = 'position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:40'; document.body.appendChild(fadeEl); } fadeEl.style.opacity = fadeV.toFixed(3); }
     bizStep(dt, 0);                                                 // the businesses he owns fill their safes (src/sim/shops.js)
     if (biz.full) { const B = SHOPS.find(q => q.id === biz.full); if (B) wuAdd(B.id, { k: 'wu_safeFull', p: B.id, x: B.px || B.x, z: B.pz || B.z, m: clock.min }); toast(t.bizFull.replace('%s', t['sh_' + biz.full]), 4000); biz.full = ''; }
     if (wreck.toast) { toast(t[wreck.toast], wreck.toast === 'carFire' ? 5000 : 3500); MyPC.announce(t[wreck.toast]); wreck.toast = ''; }
+    if (pfOn) pf(4);
     policeStep(dt, PLANES);
     if (crowd.hits !== sndHits0) { sndHits0 = crowd.hits; focusCollision(); crime(world.pcar.x, world.pcar.z, world.pcar.speed > 11 ? 11 : 7); }   // someone knocked down by his car (fast: killed)
     if (drive.rams !== ramsSeen) { ramsSeen = drive.rams; crime(world.pcar.x, world.pcar.z, 8); }
     if (drive.ramCops !== ramCopsSeen) { ramCopsSeen = drive.ramCops; crime(world.pcar.x, world.pcar.z, 4); }   // a car in traffic rammed on purpose (src/sim/drive.js)
+    if (pfOn) pf(5);
     ringTick(todNow >= 0.95);                                         // the fight club's crowd at night
     gigStep(dt, t, !!story.cur, todNow >= 1.5 || todNow < 0.15);              // (0.12.0 the gig apps: offers, the gig under way: src/sim/gigs.js)
     if (gig.msg) { toast(t['msg_' + gig.msg] || gig.msg, 4000); gig.msg = ''; }
     rydeStep(dt, t);                                                  // (0.14.0 a taxi ride as a passenger: src/sim/ryde.js)
     romanceStep(dt, room.on ? club.S : null);
     milTick(dt);                                                       // (0.26.0 the military bases and their helicopter: src/sim/military.js)
+    if (pfOn) pf(6);
     talkStep(dt); if (!room.on) socialStep(dt);                       // (0.16.0 talking with people, 0.16.7 people with each other: src/sim/talk.js)                         // (0.15.1 his girlfriend: src/sim/romance.js)
     if (rel.msg) { toast(t[rel.msg] || '', 3500); rel.msg = ''; saveGame(tod); }
+    if (pfOn) pf(7);
     copStep(dt); cmdWheelStick(); uniformCheck();                                     // (0.41.0 the officer's calls and suspects, src/sim/cop.js)
     if (isCriminal()) viceStep(dt, clock.min >= 21 * 60 || clock.min < 5 * 60);         // (0.15.3 the arc against the ring: src/sim/vice.js)
     if (vc.msg) { toast(t[vc.msg] || '', 3500); vc.msg = ''; saveGame(tod); }
@@ -741,6 +755,7 @@ function update(dt) {
     if (!story.cur && !heat.level && !game.over && !seq.on && !room.on && (saveT -= dt) <= 0) { saveT = 30; saveGame(tod); }   // (0.16.31: every 30 s, was 90)
     if (heat.wev) { const e = heat.wev; heat.wev = ''; if (!heat.event && isCriminal()) toast(e === 'call' ? t.wt_call : t.wt_stop, 3500); }   // (0.16.11 witnesses)
     if (heat.event) { const e = heat.event; heat.event = ''; toast(e === 'zone' ? t.heatZone : e === 'lost' ? t.heatLost : e === 'called' ? t.heatCalled : e === 'up' ? (heat.level === 5 ? t.heatArmy : heat.level === 4 ? t.heatSwat : t.heatUp) : t.heatWanted, 3500); if (e !== 'up') MyPC.announce(e === 'lost' ? t.heatLost : t.heatWanted); }
+    if (pfOn) pf(8);
     world.walker.on = player.on; world.walker.x = player.x; world.walker.z = player.z; world.time = time;
     world.pcar.on = drive.on;
     if (drive.on) {
@@ -772,17 +787,24 @@ function update(dt) {
         lightsStep(dt);
     }
     if (!(focus.scale < 0.999 && camMode === 5 && player.on && !cine.on)) updateCamera(dt);   // (in Focus on foot: each drawn frame, below)
+    if (pfOn) pf(9);
     paxSeat();                                                          // (0.24.0: every step, so a passenger who has got out is not left drawn in the seat)
     updateCars(dt, eye[0], eye[2]); seatRiders();
     if (world.cars) { susStepTraffic(world.cars.moving, susMoving, dt, eye[0], eye[2], G.carL[1]); susStepTraffic(world.cars.police, susPolice, dt, eye[0], eye[2], G.carL[1]); }   // (0.16.32 the sprung bodies, near cars only)
     if (drive.on && !drive.veh.bike) susStepDriven(drive.veh, dt); else susOff();
     cockpitLook(dt);
     trafficBrakes(world.cars.moving, dt); trafficBrakes(world.cars.police, dt);   // (their brake lights, 0.9.3)
-    updateCrowd(dt, eye[0], eye[2], PLANES);
+    if (pfOn) pf(10);
+    // (0.44.3, tests/perfchase.mjs) the street's people at 30 Hz when the frame rate is locked at 30: a drawn frame comes every other
+    // step, so each still sees exactly one move of theirs (the same picture), for half the work. At 60 every step, as before.
+    crowdAcc += dt;
+    if (G.fps !== 30 || (crowdPar ^= 1)) { updateCrowd(crowdAcc, eye[0], eye[2], PLANES); crowdAcc = 0; }
+    if (pfOn) pf(11);
 }
 // down or arrested (src/sim/state.js fate): he falls (or is held), the card fades in, he is back at a hospital / outside a
 // police station with what it cost, the card fades out once the streets there are loaded
 let sndHits0 = 0, respawned = false, saveT = 30;
+let crowdAcc = 0, crowdPar = 0;                                        // (0.44.3: the crowd's half rate at locked 30)
 // (0.16.31, owner: "it does not save my location when I quit") the run is also saved when My PC pauses or closes the game: not on the
 // title, not dead; inside a place his spot outside its door is kept (the room is under the street), in a mission the mission restarts
 // (0.17.0) what Act 2's steps ask of the game: the club his, the guard's uniform on and off (his own clothes back), the safe's dial,
@@ -1190,7 +1212,10 @@ function frame(ts) {
     if (!last) last = ts;
     acc += Math.min(250, ts - last) * focus.scale * labScale() + labStep() * STEP; last = ts;        // (0.8.7 Focus: the world's clock slowed; the fight lab's slow motion / pause / step)
     const c0 = performance.now();
-    while (acc >= STEP) { if (!LOAD.on) { lerpPrev(); update(STEP / 1000); } acc -= STEP; }   // (0.12.0: the world waits behind the loading screen)
+    if (acc > CATCH * STEP && !botDrive.on) acc = CATCH * STEP;      // (0.44.3) a late frame runs at most CATCH steps: no spiral where each slow frame
+    let nStep = 0;                                                      //  runs more steps and is slower still (the world slows a moment instead)
+    while (acc >= STEP) { if (!LOAD.on) { lerpPrev(); update(STEP / 1000); nStep++; } acc -= STEP; }   // (0.12.0: the world waits behind the loading screen)
+    if (pfOn) { PF[22] += nStep; if (nStep > 1) PF[26]++; if (nStep > 2) PF[27]++; }
     loadWatch();
     if (botDrive.on) for (let k = 1; k < botDrive.turbo; k++) update(STEP / 1000);   // (dev: the drive bot, faster than real time; it draws 1 frame in botDrive.draw, below)
     if (focus.scale < 0.999 && camMode === 5 && player.on && !cine.on && !menuState.open && !hold) focusLook(Math.min(0.1, (ts - last0) / 1000));
@@ -1203,14 +1228,15 @@ function frame(ts) {
         phoneTick(0.016, false);                                        // (0.10.0: the GPS banner off behind the menu / the city map)
         lastDraw = 0; stats.frames = 0; stats.t0 = ts; stats.late = stats.lateN = 0; return;   // whole chip (nothing counted)
     }
-    if (G.fps === 30 && lastDraw && ts - lastDraw < 29 && !LOAD.on) return;       // locked 30: every other screen refresh
-    if (gpuBehind(ts)) return;                                          // the chip is 4 frames behind: no new frame yet (src/engine/gl.js)
+    if (G.fps === 30 && lastDraw && ts - lastDraw < 29 && !LOAD.on) { if (pfOn) PF[29]++; return; }       // locked 30: every other screen refresh
+    if (gpuBehind(ts)) { if (pfOn) PF[28]++; return; }                                          // the chip is 4 frames behind: no new frame yet (src/engine/gl.js)
     if (phoneSlow(ts)) { soundFrame(); phoneTick(Math.min(0.1, (ts - phT) / 1000), false); phT = ts; return; }   // (0.16.25: the phone gets the chip)
     phT = ts;
     lastFrameD = 0;
     if (lastDraw) { const d = ts - lastDraw; lastFrameD = d; if (!phSkipped && !LOAD.on) { stats.lateN++; if (d > (G.fps === 30 ? 40 : 22)) stats.late++; } if (dbg.on) debugFrame(d, ts / 1000); }
     phSkipped = false;
     lastDraw = ts;
+    if (pfOn) pfT = performance.now();
     if (!hold) bigmapPrepare(streamingBusy() ? 0.6 : 1.5);                // (0.10.3: the city map's land, a few rows a frame, ready before it is opened)
     if (!hold) {
         const bud = LOAD.on ? 22 : G.fps === 30 ? 4 : 2;                // (behind the loading screen: nothing drawn, the time goes to building)
@@ -1219,6 +1245,7 @@ function frame(ts) {
     }
     if (LOAD.on && !loadStep(lastFrameD ? Math.min(0.1, lastFrameD / 1000) : 0.016)) { soundFrame(); return; }   // (0.12.0: built, then drawn hidden a few frames, then shown)
     if (botDrive.on && botDrive.draw > 1 && ++botFrame % botDrive.draw) return;
+    if (pfOn) pf(12);
     if (!hold) shakeStep(lastFrameD ? Math.min(0.1, lastFrameD / 1000) : 0.016);
     shake.eye[0] = eye[0]; shake.eye[1] = eye[1]; shake.eye[2] = eye[2];
     LERP.ts = ts; LERP.a = acc / STEP;
@@ -1228,6 +1255,7 @@ function frame(ts) {
     shakeRestore(eye, look);
     if (lerped) lerpRestore();
     soundFrame();
+    if (pfOn) pf(19);
     playFrame(lastFrameD ? lastFrameD / 1000 : 0.016, t, eye, Math.atan2(look[0] - eye[0], look[2] - eye[2]), showHud && !CAM.on && !menuState.open && (camMode === 3 || camMode === 5 || camMode === 6 || camMode === 7) && !B.on && !BR.on, playWhere());   // (0.23.0: the map at a boat's wheel too)
     if (CAM.want) { CAM.want = false; camCapture(); }                  // (0.14.0: the photo, read right after the frame is drawn)
     if (!CAM.on && !wd.open) drawMinimapGL();                                     // the minimap, inside the frame (src/ui/play.js)
@@ -1236,7 +1264,8 @@ function frame(ts) {
         DBGI.people = crowd.drawn; let nc = 0; for (let k = 0; k < carKeys; k++) nc += carCount[k]; DBGI.cars = nc; DBGI.cpu = cpuMs; DBGI.hidden = stats.pvsCut; DBGI.labels = t.dbg; debugText(ts / 1000, DBGI); }
     if (lab.on) { labDraw(VP); labText(ts / 1000, stats.fps, frameUpd); }   // (COMBAT.md: the fight lab's overlay and numbers)
     gpuMark();                                                        // this frame's place on the chip's timeline
-    cpuMs = performance.now() - c0; frameUpd = updMs; updMs = 0;  // this frame's JavaScript + WebGL calls (the chip works after)
+    cpuMs = performance.now() - c0; frameUpd = updMs; updMs = 0;
+    if (pfOn) { pf(20); PF[21]++; PF[23] += cpuMs; PF[24] += frameUpd; if (cpuMs > PF[25]) PF[25] = cpuMs; PF[30] += lastFrameD; if (lastFrameD > (G.fps === 30 ? 40 : 22)) PF[31]++; if (lastFrameD > 50) PF[32]++; }  // this frame's JavaScript + WebGL calls (the chip works after)
     if (wantBug) { wantBug = false; sendBug('bug', null); }         // read the picture right after drawing it
     if (B.on) benchFrame(ts);
     if (BR.on && lastFrameD) routeFrame(ts, lastFrameD);
@@ -1509,8 +1538,11 @@ function render(G) {
     mul(VP, PROJ, VIEW); invert(INV, VP); frustum(PLANES, VP);
     const vx = look[0] - eye[0], vz = look[2] - eye[2], fl = Math.sqrt(vx * vx + vz * vz) || 1;   // (0.14.5: not 'fx', which hid the effects' fx here: their night was always 0)
     const useShadow = G.shadow && !shAuto && shadow && L.night < 0.9, lod = DIAG.detail ? G.lod * DC.k : -1;
+    if (pfOn) pf(19);
     if (useShadow) shadowPass(vx, vz, fl); else SJOB.on = false;      // (0.22.2: a redraw left half done held the city's loading for good: night, the guard, Settings)
+    if (pfOn) pf(13);
     collect(G);
+    if (pfOn) pf(14);
     gl.viewport(0, 0, W, H);
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL);
     gl.clearColor(L.fog[0], L.fog[1], L.fog[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -1548,8 +1580,11 @@ function render(G) {
     if (pc.u.u_myT) gl.uniform1f(pc.u.u_myT, time - HL.enterT);           // (his tail lights' start-up, 0.9.3)
     if (pc.u.u_dbg) gl.uniform1f(pc.u.u_dbg, CARDIAG.view);              // (0.17.9 Developer tools > Car shader view)
     carU = pc.u; fpvSet = -1; heliSet = -1;
+    if (pfOn) pf(15);
     if (crowd.ready) livePoses();
+    if (pfOn) pf(16);
     if (DIAG.cars) drawCars(); else for (let k = 0; k < carKeys; k++) carCount[k] = 0;
+    if (pfOn) pf(17);
     // 6 people (skinned on the GPU), then the soft shadows of cars and people on the ground
     crowd.drawn = 0;
     if (crowd.ready) {
@@ -1559,6 +1594,7 @@ function render(G) {
         gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D_ARRAY, peopleTex.tex); gl.uniform1i(pp.u.u_alb, 5); gl.uniform1i(pp.u.u_anim, 4);
         fillCrowd(eye, PLANES, cutDist(DC.ppl, G.pplL)); const t0 = stats.tris; drawCrowd(stats, pp); stats.tc[5] += stats.tris - t0;
     }
+    if (pfOn) pf(18);
     worldProgram(P.sea); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);   // 4 the sea, see-through near the eye (0.39.0)
     drawRange(world.sea, 3); gl.disable(gl.BLEND);
     gl.enable(gl.BLEND); gl.blendFunc(gl.DST_COLOR, gl.ZERO); gl.depthMask(false);
@@ -1819,6 +1855,7 @@ function camCapture() {
 }
 function rydeSkipNow() { const m = rydeSkip(); if (m) { setClock(clock.min + m); todNow = todOf(clock.min); tod = Math.round(todNow); loadShow(); hudText(); } }
 function phoneFpv() { return phone.open && camMode === 5 && player.on && !player.dead && !seq.on && !cine.on && !game.over; }
+const HC_T = new Int32Array(24).fill(-9), HC_W = new Int32Array(24), HC_B = new Int32Array(24); let liveTick = 0;   // (0.44.3: the held poses kept a frame)
 function livePoses() {
     for (let i = 0; i < LIVE_P.length; i++) LIVE_P[i].live = -1;
     LIVE_P.length = 0;
@@ -1834,8 +1871,14 @@ function livePoses() {
     for (let i = 0; i < A.length && n < LIVE; i++) {
         const a = A[i]; if (!a.on || a.inCar || !(a.hostile || a.role === 1)) continue;
         const Q = a.P, dx = Q.rx - eye[0], dz = Q.rz - eye[2]; if (dx * dx + dz * dz > 45 * 45 || !Q.on) continue;
-        if (Q.live < 0 && twoHanded(Q, a.w) && holdPose(Q, a.w, n, 0)) { LIVE_P.push(Q); n++; };
+        if (!sphereVisible(PLANES, Q.rx, Q.y + 1, Q.rz, 1.3)) continue;   // (0.44.3: the arm IK only for those on screen: officers round him, behind the camera, were posed each frame for nothing)
+        if (Q.live >= 0 || !twoHanded(Q, a.w)) continue;
+        // (0.44.3) beyond 18 m the arm IK every other frame: the frame between, the pose built the frame before (weapons.js holdSave)
+        const far = dx * dx + dz * dz > 18 * 18 && i < 24;
+        if (far && ((liveTick + i) & 1) && HC_T[i] === liveTick - 1 && HC_W[i] === a.w && HC_B[i] === Q.body) { holdLoad(Q, i, n); LIVE_P.push(Q); n++; continue; }
+        if (holdPose(Q, a.w, n, 0)) { if (far) { holdSave(i, n); HC_T[i] = liveTick; HC_W[i] = a.w; HC_B[i] = Q.body; } LIVE_P.push(Q); n++; }
     }
+    liveTick++;
     uploadLive(n);
 }
 // weapons in hands: his (the one he holds) and those of the fighters near the camera, at their right hands; petrol bombs in
@@ -3354,7 +3397,7 @@ MyPC.init({
             agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, weaponPose, carCount, kw: () => KEY_WPN, openBigmap, bigmapInput, bigmapButton, weather, SHOPS, shops, jobs, PAINTS, hold: (v) => { hold = v; }, isHeld: () => hold, eye, look, ride, camMode: () => camMode, heightAt, onStreet, insideLot, startFight, FIGHTERS, setWeather, KINDS, nearestRoad, streetAt, cine, getOut,
             inPlaza, crossingPlace, roadsNear, bot, botStart: () => { bot.on = true; world.onTileData = tileData; world.noTraffic = true; crowd.frozen = true; }, botRoads: scanRoads, botDrive, botCoverage, botDriveStart: (x, z, h) => { bot.on = true; setClock(720); clock.rate = 0; todNow = tod = 0; world.noTraffic = true; crowd.frozen = true; if (player.on) hidePlayer(); botDriveStart(x, z, h); camMode = 3; hudText(); }, botCross: scanCrossings, botNet: scanNetwork,   // (the city bot: tools/citybot.mjs)
             lookAt: (x, z) => { freeYaw = Math.atan2(x - camPos[0], z - camPos[2]); }, busy: () => streamingBusy(),
-            cruise: (v) => { devCruise = v; }, cruiseV: () => devCruise, ragClear, devThrow, HL, cycleLights, myLights, CARL, cpu: () => [cpuMs, frameUpd], fighter, fightReset, fistInput, kickTry, fightDev, reactsOf: reactLevel, lab, labToggle: (on) => labToggle(on, hud), labDummy, TEXT, isOpen, enterPlace: (id) => { const S = SHOPS.find(q => q.id === id); if (!S) return false; shops.near = S; shopOrClub(); return true; }, shopAt: () => shopAt, roomInteract: () => roomInteract(), shake, shakeAt, groundAt, terrainAt, parkInfo, JACK, jackNear: (x, z) => { const Q = ejectPerson(x, heightAt(x, z), z, player.x, player.z); if (Q) carjacked(Q); return !!Q; }, gpsCheck: () => {                                              // (0.13.1, the city bot: every place from Place de France, walking and driving; the old walking way for comparison)
+            cruise: (v) => { devCruise = v; }, cruiseV: () => devCruise, ragClear, devThrow, HL, cycleLights, myLights, CARL, cpu: () => [cpuMs, frameUpd], prof: (on) => { if (on) { PF.fill(0); pfOn = true; return null; } pfOn = false; const r = {}; for (let i = 0; i < PF_NAMES.length; i++) r[PF_NAMES[i]] = +PF[i].toFixed(2); return r; }, fighter, fightReset, fistInput, kickTry, fightDev, reactsOf: reactLevel, lab, labToggle: (on) => labToggle(on, hud), labDummy, TEXT, isOpen, enterPlace: (id) => { const S = SHOPS.find(q => q.id === id); if (!S) return false; shops.near = S; shopOrClub(); return true; }, shopAt: () => shopAt, roomInteract: () => roomInteract(), shake, shakeAt, groundAt, terrainAt, parkInfo, JACK, jackNear: (x, z) => { const Q = ejectPerson(x, heightAt(x, z), z, player.x, player.z); if (Q) carjacked(Q); return !!Q; }, gpsCheck: () => {                                              // (0.13.1, the city bot: every place from Place de France, walking and driving; the old walking way for comparison)
                 const T = world.tour, a = T.path[1], ax = a[0], az = a[2], out = new Float32Array(1024), L = [];
                 const add = (kind, n, x, z) => { if (isFinite(x) && isFinite(z)) L.push({ kind, n, x: Math.round(x), z: Math.round(z) }); };
                 for (const S of SHOPS) add('place', S.id, S.px || S.x, S.pz || S.z);
