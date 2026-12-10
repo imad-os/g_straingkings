@@ -19,7 +19,7 @@ import { setupPlaces, MENU } from './places.js';
 import { repairCost } from './econ.js';
 import { UNTRACK } from './tesla.js';
 
-export const RESPRAY = 6500;                                        // (0.39.0) a respray: 5-15 thousand in a real workshop
+export const RESPRAY = 2500;                                        // (0.39.1, owner: lower; was 6500) a respray
 // kind: safe / guns / respray; x, z: near where it stands; price: a safehouse to buy (0: his from the start)
 const RING_X = 410, RING_Z = -852;                                   // the fight club's ring (an empty lot behind the port's gate)
 export const SHOPS = [

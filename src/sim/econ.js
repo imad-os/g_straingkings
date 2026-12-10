@@ -4,13 +4,14 @@
 // (a scratch) to fifty thousand (a car near written off).
 const CLASS = { scooter: 0.3, moto: 0.4, hatch: 0.85, taxi: 0.85, c3: 0.95, sedan: 1, police: 1, van: 1.1, pickup: 1.25, suv: 1.35, tesla: 1.6, bus: 2, truck: 1.8, tipper: 1.9 };
 const r50 = (v) => Math.round(v / 50) * 50;
-// the repair of a vehicle at this condition (0-100): 100 DH for a scratch, ~12 500 at half, 50 000 for a wreck (a saloon)
+// the repair of a vehicle at this condition (0-100): 50 DH for a scratch, ~4 000 at half, 15 000 for a wreck (a saloon)
+// (0.39.1, owner 2026-12-10: "lower the garage services, painting and repair"; was 100 / ~12 500 / 50 000)
 export function repairCost(hp, style) {
     const d = Math.max(0, Math.min(1, (100 - hp) / 100)), k = CLASS[style] || 1;
-    return r50(Math.max(100, (100 + 49900 * Math.pow(d, 1.8)) * k));
+    return r50(Math.max(50, (50 + 14950 * Math.pow(d, 1.8)) * k));
 }
-// a burnt-out shell rebuilt (after the tow): the body, the wiring, the glass
-export function rebuildCost(style) { return r50(60000 * (CLASS[style] || 1)); }
+// a burnt-out shell rebuilt (after the tow): the body, the wiring, the glass (0.39.1: 25 000 a saloon, was 60 000)
+export function rebuildCost(style) { return r50(25000 * (CLASS[style] || 1)); }
 // the tow truck from where the vehicle stands to where it is taken (m): 500 DH in the city, up to 1000 far out
 export function towCost(d) { return r50(500 + Math.min(500, Math.max(0, d) / 8)); }
 // the papers at a workshop (0.39.0 "register car"): the carte grise, the insurance, and for a car taken off the street a
