@@ -31,7 +31,8 @@ import { nav } from '../sim/nav.js';
 import { rc, RANGE } from '../sim/rc.js';
 import { rel, cafeOf } from '../sim/romance.js';
 import { hudOpt, theme } from './theme.js';
-import { career, isPolice } from '../sim/career.js';   // (0.40.0)
+import { career, isPolice, RANK_XP } from '../sim/career.js';   // (0.40.0)
+import { cop } from '../sim/cop.js';                       // (0.41.0 the call card)
 import { focus, focusMax, stamina, abilityAt } from '../sim/focus.js';
 
 const TILE = 256, MMPX = 300, MMR = 150, VIEW = 150;            // the minimap: 300 px canvas, 150 m from the centre to the rim
@@ -81,7 +82,15 @@ export function initPlay(hud, env) {
     E.hpBox = el('span', 'hp', null, vit); svgIcon(HEART, E.hpBox); E.hp = el('b', null, '', E.hpBox);
     E.arBox = el('span', 'ar', null, vit); svgIcon(SHIELD, E.arBox); E.ar = el('b', null, '', E.arBox);
     E.heat = el('div', 'heat', null, col); E.stars = []; for (let k = 0; k < 5; k++) E.stars.push(el('i', null, null, E.heat));   // (0.8.4: five stars)
-    E.duty = el('div', 'duty', null, col); E.dutyR = el('b', null, '', E.duty); E.dutyS = el('span', null, '', E.duty);   // (0.40.0 the police career: rank, XP, on / off duty)
+    // (0.40.0 / 0.41.0) the police career's own panel: a light bar, his insignia (a chevron per rank), the rank, the service's name,
+    // the XP to the next rank, the shift's clock; and the call card (left, under the minimap's top): its kind, the street, how far
+    E.duty = el('div', 'duty', null, col);
+    el('div', 'dlb', null, E.duty).appendChild(document.createElement('i'));
+    const dh = el('div', 'dh', null, E.duty); E.dutyI = el('div', 'dins', null, dh); for (let k = 0; k < 5; k++) el('i', null, null, E.dutyI);
+    const dt = el('div', 'dt', null, dh); E.dutyR = el('b', null, '', dt); E.dutyU = el('span', null, '', dt);
+    E.dutyX = el('i', null, null, el('div', 'dxp', null, E.duty));
+    const dm = el('div', 'dm', null, E.duty); E.dutyXt = el('span', null, '', dm); E.dutyS = el('span', 'dsh', '', dm);
+    E.call = el('div', 'pcall', null, root); E.callK = el('small', null, '', E.call); E.callS = el('b', null, '', E.call); E.callD = el('span', null, '', E.call);
     // Focus (0.8.7): the energy (the seconds of slow motion left); 0.8.8: no level or XP on the HUD (Pause menu > Character), and
     // the stamina under it while it is not full (sprinting, getting his breath back)
     E.fo = el('div', 'fo', null, col); const fh = el('div', 'fo-h', null, E.fo);
@@ -177,9 +186,25 @@ function texts(t, where) {
     const cm = Math.floor(clock.min); if (cm !== shown.clk) { shown.clk = cm; E.clock.textContent = clockText(); }
     if (career.ver !== shown.cv || career.id !== shown.cid) {               // (0.40.0) the career: stars or the duty block
         if (career.id !== shown.cid) { shown.cid = career.id; applyOpts(); }
-        shown.cv = career.ver; E.dutyR.textContent = t.cr_ranks ? t.cr_ranks[career.rank] + '  ·  ' + t.cr_hudXp.replace('%x', career.xp) : '';
-        E.dutyS.textContent = career.shift ? t.cr_hudOn : t.cr_hudOff; E.duty.classList.toggle('on', career.shift);
+        shown.cv = career.ver; root.classList.toggle('cop', isPolice());
+        if (t.cr_ranks) {
+            const r = career.rank, nx = RANK_XP[r + 1], lo = RANK_XP[r];
+            E.dutyR.textContent = t.cr_ranks[r]; E.dutyU.textContent = t.cr_insign;
+            for (let k = 0; k < 5; k++) E.dutyI.children[k].className = k <= r ? 'on' : '';
+            E.dutyX.style.width = (nx ? Math.min(100, (career.xp - lo) / (nx - lo) * 100) : 100).toFixed(1) + '%';
+            E.dutyXt.textContent = nx ? t.cr_xpOf.replace('%x', career.xp).replace('%n', nx) : t.cr_hudXp.replace('%x', career.xp);
+        }
+        E.duty.classList.toggle('on', career.shift); E.duty.classList.toggle('rogue', !!career.rogue); shown.shm = -1;
     }
+    if (isPolice()) {                                                          // the shift's clock and the call card (10 Hz; text only when it changes)
+        const m = career.shift ? Math.floor(career.shiftMin) : -2;
+        if (m !== shown.shm) { shown.shm = m; E.dutyS.textContent = career.shift ? t.cr_shiftT.replace('%h', Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0')) : t.cr_hudOff; }
+        const C = cop.call, key = C ? C.st * 100000 + Math.round(C.dist / 10) + (C.kind.length << 20) + cop.ver * 7 : -1;
+        if (key !== shown.callK) {
+            shown.callK = key; E.call.style.display = C ? 'block' : 'none'; root.classList.toggle('callOn', !!C); E.call.className = 'pcall' + (C ? ' s' + C.st + ' k_' + C.kind : '');
+            if (C) { E.callK.textContent = t['ck_' + C.kind]; E.callS.textContent = C.street || ''; E.callD.textContent = C.st === 0 ? t.cl_take : C.st === 2 ? t.cl_scene : Math.round(C.dist / 10) * 10 + ' m'; }
+        }
+    } else if (shown.callK !== -1) { shown.callK = -1; E.call.style.display = 'none'; }
     const seen = heat.seen; if (heat.level !== shown.heat || seen !== shown.seen) {
         shown.heat = heat.level; shown.seen = seen;
         for (let k = 0; k < 5; k++) E.stars[k].className = k < heat.level ? (seen ? 'on seen' : 'on') : '';

@@ -23,7 +23,8 @@ export const career = {
     rank: 0, xp: 0, uni: 0, car: 0,
     shift: false, shiftMin: 0,                                  // on shift, and the game minutes worked in it
     st: { arr: 0, stops: 0, calls: 0, purs: 0, fail: 0, shifts: 0, pay: 0 },
-    misconduct: 0,                                              // TODO(police career, Stage 3): crimes an officer commits; counted, not yet judged
+    misconduct: 0,                                              // crimes an officer committed (src/sim/cop.js copCrime)
+    rogue: false,                                               // (0.41.0) his colleagues saw too much: they hunt him until he loses them (then XP lost)
     ver: 0,                                                     // bumped on any change (the HUD / screens repaint)
 };
 

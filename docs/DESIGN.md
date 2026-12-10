@@ -1863,7 +1863,12 @@ plane), a see-through sea near the eye, the swim stroke forwards, traffic knocke
 (todo.md). See CLAUDE.md 0.39.0.
 0.39.2: the ten car parks placed at their real places (six underground, four open; `src/world/parkings.js`), his own garages still to place.
 
-## Police career (0.40.0, owner 2026-12-10)
+## Police career (0.40.0, owner 2026-12-10; 0.41.0 calls, the L wheel, the police HUD, colleagues)
+
+0.41.0: calls come from dispatch (on shift 180-480 m away, any kind; off duty 70-150 m, the lighter kinds, joined by walking up).
+Suspects by nature: cooperative, nervous (runs from orders, tackled when caught up), criminal (fights / shoots). Orders on the L
+wheel; an arrest pays by the kind and gives XP. Force against a suspect is his job; against anyone else it is misconduct, and
+enough of it makes him rogue: the normal wanted system hunts him until they lose him, then he loses XP.
 
 Two careers, each with its own save slot: the crime story (underworld) and a police officer (badge). `src/sim/career.js` is the one
 source of truth every system asks (`isCriminal()` / `isPolice()`); what each career sees, earns and may do is in CLAUDE.md (0.40.0)

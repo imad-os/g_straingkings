@@ -57,7 +57,7 @@ async function probe(name) {
     r.stars = await page.evaluate(() => { const h = document.querySelector('.heat'), d = document.querySelector('.duty'); return { stars: !!(h && h.offsetParent), duty: !!(d && d.offsetParent), dutyText: d ? d.textContent : '' }; });
     // the same crime by people and an officer's car: a gunshot and a fight, a police car stopped beside him
     const at = await page.evaluate(() => { const K = window.SK; K.resetPolice(); return [K.player.x, K.player.z]; });
-    await page.evaluate(() => { const K = window.SK; for (let i = 0; i < 3; i++) K.crime(K.player.x, K.player.z, 2); K.crime(K.player.x, K.player.z, 4); });
+    await page.evaluate(() => { const K = window.SK; if (K.career.id === 'badge') { K.crime(K.player.x, K.player.z, 2); return; }   /* (0.41.0: one shove = his record; repeated crimes make him rogue: tests/cop.mjs) */ for (let i = 0; i < 3; i++) K.crime(K.player.x, K.player.z, 2); K.crime(K.player.x, K.player.z, 4); });
     let lvl = 0; for (let i = 0; i < 24 && !lvl; i++) { await page.waitForTimeout(500); lvl = await page.evaluate(() => window.SK.careerHeat()); }
     await page.waitForTimeout(3000);
     r.heat = await page.evaluate(() => window.SK.careerHeat());

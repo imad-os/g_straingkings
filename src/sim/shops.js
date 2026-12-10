@@ -50,7 +50,7 @@ export const SHOPS = [
 // (0.39.0) his garages to buy (src/world/bays.js OWN_BAYS) and the city's car parks, spots rented (src/world/parkings.js)
 for (const B of OWN_BAYS) SHOPS.push({ id: B.id, kind: 'garage', x: B.x, z: B.z, price: GAR_UP[1], name: { nm: B.name, ar: B.ar, big: 'GARAGE', small: B.name + '  ·  ' + B.ar, bg: ['#2c6b4a', '#17402b'], ink: '#ffffff' } });
 // (0.40.0) the police station, Marchan (where an arrest already brings him): only in the police career (careerHidden)
-SHOPS.push({ id: 'police', kind: 'station', x: -690, z: -600, name: { nm: 'Commissariat', ar: 'مفوضية الشرطة', big: 'POLICE', small: 'POLICE  ·  الشرطة', bg: ['#1e4fd8', '#0b2a6e'], ink: '#ffffff' } });
+for (const P of [[-690, -600, ''], [-2880, 1180, '2'], [3700, 1100, '3']]) SHOPS.push({ id: 'police' + P[2], kind: 'station', x: P[0], z: P[1], name: { nm: 'Commissariat', ar: 'مفوضية الشرطة', big: 'POLICE', small: 'POLICE  ·  الشرطة', bg: ['#1e4fd8', '#0b2a6e'], ink: '#ffffff' } });   // (0.41.0: three, where an arrest already brings him)
 for (const P of PARKS) SHOPS.push({ id: P.id, kind: 'parking', x: P.x, z: P.z, price: P.price, name: { nm: P.name, ar: P.ar, big: 'PARKING', small: P.name, bg: ['#1d5fd1', '#123c86'], ink: '#ffffff' } });
 export const BIZ = {
     phare: { price: 1600000, day: 60000, ups: [['sound', 140000, 0.35], ['vip', 260000, 0.5]], act: 2 },

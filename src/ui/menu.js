@@ -28,7 +28,7 @@ const pick = { open: false, c: 0, a: 0, f: 0, el: null, title: null, sub: null, 
 export const menuState = { open: false, map: false, title: false, top: false };   // title: the title screen (0.8.5: Continue / New game / Settings)   // map: the city map is on the card (main.js: no live frames then)
 
 // owner 2026-11-28: a short pause menu, everything else in submenus (Settings, Developer tools)
-const MAIN = ['resume', 'missions', 'phone', 'radio', 'settings', 'bug', 'dev'];   // (0.14.1, owner: "the missions in the menu too, I struggle reading them on the phone")   // (0.10.5, owner: Missions, Character and the city map moved to the phone; Story gone; the phone here only without a controller)   // (character: 0.8.8, his level and abilities)   // ('radio' only in a car with MyPC.music, 0.8.3)
+const MAIN = ['resume', 'cmds', 'missions', 'phone', 'radio', 'settings', 'bug', 'dev'];   // (0.14.1, owner: "the missions in the menu too, I struggle reading them on the phone")   // (0.10.5, owner: Missions, Character and the city map moved to the phone; Story gone; the phone here only without a controller)   // (character: 0.8.8, his level and abilities)   // ('radio' only in a car with MyPC.music, 0.8.3)
 const SETTINGS = ['controls', 'graphics', 'audio', 'hudset', 'season', 'hints', 'blood', 'age', 'mature'];   // (0.15.4: Mature content, turned on with a code)   // (0.14.6: the season)   // (0.13.0: the player's age)   // (0.8.5: HUD is its own screen)
 const DEV = ['camera', 'time', 'goto', 'car', 'spawn', 'carlod', 'carview', 'bench', 'measure', 'debug', 'fightlab', 'weather'];   // (fightlab: COMBAT.md's fight lab)
 const TITLE = ['cont', 'newg', 'career', 'settings'];   /* (0.40.0: the other career) */                                    // the title screen (0.8.5; Continue only with a save)
@@ -114,6 +114,7 @@ function show(name, f) {
             if (id === 'radio' && !(E.radioOk() && E.driving())) continue;
             if (id === 'phone' && E.pads() > 0) continue;               // (a controller has its own button for it)
             if (id === 'dev' && !E.devOk()) continue;                  // (0.39.4: the owner's profile only)
+            if ((id === 'cmds' && !E.isCop()) || (id === 'missions' && E.isCop())) continue;   // (0.41.0 the police wheel for the remote; no crime story)
             if (id === 'cont' && !E.hasSave()) continue;
             const r = el('div', 'gm-item' + (SUBS[id] ? ' sub' : ''), null, elList);
             el('div', 'l', id === 'career' ? (E.career() === 'badge' ? t.ti_crime : t.ti_police) : t['n_' + id] || id, r); if (!NOV[id]) el('div', 'v', '', r); rows.push({ id, el: r });
@@ -624,6 +625,7 @@ export function menuInput(action) {
         if (action === 'confirm') {
             if (id === 'resume') openMenu(false);
             else if (id === 'radio') { openMenu(false); E.radioWheel(); }
+            else if (id === 'cmds') { openMenu(false); E.cmdWheel(); }   // (0.41.0)
             else if (id === 'settings' || id === 'dev' || id === 'controls' || id === 'audio' || id === 'hudset' || id === 'character') show(id, 0);
             else if (id === 'missions') show('missions', -1);
             else if (id === 'blood') { E.bloodToggle(); paint(); }
@@ -669,7 +671,7 @@ export function menuRefresh() { if (menuState.open) paint(); }
 // ---------------------------------------------------------------- the title screen and Settings > HUD (0.8.5)
 // (0.40.0) the career row's line: the other career's own save, or what it is
 function careerSub(t) { return E.career() === 'badge' ? t.ti_crimeSub : t.ti_policeNew; }
-function rowsOf(name) { return name === 'title' ? TITLE.filter(id => id !== 'cont' || E.hasSave()) : name === 'main' ? MAIN.filter(id => (id !== 'radio' || (E.radioOk() && E.driving())) && (id !== 'phone' || !(E.pads() > 0)) && (id !== 'dev' || E.devOk())) : LISTS[name]; }   // (as show() lists them: Back lands on the row it came from)
+function rowsOf(name) { return name === 'title' ? TITLE.filter(id => id !== 'cont' || E.hasSave()) : name === 'main' ? MAIN.filter(id => (id !== 'cmds' || E.isCop()) && (id !== 'missions' || !E.isCop()) && (id !== 'radio' || (E.radioOk() && E.driving())) && (id !== 'phone' || !(E.pads() > 0)) && (id !== 'dev' || E.devOk())) : LISTS[name]; }   // (as show() lists them: Back lands on the row it came from)
 function titleInput(action) {
     const t = E.t(), n = rows.length;
     if (action === 'cancel') return false;                        // the first screen: Back is My PC's (guide, section 11)

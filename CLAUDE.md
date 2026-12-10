@@ -720,6 +720,15 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   `SK.switchCareer`, `SK.stationUse(id)`, `SK.career`. Check: `SDK=... node tests/career.mjs <out>` (26 checks, pictures per career).
   **Not done yet** (todo.md "Police career"): the officer's own 3D model and patrol car model (CC0 candidates found on Poly Pizza),
   dispatch calls, incidents, arrests, traffic stops, pursuits, his own radio, animations and sounds (Stages 2-5).
+- **0.41.0 the officer's work** (owner 2026-12-10: "the HUD very different, the stage 3 commands on a wheel with L, officers react
+  as colleagues or attack me, the stations on the map, crimes from time to time"): `src/sim/cop.js` (`cop.call` st 0 offered / 1 taken /
+  2 on scene, `KINDS`, `CMDS`, `command(id)`, suspects `A.sus` calm / stopped / hands / down / cuffed / flee / fight, `callBackup`,
+  `greet`, `copCrime` from combat.js `crime()`: force on a suspect is the job, else misconduct weight -> `career.rogue` = police.js
+  hunts him; ends when they lose him, -300 XP), main.js `copEnv` / `copOrder` / `copCan`; **the L wheel** `src/ui/cmdwheel.js` (held L
+  on foot + right stick, a tap = the old L; Pause menu > Police commands for the remote), **the police HUD** (play.js `.ply.cop`: blue,
+  light bar, chevrons, XP bar, shift clock, call card `.pcall`, minimap beacon `callOn`), **three stations** (police, police2,
+  police3; marker icon 11 shield). Agents' `A.pose` holds a clip while standing. Strings in `src/i18n-career.js`. Dev: `SK.cop`,
+  `SK.copOrder(id)`, `SK.openCmdWheel`. Check: `SDK=... node tests/cop.mjs <out>` (15 checks, pictures).
 - **0.39.0 money, cars kept, Tesla, rivals, drone circuits** (owner 2026-12-09): **money rebalanced** (`src/sim/econ.js`: repair 100 DH - 50 000
   by hp and class, tow 500 - 1 000, rebuild, registration; missions x8, Ghost hits 10-15k, businesses, shops). **Cars:** stolen cars are temporary
   (`strayStep` in garage.js removes left ones far and old); **register a car** at a workshop / garage (`regCar`, row `reg`), registered cars kept
