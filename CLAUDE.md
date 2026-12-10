@@ -688,6 +688,10 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   all streaming to stop (hardly ever at the wheel). **Rule: whatever holds the streaming must end when it is not advancing.**
   Places: a sign over every door (safehouses too), the ring and badge on the pavement as drawn (`footAt`), larger, seen to
   ~130 m. Check: `tests/loadfix.mjs`.
+- **0.39.3 drone circuits on the maps** (owner 2026-12-10): map icon kind 13 `circuit` (orange, a gate ring; `MAP_CATS`, glyph,
+  `hudOpt.mapi` bits 26-27, `mapv` 5), on the minimap (play.js) and the city map (bigmap.js: a park's outline / an avenue course
+  dashed, the name when zoomed in), the medal won as a coin on the badge (`medalTag`, `jobs.best[id + '_m']`); `C.mx / C.mz` in
+  circuits.js = where each shows (a park's middle, a course's start). Dev: `SK.openBigmap(on)`, `SK.bigmapInput(a)`.
 - **0.39.2 the ten car parks placed** (owner 2026-12-10, his request of 2026-12-09 given again): `PARKS = PARK_PLAN` in
   `src/world/parkings.js`, the ones operated in Tangier today (Tanger Stationnement / Somagec, news reports): underground Place des
   Nations, Grand Socco - 9 Avril, Cervantes, Ligue Arabe, Corniche, Iberia - Place du Koweït; open Kasbah, Bab El Marsa, Casabarata,

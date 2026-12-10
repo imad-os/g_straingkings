@@ -23,7 +23,9 @@ import { strokeRoute } from './gps.js';
 import { nav } from '../sim/nav.js';
 import { setWaypoint } from './phone.js';
 import { gig } from '../sim/gigs.js';
-import { MAP_CATS, CAT_N, catOf, mapShow, mapIcon, toggleMap, foodIcon, ownTag } from './mapicons.js';
+import { MAP_CATS, CAT_N, catOf, mapShow, mapIcon, toggleMap, foodIcon, ownTag, medalTag } from './mapicons.js';
+import { CIRCUITS } from '../sim/circuits.js';
+import { jobs } from '../sim/jobs.js';
 import { saveHud } from './theme.js';
 
 const W = 1280, H = 720, SC = W / 1600;                         // (the canvas; SC: sizes were made for 1600 wide)
@@ -174,6 +176,16 @@ function frame() {
         const S = SHOPS[i], ci = catOf(S); if (!mapShow(ci, 2) || ageHidden(S)) continue;
         const x = SX(S.px), z = SZ(S.pz); if (x < -30 || x > W + 30 || z < -30 || z > H + 30) continue;
         mapIcon(c, ci, x, z, ir, ownsPlace(S));
+    }
+    if (mapShow(13, 2)) for (let i = 0; i < CIRCUITS.length; i++) {      // (0.39.3) the drone circuits: a park's outline / an avenue's course,
+        const C = CIRCUITS[i], x = SX(C.mx), z = SZ(C.mz);                 // its badge, the medal won and, near, its name
+        c.lineWidth = 3 * SC; c.strokeStyle = 'rgba(249,115,22,0.85)'; c.setLineDash([8 * SC, 6 * SC]); c.beginPath();
+        if (C.w) { c.moveTo(SX(C.w[0][0]), SZ(C.w[0][1])); for (let j = 1; j < C.w.length; j++) c.lineTo(SX(C.w[j][0]), SZ(C.w[j][1])); }
+        else c.rect(SX(C.x - C.sx), SZ(C.z - C.sz), SX(C.x + C.sx) - SX(C.x - C.sx), SZ(C.z + C.sz) - SZ(C.z - C.sz));
+        c.stroke(); c.setLineDash([]);
+        if (x < -30 || x > W + 30 || z < -30 || z > H + 30) continue;
+        mapIcon(c, 13, x, z, ir); medalTag(c, x, z, ir, jobs.best[C.id + '_m'] | 0);
+        if (zl > 1.4) { const n = document.documentElement.lang === 'ar' ? C.ar : C.name; c.font = '600 ' + Math.round(14 * SC) + 'px sans-serif'; c.textAlign = 'center'; c.lineWidth = 4; c.strokeStyle = '#060a11'; c.strokeText(n, x, z + ir + 16 * SC); c.fillStyle = '#ffd6b8'; c.fillText(n, x, z + ir + 16 * SC); }
     }
     if (!story.cur && story.data && mapShow(8, 2)) { const M = story.data.missions[story.idx]; if (M && Array.isArray(M.start)) mapIcon(c, 8, SX(M.start[0]), SZ(M.start[1]), ir * 1.15); }
     if (world.cars) for (let i = 0; i < world.cars.left.length; i++) { const q = world.cars.left[i]; if (q.own) ownTag(c, SX(q.x), SZ(q.z), 1.7 * SC); }   // (0.30.0 his vehicles)

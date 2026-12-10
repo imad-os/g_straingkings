@@ -18,7 +18,8 @@ export const MAP_CATS = [
     ['clothes', '#22c3e6', 'mi_clothes'],    // clothes shops (0.16.27)
     ['drones', '#0d9488', 'mi_drones'],      // drone shops (0.36.0)
     ['parking', '#1d5fd1', 'mi_parking'],    // car parks (0.39.0)
-    ['garage', '#3f7d58', 'mi_garage']       // his garages, to buy (0.39.0)
+    ['garage', '#3f7d58', 'mi_garage'],      // his garages, to buy (0.39.0)
+    ['circuit', '#f97316', 'mi_circuit']     // the drone circuits (0.39.3): the parks' quadcopter courses, the avenues' plane courses
 ];
 export const CAT_N = MAP_CATS.length;
 const IDX = {}; MAP_CATS.forEach((c, i) => { IDX[c[0]] = i; });
@@ -115,8 +116,19 @@ const GLYPH = [
     (c, u) => {                                                     // (0.39.0) a garage: a roof over a roller door
         c.beginPath(); c.moveTo(-u, -0.25 * u); c.lineTo(0, -u); c.lineTo(u, -0.25 * u); c.closePath(); c.fill();
         for (let k = 0; k < 4; k++) c.fillRect(-0.68 * u, -0.12 * u + k * 0.27 * u, 1.36 * u, 0.17 * u);
+    },
+    (c, u) => {                                                     // (0.39.3) a drone circuit: a gate ring and the way through it
+        c.lineWidth = 0.2 * u; c.beginPath(); c.arc(0, 0.05 * u, 0.72 * u, 0, 6.2832); c.stroke();
+        c.beginPath(); c.moveTo(0, -1.0 * u); c.lineTo(0.42 * u, -0.45 * u); c.lineTo(0.15 * u, -0.45 * u); c.lineTo(0.15 * u, 0.9 * u); c.lineTo(-0.15 * u, 0.9 * u); c.lineTo(-0.15 * u, -0.45 * u); c.lineTo(-0.42 * u, -0.45 * u); c.closePath(); c.fill();
     }
 ];
+// (0.39.3) the medal already won on a drone circuit, a small coin on the badge's rim (1 bronze, 2 silver, 3 gold)
+const MEDAL_COL = ['', '#c27a3a', '#cfd6df', '#f5c542'];
+export function medalTag(c, x, y, r, m) {
+    if (!(m > 0)) return;
+    const bx = x + r * 0.72, by = y - r * 0.72, br = r * 0.4;
+    c.beginPath(); c.arc(bx, by, br, 0, 6.2832); c.fillStyle = MEDAL_COL[m] || MEDAL_COL[1]; c.fill(); c.lineWidth = Math.max(1, r * 0.12); c.strokeStyle = '#05080e'; c.stroke();
+}
 // the Glovo pick-up / delivery badges (0.16.22): a fork and knife / a basket on Glovo's yellow
 export function foodIcon(c, x, y, r, shop) {
     c.beginPath(); c.arc(x, y, r, 0, 6.2832); c.fillStyle = '#ffc244'; c.fill(); c.lineWidth = Math.max(1.5, r * 0.2); c.strokeStyle = '#05080e'; c.stroke();

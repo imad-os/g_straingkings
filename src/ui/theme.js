@@ -17,7 +17,7 @@ export const ACCENTS = [                      // [name key, hex, "r, g, b"]
 export const HUD_SIZES = [0.8, 0.9, 1, 1.12, 1.25];          // Small .. Extra large (the HUD's corners, scaled by transform)
 // the parts that can be shown or hidden (the street's name is off by default, owner 2026-11-30)
 export const HUD_PARTS = ['minimap', 'street', 'clock', 'money', 'health', 'armour', 'wanted', 'focus', 'weapon', 'speed'];   // (focus: 0.8.7)
-const DEF = { on: true, size: 2, acc: 0, minimap: true, street: false, clock: true, money: true, health: true, armour: true, wanted: true, focus: true, weapon: true, speed: true, mapi: 67108863, mapv: 4 };   // (mapv 2, 0.16.27: the clothes shops' bits 18-19)   // (mapi 0.16.22: the map icons shown, 2 bits a kind: src/ui/mapicons.js)
+const DEF = { on: true, size: 2, acc: 0, minimap: true, street: false, clock: true, money: true, health: true, armour: true, wanted: true, focus: true, weapon: true, speed: true, mapi: 268435455, mapv: 5 };   // (mapv 2, 0.16.27: the clothes shops' bits 18-19)   // (mapi 0.16.22: the map icons shown, 2 bits a kind: src/ui/mapicons.js)
 export const hudOpt = Object.assign({}, DEF);
 export const theme = { hex: ACCENTS[0][1], rgb: ACCENTS[0][2], ver: 0 };   // ver: bumped on every change (the HUD re-reads)
 
@@ -26,6 +26,7 @@ export function loadHud(v) {
     if (!(hudOpt.mapv >= 2) || !(v && v.mapv >= 2)) { hudOpt.mapi |= 3 << 18; hudOpt.mapv = 2; }   // (an older save: the clothes shops shown on both maps)
     if (!(v && v.mapv >= 3)) { hudOpt.mapi |= 3 << 20; hudOpt.mapv = 3; }   // (the drone shops', bits 20-21)
     if (!(v && v.mapv >= 4)) { hudOpt.mapi |= 15 << 22; hudOpt.mapv = 4; }   // (0.39.0: the car parks and his garages, bits 22-25)
+    if (!(v && v.mapv >= 5)) { hudOpt.mapi |= 3 << 26; hudOpt.mapv = 5; }   // (0.39.3: the drone circuits, bits 26-27)
     hudOpt.size = Math.max(0, Math.min(HUD_SIZES.length - 1, hudOpt.size | 0));
     hudOpt.acc = Math.max(0, Math.min(ACCENTS.length - 1, hudOpt.acc | 0));
     applyTheme();

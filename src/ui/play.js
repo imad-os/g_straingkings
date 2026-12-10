@@ -22,7 +22,9 @@ import { SHOPS, shops, ownsPlace } from '../sim/shops.js';
 import { age, ageHidden } from '../sim/age.js';
 import { ryde } from '../sim/ryde.js';
 import { story } from '../sim/missions.js';
-import { MAP_CATS, catOf, mapShow, mapIcon, ownTag } from './mapicons.js';
+import { MAP_CATS, catOf, mapShow, mapIcon, ownTag, medalTag } from './mapicons.js';
+import { CIRCUITS } from '../sim/circuits.js';
+import { jobs } from '../sim/jobs.js';
 import { gl, program } from '../engine/gl.js';
 import { strokeRoute } from './gps.js';
 import { nav } from '../sim/nav.js';
@@ -360,6 +362,12 @@ function drawMinimap(eye, yaw) {
         const a = yaw - Math.PI, sx = (dx * Math.cos(a) - dz * Math.sin(a)) * k, sz = (dx * Math.sin(a) + dz * Math.cos(a)) * k;
         if (sx * sx + sz * sz > (MMR - 16) * (MMR - 16)) continue;
         mapIcon(c, ci, cx + sx, cx + sz, 19, ownsPlace(S));
+    }
+    if (mapShow(13, 1)) for (let i = 0; i < CIRCUITS.length; i++) {      // (0.39.3) the drone circuits, with the medal won
+        const C = CIRCUITS[i], dx = C.mx - px, dz = C.mz - pz; if (Math.abs(dx) > view * 1.5 || Math.abs(dz) > view * 1.5) continue;
+        const a = yaw - Math.PI, sx = (dx * Math.cos(a) - dz * Math.sin(a)) * k, sz = (dx * Math.sin(a) + dz * Math.cos(a)) * k;
+        if (sx * sx + sz * sz > (MMR - 16) * (MMR - 16)) continue;
+        mapIcon(c, 13, cx + sx, cx + sz, 19); medalTag(c, cx + sx, cx + sz, 19, jobs.best[C.id + '_m'] | 0);
     }
     if (!story.cur && story.data && mapShow(8, 1)) {
         const M = story.data.missions[story.idx];

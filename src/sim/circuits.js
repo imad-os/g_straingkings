@@ -25,6 +25,8 @@ export const CIRCUITS = [
     { id: 'dp_centre', k: 1, name: 'Belgique – Pasteur', ar: 'بلجيكا – باستور', w: [[-350, -45], [-110, -18], [260, 125]] },
     { id: 'dp_youssef', k: 1, name: 'Boulevard Moulay Youssef', ar: 'شارع مولاي يوسف', w: [[-150, 1040], [160, 1120], [470, 1160]] }
 ];
+// (0.39.3) where a circuit shows on the maps: a park's middle, a street course's first point (its start)
+for (const C of CIRCUITS) { C.mx = C.w ? C.w[0][0] : C.x; C.mz = C.w ? C.w[0][1] : C.z; }
 // layouts: [x, y, z, shape (0 circle, 1 square, 2 flat ring), size (m)] with x, z in half sizes from the park's middle
 const LAYOUTS = [
     [[-0.75, 3, -0.45, 0, 4.5], [-0.3, 5, -0.2, 1, 4], [0.25, 8, 0.25, 0, 4], [0.7, 13, 0.4, 1, 3.5], [0.85, 9, -0.1, 0, 3.5],   // the figure of eight:

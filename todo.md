@@ -36,4 +36,4 @@ Done (0.16.7-0.16.13).
 
 ## 0.39.0 left (owner 2026-12-09)
 - The 10 real Tangier car parks: placed in 0.39.2 (`tests/carparks.mjs`). His own garages (`addOwnBay` in bays.js): still no places; ask the owner for his description before placing them.
-- Drone circuits are not on the maps yet (a hint toast when a drone goes up).
+- Drone circuits: on both maps since 0.39.3.
