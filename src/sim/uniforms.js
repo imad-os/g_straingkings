@@ -4,7 +4,7 @@
 // on the chest, a navy peaked cap; traffic officers in white shirts with white gloves and a white belt; motorcycle squads in white
 // helmets with a white belt and strap; tourist police with an orange reflective vest; the anti-gang brigades in black with helmets,
 // balaclavas and plate carriers marked POLICE; intervention groups in black with a cap and a vest; the judicial police in plain
-// clothes under a black POLICE vest. Units' names are generic (fictional service, no real emblem): the patch is our own red shield.
+// clothes under a black POLICE vest. Units' names are generic; the patch is the real one (0.44.0, owner exception: red shield, green star, POLICE).
 // Drawn by PEOPLE_VS / PEOPLE_FS (src/engine/shaders.js `uniTop` / `uniBot`): the bottoms' kind 8 + unit; the hats are meshes
 // (src/world/weapons.js buildAcc 9 peaked cap, 10 tactical helmet, 11 motorcycle helmet; 0 a baseball cap).
 //   [id, top rgb, trousers rgb, second rgb (vest / shirt under it), shoes rgb, long sleeves, hat mesh, hat rgb (0..1), rank to wear]

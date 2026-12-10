@@ -1,0 +1,8 @@
+Police car models (0.44.0): Police Sedan, Police SUV, Police Muscle, Police Sports
+
+Source: the owner's model pack "3dmodels.zip" (2026-12-09; 22 low-poly GLB cars, optimised with glTF-Transform),
+supplied by the owner for this game. The pack carries no licence file and no author in its files; the owner is asked
+to confirm where it came from and its licence (the names and style match common CC0 low-poly car packs).
+
+Changed for the game by tools/police-cars.mjs: scaled to real sizes, wheels removed (the game's own are used), the
+American black-and-white panels made one paint, the Sûreté Nationale's livery drawn by the game's car shader.

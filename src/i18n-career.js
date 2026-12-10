@@ -25,7 +25,7 @@ export const CAREERTXT = {
         sh_station: 'Commissariat central', k_station: 'Police station', mi_station: 'Police station',
         n_shift: 'Start a shift', n_shiftEnd: 'End the shift and get paid', p_shift: 'A shift is counted in game hours: a salary by rank and police XP for every hour.',
        
-        n_pv0: 'Patrol car', n_pv1: 'Patrol SUV', n_pv2: 'Unmarked pursuit car', p_pv: 'Parked outside the station for you. Colleagues’ cars stay theirs.',
+        n_pv0: 'Patrol car', n_pv1: 'Patrol SUV', n_pv2: 'Pursuit car', n_pv3: 'Rapid response coupé', p_pv: 'Parked outside the station for you. Colleagues’ cars stay theirs.',
         n_stats: 'Service record', p_stats: 'Your arrests, traffic stops, calls, pursuits and shifts.',
         st_rankAt: 'From %r', st_wear: 'Wear', st_worn: 'Wearing', st_takeCar: 'Take it', st_start: 'Start', st_endPay: '+%d DH',
         msg_shiftOn: 'Shift started: dispatch can call you', msg_shiftOff: 'Shift over: +%d DH, +%x police XP', msg_rankUp: 'Promoted: %r',
@@ -64,7 +64,7 @@ export const CAREERTXT = {
         sh_station: 'Commissariat central', k_station: 'Commissariat', mi_station: 'Commissariat',
         n_shift: 'Prendre son service', n_shiftEnd: 'Finir le service et être payé', p_shift: 'Le service se compte en heures de jeu : un salaire selon le grade et de l’XP police chaque heure.',
        
-        n_pv0: 'Voiture de patrouille', n_pv1: 'SUV de patrouille', n_pv2: 'Voiture banalisée', p_pv: 'Garée devant le commissariat pour vous. Les voitures des collègues restent les leurs.',
+        n_pv0: 'Voiture de patrouille', n_pv1: 'SUV de patrouille', n_pv2: 'Voiture de poursuite', n_pv3: 'Coupé d’intervention rapide', p_pv: 'Garée devant le commissariat pour vous. Les voitures des collègues restent les leurs.',
         n_stats: 'États de service', p_stats: 'Vos arrestations, contrôles, appels, poursuites et services.',
         st_rankAt: 'Dès %r', st_wear: 'Porter', st_worn: 'Porté', st_takeCar: 'La prendre', st_start: 'Commencer', st_endPay: '+%d DH',
         msg_shiftOn: 'Service commencé : le central peut vous appeler', msg_shiftOff: 'Fin de service : +%d DH, +%x XP police', msg_rankUp: 'Promu : %r',
@@ -103,7 +103,7 @@ export const CAREERTXT = {
         sh_station: 'Comisaría central', k_station: 'Comisaría', mi_station: 'Comisaría',
         n_shift: 'Empezar el turno', n_shiftEnd: 'Terminar el turno y cobrar', p_shift: 'El turno se cuenta en horas de juego: un sueldo según el rango y XP policial cada hora.',
        
-        n_pv0: 'Coche patrulla', n_pv1: 'Todoterreno patrulla', n_pv2: 'Coche camuflado', p_pv: 'Aparcado delante de la comisaría para ti. Los coches de los compañeros son suyos.',
+        n_pv0: 'Coche patrulla', n_pv1: 'Todoterreno patrulla', n_pv2: 'Coche de persecución', n_pv3: 'Cupé de respuesta rápida', p_pv: 'Aparcado delante de la comisaría para ti. Los coches de los compañeros son suyos.',
         n_stats: 'Hoja de servicio', p_stats: 'Tus detenciones, controles, llamadas, persecuciones y turnos.',
         st_rankAt: 'Desde %r', st_wear: 'Ponerse', st_worn: 'Puesto', st_takeCar: 'Cogerlo', st_start: 'Empezar', st_endPay: '+%d DH',
         msg_shiftOn: 'Turno empezado: la central puede llamarte', msg_shiftOff: 'Fin del turno: +%d DH, +%x XP policial', msg_rankUp: 'Ascendido: %r',
@@ -142,7 +142,7 @@ export const CAREERTXT = {
         sh_station: 'المفوضية المركزية', k_station: 'مركز الشرطة', mi_station: 'مركز الشرطة',
         n_shift: 'بدء النوبة', n_shiftEnd: 'إنهاء النوبة وقبض الأجر', p_shift: 'تحسب النوبة بساعات اللعبة: أجر حسب الرتبة ونقاط خبرة شرطة عن كل ساعة.',
        
-        n_pv0: 'سيارة الدورية', n_pv1: 'سيارة دفع رباعي للدورية', n_pv2: 'سيارة مطاردة مموهة', p_pv: 'مركونة أمام المركز من أجلك. سيارات الزملاء تبقى لهم.',
+        n_pv0: 'سيارة الدورية', n_pv1: 'سيارة دفع رباعي للدورية', n_pv2: 'سيارة المطاردة', n_pv3: 'سيارة التدخل السريع', p_pv: 'مركونة أمام المركز من أجلك. سيارات الزملاء تبقى لهم.',
         n_stats: 'سجل الخدمة', p_stats: 'اعتقالاتك ومراقباتك ونداءاتك ومطارداتك ونوباتك.',
         st_rankAt: 'من رتبة %r', st_wear: 'ارتداء', st_worn: 'مرتدى', st_takeCar: 'خذها', st_start: 'ابدأ', st_endPay: '+%d درهم',
         msg_shiftOn: 'بدأت النوبة: يمكن لغرفة العمليات الاتصال بك', msg_shiftOff: 'انتهت النوبة: +%d درهم، +%x نقطة خبرة', msg_rankUp: 'تمت ترقيتك: %r',

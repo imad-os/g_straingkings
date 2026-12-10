@@ -328,6 +328,70 @@ uniform sampler2DShadow u_shadow; in vec3 v_sh;
 #endif
 in vec3 v_n; in vec2 v_uv; in vec4 v_col; flat in vec4 v_mat; in vec3 v_view; flat in vec4 v_paint; in vec2 v_loc; in float v_lz;
 uniform float u_flash, u_myT, u_fpv, u_dbg; uniform sampler2D u_photo;   // (u_dbg 0.17.9: what the TV gets wrong, Developer tools > Car shader view + the bug report's self-test)
+// (0.44.0, the owner's photos) the Sûreté Nationale's livery on a police car (flag 2; v_loc: x across, y up; v_lz: along, front +):
+// a red band with a green line over both bumpers, rising to the wheel arches; a red and a green stripe slanting down each side
+// twice; the shield with the star on the front doors; the Arabic name over SURETE NATIONALE in red on the rear doors; POLICE on
+// the bonnet. A white saloon: dark Arabic; a black SUV: white. Letters from 3x5 bitmaps, no texture
+const vec3 LV_RED = vec3(0.5, 0.012, 0.02), LV_GRN = vec3(0.0, 0.2, 0.08);   // (linear: the paint is squared)
+float star5c(vec2 p, float r) {
+    float d = 1e3;
+    for (int k = 0; k < 5; k++) { float a0 = float(k) * 2.5133, a1 = float(k + 2) * 2.5133; vec2 A = r * vec2(sin(a0), cos(a0)), B = r * vec2(sin(a1), cos(a1)), pa = p - A, ba = B - A; d = min(d, length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0))); }
+    return d;
+}
+#ifndef LITE
+const int LV_NAT[16] = int[16](29671, 31597, 23470, 31207, 9367, 31207, 0, 23549, 23530, 9367, 29847, 31599, 23549, 23530, 31012, 31207);
+const int LV_POL[6] = int[6](18927, 31599, 31012, 29847, 31015, 31207);
+float lvText(vec2 q, int n, bool nat) {                              // q: 0..1 along the word, 0..1 top down
+    if (q.x < 0.0 || q.x >= 1.0 || q.y < 0.0 || q.y >= 1.0) return 0.0;
+    float lx = q.x * float(n); int li = min(int(lx), n - 1), m = nat ? LV_NAT[li] : LV_POL[li];
+    vec2 g = vec2(fract(lx) * 1.33 - 0.08, q.y); if (g.x < 0.0 || g.x >= 1.0) return 0.0;
+    return float((m >> (int(g.y * 5.0) * 3 + 2 - int(g.x * 3.0))) & 1);
+}
+float lvArabic(vec2 q) {                                              // a line of Arabic script, read from afar: a baseline, letters rising, dots
+    if (q.x < 0.0 || q.x > 1.0 || q.y < 0.0 || q.y > 1.0) return 0.0;
+    if (q.x > 0.46 && q.x < 0.54) return 0.0;                         // (between the two words)
+    float k = q.x * 9.0, j = floor(k), f = fract(k);
+    if (abs(q.y - 0.74) < 0.1) return 1.0;                            // the baseline
+    if (f < 0.16 && q.y > 0.04 && mod(j, 3.0) != 1.0) return 1.0;     // alif, lam: tall strokes
+    if (mod(j, 3.0) == 1.0 && length(vec2((f - 0.5) * 1.6, q.y - 0.62)) < 0.2 && q.y < 0.7) return 1.0;   // a rounded letter on the line
+    if (mod(j, 4.0) == 2.0 && length(vec2(f - 0.62, (q.y - 0.3) * 0.7)) < 0.09) return 1.0;            // dots
+    return 0.0;
+}
+#endif
+vec3 lvShield(vec2 p, vec3 base) {                                    // p: -1..1 across, -1 top to +1 the point
+    float w = p.y < 0.2 ? 1.0 : 1.0 - pow(clamp((p.y - 0.2) / 0.8, 0.0, 1.0), 1.7);
+    if (p.y < -1.0 || abs(p.x) > w) return base;
+    if (min(p.y + 1.0, (w - abs(p.x)) * 1.4) < 0.12) return vec3(0.8, 0.62, 0.22);
+    return star5c(vec2(p.x, -(p.y - 0.05)), 0.42) < 0.06 ? LV_GRN : LV_RED;
+}
+vec3 copLivery(vec3 base) {
+    float x = v_loc.x, ax = abs(x), y = v_loc.y, z = v_lz; bool dark = dot(base, vec3(0.33)) < 0.15, side = ax > 0.7;
+    if (y < 0.74) {                                                   // the bumpers' band: across the front and the back, up to the wheel arches
+        float t = z > 0.0 ? z - 1.45 : -1.6 - z;
+        if (t > 0.0) { float hb = 0.36 + max(0.0, 0.42 - t) * 0.55, d = y - hb; if (abs(d) < 0.065) return LV_RED; if (d >= 0.065 && d < 0.1) return LV_GRN; }
+    }
+    if (side && y > 0.2 && y < 0.88) {
+        for (int k = 0; k < 2; k++) {                                 // the slanting stripes: behind the front wheel, at the end of the rear door
+            float s = (k == 0 ? 1.28 : -1.3) - z - (y - 0.25) * 0.42;
+            if (s > 0.0 && s < 0.17) return LV_RED; if (s > 0.23 && s < 0.29) return LV_GRN;
+        }
+        vec2 e = vec2((z - 0.6) / 0.075, (0.72 - y) / 0.1);           // the shield on the front door
+        if (abs(e.x) < 1.0 && e.y > -1.0 && e.y < 1.0) { vec3 r = lvShield(vec2(e.x, e.y), base); if (r != base) return r; }
+#ifndef LITE
+        float uu = (x > 0.0 ? 0.22 - z : z + 1.18) / 1.4;               // the name on the rear door, read from either side
+        if (y > 0.62 && y < 0.74 && lvArabic(vec2(1.0 - uu, (0.74 - y) / 0.12)) > 0.5) return dark ? vec3(0.92) : vec3(0.04, 0.045, 0.05);
+        if (y > 0.51 && y < 0.585 && lvText(vec2(uu, (0.585 - y) / 0.075), 16, true) > 0.5) return LV_RED;
+#endif
+    }
+#ifndef LITE
+    if (!side && y > 0.7 && z > 1.4 && z < 1.98 && ax < 0.5) {        // the bonnet: الشرطة over POLICE, read from in front
+        float u = (x + 0.42) / 0.84;
+        if (z > 1.72 && z < 1.88 && lvText(vec2(u, (1.88 - z) / 0.16), 6, false) > 0.5) return LV_RED;
+        if (z > 1.5 && z < 1.66 && abs(x) < 0.3 && lvArabic(vec2((0.3 - x) / 0.6, (1.66 - z) / 0.16)) > 0.5) return LV_RED;
+    }
+#endif
+    return base;
+}
 out vec4 o;
 ${LIGHT}
 void main() {
@@ -420,7 +484,7 @@ void main() {
 } else if (part == 0) {                 // paint with a clear coat: colour + sharp reflection, brighter at grazing angles
         vec3 base = v_paint.rgb * v_paint.rgb;
         if (taxi > 0.5 && v_loc.y > 0.7 && v_loc.y < 0.79) base = vec3(0.92, 0.62, 0.04);       // the taxi's yellow band
-        if (cop > 0.5 && v_loc.y < 0.66) base = v_loc.y > 0.62 ? vec3(0.6) : vec3(0.012, 0.03, 0.12);   // the dark blue lower body, a silver line
+        if (cop > 0.5) base = copLivery(base);                                                   // (0.44.0: the Sûreté Nationale's livery)
         float fr = 0.04 + 0.96 * pow(1.0 - nv, 5.0), coat = 1.0 - dl * 0.18;   // (damaged: the coat scuffed, duller)
         c = base * (u_sunCol * nl * sh + amb) * (1.0 - fr) + env * (0.08 + fr * 0.9) * mix(1.0, 0.55, 1.0 - N.y * 0.5 - 0.5) * coat
           + u_sunCol * sh * (pow(nh, 180.0) * 3.0 * coat + pow(nh, 16.0) * 0.12);
@@ -745,6 +809,15 @@ float word(vec2 p) {                                                  // "POLICE
     float lx = p.x * 6.0; int li = int(floor(lx)); if (li < 0 || li > 5 || p.y < 0.0 || p.y > 1.0) return 0.0;
     return glyph(li, vec2(fract(lx) * 1.33 - 0.08, p.y));
 }
+float star5(vec2 p, float r) {                                      // (0.44.0) the five lines of a pentagram of radius r, point up: distance
+    float d = 1e3;
+    for (int k = 0; k < 5; k++) {
+        float a0 = float(k) * 2.5133, a1 = float(k + 2) * 2.5133;    // (each vertex to the one two further on)
+        vec2 A = r * vec2(sin(a0), cos(a0)), B = r * vec2(sin(a1), cos(a1)), pa = p - A, ba = B - A;
+        d = min(d, length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0)));
+    }
+    return d;
+}
 float beltAt(vec3 c0) { return abs(v_rp.y - u_b1.y - 0.01) < 0.022 ? 1.0 : 0.0; }
 vec3 uniTop(int reg, int u) {
     vec3 c = v_top, sc = v_scarf; float x = v_g.x, y = v_g.y, z = v_g.z; bool front = z > 0.0;
@@ -753,10 +826,20 @@ vec3 uniTop(int reg, int u) {
     if (reg == 2 || reg == 3) {                                                   // the arms: gloves, the unit's patch high on the outside of each sleeve
         float at = (abs(v_rp.x) - u_b0.x) / (u_b0.y - u_b0.x) * 2.0;
         if (at > 1.86) return u == 2 || u == 3 ? WHT : BLK;
-        if (u != 5 && y > 0.0) {
-            vec2 d = vec2((x - 0.085) / 0.032, z / 0.026); float r = max(abs(d.x) * 0.9 + max(0.0, d.x) * 0.25, abs(d.y));
-            if (u == 6 || u == 7) { if (length(d) < 1.0) return length(d) > 0.8 ? BLK : length(d) < 0.32 ? GOLD : RED; }
-            else if (r < 1.0) return r > 0.82 ? GOLD : (abs(d.x) < 0.2 && abs(d.y) < 0.35) ? GOLD : RED;
+        if (u != 5 && y > 0.0) {                                      // (0.44.0, the owner's photo) the police's shield: red, a green edge, الشرطة in white,
+            float a = (x - 0.095) / 0.044, b = z / 0.033 * sign(v_rp.x);  // the star's five green lines, POLICE in white; a: -1 at the top (shoulder) to the point
+            float w = a < 0.2 ? 1.0 : 1.0 - pow(clamp((a - 0.2) / 0.8, 0.0, 1.0), 1.7);
+            if (a > -1.0 && abs(b) < w) {
+                vec3 PR = vec3(0.74, 0.08, 0.1), PG = vec3(0.16, 0.6, 0.44);
+                if (min(a + 1.0, (w - abs(b)) * 1.4) < 0.13) return PG;
+                if (a > -0.8 && a < -0.46 && abs(b) < 0.66) {        // the Arabic word: a baseline with its letters' strokes rising from it
+                    float bl = abs(a + 0.54), up = abs(fract(b * 3.2 + 0.3) - 0.5);
+                    if ((bl < 0.045 && abs(b + 0.08) > 0.05) || (up < 0.09 && a < -0.5 && a > -0.78 && fract(b * 1.6 + 0.15) < 0.5)) return WHT;
+                }
+                if (star5(vec2(b, -(a - 0.03)), 0.3) < 0.045) return PG;
+                if (a > 0.4 && a < 0.62 && abs(b) < 0.62 && word(vec2((b + 0.62) / 1.24, (a - 0.4) / 0.22)) > 0.5) return WHT;
+                return PR;
+            }
         }
         if (u == 3 && x > 0.3 && x < 0.32) c *= 0.7;
         return c;

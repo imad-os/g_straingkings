@@ -6,6 +6,7 @@
 import { Builder } from '../engine/gl.js';
 
 import { C3, buildC3 } from './c3.js';
+import { PCARS, buildPolice } from './polcars.js';
 import { TRUCKS, truckStyle, buildTruck } from './truck.js';
 export const STYLES = {
     //            length width height wheelbase wheel  hood  roofF roofR rear  belt  hoodH deckH
@@ -20,7 +21,7 @@ export const STYLES = {
 };
 // (0.18.0) the big trucks (src/world/truck.js): the box truck, the tipper
 for (const k in TRUCKS) STYLES[k] = truckStyle(TRUCKS[k]);
-// the police saloon (fictional livery: white, a dark blue lower body, a light bar on the roof): the saloon's body
+// the police saloon (0.44.0: drawn from the owner's model, src/world/polcars.js, in the Sûreté Nationale's livery; this saloon body only before it loads)
 STYLES.police = Object.assign({}, STYLES.sedan, { bar: true });
 // Tangier's petit taxi (0.8.2): the small hatch in the city's light blue with a yellow band (src/engine/shaders.js CAR_FS, flag 8),
 // the sign on its roof lit at night
@@ -57,6 +58,7 @@ export function glassBot(S, z) { return S.belt + 0.047 + (S.bed ? 0 : 0.085 * sm
 export function buildCar(style, lod, noWheels, q) {   // lod 0 near (~1.4k triangles), 1 middle (~0.4k), 2 far (~0.2k); noWheels: the driven car's body
     q = q || 0;
     if (style === 'c3' && C3.ready) return buildC3(lod, noWheels, q);
+    if (style === 'police' && PCARS.ready) return buildPolice(0, lod, noWheels, q);   // (0.44.0: the owner's police saloon)
     if (TRUCKS[style]) return buildTruck(style, lod, noWheels, q, wheel);
     const S = STYLES[style], b = new Builder(4000);
     const L = S.L, half = L / 2, W2 = S.W / 2;

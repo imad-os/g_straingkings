@@ -1865,6 +1865,9 @@ plane), a see-through sea near the eye, the swim stroke forwards, traffic knocke
 
 ## Police career (0.40.0, owner 2026-12-10; 0.41.0 calls, the L wheel, the police HUD, colleagues)
 
+0.44.0: the police look real: the Moroccan arm patch and the Sûreté Nationale livery (owner exception to the fictional rule), drawn
+by the shaders on the owner's four police car models (src/world/polcars.js) and the uniforms.
+
 0.43.0: the police story. Once a game day on duty the commissioner calls with a case; each case is a crime-story mission seen
 from the police side, its criminals played by the game (their cars drive their own routes): film the stolen saloon from the drone
 to Mourad's garage, the exchange office robbery and its getaway car, Saha's collector to the handover, the weapons deal with the

@@ -37,7 +37,7 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   exception, owner 2026-12-01, a private non-commercial game: the phone's delivery and ride apps are named Glovo and inDrive; 2026-12-09: the Tesla Model 3, besides his own Citroën C3);
   **brutal**, blood on by default (`app_config.blood`); scores = Reputation (`MyPC.submitScore`); no multiplayer in 1.0.
   Content limits that stay: no sexual content or sexual violence, no children in the world, places of worship are never
-  battlegrounds, no real person or organisation depicted.
+  battlegrounds, no real person or organisation depicted (exception 2026-12-10: the Moroccan police's real patch and livery, 0.44.0).
 - **Owner rules (as in his other games):** push straight to `main` (no branches / PRs); never say something works
   without a real browser run and a screenshot; every string in en / fr / es / ar; every screen works with the TV remote
   alone; buttons are A B X Y in the Nintendo places + the **+** button, by letter: **A = OK, B = Back**; performance first:
@@ -720,6 +720,20 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   `SK.switchCareer`, `SK.stationUse(id)`, `SK.career`. Check: `SDK=... node tests/career.mjs <out>` (26 checks, pictures per career).
   **Not done yet** (todo.md "Police career"): the officer's own 3D model and patrol car model (CC0 candidates found on Poly Pizza),
   dispatch calls, incidents, arrests, traffic stops, pursuits, his own radio, animations and sounds (Stages 2-5).
+- **0.44.0 the Moroccan police's look** (owner 2026-12-10, his photos: the arm patch, a black SUV and a white Dacia Logan of the
+  Sûreté Nationale; then "use the new 3D models we added, they have multiple police car models"). **Owner exception to the
+  fictional rule (2026-12-10): the real Moroccan police's arm patch and the Sûreté Nationale's livery** (drawn by the game's
+  shaders after his photos, no photo copied). The patch: PEOPLE_FS `uniTop` (a red shield, green edge, the Arabic word in white,
+  the star's five green lines `star5`, POLICE). The livery: CAR_FS `copLivery` on flag 2 (red band + green line over both
+  bumpers, a red and a green stripe slanting down each side twice, the shield on the front doors, the Arabic name over SURETE
+  NATIONALE on the rear doors `lvText` / `lvArabic`, POLICE on the bonnet; white saloons dark Arabic, black SUVs white).
+  **The owner's police models** (`raw/police/*.glb` from his 3dmodels.zip, not committed; licence to confirm:
+  `assets/LICENSES/police-cars.txt`): `node tools/police-cars.mjs` (GLB reader `tools/lib/glb.mjs`: meshopt + quantization)
+  -> `assets/cars/police.bin`; `src/world/polcars.js` (`PCARS`, `loadPolice`, `buildPolice(m, lod, noWheels, q)`, `mdlOf`):
+  a car record's `mdl` 1 saloon (style 3's own mesh), 2 SUV (black), 3 muscle car, 4 coupé, drawn by extra keys `KEY_PM` /
+  `KEY_PMB` (main.js) on the physics of their style; traffic police pick one (police.js), patrol cars by rank (`PATROL[k][3]`,
+  a fourth for Lieutenant), `drive.mdl` / `drive.patrol` carried through enter.js (the patrol car keeps its livery when he
+  drives it). Check: `SDK=... node tests/livery.mjs <out>` (the four from the side / front / back, the patch close).
 - **0.43.0 the police story: a case a game day** (owner 2026-12-10: "higher missions that use the drones, helicopter and other
   vehicles; once a game day a big mission from my boss, with scenes; the villain like the criminal mode: the same missions done by
   the AI so the police me plays the other side; both sides the same story"). `assets/missions/police.json` + `police.<lang>.json`:

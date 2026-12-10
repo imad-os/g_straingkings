@@ -26,6 +26,7 @@ import { player } from './player.js';
 import { drive } from './drive.js';
 import { crowd, witStart, witEnd, flee } from '../world/people.js';
 import { POLICE } from '../world/car.js';
+const POLICE_SUV = [0.025, 0.025, 0.03];
 import { fx } from '../world/fx.js';
 import { rng, sphereVisible } from '../engine/math.js';
 import { nextRoad, NEXT } from './route.js';
@@ -76,7 +77,7 @@ function poseP(q, lane) { poseAt(q.road, q.s, q.dir, lane); q.tx = POSE[0]; q.ty
 function car() {
     return { style: 'police', si: 3, kvx: 0, kvz: 0, kw: 0, c: POLICE, lights: 2, hp: 100, dk: 0, x: 1e9, y: 0.5, z: 1e9, h: 0.5, v: 0.5, on: false, mode: 0, road: null, s: 0.5, dir: 1, tx: 0.5, ty: 0.5, tz: 0.5, th: 0.5,
         crew: [null, null, null], crewN: 0, boarding: false, boardT: 0, banT: 0, slowT: 0, seeT: 0, sees: false, lostT: 0, farT: 0, near: 1e9, stuckT: 0, hitT: 0, lane: 0, kin: true, blockSide: 0,
-        unit: 0, role: 0, nr: null, nd: 1, gx: 0.5, gz: 0.5, goalT: 0, side: 1, turnV: 20, pv: 0.5, bk: 0.5 };
+        unit: 0, mdl: 0, role: 0, nr: null, nd: 1, gx: 0.5, gz: 0.5, goalT: 0, side: 1, turnV: 20, pv: 0.5, bk: 0.5 };
 }
 export function initPolice() { for (let i = 0; i < MAXC; i++) { const c = car(); CARS.push(c); world.cars.police.push(c); } }
 // the modes: 0 off, 1 chase on the streets, 2 chase straight at his car, 3 stopped (the crew out), 4 leaving, 5 a roadblock,
@@ -233,9 +234,9 @@ function offCar(c) { c.mode = 0; c.on = false; c.x = c.z = 1e9; c.v = 0; c.road 
 // three soldiers)
 function dress(c, unit) {
     c.unit = unit;
-    if (unit === 0) { c.style = 'police'; c.si = 3; c.c = POLICE; }
-    else if (unit === 1) { c.style = 'van'; c.si = 2; c.c = PAINT_SWAT; }
-    else { const pk = R() < 0.4; c.style = pk ? 'pickup' : 'suv'; c.si = pk ? 6 : 7; c.c = PAINT_ARMY; }
+    if (unit === 0) { const r = R(); c.style = 'police'; c.si = 3; c.mdl = r < 0.5 ? 1 : r < 0.75 ? 2 : r < 0.88 ? 3 : 4; c.c = c.mdl === 2 ? POLICE_SUV : POLICE; }   // (0.44.0: the owner's four models; the SUV black)
+    else if (unit === 1) { c.style = 'van'; c.si = 2; c.c = PAINT_SWAT; c.mdl = 0; }
+    else { const pk = R() < 0.4; c.style = pk ? 'pickup' : 'suv'; c.si = pk ? 6 : 7; c.c = PAINT_ARMY; c.mdl = 0; }
 }
 function unitFor(level, active) { return level >= 5 ? (R() < 0.75 ? 2 : 1) : level >= 4 ? (active % 2 ? 1 : 0) : 0; }
 // a car on a street 120-260 m from him (nearer the more stars), out of view, heading his way; its role in the chase

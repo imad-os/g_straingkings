@@ -75,7 +75,7 @@ const Q = { y: 0.5, nx: 0.5, ny: 1, nz: 0.5, i: 0, s: 0, d: 0, off: 0 };   // (n
 // ---------------------------------------------------------------- get in, get out
 // the car of a style (hatch / sedan / van) at (x, z) facing heading; snap: onto the nearest street first (the test car)
 export function enterCar(x, z, heading, style, paint, snap, keep) {
-    style = style || 'hatch'; drive.own = 0; drive.patrol = false; drive.trk = style === 'tesla' ? 1 : 0;                         // (0.14.0: src/sim/enter.js sets it again for one of his own)
+    style = style || 'hatch'; drive.own = 0; drive.patrol = false; drive.mdl = 0; drive.trk = style === 'tesla' ? 1 : 0;                         // (0.14.0: src/sim/enter.js sets it again for one of his own)
     if (!drive.vehs[style]) { drive.vehs[style] = BIKES[style] ? new Bike(BIKE_SPECS[style], dimsOf(style)) : new Vehicle(CAR_SPECS[style], dimsOf(style)); drive.vehs[style].hint = 0; }
     drive.veh = drive.vehs[style]; drive.style = style; drive.si = STYLE_NAMES.indexOf(style); drive.dims = DIMS = drive.veh.dims || (drive.veh.dims = dimsOf(style));
     if (paint) drive.paint = paint;
