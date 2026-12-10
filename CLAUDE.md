@@ -699,6 +699,9 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   letters were mirrored (`word`: +lx is the viewer's left), a LIBRE board under the P. Check: `SDK=... node tests/carparks.mjs <out>`.
   0.39.1: repair / rebuild / paint cheaper (`econ.js`, `RESPRAY`), the export list ~2.5x (`BASE` in jobs.js). His own garages
   (`addOwnBay`): still no places (no description from the owner).
+- **0.39.4 Developer tools for the owner only** (owner 2026-12-10: "Dev tools must be for me only; my username in My PC is imad"): the pause
+  menu's Developer tools row shows only when the My PC profile's name or id is `imad` (`hero.dev`, `devAllowed()` in src/hero.js; menu.js
+  skips row `dev` unless `E.devOk()`), or on a local test page (`?dev` on localhost / 127.0.0.1). `?dev` on any other host no longer unlocks it.
 - **0.39.0 money, cars kept, Tesla, rivals, drone circuits** (owner 2026-12-09): **money rebalanced** (`src/sim/econ.js`: repair 100 DH - 50 000
   by hp and class, tow 500 - 1 000, rebuild, registration; missions x8, Ghost hits 10-15k, businesses, shops). **Cars:** stolen cars are temporary
   (`strayStep` in garage.js removes left ones far and old); **register a car** at a workshop / garage (`regCar`, row `reg`), registered cars kept

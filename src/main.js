@@ -31,7 +31,7 @@ import { refitCrowd, crowd, loadPeople, setupCrowd, startCrowd, setCrowdSize, up
 import { TEXT } from './i18n.js';
 import { talk, talkInit, talkNear, talkOpen, talkClose, talkInput, talkStep, socialStep } from './sim/talk.js';
 import { MK, ICON, drawMarkers, markersTick } from './world/markers.js';
-import { hero, heroFromProfile, nameTexts } from './hero.js';
+import { hero, heroFromProfile, nameTexts, devAllowed } from './hero.js';
 import { RES, RES_W, COUNT, applyPreset, presetOf, defaults, clean, step, derive, modeText, code } from './settings.js';
 import { initMenu, openMenu, openShop, openTitle, menuInput, menuRefresh, menuState } from './ui/menu.js';
 import { hudOpt, loadHud, saveHud } from './ui/theme.js';
@@ -2308,7 +2308,7 @@ function menuEnv() {
         where: () => { hudWhere(); return hudStreet ? (info && info.lang === 'ar' ? hudStreet.nameAr : hudStreet.name) : hudArea >= 0 ? placeLabel(hudArea) : t.city; },
         camText: () => (camMode === 4 ? t.benching : t.cams[camMode]) + (camMode === 2 ? ' ' + (viewIdx % VIEWS.length + 1) : ''),
         camStep: (d) => { liveFor(1500); if (d > 0) nextCam(); else if (camMode === 5) getIn(); else if (camMode === 3) { leaveCar(); camMode = 2; viewIdx = 0; hudText(); } else if (camMode === 0) onFoot(); else { camMode = (camMode + 3) % 4; viewIdx = 0; hudText(); } },
-        radioOk: () => radio.ok, radioWheel: () => openWheel('menu'),
+        radioOk: () => radio.ok, devOk: devAllowed, radioWheel: () => openWheel('menu'),
         radioOpt: (id) => id === 'rauto' ? radio.auto : radio.stopQuit, radioOptToggle: (id) => setRadioOpt(id === 'rauto' ? 'auto' : 'stopQuit', id === 'rauto' ? !radio.auto : !radio.stopQuit),
         driving: () => drive.on, car: () => { liveFor(1500); if (drive.on) getOut(); else getIn(); },
         carlodText: () => t.cl_lv[CARDIAG.force], carlodStep: (d) => { CARDIAG.force = (CARDIAG.force + d + 4) % 4; liveFor(1500); },

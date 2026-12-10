@@ -1,11 +1,20 @@
 // The hero's name (0.15.4, owner 2026-12-02: "use the My PC user profile to get the name, not one name for all"): the story's
 // texts are written for "Rayan"; at start every text of the player's language (the game's strings and the story's) is given
 // the first name of the My PC profile playing (info.profile.name). No profile, or a generic one: Rayan stays.
-export const hero = { name: 'Rayan', handle: '@rayan.tng' };
+export const hero = { name: 'Rayan', handle: '@rayan.tng', dev: false };
+// (0.39.4, owner 2026-12-10: "Dev tools must be for me only; my username in My PC is 'imad'"): the pause menu's Developer tools only for
+// that profile, or on a local test page (?dev on localhost: the browser checks)
+const OWNER = 'imad';
+export function devAllowed() {
+    if (hero.dev) return true;
+    try { return /[?&]dev\b/.test(location.search) && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname); } catch (e) { return false; }
+}
 const GENERIC = /^(player|guest|user|joueur|invité|jugador|invitado|profile|default|admin|لاعب|ضيف)\d*$/i;
 
 export function heroFromProfile(info) {
-    let n = info && info.profile && typeof info.profile.name === 'string' ? info.profile.name.trim() : '';
+    const P = info && info.profile;
+    hero.dev = !!P && [P.name, P.id, P.username].some(v => typeof v === 'string' && v.trim().toLowerCase() === OWNER);
+    let n = P && typeof P.name === 'string' ? P.name.trim() : '';
     n = n.split(/\s+/)[0] || '';                                        // the first name
     n = n.replace(/[<>&"{}\\]/g, '').slice(0, 16);
     if (!n || GENERIC.test(n)) return hero;

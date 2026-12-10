@@ -113,6 +113,7 @@ function show(name, f) {
         for (const id of LISTS[name]) {
             if (id === 'radio' && !(E.radioOk() && E.driving())) continue;
             if (id === 'phone' && E.pads() > 0) continue;               // (a controller has its own button for it)
+            if (id === 'dev' && !E.devOk()) continue;                  // (0.39.4: the owner's profile only)
             if (id === 'cont' && !E.hasSave()) continue;
             const r = el('div', 'gm-item' + (SUBS[id] ? ' sub' : ''), null, elList);
             el('div', 'l', t['n_' + id] || id, r); if (!NOV[id]) el('div', 'v', '', r); rows.push({ id, el: r });
@@ -666,7 +667,7 @@ export function menuInput(action) {
 export function menuRefresh() { if (menuState.open) paint(); }
 
 // ---------------------------------------------------------------- the title screen and Settings > HUD (0.8.5)
-function rowsOf(name) { return name === 'title' ? TITLE.filter(id => id !== 'cont' || E.hasSave()) : name === 'main' ? MAIN.filter(id => (id !== 'radio' || (E.radioOk() && E.driving())) && (id !== 'phone' || !(E.pads() > 0))) : LISTS[name]; }   // (as show() lists them: Back lands on the row it came from)
+function rowsOf(name) { return name === 'title' ? TITLE.filter(id => id !== 'cont' || E.hasSave()) : name === 'main' ? MAIN.filter(id => (id !== 'radio' || (E.radioOk() && E.driving())) && (id !== 'phone' || !(E.pads() > 0)) && (id !== 'dev' || E.devOk())) : LISTS[name]; }   // (as show() lists them: Back lands on the row it came from)
 function titleInput(action) {
     const t = E.t(), n = rows.length;
     if (action === 'cancel') return false;                        // the first screen: Back is My PC's (guide, section 11)
