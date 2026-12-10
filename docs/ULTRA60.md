@@ -1,4 +1,4 @@
-# Ultra at 60 FPS in full HD: two plans, Plan A done (0.45.0)
+# Ultra at 60 FPS in full HD: two plans, Plan A done (0.45.0; its depth pre-pass removed in 0.45.2)
 
 Owner's request (2026-12-10): Ultra at a steady 60 FPS at 1920 × 1080, **without giving up any graphics quality**: sun and
 shadows, far rendering, far detailed buildings all stay. Two plans: **Plan A**, the techniques engine teams use today, and
@@ -54,13 +54,12 @@ wrong, and the work followed the measurements instead of the table in section 2:
 
 Plan B (section 3) is still open: the margin it would add is for longer shadows, more detail or the TV.
 
-**0.45.1: the depth pre-pass only on desktop chips.** The owner's TV measure of 0.45.0 (Mali-G31, 2026-12-10, against 0.22.0 on
-the same TV): the pre-pass drew 17.6 k triangles a frame in Light, ~35 k in Detailed (`tc[7]`), and Light 60's stripped-down
-runs went from a worst frame of 16.8 ms to 33.3 ms (a dropped frame now and then), the chip's backlog (`gpuLag`) up 0.4-0.8.
-Tile-based mobile chips (Mali, Adreno, PowerVR, Apple...) already shade only the nearest surface of each pixel, so there the
-pass costs its triangles and saves nothing. `zpreDefault()` in main.js: off (0) on TVs, phones and those chips, 60 m elsewhere;
-`?zpre=N` overrides it. Measure & send has four more runs (15-18): Light 60 at 960 and Detailed 30 at 1280 with the pass off,
-then on, whatever the device's default; each run and the report carry `zpre` (and the report `zpreDef`).
+**0.45.1-0.45.2: the depth pre-pass removed.** The owner's TV measure of 0.45.0 (Mali-G31, 2026-12-10, against 0.22.0 on the
+same TV): the pre-pass drew 17.6 k triangles a frame in Light, ~35 k in Detailed (`tc[7]`), and Light 60's stripped-down runs
+went from a worst frame of 16.8 ms to 33.3 ms, the chip's backlog (`gpuLag`) up 0.4-0.8. Tile-based mobile chips already shade
+only the nearest surface of each pixel, so there it costs its triangles and saves nothing. 0.45.1 kept it for desktop chips
+only; **0.45.2 removed it everywhere (owner: "remove it completely")**, Measure & send back to its 14 runs. So item 1 above no
+longer holds: Ultra 1080p on the owner's PC is back to ~4 ms more in the near walls pass. Items 2 and the GPU timers stay.
 
 ---
 

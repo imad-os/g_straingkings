@@ -181,7 +181,7 @@ function programs() {          // one small shader per material group; S = with 
     P.plainS = program(WORLD_VS, PLAIN_FS, ['PLAIN', 'SHADOW']); P.plainP = program(WORLD_VS, PLAIN_FS, ['PLAIN']);
     P.cutS = program(WORLD_VS, CUT_FS, ['CUT', 'SHADOW']); P.cutP = program(WORLD_VS, CUT_FS, ['CUT']);
     P.sea = program(WORLD_VS, SEA_FS, ['SEA']);
-    P.d = program(DEPTH_VS, DEPTH_FS, []); P.zpre = program(DEPTH_VS, DEPTH_FS, ['ZPRE']); P.dA = program(DEPTH_VS, DEPTH_FS, ['ALPHA']);
+    P.d = program(DEPTH_VS, DEPTH_FS, []); P.dA = program(DEPTH_VS, DEPTH_FS, ['ALPHA']);
     P.cQ = program(CAR_VS, CAR_FS, ['SHADOW'], 'car'); P.cP = program(CAR_VS, CAR_FS, [], 'car');
     P.sky = program(SKY_VS, SKY_FS, []); P.glow = program(GLOW_VS, GLOW_FS, []); P.blob = program(BLOB_VS, BLOB_FS, []); P.pblob = program(BLOB_VS, BLOB_FS, ['GROUND']);
     P.pQ = program(PEOPLE_VS, PEOPLE_FS, ['SHADOW'], 'people'); P.pP = program(PEOPLE_VS, PEOPLE_FS, [], 'people');
@@ -640,21 +640,8 @@ let pfOn = false, pfT = 0;
 function pf(k) { const n = performance.now(); PF[k] += n - pfT; pfT = n; }
 let last0 = 0, time = 0, raf = 0, last = 0, acc = 0, lastDraw = 0, cpuMs = 0, updMs = 0, frameUpd = 0, lastFrameD = 0;
 // cost tests of "Measure and send" switch parts off: people, cars, detailed buildings, sun shadows
-// zpre (0.45.0, docs/ULTRA60.md): the near city's depth first, within zpre m (0 = off; dev: SK.DIAG.zpre)
-// (0.45.1, owner's TV measure 0.45.0: Mali-G31 Light 60's worst frame 16.8 -> 33 ms, the pass's 17-36 k triangles a frame) only on
-// desktop chips: tile-based mobile chips (TVs, phones: Mali, Adreno, PowerVR, Apple...) already shade only what shows, so there
-// the pass costs its triangles and saves nothing. ZPRE_DEF = this device's choice (set after the context), what Measure & send
-// restores after its on / off runs.
-const DIAG = { cars: 1, detail: 1, zpre: 60 };
-let ZPRE_DEF = 60;
-const TILE_GPU = /mali|adreno|powervr|apple|immortalis|xclipse|vivante|videocore|tegra|maleoon|img /i;
-function zpreDefault() {
-    let rend = ''; try { const e = gl.getExtension('WEBGL_debug_renderer_info'); rend = String(e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)); } catch (e) {}
-    const mobile = typeof tizen !== 'undefined' || /SMART-TV|Tizen|Web0S|Android|iPhone|iPad/i.test(navigator.userAgent);
-    const m = /[?&]zpre=(\d+)/.exec(location.search);                 // (dev / browser checks: ?zpre=0 or ?zpre=60)
-    ZPRE_DEF = m ? +m[1] : (mobile || TILE_GPU.test(rend)) ? 0 : 60;
-    DIAG.zpre = ZPRE_DEF;
-}
+// (0.45.2: the depth pre-pass of 0.45.0 removed: slower on the owner's TV, docs/ULTRA60.md section 0)
+const DIAG = { cars: 1, detail: 1 };
 const STEP = 1000 / 60, CATCH = 4;
 const held = { up: false, down: false, left: false, right: false };
 const stats = { frames: 0, t0: 0, fps: 0, late: 0, lateN: 0, draws: 0, tris: 0, shown: '', shadowFrames: 0, lateShown: 0, shAuto: 0,
@@ -1570,17 +1557,6 @@ function render(G) {
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, shadow ? shadow.tex : null);
     const ch = world.chunks;
     // 1 photo materials: walls and ground, front to back
-    // 0 (0.45.0, docs/ULTRA60.md: Ultra 60 at 1080p) the near walls and ground write their depth first, without colour: the ground
-    // is built in layers (terrain, pavement, asphalt, kerbs a few cm apart) and buildings stand on it, so the photo shader below ran
-    // up to 2-3 times for a pixel (measured 9.6 -> 5.6 ms on the owner's PC for 0.9 ms here); now it runs once, for what shows. Pushed
-    // back a little (polygon offset) so the shading pass's own depth always passes LEQUAL; nothing else drawn is affected.
-    if (DIAG.zpre) {
-        if (pfOn) gt(15, stats.draws);
-        gl.useProgram(P.zpre.p); gl.uniformMatrix4fv(P.zpre.u.u_vp, false, VP); gl.colorMask(false, false, false, false);
-        gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1, 2);
-        for (let k = 0; k < nVis && VISD[k] < DIAG.zpre; k++) { const c = ch[VIS[k]], d = VISD[k] < lod && c.m0; drawRange(c.mBase, 0); if (VISD[k] < G.cut) drawRange(c.mProp, 0); drawRange(d ? c.m0 : c.lod1, 0); }
-        gl.disable(gl.POLYGON_OFFSET_FILL); gl.colorMask(true, true, true, true);
-    }
     if (pfOn) gt(1, stats.draws);
     worldProgram(useShadow ? (G.nmap ? P.texQ : P.texS) : P.texP);
     let gfar = pfOn;
@@ -1785,7 +1761,7 @@ function sendBug(kind, extra) {
     shotCanvas.getContext('2d').drawImage(canvas, 0, 0, 960, 540);
     const img = shotCanvas.toDataURL('image/jpeg', 0.7);
     const data = { v: VERSION, mode: modeText(S, TEXT.en), settings: code(S), tod, cam: camMode, view: viewIdx, eye: Array.from(eye, v => +v.toFixed(2)), look: Array.from(look, v => +v.toFixed(2)),
-        fps: +stats.fps.toFixed(1), draws: stats.draws, tris: Math.round(stats.tris), people: crowd.drawn, w: RES[resIdx][0], h: RES[resIdx][1], late: +stats.lateShown.toFixed(3), cpu: +cpuMs.toFixed(2), upd: +frameUpd.toFixed(2), tc: Array.from(stats.tc, v => +(v / 1000).toFixed(1)), gpuWaits: gpu.waits, gpuLag: gpu.lagN ? +(gpu.lagSum / gpu.lagN).toFixed(2) : 0, gpuLagMax: gpu.lagMax, gpuOff: gpu.off, lite: lite.n ? lite.n + ' ' + lite.why : 0, cars: carDiag(), times: TIMES, detailCut: [DC.k, DC.n], zpre: DIAG.zpre, zpreDef: ZPRE_DEF, desync: caps.desync, astc: caps.astc,
+        fps: +stats.fps.toFixed(1), draws: stats.draws, tris: Math.round(stats.tris), people: crowd.drawn, w: RES[resIdx][0], h: RES[resIdx][1], late: +stats.lateShown.toFixed(3), cpu: +cpuMs.toFixed(2), upd: +frameUpd.toFixed(2), tc: Array.from(stats.tc, v => +(v / 1000).toFixed(1)), gpuWaits: gpu.waits, gpuLag: gpu.lagN ? +(gpu.lagSum / gpu.lagN).toFixed(2) : 0, gpuLagMax: gpu.lagMax, gpuOff: gpu.off, lite: lite.n ? lite.n + ' ' + lite.why : 0, cars: carDiag(), times: TIMES, detailCut: [DC.k, DC.n], desync: caps.desync, astc: caps.astc,
         tier: info && info.quality ? info.quality.tier : '?', ua: navigator.userAgent.slice(0, 160), kind, extra };
     if (info && info.standalone) { toast(t.bugStandalone + (kind === 'measure' ? '  ·  ' + extra.runs.map(r => Math.round(r.fps)).join(' / ') + ' FPS' : '')); return; }
     if (!(MyPC.apiLevel >= 22) || !MyPC.bug) { toast(t.bugFail + 'old My PC'); return; }
@@ -2642,10 +2618,7 @@ const BENCH_RUNS = [{ p: 1, fps: 30, tod: 0 }, { p: 0, fps: 60, tod: 0 }, { p: -
     { p: 0, fps: 60, tod: 0, res: 960, people: 0, cars: 0, cut: 'no people, no cars' },
     { p: 0, fps: 60, tod: 0, res: 960, people: 0, cars: 0, detail: 0, cut: 'no people, no cars, simple buildings' },
     { p: 0, fps: 60, tod: 0, res: 768, cut: 'all at 768x432' }, { p: 1, fps: 30, tod: 0, res: 1280, cut: 'all at 1280x720' },
-    { p: 1, fps: 30, tod: 0, res: 1280, shadows: 0, cut: 'no sun shadows' }, { p: 1, fps: 30, tod: 0, res: 1280, surface: 0, cut: 'no surface detail' },
-    // 15-18 (0.45.1): the depth pre-pass off and on, whatever this device's default, same drive and resolution: the A / B
-    { p: 0, fps: 60, tod: 0, res: 960, zpre: 0, cut: 'depth pre-pass off' }, { p: 0, fps: 60, tod: 0, res: 960, zpre: 60, cut: 'depth pre-pass on' },
-    { p: 1, fps: 30, tod: 0, res: 1280, zpre: 0, cut: 'depth pre-pass off' }, { p: 1, fps: 30, tod: 0, res: 1280, zpre: 60, cut: 'depth pre-pass on' }];
+    { p: 1, fps: 30, tod: 0, res: 1280, shadows: 0, cut: 'no sun shadows' }, { p: 1, fps: 30, tod: 0, res: 1280, surface: 0, cut: 'no surface detail' }];
 let BENCH_SECONDS = 10, BENCH_WARM = 2;            // ?bench=N: N seconds a run (browser checks)
 const B = { on: false, i: 0, t0: 0, prev: 0, n: 0, sum: 0, late: 0, worst: 0, draws: 0, tris: 0, ppl: 0, cpu: 0, upd: 0, tc: new Float64Array(8), shadows: 0, waits: 0, lockRes: -1, runs: null, saved: null };
 function startBench() {
@@ -2656,7 +2629,7 @@ function nextRun(ts) {
     B.i++;
     if (B.i >= BENCH_RUNS.length) return endBench();
     const r = BENCH_RUNS[B.i];
-    DIAG.cars = r.cars === 0 ? 0 : 1; DIAG.detail = r.detail === 0 ? 0 : 1; DIAG.zpre = r.zpre !== undefined ? r.zpre : ZPRE_DEF;
+    DIAG.cars = r.cars === 0 ? 0 : 1; DIAG.detail = r.detail === 0 ? 0 : 1;
     S = Object.assign({}, B.saved.S);                  // this run's settings (never saved)
     if (r.p >= 0) { applyPreset(S, r.p); S.fps = r.fps; S.res = r.res || 0; }
     if (r.people === 0) S.people = 0;
@@ -2679,13 +2652,13 @@ function benchFrame(ts) {                               // called after each dra
     B.prev = el2 >= BENCH_WARM ? ts : 0;
     if (el2 >= BENCH_WARM + BENCH_SECONDS) {
         const r = BENCH_RUNS[B.i];
-        B.runs.push({ mode: modeText(S, TEXT.en).replace(/  ·  /g, ' '), settings: code(S), tod: r.tod, cut: r.cut || '', zpre: DIAG.zpre, cpu: B.n ? +(B.cpu / B.n).toFixed(2) : 0, upd: B.n ? +(B.upd / B.n).toFixed(2) : 0, fps: B.n ? +(1000 * B.n / B.sum).toFixed(1) : 0, late: B.n ? +(B.late / B.n).toFixed(3) : 1,
+        B.runs.push({ mode: modeText(S, TEXT.en).replace(/  ·  /g, ' '), settings: code(S), tod: r.tod, cut: r.cut || '', cpu: B.n ? +(B.cpu / B.n).toFixed(2) : 0, upd: B.n ? +(B.upd / B.n).toFixed(2) : 0, fps: B.n ? +(1000 * B.n / B.sum).toFixed(1) : 0, late: B.n ? +(B.late / B.n).toFixed(3) : 1,
             worst: +B.worst.toFixed(1), res: RES[resIdx][0] + 'x' + RES[resIdx][1], draws: B.n ? Math.round(B.draws / B.n) : 0, tris: B.n ? Math.round(B.tris / B.n) : 0,
             shadowRedraws: stats.shadowFrames - B.shadows, gpuWaits: gpu.waits - B.waits, gpuLag: gpu.lagN > B.lagN ? +((gpu.lagSum - B.lagS) / (gpu.lagN - B.lagN)).toFixed(2) : 0, gpuLagMax: gpu.lagMax, people: B.n ? Math.round(B.ppl / B.n) : 0, tc: Array.from(B.tc, v => B.n ? +(v / B.n / 1000).toFixed(1) : 0) });
         nextRun(ts);
     }
 }
-function diagOff() { DIAG.cars = DIAG.detail = 1; DIAG.zpre = ZPRE_DEF; B.lockRes = -1; S = B.saved.S; applySettings(true); }
+function diagOff() { DIAG.cars = DIAG.detail = 1; B.lockRes = -1; S = B.saved.S; applySettings(true); }
 function endBench() {
     B.on = false; diagOff();
     const Bs = B.saved; tod = todNow = Bs.tod; camMode = Bs.cam; showHud = Bs.hud; hudText();
@@ -3323,7 +3296,6 @@ MyPC.init({
         bootMark('start');
         try {
             if (!createContext(canvas, !/[?&]nodesync/.test(location.search))) { MyPC.fail(t.nogl); return; }
-            zpreDefault();                                            // (0.45.1: the depth pre-pass only on desktop chips)
             MyPC.progress(0.05);
             programs(); MyPC.progress(0.15);
             bootMark('shaders');

@@ -56,7 +56,7 @@ export function gpuMark() {
 // (0.45.0, dev profiler) the chip's time per pass: TIME_ELAPSED queries one after the other through a frame (gt(k) ends the
 // pass before and starts pass k, gt(-1) ends the last); a fixed pool reused, read a few frames later (gtPoll); only while
 // gpuT.on (SK.prof) and where the driver has the timer (EXT_disjoint_timer_query_webgl2)
-export const GT_NAMES = ['shadow', 'walls', 'plain', 'glass', 'cars', 'people', 'seaBlobs', 'cutouts', 'sky', 'effects', 'pools', 'hud', 'clear', 'walls150', 'farCity', 'zpre'];
+export const GT_NAMES = ['shadow', 'walls', 'plain', 'glass', 'cars', 'people', 'seaBlobs', 'cutouts', 'sky', 'effects', 'pools', 'hud', 'clear', 'walls150', 'farCity'];
 export const gpuT = { on: false, ms: new Float64Array(GT_NAMES.length), draws: new Float64Array(GT_NAMES.length), frames: 0, ext: undefined };
 const GTN = 160, GTQ = [], GTK = new Int8Array(GTN).fill(-1);
 let gtw = 0, gtCur = -1, gtK = -1, gtD = 0;

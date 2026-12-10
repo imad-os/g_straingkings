@@ -241,9 +241,7 @@ uniform mat4 u_vp; out vec2 v_uv; flat out float v_extra;
 void main() {
     v_uv = a_uv; v_extra = a_mat.w; gl_Position = u_vp * vec4(a_pos, 1.0);
     float k = floor(a_mat.y + 0.5);                                 // road paint (9) and lamp bulbs (3) cast nothing worth a pixel:
-#ifndef ZPRE
     if (k == 9.0 || k == 3.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);   // outside the map, so the chip never shades them
-#endif
 }`;
 export const DEPTH_FS = `
 precision mediump float; in vec2 v_uv; flat in float v_extra; out vec4 o;
