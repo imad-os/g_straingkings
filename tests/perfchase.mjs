@@ -7,6 +7,9 @@
 //   presets: comma list of light,detailed,ultra (default all three, each at locked 30); tods: day,night (default both)
 // Launch one at a time on the owner's PC GPU (ANGLE d3d11, as tests/livery.mjs): the numbers are this PC's, not the TV's:
 // compare runs with each other (before / after), and the calm phase with the chase.
+// (0.45.0) GFXQ= the graphics part of the address instead of the preset's (e.g. 'gfx=3' = Ultra 60), RES=1920 = 1920 x 1080 (the
+// page then 1920 x 1080 too); GPUT=1: each phase also prints the chip's ms per pass (dev profiler, main.js gt(): needs the driver's timer;
+// reading them costs a little: leave them off when the frame rate itself is measured). UNCAP=1: no 60 FPS limit.
 import { createRequire } from 'node:module';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -30,7 +33,7 @@ const server = await new Promise(res => {
         r.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r);
     }).listen(0, () => res(s));
 });
-const browser = await chromium.launch({ executablePath: process.env.PWCHROME || undefined, args: ['--use-gl=angle', '--use-angle=' + (process.env.ANGLE || 'd3d11'), '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'].concat(process.env.JSFLAGS ? ['--js-flags=' + process.env.JSFLAGS] : []) });   // (JSFLAGS=--trace-deopt with DEBUG=pw:browser: why a hot path allocates)
+const browser = await chromium.launch({ executablePath: process.env.PWCHROME || undefined, args: ['--use-gl=angle', '--use-angle=' + (process.env.ANGLE || 'd3d11'), '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'].concat(process.env.JSFLAGS ? ['--js-flags=' + process.env.JSFLAGS] : []).concat(process.env.UNCAP ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : []) });   // (UNCAP=1: no 60 FPS limit, the chip at full speed: its real ms; JSFLAGS=--trace-deopt with DEBUG=pw:browser: why a hot path allocates)
 // a fake controller (standard mapping): aim (ZL 6) and fire (ZR 7) on foot
 const FAKE = `(() => {
     const B = []; for (let i = 0; i < 18; i++) B.push({ pressed: false, touched: false, value: 0 });
@@ -39,12 +42,12 @@ const FAKE = `(() => {
     window.__press = (i, on) => { B[i].pressed = on; B[i].value = on ? 1 : 0; pad.timestamp++; };
     Object.defineProperty(navigator, 'getGamepads', { configurable: true, writable: true, value: () => [pad, null, null, null] });
 })();`;
-const GFX = { light: 'gfx=2&opt=fps:30', detailed: 'gfx=0', ultra: 'gfx=3&opt=fps:30' };
+const GFX0 = { light: 'gfx=2&opt=fps:30', detailed: 'gfx=0', ultra: 'gfx=3&opt=fps:30' }, GFX = new Proxy(GFX0, { get: (o, k) => process.env.GFXQ || o[k] });
 const TOD = { day: 0, night: 2 };
 const all = [];
 let errorsAll = 0;
 for (const pr of PRESETS) for (const td of TODS) {
-    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1, locale: 'en-US' });
+    const ctx = await browser.newContext({ viewport: +process.env.RES > 1280 ? { width: 1920, height: 1080 } : { width: 1280, height: 720 }, deviceScaleFactor: 1, locale: 'en-US' });
     const page = await ctx.newPage();
     await page.addInitScript(FAKE);
     await page.route('**/mypc-sdk.js', r => r.fulfill({ path: SDK, contentType: 'text/javascript' }));
@@ -54,6 +57,7 @@ for (const pr of PRESETS) for (const td of TODS) {
     const ev = (f, a) => page.evaluate(f, a);
     const settle = async () => { await page.waitForTimeout(800); await page.waitForFunction(() => !window.SK.LOAD.on && !window.SK.streamingBusy(), null, { polling: 300, timeout: 120000 }).catch(() => {}); await page.waitForTimeout(600); };
     await ev(() => { const K = window.SK; K.setClock(K.clock.min); if (K.cop) K.cop.nextT = 9999; });
+    await ev((g) => { window.__gput = g; }, !!process.env.GPUT);   // (the chip's timers only when asked: their reading costs the page a little)
     await settle(); await page.waitForTimeout(4000);
     const cdp = await ctx.newCDPSession(page);
     // one measured phase: GC on the main thread + sampled allocations + the profiler
@@ -66,7 +70,7 @@ for (const pr of PRESETS) for (const td of TODS) {
         await cdp.send('HeapProfiler.startSampling', { samplingInterval: 1024, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: !process.env.SURV });
         if (process.env.CPUPROF) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 200 }); await cdp.send('Profiler.start'); }
         await cdp.send('Tracing.start', { categories: 'devtools.timeline,v8', transferMode: 'ReportEvents' });
-        await ev(() => { const K = window.SK; K.prof(1); window.__st = { d: 0, t: 0, n: 0, tc: new Float64Array(8), ag: 0, pc: 0, live: 0 };
+        await ev(() => { const K = window.SK; K.prof(1, !!window.__gput); window.__st = { d: 0, t: 0, n: 0, tc: new Float64Array(8), ag: 0, pc: 0, live: 0 };
             window.__sti = setInterval(() => { const S = K.stats, Q = window.__st; Q.d += S.draws; Q.t += S.tris; for (let i = 0; i < 8; i++) Q.tc[i] += S.tc[i]; Q.n++;
                 Q.ag += K.agents.list.filter(a => a.on && !a.inCar).length; Q.pc += K.policeCars().filter(c => c.on).length; }, 250); });
         const t0 = Date.now();
@@ -111,6 +115,7 @@ for (const pr of PRESETS) for (const td of TODS) {
         for (const k of ['stream', 'shadow', 'collect', 'worldDraw', 'livePoses', 'drawCars', 'crowdDraw', 'renderRest', 'hud']) row.sys[k] = +(P[k] / F * 1000).toFixed(0);   // µs per drawn frame
         all.push(row);
         console.log(`${pr.padEnd(8)} ${td.padEnd(5)} ${name.padEnd(5)} fps ${row.fps}  cpu ${row.cpuAvg} (max ${row.cpuMax.toFixed ? row.cpuMax.toFixed(1) : row.cpuMax}) ms  upd ${row.updPerFrame}  steps/f ${row.stepsPerFrame} (>1 ${row.multi}, >2 ${row.steps3})  late ${row.late} slow ${row.slow}  gpuWait ${row.gpuWait}  gc ${row.gc}+${row.gcMajor} (${row.gcMs} ms, max ${row.gcMax}, ${row.allocKB} KB)  draws ${row.draws} tris ${row.tris}  agents ${row.agents} cops-cars ${row.policeCars} ★${row.stars}${row.heli ? ' heli' : ''}`);
+        if (P.gpu) { let s = 0; for (const k in P.gpu) if (k !== 'frames' && !k.startsWith('n_')) s += P.gpu[k]; row.gpu = P.gpu; console.log('    GPU ms/frame ' + s.toFixed(2) + ': ' + Object.entries(P.gpu).filter(([k]) => k !== 'frames' && !k.startsWith('n_')).map(([k, v]) => k + ' ' + v.toFixed(2) + '/' + P.gpu['n_' + k]).join(', ') + '  (ms / draw calls)'); }
         console.log('    µs/step ' + Object.entries(row.sys).slice(0, 12).map(([k, v]) => k + ' ' + v).join(', '));
         console.log('    µs/frame ' + Object.entries(row.sys).slice(12).map(([k, v]) => k + ' ' + v).join(', ') + '   tc ' + row.tc.join('/'));
         if (row.top.length) console.log('    alloc ' + row.top.join(' | '));

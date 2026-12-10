@@ -4,7 +4,7 @@
 import { initCarLights, drawCarLights, CL as CARL } from './world/carlights.js';
 import { ragdollStep, ragdollPoses, profileOf as carProfile, rag, ragFree, ragClear, devThrow, VIEW as RAG_VIEW } from './sim/ragdoll.js';
 import { buildBike, buildBikeWheel, BIKES } from './world/bike.js';
-import { Builder, gl, caps, createContext, program, loadArray, initBasis, canvasTexture, shadowTarget, gpuBehind, gpuMark, gpu, lite } from './engine/gl.js';
+import { Builder, gl, caps, createContext, program, loadArray, initBasis, canvasTexture, shadowTarget, gpuBehind, gpuMark, gpu, lite, gt, gtPoll, gpuT, GT_NAMES } from './engine/gl.js';
 import { C3, loadC3 } from './world/c3.js';
 import { PCARS, loadPolice, buildPolice, mdlOf } from './world/polcars.js';
 import { CHOP, loadChopper } from './world/chopper.js';
@@ -181,7 +181,7 @@ function programs() {          // one small shader per material group; S = with 
     P.plainS = program(WORLD_VS, PLAIN_FS, ['PLAIN', 'SHADOW']); P.plainP = program(WORLD_VS, PLAIN_FS, ['PLAIN']);
     P.cutS = program(WORLD_VS, CUT_FS, ['CUT', 'SHADOW']); P.cutP = program(WORLD_VS, CUT_FS, ['CUT']);
     P.sea = program(WORLD_VS, SEA_FS, ['SEA']);
-    P.d = program(DEPTH_VS, DEPTH_FS, []); P.dA = program(DEPTH_VS, DEPTH_FS, ['ALPHA']);
+    P.d = program(DEPTH_VS, DEPTH_FS, []); P.zpre = program(DEPTH_VS, DEPTH_FS, ['ZPRE']); P.dA = program(DEPTH_VS, DEPTH_FS, ['ALPHA']);
     P.cQ = program(CAR_VS, CAR_FS, ['SHADOW'], 'car'); P.cP = program(CAR_VS, CAR_FS, [], 'car');
     P.sky = program(SKY_VS, SKY_FS, []); P.glow = program(GLOW_VS, GLOW_FS, []); P.blob = program(BLOB_VS, BLOB_FS, []); P.pblob = program(BLOB_VS, BLOB_FS, ['GROUND']);
     P.pQ = program(PEOPLE_VS, PEOPLE_FS, ['SHADOW'], 'people'); P.pP = program(PEOPLE_VS, PEOPLE_FS, [], 'people');
@@ -640,7 +640,8 @@ let pfOn = false, pfT = 0;
 function pf(k) { const n = performance.now(); PF[k] += n - pfT; pfT = n; }
 let last0 = 0, time = 0, raf = 0, last = 0, acc = 0, lastDraw = 0, cpuMs = 0, updMs = 0, frameUpd = 0, lastFrameD = 0;
 // cost tests of "Measure and send" switch parts off: people, cars, detailed buildings, sun shadows
-const DIAG = { cars: 1, detail: 1 };
+// zpre (0.45.0, docs/ULTRA60.md): the near city's depth first, within zpre m (0 = off; dev: SK.DIAG.zpre)
+const DIAG = { cars: 1, detail: 1, zpre: 60 };
 const STEP = 1000 / 60, CATCH = 4;
 const held = { up: false, down: false, left: false, right: false };
 const stats = { frames: 0, t0: 0, fps: 0, late: 0, lateN: 0, draws: 0, tris: 0, shown: '', shadowFrames: 0, lateShown: 0, shAuto: 0,
@@ -1263,6 +1264,7 @@ function frame(ts) {
     if (dbg.on) { drawDebug(); DBGI.fps = stats.fps; DBGI.draws = stats.draws; DBGI.tris = stats.tris; DBGI.tiles = world.loadedTiles; DBGI.building = world.building;
         DBGI.people = crowd.drawn; let nc = 0; for (let k = 0; k < carKeys; k++) nc += carCount[k]; DBGI.cars = nc; DBGI.cpu = cpuMs; DBGI.hidden = stats.pvsCut; DBGI.labels = t.dbg; debugText(ts / 1000, DBGI); }
     if (lab.on) { labDraw(VP); labText(ts / 1000, stats.fps, frameUpd); }   // (COMBAT.md: the fight lab's overlay and numbers)
+    if (pfOn) gt(-1, stats.draws);
     gpuMark();                                                        // this frame's place on the chip's timeline
     cpuMs = performance.now() - c0; frameUpd = updMs; updMs = 0;
     if (pfOn) { pf(20); PF[21]++; PF[23] += cpuMs; PF[24] += frameUpd; if (cpuMs > PF[25]) PF[25] = cpuMs; PF[30] += lastFrameD; if (lastFrameD > (G.fps === 30 ? 40 : 22)) PF[31]++; if (lastFrameD > 50) PF[32]++; }  // this frame's JavaScript + WebGL calls (the chip works after)
@@ -1368,6 +1370,9 @@ function detailGuard(late) {
     return false;
 }
 function cutDist(out, from) { for (let i = 0; i < 3; i++) out[i] = from[i] * (i ? 1 : DC.k); return out; }   // (only the nearest, dearest level)
+// (0.45.0, docs/ULTRA60.md) people's levels by their size on screen: the distances are for a 1080-line picture, nearer on a smaller one
+// (a person there has fewer pixels: triangles smaller than a pixel only made the chip shade the clothes several times per pixel)
+function pplDist() { cutDist(DC.ppl, G.pplL); const k = Math.min(1, RES[resIdx][1] / 1080); DC.ppl[0] *= k; DC.ppl[1] *= k; return DC.ppl; }
 function adapt() {
     let late = stats.lateN ? stats.late / stats.lateN : 0;
     if (devLate >= 0) late = devLate;
@@ -1518,7 +1523,7 @@ function renderRoom(G) {
         const pp = P.pP;
         gl.useProgram(pp.p); gl.uniformMatrix4fv(pp.u.u_vp, false, VP); gl.uniform3fv(pp.u.u_eye, eye); setLight(pp);
         gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D_ARRAY, peopleTex.tex); gl.uniform1i(pp.u.u_alb, 5); gl.uniform1i(pp.u.u_anim, 4);
-        fillCrowd(eye, PLANES, cutDist(DC.ppl, G.pplL)); const t0 = stats.tris; drawCrowd(stats, pp); stats.tc[5] += stats.tris - t0;
+        fillCrowd(eye, PLANES, pplDist()); const t0 = stats.tris; drawCrowd(stats, pp); stats.tc[5] += stats.tris - t0;
         gl.enable(gl.BLEND); gl.blendFunc(gl.DST_COLOR, gl.ZERO); gl.depthMask(false);
         gl.useProgram(P.pblob.p); gl.uniformMatrix4fv(P.pblob.u.u_vp, false, VP); gl.uniform2f(P.pblob.u.u_blob, 0.42, 0.42); gl.uniform1f(P.pblob.u.u_strength, 0.5); drawCrowdBlobs(stats);
         gl.disable(gl.BLEND); gl.depthMask(true);
@@ -1539,10 +1544,11 @@ function render(G) {
     const vx = look[0] - eye[0], vz = look[2] - eye[2], fl = Math.sqrt(vx * vx + vz * vz) || 1;   // (0.14.5: not 'fx', which hid the effects' fx here: their night was always 0)
     const useShadow = G.shadow && !shAuto && shadow && L.night < 0.9, lod = DIAG.detail ? G.lod * DC.k : -1;
     if (pfOn) pf(19);
+    if (pfOn) { gtPoll(); gt(0, stats.draws); }
     if (useShadow) shadowPass(vx, vz, fl); else SJOB.on = false;      // (0.22.2: a redraw left half done held the city's loading for good: night, the guard, Settings)
     if (pfOn) pf(13);
     collect(G);
-    if (pfOn) pf(14);
+    if (pfOn) { pf(14); gt(12, stats.draws); }
     gl.viewport(0, 0, W, H);
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL);
     gl.clearColor(L.fog[0], L.fog[1], L.fog[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -1551,10 +1557,25 @@ function render(G) {
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, shadow ? shadow.tex : null);
     const ch = world.chunks;
     // 1 photo materials: walls and ground, front to back
+    // 0 (0.45.0, docs/ULTRA60.md: Ultra 60 at 1080p) the near walls and ground write their depth first, without colour: the ground
+    // is built in layers (terrain, pavement, asphalt, kerbs a few cm apart) and buildings stand on it, so the photo shader below ran
+    // up to 2-3 times for a pixel (measured 9.6 -> 5.6 ms on the owner's PC for 0.9 ms here); now it runs once, for what shows. Pushed
+    // back a little (polygon offset) so the shading pass's own depth always passes LEQUAL; nothing else drawn is affected.
+    if (DIAG.zpre) {
+        if (pfOn) gt(15, stats.draws);
+        gl.useProgram(P.zpre.p); gl.uniformMatrix4fv(P.zpre.u.u_vp, false, VP); gl.colorMask(false, false, false, false);
+        gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1, 2);
+        for (let k = 0; k < nVis && VISD[k] < DIAG.zpre; k++) { const c = ch[VIS[k]], d = VISD[k] < lod && c.m0; drawRange(c.mBase, 0); if (VISD[k] < G.cut) drawRange(c.mProp, 0); drawRange(d ? c.m0 : c.lod1, 0); }
+        gl.disable(gl.POLYGON_OFFSET_FILL); gl.colorMask(true, true, true, true);
+    }
+    if (pfOn) gt(1, stats.draws);
     worldProgram(useShadow ? (G.nmap ? P.texQ : P.texS) : P.texP);
-    for (let k = 0; k < nVis; k++) { const c = ch[VIS[k]], d = VISD[k] < lod && c.m0; tcat = 0; drawRange(c.mBase, 0); if (VISD[k] < G.cut) drawRange(c.mProp, 0); tcat = d ? 1 : 2; drawRange(d ? c.m0 : c.lod1, 0); }
+    let gfar = pfOn;
+    for (let k = 0; k < nVis; k++) { if (gfar && VISD[k] > 150) { gt(13, stats.draws); gfar = false; } const c = ch[VIS[k]], d = VISD[k] < lod && c.m0; tcat = 0; drawRange(c.mBase, 0); if (VISD[k] < G.cut) drawRange(c.mProp, 0); tcat = d ? 1 : 2; drawRange(d ? c.m0 : c.lod1, 0); }
+    if (pfOn) gt(14, stats.draws);
     tcat = 3; drawFar(G, 0);
     // 2 plain: paint, lamps, signs, awnings, trunks, road paint, the far ground
+    if (pfOn) gt(2, stats.draws);
     worldProgram(useShadow ? P.plainS : P.plainP);
     for (let k = 0; k < nVis; k++) { const c = ch[VIS[k]]; tcat = 0; drawRange(c.mBase, 2); if (VISD[k] < G.cut) drawRange(c.mProp, 2); tcat = 1; if (VISD[k] < lod && c.m0) drawRange(c.m0, 2); }
     tcat = 3; drawFar(G, 2); drawRange(world.terrainRing, 2);
@@ -1568,10 +1589,12 @@ function render(G) {
         gl.activeTexture(gl.TEXTURE0);
     }
     // 3 glass (near buildings only)
+    if (pfOn) gt(3, stats.draws);
     worldProgram(useShadow ? P.glassS : P.glassP);
     tcat = 1; for (let k = 0; k < nVis; k++) { const c = ch[VIS[k]]; if (VISD[k] < lod && c.m0) drawRange(c.m0, 1); }
     // 4 the sea: after the people (0.39.0: see-through near the eye)
     // 5 cars, then their soft shadows on the ground
+    if (pfOn) gt(4, stats.draws);
     const pc = useShadow ? P.cQ : P.cP;
     gl.useProgram(pc.p); gl.uniformMatrix4fv(pc.u.u_vp, false, VP); gl.uniform3fv(pc.u.u_eye, eye); setLight(pc);
     if (C3.tex && pc.u.u_photo) { gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, C3.tex); gl.uniform1i(pc.u.u_photo, 7); }   // (his C3's scan photo)
@@ -1586,15 +1609,16 @@ function render(G) {
     if (DIAG.cars) drawCars(); else for (let k = 0; k < carKeys; k++) carCount[k] = 0;
     if (pfOn) pf(17);
     // 6 people (skinned on the GPU), then the soft shadows of cars and people on the ground
+    if (pfOn) gt(5, stats.draws);
     crowd.drawn = 0;
     if (crowd.ready) {
         const pp = useShadow ? P.pQ : P.pP;
         gl.useProgram(pp.p); gl.uniformMatrix4fv(pp.u.u_vp, false, VP); gl.uniform3fv(pp.u.u_eye, eye); setLight(pp);
         if (useShadow) { gl.uniformMatrix4fv(pp.u.u_shadowVP, false, SVP); gl.uniform1i(pp.u.u_shadow, 2); }
         gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D_ARRAY, peopleTex.tex); gl.uniform1i(pp.u.u_alb, 5); gl.uniform1i(pp.u.u_anim, 4);
-        fillCrowd(eye, PLANES, cutDist(DC.ppl, G.pplL)); const t0 = stats.tris; drawCrowd(stats, pp); stats.tc[5] += stats.tris - t0;
+        fillCrowd(eye, PLANES, pplDist()); const t0 = stats.tris; drawCrowd(stats, pp); stats.tc[5] += stats.tris - t0;
     }
-    if (pfOn) pf(18);
+    if (pfOn) { pf(18); gt(6, stats.draws); }
     worldProgram(P.sea); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);   // 4 the sea, see-through near the eye (0.39.0)
     drawRange(world.sea, 3); gl.disable(gl.BLEND);
     gl.enable(gl.BLEND); gl.blendFunc(gl.DST_COLOR, gl.ZERO); gl.depthMask(false);
@@ -1605,19 +1629,23 @@ function render(G) {
     if (crowd.ready) { gl.useProgram(P.pblob.p); gl.uniformMatrix4fv(P.pblob.u.u_vp, false, VP); gl.uniform2f(P.pblob.u.u_blob, 0.42, 0.42); gl.uniform1f(P.pblob.u.u_strength, 0.5 * (1 - L.night * 0.5)); drawCrowdBlobs(stats); }   // (0.9.7: on the ground under them)
     gl.disable(gl.BLEND); gl.depthMask(true);
     // 7 cut-outs: palm fronds, railings
+    if (pfOn) gt(7, stats.draws);
     worldProgram(useShadow ? P.cutS : P.cutP);
     tcat = 6; for (let k = 0; k < nVis; k++) { const c = ch[VIS[k]]; if (VISD[k] < G.cut) drawRange(c.mBaseA, 4); if (VISD[k] < lod && c.m0a) drawRange(c.m0a, 4); }
     // 8 the sky where nothing was drawn
+    if (pfOn) gt(8, stats.draws);
     gl.useProgram(P.sky.p); gl.uniformMatrix4fv(P.sky.u.u_invVP, false, INV); setLight(P.sky);
     gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, clouds); gl.uniform1i(P.sky.u.u_clouds, 3);
     gl.uniform1f(P.sky.u.u_cover, Math.max(weather.cloud, weather.rain)); gl.uniform1f(P.sky.u.u_veil, Math.min(1, weather.fog * 1.1)); gl.uniform2f(P.sky.u.u_cloudOff, weather.cloudX, weather.cloudZ);
     gl.depthMask(false); gl.bindVertexArray(emptyVao); gl.drawArrays(gl.TRIANGLES, 0, 3); stats.draws++;
     // 8b traffic lights' lamps (and their halos at night); the effects (blood, flashes, sparks, the lock-on marker)
+    if (pfOn) gt(9, stats.draws);
     drawSignals(world.time, eye, PLANES, VP, L.fog, L.den, L.night, stats);
     if (L.night > 0.15 || (drive.on && (HL.brake || HL.rev))) drawCarLights(VP, eye, VIEW, L.den, L.night, myLamps(), lampLists(), PLANES, time, stats);   // (0.9.3)
     fx.night = L.night; placeMarks(); drawFx(VP, VIEW, stats); if (circ.C) drawGates(gl, P.glow, VP, eye, L.night, L.den, drawMesh); drawMarkers(VP, VIEW, eye, stats);
     drawRain(VP, VIEW, eye, time, L.night, stats);
     // 9 light pools at night
+    if (pfOn) gt(10, stats.draws);
     if (L.night > 0.2) {
         gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
         gl.useProgram(P.glow.p); gl.uniformMatrix4fv(P.glow.u.u_vp, false, VP); gl.uniform3fv(P.glow.u.u_eye, eye);
@@ -1628,6 +1656,7 @@ function render(G) {
         gl.disable(gl.POLYGON_OFFSET_FILL); gl.disable(gl.BLEND);
     }
     gl.depthMask(true);
+    if (pfOn) gt(11, stats.draws);
 }
 // (0.10.1, the phone's WAiNK) the vehicle in the middle of the screen within 40 m, in sight: its record into SCAN
 const SCAN = { rec: null, d: 0, kind: '' };
@@ -3397,7 +3426,7 @@ MyPC.init({
             agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, weaponPose, carCount, kw: () => KEY_WPN, openBigmap, bigmapInput, bigmapButton, weather, SHOPS, shops, jobs, PAINTS, hold: (v) => { hold = v; }, isHeld: () => hold, eye, look, ride, camMode: () => camMode, heightAt, onStreet, insideLot, startFight, FIGHTERS, setWeather, KINDS, nearestRoad, streetAt, cine, getOut,
             inPlaza, crossingPlace, roadsNear, bot, botStart: () => { bot.on = true; world.onTileData = tileData; world.noTraffic = true; crowd.frozen = true; }, botRoads: scanRoads, botDrive, botCoverage, botDriveStart: (x, z, h) => { bot.on = true; setClock(720); clock.rate = 0; todNow = tod = 0; world.noTraffic = true; crowd.frozen = true; if (player.on) hidePlayer(); botDriveStart(x, z, h); camMode = 3; hudText(); }, botCross: scanCrossings, botNet: scanNetwork,   // (the city bot: tools/citybot.mjs)
             lookAt: (x, z) => { freeYaw = Math.atan2(x - camPos[0], z - camPos[2]); }, busy: () => streamingBusy(),
-            cruise: (v) => { devCruise = v; }, cruiseV: () => devCruise, ragClear, devThrow, HL, cycleLights, myLights, CARL, cpu: () => [cpuMs, frameUpd], prof: (on) => { if (on) { PF.fill(0); pfOn = true; return null; } pfOn = false; const r = {}; for (let i = 0; i < PF_NAMES.length; i++) r[PF_NAMES[i]] = +PF[i].toFixed(2); return r; }, fighter, fightReset, fistInput, kickTry, fightDev, reactsOf: reactLevel, lab, labToggle: (on) => labToggle(on, hud), labDummy, TEXT, isOpen, enterPlace: (id) => { const S = SHOPS.find(q => q.id === id); if (!S) return false; shops.near = S; shopOrClub(); return true; }, shopAt: () => shopAt, roomInteract: () => roomInteract(), shake, shakeAt, groundAt, terrainAt, parkInfo, JACK, jackNear: (x, z) => { const Q = ejectPerson(x, heightAt(x, z), z, player.x, player.z); if (Q) carjacked(Q); return !!Q; }, gpsCheck: () => {                                              // (0.13.1, the city bot: every place from Place de France, walking and driving; the old walking way for comparison)
+            cruise: (v) => { devCruise = v; }, cruiseV: () => devCruise, ragClear, devThrow, HL, cycleLights, myLights, CARL, cpu: () => [cpuMs, frameUpd], DIAG, prof: (on, gpuTimers) => { if (on) { PF.fill(0); pfOn = true; gpuT.on = !!gpuTimers; gpuT.ms.fill(0); gpuT.draws.fill(0); gpuT.frames = 0; return null; } pfOn = false; gt(-1, stats.draws); gtPoll(); gpuT.on = false; const r = {}; for (let i = 0; i < PF_NAMES.length; i++) r[PF_NAMES[i]] = +PF[i].toFixed(2); r.gpu = null; if (gpuT.ext && gpuT.frames) { r.gpu = { frames: gpuT.frames }; for (let i = 0; i < GT_NAMES.length; i++) { r.gpu[GT_NAMES[i]] = +(gpuT.ms[i] / gpuT.frames).toFixed(3); r.gpu["n_" + GT_NAMES[i]] = Math.round(gpuT.draws[i] / Math.max(1, PF[21])); } } return r; }, fighter, fightReset, fistInput, kickTry, fightDev, reactsOf: reactLevel, lab, labToggle: (on) => labToggle(on, hud), labDummy, TEXT, isOpen, enterPlace: (id) => { const S = SHOPS.find(q => q.id === id); if (!S) return false; shops.near = S; shopOrClub(); return true; }, shopAt: () => shopAt, roomInteract: () => roomInteract(), shake, shakeAt, groundAt, terrainAt, parkInfo, JACK, jackNear: (x, z) => { const Q = ejectPerson(x, heightAt(x, z), z, player.x, player.z); if (Q) carjacked(Q); return !!Q; }, gpsCheck: () => {                                              // (0.13.1, the city bot: every place from Place de France, walking and driving; the old walking way for comparison)
                 const T = world.tour, a = T.path[1], ax = a[0], az = a[2], out = new Float32Array(1024), L = [];
                 const add = (kind, n, x, z) => { if (isFinite(x) && isFinite(z)) L.push({ kind, n, x: Math.round(x), z: Math.round(z) }); };
                 for (const S of SHOPS) add('place', S.id, S.px || S.x, S.pz || S.z);

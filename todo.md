@@ -61,6 +61,8 @@ Done (0.16.7-0.16.13).
 11. **Chases on the TV** (0.44.3 `tests/perfchase.mjs`: the chase's JavaScript ~halved on the PC): waiting for the owner's TV
    (a chase at 4-5 stars on Light, Detailed and Ultra, "Measure and send" / the numbers line). Left: major GCs now and then
    (10-25 ms on the PC, not from the chase), the car physics step's garbage (`step` in vehicle.js, the bits counted in item 9).
+12. **A rare 85-110 ms frame of the chip at the wheel** (seen in 0.44.3 and 0.45.0 measurements, `docs/ULTRA60.md` section 0; p95 normal):
+   most likely a newly streamed tile's first draw (shader / buffer first use). Find with `SK.prof(1, true)` which pass.
 
 
 ## 0.39.0 left (owner 2026-12-09)

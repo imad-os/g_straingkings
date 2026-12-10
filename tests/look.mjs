@@ -115,7 +115,7 @@ if (!ONLY.length || ONLY.includes('menu')) {
     await page.keyboard.press('Escape'); await page.waitForTimeout(200);                        // the pause menu (on Settings)
     await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');   // Developer tools
     await page.waitForTimeout(200);
-    for (let k = 0; k < 5; k++) await page.keyboard.press('ArrowDown');                       // Measure & send
+    for (let k = 0; k < 24 && !/measure/i.test(await page.textContent('.gm-item.f')); k++) { await page.keyboard.press('ArrowDown'); await page.waitForTimeout(60); }   // Measure & send (by its name: rows were added over time)
     await page.keyboard.press('Enter');
     const runs = await page.waitForFunction(() => window.SK_BENCH && window.SK_BENCH.length === 14 ? window.SK_BENCH : null, null, { timeout: 900000 }).then(h => h.jsonValue()).catch(() => null);
     await page.waitForTimeout(500);

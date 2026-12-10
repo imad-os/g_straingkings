@@ -53,6 +53,35 @@ export function gpuMark() {
     GQB[gqi] = 1; gqi = (gqi + 1) % NQ;
 }
 
+// (0.45.0, dev profiler) the chip's time per pass: TIME_ELAPSED queries one after the other through a frame (gt(k) ends the
+// pass before and starts pass k, gt(-1) ends the last); a fixed pool reused, read a few frames later (gtPoll); only while
+// gpuT.on (SK.prof) and where the driver has the timer (EXT_disjoint_timer_query_webgl2)
+export const GT_NAMES = ['shadow', 'walls', 'plain', 'glass', 'cars', 'people', 'seaBlobs', 'cutouts', 'sky', 'effects', 'pools', 'hud', 'clear', 'walls150', 'farCity', 'zpre'];
+export const gpuT = { on: false, ms: new Float64Array(GT_NAMES.length), draws: new Float64Array(GT_NAMES.length), frames: 0, ext: undefined };
+const GTN = 160, GTQ = [], GTK = new Int8Array(GTN).fill(-1);
+let gtw = 0, gtCur = -1, gtK = -1, gtD = 0;
+export function gt(k, draws) {                                  // (draws: the frame's draw calls so far: counted per pass)
+    if (!gpuT.on) return;
+    if (gtK >= 0) gpuT.draws[gtK] += draws - gtD;
+    gtK = k; gtD = draws;
+    if (gpuT.ext === undefined) gpuT.ext = gl.getExtension('EXT_disjoint_timer_query_webgl2');
+    const E = gpuT.ext; if (!E) return;
+    if (gtCur >= 0) { gl.endQuery(E.TIME_ELAPSED_EXT); gtCur = -1; }
+    if (k < 0) return;
+    if (!GTQ.length) for (let i = 0; i < GTN; i++) GTQ.push(gl.createQuery());
+    if (GTK[gtw] >= 0) return;                             // (the pool is full: this pass is not timed)
+    gl.beginQuery(E.TIME_ELAPSED_EXT, GTQ[gtw]); GTK[gtw] = k; gtCur = gtw; gtw = (gtw + 1) % GTN;
+}
+export function gtPoll() {
+    const E = gpuT.ext; if (!E || !GTQ.length) return;
+    const dis = gl.getParameter(E.GPU_DISJOINT_EXT);
+    for (let i = 0; i < GTN; i++) {
+        const k = GTK[i]; if (k < 0 || i === gtCur || !gl.getQueryParameter(GTQ[i], gl.QUERY_RESULT_AVAILABLE)) continue;
+        const ns = gl.getQueryParameter(GTQ[i], gl.QUERY_RESULT); GTK[i] = -1;
+        if (!dis && gpuT.on) { gpuT.ms[k] += ns / 1e6; if (k === 1) gpuT.frames++; }
+    }
+}
+
 // ---------------------------------------------------------------- programs
 export const lite = { n: 0, why: '', reject: '' };   // (reject: dev ?reject=name, a driver refusing that shader's full version)          // (shaders that fell back: how many, which and the driver's first error)
 // (0.17.0-0.17.1, owner's TV: "shader SHADOW: 0:332: Type mismatch, cannot convert from 'float' to 'vec4'", a driver that rejects

@@ -15,7 +15,7 @@ const PRESETS = [
 export const CUSTOM = 3;
 // per level: detailed buildings within (m); people (how many; detail levels and how far, m); cars (detail levels and how
 // far, m); view distance: tiles loaded within LOAD, streets drawn within BASE, palm fronds within CUT, far city within FAR
-const LOD = [45, 70, 100, 140], PPL = [0, 16, 32, 56, 72], PPL_L = [[9, 26, 70], [12, 34, 90], [14, 42, 110], [18, 55, 140]];
+const LOD = [45, 70, 100, 140], PPL = [0, 16, 32, 56, 72], PPL_L = [[9, 26, 70], [12, 34, 90], [14, 42, 110], [12, 30, 140]];   // (0.45.0: Ultra was 18 / 55 m: no difference seen at 1080p, people 2.8-3.1 -> 2.1-2.2 ms on the owner's PC)
 const CAR_L = [[26, 65, 130], [38, 85, 160], [48, 100, 180], [70, 150, 260]];
 const LOAD = [260, 330, 400, 500], BASE = [320, 400, 460, 580], CUT = [140, 190, 240, 330], FAR = [1100, 2000, 3000, 4200];
 

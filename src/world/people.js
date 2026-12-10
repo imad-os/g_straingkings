@@ -4,6 +4,7 @@
 // typed arrays filled in place.
 import { vehicleHits, ragDead, limpStep, ragFree } from '../sim/ragdoll.js';
 import { gl } from '../engine/gl.js';
+import { vcacheOptimize } from '../engine/vcache.js';
 import { rng, sphereVisible } from '../engine/math.js';
 import { world, pvsSees, unpack, insideBuilding, heightAt, onStreet, footAt, GQ, groundV } from './world.js';
 import { season } from './rain.js';
@@ -37,7 +38,8 @@ export async function loadPeople(base, V) {
         gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 2, gl.UNSIGNED_SHORT, true, S, 20);
         gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 4, gl.UNSIGNED_BYTE, false, S, 24);
         gl.enableVertexAttribArray(13); gl.vertexAttribPointer(13, 3, gl.BYTE, true, S, 28);
-        const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(bin, L.i, L.ni), gl.STATIC_DRAW);
+        const ix = new Uint16Array(bin, L.i, L.ni); vcacheOptimize(ix, 0, L.ni, L.nv);   // (0.45.0: the triangles in the vertex cache's order: each vertex shaded ~once, was 1.3-1.7 a triangle)
+        const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STATIC_DRAW);
         const inst = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, inst); gl.bufferData(gl.ARRAY_BUFFER, MAXP * IST, gl.DYNAMIC_DRAW);
         instAttribs();
         gl.bindVertexArray(null);

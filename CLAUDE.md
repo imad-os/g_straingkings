@@ -740,6 +740,18 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   1.71; Light by night 3.09 -> 1.57 (worst frame 37.7 -> 5.9); police step 450-710 -> 55-170 µs, officers 150-380 -> 60-135, the
   crowd 2-3 x cheaper, garbage in a foot chase 68-170 -> 24-28 MB per 15 s. Left (todo.md): major GCs now and then (10-25 ms
   here, not from the chase: what outlives a scavenge is ~0.5 MB per 15 s), the car's physics step's own garbage.
+- **0.45.0 Ultra at 60 FPS in 1080p** (owner 2026-12-10: "more optimization for Ultra on 60 fps, without giving up shadows, sun, far
+  rendering, far detail"; two plans written in **`docs/ULTRA60.md`**, he chose Plan A, the known techniques; section 0 = the result).
+  Measured first per pass: **GPU timers per pass** (gl.js `gt(k, draws)` / `gtPoll`, `GT_NAMES`, `gpuT`; `SK.prof(1, true)` -> `r.gpu`
+  ms + `n_<pass>` draws per frame; timers only when asked); **`tests/gpusplit.mjs`** (Ultra at 1920, uncapped, calm | car, the chip's
+  ms with each part switched off); `tests/perfchase.mjs` `GFXQ=`, `RES=1920`, `UNCAP=1`, `GPUT=1`. Uncapped flags
+  (`--disable-gpu-vsync --disable-frame-rate-limit`) for real ms: the Intel iGPU slows its clock at a 60 FPS cap. Found and fixed:
+  (1) overdraw of the layered ground in the near walls pass (~9.5 of 15.75 ms): a **depth pre-pass** of the near city within 60 m
+  (`DIAG.zpre`, `P.zpre` = DEPTH_VS with `ZPRE`, polygon offset 1 / 2), walls 9.6 -> 5.6 ms for 0.9; (2) people's triangles
+  smaller than pixels: levels by size on screen (`pplDist()` in main.js: distances x picture height / 1080; Ultra `PPL_L` 12 / 30 /
+  140, was 18 / 55); their indices in the vertex cache's order at load (`src/engine/vcache.js`, Forsyth). Tried and dropped: a
+  bone palette (no gain). Calm street at Ultra 1080p 15.5 -> 12.0 ms of the chip, chase on foot 14.0 -> 11.8; pictures A / B
+  identical (people: 130 pixels round one far person). Dev: `SK.DIAG`. tests/look.mjs finds Measure & send by its name.
 - **0.44.1** (owner: "the arm badge is not ok, it must look as one badge, not cut"; "the helicopter: keep it, just the colours:
   white with green and yellow stripes like the police car"; "fix low detail at distance"): the patch placed by its angle round the
   arm's own axis (`PATCH_AT`, `PATCH_X` in PEOPLE_FS: the rest pose is a T-pose, the old `y > 0` window put it on the sleeve's

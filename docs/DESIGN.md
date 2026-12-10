@@ -518,6 +518,12 @@ arguments to a function that may not be inlined; objects of many shapes (agents,
 before a hot loop; a late frame runs at most 4 steps. On the PC, a foot chase went from 2.7-3.2 to 1.4-1.9 ms a frame (calm
 1.3-1.8), the police step from ~0.6 ms to ~0.06-0.17 ms.
 
+**Ultra at 60 FPS in 1080p (0.45.0, `docs/ULTRA60.md`):** measure the chip per pass before changing anything (`SK.prof(1, true)`,
+`tests/gpusplit.mjs`, uncapped). Rules from it: the near city's depth is laid first (within 60 m: the ground's layers made the
+photo shader run 2-3 times a pixel); people's detail levels go by their size on screen (picture height / 1080), never triangles
+smaller than a few pixels; meshes loaded in the vertex cache's order (`vcache.js`). Ultra 1080p on the owner's Intel HD 530:
+~12 ms of the chip in a calm street, ~11.8 in a foot chase.
+
 The rest is left to the browser and My PC. Chip time is measured with timer queries (TV test 0.0.2 and the debug
 overlay). **Garbage collections during play: zero.** A test runs the game for 60 s with GC tracing and fails on any minor
 collection in steady state.
