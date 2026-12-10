@@ -27,7 +27,7 @@ const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, d
 const page = await ctx.newPage();
 await page.route('**/mypc-sdk.js', r => r.fulfill({ path: SDK, contentType: 'text/javascript' }));
 const errors = []; page.on('pageerror', e => errors.push(e.message));
-await page.goto(`http://localhost:${server.address().port}/index.html?dev&career=badge&gfx=0&res=5&tod=0&weather=clear&nosound&fresh`);
+await page.goto(`http://localhost:${server.address().port}/index.html?dev&career=badge&gfx=0&res=2&tod=0&weather=clear&nosound&fresh`);
 await page.waitForFunction(() => window.SK && window.SK.player && window.SK.player.on, null, { polling: 1000, timeout: 300000 });
 const settle = async () => { await page.waitForTimeout(800); await page.waitForFunction(() => !window.SK.LOAD.on && !window.SK.streamingBusy(), null, { polling: 300, timeout: 120000 }).catch(() => {}); await page.waitForTimeout(600); };
 const shot = (n) => page.screenshot({ path: path.join(OUT, n + '.png') });

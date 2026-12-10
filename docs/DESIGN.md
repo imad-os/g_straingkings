@@ -1865,6 +1865,10 @@ plane), a see-through sea near the eye, the swim stroke forwards, traffic knocke
 
 ## Police career (0.40.0, owner 2026-12-10; 0.41.0 calls, the L wheel, the police HUD, colleagues)
 
+0.42.0: the units' uniforms (src/sim/uniforms.js, after the 2017 uniform reform's press photos): the stars choose who comes (1-2 urban
+police, 3 the anti-gang brigade, 4-5 anti-gang / intervention), a robbery's backup is the judicial police, armed men the anti-gang
+brigade; he picks his own at the station by rank. The police HUD is a patrol terminal: square map, one status panel, angular frames.
+
 0.41.0: calls come from dispatch (on shift 180-480 m away, any kind; off duty 70-150 m, the lighter kinds, joined by walking up).
 Suspects by nature: cooperative, nervous (runs from orders, tackled when caught up), criminal (fights / shoots). Orders on the L
 wheel; an arrest pays by the kind and gives XP. Force against a suspect is his job; against anyone else it is misconduct, and

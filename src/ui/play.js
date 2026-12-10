@@ -33,9 +33,11 @@ import { rel, cafeOf } from '../sim/romance.js';
 import { hudOpt, theme } from './theme.js';
 import { career, isPolice, RANK_XP } from '../sim/career.js';   // (0.40.0)
 import { cop } from '../sim/cop.js';                       // (0.41.0 the call card)
-import { focus, focusMax, stamina, abilityAt } from '../sim/focus.js';
+import { focus, focusMax, stamina, abilityAt, stats as CS } from '../sim/focus.js';
 
-const TILE = 256, MMPX = 300, MMR = 150, VIEW = 150;            // the minimap: 300 px canvas, 150 m from the centre to the rim
+const TILE = 256, MMPX = 300, MMR = 150, VIEW = 150;
+let mmSq = false;                                                     // (0.42.0) the police career's square map: markers kept inside its edges
+function mmD(x, z) { return mmSq ? Math.max(Math.abs(x), Math.abs(z)) * 1.04 : Math.sqrt(x * x + z * z); }            // the minimap: 300 px canvas, 150 m from the centre to the rim
 export const mission = { on: false, tx: 0, tz: 0, target: false, obj: '', sub: '', subT: 0, route: new Float32Array(1024), rn: 0, title: '',
     banner: '', bannerSub: '', bannerT: 0, bannerKind: '', bannerHead: '', timer: -1, foe: -1, foeName: '', cine: false };   // cine: a story cutscene (black bars, the HUD hidden)   // bannerKind jobpass / jobfail: a side job's result (its own title)   // foe: the fight club's opponent's health (0-1), -1 none   // timer: a job's clock (s), -1 none   // the banner: a mission starting, passed or failed (src/sim/missions.js)
 let root = null, E = {}, mm = null, mmc = null, mmT = 0, uiT = 0, tiles = new Map(), want = [], mmBox = null, mmGL = null, mmDirty = false;
@@ -80,7 +82,7 @@ export function initPlay(hud, env) {
     E.money = el('div', 'cash', '', col);
     const vit = el('div', 'vit', null, col); E.vit = vit;
     E.hpBox = el('span', 'hp', null, vit); svgIcon(HEART, E.hpBox); E.hp = el('b', null, '', E.hpBox);
-    E.arBox = el('span', 'ar', null, vit); svgIcon(SHIELD, E.arBox); E.ar = el('b', null, '', E.arBox);
+    E.arBox = el('span', 'ar', null, vit); E.arBox.style.setProperty('--p', '0%'); svgIcon(SHIELD, E.arBox); E.ar = el('b', null, '', E.arBox);
     E.heat = el('div', 'heat', null, col); E.stars = []; for (let k = 0; k < 5; k++) E.stars.push(el('i', null, null, E.heat));   // (0.8.4: five stars)
     // (0.40.0 / 0.41.0) the police career's own panel: a light bar, his insignia (a chevron per rank), the rank, the service's name,
     // the XP to the next rank, the shift's clock; and the call card (left, under the minimap's top): its kind, the street, how far
@@ -178,15 +180,15 @@ let TAXI_L = 'TAXI';
 function texts(t, where) {
     TAXI_L = t.ry_taxi || 'TAXI';
     if (theme.ver !== shown.ver) applyOpts();
-    const hp = Math.round(Math.max(0, player.hp)); if (hp !== shown.hp) { shown.hp = hp; E.hp.textContent = hp; E.hpBox.classList.toggle('low', hp < 30); }
-    const ar = Math.round(player.armour || 0); if (ar !== shown.ar) { shown.ar = ar; E.ar.textContent = ar; }
+    const hp = Math.round(Math.max(0, player.hp)); if (hp !== shown.hp) { shown.hp = hp; E.hp.textContent = hp; E.hpBox.classList.toggle('low', hp < 30); E.hpBox.style.setProperty('--p', Math.min(100, hp / Math.max(1, CS.hp) * 100).toFixed(1) + '%'); }
+    const ar = Math.round(player.armour || 0); if (ar !== shown.ar) { shown.ar = ar; E.ar.textContent = ar; E.arBox.style.setProperty('--p', Math.min(100, ar).toFixed(1) + '%'); }
     const arOn = hudOpt.armour && ar > 0; if (arOn !== shown.arOn) { shown.arOn = arOn; E.arBox.style.display = arOn ? '' : 'none'; }
     focusTexts(t);
     if (game.money !== shown.money) { shown.money = game.money; E.money.textContent = money(game.money) + ' DH'; }
     const cm = Math.floor(clock.min); if (cm !== shown.clk) { shown.clk = cm; E.clock.textContent = clockText(); }
     if (career.ver !== shown.cv || career.id !== shown.cid) {               // (0.40.0) the career: stars or the duty block
         if (career.id !== shown.cid) { shown.cid = career.id; applyOpts(); }
-        shown.cv = career.ver; root.classList.toggle('cop', isPolice());
+        shown.cv = career.ver; root.classList.toggle('cop', isPolice()); mmSq = isPolice(); if (root.parentNode) root.parentNode.classList.toggle('copHud', isPolice()); playLayout();   /* (the map box changes size with the career: measured again for the GL draw) */
         if (t.cr_ranks) {
             const r = career.rank, nx = RANK_XP[r + 1], lo = RANK_XP[r];
             E.dutyR.textContent = t.cr_ranks[r]; E.dutyU.textContent = t.cr_insign;
@@ -241,8 +243,12 @@ function texts(t, where) {
 // ---------------------------------------------------------------- the minimap
 // drawn inside the WebGL frame: the 2D canvas uploaded (with its mipmaps) after each redraw, a round quad with a soft edge
 const MM_VS = `layout(location=0) in vec2 a_q; out vec2 v_uv; void main() { v_uv = a_q * 0.5 + 0.5; gl_Position = vec4(a_q, 0.0, 1.0); }`;
-const MM_FS = `precision mediump float; uniform sampler2D u_t; uniform float u_px; in vec2 v_uv; out vec4 o;
-void main() { vec2 d = v_uv - 0.5; float a = clamp((1.0 - length(d) * 2.0) / u_px, 0.0, 1.0); o = vec4(texture(u_t, vec2(v_uv.x, 1.0 - v_uv.y)).rgb * a, a); }`;
+// (0.42.0) the police career: a square map with cut corners, a cold tactical tint, a faint grid (u_sq 1)
+const MM_FS = `precision mediump float; uniform sampler2D u_t; uniform float u_px, u_sq; in vec2 v_uv; out vec4 ox;
+void main() { vec2 d = v_uv - 0.5, ad = abs(d); float r = u_sq > 0.5 ? max(max(ad.x, ad.y), (ad.x + ad.y) * 0.565) : length(d); float a = clamp((1.0 - r * 2.0) / u_px, 0.0, 1.0);
+    vec3 c = texture(u_t, vec2(v_uv.x, 1.0 - v_uv.y)).rgb;
+    if (u_sq > 0.5) { vec2 g = abs(fract(v_uv * 8.0) - 0.5); float gl = 1.0 - smoothstep(0.0, 0.035, min(0.5 - g.x, 0.5 - g.y)); c = c * vec3(0.78, 0.92, 1.12) + vec3(0.05, 0.1, 0.2) * gl * 0.6; }
+    ox = vec4(c * a, a); }`;
 function initMinimapGL() {
     if (!gl) return;
     const p = program(MM_VS, MM_FS, []), vao = gl.createVertexArray(); gl.bindVertexArray(vao);
@@ -268,7 +274,7 @@ export function drawMinimapGL() {
     const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, w = Math.round(MMF[2] * W), h = Math.round(MMF[3] * H);
     gl.viewport(Math.round(MMF[0] * W), Math.round(MMF[1] * H), w, h);
     gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    gl.useProgram(mmGL.p.p); gl.uniform1i(mmGL.p.u.u_t, 0); gl.uniform1f(mmGL.p.u.u_px, 2.4 / Math.max(8, w));
+    gl.useProgram(mmGL.p.p); gl.uniform1i(mmGL.p.u.u_t, 0); gl.uniform1f(mmGL.p.u.u_px, 2.4 / Math.max(8, w)); gl.uniform1f(mmGL.p.u.u_sq, mmSq ? 1 : 0);
     gl.bindVertexArray(mmGL.vao); gl.drawArrays(gl.TRIANGLES, 0, 6);
     gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.viewport(0, 0, W, H);
 }
@@ -338,7 +344,7 @@ function drawMinimap(eye, yaw) {
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.fillStyle = inRoom ? '#10141b' : '#0d2236'; c.fillRect(0, 0, MMPX, MMPX);
     c.save();
-    c.beginPath(); c.arc(cx, cx, MMR - 1, 0, 6.2832); c.clip();
+    c.beginPath(); if (mmSq) c.rect(0, 0, MMPX, MMPX); else c.arc(cx, cx, MMR - 1, 0, 6.2832); c.clip();
     c.translate(cx, cx); c.rotate(yaw - Math.PI); c.scale(k, k); c.translate(-px, -pz);   // the camera's way up
     if (inRoom) roomMap(c, k);
     else {
@@ -382,7 +388,7 @@ function drawMinimap(eye, yaw) {
     c.restore();
     // the target: on the map, or an arrow on the rim
     if (mission.on && mission.target) {
-        const dx = mission.tx - px, dz = mission.tz - pz, a = yaw - Math.PI, sx = (dx * Math.cos(a) - dz * Math.sin(a)) * k, sz = (dx * Math.sin(a) + dz * Math.cos(a)) * k, d = Math.hypot(sx, sz);
+        const dx = mission.tx - px, dz = mission.tz - pz, a = yaw - Math.PI, sx = (dx * Math.cos(a) - dz * Math.sin(a)) * k, sz = (dx * Math.sin(a) + dz * Math.cos(a)) * k, d = mmD(sx, sz);
         const lim = MMR - 14, f = d > lim ? lim / d : 1;
         c.beginPath(); c.arc(cx + sx * f, cx + sz * f, d > lim ? 8 : 10, 0, 6.2832); c.fillStyle = '#f3c14e'; c.fill(); c.lineWidth = 3; c.strokeStyle = '#1a1405'; c.stroke();
     }
@@ -404,14 +410,14 @@ function drawMinimap(eye, yaw) {
     if (!story.cur && story.data && mapShow(8, 1)) {
         const M = story.data.missions[story.idx];
         if (M && Array.isArray(M.start)) {
-            const dx = M.start[0] - px, dz = M.start[1] - pz, a = yaw - Math.PI, sx = (dx * Math.cos(a) - dz * Math.sin(a)) * k, sz = (dx * Math.sin(a) + dz * Math.cos(a)) * k, d = Math.hypot(sx, sz);
+            const dx = M.start[0] - px, dz = M.start[1] - pz, a = yaw - Math.PI, sx = (dx * Math.cos(a) - dz * Math.sin(a)) * k, sz = (dx * Math.sin(a) + dz * Math.cos(a)) * k, d = mmD(sx, sz);
             const lim = MMR - 18, f = d > lim ? lim / d : 1; mapIcon(c, 8, cx + sx * f, cx + sz * f, d > lim ? 16 : 19);
         }
     }
     // (0.30.0) his own vehicles standing in the city: a blue car tag, on the rim when far
     if (!room.on && world.cars) for (let i = 0; i < world.cars.left.length; i++) {
         const q = world.cars.left[i]; if (!q.own) continue;
-        const dx = q.x - px, dz = q.z - pz, a = yaw - Math.PI, sx = (dx * Math.cos(a) - dz * Math.sin(a)) * k, sz = (dx * Math.sin(a) + dz * Math.cos(a)) * k, d = Math.hypot(sx, sz);
+        const dx = q.x - px, dz = q.z - pz, a = yaw - Math.PI, sx = (dx * Math.cos(a) - dz * Math.sin(a)) * k, sz = (dx * Math.sin(a) + dz * Math.cos(a)) * k, d = mmD(sx, sz);
         const lim = MMR - 16, f = d > lim ? lim / d : 1; ownTag(c, cx + sx * f, cx + sz * f, 1.8);
     }
     // (0.23.0) the boats waiting
@@ -422,7 +428,7 @@ function drawMinimap(eye, yaw) {
     }
     // (0.16.20) the inDrive taxi coming or waiting: a light-blue taxi tag on the map, or on the rim pointing at it
     if ((ryde.st === 1 || ryde.st === 2) && ryde.N) {
-        const q = ryde.N.c, dx = q.x - px, dz = q.z - pz, a = yaw - Math.PI, sx = (dx * Math.cos(a) - dz * Math.sin(a)) * k, sz = (dx * Math.sin(a) + dz * Math.cos(a)) * k, d = Math.hypot(sx, sz);
+        const q = ryde.N.c, dx = q.x - px, dz = q.z - pz, a = yaw - Math.PI, sx = (dx * Math.cos(a) - dz * Math.sin(a)) * k, sz = (dx * Math.sin(a) + dz * Math.cos(a)) * k, d = mmD(sx, sz);
         const lim = MMR - 16, f = d > lim ? lim / d : 1; taxiTag(c, cx + sx * f, cx + sz * f, 1);
     }
     // (0.16.26) where to meet Salma until he has: a pink heart at her café (on the rim while she is there, 17:00-23:00)
@@ -434,14 +440,14 @@ function drawMinimap(eye, yaw) {
         if (d <= lim || ev) { const f = d > lim ? lim / d : 1; heartTag(c, cx + sx * f, cx + sz * f, d > lim ? 0.8 : 1); } } }
     // the phone's destination: a green pin on the map, or on the rim pointing at it
     if (nav.on && !nav.hide) {
-        const dx = nav.tx - px, dz = nav.tz - pz, a = yaw - Math.PI, sx = (dx * Math.cos(a) - dz * Math.sin(a)) * k, sz = (dx * Math.sin(a) + dz * Math.cos(a)) * k, d = Math.hypot(sx, sz);
+        const dx = nav.tx - px, dz = nav.tz - pz, a = yaw - Math.PI, sx = (dx * Math.cos(a) - dz * Math.sin(a)) * k, sz = (dx * Math.sin(a) + dz * Math.cos(a)) * k, d = mmD(sx, sz);
         const lim = MMR - 14, f = d > lim ? lim / d : 1, X = cx + sx * f, Z = cx + sz * f;
         c.beginPath(); c.arc(X, Z, d > lim ? 11 : 13, 0, 6.2832); c.fillStyle = '#2fd18f'; c.fill(); c.lineWidth = 3.5; c.strokeStyle = '#04160e'; c.stroke();
         if (d > lim) { const u = sx / d, v = sz / d; c.beginPath(); c.moveTo(X + u * 19, Z + v * 19); c.lineTo(X + v * 9, Z - u * 9); c.lineTo(X - v * 9, Z + u * 9); c.closePath(); c.fillStyle = '#2fd18f'; c.fill(); }
     }
     // him: a white arrow (the way he faces, against the camera's); flying a drone: the drone in the middle, "he" where he stands
     if (rc.on) {
-        const dx = rc.hx - px, dz = rc.hz - pz, a = yaw - Math.PI, sx = (dx * Math.cos(a) - dz * Math.sin(a)) * k, sz = (dx * Math.sin(a) + dz * Math.cos(a)) * k, d = Math.hypot(sx, sz);
+        const dx = rc.hx - px, dz = rc.hz - pz, a = yaw - Math.PI, sx = (dx * Math.cos(a) - dz * Math.sin(a)) * k, sz = (dx * Math.sin(a) + dz * Math.cos(a)) * k, d = mmD(sx, sz);
         const lim = MMR - 14, f = d > lim ? lim / d : 1; meDot(c, cx + sx * f, cx + sz * f, 1);
         droneTag(c, cx, cx, yaw - rc.o.h, 1.1);
     } else {

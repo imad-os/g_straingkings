@@ -5,6 +5,7 @@
 // and his record; main.js gives the world through copInit's env. No allocation per frame (incidents are made once per call).
 import { career, isPolice, addXp } from './career.js';
 import { agents, spawnAgent, walkAgent, setHostile, freeAgent } from './agents.js';
+import { unitFor } from './uniforms.js';
 import { player } from './player.js';
 import { drive } from './drive.js';
 
@@ -143,10 +144,12 @@ export function lastFound() { const A = nearSus(3); return A && A.sus ? A.sus.fo
 function callBackup() {
     if (cop.backup.length) return 'c_backupOn';
     const a = R() * 6.2832, p = E.roadAt(player.x + Math.sin(a) * 30, player.z + Math.cos(a) * 30); if (!p) return 'c_noOne';
+    const C = cop.call; agents.uni = unitFor(0, C ? C.kind : '', false); if (agents.uni <= 1 && C && C.kind !== 'sus') agents.uni = 5;   // (0.42.0: the judicial police to a crime, the anti-gang to armed men)
     for (let i = 0; i < 2; i++) {
         const A = spawnAgent(0, 2, p[0] + i * 1.2, p[1], 0); if (!A) break;
         A.tag = 'backup'; A.friend = true; walkAgent(A, player.x + 2 + i * 1.5, player.z + 1.5, 3.6); A.bt = 90; cop.backup.push(A);
     }
+    agents.uni = -1;
     E.radio('backup'); return cop.backup.length ? 'c_backup' : 'c_noOne';
 }
 
@@ -233,7 +236,7 @@ export function copCrime(type, x, z) {
     const C = cop.call;
     if (C) for (const A of C.sus) if (A.on && A.sus && A.sus.st !== 'cuffed' && A.sus.st !== 'booked' && Math.hypot(A.x - x, A.z - z) < 7) return true;   // (force on a suspect: his job)
     career.misconduct++; career.ver++; cop.mh += WEIGHT[type] || 1;
-    if (cop.mh >= ROGUE) { career.rogue = true; cop.rogueT = 0; cop.rogueSeen = false; career.ver++; E.say('cr_rogue', 0); return false; }
+    if (cop.mh >= ROGUE) { career.rogue = true; cop.rogueT = 0; cop.rogueSeen = false; career.ver++; E.say('cr_rogue', 0); if (E.rogue) E.rogue(x, z); return false; }   // (0.42.0: colleagues in sight turn on him at once)
     if (cop.msgT <= 0) { cop.msgT = 6; E.say('msg_misconduct', 0); }
     return true;
 }

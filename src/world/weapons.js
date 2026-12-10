@@ -433,7 +433,7 @@ export function phonePose(P, slot, k) {
 // 12 matte cloth in the item's colour, 1 dark glass, 2 chrome, 3 by vertex colour). Each is modelled in the rest pose (T-pose,
 // facing +z, metres) about its bone's joint (the head's; the left hand's = the wrist) and carried by that bone's pose
 // (accPose). Original shapes.
-export const ACC_N = 9;                                              // cap, beanie, bucket, fedora, sunglasses, aviators, glasses, a watch (strap), a watch (metal)
+export const ACC_N = 12;                                              // cap, beanie, bucket, fedora, sunglasses, aviators, glasses, a watch (strap), a watch (metal)
 const HC = [0, 0.12, 0.02];                                          // the head's centre from the head joint (rest, body 0: the head 1.58-1.81 m, the eyes 1.70 m, 8 cm before the joint's line)
 function ell(cx, cy, cz, rx, ry, rz, a0, a1, rows, n, yBias) {        // rings of an ellipsoid from latitude a0 to a1 (radians, 0 the equator)
     const P = [];
@@ -475,6 +475,23 @@ export function buildAcc(i) {
         }
         tube(b, [[hx - 0.01, ey + 0.008, ez + 0.003], [hx, ey + 0.012, ez + 0.006], [hx + 0.01, ey + 0.008, ez + 0.003]], 0.0024, 5, W, fr, 225, false);
         if (i === 5) tube(b, [[hx - 0.058, ey + 0.021, ez - 0.001], [hx, ey + 0.024, ez + 0.006], [hx + 0.058, ey + 0.021, ez - 0.001]], 0.0016, 5, W, fr, 225, false);
+    } else if (i === 9) {                                             // (0.42.0) a police peaked cap: the crown flaring to a flat top, a black
+        // band with the cap's metal badge in front, a black lacquered visor
+        grid(b, ringBand(hx, hy, hz - 0.006, [[0.105, 0.0], [0.108, 0.045], [0.128, 0.082], [0.132, 0.094], [0.124, 0.102], [0.0, 0.104]], 28), 28, W, 12, 228, true, false);
+        grid(b, ringBand(hx, hy, hz - 0.006, [[0.104, -0.012], [0.109, -0.01], [0.109, 0.034], [0.105, 0.036], [0.104, -0.012]], 28), 28, DK, 3, 205, true, false);
+        disc(b, hx, hy + 0.03, hz - 0.006 + 0.108 * 1.08 + 0.004, 0.016, 0, 0.2, 1, 12, [215, 180, 90], 2);
+        loft(b, [[hz + 0.1, hy - 0.006, 0.003, 0.088, 2.2], [hz + 0.135, hy - 0.022, 0.003, 0.078, 2.2], [hz + 0.158, hy - 0.036, 0.0028, 0.058, 2], [hz + 0.165, hy - 0.04, 0.0025, 0.04, 2]], 16, [12, 12, 14], 3, 215, true);
+    } else if (i === 10) {                                            // (0.42.0) a ballistic helmet: a high-cut shell over the ears, a rim, a
+        // mount for night sight in front, the side rails
+        grid(b, ell(hx, hy + 0.012, hz - 0.01, 0.124, 0.122, 0.134, -0.28, 1.52, 8, 28, (c) => (c > 0.4 ? (c - 0.4) * 0.05 : 0)), 28, W, 12, 228, true, false);
+        grid(b, ringBand(hx, hy + 0.012 - 0.033, hz - 0.01, [[0.121, 0.0], [0.13, 0.002], [0.13, 0.01], [0.121, 0.012], [0.121, 0.0]], 28), 28, W, 12, 200, true, false);
+        disc(b, hx, hy + 0.07, hz - 0.01 + 0.13 * 1.0, 0.022, 0, 0.45, 1, 4, DK, 3);
+        for (const sx of [-1, 1]) tube(b, [[hx + sx * 0.125, hy + 0.005, hz - 0.07], [hx + sx * 0.127, hy + 0.012, hz + 0.03]], 0.008, 4, DK, 3, 205, true);
+    } else if (i === 11) {                                            // (0.42.0) the motorcycle squad's open-face helmet: a deep white shell down to
+        // the jaw behind and the brow in front, a dark peak, the chin strap
+        grid(b, ell(hx, hy + 0.008, hz - 0.012, 0.128, 0.13, 0.14, -0.7, 1.55, 10, 28, (c) => (c > 0.0 ? c * c * 0.085 : 0)), 28, W, 12, 235, true, false);
+        loft(b, [[hz + 0.115, hy + 0.045, 0.003, 0.09, 2.2], [hz + 0.15, hy + 0.04, 0.003, 0.08, 2.2], [hz + 0.17, hy + 0.033, 0.0026, 0.06, 2]], 16, [14, 14, 16], 3, 215, true);
+        for (const sx of [-1, 1]) tube(b, [[hx + sx * 0.112, hy - 0.04, hz + 0.0], [hx + sx * 0.06, hy - 0.11, hz + 0.05], [hx, hy - 0.125, hz + 0.06]], 0.004, 4, DK, 3, 200, false);
     } else {                                                          // a watch on the left wrist (the back of the wrist up, +y): the strap round it, the case, the dial
         const sx = -0.03, P = [];
         for (const dx of [-0.011, 0.011]) { const R = []; for (let k = 0; k < 20; k++) { const t = k / 20 * 6.2832; R.push([sx + dx, Math.sin(t) * 0.03 + 0.002, Math.cos(t) * 0.034 - 0.002]); } P.push(R); }
@@ -497,7 +514,7 @@ function poseBone(P, bone, out) {
 }
 export function accPose(P, i, out) {
     if (!crowd.animI || !crowd.J.rest) return false;
-    const bone = i >= 7 ? 9 : 5, M = MB, r = crowd.J.rest[P.body][bone];
+    const bone = i === 7 || i === 8 ? 9 : 5, M = MB, r = crowd.J.rest[P.body][bone];
     poseBone(P, bone, M);
     const hx = M[0] * r[0] + M[1] * r[1] + M[2] * r[2] + M[3], hy = M[4] * r[0] + M[5] * r[1] + M[6] * r[2] + M[7], hz = M[8] * r[0] + M[9] * r[1] + M[10] * r[2] + M[11];
     const sc = 0.9 + P.col[3] / 255 * 0.2, c = Math.cos(P.rh), s = Math.sin(P.rh);

@@ -604,9 +604,12 @@ void main() {
     // colour): tops 0 a T-shirt, 1 a shirt, 2 a polo, 3 stripes, 4 a hoodie, 5 an open jacket, 6 a track top; bottoms 0 plain, 1 jeans,
     // 2 track pants, 3 cargo
     int pt = 0, pb = 0; if (sty >= 16) { pt = (sty - 16) - ((sty - 16) / 8) * 8; pb = (sty - 16) / 8; sty = 0; }
+    // (0.42.0) bottoms 8 + u = police unit u's uniform (src/sim/uniforms.js): gloves, a balaclava (6), a vest's bulk, knee pads (6)
+    int uni = pb >= 8 ? pb - 8 : -1; bool glove = uni == 2 || uni == 3 || uni == 6 || uni == 7, vest = uni >= 4 && uni != 5 || uni == 5;
     float glit = sty >= 5 ? 1.0 : 0.0; if (sty >= 5) sty -= 3;           // (0.15.0, a club night: 5-7 = 2-4 in sequins that catch the light)
     bool crop = sty == 1 || sty == 4, bare = sty == 2 || sty == 3, skirt = sty == 2 || sty == 3;
     if (hood) scarf = true;
+    if (uni == 6) scarf = true;
     vec3 p0 = a_pos, col = i_skin.rgb, nr = a_nrm.xyz;
     float kind = 0.0;
     vec4 cov = vec4(-1.0);                  // scarf, shoes, bottom, top
@@ -631,17 +634,19 @@ void main() {
         if (reg <= 1) {                     // head and neck: a headscarf leaves the face
             vec2 q = vec2(p0.x / u_b2.z, (p0.y - u_b2.x) / u_b2.w);
             float fz = max(0.0, (u_b2.y - p0.z) / 0.03), e = reg == 1 ? 4.0 : dot(q, q) + fz * fz;
-            if (scarf) cov.x = (e - 1.0) * 0.05;
+            if (scarf) cov.x = uni == 6 ? 1.0 : (e - 1.0) * 0.05;
+            if (uni == 6) cov.w = 1.0;                                  // (0.42.0 the balaclava runs into the collar: no skin at the seam)
             if (hood && cov.x > 0.0) {      // the hood: off the head, a soft point at the top behind
                 float up = clamp((p0.y - u_b2.x) / (u_b2.w * 1.6), 0.0, 1.0), bk = clamp((u_b2.y - 0.04 - p0.z) / 0.14, 0.0, 1.0), tp = up * bk;
                 p0 += nr * 0.013 * smoothstep(0.0, 0.03, cov.x); p0.y += 0.055 * tp * tp; p0.z -= 0.075 * tp * tp;
             }
         } else if (reg <= 3) {              // hands and arms: short or long sleeves (none: sleeveless)
-            cov.w = bare ? -1.0 : (((fl & 1) != 0 ? 1.88 : 0.62) - armT) * u_b3.z;
+            cov.w = bare ? -1.0 : ((glove ? 2.7 : (fl & 1) != 0 ? 1.88 : 0.62) - armT) * u_b3.z;
         } else if (reg == 4) {              // trunk: the collar (higher under a scarf), the waist
             float r = length(vec2(p0.x, (p0.z - u_b1.w) * 0.8));          // the neck opening: round, a little lower in front
             cov.w = scarf ? u_b1.x + 0.08 - p0.y : max(u_b1.x - max(0.0, p0.z - u_b1.w) * 0.5 - p0.y, r - u_b2.z * 1.1);
             cov.z = u_b1.y - p0.y;
+            if (vest) { float vy = u_b1.x - p0.y, vb = u_b1.x - u_b1.y, m = smoothstep(0.04, 0.08, vy) * (1.0 - smoothstep(vb - 0.04, vb, vy)); p0 += nr * (uni == 4 ? 0.006 : uni == 6 ? 0.02 : 0.013) * m; }
             if (crop) cov.w = min(cov.w, p0.y - (u_b1.y + 0.1));                   // (the midriff bare between the top and the waistband)
             if (bare && p0.y > u_b1.x - 0.16) cov.w = min(cov.w, u_b0.x * 0.78 - abs(p0.x));   // (the shoulders bare: only up there)
             if ((djl && !hood) || pt == 4) {   // the hood down: a fold of cloth across the shoulders behind (a hoodie's too)
@@ -651,6 +656,7 @@ void main() {
         } else {                            // legs and feet: trousers or shorts, shoes
             cov.z = skirt ? -1.0 : (((fl & 2) != 0 ? 1.0 : 1.94) - legT) * u_b3.w;
             cov.y = (legT - u_b1.z) * u_b3.w;
+            if (uni == 6) { float kn = (u_b0.z + u_b0.w) * 0.5; p0 += nr * 0.014 * exp(-(p0.y - kn) * (p0.y - kn) * 500.0) * smoothstep(0.0, 0.03, p0.z - u_b3.y); }
             if (robe && legT < u_b1.z - 0.1) { vec2 ax = vec2(sign(p0.x) * u_b3.x, u_b3.y); p0.xz = ax + (p0.xz - ax) * 0.55; }
         }
         float w = smoothstep(-0.004, 0.02, max(max(cov.x, cov.y), max(cov.z, cov.w)));
@@ -661,7 +667,7 @@ void main() {
         if (skirt) { float hem = u_b0.z - (sty == 3 ? 0.26 : 0.2); p0.y = u_b1.y - (u_b1.y - p0.y) * (u_b1.y - hem) / (u_b1.y - u_b0.w); }
         cov.z = 1.0;
     } else {                                // hair, beard, eyebrows (hair colour), eyes
-        bool hide = (reg <= 14 && (hs != reg - 11 || scarf)) || (reg == 15 && (fl & 8) == 0);
+        bool hide = (reg <= 14 && (hs != reg - 11 || scarf)) || (reg == 15 && ((fl & 8) == 0 || uni == 6));
         if (hide) { gl_Position = vec4(0.0, 0.0, -2.0, 1.0); return; }
         col = reg == 17 ? vec3(1.0) : i_hair.rgb; kind = 1.0;
     }
@@ -725,10 +731,85 @@ float folds(int reg) {
     return f;
 }
 #ifndef LITE
+// (0.42.0) a police unit's uniform (v_pat.y = 8 + unit; src/sim/uniforms.js): the red shoulder patch, the chest's metal badge,
+// epaulettes, pockets, a tie, belts, the motorcycle squad's strap, vests (POLICE in letters from 3x5 bitmaps, reflective bands,
+// pouches), gloves, knee pads. v_g / v_rp: where on the body (rest pose, metres); colours as bytes / 255
+int uniOf() { int b = int(v_pat.y + 0.5); return b >= 8 ? b - 8 : -1; }
+float glyph(int l, vec2 q) {
+    if (q.x < 0.0 || q.x >= 1.0 || q.y < 0.0 || q.y >= 1.0) return 0.0;
+    int m = l == 0 ? 18927 : l == 1 ? 31599 : l == 2 ? 31012 : l == 3 ? 29847 : l == 4 ? 31015 : 31207;   // P O L I C E
+    int cx = int(q.x * 3.0), cy = int(q.y * 5.0);
+    return float((m >> (cy * 3 + 2 - cx)) & 1);
+}
+float word(vec2 p) {                                                  // "POLICE" across p (0..1, 0..1 top down)
+    float lx = p.x * 6.0; int li = int(floor(lx)); if (li < 0 || li > 5 || p.y < 0.0 || p.y > 1.0) return 0.0;
+    return glyph(li, vec2(fract(lx) * 1.33 - 0.08, p.y));
+}
+float beltAt(vec3 c0) { return abs(v_rp.y - u_b1.y - 0.01) < 0.022 ? 1.0 : 0.0; }
+vec3 uniTop(int reg, int u) {
+    vec3 c = v_top, sc = v_scarf; float x = v_g.x, y = v_g.y, z = v_g.z; bool front = z > 0.0;
+    vec3 RED = vec3(0.66, 0.1, 0.12), GOLD = vec3(0.86, 0.68, 0.26), SILV = vec3(0.8, 0.82, 0.85), NAVY = vec3(0.09, 0.11, 0.21), BLK = vec3(0.05, 0.055, 0.065), WHT = vec3(0.93);
+    if (reg <= 1) return u == 6 ? sc : c;                            // (the neck: the balaclava's, or the collar)
+    if (reg == 2 || reg == 3) {                                                   // the arms: gloves, the unit's patch high on the outside of each sleeve
+        float at = (abs(v_rp.x) - u_b0.x) / (u_b0.y - u_b0.x) * 2.0;
+        if (at > 1.86) return u == 2 || u == 3 ? WHT : BLK;
+        if (u != 5 && y > 0.0) {
+            vec2 d = vec2((x - 0.085) / 0.032, z / 0.026); float r = max(abs(d.x) * 0.9 + max(0.0, d.x) * 0.25, abs(d.y));
+            if (u == 6 || u == 7) { if (length(d) < 1.0) return length(d) > 0.8 ? BLK : length(d) < 0.32 ? GOLD : RED; }
+            else if (r < 1.0) return r > 0.82 ? GOLD : (abs(d.x) < 0.2 && abs(d.y) < 0.35) ? GOLD : RED;
+        }
+        if (u == 3 && x > 0.3 && x < 0.32) c *= 0.7;
+        return c;
+    }
+    if (reg != 4) return c;
+    float vb = u_b1.x - u_b1.y, ax = abs(x), sd = sign(x);
+    if (beltAt(c) > 0.5) return front && ax < 0.022 ? SILV : (u == 2 || u == 3) ? WHT : BLK;
+    if (u == 5 || u >= 4) {                                           // a vest over the top: chest and back, the straps over the shoulders
+        bool on = y > 0.075 && y < vb - 0.02, strap = y <= 0.075 && ax > 0.055 && ax < 0.1;
+        if (on || strap) {
+            vec3 v = sc; float e = min(y - 0.075, vb - 0.02 - y);
+            if (on && e < 0.006) v *= 0.7;
+            if (u == 4) {                                             // reflective bands round it, POLICE on a navy panel front and back
+                if (abs(y - vb * 0.58) < 0.016 || abs(y - vb * 0.8) < 0.016 || (strap && ax > 0.07 && ax < 0.085)) return SILV;
+                if (abs(y - 0.16) < 0.036 && ax < 0.135) { vec2 p = vec2((x * (front ? 1.0 : -1.0) + 0.125) / 0.25, (y - 0.132) / 0.056); return word(p) > 0.5 ? WHT : NAVY; }
+                return v;
+            }
+            float tx = front ? 0.105 : 0.145, ty = front ? 0.135 : 0.105, th = front ? 0.052 : 0.072;
+            vec2 p = vec2((x * (front ? 1.0 : -1.0) + tx) / (tx * 2.0), (y - ty) / th);
+            if (word(p) > 0.5) return WHT * (u == 5 ? 1.0 : 0.85);
+            if (u == 6 && front && y > 0.27 && y < 0.36 && ax < 0.12) { float px = fract((x + 0.12) / 0.08); return px < 0.1 || y < 0.275 ? v * 0.55 : v * 1.25; }   // three pouches
+            if ((u == 6 || u == 7) && fract(y / 0.024) < 0.18 && y > 0.22) v *= 0.75;   // webbing rows
+            return v;
+        }
+        if (u == 5) return c;                                         // (the plain shirt under the judicial police's vest)
+    }
+    // the service shirt / jacket: epaulettes, the metal badge, pockets, a tie (summer, traffic), the zip (winter, motorcycle), the strap
+    if (y < 0.035 && ax > 0.065 && abs(z) < 0.035) { vec3 ep = u == 1 || u == 2 ? NAVY : c * 0.62; return ax > 0.1 && ax < 0.112 ? SILV : ep; }
+    if (front) {
+        if (u == 3 && abs(x - (0.13 - y * 0.55)) < 0.012) return WHT;
+        if (abs(x - 0.075 * sd) < 0.03 && y > 0.12 && y < 0.17 && x > 0.0) { float r = length(vec2((x - 0.075) / 0.022, (y - 0.145) / 0.024)); if (r < 1.0) return r > 0.7 ? GOLD : SILV * (0.8 + 0.2 * step(0.35, r)); }
+        if (ax > 0.04 && ax < 0.12 && y > 0.175 && y < 0.28) { if (abs(y - 0.19) < 0.003 || ax < 0.044 || ax > 0.116 || y > 0.276) c *= 0.8; }
+        if ((u == 1 || u == 2) && y > 0.02 && y < 0.36 && ax < 0.011 + (y - 0.02) * 0.035) return NAVY * (y < 0.045 ? 0.8 : 1.0);
+        if ((u == 0 || u == 3) && ax < 0.003) c *= 0.55;
+        if ((u == 1 || u == 2) && ax < 0.014 && fract(y / 0.075) < 0.1) c *= 0.85;
+    } else if (u == 3 && abs(x - (0.13 - y * 0.55)) < 0.012) return WHT;
+    return c;
+}
+vec3 uniBot(int reg, int u) {
+    vec3 c = v_bot; float ox = v_g.x, y = v_g.y, z = v_g.z;
+    if (beltAt(c) > 0.5) return z > 0.0 && reg == 4 && abs(v_rp.x) < 0.022 ? vec3(0.8, 0.82, 0.85) : (u == 2 || u == 3) ? vec3(0.93) : vec3(0.05, 0.055, 0.065);
+    if (reg != 5) return c;
+    if (u == 5) { if (abs(z) < 0.004 && ox > 0.0) c = mix(c, vec3(0.78, 0.6, 0.3), 0.55); return c; }   // jeans
+    if (u == 6) { float kn = (u_b0.z + u_b0.w) * 0.5; if (z > 0.02 && abs(v_rp.y - kn) < 0.05) return vec3(0.09, 0.095, 0.11) * (abs(v_rp.y - kn) > 0.042 ? 0.6 : 1.0); }
+    if (u >= 6 && ox > 0.02 && y > 0.3 && y < 0.48 && abs(z) < 0.06) c *= abs(z) > 0.052 || y < 0.31 || y > 0.47 ? 0.72 : 0.9;   // cargo pockets
+    if (u < 5 && abs(z) < 0.003 && ox > 0.0) c *= 0.75;               // the trousers' side seam
+    return c;
+}
 // (0.16.27) what a top is (v_pat.x): its collar, buttons, stripes, pocket, open front, track stripes; v_scarf: its second colour.
 // v_g: where on it (see PEOPLE_VS). Lines from distances: no texture, no hash.
 vec3 topOf(int reg) {
     int t = int(v_pat.x + 0.5); vec3 c = v_top, s = v_scarf; float x = v_g.x, y = v_g.y, z = v_g.z;
+    int u = uniOf(); if (u >= 0) return uniTop(reg, u);
     if (t == 0) return c;
     if (reg == 4) {
         bool front = z > 0.0;
@@ -761,6 +842,7 @@ vec3 topOf(int reg) {
 // the outside, a cuff), cargo (a pocket on the side of each thigh)
 vec3 botOf(int reg) {
     int t = int(v_pat.y + 0.5); vec3 c = v_bot; float ox = v_g.x, y = v_g.y, z = v_g.z;   // (0.17.3: ox, never o = the output: the TV's Mali compiler took it for that vec4)
+    int u = uniOf(); if (u >= 0) return uniBot(reg, u);
     if (t == 0 || reg != 5) return c;
     if (t == 1) { c *= 1.0 + 0.12 * exp(-(y - 0.22) * (y - 0.22) * 40.0) * step(0.0, z); if (abs(z) < 0.004 && ox > 0.0) c = mix(c, vec3(0.78, 0.6, 0.3), 0.55); }
     else if (t == 2) { if (abs(z) < 0.018 && ox > 0.0 && abs(z) > 0.006) c = v_scarf; if (y > 0.86) c *= 0.8; }

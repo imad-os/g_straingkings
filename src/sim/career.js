@@ -93,7 +93,7 @@ export function careerLoad(o) {
     career.rank = 0; career.xp = 0; career.uni = 0; career.car = 0; career.shift = false; career.shiftMin = 0; career.misconduct = 0;
     const S = career.st; S.arr = S.stops = S.calls = S.purs = S.fail = S.shifts = S.pay = 0;
     if (o && typeof o === 'object') {
-        career.xp = Math.max(0, o.x | 0); career.rank = rankOf(career.xp); career.uni = Math.min(UNIFORMS.length - 1, Math.max(0, o.u | 0));
+        career.xp = Math.max(0, o.x | 0); career.rank = rankOf(career.xp); career.uni = Math.min(7, Math.max(-1, o.u === undefined ? 0 : o.u | 0));   // (0.42.0: the 8 units of src/sim/uniforms.js, -1 his own clothes)
         career.car = Math.max(0, Math.min(PATROL.length - 1, o.c | 0)); career.shift = !!o.s; career.shiftMin = Math.max(0, +o.m || 0); career.misconduct = o.mc | 0;
         if (o.st) for (const k in S) S[k] = Math.max(0, o.st[k] | 0);
     }

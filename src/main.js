@@ -85,6 +85,7 @@ import { locks, lockOf, pinsOf } from './sim/locks.js';
 import { TCH, touchRun, touchClear, touchLookInit } from './touch.js';   // (0.38.0 the phone's pad: run with the stick, look with a finger)
 import { saveGame, loadGame, clearSave, resetRun } from './sim/save.js';
 import { slotKey } from './sim/career.js';
+import { UNITS } from './sim/uniforms.js';   // (0.42.0)
 import { cop, copInit, copStep, copReset, command as copCommand, lastFound, acceptCall, declineCall, KINDS as COP_KINDS } from './sim/cop.js';   // (0.41.0 the officer's work)
 import { cw, initCmdWheel, openCmdWheel, closeCmdWheel, cmdWheelStick, cmdWheelInput } from './ui/cmdwheel.js';
 import { FOOT, DRIVE, F, D, ACTS, ctl, CAM_SPEEDS, XCOLS, XSIZES, loadControls, val, down, actAt, btnOf, glyph, stick, isClick, pads as PADS } from './controls.js';
@@ -713,7 +714,7 @@ function update(dt) {
     milTick(dt);                                                       // (0.26.0 the military bases and their helicopter: src/sim/military.js)
     talkStep(dt); if (!room.on) socialStep(dt);                       // (0.16.0 talking with people, 0.16.7 people with each other: src/sim/talk.js)                         // (0.15.1 his girlfriend: src/sim/romance.js)
     if (rel.msg) { toast(t[rel.msg] || '', 3500); rel.msg = ''; saveGame(tod); }
-    copStep(dt); cmdWheelStick();                                     // (0.41.0 the officer's calls and suspects, src/sim/cop.js)
+    copStep(dt); cmdWheelStick(); uniformCheck();                                     // (0.41.0 the officer's calls and suspects, src/sim/cop.js)
     if (isCriminal()) viceStep(dt, clock.min >= 21 * 60 || clock.min < 5 * 60);         // (0.15.3 the arc against the ring: src/sim/vice.js)
     if (vc.msg) { toast(t[vc.msg] || '', 3500); vc.msg = ''; saveGame(tod); }
     if (vc.card) { mission.banner = t[vc.card] || ''; mission.bannerSub = ''; mission.bannerT = 6; mission.bannerKind = 'note'; vc.card = ''; }
@@ -902,11 +903,9 @@ setShopEnv({ state: (S, id) => {
 }, act: () => story.idx >= 16 ? 2 : 1 });                          // (Act 1 done: the club is for sale)
 shopEnv.ate = (id) => { if (id === 'energy' || id === 'coffee') { stamina.v = stamina.max; stamina.tired = false; } };   // (a coffee, an energy drink: breath back)
 // (0.40.0) the police station's rows (src/sim/shops.js kind 'station'): the shift, the uniforms, his patrol car, his record
-function wearUniform(k) {
-    const U = UNIFORMS[k] || UNIFORMS[0];
-    for (const key of ['tops', 'bottoms', 'shoes', 'trad', 'hats', 'glasses', 'watches']) { clo.wear[key] = U[key]; if (U[key]) clo.own[U[key]] = 1; }
-    clo.ver++; if (player.P) applyOutfit(player.P, clo.wear);
-}
+function wearUniform(k) { career.uni = k; career.ver++; uniformCheck(); }
+// (0.42.0) his unit's uniform over his own clothes (src/sim/uniforms.js), whenever the career or his choice says another
+function uniformCheck() { const u = isPolice() ? career.uni : -1; if (u === clo.uni) return; clo.uni = u; clo.ver++; if (player.P) applyOutfit(player.P); }
 function spawnPatrol(S, k) {
     const L = world.cars.left;
     for (let i = L.length - 1; i >= 0; i--) if (L[i].patrol && !(drive.on && drive.veh === L[i])) L.splice(i, 1);   // (one patrol car of his at a time)
@@ -917,14 +916,15 @@ function spawnPatrol(S, k) {
 }
 shopEnv.station = (S, id) => {
     const rk = () => t.cr_ranks[career.rank];
-    if (id === 'shift') { if (!startShift()) return ''; wearUniform(career.uni); saveGame(tod); toast(t.msg_shiftOn, 3000); return ''; }
+    if (id === 'shift') { if (!startShift()) return ''; if (career.uni < 0) wearUniform(0); saveGame(tod); toast(t.msg_shiftOn, 3000); return ''; }
     if (id === 'shiftEnd') {
         const r = endShift(); if (!r) return 'noShift';
         if (r.pay > 0) { why('salary', 'police'); game.money += r.pay; }
         toast(t.msg_shiftOff.replace('%d', r.pay).replace('%x', r.xp) + (r.up ? '   ·   ' + t.msg_rankUp.replace('%r', rk()) : ''), 4500);
         saveGame(tod); return '';
     }
-    if (id[0] === 'u') { career.uni = +id[3]; career.ver++; wearUniform(career.uni); saveGame(tod); return 'uniOn'; }
+    if (id === 'civ') { wearUniform(-1); saveGame(tod); return 'uniOn'; }
+    if (id[0] === 'u') { const k = +id[3]; if (career.rank < UNITS[k][8]) return 'rankLow'; wearUniform(k); saveGame(tod); return 'uniOn'; }
     if (id[0] === 'p' && id[1] === 'v') { const k = +id[2]; if (career.rank < PATROL[k][2]) return 'rankLow'; career.car = k; spawnPatrol(S, k); openMenu(false); if (room.on) leaveClub(); return 'pvOut'; }
     if (id === 'stats') { const s = career.st; toast(t.cr_stats.replace('%a', s.arr).replace('%s', s.stops).replace('%c', s.calls).replace('%p', s.purs).replace('%f', s.fail).replace('%w', s.shifts), 5000); return ''; }
     return '';
@@ -1851,6 +1851,7 @@ function fillWeapons() {
     else if (player.on && !player.dead && !seq.on && !(arms.cur === 7 && arms.act === 3 && arms.actHit)) weaponAt(player.P, arms.cur, true);   // (the bottle he just threw: in the air)
     const A = agents.list;
     for (let i = 0; i < A.length; i++) { const a = A[i]; if (a.on && !a.inCar && (a.hostile || a.role === 1 || (a.ally && a.w > 0))) weaponAt(a.P, a.w, false); }
+    for (let i = 0; i < A.length; i++) { const a = A[i]; if (a.on && !a.inCar && a.hat >= 0 && a.P.on && a.dist < 80 && accPose(a.P, a.hat, WP)) accInst(KEY_ACC + a.hat, a.hatC); }   // (0.42.0 the officers' caps and helmets)
     for (let i = 0; i < fire.bottles.length; i++) if (bottlePose(i, WP)) wpnInst(KEY_WPN + 6);
 }
 // the driver's door open (getting in or out, src/sim/enter.js door): the doorway on the car, the leaf turned on its hinge
@@ -2426,6 +2427,7 @@ const copEnv = {
     heat: () => heat.level,
     busy: () => !!story.cur || !!jobs.kind || room.on || game.over,
     policeCars: () => world.cars.police,
+    rogue: (x, z) => { let seen = false; const L = world.cars.police; for (let i = 0; i < L.length && !seen; i++) if ((L[i].x - x) ** 2 + (L[i].z - z) ** 2 < 6400) seen = true; for (let i = 0; i < agents.list.length && !seen; i++) { const A = agents.list[i]; if (A.on && A.role === 0 && A.P.hp > 0 && (A.x - x) ** 2 + (A.z - z) ** 2 < 6400) seen = true; } if (seen) setWanted(Math.max(2, heat.level), x, z); },
 };
 function copOrder(id) {
     const r = copCommand(id); if (!r) return;

@@ -720,6 +720,19 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   `SK.switchCareer`, `SK.stationUse(id)`, `SK.career`. Check: `SDK=... node tests/career.mjs <out>` (26 checks, pictures per career).
   **Not done yet** (todo.md "Police career"): the officer's own 3D model and patrol car model (CC0 candidates found on Poly Pizza),
   dispatch calls, incidents, arrests, traffic stops, pursuits, his own radio, animations and sounds (Stages 2-5).
+- **0.42.0 police units' uniforms + the police HUD's own design** (owner 2026-12-10: "search Moroccan police suits ... the police who
+  specialise in criminals, many types, realistic"; "the whole HUD's styles, the minimap square, not the accent colour"). `src/sim/uniforms.js`
+  `UNITS` (after the 2017 uniform reform, press photos): 0 urban (navy jacket), 1 summer (white shirt, navy tie), 2 traffic (white, white
+  gloves / belt, white-topped cap), 3 motorcycle (white helmet, white strap), 4 tourist (orange reflective vest), 5 judicial (plain clothes,
+  black POLICE vest), 6 anti-gang (helmet, balaclava, plate carrier), 7 intervention (black, cap, vest); generic names, our own red patch.
+  Drawn per pixel: PEOPLE_FS `uniTop` / `uniBot` (bottoms kind 8 + unit: `c[23] = 16 + 7 + 8 * (8 + u)`; "POLICE" from 3x5 bitmaps in
+  `word()`), PEOPLE_VS gloves / balaclava / vest bulk / knee pads; hats are meshes `buildAcc` 9 peaked cap, 10 ballistic helmet, 11
+  motorcycle helmet (`ACC_N` 12; agents' `A.hat` / `A.hatC` drawn in main.js `fillWeapons`). Officers' unit: `unitFor(stars, kind, summer)`
+  (`agents.uni` forces the next one); the hero: `clo.uni` over his clothes (`applyOutfit`), station rows uni0..uni7 by rank + `civ`.
+  **The police HUD** (play.js `mmSq`, `#hud.copHud`, css "0.42.0"): a square map with cut corners, grid and brackets (MM_FS `u_sq`),
+  one status panel (digital clock, money, health / armour bars `--p`), an angular weapon box, dispatch-style toasts. Colleagues in sight
+  of a rogue officer's crime set 2 stars at once (`copEnv.rogue`). Check: `SDK=... node tests/uniforms.mjs <out>` (line-up front / back,
+  vest close-ups, the hero), `tests/cop.mjs`, `tests/career.mjs`.
 - **0.41.0 the officer's work** (owner 2026-12-10: "the HUD very different, the stage 3 commands on a wheel with L, officers react
   as colleagues or attack me, the stations on the map, crimes from time to time"): `src/sim/cop.js` (`cop.call` st 0 offered / 1 taken /
   2 on scene, `KINDS`, `CMDS`, `command(id)`, suspects `A.sus` calm / stopped / hands / down / cuffed / flee / fight, `callBackup`,

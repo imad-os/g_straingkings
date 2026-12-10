@@ -95,8 +95,8 @@ check(!/witness|Ilyas|Mourad/i.test(B.toast), 'police career: no line of the cri
 check(!B.story && B.threads.length === 0, 'police career: no crime mission running, none of the story\'s messages (' + B.threads.join(',') + ')');
 
 // the station: in uniform at its door, a shift, a patrol car
-const st = await page.evaluate(() => { const K = window.SK, S = K.stationShop(), d = Math.hypot(K.player.x - (S.px || S.x), K.player.z - (S.pz || S.z)); return { d: Math.round(d), top: K.clo.wear.tops, hat: K.clo.wear.hats }; });
-check(st.d < 30 && /navy/.test(st.top) && /cap/.test(st.hat), 'a new police game starts at the station in uniform (' + st.d + ' m, ' + st.top + ', ' + st.hat + ')');
+const st = await page.evaluate(() => { const K = window.SK, S = K.stationShop(), d = Math.hypot(K.player.x - (S.px || S.x), K.player.z - (S.pz || S.z)); return { d: Math.round(d), uni: K.clo.uni, c23: K.player.P.col[23] }; });
+check(st.d < 30 && st.uni === 0 && st.c23 === 16 + 7 + 64, 'a new police game starts at the station in uniform (' + st.d + ' m, unit ' + st.uni + ', ' + st.c23 + ')');   // (0.42.0: src/sim/uniforms.js)
 await page.evaluate(() => window.SK.stationUse('shift'));
 check(await page.evaluate(() => window.SK.career.shift), 'a shift starts at the station');
 await page.evaluate(() => { const K = window.SK; K.setClock(K.clock.min + 0.01); });

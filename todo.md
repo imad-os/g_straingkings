@@ -11,6 +11,9 @@ release notes of `docs/DESIGN.md` / `CLAUDE.md`. The phone's plan stays in `docs
   off duty a crime nearby every 150-260 s), the L command wheel (stop, hands up, get down, cuff, search, arrest, take the call,
   backup), suspects calm / fleeing / fighting, tackles, arrests with pay + XP, backup officers, colleagues greeting him, the
   rogue officer (they hunt him; XP lost), the police HUD and call card, three stations with a shield marker. `tests/cop.mjs`.
+- **Done in 0.42.0:** eight units' uniforms (urban, summer, traffic, motorcycle, tourist, judicial, anti-gang, intervention) for him
+  and every officer, by the stars and the call; the police HUD's own design (square map, status panel). Left: white gloves are drawn
+  only with long sleeves; no traffic officers posted at junctions yet; motorcycle squads have no motorbikes in pursuits yet.
 - **Stage 1 assets:** the officer's own 3D model (CC0 candidate: Poly Pizza "SWAT" Btfn3G5Xv4) and a real patrol car model (CC0
   Poly Pizza "Police Car" BwwnUrWGmV / "SUV" xsMtZhBkxL, in a Moroccan white / blue livery). The owner's zip (2026-12-10, 22
   low-poly GLBs, US livery, no licence file) was judged too toy-like next to the game's cars: not used.

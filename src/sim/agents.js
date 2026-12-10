@@ -14,7 +14,8 @@ import { gunshot, impact, punch } from '../audio/sound.js';
 import { rng } from '../engine/math.js';
 import { arms, hurt, crime, mark, WEAPONS } from './combat.js';
 import { game, fate } from './state.js';
-import { weather } from '../world/rain.js';
+import { weather, season } from '../world/rain.js';
+import { dressUniform, hatColOf, unitFor } from './uniforms.js';   // (0.42.0 the units' uniforms)
 import { encHostile, encDeath, encGone, encPlayerHurt } from './focus.js';
 import { MOVES, TUNE as FTUNE } from './fight/moves.js';
 import { knockDown as knockPerson, staggers } from './fight/fight.js';
@@ -37,7 +38,7 @@ const AWP = [
 ];
 for (const W of AWP) W.fists = W.melee && (W.clip === 'jab' || W.clip === 'cross');   // (Stage 2: fists fight with his moves)
 const LOCO = [['idle', 0], ['walk', 1.35], ['jog', 3.3], ['run', 6.2]];
-export const agents = { list: [], seen: false, armedSeen: false, level: 0, ally: null };   // ally (0.16.0): the partner at his side (src/sim/romance.js)   // level: the stars (src/sim/police.js sets it)
+export const agents = { list: [], seen: false, armedSeen: false, level: 0, ally: null, uni: -1 };   // uni (0.42.0): the unit of the next officer spawned (-1: by the stars)   // ally (0.16.0): the partner at his side (src/sim/romance.js)   // level: the stars (src/sim/police.js sets it)
 // the law's units (0.8.4): police, the intervention unit, the army: their aim, their weapons' harm, how much they take
 const ACC_U = [1, 1.2, 1.4], DMG_U = [1, 1.25, 1.6], HP_U = [100, 150, 175];
 // (0.9.7, owner: "1 and 2 stars are overpowered") the law by stars: how well they aim, how hard it hits, how long they pause
@@ -70,9 +71,10 @@ function outfit(A, role) {
     P.body = female ? 1 : 0; P.scale = 0.97 + R() * 0.07;
     const t = Math.pow(R(), 1.3);
     col(c, 0, Math.round(255 - 97 * t), Math.round(230 - 113 * t), Math.round(209 - 117 * t), Math.round((P.scale - 0.9) / 0.2 * 255));
-    if (role === 0) {                                   // a police officer: navy shirt and trousers, black shoes
-        col(c, 1, 26, 36, 70, 1 | (!female && R() < 0.3 ? 8 : 0)); col(c, 2, 20, 26, 46, female ? 2 : 1); col(c, 3, 14, 14, 16, 100 + Math.floor(R() * 90));   // (0.14.0: shoe byte 4 = the build)
-        col(c, 4, 20, 16, 14, 0); col(c, 5, 26, 36, 70, 0);
+    A.hat = -1;
+    if (role === 0) {                                   // (0.42.0) a police officer in his unit's uniform (src/sim/uniforms.js), its cap / helmet
+        const u = agents.uni >= 0 ? agents.uni : unitFor(agents.level, '', season.v === 1);
+        col(c, 4, 20, 16, 14, 0); A.uniK = u; A.hat = dressUniform(c, u, !female && R() < 0.3 ? 8 : 0, 100 + Math.floor(R() * 90)); A.hatC = hatColOf(u);
     } else {                                            // a crew member: a dark jacket, a red or grey tracksuit, trainers
         const tp = GTOP[Math.floor(R() * GTOP.length)], bt = GBOT[Math.floor(R() * GBOT.length)];
         col(c, 1, tp[0], tp[1], tp[2], (R() < 0.6 ? 1 : 0) | (R() < 0.55 ? 8 : 0)); col(c, 2, bt[0], bt[1], bt[2], R() < 0.5 ? 1 : 2);
@@ -91,11 +93,12 @@ export function walkAgent(A, x, z, speed) { A.mode = 5; A.gx = x; A.gz = z; A.wa
 
 // ---------------------------------------------------------------- the pool
 // the intervention unit (black, a dark grey vest) or the army (olive, khaki), tougher than the police
+const ARMY_HAT = [0.28, 0.3, 0.19];
 export function unitAgent(A, unit) {
     A.unit = unit; if (!unit) return;
     const c = A.P.col; A.P.body = 0; A.P.hp = HP_U[unit];
-    if (unit === 1) { col(c, 1, 20, 22, 26, 1); col(c, 2, 16, 17, 20, 1); col(c, 3, 10, 10, 12, 0); col(c, 5, 36, 38, 44, 0); }
-    else { col(c, 1, 78, 84, 54, 1); col(c, 2, 92, 90, 62, 1); col(c, 3, 46, 38, 28, 0); col(c, 5, 70, 74, 48, 0); }
+    if (unit === 1) { A.uniK = 7; A.hat = dressUniform(c, 7, 0, c[15]); A.hatC = hatColOf(7); }   // (0.42.0 the intervention group's black)
+    else { col(c, 1, 78, 84, 54, 1); col(c, 2, 92, 90, 62, 0); col(c, 3, 46, 38, 28, 0); col(c, 5, 70, 74, 48, 0); A.hat = 10; A.hatC = ARMY_HAT; }
 }
 // a fighter: role 0 police, 1 gang; weapon index (AWP); at (x, z) facing h. Null when the pool is full of people in view.
 export function spawnAgent(role, w, x, z, h) {

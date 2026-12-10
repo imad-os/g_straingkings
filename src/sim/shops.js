@@ -3,6 +3,7 @@
 // it). Every business is fictional; they stand at real streets, snapped at load onto the pavement (on foot) or the street
 // (drive-in). Near one, A / OK opens its screen (src/ui/menu.js 'shop'). Markers: a coloured pin over the door within 60 m,
 // and on the minimap / city map.
+import { UNITS } from './uniforms.js';   // (0.42.0)
 import { why } from './bank.js';
 import { world, nearestRoad, streetHeading, onStreet, heightAt } from '../world/world.js';
 import { PAINTS, ACCENTS } from '../world/car.js';
@@ -143,7 +144,7 @@ export function shopRows(S, at) {
         if (S.kind === 'garage' && drive.on) r.push('repair');
         return r;
     }
-    if (S.kind === 'station') return [career.shift ? 'shiftEnd' : 'shift', 'uni0', 'uni1', 'uni2', 'pv0', 'pv1', 'pv2', 'stats'];   // (0.40.0)
+    if (S.kind === 'station') return [career.shift ? 'shiftEnd' : 'shift', 'uni0', 'uni1', 'uni2', 'uni3', 'uni4', 'uni5', 'uni6', 'uni7', 'civ', 'pv0', 'pv1', 'pv2', 'stats'];   // (0.42.0 the units' uniforms)   // (0.40.0)
     if (S.kind === 'drones') return ['dr0', 'dr1', 'dr2', 'sp0', 'sp1', 'sp2', 'sp3'];   // (0.37.0: and the spy contracts)
     if (S.kind === 'race') return ['race'];
     if (S.kind === 'fight') return ['fight'];
@@ -185,7 +186,8 @@ export function goodState(S, id) {                 // 'owned', 'full' or the pri
         if (id === 'shift') return 'start';
         if (id === 'shiftEnd') return 'pay';
         if (id === 'stats') return 'info';
-        if (id[0] === 'u') return career.uni === +id[3] ? 'worn' : 'wear';
+        if (id === 'civ') return career.uni < 0 ? 'worn' : 'wear';
+        if (id[0] === 'u') return career.uni === +id[3] ? 'worn' : career.rank < UNITS[+id[3]][8] ? 'rankLow' : 'wear';
         if (id[0] === 'p' && id[1] === 'v') return career.rank < PATROL[+id[2]][2] ? 'rankLow' : 'takeCar';
         return 0;
     }

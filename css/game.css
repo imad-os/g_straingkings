@@ -1,11 +1,11 @@
-@font-face { font-family: 'Barlow Condensed'; font-weight: 600; src: url(../assets/fonts/barlow-condensed-latin-600-normal.woff2?v=0.41.0) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Barlow Condensed'; font-weight: 700; src: url(../assets/fonts/barlow-condensed-latin-700-normal.woff2?v=0.41.0) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Barlow Condensed'; font-weight: 800; src: url(../assets/fonts/barlow-condensed-latin-800-normal.woff2?v=0.41.0) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Inter'; font-weight: 400; src: url(../assets/fonts/inter-latin-400-normal.woff2?v=0.41.0) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Inter'; font-weight: 500; src: url(../assets/fonts/inter-latin-500-normal.woff2?v=0.41.0) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Inter'; font-weight: 600; src: url(../assets/fonts/inter-latin-600-normal.woff2?v=0.41.0) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Cairo'; font-weight: 400; src: url(../assets/fonts/cairo-arabic-400-normal.woff2?v=0.41.0) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
-@font-face { font-family: 'Cairo'; font-weight: 700; src: url(../assets/fonts/cairo-arabic-700-normal.woff2?v=0.41.0) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 600; src: url(../assets/fonts/barlow-condensed-latin-600-normal.woff2?v=0.42.0) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 700; src: url(../assets/fonts/barlow-condensed-latin-700-normal.woff2?v=0.42.0) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 800; src: url(../assets/fonts/barlow-condensed-latin-800-normal.woff2?v=0.42.0) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Inter'; font-weight: 400; src: url(../assets/fonts/inter-latin-400-normal.woff2?v=0.42.0) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Inter'; font-weight: 500; src: url(../assets/fonts/inter-latin-500-normal.woff2?v=0.42.0) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Inter'; font-weight: 600; src: url(../assets/fonts/inter-latin-600-normal.woff2?v=0.42.0) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Cairo'; font-weight: 400; src: url(../assets/fonts/cairo-arabic-400-normal.woff2?v=0.42.0) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
+@font-face { font-family: 'Cairo'; font-weight: 700; src: url(../assets/fonts/cairo-arabic-700-normal.woff2?v=0.42.0) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
 :root { --acc: 243, 193, 78; --gold: #f3c14e; --hs: 1; --ink: #f4efe6; --mute: #8f9bb0; --deep: #060a11; --ok: #7fe28f; --warn: #ffc457; --bad: #ff6b52;
     --display: 'Barlow Condensed', 'Cairo', Arial, sans-serif; --text: 'Inter', 'Cairo', Arial, sans-serif; }
 html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: var(--text); color: #fff; }
@@ -825,7 +825,7 @@ body.wdOn .ph-note { left: 3vw; margin-left: 0; }   /* (0.16.27: in the fitting 
 .sf-box { width: 52vh; height: 52vh; filter: drop-shadow(0 2vh 4vh rgba(0, 0, 0, 0.7)); }
 .sf-svg { width: 100%; height: 100%; }
 .sf-ring { fill: #1b1e24; stroke: #4a4f58; stroke-width: 3; }
-.sf-face { fill: url(#none?v=0.41.0); fill: #2a2e36; stroke: #8b8f97; stroke-width: 2; }
+.sf-face { fill: url(#none?v=0.42.0); fill: #2a2e36; stroke: #8b8f97; stroke-width: 2; }
 .sf-tk { stroke: #9aa0a8; stroke-width: 1.2; }
 .sf-tk.big { stroke: #e8e2d0; stroke-width: 2.2; }
 .sf-n { fill: #e8e2d0; font: 700 13px 'Barlow Condensed', sans-serif; text-anchor: middle; }
@@ -955,3 +955,57 @@ body.rcOn #hud .speed, body.rcOn .speed { display: none !important; }
 #hud .cw-it.f { transform: scale(1.16); background: linear-gradient(160deg, #3d7bff, #1a3f9e); border-color: #bcd6ff; box-shadow: 0 0 2.2vh rgba(70, 140, 255, 0.75); opacity: 1; }
 #hud .cw-it.f svg { fill: #fff; } #hud .cw-it.f span { color: #fff; }
 #hud .cw-hint { position: absolute; bottom: 4vh; left: 0; right: 0; text-align: center; font: 600 1.6vh/1 var(--ui, sans-serif); color: rgba(220, 232, 255, 0.85); }
+
+/* (0.42.0) the police career's HUD in its own design (owner: "not the accent colour: the whole HUD's styles, the minimap square, the
+   rest different"): a patrol car's terminal. Bottom left a square tactical map (cut corners, a grid, a cold tint, viewfinder
+   brackets that flash red / blue while a call is open) under a street tab; top right one status panel (a digital clock, the money,
+   health and armour as bars, the officer's block); an angular weapon box; dispatch-style messages and prompts. */
+#hud .ply.cop .ply-l { width: 30vh; }
+#hud .ply.cop .ply-where { width: 30vh; box-sizing: border-box; margin-bottom: 0.9vh; padding: 0.55vh 1vh 0.5vh 1.1vh; font: 700 2vh/1.15 'Barlow Condensed', var(--display); letter-spacing: 0.22vh;
+    color: #dce8ff; text-shadow: none; background: linear-gradient(90deg, rgba(10, 26, 66, 0.92), rgba(6, 16, 40, 0.75)); border-left: 0.55vh solid #2a6dff;
+    clip-path: polygon(0 0, calc(100% - 1.2vh) 0, 100% 1.2vh, 100% 100%, 0 100%); }
+#hud .ply.cop .mm { width: 30vh; height: 30vh; }
+#hud .ply.cop .mm canvas { border-radius: 0; }
+#hud .ply.cop .mm-ring { --bk: #6ea8ff; inset: -0.9vh; border-radius: 0; border: none; box-shadow: none;
+    background:
+        linear-gradient(var(--bk), var(--bk)) 0 0 / 3vh 0.4vh no-repeat, linear-gradient(var(--bk), var(--bk)) 0 0 / 0.4vh 3vh no-repeat,
+        linear-gradient(var(--bk), var(--bk)) 100% 0 / 3vh 0.4vh no-repeat, linear-gradient(var(--bk), var(--bk)) 100% 0 / 0.4vh 3vh no-repeat,
+        linear-gradient(var(--bk), var(--bk)) 0 100% / 3vh 0.4vh no-repeat, linear-gradient(var(--bk), var(--bk)) 0 100% / 0.4vh 3vh no-repeat,
+        linear-gradient(var(--bk), var(--bk)) 100% 100% / 3vh 0.4vh no-repeat, linear-gradient(var(--bk), var(--bk)) 100% 100% / 0.4vh 3vh no-repeat; }
+#hud .ply.cop .mm-ring::after { content: ''; position: absolute; inset: 0.9vh; border: 1px solid rgba(110, 168, 255, 0.4); box-shadow: 0 0.6vh 2.4vh rgba(0, 0, 0, 0.5); }
+#hud .ply.cop.callOn .mm-ring { animation: copbk 0.9s steps(1) infinite; }
+@keyframes copbk { 0% { --bk: #ff3b4a; } 50% { --bk: #3d7bff; } }
+/* the status panel */
+#hud .ply.cop .hcol { width: 27vh; flex-direction: row; flex-wrap: wrap; justify-content: space-between; align-items: center; text-align: left; box-sizing: border-box; padding: 1.1vh 1.3vh 1.2vh;
+    background: linear-gradient(180deg, rgba(10, 26, 66, 0.9), rgba(4, 12, 32, 0.88)); border: 1px solid rgba(110, 168, 255, 0.3); border-top: 0.45vh solid #2a6dff;
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 1.8vh 100%, 0 calc(100% - 1.8vh)); box-shadow: 0 0.6vh 2vh rgba(0, 0, 0, 0.45); }
+#hud .ply.cop .ply-r .clk { order: 0; margin: 0; padding: 0; border: none; background: none; font: 600 3vh/1 ui-monospace, Consolas, 'DejaVu Sans Mono', monospace; letter-spacing: 0.3vh; color: #e3edff; text-shadow: 0 0 1vh rgba(110, 168, 255, 0.5); }
+#hud .ply.cop .cash { order: 1; font: 700 2.7vh/1 'Barlow Condensed', var(--display); letter-spacing: 0.15vh; color: #9fe8c0; text-shadow: none; }
+#hud .ply.cop .vit { order: 2; width: 100%; flex-direction: column; gap: 0.8vh; margin-top: 1.1vh; }
+#hud .ply.cop .vit span { width: 100%; justify-content: flex-start; gap: 0.8vh; padding-bottom: 0.95vh;
+    background: linear-gradient(90deg, var(--c, #ff5d6c) var(--p, 100%), rgba(255, 255, 255, 0.1) var(--p, 100%)) 0 100% / 100% 0.55vh no-repeat; }
+#hud .ply.cop .vit .ar { --c: #6ea8ff; }
+#hud .ply.cop .vit svg { width: 2.2vh; height: 2.2vh; }
+#hud .ply.cop .vit path { fill: #ff7380; stroke: none; }
+#hud .ply.cop .vit .ar path { fill: #8ab8ff; }
+#hud .ply.cop .vit b { min-width: 0; font: 600 2.1vh/1 ui-monospace, Consolas, 'DejaVu Sans Mono', monospace; color: #e3edff; text-shadow: none; }
+#hud .ply.cop .duty { order: 3; width: 100%; margin-top: 1.2vh; border-radius: 0; border: none; border-top: 1px solid rgba(110, 168, 255, 0.25); background: none; box-shadow: none; }
+#hud .ply.cop .duty .dh { padding: 0.9vh 0 0.4vh; }
+#hud .ply.cop .duty .dxp { margin: 0.3vh 0 0; border-radius: 0; }
+#hud .ply.cop .duty .dm { padding: 0.55vh 0 0; }
+#hud .ply.cop .duty .dins { border-radius: 0.2vh; }
+#hud .ply.cop .duty.rogue { background: linear-gradient(180deg, rgba(120, 14, 24, 0.6), transparent); }
+#hud .ply.cop .fo, #hud .ply.cop .fo-feed { order: 4; width: 100%; }
+/* the weapon: an angular frame */
+#hud .ply.cop .wpn { border-radius: 0; border: 1px solid rgba(110, 168, 255, 0.4); border-top: 0.45vh solid #2a6dff; box-shadow: 0 0.6vh 2vh rgba(0, 0, 0, 0.45);
+    background: linear-gradient(180deg, rgba(10, 26, 66, 0.9), rgba(4, 12, 32, 0.88)); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 1.8vh), calc(100% - 1.8vh) 100%, 0 100%); }
+#hud .ply.cop .wpn path { fill: #dce8ff; stroke: none; }
+#hud .ply.cop .wcol > span, #hud .ply.cop .wcol > div:not(.wpn) { text-shadow: 0 0.2vh 0.6vh #000; font-family: 'Barlow Condensed', var(--display); letter-spacing: 0.25vh; color: #8fb6ff; }
+/* the call card: top left, the same panel */
+#hud .ply.cop .pcall { border-radius: 0; border: 1px solid rgba(110, 168, 255, 0.3); clip-path: polygon(0 0, calc(100% - 1.6vh) 0, 100% 1.6vh, 100% 100%, 0 100%); }
+#hud .ply.cop .pcall b { font-family: 'Barlow Condensed', var(--display); letter-spacing: 0.1vh; }
+/* dispatch-style messages and the prompt */
+#hud.copHud .toast { border-radius: 0; background: linear-gradient(90deg, rgba(10, 26, 66, 0.94), rgba(6, 16, 40, 0.88)); border-left: 0.6vh solid #2a6dff; color: #e3edff;
+    font-family: 'Barlow Condensed', var(--text); letter-spacing: 0.08vh; clip-path: polygon(0 0, calc(100% - 1.4vh) 0, 100% 1.4vh, 100% 100%, 0 100%); }
+#hud.copHud .prompt { border-radius: 0; background: rgba(6, 16, 40, 0.88); border: 1px solid rgba(110, 168, 255, 0.35); }
+#hud .ply.cop .sub { border-radius: 0; background: rgba(6, 16, 40, 0.82); border-left: 0.5vh solid #e0283a; font-family: 'Barlow Condensed', var(--text); letter-spacing: 0.06vh; }

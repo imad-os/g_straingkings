@@ -1,3 +1,4 @@
+import { dressUniform, hatColOf } from './uniforms.js';   // (0.42.0)
 // His clothes (0.16.27, owner 2026-12-03: "add clothes shops where I can buy and try clothes, ~30 in the city; jeans, shirts,
 // shorts, sleeved tops... all types and colours; glasses, hats, all types; watches and phone cases"). The catalogue, what he owns,
 // what he wears, and how it is put on him: the garments are drawn by the people's shaders (src/engine/shaders.js PEOPLE_VS / FS:
@@ -71,7 +72,7 @@ export function itemsOf(S, cat) {
 // ---------------------------------------------------------------- what he owns and wears. wear: one per category ('' none; the
 // traditional robe goes over the top and the bottoms: wearing it takes them off, and back)
 export const DEFAULT = { tops: 'long.charcoal', bottoms: 'jeans.ddenim', shoes: 'sneakers.white', trad: '', hats: '', glasses: '', watches: '', cases: 'case.black' };
-export const clo = { own: {}, wear: Object.assign({}, DEFAULT), ver: 0 };
+export const clo = { own: {}, wear: Object.assign({}, DEFAULT), ver: 0, uni: -1 };   // uni (0.42.0): the police unit whose uniform he wears over them (-1 none)
 export function resetClothes() { clo.own = {}; for (const k in DEFAULT) if (DEFAULT[k]) clo.own[DEFAULT[k]] = 1; clo.wear = Object.assign({}, DEFAULT); clo.ver++; }
 resetClothes();
 export function clothesSave() { return { o: Object.keys(clo.own), w: CATS.map(k => clo.wear[k] || '') }; }
@@ -89,6 +90,7 @@ export const look = { acc: [-1, -1, -1], accCol: [null, null, null], caseCol: [0
 function put(col, k, rgb, a) { col[k * 4] = Math.round(rgb[0] * 255); col[k * 4 + 1] = Math.round(rgb[1] * 255); col[k * 4 + 2] = Math.round(rgb[2] * 255); if (a !== undefined) col[k * 4 + 3] = a; }
 export function applyOutfit(P, w) {
     if (!P) return;
+    const own = !w || w === clo.wear;
     w = w || clo.wear; const c = P.col;
     const top = w.tops && cutOf(w.tops), bot = w.bottoms && cutOf(w.bottoms), robe = w.trad && cutOf(w.trad);
     const hat = w.hats && cutOf(w.hats);
@@ -106,6 +108,7 @@ export function applyOutfit(P, w) {
     const A = look.acc, AC = look.accCol;
     for (let i = 0; i < 3; i++) { const id = w[['hats', 'glasses', 'watches'][i]], q = id && cutOf(id); A[i] = q ? q.acc : -1; AC[i] = q ? COL[colOf(id)] : null; }
     look.watch = w.watches ? cutOf(w.watches).id : '';
+    if (own && clo.uni >= 0) { A[0] = dressUniform(c, clo.uni, BASE.beard, c[15]); AC[0] = hatColOf(clo.uni); A[1] = -1; }   // (0.42.0 the police career: his unit's uniform)
     const cc = w.cases ? COL[colOf(w.cases)] : COL.black; look.caseCol[0] = cc[0]; look.caseCol[1] = cc[1]; look.caseCol[2] = cc[2];
     try { document.documentElement.style.setProperty('--phcase', 'rgb(' + Math.round(cc[0] * 255) + ',' + Math.round(cc[1] * 255) + ',' + Math.round(cc[2] * 255) + ')'); } catch (e) { }   // (the phone in first person: src/ui/phone.js)
     look.ver++;
