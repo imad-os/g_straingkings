@@ -33,7 +33,7 @@ Open from the title screen or the pause menu. Rows: **Controls, Graphics, Audio,
 |---|---|
 | Picture preset | **Light** ("Smooth 60 on TVs"), **Detailed** ("Full detail, steady 30"), **Ultra** ("For stronger devices"), or **Custom** (shown as soon as you change any row below by hand) |
 | Frame rate | 30 / 60 |
-| Resolution | Automatic or fixed sizes |
+| Resolution | Automatic or fixed sizes. On a TV or phone, Automatic starts at 960 × 540 and goes no sharper than 1024 × 576, so the frame rate stays steady |
 | Numbers on screen | Show the frame rate etc. |
 | Sun shadows | Off / On / High |
 | Surface detail | Off / On |
@@ -63,3 +63,5 @@ The pause menu has **Report a bug**: it sends a note with your position and stat
 ## Developer tools
 
 Only for the game owner (My PC profile of the owner, or `?dev` on a local test build). Not available to normal players. Rows: Camera, Time of day, Go to (24 places), Drive the test car, Spawn a vehicle, Car level (test), Car shader view (test), Benchmark, Measure & send, Debug overlay, Fight lab, Weather.
+
+**Measure & send** runs 14 short tests, sends them to the developer, and then shows the results on screen: for each graphics setting, the resolution, average, lowest and highest FPS, 1 % low, worst frame, late frames, CPU time and triangles. Your own settings are highlighted. The send code appears at the bottom when the report is sent. D-pad ▲▼ scrolls, B closes.

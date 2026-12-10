@@ -777,6 +777,14 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   (`world.carSurfR`); beyond, the street's own height. Officer on a street, CPU x6: traffic 2.9 -> 2.0 ms a frame. Left: the
   crowd (~2.3 ms: `roadAt` / `solidPerson`), the camera's `blocked` (insideBuildingQ), the HUD (~1.5 ms); at 1280x720 Detailed
   the TV's chip itself is the limit (21.7 FPS), auto resolution holds 30 at 960x540-1152x648.
+- **0.45.5 TV auto resolution, measure report on screen** (owner 2026-12-10, measure of 0.45.4 `9h89pu391ntrqn6c6bmq`: "even
+  Light at 30 struggles; I used to play Balanced 30 medium distance"). Automatic resolution at 30 FPS started at 1280x720 and,
+  after 8 good seconds, climbed back to a size that was too slow a minute before: a few late seconds every minute. His measure:
+  1280x720 Detailed 20.6 FPS, 1024x576 his own settings 30.0. Now with My PC's tier below 'high' (TV, phone) automatic starts at
+  960x540 and stops at 1024x576 (`applySettings`), and a too-slow size is not retried for 5 min (was 1). After Measure & send
+  the report card `.mres` (`showMeasure`, `MR`) shows all 14 runs: resolution, average / lowest second / highest second FPS
+  (`benchSpread`), 1 % low, worst frame, late %, CPU, triangles; his own settings highlighted; the send code at the bottom
+  (`measureStatus`). New run fields sent: `low`, `high`, `low1`.
 - **0.44.1** (owner: "the arm badge is not ok, it must look as one badge, not cut"; "the helicopter: keep it, just the colours:
   white with green and yellow stripes like the police car"; "fix low detail at distance"): the patch placed by its angle round the
   arm's own axis (`PATCH_AT`, `PATCH_X` in PEOPLE_FS: the rest pose is a T-pose, the old `y > 0` window put it on the sleeve's

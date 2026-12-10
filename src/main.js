@@ -1408,7 +1408,7 @@ function adapt() {
     if (G.res >= 0) { resIdx = G.res; return; }
     if (late > 0.1 && resIdx < RES.length - 1) { resBadIdx = resIdx; resBadT = time; resIdx++; resGood = 0; hudText(); }
     else if (late < 0.02) {
-        if (++resGood >= 8 && resIdx > G.rTop && !(resIdx - 1 === resBadIdx && time - resBadT < 60)) { resIdx--; resGood = 0; hudText(); }
+        if (++resGood >= 8 && resIdx > G.rTop && !(resIdx - 1 === resBadIdx && time - resBadT < 300))   /* (0.45.5: 5 min, was 1) */ { resIdx--; resGood = 0; hudText(); }
     } else resGood = 0;
 }
 function setLight(p) {
@@ -1787,11 +1787,12 @@ function sendBug(kind, extra) {
     const data = { v: VERSION, mode: modeText(S, TEXT.en), settings: code(S), tod, cam: camMode, view: viewIdx, eye: Array.from(eye, v => +v.toFixed(2)), look: Array.from(look, v => +v.toFixed(2)),
         fps: +stats.fps.toFixed(1), draws: stats.draws, tris: Math.round(stats.tris), people: crowd.drawn, w: RES[resIdx][0], h: RES[resIdx][1], late: +stats.lateShown.toFixed(3), cpu: +cpuMs.toFixed(2), upd: +frameUpd.toFixed(2), tc: Array.from(stats.tc, v => +(v / 1000).toFixed(1)), gpuWaits: gpu.waits, gpuLag: gpu.lagN ? +(gpu.lagSum / gpu.lagN).toFixed(2) : 0, gpuLagMax: gpu.lagMax, gpuOff: gpu.off, lite: lite.n ? lite.n + ' ' + lite.why : 0, cars: carDiag(), times: TIMES, detailCut: [DC.k, DC.n], desync: caps.desync, astc: caps.astc,
         tier: info && info.quality ? info.quality.tier : '?', ua: navigator.userAgent.slice(0, 160), kind, extra };
-    if (info && info.standalone) { toast(t.bugStandalone + (kind === 'measure' ? '  ·  ' + extra.runs.map(r => Math.round(r.fps)).join(' / ') + ' FPS' : '')); return; }
-    if (!(MyPC.apiLevel >= 22) || !MyPC.bug) { toast(t.bugFail + 'old My PC'); return; }
+    if (kind === 'measure') MR.status = t.bugSending;
+    if (info && info.standalone) { measureStatus(t.bugStandalone, kind); toast(t.bugStandalone + (kind === 'measure' ? '  ·  ' + extra.runs.map(r => Math.round(r.fps)).join(' / ') + ' FPS' : '')); return; }
+    if (!(MyPC.apiLevel >= 22) || !MyPC.bug) { measureStatus(t.bugFail + 'old My PC', kind); toast(t.bugFail + 'old My PC'); return; }
     toast(t.bugSending);
     MyPC.bug((kind === 'measure' ? 'Tanger City measure ' : kind === 'bench' ? 'Tanger City benchmark ' : 'Tanger City bug ') + VERSION, data, img)
-        .then(id => toast(t.bugSent + id + '  ' + t.give, 60000), e => toast(t.bugFail + ((e && e.code) || 'error')));
+        .then(id => { measureStatus(t.bugSent + id + '  ' + t.give, kind); toast(t.bugSent + id + '  ' + t.give, 60000); }, e => { measureStatus(t.bugFail + ((e && e.code) || 'error'), kind); toast(t.bugFail + ((e && e.code) || 'error')); });
 }
 function worldProgram(p) {
     gl.useProgram(p.p); gl.uniformMatrix4fv(p.u.u_vp, false, VP); gl.uniform3fv(p.u.u_eye, eye); setLight(p);
@@ -2618,6 +2619,10 @@ function drawCity(w, h) {
 // the settings changed: what the renderer reads, the crowd, the shadow maps, the resolution (when the frame rate or size changed)
 function applySettings(resetRes) {
     derive(S, G);
+    // (0.45.5, owner: "even Light at 30 struggles"; his measure of 0.45.4: at 1280x720 Detailed 20.6 FPS, at 1024x576 his own
+    // settings a steady 30) on a TV or phone (My PC's tier below 'high') automatic starts at 960x540 and goes no sharper than
+    // 1024x576: it started at 1280x720 at 30 FPS and climbed back to it every minute, a few late seconds each time
+    if (tier !== 'high') { G.rTop = Math.max(G.rTop, 4); G.r0 = Math.max(G.r0, 5); }
     if (carKeys && G.carq !== carQ) carQuality(G.carq);
     if (shadow && shadow.size !== G.shadowSize) {
         for (const m of [shadow, shadowBack]) { gl.deleteTexture(m.tex); gl.deleteFramebuffer(m.fb); }
@@ -2644,7 +2649,7 @@ const BENCH_RUNS = [{ p: 1, fps: 30, tod: 0 }, { p: 0, fps: 60, tod: 0 }, { p: -
     { p: 0, fps: 60, tod: 0, res: 768, cut: 'all at 768x432' }, { p: 1, fps: 30, tod: 0, res: 1280, cut: 'all at 1280x720' },
     { p: 1, fps: 30, tod: 0, res: 1280, shadows: 0, cut: 'no sun shadows' }, { p: 1, fps: 30, tod: 0, res: 1280, surface: 0, cut: 'no surface detail' }];
 let BENCH_SECONDS = 10, BENCH_WARM = 2;            // ?bench=N: N seconds a run (browser checks)
-const B = { on: false, i: 0, t0: 0, prev: 0, n: 0, sum: 0, late: 0, worst: 0, draws: 0, tris: 0, ppl: 0, cpu: 0, upd: 0, tc: new Float64Array(8), shadows: 0, waits: 0, lockRes: -1, runs: null, saved: null };
+const B = { ft: new Float32Array(2048), ftN: 0, on: false, i: 0, t0: 0, prev: 0, n: 0, sum: 0, late: 0, worst: 0, draws: 0, tris: 0, ppl: 0, cpu: 0, upd: 0, tc: new Float64Array(8), shadows: 0, waits: 0, lockRes: -1, runs: null, saved: null };
 function startBench() {
     B.saved = { S: Object.assign({}, S), tod, cam: camMode, hud: showHud };
     B.on = true; B.i = -1; B.runs = []; nextRun(0);
@@ -2662,14 +2667,14 @@ function nextRun(ts) {
     B.lockRes = r.res ? RES_W.indexOf(r.res) : -1;
     applySettings(true); tod = todNow = r.tod; camMode = 0; tourS = 0; shadowTod = -1; SJOB.on = false;
     if (B.lockRes >= 0) resIdx = B.lockRes;
-    B.t0 = ts; B.prev = 0; B.n = 0; B.sum = 0; B.late = 0; B.worst = 0; B.draws = 0; B.tris = 0; B.ppl = 0; B.cpu = 0; B.upd = 0; B.tc.fill(0); B.shadows = stats.shadowFrames; B.waits = gpu.waits; B.lagS = gpu.lagSum; B.lagN = gpu.lagN; gpu.lagMax = 0;
+    B.t0 = ts; B.prev = 0; B.n = 0; B.ftN = 0; B.sum = 0; B.late = 0; B.worst = 0; B.draws = 0; B.tris = 0; B.ppl = 0; B.cpu = 0; B.upd = 0; B.tc.fill(0); B.shadows = stats.shadowFrames; B.waits = gpu.waits; B.lagS = gpu.lagSum; B.lagN = gpu.lagN; gpu.lagMax = 0;
     toast(t.measuring + ' ' + (B.i + 1) + ' / ' + BENCH_RUNS.length + '  ·  ' + modeText(S, t) + '  ·  ' + t.tods[r.tod] + (r.cut ? '  ·  ' + t.costTest : ''));
 }
 function benchFrame(ts) {                               // called after each drawn frame
     if (!B.t0) B.t0 = ts;
     const el2 = (ts - B.t0) / 1000;
     if (el2 >= BENCH_WARM) {
-        if (B.prev) { const d = ts - B.prev; B.n++; B.sum += d; if (d > (G.fps === 30 ? 40 : 22)) B.late++; if (d > B.worst) B.worst = d; }
+        if (B.prev) { const d = ts - B.prev; B.n++; B.sum += d; if (B.ftN < 2048) B.ft[B.ftN++] = d; if (d > (G.fps === 30 ? 40 : 22)) B.late++; if (d > B.worst) B.worst = d; }
         B.draws += stats.draws; B.tris += stats.tris; B.ppl += crowd.drawn; B.cpu += cpuMs; B.upd += frameUpd;
         for (let k = 0; k < 8; k++) B.tc[k] += stats.tc[k];
     }
@@ -2678,9 +2683,16 @@ function benchFrame(ts) {                               // called after each dra
         const r = BENCH_RUNS[B.i];
         B.runs.push({ mode: modeText(S, TEXT.en).replace(/  ·  /g, ' '), settings: code(S), tod: r.tod, cut: r.cut || '', cpu: B.n ? +(B.cpu / B.n).toFixed(2) : 0, upd: B.n ? +(B.upd / B.n).toFixed(2) : 0, fps: B.n ? +(1000 * B.n / B.sum).toFixed(1) : 0, late: B.n ? +(B.late / B.n).toFixed(3) : 1,
             worst: +B.worst.toFixed(1), res: RES[resIdx][0] + 'x' + RES[resIdx][1], draws: B.n ? Math.round(B.draws / B.n) : 0, tris: B.n ? Math.round(B.tris / B.n) : 0,
-            shadowRedraws: stats.shadowFrames - B.shadows, gpuWaits: gpu.waits - B.waits, gpuLag: gpu.lagN > B.lagN ? +((gpu.lagSum - B.lagS) / (gpu.lagN - B.lagN)).toFixed(2) : 0, gpuLagMax: gpu.lagMax, people: B.n ? Math.round(B.ppl / B.n) : 0, tc: Array.from(B.tc, v => B.n ? +(v / B.n / 1000).toFixed(1) : 0) });
+            ...benchSpread(), shadowRedraws: stats.shadowFrames - B.shadows, gpuWaits: gpu.waits - B.waits, gpuLag: gpu.lagN > B.lagN ? +((gpu.lagSum - B.lagS) / (gpu.lagN - B.lagN)).toFixed(2) : 0, gpuLagMax: gpu.lagMax, people: B.n ? Math.round(B.ppl / B.n) : 0, tc: Array.from(B.tc, v => B.n ? +(v / B.n / 1000).toFixed(1) : 0) });
         nextRun(ts);
     }
+}
+// (0.45.5, owner: "show me the report when it finishes") a run's spread: its slowest and fastest second (FPS) and its 1 % low
+function benchSpread() {
+    const v = B.ft.subarray(0, B.ftN); let lo = 1e9, hi = 0, acc = 0, k = 0;
+    for (let i = 0; i < v.length; i++) { acc += v[i]; k++; if (acc >= 1000) { const f = 1000 * k / acc; if (f < lo) lo = f; if (f > hi) hi = f; acc = 0; k = 0; } }
+    const s = Float32Array.from(v).sort(), p99 = s.length ? s[Math.min(s.length - 1, Math.floor(s.length * 0.99))] : 0;
+    return { low: lo < 1e9 ? +lo.toFixed(1) : 0, high: +hi.toFixed(1), low1: p99 ? +(1000 / p99).toFixed(1) : 0 };
 }
 function diagOff() { DIAG.cars = DIAG.detail = 1; B.lockRes = -1; S = B.saved.S; applySettings(true); }
 function endBench() {
@@ -2689,6 +2701,7 @@ function endBench() {
     const lines = B.runs.map(r => r.mode + ' · ' + t.tods[r.tod] + (r.cut ? ' (' + r.cut + ')' : '') + ': ' + Math.round(r.fps) + ' FPS, ' + Math.round(r.late * 100) + '% ' + t.late + ', ' + r.res + ', ' + r.cpu + ' ms');
     console.log(lines.join('\n'));
     window.SK_BENCH = B.runs;
+    showMeasure(B.runs);
     sendBug('measure', { runs: B.runs });
     if (MyPC.apiLevel >= 11) MyPC.report('Tanger City ' + VERSION + ' measure: ' + B.runs.slice(0, 6).map(r => r.mode + '/' + r.tod + ' ' + Math.round(r.fps) + 'fps ' + Math.round(r.late * 100) + '%').join(', '), { runs: B.runs });
 }
@@ -2792,6 +2805,35 @@ function showResults() {
     BR.el.style.display = 'block'; BR.shown = true; BR.sent = false;
     MyPC.announce(t.b_title + '. ' + R.passes.map(r => t.tods[r.tod] + ' ' + Math.round(r.fps) + ' FPS').join(', '));
 }
+// (0.45.5, owner: "measure, then send, then show me the report: every graphics setting, low, high and average FPS and the
+// other numbers") the measure's report on screen when the 14 runs end (sent at the same time; the code shown when it is)
+const MR = { el: null, tb: null, st: null, shown: false, status: '' };
+function showMeasure(runs) {
+    if (!MR.el) { MR.el = document.createElement('div'); MR.el.className = 'bres mres'; document.body.appendChild(MR.el); }
+    MR.el.textContent = ''; MR.status = '';
+    const card = el('div', 'card', null, MR.el);
+    el('div', 'k', 'TANGER CITY  ·  ' + VERSION, card); el('h2', null, t.m_title, card);
+    const own = runs.filter((r, i) => BENCH_RUNS[i] && BENCH_RUNS[i].p === -1);
+    el('div', 'sub', t.m_yours + ': ' + modeText(B.saved.S, t) + (own.length ? '  ·  ' + own.map(r => t.tods[r.tod] + ' ' + r.fps.toFixed(1) + ' FPS').join('  ·  ') : '') + '  ·  ' + t.m_device + ' ' + tier, card);
+    const tb = MR.tb = el('div', 'tb', null, card), head = el('div', 'tr h', null, tb);
+    for (const c of [t.m_set, t.m_res, t.b_avg, t.m_lo, t.m_hi, t.b_low, t.b_worst, t.m_late, 'CPU', t.b_tris]) el('div', null, c, head);
+    runs.forEach((r, i) => {
+        const R = BENCH_RUNS[i] || {}, row = el('div', 'tr' + (R.p === -1 ? ' own' : ''), null, tb), want = R.fps || B.saved.S.fps, ok = r.fps >= want * 0.95, okLow = r.low >= want * 0.85;
+        const n = el('div', 'n', null, row); el('b', null, R.p === -1 ? t.m_yours : (R.p === 1 ? t.presets[1] : t.presets[0]) + ' ' + want, n);
+        el('i', null, t.tods[r.tod] + (r.cut ? '  ·  ' + ((t.m_cuts && t.m_cuts[r.cut]) || r.cut) : ''), n);
+        el('div', null, r.res.replace('x', '×'), row);
+        el('div', 'big ' + (ok ? 'good' : 'bad'), r.fps.toFixed(1), row); el('div', okLow ? null : 'bad', r.low.toFixed(1), row); el('div', null, r.high.toFixed(1), row);
+        el('div', null, r.low1.toFixed(1), row); el('div', r.worst > 50 ? 'bad' : null, r.worst.toFixed(0) + ' ms', row);
+        el('div', r.late > 0.1 ? 'bad' : null, Math.round(r.late * 100) + ' %', row); el('div', null, r.cpu.toFixed(1) + ' ms', row); el('div', null, Math.round(r.tris / 1000) + 'k', row);
+    });
+    MR.st = el('div', 'route', MR.status || t.bugSending, card);
+    const f = el('div', 'foot', null, card);
+    const hint = (k, cls, text) => { const s = el('span', null, null, f); el('span', 'key ' + cls, k, s); s.appendChild(document.createTextNode(text)); };
+    hint('▲▼', '', t.m_scroll); hint('B', 'b', t.b_close);
+    MR.el.style.display = 'block'; MR.shown = true;
+}
+function measureStatus(text, kind) { if (kind !== 'measure') return; MR.status = text; if (MR.st) MR.st.textContent = text; }
+function hideMeasure() { if (MR.el) MR.el.style.display = 'none'; MR.shown = false; }
 function hideResults() { if (BR.el) BR.el.style.display = 'none'; BR.shown = false; }
 
 // ---------------------------------------------------------------- input (onInput: remote, keyboard, touch pad; MyPC.gamepad: every button)
@@ -2831,6 +2873,11 @@ function onInput(action, pressed, repeat, dev) {
     if (!pressed) return action === 'cancel' ? !menuState.top && (menuState.open || B.on || camMode === 3 || camMode === 5 || camMode === 7) : true;   // (top: the title screen itself, 0.8.5)
     if (B.on) { if (action === 'cancel') { B.i = BENCH_RUNS.length; endBenchCancel(); return true; } return true; }
     if (BR.on) { if (action === 'cancel') cancelRoute(); return true; }
+    if (MR.shown) {                                            // (0.45.5) the measure's report: ▲▼ scroll, A / B close
+        if (action === 'up' || action === 'down') { MR.tb.scrollTop += (action === 'down' ? 1 : -1) * MR.tb.clientHeight * 0.5; }
+        else if (action === 'confirm' || action === 'cancel' || action === 'menu') hideMeasure();
+        return true;
+    }
     if (BR.shown) {                                            // the benchmark's results: A / OK sends them, B / Back closes
         if (action === 'confirm' && !BR.sent) { BR.sent = true; sendBug('bench', BR.summary); }
         else if (action === 'cancel' || action === 'menu') hideResults();
@@ -2929,7 +2976,7 @@ function onButton(i, pressed) {
     if (pick.open) { if (i === 0) rcButton('ok'); else if (i === 1) rcButton('back'); else if (i === 14 || i === 12) rcButton('left'); else if (i === 15 || i === 13) rcButton('right'); return; }
     const c = playCtx();
     if (bigmap.open) { if (c >= 0 && actAt(c, i) === (c === DRIVE ? D.map : F.map)) openBigmap(false); else bigmapButton(i); return; }
-    if (BR.on || BR.shown) return;
+    if (BR.on || BR.shown || MR.shown) return;
     if (c >= 0) {
         if (seq.on || cine.on) return;
         const a = actAt(c, i);
