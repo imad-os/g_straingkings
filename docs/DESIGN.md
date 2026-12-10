@@ -1861,3 +1861,4 @@ Economy x5-x10 (missions, Ghost, businesses, repairs by hp), cars registered and
 the Tesla (rare, tracked, autopilot), race rivals (prize by place), drone training circuits (parks for the quadcopter, avenues for the
 plane), a see-through sea near the eye, the swim stroke forwards, traffic knocked by mass. Car parks and his own garages postponed
 (todo.md). See CLAUDE.md 0.39.0.
+0.39.2: the ten car parks placed at their real places (six underground, four open; `src/world/parkings.js`), his own garages still to place.

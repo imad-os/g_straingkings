@@ -688,6 +688,13 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   all streaming to stop (hardly ever at the wheel). **Rule: whatever holds the streaming must end when it is not advancing.**
   Places: a sign over every door (safehouses too), the ring and badge on the pavement as drawn (`footAt`), larger, seen to
   ~130 m. Check: `tests/loadfix.mjs`.
+- **0.39.2 the ten car parks placed** (owner 2026-12-10, his request of 2026-12-09 given again): `PARKS = PARK_PLAN` in
+  `src/world/parkings.js`, the ones operated in Tangier today (Tanger Stationnement / Somagec, news reports): underground Place des
+  Nations, Grand Socco - 9 Avril, Cervantes, Ligue Arabe, Corniche, Iberia - Place du Koweït; open Kasbah, Bab El Marsa, Casabarata,
+  Grand Stade (Marina Bay, Malabata, Gare dropped: no free ground / not confirmed). Spots from `tests/spots.mjs` (WANT=...); signs'
+  letters were mirrored (`word`: +lx is the viewer's left), a LIBRE board under the P. Check: `SDK=... node tests/carparks.mjs <out>`.
+  0.39.1: repair / rebuild / paint cheaper (`econ.js`, `RESPRAY`), the export list ~2.5x (`BASE` in jobs.js). His own garages
+  (`addOwnBay`): still no places (no description from the owner).
 - **0.39.0 money, cars kept, Tesla, rivals, drone circuits** (owner 2026-12-09): **money rebalanced** (`src/sim/econ.js`: repair 100 DH - 50 000
   by hp and class, tow 500 - 1 000, rebuild, registration; missions x8, Ghost hits 10-15k, businesses, shops). **Cars:** stolen cars are temporary
   (`strayStep` in garage.js removes left ones far and old); **register a car** at a workshop / garage (`regCar`, row `reg`), registered cars kept

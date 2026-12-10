@@ -11,21 +11,21 @@ import { obox, oLot } from './bays.js';
 
 // id, name, kind (u: underground, o: open), x, z: the footprint's middle, hd: the way in from the street (rad), w, d: its size,
 // price: one spot, places: how many it has in the real world (for the screen)
-// (0.39.0, owner: "postpone the parkings") the ten car parks below wait for their places to be found on the drawn ground
-// (tests/spots.mjs); until then none is built: PARKS stays empty, PARK_PLAN keeps them
-export const PARKS = [];
+// (0.39.2, owner 2026-12-10: the car parks placed) the ten as operated in Tangier today (Tanger Stationnement / Somagec: six
+// underground, four open), each on free ground found with tests/spots.mjs near its real place; places = the real count
 export const PARK_PLAN = [
-    { id: 'pk_nations', name: 'Place des Nations', ar: 'ساحة الأمم', kind: 'u', x: 695, z: 429, hd: 0, w: 9, d: 11, price: 135000, places: 400 },
-    { id: 'pk_avril', name: 'Grand Socco – 9 Avril', ar: 'السوق البراني – 9 أبريل', kind: 'u', x: -132, z: -406, hd: 0, w: 9, d: 11, price: 130000, places: 214 },
-    { id: 'pk_cervantes', name: 'Cervantes', ar: 'سرفانتس', kind: 'u', x: 83, z: -151, hd: 0, w: 9, d: 11, price: 120000, places: 180 },
-    { id: 'pk_ligue', name: 'Ligue Arabe', ar: 'الجامعة العربية', kind: 'u', x: 741, z: 1200, hd: 0, w: 9, d: 11, price: 110000, places: 200 },
-    { id: 'pk_corniche', name: 'Corniche', ar: 'الكورنيش', kind: 'u', x: 1500, z: 330, hd: 0, w: 9, d: 11, price: 145000, places: 300 },
-    { id: 'pk_marina', name: 'Marina Bay', ar: 'مارينا باي', kind: 'u', x: 1369, z: -370, hd: 0, w: 9, d: 11, price: 150000, places: 500 },
-    { id: 'pk_malabata', name: 'Malabata', ar: 'ملاباطا', kind: 'u', x: 2347, z: 832, hd: 0, w: 9, d: 11, price: 115000, places: 600 },
-    { id: 'pk_gare', name: 'Gare Tanger Ville', ar: 'محطة طنجة المدينة', kind: 'o', x: 2292, z: 1014, hd: 0, w: 24, d: 18, price: 48000, places: 250 },
-    { id: 'pk_stade', name: 'Grand Stade', ar: 'الملعب الكبير', kind: 'o', x: -4480, z: 3900, hd: 0, w: 24, d: 18, price: 40000, places: 3000 },
-    { id: 'pk_kasbah', name: 'Kasbah', ar: 'القصبة', kind: 'o', x: -227, z: -1083, hd: 0, w: 20, d: 14, price: 60000, places: 120 }
+    { id: 'pk_nations', name: 'Place des Nations', ar: 'ساحة الأمم', kind: 'u', x: 713.4, z: 428.1, hd: 2.705, w: 9, d: 11, price: 135000, places: 400 },
+    { id: 'pk_avril', name: 'Grand Socco – 9 Avril', ar: 'السوق البراني – 9 أبريل', kind: 'u', x: -148.9, z: -422.1, hd: 0.39, w: 9, d: 11, price: 130000, places: 214 },
+    { id: 'pk_cervantes', name: 'Cervantes', ar: 'سرفانتس', kind: 'u', x: 2.5, z: -56, hd: -0.227, w: 9, d: 11, price: 120000, places: 200 },
+    { id: 'pk_ligue', name: 'Ligue Arabe', ar: 'الجامعة العربية', kind: 'u', x: 756.1, z: 1185.1, hd: -0.819, w: 9, d: 11, price: 110000, places: 200 },
+    { id: 'pk_corniche', name: 'Corniche', ar: 'الكورنيش', kind: 'u', x: 1412.2, z: 443.6, hd: 2.748, w: 9, d: 11, price: 145000, places: 452 },
+    { id: 'pk_iberia', name: 'Iberia – Place du Koweït', ar: 'إيبيريا – ساحة الكويت', kind: 'u', x: -836.3, z: -55.7, hd: -0.367, w: 9, d: 11, price: 115000, places: 250 },
+    { id: 'pk_kasbah', name: 'Kasbah', ar: 'القصبة', kind: 'o', x: -223, z: -1108, hd: -0.375, w: 20, d: 14, price: 60000, places: 345 },
+    { id: 'pk_marsa', name: 'Bab El Marsa', ar: 'باب المرسى', kind: 'o', x: 324.4, z: -448.6, hd: -1.477, w: 20, d: 14, price: 55000, places: 123 },
+    { id: 'pk_casabarata', name: 'Casabarata', ar: 'كاساباراطا', kind: 'o', x: -1059, z: 1771.8, hd: 1.919, w: 24, d: 18, price: 42000, places: 134 },
+    { id: 'pk_stade', name: 'Grand Stade', ar: 'الملعب الكبير', kind: 'o', x: -4480.9, z: 3881.2, hd: 0.78, w: 24, d: 18, price: 40000, places: 3000 }
 ];
+export const PARKS = PARK_PLAN;
 for (const P of PARK_PLAN) prep(P);
 function prep(P) {
     P.fx = Math.sin(P.hd); P.fz = Math.cos(P.hd); P.y = null;
@@ -64,16 +64,17 @@ function flat(b, P, lx0, lx1, lz0, lz1, y, col, kind, layer) {
     b.quad(i[0], i[1], i[2], i[3]);
 }
 // letters from a 3 x 5 pixel font, lit, on a face toward the street (the sign's words: PARKING, P)
-const FONT = { P: '111101111100100', A: '010101111101101', R: '110101110101101', K: '101101110101101', I: '111010010010111', N: '101111111111101', G: '011100101101011' };
+const FONT = { P: '111101111100100', A: '010101111101101', R: '110101110101101', K: '101101110101101', I: '111010010010111', N: '101111111111101', G: '011100101101011', L: '100100100100111', B: '110101110101110', E: '111100110100111' };
 function word(b, P, s, cx, y0, ph, lz, col, back) {
-    const pw = ph, n = s.length, W = n * 4 * pw - pw; let x = back ? cx + W / 2 : cx - W / 2;
+    // (0.39.2: +lx is the viewer's left from the street, so a front word runs toward -lx; it was drawn mirrored)
+    const pw = ph, n = s.length, W = n * 4 * pw - pw, rl = !back; let x = rl ? cx + W / 2 : cx - W / 2;
     for (const ch of s) {
         const F = FONT[ch];
         for (let r = 0; r < 5; r++) for (let c = 0; c < 3; c++) if (F[r * 3 + c] === '1') {
-            const lx = back ? x - (c + 1) * pw : x + c * pw;
+            const lx = rl ? x - (c + 1) * pw : x + c * pw;
             face(b, P, lx, lx + pw * 0.92, y0 + (4 - r) * ph, y0 + (4 - r) * ph + ph * 0.92, lz, col, K.light, back);
         }
-        x += back ? -4 * pw : 4 * pw;
+        x += rl ? -4 * pw : 4 * pw;
     }
 }
 // the blue P on a pole (both faces), at local (lx, lz)
@@ -81,6 +82,9 @@ function pSign(b, P, lx, lz, y, top) {
     part(b, P, lx - 0.06, lx + 0.06, y, y + top, lz - 0.06, lz + 0.06, STEEL, K.paint);
     part(b, P, lx - 0.6, lx + 0.6, y + top, y + top + 1.2, lz - 0.05, lz + 0.05, BLUE, K.paint);
     word(b, P, 'P', lx, y + top + 0.22, 0.15, lz - 0.06, WHITE, false); word(b, P, 'P', lx, y + top + 0.22, 0.15, lz + 0.06, WHITE, true);
+    // (0.39.2) the places board under it, as on Tangier's operated car parks: LIBRE lit in green on a black panel
+    part(b, P, lx - 0.6, lx + 0.6, y + top - 0.42, y + top - 0.04, lz - 0.07, lz + 0.07, BLACK, K.paint);   // (in front of the pole)
+    word(b, P, 'LIBRE', lx, y + top - 0.34, 0.044, lz - 0.08, [70, 235, 110], false); word(b, P, 'LIBRE', lx, y + top - 0.34, 0.044, lz + 0.08, [70, 235, 110], true);
 }
 // a red and white barrier arm along lx from a to c at height y, at lz
 function boom(b, P, a, c, y, lz) {
