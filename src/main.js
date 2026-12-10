@@ -790,7 +790,7 @@ function update(dt) {
     if (!(focus.scale < 0.999 && camMode === 5 && player.on && !cine.on)) updateCamera(dt);   // (in Focus on foot: each drawn frame, below)
     if (pfOn) pf(9);
     paxSeat();                                                          // (0.24.0: every step, so a passenger who has got out is not left drawn in the seat)
-    updateCars(dt, eye[0], eye[2]); seatRiders();
+    world.carSurfR = (G.carL ? G.carL[2] : 260) + 40; updateCars(dt, eye[0], eye[2]); seatRiders();
     if (world.cars) { susStepTraffic(world.cars.moving, susMoving, dt, eye[0], eye[2], G.carL[1]); susStepTraffic(world.cars.police, susPolice, dt, eye[0], eye[2], G.carL[1]); }   // (0.16.32 the sprung bodies, near cars only)
     if (drive.on && !drive.veh.bike) susStepDriven(drive.veh, dt); else susOff();
     cockpitLook(dt);
@@ -1179,7 +1179,7 @@ function loadStep(dt) {                                               // true: d
 // teleport, a door), not in Focus (its camera moves per drawn frame already). No allocation: fixed arrays.
 const LP = new Float32Array(16), LC = new Float32Array(16);
 let lerpOk = false;
-const LERP = { off: false, log: null, n: 0, ts: 0, a: 0, dbg: null };                         // (dev: off, and the drawn positions logged: tests/smooth.mjs)
+const LERP = { off: false, log: null, n: 0, ts: 0, a: 0, dbg: null, cars: null, carI: 0 };                         // (dev: off, and the drawn positions logged: tests/smooth.mjs)
 function lerpLog(P) { const L = LERP.log; if (!L || !P) return; const i = (LERP.n++ % 256) * 3; L[i] = P.rx; L[i + 1] = P.rz; L[i + 2] = LERP.ts; if (LERP.dbg) LERP.dbg.push([P.rx, player.x, LP[6], LERP.a, LERP.ts]); }
 function lerpPrev() {
     const P = player.P; lerpOk = !!(P && player.on && camMode === 5);
@@ -1208,6 +1208,27 @@ function lerpRestore() {
     eye[0] = LC[0]; eye[1] = LC[1]; eye[2] = LC[2]; look[0] = LC[3]; look[1] = LC[4]; look[2] = LC[5];
     P.rx = P.x = LC[6]; P.y = LC[7]; P.rz = P.z = LC[8]; P.rh = P.h = LC[9]; P.frame = LC[10]; P.frame2 = LC[11];
 }
+// (0.45.4, owner: "why are the NPC cars not driving smoothly?") the traffic and police cars drawn between their last two steps too,
+// like him and the camera above: the world steps at 60 Hz, the TV draws ~30 frames, now and then with 1 or 3 steps between two of
+// them, so a car drawn where its last step left it moved 1, 2 or 3 steps' worth from frame to frame while the camera glided. Only
+// when the camera is drawn between steps (on foot): at the wheel or flying the camera is on the newest step, and so are they.
+// Their own fields (_lx.. the step before, _cx.. the newest, kept while drawn); _ls: captured at this step (a car new since: as is)
+let carStep = 0;
+function carsCapture(L) { for (let i = 0; i < L.length; i++) { const c = L[i]; c._lx = c.x; c._ly = c.y; c._lz = c.z; c._lh = c.h; c._ls = carStep; } }
+function carsPrev() { carStep++; const C = world.cars; if (!C) return; carsCapture(C.moving); carsCapture(C.police); }
+function carsLerpL(L, k, a) {
+    for (let i = 0; i < L.length; i++) {
+        const c = L[i]; c._lr = 0;
+        if (c._ls !== carStep || c.far) continue;
+        const dx = c.x - c._lx, dz = c.z - c._lz; if (dx * dx + dz * dz > 9) continue;   // (placed again, or a jump: drawn where it is)
+        c._cx = c.x; c._cy = c.y; c._cz = c.z; c._ch = c.h; c._lr = 1;
+        c.x += dx * k; c.y += (c.y - c._ly) * k; c.z += dz * k; c.h = lerpAng(c._lh, c._ch, a);
+    }
+}
+function carsRestoreL(L) { for (let i = 0; i < L.length; i++) { const c = L[i]; if (c._lr) { c.x = c._cx; c.y = c._cy; c.z = c._cz; c.h = c._ch; c._lr = 0; } } }
+function carsLerp(a) { const C = world.cars; if (!C || LERP.off || a <= 0 || a >= 1) return false; carsLerpL(C.moving, a - 1, a); carsLerpL(C.police, a - 1, a); return true; }
+function carLog(ts) { const L = LERP.cars; if (!L || !world.cars) return; const c = world.cars.moving[LERP.carI | 0]; if (c) L.push([+c.x.toFixed(3), +c.z.toFixed(3), +ts.toFixed(1), c._lr | 0]); }   // (dev: tests, a car's drawn path)
+function carsRestore() { const C = world.cars; if (!C) return; carsRestoreL(C.moving); carsRestoreL(C.police); }
 function frame(ts) {
     raf = requestAnimationFrame(frame);
     if (!last) last = ts;
@@ -1215,7 +1236,7 @@ function frame(ts) {
     const c0 = performance.now();
     if (acc > CATCH * STEP && !botDrive.on) acc = CATCH * STEP;      // (0.44.3) a late frame runs at most CATCH steps: no spiral where each slow frame
     let nStep = 0;                                                      //  runs more steps and is slower still (the world slows a moment instead)
-    while (acc >= STEP) { if (!LOAD.on) { lerpPrev(); update(STEP / 1000); nStep++; } acc -= STEP; }   // (0.12.0: the world waits behind the loading screen)
+    while (acc >= STEP) { if (!LOAD.on) { lerpPrev(); if (acc < 2 * STEP) carsPrev(); update(STEP / 1000); nStep++; } acc -= STEP; }   // (0.45.4: the cars' step before only before the last one)   // (0.12.0: the world waits behind the loading screen)
     if (pfOn) { PF[22] += nStep; if (nStep > 1) PF[26]++; if (nStep > 2) PF[27]++; }
     loadWatch();
     if (botDrive.on) for (let k = 1; k < botDrive.turbo; k++) update(STEP / 1000);   // (dev: the drive bot, faster than real time; it draws 1 frame in botDrive.draw, below)
@@ -1251,10 +1272,13 @@ function frame(ts) {
     shake.eye[0] = eye[0]; shake.eye[1] = eye[1]; shake.eye[2] = eye[2];
     LERP.ts = ts; LERP.a = acc / STEP;
     const lerped = lerpApply(acc / STEP);                               // (0.16.2: him and the camera drawn between the last two steps)
+    const carsLerped = lerped && carsLerp(acc / STEP);                  // (0.45.4: the traffic too, with the camera)
+    if (LERP.cars) carLog(ts);
     shakeApply(eye, look);                                              // (0.10.11: explosions and the big guns shake the drawn camera only)
     render(G);
     shakeRestore(eye, look);
     if (lerped) lerpRestore();
+    if (carsLerped) carsRestore();
     soundFrame();
     if (pfOn) pf(19);
     playFrame(lastFrameD ? lastFrameD / 1000 : 0.016, t, eye, Math.atan2(look[0] - eye[0], look[2] - eye[2]), showHud && !CAM.on && !menuState.open && (camMode === 3 || camMode === 5 || camMode === 6 || camMode === 7) && !B.on && !BR.on, playWhere());   // (0.23.0: the map at a boat's wheel too)

@@ -767,6 +767,16 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   still flies. The drone's screen (`src/ui/rchud.js`) shows `▲ STABILIZED` (green) / `▲ MANUAL` (orange) under its name; the
   hints say ▲. Player guide (controls, drones, air-and-sea) updated. Checked with a controller through `MyPC.gamepad._message`
   at a door: old build A entered the place, new build A packs it up.
+- **0.45.4 traffic smooth, cheaper** (owner 2026-12-10: "why are the NPC cars not driving smoothly?", his TV's measure of 0.45.2 and
+  a bug report in play: 25 ms of JavaScript a frame as an officer on a street). (1) The traffic and police cars are drawn between
+  their last two steps like him and the camera (0.16.2): `carsPrev` (before the frame's last step) / `carsLerp` / `carsRestore` in
+  main.js, only when the camera is lerped (on foot; at the wheel or flying all stay on the newest step). The TV steps 1-3 times
+  between frames, so a car moved 1, 2 or 3 steps' worth per frame against a gliding camera. Browser check, 30 FPS, CPU x4: the
+  frame-to-frame speed change of a car 0.2-3 % (was 5-11 %). Dev: `SK.LERP.cars = []` logs `LERP.carI`'s drawn path. (2) The
+  traffic's surface lookup (`surfaceAt` in `poseIn`, half of `updateCars`) only within the car draw distance + 40 m
+  (`world.carSurfR`); beyond, the street's own height. Officer on a street, CPU x6: traffic 2.9 -> 2.0 ms a frame. Left: the
+  crowd (~2.3 ms: `roadAt` / `solidPerson`), the camera's `blocked` (insideBuildingQ), the HUD (~1.5 ms); at 1280x720 Detailed
+  the TV's chip itself is the limit (21.7 FPS), auto resolution holds 30 at 960x540-1152x648.
 - **0.44.1** (owner: "the arm badge is not ok, it must look as one badge, not cut"; "the helicopter: keep it, just the colours:
   white with green and yellow stripes like the police car"; "fix low detail at distance"): the patch placed by its angle round the
   arm's own axis (`PATCH_AT`, `PATCH_X` in PEOPLE_FS: the rest pose is a T-pose, the old `y > 0` window put it on the sleeve's

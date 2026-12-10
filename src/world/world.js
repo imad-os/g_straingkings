@@ -22,7 +22,7 @@ import { parkChunk, PARKS, parkClear } from './parkings.js';
 export const CH = 64;
 const TILES = [];                                    // every tile, to loop over without an iterator (no garbage)
 const TREE_GAP = typeof location !== "undefined" && /[?&]trees=all\b/.test(location.search) ? 0 : 20, TREEK = [];   // (dev ?trees=all: every tree, as before)
-export const world = { peds: new Float32Array(48), pedN: 0, treeStat: [0, 0], treeLog: typeof location !== 'undefined' && /[?&]dev\b/.test(location.search) ? [] : null, walker: { on: false, x: 0, z: 0 }, pcar: { on: false, x: 0, z: 0, vx: 0, vz: 0, speed: 0, fx: 0.5, fz: 1, hl: 2, hw: 0.9 }, time: 0, I: null, area: null, chunks: [], farGroups: [], terrainRing: null, sea: null, cars: null, tour: null, half: 0, tiles: new Map(), pvs: null,
+export const world = { carSurfR: 300, peds: new Float32Array(48), pedN: 0, treeStat: [0, 0], treeLog: typeof location !== 'undefined' && /[?&]dev\b/.test(location.search) ? [] : null, walker: { on: false, x: 0, z: 0 }, pcar: { on: false, x: 0, z: 0, vx: 0, vz: 0, speed: 0, fx: 0.5, fz: 1, hl: 2, hw: 0.9 }, time: 0, I: null, area: null, chunks: [], farGroups: [], terrainRing: null, sea: null, cars: null, tour: null, half: 0, tiles: new Map(), pvs: null,
     T: 256, bx: 0, bz: 0, NX: 0, NZ: 0, loadedTiles: 0, building: 0, onTileData: null, noTraffic: false, solid: null };   // (dev: onTileData the city bot; noTraffic the checks that need empty streets)
 
 import { surfaceGrid, surfaceAt } from './surface.js';
@@ -1190,7 +1190,11 @@ function carMove(m) {
     m.turnAcc *= Math.exp(-m.v * dt / 80);                            // (the turns of the last ~80 m: 0.16.11, two turns on a short street made a U-turn)
     CU[6] = 0; streetEnd(m); if (CU[6] > 0) return;
     PIN[0] = m.s; PIN[1] = m.road.one ? (m.road.hw >= 5 ? m.road.hw * 0.3 : 0) : m.road.hw * 0.48;   // on the right
-    poseIn(m.road, m.dir);
+    // (0.45.4, a TV profile: the surface lookup was half the traffic's time) only for cars that can be drawn (world.carSurfR: the
+    // car draw distance + 40 m, set by main.js); beyond, the street's centre-line height: nobody sees it, and it is exact again
+    // long before the car comes into view
+    const ex = m.x - CU[1], ez = m.z - CU[2]; poseFlat = ex * ex + ez * ez > world.carSurfR * world.carSurfR;
+    poseIn(m.road, m.dir); poseFlat = false;
     m.tx = POSE[0]; m.ty = POSE[1]; m.tz = POSE[2]; m.th = POSE[3];
     if (m.snap) { m.x = m.tx; m.z = m.tz; m.h = m.th; m.snap = false; }
     m.x += (m.tx - m.x) * k; m.z += (m.tz - m.z) * k; m.y = m.ty;
@@ -1221,6 +1225,7 @@ function streetEnd(m) {                              // at the end of its street
 export const POSE = new Float32Array(4), PIN = new Float32Array(2);
 export function poseAt(r, s, dir, lane) { PIN[0] = s; PIN[1] = lane; poseIn(r, dir); }
 // the same with s and lane in PIN (the per-car path: numbers passed as arguments are boxed when the call is not inlined)
+let poseFlat = false;                                   // (0.45.4: a traffic car far beyond where cars are drawn: the street's own height)
 export function poseIn(r, dir) {
     const s = PIN[0], lane = PIN[1], p = r.p, n = p.length / 3;
     let acc = 0;
@@ -1231,7 +1236,7 @@ export function poseIn(r, dir) {
             const t = l > 0 ? Math.max(0, Math.min(1, (s - acc) / l)) : 0, dx = (x1 - x0) / (l || 1) * dir, dz = (z1 - z0) / (l || 1) * dir;
             POSE[0] = x0 + (x1 - x0) * t - dz * lane; POSE[2] = z0 + (z1 - z0) * t + dx * lane;
             POSE[1] = p[q * 3 - 2] + (p[q * 3 + 1] - p[q * 3 - 2]) * t; POSE[3] = Math.atan2(dx, dz);
-            SIO[0] = POSE[0]; SIO[1] = POSE[2]; if (SURFG && surfaceAt(SURFG, SIO)) POSE[1] = SIO[2];   // (on the surface it is drawn on: junctions, merges)
+            SIO[0] = POSE[0]; SIO[1] = POSE[2]; if (SURFG && !poseFlat && surfaceAt(SURFG, SIO)) POSE[1] = SIO[2];   // (on the surface it is drawn on: junctions, merges)
             return;
         }
         acc += l;
