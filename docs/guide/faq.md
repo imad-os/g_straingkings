@@ -73,13 +73,11 @@ Crime story: buy it at a drone shop, **Aéro Détroit** (near Ilyas's flat) or *
 
 ## In-game texts that are out of date
 
-Some texts in the game are older than the game's rules. The code is right; these texts are wrong:
+Fixed in **0.44.2**: the Focus help (now names the Focus button, ▲ on foot / ◀ driving, and says dying or an arrest loses
+the XP towards the next level), the foot button hint (L3 sprint, B jump), the My vehicles help (register at a workshop
+first) and the "no free space" message, the story's sums (now the money actually paid; the debt is 320 000 DH, and m16 is
+called **320 000 Dirhams**), and the eight extra cafés' prices.
 
-- The Focus help (Pause / Fitness texts) says Focus is **R3** on the controller. It is **D-pad ▲** on foot and **◀** driving (since 0.9.1).
-- The foot button hint says **"B sprint"**. Sprint is **L3**; B is jump.
-- The vehicle help says driving into a safehouse garage stores and registers a car. Since 0.39.0 you must **register** it at a workshop first.
-- "Your garages are full (6)": the real number of spaces now comes from your safehouses and car-park spots, not 6.
-- The Focus help says "XP is never lost". Dying or being arrested does lose your progress toward the next level.
-- Story dialogue mentions sums like 5 000, 10 000, 15 000 DH; the money actually paid is about 8× more (the 0.39.0 rebalance).
-- Eight cafés besides Zarqa and Nejma show prices of only 2 500-5 100 DH to buy. This looks like a bug, not a design choice.
+Still out of date:
+
 - `docs/DESIGN.md` section 6's tables are the old plan, not the current numbers. This guide follows the code.

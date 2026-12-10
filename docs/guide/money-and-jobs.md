@@ -83,11 +83,11 @@ raise its daily takings. Businesses for sale show a $ on the maps and in the pho
 | **Le Phare** (club, the Corniche) | 1 600 000 | 60 000 | Sound system 140 000 (+35 %), VIP lounge 260 000 (+50 %) |
 | **Café Zarqa** (over the strait, Marchan) | 380 000 | 14 000 | A bigger terrace 55 000 (+40 %), Espresso machine 32 000 (+25 %) |
 | **Café Nejma** (Centre-ville) | 320 000 | 12 000 | A bigger terrace 48 000 (+40 %), Pastry counter 28 000 (+30 %) |
-| 8 more cafés (Café Riad, Marhaba, Ouarda...) | see below | ~6-7 % of the price | two of: terrace, espresso, pastry |
+| 8 more cafés (Café Riad, Marhaba, Ouarda...) | 289 000-537 000 | ~3.7-4.3 % of the price (10 800-22 100) | two of: terrace, espresso, pastry (44 000-81 000 each) |
 
 - Le Phare is for sale only after Act 1, and the Act 2 mission **Le Phare** gives it to you anyway.
-- **Unclear / probably a bug:** the eight other cafés are priced in the code at only **2 500-5 100 DH** (with takings of
-  ~150-370 DH a day). Their prices were not raised with the 0.39.0 economy, unlike Zarqa and Nejma.
+- The eight other cafés were left at 2 500 DH by mistake until 0.44.2; they now cost about what Zarqa and Nejma cost.
+  A café you already bought stays yours.
 - Not in the police career.
 
 ## Gig apps: Glovo, inDrive, Ghost

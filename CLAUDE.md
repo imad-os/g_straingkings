@@ -730,6 +730,11 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   the police models' middle / far levels really simplified (~50 % / ~22 %: `reduce` in tools/police-cars.mjs welds corners by
   place and part, then flat-shades again; each level its own vertices in police.bin). Checks: `tests/patch.mjs` (close-ups of
   both arms), `tests/livery.mjs` (+ the forced middle / far levels, the helicopters).
+- **0.44.2 in-game texts brought up to date** (owner, from the player guide's list): the Focus help names the Focus button (▲ on
+  foot / ◀ driving) and says death / arrest loses the XP towards the next level; the foot pad hint L3 sprint / B jump; My vehicles'
+  help (register at a workshop first) and `veh_full` without the old "(6)"; the story's sums x8 = what the missions pay (the debt
+  320 000, m16's title "320 000 Dirhams"); the eight extra cafés priced like Zarqa / Nejma (places.js: the first draw of a small
+  seed is always ~0, so every one had been 2 500 DH; now 289 000-537 000). The guide's FAQ updated.
 - **0.44.0 the Moroccan police's look** (owner 2026-12-10, his photos: the arm patch, a black SUV and a white Dacia Logan of the
   Sûreté Nationale; then "use the new 3D models we added, they have multiple police car models"). **Owner exception to the
   fictional rule (2026-12-10): the real Moroccan police's arm patch and the Sûreté Nationale's livery** (drawn by the game's

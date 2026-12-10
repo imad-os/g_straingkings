@@ -32,7 +32,7 @@ Sources: `src/sim/chopper.js`, `src/sim/flight.js`, `src/sim/boat.js`, `src/sim/
   ◀ ▶ bank, CH + / CH − throttle.
 - **Getting out:** land and stop ("Land and stop to get out"), then A / OK. It can be set down on the sea (the story does
   it), then you swim.
-- Story: **Forty Thousand** (m16): take off along the runway, over the Kasbah, set down on the water off the beach east
+- Story: **320 000 Dirhams** (m16): take off along the runway, over the Kasbah, set down on the water off the beach east
   of the port, swim ashore.
 
 ## Boats

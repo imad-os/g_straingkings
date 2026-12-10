@@ -21,8 +21,8 @@ Data: `assets/missions/act1.json`, `act2.json` (+ `.en.json` texts); engine `src
 - A mission **fails** when you go down (hospital) or are arrested, the mission's car is lost, one of your people falls,
   a clock runs out, the man you tail sees you or gets away, or a load breaks. Start it again at its marker.
 - Cutscenes play in the engine; **OK / Back** skips one.
-- Money below is what the mission changes your cash by (the "pay" steps). Some dialogue lines still say older, smaller
-  sums (for example Benali's "five thousand"); the money that moves is the figure here.
+- Money below is what the mission changes your cash by (the "pay" steps). Since 0.44.2 the dialogue says the same sums
+  (the Saha crew's debt is 320 000 DH).
 
 ## Act 1: Back in Town (m1-m16)
 
@@ -43,7 +43,7 @@ Data: `assets/missions/act1.json`, `act2.json` (+ `.en.json` texts); engine `src
 | m13 | **Bad Deal** | Mourad's garage | Take the **SMG** (60 rounds) and meet a buyer in Malabata by the new hotels; it is a trap: fight your way out, lose 3 stars | 0 |
 | m14 | **Hamza** | Ilyas's flat | Hamza's white hatchback outside the café in Dradeb: when he runs, ram him until his car stops, then finish Hamza and his friend; lose 2 stars | +16 000 |
 | m15 | **The Cut** | Ilyas's flat | Evening: Inspector Benali of Brigade Nine is waiting. He wants a third of everything; you pay | −40 000 |
-| m16 | **Forty Thousand** | Ilyas's flat | Pick up Ilyas, drive to the Kasbah to meet Driss (you pay for Hamza's mother); then drive to Ibn Battouta airport, get past security to the **Cessna**, take off along the runway, fly over the Kasbah, set the plane down on the water off the beach east of the port, swim ashore to Ilyas. The bag is recovered. **End of Act One** | −80 000, then +120 000 |
+| m16 | **320 000 Dirhams** (called Forty Thousand before 0.44.2) | Ilyas's flat | Pick up Ilyas, drive to the Kasbah to meet Driss (you pay for Hamza's mother); then drive to Ibn Battouta airport, get past security to the **Cessna**, take off along the runway, fly over the Kasbah, set the plane down on the water off the beach east of the port, swim ashore to Ilyas. The bag is recovered. **End of Act One** | −80 000, then +120 000 |
 
 After Act 1: **Le Phare** (the club on the Corniche) is for sale (Act 2's first mission gives it to you anyway), and the
 **Tesla** can appear once Rayan is also at character level 8 ([Vehicles](vehicles.md#the-tesla)).

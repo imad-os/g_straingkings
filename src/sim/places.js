@@ -138,8 +138,10 @@ export function setupPlaces(SHOPS, BIZ) {
     cafes.forEach((c, i) => {
         const id = 'cafe' + (i + 3), R = rng(57 + i * 13);
         add({ id, kind: 'biz', x: c[0], z: c[1], land: false, cash: 0, up: 0 });
-        const price = Math.round((2500 + R() * 2600) / 100) * 100, day = Math.round(price * (0.06 + R() * 0.012) / 10) * 10;
-        const U = [['terrace', 0.4], ['espresso', 0.25], ['pastry', 0.3]], skip = i % 3, ups = U.filter((_, j) => j !== skip).map(u => [u[0], Math.round(price * (0.3 + R() * 0.1) / 100) * 100, u[1]]);
+        // (0.44.2: on the 0.39.0 scale of Zarqa / Nejma; they had been left at the old price, 2 500 DH)
+        R();                                                            // (the first draw of a small seed is always ~0: every café was 2 500)
+        const price = Math.round((2500 + R() * 2600) * 110 / 1000) * 1000, day = Math.round(price * (0.06 + R() * 0.012) * 0.6 / 100) * 100;
+        const U = [['terrace', 0.4], ['espresso', 0.25], ['pastry', 0.3]], skip = i % 3, ups = U.filter((_, j) => j !== skip).map(u => [u[0], Math.round(price * (0.3 + R() * 0.1) * 0.42 / 1000) * 1000, u[1]]);
         BIZ[id] = { price, day, ups, act: 1 };
     });
     // a second gun dealer, two more courier offices, four more street races
