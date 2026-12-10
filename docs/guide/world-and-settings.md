@@ -62,6 +62,8 @@ The pause menu has **Report a bug**: it sends a note with your position and stat
 
 ## Developer tools
 
-Only for the game owner (My PC profile of the owner, or `?dev` on a local test build). Not available to normal players. Rows: Camera, Time of day, Go to (24 places), Drive the test car, Spawn a vehicle, Car level (test), Car shader view (test), Benchmark, Measure & send, Debug overlay, Fight lab, Weather.
+Only for the game owner (My PC profile of the owner, or `?dev` on a local test build). Not available to normal players. Rows: Camera, Time of day, Go to (24 places), Drive the test car, Spawn a vehicle, Car level (test), Car shader view (test), Benchmark, Measure & send, Record my play, Debug overlay, Fight lab, Weather.
 
 **Measure & send** runs 14 short tests, sends them to the developer, and then shows the results on screen: for each graphics setting, the resolution, average, lowest and highest FPS, 1 % low, worst frame, late frames, CPU time and triangles. Your own settings are highlighted. The send code appears at the bottom when the report is sent. D-pad ▲▼ scrolls, B closes.
+
+**Record my play** records 60 seconds of your own play, whatever you do (walking, driving, flying), then shows the same kind of card in 10-second rows plus the whole minute, and sends it to the developer. Use it when the game feels slow while playing: Measure & send only drives a fixed camera route.

@@ -1196,8 +1196,17 @@ function carMove(m) {
     const ex = m.x - CU[1], ez = m.z - CU[2]; poseFlat = ex * ex + ez * ez > world.carSurfR * world.carSurfR;
     poseIn(m.road, m.dir); poseFlat = false;
     m.tx = POSE[0]; m.ty = POSE[1]; m.tz = POSE[2]; m.th = POSE[3];
-    if (m.snap) { m.x = m.tx; m.z = m.tz; m.h = m.th; m.snap = false; }
-    m.x += (m.tx - m.x) * k; m.z += (m.tz - m.z) * k; m.y = m.ty;
+    if (m.snap) { m.x = m.tx; m.z = m.tz; m.h = m.th; m.y = m.ty; m.snap = false; }
+    // (0.45.6, owner: "some vehicles jump on the road") the road height can step by up to ~0.8 m where the nearest street changes
+    // (two streets meeting at different heights): the car eases over it (a climb rate by its speed) instead of jumping in one
+    // step; a big difference (placed again) is taken at once
+    const dy = m.ty - m.y, dyMax = (1.5 + m.v * 0.3) * dt;
+    m.y = dy > 3 || dy < -3 ? m.ty : m.y + (dy > dyMax ? dyMax : dy < -dyMax ? -dyMax : dy);
+    // (0.45.6) and toward its lane no faster than it drives (+ a little): entering the next street its lane can be metres to one
+    // side, and it leapt over in a few steps
+    let sx = (m.tx - m.x) * k, sz = (m.tz - m.z) * k; const sl = sx * sx + sz * sz, sm = (m.v * 1.25 + 1) * dt;
+    if (sl > sm * sm) { const f = sm / Math.sqrt(sl); sx *= f; sz *= f; }
+    m.x += sx; m.z += sz;
     let dh = m.th - m.h; dh -= Math.round(dh / 6.283185) * 6.283185;
     const yr = (m.v / 4.5 + 0.2) * dt;                               // (0.16.8: a turning circle ~4.5 m: it turns as fast as its speed allows)
     m.h += Math.max(-yr, Math.min(yr, dh * k * 1.6));

@@ -30,7 +30,7 @@ export const menuState = { open: false, map: false, title: false, top: false }; 
 // owner 2026-11-28: a short pause menu, everything else in submenus (Settings, Developer tools)
 const MAIN = ['resume', 'cmds', 'missions', 'phone', 'radio', 'settings', 'bug', 'dev'];   // (0.14.1, owner: "the missions in the menu too, I struggle reading them on the phone")   // (0.10.5, owner: Missions, Character and the city map moved to the phone; Story gone; the phone here only without a controller)   // (character: 0.8.8, his level and abilities)   // ('radio' only in a car with MyPC.music, 0.8.3)
 const SETTINGS = ['controls', 'graphics', 'audio', 'hudset', 'season', 'hints', 'blood', 'age', 'mature'];   // (0.15.4: Mature content, turned on with a code)   // (0.14.6: the season)   // (0.13.0: the player's age)   // (0.8.5: HUD is its own screen)
-const DEV = ['camera', 'time', 'goto', 'car', 'spawn', 'carlod', 'carview', 'bench', 'measure', 'debug', 'fightlab', 'weather'];   // (fightlab: COMBAT.md's fight lab)
+const DEV = ['camera', 'time', 'goto', 'car', 'spawn', 'carlod', 'carview', 'bench', 'measure', 'playrec', 'debug', 'fightlab', 'weather'];   // (fightlab: COMBAT.md's fight lab)
 const TITLE = ['cont', 'newg', 'career', 'settings'];   /* (0.40.0: the other career) */                                    // the title screen (0.8.5; Continue only with a save)
 const LISTS = { main: MAIN, settings: SETTINGS, dev: DEV, title: TITLE };
 const PARENT = { settings: 'main', dev: 'main', graphics: 'settings', goto: 'dev', controls: 'settings', missions: 'main', audio: 'settings', hudset: 'settings', character: 'main' };
@@ -43,7 +43,7 @@ const MI_CYCLE = [3, 1, 2, 0];                                                //
 // the panel's buttons, four to a row: the face buttons, the shoulders and triggers, − and the stick clicks (and none), the D-pad
 const PICK_ORDER = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, -1, 12, 13, 14, 15];       // Back goes one level up
 const GROWS = ['preset', 'S:display', 'fps', 'res', 'numbers', 'S:detail', 'shadows', 'surface', 'build', 'view', 'people', 'cars', 'carq', 'reset'];
-const NOV = { cont: 0, newg: 0, resume: 1, map: 1, car: 1, measure: 1, bug: 1, bench: 1, radio: 1 };
+const NOV = { cont: 0, newg: 0, resume: 1, map: 1, car: 1, measure: 1, playrec: 1, bug: 1, bench: 1, radio: 1 };
 function shape(b) { return b < 0 ? 'gn' : b < 4 ? 'gf' : b < 8 ? 'gs' : b < 10 ? 'gx' : b < 12 ? 'gk' : 'gd'; }   // a button's chip: face, shoulder, small, stick, D-pad, none
 function chip(b, parent, big) { const c = el('span', 'bg ' + shape(b) + (big ? ' big' : ''), glyph(b), parent); return c; }    // main entries with no value line (the card on the right explains them)
 const IMPACT = { preset: 3, fps: 3, res: 3, numbers: 0, shadows: 3, surface: 2, build: 3, view: 2, people: 2, cars: 1, carq: 2, reset: 0 };
@@ -635,6 +635,7 @@ export function menuInput(action) {
             else if (id === 'goto') show('goto', placeIdx);
             else if (id === 'graphics') show('graphics', 0);
             else if (id === 'measure') { openMenu(false); E.measure(); }
+            else if (id === 'playrec') { openMenu(false); E.playrec(); }
             else if (id === 'bench') { openMenu(false); E.bench(); }
             else if (id === 'car') { openMenu(false); E.car(); }
             else if (id === 'spawn') { openMenu(false); E.spawn(); }

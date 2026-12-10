@@ -785,6 +785,16 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   the report card `.mres` (`showMeasure`, `MR`) shows all 14 runs: resolution, average / lowest second / highest second FPS
   (`benchSpread`), 1 % low, worst frame, late %, CPU, triangles; his own settings highlighted; the send code at the bottom
   (`measureStatus`). New run fields sent: `low`, `high`, `low1`.
+- **0.45.6 play recorder, traffic eases over road steps** (owner 2026-12-10, measure of 0.45.5 `z6c0b8n2fnd612xpt34j`: "still not
+  good, it was better with the same graphics"; "some vehicles jump on the road"). The measure's runs equal 0.22's on his TV, and
+  in the browser (CPU x6, same scene, his settings) the game's JavaScript per 14 s is the same in 0.39.0, 0.40.0, 0.44.2, 0.45.3
+  and now (crime and police careers): no regression found in the code. He was on Custom 60 FPS in that report. So: Developer
+  tools > **Record my play** (`startPlayRec`, `PR`): 60 s of his real play in 10 s rows + the whole (FPS avg / lowest / highest
+  second, 1 % low, worst, late, CPU, resolution, triangles, what he did), the `.mres` card, sent as kind 'play'. The cards
+  now claim Back (`MyPC.back(true)`) while shown: Back went to My PC. Traffic: `carMove` eases the height over road-surface
+  steps (up to 0.8 m where the nearest street changes, old since 0.10.10) and toward its lane no faster than it drives (entering
+  a street it leapt metres sideways). Browser: 10 height jumps + 4 lurches in 15 s -> 0; lane lag unchanged (median 1.54 m).
+  The 0.45.4 car smoothing keeps its data in typed arrays (`CP`/`CC`/`CREF`), no more fields on the car objects.
 - **0.44.1** (owner: "the arm badge is not ok, it must look as one badge, not cut"; "the helicopter: keep it, just the colours:
   white with green and yellow stripes like the police car"; "fix low detail at distance"): the patch placed by its angle round the
   arm's own axis (`PATCH_AT`, `PATCH_X` in PEOPLE_FS: the rest pose is a T-pose, the old `y > 0` window put it on the sleeve's
