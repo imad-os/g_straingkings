@@ -1,3 +1,4 @@
+import { careerHidden } from './career.js';
 // The player's age (0.13.0, owner 2026-12-01: "the night clubs and blood disabled for kids, so ask them about their age"):
 // asked once at the first start (src/main.js ageAsk), changed in Settings > Age; saved with MyPC.save('age').
 // Under 18: the night clubs closed (doors locked, not on the minimap, the city map or the phone's Maps), no blood whatever the
@@ -15,7 +16,7 @@ export const AGES = [2, 3, 1];                                      // in the or
 export function setAge(v) { age.v = v; age.kid = v !== 1; age.x = v === 1 && age.m; }
 export function setMature(on) { age.m = !!on; age.x = age.v === 1 && age.m; }
 export const MATURE_CODES = ['free', 'libre', 'gratis', 'مجاني', 'حر'];
-export function ageHidden(S) { return age.kid && !!S && S.tpl === 'club'; }      // a place a child does not see
+export function ageHidden(S) { return (age.kid && !!S && S.tpl === 'club') || careerHidden(S); }      // a place a child does not see; (0.40.0) or not for this career (src/sim/career.js)
 // an answer saved before 0.31.0 (no g): under 16 until chosen again, Mature content off. fallback: nothing saved (dev: 18+)
 export function ageLoad(fallback) {
     let o = null; try { o = MyPC.load('age', null); } catch (e) { /* standalone */ }

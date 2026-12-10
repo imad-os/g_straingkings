@@ -10,6 +10,7 @@ import { CLOTHESTXT } from './i18n-clothes.js';
 import { LIFETXT } from './i18n-life.js';
 import { SALMATXT } from './i18n-salma.js';
 import { CARSTXT } from './i18n-cars.js';
+import { CAREERTXT } from './i18n-career.js';
 // Every text of the game in English, French, Spanish and Arabic (fallback English; Arabic mirrors menus only).
 export const TEXT = {
     en: { city: 'Tangier', km: 'km', cams: ['Boulevard tour', 'Free camera', 'View', 'Driving', 'Benchmark', 'On foot'], tods: ['Day', 'Sunset', 'Night'], weathers: ['Clear', 'Cloudy', 'Rain', 'Sea fog', 'Windy'],
@@ -336,3 +337,4 @@ for (const l in LIFETXT) { Object.assign(TEXT[l], LIFETXT[l]); if (TEXT[l].bk_k)
 for (const l in SALMATXT) { Object.assign(TEXT[l], SALMATXT[l]); Object.assign(TEXT[l].tk_o, SALMATXT[l].tk_o2); Object.assign(TEXT[l].tk, SALMATXT[l].tk2); }   // 0.17.16: talking with Salma and in heated moments (src/i18n-salma.js)
 for (const l in ACT2TXT) Object.assign(TEXT[l], ACT2TXT[l]);   // 0.17.0: Act 2's screens (src/i18n-act2.js)
 for (const l in CARSTXT) { const C = CARSTXT[l]; for (const k in C) if (k === 'gg_kind2') Object.assign(TEXT[l].gg_kind, C[k]); else if (k === 'bk_k2') Object.assign(TEXT[l].bk_k, C[k]); else TEXT[l][k] = C[k]; }   // 0.39.0: cars, garages, parkings, the Tesla, races, drone circuits (src/i18n-cars.js)
+for (const l in CAREERTXT) { const C = CAREERTXT[l]; for (const k in C) if (k === 'tk_o') Object.assign(TEXT[l].tk_o, C[k]); else if (k === 'tk') Object.assign(TEXT[l].tk, C[k]); else TEXT[l][k] = C[k]; }   // 0.40.0: the police career (src/i18n-career.js)

@@ -17,6 +17,7 @@ import { game } from './state.js';
 import { stats } from './focus.js';
 import { setupPlaces, MENU } from './places.js';
 import { repairCost } from './econ.js';
+import { career, PATROL } from './career.js';
 import { UNTRACK } from './tesla.js';
 
 export const RESPRAY = 2500;                                        // (0.39.1, owner: lower; was 6500) a respray
@@ -48,6 +49,8 @@ export const SHOPS = [
 // street 300-450 thousand, a night club on the Corniche over a million and a half; a day's takings in proportion
 // (0.39.0) his garages to buy (src/world/bays.js OWN_BAYS) and the city's car parks, spots rented (src/world/parkings.js)
 for (const B of OWN_BAYS) SHOPS.push({ id: B.id, kind: 'garage', x: B.x, z: B.z, price: GAR_UP[1], name: { nm: B.name, ar: B.ar, big: 'GARAGE', small: B.name + '  ·  ' + B.ar, bg: ['#2c6b4a', '#17402b'], ink: '#ffffff' } });
+// (0.40.0) the police station, Marchan (where an arrest already brings him): only in the police career (careerHidden)
+SHOPS.push({ id: 'police', kind: 'station', x: -690, z: -600, name: { nm: 'Commissariat', ar: 'مفوضية الشرطة', big: 'POLICE', small: 'POLICE  ·  الشرطة', bg: ['#1e4fd8', '#0b2a6e'], ink: '#ffffff' } });
 for (const P of PARKS) SHOPS.push({ id: P.id, kind: 'parking', x: P.x, z: P.z, price: P.price, name: { nm: P.name, ar: P.ar, big: 'PARKING', small: P.name, bg: ['#1d5fd1', '#123c86'], ink: '#ffffff' } });
 export const BIZ = {
     phare: { price: 1600000, day: 60000, ups: [['sound', 140000, 0.35], ['vip', 260000, 0.5]], act: 2 },
@@ -140,6 +143,7 @@ export function shopRows(S, at) {
         if (S.kind === 'garage' && drive.on) r.push('repair');
         return r;
     }
+    if (S.kind === 'station') return [career.shift ? 'shiftEnd' : 'shift', 'uni0', 'uni1', 'uni2', 'pv0', 'pv1', 'pv2', 'stats'];   // (0.40.0)
     if (S.kind === 'drones') return ['dr0', 'dr1', 'dr2', 'sp0', 'sp1', 'sp2', 'sp3'];   // (0.37.0: and the spy contracts)
     if (S.kind === 'race') return ['race'];
     if (S.kind === 'fight') return ['fight'];
@@ -177,6 +181,14 @@ function garUse(S, id, env) {
     return '';
 }
 export function goodState(S, id) {                 // 'owned', 'full' or the price
+    if (S.kind === 'station') {                    // (0.40.0) the police station's rows
+        if (id === 'shift') return 'start';
+        if (id === 'shiftEnd') return 'pay';
+        if (id === 'stats') return 'info';
+        if (id[0] === 'u') return career.uni === +id[3] ? 'worn' : 'wear';
+        if (id[0] === 'p' && id[1] === 'v') return career.rank < PATROL[+id[2]][2] ? 'rankLow' : 'takeCar';
+        return 0;
+    }
     if (isGarId(id)) return garState(S, id);
     if (id[1] === '_' && id[0] === 'm') { const m = menuItem(S, id.slice(2)); return m ? m[1] : 0; }   // (a café's / a bar's menu)
     if (id[1] === '_' && id[0] === 'c') return env0.state(S, 'courier');
@@ -209,6 +221,7 @@ export function goodState(S, id) {                 // 'owned', 'full' or the pri
 // returns the message key (and does it): bought, noMoney, owned, saved, slept, resprayed, notWanted
 export function menuItem(S, id) { const L = MENU[S.tpl === 'club' ? 'club' : 'cafe']; for (let i = 0; i < L.length; i++) if (L[i][0] === id) return L[i]; return null; }
 export function useGood(S, id, env) {
+    if (S.kind === 'station') return env.station(S, id);                                          // (0.40.0 main.js)
     if (id[1] === '_' && id[0] === 'c') return env.job(S, 'courier', id.slice(2));                    // (a courier office: its kinds of run)
     if (id[1] === '_' && id[0] === 'm') {                                                        // (a drink, a dish: paid, it heals)
         const m = menuItem(S, id.slice(2)); if (!m) return '';

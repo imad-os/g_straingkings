@@ -31,6 +31,7 @@ import { nav } from '../sim/nav.js';
 import { rc, RANGE } from '../sim/rc.js';
 import { rel, cafeOf } from '../sim/romance.js';
 import { hudOpt, theme } from './theme.js';
+import { career, isPolice } from '../sim/career.js';   // (0.40.0)
 import { focus, focusMax, stamina, abilityAt } from '../sim/focus.js';
 
 const TILE = 256, MMPX = 300, MMR = 150, VIEW = 150;            // the minimap: 300 px canvas, 150 m from the centre to the rim
@@ -80,6 +81,7 @@ export function initPlay(hud, env) {
     E.hpBox = el('span', 'hp', null, vit); svgIcon(HEART, E.hpBox); E.hp = el('b', null, '', E.hpBox);
     E.arBox = el('span', 'ar', null, vit); svgIcon(SHIELD, E.arBox); E.ar = el('b', null, '', E.arBox);
     E.heat = el('div', 'heat', null, col); E.stars = []; for (let k = 0; k < 5; k++) E.stars.push(el('i', null, null, E.heat));   // (0.8.4: five stars)
+    E.duty = el('div', 'duty', null, col); E.dutyR = el('b', null, '', E.duty); E.dutyS = el('span', null, '', E.duty);   // (0.40.0 the police career: rank, XP, on / off duty)
     // Focus (0.8.7): the energy (the seconds of slow motion left); 0.8.8: no level or XP on the HUD (Pause menu > Character), and
     // the stamina under it while it is not full (sprinting, getting his breath back)
     E.fo = el('div', 'fo', null, col); const fh = el('div', 'fo-h', null, E.fo);
@@ -106,7 +108,7 @@ function applyOpts() {
     shown.ver = theme.ver; shown.arOn = null; shown.heat = null;
     const O = hudOpt, vis = (e, on) => { e.style.display = on ? '' : 'none'; };
     vis(E.where, O.street); vis(mmBox, O.minimap); vis(E.clock, O.clock); vis(E.money, O.money); vis(E.hpBox, O.health);
-    vis(E.heat, O.wanted); vis(E.wbox, O.weapon); vis(E.feed, O.focus);
+    vis(E.heat, O.wanted && !isPolice()); vis(E.duty, O.wanted && isPolice()); vis(E.wbox, O.weapon); vis(E.feed, O.focus); shown.cv = -1;   // (0.40.0: no stars for an officer)
     playLayout();
 }
 // a bar that comes and goes (called at 10 Hz): in (display, then the fade), held 1.5 s after it is no longer needed, then out
@@ -173,6 +175,11 @@ function texts(t, where) {
     focusTexts(t);
     if (game.money !== shown.money) { shown.money = game.money; E.money.textContent = money(game.money) + ' DH'; }
     const cm = Math.floor(clock.min); if (cm !== shown.clk) { shown.clk = cm; E.clock.textContent = clockText(); }
+    if (career.ver !== shown.cv || career.id !== shown.cid) {               // (0.40.0) the career: stars or the duty block
+        if (career.id !== shown.cid) { shown.cid = career.id; applyOpts(); }
+        shown.cv = career.ver; E.dutyR.textContent = t.cr_ranks ? t.cr_ranks[career.rank] + '  ·  ' + t.cr_hudXp.replace('%x', career.xp) : '';
+        E.dutyS.textContent = career.shift ? t.cr_hudOn : t.cr_hudOff; E.duty.classList.toggle('on', career.shift);
+    }
     const seen = heat.seen; if (heat.level !== shown.heat || seen !== shown.seen) {
         shown.heat = heat.level; shown.seen = seen;
         for (let k = 0; k < 5; k++) E.stars[k].className = k < heat.level ? (seen ? 'on seen' : 'on') : '';

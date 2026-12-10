@@ -37,6 +37,7 @@ import { toLocal } from '../world/interior.js';
 import { partyDress } from '../world/people.js';
 import { rcOwned } from './shops.js';
 import { SPY, spyHooks } from './spy.js';
+import { isPolice } from './career.js';   // (0.40.0 no Ghost jobs for an officer)
 
 export const FOOD = ['Snack Al Boughaz', 'Pizza Malabata', 'Tacos du Détroit', 'Chez Hadj Poisson', 'Burger Tanja', 'Dar Tajine', 'Sandwich Spartel', 'La Brochette d’Or', 'Msemen Lalla Fatima', 'Sushi Marina Bay'];
 export const SHOPN = ['Supérette Atlas', 'Hanout Souani', 'Mini-Marché Iberia', 'Épicerie du Marshan'];
@@ -149,7 +150,7 @@ export function gigStep(dt, t, storyOn, night) {
     if (gigFree(storyOn) && (gig.on.yummo || gig.on.yalla || gig.on.ghost)) {
         if ((gig.nextT -= dt) <= 0) {
             gig.nextT = 15 + rnd() * 20;
-            const L = []; for (const a of APPS3) if (gig.on[a] && gig.offers.filter(o => o.app === a).length < 3 && (a !== 'ghost' || ((night || rnd() < 0.5) && !age.kid))) L.push(a);
+            const L = []; for (const a of APPS3) if (gig.on[a] && gig.offers.filter(o => o.app === a).length < 3 && (a !== 'ghost' || ((night || rnd() < 0.5) && !age.kid && !isPolice()))) L.push(a);
             if (L.length) { const O = makeOffer(pick(L)); if (O) { gig.offers.push(O); gig.ver++; gig.note = O; } }
         }
     }

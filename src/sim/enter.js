@@ -13,6 +13,7 @@ import { drive, enterCar, leaveCar, carOrigin, setCondition, setUpgrades } from 
 import { leftCar, wreck } from './wreck.js';
 import { takePoliceCar } from './police.js';
 import { crime } from './combat.js';
+import { isCriminal } from './career.js';   // (0.40.0: an officer takes only his own patrol car)
 import { doorDims } from '../world/car.js';
 
 export const STYLES = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pickup', 'suv', 'bus', 'taxi', 'c3', 'truck', 'tipper', 'tesla'];
@@ -57,7 +58,7 @@ export function carNear() {
                 const s = Math.sin(c.h), k = Math.cos(c.h), ex = Math.max(0, Math.abs(dz * s - dx * k) - BOX_W[c.si]), ez = Math.max(0, Math.abs(dx * s + dz * k) - HALF_L[c.si]);
                 const e = Math.sqrt(ex * ex + ez * ez) + 1.0; d = e * e;
             }
-            if (d < best && !c.npc && !c.wreck && c !== wreck.rec && !(c.hp <= 0) && (list === C.parked || list === C.left || c.v < 1.5 && (list === C.moving || c.mode >= 3 && c.mode !== 4))) { best = d; seq.near = c; seq.nearList = list; }
+            if (d < best && !c.npc && !c.wreck && (isCriminal() || (list !== C.police && (c.si !== 3 || c.patrol))) && c !== wreck.rec && !(c.hp <= 0) && (list === C.parked || list === C.left || c.v < 1.5 && (list === C.moving || c.mode >= 3 && c.mode !== 4))) { best = d; seq.near = c; seq.nearList = list; }
         }
     }
     return seq.near;

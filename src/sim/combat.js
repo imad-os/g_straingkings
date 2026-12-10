@@ -18,6 +18,7 @@ import { spawnFx, fx } from '../world/fx.js';
 import { gunshot, punch, ricochet, knifeSound } from '../audio/sound.js';
 import { focusShot, isEnemyP, stats, focus } from './focus.js';
 import { fistInput, fightBusy, fighter } from './fight/fight.js';
+import { misconduct } from './career.js';
 
 // spd: how fast each clip plays (1 = as baked x 0.8); hitAt: when in the clip it lands (one per clip, or one for all);
 // pellets / push: the shotgun's shot and how hard it throws a body; long: a long gun (the muzzle further out); thrown: a bottle
@@ -272,6 +273,7 @@ export function hurt(P, dmg, fx0, fz0, shot, push, burn) {    // (burn: fire, sr
 // driver, 7 someone knocked down by his car, 8 a car rammed on purpose, 9 a police car taken, 10 someone shot (wounded),
 // 11 someone killed by his car, 12 a parked car stolen
 export function crime(x, z, type) {
+    if (misconduct(type)) return;                                   // (0.40.0) an officer: no wanted level, no witnesses; his career counts it (src/sim/career.js)
     arms.crimes++;
     if (arms.cn >= 16) return;
     const o = arms.cn++ * 3; arms.cq[o] = type; arms.cq[o + 1] = x; arms.cq[o + 2] = z;

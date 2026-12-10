@@ -31,7 +31,7 @@ export const menuState = { open: false, map: false, title: false, top: false }; 
 const MAIN = ['resume', 'missions', 'phone', 'radio', 'settings', 'bug', 'dev'];   // (0.14.1, owner: "the missions in the menu too, I struggle reading them on the phone")   // (0.10.5, owner: Missions, Character and the city map moved to the phone; Story gone; the phone here only without a controller)   // (character: 0.8.8, his level and abilities)   // ('radio' only in a car with MyPC.music, 0.8.3)
 const SETTINGS = ['controls', 'graphics', 'audio', 'hudset', 'season', 'hints', 'blood', 'age', 'mature'];   // (0.15.4: Mature content, turned on with a code)   // (0.14.6: the season)   // (0.13.0: the player's age)   // (0.8.5: HUD is its own screen)
 const DEV = ['camera', 'time', 'goto', 'car', 'spawn', 'carlod', 'carview', 'bench', 'measure', 'debug', 'fightlab', 'weather'];   // (fightlab: COMBAT.md's fight lab)
-const TITLE = ['cont', 'newg', 'settings'];                                    // the title screen (0.8.5; Continue only with a save)
+const TITLE = ['cont', 'newg', 'career', 'settings'];   /* (0.40.0: the other career) */                                    // the title screen (0.8.5; Continue only with a save)
 const LISTS = { main: MAIN, settings: SETTINGS, dev: DEV, title: TITLE };
 const PARENT = { settings: 'main', dev: 'main', graphics: 'settings', goto: 'dev', controls: 'settings', missions: 'main', audio: 'settings', hudset: 'settings', character: 'main' };
 const SUBS = { settings: 1, dev: 1, graphics: 1, goto: 1, controls: 1, missions: 1, audio: 1, hudset: 1, character: 1 };
@@ -116,7 +116,7 @@ function show(name, f) {
             if (id === 'dev' && !E.devOk()) continue;                  // (0.39.4: the owner's profile only)
             if (id === 'cont' && !E.hasSave()) continue;
             const r = el('div', 'gm-item' + (SUBS[id] ? ' sub' : ''), null, elList);
-            el('div', 'l', t['n_' + id] || id, r); if (!NOV[id]) el('div', 'v', '', r); rows.push({ id, el: r });
+            el('div', 'l', id === 'career' ? (E.career() === 'badge' ? t.ti_crime : t.ti_police) : t['n_' + id] || id, r); if (!NOV[id]) el('div', 'v', '', r); rows.push({ id, el: r });
         }
     } else if (name === 'missions') {
         MS = E.missions();
@@ -303,7 +303,7 @@ function paint() {
     if (screen === 'title') {
         for (let k = 0; k < rows.length; k++) {
             const r = rows[k], id = r.id; r.el.classList.toggle('f', k === focus);
-            setText(r.el.lastChild, id === 'cont' ? E.storyText() + '  ·  ' + E.moneyText() : id === 'newg' ? (newT > performance.now() ? t.ti_newConfirm : E.hasSave() ? t.ti_newSub : t.ti_newFirst) : id === 'settings' ? modeText(S, t) : '');
+            setText(r.el.lastChild, id === 'cont' ? E.storyText() + '  ·  ' + E.moneyText() : id === 'newg' ? (newT > performance.now() ? t.ti_newConfirm : E.hasSave() ? t.ti_newSub : t.ti_newFirst) : id === 'settings' ? modeText(S, t) : id === 'career' ? careerSub(t) : '');
         }
         setText(elTitleSub, t.ti_tag); setText(elTitleVer, 'v' + E.version());
         follow(); return;
@@ -667,6 +667,8 @@ export function menuInput(action) {
 export function menuRefresh() { if (menuState.open) paint(); }
 
 // ---------------------------------------------------------------- the title screen and Settings > HUD (0.8.5)
+// (0.40.0) the career row's line: the other career's own save, or what it is
+function careerSub(t) { return E.career() === 'badge' ? t.ti_crimeSub : t.ti_policeNew; }
 function rowsOf(name) { return name === 'title' ? TITLE.filter(id => id !== 'cont' || E.hasSave()) : name === 'main' ? MAIN.filter(id => (id !== 'radio' || (E.radioOk() && E.driving())) && (id !== 'phone' || !(E.pads() > 0)) && (id !== 'dev' || E.devOk())) : LISTS[name]; }   // (as show() lists them: Back lands on the row it came from)
 function titleInput(action) {
     const t = E.t(), n = rows.length;
@@ -678,7 +680,8 @@ function titleInput(action) {
     else if (id === 'newg') {
         if (E.hasSave() && !(newT > performance.now())) { newT = performance.now() + 4000; paint(); return true; }
         newT = 0; closeTitle(); E.titleDone(true);
-    } else if (id === 'settings') show('settings', 0);
+    } else if (id === 'career') { closeTitle(); E.careerSwitch(E.career() === 'badge' ? 'underworld' : 'badge'); E.titleDone(false); }   // (0.40.0)
+    else if (id === 'settings') show('settings', 0);
     return true;
 }
 function hudInput(action) {

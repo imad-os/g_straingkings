@@ -702,6 +702,24 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
 - **0.39.4 Developer tools for the owner only** (owner 2026-12-10: "Dev tools must be for me only; my username in My PC is imad"): the pause
   menu's Developer tools row shows only when the My PC profile's name or id is `imad` (`hero.dev`, `devAllowed()` in src/hero.js; menu.js
   skips row `dev` unless `E.devOk()`), or on a local test page (`?dev` on localhost / 127.0.0.1). `?dev` on any other host no longer unlocks it.
+- **0.40.0 the police career, step 1: the whole game knows the career** (owner 2026-12-10, "1b" + "Police Career Mode"): one source of
+  truth `src/sim/career.js` (`career.id` 'underworld' | 'badge', `isCriminal()` / `isPolice()`, `careerHidden(S)`, `appHidden(id)`,
+  ranks Cadet..Lieutenant `RANKS` / `RANK_XP`, salary per game hour `SALARY`, `startShift` / `endShift` / `careerStep`, `UNIFORMS`,
+  `PATROL` cars by rank, `misconduct`). **Each career its own save slot** (`slotKey`: 'auto' / 'auto_b', the slot stores `cr` + `pc`;
+  a save without `cr` = the crime story; the last career in key 'career'; the phone's messages / bank log / posts in 'phone' / 'phone_b').
+  Title: Continue / New game / **Police career** (or Street life from the police career) / Settings (`switchCareer` in main.js saves
+  this slot, ends a running mission, loads the other or starts it). Per career: **crime()** in combat.js -> `misconduct` for an officer
+  (no wanted, no witnesses; `setWanted` / `setLevel` refuse; the Tesla tracker off); places through `ageHidden` (= + `careerHidden`: an
+  officer has no gun dealers, drone shops, resprays, fight halls, races, businesses, clubs; the station only for him); phone (Ghost +
+  Cop Scanner only in the crime story, **Dispatch** app only for the officer, Missions = duties line); the story off (`setStory(99)`,
+  `missionList` empty, story / export-list WhatUp messages, Nadia's arc and Ghost offers only in the crime story); talk (`order`,
+  `papers`, `frisk`, greetings `ohi`; people stop for 15 s: `P.obey`); HUD (`.duty` block: rank, XP, on / off duty, in place of the
+  stars); colleagues' police cars cannot be entered (`carNear`), only his `patrol` car. **The police station** (SHOPS kind `station`,
+  Marchan -690,-600, map icon 14 bits 28-29 `mapv` 6): start / end the shift (pay + XP by game hours), 3 uniforms, patrol car by rank,
+  service record. A new police game starts there in uniform. Strings `src/i18n-career.js`. Dev: `?career=badge|underworld`,
+  `SK.switchCareer`, `SK.stationUse(id)`, `SK.career`. Check: `SDK=... node tests/career.mjs <out>` (26 checks, pictures per career).
+  **Not done yet** (todo.md "Police career"): the officer's own 3D model and patrol car model (CC0 candidates found on Poly Pizza),
+  dispatch calls, incidents, arrests, traffic stops, pursuits, his own radio, animations and sounds (Stages 2-5).
 - **0.39.0 money, cars kept, Tesla, rivals, drone circuits** (owner 2026-12-09): **money rebalanced** (`src/sim/econ.js`: repair 100 DH - 50 000
   by hp and class, tow 500 - 1 000, rebuild, registration; missions x8, Ghost hits 10-15k, businesses, shops). **Cars:** stolen cars are temporary
   (`strayStep` in garage.js removes left ones far and old); **register a car** at a workshop / garage (`regCar`, row `reg`), registered cars kept

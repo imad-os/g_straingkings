@@ -19,7 +19,8 @@ export const MAP_CATS = [
     ['drones', '#0d9488', 'mi_drones'],      // drone shops (0.36.0)
     ['parking', '#1d5fd1', 'mi_parking'],    // car parks (0.39.0)
     ['garage', '#3f7d58', 'mi_garage'],      // his garages, to buy (0.39.0)
-    ['circuit', '#f97316', 'mi_circuit']     // the drone circuits (0.39.3): the parks' quadcopter courses, the avenues' plane courses
+    ['circuit', '#f97316', 'mi_circuit'],     // the drone circuits (0.39.3): the parks' quadcopter courses, the avenues' plane courses
+    ['station', '#1e4fd8', 'mi_station']     // (0.40.0) the police station (the police career only)
 ];
 export const CAT_N = MAP_CATS.length;
 const IDX = {}; MAP_CATS.forEach((c, i) => { IDX[c[0]] = i; });
@@ -28,7 +29,7 @@ export function catIndex(id) { return IDX[id] != null ? IDX[id] : -1; }
 export function catOf(S) {
     if (S.kind === 'safe') return 0; if (S.kind === 'guns') return 1; if (S.kind === 'respray') return 2;
     if (S.kind === 'club' || S.id === 'phare') return 3; if (S.kind === 'biz') return 4; if (S.kind === 'fight') return 5;
-    if (S.kind === 'race') return 6; if (S.kind === 'courier') return 7; if (S.kind === 'clothes') return 9; if (S.kind === 'drones') return 10; if (S.kind === 'parking') return 11; if (S.kind === 'garage') return 12; return -1;
+    if (S.kind === 'race') return 6; if (S.kind === 'courier') return 7; if (S.kind === 'clothes') return 9; if (S.kind === 'drones') return 10; if (S.kind === 'parking') return 11; if (S.kind === 'garage') return 12; if (S.kind === 'station') return 14; return -1;
 }
 // shown on the minimap (map 1) / the city map (map 2)?
 export function mapShow(cat, map) { if (cat < 0) return false; const v = hudOpt.mapi; return !!(((v >> (cat * 2)) & 3) & map); }
@@ -120,6 +121,10 @@ const GLYPH = [
     (c, u) => {                                                     // (0.39.3) a drone circuit: a gate ring and the way through it
         c.lineWidth = 0.2 * u; c.beginPath(); c.arc(0, 0.05 * u, 0.72 * u, 0, 6.2832); c.stroke();
         c.beginPath(); c.moveTo(0, -1.0 * u); c.lineTo(0.42 * u, -0.45 * u); c.lineTo(0.15 * u, -0.45 * u); c.lineTo(0.15 * u, 0.9 * u); c.lineTo(-0.15 * u, 0.9 * u); c.lineTo(-0.15 * u, -0.45 * u); c.lineTo(-0.42 * u, -0.45 * u); c.closePath(); c.fill();
+    },
+    (c, u) => {                                                     // (0.40.0) a police shield with a star
+        c.beginPath(); c.moveTo(0, -u); c.lineTo(0.82 * u, -0.66 * u); c.lineTo(0.72 * u, 0.2 * u); c.quadraticCurveTo(0.5 * u, 0.8 * u, 0, u); c.quadraticCurveTo(-0.5 * u, 0.8 * u, -0.72 * u, 0.2 * u); c.lineTo(-0.82 * u, -0.66 * u); c.closePath(); c.fill();
+        c.fillStyle = '#1e4fd8'; c.beginPath(); for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? 0.2 * u : 0.46 * u; c.lineTo(Math.cos(a) * rr, Math.sin(a) * rr - 0.05 * u); } c.closePath(); c.fill();
     }
 ];
 // (0.39.3) the medal already won on a drone circuit, a small coin on the badge's rim (1 bronze, 2 silver, 3 gold)

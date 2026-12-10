@@ -5,6 +5,23 @@ then Step 4; one by one, after each one update this file and push"). Done work l
 release notes of `docs/DESIGN.md` / `CLAUDE.md`. The phone's plan stays in `docs/phone_funcs.md`, the whole game's plan in
 `docs/DESIGN.md` (section 14: Act 2 and Act 3 after this list).
 
+## Police career (owner 2026-12-10; step 1 done in 0.40.0: careers, saves, station, shift, gating, `tests/career.mjs`)
+
+- **Stage 1 assets:** the officer's own 3D model (CC0 candidate: Poly Pizza "SWAT" Btfn3G5Xv4, Quaternius-style rig, 24 clips:
+  a new body in `tools/people.mjs`) and a real patrol car model (CC0 Poly Pizza "Police Car" BwwnUrWGmV / "SUV" xsMtZhBkxL,
+  converted like the C3, in a white / blue Moroccan livery); credits in `assets/LICENSES/`. Today he wears the clothes system's
+  navy uniform and the patrol car is the code-built style 3.
+- **Stage 2:** dispatch calls during a shift (accept / decline, GPS, radio, backup) in the Dispatch app; station duties;
+  incidents: robbery, street fight, stolen vehicle.
+- **Stage 3:** stop / hands up / get down commands (talk `order` / `frisk` exist), suspects cooperative / aggressive / criminal,
+  handcuff, search, contraband, arrest; traffic stops (ID, licence, stolen, wanted -> warning / ticket / arrest).
+- **Stage 4:** pursuits (minimap mark, backup, AI that drives / crashes / escapes / surrenders), suspicious person, traffic
+  violation, armed criminal; the SUV / unmarked car unlocks by rank (rows exist; their own models).
+- **Stage 5:** performance on the TV (police assets loaded only in the police career), tests.
+- **Still career-blind:** his own police radio (the scanner's voice lines play the eavesdropped dispatch in both careers: in the
+  police career they should be his dispatch), police officers' reactions to him on foot (colleagues neither greet nor salute him),
+  misconduct has no consequence yet (counted in `career.misconduct`: reprimand / suspension / demotion to come), the shared
+  settings of the phone (wallpaper, ringtone) are now kept per career, Tesla / Salma / Glovo / inDrive stay in both careers.
 ## Waiting for the owner
 
 - **Act 2's story:** the outline in `docs/DESIGN.md` (section 13.1) waits for his approval before any mission is built.

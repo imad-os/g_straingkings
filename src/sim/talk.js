@@ -21,6 +21,7 @@ import { game } from './state.js';
 import { clock } from './clock.js';
 import { crowd, clipOf, alarm } from '../world/people.js';
 import { why } from './bank.js';
+import { isPolice } from './career.js';
 
 export const talk = { on: false, P: null, opts: [], slot: {}, sel: 0, line: '', who: '', tone: '', cool: 0, ask: null, t: 0, near: null, nearT: 0, log: [], first: 0, her: false, used: {}, guard: 0, line_k: null, heat: false };
 let E = null, panel = null, elWho = null, elLine = null, elList = null;
@@ -60,6 +61,7 @@ function view(P) {
     const rep = game.rep || 0, known = rep > 350 && P.cur > 0.35 && (P.nm * 7 + 3) % 10 < Math.min(9, rep / 160);   // (more people know him as his name grows)
     let fear = (gun ? 0.75 : arms.cur > 0 ? 0.35 : 0) * (1.1 - P.brave) + heat.level * 0.07 + (known ? 0.15 * (1 - P.brave) : 0);
     let like = P.warm * 0.55 + P.mood * 0.35 + P.soc * 0.2 - 0.45 + P.memV * 0.45 + Math.min(P.met, 3) * 0.04;
+    if (isPolice()) { fear += 0.28 * (1 - P.brave) * (P.aggr > 0.6 ? 1.4 : 1); like += P.warm > 0.5 ? 0.18 : -0.05; }   // (0.40.0: the uniform: respect, or nerves)
     if (E.night() && !E.inRoom()) like -= 0.08 * (1 - P.soc);                         // (a stranger at night: more careful)
     if (known) like += (P.aggr > 0.6 ? -0.2 : 0.15);
     VIEW.like = like - fear * 0.5; VIEW.fear = Math.min(1, fear); VIEW.known = known; VIEW.fan = known && P.aggr < 0.5 && P.warm > 0.5;
@@ -75,6 +77,11 @@ const gunOut = () => { const w = WEAPONS[arms.cur]; return arms.cur > 0 && w && 
 const squaring = (P, V) => talk.heat || (P.aggr > 0.7 && V.like < -0.2 && P.brave > 0.45);
 function options(P) {
     const pl = E.placeKind(), V = view(P), used = talk.used;
+    if (isPolice()) {                                                // (0.40.0) an officer: commands, papers, a search; no robbery, no bribes, no taunts
+        if (gunOut()) return [used.frisk ? '' : 'frisk', used.order ? '' : 'order', 'bye'].filter(Boolean);
+        const L = [used.order ? '' : 'order', used.papers ? '' : 'papers', used.chat ? '' : 'chat', 'bye'].filter(Boolean);
+        return L.length > 1 ? L : ['bye'];
+    }
     if (P.wit > 0 && !used.hush && !used.bribe) return game.money >= 200 ? ['hush', 'bribe', 'bye'] : ['hush', 'bye'];
     if (gunOut()) return [used.rob ? '' : 'rob', used.threat ? '' : 'threat', 'bye'].filter(Boolean);
     const scared = V.fear > 0.55 && P.brave < 0.6;
@@ -210,12 +217,16 @@ function answer(id, P) {
             break;
         }
         case 'bye': tone = like > 0.2 ? 'warm' : 'ok'; break;
+        case 'order': tone = scared ? 'scared' : like > -0.2 ? 'ok' : 'cold'; dv = -0.05; fx = () => E.obey && E.obey(P); break;   // (0.40.0) they stop for a command
+        case 'papers': tone = scared ? 'scared' : like > -0.15 ? 'ok' : 'cold'; dv = -0.05; break;
+        case 'frisk': tone = scared || V.fear > 0.35 ? 'scared' : 'ok'; dv = -0.15; fx = () => E.obey && E.obey(P); break;
     }
     P.memV = Math.max(-1, Math.min(1, P.memV * 0.6 + dv)); P.mood = Math.max(0, Math.min(1, P.mood + dv * 0.3));
     const a = lineOf(t, id, tone, P); a.tone = tone; a.fx = fx; return a;
 }
 // their line: tk[id][tone] (a list: one picked by who they are, so the same person says the same thing)
 function lineOf(t, id, tone, P) {
+    if (isPolice() && (id === 'hi' || id === 'again') && t.tk.ohi) id = 'ohi';   // (0.40.0: greeting an officer)
     const key = t.tk[id] ? id : 'chat', T = t.tk[key], tn = T[tone] ? tone : T.ok ? 'ok' : 'warm', L = T[tn] || [''], i = (P.nm + P.said++) % L.length;
     return { line: L[i], tone, k: id === 'news' && tone === 'ok' ? null : key + '_' + tn + '_' + i };
 }
@@ -248,6 +259,7 @@ export function talkClose() {
     if (was) player.camDist = talk.dist0;
     if (talk.her) { E.salmaHold(false); talk.cool = 1; }
     else if (P) { P.chat = P.seatArr || P.stand ? 0.01 : 0.6; if (!P.seatArr && P.clip === clipOf('talk') && !P.stand) P.chat = 0.6; }
+    if (P && P.obey > 0) { P.chat = P.obey; P.obey = 0; }                // (0.40.0: stopped by an officer: they stay where they are a while)
     talk.her = false;
     if (panel) panel.classList.remove('on');
     document.body.classList.remove('talkOn'); E.hud().classList.remove('talking');

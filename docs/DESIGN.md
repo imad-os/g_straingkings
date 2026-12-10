@@ -1862,3 +1862,10 @@ the Tesla (rare, tracked, autopilot), race rivals (prize by place), drone traini
 plane), a see-through sea near the eye, the swim stroke forwards, traffic knocked by mass. Car parks and his own garages postponed
 (todo.md). See CLAUDE.md 0.39.0.
 0.39.2: the ten car parks placed at their real places (six underground, four open; `src/world/parkings.js`), his own garages still to place.
+
+## Police career (0.40.0, owner 2026-12-10)
+
+Two careers, each with its own save slot: the crime story (underworld) and a police officer (badge). `src/sim/career.js` is the one
+source of truth every system asks (`isCriminal()` / `isPolice()`); what each career sees, earns and may do is in CLAUDE.md (0.40.0)
+and what is left in todo.md ("Police career": the officer and patrol car models, dispatch, incidents, arrests, traffic stops,
+pursuits). An officer is never wanted: his crimes are misconduct on his record.

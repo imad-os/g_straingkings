@@ -30,6 +30,7 @@ import { fx } from '../world/fx.js';
 import { rng, sphereVisible } from '../engine/math.js';
 import { nextRoad, NEXT } from './route.js';
 import { heli, heliStep, heliOff } from './heli.js';
+import { isPolice } from './career.js';
 import { radioLine } from '../audio/voice.js';
 
 const R = rng(9119), MAXC = 11;
@@ -84,6 +85,7 @@ export function initPolice() { for (let i = 0; i < MAXC; i++) { const c = car();
 // ---------------------------------------------------------------- crimes and witnesses
 function starsOf(p) { let l = 0; while (l < 5 && p >= STAR_AT[l + 1]) l++; return l; }
 function setLevel(l, x, z) {
+    if (l > 0 && isPolice()) return;                               // (0.40.0) an officer is never hunted
     const old = heat.level; l = Math.min(5, l);
     if (l <= old) return;
     log('level', x, z, l, old);                                   // (0.10.1 the Cop Scanner)
@@ -180,7 +182,7 @@ export function policeStep(dt, planes) {
     let seen = agents.seen;
     for (let i = 0; i < CARS.length; i++) { const c = CARS[i]; if ((c.mode === 1 || c.mode === 2 || c.mode === 5) && c.sees && c.near < SIGHT[heat.level]) seen = true; }
     if (heli.on && heli.sees) seen = true;
-    if (heat.trk && drive.on) seen = true;                          // (0.39.0: the Tesla's tracker gives him away)
+    if (heat.trk && drive.on && !isPolice()) seen = true;                          // (0.39.0: the Tesla's tracker gives him away)
     heat.seen = seen && heat.level > 0; agents.level = heat.level;
     // (the radio: 'searching' once he has been out of sight 4 s, 'spotted' when a unit sees him again after that: no chatter)
     if (heat.level > 0) {
@@ -504,7 +506,7 @@ export function policeCarDown(c) {
 export function policeCars() { return CARS; }
 export function policeFlash() { return heat.flash; }
 // dev (the browser checks): wanted at once at level l where he is (0: clear)
-export function setWanted(l, x, z) { if (!l) { resetPolice(); return; } heat.pts = STAR_AT[l]; setLevel(l, x, z); heat.level = l; heat.cx = x; heat.cz = z; }
+export function setWanted(l, x, z) { if (!l) { resetPolice(); return; } if (isPolice()) return;   /* (0.40.0: never wanted as an officer) */ heat.pts = STAR_AT[l]; setLevel(l, x, z); heat.level = l; heat.cx = x; heat.cz = z; }
 
 // the Cop Scanner's log (0.10.1, src/sim/scanner.js): what happened, where, and how he was seen then
 function log(kind, x, z, a, b, road) {

@@ -224,7 +224,7 @@ function dress(P, R) {
     P.brave = R() * (male ? 1 : 0.7); P.watch = 0; P.probeT = R() * 0.3;            // (0.8.2: how each one reacts: src/sim/combat.js hurt, alarm)
     // (0.16.0) a personality (src/sim/talk.js): sociable, warm, quick to anger, curious, the mood today; nothing remembered yet
     P.soc = R(); P.warm = 0.15 + R() * 0.85; P.aggr = R() * (male ? 0.9 : 0.6); P.cur = R(); P.mood = 0.25 + R() * 0.6;
-    P.met = 0; P.memV = 0; P.chat = 0; P.said = 0; P.nm = Math.floor(R() * 24); P.socT = 5 + R() * 20; P.argue = false; P.lead = null; P.goIn = false;
+    P.met = 0; P.memV = 0; P.chat = 0; P.obey = 0; P.said = 0; P.nm = Math.floor(R() * 24); P.socT = 5 + R() * 20; P.argue = false; P.lead = null; P.goIn = false;
     const t = Math.pow(R(), 1.3), s = TMP3;
     for (let i = 0; i < 3; i++) s[i] = SKIN[0][i] + (SKIN[1][i] - SKIN[0][i]) * t;
     P.scale = male ? 0.96 + R() * 0.08 : 0.95 + R() * 0.08;

@@ -31,6 +31,7 @@ import { drive as DRV } from '../sim/drive.js';
 import { gig, gigAccept, gigCancel, gigRating, APPS3 } from '../sim/gigs.js';
 import { mg, mgInit, mgOpen, mgClose, mgInput, mgTick } from './minigames.js';
 import { age, ageHidden } from '../sim/age.js';
+import { career, isPolice, appHidden, toNext, RANKS } from '../sim/career.js';   // (0.40.0 apps by career)
 
 export const phone = { open: false, keep: true, size: 1, wall: 0, notif: true, ring: 0, tone: 0, ver: 0, live: false, game: false };   // game: a mini-game is on (the world waits)   // live: an app that needs the world going (WAiNK's camera)
 let E = null, root = null, body = null, homeEl = null, appEl = null, titleEl = null, cardEl = null, listEl = null, hintEl = null, clockEl = null;
@@ -56,6 +57,7 @@ const APPS = [
     { id: 'weather', c0: '#4aa3ff', c1: '#1b4f9a', d: 'M7 18.5a4.5 4.5 0 01-.6-9 6 6 0 0111.4 1.6A3.8 3.8 0 0117.5 18.5zM7.6 6.2L6.4 4.4M3.9 9.6L2 9M11.2 4.8l.2-2.1' },
     { id: 'wink', c0: '#b26bff', c1: '#4b1f8a', d: 'M12 5c-5 0-9 4.5-10 7 1 2.5 5 7 10 7s9-4.5 10-7c-1-2.5-5-7-10-7zm0 11a4 4 0 110-8 4 4 0 010 8zm0-2.2a1.8 1.8 0 100-3.6 1.8 1.8 0 000 3.6zM2 2h5v1.6H3.6V7H2zm15 0h5v5h-1.6V3.6H17zM2 17h1.6v3.4H7V22H2zm18.4 0H22v5h-5v-1.6h3.4z' },
     { id: 'cops', c0: '#3d6bff', c1: '#b3243a', d: 'M7 3h2v4h6V3h2v4h1a2 2 0 012 2v10a2 2 0 01-2 2H6a2 2 0 01-2-2V9a2 2 0 012-2h1zm2 8a2 2 0 100 4 2 2 0 000-4zm5 0v1.8h4V11zm0 3.2V16h4v-1.8z' },
+    { id: 'disp', c0: '#2f6bff', c1: '#0b2a6e', d: 'M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5zm0 4.2l-1.5 3.1-3.4.5 2.5 2.4-.6 3.4 3-1.6 3 1.6-.6-3.4 2.5-2.4-3.4-.5z' },   // (0.40.0) the police career's dispatch
     { id: 'agenda', c0: '#ff6a55', c1: '#b3261e', d: 'M6 2.5h2v2h8v-2h2v2h1.5A2.5 2.5 0 0122 7v12.5a2.5 2.5 0 01-2.5 2.5h-15A2.5 2.5 0 012 19.5V7a2.5 2.5 0 012.5-2.5H6zM4 9.5v10h16v-10zm2.5 2.5h3v3h-3zm4.75 0h3v3h-3zm4.75 0h3v3h-3z' },
     { id: 'fit', c0: '#2c2c2e', c1: '#111113', d: 'M12 20.6l-1.3-1.2C6 15.2 3 12.4 3 8.9 3 6.1 5.2 4 7.9 4c1.6 0 3.1.7 4.1 1.9C13 4.7 14.5 4 16.1 4 18.8 4 21 6.1 21 8.9c0 3.5-3 6.3-7.7 10.5zM5.5 11.5h3.2l1.3-2.6 2.4 5.2 1.6-3.2h4.5' },
     { id: 'bank', c0: '#ffb648', c1: '#a15b07', d: 'M12 2l9.5 5v2h-19V7zM4.5 10.5h3v7h-3zm6 0h3v7h-3zm6 0h3v7h-3zM2.5 19h19v2.5h-19z' },
@@ -70,13 +72,13 @@ const APPS = [
     { id: 'msg', c0: '#33d17a', c1: '#0e6b3a', d: 'M12 2.8c-5.2 0-9.4 3.8-9.4 8.5 0 2.6 1.3 4.9 3.3 6.5L5 21.4l4.2-2.1c.9.2 1.8.4 2.8.4 5.2 0 9.4-3.8 9.4-8.5S17.2 2.8 12 2.8zm-4.3 9.9a1.4 1.4 0 110-2.8 1.4 1.4 0 010 2.8zm4.3 0a1.4 1.4 0 110-2.8 1.4 1.4 0 010 2.8zm4.3 0a1.4 1.4 0 110-2.8 1.4 1.4 0 010 2.8z' },
     { id: 'music', c0: '#ff4e6a', c1: '#e3163c', d: 'M18.5 3.2v11.6a3 3 0 11-1.8-2.8V7.6l-7.4 1.6v7.6a3 3 0 11-1.8-2.8V6.6z' }   // (0.14.4 Music: MyPC.music, src/audio/radio.js)
 ];
-const COLS = 4, GRID = 13;                                  // (0.14.4: Settings on the home screen, Music in the dock)                                  // (0.10.5: rows of four on the page, the rest in the dock; 0.12.0: three rows)
+const COLS = 4, GRID = 14;   /* (0.40.0: + Dispatch) */                                  // (0.14.4: Settings on the home screen, Music in the dock)                                  // (0.10.5: rows of four on the page, the rest in the dock; 0.12.0: three rows)
 let HROWS_ = [[0, 1, 2, 3], [4, 5, 6, 7], [8, 9, 10, 11], [12], [13, 14, 15, 16]];
 let ageShown = -1;
 function layoutApps() {                                    // (0.13.0) the apps shown (Ghost hidden under 18): the grid's rows of four, then the dock
-    if (ageShown === age.v) return; ageShown = age.v;
+    const key = age.v + career.id; if (ageShown === key) return; ageShown = key;   // (0.40.0: and by career)
     const vis = [], dock = [];
-    APPS.forEach((A, i) => { const on = !(A.id === 'ghost' && age.kid); if (appEls[i]) appEls[i].style.display = on ? '' : 'none'; if (on) (i < GRID ? vis : dock).push(i); });
+    APPS.forEach((A, i) => { const on = !((A.id === 'ghost' && age.kid) || appHidden(A.id)); if (appEls[i]) appEls[i].style.display = on ? '' : 'none'; if (on) (i < GRID ? vis : dock).push(i); });
     HROWS_ = []; for (let k = 0; k < vis.length; k += COLS) HROWS_.push(vis.slice(k, k + COLS)); HROWS_.push(dock);
     if (appEls[homeSel] && appEls[homeSel].style.display === 'none') homeSel = 0;
 }
@@ -217,9 +219,9 @@ function arriveAt(s) { const m = Math.floor((clock.min + s) % 1440), h = Math.fl
 function openApp(id) {
     badges[id] = 0;
     if (id === 'cam') { E.camera(); return; }                        // (0.14.0: the camera takes the whole screen)
-    stack.length = 0; push(APPS3.indexOf(id) >= 0 ? gigMain(id) : id === 'photos' ? photosMain() : id === 'music' ? musicMain() : id === 'games' ? gamesMain() : id === 'agenda' ? agendaMain() : id === 'fit' ? fitMain() : id === 'maps' ? mapsMain() : id === 'weather' ? weatherMain() : id === 'wink' ? winkMain() : id === 'cops' ? copsMain() : id === 'msg' ? msgMain() : id === 'bank' ? bankMain() : id === 'snap' ? snapMain() : settingsMain());
+    stack.length = 0; push(APPS3.indexOf(id) >= 0 ? gigMain(id) : id === 'photos' ? photosMain() : id === 'music' ? musicMain() : id === 'games' ? gamesMain() : id === 'agenda' ? agendaMain() : id === 'fit' ? fitMain() : id === 'maps' ? mapsMain() : id === 'weather' ? weatherMain() : id === 'wink' ? winkMain() : id === 'cops' ? copsMain() : id === 'disp' ? dispMain() : id === 'msg' ? msgMain() : id === 'bank' ? bankMain() : id === 'snap' ? snapMain() : settingsMain());
 }
-export function openAppId(id) { if (id === 'ghost' && age.kid) return; if (!phone.open) openPhone(true); const i = APPS.findIndex(A => A.id === id); if (i >= 0) { homeSel = i; openApp(id); } }   // (the checks, main.js)
+export function openAppId(id) { if ((id === 'ghost' && age.kid) || appHidden(id)) return; if (!phone.open) openPhone(true); const i = APPS.findIndex(A => A.id === id); if (i >= 0) { homeSel = i; openApp(id); } }   // (the checks, main.js)
 function push(S) { if (screen) { screen.sel = sel; stack.push(screen); } screen = S; sel = S.sel || 0; liveFlags(); gameFlags(); showHome(false); appEl.classList.remove('in'); void appEl.offsetWidth; appEl.classList.add('in'); paint(); }
 function goBack() {
     if (stack.length) { screen = stack.pop(); sel = screen.sel || 0; liveFlags(); gameFlags(); paint(); return; }
@@ -849,11 +851,29 @@ function peopleScreen() {
 }
 // ---------------------------------------------------------------- Agenda (0.10.5, owner: "the missions in the phone, not called missions"):
 // the story's jobs as his diary: done, next (on the GPS with A), in progress, the later ones still unknown
+// (0.40.0) the police career's Dispatch app: rank, police XP, the shift, the service record, the calls (Stage 2: dispatch)
+function dispMain() {
+    return {
+        app: 'disp', title: () => T().ap_disp,
+        rows: () => {
+            const t = T(), n = toNext(), S = career.st, h = Math.floor(career.shiftMin / 60), m = Math.floor(career.shiftMin % 60);
+            return [
+                { t: t.cr_ranks[career.rank], s: (n ? t.cr_xp.replace('%n', n) : t.cr_top).replace('%x', career.xp), cls: 'sec' },
+                { t: career.shift ? t.cr_on.replace('%h', h + ':' + (m < 10 ? '0' : '') + m) : t.cr_off },
+                { t: t.cr_noCall, cls: 'dim' },
+                { t: t.cr_record, cls: 'sec' },
+                { t: t.cr_stats.replace('%a', S.arr).replace('%s', S.stops).replace('%c', S.calls).replace('%p', S.purs).replace('%f', S.fail).replace('%w', S.shifts), cls: 'dim' },
+                { t: t.cr_station, s: t.cr_wayStation, act: () => E.toStation && E.toStation() },
+            ];
+        }
+    };
+}
 function agendaMain() {
     return {
         app: 'agenda', title: () => T().ap_agenda,
         rows: () => {
             const t = T(), L = E.missions(), R = [];
+            if (isPolice()) return [{ t: t.cr_dutyHead, cls: 'sec' }, { t: t.cr_dutyNone, cls: 'dim' }, { t: t.cr_station, s: t.cr_off, act: () => E.toStation && E.toStation() }];   // (0.40.0: no crime story in the police career; its duties come in Stage 2)
             if (!L.length) return [{ t: t.wu_none, cls: 'dim' }];
             const act = L.filter(m => m.st === 2 || m.st === 1), done = L.filter(m => m.st === 0), later = L.filter(m => m.st === 3);
             if (act.length) { R.push({ t: t.ag_next, cls: 'sec' }); for (const m of act) R.push({ t: m.title, s: m.st === 2 ? t.ms_active : (m.area || m.street) + (m.dist >= 0 ? '  ·  ' + dist(m.dist) : ''), r: m.st === 2 ? '●' : '', cls: m.st === 2 ? 'good' : '', act: () => push(agendaItem(m.i)) }); }
