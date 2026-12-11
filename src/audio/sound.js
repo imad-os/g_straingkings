@@ -20,6 +20,7 @@ const ENG_OF = { hatch: 0, sedan: 0, police: 0, van: 1, pickup: 1, suv: 1, bus: 
 const ENG_RATE = [0.8, 0.75, 0.7, 0.8, 0.75];                                       // playback speed at idle (x1.0 = as recorded)
 const AIRL = ['air_plane', 'air_quad', 'air_rcplane', 'air_rccar'];
 const HELI_LOOP = 'heli_' + ((Math.random() * 3) | 0);   // (0.16.36: the helicopter, one of three takes a session, made by tools/heli-sound.py at the owner's word)
+const HORN_A = 0.14839, HORN_B = 0.26045;   // the steady part of loop/horn.ogg (seconds), a seamless loop
 const LOOPS = ['rain', 'wind', 'siren', 'horn', 'fire', 'fly_idle', 'fly_run', 'air_plane', 'air_quad', 'air_rcplane', 'air_rccar', HELI_LOOP].concat(ENG);   // recorded loops (assets/audio/loop/<name>.ogg, credited in assets/LICENSES/freesound.txt)
 const PISTOL = ['pistol_0', 'pistol_1', 'pistol_2'], SMG = ['smg_0', 'smg_1', 'smg_2'];
 const SHOTS = PISTOL.concat(SMG);     // recorded gunshots (assets/audio/sfx/<name>.ogg)
@@ -64,7 +65,8 @@ export function startSound(V) {
             try {
                 const r = await fetch('assets/audio/loop/' + n + '.ogg' + V); if (!r.ok || !snd.ctx) continue;
                 const b = await c.decodeAudioData(await r.arrayBuffer()), src = c.createBufferSource(), g = c.createGain();
-                src.buffer = b; src.loop = true; g.gain.value = 0; src.connect(g); g.connect(BUS[KIND[n] || 'veh']); src.start(0, Math.random() * b.duration);
+                src.buffer = b; src.loop = true; g.gain.value = 0; src.connect(g); g.connect(BUS[KIND[n] || 'veh']);
+                if (n === 'horn') { src.loopStart = HORN_A; src.loopEnd = HORN_B; src.start(0, HORN_A); } else src.start(0, Math.random() * b.duration);   // (0.51.1: the horn recording is 0.3 s of honk and 0.7 s of silence: looped from a random place it only sounded when held at the right moment; now only its steady part (a seamless loop point pair, found on the samples) loops)
                 snd.loop[n] = g; snd.src[n] = src; if (n === 'eng_car') { const t2 = c.createBufferSource(), g2 = c.createGain(); t2.buffer = b; t2.loop = true; g2.gain.value = 0; t2.connect(g2); g2.connect(BUS.veh); t2.start(0, Math.random() * b.duration); snd.tsrc = t2; snd.tg = g2; }
             } catch (e) { /* stays silent */ }
         }

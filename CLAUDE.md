@@ -905,6 +905,7 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   quit mid-music continues on the next ride). Every vehicle with the radio goes through the one `inCar` edge in main.js (stolen /
   police / patrol cars too; boats and aircraft have no radio). Dev: `SK.openAppId`. Check: `tests/radio.mjs` section 4 (needs the newer SDK
   `_ref/g/sdk`: the old one lacks `MyPC.back`).
+- **0.51.1** (owner: "the horn only sounds when I hold L3 for a specific time, shorter or longer it doesn't horn, I need it to horn as long as I press"): `assets/audio/loop/horn.ogg` is 0.3 s of honk and 0.7 s of silence and the loop used to start at a random place, so it only sounded when the press met the honk. Now only its steady part loops (`HORN_A` / `HORN_B` in src/audio/sound.js, a seamless loop pair found on the samples), started at once: the horn sounds as long as the button is down. `tests/horn.mjs` renders 3 s of the loop and checks it is loud throughout with no click. (In a police car a tap of the horn button is still the siren, a hold the horn: 0.46.0.)
 - **0.51.0 the owner's controller mapping is the default** (owner 2026-12-11: "make my current buttons mapping the default for the game"; his profile's
   `pad` block). `DEF` in `src/controls.js` (the old arrays kept in a comment): foot `0,10,3,6,7,14,15,8,-1,-1,-1,-1,1,11,13,12,-1,2`, wheel
   `7,6,1,0,-1,-1,3,10,8,2,5,-1,-1,4,11,-1,13,12,-1` (his block was an older, shorter one: the missing slots, foot look behind / wheel look behind,

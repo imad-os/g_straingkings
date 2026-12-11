@@ -5,6 +5,9 @@ then Step 4; one by one, after each one update this file and push"). Done work l
 release notes of `docs/DESIGN.md` / `CLAUDE.md`. The phone's plan stays in `docs/phone_funcs.md`, the whole game's plan in
 `docs/DESIGN.md` (section 14: Act 2 and Act 3 after this list).
 
+## Horn (0.51.1)
+Done: the horn sounds as long as the button is held (its recording is mostly silence: only its steady part loops).
+
 ## Controller defaults (0.51.0)
 
 - Done: the owner's mapping is the default. Open: at the wheel the owner left radio previous / source, GPS and look behind unbound (as asked, not changed); on foot look behind is unbound because ▶ is the next weapon.
