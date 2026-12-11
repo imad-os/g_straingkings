@@ -144,7 +144,12 @@ export function shopRows(S, at) {
         if (S.kind === 'garage' && drive.on) r.push('repair');
         return r;
     }
-    if (S.kind === 'station') return [career.shift ? 'shiftEnd' : 'shift', 'uni0', 'uni1', 'uni2', 'uni3', 'uni4', 'uni5', 'uni6', 'uni7', 'civ', 'pv0', 'pv1', 'pv2', 'pv3', 'stats'];   // (0.42.0 the units' uniforms)   // (0.40.0)
+    if (S.kind === 'station') {                    // (0.46.1, owner: "the station menu needs sub menus: roles, vehicles, more") its sections
+        if (station.sec === 'role') return ['uni0', 'uni1', 'uni2', 'uni3', 'uni4', 'uni5', 'uni6', 'uni7', 'civ'];
+        if (station.sec === 'car') return ['pv0', 'pv1', 'pv2', 'pv3'];
+        if (station.sec === 'gear') return ['kit', 'ga_pistol', 'ga_bat', 'ga_armour', 'ga_shotgun', 'ga_smg', 'ga_rifle'];
+        return [career.shift ? 'shiftEnd' : 'shift', 'sec_role', 'sec_car', 'sec_gear', 'stats'];
+    }
     if (S.kind === 'drones') return ['dr0', 'dr1', 'dr2', 'sp0', 'sp1', 'sp2', 'sp3'];   // (0.37.0: and the spy contracts)
     if (S.kind === 'race') return ['race'];
     if (S.kind === 'fight') return ['fight'];
@@ -181,8 +186,20 @@ function garUse(S, id, env) {
     if (id === 'pkbuy') { why('parking', S.id); game.money -= st; garage.spots[S.id] = (garage.spots[S.id] | 0) + 1; garage.ver++; env.save(); return 'spotBought'; }
     return '';
 }
+// (0.46.1) the police station: the section shown (main.js sets it; Back in a section goes up), the rank a row needs, the armoury
+export const station = { sec: '' };
+export const GEAR = { pistol: [2, 0], bat: [1, 0], armour: [-1, 0], shotgun: [5, 2], smg: [3, 3], rifle: [6, 4] };   // [weapon, rank]
+export function stationRank(id) {
+    if (id[0] === 'u' && id[1] === 'n') return UNITS[+id[3]][8];
+    if (id[0] === 'p' && id[1] === 'v') return PATROL[+id[2]][2];
+    if (id[0] === 'g' && id[1] === 'a') return GEAR[id.slice(3)][1];
+    return 0;
+}
 export function goodState(S, id) {                 // 'owned', 'full' or the price
     if (S.kind === 'station') {                    // (0.40.0) the police station's rows
+        if (id[0] === 's' && id[1] === 'e' && id[2] === 'c') return 'open';
+        if (id === 'kit') return 'take';
+        if (id[0] === 'g' && id[1] === 'a') return career.rank < stationRank(id) ? 'rankLow' : 'issue';
         if (id === 'shift') return 'start';
         if (id === 'shiftEnd') return 'pay';
         if (id === 'stats') return 'info';

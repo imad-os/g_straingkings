@@ -808,6 +808,15 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   the meeting point. Check: scratch `pmode.cjs` (shift -> car 5 m away, case info, Dispatch rows, call it, get in, tap / hold L3).
   `tests/career.mjs` now looks for the case line in Agenda. `tests/cases.mjs` "Case 5 closed" fails at `landnear` in 0.45.3,
   0.45.6 and 0.46.0 alike (old, not looked into yet).
+- **0.46.1 the station's menu in sections, a role's car and kit** (owner 2026-12-11: "the station menu is broken, it does not
+  scroll; it needs sub menus: job types, vehicles, more; it should pick the vehicle for my role; I have no equipment or weapons").
+  Two bugs: menu.js `paint()` returned before `follow()` for shops (no shop list ever scrolled), and main.js `goodValue` read
+  `PATROL[+id[2]]` for every rankLow row (a uniform above his rank threw: the menu stopped). shops.js `station.sec` ('' / role /
+  car / gear), `stationRank(id)`, `GEAR` (armoury: weapon + rank); top rows shift / sec_role / sec_car / sec_gear / stats; Back in
+  a section goes up (`E.shopBack`, footer "Back" via `E.shopSec`), `E.shopReset` on opening. main.js `ROLE_CAR`, `KITS`,
+  `roleCar` (best the rank allows), `giveGear` (full mags + 3 spare), `issueKit` (with the shift and on choosing a role),
+  `kitText`; choosing a role on shift respawns the patrol car if its model differs. Dev: `SK.stationMenu()`. Check: scratch
+  `stmenu.cjs` (sections, scrolled rows, Back, kit at shift, anti-gang -> SUV + shotgun + SMG).
 - **0.44.1** (owner: "the arm badge is not ok, it must look as one badge, not cut"; "the helicopter: keep it, just the colours:
   white with green and yellow stripes like the police car"; "fix low detail at distance"): the patch placed by its angle round the
   arm's own axis (`PATCH_AT`, `PATCH_X` in PEOPLE_FS: the rest pose is a T-pose, the old `y > 0` window put it on the sleeve's

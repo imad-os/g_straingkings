@@ -6,7 +6,7 @@
   "type": "game",
   "entry": "index.html",
   "icon": "icon.png",
-  "version": "0.46.0",
+  "version": "0.46.1",
   "scores": true,
   "zip": true,
   "config": { "orientation": "landscape", "blood": true, "dayMinutes": 48, "trafficScale": 1, "preset": "auto", "debug": true, "xpBase": 150, "xpGrow": 60, "xpPow": 1.45 },

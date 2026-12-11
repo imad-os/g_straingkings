@@ -79,7 +79,7 @@ export function initMenu(env) {
 }
 
 // a shop's screen over the city (from play: A / OK at its door)
-export function openShop() { openMenu(true); show('shop', 0); }
+export function openShop() { if (E.shopReset) E.shopReset(); openMenu(true); show('shop', 0); }
 // the title screen (0.8.5): over the city seen from the air, before play; closes into the game (Continue / New game)
 export function openTitle() { menuState.title = true; openMenu(true); show('title', 0); }
 function closeTitle() { menuState.title = false; menuState.top = false; openMenu(false); }
@@ -264,7 +264,7 @@ function buildFoot() {
     if (screen === 'character') { hint(pad ? 'B' : '↩', 'b', t.f_back); hint('▲ ▼', '', t.f_choose); return; }   // (only to look)
     hint(pad ? 'A' : 'OK', 'a', a);
     if (screen === 'title') { hint('▲ ▼', '', t.f_choose); return; }
-    hint(pad ? 'B' : '↩', 'b', screen === 'main' ? t.f_resume : screen === 'shop' ? t.f_leave : pick.open ? t.f_cancel : t.f_back);
+    hint(pad ? 'B' : '↩', 'b', screen === 'main' ? t.f_resume : screen === 'shop' ? (E.shopSec && E.shopSec() ? t.f_back : t.f_leave) : pick.open ? t.f_cancel : t.f_back);
     if (screen === 'shop') { hint('▲ ▼', '', t.f_choose); return; }
     if (screen === 'missions' || screen === 'controls') { hint('▲ ▼', '', t.f_choose); return; }
     hint('◀ ▶', '', screen === 'goto' ? t.go_height : t.f_change);
@@ -281,7 +281,7 @@ function paint() {
         const id = rows[focus].id;
         setText(R.h, E.goodName(id)); setText(R.big, E.goodValue(id)); R.big.style.display = ''; setText(R.p, E.goodText(id));
         if (R.map) R.map.style.display = R.chips.style.display = 'none';
-        menuState.map = false; return;
+        menuState.map = false; follow(); return;   // (0.46.1: a long shop list never scrolled)
     }
     if (screen === 'missions') { paintMissions(t); follow(); return; }
     if (screen === 'controls') { paintControls(t); follow(); return; }
@@ -562,6 +562,7 @@ export function menuInput(action) {
     if (screen === 'title') return titleInput(action);
     if (action === 'menu') { if (!menuState.title) openMenu(false); return true; }
     if (action === 'cancel') {
+        if (screen === 'shop' && E.shopBack && E.shopBack()) { show('shop', 0); return true; }   // (0.46.1: a station section: up to its list)
         if (screen === 'main' || screen === 'shop') openMenu(false);
         else {
             if (screen === 'graphics') E.save();

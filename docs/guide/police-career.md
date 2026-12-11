@@ -15,10 +15,24 @@ At a station's door press **A / OK** for its screen:
 
 | Row | Does |
 |---|---|
-| **Start a shift** / **End the shift and get paid** | A shift is counted in game hours (1 game hour = 1 real minute) |
-| Uniforms (8) and **Civilian clothes** | Wear a unit's uniform (by rank, below) or your own clothes (off duty, undercover) |
-| Patrol cars (4) | Your patrol car by rank, parked outside the station for you |
+| **Start a shift** / **End the shift and get paid** | A shift is counted in game hours (1 game hour = 1 real minute). Starting it also issues your role's kit |
+| **Role and uniform ›** | The 8 units (by rank, below) and **Civilian clothes**. Choosing a role puts on its uniform, picks its vehicle and issues its kit |
+| **Vehicles ›** | The 4 patrol cars (by rank): take another one than your role's, parked outside |
+| **Armoury ›** | **Take my role's kit**, or one item: service pistol, baton, body armour (Cadet), shotgun (Senior Officer), submachine gun (Sergeant), assault rifle (Lieutenant). Free, with full ammunition |
 | **Service record** | Arrests, traffic stops, calls, pursuits, failed calls, shifts |
+
+B / Back inside a section goes back to the station's list; B there leaves. The lists scroll with ▲ ▼.
+
+**Each role's vehicle and kit** (the vehicle is the best your rank allows, else the patrol car):
+
+| Role | Vehicle | Kit |
+|---|---|---|
+| Urban, summer, traffic, motorcycle squad, tourist police | Patrol car | Service pistol, baton |
+| Judicial police | Pursuit car (unmarked) | Service pistol, body armour |
+| Anti-gang brigade | Patrol SUV | Service pistol, shotgun, submachine gun, body armour |
+| Intervention group | Patrol SUV | Service pistol, assault rifle, body armour |
+
+There is no police motorbike yet: the motorcycle squad drives the patrol car.
 
 ## Ranks, XP and pay
 
