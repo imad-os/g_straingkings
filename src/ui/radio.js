@@ -65,7 +65,8 @@ function setVis() {
 }
 function offerText() {
     const t = E.t(), b = E.btn('radio');
-    const name = radio.src === 'radio' ? (radio.favs.find(f => f.id === radio.lastStation) || radio.favs[0] || {}).name : (radio.lists.find(l => l.id === radio.lastList) || radio.lists[0] || {}).name;
+    const st = radio.state, cur = st && st.has && st.from && st.from.name;   // (0.50.0: stopped, it still names what is on the player: X goes on with it)
+    const name = cur || (radio.src === 'radio' ? (radio.favs.find(f => f.id === radio.lastStation) || radio.favs[0] || {}).name : (radio.lists.find(l => l.id === radio.lastList) || radio.lists[0] || {}).name);
     if (!radio.read || !name || b < 0) return '';
     return t.r_offer.replace('{b}', E.glyph(b)).replace('{name}', name);
 }

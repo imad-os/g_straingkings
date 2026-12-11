@@ -347,6 +347,9 @@ on screen with `MyPC.gamepad.label()` names.
 | L3 | Headlights |
 | R3 | Centre the camera |
 | D-pad left / right | Radio station |
+
+(0.50.0) The car radio and the phone's Music app are one player; the chosen station / track and its playing flag persist across cars and a quit; getting in never starts music unless it was playing when he left the last car.
+
 | D-pad up / down | Phone / skip a dialogue line |
 
 **0.9.1 (owner 2026-11-30): the D-pad is for shortcuts, not walking.** The walk (▲ ▼ ◀ ▶) and steer (◀ ▶) actions below are no

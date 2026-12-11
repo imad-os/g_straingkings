@@ -894,6 +894,17 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   in categories (`shopMenu` in shops.js, the C3's roof colour picked `ac0..ac7`); the station's five rows (`station.sec` gone);
   clashing names renamed (`src/i18n-menu.js`). Tests on the PC's chip by default now (`PWCHROME`, `ANGLE`, default d3d11):
   **`tests/menus.mjs`** (41 checks, remote keys only, en + ar), look / controls / audio / hud / season / life / weather / garagebay updated.
+- **0.50.0 the radio remembers the last ride** (owner 2026-12-11: "every time I go inside a car it starts music, it must remember my
+  last ride ... keep the same one stopped, and when I press the button it should continue"). The phone's Music app and the car radio were
+  already one player (`MyPC.music`, `src/audio/radio.js`); the bug was the `radio.resume` flag: it stayed set when music was started on
+  foot / from the phone after a car had paused it, so a later ride started music, and re-entry tuned the station again (new track). Now
+  `radioCarIn` clears the flag every time and, if it was set (or Auto-play), continues with `MyPC.music.play()` (same track; `playLast`
+  only when the player has nothing); `radioCarOut` pauses only music the car started (phone music goes on on foot, as before) and sets
+  the flag only then; any stop clears it; `follow()` keeps `src / lastList / lastStation` on what the player has, stopped or not (the
+  offer line names it); saved as `rs` in `MyPC.save('radio')` (v 1, additive: old saves read as 0; `closeRadio` sets it if playing so a
+  quit mid-music continues on the next ride). Every vehicle with the radio goes through the one `inCar` edge in main.js (stolen /
+  police / patrol cars too; boats and aircraft have no radio). Dev: `SK.openAppId`. Check: `tests/radio.mjs` section 4 (needs the newer SDK
+  `_ref/g/sdk`: the old one lacks `MyPC.back`).
 - **0.49.0 the Tesla's new model** (owner 2026-12-11: "replace the existing tesla model with this uploaded one, but you need to optimize it
   ... max 10k triangles, and the interiors should not be seen from outside"): the style `tesla` (13) is drawn from the owner's
   `roadster.glb` (43 k triangles, 14 MB, 4096 px interior texture; kept in `raw/tesla/`, never committed) made by

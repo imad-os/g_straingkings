@@ -180,6 +180,49 @@ const inCar = (page) => page.evaluate(() => { const K = window.SK, p = K.player;
     check('en: no page errors', page.errors.length === 0, page.errors.slice(0, 3).join(' | '));
     await ctx.close();
 }
+// ---------------------------------------------------------------- 4. (0.50.0) the last ride: one player, remembered
+{
+    const { page, ctx } = await open(Q, 'en-GB', true);
+    const logN = (op) => page.evaluate((op) => window.__music.log.filter(x => x === op || x.indexOf(op + ':') === 0).length, op);
+    await inCar(page); await page.waitForTimeout(1800);
+    let s = await radioState(page);
+    check('ride: getting in starts nothing', !s.playing && !s.log.some(x => x === 'play' || /^play(Station|List):/.test(x)), s.log.join(','));
+    await press(page, 2); await page.waitForTimeout(1200);
+    await press(page, 5); await page.waitForTimeout(1200);                       // next: station 2
+    s = await radioState(page);
+    check('ride: playing station 2', s.playing && s.from === 's2', s.from);
+    await page.evaluate(() => window.SK.getOut()); await page.waitForTimeout(3500);
+    await inCar(page); await page.waitForTimeout(1800);                          // another car
+    s = await radioState(page);
+    const tunes = await logN('playStation');
+    check('ride 2: same music goes on (no new tune)', s.playing && s.from === 's2' && tunes === 1 && s.log.includes('play'), s.from + ' tunes ' + tunes + ' ' + s.log.slice(-3).join(','));
+    await page.evaluate(() => window.SK.openAppId('music')); await page.waitForTimeout(900);
+    await shot(page, 'radio-10-phone-playing.png');
+    const ph = await page.evaluate(() => document.body.innerText.indexOf('Kasbah') >= 0 || /Radio Detroit/.test(document.body.innerText));
+    check('phone Music app shows the same station', ph);
+    await page.evaluate(() => window.SK.phone && 0); await page.keyboard.press('Escape'); await page.waitForTimeout(500);
+    await press(page, 2); await page.waitForTimeout(1200);                       // X: stop
+    s = await radioState(page);
+    check('ride 2: X stops it', !s.playing && s.from === 's2');
+    await page.evaluate(() => window.SK.getOut()); await page.waitForTimeout(3500);
+    await inCar(page); await page.waitForTimeout(1800);
+    s = await radioState(page);
+    check('ride 3: stays stopped, same station named', !s.playing && s.from === 's2' && /Radio Detroit/.test(s.text), '"' + s.text + '" playing ' + s.playing);
+    await shot(page, 'radio-11-stopped-offer.png');
+    const before = await logN('playStation');
+    await press(page, 2); await page.waitForTimeout(1200);
+    s = await radioState(page);
+    check('ride 3: X continues the same one', s.playing && s.from === 's2' && (await logN('playStation')) === before, s.from);
+    // stopped again in the car, out, in: starts nothing and the saved flag is off
+    await press(page, 2); await page.waitForTimeout(1200);
+    await page.evaluate(() => window.SK.getOut()); await page.waitForTimeout(3500);
+    await inCar(page); await page.waitForTimeout(1800);
+    s = await radioState(page);
+    const saved = await page.evaluate(() => MyPC.load('radio', null));
+    check('stopped stays stopped, flag off', !s.playing && s.from === 's2' && saved && saved.v === 1 && saved.rs === 0, JSON.stringify(saved));
+    check('ride: no page errors', page.errors.length === 0, page.errors.slice(0, 3).join(' | '));
+    await ctx.close();
+}
 // ---------------------------------------------------------------- 3. Arabic
 {
     const { page, ctx } = await open(Q, 'ar', true);

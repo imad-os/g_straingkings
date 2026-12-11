@@ -106,7 +106,7 @@ lost you", payments), Salma, Nadia, the commissioner in the police career. A cal
 
 Plays your MyMusic playlists and favourite radio stations through My PC (needs a My PC with MyMusic): play, pause, next,
 previous, shuffle, repeat. It plays on foot and goes on in a vehicle through the car's speakers (the phone connects to
-every vehicle).
+every vehicle). It is the same player as the car radio: start or stop in either and the other shows it, and getting into a car never restarts what you stopped.
 
 ## Settings (phone)
 

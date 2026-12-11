@@ -5,6 +5,10 @@ then Step 4; one by one, after each one update this file and push"). Done work l
 release notes of `docs/DESIGN.md` / `CLAUDE.md`. The phone's plan stays in `docs/phone_funcs.md`, the whole game's plan in
 `docs/DESIGN.md` (section 14: Act 2 and Act 3 after this list).
 
+## Radio (0.50.0)
+
+- Done: remembers the last ride. Open: on foot, music the car started still pauses on getting out (kept as before); say if it should go on.
+
 ## The Tesla model (0.49.0)
 
 - No opening doors on it (like the police models); the first-person cabin (src/world/cockpit.js) is the game's generic one scaled to `STYLES.tesla`: look at it in play on the TV.

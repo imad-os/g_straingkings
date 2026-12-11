@@ -146,7 +146,8 @@ in MyMusic on the desktop); without MyMusic the radio buttons do nothing.
 - Controller in a vehicle: **X** play / pause, **R** next, **D-pad ▼** previous, **D-pad ▲** Radio / Playlists,
   **hold L** for the radio wheel (point with the right stick, let go to tune). Remote: **Pause menu > Radio**.
 - Settings > Audio: **Radio on when I get in** and **Stop the music when I quit**.
-- The phone connects to every vehicle: music from the phone's **Music** app plays through the car's speakers.
+- The phone connects to every vehicle: music from the phone's **Music** app plays through the car's speakers. It is **one player**: what the phone or the radio chose is what the other shows.
+- **It remembers your last ride.** Getting into a car never starts music by itself. If music was playing when you left the last car, it goes on (same station or song, not tuned again); if it was stopped, it stays stopped on the same station or song, the top line names it, and **X** carries on with it. This holds across different cars and when you quit and come back.
 
 ## Two-wheelers, buses and trucks
 
