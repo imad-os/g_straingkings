@@ -22,7 +22,7 @@ import { SHOPS, shops, ownsPlace } from '../sim/shops.js';
 import { age, ageHidden } from '../sim/age.js';
 import { ryde } from '../sim/ryde.js';
 import { story } from '../sim/missions.js';
-import { MAP_CATS, catOf, mapShow, mapIcon, ownTag, medalTag } from './mapicons.js';
+import { MAP_CATS, catOf, mapShow, mapIcon, ownTag, patrolTag, medalTag } from './mapicons.js';
 import { CIRCUITS } from '../sim/circuits.js';
 import { jobs } from '../sim/jobs.js';
 import { gl, program } from '../engine/gl.js';
@@ -417,9 +417,9 @@ function drawMinimap(eye, yaw) {
     }
     // (0.30.0) his own vehicles standing in the city: a blue car tag, on the rim when far
     if (!room.on && world.cars) for (let i = 0; i < world.cars.left.length; i++) {
-        const q = world.cars.left[i]; if (!q.own) continue;
+        const q = world.cars.left[i]; if (!q.own && !(q.patrol && !q.wreck)) continue;   // (0.46.0: his patrol car too)
         const dx = q.x - px, dz = q.z - pz, a = yaw - Math.PI, sx = (dx * Math.cos(a) - dz * Math.sin(a)) * k, sz = (dx * Math.sin(a) + dz * Math.cos(a)) * k, d = mmD(sx, sz);
-        const lim = MMR - 16, f = d > lim ? lim / d : 1; ownTag(c, cx + sx * f, cx + sz * f, 1.8);
+        const lim = MMR - 16, f = d > lim ? lim / d : 1; (q.patrol ? patrolTag : ownTag)(c, cx + sx * f, cx + sz * f, 1.8);
     }
     // (0.23.0) the boats waiting
     if (!room.on) for (let i = 0; i < boats.list.length; i++) {

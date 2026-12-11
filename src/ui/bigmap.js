@@ -23,7 +23,7 @@ import { strokeRoute } from './gps.js';
 import { nav } from '../sim/nav.js';
 import { setWaypoint } from './phone.js';
 import { gig } from '../sim/gigs.js';
-import { MAP_CATS, CAT_N, catOf, mapShow, mapIcon, toggleMap, foodIcon, ownTag, medalTag } from './mapicons.js';
+import { MAP_CATS, CAT_N, catOf, mapShow, mapIcon, toggleMap, foodIcon, ownTag, patrolTag, medalTag } from './mapicons.js';
 import { CIRCUITS } from '../sim/circuits.js';
 import { jobs } from '../sim/jobs.js';
 import { saveHud } from './theme.js';
@@ -188,7 +188,7 @@ function frame() {
         if (zl > 1.4) { const n = document.documentElement.lang === 'ar' ? C.ar : C.name; c.font = '600 ' + Math.round(14 * SC) + 'px sans-serif'; c.textAlign = 'center'; c.lineWidth = 4; c.strokeStyle = '#060a11'; c.strokeText(n, x, z + ir + 16 * SC); c.fillStyle = '#ffd6b8'; c.fillText(n, x, z + ir + 16 * SC); }
     }
     if (!story.cur && story.data && mapShow(8, 2)) { const M = story.data.missions[story.idx]; if (M && Array.isArray(M.start)) mapIcon(c, 8, SX(M.start[0]), SZ(M.start[1]), ir * 1.15); }
-    if (world.cars) for (let i = 0; i < world.cars.left.length; i++) { const q = world.cars.left[i]; if (q.own) ownTag(c, SX(q.x), SZ(q.z), 1.7 * SC); }   // (0.30.0 his vehicles)
+    if (world.cars) for (let i = 0; i < world.cars.left.length; i++) { const q = world.cars.left[i]; if (q.own) ownTag(c, SX(q.x), SZ(q.z), 1.7 * SC); else if (q.patrol && !q.wreck) patrolTag(c, SX(q.x), SZ(q.z), 2 * SC); }   // (0.46.0 his patrol car)   // (0.30.0 his vehicles)
     // him: a white arrow (flying a drone: its range round where he stands, a dot for him, the drone where it is)
     if (rc.on) {
         rangeRing(c, SX(rc.hx), SZ(rc.hz), RANGE[rc.kind] / m, 3 * SC);

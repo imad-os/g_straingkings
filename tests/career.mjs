@@ -85,7 +85,7 @@ await settle();
 const B = await probe('badge');
 check(B.id === 'badge', 'switched to the police career');
 check(B.heat === 0 && B.misconduct >= 1, 'police career: the same crime gives no stars (' + B.heat + '), it goes on his record (' + B.misconduct + ')');
-check(B.missions === 5 && B.agenda.some(s => /dut/i.test(s)), 'police career: its own five cases in Missions (' + B.missions + '), the duties line');   // (0.43.0: the police story)
+check(B.missions === 5 && B.agenda.some(s => /case/i.test(s)), 'police career: its own five cases in Missions (' + B.missions + '), the case of the day in the Agenda');   // (0.46.0: the cases listed)   // (0.43.0: the police story)
 check(!B.apps.some(a => /Ghost/i.test(a)) && !B.apps.some(a => /Scanner/i.test(a)), 'police career: no Ghost, no Cop Scanner');
 check(B.apps.some(a => /Dispatch/i.test(a)), 'police career: the Dispatch app');
 check(['Glovo', 'inDrive', 'Maps', 'Music', 'Camera'].every(n => B.apps.some(a => a.indexOf(n) >= 0)), 'police career: Glovo, inDrive, Maps, Music and Camera kept');

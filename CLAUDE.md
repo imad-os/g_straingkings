@@ -795,6 +795,19 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   steps (up to 0.8 m where the nearest street changes, old since 0.10.10) and toward its lane no faster than it drives (entering
   a street it leapt metres sideways). Browser: 10 height jumps + 4 lurches in 15 s -> 0; lane lag unchanged (median 1.54 m).
   The 0.45.4 car smoothing keeps its data in typed arrays (`CP`/`CC`/`CREF`), no more fields on the car objects.
+- **0.46.0 the officer's patrol car, case status, siren** (owner 2026-12-11: "in police mode I don't have a car, the police should
+  provide one, marked on the map"; "how do I check the assignment status, an app?"; "siren and lights"; "does the drone mission
+  respect the drone range?"). main.js `patrolStep` (2 s): on shift with no patrol car (or a wreck) -> `spawnPatrol` outside the
+  nearest station (`nearStation`) + toast; `callPatrol` (Dispatch > Patrol car > Bring it to me) parks it on the nearest street
+  (`spawnPatrol({exact})`); `patrolTag` (mapicons.js) on the minimap and the city map. Phone (`caseRows` in phone.js, `caseInfo`
+  in main.js): Dispatch and Agenda show the case of the day (n / 5, title, the running objective or why it waits; A -> GPS to the
+  station when open); Agenda lists the five cases. `E.toStation` never existed (the station rows did nothing): now `toStation()`
+  in phone.js. Siren: in a police car (`copCar`: patrol or style 3) a tap (< 0.3 s) of the horn button toggles `drive.siren`
+  (light bar d[7] bit 2 only with it, `SND.siren` 0), held = the horn (`sirenStep`, `hornT`). The owner asked for ZL, but ZL is
+  the brake at the wheel. Police drone range `RANGE[0]` 900 m in the police career (500 otherwise): c1's watch drives ~640 m from
+  the meeting point. Check: scratch `pmode.cjs` (shift -> car 5 m away, case info, Dispatch rows, call it, get in, tap / hold L3).
+  `tests/career.mjs` now looks for the case line in Agenda. `tests/cases.mjs` "Case 5 closed" fails at `landnear` in 0.45.3,
+  0.45.6 and 0.46.0 alike (old, not looked into yet).
 - **0.44.1** (owner: "the arm badge is not ok, it must look as one badge, not cut"; "the helicopter: keep it, just the colours:
   white with green and yellow stripes like the police car"; "fix low detail at distance"): the patch placed by its angle round the
   arm's own axis (`PATCH_AT`, `PATCH_X` in PEOPLE_FS: the rest pose is a T-pose, the old `y > 0` window put it on the sleeve's

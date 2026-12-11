@@ -790,6 +790,7 @@ function update(dt) {
     if (!(focus.scale < 0.999 && camMode === 5 && player.on && !cine.on)) updateCamera(dt);   // (in Focus on foot: each drawn frame, below)
     if (pfOn) pf(9);
     paxSeat();                                                          // (0.24.0: every step, so a passenger who has got out is not left drawn in the seat)
+    sirenStep(dt); patrolStep(dt);
     world.carSurfR = LERP.noFlat ? 1e9 : (G.carL ? G.carL[2] : 260) + 40; updateCars(dt, eye[0], eye[2]); seatRiders();
     if (world.cars) { susStepTraffic(world.cars.moving, susMoving, dt, eye[0], eye[2], G.carL[1]); susStepTraffic(world.cars.police, susPolice, dt, eye[0], eye[2], G.carL[1]); }   // (0.16.32 the sprung bodies, near cars only)
     if (drive.on && !drive.veh.bike) susStepDriven(drive.veh, dt); else susOff();
@@ -938,12 +939,61 @@ shopEnv.ate = (id) => { if (id === 'energy' || id === 'coffee') { stamina.v = st
 function wearUniform(k) { career.uni = k; career.ver++; uniformCheck(); }
 // (0.42.0) his unit's uniform over his own clothes (src/sim/uniforms.js), whenever the career or his choice says another
 function uniformCheck() { const u = isPolice() ? career.uni : -1; if (u === clo.uni) return; clo.uni = u; clo.ver++; if (player.P) applyOutfit(player.P); }
+// (0.46.0, owner: "in police mode I don't have a car; the police should give me a police car, marked on the map") on shift he
+// always has one: none (or a wreck) -> a new one outside the nearest station (2 s check); the Dispatch app brings it to the street
+// he is on; it is on both maps (blue). Its siren and light bar: a tap of the horn button (L3), held = the horn (as in most games)
+function mePos() { return player.on ? [player.x, player.z] : drive.on ? [drive.veh.px, drive.veh.pz] : [eye[0], eye[2]]; }
+function myPatrol() { const L = world.cars ? world.cars.left : null; if (L) for (let i = 0; i < L.length; i++) if (L[i].patrol && !L[i].wreck) return L[i]; return null; }
+function nearStation(x, z) { let b = null, bd = 1e18; for (const S of SHOPS) if (S.kind === 'station') { const d = (S.x - x) * (S.x - x) + (S.z - z) * (S.z - z); if (d < bd) { bd = d; b = S; } } return b; }
+function patrolKind() { const k = career.car | 0; return k >= 0 && k < PATROL.length && career.rank >= PATROL[k][2] ? k : 0; }
+let patrolT = 0;
+function patrolStep(dt) {
+    if ((patrolT -= dt) > 0) return; patrolT = 2;
+    RANGE[0] = isPolice() ? 900 : 500;                                 // (0.46.0: the police drone reaches farther: a case follows a car with it)
+    if (!isPolice() || !career.shift || !world.cars || room.on || (drive.on && drive.patrol) || myPatrol()) return;
+    const m = mePos(), S = nearStation(m[0], m[1]); if (!S) return;
+    if (spawnPatrol(S, patrolKind())) toast(t.cr_carAtStation, 6000);
+}
+const NRP = new Float32Array(4);
+function callPatrol() {
+    if (!isPolice()) return;
+    if (!career.shift) { toast(t.cr_caseShift, 4000); return; }
+    if (drive.on && drive.patrol) { toast(t.cr_patrolIn, 3000); return; }
+    const m = mePos(); if (!nearestRoad(m[0], m[1], NRP)) { toast(t.cr_patrolNoRoad, 3500); return; }
+    const h = streetHeading(NRP[0], NRP[2]);
+    if (spawnPatrol({ exact: true, x: NRP[0] - Math.cos(h) * 2.4, z: NRP[2] + Math.sin(h) * 2.4, h }, patrolKind())) { openPhone(false); toast(t.cr_patrolHere, 4000); }
+}
+function patrolInfo() {
+    if (drive.on && drive.patrol) return t.cr_patrolIn;
+    const c = myPatrol(); if (!c) return career.shift ? t.cr_patrolNone : t.cr_caseShift;
+    const m = mePos(), d = Math.hypot(c.x - m[0], c.z - m[1]);
+    return t.cr_patrolAt.replace('%d', d < 100 ? Math.max(1, Math.round(d)) + ' m' : d < 1000 ? Math.round(d / 10) * 10 + ' m' : (d / 1000).toFixed(1) + ' km');
+}
+// the case of the day for the phone (Dispatch, Agenda): its title, running or not, and what he is to do next or why it waits
+function caseInfo() {
+    if (!isPolice() || !story.data) return null;
+    const D = story.data, i = story.cur ? D.missions.indexOf(story.cur) : story.idx, M = D.missions[i];
+    if (!M) return { title: t.cr_caseAll, why: '', run: false, open: false };
+    const run = !!story.cur;
+    const why = run ? (mission.obj || '') : !career.shift ? t.cr_caseShift : career.rogue ? t.cr_caseRogue : career.caseDay === career.day ? t.cr_caseTomorrow
+        : cop.call && cop.call.kind !== 'case' && cop.call.st > 0 ? t.cr_caseCall : t.cr_caseGo;
+    return { title: missionTitle(i), why, run, open: !run && caseOpen(), n: i + 1, total: D.missions.length };
+}
+let hornWas = false, hornT = 0;
+function copCar() { return drive.on && (drive.patrol || drive.si === 3); }
+function sirenStep(dt) {
+    if (!copCar()) { hornWas = false; hornT = 0; return; }
+    const hd = camMode === 3 && !menuState.open && !phone.open && !seq.on && down(DRIVE, D.horn);
+    if (hd) hornT += dt;
+    else { if (hornWas && hornT < 0.3) { drive.siren = !drive.siren; toast(drive.siren ? t.cr_sirenOn : t.cr_sirenOff, 1800); } hornT = 0; }
+    hornWas = hd;
+}
 function spawnPatrol(S, k) {
     const L = world.cars.left;
     for (let i = L.length - 1; i >= 0; i--) if (L[i].patrol && !(drive.on && drive.veh === L[i])) L.splice(i, 1);   // (one patrol car of his at a time)
     const P = PATROL[k], st = P[0], si = world.cars.styles.indexOf(st); if (si < 0) return false;
-    const h0 = S.h || 0, x = (S.px || S.x) + Math.sin(h0) * 6 + Math.cos(h0) * 3, z = (S.pz || S.z) + Math.cos(h0) * 6 - Math.sin(h0) * 3;
-    L.push({ style: st, si, kvx: 0, kvz: 0, kw: 0, x, y: heightAt(x, z), z, h: h0 + Math.PI / 2, c: P[1] || PAINTS[0], lights: 2, lean: 0, hp: 100, dk: 0, wreck: false, fireT: 0, patrol: true, mdl: P[3] || 0 });   // (0.44.0: the Sûreté's livery, the owner's models)
+    const h0 = S.h || 0, x = S.exact ? S.x : (S.px || S.x) + Math.sin(h0) * 6 + Math.cos(h0) * 3, z = S.exact ? S.z : (S.pz || S.z) + Math.cos(h0) * 6 - Math.sin(h0) * 3;
+    L.push({ style: st, si, kvx: 0, kvz: 0, kw: 0, x, y: heightAt(x, z), z, h: S.exact ? h0 : h0 + Math.PI / 2, c: P[1] || PAINTS[0], lights: 2, lean: 0, hp: 100, dk: 0, wreck: false, fireT: 0, patrol: true, mdl: P[3] || 0 });   // (0.44.0: the Sûreté's livery, the owner's models)
     return true;
 }
 shopEnv.station = (S, id) => {
@@ -1349,8 +1399,8 @@ function soundFrame() {
     let bd = 1e18, bv = 0, hd = 1e18;
     const M = world.cars ? world.cars.moving : null, ex = eye[0], ez = eye[2];
     if (M && !open) for (let i = 0; i < M.length; i++) { const m = M[i]; if (m.far) continue; const d = (m.x - ex) ** 2 + (m.z - ez) ** 2; if (d < bd) { bd = d; bv = m.v; } if (m.honk && d < hd) hd = d; }
-    SND.traffic.d = Math.sqrt(bd); SND.traffic.v = bv; SND.siren = open ? 1e9 : heat.siren; SND.rain = weather.rain; SND.wind = weather.wind;
-    SND.honk = drive.on && !open && camMode === 3 && !seq.on && down(DRIVE, D.horn) ? 0 : Math.sqrt(hd);   // (his own horn too: Settings > Controls)
+    SND.traffic.d = Math.sqrt(bd); SND.traffic.v = bv; SND.siren = open ? 1e9 : Math.min(heat.siren, copCar() && drive.siren ? 0 : 1e9);   // (0.46.0 his own siren) SND.rain = weather.rain; SND.wind = weather.wind;
+    SND.honk = drive.on && !open && camMode === 3 && !seq.on && down(DRIVE, D.horn) && (!copCar() || hornT >= 0.3) ? 0 : Math.sqrt(hd);   // (0.46.0: in a police car a tap is the siren, a hold the horn)   // (his own horn too: Settings > Controls)
     SND.foot.speed = camMode === 5 && player.on && !open ? player.speed : 0; SND.foot.phase = player.phase;
     let fd = 1e18; for (let i = 0; i < fire.fires.length; i++) { const f = fire.fires[i]; if (!f.on) continue; const d = (f.x - ex) ** 2 + (f.z - ez) ** 2; if (d < fd) fd = d; }
     if (drive.on && drive.hp <= 0 && drive.fireT >= 0) fd = 0;          // (his own car burning)
@@ -2305,7 +2355,7 @@ function fillDriven() {
     const md = drive.mdl | 0, kb = md > 1 ? KEY_PMB + md - 2 : KEY_BODY + drive.si, kw = KEY_WHEEL + drive.si, P = drive.paint, DW = drive.dims.wheels;
     let d = carData[kb];
     const sk = 1 - drivenSoot(), lit = drive.hp > 0 || drive.fireT >= 0;
-    d[0] = ORG[0]; d[1] = ORG[1]; d[2] = ORG[2]; d[3] = v.yaw(); d[4] = P[0] * sk; d[5] = P[1] * sk; d[6] = P[2] * sk; d[7] = (drive.si === 3 || drive.patrol ? 2 : 0) + (drive.si === 9 ? 8 : 0) + (lit ? myLights() : 0) + dentOf(drive.hp, drivenSoot()) * 256 + (drive.si === 10 ? (P[3] || 0) * 1024 : 0);
+    d[0] = ORG[0]; d[1] = ORG[1]; d[2] = ORG[2]; d[3] = v.yaw(); d[4] = P[0] * sk; d[5] = P[1] * sk; d[6] = P[2] * sk; d[7] = ((drive.si === 3 || drive.patrol) && drive.siren ? 2 : 0) + (drive.si === 9 ? 8 : 0) + (lit ? myLights() : 0) + dentOf(drive.hp, drivenSoot()) * 256 + (drive.si === 10 ? (P[3] || 0) * 1024 : 0);
     susDriven(v);                                                     // (0.16.32) the body on its springs over the physics' chassis:
     d[0] += R[3] * OUTS[4]; d[1] += R[4] * OUTS[4]; d[2] += R[5] * OUTS[4];   // its heave along up, its pitch / roll (the wheels stay where they are)
     d[8] = OUTS[0]; d[9] = OUTS[1]; d[10] = OUTS[2]; d[11] = OUTS[3]; carCount[kb] = 1;
@@ -3509,7 +3559,7 @@ MyPC.init({
         bloodPref = arms.blood; ageLoad(/[?&]dev\b/.test(location.search) && !/[?&]age\b/.test(location.search) ? 1 : 0); applyAge();                 // (0.13.0: under 18, no blood whatever the setting)
         if (/[?&]arms\b/.test(location.search)) { arms.have.fill(true); arms.cur = 2; arms.mag[2] = 12; arms.ammo[2] = 36; arms.mag[3] = 30; arms.ammo[3] = 90; arms.mag[5] = 6; arms.ammo[5] = 18; arms.mag[6] = 30; arms.ammo[6] = 90; arms.ammo[7] = 5; }   // dev: every weapon
         initMenu(menuEnvCache = menuEnv());
-        initPhone({ ring: (on, w) => ringStep(on && !menuState.open, w), note: (w) => noteSound(w), ringTry: (w) => { ringStep(true, w); setTimeout(() => { if (!wu.call) ringStep(false, w); }, 2600); },   // (0.16.4 the owner's ringtones / notification sounds)
+        initPhone({ caseInfo, callPatrol, patrolInfo, stationAt: () => { const m = mePos(); return nearStation(m[0], m[1]); }, ring: (on, w) => ringStep(on && !menuState.open, w), note: (w) => noteSound(w), ringTry: (w) => { ringStep(true, w); setTimeout(() => { if (!wu.call) ringStep(false, w); }, 2600); },   // (0.16.4 the owner's ringtones / notification sounds)
             t: () => t, lang: () => (info && info.lang) || 'en', pads: () => PADS.n, placeName: placeLabel, shopName: shopNameOf,
             me: () => player.on ? [player.x, player.z, player.h] : drive.on ? [drive.veh.px, drive.veh.pz, drive.veh.yaw()] : [eye[0], eye[2], 0],
             bizOpen: (S) => shops.owned[S.id] || BIZ[S.id].act <= (story.idx >= 16 ? 2 : 1),
@@ -3538,7 +3588,7 @@ MyPC.init({
         if (/[?&]nopvs\b/.test(location.search)) G.pvs = false;          // dev: no visibility table
         if (/[?&]route=(\d+)/.test(location.search)) { BR_SEG = +RegExp.$1; setTimeout(startRoute, 300); }   // dev: the benchmark, N s a stretch
         if (/[?&]dev\b/.test(location.search) && /[?&]fightlab\b/.test(location.search)) labToggle(true, hud);   // (COMBAT.md: the fight lab from the start)
-        if (/[?&]dev\b/.test(location.search)) window.SK = { startPlayRec, PCARS, cop, copOrder, openCmdWheel, closeCmdWheel, cw, copReset, career, wu, storyCur: () => !!story.cur, switchCareer, stationShop, crime, careerHeat: () => heat.level, missionList, stationHidden: () => ageHidden(stationShop()), stationUse: (id) => shopEnv.station(stationShop(), id), clo, cancelJob, leaveCar, rcEnd, startRace, droneAt: (k, x, z, h) => { setSea(world.I.seaY); placePlayer(x, z, h); rcLaunch(k, player.x, player.y, player.z, h); airK = 2; camMode = 7; rcHp = player.hp; hudText(); }, circ, CIRCUITS, parOf, racers, tesla, teslaStep, autoOn, autoOff, TCH, touchPlay, onInput, pinsOf, spy, startSpy, SPY, jobs, locks, lock, lockOf, tryEnter, carNear, seq, bay, BAYS, rc, rcStart, ownCarNear, pick, garageList: () => garage.list, plane, AIRM, flyPlane, leavePlane, putPlane, airKind: () => airK, mil, BASES, parkAtBase, clearGuards, milAlarm, openSea, moor, MOORS, TIMES, DC, nearReady, SJOB, dropHalfBuilt, street, streetPick, shopPlays, housePlays, spellOf, soundNow: () => SND, shopList: SHOPS, minute: () => clock.min, gameTime: () => time, beginStory: begin, salmaSaid, salmaSeen, goneCount, heatNow: heat, mis: mission, storyNow: story, input: (a) => { onInput(a, true, false, 'remote'); onInput(a, false, false, 'remote'); }, chop, CHOP, putChopper, flyChopper, leaveChopper, spawnChopper, ambienceNow, depots, CARDIAG, carDiag, carSelfTest, carQuality: (q) => { G.carq = q; carQuality(q); }, lite, storyPhoto, safeInput, voice, radioLine, gpsLine, quay, boats, boardBoat, leaveBoat, makeBoat, safe, storyHooks, driveIn: (x, z, h, st, paint) => { if (drive.on) leaveCar(); if (player.on) hidePlayer(); enterCar(x, z, h, st, paint, true); camMode = 3; hudText(); }, COCK, cockpitOn, susMoving, SUS, susNow, susReset, quitSave, spawnVehicle, SPAWN, C3_VARS, shopRows, useGood, goodState, RINGS, PHS, clo, wd, wdInput, openWardrobe: () => openWardrobe(), applyOutfit: (w) => applyOutfit(player.P, w), shadowAuto: () => ({ off: shAuto, n: stats.shAuto || 0, res: resIdx }), fakeLate: (v) => { devLate = v; }, missionFail: fail, mem, memLine, memGreeting, memSave, memLoad, WIT, silenceWitness, aimHold: (on) => { devAim = !!on; }, routines, socialStep, carAlarm, ringStep, noteSound, alarmOn, ringOn, LERP, talk, talkNear, talkOpen, talkInput, talkClose, salmaP, salmaOpts, salmaPick, MK, askPartner, sendHome, partnerOn, partnerOffer, hero, setMature, matureToggle, text: () => t, rag, streamingBusy, lotsNear: (r) => { let n = 0; for (const c of world.chunks) if (Math.hypot(c.cx - eye[0], c.cz - eye[2]) < r) n += c.lots.length; return n; }, F: FOCUS, clearAgents, hurtPlayer, hurt, fate, respawnNow: () => respawn(), focus, focusDebug, setCharacter, focusButton, TITLE_CAM, openMenu, room, club, inside, enterClub, leaveClub, mixNow: () => mix, stopWhen: (f) => { stopWhen = f; }, carDoor, twoHanded, BIZ, bizStep, wreck, damageCar, setCondition, resetPolice, streetHeading, ctl, menuState, bigmap, openBigmap, bigmapInput, fire, saveGame: () => saveGame(tod), loadGame, GOODS, openShop: () => padInteract(), shopScreen: () => { shopAt = ''; openShop(); }, world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
+        if (/[?&]dev\b/.test(location.search)) window.SK = { startPlayRec, callPatrol, caseInfo, patrolInfo, myPatrol, PCARS, cop, copOrder, openCmdWheel, closeCmdWheel, cw, copReset, career, wu, storyCur: () => !!story.cur, switchCareer, stationShop, crime, careerHeat: () => heat.level, missionList, stationHidden: () => ageHidden(stationShop()), stationUse: (id) => shopEnv.station(stationShop(), id), clo, cancelJob, leaveCar, rcEnd, startRace, droneAt: (k, x, z, h) => { setSea(world.I.seaY); placePlayer(x, z, h); rcLaunch(k, player.x, player.y, player.z, h); airK = 2; camMode = 7; rcHp = player.hp; hudText(); }, circ, CIRCUITS, parOf, racers, tesla, teslaStep, autoOn, autoOff, TCH, touchPlay, onInput, pinsOf, spy, startSpy, SPY, jobs, locks, lock, lockOf, tryEnter, carNear, seq, bay, BAYS, rc, rcStart, ownCarNear, pick, garageList: () => garage.list, plane, AIRM, flyPlane, leavePlane, putPlane, airKind: () => airK, mil, BASES, parkAtBase, clearGuards, milAlarm, openSea, moor, MOORS, TIMES, DC, nearReady, SJOB, dropHalfBuilt, street, streetPick, shopPlays, housePlays, spellOf, soundNow: () => SND, shopList: SHOPS, minute: () => clock.min, gameTime: () => time, beginStory: begin, salmaSaid, salmaSeen, goneCount, heatNow: heat, mis: mission, storyNow: story, input: (a) => { onInput(a, true, false, 'remote'); onInput(a, false, false, 'remote'); }, chop, CHOP, putChopper, flyChopper, leaveChopper, spawnChopper, ambienceNow, depots, CARDIAG, carDiag, carSelfTest, carQuality: (q) => { G.carq = q; carQuality(q); }, lite, storyPhoto, safeInput, voice, radioLine, gpsLine, quay, boats, boardBoat, leaveBoat, makeBoat, safe, storyHooks, driveIn: (x, z, h, st, paint) => { if (drive.on) leaveCar(); if (player.on) hidePlayer(); enterCar(x, z, h, st, paint, true); camMode = 3; hudText(); }, COCK, cockpitOn, susMoving, SUS, susNow, susReset, quitSave, spawnVehicle, SPAWN, C3_VARS, shopRows, useGood, goodState, RINGS, PHS, clo, wd, wdInput, openWardrobe: () => openWardrobe(), applyOutfit: (w) => applyOutfit(player.P, w), shadowAuto: () => ({ off: shAuto, n: stats.shAuto || 0, res: resIdx }), fakeLate: (v) => { devLate = v; }, missionFail: fail, mem, memLine, memGreeting, memSave, memLoad, WIT, silenceWitness, aimHold: (on) => { devAim = !!on; }, routines, socialStep, carAlarm, ringStep, noteSound, alarmOn, ringOn, LERP, talk, talkNear, talkOpen, talkInput, talkClose, salmaP, salmaOpts, salmaPick, MK, askPartner, sendHome, partnerOn, partnerOffer, hero, setMature, matureToggle, text: () => t, rag, streamingBusy, lotsNear: (r) => { let n = 0; for (const c of world.chunks) if (Math.hypot(c.cx - eye[0], c.cz - eye[2]) < r) n += c.lots.length; return n; }, F: FOCUS, clearAgents, hurtPlayer, hurt, fate, respawnNow: () => respawn(), focus, focusDebug, setCharacter, focusButton, TITLE_CAM, openMenu, room, club, inside, enterClub, leaveClub, mixNow: () => mix, stopWhen: (f) => { stopWhen = f; }, carDoor, twoHanded, BIZ, bizStep, wreck, damageCar, setCondition, resetPolice, streetHeading, ctl, menuState, bigmap, openBigmap, bigmapInput, fire, saveGame: () => saveGame(tod), loadGame, GOODS, openShop: () => padInteract(), shopScreen: () => { shopAt = ''; openShop(); }, world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
             agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, weaponPose, carCount, kw: () => KEY_WPN, openBigmap, bigmapInput, bigmapButton, weather, SHOPS, shops, jobs, PAINTS, hold: (v) => { hold = v; }, isHeld: () => hold, eye, look, ride, camMode: () => camMode, heightAt, onStreet, insideLot, startFight, FIGHTERS, setWeather, KINDS, nearestRoad, streetAt, cine, getOut,
             inPlaza, crossingPlace, roadsNear, bot, botStart: () => { bot.on = true; world.onTileData = tileData; world.noTraffic = true; crowd.frozen = true; }, botRoads: scanRoads, botDrive, botCoverage, botDriveStart: (x, z, h) => { bot.on = true; setClock(720); clock.rate = 0; todNow = tod = 0; world.noTraffic = true; crowd.frozen = true; if (player.on) hidePlayer(); botDriveStart(x, z, h); camMode = 3; hudText(); }, botCross: scanCrossings, botNet: scanNetwork,   // (the city bot: tools/citybot.mjs)
             lookAt: (x, z) => { freeYaw = Math.atan2(x - camPos[0], z - camPos[2]); }, busy: () => streamingBusy(),

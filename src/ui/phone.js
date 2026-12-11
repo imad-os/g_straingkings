@@ -852,6 +852,14 @@ function peopleScreen() {
 // ---------------------------------------------------------------- Agenda (0.10.5, owner: "the missions in the phone, not called missions"):
 // the story's jobs as his diary: done, next (on the GPS with A), in progress, the later ones still unknown
 // (0.40.0) the police career's Dispatch app: rank, police XP, the shift, the service record, the calls (Stage 2: dispatch)
+// (0.46.0, owner: "how do I check the assignment's status? it needs an app") the case of the day: its title, what to do now or
+// why it waits (off duty, done today, a call under way); A on it when it is open: the GPS to the station, where the commissioner waits
+function caseRows(t) {
+    const C = E.caseInfo ? E.caseInfo() : null; if (!C) return [];
+    return [{ t: t.cr_caseHead + (C.total ? '  ·  ' + C.n + ' / ' + C.total : ''), cls: 'sec' },
+        { t: C.title, s: C.why, r: C.run ? '●' : '', cls: C.run || C.open ? 'good' : '', act: C.open ? toStation : null }];
+}
+function toStation() { const S = E.stationAt && E.stationAt(); if (S) go({ k: 'pin', id: 'station', n: T().cr_wayStation, x: S.px || S.x, z: S.pz || S.z }); }
 function dispMain() {
     return {
         app: 'disp', title: () => T().ap_disp,
@@ -860,10 +868,13 @@ function dispMain() {
             return [
                 { t: t.cr_ranks[career.rank], s: (n ? t.cr_xp.replace('%n', n) : t.cr_top).replace('%x', career.xp), cls: 'sec' },
                 { t: career.shift ? t.cr_on.replace('%h', h + ':' + (m < 10 ? '0' : '') + m) : t.cr_off },
+                ...caseRows(t),
+                { t: t.cr_patrol, cls: 'sec' },
+                { t: E.patrolInfo ? E.patrolInfo() : '', s: t.cr_patrolCall, act: () => E.callPatrol && E.callPatrol() },
                 { t: t.cr_noCall, cls: 'dim' },
                 { t: t.cr_record, cls: 'sec' },
                 { t: t.cr_stats.replace('%a', S.arr).replace('%s', S.stops).replace('%c', S.calls).replace('%p', S.purs).replace('%f', S.fail).replace('%w', S.shifts), cls: 'dim' },
-                { t: t.cr_station, s: t.cr_wayStation, act: () => E.toStation && E.toStation() },
+                { t: t.cr_station, s: t.cr_wayStation, act: toStation },
             ];
         }
     };
@@ -873,7 +884,12 @@ function agendaMain() {
         app: 'agenda', title: () => T().ap_agenda,
         rows: () => {
             const t = T(), L = E.missions(), R = [];
-            if (isPolice()) return [{ t: t.cr_dutyHead, cls: 'sec' }, { t: t.cr_dutyNone, cls: 'dim' }, { t: t.cr_station, s: t.cr_off, act: () => E.toStation && E.toStation() }];   // (0.40.0: no crime story in the police career; its duties come in Stage 2)
+            if (isPolice()) {                                                       // (0.46.0: the cases, today's first, then the list)
+                const R2 = caseRows(t);
+                for (const m of L) R2.push({ t: m.title, s: m.st === 0 ? t.ag_done : m.st === 2 ? t.ms_active : m.st === 1 ? t.cr_caseNext : t.ms_locked, r: m.st === 0 ? '✓' : m.st === 2 ? '●' : '', cls: m.st === 3 ? 'dim' : m.st === 2 ? 'good' : '', act: m.st !== 3 ? () => push(agendaItem(m.i)) : null });
+                R2.push({ t: t.cr_station, s: t.cr_wayStation, act: toStation });
+                return R2;
+            }
             if (!L.length) return [{ t: t.wu_none, cls: 'dim' }];
             const act = L.filter(m => m.st === 2 || m.st === 1), done = L.filter(m => m.st === 0), later = L.filter(m => m.st === 3);
             if (act.length) { R.push({ t: t.ag_next, cls: 'sec' }); for (const m of act) R.push({ t: m.title, s: m.st === 2 ? t.ms_active : (m.area || m.street) + (m.dist >= 0 ? '  ·  ' + dist(m.dist) : ''), r: m.st === 2 ? '●' : '', cls: m.st === 2 ? 'good' : '', act: () => push(agendaItem(m.i)) }); }

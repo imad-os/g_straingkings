@@ -145,6 +145,14 @@ export function foodIcon(c, x, y, r, shop) {
 }
 
 // (0.30.0) one of his own vehicles: a red car on a white disc ringed red (his C3; no place's badge looks like it)
+// (0.46.0) his patrol car: the same tag in police blue and white, a red-blue light bar on top
+export function patrolTag(c, x, y, s) {
+    c.save(); c.translate(x, y); c.scale(s, s);
+    c.beginPath(); c.arc(0, 0, 11, 0, 6.2832); c.fillStyle = '#0b2a6e'; c.fill(); c.lineWidth = 3; c.strokeStyle = '#f6f7fb'; c.stroke();
+    c.fillStyle = '#f6f7fb'; c.fillRect(-7, -1, 14, 5); c.fillRect(-4, -5, 8, 4); c.fillRect(-6, 4, 3, 2); c.fillRect(3, 4, 3, 2);
+    c.fillStyle = '#ff3b3b'; c.fillRect(-4, -8, 4, 3); c.fillStyle = '#3b8bff'; c.fillRect(0, -8, 4, 3);
+    c.restore();
+}
 export function ownTag(c, x, y, s) {
     c.save(); c.translate(x, y); c.scale(s, s);
     c.beginPath(); c.arc(0, 0, 11, 0, 6.2832); c.fillStyle = '#f6f7fb'; c.fill(); c.lineWidth = 3; c.strokeStyle = '#d11f3a'; c.stroke();

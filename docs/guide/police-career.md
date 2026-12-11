@@ -61,7 +61,16 @@ At a station's door press **A / OK** for its screen:
 
 Only **your own patrol car** can be driven: colleagues' police cars stay theirs ("A colleague's car. Take your own patrol
 car at the station."). **The police drone (quadcopter) comes with the patrol car**: open its trunk like any of your own
-cars ([Drones](drones.md#launching-a-drone)). You do not need to buy it.
+cars ([Drones](drones.md#launching-a-drone)). You do not need to buy it. The police drone reaches **900 m** from where you
+launch it (a bought drone: 500 m); farther and the signal is lost.
+
+**You always have a patrol car on shift.** When your shift starts, your patrol car waits outside the police station. If you
+have none (or it was wrecked), a new one is parked outside the nearest station within a few seconds. It is shown on the
+minimap and the city map as a **blue car with a red and blue light bar**. Far from it? Phone > **Dispatch > Patrol car >
+Bring it to me** parks it on the street next to you. You can still pick another model at the station.
+
+**Siren and light bar:** in your patrol car (or any police car), **tap the horn button** (L3 by default) to switch the siren
+and the flashing lights on or off. **Hold** it for the horn.
 
 ## Dispatch calls
 
@@ -116,6 +125,11 @@ Once a **game day**, while you are **on shift**, not rogue and not on a call, **
 a case waits at the station's door. Each case is the other side of a crime-story mission: the same places and people,
 the criminals played by the game. Its marker is at the station; press A / OK there. The cases come in order; after c5
 there are no more cases yet.
+
+**Where to see it:** the phone's **Dispatch** app (and **Agenda**) shows **Case of the day** with its number (1 / 5), its
+title and what to do now: while it runs, the current objective; otherwise why it waits (start your shift, done for today,
+finish your call first) or "The commissioner is waiting at the police station" (A sets the GPS to the station). Agenda also
+lists all five cases: done (✓), running (●), next, or locked.
 
 | Case | Mirror of | What you do | Pay |
 |---|---|---|---|
