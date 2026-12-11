@@ -1,11 +1,11 @@
-@font-face { font-family: 'Barlow Condensed'; font-weight: 600; src: url(../assets/fonts/barlow-condensed-latin-600-normal.woff2?v=0.46.3) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Barlow Condensed'; font-weight: 700; src: url(../assets/fonts/barlow-condensed-latin-700-normal.woff2?v=0.46.3) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Barlow Condensed'; font-weight: 800; src: url(../assets/fonts/barlow-condensed-latin-800-normal.woff2?v=0.46.3) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Inter'; font-weight: 400; src: url(../assets/fonts/inter-latin-400-normal.woff2?v=0.46.3) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Inter'; font-weight: 500; src: url(../assets/fonts/inter-latin-500-normal.woff2?v=0.46.3) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Inter'; font-weight: 600; src: url(../assets/fonts/inter-latin-600-normal.woff2?v=0.46.3) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Cairo'; font-weight: 400; src: url(../assets/fonts/cairo-arabic-400-normal.woff2?v=0.46.3) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
-@font-face { font-family: 'Cairo'; font-weight: 700; src: url(../assets/fonts/cairo-arabic-700-normal.woff2?v=0.46.3) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 600; src: url(../assets/fonts/barlow-condensed-latin-600-normal.woff2?v=0.46.4) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 700; src: url(../assets/fonts/barlow-condensed-latin-700-normal.woff2?v=0.46.4) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 800; src: url(../assets/fonts/barlow-condensed-latin-800-normal.woff2?v=0.46.4) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Inter'; font-weight: 400; src: url(../assets/fonts/inter-latin-400-normal.woff2?v=0.46.4) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Inter'; font-weight: 500; src: url(../assets/fonts/inter-latin-500-normal.woff2?v=0.46.4) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Inter'; font-weight: 600; src: url(../assets/fonts/inter-latin-600-normal.woff2?v=0.46.4) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Cairo'; font-weight: 400; src: url(../assets/fonts/cairo-arabic-400-normal.woff2?v=0.46.4) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
+@font-face { font-family: 'Cairo'; font-weight: 700; src: url(../assets/fonts/cairo-arabic-700-normal.woff2?v=0.46.4) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
 :root { --acc: 243, 193, 78; --gold: #f3c14e; --hs: 1; --ink: #f4efe6; --mute: #8f9bb0; --deep: #060a11; --ok: #7fe28f; --warn: #ffc457; --bad: #ff6b52;
     --display: 'Barlow Condensed', 'Cairo', Arial, sans-serif; --text: 'Inter', 'Cairo', Arial, sans-serif; }
 html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: var(--text); color: #fff; }
@@ -837,7 +837,7 @@ body.wdOn .ph-note { left: 3vw; margin-left: 0; }   /* (0.16.27: in the fitting 
 .sf-box { width: 52vh; height: 52vh; filter: drop-shadow(0 2vh 4vh rgba(0, 0, 0, 0.7)); }
 .sf-svg { width: 100%; height: 100%; }
 .sf-ring { fill: #1b1e24; stroke: #4a4f58; stroke-width: 3; }
-.sf-face { fill: url(#none?v=0.46.3); fill: #2a2e36; stroke: #8b8f97; stroke-width: 2; }
+.sf-face { fill: url(#none?v=0.46.4); fill: #2a2e36; stroke: #8b8f97; stroke-width: 2; }
 .sf-tk { stroke: #9aa0a8; stroke-width: 1.2; }
 .sf-tk.big { stroke: #e8e2d0; stroke-width: 2.2; }
 .sf-n { fill: #e8e2d0; font: 700 13px 'Barlow Condensed', sans-serif; text-anchor: middle; }
@@ -942,15 +942,15 @@ body.rcOn #hud .speed, body.rcOn .speed { display: none !important; }
 @keyframes copdot { 50% { opacity: 0.3; } }
 .duty.rogue { border-color: rgba(255, 70, 80, 0.8); background: linear-gradient(165deg, rgba(110, 16, 26, 0.92), rgba(30, 6, 10, 0.94)); }
 /* the call card */
-.pcall { display: none; position: absolute; left: calc(10px + 0.2vw); top: calc(10px + 6vh); width: 30vh; padding: 1vh 1.3vh 1.1vh 1.7vh; border-radius: 0.9vh; direction: ltr;
+.pcall { display: none; position: absolute; left: calc(10px + 0.2vw); top: calc(10px + 6vh); width: 34vh; padding: 1vh 1.3vh 1.1vh 1.7vh; border-radius: 0.9vh; direction: ltr;
     background: linear-gradient(100deg, rgba(8, 20, 52, 0.92), rgba(8, 20, 52, 0.72)); border: 1px solid rgba(120, 170, 255, 0.3); box-shadow: 0 0.6vh 2vh rgba(0, 0, 0, 0.4); overflow: hidden; }
 .pcall::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 0.6vh; background: #2a6dff; }
 .pcall.s0::before, .pcall.k_armed::before, .pcall.k_rob::before { animation: copbeaconbar 0.8s steps(1) infinite; }
 @keyframes copbeaconbar { 0% { background: #e0283a; } 50% { background: #2a6dff; } }
-.pcall small { display: block; font: 800 1.35vh/1.2 var(--ui, sans-serif); letter-spacing: 0.3vh; text-transform: uppercase; color: #ff8a8f; }
+.pcall small { display: block; font: 800 1.7vh/1.2 var(--ui, sans-serif); letter-spacing: 0.3vh; text-transform: uppercase; color: #ff8a8f; }
 .pcall.k_sus small, .pcall.k_fight small { color: #ffd27a; }
-.pcall b { display: block; margin-top: 0.3vh; font: 700 2.1vh/1.2 var(--display); color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pcall span { display: block; margin-top: 0.35vh; font: 600 1.4vh/1.3 var(--ui, sans-serif); color: rgba(205, 220, 255, 0.78); }
+.pcall b { display: block; margin-top: 0.3vh; font: 700 2.6vh/1.2 var(--display); color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pcall span { display: block; margin-top: 0.35vh; font: 600 1.9vh/1.3 var(--ui, sans-serif); color: rgba(205, 220, 255, 0.78); }
 .pcall.s2 span { color: #7dffb0; }
 #hud.nums .pcall { top: calc(10px + 10vh); }
 /* the police command wheel */
@@ -961,15 +961,15 @@ body.rcOn #hud .speed, body.rcOn .speed { display: none !important; }
 @keyframes copspin { to { transform: rotate(360deg); } }
 #hud .cw-mid { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 26vh; text-align: center; }
 #hud .cw-mid b { display: block; font: 800 3vh/1.15 var(--display); color: #fff; text-transform: uppercase; letter-spacing: 0.15vh; }
-#hud .cw-mid span { display: block; margin-top: 0.6vh; font: 700 1.3vh/1 var(--ui, sans-serif); letter-spacing: 0.3vh; color: rgba(150, 190, 255, 0.85); text-transform: uppercase; }
+#hud .cw-mid span { display: block; margin-top: 0.6vh; font: 700 1.6vh/1 var(--ui, sans-serif); letter-spacing: 0.3vh; color: rgba(150, 190, 255, 0.85); text-transform: uppercase; }
 #hud .cw-it { position: absolute; width: 11vh; height: 11vh; margin: -5.5vh 0 0 -5.5vh; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5vh;
     background: rgba(14, 34, 86, 0.88); border: 1px solid rgba(120, 170, 255, 0.3); transition: transform 0.12s, background 0.12s; }
 #hud .cw-it svg { width: 4vh; height: 4vh; fill: #cfe0ff; }
-#hud .cw-it span { font: 700 1.25vh/1.1 var(--ui, sans-serif); color: #cfe0ff; text-align: center; max-width: 10vh; }
+#hud .cw-it span { font: 700 1.6vh/1.1 var(--ui, sans-serif); color: #cfe0ff; text-align: center; max-width: 10.5vh; }
 #hud .cw-it.dim { opacity: 0.45; }
 #hud .cw-it.f { transform: scale(1.16); background: linear-gradient(160deg, #3d7bff, #1a3f9e); border-color: #bcd6ff; box-shadow: 0 0 2.2vh rgba(70, 140, 255, 0.75); opacity: 1; }
 #hud .cw-it.f svg { fill: #fff; } #hud .cw-it.f span { color: #fff; }
-#hud .cw-hint { position: absolute; bottom: 4vh; left: 0; right: 0; text-align: center; font: 600 1.6vh/1 var(--ui, sans-serif); color: rgba(220, 232, 255, 0.85); }
+#hud .cw-hint { position: absolute; bottom: 4vh; left: 0; right: 0; text-align: center; font: 600 2vh/1 var(--ui, sans-serif); color: rgba(220, 232, 255, 0.85); }
 
 /* (0.42.0) the police career's HUD in its own design (owner: "not the accent colour: the whole HUD's styles, the minimap square, the
    rest different"): a patrol car's terminal. Bottom left a square tactical map (cut corners, a grid, a cold tint, viewfinder

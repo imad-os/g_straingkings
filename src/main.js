@@ -2597,7 +2597,7 @@ const copEnv = {
     callName,
     offered: (C) => {
         const d = Math.round(Math.hypot(C.x - player.x, C.z - player.z) / 10) * 10, txt = career.shift ? t.cl_offer.replace('%k', t['ck_' + C.kind]).replace('%s', C.street).replace('%d', d) : t.cl_offerOff.replace('%k', t['ck_' + C.kind]).replace('%s', C.street);
-        notify('disp', t.ap_disp, txt); if (career.shift) toast(t.cl_take, 4000); radioLine(COP_KINDS[C.kind].radio, performance.now() / 1000);
+        notify('disp', t.ap_disp, txt); if (career.shift) toast(t.cl_take.replace('%b', glyph(btnOf(POLICE, PA.cmd))), 4000); radioLine(COP_KINDS[C.kind].radio, performance.now() / 1000);
     },
     gps: (x, z, name) => navSet('pin', 'call', name, x, z),
     radio: (line) => radioLine(line, performance.now() / 1000),
@@ -2612,6 +2612,7 @@ const copEnv = {
     colleague: (key) => copSay(t.cg_name, pickLine(t[key])),
     heat: () => heat.level,
     busy: () => !!story.cur || !!jobs.kind || room.on || game.over,
+    onCase: () => !!story.cur && story.which === 'police',                          // (0.46.4: shots and rams in a case are his job, src/sim/cop.js)
     policeCars: () => world.cars.police,
     rogue: (x, z) => { let seen = false; const L = world.cars.police; for (let i = 0; i < L.length && !seen; i++) if ((L[i].x - x) ** 2 + (L[i].z - z) ** 2 < 6400) seen = true; for (let i = 0; i < agents.list.length && !seen; i++) { const A = agents.list[i]; if (A.on && A.role === 0 && A.P.hp > 0 && (A.x - x) ** 2 + (A.z - z) ** 2 < 6400) seen = true; } if (seen) setWanted(Math.max(2, heat.level), x, z); },
 };
@@ -3073,7 +3074,7 @@ function onButton(i, pressed) {
     if (AGEQ.open) { if (pressed) ageInput(i === 0 ? 'confirm' : i === 12 || i === 14 ? 'up' : i === 13 || i === 15 ? 'down' : ''); return; }
     if (LOAD.on && pressed && !menuState.open) return;                  // (0.12.0: behind the loading screen)
     if (cw.open) {                                                  // (0.41.0) the police command wheel: letting go of L gives the order pointed at (a tap: the old L)
-        if (!pressed) { if (cw.mode === 'hold' && i === cwBtn) { const moved = cw.moved, id = closeCmdWheel(moved); if (id) copOrder(id); else if (!moved) { copSkip = true; onButton(i, true); onButton(i, false); copSkip = false; } } return; }   // (0.46.3: a tap without pointing: the button's own action)
+        if (!pressed) { if (cw.mode === 'hold' && i === cwBtn) { const moved = cw.moved, id = closeCmdWheel(moved); if (id) copOrder(id); else if (!moved && cop.call && cop.call.st === 0) copOrder('accept'); else if (!moved) { copSkip = true; onButton(i, true); onButton(i, false); copSkip = false; } } return; }   // (0.46.3: a tap without pointing: the button's own action; 0.46.4: with a call offered, a tap takes it)
         if (i === 0) { const id = closeCmdWheel(true); if (id) copOrder(id); } else if (i === 1) closeCmdWheel(false);
         return;
     }
@@ -3590,7 +3591,7 @@ MyPC.init({
         bloodPref = arms.blood; ageLoad(/[?&]dev\b/.test(location.search) && !/[?&]age\b/.test(location.search) ? 1 : 0); applyAge();                 // (0.13.0: under 18, no blood whatever the setting)
         if (/[?&]arms\b/.test(location.search)) { arms.have.fill(true); arms.cur = 2; arms.mag[2] = 12; arms.ammo[2] = 36; arms.mag[3] = 30; arms.ammo[3] = 90; arms.mag[5] = 6; arms.ammo[5] = 18; arms.mag[6] = 30; arms.ammo[6] = 90; arms.ammo[7] = 5; }   // dev: every weapon
         initMenu(menuEnvCache = menuEnv());
-        initPhone({ caseInfo, callPatrol, patrolInfo, stationAt: () => { const m = mePos(); return nearStation(m[0], m[1]); }, ring: (on, w) => ringStep(on && !menuState.open, w), note: (w) => noteSound(w), ringTry: (w) => { ringStep(true, w); setTimeout(() => { if (!wu.call) ringStep(false, w); }, 2600); },   // (0.16.4 the owner's ringtones / notification sounds)
+        initPhone({ caseInfo, callPatrol, patrolInfo, acceptCall: () => copOrder('accept'), declineCall: () => declineCall(), stationAt: () => { const m = mePos(); return nearStation(m[0], m[1]); }, ring: (on, w) => ringStep(on && !menuState.open, w), note: (w) => noteSound(w), ringTry: (w) => { ringStep(true, w); setTimeout(() => { if (!wu.call) ringStep(false, w); }, 2600); },   // (0.16.4 the owner's ringtones / notification sounds)
             t: () => t, lang: () => (info && info.lang) || 'en', pads: () => PADS.n, placeName: placeLabel, shopName: shopNameOf,
             me: () => player.on ? [player.x, player.z, player.h] : drive.on ? [drive.veh.px, drive.veh.pz, drive.veh.yaw()] : [eye[0], eye[2], 0],
             bizOpen: (S) => shops.owned[S.id] || BIZ[S.id].act <= (story.idx >= 16 ? 2 : 1),

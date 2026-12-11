@@ -32,13 +32,14 @@ import { gig, gigAccept, gigCancel, gigRating, APPS3 } from '../sim/gigs.js';
 import { mg, mgInit, mgOpen, mgClose, mgInput, mgTick } from './minigames.js';
 import { age, ageHidden } from '../sim/age.js';
 import { career, isPolice, appHidden, toNext, RANKS } from '../sim/career.js';   // (0.40.0 apps by career)
+import { cop } from '../sim/cop.js';                                       // (0.46.4 the Dispatch app's call)
 
 export const phone = { open: false, keep: true, size: 1, wall: 0, notif: true, ring: 0, tone: 0, ver: 0, live: false, game: false };   // game: a mini-game is on (the world waits)   // live: an app that needs the world going (WAiNK's camera)
 let E = null, root = null, body = null, homeEl = null, appEl = null, titleEl = null, cardEl = null, listEl = null, hintEl = null, clockEl = null;
 let wuVer = -1, bankVer = -1, snVer = -1, aimEl = null, scanRec = null, scanHp = -1, scanVer = -1, copT = 0;
 const RT = { top: 0, acc: 0, r: [0, 0, 0, 0] };
 const appEls = [];
-let gameEl = null, gigVer = -1, mgVer = -1, phVer = -1, rydeVer = -1, garVer = -1, muVer = -1, muT = 0;
+let gameEl = null, gigVer = -1, mgVer = -1, phVer = -1, rydeVer = -1, garVer = -1, muVer = -1, muT = 0, copVer = -1;
 const REPLY = [];                                            // (0.14.0) a contact's answer to a photo, due at game time `at`
 let backEl = null, gridEl = null, wGps = null, wWx = null, noteEl = null, navEl = null, navArrow = null, navDist = null, navStreet = null, navEta = null;
 let screen = null, stack = [], sel = 0, homeSel = 0, closeT = 0, liveT = 0, noteT = 0, shownVer = -1, wxVer = -1, navShown = '', lastClock = '';
@@ -333,6 +334,7 @@ export function phoneTick(dt, hudOn) {
     if (gig.note) { const O = gig.note; gig.note = null; notify(O.app, T().gg_kind[O.kind], T().gg_note.replace('%s', offerTitle(O)).replace('%d', O.pay)); }
     if (garage.ver !== garVer) { garVer = garage.ver; if (phone.open && screen && screen.app === 'wink' && !phone.live) paint(); }
     if (ryde.ver !== rydeVer) { rydeVer = ryde.ver; if (phone.open && screen && screen.app === 'yalla') paint(); }
+    if (cop.ver !== copVer) { copVer = cop.ver; if (phone.open && screen && screen.app === 'disp') paint(); }   // (0.46.4 a call offered, taken or over)
     if (gig.ver !== gigVer) { gigVer = gig.ver; if (phone.open && screen && APPS3.indexOf(screen.app) >= 0) paint(); }
     if (phone.game) mgTick(dt);
     if (radio.ver !== muVer) { muVer = radio.ver; if (phone.open && screen && screen.app === 'music') paint(); }
@@ -860,6 +862,14 @@ function caseRows(t) {
         { t: C.title, s: C.why, r: C.run ? '●' : '', cls: C.run || C.open ? 'good' : '', act: C.open ? toStation : null }];
 }
 function toStation() { const S = E.stationAt && E.stationAt(); if (S) go({ k: 'pin', id: 'station', n: T().cr_wayStation, x: S.px || S.x, z: S.pz || S.z }); }
+// (0.46.4) the call offered or under way: take it or decline it here, or its way back on the GPS
+function callRows(t) {
+    const C = cop.call; if (!C || C.kind === 'case') return [{ t: t.cr_noCall, cls: 'dim' }];
+    const R = [{ t: t.cr_callHead, cls: 'sec' }, { t: t['ck_' + C.kind], s: (C.street || '') + '  ·  ' + Math.round(C.dist / 10) * 10 + ' m', r: C.st === 2 ? '●' : '' }];
+    if (C.st === 0) R.push({ t: t.cw_accept, cls: 'good', act: () => E.acceptCall && E.acceptCall() }, { t: t.cr_decline, cls: 'warn', act: () => E.declineCall && E.declineCall() });
+    else R.push({ t: C.st === 2 ? t.cl_scene : t.cl_go.replace('%s', C.street || ''), act: () => go({ k: 'pin', id: 'call', n: t['ck_' + C.kind], x: C.x, z: C.z }) });
+    return R;
+}
 function dispMain() {
     return {
         app: 'disp', title: () => T().ap_disp,
@@ -871,7 +881,7 @@ function dispMain() {
                 ...caseRows(t),
                 { t: t.cr_patrol, cls: 'sec' },
                 { t: E.patrolInfo ? E.patrolInfo() : '', s: t.cr_patrolCall, act: () => E.callPatrol && E.callPatrol() },
-                { t: t.cr_noCall, cls: 'dim' },
+                ...callRows(t),
                 { t: t.cr_record, cls: 'sec' },
                 { t: t.cr_stats.replace('%a', S.arr).replace('%s', S.stops).replace('%c', S.calls).replace('%p', S.purs).replace('%f', S.fail).replace('%w', S.shifts), cls: 'dim' },
                 { t: t.cr_station, s: t.cr_wayStation, act: toStation },

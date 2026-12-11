@@ -21,7 +21,7 @@ import { world, roadsNear, heightAt } from '../world/world.js';
 import { SHOPS, shops, ownsPlace } from '../sim/shops.js';
 import { age, ageHidden } from '../sim/age.js';
 import { ryde } from '../sim/ryde.js';
-import { story } from '../sim/missions.js';
+import { story, missionTitle } from '../sim/missions.js';
 import { MAP_CATS, catOf, mapShow, mapIcon, ownTag, patrolTag, medalTag } from './mapicons.js';
 import { CIRCUITS } from '../sim/circuits.js';
 import { jobs } from '../sim/jobs.js';
@@ -33,7 +33,9 @@ import { rel, cafeOf } from '../sim/romance.js';
 import { hudOpt, theme } from './theme.js';
 import { career, isPolice, RANK_XP } from '../sim/career.js';   // (0.40.0)
 import { cop } from '../sim/cop.js';                       // (0.41.0 the call card)
+import { POLICE, P as PA, btnOf, glyph } from '../controls.js';   // (0.46.4 the card's button to take a call)
 import { focus, focusMax, stamina, abilityAt, stats as CS } from '../sim/focus.js';
+function callBooked(C) { const o = C.out && C.out['']; let n = o ? o[1] : 0; for (const A of C.sus) if (A.sus && A.sus.st === 'booked') n++; return n; }   // (0.46.4 of a call's suspects, those arrested)
 
 const TILE = 256, MMPX = 300, MMR = 150, VIEW = 150;
 let mmSq = false;                                                     // (0.42.0) the police career's square map: markers kept inside its edges
@@ -202,10 +204,10 @@ function texts(t, where) {
     if (isPolice()) {                                                          // the shift's clock and the call card (10 Hz; text only when it changes)
         const m = career.shift ? Math.floor(career.shiftMin) : -2;
         if (m !== shown.shm) { shown.shm = m; E.dutyS.textContent = career.shift ? t.cr_shiftT.replace('%h', Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0')) : t.cr_hudOff; }
-        const C = cop.call, key = C ? C.st * 100000 + Math.round(C.dist / 10) + (C.kind.length << 20) + cop.ver * 7 : -1;
+        const C = cop.call, key = C ? C.st * 100000 + Math.round(C.dist / 10) + (C.kind.length << 20) + cop.ver * 7 + (C.st === 0 ? Math.ceil(C.t) * 7919 : 0) : -1;   // (0.46.4: the seconds left to take it)
         if (key !== shown.callK) {
             shown.callK = key; E.call.style.display = C ? 'block' : 'none'; root.classList.toggle('callOn', !!C); E.call.className = 'pcall' + (C ? ' s' + C.st + ' k_' + C.kind : '');
-            if (C) { E.callK.textContent = t['ck_' + C.kind]; E.callS.textContent = C.street || ''; E.callD.textContent = C.st === 0 ? t.cl_take : C.st === 2 ? t.cl_scene : Math.round(C.dist / 10) * 10 + ' m'; }
+            if (C) { E.callK.textContent = C.kind === 'case' ? missionTitle(story.idx) : t['ck_' + C.kind]; E.callS.textContent = (C.street || '') + (C.st === 0 ? '  ·  ' + Math.round(C.dist / 10) * 10 + ' m' : ''); E.callD.textContent = C.st === 0 ? t.cl_take.replace('%b', glyph(btnOf(POLICE, PA.cmd))) + '  ·  ' + Math.max(0, Math.ceil(C.t)) + ' s' : C.st === 2 ? (C.kind !== 'case' && C.all > 1 && callBooked(C) ? t.cl_bk.replace('%n', callBooked(C)).replace('%m', C.all) : t.cl_scene) : Math.round(C.dist / 10) * 10 + ' m'; }   // (0.46.4: a case's own title; the distance and the seconds left while offered; how many arrested of several)
         }
     } else if (shown.callK !== -1) { shown.callK = -1; E.call.style.display = 'none'; }
     const seen = heat.seen; if (heat.level !== shown.heat || seen !== shown.seen) {

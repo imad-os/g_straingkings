@@ -11,6 +11,10 @@ release notes of `docs/DESIGN.md` / `CLAUDE.md`. The phone's plan stays in `docs
   off duty a crime nearby every 150-260 s), the L command wheel (stop, hands up, get down, cuff, search, arrest, take the call,
   backup), suspects calm / fleeing / fighting, tackles, arrests with pay + XP, backup officers, colleagues greeting him, the
   rogue officer (they hunt him; XP lost), the police HUD and call card, three stations with a shield marker. `tests/cop.mjs`.
+- **Done in 0.46.4:** shots and rams at suspects no longer count as misconduct in a case or on a call's scene (the cases broke
+  when he went rogue); a fallen anti-gang officer no longer fails c4; a two-suspect call counts the first arrest; tap ▶ takes a
+  call; Dispatch shows the call (take / decline / GPS); the call card's case title, seconds left, arrests, larger TV text.
+  Left: a play run of c1-c5 and the calls on the TV (no browser where it was done); `tests/cases.mjs` c5 at `landnear`.
 - **Done in 0.44.1:** the arm patch one whole badge on the outside of each sleeve; the helicopters white with green and yellow
   stripes for the police; the police models' far levels simplified (~200-300 triangles).
 - **Done in 0.44.0:** the real Moroccan police arm patch and the Sûreté Nationale livery (owner's photos, drawn by the shaders), the

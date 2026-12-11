@@ -90,8 +90,12 @@ and the flashing lights on or off. **Hold** it for the horn.
 
 - **On shift**, dispatch offers a call every **45-110 seconds**, 180-480 m away, of any kind. **Off duty**, a crime
   happens near you every 150-260 s (70-150 m away, only the lighter kinds); off duty a call pays XP only.
-- A call shows on the call card, the minimap (a beacon) and the phone's **Dispatch** app. Take it with the **command wheel
-  → Take the call** (hold ▶, on foot or at the wheel) or from **Dispatch**; the GPS is set. An offered call expires (another unit takes it).
+- A call shows on the call card (with its distance and the seconds left to take it), the minimap (a beacon) and the
+  phone's **Dispatch** app. Take it with a **quick tap of ▶** (on foot or at the wheel), the **command wheel → Take the
+  call** (hold ▶), or **Dispatch > Take the call** (or **Decline** there); the GPS is set. An offered call expires
+  (another unit takes it), and it goes when a case of the day begins.
+- With two suspects, the card counts them as you arrest them (1 / 2 arrested). One arrested and the other gone still
+  closes the call, at half pay.
 
 | Call | Suspects | Pay on shift | XP |
 |---|---|---|---|
@@ -102,12 +106,13 @@ and the flashing lights on or off. **Hold** it for the horn.
 | Armed criminal | 2, criminal, pistol or rifle | 520 DH | 220 |
 
 Suspects are **cooperative** (obey), **nervous** (run when ordered; chase and tackle them) or **criminal** (fight or
-shoot). Force against a suspect of your call is your job, not misconduct.
+shoot). Force against a suspect of your call is your job, not misconduct: that includes shooting at them from a
+distance and ramming their car, on a call's scene or in a case of the day.
 
 ## The command wheel
 
-**Hold L** on a controller (a quick tap of L still changes weapon), choose with the **right stick**, **let go of L** to
-give the order. With the remote: **Pause menu > Police commands**.
+**Hold ▶** (D-pad right; Settings > Controls > Police moves it), choose with the **right stick**, **let go of ▶** to
+give the order. A quick tap of ▶ takes an offered call, else does what ▶ does on its own. With the remote: **Pause menu > Police commands**.
 
 | Order | Use |
 |---|---|
@@ -116,7 +121,7 @@ give the order. With the remote: **Pause menu > Police commands**.
 | Get down | Then cuff |
 | Cuff | Needs hands up or on the ground first |
 | Search | After cuffing; may find a knife, stolen phones, a pistol or contraband cigarettes |
-| Arrest | After cuffing: a van takes the suspect to the station; the call pays |
+| Arrest | After cuffing, or straight away on a suspect with hands up or on the ground (cuffs him too): a van takes the suspect to the station; the call pays |
 | Take the call | Accept the offered dispatch call |
 | Backup | Officers come to your side |
 
@@ -147,10 +152,10 @@ lists all five cases: done (✓), running (●), next, or locked.
 
 | Case | Mirror of | What you do | Pay |
 |---|---|---|---|
-| c1 **Stolen to Order** | m2 The Export List | Drive to where the grey saloon was taken, **film it from the drone** as it drives off, follow it to the garage, arrest the garage crew (hold L: hands up, cuff, arrest) | +3 500 DH, +450 XP |
+| c1 **Stolen to Order** | m2 The Export List | Drive to where the grey saloon was taken, **film it from the drone** as it drives off, follow it to the garage, arrest the garage crew (hold ▶: hands up, then arrest) | +3 500 DH, +450 XP |
 | c2 **Exchange Alarm** | m12 Cash Exchange | Silent alarm at the exchange office on Boulevard Pasteur: stop the robbers, stop the getaway car, arrest the driver | +4 000 DH, +550 XP |
 | c3 **Follow the Money** | m6 Follow the Money | Drive towards Iberia, film the red hatchback from the drone, follow it to the handover, arrest the men there | +3 500 DH, +500 XP |
-| c4 **The Deal** | m13 Bad Deal | Join the anti-gang brigade at a weapons deal in the east and arrest the buyers | +5 000 DH, +700 XP |
+| c4 **The Deal** | m13 Bad Deal | Join the anti-gang brigade at a weapons deal in the east and arrest the buyers (a brigade officer down does not fail the case) | +5 000 DH, +700 XP |
 | c5 **Air Support** | m14 Hamza | Get into the **police helicopter**, keep Hamza's white hatchback in sight from the air until a roadblock stops it, land near the car, get out, arrest Hamza and his man | +6 000 DH, +900 XP |
 
 Inspector Benali works the cases with you. A failed case can be started again.

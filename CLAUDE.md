@@ -832,6 +832,22 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   (`cwBtn`), let go without pointing replays the button's own action (`copSkip`); siren on the horn's button = tap (sirenStep),
   else a press toggles. The old held-L wheel is gone (L: weapons on foot, the radio wheel at the wheel). Dev: `SK.menuGo`,
   `SK.CMDS`. Check: scratch `pbtn.cjs`.
+- **0.46.4 the police career's cases and calls** (owner: "check the police career missions, they are broken, and refine
+  them; also the dispatches: the UI and the player experience"; done from Claude Duet, no browser there: logic checked by a
+  node harness importing src/sim/cop.js with stubs, not a play run). src/sim/cop.js copCrime: a shot fired (2) and a car rammed
+  (8) are reported at HIS position, so shooting at suspects from more than 7 m counted as misconduct: ~4 shots and he went
+  rogue, the colleagues and the anti-gang team turned on him (c2, c4, c5 and armed calls broke). Now `armedScene`: no
+  misconduct for 2 / 8 in a police case (env `onCase`: story.cur with story.which 'police') or within 80 m of a suspect still
+  free on a call's scene. `outOf`: a suspect booked, down or escaped is counted on the call (`C.out[tag]`) and taken off
+  `C.sus`, so a reused body slot neither drops nor doubles him (a two-suspect call with the first booked and the second gone
+  used to fail; both booked paid half); `C.all` is the scene's count for the pay. An offered call ends when a case begins.
+  Arrest on a suspect with hands up / down cuffs and books in one order (`c_handsFirst` otherwise); every order bumps cop.ver.
+  missions.js: a 'backup' officer down (the anti-gang team, the backup) no longer fails a case (`friendDown`). main.js: a tap
+  of the wheel's button (no pointing) with a call offered takes it; the toast names the bound button (cl_take `%b`).
+  play.js call card: a case's own title (it read "undefined": no ck_case), the distance and the seconds left while offered,
+  "1 / 2 arrested" on a two-suspect scene; larger text for the TV (.pcall 34vh wide, 1.7 / 2.6 / 1.9vh; wheel labels 1.6vh).
+  phone.js Dispatch: a "Dispatch call" section (Take the call / Decline while offered, else the way on the GPS), repainted on
+  cop.ver. Strings cl_take, cl_bk, cr_callHead, cr_decline in 4 languages.
 - **0.44.1** (owner: "the arm badge is not ok, it must look as one badge, not cut"; "the helicopter: keep it, just the colours:
   white with green and yellow stripes like the police car"; "fix low detail at distance"): the patch placed by its angle round the
   arm's own axis (`PATCH_AT`, `PATCH_X` in PEOPLE_FS: the rest pose is a T-pose, the old `y > 0` window put it on the sleeve's

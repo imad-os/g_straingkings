@@ -115,7 +115,7 @@ export function missionStep(dt) {
         if (story.cargo <= 0) { fail('cargo'); return; }
     }
     if (story.hitT > 0) story.hitT -= dt;
-    for (let i = 0; i < agents.list.length; i++) { const A = agents.list[i]; if (A.on && A.friend && A.P.hp <= 0) { fail('friendDown'); return; } }
+    for (let i = 0; i < agents.list.length; i++) { const A = agents.list[i]; if (A.on && A.friend && A.tag !== 'backup' && A.P.hp <= 0) { fail('friendDown'); return; } }   // (0.46.4: an officer of the team or of the backup down is no failed case)
     for (let i = 0; i < BG.length; i++) { const N = BG[i]; if (N.bg === 1 && !N.arrived && npcDrive(N, dt, N.vmax)) N.arrived = true; }   // (0.43.0: the other side's cars, driving on their own)
     switch (S[0]) {
         case 'wait': if (story.t > S[1]) next(); break;
