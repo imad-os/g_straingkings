@@ -817,6 +817,10 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   `roleCar` (best the rank allows), `giveGear` (full mags + 3 spare), `issueKit` (with the shift and on choosing a role),
   `kitText`; choosing a role on shift respawns the patrol car if its model differs. Dev: `SK.stationMenu()`. Check: scratch
   `stmenu.cjs` (sections, scrolled rows, Back, kit at shift, anti-gang -> SUV + shotgun + SMG).
+- **0.46.2 the patrol car's light bar** (owner: "L3 started the siren but no lights; not flashy, a basic animation on the roof").
+  0.46.0 had put the siren on flag 2 (the livery: the car lost its livery with the siren off, and the lenses never lit). The
+  driven car's d[7]: livery 2 always for a police car, + 4 (CAR_FS part 8: the lenses in turn, u_flash) while `drive.siren`.
+  No halos on purpose. Check: scratch `bar.cjs` (off / on screenshots).
 - **0.44.1** (owner: "the arm badge is not ok, it must look as one badge, not cut"; "the helicopter: keep it, just the colours:
   white with green and yellow stripes like the police car"; "fix low detail at distance"): the patch placed by its angle round the
   arm's own axis (`PATCH_AT`, `PATCH_X` in PEOPLE_FS: the rest pose is a T-pose, the old `y > 0` window put it on the sleeve's

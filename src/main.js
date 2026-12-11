@@ -2378,7 +2378,7 @@ function fillDriven() {
     const md = drive.mdl | 0, kb = md > 1 ? KEY_PMB + md - 2 : KEY_BODY + drive.si, kw = KEY_WHEEL + drive.si, P = drive.paint, DW = drive.dims.wheels;
     let d = carData[kb];
     const sk = 1 - drivenSoot(), lit = drive.hp > 0 || drive.fireT >= 0;
-    d[0] = ORG[0]; d[1] = ORG[1]; d[2] = ORG[2]; d[3] = v.yaw(); d[4] = P[0] * sk; d[5] = P[1] * sk; d[6] = P[2] * sk; d[7] = ((drive.si === 3 || drive.patrol) && drive.siren ? 2 : 0) + (drive.si === 9 ? 8 : 0) + (lit ? myLights() : 0) + dentOf(drive.hp, drivenSoot()) * 256 + (drive.si === 10 ? (P[3] || 0) * 1024 : 0);
+    d[0] = ORG[0]; d[1] = ORG[1]; d[2] = ORG[2]; d[3] = v.yaw(); d[4] = P[0] * sk; d[5] = P[1] * sk; d[6] = P[2] * sk; d[7] = (drive.si === 3 || drive.patrol ? 2 + (drive.siren ? 4 : 0) : 0) + (drive.si === 9 ? 8 : 0) + (lit ? myLights() : 0) + dentOf(drive.hp, drivenSoot()) * 256 + (drive.si === 10 ? (P[3] || 0) * 1024 : 0);
     susDriven(v);                                                     // (0.16.32) the body on its springs over the physics' chassis:
     d[0] += R[3] * OUTS[4]; d[1] += R[4] * OUTS[4]; d[2] += R[5] * OUTS[4];   // its heave along up, its pitch / roll (the wheels stay where they are)
     d[8] = OUTS[0]; d[9] = OUTS[1]; d[10] = OUTS[2]; d[11] = OUTS[3]; carCount[kb] = 1;
