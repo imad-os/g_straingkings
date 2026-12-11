@@ -123,7 +123,7 @@ function roadGrid(roads) {
 // 0.4.8), each road found once (a stamp); the cells are whole numbers, so no number is boxed on the way
 let RSTAMP = 1;
 // per style (world.cars.styles): half length, collision circle radius and spacing (3 circles along it), the box people walk round
-export const HALF_L = new Float32Array([1.98, 2.28, 2.19, 2.28, 0.92, 1.02, 2.58, 2.31, 5.6, 1.98, 1.98, 3.66, 3.36, 2.35]);   // (11 the box truck, 12 the tipper, 13 the Tesla: 0.39.0)
+export const HALF_L = new Float32Array([1.98, 2.28, 2.19, 2.28, 0.92, 1.02, 2.58, 2.31, 5.6, 1.98, 1.98, 3.66, 3.36, 2.2]);   // (11 the box truck, 12 the tipper, 13 the Tesla: 0.39.0)
 export const COLL_R = new Float32Array([0.93, 0.93, 0.93, 0.93, 0.42, 0.42, 0.95, 0.95, 1.28, 0.93, 0.93, 1.25, 1.25, 0.95]);
 export const COLL_S = new Float32Array([1.3, 1.3, 1.3, 1.3, 0.5, 0.5, 1.65, 1.4, 4.3, 1.3, 1.3, 2.45, 2.15, 1.4]);
 export const BOX_W = new Float32Array([0.92, 0.92, 0.92, 0.92, 0.32, 0.32, 0.95, 0.95, 1.28, 0.92, 0.92, 1.24, 1.24, 0.95]);

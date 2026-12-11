@@ -6,7 +6,7 @@
 import { Builder } from '../engine/gl.js';
 
 import { C3, buildC3 } from './c3.js';
-import { PCARS, buildPolice } from './polcars.js';
+import { PCARS, buildPolice, TCAR, buildTesla } from './polcars.js';
 import { TRUCKS, truckStyle, buildTruck } from './truck.js';
 export const STYLES = {
     //            length width height wheelbase wheel  hood  roofF roofR rear  belt  hoodH deckH
@@ -28,7 +28,8 @@ STYLES.police = Object.assign({}, STYLES.sedan, { bar: true });
 STYLES.taxi = Object.assign({}, STYLES.hatch, { sign: true });
 // his own Citroën C3 (0.16.28): a cleaned scan + a cabin built by the game (src/world/c3.js); these numbers for the door, the lights, the physics
 // (0.39.0) the Tesla Model 3 (owner's request): a low nose without a grille, a long raked windscreen, a glass roof, a fastback
-STYLES.tesla = { L: 4.69, W: 1.85, H: 1.44, wb: 2.875, r: 0.34, zh: 1.22, zf: 0.3, zr: -0.72, zt: -1.78, belt: 0.86, hood: 0.76, deck: 0.96, ev: true };
+// (0.49.0: the owner's roadster model, tools/tesla-car.mjs: 4.40 x 1.93 x 1.17 m, the wheelbase kept; W = the wheels' track + 0.24 for drive.js)
+STYLES.tesla = { L: 4.40, W: 1.98, H: 1.17, wb: 2.875, r: 0.336, zh: 1.32, zf: 0.7, zr: -0.2, zt: -1.88, belt: 0.8, hood: 0.74, deck: 0.92, ev: true };
 STYLES.c3 = Object.assign({}, STYLES.hatch, { L: 4.0, W: 1.72, H: 1.47, wb: 2.55, r: 0.31, belt: 1.03, hood: 0.8, deck: 1.1, c3: true });
 
 function smoothstep(a, b, x) { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
@@ -58,6 +59,7 @@ export function glassBot(S, z) { return S.belt + 0.047 + (S.bed ? 0 : 0.085 * sm
 export function buildCar(style, lod, noWheels, q) {   // lod 0 near (~1.4k triangles), 1 middle (~0.4k), 2 far (~0.2k); noWheels: the driven car's body
     q = q || 0;
     if (style === 'c3' && C3.ready) return buildC3(lod, noWheels, q);
+    if (style === 'tesla' && TCAR.ready) return buildTesla(lod, noWheels, q);   // (0.49.0: the owner's roadster model)
     if (style === 'police' && PCARS.ready) return buildPolice(0, lod, noWheels, q);   // (0.44.0: the owner's police saloon)
     if (TRUCKS[style]) return buildTruck(style, lod, noWheels, q, wheel);
     const S = STYLES[style], b = new Builder(4000);

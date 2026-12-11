@@ -894,6 +894,22 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   in categories (`shopMenu` in shops.js, the C3's roof colour picked `ac0..ac7`); the station's five rows (`station.sec` gone);
   clashing names renamed (`src/i18n-menu.js`). Tests on the PC's chip by default now (`PWCHROME`, `ANGLE`, default d3d11):
   **`tests/menus.mjs`** (41 checks, remote keys only, en + ar), look / controls / audio / hud / season / life / weather / garagebay updated.
+- **0.49.0 the Tesla's new model** (owner 2026-12-11: "replace the existing tesla model with this uploaded one, but you need to optimize it
+  ... max 10k triangles, and the interiors should not be seen from outside"): the style `tesla` (13) is drawn from the owner's
+  `roadster.glb` (43 k triangles, 14 MB, 4096 px interior texture; kept in `raw/tesla/`, never committed) made by
+  **`node tools/tesla-car.mjs [--preview folder]`** -> `assets/cars/tesla.bin` (221 KB gzip, same layout as police.bin): the seats,
+  steering wheel and wheels dropped, then a **visibility pass** (the model drawn from 420 directions into a 1400² depth buffer, the
+  game's wheels as occluders, back faces and the opaque glass as the game draws them) keeps only triangles some outside view
+  sees: cabin, battery, suspension, underbody go (22.8 k -> 19.4 k seen -> welded 17 k); parts from the model's base-colour
+  texture sampled per triangle (white = paint CAR_FS 0 in the instance's colour, black = trim 3) and materials (glass 1, lamps 4 /
+  5); scaled evenly to the game's wheelbase 2.875 m (body 4.40 x 1.93 x 1.17 m: `STYLES.tesla` L 4.40, W 1.98, H 1.17,
+  `HALF_L[13]` 2.2); three levels **9 186 / 4 597 / 2 021** triangles (body only; with the standard quality's four wheels
+  9 986 / 4 837 / 2 181), welded by place and part, smooth normals with a 38° crease. The glass is opaque dark in CAR_FS, so nothing
+  inside can show. `src/world/polcars.js` `loadTesla` / `TCAR` / `buildTesla` (shared reader with the police cars), `buildCar('tesla')`
+  uses it once loaded (the old procedural shape stays as the fallback); no opening doors for it (as the police models); the
+  driver's seat lowered (`SEAT_Y.tesla` -0.4). The model's licence is still to be confirmed by the owner (`assets/LICENSES/tesla-model.txt`).
+  `tools/lib/glb.mjs` also returns UVs and the base-colour image. Check: `tests/tesla.mjs` (side / front / back / three-quarter at the
+  three levels, close to the glass, two paints, night, driven; counts the drawn triangles).
 - **0.44.1** (owner: "the arm badge is not ok, it must look as one badge, not cut"; "the helicopter: keep it, just the colours:
   white with green and yellow stripes like the police car"; "fix low detail at distance"): the patch placed by its angle round the
   arm's own axis (`PATCH_AT`, `PATCH_X` in PEOPLE_FS: the rest pose is a T-pose, the old `y > 0` window put it on the sleeve's

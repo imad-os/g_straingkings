@@ -1878,6 +1878,9 @@ plane), a see-through sea near the eye, the swim stroke forwards, traffic knocke
 (todo.md). See CLAUDE.md 0.39.0.
 0.39.2: the ten car parks placed at their real places (six underground, four open; `src/world/parkings.js`), his own garages still to place.
 
+### 0.49.0 the Tesla from the owner's model
+The Tesla (style 13) is the owner's `roadster.glb` cut down by `tools/tesla-car.mjs`: nothing the outside cannot see (a visibility pass from 420 directions; the glass is opaque dark in the car shader), the game's wheels, three levels 9 186 / 4 597 / 2 021 triangles (9 986 near with its four wheels: the budget is 10 000), 221 KB `assets/cars/tesla.bin`, 4.40 x 1.93 x 1.17 m on the old 2.875 m wheelbase. Model budget per car: <= 10 000 triangles near. See CLAUDE.md 0.49.0.
+
 ## Police career (0.40.0, owner 2026-12-10; 0.41.0 calls, the L wheel, the police HUD, colleagues)
 
 0.44.0: the police look real: the Moroccan arm patch and the Sûreté Nationale livery (owner exception to the fictional rule), drawn

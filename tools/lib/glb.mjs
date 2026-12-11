@@ -34,7 +34,7 @@ export async function readGlb(file) {
     const walk = (ni, M) => {
         const n = j.nodes[ni], W = mul(M, local(n));
         if (n.mesh !== undefined) for (const p of j.meshes[n.mesh].primitives) {
-            const P = read(p.attributes.POSITION), N = p.attributes.NORMAL !== undefined ? read(p.attributes.NORMAL) : null, I = p.indices !== undefined ? read(p.indices) : null;
+            const P = read(p.attributes.POSITION), N = p.attributes.NORMAL !== undefined ? read(p.attributes.NORMAL) : null, I = p.indices !== undefined ? read(p.indices) : null, UV = p.attributes.TEXCOORD_0 !== undefined ? read(p.attributes.TEXCOORD_0) : null;
             const nv = P.length / 3, pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3);
             for (let i = 0; i < nv; i++) {
                 const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2];
@@ -43,7 +43,8 @@ export async function readGlb(file) {
             }
             const ind = I ? Uint32Array.from(I) : Uint32Array.from({ length: nv }, (_, i) => i);
             const m = p.material !== undefined ? j.materials[p.material] : null;
-            out.push({ node: n.name || '', mat: m ? m.name : '', col: m && m.pbrMetallicRoughness && m.pbrMetallicRoughness.baseColorFactor || [1, 1, 1, 1], pos, nor, ind });
+            const bt = m && m.pbrMetallicRoughness && m.pbrMetallicRoughness.baseColorTexture, img = bt ? j.textures[bt.index].source : -1;   // (0.49.0: the UVs and the base colour's image, for a model painted by a texture)
+            out.push({ node: n.name || '', mat: m ? m.name : '', uv: UV, img, alpha: m ? m.alphaMode || 'OPAQUE' : 'OPAQUE', col: m && m.pbrMetallicRoughness && m.pbrMetallicRoughness.baseColorFactor || [1, 1, 1, 1], pos, nor, ind });
         }
         for (const c of n.children || []) walk(c, W);
     };

@@ -9,7 +9,7 @@ Sources: `src/sim/enter.js`, `src/sim/locks.js`, `src/sim/garage.js`, `src/sim/e
 
 Hatchbacks, saloons, vans, pickups, SUVs, the **petit taxi**, scooters and motorbikes, city buses, box trucks and tippers
 (buses and trucks are drivable; about ten stand parked round the city, for example a bus at Iberia), police cars, the
-Citroën **C3** (Rayan's own, and others in six colourways in the city), one **Tesla Model 3**. Plus the speedboat, the
+Citroën **C3** (Rayan's own, and others in six colourways in the city), one **Tesla**. Plus the speedboat, the
 light helicopter and the Cessna ([Air and sea](air-and-sea.md)).
 
 ## Getting in
@@ -122,7 +122,7 @@ white, orange, yellow, blue, grey).
 
 ## The Tesla
 
-- **One** Tesla Model 3 in the city, rare: it appears only **after Act 1** and once Rayan is **character level 8**, at one
+- **One** Tesla in the city (a low, sharp-edged electric sports car, 4.4 m long; since 0.49.0 the owner's own 3D model, with dark tinted glass), rare: it appears only **after Act 1** and once Rayan is **character level 8**, at one
   of five upmarket kerbs (Malabata's sea front, the Marina, Californie, Boulevard Mohammed VI by the Corniche hotels,
   the Vieille Montagne), a new place each game day.
 - Its lock is always the **hardened electronic** one: hack it with WAiNK.

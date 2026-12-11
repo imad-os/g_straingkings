@@ -1,0 +1,8 @@
+Tesla car model (0.49.0): roadster.glb ("Roadster", Blender export, objects named Asientos / Tesla_Interior / T_RoadsterBase)
+
+Source: supplied by the owner for this game (2026-12-11, 14 MB GLB). The file carries no licence and no author name; the owner
+is asked where it came from and under what licence (a Sketchfab-style model; attribution may be required).
+
+Changed for the game by tools/tesla-car.mjs: interior, seats, steering wheel, wheels and everything not seen from outside removed,
+scaled to the game's wheelbase, re-painted with the game's car shader (instance colour), simplified to three levels (9 186 / 4 597 /
+2 021 triangles). The original file is not in the repository (raw/ is ignored).
