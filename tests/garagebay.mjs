@@ -28,7 +28,7 @@ const server = await new Promise(res => {
         r.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r);
     }).listen(0, () => res(s));
 });
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ executablePath: process.env.PWCHROME || undefined, args: ['--use-gl=angle', '--use-angle=' + (process.env.ANGLE || 'd3d11'), '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });   // (0.48.0: the PC's graphics chip by default)
 let fails = 0;
 function check(name, ok, info) { console.log((ok ? 'ok   ' : 'FAIL ') + name.padEnd(40) + ' ' + (info || '')); if (!ok) fails++; }
 const errors = [];
@@ -74,6 +74,12 @@ async function driveIn(n) {
 }
 const shut = () => page.waitForFunction(() => window.SK.bay.st === 2 && window.SK.menuState.open, null, { polling: 200, timeout: 30000 }).then(() => true).catch(() => false);
 const pick = async (re) => { for (let i = 0; i < 24; i++) { const f = await page.evaluate(() => { const e = document.querySelector('.gm-list .f'); return e ? e.textContent : ''; }); if (re.test(f)) { await press(0); await page.waitForTimeout(500); return f; } await press(13); } return ''; };
+// 0.48.0: the bay's goods in categories (Paint, Upgrades...): OK on the category opens its list in the panel, OK there buys, B leaves
+const pickIn = async (grp, re) => {
+    if (!(await pick(grp))) return '';
+    for (let i = 0; i < 12; i++) { const f = await page.evaluate(() => { const e = document.querySelector('.gm-opts .op.f .ot'); return e ? e.textContent : ''; }); if (re.test(f)) { await press(0); await page.waitForTimeout(500); await press(1); await page.waitForTimeout(300); return f; } await press(13); }
+    await press(1); return '';
+};
 await approach(0); await shot('front-0'); await getIn();
 await page.evaluate(() => window.SK.setCondition(40));
 await driveIn(0); let s = await st(); check('drives in: the door starts down', s.st === 1 || s.st === 2, JSON.stringify(s));
@@ -83,8 +89,8 @@ await page.waitForTimeout(1200); await shot('menu');
 
 const s0 = await st();
 let f = await pick(/^Repair/); s = await st(); check('repair', s.hp === 100 && s.money < s0.money, f + ' ' + JSON.stringify(s));
-f = await pick(/^Red/); s = await st(); check('paint', s.paint !== s0.paint, f + ' ' + JSON.stringify(s));
-f = await pick(/^Engine/); f = await pick(/^Armour/); s = await st(); check('engine and armour', s.up > 0 && s.safe, f + ' ' + JSON.stringify(s));
+f = await pickIn(/^Paint/, /^Red/); s = await st(); check('paint', s.paint !== s0.paint, f + ' ' + JSON.stringify(s));
+f = await pickIn(/^Upgrades/, /^Engine/); f = await pickIn(/^Upgrades/, /^Armoured/); s = await st(); check('engine and armour', s.up > 0 && s.safe, f + ' ' + JSON.stringify(s));
 await page.waitForTimeout(800); await shot('menu-after');
 const done = s;
 await press(1); await page.waitForTimeout(500); await shot('opening'); await page.waitForTimeout(500); await shot('open');
@@ -102,11 +108,11 @@ s = await st(); check('after a reload: colour and upgrades kept', s.paint === do
 await page.evaluate(() => { window.SK.game.money = 50000; });
 await approach(1); await getIn(); await driveIn(1); await shut();
 await page.evaluate(() => { const K = window.SK; K.setWanted(3); K.bay.seen = false; }); await page.waitForTimeout(400);
-await pick(/^Black/); s = await st(); check('unseen: a new colour loses the police', s.wl === 0, JSON.stringify(s)); await shot('lost');
+await pickIn(/^Paint/, /^Black/); s = await st(); check('unseen: a new colour loses the police', s.wl === 0, JSON.stringify(s)); await shot('lost');
 await press(1); await page.waitForFunction(() => window.SK.bay.st === 0, null, { polling: 200, timeout: 20000 }).catch(() => {});
 await approach(2); await getIn(); await driveIn(2); await shut();
 await page.evaluate(() => { const K = window.SK; K.setWanted(3); K.bay.seen = true; }); await page.waitForTimeout(400);
-await pick(/^Blue/); s = await st(); check('seen driving in: still wanted', s.wl === 3, JSON.stringify(s));
+await pickIn(/^Paint/, /^Blue/); s = await st(); check('seen driving in: still wanted', s.wl === 3, JSON.stringify(s));
 await press(1); await page.waitForFunction(() => window.SK.bay.st === 0, null, { polling: 200, timeout: 20000 }).catch(() => {});
 await page.evaluate(() => window.SK.setWanted(0));
 // every workshop: the front, and inside

@@ -2,7 +2,7 @@
 
 This is how to play **Tanger City** (app id `strait-kings`), written for players and for anyone (or any AI) asked
 "how do I ...?". Every fact here was checked against the game's code and in-game texts at **version 0.44.2**
-(2026-12-10), and updated for **version 0.47.0** (2026-12-11). Names are the in-game English names. Where something is not clear from the code, the page says so.
+(2026-12-10), and updated for **version 0.48.0** (2026-12-11). Names are the in-game English names. Where something is not clear from the code, the page says so.
 
 The game is an open-world crime game on the real streets of Tangier, with a second career as a police officer.
 You play **Rayan**, back in Tangier after five years in a Spanish prison (or, in the police career, an officer of the
@@ -23,7 +23,7 @@ city's police).
 | [Fighting, weapons and the police](combat-and-police.md) | Fists and kicks, weapons and gun dealers, aiming, wanted stars, witnesses, losing the police, hospital and bail |
 | [City life](city-life.md) | Talking to people, Salma (romance and partner), Nadia, clubs, cafés, clothes shops and the fitting room, safehouses, Focus and character level |
 | [The phone](phone.md) | Every app: Maps, Weather, WAiNK, Cop Scanner, Dispatch, Missions, Fitness, BuckMe, Snapmatic, Glovo, inDrive, Ghost, Arcade, Settings, Camera, Photos, WhatUp, Music |
-| [World and settings](world-and-settings.md) | Clock, day and night, weather, seasons, Settings (Controls, Graphics presets, Audio, HUD, Season, Button hints, Blood, Age, Mature content), Developer tools |
+| [World and settings](world-and-settings.md) | Clock, day and night, weather, seasons, how every menu works, Settings (Graphics, Controls, Audio, HUD & map, Game & content), Developer tools |
 | [Places](places.md) | Police stations, shops, garages, car parks, bases, circuits, moorings: a list with where they are |
 | [FAQ](faq.md) | Short answers: "how do I get the quadcopter?", "how do I lose the police?", ... |
 

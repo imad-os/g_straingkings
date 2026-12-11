@@ -120,7 +120,7 @@ export function shopNear() {
 // at: the spot inside its room where A / OK was pressed (src/sim/club.js: 'menu', 'bar', 'till', 'safe', 'guns', 'job')
 // (0.32.0) the colours offered (PAINTS: white, silver, black, blue, red, sand, green) and the upgrades' prices: engine,
 // brakes, tyres, armour, three steps each
-const PT = [0, 2, 4, 5, 6, 7, 8];
+export const PT = [0, 2, 4, 5, 6, 7, 8];
 const UG_PRICE = [[15000, 35000, 70000], [6000, 14000, 28000], [5000, 12000, 24000], [40000, 90000, 180000]];   // (0.39.0: a workshop's real prices)
 const sameColour = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) < 0.02;
 export function shopRows(S, at) {
@@ -145,17 +145,55 @@ export function shopRows(S, at) {
         if (S.kind === 'garage' && drive.on) r.push('repair');
         return r;
     }
-    if (S.kind === 'station') {                    // (0.46.1, owner: "the station menu needs sub menus: roles, vehicles, more") its sections
-        if (station.sec === 'role') return ['uni0', 'uni1', 'uni2', 'uni3', 'uni4', 'uni5', 'uni6', 'uni7', 'civ'];
-        if (station.sec === 'car') return ['pv0', 'pv1', 'pv2', 'pv3'];
-        if (station.sec === 'gear') return ['kit', 'ga_pistol', 'ga_bat', 'ga_armour', 'ga_shotgun', 'ga_smg', 'ga_rifle'];
-        return [career.shift ? 'shiftEnd' : 'shift', 'sec_role', 'sec_car', 'sec_gear', 'stats'];
-    }
+    if (S.kind === 'station') return [career.shift ? 'shiftEnd' : 'shift', 'uni0', 'uni1', 'uni2', 'uni3', 'uni4', 'uni5', 'uni6', 'uni7', 'civ', 'pv0', 'pv1', 'pv2', 'pv3', 'kit', 'ga_pistol', 'ga_bat', 'ga_armour', 'ga_shotgun', 'ga_smg', 'ga_rifle', 'stats'];   // (0.48.0: one list; the menu groups it: src/sim/shops.js shopMenu)
     if (S.kind === 'drones') return ['dr0', 'dr1', 'dr2', 'sp0', 'sp1', 'sp2', 'sp3'];   // (0.37.0: and the spy contracts)
     if (S.kind === 'race') return ['race'];
     if (S.kind === 'fight') return ['fight'];
     if (S.kind === 'biz') return shops.owned[S.id] ? ['collect', 'up0', 'up1'] : ['buybiz'];
     return shops.owned[S.id] ? ['save', 'sleep'] : ['buyhome'];
+}
+// (0.48.0, owner: "group the long lists into categories") a place's screen as the menu shows it: an id = one row that does
+// something; { s } = a section's title (t['ss_' + s]); { g, ids } = one row whose choices (those ids) are listed in the panel
+// (its name t['g_' + g]). Built from shopRows, so every id keeps its state and use.
+export const isAcc = (id) => id.length === 3 && id[0] === 'a' && id[1] === 'c';
+export function shopMenu(S, at) {
+    const L = shopRows(S, at), out = [];
+    const has = (id) => L.indexOf(id) >= 0;
+    const grp = (g, test) => { const ids = L.filter(test); if (ids.length) out.push({ g, ids }); };
+    const sec = (s, ids) => { if (ids.length) { out.push({ s }); for (const id of ids) out.push(id); } };
+    if (S.kind === 'respray' && !at) {
+        if (has('repair')) out.push('repair');
+        grp('paint', id => id[0] === 'p' && id[1] === 't');
+        if (has('accent')) out.push({ g: 'accent', ids: ['ac0', 'ac1', 'ac2', 'ac3', 'ac4', 'ac5', 'ac6', 'ac7'] });
+        grp('ups', id => id[0] === 'u' && id[1] === 'g');
+        grp('papers', id => id === 'reg' || id === 'untrack');
+        grp('export', id => id === 'sell' || (id.length === 2 && id[0] === 'w'));
+        return out;
+    }
+    if (S.kind === 'station') {
+        out.push(L[0]);
+        grp('role', id => (id[0] === 'u' && id[1] === 'n') || id === 'civ');
+        grp('pcar', id => id[0] === 'p' && id[1] === 'v');
+        grp('gear', id => id === 'kit' || (id[0] === 'g' && id[1] === 'a'));
+        out.push('stats');
+        return out;
+    }
+    if ((S.kind === 'garage' || S.kind === 'parking') && L[0] !== 'gbuy') {
+        for (const id of ['gst', 'pkst']) if (has(id)) out.push(id);
+        grp('kept', id => id[0] === 'k' && id[1] === 'o');
+        if (has('repair')) out.push('repair');
+        grp('papers', id => id === 'reg');
+        for (const id of ['gup', 'pkbuy']) if (has(id)) out.push(id);
+        return out;
+    }
+    if (S.kind === 'guns' && !at) {
+        const G = (id) => GOODS.find(g => g.id === id) || {};
+        sec('weapons', L.filter(id => !G(id).ammo && !G(id).armour)); sec('ammo', L.filter(id => G(id).ammo)); sec('protect', L.filter(id => G(id).armour));
+        return out;
+    }
+    if (S.kind === 'drones') { sec('drones', L.filter(id => id[0] === 'd')); sec('spy', L.filter(id => id[0] === 's')); return out; }
+    if (has('collect')) { sec('takings', ['collect']); sec('improve', L.filter(id => id[0] === 'u')); return out; }
+    return L;
 }
 export const ownsPlace = (S) => S.kind === 'biz' ? !!shops.owned[S.id] : S.kind === 'garage' ? !!garage.gar[S.id] : S.kind === 'parking' ? !!garage.spots[S.id] : false;   // (the $ on the maps)
 export const keyOf = (S) => (S.kind === 'garage' ? 'g:' : S.kind === 'parking' ? 'pk:' : '') + S.id;
@@ -187,8 +225,7 @@ function garUse(S, id, env) {
     if (id === 'pkbuy') { why('parking', S.id); game.money -= st; garage.spots[S.id] = (garage.spots[S.id] | 0) + 1; garage.ver++; env.save(); return 'spotBought'; }
     return '';
 }
-// (0.46.1) the police station: the section shown (main.js sets it; Back in a section goes up), the rank a row needs, the armoury
-export const station = { sec: '' };
+// (0.46.1) the police station: the rank a row needs, the armoury (0.48.0: no sections; shopMenu groups its rows)
 export const GEAR = { pistol: [2, 0], bat: [1, 0], armour: [-1, 0], shotgun: [5, 2], smg: [3, 3], rifle: [6, 4] };   // [weapon, rank]
 export function stationRank(id) {
     if (id[0] === 'u' && id[1] === 'n') return UNITS[+id[3]][8];
@@ -198,7 +235,6 @@ export function stationRank(id) {
 }
 export function goodState(S, id) {                 // 'owned', 'full' or the price
     if (S.kind === 'station') {                    // (0.40.0) the police station's rows
-        if (id[0] === 's' && id[1] === 'e' && id[2] === 'c') return 'open';
         if (id === 'kit') return 'take';
         if (id[0] === 'g' && id[1] === 'a') return career.rank < stationRank(id) ? 'rankLow' : 'issue';
         if (id === 'shift') return 'start';
@@ -228,6 +264,7 @@ export function goodState(S, id) {                 // 'owned', 'full' or the pri
     if (id[0] === 'p' && id[1] === 't') return drive.paint === PAINTS[PT[+id[2]]] || (drive.si === 10 && sameColour(drive.paint, PAINTS[PT[+id[2]]])) ? 'owned' : S.price;
     if (id[0] === 'u' && id[1] === 'g') { const k = +id[2], n = upLevel(drive.up, k); return n >= 3 ? 'max' : UG_PRICE[k][n]; }
     if (id === 'accent') return Math.round(S.price * 0.6);
+    if (isAcc(id)) return (drive.paint[3] || 0) === +id[2] ? 'owned' : Math.round(S.price * 0.6);   // (0.48.0 an accent chosen directly)
     if (id === 'sell' || (id.length === 2 && id[0] === 'w') || id === 'courier' || id === 'race' || id === 'fight') return env0.state(S, id);
     if (id === 'buyhome') return S.price;
     if (S.kind === 'biz') {
@@ -294,6 +331,7 @@ export function useGood(S, id, env) {
         drive.paint = [drive.paint[0], drive.paint[1], drive.paint[2], ((drive.paint[3] || 0) + 1) % ACCENTS];
         env.save(); return 'accent';
     }
+    if (isAcc(id)) { why('respray', S.id); game.money -= price; drive.paint = [drive.paint[0], drive.paint[1], drive.paint[2], +id[2]]; env.save(); return 'accent'; }
     if (id === 'buyhome') { why('home', S.id); game.money -= price; shops.owned[S.id] = true; env.save(); return 'bought'; }
     if (id === 'buybiz') { why('biz', S.id); game.money -= price; shops.owned[S.id] = true; S.cash = 0; S.up = 0; env.save(); return 'bizBought'; }
     if (S.kind === 'biz' && id[0] === 'u') { why('upgrade', S.id); game.money -= price; S.up |= 1 << +id[2]; env.save(); return 'upgraded'; }

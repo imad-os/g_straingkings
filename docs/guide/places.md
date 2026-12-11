@@ -4,7 +4,7 @@
 
 Sources: `src/sim/places.js`, `src/sim/shops.js`, `src/world/parkings.js`, `src/world/bays.js`, `src/world/bases.js`, `src/sim/boat.js`, `src/sim/tesla.js`, `src/main.js` (`HOSP`).
 
-Every place below shows on the minimap and the city map unless you turned its kind off (Settings > HUD > Map icons, see [World and settings](world-and-settings.md#hud)). Players under 18 do not see night clubs; in the police career there are no gun dealers, drone shops, workshops (resprays), fight halls, races, businesses or clubs, and the police stations are only for the police career.
+Every place below shows on the minimap and the city map unless you turned its kind off (Settings > HUD & map > Map icons, see [World and settings](world-and-settings.md#hud)). Players under 18 do not see night clubs; in the police career there are no gun dealers, drone shops, workshops (resprays), fight halls, races, businesses or clubs, and the police stations are only for the police career.
 
 Positions are given as the game's own map coordinates (x east, z south, metres) only where a place has no name you can see in the game.
 

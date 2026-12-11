@@ -21,7 +21,7 @@ const server = await new Promise(res => {
         r.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r);
     }).listen(0, () => res(s));
 });
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ executablePath: process.env.PWCHROME || undefined, args: ['--use-gl=angle', '--use-angle=' + (process.env.ANGLE || 'd3d11'), '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });   // (0.48.0: the PC's graphics chip by default)
 let fails = 0;
 function check(name, ok, info) { console.log((ok ? 'ok   ' : 'FAIL ') + name.padEnd(34) + ' ' + (info || '')); if (!ok) fails++; }
 const FAKE = `(() => {
@@ -84,6 +84,7 @@ await page.evaluate(() => window.SK.setSeason(1, true));
 await page.evaluate(() => window.SK.openMenu(true)); await page.waitForTimeout(700);
 const goRow = async (re) => { for (let i = 0; i < 12; i++) { const f = await page.evaluate(() => (document.querySelector('.gm-item.f .l') || {}).textContent || ''); if (re.test(f)) return true; await page.keyboard.press('ArrowDown'); await page.waitForTimeout(150); } return false; };
 await goRow(/^Settings$/); await page.keyboard.press('Enter'); await page.waitForTimeout(500);
+await goRow(/^Game & content$/); await page.keyboard.press('Enter'); await page.waitForTimeout(500);   // (0.48.0: its own page)
 const found = await goRow(/^Season$/);
 const vals = [];
 for (let k = 0; k < 4; k++) { vals.push(await page.evaluate(() => (document.querySelector('.gm-item.f') || {}).innerText.replace(/\s+/g, ' '))); await page.keyboard.press('ArrowRight'); await page.waitForTimeout(300); }

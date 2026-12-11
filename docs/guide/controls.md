@@ -145,16 +145,16 @@ On the quadcopter, **Manual** means: left stick = throttle (centre hovers) and t
 
 ## Settings > Controls (rebinding)
 
-- Two lists, **On foot** and **Driving**. Choose an action and press OK: a panel shows every button of the controller
+- Two lists, **On foot** and **Driving**. Under each action you see its button. Choose an action and press OK: the right panel shows every button of the controller
   (A B X Y, L R ZL ZR, −, L3 R3, the D-pad, or **None**). A button that already does something else **swaps** with the
   old one, so no action is lost.
 - Walking and steering stay on the left stick and cannot be put on the D-pad.
 - **Camera:** Invert up / down (off by default), Camera speed (Slowest, Slow, Normal, Fast, Fastest).
 - **Aiming:** Aim assist 0-10 (default 5; 0 = the shot goes exactly where the crosshair is), Crosshair colour (White,
   Green, Red, Yellow, Cyan, Pink), Crosshair size (Small, Medium, Large, Extra large).
-- **Default buttons** puts everything back. Your buttons are saved on your My PC profile; the on-screen hints and prompts
+- **Reset controls** (a second OK) puts everything back. Your buttons are saved on your My PC profile; the on-screen hints and prompts
   follow them.
-- Settings > **Button hints** shows the line of buttons along the bottom of the screen (off by default).
+- Settings > Game & content > **Button hints** shows the line of buttons along the bottom of the screen (off by default).
 
 ## Phone touch pad (playing on a phone)
 

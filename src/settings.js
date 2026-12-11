@@ -66,6 +66,14 @@ export function pips(S, k) {
     if (k === 'res') return [S.res ? RES.length - RES_W.indexOf(S.res) : 0, COUNT.res];
     return [S[k], COUNT[k]];
 }
+// (0.48.0 the menus' panel) one choice of an option set directly, and the text of choice i (menu screens only, not per frame)
+export function setIdx(S, k, i) {
+    if (k === 'preset') applyPreset(S, Math.max(0, Math.min(2, i)));
+    else if (k === 'fps') S.fps = i ? 60 : 30;
+    else if (k === 'res') S.res = i ? RES_W[RES.length - i] : 0;
+    else { S[k] = Math.max(0, Math.min(COUNT[k] - 1, i)); S.preset = presetOf(S); }
+}
+export function optText(S, k, i, t) { const C = Object.assign({}, S); setIdx(C, k, i); return valueText(C, k, t); }
 // what the renderer reads
 export function derive(S, G) {
     G.fps = S.fps; G.shadow = S.shadows > 0; G.shadowSize = S.shadows > 1 ? 2048 : 1024; G.nmap = !!S.surface;

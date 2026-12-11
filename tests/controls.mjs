@@ -24,7 +24,7 @@ const server = await new Promise(res => {
         r.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r);
     }).listen(0, () => res(s));
 });
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ executablePath: process.env.PWCHROME || undefined, args: ['--use-gl=angle', '--use-angle=' + (process.env.ANGLE || 'd3d11'), '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });   // (0.48.0: the PC's graphics chip by default)
 let fails = 0;
 function check(name, ok, info) { console.log((ok ? 'ok   ' : 'FAIL ') + name.padEnd(26) + ' ' + (info || '')); if (!ok) fails++; }
 
@@ -126,7 +126,7 @@ for (const [lang, tag] of [['en-GB', 'en'], ['ar', 'ar']]) {
     await press(page, 9, 120);
     await page.waitForFunction(() => window.SK.menuState.open, null, { polling: 200, timeout: 10000 }).catch(() => {});
     check(tag + ': + opens the menu', await page.evaluate(() => window.SK.menuState.open));
-    const titles = () => page.evaluate(() => [...document.querySelectorAll('.gm-list .gm-item .l, .gm-list .gs-row .n')].map(e => e.textContent));
+    const titles = () => page.evaluate(() => [...document.querySelectorAll('.gm-list .gm-item .l')].map(e => e.textContent));
     const mainRows = await titles();
     const iSet = mainRows.findIndex(s => /Settings|الإعدادات/.test(s));
     check(tag + ': main menu rows', iSet > 0 && !mainRows.some(s => /^Story$|^القصة$|^Phone$|^الهاتف$|^Character$|^الشخصية$/.test(s)),   // (0.10.5: Missions, Character, the city map in the phone; Story gone; Phone only without a controller)
@@ -142,9 +142,9 @@ for (const [lang, tag] of [['en-GB', 'en'], ['ar', 'ar']]) {
     // Settings > Controls
     await choose(page, /Settings|الإعدادات/);
     const srows = await titles();
-    check(tag + ': settings rows', /Controls|التحكم/.test(srows[0]), srows.join(' | '));
+    check(tag + ': settings rows', srows.length === 5 && srows.some(r => /Controls|التحكم/.test(r)), srows.join(' | '));   // (0.48.0: Graphics, Controls, Audio, HUD & map, Game & content)
     await choose(page, /Controls|التحكم/); await page.waitForTimeout(300);
-    const crow = await page.evaluate(() => document.querySelectorAll('.gs-row.ck').length);
+    const crow = await page.evaluate(() => document.querySelectorAll('.gm-item.ck').length);
     check(tag + ': controls screen', crow === 26,   // (0.10.0 + Phone on foot and at the wheel)
           // (0.21.1: + Kick; 0.8.2: + jump; 0.9.0: the D-pad is shortcuts: no walk / steer rows, + Focus and GPS; 0.9.3 + Headlights)
           crow + ' actions');
@@ -192,7 +192,7 @@ for (const [lang, tag] of [['en-GB', 'en'], ['ar', 'ar']]) {
         await page.screenshot({ path: path.join(OUT, 'gps-' + tag + '.png') });
         // the defaults come back
         await press(page, 9, 120); await choose(page, /^Settings/); await choose(page, /^Controls/);
-        await key(page, 'ArrowUp'); await key(page, 'Enter'); await page.waitForTimeout(300);     // (the last row: Default buttons)
+        await key(page, 'ArrowUp'); await key(page, 'Enter'); await key(page, 'Enter'); await page.waitForTimeout(300);     // (the last row: Reset controls; 0.48.0: a second OK)
         const d = await page.evaluate(() => Array.from(window.SK.ctl.b[0]).join(','));
         check('default buttons', d === '0,10,3,6,7,4,5,8,-1,-1,-1,-1,1,12,13,14,15,2', d);   // (0.10.0: the phone on ◀)
     }

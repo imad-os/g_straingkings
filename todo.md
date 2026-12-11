@@ -41,6 +41,12 @@ release notes of `docs/DESIGN.md` / `CLAUDE.md`. The phone's plan stays in `docs
 
 ## 1. Bugs
 
+- **Old checks failing before 0.48.0 too** (found while updating the menu tests, 2026-12-11; same failures on the 0.47.0 build):
+  `tests/droneshop.mjs` and `tests/spy.mjs` expect the prices / pay from before the 0.39.0 economy (quadcopter 3 000 now 8 500,
+  spy jobs 900-1 400 now 7 500-11 000); `tests/business.mjs` no longer finds Le Phare at its door (0.47.0 throws in `goTo`,
+  0.48.0 opens an empty screen); `tests/weather.mjs` "fog" compares saturation with a clear day that is already grey since the
+  neutral daylight of 0.16.19.
+  `tests/devspawn.mjs`: Spawn a vehicle's kind 19 lands ~967 m away and index 16 is no longer the black C3 (the list grew).
 - `tests/talk.mjs` fails 2-3 of its checks at random (the gun's scared count, the robbery, someone speaking first): the crowd it
   picks from differs run to run (seen on 0.16.11 as on 0.16.12); the check needs fixed people, not the game a change.
 

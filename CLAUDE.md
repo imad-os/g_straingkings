@@ -886,6 +886,14 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   assets/LICENSES/earcut.txt. New texts in src/i18n-fix.js (FIXTXT, `fx_` keys, 4 languages). Left for later: back-face
   culling, 16-bit indices, a lighting UBO, 4-byte normals, splitting stepTile's step 0, a full shader warm-up, music by
   `<audio>`, splitting fight.js into the COMBAT.md files. Needs a run on the TV.
+- **0.48.0 the menus on one layout** (owner 2026-12-11, proposal approved: DESIGN.md "The menus"): every menu (pause, Settings and
+  its pages, Developer tools, shops / workshops / garages / the station, the title) = the list left, the big panel right; under a
+  row's name only its current value; a row's choices in the panel (OK into it, OK sets, B leaves; ◀ ▶ change at once, never buy in
+  shops); resets ask a second OK in 4 s. Rows are data (`build(screen)` in src/ui/menu.js, kinds opt / lvl / cyc / sub / act / bind
+  / grp); Settings > **Game & content** (Season, hints, blood, age, mature); Developer tools in sections; workshops / garages / dealers
+  in categories (`shopMenu` in shops.js, the C3's roof colour picked `ac0..ac7`); the station's five rows (`station.sec` gone);
+  clashing names renamed (`src/i18n-menu.js`). Tests on the PC's chip by default now (`PWCHROME`, `ANGLE`, default d3d11):
+  **`tests/menus.mjs`** (41 checks, remote keys only, en + ar), look / controls / audio / hud / season / life / weather / garagebay updated.
 - **0.44.1** (owner: "the arm badge is not ok, it must look as one badge, not cut"; "the helicopter: keep it, just the colours:
   white with green and yellow stripes like the police car"; "fix low detail at distance"): the patch placed by its angle round the
   arm's own axis (`PATCH_AT`, `PATCH_X` in PEOPLE_FS: the rest pose is a T-pose, the old `y > 0` window put it on the sleeve's

@@ -16,45 +16,64 @@ Sources: `src/sim/clock.js`, `src/world/rain.js`, `src/settings.js`, `src/ui/men
 
 The weather changes on its own. Rough odds for each new spell: **clear 50%, cloudy 20%, rain 13%, fog 5%** (fog is about 1.3× as likely at night), and wind about **12%**. The phone's **Weather** app shows it (see [Phone](phone.md)).
 
-**Season** (Spring, Summer, Autumn, Winter) is a setting: Settings > Season. If you never chose one, the game uses the season of your device's date (northern hemisphere).
+**Season** (Spring, Summer, Autumn, Winter) is a setting: Settings > Game & content > Season. If you never chose one, the game uses the season of your device's date (northern hemisphere).
+
+## How every menu works (0.48.0)
+
+Every menu has the same layout: the list on the left, a big panel on the right. Under each row's name you see only its
+**current value**; the panel says what the row does and shows its choices.
+
+- **▲ ▼** choose a row. **◀ ▶** change a row's choice at once (a season, a volume, a colour), or step a level.
+- **OK** on a row with choices moves into the panel: ▲ ▼ there, **OK** sets the one under the cursor (✓ marks the one in
+  use), **B** goes back without changing anything.
+- A row with **›** opens its page. While it is chosen, the panel shows what is on that page.
+- **Reset** rows ask for a second OK within 4 seconds (the row says "Press OK again").
+- In shops, **◀ ▶ only browse** a category; only **OK** in the panel buys. In Arabic everything is mirrored.
 
 ## Settings
 
-Open from the title screen or the pause menu. Rows: **Controls, Graphics, Audio, HUD, Season, Button hints, Blood, Age, Mature content**.
+Open from the title screen or the pause menu. Five pages: **Graphics, Controls, Audio, HUD & map, Game & content**. Each
+row shows a summary (for example "Detailed · 30 FPS · Automatic").
 
 - **Controls**: rebind every button, on foot and driving. See [Controls](controls.md).
-- **Button hints**: show or hide the on-screen button prompts.
-- **Blood**: on/off. It is always off for players under 18.
-- **Age** and **Mature content**: see [Getting started](getting-started.md). The Mature content code comes from the game owner and is not printed in this guide.
+- **Game & content**: **Season**, **Button hints** (show or hide the on-screen button prompts), **Blood** (on / off; always
+  off for players under 18), **Player age** and **Mature content** (see [Getting started](getting-started.md); the Mature
+  content code comes from the game owner and is not printed in this guide).
 
 ### Graphics
 
+In three groups (Display, Detail, and the reset). The panel shows each row's cost and the graphics load meter.
+
 | Row | Choices |
 |---|---|
-| Picture preset | **Light** ("Smooth 60 on TVs"), **Detailed** ("Full detail, steady 30"), **Ultra** ("For stronger devices"), or **Custom** (shown as soon as you change any row below by hand) |
+| Quality preset | **Light** ("Smooth 60 on TVs"), **Detailed** ("Full detail, steady 30"), **Ultra** ("For stronger devices"), or **Custom** (shown as soon as you change any row below by hand) |
 | Frame rate | 30 / 60 |
 | Resolution | Automatic or fixed sizes. On a TV or phone, Automatic starts at 960 × 540 and goes no sharper than 1024 × 576, so the frame rate stays steady |
-| Numbers on screen | Show the frame rate etc. |
+| Performance numbers | Show the frame rate etc. |
 | Sun shadows | Off / On / High |
-| Surface detail | Off / On |
-| Detailed buildings | Near … Very far |
+| Surface relief | Off / On |
+| Building detail | Near … Very far |
 | View distance | Short … Very far |
-| People | None … Crowded |
-| Car detail | Low … Ultra |
-| Vehicle models | Standard / High / Ultra |
-| Recommended settings | Put back the suggested settings for this device |
+| Crowd size | None … Crowded |
+| Car detail range | Low … Ultra |
+| Car model quality | Standard / High / Ultra |
+| Reset to recommended | Put back the suggested settings for this device (a second OK) |
 
-Choosing a preset sets every row at once. Picking **Picture preset** while on Custom goes back to Detailed.
+Choosing a preset sets every row at once. Picking **Quality preset** while on Custom goes back to Detailed.
 
 ### Audio
 
-Volume sliders: **Master, Effects, Vehicles, Ambience, Music and radio, Menu sounds, Police radio, GPS voice** (defaults around 80%). **Car radio**: *Auto-play* (the radio comes on when you get in) or *Stop when I quit*.
+Volume levels (◀ ▶, a bar in the panel): **Master volume, Effects, Vehicles, City ambience, Music and radio, Menu sounds,
+Dispatch voice, GPS voice** (defaults 80 %). With MyMusic: **Radio on when I get in** and **Stop the music when I quit**.
+**Reset audio** puts every level back.
 
-### HUD
+### HUD & map
 
-- **Show** the HUD or hide it; **Size** (5 steps); **Accent colour**: Gold, Emerald, Teal, Azure, Violet, Rose, Crimson, Amber, Ice.
-- Parts you can turn on or off: **Minimap, Street name** (off by default), **Clock, Money, Health, Armour, Wanted, Weapon, Speed and condition**.
+- **Look**: **Show the HUD**; **HUD size** (5 steps); **Theme colour** (the HUD and every menu): Gold, Emerald, Teal, Azure,
+  Violet, Rose, Crimson, Amber, Ice. The panel shows a preview.
+- **Show on screen**: **Minimap, Street name** (off by default), **Clock, Money, Health, Armour, Wanted, Weapon, Speed and condition**.
 - **Map icons**: for each kind of place, *Off*, *Minimap only*, *City map only* or *Both*. If you cannot see shops, drone circuits or car parks on the map, check here.
+- **Reset HUD** (a second OK).
 
 ## Report a bug
 
@@ -62,7 +81,7 @@ The pause menu has **Report a bug**: it sends a note with your position and stat
 
 ## Developer tools
 
-Only for the game owner (My PC profile of the owner, or `?dev` on a local test build). Not available to normal players. Rows: Camera, Time of day, Go to (24 places), Drive the test car, Spawn a vehicle, Car level (test), Car shader view (test), Benchmark, Measure & send, Record my play, Debug overlay, Fight lab, Weather.
+Only for the game owner (My PC profile of the owner, or `?dev` on a local test build). Not available to normal players. In four groups: **World** (Time of day, Weather, Camera mode, Teleport: 24 places with the map, ◀ ▶ the place), **Vehicles** (Drive the test car, Spawn a vehicle, Car LOD (test), Car shader view (test)), **Tests** (Benchmark, Measure & send, Record my play), **Debug** (Debug overlay, Fight lab).
 
 **Measure & send** runs 14 short tests, sends them to the developer, and then shows the results on screen: for each graphics setting, the resolution, average, lowest and highest FPS, 1 % low, worst frame, late frames, CPU time and triangles. Your own settings are highlighted. The send code appears at the bottom when the report is sent. D-pad ▲▼ scrolls, B closes.
 

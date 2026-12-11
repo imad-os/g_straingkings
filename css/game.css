@@ -1,11 +1,11 @@
-@font-face { font-family: 'Barlow Condensed'; font-weight: 600; src: url(../assets/fonts/barlow-condensed-latin-600-normal.woff2?v=0.47.0) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Barlow Condensed'; font-weight: 700; src: url(../assets/fonts/barlow-condensed-latin-700-normal.woff2?v=0.47.0) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Barlow Condensed'; font-weight: 800; src: url(../assets/fonts/barlow-condensed-latin-800-normal.woff2?v=0.47.0) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Inter'; font-weight: 400; src: url(../assets/fonts/inter-latin-400-normal.woff2?v=0.47.0) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Inter'; font-weight: 500; src: url(../assets/fonts/inter-latin-500-normal.woff2?v=0.47.0) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Inter'; font-weight: 600; src: url(../assets/fonts/inter-latin-600-normal.woff2?v=0.47.0) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Cairo'; font-weight: 400; src: url(../assets/fonts/cairo-arabic-400-normal.woff2?v=0.47.0) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
-@font-face { font-family: 'Cairo'; font-weight: 700; src: url(../assets/fonts/cairo-arabic-700-normal.woff2?v=0.47.0) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 600; src: url(../assets/fonts/barlow-condensed-latin-600-normal.woff2?v=0.48.0) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 700; src: url(../assets/fonts/barlow-condensed-latin-700-normal.woff2?v=0.48.0) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 800; src: url(../assets/fonts/barlow-condensed-latin-800-normal.woff2?v=0.48.0) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Inter'; font-weight: 400; src: url(../assets/fonts/inter-latin-400-normal.woff2?v=0.48.0) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Inter'; font-weight: 500; src: url(../assets/fonts/inter-latin-500-normal.woff2?v=0.48.0) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Inter'; font-weight: 600; src: url(../assets/fonts/inter-latin-600-normal.woff2?v=0.48.0) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Cairo'; font-weight: 400; src: url(../assets/fonts/cairo-arabic-400-normal.woff2?v=0.48.0) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
+@font-face { font-family: 'Cairo'; font-weight: 700; src: url(../assets/fonts/cairo-arabic-700-normal.woff2?v=0.48.0) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
 :root { --acc: 243, 193, 78; --gold: #f3c14e; --hs: 1; --ink: #f4efe6; --mute: #8f9bb0; --deep: #060a11; --ok: #7fe28f; --warn: #ffc457; --bad: #ff6b52;
     --display: 'Barlow Condensed', 'Cairo', Arial, sans-serif; --text: 'Inter', 'Cairo', Arial, sans-serif; --ui: var(--display); --safe-x: 3.5vw; --safe-y: 3.5vh; }   /* (0.47.0: --ui was never set; the TV's safe area for the HUD's corners) */
 html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: var(--text); color: #fff; }
@@ -245,6 +245,56 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
 .gs-impact i.on { background: var(--gold); }
 .go-list .gm-item { padding-top: 0.6vh; padding-bottom: 0.6vh; }
 .go-list .gm-item .l { font-size: 3.6vh; }
+/* ---------------------------------------------------------------- 0.48.0 (owner 2026-12-11): one layout in every menu. Rows: the
+   name and, under it, only the current value; the row's choices in the panel (✓ the one now, the accent colour the one under the
+   cursor). Every accent is var(--acc) / var(--gold). */
+.gm-list.dense .gm-item { padding-top: 0.45vh; padding-bottom: 0.45vh; margin: 0.15vh 0; }
+.gm-list.dense .gm-item .l { font-size: 3.2vh; }
+.gm-list.dense .gm-item .v { font-size: 2.4vh; }
+.gm-item .l { display: flex; align-items: center; gap: 1vw; }
+.gm-item .l canvas.mi { width: 3.8vh; height: 3.8vh; flex: none; }
+.gm-item.held { outline: 0.25vh dashed rgba(var(--acc), 0.7); outline-offset: -0.25vh; border-radius: 0.6vh; }
+.gm-item.dim .l, .gm-item.dim .v { opacity: 0.4; }
+.gm-item.ck .v { display: flex; margin-top: 0.4vh; overflow: visible; }
+.gm-item.ck .v .bg { transform: scale(0.82); transform-origin: 0 50%; }
+[dir=rtl] .gm-item.ck .v .bg { transform-origin: 100% 50%; }
+.gm-item.ck.f .v .bg { border-color: var(--gold); color: var(--deep); background: var(--gold); }
+.gm-card { display: flex; flex-direction: column; }
+.gm-card > * { flex: none; }
+.gm-card .gm-big { margin: 0.6vh 0 1.4vh; }
+.gm-opts { position: relative; flex: none; min-height: 0; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.6vh; margin: 0.4vh 0 1vh; padding: 0.3vh; }
+.gm-opts.two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-auto-flow: column; grid-template-rows: repeat(var(--rows, 8), auto); }
+.gm-opts .op { display: flex; align-items: center; gap: 0.9vw; min-width: 0; padding: 0.9vh 1vw; border-radius: 0.9vh; border: 0.22vh solid rgba(255, 255, 255, 0.1); background: rgba(255, 255, 255, 0.04);
+    font: 700 3vh/1.1 var(--display); letter-spacing: 0.2vh; text-transform: uppercase; color: rgba(244, 239, 230, 0.78); transition: transform 0.12s ease-out; }
+.gm-opts .op .ck { flex: none; width: 2.4vh; text-align: center; color: var(--gold); }
+.gm-opts .op .sw { flex: none; width: 3.6vh; height: 2.4vh; border-radius: 0.5vh; border: 0.2vh solid rgba(255, 255, 255, 0.45); }
+.gm-opts .op .ot { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; unicode-bidi: plaintext; }
+.gm-opts .op small { margin-inline-start: auto; padding-inline-start: 1vw; flex: none; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 2.3vh var(--text); letter-spacing: 0; text-transform: none; color: var(--mute); unicode-bidi: plaintext; }
+.gm-opts .op.cur { border-color: rgba(var(--acc), 0.6); }
+.gm-opts .op.lock { opacity: 0.5; }
+.gm-opts .op.f { transform: scale(1.02); background: var(--gold); border-color: var(--gold); color: var(--deep); opacity: 1; }
+.gm-opts .op.f .ck, .gm-opts .op.f small { color: var(--deep); }
+.gm-opts.ro .op { padding-top: 0.6vh; padding-bottom: 0.6vh; font-size: 2.6vh; background: none; border-color: rgba(255, 255, 255, 0.06); }
+.gm-opts.ro .op .ck { display: none; }
+.gm-opts.ro .op small { color: #c9d1de; }
+.gm-lvl { display: flex; gap: 0.5vw; margin: 0 0 1.6vh; }
+.gm-lvl i { flex: 1; height: 1.2vh; border-radius: 0.6vh; background: rgba(255, 255, 255, 0.14); }
+.gm-lvl i.on { background: var(--gold); }
+.gm-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1vh 0.8vw; margin-top: 0.6vh; }
+.gm-tiles div { padding: 1.2vh 1vw; border-radius: 1vh; background: rgba(255, 255, 255, 0.05); font: 500 2.3vh var(--text); color: var(--mute); }
+.gm-tiles b { display: block; font: 800 4.6vh/1 var(--display); color: var(--ink); margin-bottom: 0.4vh; }
+.gm-opts.two .op { font-size: 2.6vh; padding: 0.8vh 0.7vw; gap: 0.5vw; }
+.gm-opts.two .op small { font-size: 1.9vh; max-width: 45%; padding-inline-start: 0.4vw; }
+.gm-card .gm-map { max-height: 30vh; object-fit: contain; flex: none; }
+.gm-card .gm-map.ms-map { max-height: 18vh; }
+.gm-pick .pk-box { height: 100%; overflow: hidden; padding: 2.6vh 1.6vw 2vh; }
+.gm-pick .pk-grid { gap: 1vh 0.6vw; margin-top: 2vh; }
+.gm-pick .pk-tile { padding: 0.9vh 0.5vw; gap: 0.5vw; }
+.gm-pick .pk-tile .bg.big { min-width: 5vh; height: 5vh; font-size: 2.8vh; }
+.gm-pick .pk-tile .bg.big.gf, .gm-pick .pk-tile .bg.big.gx, .gm-pick .pk-tile .bg.big.gk, .gm-pick .pk-tile .bg.big.gd { width: 5vh; }
+.gm-pick .pk-tile .bg.big.gs, .gm-pick .pk-tile .bg.big.gn { min-width: 6.4vh; }
+.gm-pick .pk-tile .u { font-size: 2.1vh; }
+.gm-xh { display: flex; justify-content: center; margin: 0.4vh 0 1vh; }
 
 /* the benchmark's results: a card like the menu's (dark glass, gold), a row per pass */
 .bres { position: fixed; inset: 0; display: none; background: radial-gradient(120% 90% at 70% 20%, rgba(14, 20, 34, 0.72), rgba(4, 6, 12, 0.9)); z-index: 30; }
@@ -310,9 +360,9 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
 .ck-pad .fixed text { fill: rgba(244, 239, 230, 0.6); }
 .ck-note { margin-top: 1.2vh; font: 500 2.3vh/1.35 var(--text); color: var(--mute); text-align: center; unicode-bidi: plaintext; }
 /* the button panel: every button of the controller, four to a row */
-.gm-pick { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(3, 5, 9, 0.72); opacity: 0; transition: opacity 0.16s ease-out; }
+.gm-pick { position: absolute; top: 19.5vh; inset-inline-end: 5vw; width: 46vw; bottom: 11.5vh; display: none; align-items: flex-start; justify-content: stretch; opacity: 0; transition: opacity 0.16s ease-out; }   /* (0.48.0: over the panel, not the whole screen) */
 .gm-pick.on { opacity: 1; }
-.pk-box { width: 66vw; box-sizing: border-box; padding: 3.4vh 2.6vw 3vh; border-radius: 1.6vh; background: #0b1220; border: 0.25vh solid rgba(var(--acc), 0.55);
+.pk-box { width: 100%; box-sizing: border-box; padding: 3.4vh 2.6vw 3vh; border-radius: 1.6vh; background: #0b1220; border: 0.25vh solid rgba(var(--acc), 0.55);
     box-shadow: 0 3vh 8vh rgba(0, 0, 0, 0.6); transform: translateY(2vh) scale(0.98); transition: transform 0.18s ease-out; }
 .gm-pick.on .pk-box { transform: none; }
 .pk-t { font: 800 5vh/1 var(--display); letter-spacing: 0.4vh; text-transform: uppercase; color: var(--ink); }

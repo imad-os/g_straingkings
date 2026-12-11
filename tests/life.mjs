@@ -24,7 +24,7 @@ const server = await new Promise(res => {
 // the SDK with a profile named "imad" (lower case: the game capitalises it)
 const SDKSRC = fs.readFileSync(SDK, 'utf8') + `
 ;(() => { const o = MyPC.init; MyPC.init = function (c) { const f = c.onInit; c.onInit = function (inf) { inf.profile = { id: 'p1', name: 'imad el kholti' }; return f.call(this, inf); }; return o.call(this, c); }; })();`;
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ executablePath: process.env.PWCHROME || undefined, args: ['--use-gl=angle', '--use-angle=' + (process.env.ANGLE || 'd3d11'), '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });   // (0.48.0: the PC's graphics chip by default)
 let fails = 0;
 function check(name, ok, info) { console.log((ok ? 'ok   ' : 'FAIL ') + name.padEnd(34) + ' ' + (info || '')); if (!ok) fails++; }
 const errors = [];
@@ -63,6 +63,7 @@ check('the code: on, saved', m.m && m.x && m.saved === 1, JSON.stringify(m));
 await page.evaluate(() => window.SK.openMenu(true)); await page.waitForTimeout(700);
 const goRow = async (re) => { for (let i = 0; i < 14; i++) { const f = await page.evaluate(() => (document.querySelector('.gm-item.f .l') || {}).textContent || ''); if (re.test(f)) return true; await page.keyboard.press('ArrowDown'); await page.waitForTimeout(150); } return false; };
 await goRow(/^Settings$/); await page.keyboard.press('Enter'); await page.waitForTimeout(500);
+await goRow(/^Game & content$/); await page.keyboard.press('Enter'); await page.waitForTimeout(500);   // (0.48.0: its own page)
 const row = await goRow(/^Mature content$/);
 const rv = await page.evaluate(() => (document.querySelector('.gm-item.f') || {}).innerText.replace(/\s+/g, ' '));
 await shot(page, '01-settings-mature');

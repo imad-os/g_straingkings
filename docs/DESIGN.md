@@ -1901,3 +1901,32 @@ Two careers, each with its own save slot: the crime story (underworld) and a pol
 source of truth every system asks (`isCriminal()` / `isPolice()`); what each career sees, earns and may do is in CLAUDE.md (0.40.0)
 and what is left in todo.md ("Police career": the officer and patrol car models, dispatch, incidents, arrests, traffic stops,
 pursuits). An officer is never wanted: his crimes are misconduct on his record.
+
+## The menus: one layout everywhere (0.48.0, owner 2026-12-11)
+
+The owner asked for menus that help more, names that do not clash, one layout, the choices in the big right panel (under a
+row's name only its current value), the police station on the same layout and the long workshop / garage / bay lists in
+categories. The proposal (approved "Approved, build it") and what was built:
+
+- **Rows are data** (`src/ui/menu.js` `build(screen)`), one kind each: `opt` a choice (◀ ▶ change it at once; OK moves into
+  the panel's list, OK there sets it, B leaves unchanged), `lvl` a level 0..n (bar in the panel), `cyc` stepped without a list,
+  `sub` a page › (the panel previews the page's rows read-only), `act` an action (`conf`: a reset asks a second OK in 4 s),
+  `bind` a controller button (OK = the button grid, now over the panel), `grp` a shop category (◀ ▶ / OK open the panel; only
+  OK in the panel buys and the panel stays open; ◀ ▶ never buy). The DOM is rebuilt only when the rows' signature changes;
+  input only sets texts and classes (nothing per frame).
+- **Pages:** title; pause (Resume, Missions / Police wheel, Phone, Radio wheel, Settings, Report a bug, Developer tools);
+  Settings = Graphics, Controls, Audio, HUD & map, **Game & content** (Season, Button hints, Blood, Player age, Mature content);
+  Developer tools in sections World / Vehicles / Tests / Debug (Teleport = the old Go to, with the map in the panel).
+- **Renames** (no two things share a name): Radio wheel, Police wheel, HUD & map, Theme colour, HUD size, City ambience,
+  Dispatch voice, Radio on when I get in, Player age, Quality preset, Performance numbers, Car detail range, Car model quality,
+  Building detail, Surface relief, Crowd size, Reset audio / HUD / controls, Reset to recommended, Camera mode, Teleport,
+  Car LOD (test), Crime story, Armoured body, Body armour, Park it here / in your spot, Collect the takings, Issue my role's kit.
+  Strings: `src/i18n-menu.js` (`MENUTXT`, merged last in i18n.js).
+- **Shops in categories** (`shopMenu(S, at)` in shops.js wraps the flat `shopRows` ids into rows, `{s}` sections and
+  `{g, ids}` groups; each id keeps goodName / goodValue / goodText / goodUse): workshop = Repair, Paint, Roof & trim colour
+  (C3: `ac0..ac7` pick a colour, was the next colour each time), Upgrades, Papers & tracker, Export list; garages / car parks =
+  park it, Cars kept here, Repair, Papers, the upgrade; gun dealers / drone shops / businesses in sections.
+- **The police station** = five rows: Shift (on / off duty, time and pay), Role and uniform, Patrol car, Armoury, Service
+  record (the numbers as tiles in the panel). `station.sec` and its sub-lists are gone.
+- Accents only from `--gold` / `--acc` (the mission and Teleport maps read `--gold`). Check: `tests/menus.mjs` (41 checks,
+  remote keys only, en + ar, screenshots).

@@ -8,7 +8,7 @@ Sources: `src/sim/rc.js`, `src/sim/shops.js` (`rcShop`), `src/sim/places.js` (th
 
 ## Where to buy them
 
-Two **drone shops** (crime story only), open **09:00-22:00**, drone icon on the maps (Settings > HUD > Map icons >
+Two **drone shops** (crime story only), open **09:00-22:00**, drone icon on the maps (Settings > HUD & map > Map icons >
 Drone shops):
 
 - **Aéro Détroit** (teal sign): near Ilyas's flat, in the west of the centre.

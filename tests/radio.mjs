@@ -22,7 +22,7 @@ const server = await new Promise(res => {
         r.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r);
     }).listen(0, () => res(s));
 });
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ executablePath: process.env.PWCHROME || undefined, args: ['--use-gl=angle', '--use-angle=' + (process.env.ANGLE || 'd3d11'), '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });   // (0.48.0: the PC's graphics chip by default)
 let fails = 0;
 function check(name, ok, info) { console.log((ok ? 'ok   ' : 'FAIL ') + name.padEnd(26) + ' ' + (info || '')); if (!ok) fails++; }
 
@@ -99,7 +99,7 @@ const inCar = (page) => page.evaluate(() => { const K = window.SK, p = K.player;
     check('no bridge: hidden', !s.ok && !s.shown, 'radio.ok ' + s.ok + ', panel shown ' + s.shown);
     await press(page, 9, 120); await page.waitForTimeout(600);
     const rows = await page.evaluate(() => [...document.querySelectorAll('.gm-list .gm-item .l')].map(e => e.textContent));
-    check('no bridge: no Radio row', !rows.includes('Radio'), rows.join(' | '));
+    check('no bridge: no Radio row', !rows.includes('Radio wheel'), rows.join(' | '));   // (0.48.0: Radio wheel)
     await ctx.close();
 }
 // ---------------------------------------------------------------- 2. with it (English)
@@ -149,8 +149,9 @@ const inCar = (page) => page.evaluate(() => { const K = window.SK, p = K.player;
     // the remote: Pause menu > Radio, arrows, OK
     await press(page, 9, 120); await page.waitForTimeout(700);
     const rows = await page.evaluate(() => [...document.querySelectorAll('.gm-list .gm-item .l')].map(e => e.textContent));
-    check('menu: Radio row', rows[1] === 'Radio', rows.join(' | '));
-    await page.keyboard.press('ArrowDown'); await page.waitForTimeout(200); await page.keyboard.press('Enter'); await page.waitForTimeout(800);
+    check('menu: Radio row', rows.includes('Radio wheel'), rows.join(' | '));   // (0.48.0: by its name; Missions comes before it)
+    for (let i = 0; i < rows.length && !/^Radio wheel/.test(await page.evaluate(() => document.querySelector('.gm-list .f .l').textContent)); i++) { await page.keyboard.press('ArrowDown'); await page.waitForTimeout(150); }
+    await page.keyboard.press('Enter'); await page.waitForTimeout(800);
     const m = await page.evaluate(() => ({ open: window.SK.wheel.open, mode: window.SK.wheel.mode, menu: window.SK.menuState.open }));
     await page.keyboard.press('ArrowRight'); await page.waitForTimeout(250); await page.keyboard.press('ArrowRight'); await page.waitForTimeout(250);
     await shot(page, 'radio-6-wheel-remote.png');
@@ -162,7 +163,7 @@ const inCar = (page) => page.evaluate(() => { const K = window.SK, p = K.player;
     const focusTo = async (re) => { for (let i = 0; i < 30; i++) { const t = await page.evaluate(() => { const f = document.querySelector('.gm-list .f'); return f ? f.textContent : ''; }); if (re.test(t)) return true; await page.keyboard.press('ArrowDown'); await page.waitForTimeout(150); } return false; };
     await focusTo(/Settings/); await page.keyboard.press('Enter'); await page.waitForTimeout(400);
     await focusTo(/Audio/); await page.keyboard.press('Enter'); await page.waitForTimeout(400);
-    const a1 = await focusTo(/Auto-play radio/); await page.keyboard.press('Enter'); await page.waitForTimeout(300);
+    const a1 = await focusTo(/Radio on when I get in/); await page.keyboard.press('ArrowRight'); await page.waitForTimeout(300);   // (0.48.0: renamed; ◀ ▶ change a choice)
     const a2 = await focusTo(/Stop the music when I quit/);
     const o = await page.evaluate(() => ({ auto: window.SK.radio.auto, stop: window.SK.radio.stopQuit, saved: MyPC.load('radio', null) }));
     check('Settings > Audio > Car radio', a1 && a2 && o.auto && o.stop && o.saved && o.saved.ap === 1, JSON.stringify(o));

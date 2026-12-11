@@ -21,7 +21,7 @@ const server = await new Promise(res => {
         r.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r);
     }).listen(0, () => res(s));
 });
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ executablePath: process.env.PWCHROME || undefined, args: ['--use-gl=angle', '--use-angle=' + (process.env.ANGLE || 'd3d11'), '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });   // (0.48.0: the PC's graphics chip by default)
 let fails = 0;
 function check(name, ok, info) { console.log((ok ? 'ok   ' : 'FAIL ') + name.padEnd(10) + ' ' + info); if (!ok) fails++; }
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
@@ -68,9 +68,9 @@ await page.waitForTimeout(2500);
 await page.keyboard.press('Enter');
 const opened = await page.waitForFunction(() => !!document.querySelector('.gm.on .gm-item.f'), null, { polling: 250, timeout: 20000 }).then(() => true).catch(() => false);
 if (!opened) console.log('  inputs:', JSON.stringify(await page.evaluate(() => (window.SK_INPUT || []).slice(-6))), await page.evaluate(() => window.SK.cam()));
-for (let k = 0; k < 5; k++) await page.keyboard.press('ArrowDown');
-await page.keyboard.press('Enter'); await page.waitForTimeout(400);
-for (let k = 0; k < 7; k++) await page.keyboard.press('ArrowDown');
+const goRow = async (re) => { for (let k = 0; k < 30 && !re.test(await page.textContent('.gm-item.f')); k++) { await page.keyboard.press('ArrowDown'); await page.waitForTimeout(80); } };   // (0.48.0: rows by name)
+await goRow(/Developer tools/); await page.keyboard.press('Enter'); await page.waitForTimeout(400);
+await goRow(/^Weather/);
 const row0 = await page.textContent('.gm-item.f');
 await page.keyboard.press('ArrowRight'); await page.waitForTimeout(500);
 const row1 = await page.textContent('.gm-item.f'), kind = await page.evaluate(() => window.SK.weather.kind);

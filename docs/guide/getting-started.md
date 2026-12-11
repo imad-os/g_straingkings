@@ -28,7 +28,7 @@ Back on the title screen leaves to My PC.
 ## The age question
 
 The first time the game starts it asks **"How old are you?"**: **Under 16**, **16 or 17**, **18 or older**
-(under 16 is the default). It can be changed later in **Settings > Age**.
+(under 16 is the default). It can be changed later in **Settings > Game & content > Player age**.
 
 | Answer | What changes |
 |---|---|
@@ -38,7 +38,7 @@ The first time the game starts it asks **"How old are you?"**: **Under 16**, **1
 
 ## Mature content
 
-**Settings > Mature content** is an extra switch for 18+ players only (it needs the age answer "18 or older"). It is
+**Settings > Game & content > Mature content** is an extra switch for 18+ players only (it needs the age answer "18 or older"). It is
 **off by default**; turning it on asks you to type a code, so it never turns on by accident (turning it off needs no
 code). The code is given out by the game's owner and is not printed in this guide. With it on: the fashion looks and
 runway walk of people in the street, the sequinned club looks, the club and home nights with Salma, the photo jobs and
@@ -65,10 +65,10 @@ Opened with **+** on a controller, **Back** (or OK when nothing else is near) on
 | Row | When it shows |
 |---|---|
 | Resume | always |
-| Police commands | police career only (the command wheel for the remote) |
+| Police wheel | police career only (the command wheel for the remote) |
 | Missions | crime story only: every mission so far, what to do, where; choose one to follow it on the GPS |
 | Phone | only when no controller is connected (a controller has its own phone button) |
-| Radio | in a vehicle, when My PC has MyMusic |
+| Radio wheel | in a vehicle, when My PC has MyMusic |
 | Settings | always |
 | Report a bug | sends a picture of this moment and a code to the developer |
 | Developer tools | only for the game's owner ([World and settings](world-and-settings.md#developer-tools)) |
@@ -79,4 +79,4 @@ Pressing Back twice quickly on the remote opens My PC's own menu.
 
 Bottom left: the minimap (a square map in the police career). Top right: the clock, money, health, armour, the five
 wanted stars (in the police career: rank, XP and on / off duty instead) and the weapon box. The mission's objective shows
-at the top left. Everything can be switched in **Settings > HUD** ([World and settings](world-and-settings.md#hud)).
+at the top left. Everything can be switched in **Settings > HUD & map** ([World and settings](world-and-settings.md#hud)).

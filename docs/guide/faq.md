@@ -49,7 +49,7 @@ Crime story: buy it at a drone shop, **Aéro Détroit** (near Ilyas's flat) or *
 
 **How do I get paid / promoted?** Start a shift at a station, take dispatch calls (Phone > Dispatch), end the shift at a station. Rank by XP: 600 / 1 600 / 3 200 / 5 600. [Police career](police-career.md).
 
-**How do I give orders?** Hold **L** on foot and pick with the right stick (remote: Pause menu > Police commands). [Police career](police-career.md).
+**How do I give orders?** Hold **▶** (D-pad right) and pick with the right stick (remote: Pause menu > Police wheel). [Police career](police-career.md).
 
 **Why are my colleagues shooting at me?** You went rogue (crimes against non-suspects). It ends when they lose you; it costs 300 XP. [Police career](police-career.md).
 
@@ -59,13 +59,13 @@ Crime story: buy it at a drone shop, **Aéro Détroit** (near Ilyas's flat) or *
 
 **How do I date Salma?** Meet her at her café's terrace in the evening (16+ only), talk, send gifts; dating at love 15, girlfriend at love 25 + trust 40. [City life](city-life.md).
 
-**Why can't I see clubs / Ghost / blood?** You answered under 18 at the age question (Settings > Age). [Getting started](getting-started.md).
+**Why can't I see clubs / Ghost / blood?** You answered under 18 at the age question (Settings > Game & content > Player age). [Getting started](getting-started.md).
 
 **How do I use Focus (slow motion)?** D-pad **▲** on foot, **◀** driving. [City life](city-life.md).
 
 ## Settings
 
-**The game is slow.** Settings > Graphics > Picture preset **Light**, or lower People / View distance / Sun shadows. [World and settings](world-and-settings.md#graphics).
+**The game is slow.** Settings > Graphics > Quality preset **Light**, or lower Crowd size / View distance / Sun shadows. [World and settings](world-and-settings.md#graphics).
 
 **Can I change the buttons?** Settings > Controls. [Controls](controls.md).
 

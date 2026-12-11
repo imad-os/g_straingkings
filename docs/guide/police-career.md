@@ -11,17 +11,16 @@ invented. Source: `src/sim/career.js`, `src/sim/cop.js`, `src/sim/uniforms.js`, 
 
 A new police career starts **at the police station** (the Commissariat in Marchan) in uniform. There are **three
 stations** (shield icon on the maps): Marchan, one in the west and one in the east ([Places](places.md#police-stations)).
-At a station's door press **A / OK** for its screen:
+At a station's door press **A / OK** for its screen: five rows, each with its current value under the name; the choices
+open in the panel on the right (OK there takes one, B goes back to the rows):
 
 | Row | Does |
 |---|---|
-| **Start a shift** / **End the shift and get paid** | A shift is counted in game hours (1 game hour = 1 real minute). Starting it also issues your role's kit |
-| **Role and uniform ›** | The 8 units (by rank, below) and **Civilian clothes**. Choosing a role puts on its uniform, picks its vehicle and issues its kit |
-| **Vehicles ›** | The 4 patrol cars (by rank): take another one than your role's, parked outside |
-| **Armoury ›** | **Take my role's kit**, or one item: service pistol, baton, body armour (Cadet), shotgun (Senior Officer), submachine gun (Sergeant), assault rifle (Lieutenant). Free, with full ammunition |
-| **Service record** | Arrests, traffic stops, calls, pursuits, failed calls, shifts |
-
-B / Back inside a section goes back to the station's list; B there leaves. The lists scroll with ▲ ▼.
+| **Shift** | Off duty / on duty for how long and the pay so far. OK starts the shift (it also issues your role's kit) or ends it and pays. A shift is counted in game hours (1 game hour = 1 real minute) |
+| **Role and uniform** | The 8 units (by rank, below) and **Civilian clothes**; ✓ = the one you wear. Choosing a role puts on its uniform, picks its vehicle and issues its kit |
+| **Patrol car** | The 4 patrol cars (by rank): take another one than your role's, parked outside |
+| **Armoury** | **Issue my role's kit**, or one item: service pistol, baton, body armour (Cadet), shotgun (Senior Officer), submachine gun (Sergeant), assault rifle (Lieutenant). Free, with full ammunition |
+| **Service record** | Your rank and XP; the panel shows arrests, traffic stops, calls, pursuits, failed calls, shifts |
 
 **Each role's vehicle and kit** (the vehicle is the best your rank allows, else the patrol car):
 
@@ -112,7 +111,7 @@ distance and ramming their car, on a call's scene or in a case of the day.
 ## The command wheel
 
 **Hold ▶** (D-pad right; Settings > Controls > Police moves it), choose with the **right stick**, **let go of ▶** to
-give the order (the D-pad moves the pointer too). It works on foot and at the wheel. A quick tap of ▶ takes an offered call, else does what ▶ does on its own. With the remote: **Pause menu > Police commands** (on foot or at the wheel; anywhere else it says so).
+give the order (the D-pad moves the pointer too). It works on foot and at the wheel. A quick tap of ▶ takes an offered call, else does what ▶ does on its own. With the remote: **Pause menu > Police wheel** (on foot or at the wheel; anywhere else it says so).
 
 | Order | Use |
 |---|---|

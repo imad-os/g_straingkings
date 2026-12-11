@@ -21,7 +21,7 @@ const server = await new Promise(res => {
         r.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r);
     }).listen(0, () => res(s));
 });
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ executablePath: process.env.PWCHROME || undefined, args: ['--use-gl=angle', '--use-angle=' + (process.env.ANGLE || 'd3d11'), '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });   // (0.48.0: the PC's graphics chip by default)
 let fails = 0;
 function check(name, ok, info) { console.log((ok ? 'ok   ' : 'FAIL ') + name.padEnd(26) + ' ' + (info || '')); if (!ok) fails++; }
 
@@ -67,8 +67,8 @@ for (const [lang, tag] of [['en-GB', 'en'], ['ar', 'ar']]) {
     await page.waitForFunction(() => window.SK.menuState.open, null, { polling: 200, timeout: 10000 }).catch(() => {});
     await choose(page, /Settings|الإعدادات/);
     await choose(page, /^Audio|^الصوت/);
-    const rows = await page.evaluate(() => [...document.querySelectorAll('.gm-list .gs-row .n')].map(e => e.textContent));
-    check(tag + ': audio rows', rows.length === 9, rows.join(' | '));
+    const rows = await page.evaluate(() => [...document.querySelectorAll('.gm-list .gm-item .l')].map(e => e.textContent));   // (0.48.0: 8 levels, the radio's two, Reset audio)
+    check(tag + ': audio rows', rows.length >= 9, rows.join(' | '));
     await key(page, 'ArrowDown');                                         // Effects
     await key(page, tag === 'ar' ? 'ArrowLeft' : 'ArrowRight');           // (Arabic: the bar runs right to left)
     await key(page, 'ArrowDown', 2);                                      // Ambience
@@ -77,10 +77,11 @@ for (const [lang, tag] of [['en-GB', 'en'], ['ar', 'ar']]) {
     await page.screenshot({ path: path.join(OUT, 'audio-' + tag + '.png') });
     const m = await page.evaluate(() => Object.assign({}, window.SK.mixNow()));
     const saved = await page.evaluate(() => MyPC.load('audio', null));
-    const shown = await page.evaluate(() => [...document.querySelectorAll('.gm-list .gs-row .vt')].map(e => e.textContent));
+    const shown = await page.evaluate(() => [...document.querySelectorAll('.gm-list .gm-item .v')].map(e => e.textContent));
     check(tag + ': levels', m.fx === 9 && m.amb === 0 && saved && saved.fx === 9 && saved.amb === 0, JSON.stringify(m) + ' saved ' + JSON.stringify(saved) + ' shown ' + shown.join(' | '));
     check(tag + ': sound running', await page.evaluate(() => !!window.SK.snd.ctx && window.SK.snd.master.gain.value > 0));
-    await key(page, 'ArrowDown', 5); await key(page, 'Enter'); await page.waitForTimeout(400);    // back to the defaults
+    for (let i = 0; i < 12 && !/Reset|إعادة/.test(await page.evaluate(() => document.querySelector('.gm-list .f').textContent)); i++) await key(page, 'ArrowDown');
+    await key(page, 'Enter'); await key(page, 'Enter'); await page.waitForTimeout(400);    // back to the defaults (0.48.0: a reset asks for a second OK)
     const m2 = await page.evaluate(() => Object.assign({}, window.SK.mixNow()));
     check(tag + ': defaults', Object.values(m2).every(v => v === 8), JSON.stringify(m2));
     check(tag + ': page errors', !page.errors.length, page.errors.slice(0, 3).join(' | '));

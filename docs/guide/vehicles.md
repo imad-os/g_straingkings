@@ -85,18 +85,18 @@ The phone's **WAiNK > My vehicles** lists your cars, their plates and where they
 ## Workshops: repair, paint, upgrades
 
 Seven drive-in repair garages ("Garage Mourad", Atlas, Iberia, Marchan, Souani, Beni Makada, Malabata; [Places](places.md#workshops-repair-and-paint-garages)).
-**Drive in**: the roller door closes behind you and the screen opens.
+**Drive in**: the roller door closes behind you and the screen opens. Its rows are categories (0.48.0): **Repair**, **Paint**, **Roof & trim colour** (C3 only), **Upgrades**, **Papers & tracker**, **Export list** (Mourad's); under each the current state ("Engine 1 · Brakes 0 ..."). OK on a category lists its goods with their prices in the panel; OK there buys, and the panel stays open for the next one; ◀ ▶ only browse.
 
 | Row | Price |
 |---|---|
 | Register this car | 2 500 + 18 % of its value |
 | **Repair** (body, engine and tyres as new) | by damage: from 50 DH (a scratch) to ~15 000 (a wreck), × the vehicle's class (scooter 0.3 ... SUV 1.35, Tesla 1.6, bus 2) |
 | **Paint**: White, Silver, Black, Blue, Red, Sand, Green | 2 500 each (also mends the body) |
-| Accent colour (C3 only: roof, mirrors, fog lamp rings; the next of 8 colours each time) | 1 500 |
+| Roof & trim colour (C3 only: roof, mirrors, fog lamp rings; pick one of 8 colours) | 1 500 |
 | **Engine** (more power and pull), 3 levels | 15 000 / 35 000 / 70 000 |
 | **Brakes**, 3 levels | 6 000 / 14 000 / 28 000 |
 | **Tyres** (more grip in corners), 3 levels | 5 000 / 12 000 / 24 000 |
-| **Armour** (the car takes far more damage), 3 levels | 40 000 / 90 000 / 180 000 |
+| **Armoured body** (the car takes far more damage), 3 levels | 40 000 / 90 000 / 180 000 |
 | Mourad's only: **Take out the tracker** (Tesla) | 25 000 |
 | Mourad's only: **Sell this car to Mourad** (export list) | he pays |
 
@@ -117,7 +117,7 @@ wheels), and stays yours: owner, plates, upgrades and paint are kept.
 ## Rayan's Citroën C3
 
 His own car from the start: white with a red roof, parked by Ilyas's door on a new game, registered, his to keep. Paint
-it at any workshop; the **Accent colour** row changes the roof, mirror shells and fog lamp rings (red, black, cyan,
+it at any workshop; the **Roof & trim colour** category changes the roof, mirror shells and fog lamp rings (red, black, cyan,
 white, orange, yellow, blue, grey).
 
 ## The Tesla
@@ -145,7 +145,7 @@ in MyMusic on the desktop); without MyMusic the radio buttons do nothing.
 
 - Controller in a vehicle: **X** play / pause, **R** next, **D-pad ▼** previous, **D-pad ▲** Radio / Playlists,
   **hold L** for the radio wheel (point with the right stick, let go to tune). Remote: **Pause menu > Radio**.
-- Settings > Audio > Car radio: **Auto-play radio** (getting in turns your radio on) and **Stop the music when I quit**.
+- Settings > Audio: **Radio on when I get in** and **Stop the music when I quit**.
 - The phone connects to every vehicle: music from the phone's **Music** app plays through the car's speakers.
 
 ## Two-wheelers, buses and trucks

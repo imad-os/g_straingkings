@@ -73,7 +73,7 @@ A ring win gives 75 Focus XP.
 
 ## Businesses
 
-Bought once, a business **pays every day into its own safe**; go there and **Take the takings** (at the till or the
+Bought once, a business **pays every day into its own safe**; go there and **Collect the takings** (at the till or the
 safe). A day's takings come with **20 minutes of play** (sleeping counts half a day), and the safe holds **three days**:
 when it is full, the manager writes on WhatUp and the money stops growing. Each business has **two improvements** that
 raise its daily takings. Businesses for sale show a $ on the maps and in the phone's Maps (Businesses).
