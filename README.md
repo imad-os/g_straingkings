@@ -1,16 +1,47 @@
-# Strait Kings
+<p align="center"><img src="icon.png" width="160" alt="Tanger City"></p>
 
-A brutal open-world crime game on the real streets of Tangier, for **My PC** (Samsung TVs, browsers, phones).
+# Tanger City
 
-**Now: version 0.8.5, Phase 4**: the whole city of Tangier streamed around you, on foot and at the wheel (cars, vans, buses,
-scooters, motorbikes), fights and the police, the weather, side jobs and the fight club, and **Act 1: sixteen story missions**
-(Pause menu > Missions shows each one and puts it on the GPS). Every button of the controller can be changed in Settings >
-Controls. "Measure and send to developer" and "Report a bug" are in the pause menu. The TV test is in `probe/`.
+An open-world crime game on the real streets of Tangier, for **My PC** (Samsung TVs, browsers, phones), with a second career
+as a **Moroccan police officer**. Play it with the TV remote alone or with a controller.
 
-- The plan, budgets and phases: [docs/DESIGN.md](docs/DESIGN.md)
+**Now: version 0.51.2.** The whole city of Tangier streamed around you, on foot and at the wheel.
+
+## What is in it
+
+- **Two careers**, each with its own save: the **crime story** (33 missions in two acts, from Rayan's return after five years
+  in a Spanish prison to the airport) and the **police career** (ranks from Cadet to Lieutenant, shifts and salary, dispatch
+  calls, arrests, traffic stops, pursuits, and a case from the commissioner every game day that mirrors a crime-story mission).
+- **Vehicles**: cars, vans, pickups, SUVs, buses, trucks, scooters and motorbikes, speedboats, a light helicopter and a Cessna;
+  the owner's Citroën C3, a Tesla roadster, and the Moroccan police's own cars in the Sûreté Nationale livery.
+- **A living city**: day and night, weather and seasons, crowds who notice and react, traffic that gives way and honks, a
+  five-star wanted system with witnesses, roadblocks and a helicopter.
+- **The phone**: Maps, Weather, WAiNK, Cop Scanner, Dispatch, WhatUp, BuckMe, Snapmatic, Camera and Photos, Music and the car
+  radio, Glovo / inDrive / Ghost jobs, Arcade, Fitness.
+- **Drones** (quadcopter, RC plane, RC car), spy contracts and circuits, street races, fight halls, businesses, clubs,
+  clothes shops, a partner (Salma), and more.
+- **Settings**: graphics presets up to Ultra (steady 30 or 60 FPS), every button can be changed, HUD colours, audio mix, four
+  languages (English, français, español, العربية).
+
+## How to play
+
+The player's guide is in [docs/guide/README.md](docs/guide/README.md): controls, both careers, every system, the places and a
+FAQ ("how do I get the quadcopter?").
+
+## For developers
+
+- [CLAUDE.md](CLAUDE.md): the release history and the rules of this repository.
+- The plan, budgets and phases: [docs/DESIGN.md](docs/DESIGN.md); what is left: [todo.md](todo.md).
 - Install: in the My PC App Store Manager (`https://imad-os.github.io/g/installer/`) add
   `https://imad-os.github.io/g_straingkings/`
+- Build: `npm install`, then `npm run build` (esbuild to `dist/game.js`). The app id stays `strait-kings` (the game was called
+  Strait Kings until 0.16.18).
+
+## Credits
+
 - Map data: streets, lanes, parks, beaches and the coastline © OpenStreetMap contributors (ODbL 1.0); the main streets came
   through `imad-os/g_taxi`. Car physics: the owner's shared driving core (Tangier TAXI / Tangier Asphalt).
-- Photo materials: Poly Haven (CC0), see `assets/LICENSES/`. Texture transcoder: Basis Universal (Apache-2.0).
-- All characters, gangs, police units, businesses and brands in the game are fictional.
+- Photo materials: Poly Haven (CC0). Texture transcoder: Basis Universal (Apache-2.0). Sounds, music, voices and 3D models:
+  see `assets/LICENSES/` (Tesla model "NEW TESLA ROADSTER 2027" by yarifmx, CC BY 4.0).
+- All characters, gangs, police units, businesses and brands in the game are fictional, with the owner's exceptions:
+  Glovo and inDrive, and the real Moroccan police's patch and livery (a private, non-commercial game).
