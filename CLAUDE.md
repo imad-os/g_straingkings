@@ -907,7 +907,7 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   9 986 / 4 837 / 2 181), welded by place and part, smooth normals with a 38° crease. The glass is opaque dark in CAR_FS, so nothing
   inside can show. `src/world/polcars.js` `loadTesla` / `TCAR` / `buildTesla` (shared reader with the police cars), `buildCar('tesla')`
   uses it once loaded (the old procedural shape stays as the fallback); no opening doors for it (as the police models); the
-  driver's seat lowered (`SEAT_Y.tesla` -0.4). The model's licence is still to be confirmed by the owner (`assets/LICENSES/tesla-model.txt`).
+  driver's seat lowered (`SEAT_Y.tesla` -0.4). Model: "NEW TESLA ROADSTER 2027" by yarifmx, CC BY 4.0 (https://skfb.ly/pPQHs), credited on the title screen (`osm` string in src/i18n.js) and in `assets/LICENSES/tesla-model.txt`.
   `tools/lib/glb.mjs` also returns UVs and the base-colour image. Check: `tests/tesla.mjs` (side / front / back / three-quarter at the
   three levels, close to the glass, two paints, night, driven; counts the drawn triangles).
 - **0.44.1** (owner: "the arm badge is not ok, it must look as one badge, not cut"; "the helicopter: keep it, just the colours:

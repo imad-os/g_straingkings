@@ -7,7 +7,6 @@ release notes of `docs/DESIGN.md` / `CLAUDE.md`. The phone's plan stays in `docs
 
 ## The Tesla model (0.49.0)
 
-- The owner to confirm where `roadster.glb` came from and its licence (`assets/LICENSES/tesla-model.txt`; credit on the title screen if it needs one).
 - No opening doors on it (like the police models); the first-person cabin (src/world/cockpit.js) is the game's generic one scaled to `STYLES.tesla`: look at it in play on the TV.
 
 ## Police career (owner 2026-12-10; 0.40.0 step 1: careers, saves, station; 0.41.0: calls, wheel, HUD, colleagues)
