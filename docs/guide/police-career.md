@@ -91,7 +91,7 @@ and the flashing lights on or off. **Hold** it for the horn.
 - **On shift**, dispatch offers a call every **45-110 seconds**, 180-480 m away, of any kind. **Off duty**, a crime
   happens near you every 150-260 s (70-150 m away, only the lighter kinds); off duty a call pays XP only.
 - A call shows on the call card, the minimap (a beacon) and the phone's **Dispatch** app. Take it with the **command wheel
-  → Take the call** (hold L) or from **Dispatch**; the GPS is set. An offered call expires (another unit takes it).
+  → Take the call** (hold ▶, on foot or at the wheel) or from **Dispatch**; the GPS is set. An offered call expires (another unit takes it).
 
 | Call | Suspects | Pay on shift | XP |
 |---|---|---|---|

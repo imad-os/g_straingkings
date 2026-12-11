@@ -821,6 +821,17 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   0.46.0 had put the siren on flag 2 (the livery: the car lost its livery with the siren off, and the lenses never lit). The
   driven car's d[7]: livery 2 always for a police car, + 4 (CAR_FS part 8: the lenses in turn, u_flash) while `drive.siren`.
   No halos on purpose. Check: scratch `bar.cjs` (off / on screenshots).
+- **0.46.3 the police cars' glass; the officer's buttons** (owner: "why are the glasses white"; "I can't take a job from the
+  radio with hold L, L is the radio: make it D-pad right, and add it, the siren and the police commands to the controls").
+  tools/police-cars.mjs: the windows' colour (0.01, 0.01, 0.03) is within near()'s 0.04 of black, tested first: every window
+  was white paint; windows now tested first (part 1). It needs meshoptimizer >= 0.23 (simplifySloppy; `npm i --no-save
+  meshoptimizer@0.25`, which drops the other --no-save packages: reinstall playwright@1.65.0 / esbuild), the source GLBs from
+  the owner's Downloads/3dmodels.zip into raw/police; the far level keeps the smaller of simplify / sloppy. controls.js
+  POLICE = 2: ACTS[2] ['cmd', 'siren'], DEF [15, 10], saved as `p`, Settings > Controls > Police (police career only).
+  main.js onButton: in the police career (on foot or camMode 3) the POLICE set's button comes first; cmd opens the wheel held
+  (`cwBtn`), let go without pointing replays the button's own action (`copSkip`); siren on the horn's button = tap (sirenStep),
+  else a press toggles. The old held-L wheel is gone (L: weapons on foot, the radio wheel at the wheel). Dev: `SK.menuGo`,
+  `SK.CMDS`. Check: scratch `pbtn.cjs`.
 - **0.44.1** (owner: "the arm badge is not ok, it must look as one badge, not cut"; "the helicopter: keep it, just the colours:
   white with green and yellow stripes like the police car"; "fix low detail at distance"): the patch placed by its angle round the
   arm's own axis (`PATCH_AT`, `PATCH_X` in PEOPLE_FS: the rest pose is a T-pose, the old `y > 0` window put it on the sleeve's

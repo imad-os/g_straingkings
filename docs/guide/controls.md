@@ -72,7 +72,7 @@ camera; the sticks cannot be remapped. The **D-pad never walks**: its four direc
 | **Y** | Strike (fists: jab, cross, then a combo) |
 | **ZL** | Aim (over the shoulder, crosshair) |
 | **ZR** | Shoot · talk: fires with a gun in hand; **with empty hands it talks** to the person you face. Beside your own car (empty hands) it **opens the trunk** for the drones |
-| **L / R** | Previous / next weapon. **Police career: hold L = the police command wheel** |
+| **L / R** | Previous / next weapon |
 | **L3** (click the left stick) | Sprint (a switch: on until you let go of the stick or click again) |
 | **−** | City map |
 | **D-pad ▲** | Focus (slow motion) |
@@ -139,7 +139,8 @@ On the quadcopter, **Manual** means: left stick = throttle (centre hovers) and t
 | Camera app | A photo, X selfie, ▲ ▼ zoom, B back | OK photo, Play / Pause selfie, ▲ ▼ zoom, Back |
 | Fitting room | ◀ ▶ category, CH ± turn | same |
 | Drone trunk | ◀ ▶ choose, A launch, B close | ◀ ▶, OK, Back |
-| Police command wheel | hold L, right stick to choose, let go of L to give the order | Pause menu > Police commands |
+| Police command wheel (orders, take a radio call) | hold **▶** (on foot and at the wheel), right stick to choose, let go to give the order; a quick tap of ▶ still does what ▶ does (the phone at the wheel) | Pause menu > Police commands |
+| Siren and lights (in a police car) | tap **L3**; hold L3 for the horn | — |
 
 ## Settings > Controls (rebinding)
 
@@ -160,3 +161,10 @@ My PC draws its own touch pad. **On foot** its stick only runs (in the direction
 **dragging a finger on the picture** (the right 65 % of the screen) turns the camera. In a car, in menus and in the phone,
 the pad works as the remote's arrows. If you use a phone as a controller for the TV, it counts as a controller (and the
 camera then needs a right stick, which My PC's pad does not have).
+
+## Police buttons (police career)
+
+**Settings > Controls > Police** (shown in the police career only) has two rows of their own: **Police commands and calls
+(hold)**, default **▶**, and **Siren and lights (tap)**, default **L3**. They come before what the same button does otherwise,
+on foot and at the wheel; a quick tap of the wheel's button still does that button's own action. With the siren on the horn's
+button a tap is the siren, a hold the horn; on any other button it switches the siren and the light bar at each press.

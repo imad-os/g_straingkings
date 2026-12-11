@@ -11,7 +11,7 @@
 //    the focused option explained on the right with its cost, and how heavy everything is for this device
 // The DOM is built once per screen; moving the focus only toggles classes (animated with transform / opacity).
 import { RES, OPTS, CUSTOM, step, pips, valueText, load, modeText } from '../settings.js';
-import { FOOT, DRIVE, ACTS, RADIO_ACTS, MOVE_ACTS, ctl, CAM_SPEEDS, XCOLS, XSIZES, bindTo, resetControls, isDefault, glyph, saveControls } from '../controls.js';
+import { FOOT, DRIVE, POLICE, ACTS, RADIO_ACTS, MOVE_ACTS, ctl, CAM_SPEEDS, XCOLS, XSIZES, bindTo, resetControls, isDefault, glyph, saveControls } from '../controls.js';
 import { strokeRoute } from './gps.js';
 import { ACCENTS, HUD_SIZES, HUD_PARTS, hudOpt, applyTheme, saveHud, resetHud, isDefaultHud } from './theme.js';
 import { MAP_CATS, mapIcon, mapState, setMapState } from './mapicons.js';
@@ -131,8 +131,9 @@ function show(name, f) {
         if (!MS.length) { const r = el('div', 'gm-item', null, elList); el('div', 'l', t.storyEnd, r); rows.push({ id: 'none', el: r }); }
     } else if (name === 'controls') {
         const t2 = t;
-        for (let c = 0; c < 2; c++) {
-            el('div', 'gs-sec', c ? t2.c_drive : t2.c_foot, elList);
+        for (let c = 0; c < 3; c++) {
+            if (c === POLICE && !E.isCop()) continue;                                   // (0.46.3 the officer's buttons: the police career only)
+            el('div', 'gs-sec', c === POLICE ? t2.c_police : c ? t2.c_drive : t2.c_foot, elList);
             const order = ACTS[c].map((id, i) => i), k = ACTS[c].indexOf('kick');       // (0.21.1: the kick listed right under the strike)
             if (k >= 0) { order.splice(k, 1); order.splice(ACTS[c].indexOf('attack') + 1, 0, k); }
             for (const a of order) {
@@ -316,7 +317,7 @@ function paint() {
             const v = id === 'goto' ? E.placeName(placeIdx) + '  ·  ' + t.heights[heightIdx] : id === 'camera' ? '◀  ' + E.camText() + '  ▶' : id === 'time' ? '◀  ' + t.tods[E.tod()] + '  ▶' : id === 'weather' ? '◀  ' + E.weatherText() + '  ▶' : id === 'spawn' ? '◀  ' + E.spawnText() + '  ▶' : id === 'carlod' ? '◀  ' + E.carlodText() + '  ▶' : id === 'carview' ? '◀  ' + E.carviewText() + '  ▶'
                 : id === 'graphics' ? modeText(S, t) : id === 'hud' ? (E.hud() ? t.on : t.off) : id === 'hints' ? (E.hints() ? t.on : t.off) : id === 'blood' ? (E.blood() ? t.on : t.off) : id === 'age' ? E.ageText() : id === 'mature' ? E.matureText() : id === 'season' ? '◀  ' + E.seasonText() + '  ▶'
                 : id === 'story' ? (newT > performance.now() ? t.newConfirm : E.storyText()) : id === 'settings' ? modeText(S, t)
-                : id === 'controls' ? (isDefault(FOOT) && isDefault(DRIVE) && !ctl.invY && ctl.cam === 2 && ctl.assist === 5 && !ctl.xcol && ctl.xsize === 1 ? t.c_default : t.c_custom) : id === 'missions' ? E.storyText()
+                : id === 'controls' ? (isDefault(FOOT) && isDefault(DRIVE) && isDefault(POLICE) && !ctl.invY && ctl.cam === 2 && ctl.assist === 5 && !ctl.xcol && ctl.xsize === 1 ? t.c_default : t.c_custom) : id === 'missions' ? E.storyText()
                 : id === 'audio' ? t.a_master + '  ·  ' + (E.mix().master ? E.mix().master * 10 + ' %' : t.a_off) : id === 'character' ? charLine(t) : id === 'hudset' ? (hudOpt.on ? t.accents[hudOpt.acc] + '  ·  ' + t.hsizes[hudOpt.size] : t.off) : t['v_' + id] || '';
             if (!NOV[id]) setText(r.el.lastChild, id === 'debug' ? (E.debug() ? t.on : t.off) : id === 'fightlab' ? (E.fightlab() ? t.on : t.off) : v);
             if (id === 'car') setText(r.el.firstChild, E.driving() ? t.n_carOut : t.n_car);
@@ -494,7 +495,7 @@ function paintControls(t) {
     else if (r.id === 'xcol' || r.id === 'xsize') {                    // the crosshair as it will look (and over a target, red)
         for (let h = 0; h < 2; h++) { const x = el('div', 'xhair on prev' + (h ? ' hit' : ''), null, R.big); x.style.setProperty('--xc', XCOLS[ctl.xcol][0]); x.style.setProperty('--xh', XCOLS[ctl.xcol][1]); x.style.setProperty('--xs', XSIZES[ctl.xsize]); for (let k = 0; k < 5; k++) el('i', null, null, x); }
     }
-    setText(R.p, r.id === 'b' ? (c ? t.c_driveP : t.c_footP) : t['c_' + (r.id === 'creset' ? 'reset' : r.id) + 'P']);
+    setText(R.p, r.id === 'b' ? (c === POLICE ? t.c_policeP : c ? t.c_driveP : t.c_footP) : t['c_' + (r.id === 'creset' ? 'reset' : r.id) + 'P']);
     for (const k in R.padB) { const b = +k, g = R.padB[k]; g.classList.toggle('on', b === lit); g.classList.toggle('used', c >= 0 && ctl.rev[c][b] >= 0 && b !== lit); }
 }
 // the panel of every button: OK gives the action that button (a button already in use swaps), Back closes it
@@ -668,6 +669,7 @@ export function menuInput(action) {
     }
     return true;
 }
+export function menuGo(name) { openMenu(true); show(name, 0); }   // (dev: a screen at once)
 export function menuRefresh() { if (menuState.open) paint(); }
 
 // ---------------------------------------------------------------- the title screen and Settings > HUD (0.8.5)

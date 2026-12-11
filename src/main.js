@@ -35,7 +35,7 @@ import { MK, ICON, drawMarkers, markersTick } from './world/markers.js';
 import { hero, heroFromProfile, nameTexts, devAllowed } from './hero.js';
 import { career, isPolice, isCriminal, setCareer, lastCareer, startShift, endShift, careerStep, UNIFORMS, PATROL, RANKS, toNext, addXp } from './sim/career.js';   // (0.40.0 the police career)
 import { RES, RES_W, COUNT, applyPreset, presetOf, defaults, clean, step, derive, modeText, code } from './settings.js';
-import { initMenu, openMenu, openShop, openTitle, menuInput, menuRefresh, menuState } from './ui/menu.js';
+import { initMenu, openMenu, openShop, openTitle, menuInput, menuRefresh, menuGo, menuState } from './ui/menu.js';
 import { hudOpt, loadHud, saveHud } from './ui/theme.js';
 import * as FOCUS from './sim/focus.js';
 import { NEXT_XP, MAX_LEVEL, stats as CS, stamina, sprintStep, setCurve, abilityAt, focus, loadFocus, focusStep, focusDrive, focusCollision, focusLeftCar, focusFate, toggleFocus, focusDebug, setCharacter } from './sim/focus.js';
@@ -87,9 +87,9 @@ import { TCH, touchRun, touchClear, touchLookInit } from './touch.js';   // (0.3
 import { saveGame, loadGame, clearSave, resetRun } from './sim/save.js';
 import { slotKey } from './sim/career.js';
 import { UNITS } from './sim/uniforms.js';   // (0.42.0)
-import { cop, copInit, copStep, copReset, command as copCommand, lastFound, acceptCall, declineCall, KINDS as COP_KINDS } from './sim/cop.js';   // (0.41.0 the officer's work)
+import { cop, copInit, copStep, copReset, command as copCommand, lastFound, acceptCall, declineCall, KINDS as COP_KINDS, CMDS as COP_CMDS } from './sim/cop.js';   // (0.41.0 the officer's work)
 import { cw, initCmdWheel, openCmdWheel, closeCmdWheel, cmdWheelStick, cmdWheelInput } from './ui/cmdwheel.js';
-import { FOOT, DRIVE, F, D, ACTS, ctl, CAM_SPEEDS, XCOLS, XSIZES, loadControls, val, down, actAt, btnOf, glyph, stick, isClick, pads as PADS } from './controls.js';
+import { FOOT, DRIVE, POLICE, P as PA, F, D, ACTS, ctl, CAM_SPEEDS, XCOLS, XSIZES, loadControls, val, down, actAt, btnOf, glyph, stick, isClick, pads as PADS } from './controls.js';
 import { bigmap, initBigmap, openBigmap, bigmapInput, bigmapPad, bigmapButton, bigmapPrepare } from './ui/bigmap.js';
 import { findRoute, reachable, routeInfo, carRoute, walkRoute, snapTo, routeLen } from './sim/route.js';
 import { photos, photosInit, photoAdd } from './sim/photos.js';
@@ -981,11 +981,13 @@ function caseInfo() {
 }
 let hornWas = false, hornT = 0;
 function copCar() { return drive.on && (drive.patrol || drive.si === 3); }
+function sirenOnHorn() { return btnOf(POLICE, PA.siren) === btnOf(DRIVE, D.horn); }   // (0.46.3: the siren has its own setting; on the horn's button a tap is the siren)
+function sirenToggle() { drive.siren = !drive.siren; toast(drive.siren ? t.cr_sirenOn : t.cr_sirenOff, 1800); }
 function sirenStep(dt) {
-    if (!copCar()) { hornWas = false; hornT = 0; return; }
+    if (!copCar() || !sirenOnHorn()) { hornWas = false; hornT = 0; return; }
     const hd = camMode === 3 && !menuState.open && !phone.open && !seq.on && down(DRIVE, D.horn);
     if (hd) hornT += dt;
-    else { if (hornWas && hornT < 0.3) { drive.siren = !drive.siren; toast(drive.siren ? t.cr_sirenOn : t.cr_sirenOff, 1800); } hornT = 0; }
+    else { if (hornWas && hornT < 0.3) sirenToggle(); hornT = 0; }
     hornWas = hd;
 }
 // (0.46.1, owner: "pick me the vehicle for the role I choose; I have no equipment or weapons") each role: its car (the best its
@@ -1423,7 +1425,7 @@ function soundFrame() {
     const M = world.cars ? world.cars.moving : null, ex = eye[0], ez = eye[2];
     if (M && !open) for (let i = 0; i < M.length; i++) { const m = M[i]; if (m.far) continue; const d = (m.x - ex) ** 2 + (m.z - ez) ** 2; if (d < bd) { bd = d; bv = m.v; } if (m.honk && d < hd) hd = d; }
     SND.traffic.d = Math.sqrt(bd); SND.traffic.v = bv; SND.siren = open ? 1e9 : Math.min(heat.siren, copCar() && drive.siren ? 0 : 1e9);   // (0.46.0 his own siren) SND.rain = weather.rain; SND.wind = weather.wind;
-    SND.honk = drive.on && !open && camMode === 3 && !seq.on && down(DRIVE, D.horn) && (!copCar() || hornT >= 0.3) ? 0 : Math.sqrt(hd);   // (0.46.0: in a police car a tap is the siren, a hold the horn)   // (his own horn too: Settings > Controls)
+    SND.honk = drive.on && !open && camMode === 3 && !seq.on && down(DRIVE, D.horn) && (!copCar() || !sirenOnHorn() || hornT >= 0.3) ? 0 : Math.sqrt(hd);   // (0.46.0: in a police car a tap is the siren, a hold the horn)   // (his own horn too: Settings > Controls)
     SND.foot.speed = camMode === 5 && player.on && !open ? player.speed : 0; SND.foot.phase = player.phase;
     let fd = 1e18; for (let i = 0; i < fire.fires.length; i++) { const f = fire.fires[i]; if (!f.on) continue; const d = (f.x - ex) ** 2 + (f.z - ez) ** 2; if (d < fd) fd = d; }
     if (drive.on && drive.hp <= 0 && drive.fireT >= 0) fd = 0;          // (his own car burning)
@@ -3065,12 +3067,13 @@ function endBenchCancel() { B.on = false; diagOff(); const Bs = B.saved; tod = t
 let lastMenuBtn = -1, padMenuT = 0;
 // (0.25.0: the boat too: no button did anything in it on a controller, A to get off included)
 function playCtx() { return (camMode === 3 && drive.on) || camMode === 7 || (camMode === 6 && boats.drive) ? DRIVE : camMode === 5 && player.on ? FOOT : -1; }
+let cwBtn = -1, copSkip = false;                                  // (0.46.3) the button holding the police wheel open; a tap's replay
 function onButton(i, pressed) {
     if (pressed && (i === 8 || i === 9)) lastMenuBtn = i;
     if (AGEQ.open) { if (pressed) ageInput(i === 0 ? 'confirm' : i === 12 || i === 14 ? 'up' : i === 13 || i === 15 ? 'down' : ''); return; }
     if (LOAD.on && pressed && !menuState.open) return;                  // (0.12.0: behind the loading screen)
     if (cw.open) {                                                  // (0.41.0) the police command wheel: letting go of L gives the order pointed at (a tap: the old L)
-        if (!pressed) { if (cw.mode === 'hold' && actAt(FOOT, i) === F.wprev) { const moved = cw.moved, id = closeCmdWheel(moved); if (id) copOrder(id); else if (!moved) nextWeapon(-1); } return; }
+        if (!pressed) { if (cw.mode === 'hold' && i === cwBtn) { const moved = cw.moved, id = closeCmdWheel(moved); if (id) copOrder(id); else if (!moved) { copSkip = true; onButton(i, true); onButton(i, false); copSkip = false; } } return; }   // (0.46.3: a tap without pointing: the button's own action)
         if (i === 0) { const id = closeCmdWheel(true); if (id) copOrder(id); } else if (i === 1) closeCmdWheel(false);
         return;
     }
@@ -3104,6 +3107,11 @@ function onButton(i, pressed) {
     if (BR.on || BR.shown || MR.shown) return;
     if (c >= 0) {
         if (seq.on || cine.on) return;
+        if (!copSkip && isPolice() && !room.on && (c === FOOT || camMode === 3)) {   // (0.46.3 the officer's buttons, Settings > Controls > Police)
+            const q = actAt(POLICE, i);
+            if (q === PA.cmd) { cwBtn = i; openCmdWheel('hold'); return; }
+            if (q === PA.siren && c === DRIVE && copCar() && !sirenOnHorn()) { sirenToggle(); return; }
+        }
         const a = actAt(c, i);
         if (c === FOOT) {
             if (a === F.interact) padInteract();
@@ -3112,7 +3120,6 @@ function onButton(i, pressed) {
             else if (a === F.attack) strikeHit = true;
             else if (a === F.kick) kickTry();                               // (0.21.1 the kick's own button: with the fists, someone in reach in front; src/sim/fight/fight.js)
             else if (a === F.jump) { if (!(btnOf(FOOT, F.kick) < 0 && kickTry()) && !room.on) jump(); }   // (0.8.2, src/sim/player.js; a kick here too only when it has no button)
-            else if (a === F.wprev && isPolice() && !room.on) openCmdWheel('hold');   // (0.41.0 the police command wheel: held L)
             else if (a === F.wprev || a === F.wnext) nextWeapon(a === F.wnext ? 1 : -1);
             else if (a === F.map) openBigmap(true);
             else if (a === F.phone) openPhone(!phone.open);
@@ -3612,7 +3619,7 @@ MyPC.init({
         if (/[?&]nopvs\b/.test(location.search)) G.pvs = false;          // dev: no visibility table
         if (/[?&]route=(\d+)/.test(location.search)) { BR_SEG = +RegExp.$1; setTimeout(startRoute, 300); }   // dev: the benchmark, N s a stretch
         if (/[?&]dev\b/.test(location.search) && /[?&]fightlab\b/.test(location.search)) labToggle(true, hud);   // (COMBAT.md: the fight lab from the start)
-        if (/[?&]dev\b/.test(location.search)) window.SK = { stationMenu: () => { shops.near = stationShop(); openShop(); }, startPlayRec, callPatrol, caseInfo, patrolInfo, myPatrol, PCARS, cop, copOrder, openCmdWheel, closeCmdWheel, cw, copReset, career, wu, storyCur: () => !!story.cur, switchCareer, stationShop, crime, careerHeat: () => heat.level, missionList, stationHidden: () => ageHidden(stationShop()), stationUse: (id) => shopEnv.station(stationShop(), id), clo, cancelJob, leaveCar, rcEnd, startRace, droneAt: (k, x, z, h) => { setSea(world.I.seaY); placePlayer(x, z, h); rcLaunch(k, player.x, player.y, player.z, h); airK = 2; camMode = 7; rcHp = player.hp; hudText(); }, circ, CIRCUITS, parOf, racers, tesla, teslaStep, autoOn, autoOff, TCH, touchPlay, onInput, pinsOf, spy, startSpy, SPY, jobs, locks, lock, lockOf, tryEnter, carNear, seq, bay, BAYS, rc, rcStart, ownCarNear, pick, garageList: () => garage.list, plane, AIRM, flyPlane, leavePlane, putPlane, airKind: () => airK, mil, BASES, parkAtBase, clearGuards, milAlarm, openSea, moor, MOORS, TIMES, DC, nearReady, SJOB, dropHalfBuilt, street, streetPick, shopPlays, housePlays, spellOf, soundNow: () => SND, shopList: SHOPS, minute: () => clock.min, gameTime: () => time, beginStory: begin, salmaSaid, salmaSeen, goneCount, heatNow: heat, mis: mission, storyNow: story, input: (a) => { onInput(a, true, false, 'remote'); onInput(a, false, false, 'remote'); }, chop, CHOP, putChopper, flyChopper, leaveChopper, spawnChopper, ambienceNow, depots, CARDIAG, carDiag, carSelfTest, carQuality: (q) => { G.carq = q; carQuality(q); }, lite, storyPhoto, safeInput, voice, radioLine, gpsLine, quay, boats, boardBoat, leaveBoat, makeBoat, safe, storyHooks, driveIn: (x, z, h, st, paint) => { if (drive.on) leaveCar(); if (player.on) hidePlayer(); enterCar(x, z, h, st, paint, true); camMode = 3; hudText(); }, COCK, cockpitOn, susMoving, SUS, susNow, susReset, quitSave, spawnVehicle, SPAWN, C3_VARS, shopRows, useGood, goodState, RINGS, PHS, clo, wd, wdInput, openWardrobe: () => openWardrobe(), applyOutfit: (w) => applyOutfit(player.P, w), shadowAuto: () => ({ off: shAuto, n: stats.shAuto || 0, res: resIdx }), fakeLate: (v) => { devLate = v; }, missionFail: fail, mem, memLine, memGreeting, memSave, memLoad, WIT, silenceWitness, aimHold: (on) => { devAim = !!on; }, routines, socialStep, carAlarm, ringStep, noteSound, alarmOn, ringOn, LERP, talk, talkNear, talkOpen, talkInput, talkClose, salmaP, salmaOpts, salmaPick, MK, askPartner, sendHome, partnerOn, partnerOffer, hero, setMature, matureToggle, text: () => t, rag, streamingBusy, lotsNear: (r) => { let n = 0; for (const c of world.chunks) if (Math.hypot(c.cx - eye[0], c.cz - eye[2]) < r) n += c.lots.length; return n; }, F: FOCUS, clearAgents, hurtPlayer, hurt, fate, respawnNow: () => respawn(), focus, focusDebug, setCharacter, focusButton, TITLE_CAM, openMenu, room, club, inside, enterClub, leaveClub, mixNow: () => mix, stopWhen: (f) => { stopWhen = f; }, carDoor, twoHanded, BIZ, bizStep, wreck, damageCar, setCondition, resetPolice, streetHeading, ctl, menuState, bigmap, openBigmap, bigmapInput, fire, saveGame: () => saveGame(tod), loadGame, GOODS, openShop: () => padInteract(), shopScreen: () => { shopAt = ''; openShop(); }, world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
+        if (/[?&]dev\b/.test(location.search)) window.SK = { menuGo, CMDS: COP_CMDS, stationMenu: () => { shops.near = stationShop(); openShop(); }, startPlayRec, callPatrol, caseInfo, patrolInfo, myPatrol, PCARS, cop, copOrder, openCmdWheel, closeCmdWheel, cw, copReset, career, wu, storyCur: () => !!story.cur, switchCareer, stationShop, crime, careerHeat: () => heat.level, missionList, stationHidden: () => ageHidden(stationShop()), stationUse: (id) => shopEnv.station(stationShop(), id), clo, cancelJob, leaveCar, rcEnd, startRace, droneAt: (k, x, z, h) => { setSea(world.I.seaY); placePlayer(x, z, h); rcLaunch(k, player.x, player.y, player.z, h); airK = 2; camMode = 7; rcHp = player.hp; hudText(); }, circ, CIRCUITS, parOf, racers, tesla, teslaStep, autoOn, autoOff, TCH, touchPlay, onInput, pinsOf, spy, startSpy, SPY, jobs, locks, lock, lockOf, tryEnter, carNear, seq, bay, BAYS, rc, rcStart, ownCarNear, pick, garageList: () => garage.list, plane, AIRM, flyPlane, leavePlane, putPlane, airKind: () => airK, mil, BASES, parkAtBase, clearGuards, milAlarm, openSea, moor, MOORS, TIMES, DC, nearReady, SJOB, dropHalfBuilt, street, streetPick, shopPlays, housePlays, spellOf, soundNow: () => SND, shopList: SHOPS, minute: () => clock.min, gameTime: () => time, beginStory: begin, salmaSaid, salmaSeen, goneCount, heatNow: heat, mis: mission, storyNow: story, input: (a) => { onInput(a, true, false, 'remote'); onInput(a, false, false, 'remote'); }, chop, CHOP, putChopper, flyChopper, leaveChopper, spawnChopper, ambienceNow, depots, CARDIAG, carDiag, carSelfTest, carQuality: (q) => { G.carq = q; carQuality(q); }, lite, storyPhoto, safeInput, voice, radioLine, gpsLine, quay, boats, boardBoat, leaveBoat, makeBoat, safe, storyHooks, driveIn: (x, z, h, st, paint) => { if (drive.on) leaveCar(); if (player.on) hidePlayer(); enterCar(x, z, h, st, paint, true); camMode = 3; hudText(); }, COCK, cockpitOn, susMoving, SUS, susNow, susReset, quitSave, spawnVehicle, SPAWN, C3_VARS, shopRows, useGood, goodState, RINGS, PHS, clo, wd, wdInput, openWardrobe: () => openWardrobe(), applyOutfit: (w) => applyOutfit(player.P, w), shadowAuto: () => ({ off: shAuto, n: stats.shAuto || 0, res: resIdx }), fakeLate: (v) => { devLate = v; }, missionFail: fail, mem, memLine, memGreeting, memSave, memLoad, WIT, silenceWitness, aimHold: (on) => { devAim = !!on; }, routines, socialStep, carAlarm, ringStep, noteSound, alarmOn, ringOn, LERP, talk, talkNear, talkOpen, talkInput, talkClose, salmaP, salmaOpts, salmaPick, MK, askPartner, sendHome, partnerOn, partnerOffer, hero, setMature, matureToggle, text: () => t, rag, streamingBusy, lotsNear: (r) => { let n = 0; for (const c of world.chunks) if (Math.hypot(c.cx - eye[0], c.cz - eye[2]) < r) n += c.lots.length; return n; }, F: FOCUS, clearAgents, hurtPlayer, hurt, fate, respawnNow: () => respawn(), focus, focusDebug, setCharacter, focusButton, TITLE_CAM, openMenu, room, club, inside, enterClub, leaveClub, mixNow: () => mix, stopWhen: (f) => { stopWhen = f; }, carDoor, twoHanded, BIZ, bizStep, wreck, damageCar, setCondition, resetPolice, streetHeading, ctl, menuState, bigmap, openBigmap, bigmapInput, fire, saveGame: () => saveGame(tod), loadGame, GOODS, openShop: () => padInteract(), shopScreen: () => { shopAt = ''; openShop(); }, world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
             agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, weaponPose, carCount, kw: () => KEY_WPN, openBigmap, bigmapInput, bigmapButton, weather, SHOPS, shops, jobs, PAINTS, hold: (v) => { hold = v; }, isHeld: () => hold, eye, look, ride, camMode: () => camMode, heightAt, onStreet, insideLot, startFight, FIGHTERS, setWeather, KINDS, nearestRoad, streetAt, cine, getOut,
             inPlaza, crossingPlace, roadsNear, bot, botStart: () => { bot.on = true; world.onTileData = tileData; world.noTraffic = true; crowd.frozen = true; }, botRoads: scanRoads, botDrive, botCoverage, botDriveStart: (x, z, h) => { bot.on = true; setClock(720); clock.rate = 0; todNow = tod = 0; world.noTraffic = true; crowd.frozen = true; if (player.on) hidePlayer(); botDriveStart(x, z, h); camMode = 3; hudText(); }, botCross: scanCrossings, botNet: scanNetwork,   // (the city bot: tools/citybot.mjs)
             lookAt: (x, z) => { freeYaw = Math.atan2(x - camPos[0], z - camPos[2]); }, busy: () => streamingBusy(),

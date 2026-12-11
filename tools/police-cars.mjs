@@ -35,6 +35,7 @@ for (const [name, wb, hw, roof, roofM, blackPaint] of CARS) {
             let nx = p.nor[i] / sx, ny = p.nor[i + 1] / sy, nz = p.nor[i + 2] / sz; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;   // (normals under a stretch)
             let part = 3, col = [8, 8, 9];
             if (near(c, 1, 0.88, 1)) { part = 0; col = [255, 255, 255]; }
+            else if (Math.abs(c[2] - 0.03) < 0.008 && Math.abs(c[0] - 0.01) < 0.008) part = 1;   // (0.46.3: the windows first: within near()'s 0.04 of black they were taken for the black panels, painted white)
             else if (near(c, 0, 0, 0)) { if (blackPaint || Y(y) > 0.2) { part = 0; col = [255, 255, 255]; } else col = [9, 9, 10]; }   // (the pack's American black panels: one colour as in Morocco; only the lowest strip trim)
             else if (near(c, 0.01, 0.01, 0.03)) part = 1;
             else if (near(c, 0.09, 0, 0)) part = y > roofM - 4 ? 8 : z < 0 ? 5 : 3;
@@ -86,6 +87,6 @@ function reduce(pos, col, ind, share) {
     const wi = []; for (let t = 0; t < ind.length; t += 3) { const a = remap[ind[t]], b = remap[ind[t + 1]], c = remap[ind[t + 2]]; if (a !== b && b !== c && a !== c) wi.push(a, b, c); }
     const wp = Float32Array.from(WP), wc = Uint8Array.from(WC), target = Math.floor(wi.length * share / 3) * 3;
     let [r] = S.simplify(Uint32Array.from(wi), wp, 3, target, 0.02, []);
-    if (r.length > target * 1.25) r = S.simplifySloppy(Uint32Array.from(wi), wp, 3, null, target, 0.02)[0];
+    if (r.length > target * 1.25) { const q = S.simplifySloppy(Uint32Array.from(wi), wp, 3, null, target, 0.02)[0]; if (q.length < r.length) r = q; }   // (0.46.3: the smaller of the two)
     return flat(wp, null, wc, r, true);
 }
