@@ -348,6 +348,8 @@ on screen with `MyPC.gamepad.label()` names.
 | R3 | Centre the camera |
 | D-pad left / right | Radio station |
 
+(0.51.0) **The default controller mapping is the owner's own** (`DEF` in `src/controls.js`, decoded in `docs/guide/controls.md`: foot A get in, L3 sprint, Y strike, ZL aim, ZR fire, ◀ ▶ weapons, − map, B jump, R3 focus, ▼ GPS, ▲ phone, X kick; wheel ZR gas, ZL brake, B handbrake, A out, Y view, L3 horn, X / R / L radio, R3 focus, ▼ lights, ▲ phone; crosshair green). Only fresh profiles and Reset controls get it; saved mappings load untouched.
+
 (0.50.0) The car radio and the phone's Music app are one player; the chosen station / track and its playing flag persist across cars and a quit; getting in never starts music unless it was playing when he left the last car.
 
 | D-pad up / down | Phone / skip a dialogue line |

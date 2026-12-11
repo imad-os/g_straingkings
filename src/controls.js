@@ -20,7 +20,15 @@ export const RADIO_ACTS = [9, 10, 11, 12, 13];               // (the car radio's
 // the defaults: A get in / out, L3 sprint (a click: he sprints until the stick lets go; owner 2026-11-29: "the stick alone runs
 // slow, with L3 it runs fast"), B handbrake, Y strike / view, ZL aim / brake, ZR fire / gas, L R weapons, − the city map, the
 // D-pad walks / steers, L3 the horn in a car (as in most open-world games)
-export const DEF = [[0, 10, 3, 6, 7, 4, 5, 8, -1, -1, -1, -1, 1, 12, 13, 14, 15, 2], [7, 6, 1, 0, -1, -1, 3, 10, 8, 2, 5, 13, 12, 4, 14, -1, 11, 15, -1], [15, 10]];   // (0.46.3, owner: "take a call with D-pad right": the police wheel on ▶ held (a tap: what ▶ does), the siren on L3 tapped (a hold: the horn))   // (0.16.34 look behind, held: ▶ on foot; at the wheel every button is taken: none by default, the right stick pulled down does it)   // (0.10.0: the phone on ◀ on foot, on ▶ at the wheel in the GPS's place: the phone's Maps does it)   // (0.9.3: R3 the headlights in a car)   // (0.9.0 the D-pad: on foot ▲ Focus, ▼ the GPS, ◀ ▶ free; at the wheel ▲ ▼ the radio, ◀ Focus, ▶ the GPS)   // (0.8.2: jump on X; 0.8.3 the car radio: X play / pause, R next, D-pad down previous, D-pad up Radio / Playlists, L held the radio wheel)
+// 0.51.0 (owner: "make my current buttons mapping the default for the game"): the owner's own profile's 'pad' block. On foot: A interact, L3 sprint,
+// Y strike, ZL aim, ZR fire, ◀ / ▶ previous / next weapon, − map, B jump, R3 focus, ▼ GPS, ▲ phone, X kick (look behind: none, ▶ is the next weapon).
+// At the wheel: ZR gas, ZL brake, B handbrake, A out, Y view, L3 horn, − map, X radio play / pause, R next, L radio wheel, R3 focus, ▼ lights, ▲ phone
+// (steer, previous, source, GPS, look behind: none). The officer's set is unchanged. His slots missing from the older block took the default where free.
+export const DEF = [[0, 10, 3, 6, 7, 14, 15, 8, -1, -1, -1, -1, 1, 11, 13, 12, -1, 2], [7, 6, 1, 0, -1, -1, 3, 10, 8, 2, 5, -1, -1, 4, 11, -1, 13, 12, -1], [15, 10]];
+export const DEF_XCOL = 1;   // (the owner's green crosshair)
+// the former defaults (until 0.50.0), kept for the record:
+// [[0, 10, 3, 6, 7, 4, 5, 8, -1, -1, -1, -1, 1, 12, 13, 14, 15, 2], [7, 6, 1, 0, -1, -1, 3, 10, 8, 2, 5, 13, 12, 4, 14, -1, 11, 15, -1], [15, 10]]
+//    // (0.46.3, owner: "take a call with D-pad right": the police wheel on ▶ held (a tap: what ▶ does), the siren on L3 tapped (a hold: the horn))   // (0.16.34 look behind, held: ▶ on foot; at the wheel every button is taken: none by default, the right stick pulled down does it)   // (0.10.0: the phone on ◀ on foot, on ▶ at the wheel in the GPS's place: the phone's Maps does it)   // (0.9.3: R3 the headlights in a car)   // (0.9.0 the D-pad: on foot ▲ Focus, ▼ the GPS, ◀ ▶ free; at the wheel ▲ ▼ the radio, ◀ Focus, ▶ the GPS)   // (0.8.2: jump on X; 0.8.3 the car radio: X play / pause, R next, D-pad down previous, D-pad up Radio / Playlists, L held the radio wheel)
 const OLD_FOOT = '0,1,3,6,7,4,5,8,12,13,14,15';                // 0.6.4's defaults (sprint on B): taken as the new defaults
 // the buttons a player may choose (the standard layout without + and Home)
 export const PICK = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15];
@@ -31,7 +39,7 @@ export const ctl = {
     b: [Int8Array.from(DEF[0]), Int8Array.from(DEF[1]), Int8Array.from(DEF[2])],                        // action -> button (-1: none)
     rev: [new Int8Array(20).fill(-1), new Int8Array(20).fill(-1), new Int8Array(20).fill(-1)],               // button -> action (-1: none)
     invY: false, cam: 2,                                                         // the right stick: inverted up / down, speed (index of CAM_SPEEDS)
-    assist: 5, xcol: 0, xsize: 1, ver: 0                                         // (0.8.2) aim assist 0 (off) .. 10, the crosshair's colour and size (XCOLS, XSIZES); ver: bumped on each change
+    assist: 5, xcol: DEF_XCOL, xsize: 1, ver: 0                                         // (0.8.2) aim assist 0 (off) .. 10, the crosshair's colour and size (XCOLS, XSIZES); ver: bumped on each change
 };
 // the crosshair (Settings > Controls > Aiming): its colours (the second: over a target) and sizes
 export const XCOLS = [['#ffffff', '#ff4a3d'], ['#5cff7a', '#ff4a3d'], ['#ff4a3d', '#ffd23d'], ['#ffd23d', '#ff4a3d'], ['#4ae3ff', '#ff4a3d'], ['#ff5ce1', '#ffd23d']];
@@ -83,11 +91,11 @@ export function loadControls() {
         if (ok) for (let a = 0; a < L.length; a++) B[a] = L[a] | 0;
     }
     ctl.invY = !!s.iy; ctl.cam = s.cs >= 0 && s.cs < CAM_SPEEDS.length ? s.cs | 0 : 2;
-    ctl.assist = s.as >= 0 && s.as <= 10 ? s.as | 0 : 5; ctl.xcol = s.xc >= 0 && s.xc < XCOLS.length ? s.xc | 0 : 0; ctl.xsize = s.xs >= 0 && s.xs < XSIZES.length ? s.xs | 0 : 1; ctl.ver++;
+    ctl.assist = s.as >= 0 && s.as <= 10 ? s.as | 0 : 5; ctl.xcol = s.xc >= 0 && s.xc < XCOLS.length ? s.xc | 0 : DEF_XCOL; ctl.xsize = s.xs >= 0 && s.xs < XSIZES.length ? s.xs | 0 : 1; ctl.ver++;
     rebuild();
 }
 export function saveControls() { ctl.ver++; try { MyPC.save('pad', { v: 1, f: Array.from(ctl.b[0]), d: Array.from(ctl.b[1]), p: Array.from(ctl.b[2]), iy: ctl.invY ? 1 : 0, cs: ctl.cam, as: ctl.assist, xc: ctl.xcol, xs: ctl.xsize }); } catch (e) { /* standalone without storage */ } }
-export function resetControls() { for (let c = 0; c < 3; c++) ctl.b[c].set(DEF[c]); ctl.invY = false; ctl.cam = 2; ctl.assist = 5; ctl.xcol = 0; ctl.xsize = 1; rebuild(); saveControls(); }
+export function resetControls() { for (let c = 0; c < 3; c++) ctl.b[c].set(DEF[c]); ctl.invY = false; ctl.cam = 2; ctl.assist = 5; ctl.xcol = DEF_XCOL; ctl.xsize = 1; rebuild(); saveControls(); }
 // bind action a of set c to button btn (-1: none); the action that had btn gets a's old button (a swap), so nothing is lost
 export function bindTo(c, a, btn) {
     if (MOVE_ACTS[c].indexOf(a) >= 0) return;

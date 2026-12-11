@@ -5,6 +5,10 @@ then Step 4; one by one, after each one update this file and push"). Done work l
 release notes of `docs/DESIGN.md` / `CLAUDE.md`. The phone's plan stays in `docs/phone_funcs.md`, the whole game's plan in
 `docs/DESIGN.md` (section 14: Act 2 and Act 3 after this list).
 
+## Controller defaults (0.51.0)
+
+- Done: the owner's mapping is the default. Open: at the wheel the owner left radio previous / source, GPS and look behind unbound (as asked, not changed); on foot look behind is unbound because ▶ is the next weapon.
+
 ## Radio (0.50.0)
 
 - Done: remembers the last ride. Open: on foot, music the car started still pauses on getting out (kept as before); say if it should go on.

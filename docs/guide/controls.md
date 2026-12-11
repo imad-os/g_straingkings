@@ -63,6 +63,8 @@ camera; the sticks cannot be remapped. The **D-pad never walks**: its four direc
 
 ### On foot (defaults)
 
+Since 0.51.0 these are the buttons of the owner's own controller (see "The default mapping, decoded" below).
+
 | Button | Action (as named in Settings > Controls) |
 |---|---|
 | Left stick | Walk; pushed further, jog |
@@ -73,14 +75,14 @@ camera; the sticks cannot be remapped. The **D-pad never walks**: its four direc
 | **Y** | Strike (fists: jab, cross, then a combo) |
 | **ZL** | Aim (over the shoulder, crosshair) |
 | **ZR** | Shoot · talk: fires with a gun in hand; **with empty hands it talks** to the person you face. Beside your own car (empty hands) it **opens the trunk** for the drones |
-| **L / R** | Previous / next weapon |
 | **L3** (click the left stick) | Sprint (a switch: on until you let go of the stick or click again) |
 | **−** | City map |
-| **D-pad ▲** | Focus (slow motion) |
+| **D-pad ◀ / ▶** | Previous / next weapon |
+| **D-pad ▲** | Phone |
 | **D-pad ▼** | Next mission on the GPS (on / off) |
-| **D-pad ◀** | Phone |
-| **D-pad ▶** | Look behind (hold) |
-| R3 | free |
+| **R3** | Focus (slow motion) |
+| L, R | free |
+| Look behind | no button by default (you can give it one) |
 
 ### Driving (defaults; also boats and aircraft, see below)
 
@@ -94,18 +96,58 @@ camera; the sticks cannot be remapped. The **D-pad never walks**: its four direc
 | **A** | Get out |
 | **Y** | Change view (4 views in a car, the last one from the driver's seat; 3 on a two-wheeler) |
 | **L3** | Horn |
-| **R3** | Headlights: Auto / Dipped / High beam / Off |
+| **R3** | Focus |
 | **−** | City map |
 | **X** | Radio: play / pause |
 | **R** | Radio: next |
-| **D-pad ▼** | Radio: previous |
-| **D-pad ▲** | Radio / Playlists |
 | **L (hold)** | Radio wheel (choose with the right stick, let go to tune) |
-| **D-pad ◀** | Focus |
-| **D-pad ▶** | Phone |
-| GPS, Look behind | no button by default (you can give them one) |
+| **D-pad ▼** | Headlights: Auto / Dipped / High beam / Off |
+| **D-pad ▲** | Phone |
+| Radio previous, Radio / Playlists, GPS, Look behind, D-pad ◀ ▶ | no button by default (you can give them one) |
 
-The radio buttons only work when My PC has MyMusic ([Vehicles](vehicles.md#the-car-radio)).
+The radio buttons only work when My PC has MyMusic ([Vehicles](vehicles.md#the-car-radio)). **Settings > Controls > Reset
+controls** gives these buttons back (and the green crosshair); a mapping you saved yourself is never replaced by an update.
+
+### The default mapping, decoded
+
+The game saves your buttons as `pad` on the profile: `f` (on foot) and `d` (driving) list, for each action in this order,
+the number of its button (the standard gamepad layout, `-1` = no button). Source: `src/controls.js`.
+
+| No. | Button | | No. | Button |
+|---|---|---|---|---|
+| 0 | A | | 8 | − |
+| 1 | B | | 10 | L3 |
+| 2 | X | | 11 | R3 |
+| 3 | Y | | 12 | D-pad ▲ |
+| 4 | L | | 13 | D-pad ▼ |
+| 5 | R | | 14 | D-pad ◀ |
+| 6 | ZL | | 15 | D-pad ▶ |
+| 7 | ZR | | 9 / 16 | + / Home: not mappable |
+
+| Slot | On foot (`f`) | Button | | Slot | Driving (`d`) | Button |
+|---|---|---|---|---|---|---|
+| 0 | Get in · talk | A (0) | | 0 | Accelerate | ZR (7) |
+| 1 | Sprint | L3 (10) | | 1 | Brake · reverse | ZL (6) |
+| 2 | Strike | Y (3) | | 2 | Handbrake | B (1) |
+| 3 | Aim | ZL (6) | | 3 | Get out | A (0) |
+| 4 | Shoot · talk | ZR (7) | | 4, 5 | Steer left / right (stick only) | none |
+| 5 | Previous weapon | D-pad ◀ (14) | | 6 | Change view | Y (3) |
+| 6 | Next weapon | D-pad ▶ (15) | | 7 | Horn | L3 (10) |
+| 7 | City map | − (8) | | 8 | City map | − (8) |
+| 8-11 | Walk (stick only) | none | | 9 | Radio play / pause | X (2) |
+| 12 | Jump | B (1) | | 10 | Radio next | R (5) |
+| 13 | Focus | R3 (11) | | 11 | Radio previous | none |
+| 14 | GPS | D-pad ▼ (13) | | 12 | Radio / Playlists | none |
+| 15 | Phone | D-pad ▲ (12) | | 13 | Radio wheel (hold) | L (4) |
+| 16 | Look behind | none | | 14 | Focus | R3 (11) |
+| 17 | Kick | X (2) | | 15 | GPS | none |
+| | | | | 16 | Headlights | D-pad ▼ (13) |
+| | | | | 17 | Phone | D-pad ▲ (12) |
+| | | | | 18 | Look behind | none |
+
+Options saved with it: invert up / down off, camera speed Normal, aim assist 5 / 10, crosshair **Green** (the one default that
+differs from before), crosshair size Medium. The police officer's own buttons (command wheel on ▶ held, siren on L3 tapped)
+are unchanged.
 
 ### Boat (uses the driving set)
 

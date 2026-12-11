@@ -11,7 +11,7 @@
 // are described by build(screen) (texts, values, choices); the DOM is built once per screen and paint() only sets texts and
 // classes. Nothing here runs per frame: only on a press or a settings change.
 import { CUSTOM, COUNT, load, modeText, valueText, setIdx, optText, pips } from '../settings.js';
-import { POLICE, ACTS, RADIO_ACTS, MOVE_ACTS, FOOT, DRIVE, ctl, XCOLS, XSIZES, bindTo, resetControls, isDefault, glyph, saveControls } from '../controls.js';
+import { DEF_XCOL, POLICE, ACTS, RADIO_ACTS, MOVE_ACTS, FOOT, DRIVE, ctl, XCOLS, XSIZES, bindTo, resetControls, isDefault, glyph, saveControls } from '../controls.js';
 import { strokeRoute } from './gps.js';
 import { ACCENTS, HUD_PARTS, hudOpt, applyTheme, saveHud, resetHud, isDefaultHud } from './theme.js';
 import { MAP_CATS, mapIcon, mapState, setMapState } from './mapicons.js';
@@ -92,7 +92,7 @@ function sub(id, n, v, d, go, o) { const r = { id, k: 'sub', n, v, d, go }; if (
 function lvl(id, n, d, val, max, v, set) { return { id, k: 'lvl', n, d, val, max, v, set }; }
 const OF = (t) => [t.off, t.on];
 const pct = (t, m) => m ? m * 10 + ' %' : t.a_off;
-function ctlDefault() { return isDefault(FOOT) && isDefault(DRIVE) && isDefault(POLICE) && !ctl.invY && ctl.cam === 2 && ctl.assist === 5 && !ctl.xcol && ctl.xsize === 1; }
+function ctlDefault() { return isDefault(FOOT) && isDefault(DRIVE) && isDefault(POLICE) && !ctl.invY && ctl.cam === 2 && ctl.assist === 5 && ctl.xcol === DEF_XCOL && ctl.xsize === 1; }
 function careerSub(t) { return E.career() === 'badge' ? t.ti_crimeSub : t.ti_policeNew; }
 function hudSave() { applyTheme(); saveHud(); E.hudChanged(); }
 function build(name) {

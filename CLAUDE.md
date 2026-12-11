@@ -905,6 +905,14 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   quit mid-music continues on the next ride). Every vehicle with the radio goes through the one `inCar` edge in main.js (stolen /
   police / patrol cars too; boats and aircraft have no radio). Dev: `SK.openAppId`. Check: `tests/radio.mjs` section 4 (needs the newer SDK
   `_ref/g/sdk`: the old one lacks `MyPC.back`).
+- **0.51.0 the owner's controller mapping is the default** (owner 2026-12-11: "make my current buttons mapping the default for the game"; his profile's
+  `pad` block). `DEF` in `src/controls.js` (the old arrays kept in a comment): foot `0,10,3,6,7,14,15,8,-1,-1,-1,-1,1,11,13,12,-1,2`, wheel
+  `7,6,1,0,-1,-1,3,10,8,2,5,-1,-1,4,11,-1,13,12,-1` (his block was an older, shorter one: the missing slots, foot look behind / wheel look behind,
+  stay free; the officer's set unchanged); `DEF_XCOL = 1` (green crosshair; invert / camera / aim-assist / size already equal his). No conflicts in a set;
+  gas / brake, fire / aim, get in / out, handbrake, A / B in menus and + stay bound. Only fresh profiles and Settings > Controls > Reset controls get
+  it: a saved `pad` block loads untouched (`loadControls` unchanged; its padding of short old saves now uses the new defaults where a button is free).
+  Decoded table: `docs/guide/controls.md`. Check: `tests/padmap.mjs` (fresh, old save kept, reset; screenshots). Older tests that assume the old foot
+  defaults (`tests/controls.mjs`, `tests/behind.mjs`) were not rerun.
 - **0.49.0 the Tesla's new model** (owner 2026-12-11: "replace the existing tesla model with this uploaded one, but you need to optimize it
   ... max 10k triangles, and the interiors should not be seen from outside"): the style `tesla` (13) is drawn from the owner's
   `roadster.glb` (43 k triangles, 14 MB, 4096 px interior texture; kept in `raw/tesla/`, never committed) made by
