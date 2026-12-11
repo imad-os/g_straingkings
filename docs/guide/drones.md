@@ -24,14 +24,13 @@ Inside, at the counter (**See the drones**):
 
 "Bought. It rides in the trunk of your own car." Each is bought once and kept in your save.
 
-In the **police career** the drone shops are closed to you, but **the police quadcopter comes with your patrol car**.
+In the **police career** the drone shops are closed to you, but **the police quadcopter and RC plane come with your patrol car**.
 
 ## Launching a drone
 
-1. Stand beside **one of your own vehicles** (a registered car, e.g. the C3, or your patrol car), on foot, with **no gun
-   in your hands**.
-2. Open the trunk: **ZR** on a controller (with empty hands, ZR is the talk button; beside your car it opens the trunk),
-   **CH +** on the remote. The prompt shows "RC vehicles".
+1. Stand beside **one of your own vehicles** (a registered car, e.g. the C3, or your patrol car), on foot.
+2. Open the trunk: **ZR** on a controller (beside your car it opens the trunk; with a gun in your hand too, as long as
+   you are not aiming with ZL and nobody hostile is within 35 m), **CH +** on the remote. The prompt shows "RC vehicles".
 3. **◀ ▶** choose among the drones you own, **A / OK** launches it (2 m in front of you; the plane is thrown from the
    hand). **B / Back** closes.
 

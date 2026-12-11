@@ -55,7 +55,7 @@ function agent() {
         unit: 0, slot: 0, posT: 0,                      // (0.8.4) the law's unit (ACC_U), the place in the team (spread round him), a new spot in posT s
         resist: false, lostT: 0, accK: 1,
         ally: false, tgt: null, tgtT: 0, onAlly: false,   // (0.16.0) the partner: at his side, takes on his enemies (tgt); an enemy's shots at her (onAlly)                // accK: aim (0.13.1: a story crew's, by the mission: src/sim/missions.js)                      // (0.10.8) a robbed driver who only tries to stop him (shoves); seconds he has lost him
-        ctag: '', booked: false, escaped: false, civ: false, pose: '', poseF: -1, sus: null, hold: false, talking: false, gone: false, letgo: false, dest: null, destT: 0.5, best: 0.5, way: null, hat: -1, uniK: 0, hatC: null, bt: 0.5, post: 0, leg: 0, patT: 0.5, pat: 0, pcx: 0.5, pcz: 0.5, pr: 0.5, goT: 0.5, inT: 0.5 };   // (0.47.0: every field set later (cop.js, romance.js, salmawalk.js, spy.js, military.js, missions.js, vice.js, gigs.js, the looks) declared here: one shape for all; timers as doubles)
+        ctag: '', booked: false, escaped: false, civ: false, pose: '', poseF: -1, sus: null, hold: false, talking: false, gone: false, letgo: false, dest: null, destT: 0.5, best: 0.5, way: null, hat: -1, uniK: 0, hatC: null, bt: 0.5, post: 0, leg: 0, patT: 0.5, pat: 0, pcx: 0.5, pcz: 0.5, pr: 0.5, goT: 0.5, inT: 0.5, faint: -0.5, fup: 0, fbase: 0.5, fseed: 0.5, fdx: 0.5, fdz: 0.5 };   // (0.52.0 faint..fdz: a suspect subdued by the police, src/sim/cop.js faint(): lying, alive, stirring)   // (0.47.0: every field set later (cop.js, romance.js, salmawalk.js, spy.js, military.js, missions.js, vice.js, gigs.js, the looks) declared here: one shape for all; timers as doubles)
 }
 export function initAgents() {
     for (let i = 0; i < MAXA; i++) {
@@ -119,6 +119,7 @@ export function spawnAgent(role, w, x, z, h) {
     A.resist = false; A.lostT = 0; A.civ = false; A.dmgK = 1; A.accK = 1; A.rateK = 1; A.ring = false; A.cheer = 0; A.friend = false; A.talk = 0; A.walkV = 1.4; P.block = -0.5; P.burn = 0;
     A.ally = false; A.tgt = null; A.tgtT = 0; A.onAlly = false; A.pose = ''; A.poseF = -1; A.sus = null; P.noDie = false; A.hold = false; A.talking = false; A.gone = false; A.letgo = false; A.dest = null;
     A.pat = 0;                                                      // (0.47.0: a body used again no longer walks the last story foe's patrol)
+    A.faint = -0.5; A.fup = 0;                                      // (0.52.0: a body used again is not lying out cold)
     P.on = true; P.hp = role === 0 ? 100 : 85; P.down = 0; P.knock = 0; P.bal = 0; P.threat = false; P.extraLife = 30; P.onHurt = onHurtA; P.onDeath = onDeathA;
     P.x = P.rx = x; P.z = P.rz = z; P.y = A.y; P.h = P.rh = h; P.clip = clipOf('idle'); P.frame = R() * P.clip.n; P.w2 = 0; P.rate = 1; P.stand = true;
     return A;
@@ -204,6 +205,10 @@ export function updateAgents(dt) {
         if (!A.hostile && A.aggro > 0 && A.sees && d < A.aggro) setHostile(A, true);   // a crew on guard: too close
         runOver(A, P);
         if (P.down > 0) continue;
+        if (A.faint >= 0) {                                         // (0.52.0) out cold (src/sim/cop.js): lying there, nothing else
+            A.speed = 0; let fy; if (P.inRoom && room.on) fy = room.y; else { GQ[0] = A.x; GQ[1] = A.z; groundV(); fy = GQ[2]; }
+            A.y += (fy - A.y) * Math.min(1, dt * 14); A.px = A.x; A.pz = A.z; animate(A, P, dt); continue;
+        }
         A.t += dt; A.cool -= dt;
         let want = 0, mh = A.h, face = -99;
         if (A.hitT > 0) A.hitT -= dt;
@@ -462,6 +467,36 @@ function melee(A, W, dt, d) {
         if (A.actT >= dur) A.act = 0;
     } else if (A.actT > 0.12) A.act = 0;                        // a shot's recoil pose
 }
+// (0.52.0, owner: "the police can spare the criminal's life ... like fainting ... they must stay alive and moving legs or arms when
+// lying down") a suspect subdued (src/sim/cop.js faint()): the library's knockback falls him away from the blow, then he lies there
+// stirring: the first part of getUp (on his back, an arm and a knee coming up) played back and forth, slow and uneven, with rests.
+// A.fup > 0: coming round, getUp played on to its end, then A.faint < 0 hands him back (src/sim/cop.js). No allocation.
+let FKB = null, FGU = null;
+export function faintStart(A, fx, fz) {
+    const P = A.P; let dx = A.x - fx, dz = A.z - fz; const d = Math.sqrt(dx * dx + dz * dz) || 1; dx /= d; dz /= d;
+    A.faint = 0.001; A.fup = 0; A.fbase = 0.5; A.fseed = R() * 6.2832; A.fdx = dx; A.fdz = dz;
+    A.mode = 4; A.speed = 0; A.gx = A.x; A.gz = A.z; A.hitT = 0; A.act = 0; A.mv = null; A.pose = ''; A.poseF = -1;
+    A.h = Math.atan2(-dx, -dz); P.knock = 0; P.w2 = 0; P.stag = 0;   // (facing the blow: the knockback falls him away from it; a fist knockdown under way is let go)
+}
+export function faintUp(A) { if (A.faint >= 0 && A.fup <= 0) A.fup = 0.001; }
+function faintPose(A, P, dt) {
+    if (!FKB) { FKB = clipOf('knockback'); FGU = clipOf('getUp'); }
+    if (A.fup > 0) {                                            // coming round: up from where the stirring left him
+        A.fup += dt; const up = FGU.n / 30 * 1.15, u = Math.min(1, A.fup / up);
+        P.clip = FGU; P.frame = Math.min(FGU.n - 1, A.fbase + u * (FGU.n - 1 - A.fbase));
+        if (u >= 1) { A.faint = -0.5; A.fup = 0; P.clip = clipOf('idle'); P.frame = 0; }
+        return;
+    }
+    A.faint += dt; const t = A.faint, fall = FKB.n / 30;
+    if (t < fall) {                                             // the fall, sliding back a little (~0.9 m, slowing), never into a wall
+        const u = t / fall, u0 = Math.max(0, u - dt / fall), db = ((1 - u0) ** 3 - (1 - u) ** 3) * 0.9;
+        const nx = A.x + A.fdx * db, nz = A.z + A.fdz * db;
+        if (!sightBlocked(A.x, A.y + 0.5, A.z, nx, A.y + 0.5, nz)) { A.x = P.x = P.rx = nx; A.z = P.z = P.rz = nz; }
+        P.clip = FKB; P.frame = Math.min(FKB.n - 1, t * 30); return;
+    }
+    const s = Math.min(t - fall, 1.5) * 0.667, w = 0.5 + 0.5 * Math.sin((t - fall) * 1.6 + A.fseed), g = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin((t - fall) * 0.37 + A.fseed * 1.7));   // (a slow stir, now stronger, now weaker; eased in from the fall's last pose)
+    P.clip = FGU; P.frame = A.fbase = FGU.n * (0.015 + 0.14 * w * g * s);
+}
 // the clips: walk / jog / run blended by speed (one phase, as his), the gun up, a strike, a flinch, holding him
 function footFrame(c, body, ph) { const f = c.foot ? c.foot[body] || 0 : 0; let u = ph + f; if (u >= 1) u -= 1; return u * c.n; }
 function animate(A, P, dt) {
@@ -471,6 +506,7 @@ function animate(A, P, dt) {
     if (A.act === 1) { const c = clipOf(AWP[A.w].clip); P.clip = c; P.frame = Math.min(c.n - 1, A.actT * 30 / 0.8); return; }
     if (A.arrestT > 0.05) { const c = clipOf('interact'); P.clip = c; P.frame = Math.min(c.n - 1, A.arrestT * 30); return; }
     if (A.talk > 0) A.talk -= dt;
+    if (A.faint >= 0) { faintPose(A, P, dt); return; }          // (0.52.0 a suspect out cold: src/sim/cop.js)
     if (A.pose && A.mode === 4 && A.speed < 0.3) { const c = clipOf(A.pose); P.clip = c; P.frame = A.poseF >= 0 ? Math.min(c.n - 1, A.poseF) : (A.idleT = (A.idleT + dt * 30) % c.n); return; }   // (0.40.0 a suspect: hands up / lying down, src/sim/cop.js)
     if (A.mode === 4 && A.speed < 0.3) { const tk = A.cheer || A.talk > 0, c = clipOf(tk ? 'talk' : 'idle'); A.idleT = (A.idleT + dt * 30 * (A.cheer ? 1.25 : 1)) % c.n; P.clip = c; P.frame = A.idleT; P.w2 = 0; return; }   // watching: gesturing or standing
     const v = A.speed, gun = !AWP[A.w].melee && ((A.hostile && A.sees && !A.arrest) || (A.ally && !!A.tgt && A.tgt.on && A.tgt.P.hp > 0));   // (0.16.0: the partner aims at her target)

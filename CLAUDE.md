@@ -905,6 +905,24 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   quit mid-music continues on the next ride). Every vehicle with the radio goes through the one `inCar` edge in main.js (stolen /
   police / patrol cars too; boats and aircraft have no radio). Dev: `SK.openAppId`. Check: `tests/radio.mjs` section 4 (needs the newer SDK
   `_ref/g/sdk`: the old one lacks `MyPC.back`).
+- **0.52.0 suspects never killed, custody to the station, the police drones** (owner 2026-12-11: "in the police career the police can spare
+  the criminal's life by shooting his legs or arms, then I go and arrest him; when there are many I can beat them all, then arrest them all
+  and get them to the police station ... like fainting; aim assist can be a pain, so make them faint always and never kill; they must stay
+  alive and moving legs or arms when lying down"; then "the drones need to be added to the police vehicles, there are missions requiring it").
+  combat.js `hurt()` hands a suspect's hit to cop.js **`copHit`** (0 not his, 1 taken, 2 already out cold); `shoot()` records each hit's zone
+  (`HITZ` / `HZ`: legs below 0.92 m, an arm wide of the chest at 1.0-1.5 m). Legs = down at once, an arm = the weapon falls (fighting: hands
+  up), worn to `FAINT_HP` 30 = out cold (`faint()`); suspects `P.noDie`. agents.js `faintStart` / `faintUp` / `faintPose` (fields `faint`
+  `fup` `fbase` `fseed` `fdx` `fdz`; knockback fall sliding ~0.9 m, then the first ~15 % of getUp played back and forth with an uneven
+  amplitude = stirring; the update loop leaves him lying); fight.js knockDown refuses one out cold. Sus states **faint**, **wake** (came round
+  alone after 90 s), **custody** (arrested on a call: follows him), **held** (in his car: loaded within 14 m of the car he drives, out with
+  him); `C.tr` + GPS to the nearest station (copEnv `station` / `toStation`); booked within 32 m of a station on foot or stopped (< 3 m/s)
+  -> the old booked path pays; `C.dist` = the station's distance then (call card `sb_toStation`, phone Dispatch row); no `farT` while
+  `C.tr`. Cases still book on the spot. `loose(A)`: force excused only on a suspect still free (out cold: only the first 1.5 s). Strings
+  `src/i18n-subdue.js` (`sb_*`). **Drones:** the officer's kit puts the pistol in hand, so ZR fired and never opened the patrol car's trunk:
+  main.js `trunkWithGun()` (gun out, not aiming, no hostile within 35 m, beside his own / patrol car: ZR = the trunk); `rcOwned` gives the
+  officer the quadcopter and the RC plane. Built here with esbuild 0.28.2 (/opt/npm-tools; the registry is not reachable) and earcut 3.0.1
+  from its git tag. Check: `SDK=... node tests/subdue.mjs <out>` (the trunk with a gun out, a leg shot, blows, stirring, no kill, cuff, comes
+  round, custody, into the car, booked, paid; in the cloud: `ANGLE=swiftshader CHROMIUM_WEBGL_RENDERER= CHROMIUM_KEEP_GL_SWITCHES=1`).
 - **0.51.3** (owner: "make it look better, especially on the My PC desktop where it is small"): the icon cropped tight on the car's front (light bar, the green and red stripes, the headlight), colour and contrast lifted, sharpened, a larger corner radius; checked readable at 48 px.
 - **0.51.2** (owner 2026-12-11): the icon is the owner's picture of the Sûreté Nationale police car at sunset (`icon.png` 512x512, the picture's rounded corners made transparent); the README rewritten (name Tanger City, what the game is, both careers, the guide, credits, the icon); the app description in `mypc-app.json` updated.
 - **0.51.1** (owner: "the horn only sounds when I hold L3 for a specific time, shorter or longer it doesn't horn, I need it to horn as long as I press"): `assets/audio/loop/horn.ogg` is 0.3 s of honk and 0.7 s of silence and the loop used to start at a random place, so it only sounded when the press met the honk. Now only its steady part loops (`HORN_A` / `HORN_B` in src/audio/sound.js, a seamless loop pair found on the samples), started at once: the horn sounds as long as the button is down. `tests/horn.mjs` renders 3 s of the loop and checks it is loud throughout with no click. (In a police car a tap of the horn button is still the siren, a hold the horn: 0.46.0.)

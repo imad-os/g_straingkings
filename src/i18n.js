@@ -12,6 +12,7 @@ import { SALMATXT } from './i18n-salma.js';
 import { CARSTXT } from './i18n-cars.js';
 import { CAREERTXT } from './i18n-career.js';
 import { FIXTXT } from './i18n-fix.js';   // (0.47.0)
+import { SUBTXT } from './i18n-subdue.js';   // (0.52.0)
 import { MENUTXT } from './i18n-menu.js';   // (0.48.0)
 // Every text of the game in English, French, Spanish and Arabic (fallback English; Arabic mirrors menus only).
 export const TEXT = {
@@ -341,4 +342,5 @@ for (const l in ACT2TXT) Object.assign(TEXT[l], ACT2TXT[l]);   // 0.17.0: Act 2'
 for (const l in CARSTXT) { const C = CARSTXT[l]; for (const k in C) if (k === 'gg_kind2') Object.assign(TEXT[l].gg_kind, C[k]); else if (k === 'bk_k2') Object.assign(TEXT[l].bk_k, C[k]); else TEXT[l][k] = C[k]; }   // 0.39.0: cars, garages, parkings, the Tesla, races, drone circuits (src/i18n-cars.js)
 for (const l in CAREERTXT) { const C = CAREERTXT[l]; for (const k in C) if (k === 'tk_o') Object.assign(TEXT[l].tk_o, C[k]); else if (k === 'tk') Object.assign(TEXT[l].tk, C[k]); else TEXT[l][k] = C[k]; }   // 0.40.0: the police career (src/i18n-career.js)
 for (const l in FIXTXT) Object.assign(TEXT[l], FIXTXT[l]);   // 0.47.0: the texts the fixes added (src/i18n-fix.js)
+for (const l in SUBTXT) Object.assign(TEXT[l], SUBTXT[l]);   // 0.52.0: the police career's non-lethal force and custody (src/i18n-subdue.js)
 for (const l in MENUTXT) Object.assign(TEXT[l], MENUTXT[l]);   // 0.48.0: the menus' one layout, renamed rows (src/i18n-menu.js)

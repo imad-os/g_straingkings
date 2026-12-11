@@ -53,7 +53,7 @@ await page.waitForTimeout(700);
 await shot('cop_call_offered');
 await ev(() => window.SK.openCmdWheel('menu')); await page.waitForTimeout(500);
 const wheel = await ev(() => [...document.querySelectorAll('.cw-it span')].map(e => e.textContent));
-check(wheel.length === 8 && wheel.includes('Cuff') && wheel.includes('Arrest'), 'the command wheel: ' + wheel.join(', '));
+check(wheel.length === 9 && wheel.includes('Cuff') && wheel.includes('Arrest'), 'the command wheel: ' + wheel.join(', '));
 await shot('cop_wheel');
 await ev(() => window.SK.closeCmdWheel(false));
 await ev(() => window.SK.copOrder('accept'));
@@ -75,9 +75,14 @@ check(msgs.join(' ') === 'stop:stopped hands:hands cuff:cuffed search:cuffed', '
 const before = await ev(() => ({ m: window.SK.game.money, xp: window.SK.career.xp, arr: window.SK.career.st.arr }));
 await ev(() => window.SK.copOrder('arrest'));
 await shot('cop_arrest');
+// (0.52.0) on a call the arrested suspect is in his custody: walked to a station's door, he is booked there
+const cus = await ev(() => { const C = window.SK.cop.call; return C ? { st: C.sus[0] && C.sus[0].sus && C.sus[0].sus.st, tr: C.tr } : null; });
+check(cus && cus.st === 'custody' && cus.tr, 'arrest: in custody, to a station (' + JSON.stringify(cus) + ')');
+await ev(() => { const K = window.SK, S = K.SHOPS.find(q => q.id === 'police'), A = K.cop.call.sus[0]; K.walkTo(S.x + 8, S.z + 4, 0); A.x = A.P.x = A.P.rx = S.x + 9; A.z = A.P.z = A.P.rz = S.z + 5; });
+await settle();
 await page.waitForFunction(() => !window.SK.cop.call, null, { polling: 200, timeout: 8000 }).catch(() => {});
 const after = await ev(() => ({ m: window.SK.game.money, xp: window.SK.career.xp, arr: window.SK.career.st.arr, res: window.SK.cop.lastRes }));
-check(after.res === 'done' && after.arr === before.arr + 1 && after.m > before.m && after.xp > before.xp, 'arrest closes the call: pay and XP (' + JSON.stringify([before, after]) + ')');
+check(after.res === 'done' && after.arr === before.arr + 1 && after.m > before.m && after.xp > before.xp, 'booked at the station: the call closes, pay and XP (' + JSON.stringify([before, after]) + ')');
 await page.waitForTimeout(800);
 await shot('cop_call_done');
 

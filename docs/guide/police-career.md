@@ -73,8 +73,9 @@ There is no police motorbike yet: the motorcycle squad drives the patrol car.
 | Rapid response coupé | Lieutenant |
 
 Only **your own patrol car** can be driven: colleagues' police cars stay theirs ("A colleague's car. Take your own patrol
-car at the station."). **The police drone (quadcopter) comes with the patrol car**: open its trunk like any of your own
-cars ([Drones](drones.md#launching-a-drone)). You do not need to buy it. The police drone reaches **900 m** from where you
+car at the station."). **The police drones (the quadcopter and the RC plane) come with the patrol car**: open its trunk like any of your own
+cars ([Drones](drones.md#launching-a-drone)). You do not need to buy them. With the issued gun in your hand, **ZR** beside the patrol car
+still opens the trunk, as long as you are not aiming (ZL) and nobody hostile is within 35 m; otherwise ZR fires. The police drone reaches **900 m** from where you
 launch it (a bought drone: 500 m); farther and the signal is lost.
 
 **You always have a patrol car on shift.** When your shift starts, your patrol car waits outside the police station. If you
@@ -93,8 +94,14 @@ and the flashing lights on or off. **Hold** it for the horn.
   phone's **Dispatch** app. Take it with a **quick tap of ▶** (on foot or at the wheel), the **command wheel → Take the
   call** (hold ▶), or **Dispatch > Take the call** (or **Decline** there); the GPS is set. An offered call expires
   (another unit takes it), and it goes when a case of the day begins.
-- With two suspects, the card counts them as you arrest them (1 / 2 arrested). One arrested and the other gone still
+- With two suspects, the card counts them as you book them (1 / 2 arrested). One booked and the other gone still
   closes the call, at half pay.
+- **Taking them in:** an arrested suspect from a call is **in your custody**: cuffed, he walks behind you, and he gets
+  into your car when you drive off within 14 m of him (he gets out with you). The GPS goes to the nearest police station,
+  and the call card shows "1 in custody · station … m". At a station (within ~30 m of its door, on foot or stopped in the
+  car) everyone in your custody is **booked** ("Booked at the station: 2 in the cells"), and that closes the call with its
+  pay and XP. A call is not dropped for being far from the scene while you take them in. In a case of the day the arrest
+  still books the suspect on the spot (a van takes him).
 
 | Call | Suspects | Pay on shift | XP |
 |---|---|---|---|
@@ -108,6 +115,19 @@ Suspects are **cooperative** (obey), **nervous** (run when ordered; chase and ta
 shoot). Force against a suspect of your call is your job, not misconduct: that includes shooting at them from a
 distance and ramming their car, on a call's scene or in a case of the day.
 
+**Suspects are never killed.** In the police career, a suspect of a call or a case is never killed, whoever hurts him
+(your shots, your fists, a colleague's shots, fire, a car):
+
+- Shot in the **legs** (below the hips, with free aim): he goes down at once.
+- Shot in an **arm** (wide of the chest): his weapon falls from his hand; if he was fighting, he gives up (hands up).
+- Hit anywhere else, by shots or blows: he flinches, and once worn down he falls **out cold** ("Suspect down and
+  subdued: cuff him"). With aim assist on, your shots go to the body: that works too, it only takes a few more.
+- On the ground he stays alive: he lies there stirring, an arm and a knee moving. Orders like Hands up do nothing ("Out
+  cold on the ground: cuff him"). **Cuff** or **Arrest** him there; a few seconds later he comes round and stands up in
+  cuffs. Left alone for about a minute and a half, he comes round by himself and runs again (or stands, if cooperative).
+- With several suspects, you can put them all down, then cuff and arrest them one by one and take them all to the station.
+- Blows on a suspect who is already out cold, in cuffs or in custody are misconduct (the blow that put him down is not).
+
 ## The command wheel
 
 **Hold ▶** (D-pad right; Settings > Controls > Police moves it), choose with the **right stick**, **let go of ▶** to
@@ -118,16 +138,16 @@ give the order (the D-pad moves the pointer too). It works on foot and at the wh
 | Stop! | Stops a person (civilians stop for you for a moment) |
 | Hands up | Then cuff |
 | Get down | Then cuff |
-| Cuff | Needs hands up or on the ground first |
+| Cuff | Needs hands up or on the ground first (or out cold) |
 | Search | After cuffing; may find a knife, stolen phones, a pistol or contraband cigarettes |
-| Arrest | After cuffing, or straight away on a suspect with hands up or on the ground (cuffs him too): a van takes the suspect to the station; the call pays |
+| Arrest | After cuffing, or straight away on a suspect with hands up, on the ground or out cold (cuffs him too): on a call he is in your custody, take him to a police station; the call pays when he is booked there. In a case of the day a van takes him |
 | Take the call | Accept the offered dispatch call |
 | Backup | Officers come to your side |
 | Let go | From a few steps: frees a stopped or cooperative suspect who was searched and found clean (not in a story case, not one carrying something). Counts as dealt with: half the XP, no pay when nobody was arrested |
 
 Talking to people as an officer adds orders (stop, papers, frisk). Colleagues greet you in the street.
 
-A call you leave ends by itself: more than 400 m from the scene and every suspect for a minute, it goes to someone else. Dying or being arrested ends the call too.
+A call you leave ends by itself: more than 400 m from the scene and every suspect for a minute (not while you take arrested suspects to a station), it goes to someone else. Dying or being arrested ends the call too.
 
 ## Misconduct and going rogue
 

@@ -528,6 +528,14 @@ function padHint(c, bike) {
 // ZR punches and Y punches too") one thing to a button on a controller: A the places and vehicles, Y the strike, ZL the aim,
 // ZR shooting with a gun in hand and talking to people without one. With a gun out (or the fire button unset) A talks as before.
 function gunOut() { return !WEAPONS[arms.cur].melee; }
+// (0.52.0, owner: "the drones need to be added to the police vehicles, there are missions requiring it"): the officer's kit puts a gun
+// in his hand (issueKit), and with a gun out the fire button fired, so a controller never opened the patrol car's trunk. Beside his own
+// or his patrol car, not aiming and nobody hostile within 35 m, the fire button opens the trunk with a gun in hand too.
+function trunkWithGun() {
+    if (!gunOut() || val(FOOT, F.aim) > 0.3 || devAim || !ownCarNear()) return false;
+    for (let i = 0; i < agents.list.length; i++) { const A = agents.list[i]; if (A.on && A.hostile && A.P.hp > 0 && (A.x - player.x) ** 2 + (A.z - player.z) ** 2 < 1225) return false; }
+    return true;
+}
 function aTalks() { return btnOf(FOOT, F.fire) < 0 || gunOut(); }
 function padTalk() {                                       // the talk button: Salma first, then whoever he faces
     if (camMode !== 5 || !player.on || player.knockT > 0) return;
@@ -569,7 +577,7 @@ function hudPromptUpdate() {
     else if (!menuState.open && !seq.on && camMode === 3 && drive.on) k = (drive.veh.bike ? 'off' : 'out') + key;
     // (0.24.0: where talking has a button of its own, a place or a car beside him keeps the interact prompt)
     if (!k && own && !menuState.open && !seq.on && !talk.on && camMode === 5 && player.on) k = salmaNear() ? 'S' + tkey : talkNear() ? 'p' + tkey : '';
-    const kit = !menuState.open && !seq.on && !talk.on && !(pads && gunOut()) && ownCarNear() ? (pick.open ? 'P' + pick.i + Math.floor(rc.bat[pick.i]) : 'c') : '';   // (with a gun out ZR fires: no trunk)
+    const kit = !menuState.open && !seq.on && !talk.on && !(pads && gunOut() && !trunkWithGun()) && ownCarNear() ? (pick.open ? 'P' + pick.i + Math.floor(rc.bat[pick.i]) : 'c') : '';   // (with a gun out ZR fires: no trunk)
     if (pick.open) k = '';
     if (k + '|' + kit === promptK) return;
     promptK = k + '|' + kit; hudPrompt.textContent = '';
@@ -596,7 +604,7 @@ function focusLook(rdt) {
 let devAim = false;                                                 // (dev: SK.aimHold(true) holds the aim button: checks)
 function footInput(dt) {
     const pads = PADS.n, turn = (held.left ? 1 : 0) - (held.right ? 1 : 0);
-    const aim = val(FOOT, F.aim) > 0.3 || devAim, fire = gunOut() && val(FOOT, F.fire) > 0.3;   // (0.24.0: without a gun the fire button talks, it does not punch)
+    const aim = val(FOOT, F.aim) > 0.3 || devAim, fire = gunOut() && val(FOOT, F.fire) > 0.3 && !trunkWithGun();   // (0.24.0: without a gun the fire button talks, it does not punch)
     const fireHit = fire && !fireWas; fireWas = fire;
     const easy = easyT > 0; if (easyT > 0) easyT -= dt;
     game.dmgK = pads ? 1 : 0.6;                                     // the remote alone (Easy controls): hits hurt less
@@ -2660,6 +2668,8 @@ const copEnv = {
     shout: (id) => { const L = t['sh_' + id]; if (L) copSay(t.c_you, pickLine(L)); },
     obeyNear: () => { let P = null, bd = 100; for (let i = 0; i < crowd.active; i++) { const Q = crowd.list[i]; if (!Q.on || Q.hero || Q.rider || Q.inRoom !== room.on) continue; const d = (Q.rx - player.x) ** 2 + (Q.rz - player.z) ** 2; if (d < bd) { bd = d; P = Q; } } if (!P) return false; P.chat = 15; P.chatH = Math.atan2(player.x - P.rx, player.z - P.rz); P.fear = 0; return true; },
     sfx: () => {},                                                                   // (no handcuff recording yet: silent)
+    station: (x, z) => nearStation(x, z),                                            // (0.52.0: those he arrested are booked at a station's door)
+    toStation: () => { const m = mePos(), S = nearStation(m[0], m[1]); if (S) navSet('pin', 'call', t.cr_wayStation, S.x, S.z); },
     say: (key, n) => toast((t[key] || key).replace('%d', n), 4000),
     colleague: (key) => copSay(t.cg_name, pickLine(t[key])),
     heat: () => heat.level,
@@ -3174,7 +3184,7 @@ function onButton(i, pressed) {
         const a = actAt(c, i);
         if (c === FOOT) {
             if (a === F.interact) padInteract();
-            else if (a === F.fire) { if (!gunOut()) padTalk(); }          // (0.24.0: ZR without a gun talks; with one it fires, in footInput)
+            else if (a === F.fire) { if (!gunOut() || trunkWithGun()) padTalk(); }          // (0.24.0: ZR without a gun talks; with one it fires, in footInput)
             else if (a === F.sprint) { if (isClick(FOOT, F.sprint)) { sprintOn = !sprintOn; sprintOffT = 0; } }
             else if (a === F.attack) strikeHit = true;
             else if (a === F.kick) kickTry();                               // (0.21.1 the kick's own button: with the fists, someone in reach in front; src/sim/fight/fight.js)

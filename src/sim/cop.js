@@ -4,7 +4,7 @@
 // call, backup), colleagues who greet him, and who turn on him if he behaves like a criminal. src/sim/career.js keeps the career
 // and his record; main.js gives the world through copInit's env. No allocation per frame (incidents are made once per call).
 import { career, isPolice, addXp, rankOf } from './career.js';
-import { agents, spawnAgent, walkAgent, setHostile, freeAgent } from './agents.js';
+import { agents, spawnAgent, walkAgent, setHostile, freeAgent, faintStart, faintUp } from './agents.js';
 import { unitFor } from './uniforms.js';
 import { player } from './player.js';
 import { drive } from './drive.js';
@@ -48,7 +48,7 @@ function placeAt(d0, d1) {
 function newCall() {
     const onShift = career.shift, kind = KLIST[(R() * (onShift ? KLIST.length : 3)) | 0];
     const p = placeAt(onShift ? 180 : 70, onShift ? 480 : 150); if (!p) return false;
-    cop.call = { kind, x: p[0], z: p[1], h: p[2], st: 0, t: onShift ? 30 : 45, sus: [], out: {}, all: 0, street: E.street(p[0], p[1]), dist: 0, met: false, car: null, farT: 0 };   // (0.47.0 farT: away from the scene)
+    cop.call = { kind, x: p[0], z: p[1], h: p[2], st: 0, t: onShift ? 30 : 45, sus: [], out: {}, all: 0, street: E.street(p[0], p[1]), dist: 0, met: false, car: null, farT: 0, tr: false };   // (0.52.0 tr: arrested suspects with him, on the way to a station)   // (0.47.0 farT: away from the scene)
     cop.made++; cop.ver++;
     E.offered(cop.call);
     return true;
@@ -58,9 +58,9 @@ function newCall() {
 export function caseScene(x, z) {
     if (cop.call && cop.call.kind === 'case') return;
     if (cop.call) endCall('gone');
-    cop.call = { kind: 'case', x, z, h: 0, st: 2, t: 1e9, sus: [], out: {}, all: 0, street: E ? E.street(x, z) : '', dist: 0, met: true, car: null, farT: 0 }; cop.ver++;   // (0.47.0 farT: as a call's)
+    cop.call = { kind: 'case', x, z, h: 0, st: 2, t: 1e9, sus: [], out: {}, all: 0, street: E ? E.street(x, z) : '', dist: 0, met: true, car: null, farT: 0, tr: false }; cop.ver++;   // (0.47.0 farT: as a call's) (0.52.0 tr: one shape with a call's)
 }
-export function caseAdd(A, nat, tag) { if (!cop.call || cop.call.kind !== 'case') return; A.ctag = tag; A.booked = A.escaped = false; A.sus = { nat, st: 'calm', t: 0, hold: 0, found: '' }; A.P.noDie = false; cop.call.sus.push(A); cop.ver++; }
+export function caseAdd(A, nat, tag) { if (!cop.call || cop.call.kind !== 'case') return; A.ctag = tag; A.booked = A.escaped = false; A.sus = { nat, st: 'calm', t: 0, hold: 0, found: '' }; A.P.noDie = true; cop.call.sus.push(A); cop.ver++; }   // (0.52.0 noDie: a suspect is never killed in the police career, copHit)
 // how the case's suspects (tag) stand: out = [still in play, booked, down, escaped]
 export function caseCount(tag, out) {
     out[0] = out[1] = out[2] = out[3] = 0; const C = cop.call; if (!C || C.kind !== 'case') return out;
@@ -101,7 +101,7 @@ function makeScene(C) {
     for (let i = 0; i < K.n; i++) {
         const x = C.x + hx * (2.2 + i * 1.4), z = C.z + hz * (2.2 + i * 1.4), A = spawnAgent(1, K.w[Math.min(i, K.w.length - 1)], x, z, C.h + Math.PI / 2);
         if (!A) continue;
-        A.sus = { nat: natPick(K, i), st: 'calm', t: 0, hold: 0, found: '' }; A.tag = 'sus'; A.mode = 4; A.P.noDie = false;
+        A.sus = { nat: natPick(K, i), st: 'calm', t: 0, hold: 0, found: '' }; A.tag = 'sus'; A.mode = 4; A.P.noDie = true;   // (0.52.0: never killed, copHit)
         if (C.kind === 'fight' && i === 1) A.h = A.P.h = A.P.rh = C.h - Math.PI / 2;
         C.sus.push(A);
     }
@@ -125,7 +125,7 @@ function react(A) {
 // the nearest suspect still in play within d m (or null)
 function nearSus(d) {
     const C = cop.call; if (!C) return null; let B = null, bd = d * d; const Q = me();   // (0.47.0: me())
-    for (const A of C.sus) { if (!A.on || !A.sus || A.P.hp <= 0 || A.sus.st === 'booked' || A.sus.st === 'free') continue; const q = (A.x - Q[0]) ** 2 + (A.z - Q[1]) ** 2; if (q < bd) { bd = q; B = A; } }   // (0.47.0: one let go is out of it)
+    for (const A of C.sus) { if (!A.on || !A.sus || A.P.hp <= 0 || A.sus.st === 'booked' || A.sus.st === 'free' || A.sus.st === 'custody' || A.sus.st === 'held') continue; const q = (A.x - Q[0]) ** 2 + (A.z - Q[1]) ** 2; if (q < bd) { bd = q; B = A; } }   // (0.47.0: one let go is out of it)
     return B;
 }
 
@@ -141,6 +141,7 @@ export function command(id) {
         return 'c_noSuspect';
     }
     const S = A.sus; cop.ver++;                                 // (0.46.4: the call card shows the change)
+    if (A.faint >= 0 && (id === 'stop' || id === 'hands' || id === 'down' || id === 'letgo')) return 'sb_out';   // (0.52.0: out cold on the ground: cuff him)
     if (id === 'stop') {
         if (S.st === 'calm') { if (S.nat === 2 && A.w > 0) { fight(A); return 'c_resist'; } if (S.nat === 2 || (S.nat === 1 && R() < 0.4)) { flee(A); return 'c_runs'; } stopped(A, 'stopped'); return 'c_stopped'; }
         if (S.st === 'flee') { if (S.nat === 1 && R() < 0.55) { stopped(A, 'hands'); return 'c_gives'; } return 'c_runs'; }
@@ -156,7 +157,7 @@ export function command(id) {
         if (S.st === 'cuffed') return 'c_cuffed';
         if (S.st === 'hostile' || S.st === 'flee') return 'c_notYet';
         if (S.st === 'calm' || (S.st === 'stopped' && S.nat > 0)) return 'c_handsFirst';
-        S.st = 'cuffed'; A.pose = 'idle'; A.poseF = -1; A.mode = 4; E.sfx('cuff'); return 'c_cuffDone';
+        S.st = 'cuffed'; S.t = 0; if (A.faint < 0) { A.pose = 'idle'; A.poseF = -1; A.mode = 4; } E.sfx('cuff'); return 'c_cuffDone';   // (0.52.0 S.t: one out cold comes round a moment after the cuffs)
     }
     if (id === 'search') {
         if (S.st === 'hostile' || S.st === 'flee' || S.st === 'calm') return 'c_notYet';
@@ -169,6 +170,10 @@ export function command(id) {
         if (S.st === 'hostile' || S.st === 'flee') return 'c_notYet';
         if (S.st === 'calm' || (S.st === 'stopped' && S.nat > 0)) return 'c_handsFirst';
         if (S.st !== 'cuffed') E.sfx('cuff');                  // (0.46.4: hands up or down, Arrest cuffs him too: one order on the remote, not two)
+        if (cop.call.kind !== 'case') {                         // (0.52.0, owner: "arrest them all and get them to the police station"): in his custody: they come with him
+            if (S.st !== 'cuffed') S.t = 0; S.st = 'custody'; if (A.faint < 0) { A.pose = 'idle'; A.poseF = -1; A.mode = 4; }   // (on foot, or in his car: copStep), booked at a station's door
+            if (!cop.call.tr) { cop.call.tr = true; E.toStation(); } E.radio('caught'); return 'sb_custody';
+        }
         S.st = 'booked'; S.t = 0; career.st.arr++; career.ver++; E.radio('caught'); return 'c_booked';
     }
     if (id === 'letgo') {                                       // (0.47.0) a stopped suspect found clean, or a cooperative one: free to go (dealt with; no misconduct)
@@ -181,6 +186,30 @@ export function command(id) {
         return 'fx_c_letGo';
     }
     return '';
+}
+// (0.52.0, owner: "in the police career the police can spare the criminal's life by shooting his legs or arms, then I go and arrest him;
+// when there are many I can beat them all, then arrest them all ... like fainting; make them faint always and never kill") a suspect
+// hurt by anyone (his shots, his fists, a colleague's) is never killed: shot in the legs he goes down at once, shot in an arm he
+// drops his weapon (and, fighting, gives up), and worn down to FAINT_HP he falls out cold; down there he stays alive, stirring
+// (src/sim/agents.js faintPose), until cuffed (up a moment later) or, left alone a minute and a half, he comes round.
+// From src/sim/combat.js hurt(): 0 not a suspect (hurt as anyone), 1 taken here, 2 out cold already (nothing more).
+const FAINT_HP = 30;
+export function copHit(P, dmg, fx, fz, shot, zone) {
+    if (!isPolice()) return 0;
+    const A = P.agent, S = A ? A.sus : null; if (!S || !A.on || S.st === 'booked' || S.st === 'free' || S.st === 'held') return 0;
+    if (A.faint >= 0) return 2;
+    P.hp = Math.max(1, P.hp - dmg); cop.ver++;
+    if (zone === 2 && A.w > 0) { A.w = 0; E.say('sb_disarm', 0); }   // (an arm: the weapon falls from his hand)
+    if (zone === 1 || P.hp <= FAINT_HP) { faint(A, fx, fz); return 1; }
+    A.hitT = 0.34;                                               // (the flinch)
+    if (S.st === 'hostile' && zone === 2) stopped(A, 'hands');   // (disarmed: he gives up)
+    else if (S.st === 'calm' || S.st === 'stopped') { if (S.nat === 2 && A.w > 0) fight(A); else if (S.nat > 0) flee(A); else stopped(A, 'hands'); }
+    return 1;
+}
+function faint(A, fx, fz) {
+    const S = A.sus; if (A.hostile) setHostile(A, false); A.arrest = false; A.w = 0;   // (his weapon falls)
+    faintStart(A, fx, fz); S.st = 'faint'; S.t = 0; S.hold = 0; cop.ver++;
+    E.say('sb_faint', 0);
 }
 // the last suspect's search result, for the message
 export function lastFound() { const A = nearSus(3); return A && A.sus ? A.sus.found : ''; }
@@ -216,7 +245,7 @@ export function copStep(dt) {
         return;
     }
     const px = player.on ? player.x : drive.on ? drive.veh.px : player.x, pz = player.on ? player.z : drive.on ? drive.veh.pz : player.z;
-    C.dist = Math.hypot(C.x - px, C.z - pz);
+    if (!C.tr) C.dist = Math.hypot(C.x - px, C.z - pz);         // (0.52.0: taking them in: the station's distance, below)
     if (C.st === 0 && E.onCase && E.onCase()) { endCall('gone'); return; }   // (0.46.4: a case of the story begun: the call offered goes to someone else)
     if (C.st === 0) { if ((C.t -= dt) <= 0) endCall(career.shift ? 'missed' : 'gone'); else if (!career.shift && C.dist < 120) acceptCall(); return; }   // (off duty: a crime near him is his)
     if (C.st === 1) {
@@ -226,13 +255,21 @@ export function copStep(dt) {
     }
     if (C.st !== 2) return;
     if ((tick += dt) < 0.1) return; tick = 0;
-    let live = 0, booked = 0, gone = 0, near = C.dist;          // (0.47.0 near: to the scene or the nearest suspect, a chase that left it included)
+    let live = 0, booked = 0, gone = 0, near = C.dist, held = 0;   // (0.47.0 near: to the scene or the nearest suspect, a chase that left it included) (0.52.0 held: in his custody)
     for (let i = C.sus.length - 1; i >= 0; i--) {
         const A = C.sus[i], S = A.sus; if (!S) continue;
         if (!A.on || A.P.hp <= 0) { S.st = 'dead'; A.sus = null; outOf(C, i, 2); gone++; continue; }
         const d = Math.hypot(A.x - px, A.z - pz);                // (0.47.0: px / pz, his car's place while he drives)
         if (d < near) near = d;
         S.t += 0.1;
+        if (S.st === 'faint') { live++; if (S.t > 90 && d > 8) { S.st = 'wake'; faintUp(A); } continue; }   // (0.52.0) out cold; left alone a minute and a half he comes round
+        if (S.st === 'wake') { live++; if (A.faint < 0) { A.pose = ''; if (S.nat > 0) flee(A); else stopped(A, 'stopped'); } continue; }
+        if ((S.st === 'cuffed' || S.st === 'custody') && A.faint >= 0) { if (S.t > 2.5) faintUp(A); if (S.st === 'custody') held++; live++; continue; }   // (cuffed lying there: up on his feet a moment later)
+        if (S.st === 'held') {                                   // (0.52.0) in his car: out with him when he gets out
+            if (!drive.on && player.on) { A.inCar = false; A.P.on = true; A.x = A.P.x = A.P.rx = player.x - Math.sin(player.h) * 1.4 + Math.cos(player.h) * (0.6 + held * 0.7); A.z = A.P.z = A.P.rz = player.z - Math.cos(player.h) * 1.4 - Math.sin(player.h) * (0.6 + held * 0.7); A.y = player.y; A.mode = 4; A.speed = 0; A.pose = 'idle'; A.poseF = -1; S.st = 'custody'; S.hold = 0; cop.ver++; }
+            held++; live++; continue;
+        }
+        if (S.st === 'custody' && drive.on && drive.veh && Math.hypot(A.x - drive.veh.px, A.z - drive.veh.pz) < 14) { A.inCar = true; A.P.on = false; A.mode = 4; A.speed = 0; S.st = 'held'; cop.ver++; held++; live++; continue; }   // (into his car)
         if (S.st === 'calm') { if (d < (S.nat === 2 ? 26 : 12)) react(A); live++; continue; }
         if (S.st === 'flee') {
             if (d < 2.2 && player.on) { if ((S.hold += 0.1) > 0.8) stopped(A, 'down'); } else S.hold = 0;   // (caught up with: tackled down)
@@ -242,14 +279,25 @@ export function copStep(dt) {
             live++; continue;
         }
         if (S.st === 'hostile') { if (A.P.hp < 45) stopped(A, 'hands'); live++; continue; }
-        if (S.st === 'cuffed') { if (d > 2.4 && player.on && (S.hold -= 0.1) <= 0) { S.hold = 0.5; walkAgent(A, player.x - Math.sin(player.h) * 1.3, player.z - Math.cos(player.h) * 1.3, Math.min(4.5, 1.4 + d * 0.5)); A.pose = ''; } else if (A.mode === 4) A.pose = 'idle'; live++; continue; }
+        if (S.st === 'custody') held++;
+        if (S.st === 'cuffed' || S.st === 'custody') { if (d > 2.4 && player.on && (S.hold -= 0.1) <= 0) { S.hold = 0.5; walkAgent(A, player.x - Math.sin(player.h) * 1.3, player.z - Math.cos(player.h) * 1.3, Math.min(4.5, 1.4 + d * 0.5)); A.pose = ''; } else if (A.mode === 4) A.pose = 'idle'; live++; continue; }
         if (S.st === 'booked') { if (S.t > 1.5) { A.booked = true; freeAgent(A); A.sus = null; outOf(C, i, 1); } else booked++; continue; }
         if (S.st === 'free') { if (S.t > 6 || d > 30) { freeAgent(A); A.sus = null; outOf(C, i, 4); } else live++; continue; }   // (0.47.0: let go: walks off, then out of play)
         if (d > 60 && (S.st === 'stopped' || S.st === 'hands' || S.st === 'down')) { if (S.nat > 0) flee(A); }   // (left alone, a suspect slips away)
         live++;
     }
     if (C.kind === 'case') return;                              // (0.43.0: the case's own steps decide)
-    if (near > 400) C.farT += 0.1; else C.farT = 0;
+    if (C.tr) {                                                 // (0.52.0) on the way to a station with those he arrested: booked at its door (on foot, or stopped by it)
+        if (!held) C.tr = false;
+        else {
+            const B = E.station(px, pz), sd = B ? Math.hypot(B.x - px, B.z - pz) : 1e9; C.dist = sd;
+            if (sd < 32 && (!drive.on || Math.abs(drive.veh.speed) < 3)) {
+                let n = 0; for (const A of C.sus) { const S = A.sus; if (!S || (S.st !== 'custody' && S.st !== 'held')) continue; S.st = 'booked'; S.t = 0; career.st.arr++; n++; }
+                career.ver++; cop.ver++; C.tr = false; E.radio('caught'); E.say('sb_booked', n);
+            }
+        }
+    }
+    if (near > 400 && !C.tr) C.farT += 0.1; else C.farT = 0;   // (0.52.0: not while he takes them in)
     if (C.farT > 60) { endCall('gone'); return; }               // (0.47.0: he left the scene for a minute: the call goes to someone else)
     if (!live) {
         const K = KINDS[C.kind], o = C.out[''], all = Math.max(1, C.all); booked += o ? o[1] : 0; const freed = o ? o[4] | 0 : 0, ok = booked > 0 || freed > 0;   // (0.46.4: the first one booked still counts once the last one is dealt with) (0.47.0: those let go are dealt with too)
@@ -279,10 +327,12 @@ function greet(dt) {
     for (const A of agents.list) if (A.on && A.role === 0 && !A.hostile && A.P.hp > 0 && A.tag !== 'backup' && Math.hypot(A.x - player.x, A.z - player.z) < 6) { E.colleague('cg_hi'); cop.greetT = 50; return; }
 }
 // (0.46.4) a case of the police story under way, or a call's scene with a suspect still free within 80 m of (x, z)
+// (0.52.0) a suspect force may still be used on: not in cuffs or custody, not dealt with; out cold only for the blow that did it
+function loose(A) { const S = A.sus; return !!S && S.st !== 'cuffed' && S.st !== 'booked' && S.st !== 'free' && S.st !== 'custody' && S.st !== 'held' && (S.st !== 'faint' || S.t < 1.5); }
 function armedScene(x, z) {
     if (E.onCase && E.onCase()) return true;
     const C = cop.call; if (!C || C.st !== 2) return false;
-    for (const A of C.sus) if (A.on && A.sus && A.P.hp > 0 && A.sus.st !== 'cuffed' && A.sus.st !== 'booked' && Math.hypot(A.x - x, A.z - z) < 80) return true;
+    for (const A of C.sus) if (A.on && A.sus && A.P.hp > 0 && loose(A) && Math.hypot(A.x - x, A.z - z) < 80) return true;   // (0.52.0 loose)
     return false;
 }
 // a crime by the officer (src/sim/combat.js): true = taken here (no wanted level); false = his colleagues treat it as a crime
@@ -292,8 +342,8 @@ export function copCrime(type, x, z, victim) {
     if (career.rogue) return false;
     const C = cop.call;
     const V = victim ? victim.agent || victim : null;
-    if (C && V) { for (const A of C.sus) if (A === V && A.on && A.sus && A.sus.st !== 'cuffed' && A.sus.st !== 'booked' && A.sus.st !== 'free') return true; }   // (force on a suspect: his job) (0.47.0: only on the suspect himself, never on a bystander or an officer near him)
-    else if (C && (type === 1 || type === 2 || type === 8 || type === 10)) for (const A of C.sus) if (A.on && A.sus && A.sus.st !== 'cuffed' && A.sus.st !== 'booked' && A.sus.st !== 'free' && Math.hypot(A.x - x, A.z - z) < 7) return true;   // (0.47.0: no victim known: only a blow, a shot or a ram by a suspect still free)
+    if (C && V) { for (const A of C.sus) if (A === V && A.on && loose(A)) return true; }   // (force on a suspect: his job) (0.47.0: only on the suspect himself, never on a bystander or an officer near him)
+    else if (C && (type === 1 || type === 2 || type === 8 || type === 10)) for (const A of C.sus) if (A.on && loose(A) && Math.hypot(A.x - x, A.z - z) < 7) return true;   // (0.47.0: no victim known: only a blow, a shot or a ram by a suspect still free)
     if ((type === 2 || type === 8) && !V && armedScene(x, z)) return true;   // (0.46.4: a shot fired or a car rammed is reported where HE is: in a case of the story or near a suspect still free, his job too)
     career.misconduct++; career.ver++; cop.mh += WEIGHT[type] || 1;
     if (cop.mh >= ROGUE) { career.rogue = true; cop.rogueT = 0; cop.rogueSeen = false; career.ver++; E.say('cr_rogue', 0); if (E.rogue) E.rogue(x, z); return false; }   // (0.42.0: colleagues in sight turn on him at once)

@@ -35,6 +35,7 @@ import { career, isPolice, RANK_XP } from '../sim/career.js';   // (0.40.0)
 import { cop } from '../sim/cop.js';                       // (0.41.0 the call card)
 import { POLICE, P as PA, btnOf, glyph } from '../controls.js';   // (0.46.4 the card's button to take a call)
 import { focus, focusMax, stamina, abilityAt, stats as CS } from '../sim/focus.js';
+function callHeld(C) { let n = 0; for (const A of C.sus) if (A.sus && (A.sus.st === 'custody' || A.sus.st === 'held')) n++; return n; }   // (0.52.0 those he takes to the station)
 function callBooked(C) { const o = C.out && C.out['']; let n = o ? o[1] : 0; for (const A of C.sus) if (A.sus && A.sus.st === 'booked') n++; return n; }   // (0.46.4 of a call's suspects, those arrested)
 
 const TILE = 256, MMPX = 300, MMR = 150, VIEW = 150;
@@ -207,7 +208,7 @@ function texts(t, where) {
         const C = cop.call, key = C ? C.st * 100000 + Math.round(C.dist / 10) + (C.kind.length << 20) + cop.ver * 7 + (C.st === 0 ? Math.ceil(C.t) * 7919 : 0) : -1;   // (0.46.4: the seconds left to take it)
         if (key !== shown.callK) {
             shown.callK = key; E.call.style.display = C ? 'block' : 'none'; root.classList.toggle('callOn', !!C); E.call.className = 'pcall' + (C ? ' s' + C.st + ' k_' + C.kind : '');
-            if (C) { E.callK.textContent = C.kind === 'case' ? missionTitle(story.idx) : t['ck_' + C.kind]; E.callS.textContent = (C.street || '') + (C.st === 0 ? '  ·  ' + Math.round(C.dist / 10) * 10 + ' m' : ''); E.callD.textContent = C.st === 0 ? t.cl_take.replace('%b', glyph(btnOf(POLICE, PA.cmd))) + '  ·  ' + Math.max(0, Math.ceil(C.t)) + ' s' : C.st === 2 ? (C.kind !== 'case' && C.all > 1 && callBooked(C) ? t.cl_bk.replace('%n', callBooked(C)).replace('%m', C.all) : t.cl_scene) : Math.round(C.dist / 10) * 10 + ' m'; }   // (0.46.4: a case's own title; the distance and the seconds left while offered; how many arrested of several)
+            if (C) { E.callK.textContent = C.kind === 'case' ? missionTitle(story.idx) : t['ck_' + C.kind]; E.callS.textContent = (C.street || '') + (C.st === 0 ? '  ·  ' + Math.round(C.dist / 10) * 10 + ' m' : ''); E.callD.textContent = C.tr ? t.sb_toStation.replace('%n', callHeld(C)).replace('%d', Math.round(C.dist / 10) * 10) : C.st === 0 ? t.cl_take.replace('%b', glyph(btnOf(POLICE, PA.cmd))) + '  ·  ' + Math.max(0, Math.ceil(C.t)) + ' s' : C.st === 2 ? (C.kind !== 'case' && C.all > 1 && callBooked(C) ? t.cl_bk.replace('%n', callBooked(C)).replace('%m', C.all) : t.cl_scene) : Math.round(C.dist / 10) * 10 + ' m'; }   // (0.46.4: a case's own title; the distance and the seconds left while offered; how many arrested of several)
         }
     } else if (shown.callK !== -1) { shown.callK = -1; E.call.style.display = 'none'; }
     const seen = heat.seen; if (heat.level !== shown.heat || seen !== shown.seen) {
