@@ -49,6 +49,8 @@ export const drive = { thrown: new Float32Array(12), thrownN: 0, trk: 0, up: 0, 
     camInit: false, model: new Float32Array(3), stuckT: 0, kmh: 0, hitKind: 0, scrape: 0, slide: 0, crash: 0, hitX: 0.5, hitZ: 0.5, hitN: 0,
     hp: 100, dmg: 0, knockV: 0, knockT: 0, pull: 0, coughT: 0.5, coughOn: 0, t: 0, fireT: -1, lastDmg: 0 };   // crash: a two-wheeler's hardest hit this step (m/s into it: he comes off above ~6)
 const TMP = new Float32Array(3);
+const NOW = new Float64Array(1);                   // (0.47.0) performance.now() of this step (pushDyn; in a typed array: no number boxed)
+const LAND = new Float64Array(3);                 // (0.47.0) the last place it stood on its wheels above the sea: x, z, 1 once set
 
 // ---------------------------------------------------------------- the ground under a wheel (what src/sim/vehicle.js asks)
 // the street's height (its centre line) + the kerb off the asphalt; the slope from the street's height around the point
@@ -70,7 +72,7 @@ function queryQ(q) {
         return q;
     }
 }
-const Q = { y: 0.5, nx: 0.5, ny: 1, nz: 0.5, i: 0, s: 0, d: 0, off: 0 };   // (number fields as doubles from the start: one shape)
+const Q = { y: 0.5, nx: 0.5, ny: 0.5, nz: 0.5, i: 0, s: 0, d: 0, off: 0 };   // (number fields as doubles from the start: one shape)   // (0.47.0: ny too; every field is written before it is read)
 
 // ---------------------------------------------------------------- get in, get out
 // the car of a style (hatch / sedan / van) at (x, z) facing heading; snap: onto the nearest street first (the test car)
@@ -85,6 +87,7 @@ export function enterCar(x, z, heading, style, paint, snap, keep) {
     v.setPose(x, surfY(x, z) + DIMS.cg + 0.35, z, heading);
     for (let i = 0; i < 30; i++) v.step(1 / 60, track, Q);              // settle on its springs
     v.vx = v.vz = 0;
+    LAND[2] = 0;                                                        // (0.47.0: another car, another place: no last spot on land yet)
     drive.on = true; drive.camInit = false; drive.stuckT = 0; drive.steerNow = 0;
     if (!keep) setCondition(100);
 }
@@ -152,6 +155,7 @@ export function stepCar(dt, steer, throttle, brake, handbrake) {
     drive.hit = Math.max(0, drive.hit - dt * 2); drive.crash = 0;
     drive.scrape = 0;
     drive.dmg = 0;
+    NOW[0] = performance.now();                                          // (0.47.0: the clock read once a step, not at every touch)
     walls(v);
     parkedCars(v);
     // the hardest knock this step (m/s into it, over ~15 km/h); one crash lasts a few steps: within 0.4 s only what is harder
@@ -163,7 +167,22 @@ export function stepCar(dt, steer, throttle, brake, handbrake) {
     const side = Math.abs(v.vx * v.R[0] + v.vz * v.R[2]);
     drive.slide = DIMS.bike || Math.abs(v.R[4]) < 0.8 || v.speed < 6 ? 0 : Math.max(0, Math.min(1, (side - 3.2) / 5), handbrake && v.speed > 9 ? 0.6 : 0, brake > 0.9 && v.fwdSpeed > 17 ? 0.5 : 0);
     // in the sea or far under the street: back on the nearest street
-    if (v.py < world.I.seaY - 2 || v.py < heightAt(v.px, v.pz) - 6) enterCar(v.px, v.pz, v.yaw(), drive.style, null, true, true);
+    if (v.py < world.I.seaY - 2 || v.py < heightAt(v.px, v.pz) - 6) recover(v);   // (0.47.0: moved, not got into again: enterCar wiped who owns it, its patrol, model, tracker, upgrades and paint)
+    else if (v.wheels[0].contact && v.wheels[1].contact && v.py > world.I.seaY + 0.5) { LAND[0] = v.px; LAND[1] = v.pz; LAND[2] = 1; }   // (0.47.0: the last place it stood on its wheels above the sea)
+    // (0.47.0) on its roof or its side and all but still for 2 s: set back on its wheels where it lies (it never rolled back by itself)
+    if (!DIMS.bike && v.R[4] < 0.3 && v.speed < 1) { if ((drive.stuckT += dt) > 2) { v.setPose(v.px, surfY(v.px, v.pz) + DIMS.cg + 0.35, v.pz, v.yaw()); drive.stuckT = 0; } }
+    else drive.stuckT = 0;
+}
+// (0.47.0) the car back on land (the nearest street on land, else the last place it stood on its wheels), still, on its springs
+function recover(v) {
+    let x = v.px, z = v.pz;
+    if (nearestRoad(x, z, TMP) && (heightAt(TMP[0], TMP[2]) > world.I.seaY + 0.5 || !(LAND[2] > 0))) { x = TMP[0]; z = TMP[2]; }
+    else if (LAND[2] > 0) { x = LAND[0]; z = LAND[1]; }
+    v.setPose(x, surfY(x, z) + DIMS.cg + 0.35, z, v.yaw());
+    v.input.throttle = 0; v.input.brake = 0; v.input.handbrake = 0;
+    for (let i = 0; i < 30; i++) v.step(1 / 60, track, Q);              // settle on its springs (as enterCar)
+    v.vx = v.vz = 0;
+    drive.camInit = false; drive.stuckT = 0;
 }
 
 // the car's footprint: 4 corners + the middle of each end and side, against every building near it (lots of the chunks
@@ -275,12 +294,12 @@ function pushDyn(v, o, x, z, nx, nz, depth, traffic) {
     // the other: shoved along -n (and dragged along the scrape), turned by where it was struck
     const Fx = -nx * j + (tl > 0.05 ? tx / tl * jt : 0), Fz = -nz * j + (tl > 0.05 ? tz / tl * jt : 0);
     const felt = -vn * Math.min(1, 2 * share);                       // (the knock his car feels)
-    const feltO = -vn * Math.min(1, 2 * (1 - share)), now = performance.now();   // (0.14.0) and the other one: its condition (src/sim/wreck.js)
+    const feltO = -vn * Math.min(1, 2 * (1 - share)), now = NOW[0];   // (0.14.0) and the other one: its condition (src/sim/wreck.js)   // (0.47.0: the step's time)
     if (feltO > 4 && (o !== KO.o || now - KO.t > 450)) carDamage(o, (feltO - 4) * 3.2 * (o.crew ? 0.3 : 1));   // (a police car: built for ramming)
     if (feltO > 1) { KO.o = o; KO.t = now; }
     if (traffic) {
         // (0.8.4) a car in traffic hit hard: once is an accident; again within 20 s is on purpose (src/sim/police.js, crime 8)
-        if (-vn > 3.5 && !(o.hitT > 0)) { if (o.crew) drive.ramCops++; else { const now = performance.now(); if (now - drive.crashAt < 20000) drive.rams++; drive.crashAt = now; } }   // (a police car rammed: an attack on officers)
+        if (-vn > 3.5 && !(o.hitT > 0)) { if (o.crew) drive.ramCops++; else { const now = NOW[0]; if (now - drive.crashAt < 20000) drive.rams++; drive.crashAt = now; } }   // (a police car rammed: an attack on officers)
         o.hitT = 0.5; const dv = (Fx * Math.sin(o.h) + Fz * Math.cos(o.h)) / mo; o.v = Math.max(0, (o.v || 0) + dv - Math.abs(-vn) * (1 - share) * 0.5);
         // (0.39.0, owner: "physics for any vehicle that touches me: my car hitting a motorcycle must respect the mass") a traffic
         // vehicle given a real shove (a bike, or a car hit hard) leaves the traffic: it slides, turns and stops as the knocked

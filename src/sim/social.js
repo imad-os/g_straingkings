@@ -32,11 +32,12 @@ export function snStep(now) {
     }
 }
 export function likesOf(P, now) { return P.lk + Math.min(4000, Math.floor(Math.max(0, now - P.t) * P.rate)) + (sn.liked[P.t + ':' + P.u] ? 1 : 0); }
-export function snSaveData(now) { return { p: sn.posts.map(P => ({ u: P.u, k: P.k, p: P.p, x: Math.round(P.x), z: Math.round(P.z), a: Math.round(now - P.t), lk: P.lk, r: P.rate, c: P.c, ph: P.ph })), f: sn.follow }; }
+export function snSaveData(now) { return { p: sn.posts.map(P => ({ u: P.u, k: P.k, p: P.p, x: Math.round(P.x), z: Math.round(P.z), a: Math.round(now - P.t), lk: P.lk, r: P.rate, c: P.c, ph: P.ph, m: sn.liked[P.t + ':' + P.u] ? 1 : undefined })), f: sn.follow }; }   // (0.47.0 m: liked by him, kept with the post: its key is its time, which a load moves)
 // (0.14.0) he posts one of his photos: liked over time like the others
 export function snPost(ph, place, x, z, now) { const c0 = Math.floor(rnd() * 10), c1 = (c0 + 1 + Math.floor(rnd() * 8)) % 10; sn.posts.unshift({ u: -1, k: 'photo', p: place, x, z, t: now, lk: 1 + Math.floor(rnd() * 6), rate: 0.08 + rnd() * 0.3, c: [c0, c1], ph }); if (sn.posts.length > 25) sn.posts.length = 25; sn.ver++; }
 export function snLoad(o, now) {
     if (!o || typeof o !== 'object') return;
     sn.posts = Array.isArray(o.p) ? o.p.filter(P => P && (ACC[P.u] || P.u === -1) && typeof P.k === 'string').slice(0, 25).map(P => ({ u: P.u, k: P.k, p: String(P.p || ''), x: +P.x || 0, z: +P.z || 0, t: now - (+P.a || 0) - 600, lk: +P.lk || 5, rate: +P.r || 0.05, c: Array.isArray(P.c) ? P.c : [0, 1], ph: P.ph | 0 })) : [];
+    sn.liked = {}; if (Array.isArray(o.p)) for (let i = 0, j = 0; i < o.p.length && j < sn.posts.length; i++) { const P = o.p[i]; if (!(P && (ACC[P.u] || P.u === -1) && typeof P.k === 'string')) continue; if (P.m) sn.liked[sn.posts[j].t + ':' + sn.posts[j].u] = true; j++; }   // (0.47.0: his likes again, on the posts' new keys)
     sn.follow = o.f && typeof o.f === 'object' ? o.f : {}; sn.ver++;
 }

@@ -146,7 +146,7 @@ function built(x, z, r) {
 // was streaming, which hardly happens at the wheel; the tiles round the place, checked by built(), are what it needs)
 export function updateShopFronts(SHOPS, ex, ez) {
     let made = 0;
-    for (let i = 0; i < SHOPS.length && made < 3; i++) {
+    for (let i = 0; i < SHOPS.length && made < 1; i++) {                 // (0.47.0: one a call (a second): each is two meshes and a sign texture drawn and uploaded, three in one frame was a hitch)
         const S = SHOPS[i];
         if (S.front || S.px === undefined || S.kind === 'race' || S.kind === 'parking') continue;   // (0.39.0: a car park has its own signs)
         const d2 = (S.px - ex) ** 2 + (S.pz - ez) ** 2; if (d2 > 220 * 220 || !built(S.px, S.pz)) continue;

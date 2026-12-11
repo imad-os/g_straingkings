@@ -22,7 +22,7 @@ export async function photosInit() {
 // a new photo: big, thumb = JPEG Blobs; meta = { t: game minute, day, place, x, z, cam: 'back' | 'selfie' }
 export async function photoAdd(big, thumb, meta) {
     const p = Object.assign({ id: photos.next++ }, meta);
-    photos.list.push(p); if (photos.list.length > 200) photos.list.shift();
+    photos.list.push(p); if (photos.list.length > 200) forget(photos.list.shift().id);   // (0.47.0: the oldest one's pictures freed too)
     BLOBS[p.id] = big; BLOBS[p.id + 't'] = thumb;                    // (shown at once, written meanwhile)
     photos.ver++;
     const f = F();
@@ -44,6 +44,9 @@ export async function photoDelete(id) {
     const f = F();
     if (photos.store === 'usb' && f) { try { await f.remove('/photos/' + id + '.jpg'); await f.remove('/photos/' + id + '_t.jpg'); await f.writeJson('/photos/index.json', photos.list); } catch (e) { photos.err = e && e.code || 'io'; } }
 }
+// (0.47.0) a photo's pictures out of memory (its URLs revoked, its Blobs dropped)
+function forget(id) { for (const k of [id, id + 't']) { if (URLS[k]) { URL.revokeObjectURL(URLS[k]); delete URLS[k]; } delete BLOBS[k]; delete USB[k]; } }
+const USB = {};                                                    // (0.47.0) id + t -> 1: a Blob read back from the drive (read again when needed)
 // the object URL of photo id (thumb: its thumbnail), or '' while it is read from the drive (photos.ver changes when ready)
 const LOADING = {};
 export function photoUrl(id, thumb) {
@@ -51,9 +54,9 @@ export function photoUrl(id, thumb) {
     if (BLOBS[k]) return (URLS[k] = URL.createObjectURL(BLOBS[k]));
     const f = F(); if (!f || LOADING[k]) return '';
     LOADING[k] = 1;
-    f.read('/photos/' + id + (thumb ? '_t' : '') + '.jpg').then((buf) => { BLOBS[k] = new Blob([buf], { type: 'image/jpeg' }); delete LOADING[k]; photos.ver++; }).catch(() => { delete LOADING[k]; });
+    f.read('/photos/' + id + (thumb ? '_t' : '') + '.jpg').then((buf) => { BLOBS[k] = new Blob([buf], { type: 'image/jpeg' }); USB[k] = 1; delete LOADING[k]; photos.ver++; }).catch(() => { delete LOADING[k]; });   // (0.47.0 USB: freed on release)
     return '';
 }
 export function photoById(id) { return photos.list.find(p => p.id === id) || null; }
 // frees the big pictures' URLs (the gallery closed): thumbnails stay
-export function photoRelease() { for (const k in URLS) if (k.slice(-1) !== 't') { URL.revokeObjectURL(URLS[k]); delete URLS[k]; } }
+export function photoRelease() { for (const k in URLS) if (k.slice(-1) !== 't') { URL.revokeObjectURL(URLS[k]); delete URLS[k]; } for (const k in USB) if (k.slice(-1) !== 't') { delete BLOBS[k]; delete USB[k]; } }   // (0.47.0: the big pictures read from the drive dropped too: every one opened stayed in memory)

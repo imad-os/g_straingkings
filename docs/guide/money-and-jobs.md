@@ -36,7 +36,7 @@ In the police career the money comes from shifts, calls and the daily case ([The
 
 Mourad's garage is on Avenue Mohammed VI by the port. **On foot** at his door, A / OK shows the list: **three wanted
 cars** (a body and a colour: Hatchback, Saloon, Van, Pickup or SUV). Steal one of them and **drive it into his
-workshop**: the row **Sell this car to Mourad** sells it (he keeps the car). Base prices: hatchback 15 000, van 21 000,
+workshop**: the row **Sell this car to Mourad** sells it (he keeps the car). He does not take your own registered cars; the client of a Ghost "steal" job does not either. Base prices: hatchback 15 000, van 21 000,
 saloon 24 000, pickup 30 000, SUV 39 000 DH, plus up to 7 500. When a new car goes on the list, Mourad writes on WhatUp.
 The phone's **WAiNK** tells you whether a car you point at is on today's list and what it is worth.
 

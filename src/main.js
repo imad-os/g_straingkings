@@ -31,7 +31,7 @@ import { world, RINGS, isBike, HALF_L, loadCity, preload, updateStreaming, updat
 import { refitCrowd, crowd, loadPeople, setupCrowd, startCrowd, setCrowdSize, updateCrowd, fillCrowd, drawCrowd, drawCrowdBlobs, lineup, clipOf, newPerson, dress, uploadLive, LIVE, flee, ejectPerson, alarm } from './world/people.js';
 import { TEXT } from './i18n.js';
 import { talk, talkInit, talkNear, talkOpen, talkClose, talkInput, talkStep, socialStep } from './sim/talk.js';
-import { MK, ICON, drawMarkers, markersTick } from './world/markers.js';
+import { MK, ICON, drawMarkers, markersTick, initMarkers } from './world/markers.js';   // (0.47.0 initMarkers)
 import { hero, heroFromProfile, nameTexts, devAllowed } from './hero.js';
 import { career, isPolice, isCriminal, setCareer, lastCareer, startShift, endShift, careerStep, UNIFORMS, PATROL, RANKS, toNext, addXp } from './sim/career.js';   // (0.40.0 the police career)
 import { RES, RES_W, COUNT, applyPreset, presetOf, defaults, clean, step, derive, modeText, code } from './settings.js';
@@ -42,8 +42,8 @@ import { NEXT_XP, MAX_LEVEL, stats as CS, stamina, sprintStep, setCurve, ability
 import { drive, enterCar, leaveCar, stepCar, carCamera, carOrigin, damageCar, setCondition, knockStep, MASS, upLevel } from './sim/drive.js';
 import { player, makePlayer, placePlayer, hidePlayer, stepPlayer, lookFrame, lookBy, playerCamera, camFrom, syncPlayer, stepKnock, rideSync, room, jump } from './sim/player.js';
 import { inside, enterClub, leaveClub, clubStep, garageView, vipOpen } from './sim/club.js';
-import { vc, viceInit, viceStep, vicePhoto, viceTake, viceOffer } from './sim/vice.js';
-import { rel, romanceInit, romanceStep, romanceHome, relNear, relTalk, askOut, sendSweet, sendGift, dangerNow, cafeOf, askPartner, sendHome, partnerOn, partnerOffer, salmaP, salmaHold, salmaGreet, salmaOpts, salmaPick, said as salmaSaid, romanceOff } from './sim/romance.js';
+import { vc, viceInit, viceStep, vicePhoto, viceTake, viceOffer, viceCancel } from './sim/vice.js';   // (0.47.0 viceCancel)
+import { rel, romanceInit, romanceStep, romanceHome, relNear, relTalk, askOut, sendSweet, sendGift, dangerNow, cafeOf, askPartner, sendHome, partnerOn, partnerOffer, salmaP, salmaHold, salmaGreet, salmaOpts, salmaPick, said as salmaSaid, romanceOff, romanceEnd } from './sim/romance.js';   // (0.47.0 romanceEnd)
 import { seen as salmaSeen, goneCount } from './sim/salmawalk.js';
 import { isOpen } from './sim/places.js';
 import { signTexture } from './world/shopfront.js';
@@ -87,7 +87,7 @@ import { TCH, touchRun, touchClear, touchLookInit } from './touch.js';   // (0.3
 import { saveGame, loadGame, clearSave, resetRun } from './sim/save.js';
 import { slotKey } from './sim/career.js';
 import { UNITS } from './sim/uniforms.js';   // (0.42.0)
-import { cop, copInit, copStep, copReset, command as copCommand, lastFound, acceptCall, declineCall, KINDS as COP_KINDS, CMDS as COP_CMDS } from './sim/cop.js';   // (0.41.0 the officer's work)
+import { cop, copInit, copStep, copReset, command as copCommand, lastFound, acceptCall, declineCall, KINDS as COP_KINDS, CMDS as COP_CMDS, copRespawn } from './sim/cop.js';   // (0.41.0 the officer's work)
 import { cw, initCmdWheel, openCmdWheel, closeCmdWheel, cmdWheelStick, cmdWheelInput } from './ui/cmdwheel.js';
 import { FOOT, DRIVE, POLICE, P as PA, F, D, ACTS, ctl, CAM_SPEEDS, XCOLS, XSIZES, loadControls, val, down, actAt, btnOf, glyph, stick, isClick, pads as PADS } from './controls.js';
 import { bigmap, initBigmap, openBigmap, bigmapInput, bigmapPad, bigmapButton, bigmapPrepare } from './ui/bigmap.js';
@@ -116,7 +116,7 @@ import { fit, fitStep, fitSaveData, fitLoad } from './sim/fit.js';
 import { fighter, fightTick, fightPoses, fightReset, fistInput, kickTry, fightDev, reactLevel } from './sim/fight/fight.js';
 import { buildSwim, writeRow } from './sim/fight/pose.js';   // (COMBAT.md: street fighting)
 import { lab, labScale, labStep, labToggle, labButton, labTick, labText, labDraw, labDummy, labCamera } from './ui/fightlab.js';
-import { SHOPS, station, GEAR, stationRank, GOODS, shops, setupShops, shopNear, shopRows, goodState, useGood, setShopEnv, BIZ, biz, bizStep, bizIncome, rcShop, rcOwned } from './sim/shops.js';
+import { SHOPS, station, GEAR, stationRank, GOODS, shops, setupShops, shopNear, shopRows, goodState, useGood, setShopEnv, BIZ, biz, bizStep, bizIncome, rcShop, rcOwned, trySleep } from './sim/shops.js';   // (0.47.0 trySleep)
 import { jobs, initJobs, jobStep, cancelJob, wantedMatch, wantedText, sellCar, startCourier, startRace, startFight, ringTick, koStep, ringTier, FIGHTERS, fighterName, foeOf } from './sim/jobs.js';
 
 const VERSION = __VERSION__;
@@ -644,6 +644,8 @@ let last0 = 0, time = 0, raf = 0, last = 0, acc = 0, lastDraw = 0, cpuMs = 0, up
 const DIAG = { cars: 1, detail: 1 };
 const STEP = 1000 / 60, CATCH = 4;
 const held = { up: false, down: false, left: false, right: false };
+let cineWas = false;                                                // (0.47.0: a cutscene's start, seen in update)
+function releaseHeld() { held.up = held.down = held.left = held.right = false; touchClear(); sprintOn = false; sprintOffT = 0; }   // (0.47.0: a pause eats the let-go: no arrow, touch stick or sprint held on after it)
 const stats = { frames: 0, t0: 0, fps: 0, late: 0, lateN: 0, draws: 0, tris: 0, shown: '', shadowFrames: 0, lateShown: 0, shAuto: 0,
     tc: new Float32Array(8) };   // triangles by kind: 0 ground + street props, 1 detailed buildings, 2 simple buildings, 3 far city, 4 cars, 5 people, 6 palm fronds + railings, 7 sun shadows
 const TC_NAMES = ['ground', 'detailed', 'simple', 'far', 'cars', 'people', 'cutouts', 'shadow'];
@@ -692,11 +694,12 @@ function update(dt) {
       if (B.on) { if (B.x !== nav.tx || B.z !== nav.tz) { B.x = nav.tx; B.z = nav.tz; B.y = heightAt(nav.tx, nav.tz); } const hx = player.on ? player.x : drive.on ? drive.veh.px : eye[0], hz = player.on ? player.z : drive.on ? drive.veh.pz : eye[2], dd = Math.abs(hx - B.x) + Math.abs(hz - B.z); B.k = Math.min(1, Math.max(0.15, (dd - 12) / 40)); } }
     updateFx(dt); markersTick(dt, fx.night);
     if (seq.on) {                                                   // getting in / out of a car
-        if (seq.kind === 0) { if (stepEnter(dt)) { camMode = 3; drive.camInit = false; rider(); hudText(); } else if (!seq.own) syncPlayer(dt); }
+        if (seq.kind === 0) { if (stepEnter(dt)) { camMode = 3; drive.camInit = false; rider(); fightReset(); hudText(); } else if (!seq.own) syncPlayer(dt); }
         else { if (drive.on) { stepCar(dt, 0, 0, 1, 0); rider(); } if (stepExit(dt) || (!drive.on && camMode === 3 && !seq.own)) { camMode = 5; camFrom(eye, look); hudText(); if (drive.own) saveGame(tod); } if (player.on && !seq.own) syncPlayer(dt); }
     } else if (game.over) fateStep(dt);
     else if (camMode === 5 && player.on) { if (cine.on || talk.on || wd.open || safe.open || lock.open) stepPlayer(dt, 0, 0, false, 0, 0, false, 0, false); else if (!koStep(dt) && !stepKnock(dt)) footInput(dt); }   // (a cutscene: he stands)   // (knocked out in the ring, thrown off a bike: he gets up first)
     fightTick(dt, camMode === 5 && player.on && !cine.on && !talk.on && !wd.open && !safe.open && !lock.open && !seq.on && !phone.open && !(room.on && jobs.kind !== 'fight'));   // (COMBAT.md: his fists, the reactions)
+    if (cine.on !== cineWas) { cineWas = cine.on; if (cine.on) fightReset(); }   // (0.47.0: a cutscene starts: no fight move left hanging)
     labTick();
     if (pfOn) pf(0);
     if (player.hurtT > 0) player.hurtT -= dt;
@@ -753,7 +756,7 @@ function update(dt) {
     if (story.done) { story.done = null; if (isPolice()) { career.caseDay = career.day; career.caseIdx = story.idx; career.ver++; } saveGame(tod); if (MyPC.submitScore) MyPC.submitScore(game.rep); MyPC.announce(isPolice() ? t.mCaseOk : t.mPassed); }
     if (mission.bannerKind === 'start' && mission.bannerT > 3.4) { mission.bannerT = 3.39; MyPC.announce(mission.banner); }
     if (game.deliver) { game.deliver = false; if (drive.on) startExit(); }        // the car stays at the garage: he gets out
-    if (!story.cur && !heat.level && !game.over && !seq.on && !room.on && (saveT -= dt) <= 0) { saveT = 30; saveGame(tod); }   // (0.16.31: every 30 s, was 90)
+    if (!story.cur && !heat.level && !game.over && !seq.on && !room.on && (camMode === 5 || camMode === 3) && (player.on || drive.on) && (saveT -= dt) <= 0) { saveT = 30; saveGame(tod); }   // (0.16.31: every 30 s, was 90) (0.47.0: on foot or in a car only: never a place at sea or in the air)
     if (heat.wev) { const e = heat.wev; heat.wev = ''; if (!heat.event && isCriminal()) toast(e === 'call' ? t.wt_call : t.wt_stop, 3500); }   // (0.16.11 witnesses)
     if (heat.event) { const e = heat.event; heat.event = ''; toast(e === 'zone' ? t.heatZone : e === 'lost' ? t.heatLost : e === 'called' ? t.heatCalled : e === 'up' ? (heat.level === 5 ? t.heatArmy : heat.level === 4 ? t.heatSwat : t.heatUp) : t.heatWanted, 3500); if (e !== 'up') MyPC.announce(e === 'lost' ? t.heatLost : t.heatWanted); }
     if (pfOn) pf(8);
@@ -800,13 +803,13 @@ function update(dt) {
     // (0.44.3, tests/perfchase.mjs) the street's people at 30 Hz when the frame rate is locked at 30: a drawn frame comes every other
     // step, so each still sees exactly one move of theirs (the same picture), for half the work. At 60 every step, as before.
     crowdAcc += dt;
-    if (G.fps !== 30 || (crowdPar ^= 1)) { updateCrowd(crowdAcc, eye[0], eye[2], PLANES); crowdAcc = 0; }
+    if (G.fps !== 30 || crowdDrawn || crowdAcc > 0.1) { crowdDrawn = false; updateCrowd(crowdAcc, eye[0], eye[2], PLANES); crowdAcc = 0; }   // (0.47.0: once after each drawn frame: a step's parity drifted when a frame had 1 or 3 steps)
     if (pfOn) pf(11);
 }
 // down or arrested (src/sim/state.js fate): he falls (or is held), the card fades in, he is back at a hospital / outside a
 // police station with what it cost, the card fades out once the streets there are loaded
 let sndHits0 = 0, respawned = false, saveT = 30;
-let crowdAcc = 0, crowdPar = 0;                                        // (0.44.3: the crowd's half rate at locked 30)
+let crowdAcc = 0, crowdDrawn = true;                                   // (0.44.3: the crowd's half rate at locked 30) (0.47.0 crowdDrawn: a frame drawn since its last move)
 // (0.16.31, owner: "it does not save my location when I quit") the run is also saved when My PC pauses or closes the game: not on the
 // title, not dead; inside a place his spot outside its door is kept (the room is under the street), in a mission the mission restarts
 // (0.17.0) what Act 2's steps ask of the game: the club his, the guard's uniform on and off (his own clothes back), the safe's dial,
@@ -842,6 +845,7 @@ function actHooks() {
     safeSetup({ t: () => t, sound: (k) => { if (k === 'tick') playSfx('switch_001', 0.25, 1.6, 'ui'); else if (k === 'click') playSfx('select_001', 0.8, 0.7, 'ui'); else if (k === 'ok') uiSound('ok'); else if (k === 'bad') uiSound('back'); } });
 }
 function quitSave() {
+    if (phoneOk) savePhone();                                       // (0.47.0: the phone's messages, bank log, posts too: only saved 8 s after a change before)
     try { if (!world.cars || menuState.title || game.over || !(player.on || drive.on)) return; saveGame(tod, room.on); } catch (e) { }
 }
 const wR = rng(Date.now() & 0xffff);
@@ -858,6 +862,7 @@ function fateStep(dt) {
     if (player.on && game.over === 'dead') { const c = clipOf('die'), P = player.P; player.act = 'dead'; player.dead = true; P.clip = c; P.frame = Math.min(c.n - 1.01, game.overT * 30); P.w2 = 0; }
     else if (player.on) { const c = clipOf('idle'), P = player.P; player.act = 'held'; P.clip = c; P.frame = 0; P.w2 = 0; }
     arms.aim = false; arms.target = null; fx.marker.on = false; player.speed = 0;
+    if (game.overT < 1.2) game.lost = fateCost(game.over === 'dead');   // (0.47.0: the card's cost, set before the card shows it at 1.2 s)
     if (game.overT > 3.2 && !respawned) { respawned = true; respawn(); }
 }
 function heatBlocks() { return heat.level > 0 && shops.near && shops.near.kind !== 'respray' && heat.seen; }   // no shopping with the police watching
@@ -1141,10 +1146,11 @@ function startPlace() {                                    // Place de France, l
     const a = T.path[1], b = T.path[Math.min(T.path.length - 1, 6)];
     placePlayer(a[0] + 2.5, a[2] + 3.5, Math.atan2(b[0] - a[0], b[2] - a[2]));
 }
+function fateCost(dead) { return Math.min(game.money, (dead ? 1500 : 2500) + Math.round(game.money * 0.1)); }   // (0.47.0: what the fate costs, shown on its card before the respawn charges it)
 function respawn() {
     const dead = game.over === 'dead';
     loadShow();                                                       // (0.12.0: the hospital / the police station behind the loading screen)
-    const cost = Math.min(game.money, (dead ? 1500 : 2500) + Math.round(game.money * 0.1));   // (0.39.0: a night at the hospital, the bail) why(dead ? 'hospital' : 'bail', ''); game.money -= cost; game.lost = cost;
+    const cost = fateCost(dead); why(dead ? 'hospital' : 'bail', ''); game.money -= cost; game.lost = cost;   // (0.39.0: a night at the hospital, the bail) (0.47.0: the code was inside the comment, so nothing was ever charged)
     if (dead) game.deaths++; else { game.arrests++; for (let i = 0; i < GUNS.length; i++) arms.have[GUNS[i]] = false; arms.ammo[7] = 0; }   // (arrested: the guns and the bottles are gone)
     if (!arms.have[arms.cur]) arms.cur = 0; fire.playerBurn = 0;
     resetPolice(); heat.grace = 12;                                   // (todo 1: the chase over for good: nothing before the respawn counts again)
@@ -1165,7 +1171,7 @@ function respawn() {
     player.hp = CS.hp; player.dead = false; player.act = null; player.hurtT = 0; camMode = 5; hudText();   // (0.8.8: his level's maximum)
     if (story.cur) fail(dead ? 'down' : 'busted');
     if (!dead) radioLine('caught', performance.now() / 1000);   // (0.16.36)
-    gigCancel(); cancelJob();
+    gigCancel(); cancelJob(); copRespawn(); romanceEnd(); fightReset();   // (0.47.0: no hunt, date or fight move left running after the fate)
     saveGame(tod);
 }
 // ---------------------------------------------------------------- the age question (0.13.0, owner: "night clubs and blood off for
@@ -1244,7 +1250,7 @@ function loadStep(dt) {                                               // true: d
     LOAD.t = (performance.now() - LOAD.t0) / 1000;                     // (real time: a slow frame rate does not stretch it)
     const ready = (nearReady(eye[0], eye[2], NEAR_TILES) && !detailBusy(eye[0], eye[2], NEAR_DETAIL)) || LOAD.t > 12;   // (0.23.0: what is close; the rest comes while he plays)
     if (!ready || LOAD.t < 0.5) return false;
-    if (++LOAD.drawn > 3) { TIMES.covers.push([+LOAD.t.toFixed(1), world.loadedTiles, LOAD.t > 12 ? 0 : 1]); if (TIMES.covers.length > 8) TIMES.covers.shift(); LOAD.on = false; LOAD.el.classList.remove('on'); setTimeout(() => { if (!LOAD.on) LOAD.el.style.display = 'none'; }, 400); }
+    if (++LOAD.drawn > 3) { TIMES.covers.push([+LOAD.t.toFixed(1), world.loadedTiles, LOAD.t > 12 ? 0 : 1]); if (TIMES.covers.length > 8) TIMES.covers.shift(); LOAD.on = false; LOAD.el.classList.remove('on'); loadHideT = setTimeout(() => { if (!LOAD.on) LOAD.el.style.display = 'none'; }, 400); }
     return true;
 }
 // (0.16.2, owner: "sprinting and turning, sometimes not smooth, like shaking") the world steps at a fixed 60 Hz but is drawn at
@@ -1310,6 +1316,8 @@ function carsRestore() { const C = world.cars; if (!C) return; carsRestoreL(C.mo
 function carLog(ts) {
     const A = LERP.all; if (A && world.cars) { const M = world.cars.moving; for (let i = 0; i < M.length; i++) { const c = M[i]; if (c.far) continue; const dx = c.x - eye[0], dz = c.z - eye[2]; if (dx * dx + dz * dz < 150 * 150) A.push(i, c.x, c.y, c.z, c.h, ts, i < CL_N ? CLR[0][i] : 0, c.v || 0); } A.push(-1, 0, 0, 0, 0, ts, 0, 0); }   // (dev: every near car drawn, tests)
     const L = LERP.cars; if (!L || !world.cars) return; const c = world.cars.moving[LERP.carI | 0]; if (c) L.push([+c.x.toFixed(3), +c.z.toFixed(3), +ts.toFixed(1), (LERP.carI | 0) < CL_N ? CLR[0][LERP.carI | 0] : 0]); }   // (dev: tests, a car's drawn path)
+let frameErrN = 0;
+function frameErr(e) { if (frameErrN++) return; try { console.error(e); if (MyPC.report) MyPC.report(e, { v: VERSION, cam: camMode }); } catch (x) { } }   // (0.47.0: one throw in a step or a frame: reported once, the game goes on)
 function frame(ts) {
     raf = requestAnimationFrame(frame);
     if (!last) last = ts;
@@ -1317,7 +1325,7 @@ function frame(ts) {
     const c0 = performance.now();
     if (acc > CATCH * STEP && !botDrive.on) acc = CATCH * STEP;      // (0.44.3) a late frame runs at most CATCH steps: no spiral where each slow frame
     let nStep = 0;                                                      //  runs more steps and is slower still (the world slows a moment instead)
-    while (acc >= STEP) { if (!LOAD.on) { lerpPrev(); if (acc < 2 * STEP) carsPrev(); update(STEP / 1000); nStep++; } acc -= STEP; }   // (0.45.4: the cars' step before only before the last one)   // (0.12.0: the world waits behind the loading screen)
+    while (acc >= STEP) { if (!LOAD.on) { lerpPrev(); if (acc < 2 * STEP) carsPrev(); try { update(STEP / 1000); } catch (e) { frameErr(e); } nStep++; } acc -= STEP; }   // (0.45.4: the cars' step before only before the last one)   // (0.12.0: the world waits behind the loading screen)
     if (pfOn) { PF[22] += nStep; if (nStep > 1) PF[26]++; if (nStep > 2) PF[27]++; }
     loadWatch();
     if (botDrive.on) for (let k = 1; k < botDrive.turbo; k++) update(STEP / 1000);   // (dev: the drive bot, faster than real time; it draws 1 frame in botDrive.draw, below)
@@ -1342,9 +1350,9 @@ function frame(ts) {
     if (pfOn) pfT = performance.now();
     if (!hold) bigmapPrepare(streamingBusy() ? 0.6 : 1.5);                // (0.10.3: the city map's land, a few rows a frame, ready before it is opened)
     if (!hold) {
-        const bud = LOAD.on ? 22 : G.fps === 30 ? 4 : 2;                // (behind the loading screen: nothing drawn, the time goes to building)
+        const bud = LOAD.on ? 22 : G.fps === 30 ? 4 : 2, s0 = performance.now();   // (behind the loading screen: nothing drawn, the time goes to building)
         updateStreaming(eye[0], eye[2], G.load, bud, SJOB.on);      // the city's tiles around the camera
-        updateDetail(eye[0], eye[2], G.lod + 50, G.lod + 110, bud);
+        updateDetail(eye[0], eye[2], G.lod + 50, G.lod + 110, Math.max(0.5, bud - (performance.now() - s0)));   // (0.47.0: what the tiles left of the budget (each had it whole: twice the time); at least one step)
     }
     if (LOAD.on && !loadStep(lastFrameD ? Math.min(0.1, lastFrameD / 1000) : 0.016)) { soundFrame(); return; }   // (0.12.0: built, then drawn hidden a few frames, then shown)
     if (botDrive.on && botDrive.draw > 1 && ++botFrame % botDrive.draw) return;
@@ -1352,14 +1360,18 @@ function frame(ts) {
     if (!hold) shakeStep(lastFrameD ? Math.min(0.1, lastFrameD / 1000) : 0.016);
     shake.eye[0] = eye[0]; shake.eye[1] = eye[1]; shake.eye[2] = eye[2];
     LERP.ts = ts; LERP.a = acc / STEP;
-    const lerped = lerpApply(acc / STEP);                               // (0.16.2: him and the camera drawn between the last two steps)
-    const carsLerped = lerped && carsLerp(acc / STEP);                  // (0.45.4: the traffic too, with the camera)
+    let lerped = false, carsLerped = false, shook = false;               // (0.47.0: a throw in the drawing no longer stops the loop: below)
+    try {
+    lerped = lerpApply(acc / STEP);                                     // (0.16.2: him and the camera drawn between the last two steps)
+    carsLerped = lerped && carsLerp(acc / STEP);                        // (0.45.4: the traffic too, with the camera)
     if (LERP.cars || LERP.all) carLog(ts);
-    shakeApply(eye, look);                                              // (0.10.11: explosions and the big guns shake the drawn camera only)
+    shakeApply(eye, look); shook = true;                                // (0.10.11: explosions and the big guns shake the drawn camera only)
     render(G);
-    shakeRestore(eye, look);
+    } catch (e) { frameErr(e); if (gl) gl.bindFramebuffer(gl.FRAMEBUFFER, null); }   // (0.47.0: reported once; the positions put back below)
+    if (shook) shakeRestore(eye, look);
     if (lerped) lerpRestore();
     if (carsLerped) carsRestore();
+    crowdDrawn = true;                                                  // (0.47.0: the crowd moves again in the next step)
     soundFrame();
     if (pfOn) pf(19);
     playFrame(lastFrameD ? lastFrameD / 1000 : 0.016, t, eye, Math.atan2(look[0] - eye[0], look[2] - eye[2]), showHud && !CAM.on && !menuState.open && (camMode === 3 || camMode === 5 || camMode === 6 || camMode === 7) && !B.on && !BR.on, playWhere());   // (0.23.0: the map at a boat's wheel too)
@@ -1424,7 +1436,7 @@ function soundFrame() {
     let bd = 1e18, bv = 0, hd = 1e18;
     const M = world.cars ? world.cars.moving : null, ex = eye[0], ez = eye[2];
     if (M && !open) for (let i = 0; i < M.length; i++) { const m = M[i]; if (m.far) continue; const d = (m.x - ex) ** 2 + (m.z - ez) ** 2; if (d < bd) { bd = d; bv = m.v; } if (m.honk && d < hd) hd = d; }
-    SND.traffic.d = Math.sqrt(bd); SND.traffic.v = bv; SND.siren = open ? 1e9 : Math.min(heat.siren, copCar() && drive.siren ? 0 : 1e9);   // (0.46.0 his own siren) SND.rain = weather.rain; SND.wind = weather.wind;
+    SND.traffic.d = Math.sqrt(bd); SND.traffic.v = bv; SND.siren = open ? 1e9 : Math.min(heat.siren, copCar() && drive.siren ? 0 : 1e9); SND.rain = weather.rain; SND.wind = weather.wind;   // (0.46.0 his own siren) (0.47.0: the rain and wind were inside the comment: never heard)
     SND.honk = drive.on && !open && camMode === 3 && !seq.on && down(DRIVE, D.horn) && (!copCar() || !sirenOnHorn() || hornT >= 0.3) ? 0 : Math.sqrt(hd);   // (0.46.0: in a police car a tap is the siren, a hold the horn)   // (his own horn too: Settings > Controls)
     SND.foot.speed = camMode === 5 && player.on && !open ? player.speed : 0; SND.foot.phase = player.phase;
     let fd = 1e18; for (let i = 0; i < fire.fires.length; i++) { const f = fire.fires[i]; if (!f.on) continue; const d = (f.x - ex) ** 2 + (f.z - ez) ** 2; if (d < fd) fd = d; }
@@ -1587,7 +1599,7 @@ const ROOM_L = { sun: new Float32Array([0.2, 0.95, 0.24]), sunCol: new Float32Ar
 const L_SAVE = { sun: new Float32Array(3), sunCol: new Float32Array(3), sky: new Float32Array(3), gnd: new Float32Array(3), hor: new Float32Array(3), zen: new Float32Array(3), fog: new Float32Array(3), den: 0, night: 0, lit: 0 };
 function swapLight(into) {
     const RL = club.light || ROOM_L;                                  // (0.11.0: each room's own light, src/world/interior.js TPL)
-    for (const k of ['sun', 'sunCol', 'sky', 'gnd', 'hor', 'zen', 'fog']) { if (into) { L_SAVE[k].set(L[k]); L[k].set(RL[k]); } else L[k].set(L_SAVE[k]); }
+    for (let i = 0; i < LK.length; i++) { const k = LK[i]; if (into) { L_SAVE[k].set(L[k]); L[k].set(RL[k]); } else L[k].set(L_SAVE[k]); }   // (0.47.0: LK, no array made each call)
     if (into) { L_SAVE.den = L.den; L_SAVE.night = L.night; L_SAVE.lit = L.lit; L.den = 0.004; L.night = 1; L.lit = 1; }
     else { L.den = L_SAVE.den; L.night = L_SAVE.night; L.lit = L_SAVE.lit; }
 }
@@ -1856,11 +1868,14 @@ function phoneEvents() {
     const v = wu.ver + bank.ver + sn.ver + Math.floor(fit.steps / 250);   // (Fitness: every 250 steps)                     // saved a few seconds after something changed (MyPC.save is not per frame)
     if (v !== evSaveV && now - evSaveT > 8) { evSaveV = v; evSaveT = now; savePhone(); }
 }
-let evSaveV = 0, evSaveT = -1e9;
+let evSaveV = 0, evSaveT = -1e9, phoneOk = false;                  // (0.47.0 phoneOk: the phone's data loaded, so a save never writes empty data over it)
 const phoneKey = () => isPolice() ? 'phone_b' : 'phone';                  // (0.40.0: each career its own messages, bank log, posts)
 function loadPhone() { const o = MyPC.load(phoneKey(), null); wuLoad({ th: {} }); bankLoad([]); snLoad({ p: [] }, 0); if (o) { phoneLoad(o); navLoad(o.g); wuLoad(o.w); bankLoad(o.b); snLoad(o.s, 0); fitLoad(o.f); } }
 function savePhone() { try { const o = phoneSaveData(); o.g = navSaveData(); o.w = wuSaveData(); o.b = bank.log; o.s = snSaveData(world.time); o.f = fitSaveData(); MyPC.save(phoneKey(), o); } catch (e) { /* standalone without storage */ } }
 let emptyVao = null, wantBug = false, shotCanvas = null, toastT = 0;
+let loadHideT = 0, hintT = 0, ringT = 0, padOff = null, touchOff = null, ctxLost = false;   // (0.47.0: the timers onDestroy clears; the controller's listener; the GL context lost)
+function onCtxLost(e) { e.preventDefault(); if (ctxLost) return; ctxLost = true; quitSave(); stopLoop(); }   // (0.47.0: the TV took the chip back: save, stop drawing)
+function onCtxBack() { location.reload(); }                         // (0.47.0: every buffer and texture is gone: the game starts again from its save)
 function toast(text, ms) { if (!hudToast) return; hudToast.textContent = text; hudToast.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => { hudToast.style.display = 'none'; }, ms || 7000); }
 function sendBug(kind, extra) {
     if (!shotCanvas) { shotCanvas = document.createElement('canvas'); shotCanvas.width = 960; shotCanvas.height = 540; }
@@ -2146,7 +2161,7 @@ function rcStart(kind) {
     if (rc.bat[kind] < 8) { toast(t.rh_charging.replace('%d', Math.floor(rc.bat[kind])), 3000); return; }
     setSea(world.I.seaY); rcLaunch(kind, player.x, player.y, player.z, player.h);
     airK = 2; camMode = 7; rcLift = 0; rcHp = player.hp; hudText(); toast(t['rc_' + RC_KINDS[kind]] + (kind < 2 ? '  ·  ' + (rc.o.manual ? t.pl_manual : t.pl_stab) : ''), 2500);
-    if (kind < 2 && !jobs.kind && !story.cur) { const h = circuitHint(kind); if (h) setTimeout(() => toast(h, 4500), 2600); }   // (0.39.0)
+    if (kind < 2 && !jobs.kind && !story.cur) { const h = circuitHint(kind); if (h) hintT = setTimeout(() => toast(h, 4500), 2600); }   // (0.39.0) (0.47.0 hintT: cleared in onDestroy)
 }
 // (0.39.0) the drone training circuits (src/sim/circuits.js): the gates, the clock on the objective line, a medal's pay
 const circPay = (n, id) => { why('drone', id); game.money += n; };
@@ -2277,9 +2292,9 @@ function leaveChopper() {
 // (0.17.0) the boats on the bay: each within 900 m and in view, near or far
 const BQ = new Float32Array(4);
 function fillBoats() {
-    const L = boats.list;
-    for (let i = 0; i < L.length; i++) {
-        const b = L[i], dx = b.x - eye[0], dz = b.z - eye[2], d2 = dx * dx + dz * dz; if (d2 > 900 * 900 || !sphereVisible(PLANES, b.x, b.y + 0.6, b.z, 5)) continue;
+    const BL = boats.list;                                          // (0.47.0: was L, which hid the light L: L.night was undefined, the boats never lit at night)
+    for (let i = 0; i < BL.length; i++) {
+        const b = BL[i], dx = b.x - eye[0], dz = b.z - eye[2], d2 = dx * dx + dz * dz; if (d2 > 900 * 900 || !sphereVisible(PLANES, b.x, b.y + 0.6, b.z, 5)) continue;
         boatQuat(b, BQ);
         const k = KEY_BOAT + (d2 > 90 * 90 ? 1 : 0), d = carData[k], o = carCount[k] * INST; if (carCount[k] >= 16) continue;
         d[o] = b.x; d[o + 1] = b.y; d[o + 2] = b.z; d[o + 3] = 0; d[o + 4] = b.paint[0]; d[o + 5] = b.paint[1]; d[o + 6] = b.paint[2]; d[o + 7] = L.night > 0.3 ? 1 : 0;
@@ -2556,7 +2571,7 @@ function menuEnv() {
             hudText(); toast(t.n_goto + ':  ' + menuEnvCache.placeName(pi), 3000);
         },
         storyText: () => isPolice() ? t.cr_ranks[career.rank] + '  ·  ' + career.xp + ' XP' : story.cur ? missionTitle(story.data.missions.indexOf(story.cur)) : missionTitle(story.idx) || t.storyEnd,
-        newGame: () => { liveFor(1500); resetPolice(); clearAgents(); clearFire(); clearWreck(); if (story.cur) fail('left'); mission.bannerT = 0; clearSave(); if (drive.on) leaveCar(); restoreOut(); parkC3(); seq.on = false; copReset(); startPlace(); if (isPolice()) startPolice(); player.hp = CS.hp; camMode = 5; hudText(); },
+        newGame: () => { liveFor(1500); resetPolice(); clearAgents(); clearFire(); clearWreck(); if (story.cur) fail('left'); endActivities(); mission.bannerT = 0; clearSave(); if (drive.on) leaveCar(); restoreOut(); parkC3(); seq.on = false; copReset(); startPlace(); if (isPolice()) startPolice(); player.hp = CS.hp; camMode = 5; clkPrev = clock.min; hudText(); },   // (0.47.0 endActivities, clkPrev)
         openMap: () => openBigmap(true), openPhone: () => openPhone(true),
         mix: () => mix, mixChanged: (k) => { applyMix(); MyPC.save('audio', Object.assign({}, mix)); if (k === 'radio') radioLine('backup', performance.now() / 1000 + 10); else if (k === 'gps') gpsLine('straight', performance.now() / 1000 + 10); else mixSample(k); }, mixReset: () => { for (const k of MIX_KEYS) mix[k] = 8; applyMix(); MyPC.save('audio', Object.assign({}, mix)); },
         missions: missionList, missionGo, gps: () => (mission.target && mission.rn > 1 ? mission : null), toast: (s) => toast(s, 3500), controlsChanged: () => { promptK = '#'; hudText(); },
@@ -2568,7 +2583,7 @@ function menuEnv() {
         num: (n) => moneyText(n).replace(' DH', ''),
         hasSave: () => hadSave, moneyText: () => moneyText(game.money), version: () => VERSION,
         back: (on) => { if (MyPC.apiLevel >= 17) MyPC.back(on); },
-        isCop: () => isPolice(), cmdWheel: () => { if (player.on) openCmdWheel('menu'); }, career: () => career.id, careerSwitch: (id) => switchCareer(id), hasSaveOf: (id) => hasSlot(id),
+        isCop: () => isPolice(), cmdWheel: () => { if (player.on || (drive.on && camMode === 3)) openCmdWheel('menu'); else toast(t.fx_cmdCar || '', 3000); }, career: () => career.id, careerSwitch: (id) => switchCareer(id), hasSaveOf: (id) => hasSlot(id),   // (0.47.0 cmdWheel: in a car too, as the controller's button; elsewhere a word, not nothing)
         titleDone: (fresh) => { if (fresh) { menuEnvCache.newGame(); hadSave = true; } else { camMode = 5; hudText(); } MyPC.announce('Tanger City. ' + placeText()); },
         hints: () => showHints, hintsToggle: () => { showHints = !showHints; MyPC.save('ui', { hints: showHints }); hudText(); },
         blood: () => arms.blood, bloodToggle: () => { if (age.kid) return; arms.blood = bloodPref = !arms.blood; MyPC.save('opts', { blood: arms.blood }); },   // (0.13.0: no blood under 18)
@@ -2593,7 +2608,7 @@ const pickLine = (L) => Array.isArray(L) ? L[(Math.random() * L.length) | 0] : L
 function callName(C) { return t['ck_' + C.kind] + (C.street ? '  ·  ' + C.street : ''); }
 const copEnv = {
     roadAt: (x, z) => nearestRoad(x, z, tmp4) ? [tmp4[0], tmp4[2], streetHeading(tmp4[0], tmp4[2])] : null,
-    street: (x, z) => { const r = streetAt(x, z, 40); return r && r.name ? (info && info.lang === 'ar' && r.ar ? r.ar : r.name) : areaAt(x, z) || ''; },
+    street: (x, z) => { const r = streetAt(x, z, 40); return r && r.name ? (info && info.lang === 'ar' && r.nameAr ? r.nameAr : r.name) : areaAt(x, z) || ''; },   // (0.47.0: the road's Arabic name is nameAr: r.ar never existed)
     callName,
     offered: (C) => {
         const d = Math.round(Math.hypot(C.x - player.x, C.z - player.z) / 10) * 10, txt = career.shift ? t.cl_offer.replace('%k', t['ck_' + C.kind]).replace('%s', C.street).replace('%d', d) : t.cl_offerOff.replace('%k', t['ck_' + C.kind]).replace('%s', C.street);
@@ -2628,6 +2643,7 @@ function copCan(id) {
 }
 // (0.40.0) the police career: a new one starts at the station in uniform, the crime story off (src/sim/career.js)
 let clkPrev = 0, caseRang = -1;
+function endActivities() { gigCancel(); cancelJob(); rydeCancel(); romanceEnd(); viceCancel(); fightReset(); }   // (0.47.0: a new game / the other career: nothing of the old run left running)
 // (0.43.0) the police career's case of the day: on duty, once a game day, no call under way; the station's door for its marker
 const STA = [0, 0];
 function stationDoor() { const S = stationShop(); if (S) { const h = S.h || 0; STA[0] = (S.px || S.x) + Math.sin(h) * 2.5; STA[1] = (S.pz || S.z) + Math.cos(h) * 2.5; } return STA; }
@@ -2641,7 +2657,7 @@ function startPolice() {
 function hasSlot(id) { const v = MyPC.load(slotKey(id), null); return !!(v && typeof v === 'object' && v.v >= 1 && (v.cr || 'underworld') === id); }
 // the title's other career: this one saved, the other loaded (or started)
 function switchCareer(id) {
-    if (player.on && !game.over && !story.cur) saveGame(tod);
+    endActivities(); if ((player.on || (drive.on && camMode === 3)) && !game.over && !story.cur) saveGame(tod);   // (0.47.0: in a car too; the old run's jobs, ride, date ended first)
     savePhone(); mission.sub = ''; mission.subT = 0; cine.on = false; toast('', 1);   // (no line of the other career left on screen)
     liveFor(1500); resetPolice(); clearAgents(); clearFire(); clearWreck(); if (story.cur) fail('left'); mission.bannerT = 0; mission.cine = false; if (drive.on) leaveCar(); seq.on = false;
     copReset(); setCareer(id); useStory(id); resetRun(); loadPhone();
@@ -2649,7 +2665,7 @@ function switchCareer(id) {
     if (sv && sv.p) { placePlayer(sv.p[0] / 10, sv.p[1] / 10, sv.p[2] / 100); if (typeof sv.clk === 'number') { setClock(sv.clk); tod = Math.round(todOf(clock.min)); } }
     else { startPlace(); if (isPolice()) startPolice(); }
     if (isPolice()) setStory(career.caseIdx);
-    hadSave = !!sv; camMode = 5; hudText(); return !!sv;
+    hadSave = !!sv; camMode = 5; clkPrev = clock.min; hudText(); return !!sv;   // (0.47.0 clkPrev: the saved clock is not a new day)
 }
 function missionList() {
     const Dm = story.data; if (!Dm) return [];                              // (0.43.0: the police career's list = its cases)
@@ -2981,6 +2997,7 @@ function touchPlay() { return camMode === 5 && player.on && !menuState.open && !
 function onInput(action, pressed, repeat, dev) {
     if (INPUTLOG) INPUTLOG.push(action + (pressed ? '+' : '-') + (repeat ? 'r' : '') + ' cam' + camMode + (seq.on ? ' seq' : '') + (menuState.open ? ' menu' : '') + (drive.on ? ' kmh' + Math.round(drive.kmh) : '') + (shops.near ? ' shop:' + shops.near.id : '') + (story.near >= 0 ? ' start' : ''));
     const pad = dev && /^pad/.test(dev);
+    if (pressed && raf && snd.ctx && snd.ctx.state === 'suspended') resumeSound();   // (0.47.0: a sound the TV held back until a key: on again with the first press)
     if (AGEQ.open) { if (pressed) ageInput(action); return true; }          // (0.13.0: the age question first)
     // 0.38.0 the phone's touch pad (device 'touch'): on foot its stick is only the run (src/touch.js), not the remote's turn-on-the-spot
     // arrows; anywhere else (menus, the car, the phone) its four directions are the arrows as before. A let-go always clears.
@@ -2998,7 +3015,7 @@ function onInput(action, pressed, repeat, dev) {
     if (LOAD.on && !menuState.open && !menuState.title) return true;   // (0.12.0: no button press behind the loading screen goes through; a held arrow is kept)
     if (pad && action === 'menu' && lastMenuBtn === 8) return true;   // (− alone also comes as 'menu' when let go: it is the city map's button)
     if (phone.game) { if (!pressed) { if (!pad) phoneHeld(action, false); return true; } if (repeat && (action === 'confirm' || action === 'left' || action === 'right')) return true; }   // (0.12.0 a mini-game: held steering / sprint; no key repeats)
-    if (!pressed) return action === 'cancel' ? !menuState.top && (menuState.open || B.on || camMode === 3 || camMode === 5 || camMode === 7) : true;   // (top: the title screen itself, 0.8.5)
+    if (!pressed) return action === 'cancel' ? !menuState.top && (menuState.open || B.on || camMode === 3 || camMode === 5 || camMode === 6 || camMode === 7) : true;   // (top: the title screen itself, 0.8.5) (0.47.0: the boat's Back too)
     if (B.on) { if (action === 'cancel') { B.i = BENCH_RUNS.length; endBenchCancel(); return true; } return true; }
     if (BR.on) { if (action === 'cancel') cancelRoute(); return true; }
     if (MR.shown) {                                            // (0.45.5) the measure's report: ▲▼ scroll, A / B close
@@ -3013,9 +3030,9 @@ function onInput(action, pressed, repeat, dev) {
     }
     if (bigmap.open) return bigmapInput(action);
     if (CAM.on && !menuState.open) { if (pad && action !== 'menu') return true; if (camInput(action)) return true; }
-    if (ryde.st === 3 && !menuState.open && (action === 'confirm' || action === 'cancel')) { rydeSkipNow(); return true; }   // (0.14.0: the ride skipped)
-    if (rydeNear() && action === 'confirm' && !menuState.open && !phone.open) { rydeBoard(); rydeViewReset(); return true; }
-    if (action === 'confirm' && !menuState.open && !phone.open && relNear()) { relTalk(); return true; }   // (0.15.1 Salma)   // (0.14.0 the camera; ◀ ▶ still turn him)
+    if (ryde.st === 3 && !menuState.open && !screenOpen() && (action === 'confirm' || action === 'cancel')) { rydeSkipNow(); return true; }   // (0.14.0: the ride skipped) (0.47.0: not under a screen)
+    if (rydeNear() && action === 'confirm' && !menuState.open && !screenOpen()) { rydeBoard(); rydeViewReset(); return true; }   // (0.47.0: not with the safe / the clothes / a talk open)
+    if (action === 'confirm' && !menuState.open && !screenOpen() && relNear()) { relTalk(); return true; }   // (0.15.1 Salma)   // (0.14.0 the camera; ◀ ▶ still turn him)
     if (safe.open && !menuState.open) { if (pad && action !== 'menu') return true; return safeInput(action); }   // (0.17.0 the safe's dial)
     if (wd.open && !menuState.open) { if (pad && action !== 'menu') return true; if (action === 'menu') { wdClose(); return true; } return wdInput(action); }   // (0.16.27 the clothes shop's screen)
     if (talk.on && !menuState.open) { if (pad && action !== 'menu') return true; if (action !== 'menu') return talkInput(action); talkClose(); }   // (0.16.0 talking: the arrows, OK, Back)
@@ -3042,7 +3059,7 @@ function onInput(action, pressed, repeat, dev) {
     else if (action === 'confirm' && camMode === 7) leaveAir();
     else if (camMode === 7 && (action === 'pageUp' || action === 'pageDown')) { if (airK === 1) plane.thr = Math.max(0, Math.min(1, plane.thr + (action === 'pageUp' ? 0.25 : -0.25))); else if (airK === 2) rcRemote(action === 'pageUp' ? 1 : -1); else chop.hold = action === 'pageUp' ? Math.max(0, chop.hold) + 12 : Math.min(0, chop.hold) - 12; }
     else if (camMode === 7 && action === 'playPause') airView();
-    else if (camMode === 7 && action === 'cancel') openMenu(true);
+    else if ((camMode === 7 || camMode === 6) && action === 'cancel') openMenu(true);   // (0.47.0: at a boat's wheel Back opened My PC's menu)
     else if (action === 'confirm' && camMode === 5 && player.on && boatNear(player.x, player.z)) boardBoat(boatNear(player.x, player.z));   // (0.17.0) at a boat: the wheel
     else if (action === 'confirm' && camMode === 6) leaveBoat();                        // at a stop near the shore: step off
     else if (action === 'confirm' && camMode === 5 && carNear()) tryEnter();         // A / OK next to a car: get in
@@ -3057,11 +3074,13 @@ function onInput(action, pressed, repeat, dev) {
         else if (action === 'playPause') focusButton();                                 // Play / Pause: Focus (0.8.7)
         else if (action === 'cancel') openMenu(true);                                   // Back: the game's menu (twice quickly: My PC's)
     }
+    else if (camMode === 6 || camMode === 7) {}                                         // (0.47.0: in a boat / flying the arrows steer (held.*): no time of day / preset change)
     else if (camMode !== 1 && (action === 'up' || action === 'down')) { tod = (tod + (action === 'up' ? 1 : 2)) % 3; hudText(); }
     else if (camMode !== 1 && (action === 'left' || action === 'right')) quickPreset();
     else if (action === 'cancel') return false;           // nothing of ours to close: My PC's menu
     return true;
 }
+function screenOpen() { return safe.open || wd.open || talk.on || phone.open || cw.open || wheel.open || pick.open; }   // (0.47.0: a screen over the play that takes OK itself)
 function endBenchCancel() { B.on = false; diagOff(); const Bs = B.saved; tod = todNow = Bs.tod; camMode = Bs.cam; hudText(); toast(t.cancelled); }
 // a controller's buttons (MyPC.gamepad): in play the player's own mapping (src/controls.js, Settings > Controls); in the other
 // cameras (developer tools) X day / sunset / night, Y Detailed / Light, − hides the text
@@ -3076,6 +3095,7 @@ function onButton(i, pressed) {
     if (cw.open) {                                                  // (0.41.0) the police command wheel: letting go of L gives the order pointed at (a tap: the old L)
         if (!pressed) { if (cw.mode === 'hold' && i === cwBtn) { const moved = cw.moved, id = closeCmdWheel(moved); if (id) copOrder(id); else if (!moved && cop.call && cop.call.st === 0) copOrder('accept'); else if (!moved) { copSkip = true; onButton(i, true); onButton(i, false); copSkip = false; } } return; }   // (0.46.3: a tap without pointing: the button's own action; 0.46.4: with a call offered, a tap takes it)
         if (i === 0) { const id = closeCmdWheel(true); if (id) copOrder(id); } else if (i === 1) closeCmdWheel(false);
+        else if (i >= 12 && i <= 15) cmdWheelInput(PAD_DIR[i - 12]);   // (0.47.0: the D-pad moves the pointer, as the remote's arrows do)
         return;
     }
     // the radio wheel: held open with its button (letting go tunes what the right stick points at), or opened from the menu
@@ -3093,7 +3113,9 @@ function onButton(i, pressed) {
     if (i === 11 && playCtx() >= 0 && actAt(playCtx(), 11) < 0) { focusButton(); return; }   // R3 (when no action of his is on it): Focus (0.8.7)                        // Capture: send a bug report with a picture
     if ((i === 10 || i === 11) && MyPC.gamepad.pressed(10) && MyPC.gamepad.pressed(11)) { setDebug(!dbg.on); return; }   // both sticks: the debug overlay
     if (CAM.on && camButton(i)) return;
-    if (ryde.st === 3 && (i === 0 || i === 1) && !menuState.open) { rydeSkipNow(); return; }   // (0.14.0: A / B skip the ride)                                // (0.14.0 the camera: A, B, X, D-pad ▲ ▼; the sticks still play)
+    if (ryde.st === 3 && (i === 0 || i === 1) && !menuState.open && !screenOpen()) { rydeSkipNow(); return; }   // (0.14.0: A / B skip the ride)                                // (0.14.0 the camera: A, B, X, D-pad ▲ ▼; the sticks still play)
+    const c = playCtx();
+    if (bigmap.open) { if (c >= 0 && actAt(c, i) === (c === DRIVE ? D.map : F.map)) openBigmap(false); else bigmapButton(i); return; }   // (0.47.0: the city map first, before the screens below)
     if (lock.open && lockButton(i)) return;                              // (0.34.0 the lock / the immobiliser)
     if (safe.open && safeButton(i)) return;                              // (0.17.0 the safe's dial)
     if (wd.open && wdButton(i)) return;                                  // (0.16.27 the clothes shop's screen)
@@ -3101,10 +3123,9 @@ function onButton(i, pressed) {
         if (i < 4) { talkInput(i === 1 && !talk.slot.right ? 'cancel' : PAD_FACE[i]); return; }
         if (i >= 12 && i <= 15) { talkInput(PAD_DIR[i - 12]); return; }
     }   // (0.16.0 talking)
+    if (lock.open || safe.open || wd.open || talk.on) return;          // (0.47.0: the other buttons stopped here: they opened the map, changed the weapon or talked again behind the screen)
     if (phone.open && phoneButton(i)) return;                          // (0.10.0: the D-pad, A, B to the phone; the rest still plays)
     if (pick.open) { if (i === 0) rcButton('ok'); else if (i === 1) rcButton('back'); else if (i === 14 || i === 12) rcButton('left'); else if (i === 15 || i === 13) rcButton('right'); return; }
-    const c = playCtx();
-    if (bigmap.open) { if (c >= 0 && actAt(c, i) === (c === DRIVE ? D.map : F.map)) openBigmap(false); else bigmapButton(i); return; }
     if (BR.on || BR.shown || MR.shown) return;
     if (c >= 0) {
         if (seq.on || cine.on) return;
@@ -3323,7 +3344,7 @@ function roomInteract() {                                          // in a place
     if (n === 'exit') { leaveClub(); return; }
     if (!n) return;
     if (n === 'save') { saveGame(tod); toast(t.msg_saved2, 2000); uiSound('ok'); return; }
-    if (n === 'sleep') { player.hp = CS.hp; shopEnv.sleep(); bizStep(0, 0.5); saveGame(tod); toast(t.msg_slept, 2500); uiSound('ok'); return; }
+    if (n === 'sleep') { if (!trySleep()) { toast(t.fx_sleepNo || '', 2500); return; } player.hp = CS.hp; shopEnv.sleep(); bizStep(0, 0.5); saveGame(tod); toast(t.msg_slept, 2500); uiSound('ok'); return; }   // (0.47.0 trySleep: one sleep a night, it was endless business income)
     if (n === 'vip') {                                                 // (0.15.0) the VIP booth: 500 DH to the doorman, for the night
         if (club.vipOpen) { toast(t.vip_in, 2500); return; }
         if (game.money < VIP_PRICE) { toast(t.vip_money.replace('%d', VIP_PRICE), 3000); uiSound('back'); return; }
@@ -3406,7 +3427,7 @@ function fillBays() {
     }
 }
 // ---------------------------------------------------------------- lifecycle
-function startLoop() { if (!raf) { last = 0; acc = 0; lastDraw = 0; raf = requestAnimationFrame(frame); } }
+function startLoop() { if (!raf && !ctxLost) { last = 0; acc = 0; lastDraw = 0; raf = requestAnimationFrame(frame); } }
 function stopLoop() { if (raf) cancelAnimationFrame(raf); raf = 0; }
 
 MyPC.init({
@@ -3419,7 +3440,7 @@ MyPC.init({
         document.documentElement.lang = TEXT[inf.lang] ? inf.lang : 'en';
         if (inf.rtl) document.documentElement.setAttribute('dir', 'rtl');
         canvas = document.getElementById('c'); hud = document.getElementById('hud');
-        touchLookInit(canvas, touchPlay, lookBy);          // (0.38.0 a finger on the picture turns the camera)
+        touchOff = touchLookInit(canvas, touchPlay, lookBy);   // (0.38.0 a finger on the picture turns the camera) (0.47.0 touchOff: its listeners off in onDestroy, when touch.js gives a remover)
         tier = inf.quality && inf.quality.tier || 'mid';
         S = clean(MyPC.load('gfx', null), tier);          // the profile's graphics settings
         loadControls();                                   // the profile's controller buttons (Settings > Controls)
@@ -3504,7 +3525,8 @@ MyPC.init({
         resIdx = resLock >= 0 ? resLock : G.res >= 0 ? G.res : G.r0; canvas.width = RES[resIdx][0]; canvas.height = RES[resIdx][1];
         bootMark('start');
         try {
-            if (!createContext(canvas, !/[?&]nodesync/.test(location.search))) { MyPC.fail(t.nogl); return; }
+            if (!createContext(canvas, !/[?&]nodesync\b/.test(location.search))) { MyPC.fail(t.nogl); return; }   // (0.47.0: the regex held a backspace character, not \b: ?nodesync never matched)
+            canvas.addEventListener('webglcontextlost', onCtxLost); canvas.addEventListener('webglcontextrestored', onCtxBack);   // (0.47.0)
             MyPC.progress(0.05);
             programs(); MyPC.progress(0.15);
             bootMark('shaders');
@@ -3561,7 +3583,7 @@ MyPC.init({
             if (startFoot && T) {                                 // a new story starts on foot at Place de France, looking down the boulevard
                 if (sv && sv.p) { placePlayer(sv.p[0] / 10, sv.p[1] / 10, sv.p[2] / 100); if (typeof sv.clk === 'number') { setClock(sv.clk); tod = Math.round(todOf(clock.min)); } else if (sv.tod >= 0 && sv.tod < 3) setTodNow(sv.tod); }
                 else { startPlace(); if (isPolice()) startPolice(); }
-                camMode = 5;
+                camMode = 5; clkPrev = clock.min;   // (0.47.0: the loaded clock is not a new day)
             }
             if (/[?&]car\b/.test(location.search)) getIn();         // dev: start in the test car
             updateCamera(0); blendLight();
@@ -3572,7 +3594,7 @@ MyPC.init({
             bootMark('detail');
             MyPC.progress(1);
         } catch (e) { MyPC.report(e, { where: 'load' }); MyPC.fail(String(e && e.message || e).slice(0, 200)); return; }
-        initDebug(hud); initSignals(); initCarLights(); initFx(); initFire(); initRain(); buildHud();
+        initDebug(hud); initSignals(); initCarLights(); initFx(); initMarkers(); initFire(); initRain(); buildHud();   // (0.47.0 initMarkers: their shaders and atlas at load, not on the first marker)
         initRadio();                                   // (0.8.3: the car radio, only with MyPC.music: src/audio/radio.js)
         initRadioUI(hud, { t: () => t, glyph, btn: (a) => ctl.b[DRIVE][D[a]] });
         hooks.bark = (P, k) => bark(P, k, Math.hypot(P.rx - eye[0], P.rz - eye[2]), performance.now() / 1000);
@@ -3591,7 +3613,7 @@ MyPC.init({
         bloodPref = arms.blood; ageLoad(/[?&]dev\b/.test(location.search) && !/[?&]age\b/.test(location.search) ? 1 : 0); applyAge();                 // (0.13.0: under 18, no blood whatever the setting)
         if (/[?&]arms\b/.test(location.search)) { arms.have.fill(true); arms.cur = 2; arms.mag[2] = 12; arms.ammo[2] = 36; arms.mag[3] = 30; arms.ammo[3] = 90; arms.mag[5] = 6; arms.ammo[5] = 18; arms.mag[6] = 30; arms.ammo[6] = 90; arms.ammo[7] = 5; }   // dev: every weapon
         initMenu(menuEnvCache = menuEnv());
-        initPhone({ caseInfo, callPatrol, patrolInfo, acceptCall: () => copOrder('accept'), declineCall: () => declineCall(), stationAt: () => { const m = mePos(); return nearStation(m[0], m[1]); }, ring: (on, w) => ringStep(on && !menuState.open, w), note: (w) => noteSound(w), ringTry: (w) => { ringStep(true, w); setTimeout(() => { if (!wu.call) ringStep(false, w); }, 2600); },   // (0.16.4 the owner's ringtones / notification sounds)
+        initPhone({ caseInfo, callPatrol, patrolInfo, acceptCall: () => copOrder('accept'), declineCall: () => declineCall(), stationAt: () => { const m = mePos(); return nearStation(m[0], m[1]); }, ring: (on, w) => ringStep(on && !menuState.open, w), note: (w) => noteSound(w), ringTry: (w) => { ringStep(true, w); clearTimeout(ringT); ringT = setTimeout(() => { if (!wu.call) ringStep(false, w); }, 2600); },   // (0.16.4 the owner's ringtones / notification sounds)
             t: () => t, lang: () => (info && info.lang) || 'en', pads: () => PADS.n, placeName: placeLabel, shopName: shopNameOf,
             me: () => player.on ? [player.x, player.z, player.h] : drive.on ? [drive.veh.px, drive.veh.pz, drive.veh.yaw()] : [eye[0], eye[2], 0],
             bizOpen: (S) => shops.owned[S.id] || BIZ[S.id].act <= (story.idx >= 16 ? 2 : 1),
@@ -3614,7 +3636,7 @@ MyPC.init({
             const at = player.on ? { px: player.x, pz: player.z } : drive.on ? { px: drive.veh.px, pz: drive.veh.pz } : { px: eye[0], pz: eye[2] };
             return startSpy(O.dk, at, O.pay, 'ghost');
         };
-        { const o = MyPC.load(phoneKey(), null) || MyPC.load('phone', null); phoneLoad(o); if (o) { navLoad(o.g); if (!isPolice() || MyPC.load('phone_b', null)) { wuLoad(o.w); bankLoad(o.b); snLoad(o.s, 0); } fitLoad(o.f); } }
+        { const o = MyPC.load(phoneKey(), null) || MyPC.load('phone', null); phoneLoad(o); if (o) { navLoad(o.g); if (!isPolice() || MyPC.load('phone_b', null)) { wuLoad(o.w); bankLoad(o.b); snLoad(o.s, 0); } fitLoad(o.f); } phoneOk = true; }   // (0.47.0: loaded: from now on quitSave keeps it too)
         { const g = memGreeting(); if (g) wuAdd(g.who, { k: 'wu_mem_' + g.kind, q: g.q, p: g.days, m: clock.min }); }   // (0.16.13 back after a break: one of the story's people writes)   // (0.10.0 the phone's settings, the GPS's saved / recent places)
         if (/[?&]debug\b/.test(location.search)) setDebug(true);       // dev: start with the debug overlay
         if (/[?&]nopvs\b/.test(location.search)) G.pvs = false;          // dev: no visibility table
@@ -3656,16 +3678,20 @@ MyPC.init({
             setTod: (v) => { setTodNow(v); hudText(); }, clock, setClock, aimRay, jump, insideBuilding, todNow: () => todNow, MASS, radio, wheel, heli, policeCars, setWanted: (l) => setWanted(l, player.on ? player.x : drive.veh.px, player.on ? player.z : drive.veh.pz),
             at: (x, z, h, p) => { camMode = 1; if (nearestRoad(x, z, tmp4)) { x = tmp4[0]; z = tmp4[2]; } camPos[0] = x; camPos[2] = z; camPos[1] = heightAt(x, z) + h; freeYaw = streetHeading(x, z); freePitch = p === undefined ? -0.03 : p; hudText(); } };      // for the browser checks
         if (/[?&]bench=(\d+)/.test(location.search)) { BENCH_SECONDS = +RegExp.$1; BENCH_WARM = 1; }
-        if (MyPC.gamepad && MyPC.gamepad.on) MyPC.gamepad.on('button', onButton);
+        if (MyPC.gamepad && MyPC.gamepad.on) padOff = MyPC.gamepad.on('button', onButton);   // (0.47.0 padOff: what onDestroy calls, if the SDK gives one)
         if (wantTitle) { openTitle(); titleCamera(0); }
         if (!age.v && (!/[?&]dev\b/.test(location.search) || /[?&]age\b/.test(location.search))) ageAsk();   // (0.13.0: the first start asks his age; dev: ?age)
         MyPC.ready();
     },
     onStart: function () { if (!/[?&]nosound\b/.test(location.search)) startSound(V); voiceInit(info && info.lang, V); startLoop(); MyPC.announce(menuState.title ? 'Tanger City' : 'Tanger City. ' + placeText()); },
-    onPause: function () { quitSave(); stopLoop(); pauseSound(); },   // (0.16.31: where he is kept when he leaves or pauses)
-    onResume: function () { resumeSound(); startLoop(); readLists(); },
+    onSave: function () { quitSave(); },                              // (0.47.0: SDK API 29: My PC's Quit, its pause menu, the background)
+    onPause: function () { quitSave(); stopLoop(); pauseSound(); releaseHeld(); },   // (0.16.31: where he is kept when he leaves or pauses)
+    onResume: function () { releaseHeld(); resumeSound(); startLoop(); readLists(); },
     onDestroy: function () {
         quitSave(); stopLoop(); clearTimeout(toastT); closeSound(); closeRadio();   // (closeRadio: pauses the music when "Stop the music when I quit" is on)
+        clearTimeout(loadHideT); clearTimeout(hintT); clearTimeout(ringT); ctxLost = true;   // (0.47.0: no timer or loop after the end)
+        if (canvas) { canvas.removeEventListener('webglcontextlost', onCtxLost); canvas.removeEventListener('webglcontextrestored', onCtxBack); }
+        try { if (typeof touchOff === 'function') touchOff(); if (typeof padOff === 'function') padOff(); else if (MyPC.gamepad && MyPC.gamepad.off) MyPC.gamepad.off('button', onButton); } catch (e) { }
         const lose = gl && gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext();
     },
     onInput

@@ -8,7 +8,7 @@
 // Arrays made once; nothing allocated per frame but the score text when it changes.
 const TAU = Math.PI * 2;
 export const mg = { kind: '', st: 'ready', score: 0, best: { dood: 0, stack: 0 }, ver: 0 };
-let cv = null, cx = null, W = 0, H = 0, dpr = 1, E = null;
+let cv = null, cx = null, W = 0, H = 0, dpr = 1, E = null, U = 1;   // (0.47.0 U: canvas px per text px, from the canvas's height)
 const held = { left: false, right: false, boost: false };
 export function mgInit(env) { E = env; }
 export function mgOpen(kind, host) {
@@ -23,6 +23,7 @@ function size() {
     dpr = Math.min(2, window.devicePixelRatio || 1);
     const r = cv.parentNode.getBoundingClientRect(); W = Math.max(120, Math.round(r.width * dpr)); H = Math.max(160, Math.round(r.height * dpr));
     if (cv.width !== W) cv.width = W; if (cv.height !== H) cv.height = H;
+    U = Math.max(dpr, H / 300);                                       // (0.47.0: the texts read from the couch: ~2.4 % of the screen's height on the TV; never smaller than before)
 }
 // input: a = 'left' / 'right' / 'confirm', down = pressed or let go
 export function mgInput(a, down) {
@@ -42,7 +43,7 @@ export function mgTick(dt) {
 }
 let sizeT = 0;
 const FONTS = {}; let fontDpr = 0;
-function font(px, w) { if (fontDpr !== dpr) { fontDpr = dpr; for (const k in FONTS) delete FONTS[k]; } const k = w * 100 + px; return FONTS[k] || (FONTS[k] = w + ' ' + Math.round(px * dpr) + 'px system-ui, sans-serif'); }
+function font(px, w) { if (fontDpr !== U) { fontDpr = U; for (const k in FONTS) delete FONTS[k]; } const k = w * 100 + px; return FONTS[k] || (FONTS[k] = w + ' ' + Math.round(px * U) + 'px system-ui, sans-serif'); }   // (0.47.0: by U, not dpr)
 function txt(s, x, y, px, col, align, w) { cx.font = font(px, w || 700); cx.fillStyle = col; cx.textAlign = align || 'center'; cx.fillText(s, x, y); }
 // the texts change only with the score / the state: made then, not each frame
 let scoreS = '', scoreV = -1, lenS = '', killS = '', killV = -1, comboS = '', comboV = -1, cardT = '', cardL = '', cardB = '', cardGo = '';
@@ -52,6 +53,7 @@ function cardTexts() {
     cardT = d ? t.mg_dood : t.mg_stack;
     cardL = mg.st === 'over' ? (d ? t.mg_overD : t.mg_overS).replace('%d', mg.score) : d ? t.mg_doodD : t.mg_stackD;
     cardB = t.mg_best.replace('%d', mg.best[mg.kind]); cardGo = mg.st === 'over' ? t.mg_again : t.mg_play;
+    fitK = -1;                                                        // (0.47.0: new texts: fitted again)
 }
 function over(score) {
     mg.st = 'over'; mg.score = score;
@@ -172,18 +174,37 @@ function doodDraw() {
         if (w > 0 && Math.abs(WX[w] - camX) < W / S && Math.abs(WY[w] - camY) < H / S) { c.setTransform(1, 0, 0, 1, 0, 0); txt(DOOD_NAMES[w - 1], (WX[w] - camX) * S + W / 2, (WY[w] - camY - r - 8) * S + H / 2, 10, 'rgba(255,255,255,0.7)', 'center', 600); c.setTransform(S, 0, 0, S, W / 2 - camX * S, H / 2 - camY * S); }
     }
     c.setTransform(1, 0, 0, 1, 0, 0);
-    scoreText(Math.floor(WL[0])); txt(lenS, 12 * dpr, 22 * dpr, 13, '#fff', 'left');
-    if (killN) { if (killN !== killV) { killV = killN; killS = '✕ ' + killN; } txt(killS, 12 * dpr, 40 * dpr, 12, '#ffcf3f', 'left'); }
+    scoreText(Math.floor(WL[0])); txt(lenS, 12 * U, 22 * U, 13, '#fff', 'left');   // (0.47.0: placed by U as the sizes)
+    if (killN) { if (killN !== killV) { killV = killN; killS = '✕ ' + killN; } txt(killS, 12 * U, 40 * U, 12, '#ffcf3f', 'left'); }
     if (mg.st !== 'play') card();
 }
 function card() {
     const c = cx;
     c.fillStyle = 'rgba(0,0,0,0.55)'; c.fillRect(0, 0, W, H);
-    txt(cardT, W / 2, H * 0.36, 26, '#fff');
-    txt(cardL, W / 2, H * 0.36 + 30 * dpr, 12, 'rgba(235,235,245,0.75)', 'center', 500);
-    txt(cardB, W / 2, H * 0.36 + 52 * dpr, 12, '#ffcf3f', 'center', 600);
+    fitCard();                                                        // (0.47.0: larger texts, each shrunk to the width if it would not fit)
+    txt(cardT, W / 2, H * 0.36, FIT[0], '#fff');
+    const l2 = cardL2 ? FIT[1] * U * 1.25 : 0;                       // (0.47.0: a long line in two)
+    txt(cardL1, W / 2, H * 0.36 + 30 * U, FIT[1], 'rgba(235,235,245,0.75)', 'center', 500);
+    if (cardL2) txt(cardL2, W / 2, H * 0.36 + 30 * U + l2, FIT[1], 'rgba(235,235,245,0.75)', 'center', 500);
+    txt(cardB, W / 2, H * 0.36 + 52 * U + l2, FIT[2], '#ffcf3f', 'center', 600);
     const p = 0.75 + 0.25 * Math.sin(performance.now() / 260);
-    c.globalAlpha = p; txt(cardGo, W / 2, H * 0.7, 15, '#4ee08a'); c.globalAlpha = 1;
+    c.globalAlpha = p; txt(cardGo, W / 2, H * 0.7, FIT[3], '#4ee08a'); c.globalAlpha = 1;
+}
+// (0.47.0) the card's four text sizes (text px), measured again only when the texts or the canvas change
+const FIT = [26, 12, 12, 15], FIT0 = [26, 12, 12, 15], FITW = [700, 500, 600, 700];
+let fitK = -1, cardL1 = '', cardL2 = '';
+function fitCard() {
+    const k = W * 100000 + H; if (k === fitK) return; fitK = k;
+    const room = W * 0.92;
+    for (let i = 0; i < 4; i++) {
+        const s = i === 0 ? cardT : i === 1 ? cardL : i === 2 ? cardB : cardGo;
+        cx.font = font(FIT0[i], FITW[i]); let m = cx.measureText(s).width;
+        if (i === 1) {                                                // the description: in two lines (cut at the space nearest the middle) before it shrinks
+            cardL1 = s; cardL2 = '';
+            if (m > room) { let cut = -1; for (let j = 0; j < s.length; j++) if (s[j] === ' ' && (cut < 0 || Math.abs(j - s.length / 2) < Math.abs(cut - s.length / 2))) cut = j; if (cut > 0) { cardL1 = s.slice(0, cut); cardL2 = s.slice(cut + 1); m = Math.max(cx.measureText(cardL1).width, cx.measureText(cardL2).width); } }
+        }
+        FIT[i] = m > room ? Math.max(6, Math.floor(FIT0[i] * room / m * 2) / 2) : FIT0[i];
+    }
 }
 // ================================================================= Kasbah Stack
 const NB = 64, BH = 26;                                              // storeys kept, storey height (world units, the screen 320 wide)
@@ -232,8 +253,8 @@ function stackDraw() {
     if (fallT > 0) { c.globalAlpha = Math.max(0, fallT / 2); storey(c, fallX, base - fallY, fallW, sN); c.globalAlpha = 1; }
     if (flash > 0) { c.globalAlpha = flash * 0.6; c.fillStyle = '#fff'; const i = (sN - 1) % NB; c.fillRect(BX[i] - 3, base - (sN - 1) * BH - BH - 3, BW[i] + 6, BH + 6); c.globalAlpha = 1; }
     c.setTransform(1, 0, 0, 1, 0, 0);
-    txt(scoreText(sN - 1), W / 2, 44 * dpr, 30, '#fff');
-    if (combo >= 2 && mg.st === 'play') { if (combo !== comboV) { comboV = combo; comboS = E.t().mg_perfect.replace('%d', combo); } txt(comboS, W / 2, 64 * dpr, 12, '#ffcf3f'); }
+    txt(scoreText(sN - 1), W / 2, 44 * U, 30, '#fff');   // (0.47.0: by U)
+    if (combo >= 2 && mg.st === 'play') { if (combo !== comboV) { comboV = combo; comboS = E.t().mg_perfect.replace('%d', combo); } txt(comboS, W / 2, 64 * U, 12, '#ffcf3f'); }
     if (mg.st !== 'play') card();
 }
 // dev / the checks: where the sliding storey is against the last one

@@ -47,7 +47,7 @@ export function mixSample(k) {
     else if (k === 'fx' || k === 'master') playSfx('impactPunch_medium_001', 0.7, 1);
     else if (k === 'veh') playSfx('impactMetal_light_000', 0.6, 1, 'veh');
 }
-export const snd = { mus: { name: '', want: '', src: null, g: null, lp: null, buf: {}, busy: {} }, ctx: null, master: null, buf: {}, loop: {}, src: {}, tsrc: null, tg: null, lastStep: 0, lastHit: 0, stepK: 0, V: '', yelpAt: -100, sirenFar: true };
+export const snd = { mus: { name: '', want: '', src: null, g: null, lp: null, buf: {}, busy: {}, fail: {} }, ctx: null, master: null, buf: {}, loop: {}, src: {}, tsrc: null, tg: null, lastStep: 0, lastHit: 0, stepK: 0, V: '', yelpAt: -100, sirenFar: true };
 
 export function startSound(V) {
     if (snd.ctx) return;
@@ -70,7 +70,10 @@ export function startSound(V) {
         }
     })();
 }
-function loopGain(n, g, t, tc) { const L = snd.loop[n]; if (L) L.gain.setTargetAtTime(g, t, tc); }
+// (0.47.0) an automation only when its target moves by more than 0.5 %: about 30 setTargetAtTime a frame, nearly all the same, kept
+// the audio thread's event lists busy on the TV (the last target is kept on the AudioParam itself: no allocation)
+function aim(p, v, t, tc) { const o = p._aim; if (o !== undefined && Math.abs(v - o) <= 0.005 * Math.abs(o)) return; p._aim = v; p.setTargetAtTime(v, t, tc); }
+function loopGain(n, g, t, tc) { const L = snd.loop[n]; if (L) aim(L.gain, g, t, tc); }   // (0.47.0: through aim)
 // every frame (cheap: a few parameter changes). S: { car (Vehicle or null), traffic: nearest moving car {d, v}, honk: distance to
 // the nearest honking car (1e9: none), siren: to the nearest chasing police car, rain (0..1), foot: { speed, phase }, night (0..1),
 // lane (in the medina) }
@@ -82,15 +85,15 @@ export function updateSound(S) {
     const k = v ? ENG_OF[S.style] | 0 : -1;
     for (let i = 0; i < 5; i++) {
         const L = snd.loop[ENG[i]]; if (!L) continue;
-        if (i !== k) { L.gain.setTargetAtTime(0, t, 0.08); continue; }
+        if (i !== k) { aim(L.gain, 0, t, 0.08); continue; }
         const rpm = v.rpm > 0 ? v.rpm : 0, mx = (v.spec && v.spec.rpm) || 7000, r = Math.max(0, Math.min(1.2, (rpm - 800) / (mx - 800))) || 0, load = v.shiftT > 0 ? 0.04 : (v.input && v.input.throttle) || 0;   // (0.13.1: never a NaN into the audio graph)
-        snd.src[ENG[i]].playbackRate.setTargetAtTime(ENG_RATE[i] * (1 + 1.5 * r), t, 0.06);
-        L.gain.setTargetAtTime(v.stalled || rpm < 150 ? 0 : (i >= 3 ? 0.55 : 0.5) + 0.3 * load, t, 0.05);
+        aim(snd.src[ENG[i]].playbackRate, ENG_RATE[i] * (1 + 1.5 * r), t, 0.06);
+        aim(L.gain, v.stalled || rpm < 150 ? 0 : (i >= 3 ? 0.55 : 0.5) + 0.3 * load, t, 0.05);
     }
     const T = S.traffic;                                             // the nearest traffic car: its revs from its speed
     if (snd.tsrc) {
-        if (T && T.d < 45 && T.v === T.v) { snd.tsrc.playbackRate.setTargetAtTime(0.8 * (1 + 0.09 * T.v), t, 0.1); snd.tg.gain.setTargetAtTime(0.3 * (1 - T.d / 45), t, 0.1); }
-        else snd.tg.gain.setTargetAtTime(0, t, 0.1);
+        if (T && T.d < 45 && T.v === T.v) { aim(snd.tsrc.playbackRate, 0.8 * (1 + 0.09 * T.v), t, 0.1); aim(snd.tg.gain, 0.3 * (1 - T.d / 45), t, 0.1); }
+        else aim(snd.tg.gain, 0, t, 0.1);
     }
     // the recorded loops (silent until their files are in the game)
     loopGain('horn', S.honk < 50 ? 0.5 * (1 - S.honk / 50) : 0, t, 0.02);
@@ -103,14 +106,14 @@ export function updateSound(S) {
     // (0.21.0) his own helicopter (recordings of a Robinson R44: tools/audio-heli.mjs): on the ground and in flight, the pitch
     // rising with the rotor as it spools up; left standing, it fades with the distance as it runs down
     const fr = S.fly, fd = S.flyD < 4 ? 1 : S.flyD < 220 ? Math.pow(1 - S.flyD / 220, 1.5) : 0, fp = S.flyP;
-    if (snd.src.fly_idle) snd.src.fly_idle.playbackRate.setTargetAtTime(0.5 + 0.5 * fr, t, 0.15);
-    if (snd.src.fly_run) snd.src.fly_run.playbackRate.setTargetAtTime(0.7 + 0.3 * fr, t, 0.15);
+    if (snd.src.fly_idle) aim(snd.src.fly_idle.playbackRate, 0.5 + 0.5 * fr, t, 0.15);
+    if (snd.src.fly_run) aim(snd.src.fly_run.playbackRate, 0.7 + 0.3 * fr, t, 0.15);
     loopGain('fly_idle', 0.75 * Math.min(1, fr * 1.6) * (1 - fp) * fd, t, 0.15);
     loopGain('fly_run', 0.9 * fr * fp * fd, t, 0.15);
     // (0.28.0) the airplane / an RC vehicle (S.air: its motor 0..1, S.airK: which, S.airD: how far from the listener)
     for (let i = 0; i < AIRL.length; i++) {
         const on = S.airK === i && S.air > 0.02, far = i ? 70 : 260, k = on ? (S.airD < 4 ? 1 : S.airD < far ? Math.pow(1 - S.airD / far, 1.5) : 0) : 0;
-        if (on && snd.src[AIRL[i]]) snd.src[AIRL[i]].playbackRate.setTargetAtTime(0.65 + 0.6 * S.air, t, 0.12);
+        if (on && snd.src[AIRL[i]]) aim(snd.src[AIRL[i]].playbackRate, 0.65 + 0.6 * S.air, t, 0.12);
         loopGain(AIRL[i], on ? 0.8 * k * Math.min(1, 0.25 + S.air) : 0, t, 0.15);
     }
     loopGain('fire', S.fire < 40 ? 0.9 * Math.pow(1 - S.fire / 40, 1.6) : 0, t, 0.3);   // (0.10.11: the nearest fire's crackle)
@@ -132,12 +135,13 @@ const STEP = ['footstep_concrete_000', 'footstep_concrete_001', 'footstep_concre
 // walls of a club from the street) on the music bus (Settings > Audio). A new track fades in as the old one fades out.
 function musicFrame(name, gain, muffle, t) {
     const M = snd.mus, c = snd.ctx;
-    if (name && !M.buf[name] && !M.busy[name]) {
+    if (name && !M.buf[name] && !M.busy[name] && !(M.fail[name] > performance.now())) {   // (0.47.0: after a failure, tried again 30 s later)
         M.busy[name] = true;
-        fetch('assets/audio/music/' + name + '.ogg' + snd.V).then(r => r.ok ? r.arrayBuffer() : null).then(a => a && snd.ctx ? snd.ctx.decodeAudioData(a) : null).then(b => { if (b) M.buf[name] = b; }).catch(() => {});
+        fetch('assets/audio/music/' + name + '.ogg' + snd.V).then(r => r.ok ? r.arrayBuffer() : null).then(a => a && snd.ctx ? snd.ctx.decodeAudioData(a) : null).then(b => { M.busy[name] = false; if (b) M.buf[name] = b; else M.fail[name] = performance.now() + 30000; }).catch(() => { M.busy[name] = false; M.fail[name] = performance.now() + 30000; });   // (0.47.0: busy cleared: a track dropped below can be fetched again, a failed one is not blocked for good)
     }
     if (name !== M.name && (!name || M.buf[name])) {                 // switch: the old one fades out and stops, the new one starts
         if (M.src) { const os = M.src, og = M.g; og.gain.setTargetAtTime(0, t, 0.25); os.stop(t + 1.5); M.src = null; }
+        for (const k in M.buf) if (k !== name && k !== M.name) delete M.buf[k];   // (0.47.0: only the new track and the one fading out stay decoded (a 3 min track is ~70 MB); the rest is fetched again when wanted)
         M.name = name;
         if (name) {
             const s = c.createBufferSource(), g = c.createGain(), lp = c.createBiquadFilter();
@@ -146,17 +150,17 @@ function musicFrame(name, gain, muffle, t) {
             M.src = s; M.g = g; M.lp = lp;
         }
     }
-    if (M.src) { M.g.gain.setTargetAtTime(gain, t, 0.3); M.lp.frequency.setTargetAtTime(muffle > 0 ? 18000 - 17600 * muffle : 18000, t, 0.2); }
+    if (M.src) { aim(M.g.gain, gain, t, 0.3); aim(M.lp.frequency, muffle > 0 ? 18000 - 17600 * muffle : 18000, t, 0.2); }   // (0.47.0: through aim)
 }
 // (0.20.0, owner: "the ambient sound is just noises, get some real made sound") the place's background, a recording each: 'city'
 // (a street in Tangier), 'medina' (an old town alley), 'harbour' (by the water). Fetched when first near; only the one heard
 // and the one fading out stay decoded (a minute of sound is ~7 MB in memory)
-const AMB = { name: '', g: null, src: null, buf: {}, busy: {}, old: '' };
+const AMB = { name: '', g: null, src: null, buf: {}, busy: {}, old: '', fail: {} };
 function ambience(name, gain, t) {
     const c = snd.ctx; name = name || 'city';
-    if (!AMB.buf[name] && !AMB.busy[name]) {
+    if (!AMB.buf[name] && !AMB.busy[name] && !(AMB.fail[name] > performance.now())) {   // (0.47.0: a missing / failed recording was fetched again every frame: now 30 s later)
         AMB.busy[name] = true;
-        fetch('assets/audio/loop/amb_' + name + '.ogg' + snd.V).then(r => r.ok ? r.arrayBuffer() : null).then(a => a && snd.ctx ? snd.ctx.decodeAudioData(a) : null).then(b => { if (b) AMB.buf[name] = b; AMB.busy[name] = false; }).catch(() => { AMB.busy[name] = false; });
+        fetch('assets/audio/loop/amb_' + name + '.ogg' + snd.V).then(r => r.ok ? r.arrayBuffer() : null).then(a => a && snd.ctx ? snd.ctx.decodeAudioData(a) : null).then(b => { if (b) AMB.buf[name] = b; else AMB.fail[name] = performance.now() + 30000; AMB.busy[name] = false; }).catch(() => { AMB.busy[name] = false; AMB.fail[name] = performance.now() + 30000; });
     }
     if (name !== AMB.name && AMB.buf[name]) {
         if (AMB.src) { AMB.g.gain.setTargetAtTime(0, t, 0.8); AMB.src.stop(t + 4); }
@@ -165,7 +169,7 @@ function ambience(name, gain, t) {
         const s = c.createBufferSource(), g = c.createGain(); s.buffer = AMB.buf[name]; s.loop = true; g.gain.value = 0;
         s.connect(g); g.connect(BUS.amb || snd.master); s.start(0, Math.random() * AMB.buf[name].duration); AMB.src = s; AMB.g = g; AMB.name = name;
     }
-    if (AMB.g) AMB.g.gain.setTargetAtTime(gain, t, 0.7);
+    if (AMB.g) aim(AMB.g.gain, gain, t, 0.7);                         // (0.47.0: through aim)
 }
 export function ambienceNow() { return AMB.name; }
 export function playSfx(name, gain, rate, bus) {               // bus: the kind (Settings > Audio), effects by default
@@ -239,13 +243,13 @@ export function alarmStep(dt, lx, lz) {
     ALARM.t -= dt;
     if (ALARM.t <= 0) { try { ALARM.src.stop(); } catch (e) { /* stopped */ } ALARM.src = null; ALARM.g = null; return; }
     const d = Math.sqrt((ALARM.x - lx) * (ALARM.x - lx) + (ALARM.z - lz) * (ALARM.z - lz)), k = d < 8 ? 1 : d > 90 ? 0 : 1 - (d - 8) / 82;
-    ALARM.g.gain.setTargetAtTime(0.85 * k * k * Math.min(1, ALARM.t), snd.ctx.currentTime, 0.05);
+    aim(ALARM.g.gain, 0.85 * k * k * Math.min(1, ALARM.t), snd.ctx.currentTime, 0.05);   // (0.47.0: through aim)
 }
 export function alarmOn() { return !!ALARM.src; }
 export function ringOn() { return !!RING.src; }
 export function uiSound(kind) { playSfx(kind === 'ok' ? 'confirmation_001' : kind === 'back' ? 'back_001' : kind === 'switch' ? 'switch_001' : 'select_001', 0.45, 1, 'ui'); }
-export function pauseSound() { if (snd.ctx) snd.ctx.suspend(); }
-export function resumeSound() { if (snd.ctx) snd.ctx.resume(); }
+export function pauseSound() { if (snd.ctx) snd.ctx.suspend().catch(() => { /* closed */ }); }   // (0.47.0: no unhandled rejection)
+export function resumeSound() { if (snd.ctx) snd.ctx.resume().catch(() => { /* not allowed yet: the next resume tries again */ }); }   // (0.47.0: a refused resume was an unhandled rejection)
 export function closeSound() { if (snd.ctx) { snd.ctx.close(); snd.ctx = null; } }
 
 // (0.16.36) a voice line: decoded on first use, played on its bus (Settings > Audio: Police radio / GPS voice; 0 = off)

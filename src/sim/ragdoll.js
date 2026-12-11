@@ -157,6 +157,7 @@ function startOn(P, slotPref) {
     if (s.on && s.P === P && s.st === ST_FLY) return s;           // (already flying: the collisions carry on)
     const fromLive = s.on && s.P === P && s.hasM;                  // a second hit on someone lying / getting up: from his pose as drawn
     if (fromLive) rag.wakes++;
+    const wasOn = s.on;                                           // (0.47.0: a slot already in use is not counted again)
     s.on = true; s.P = P; P.rag = s.i; s.st = ST_FLY; s.t = 0; s.still = 0; s.wake = 0;
     if (!fromLive) { s.rh = P.rh; s.sc = 0.9 + P.col[3] / 255 * 0.2; }
     s.ax = P.rx; s.ay = P.y; s.az = P.rz;                          // (the live pose was written against this anchor and heading)
@@ -195,7 +196,7 @@ function startOn(P, slotPref) {
     s.lx = s.x[0]; s.lz = s.x[2];
     P.clip = DIE; P.frame = DIE.n - 1.01; P.clip2 = null; P.w2 = 0;   // (drawn so, lying, where no live row is left)
     P.down = Math.max(P.down, 1); P.free = 0; P.fear = 0; P.watch = 0; P.speed = 0; P.limp = 0; P.lean = 0; P.ox = P.oz = 0;
-    rag.n++;
+    if (!wasOn) rag.n++;                                          // (0.47.0: a restarted slot counted twice: rag.n never went back to 0)
     return s;
 }
 const DT = 1 / 120;
@@ -290,7 +291,7 @@ export function ragdollStep(dt, eyeX, eyeZ, pcar) {
         rag.steps += n; rag.pts += NPT * n;
         for (let p = 0; p < NPT; p++) s.g[p] = groundAt(s.x[p * 3], s.x[p * 3 + 2]);
         walls(s);
-        secondary(s);
+        secondary(s, h);                                             // (0.47.0: the step it was integrated with: 1/60 beyond 60 m)
         // the anchor follows the pelvis (culling, the crowd's distance tests); the heading is kept (the bones carry the turn)
         P.rx = s.x[0]; P.rz = s.x[2]; P.y = s.g[0]; P.x = P.rx; P.z = P.rz;
         measure(s);
@@ -469,8 +470,8 @@ function walls(s) {
     }
 }
 // a body flying into someone standing: he goes down too, with half of its momentum (and the body loses it)
-function secondary(s) {
-    const X = s.x, Pp = s.p, h = 1 / 120;
+function secondary(s, h) {
+    const X = s.x, Pp = s.p;                                       // (0.47.0: h the body's own step, was always 1/120)
     const vx = (X[3] - Pp[3]) / h, vz = (X[5] - Pp[5]) / h, v2 = vx * vx + vz * vz;
     if (v2 < 9) return;
     for (let i = 0; i < crowd.active; i++) {

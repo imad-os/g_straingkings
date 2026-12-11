@@ -77,6 +77,7 @@ function build(C) {
 }
 // the medal times: gold, silver, bronze (s)
 export function parOf(C) { const v = C.k ? 15 : 7.5, g = circ.C === C ? circ.len / v + circ.n * (C.k ? 0.4 : 1.1) : 0; return [g, g * 1.25, g * 1.55]; }
+function parBronze(C) { const v = C.k ? 15 : 7.5, g = circ.C === C ? circ.len / v + circ.n * (C.k ? 0.4 : 1.1) : 0; return g * 1.55; }   // (0.47.0: parOf's bronze, no new list each step)
 function crossed(i, x, y, z) {                                     // through gate i from the last step to now?
     const gx = circ.gx[i], gy = circ.gy[i], gz = circ.gz[i], r = circ.gs[i] * 0.5;
     if (circ.gk[i] === 2) {                                        // a flat ring: down through its level within its radius
@@ -110,7 +111,7 @@ export function circuitStep(dt, best, pay) {
             circ.i++; circ.ver++;
             if (circ.i >= circ.n) finish(best, pay);
         }
-        if (circ.on && circ.t > parOf(circ.C)[2] * 2.5) { circ.on = false; circ.msg = 'dc_slow'; circ.msgT = 3; circ.ver++; }
+        if (circ.on && circ.t > parBronze(circ.C) * 2.5) { circ.on = false; circ.msg = 'dc_slow'; circ.msgT = 3; circ.ver++; }
     }
     PREV[0] = x; PREV[1] = y; PREV[2] = z;
 }

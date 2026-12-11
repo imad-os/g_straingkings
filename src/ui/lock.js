@@ -11,6 +11,8 @@ export const lock = { open: false, mode: '', tier: 1, done: 0, ang: 90, sweet: 9
 const DIRS = ['up', 'right', 'down', 'left'], GLYPH = { up: '▲', right: '▶', down: '▼', left: '◀' };
 let E = null, root = null, elTitle, elSub, elHint, elState, pickBox, hackBox, elPick, elCyl, elPins, elPicks, elCode, elBar, rnd = Math.random;
 const PINC = [];                                  // (the class last written to each pin: nothing is rewritten that did not change)
+const BARX = []; for (let i = 0; i <= 100; i++) BARX.push('scaleX(' + i / 100 + ')');   // (0.47.0: the hack's time bar in 100 steps, the strings made once)
+let barQ = -1;
 function el(tag, cls, text, parent) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; }
 export function lockSetup(env) { E = env; }   // { t(): the strings, sound(kind), end(done, mode) }
 function build() {
@@ -110,6 +112,7 @@ export function lockButton(i) {
     else if (lock.mode === 'hack' && i >= 12 && i <= 15) enter(i === 12 ? 'up' : i === 13 ? 'down' : i === 14 ? 'left' : 'right');
     return true;
 }
+function bar(q) { if (q !== barQ) { barQ = q; elBar.style.transform = BARX[q]; } }
 // each step: lx the left stick (and D-pad) across, pull: a turning button held or the right stick down, sx / sy: whichever
 // stick is pushed (the hack's flicks)
 export function lockStep(dt, lx, pull, sx, sy) {
@@ -119,8 +122,8 @@ export function lockStep(dt, lx, pull, sx, sy) {
         if (!far) { if (Math.abs(sx) < 0.35 && Math.abs(sy) < 0.35) lock.flick = false; }
         else if (!lock.flick) { lock.flick = true; enter(Math.abs(sx) > Math.abs(sy) ? (sx > 0 ? 'right' : 'left') : (sy > 0 ? 'down' : 'up')); }
         if (lock.done) return;
-        if (lock.show > 0) { if ((lock.show -= dt) <= 0) paintCode(); elBar.style.transform = 'scaleX(1)'; return; }
-        lock.left -= dt; elBar.style.transform = 'scaleX(' + Math.max(0, lock.left / (3 + lock.code.length * 0.9)).toFixed(3) + ')';
+        if (lock.show > 0) { if ((lock.show -= dt) <= 0) paintCode(); bar(100); return; }
+        lock.left -= dt; bar(Math.round(Math.max(0, Math.min(1, lock.left / (3 + lock.code.length * 0.9))) * 100));   // (0.47.0: written only when its step changes, no string per frame)
         if (lock.left <= 0) miss();
         return;
     }

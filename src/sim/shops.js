@@ -20,6 +20,7 @@ import { setupPlaces, MENU } from './places.js';
 import { repairCost } from './econ.js';
 import { career, PATROL } from './career.js';
 import { UNTRACK } from './tesla.js';
+import { clock } from './clock.js';   // (0.47.0 trySleep)
 
 export const RESPRAY = 2500;                                        // (0.39.1, owner: lower; was 6500) a respray
 // kind: safe / guns / respray; x, z: near where it stands; price: a safehouse to buy (0: his from the start)
@@ -297,7 +298,7 @@ export function useGood(S, id, env) {
     if (id === 'buybiz') { why('biz', S.id); game.money -= price; shops.owned[S.id] = true; S.cash = 0; S.up = 0; env.save(); return 'bizBought'; }
     if (S.kind === 'biz' && id[0] === 'u') { why('upgrade', S.id); game.money -= price; S.up |= 1 << +id[2]; env.save(); return 'upgraded'; }
     if (id === 'save') { env.save(); return 'saved'; }
-    if (id === 'sleep') { player.hp = stats.hp; env.sleep(); bizStep(0, 0.5); env.save(); return 'slept'; }   // (half a day's takings)
+    if (id === 'sleep') { if (!trySleep()) return 'fx_sleepNo'; player.hp = stats.hp; env.sleep(); bizStep(0, 0.5); env.save(); return 'slept'; }   // (half a day's takings)   // (0.47.0: once a day: it was endless takings)
     return '';
 }
 
@@ -308,8 +309,13 @@ export function bizIncome(S) {
     for (let i = 0; i < B.ups.length; i++) if (S.up & (1 << i)) k += B.ups[i][2];
     return Math.round(B.day * k);
 }
+// (0.47.0) one sleep a day: the game minutes passed (every move of the clock, jumps too, counted in bizStep) since the last
+// sleep began; 20 game hours before the next (in memory: after a load he may sleep once)
+let clkLast = -1, clkAbs = 0, sleptAt = -1e9;
+export function trySleep() { if (clkAbs - sleptAt < 1200) return false; sleptAt = clkAbs; return true; }
 // each step: every business he owns fills its safe (up to three days); days: whole days passed at once (sleeping)
 export function bizStep(dt, days) {
+    if (clkLast >= 0) { let d = clock.min - clkLast; if (d < 0) d += 1440; clkAbs += d; } clkLast = clock.min;   // (0.47.0 the time since the last sleep)
     for (let i = 0; i < SHOPS.length; i++) {
         const S = SHOPS[i]; if (S.kind !== 'biz' || !shops.owned[S.id]) continue;
         const day = bizIncome(S), cap = day * 3, was = S.cash;

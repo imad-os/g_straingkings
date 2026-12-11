@@ -58,14 +58,16 @@ function set() {
     if (num() === safe.code[safe.k]) {
         slots[safe.k].textContent = String(num()).padStart(2, '0'); slots[safe.k].className = 'sf-slot ok'; E.sound('ok');
         safe.k++;
-        if (safe.k >= safe.code.length) { safe.done = 1; elHint.textContent = t.sf_open; setTimeout(safeClose, 700); return; }
+        if (safe.k >= safe.code.length) { safe.done = 1; elHint.textContent = t.sf_open; closeSoon(); return; }   // (0.47.0: closeSoon, not a reopened safe)
         slots[safe.k].classList.add('now');
     } else {
         safe.wrong++; E.sound('bad'); const s = slots[safe.k]; s.classList.remove('shake'); void s.offsetWidth; s.classList.add('shake');
         elWrong.textContent = t.sf_wrong.replace('%n', safe.wrong);
-        if (safe.wrong >= 3) safe.done = -1;
+        if (safe.wrong >= 3) { safe.done = -1; closeSoon(); }   // (0.47.0: closed after the shake, so the mission sees the alarm; it froze open)
     }
 }
+// (0.47.0) close 700 ms later, unless the safe was closed and opened again meanwhile (safeOpen bumps ver)
+function closeSoon() { const v = safe.ver; setTimeout(() => { if (safe.ver === v && safe.open) safeClose(); }, 700); }
 // the remote's actions (and the keyboard): arrows turn a step, OK sets, Back steps away
 export function safeInput(a) {
     if (!safe.open) return false;
@@ -73,7 +75,7 @@ export function safeInput(a) {
     if (a === 'left' || a === 'right') turn((a === 'right') !== rtl ? 1 : -1);
     else if (a === 'up' || a === 'down') turn(a === 'up' ? 5 : -5);
     else if (a === 'confirm') set();
-    else if (a === 'cancel' || a === 'menu') { safe.done = -2; safeClose(); }
+    else if (a === 'cancel' || a === 'menu') { if (!safe.done) safe.done = -2; safeClose(); }   // (0.47.0: an alarm or an open safe is kept)
     return true;
 }
 // a controller: the D-pad steps, A sets, B steps away; the left stick turns continuously (safeStep)

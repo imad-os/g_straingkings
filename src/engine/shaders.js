@@ -7,7 +7,7 @@
 // uniforms shared by vertex and fragment shaders: same precision on both sides (mediump)
 const UNI = `
 uniform mediump vec3 u_sunDir, u_sunCol, u_skyCol, u_gndCol, u_fogCol, u_horizon, u_zenith;
-uniform mediump float u_night, u_fogDen, u_litRatio, u_time, u_wet, u_wind; uniform mediump vec2 u_windDir;`;   // (wind: 0..1, toward x / z)
+uniform mediump float u_night, u_fogDen, u_litRatio, u_wet, u_wind; uniform mediump vec2 u_windDir; uniform highp float u_time;`;   // (wind: 0..1, toward x / z) (0.47.0: u_time highp in both stages: fp16 steps 2-4 s after an hour of play)
 const SKYFN = `
 vec3 skyColor(vec3 r) {                      // the sky seen in a direction (what the sky, glass and the sea show)
     float h = clamp(r.y, -0.2, 1.0);
@@ -107,7 +107,7 @@ void finish(vec3 c) { o = vec4(tonemap(mix(c, u_fogCol, v_fog)), 1.0); }
 
 // photo materials (kind 0) and walls with windows drawn by the shader (kind 7)
 export const TEX_FS = FS_HEAD + `
-float hash1(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
+float hash1(highp float n) { highp float s = sin(n * 12.9898) * 43758.5453; return fract(s); }   // (0.47.0: highp: in 16-bit mediump the product's fract was 0)
 void main() {
     float layer = v_mat.x;
     vec3 N = v_n;
@@ -127,7 +127,7 @@ void main() {
 #endif
     vec3 emit = vec3(0.0);
     if (v_mat.y > 6.5) {                     // windows drawn on the wall: uv in metres / 2, bays 3.5 m, floors 3.1 m
-        vec2 g = vec2(v_uv.x * 0.5714, v_uv.y * 0.6452); vec2 c = floor(g); vec2 f = fract(g);
+        highp vec2 g = vec2(v_uv.x * 0.5714, v_uv.y * 0.6452); highp vec2 c = floor(g); vec2 f = fract(g);   // (0.47.0: highp cell: the hash's argument)
         float win = step(0.3, f.x) * step(f.x, 0.7) * step(0.3, f.y) * step(f.y, 0.92) * step(1.0, c.y) * v_mat.w;
         float r = hash1(c.x * 7.0 + c.y * 131.0 + v_mat.z * 0.38);
         albedo = mix(albedo, vec3(0.07, 0.08, 0.1) + u_horizon * 0.1, win);
@@ -187,7 +187,7 @@ void main() {
 export const SEA_FS = FS_HEAD + SKYFN + `
 void main() {
     vec3 V = normalize(v_view);
-    vec2 w = v_uv * 6.0 + vec2(u_time * 0.07, u_time * 0.05), w2 = v_uv * 23.0 + vec2(u_time * 0.21, -u_time * 0.17);   // the swell; a chop the wind raises
+    highp vec2 w = v_uv * 6.0 + vec2(u_time * 0.07, u_time * 0.05), w2 = v_uv * 23.0 + vec2(u_time * 0.21, -u_time * 0.17);   // the swell; a chop the wind raises (0.47.0: highp: grows with play time)
     float A = 1.0 + u_wind * 1.4, C = u_wind * 0.05;
     vec3 n2 = normalize(vec3((sin(w.x) * 0.06 + sin(w.y * 1.7 + 1.3) * 0.04) * A + sin(w2.x + w2.y * 0.6) * C, 1.0, (cos(w.y) * 0.06 + sin(w.x * 1.3) * 0.04) * A + cos(w2.y - w2.x * 0.4) * C));
     vec3 R = reflect(-V, n2);
@@ -213,7 +213,7 @@ void main() {
 // leaf clusters (extra 3): leaves on a 6 x 6 grid, each cell's leaf moved, sized and tilted by a hash of the cell's
 // index (whole numbers from the card's small UVs and its flat seed: no interpolated value is hashed), in a ragged round card
 export const CUT_FS = FS_HEAD + `
-float leafHash(vec2 c) { return fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453); }
+float leafHash(highp vec2 c) { highp float s = sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453; return fract(s); }   // (0.47.0: highp: in 16-bit mediump the product's fract was 0)
 bool leafCut(vec2 uv, float seed) {
     vec2 d = uv - 0.5; float r = length(d);
     vec2 g = uv * 6.0, c = floor(g), f = fract(g) - 0.5;
@@ -264,13 +264,13 @@ void main() {
     gl_Position = vec4(p, 1.0, 1.0);
 }`;
 export const SKY_FS = `
-precision mediump float; uniform sampler2D u_clouds; uniform float u_cover, u_veil; uniform vec2 u_cloudOff; in vec3 v_dir; out vec4 o;
+precision mediump float; uniform sampler2D u_clouds; uniform float u_cover, u_veil; uniform highp vec2 u_cloudOff; in highp vec3 v_dir; out vec4 o;   // (0.47.0: highp: the cloud offset and the stars' cells)
 ${LIGHT}
 void main() {
     vec3 d = normalize(v_dir);
     vec3 c = skyColor(d) + u_sunCol * pow(max(dot(d, u_sunDir), 0.0), 600.0) * 4.0 * (1.0 - u_night);
     if (d.y > 0.01) {                       // clouds on a high layer, drifting with the wind; cloudy: they close up and grey
-        vec2 cp = d.xz / (d.y + 0.08) * 0.22 + u_cloudOff;
+        highp vec2 cp = d.xz / (d.y + 0.08) * 0.22 + u_cloudOff;   // (0.47.0: highp: the offset grows to 10)
         float n = texture(u_clouds, cp).r, cl = smoothstep(0.45 - 0.38 * u_cover, 0.85 - 0.3 * u_cover, n) * smoothstep(0.01, 0.25 - 0.15 * u_cover, d.y);
         vec3 cc = mix(u_horizon * 1.15 + u_sunCol * 0.25, vec3(0.08, 0.09, 0.12), u_night * 0.85);
         float thick = n * 0.55 + texture(u_clouds, cp * 2.3 + 0.37).r * 0.45;                    // overcast: grey undersides, darker where thick
@@ -279,8 +279,8 @@ void main() {
     }
     c = mix(c, u_fogCol, u_veil * (1.0 - 0.45 * smoothstep(0.0, 0.7, d.y)));   // the sea fog: the sky goes white
     if (u_night > 0.5) {                    // a few stars
-        vec2 g = floor(d.xz / max(d.y, 0.05) * 160.0);
-        float s = fract(sin(dot(g, vec2(12.9898, 78.233))) * 43758.5453);
+        highp vec3 dh = normalize(v_dir); highp vec2 g = floor(dh.xz / max(dh.y, 0.05) * 160.0);   // (0.47.0: highp: in 16-bit mediump the cell's dot overflowed to Inf)
+        highp float s = fract(sin(dot(g, vec2(12.9898, 78.233))) * 43758.5453);
         c += step(0.9985, s) * (u_night - 0.5) * 2.0 * smoothstep(0.1, 0.4, d.y) * 1.5 * (1.0 - u_cover) * (1.0 - u_veil);   // (none through clouds or fog)
     }
     o = vec4(tonemap(c), 1.0);
@@ -966,8 +966,8 @@ void main() {
     else a = v_col.rgb * texture(u_alb, vec3(v_uv, v_mat.x)).rgb;                        // skin
     vec3 lit = lightIt(a, normalize(v_n), sunShadow());
     if (v_glit > 0.5 && (v_cov.z > 0.0 || v_cov.w > 0.0) && v_cov.y <= 0.0) {          // (0.15.0) sequins: tiny cells flashing as the light turns
-        vec3 q = floor(v_rp * 90.0);                                                    // (rounded: no interpolated value in the hash)
-        float h = fract(sin(dot(q, vec3(12.9898, 78.233, 37.719))) * 43758.5453), f = fract(h * 7.0 + u_time * (0.6 + h));
+        highp vec3 q = floor(v_rp * 90.0);                                                    // (rounded: no interpolated value in the hash)
+        highp float h = fract(sin(dot(q, vec3(12.9898, 78.233, 37.719))) * 43758.5453), f = fract(h * 7.0 + u_time * (0.6 + h));   // (0.47.0: highp: in 16-bit mediump h was 0 and f stepped)
         lit += a * (0.35 + 1.6 * step(0.86, f) * (1.0 - f) * 7.0) * (0.4 + 0.6 * h);
     }
     finish(lit);

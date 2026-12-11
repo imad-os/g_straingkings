@@ -97,7 +97,7 @@ export function updateWeather(dt, R, night) {
     const a = Math.atan2(weather.dirX, weather.dirZ), d = weather.dirA - a, dd = d - Math.round(d / 6.2832) * 6.2832;
     const na = a + Math.max(-dt * 0.02, Math.min(dt * 0.02, dd)); weather.dirX = Math.sin(na); weather.dirZ = Math.cos(na);
     const cs = 0.004 + 0.02 * weather.wind, rs = 1.3 + 6 * weather.wind;
-    weather.cloudX += weather.dirX * cs * dt; weather.cloudZ += weather.dirZ * cs * dt; weather.cloudX %= 1000; weather.cloudZ %= 1000;
+    weather.cloudX += weather.dirX * cs * dt; weather.cloudZ += weather.dirZ * cs * dt; weather.cloudX %= 10; weather.cloudZ %= 10;   // (0.47.0: wrap at 10, not 1000: the cloud texture repeats every 1 and its second octave (x 2.3) every 10 / 23, so the wrap is seamless, and the offset stays small for 16-bit floats)
     weather.rainX += weather.dirX * rs * dt; weather.rainZ += weather.dirZ * rs * dt; weather.rainX %= 36; weather.rainZ %= 36;
 }
 const RIGHT = new Float32Array(3), COL = new Float32Array(3), SLANT = new Float32Array(3);

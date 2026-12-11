@@ -368,7 +368,7 @@ function stepCar(c, dt, planes, on) {
     if (c.mode === 5 || c.mode === 6) return;                      // a roadblock / an empty car stays
     if (c.banT > 0) c.banT -= dt;
     // up close and in sight of his car: off the lanes, at it (they ram)
-    if (c.mode === 1 && drive.on && heat.level >= 3 && d < 45 && c.sees && c.banT <= 0)   // (0.9.7, owner: 1-2 stars overpowered: they follow, siren on, and never ram) { c.mode = 2; c.slowT = 0; c.stuckT = 0; }
+    if (c.mode === 1 && drive.on && heat.level >= 3 && d < 45 && c.sees && c.banT <= 0) { c.mode = 2; c.slowT = 0; c.stuckT = 0; }   // (0.9.7, owner: 1-2 stars overpowered: they follow, siren on, and never ram) (0.47.0: the body was inside the comment, so they never rammed)
     if (c.mode === 2) { direct(c, dt, d); return; }
     const chase = c.mode === 1 && heat.level > 0 && on;
     if (chase) goal(c, dt, d);
@@ -507,7 +507,7 @@ export function policeCarDown(c) {
 export function policeCars() { return CARS; }
 export function policeFlash() { return heat.flash; }
 // dev (the browser checks): wanted at once at level l where he is (0: clear)
-export function setWanted(l, x, z) { if (!l) { resetPolice(); return; } if (isPolice() && !career.rogue) return;   /* (0.40.0: never wanted as an officer; 0.41.0 unless gone rogue) */ heat.pts = STAR_AT[l]; setLevel(l, x, z); heat.level = l; heat.cx = x; heat.cz = z; }
+export function setWanted(l, x, z) { if (!l) { resetPolice(); return; } if (isPolice() && !career.rogue) return;   /* (0.40.0: never wanted as an officer; 0.41.0 unless gone rogue) */ l = Math.max(l, heat.level); heat.pts = Math.max(heat.pts, STAR_AT[l]); setLevel(l, x, z); heat.level = l; heat.cx = x; heat.cz = z; }   // (0.47.0: never lowers the stars: a mission alarm at 3 stars no longer drops him to 1)
 
 // the Cop Scanner's log (0.10.1, src/sim/scanner.js): what happened, where, and how he was seen then
 function log(kind, x, z, a, b, road) {

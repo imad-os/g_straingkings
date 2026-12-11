@@ -227,14 +227,15 @@ function shoot(W) {
 function melee(W) {
     if (W.blade) knifeSound();                                         // (0.10.11: the slash, the owner's recording)
     const p = player, hx = Math.sin(p.h), hz = Math.cos(p.h);
-    let any = false;
+    let any = false, vic = null;
     for (let k = -crowd.extra.length; k < crowd.active; k++) {
         const P = personAt(k); if (!P || P.down > 0 || hers(P)) continue;
         const dx = P.rx - p.x, dz = P.rz - p.z, d = Math.hypot(dx, dz); if (d > W.reach || d < 0.05) continue;
         if ((dx * hx + dz * hz) / d < 0.5) continue;
         struck(P); hurt(P, W.dmg * stats.melee, p.x, p.z, !!W.blade); any = true;   // (0.8.8: stronger with his level)
+        if (!vic || !(P.agent && P.agent.sus)) vic = P;                // (0.47.0: the one struck for the police career, a bystander before a suspect)
     }
-    if (any) { punch(W.id === 'bat'); if (!arms.ring) { alarm(p.x, p.z, W.blade ? 9 : 25); crime(p.x, p.z, 1); } }
+    if (any) { punch(W.id === 'bat'); if (!arms.ring) { alarm(p.x, p.z, W.blade ? 9 : 25); crime(p.x, p.z, 1, vic); } }   // (0.47.0: vic)
 }
 // (0.17.16, owner: "she should attack when I attack") the one he is attacking, for his partner (src/sim/agents.js): 15 s
 export const mark = { P: null, t: 0 };
@@ -253,12 +254,12 @@ export function hurt(P, dmg, fx0, fz0, shot, push, burn) {    // (burn: fire, sr
         P.down = P.extraLife || 40; P.free = 0; P.fear = 0; P.vx = dx / d * k; P.vz = dz / d * k;
         P.clip = clipOf('die'); P.frame = 0; P.rate = 1.2; P.w2 = 0; P.stand = true; P.speed = 0; P.h = P.rh = Math.atan2(-dx, -dz);
         if (arms.blood && !arms.ring && !burn) spawnFx(2, P.rx + dx / d * 0.9, P.y + 0.02, P.rz + dz / d * 0.9, 0, 0, 0, 40, 0.3, 1.1, 0.42, 0.04, 0.04, 0);
-        if (!arms.ring) { arms.kills++; if (!(P.agent && P.agent.role === 0)) crime(P.rx, P.rz, 3); }   // (a knockout in the ring: no pool of blood, no crime; an officer: src/sim/agents.js reports it)
+        if (!arms.ring) { arms.kills++; if (!(P.agent && P.agent.role === 0)) crime(P.rx, P.rz, 3, P); }   // (a knockout in the ring: no pool of blood, no crime; an officer: src/sim/agents.js reports it) (0.47.0: P, the victim)
         if (P.onDeath) P.onDeath(P);
         return;
     }
     if (P.onHurt) { P.onHurt(P, fx0, fz0); return; }                    // the police and the gangs fight back (src/sim/police.js)
-    if (shot && !burn && !arms.ring) crime(P.rx, P.rz, 10);             // a passer-by shot
+    if (shot && !burn && !arms.ring) crime(P.rx, P.rz, 10, P);          // a passer-by shot (0.47.0: P, the victim)
     // a civilian (0.8.2, owner: "make them smarter; they can fight sometimes"): struck with bare fists / a bat by a man on foot, the
     // bold ones (about one in five) hit back (src/main.js makes them a fighter); others back off walking; the rest run, as when shot
     // 0.9.4 (owner: "they do nothing when I hit them and keep walking till they die"): every blow shows (a recoil, the hit clip),
@@ -272,8 +273,8 @@ export function hurt(P, dmg, fx0, fz0, shot, push, burn) {    // (burn: fire, sr
 // punch, a swing), 2 a gunshot heard, 3 someone killed, 4 an attack on an officer, 5 an officer killed, 6 a car taken from its
 // driver, 7 someone knocked down by his car, 8 a car rammed on purpose, 9 a police car taken, 10 someone shot (wounded),
 // 11 someone killed by his car, 12 a parked car stolen
-export function crime(x, z, type) {
-    if (copCrime(type, x, z)) return;                               // (0.40.0) an officer: no wanted level, no witnesses; his record counts it (0.41.0 src/sim/cop.js: force on a suspect is his job; too much and his colleagues hunt him)
+export function crime(x, z, type, victim) {                         // (0.47.0 victim: the person or agent it was done to, when known: an officer's force is excused only on a suspect)
+    if (copCrime(type, x, z, victim)) return;                               // (0.40.0) an officer: no wanted level, no witnesses; his record counts it (0.41.0 src/sim/cop.js: force on a suspect is his job; too much and his colleagues hunt him)
     arms.crimes++;
     if (arms.cn >= 16) return;
     const o = arms.cn++ * 3; arms.cq[o] = type; arms.cq[o + 1] = x; arms.cq[o + 2] = z;

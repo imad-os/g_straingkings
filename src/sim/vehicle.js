@@ -101,6 +101,7 @@ export class Vehicle {
         this.topSpeedCap = 1e9;
         // optional manual gearbox (off = the automatic above, as in the race game): gear -1 R, 0 N, 1..n
         this.gearbox = null; this.mgear = 1; this.stalled = false; this.fuelCut = false; this.clutchE = 1;
+        this.trackQ_s = 0.5; this.trackQ_d = 0.5; this.bodyHit = 0.5; this.bodyGap = 0.5; this.dims = dims;   // (0.47.0: written by step() / src/sim/drive.js: declared here (numbers as doubles), one shape; bodyGap: the body's lowest corner over the ground)
         this.input.clutch = 0;
         this.updateR();
     }
@@ -403,7 +404,7 @@ export class Vehicle {
             tx += ay * Fwz - az * Fwy; ty += az * Fwx - ax * Fwz; tz += ax * Fwy - ay * Fwx;
         }
         // reverse engine braking / idle wheel spin when not driven
-        for (let k = 0; k < 4; k++) { const w = this.wheels[k]; w.spinAngle += w.spin * dt; if (w.spinAngle > 1e4) w.spinAngle -= 1e4; }
+        for (let k = 0; k < 4; k++) { const w = this.wheels[k]; w.spinAngle = (w.spinAngle + w.spin * dt) % 12.566370614359172; }   // (0.47.0: wrapped both ways, branchless, at 4 pi: the drawn turn stays smooth)
 
         // aerodynamics: drag against velocity, downforce along -up
         const drag = 0.5 * RHO * sp.cda * speed;
@@ -442,7 +443,7 @@ export class Vehicle {
             tx += ux * ty3; ty += uy * ty3; tz += uz * ty3;
         }
         // air control: a little pitch / roll levelling so landings on four wheels stay possible (assist)
-        if (contacts === 0 && this.assist.air && !this.wrecked) {
+        if (contacts === 0 && this.assist.air && !this.wrecked && this.bodyGap > 0.05) {   // (0.47.0: not while the body lies on the ground: on its roof or side it jittered)
             // torque that rotates local up toward world up: up x Y
             const ax = -uz, az = ux;   // (ux,uy,uz) x (0,1,0) = (-uz*1... ) => (uy*0 - uz*1, uz*0 - ux*0, ux*1 - uy*0) = (-uz, 0, ux)
             // PD control toward upright: strong enough that a one-sided ramp hit gives a big roll, not a roof landing
@@ -453,7 +454,7 @@ export class Vehicle {
         // (0.16.9, owner: "some roads throw the car 20-50 m, unrealistic: it should bounce, never fly that far") off the ground the
         // car falls harder (as in most driving games: a crest at speed is a short hop and a bounce on the springs, not a flight
         // over the road falling away), and the road can never throw it up faster than a slope at its speed would
-        if (contacts === 0 && !this.wrecked) fyT -= this.mass * G * 2.0;   // (three times gravity in the air)
+        if (contacts === 0 && !this.wrecked && this.bodyGap > 0.05 && uy > 0.3) fyT -= this.mass * G * 2.0;   // (three times gravity in the air)   // (0.47.0: only really in the air and the right way up: on its roof or side it hammered the ground)
         const vy0 = this.vy;
         // integrate (semi-implicit Euler)
         this.vx += fxT * this.invMass * dt; this.vy += fyT * this.invMass * dt; this.vz += fzT * this.invMass * dt;
@@ -476,7 +477,7 @@ export class Vehicle {
             }
         }
         // angular damping (air + tyre scrub)
-        const ad = contacts ? 0.995 : 0.999;
+        const ad = contacts ? 0.995 : this.bodyGap > 0.05 ? 0.999 : 0.98;   // (0.47.0: the body lying on the ground scrubs its turn away)
         this.wx *= ad; this.wy *= ad; this.wz *= ad;
         this.px += this.vx * dt; this.py += this.vy * dt; this.pz += this.vz * dt;
         // quaternion: q += 0.5 * (w,0) * q * dt
@@ -496,15 +497,17 @@ export class Vehicle {
         const minY = q.y + 0.25;
         // lowest corner of the body box
         const hx2 = this.half.x, hy2 = this.half.y * 0.9, hz2 = this.half.z;
-        let low = 1e9, lcx = 0, lcy = 0, lcz = 0;
+        let low = 1e9, lcx = 0, lcy = 0, lcz = 0, cn = 0, csx = 0, csy = 0, csz = 0;
         for (let c = 0; c < 8; c++) {
             const sx2 = c & 1 ? hx2 : -hx2, sy2 = c & 2 ? hy2 : -hy2 * 0.4, sz2 = (c & 4 ? hz2 : -hz2) - this.cgZ;
             const ox = lx * sx2 + ux * sy2 + fx * sz2, oy = ly * sx2 + uy * sy2 + fy * sz2, oz = lz * sx2 + uz * sy2 + fz * sz2;
             const yy = this.py + oy;
             if (yy < low) { low = yy; lcx = ox; lcy = oy; lcz = oz; }
+            if (yy < q.y + 0.03) { cn++; csx += ox; csy += oy; csz += oz; }   // (0.47.0: every corner on the ground)
         }
+        if (cn > 1) { lcx = csx / cn; lcy = csy / cn; lcz = csz / cn; }   // (0.47.0: lying on its roof or side it rests on them all: pushed at their middle; one corner at a time rocked it without end)
         const pen = q.y - low;
-        this.bodyHit = 0;
+        this.bodyHit = 0; this.bodyGap = -pen;                         // (0.47.0: the gap read by the next step)
         if (pen > 0) {
             this.py += pen * 0.8;
             // velocity of that corner along the normal
@@ -519,7 +522,7 @@ export class Vehicle {
                 const tvx = pvx - nx * vn, tvy = pvy - ny * vn, tvz = pvz - nz * vn;
                 const tl = Math.sqrt(tvx * tvx + tvy * tvy + tvz * tvz);
                 if (tl > 0.01) {
-                    const jt = Math.min(j * 0.6, tl / im);
+                    const jt = Math.min(j * 0.6, tl / this.invMassAt(lcx, lcy, lcz, tvx / tl, tvy / tl, tvz / tl));   // (0.47.0: the mass along the scrape, not the normal's: it overshot and fed the rocking)
                     this.impulse(-tvx / tl * jt, -tvy / tl * jt, -tvz / tl * jt, lcx, lcy, lcz);
                 }
                 this.bodyHit = -vn;

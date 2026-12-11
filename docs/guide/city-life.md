@@ -101,7 +101,7 @@ you can buy.
 | **Rue de Fès** (Centre-ville) | 950 000 DH ("Buy this flat") | 2 more car spaces |
 
 Inside (A / OK at the door): **Save the game**, **Sleep (8 hours)**: the clock jumps 8 hours, you wake healed, and your
-businesses get half a day's takings. Drive a registered car to the door to put it in the safehouse's garage.
+businesses get half a day's takings. You can sleep once every 20 game hours ("You already slept. You are not tired yet."). Drive a registered car to the door to put it in the safehouse's garage.
 
 ## Focus and character level
 

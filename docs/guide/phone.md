@@ -52,6 +52,11 @@ The story so far (crime story): every mission of the acts, done / next / not yet
 paid; **Put it on the GPS**. In the police career it shows your police duties instead. The same list is in Pause menu >
 Missions.
 
+A side activity under way comes first, with a red row to end it: **Cancel this job** (a courier run, a race, a fight),
+**Cancel this gig** (Glovo, inDrive, Ghost), **Cancel the date** (Salma) or **Call off Nadia's job**. Each of them blocks
+the story's missions and the other jobs while it runs. Salma's and Nadia's WhatUp threads have the same row. A mission's
+objectives show as text (before 0.47.0 they showed "[object Object]").
+
 ## Fitness
 
 Health, armour, steps, walking / sprinting / driving distances (today and all time), Rayan's **character level** and

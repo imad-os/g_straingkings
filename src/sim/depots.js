@@ -46,7 +46,7 @@ export function depotStep(px, pz, seen, covered) {
         }
         if (d2 > 240 * 240) continue;
         const t = world.tiles.get(Math.floor((D.x - world.bx) / world.T) * 1000 + Math.floor((D.z - world.bz) / world.T)); if (!t || t.st !== 4) continue;   // (its buildings loaded)
-        if (!D.spot) D.spot = findSpot(D.x, D.z);
+        if (!D.spot) { if (D.wait > 0) { D.wait--; continue; } D.spot = findSpot(D.x, D.z); if (!D.spot) { D.fails = Math.min(6, (D.fails || 0) + 1); D.wait = 1 << D.fails; } else D.fails = 0; }   // (0.47.0: a failed search tried again after 1, 2, 4 ... 32 s, not twice a second)
         const s = D.spot; if (!s) continue;
         const ex = s[0] - px, ez = s[1] - pz, e2 = ex * ex + ez * ez, y = heightAt(s[0], s[1]);
         if (e2 < 144 || (!covered && e2 < 150 * 150 && seen(s[0], y, s[1]))) continue;

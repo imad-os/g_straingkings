@@ -59,6 +59,8 @@ Done (0.16.7-0.16.13).
    traffic's step rebuilt so (CLAUDE.md), `updateCars` no longer allocates; next the same for `updateCrowd` / `socialStep`). Still: ~200 bytes per car physics step in
    `src/sim/vehicle.js` `step`; `updateCars` / `poseIn` (traffic records in many shapes: give every moving car one shape);
    `groundQ`; the two-wheeler's step. Then `tests/gc.mjs` passes for 'car' and 'ride'.
+   0.47.0 (code review): the car physics step's root cause fixed (fields added after the constructor, the spinAngle wrap
+   branch: ~170 bytes a step when deoptimised); agents' fields declared. Left: run `tests/gc.mjs` on 'car' and 'ride'.
 10. **The city bot's remaining counts** (`tools/citybot.mjs`, `tools/citybot-drive.mjs`, `bot_log/`): the steepest crests (72
     wheels off per 100 km), streets that end into a kerb or a building corner (47), cross-slopes, crossings on a bend, lamps
     near a kerb, one-way dead ends, people on the asphalt, traffic stuck. Each fixed or explained in the report.
@@ -67,6 +69,9 @@ Done (0.16.7-0.16.13).
    (10-25 ms on the PC, not from the chase), the car physics step's garbage (`step` in vehicle.js, the bits counted in item 9).
 12. **A rare 85-110 ms frame of the chip at the wheel** (seen in 0.44.3 and 0.45.0 measurements, `docs/ULTRA60.md` section 0; p95 normal):
    most likely a newly streamed tile's first draw (shader / buffer first use). Find with `SK.prof(1, true)` which pass.
+   0.47.0 (code review): the helicopter searchlight's and the markers' shaders now built at load (the searchlight compiled
+   mid-chase), near buildings' big uploads wait for half the frame budget, streaming and detail share one budget. Left: a
+   warm-up draw of every program and variant behind the loading screen, splitting stepTile's step 0; then measure again.
 
 
 ## 0.39.0 left (owner 2026-12-09)

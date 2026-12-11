@@ -140,7 +140,7 @@ export function closeWheel(tune) {
     if (wheel.src === 'radio') tuneStation(it.id); else tuneList(it.id);
 }
 function setSrc(src) { if (src === wheel.src) return; wheel.src = src; wheel.page = 0; wheel.sel = 0; build(); }
-function setPage(d) { const np = pages(), p = Math.max(0, Math.min(np - 1, wheel.page + d)); if (p === wheel.page) return; wheel.page = p; wheel.sel = Math.min(wheel.sel, PER); build(); }
+function setPage(d) { const np = pages(), p = Math.max(0, Math.min(np - 1, wheel.page + d)); if (p === wheel.page) return; wheel.page = p; wheel.sel = Math.min(wheel.sel, PER); build(); wheel.sel = Math.max(0, Math.min(wheel.sel, wheel.items.length - 1)); }   // (0.47.0: kept on the new page's items; past its end OK tuned nothing)
 // the right stick points at one (held L)
 function wheelStick() {
     const g = MyPC.gamepad; if (!g || !g.axis) return;

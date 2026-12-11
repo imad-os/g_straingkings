@@ -117,7 +117,8 @@ they saw you, with a description of you (on foot or the vehicle and its colour).
 
 ## Down or arrested
 
-- **Hospital** (health at 0): you wake at the nearest hospital, minus 1 500 DH + 10 % of your cash.
+- **Hospital** (health at 0): you wake at the nearest hospital, minus 1 500 DH + 10 % of your cash (before 0.47.0 this was shown but never taken).
 - **Arrested**: a night at the police station, minus 2 500 DH + 10 % of your cash, **and your guns are gone**.
+- Either way a gig, a side job, a date or a police call under way ends.
 - Either way the chase is over: for 12 seconds nothing you did before counts. Dying or being arrested also loses the XP
   you had towards the next character level (the level itself stays). A story mission under way fails.

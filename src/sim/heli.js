@@ -25,7 +25,7 @@ export function heliStep(dt, T, onMap, seenNow, cx, cz, level, night) {
     }
     if (!H.on) return;
     H.army = level >= 5;
-    if (level < 4 || !onMap) H.leaving = true;
+    H.leaving = level < 4 || !onMap;                             // (0.47.0: back to 4 stars while it flies off: it turns back, no longer stuck leaving)
     // where to be: circling the target (him when known, else the search point), or away when leaving
     const known = seenNow || H.sees, tx = known ? T[0] : cx, tz = known ? T[2] : cz;
     let gx, gz, gy;

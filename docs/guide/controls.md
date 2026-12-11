@@ -53,7 +53,8 @@ The city map and the phone have no remote key in play: open them from the pause 
 
 ### Boat
 
-▲ faster, ▼ slower / back, ◀ ▶ steer, **OK** steps off (by a quay) or dives in (open water).
+▲ faster, ▼ slower / back, ◀ ▶ steer, **OK** steps off (by a quay) or dives in (open water), **Back** opens the pause menu.
+In a boat or an aircraft the arrows only steer (before 0.47.0 they also changed the time of day and the graphics preset).
 
 ## Controller
 

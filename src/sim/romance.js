@@ -148,8 +148,8 @@ function dress(A) { A.friend = true; A.P.body = 1; A.P.col.set(LOOK); A.P.hp = 1
 function her(x, z, h) {                                               // Salma in the street (a friend: never a target of the police)
     if (rel.A && rel.A.on) return rel.A;
     const px = hereX(), pz = hereZ(); let sx = x, sz = z;
-    if (Math.hypot(px - x, pz - z) < 120 && seen(x, z)) { if (!hiddenSpot(x, z, 22, 55)) return null; sx = spot()[0]; sz = spot()[1]; }
-    else if (Math.hypot(px - x, pz - z) < 14) { if (!hiddenSpot(x, z, 22, 55)) return null; sx = spot()[0]; sz = spot()[1]; }
+    if (Math.hypot(px - x, pz - z) < 120 && seen(x, z)) { if (!hs(x, z, 22, 55)) return null; sx = spot()[0]; sz = spot()[1]; }   // (0.47.0 hs: a failed search waits 0.75 s)
+    else if (Math.hypot(px - x, pz - z) < 14) { if (!hs(x, z, 22, 55)) return null; sx = spot()[0]; sz = spot()[1]; }
     const A = spawnAgent(1, 0, sx, sz, h || 0); if (!A) return null;
     dress(A); A.tag = 'gf'; A.mode = 4; rel.A = A; newWay(A);
     A.dest = sx === x && sz === z ? null : { x, z, h: h || 0 }; A.destT = 0; A.best = 1e9;
@@ -166,6 +166,9 @@ function herStep(dt) {
     if (stuck && left >= 9 && !seen(A.x, A.z) && !seen(D.x, D.z)) { A.x = A.px = D.x; A.z = A.pz = D.z; }
     if (goTo(A, D.x, D.z, 1.45, dt) || left < 2.4 || stuck && left < 9) { A.mode = 4; A.h = D.h; A.dest = null; }
 }
+// (0.47.0) a hidden spot for her, a failed search (28 tries along the streets) not tried again for 0.75 s: it ran every step
+let hsT = 0;
+function hs(x, z, near, far) { if (hsT > 0) return false; if (hiddenSpot(x, z, near, far)) return true; hsT = 0.75; return false; }
 function hereX() { return player.on ? player.x : drive.on ? drive.veh.px : player.x; }
 function hereZ() { return player.on ? player.z : drive.on ? drive.veh.pz : player.z; }
 // she leaves: on foot, out of sight (src/sim/salmawalk.js)
@@ -195,9 +198,11 @@ function dateEnd(ok) {
     if (ok && D) setTimeout0(D.kind === 'home' ? 'rl_morning' : 'rl_after');   // (its card says it: no toast over it)
     rel.ver++;
 }
-function goal(x, z, objK, arg) { jobTarget(x, z); mission.obj = E.t()[objK].replace('%s', arg || ''); }
+function goal(x, z, objK, arg) { jobTarget(x, z); const t = E.t(); if (objK === gK && arg === gA && t === gT && mission.obj === gS) return; gK = objK; gA = arg; gT = t; gS = mission.obj = t[objK].replace('%s', typeof arg === 'number' ? arg + ' s' : arg || ''); }   // (0.47.0: built when it changes; arg: words, or a number of seconds)
+let gK = '', gA = null, gT = null, gS = '';
 // each step: dt seconds (= game minutes); hereRoom: the place he is inside now (or null)
 export function romanceStep(dt, hereRoom) {
+    if (hsT > 0) hsT -= dt;   // (0.47.0)
     tick();
     if (!age.love) { romanceOff(); return; }
     if (replyT > 0 && (replyT -= dt) <= 0 && replyK) { say(replyK); replyK = ''; }
@@ -247,7 +252,13 @@ export function romanceStep(dt, hereRoom) {
         return;
     }
     if (heat.level > 0 && D.kind !== 'heal' && !D.cop) { D.cop = true; add(-3, -6); }   // (0.22.0: the police on a date: she minds, but stays)
-    if ((D.kind === 'walk' || D.kind === 'home' || D.kind === 'club' && D.st === 1) && player.on && (!rel.A || !rel.A.on)) { if (hiddenSpot(player.x, player.z, 18, 40)) { const B = spawnAgent(1, 0, spot()[0], spot()[1], 0); if (B) { dress(B); B.tag = 'gf'; B.mode = 4; rel.A = B; herSay('catch', undefined, B.P); } } }
+    const lost = !rel.A || !rel.A.on;
+    if ((D.kind === 'walk' || D.kind === 'home' || D.kind === 'club' && D.st === 1 || D.kind === 'drive' && D.st === 1 && D.back) && player.on && lost) { if (hs(player.x, player.z, 18, 40)) { const B = spawnAgent(1, 0, spot()[0], spot()[1], 0); if (B) { dress(B); B.tag = 'gf'; B.mode = 4; rel.A = B; herSay('catch', undefined, B.P); } } }   // (0.47.0: also out of his car on a drive)
+    else if ((D.kind === 'dinner' || D.kind === 'drive' && D.st === 1 && !D.back) && lost) her(D.x, D.z, 0);   // (0.47.0: lost from the pool at the café or at her door: back there)
+    // (0.47.0) she could not be brought back for a minute (no hidden spot near him): the outing ends, no hard feelings, instead of
+    // holding jobs.kind 'date' for good
+    if (lost && (D.kind === 'dinner' || D.kind === 'drive' && D.st === 1 || player.on && (D.kind === 'walk' || D.kind === 'home' || D.kind === 'club' && D.st === 1))) { if ((D.lost = (D.lost || 0) + dt) > 60) { partDate(); return; } }
+    else D.lost = 0;
     const A = rel.A;
     if (D.kind === 'dinner') { mission.obj = E.t().rl_o_dinner; return; }                       // (A / OK by her: dinner)
     if (D.kind === 'walk') {                                          // she walks beside him to the end of the Corniche walk
@@ -435,7 +446,7 @@ function boarding(A, dt, O) {
 function dangerStep(dt) {
     const G = rel.danger, x = rel.hx, z = rel.hz; G.t -= dt;
     if (G.st === 0) {
-        goal(x, z, 'rl_o_help', Math.ceil(Math.max(0, G.t)) + ' s');
+        goal(x, z, 'rl_o_help', Math.ceil(Math.max(0, G.t)));   // (0.47.0: the seconds as a number: the words built when it changes)
         const px = drive.on ? drive.veh.px : player.x, pz = drive.on ? drive.veh.pz : player.z, d = Math.hypot(px - x, pz - z);
         if (d < 70) {
             her(x, z, 0); if (rel.A) rel.A.P.fear = 30;
@@ -444,7 +455,8 @@ function dangerStep(dt) {
         } else if (G.t <= 0) { say('rl_hurt'); add(-5, -12); rel.danger = null; jobs.kind = ''; mission.obj = ''; fx.goal.on = false; free(); }
     } else {
         mission.obj = E.t().rl_o_thugs; fx.goal.on = false;
-        if (G.men.every(M => !M.on || M.P.hp <= 0 || M.tag !== 'gfThug')) { rel.danger = null; jobs.kind = ''; mission.obj = ''; say('rl_safe'); rel.card = 'rl_c_safe'; add(15, 15); free(); }
+        let up = 0; for (let i = 0; i < G.men.length; i++) { const M = G.men[i]; if (M.on && M.P.hp > 0 && M.tag === 'gfThug') up++; }   // (0.47.0: counted, no closure per step)
+        if (!up) { rel.danger = null; jobs.kind = ''; mission.obj = ''; say('rl_safe'); rel.card = 'rl_c_safe'; add(15, 15); free(); }
     }
 }
 // ---------------------------------------------------------------- (0.16.0) his partner
@@ -520,7 +532,7 @@ function partnerStep(dt) {
     if (P.st === 'coming') {
         if (P.t > 0) return;
         if (!P.A || !P.A.on) {                                          // she comes from round a corner, on foot
-            if (!room.on && !air && hiddenSpot(px, pz, 30, 60)) { P.A = ptAgent(spot()[0], spot()[1], 0); if (P.A) { walking(P.A); rel.msg = 'rl_m_pt'; } }
+            if (!room.on && !air && hs(px, pz, 30, 60)) { P.A = ptAgent(spot()[0], spot()[1], 0); if (P.A) { walking(P.A); rel.msg = 'rl_m_pt'; } }
         }
         if (P.A && (!P.A.on || P.A.tag !== 'gfPt')) P.A = null;
         const A = P.A;
@@ -558,7 +570,7 @@ function partnerStep(dt) {
             if (d < 14 && Math.hypot(drive.veh.vx, drive.veh.vz) < 4) { if (boarding(A, dt, P)) { gig.pax = { body: 1, col: A.P.col.slice(), gf: true, pt: true }; freeAgent(A); P.A = null; herSay('car_in'); } }
             else { goTo(A, px, pz, 5.2, dt); if (d > 60 && !seen(A.x, A.z)) { freeAgent(A); P.A = null; } }
         } else if (Math.hypot(drive.veh.vx, drive.veh.vz) < 1) {        // he has stopped: she comes up and gets in
-            if ((P.still += dt) > 3 && hiddenSpot(px, pz, 18, 40)) { P.A = ptAgent(spot()[0], spot()[1], 0); if (P.A) { walking(P.A); herSay('catch', undefined, P.A.P); } P.still = 0; }
+            if ((P.still += dt) > 3 && hs(px, pz, 18, 40)) { P.A = ptAgent(spot()[0], spot()[1], 0); if (P.A) { walking(P.A); herSay('catch', undefined, P.A.P); } P.still = 0; }
         } else P.still = 0;
         return;
     }
@@ -570,7 +582,7 @@ function partnerStep(dt) {
     if (A && A.P.inRoom !== room.on) { freeAgent(A); A = P.A = ptAgent(player.x + Math.cos(player.h) * 1.1, player.z - Math.sin(player.h) * 1.1, player.h); return; }   // (through a door with him)
     if (!A) {
         if (room.on) { P.A = ptAgent(player.x + Math.cos(player.h) * 1.1, player.z - Math.sin(player.h) * 1.1, player.h); return; }
-        if ((P.away += dt) > 2 && hiddenSpot(px, pz, 18, 40)) { P.A = ptAgent(spot()[0], spot()[1], 0); if (P.A) { walking(P.A); herSay('catch', undefined, P.A.P); } P.away = 0; }
+        if ((P.away += dt) > 2 && hs(px, pz, 18, 40)) { P.A = ptAgent(spot()[0], spot()[1], 0); if (P.A) { walking(P.A); herSay('catch', undefined, P.A.P); } P.away = 0; }
         return;
     }
     const d = Math.hypot(px - A.x, pz - A.z);
@@ -585,6 +597,23 @@ function partnerStep(dt) {
 export function partnerOn() { return !!(rel.pt && rel.pt.st === 'with'); }
 // (dev / the checks) someone follows her now
 export function dangerNow() { if (!age.love) return; rel.danger = { t: 240, st: 0, men: [] }; wuCall(GF, 0, 18); say('rl_scared', undefined, rel.hx, rel.hz); jobs.kind = 'date'; rel.ver++; }
+// (0.47.0) the date under way ended quietly (respawn after death or an arrest, a New Game, another career, the phone's Cancel):
+// she is taken away, his car's seat empty, the objective gone; no message, no loss of love or trust
+export function romanceEnd() {
+    const D = rel.date;
+    if (gig.pax && gig.pax.gf && !gig.pax.pt) gig.pax = null;
+    if (!D) { if (jobs.kind === 'date' && !rel.danger) jobs.kind = ''; return; }
+    rel.date = null; if (jobs.kind === 'date' && !rel.danger) jobs.kind = '';
+    if (rel.A) { if (rel.A.on && (rel.A.tag === 'gf' || rel.A.tag === 'gfGo')) freeAgent(rel.A); rel.A = null; }
+    mission.obj = ''; mission.target = false; fx.goal.on = false; rel.awayT = now() + 120; rel.ver++;
+}
+// (0.47.0) New Game / another career: as before he ever met her (her flat's place kept)
+export function romanceReset() {
+    romanceOff();
+    rel.met = false; rel.stage = 0; rel.love = 0; rel.trust = 60; rel.day = 0; rel.nextMsg = 360; rel.waitT = -1; rel.date = null; rel.msgArg = '';
+    rel.sweetDay = -1; rel.giftDay = -1; rel.alibiDay = -1; rel.nights = 0; rel.danger = null; rel.dangerT = 1440; rel.A = null; rel.cafe = ''; rel.lastMin = clock.min; rel.gone = 0; rel.goA = null;
+    rel.pt = null; rel.drop = false; rel.hurtDay = -9; rel.awayT = 0; rel.howDay = -1; rel.patchDay = -1; rel.teaAt = -1e9; T4on.who = null; replyT = 0; hsT = 0; rel.ver++;
+}
 export function romanceSave() { const D = rel.date, S = rel.pt && rel.pt.wait; return { pw: S && !S.in ? [Math.round(S.x * 10) / 10, Math.round(S.z * 10) / 10, Math.round(S.h * 100) / 100] : 0, p: rel.pt && rel.pt.st === 'with' ? Math.round(rel.pt.age) + 1 : 0, m: rel.met ? 1 : 0, s: rel.stage, l: rel.love, tr: rel.trust, d: rel.day, n: rel.nights, c: rel.cafe, sw: rel.sweetDay, g: rel.giftDay, a: rel.alibiDay, dt: D ? [D.kind, D.at, D.x, D.z, D.where] : null }; }
 export function romanceLoad(o) {
     if (!o || typeof o !== 'object') return;

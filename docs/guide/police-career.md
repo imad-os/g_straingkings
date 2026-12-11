@@ -112,7 +112,7 @@ distance and ramming their car, on a call's scene or in a case of the day.
 ## The command wheel
 
 **Hold ▶** (D-pad right; Settings > Controls > Police moves it), choose with the **right stick**, **let go of ▶** to
-give the order. A quick tap of ▶ takes an offered call, else does what ▶ does on its own. With the remote: **Pause menu > Police commands**.
+give the order (the D-pad moves the pointer too). It works on foot and at the wheel. A quick tap of ▶ takes an offered call, else does what ▶ does on its own. With the remote: **Pause menu > Police commands** (on foot or at the wheel; anywhere else it says so).
 
 | Order | Use |
 |---|---|
@@ -124,15 +124,18 @@ give the order. A quick tap of ▶ takes an offered call, else does what ▶ doe
 | Arrest | After cuffing, or straight away on a suspect with hands up or on the ground (cuffs him too): a van takes the suspect to the station; the call pays |
 | Take the call | Accept the offered dispatch call |
 | Backup | Officers come to your side |
+| Let go | From a few steps: frees a stopped or cooperative suspect who was searched and found clean (not in a story case, not one carrying something). Counts as dealt with: half the XP, no pay when nobody was arrested |
 
 Talking to people as an officer adds orders (stop, papers, frisk). Colleagues greet you in the street.
+
+A call you leave ends by itself: more than 400 m from the scene and every suspect for a minute, it goes to someone else. Dying or being arrested ends the call too.
 
 ## Misconduct and going rogue
 
 An officer is **never wanted**: a crime you commit (a punch, a shot, a killing, a stolen car...) is **misconduct** on
 your record ("An officer does not do that"). Enough of it (a killing counts much more than a punch) and you go
 **rogue**: your colleagues turn on you and the normal wanted system hunts you. When they lose you, it goes on your
-record: **−300 police XP**. Today misconduct has no other ladder (reprimand, suspension, demotion are not in the game yet).
+record: **−300 police XP**. Dying or being arrested while rogue ends the hunt instead (the hospital or the bail is the price, no XP taken). Force is part of the job only against a **suspect still free** on your call: hitting, shooting or running over a bystander or a fellow officer next to one is misconduct. Today misconduct has no other ladder (reprimand, suspension, demotion are not in the game yet).
 
 What an officer does not have: gun dealers, drone shops, respray garages, fight halls, street races, businesses, night
 clubs, the **Ghost** and **Cop Scanner** apps, the crime story's missions. What both careers keep: Salma, Glovo, inDrive,

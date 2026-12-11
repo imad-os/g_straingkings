@@ -25,6 +25,7 @@ import { fx } from '../world/fx.js';
 import { nearestRoad } from '../world/world.js';
 import { partyDress } from '../world/people.js';
 import { age } from './age.js';
+import { seen } from './salmawalk.js';   // (0.47.0: the ones sent off are freed once out of sight)
 
 export const NADIA = 'nadia';
 export const vc = { met: false, done: 0, cur: 0, s: 0, t: 0, day: -1, ver: 0, msg: '', card: '', A: [], N: null, hits: 0, club: '' };
@@ -51,10 +52,27 @@ function spawnMen(n, x, z, w, hp) {
     }
     return L;
 }
-function down(L) { return L.every(A => !A || !A.on || A.P.hp <= 0 || A.tag !== 'vcMan'); }
+function down(L, from) { for (let i = from || 0; i < L.length; i++) { const A = L[i]; if (A && A.on && A.P.hp > 0 && A.tag === 'vcMan') return false; } return true; }   // (0.47.0: an index loop, no closure per step; from: the first one counted)
+// (0.47.0) the ones sent off ('vcGo': the women, El Mahi walking away) held a place in the agents' pool for good: freed after
+// 20 s, or once out of sight and 40 m off
+const GO = [];
+function goAdd(A) { A.tag = 'vcGo'; A.goT = 0; if (GO.indexOf(A) < 0) GO.push(A); }
+function goStep(dt, px, pz) {
+    for (let i = GO.length - 1; i >= 0; i--) {
+        const A = GO[i];
+        if (!A.on || A.tag !== 'vcGo') { GO.splice(i, 1); continue; }
+        A.goT += dt;
+        if (A.goT > 20 || (A.goT > 2 && Math.hypot(A.x - px, A.z - pz) > 40 && !seen(A.x, A.z))) { freeAgent(A); GO.splice(i, 1); }
+    }
+}
+// (0.47.0) the objective's words rebuilt only when what they show changes (k: the line and its number, t: the language)
+let objK = -1, objT = null, objS = '';
+function obj(k, t) { if (k === objK && t === objT && mission.obj === objS) return false; objK = k; objT = t; return true; }
+function objSet(s) { objS = s; mission.obj = s; }
+let clubS = null, clubId = null;   // (0.47.0: the club of job 1, found once, not every step)
 function end(ok) {
     const n = vc.cur;
-    for (const A of vc.A) if (A && A.on && (A.tag === 'vcMan' || A.tag === 'vcW' || A.tag === 'vcBoss')) { if (A.tag === 'vcW') { walkAgent(A, A.x + 20, A.z + 20, 1.3); A.tag = 'vcGo'; } else if (!ok) freeAgent(A); }
+    for (const A of vc.A) if (A && A.on && (A.tag === 'vcMan' || A.tag === 'vcW' || A.tag === 'vcBoss')) { if (A.tag === 'vcW') { walkAgent(A, A.x + 20, A.z + 20, 1.3); goAdd(A); } else if (!ok) freeAgent(A); }   // (0.47.0: goAdd: freed later)
     vc.A = []; if (vc.N) { npcFree(vc.N); vc.N = null; }
     if (jobs.kind === 'vice') jobs.kind = '';
     mission.obj = ''; mission.target = false; fx.goal.on = false; vc.cur = 0; vc.s = 0;
@@ -67,6 +85,7 @@ function end(ok) {
 }
 // each step (dt s); she first writes once the time has come
 export function viceStep(dt, night) {
+    if (GO.length) goStep(dt, player.on ? player.x : drive.on ? drive.veh.px : player.x, player.on ? player.z : drive.on ? drive.veh.pz : player.z);   // (0.47.0)
     if (!vc.met) {
         if (age.x && night && (game.rep >= 400 || (gig.st.ghost && gig.st.ghost.n >= 2)) && !E.storyOn()) { vc.met = true; vc.day = day() - 1; say('vc_hi'); vc.msg = 'vc_m_met'; vc.ver++; }
         return;
@@ -76,9 +95,10 @@ export function viceStep(dt, night) {
     const t = E.t(); vc.t += dt;
     const px = player.on ? player.x : drive.on ? drive.veh.px : player.x, pz = player.on ? player.z : drive.on ? drive.veh.pz : player.z;
     if (vc.cur === 1) {                                               // the lieutenant: outside a club, by night; a photo; his men
-        const S = SHOPS.find(q => q.id === vc.club) || club();
+        if (clubId !== vc.club || !clubS) { clubId = vc.club; clubS = SHOPS.find(q => q.id === vc.club) || club(); }   // (0.47.0: found once)
+        const S = clubS;
         if (vc.s === 0) {
-            jobTarget(S.px, S.pz); mission.obj = (night ? t.vc_o1a : t.vc_o1night).replace('%c', E.shopName(S));
+            jobTarget(S.px, S.pz); if (obj(night ? 1 : 2, t)) objSet((night ? t.vc_o1a : t.vc_o1night).replace('%c', E.shopName(S)));   // (0.47.0: built when it changes)
             if (night && Math.hypot(px - S.px, pz - S.pz) < 70) {
                 const fx0 = Math.sin(S.h + Math.PI / 2) * 5, fz0 = Math.cos(S.h + Math.PI / 2) * 5, bx = S.px + Math.sin(S.h + Math.PI) * 4 + fx0, bz = S.pz + Math.cos(S.h + Math.PI) * 4 + fz0;
                 const B = spawnAgent(1, 2, bx, bz, 0); if (B) { B.tag = 'vcBoss'; B.mode = 4; B.friend = true; B.P.hp = 160; const c = B.P.col; c[4] = 200; c[5] = 200; c[6] = 196; c[8] = 30; c[9] = 30; c[10] = 34; }
@@ -90,7 +110,7 @@ export function viceStep(dt, night) {
             if (!B || !B.on || vc.t > 150) { end(false); return; }
         } else {                                                      // seen: his men come
             mission.obj = t.vc_o1c; fx.goal.on = false;
-            if (down(vc.A.slice(1))) { const B = vc.A[0]; if (B && B.on) { walkAgent(B, B.x + 40, B.z + 40, 3); B.tag = 'vcGo'; } end(true); }
+            if (down(vc.A, 1)) { const B = vc.A[0]; if (B && B.on) { walkAgent(B, B.x + 40, B.z + 40, 3); goAdd(B); } end(true); }   // (0.47.0: no copy of the list per step; El Mahi freed later)
         }
         return;
     }
@@ -106,7 +126,7 @@ export function viceStep(dt, night) {
             }
             vc.s = 1; vc.t = 0; say('vc_van');
         } else if (vc.s === 1) {
-            const N = vc.N, c = N.c; mission.obj = t.vc_o2a.replace('%d', vc.hits); fx.goal.on = true; fx.goal.x = c.x; fx.goal.z = c.z; fx.goal.y = c.y; mission.target = false;
+            const N = vc.N, c = N.c; if (obj(10 + vc.hits, t)) objSet(t.vc_o2a.replace('%d', vc.hits)); fx.goal.on = true; fx.goal.x = c.x; fx.goal.z = c.z; fx.goal.y = c.y; mission.target = false;
             let stop = false;
             if (drive.on) {
                 const v = drive.veh, dx = v.px - c.x, dz = v.pz - c.z, d = Math.hypot(dx, dz), sp = Math.hypot(v.vx, v.vz);
@@ -136,8 +156,8 @@ export function viceStep(dt, night) {
             vc.s = 1; vc.t = 0;
         }
     } else {
-        const left = vc.A.filter(A => A && A.on && A.P.hp > 0 && A.tag === 'vcMan').length;
-        mission.obj = t.vc_o3b.replace('%d', left); mission.target = false; fx.goal.on = false;
+        let left = 0; for (let i = 0; i < vc.A.length; i++) { const A = vc.A[i]; if (A && A.on && A.P.hp > 0 && A.tag === 'vcMan') left++; }   // (0.47.0: counted, no new list per step)
+        if (obj(100 + left, t)) objSet(t.vc_o3b.replace('%d', left)); mission.target = false; fx.goal.on = false;
         if (!left) end(true);
     }
 }
@@ -150,6 +170,16 @@ export function vicePhoto(ex, ey, ez, dx, dy, dz) {
     vc.s = 2; vc.t = 0; vc.msg = 'vc_m_seen';
     for (const A of vc.A.slice(1)) if (A && A.on) { A.friend = false; setHostile(A, true); }
     return true;
+}
+// (0.47.0) the job under way ended quietly (respawn, a New Game, another career, the phone's Cancel): its people sent away,
+// it can be taken again
+export function viceCancel() { if (!vc.cur) { if (jobs.kind === 'vice') jobs.kind = ''; return; } end(false); vc.msg = ''; }
+// (0.47.0) New Game / another career: the arc as at the start
+export function viceReset() {
+    viceCancel();
+    for (let i = 0; i < GO.length; i++) if (GO[i].on && GO[i].tag === 'vcGo') freeAgent(GO[i]);
+    GO.length = 0; clubS = null; clubId = null; objK = -1;
+    vc.met = false; vc.done = 0; vc.cur = 0; vc.s = 0; vc.t = 0; vc.day = -1; vc.msg = ''; vc.card = ''; vc.A = []; vc.hits = 0; vc.hitT = undefined; vc.club = ''; vc.ver++;
 }
 export function viceSave() { return { m: vc.met ? 1 : 0, d: vc.done, y: vc.day }; }
 export function viceLoad(o) { if (!o) return; vc.met = !!o.m; vc.done = o.d | 0; vc.day = o.y === undefined ? -1 : o.y; vc.ver++; }

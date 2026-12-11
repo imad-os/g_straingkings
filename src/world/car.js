@@ -414,7 +414,9 @@ export const POLICE = [0.94, 0.94, 0.93];        // the police livery's white (t
 // at the origin, the leaf back along -z, its outer face +x; the doorway in the car's frame.
 // side: +1 the driver's own door on the left; -1 (the bus, 0.18.0) the front door on the right, the driver's seat across from it.
 // sx, sz: the driver's seat
-export function doorDims(style) {
+const DOORD = Object.create(null);                   // (0.47.0: doorDims per style, made once: it was a new object several times a frame while getting in / out)
+export function doorDims(style) { const c = DOORD[style]; if (c !== undefined) return c; const d = doorDims0(style); if (d) DOORD[style] = d; return d; }   // (0.47.0: the same object every call: read only)
+function doorDims0(style) {
     const S = STYLES[style]; if (!S) return null;
     const half = S.L / 2, W2 = S.W / 2;
     if (S.bus) return { side: -1, hz: half - 0.7, bz: half - 1.8, hx: W2 + 0.01, belt: S.belt, top: S.H - 0.37, bot: 0.35, W2, sx: W2 - 0.55, sz: half - 1.05 };

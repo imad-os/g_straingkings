@@ -44,7 +44,7 @@ export const mission = { on: false, tx: 0, tz: 0, target: false, obj: '', sub: '
     banner: '', bannerSub: '', bannerT: 0, bannerKind: '', bannerHead: '', timer: -1, foe: -1, foeName: '', cine: false };   // cine: a story cutscene (black bars, the HUD hidden)   // bannerKind jobpass / jobfail: a side job's result (its own title)   // foe: the fight club's opponent's health (0-1), -1 none   // timer: a job's clock (s), -1 none   // the banner: a mission starting, passed or failed (src/sim/missions.js)
 let root = null, E = {}, mm = null, mmc = null, mmT = 0, uiT = 0, tiles = new Map(), want = [], mmBox = null, mmGL = null, mmDirty = false;
 const MMF = new Float32Array(4);                                  // the minimap's place on the game canvas (fractions: left, bottom, w, h)
-const shown = { st: -1, fe: -1, fon: null, fver: -1, feed: -1, up: null, ver: -1, arOn: null, clk: -1, cine: null, foe: null, foeName: null, timer: null, banner: null, money: -1, hp: -1, ar: -1, heat: -1, seen: null, wpn: -1, mag: -1, ammo: -1, obj: null, sub: null, where: null, fate: '', hurt: -1, show: null };
+const shown = { st: -1, fe: -1, fon: null, fver: -1, feed: -1, up: null, ver: -1, arOn: null, clk: -1, cine: null, foe: null, foeName: null, timer: null, banner: null, money: -1, hp: -1, ar: -1, heat: -1, seen: null, wpn: -1, mag: -1, ammo: -1, obj: null, sub: null, where: null, fate: '', hurt: -1, show: null, pol: null };   // (0.47.0 pol: the officer's HUD shown)
 
 function el(tag, cls, text, parent) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; }
 export const ICON = {                                                  // weapon silhouettes (24 x 24)
@@ -191,7 +191,7 @@ function texts(t, where) {
     const cm = Math.floor(clock.min); if (cm !== shown.clk) { shown.clk = cm; E.clock.textContent = clockText(); }
     if (career.ver !== shown.cv || career.id !== shown.cid) {               // (0.40.0) the career: stars or the duty block
         if (career.id !== shown.cid) { shown.cid = career.id; applyOpts(); }
-        shown.cv = career.ver; root.classList.toggle('cop', isPolice()); mmSq = isPolice(); if (root.parentNode) root.parentNode.classList.toggle('copHud', isPolice()); playLayout();   /* (the map box changes size with the career: measured again for the GL draw) */
+        shown.cv = career.ver; const pol = isPolice(); root.classList.toggle('cop', pol); mmSq = pol; if (root.parentNode) root.parentNode.classList.toggle('copHud', pol); if (pol !== shown.pol) { shown.pol = pol; playLayout(); }   /* (the map box changes size with the career: measured again for the GL draw) */   // (0.47.0: only when officer / not changes; career.ver also bumps on every XP gain and a layout was forced each time)
         if (t.cr_ranks) {
             const r = career.rank, nx = RANK_XP[r + 1], lo = RANK_XP[r];
             E.dutyR.textContent = t.cr_ranks[r]; E.dutyU.textContent = t.cr_insign;

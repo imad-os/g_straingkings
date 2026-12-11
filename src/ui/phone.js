@@ -13,15 +13,15 @@ import { clock, clockText } from '../sim/clock.js';
 import { SHOPS, BIZ, shops } from '../sim/shops.js';
 import { world, streetAt } from '../world/world.js';
 import { MODELS, ratings, valueOf } from '../sim/vehdata.js';
-import { exportPrice, paintName, COLOR } from '../sim/jobs.js';
+import { exportPrice, paintName, COLOR, jobs, cancelJob } from '../sim/jobs.js';
 import { bank } from '../sim/bank.js';
 import { wu, wuAdd, wuUnread, wuRead } from '../sim/msgs.js';
 import { sn, ACC, likesOf, accOf, snPost } from '../sim/social.js';
 import { ryde, rydeOrder, rydeCancel, rydeFare } from '../sim/ryde.js';
 import { garage, deliver, whereOf, DELIVER, capacity, towReq, towPlan, recoverCost } from '../sim/garage.js';
 import { radio, musicPlay, musicAct, songPos } from '../audio/radio.js';
-import { vc, NADIA, viceOffer, viceTake } from '../sim/vice.js';
-import { rel, GF, GIFTS, askOut, sendSweet, sendGift, askHeal, askAlibi, partnerOffer, askPartner, sendHome } from '../sim/romance.js';
+import { vc, NADIA, viceOffer, viceTake, viceCancel } from '../sim/vice.js';
+import { rel, GF, GIFTS, askOut, sendSweet, sendGift, askHeal, askAlibi, partnerOffer, askPartner, sendHome, romanceEnd } from '../sim/romance.js';
 import { photos, photoUrl, photoDelete, photoById, photoRelease } from '../sim/photos.js';
 import { fit } from '../sim/fit.js';
 import { focus as FO, stats as CS, abilityAt, NEXT_XP, MAX_LEVEL } from '../sim/focus.js';
@@ -268,6 +268,38 @@ function follow() {                                       // keep the focused ro
 function isSec(r) { return !!r && /\bsec\b/.test(r.cls || ''); }
 function focusRow(i) { const rows = listEl.children; if (rows[sel]) rows[sel].classList.remove('f'); sel = i; if (rows[sel]) rows[sel].classList.add('f'); follow(); }
 function activate() { const r = rowsNow[sel]; if (r && r.act) { E.click(); r.act(); } }
+// (0.47.0) live screens (Cop Scanner each second, an offer's countdown, the GPS card) without rebuilding the DOM: the card is
+// built aside and only its changed text written; the rows likewise when the same rows come back, else one full paint
+let scratch = null;
+function sameShape(a, b) {
+    if (a.childNodes.length !== b.childNodes.length) return false;
+    for (let i = 0; i < a.childNodes.length; i++) {
+        const x = a.childNodes[i], y = b.childNodes[i];
+        if (x.nodeType !== y.nodeType || x.nodeName !== y.nodeName) return false;
+        if (x.nodeType === 1 && (x.className !== y.className || x.style.cssText !== y.style.cssText || !sameShape(x, y))) return false;
+    }
+    return true;
+}
+function syncText(a, b) { for (let i = 0; i < a.childNodes.length; i++) { const x = a.childNodes[i], y = b.childNodes[i]; if (x.nodeType === 3) { if (y.data !== x.data) y.data = x.data; } else syncText(x, y); } }
+function cardSync() {
+    if (!scratch) scratch = document.createElement('div');
+    scratch.textContent = ''; screen.card(scratch);
+    if (sameShape(scratch, cardEl)) { syncText(scratch, cardEl); return; }
+    cardEl.textContent = ''; while (scratch.firstChild) cardEl.appendChild(scratch.firstChild);
+}
+function liveSync() {
+    if (!screen) return;
+    const R = screen.rows(), L = listEl.children;
+    if (R.length !== rowsNow.length || L.length !== R.length) { paint(); return; }
+    for (let i = 0; i < R.length; i++) { const a = R[i], b = rowsNow[i]; if (a.t !== b.t || a.cls !== b.cls || !a.s !== !b.s || !a.r !== !b.r || a.sw !== b.sw || a.bar !== b.bar || a.img !== b.img || !a.act !== !b.act) { paint(); return; } }
+    if (screen.card) cardSync();
+    for (let i = 0; i < R.length; i++) {
+        const a = R[i], b = rowsNow[i];
+        if (a.s && a.s !== b.s) { const e = L[i].querySelector('.tx span'); if (e) e.textContent = a.s; }
+        if (a.r && a.r !== b.r) { const e = L[i].querySelector('em'); if (e) e.textContent = a.r; }
+    }
+    rowsNow = R;                                                     // (the rows' latest actions)
+}
 // ---------------------------------------------------------------- input
 export function phoneInput(a) {
     if (!phone.open) return false;
@@ -276,8 +308,8 @@ export function phoneInput(a) {
     if (screen && screen.game) { if (a === 'left' || a === 'right' || a === 'confirm') mgInput(a, true); return true; }   // (a mini-game: B / Back quits it)
     if (!screen) {                                         // the home screen: a grid of apps
         let i = homeSel, r = 0; while (r < HROWS_.length - 1 && HROWS_[r].indexOf(i) < 0) r++;
-        const row = HROWS_[r], c = row.indexOf(i);
-        if (a === 'left') i = row[Math.max(0, c - 1)]; else if (a === 'right') i = row[Math.min(row.length - 1, c + 1)];
+        const row = HROWS_[r], c = row.indexOf(i), rtl = document.documentElement.dir === 'rtl';   // (0.47.0: the grid runs right to left in Arabic)
+        if (a === (rtl ? 'right' : 'left')) i = row[Math.max(0, c - 1)]; else if (a === (rtl ? 'left' : 'right')) i = row[Math.min(row.length - 1, c + 1)];
         else if (a === 'up' && r > 0) { const R2 = HROWS_[r - 1]; i = R2[Math.min(R2.length - 1, Math.round(c * (R2.length - 1) / Math.max(1, row.length - 1)))]; }
         else if (a === 'down' && r < HROWS_.length - 1) { const R2 = HROWS_[r + 1]; i = R2[Math.min(R2.length - 1, Math.round(c * (R2.length - 1) / Math.max(1, row.length - 1)))]; }
         else if (a === 'confirm') { E.click(); openApp(APPS[homeSel].id); return true; }
@@ -288,7 +320,7 @@ export function phoneInput(a) {
         let i = sel + (a === 'up' ? -1 : 1); while (i >= 0 && i < rowsNow.length && isSec(rowsNow[i])) i += a === 'up' ? -1 : 1;
         if (i >= 0 && i < rowsNow.length) { focusRow(i); E.tick(); }
     }
-    else if ((a === 'left' || a === 'right') && rowsNow[sel] && rowsNow[sel].side) { rowsNow[sel].side(a === 'right' ? 1 : -1); E.tick(); }
+    else if ((a === 'left' || a === 'right') && rowsNow[sel] && rowsNow[sel].side) { rowsNow[sel].side((a === 'right') !== (document.documentElement.dir === 'rtl') ? 1 : -1); E.tick(); }   // (0.47.0: mirrored in Arabic, as the menu's sliders)
     else if ((a === 'left' || a === 'right') && screen.app === 'wink') E.turn(a === 'right' ? 1 : -1);   // (the remote: WAiNK turns him to aim)
     else if (a === 'confirm') activate();
     return true;
@@ -343,15 +375,15 @@ export function phoneTick(dt, hudOn) {
     for (let i = REPLY.length - 1; i >= 0; i--) if (E.time() >= REPLY[i].at) { const R = REPLY[i]; REPLY.splice(i, 1); wuAdd(R.who, { k: 'wu_photoR', p: R.n, m: clock.min }); E.save(); }
     if (phone.open) fpvFlags();
     if (phone.live && (copT -= dt) <= 0) { copT = 0.25; winkTick(); }
-    else if (phone.open && screen && screen.app === 'cops' && (copT -= dt) <= 0) { copT = 1; paint(); }
+    else if (phone.open && screen && screen.app === 'cops' && (copT -= dt) <= 0) { copT = 1; liveSync(); }   // (0.47.0: only the texts that changed; a full paint when the rows did)
     liveT -= dt;
     if (liveT <= 0) {
         liveT = 0.5;
         if (phone.open) {
             const c = clockText(); if (c !== lastClock) { lastClock = c; clockEl.textContent = c; if (!screen) homeEl.firstChild.firstChild.textContent = c; }
             if (!screen) widgets();
-            else if (APPS3.indexOf(screen.app) >= 0 && screen.offer) { if (screen.card) { cardEl.textContent = ''; screen.card(cardEl); } }
-            else if (screen.app === 'maps' && screen.live) { if (nav.ver !== shownVer) paint(); else if (screen.card) { cardEl.textContent = ''; screen.card(cardEl); } }
+            else if (APPS3.indexOf(screen.app) >= 0 && screen.offer) { if (screen.card) cardSync(); }   // (0.47.0: the countdown's text node, not the card rebuilt)
+            else if (screen.app === 'maps' && screen.live) { if (nav.ver !== shownVer) paint(); else if (screen.card) cardSync(); }
         }
         banner(hudOn);
     }
@@ -720,6 +752,7 @@ function thread(who) {
             if (who === NADIA) {                                                // (0.15.3) Nadia's next job
                 if (vc.cur) R.push({ t: t.vc_onIt.replace('%s', t['vc_job' + vc.cur]), cls: 'dim' });
                 else if (viceOffer()) R.push({ t: t.vc_take.replace('%s', t['vc_job' + (vc.done + 1)]), cls: 'good', act: () => { const r = viceTake(); E.save(); if (r) notify('msg', t.vc_name, t.rl_busy); openPhone(false); } });
+                if (vc.cur || jobs.kind === 'vice') R.push({ t: t.fx_viceCancel, cls: 'warn', act: () => { viceCancel(); E.save(); paint(); } });   // (0.47.0: a way out of her job: it blocks missions and gigs)
             }
             return R.length ? R : [{ t: t.wu_none, cls: 'dim' }];
         },
@@ -737,6 +770,7 @@ function gfRows(R, t) {
     const D = rel.date;
     if (D) R.push({ t: t['rl_dk_' + D.kind] + '  ·  ' + hhmm(D.at % 1440), s: E.where(D.x, D.z), cls: 'good', act: () => go({ k: 'pin', id: 'gf', n: t.rl_name, x: D.x, z: D.z }) });
     else R.push({ t: t.rl_out, cls: 'reply', act: () => push(gfDates()) });
+    if (D || (jobs.kind === 'date' && !rel.danger)) R.push({ t: t.fx_dateCancel, cls: 'warn', act: () => { romanceEnd(); E.save(); paint(); } });   // (0.47.0: a way out of a date: it blocks missions, gigs and jobs)
     if (rel.sweetDay !== rel.day) R.push({ t: t.rl_sweetRow, cls: 'reply', act: () => { sendSweet(); E.save(); paint(); } });
     R.push({ t: t.rl_giftRow, cls: 'reply', act: () => push(gfGifts()) });
     if (rel.stage >= 2 && !D && E.hp()[0] < 120) R.push({ t: t.rl_healRow, cls: 'reply', act: () => { askHeal(); E.save(); paint(); } });
@@ -889,18 +923,27 @@ function dispMain() {
         }
     };
 }
+// (0.47.0) the side activity under way, first in the Agenda, with a way out (it blocks the missions, gigs and other jobs)
+function runRows(t, R) {
+    const k = jobs.kind, cancel = (f) => () => { f(); E.save(); paint(); };
+    if (k === 'courier' || k === 'race' || k === 'fight') R.push({ t: t.gg_cur, cls: 'sec' }, { t: t.fx_jobCancel, s: E.objective() || '', cls: 'warn', act: cancel(cancelJob) });
+    else if (gig.cur) R.push({ t: t.gg_cur, cls: 'sec' }, { t: t.fx_gigCancel, s: offerTitle(gig.cur.O), cls: 'warn', act: cancel(gigCancel) });
+    else if (rel.date || (k === 'date' && !rel.danger)) R.push({ t: t.gg_cur, cls: 'sec' }, { t: t.fx_dateCancel, s: rel.date ? t['rl_dk_' + rel.date.kind] || '' : '', cls: 'warn', act: cancel(romanceEnd) });
+    else if (vc.cur || k === 'vice') R.push({ t: t.gg_cur, cls: 'sec' }, { t: t.fx_viceCancel, s: vc.cur ? t['vc_job' + vc.cur] || '' : '', cls: 'warn', act: cancel(viceCancel) });
+    return R;
+}
 function agendaMain() {
     return {
         app: 'agenda', title: () => T().ap_agenda,
         rows: () => {
-            const t = T(), L = E.missions(), R = [];
+            const t = T(), L = E.missions(), R = runRows(t, []);                 // (0.47.0: what is under way first)
             if (isPolice()) {                                                       // (0.46.0: the cases, today's first, then the list)
-                const R2 = caseRows(t);
+                const R2 = R.concat(caseRows(t));
                 for (const m of L) R2.push({ t: m.title, s: m.st === 0 ? t.ag_done : m.st === 2 ? t.ms_active : m.st === 1 ? t.cr_caseNext : t.ms_locked, r: m.st === 0 ? '✓' : m.st === 2 ? '●' : '', cls: m.st === 3 ? 'dim' : m.st === 2 ? 'good' : '', act: m.st !== 3 ? () => push(agendaItem(m.i)) : null });
                 R2.push({ t: t.cr_station, s: t.cr_wayStation, act: toStation });
                 return R2;
             }
-            if (!L.length) return [{ t: t.wu_none, cls: 'dim' }];
+            if (!L.length) { R.push({ t: t.wu_none, cls: 'dim' }); return R; }
             const act = L.filter(m => m.st === 2 || m.st === 1), done = L.filter(m => m.st === 0), later = L.filter(m => m.st === 3);
             if (act.length) { R.push({ t: t.ag_next, cls: 'sec' }); for (const m of act) R.push({ t: m.title, s: m.st === 2 ? t.ms_active : (m.area || m.street) + (m.dist >= 0 ? '  ·  ' + dist(m.dist) : ''), r: m.st === 2 ? '●' : '', cls: m.st === 2 ? 'good' : '', act: () => push(agendaItem(m.i)) }); }
             if (later.length) { R.push({ t: t.ms_locked, cls: 'sec' }); R.push({ t: t.ag_hidden + '  ·  ' + later.length, s: t.ms_lockedP, cls: 'dim' }); }   // (one line for all the unknown ones)
@@ -918,7 +961,7 @@ function agendaItem(i) {
             const t = T(), m = M(), R = [];
             if (m.x !== null && m.st !== 0) R.push({ t: m.st === 2 ? t.ag_running : t.ag_gps, s: (m.street ? m.street + ', ' : '') + m.area + (m.dist >= 0 ? '  ·  ' + dist(m.dist) : ''), cls: 'good', act: m.st === 1 && !m.auto ? () => go({ k: 'mission', id: '' + m.i, n: m.title, x: m.x, z: m.z }) : null });
             if (m.pay) R.push({ t: t.ms_reward, r: (m.pay > 0 ? '+' : '') + m.pay.toLocaleString('en-US') + ' DH  ·  ' + m.rep + ' ' + t.ms_rep });
-            if (m.objs && m.objs.length && m.st !== 1) { R.push({ t: t.ms_objs, cls: 'sec' }); for (const o of m.objs) R.push({ t: o, cls: 'msg' }); }
+            if (m.objs && m.objs.length && m.st !== 1) { R.push({ t: t.ms_objs, cls: 'sec' }); for (const o of m.objs) R.push({ t: (o.done ? '✓ ' : o.now ? '▸ ' : '') + o.t, cls: o.done ? 'msg dim' : o.now ? 'msg good' : 'msg' }); }   // (0.47.0: the objective's text, not "[object Object]"; done / current marked as in the menu)
             return R;
         }
     };
@@ -1053,8 +1096,8 @@ function fmtT(s) { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60
 function musicProgress() {
     const st = radio.state, bar = cardEl && cardEl.querySelector('.mprog u'), tm = cardEl && cardEl.querySelectorAll('.mtime i');
     if (!st || !bar || st.live || !st.dur) return;
-    const p = Math.min(st.dur, songPos()); bar.style.width = (p / st.dur * 100).toFixed(1) + '%';
-    if (tm && tm.length === 2) { tm[0].textContent = fmtT(p); tm[1].textContent = '-' + fmtT(st.dur - p); }
+    const p = Math.min(st.dur, songPos()); bar.style.transform = 'scaleX(' + (p / st.dur).toFixed(3) + ')';   // (0.47.0: a transform, not the width: no layout)
+    if (tm && tm.length === 2) { const a = fmtT(p), b = '-' + fmtT(st.dur - p); if (tm[0].textContent !== a) tm[0].textContent = a; if (tm[1].textContent !== b) tm[1].textContent = b; }
 }
 function musicMain() {
     return {

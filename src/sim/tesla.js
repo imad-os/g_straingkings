@@ -54,17 +54,27 @@ function trackerStep(dt) {
     }
 }
 // ---- autopilot: along nav.route (x, z pairs) ----
-let seg = 0, segVer = -1;
+let seg = 0, segVer = -1, stopping = false;               // (0.47.0) stopping: the GPS said arrived, the car brakes to a stop
 export function autoOn() {
     if (!drive.on || drive.style !== 'tesla' || !nav.on || nav.rn < 2 || nav.walk) return false;
-    tesla.auto = true; seg = 0; return true;
+    tesla.auto = true; seg = 0; stopping = false; return true;
 }
 export function autoOff() { tesla.auto = false; }
+// (0.47.0) the speed that stops short of the nearest car of list L ahead in its lane (as the traffic's check below)
+function ahead(L, px, pz, fx, fz, vt) {
+    for (let k = 0; k < L.length; k++) { const m = L[k]; if (m.far || m.x > 1e8) continue; const rx = m.x - px, rz = m.z - pz, a = rx * fx + rz * fz; if (a > 0 && a < 24) { const s = Math.abs(rx * fz - rz * fx); if (s < 2.2) vt = Math.min(vt, Math.max(0, (a - 7) * 0.6)); } }
+    return vt;
+}
 function wrap(a) { while (a > Math.PI) a -= 6.2832; while (a < -Math.PI) a += 6.2832; return a; }
 // the controls for this step into out [steer, throttle, brake]; false = it gave up (arrived, no route)
 export function autoControls(dt, out) {
     const v = drive.veh, R = nav.route, n = nav.rn;
-    if (!nav.on || n < 2) { tesla.auto = false; return false; }
+    if (!nav.on || n < 2) {                                      // (0.47.0) the GPS ends the route 22 m out (arrived) or near it: brake to a stop there, then 'arrived'; it rolled on with no one braking
+        const ax = nav.tx - v.px, az = nav.tz - v.pz;
+        if (stopping || ax * ax + az * az < 40 * 40) { stopping = true; out[0] = 0; out[1] = 0; out[2] = 1; if (v.speed < 0.6) { stopping = false; tesla.auto = false; tesla.why = 'arrived'; return false; } return true; }
+        tesla.auto = false; return false;
+    }
+    stopping = false;
     const px = v.px, pz = v.pz, fl = Math.sqrt(v.R[6] * v.R[6] + v.R[8] * v.R[8]) || 1, fx = v.R[6] / fl, fz = v.R[8] / fl;
     if (seg >= n - 1 || segVer !== nav.ver) { seg = 0; segVer = nav.ver; }   // (a new route: from its start)
     // the nearest segment from the last one on (a few ahead at most per step)
@@ -97,6 +107,7 @@ export function autoControls(dt, out) {
     // the car / the person ahead in its lane
     const M = world.cars.moving;
     for (let k = 0; k < M.length; k++) { const m = M[k]; if (m.far) continue; const rx = m.x - px, rz = m.z - pz, a = rx * fx + rz * fz; if (a > 0 && a < 24) { const s = Math.abs(rx * fz - rz * fx); if (s < 2.2) vt = Math.min(vt, Math.max(0, (a - 7) * 0.6)); } }
+    vt = ahead(world.cars.left, px, pz, fx, fz, vt); vt = ahead(world.cars.police, px, pz, fx, fz, vt);   // (0.47.0: a car left or crashed in the road, a police car: it drove into them)
     const PD = world.peds;
     for (let k = 0; k < world.pedN; k++) { const rx = PD[k * 2] - px, rz = PD[k * 2 + 1] - pz, a = rx * fx + rz * fz; if (a > 0 && a < 16 && Math.abs(rx * fz - rz * fx) < 1.8) vt = Math.min(vt, Math.max(0, (a - 5) * 0.5)); }
     out[0] = Math.max(-1, Math.min(1, err * 2.4));

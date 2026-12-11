@@ -54,7 +54,8 @@ function agent() {
         friend: false, talk: 0, walkV: 1.4,             // the story's people (src/sim/missions.js): on his side; talking (seconds left)
         unit: 0, slot: 0, posT: 0,                      // (0.8.4) the law's unit (ACC_U), the place in the team (spread round him), a new spot in posT s
         resist: false, lostT: 0, accK: 1,
-        ally: false, tgt: null, tgtT: 0, onAlly: false };   // (0.16.0) the partner: at his side, takes on his enemies (tgt); an enemy's shots at her (onAlly)                // accK: aim (0.13.1: a story crew's, by the mission: src/sim/missions.js)                      // (0.10.8) a robbed driver who only tries to stop him (shoves); seconds he has lost him
+        ally: false, tgt: null, tgtT: 0, onAlly: false,   // (0.16.0) the partner: at his side, takes on his enemies (tgt); an enemy's shots at her (onAlly)                // accK: aim (0.13.1: a story crew's, by the mission: src/sim/missions.js)                      // (0.10.8) a robbed driver who only tries to stop him (shoves); seconds he has lost him
+        ctag: '', booked: false, escaped: false, civ: false, pose: '', poseF: -1, sus: null, hold: false, talking: false, gone: false, letgo: false, dest: null, destT: 0.5, best: 0.5, way: null, hat: -1, uniK: 0, hatC: null, bt: 0.5, post: 0, leg: 0, patT: 0.5, pat: 0, pcx: 0.5, pcz: 0.5, pr: 0.5, goT: 0.5, inT: 0.5 };   // (0.47.0: every field set later (cop.js, romance.js, salmawalk.js, spy.js, military.js, missions.js, vice.js, gigs.js, the looks) declared here: one shape for all; timers as doubles)
 }
 export function initAgents() {
     for (let i = 0; i < MAXA; i++) {
@@ -117,6 +118,7 @@ export function spawnAgent(role, w, x, z, h) {
     A.unit = 0; A.slot = 0; A.posT = 0;
     A.resist = false; A.lostT = 0; A.civ = false; A.dmgK = 1; A.accK = 1; A.rateK = 1; A.ring = false; A.cheer = 0; A.friend = false; A.talk = 0; A.walkV = 1.4; P.block = -0.5; P.burn = 0;
     A.ally = false; A.tgt = null; A.tgtT = 0; A.onAlly = false; A.pose = ''; A.poseF = -1; A.sus = null; P.noDie = false; A.hold = false; A.talking = false; A.gone = false; A.letgo = false; A.dest = null;
+    A.pat = 0;                                                      // (0.47.0: a body used again no longer walks the last story foe's patrol)
     P.on = true; P.hp = role === 0 ? 100 : 85; P.down = 0; P.knock = 0; P.bal = 0; P.threat = false; P.extraLife = 30; P.onHurt = onHurtA; P.onDeath = onDeathA;
     P.x = P.rx = x; P.z = P.rz = z; P.y = A.y; P.h = P.rh = h; P.clip = clipOf('idle'); P.frame = R() * P.clip.n; P.w2 = 0; P.rate = 1; P.stand = true;
     return A;

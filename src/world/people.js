@@ -542,6 +542,9 @@ export function ejectPerson(x, y, z, fx, fz) {
     for (let i = 0; i < crowd.active; i++) { const Q = crowd.list[i]; if (!Q.on) { P = Q; break; } const d = (Q.rx - x) ** 2 + (Q.rz - z) ** 2; if (d > far) { far = d; P = Q; } }
     if (!P) return null;
     ragFree(P);
+    if (P.seatArr) { P.seatArr[P.seatI + 4] = 0; P.seatArr = null; }       // (0.47.0: a seated person reused: their café seat stayed taken and they kept acting seated)
+    for (let i = 0; i < crowd.active; i++) if (crowd.list[i].lead === P) crowd.list[i].lead = null;   // (0.47.0: a friend walking beside them no longer follows the new person)
+    P.down = 0; P.knock = 0; P.fear = 0; P.burn = 0; P.crs = 0; P.wit = 0; P.ox = P.oz = P.vx = P.vz = 0; P.dodge = true;   // (0.47.0: as spawn: nothing of the reused person's state kept)
     dress(P, crowd.rand);
     const h = Math.atan2(x - fx, z - fz);
     P.on = true; P.stand = false; P.free = 5; P.road = -1; P.x = P.rx = x; P.y = y; P.z = P.rz = z; P.h = P.rh = h;
@@ -722,6 +725,7 @@ export function fillCrowd(eye, planes, D) {          // D: [detail 0 within, det
         if (d2 > far2 || !sphereVisible(planes, P.rx, P.y + 0.9, P.rz, 1.1) || (i >= 0 && !pvsSees(Math.floor((P.rx - world.bx) / 64), Math.floor((P.rz - world.bz) / 64)))) continue;
         const l = P.hero && d2 < 900 ? 0 : d2 < l0 ? 0 : d2 < l1 ? 1 : 2;   // (0.9.4: only he always full; fighters by distance like everyone)
         const gr = G[P.body * nl + l], n = gr.n, o = n * (IST / 4);
+        if (n >= MAXP) continue;                                          // (0.47.0: the pool plus the extra people could pass a group's MAXP rows: u8.set threw a RangeError)
         const f = gr.f;
         f[o] = P.rx; f[o + 1] = P.y; f[o + 2] = P.rz; f[o + 3] = P.rh; f[o + 18] = P.gy > -1e8 ? P.gy : P.y;   // (the shadow on the ground: P.gy while in the air)
         if (P.live >= 0) { f[o + 4] = crowd.liveRow0 + P.live; f[o + 5] = 0; f[o + 6] = 1; f[o + 7] = 0; f[o + 11] = 0; }   // (his pose built this frame)

@@ -275,13 +275,13 @@ export function bigmapPad(dt, ax, ay, ry) {
 }
 export function bigmapButton(i) {
     if (!bigmap.open) return false;
-    if (i === 0) return true;                                        // (A comes as 'confirm' too: zoom in / a panel row)
+    if (i === 0 || i === 1) return true;                             // (A comes as 'confirm' too: zoom in / a panel row) (0.47.0: B comes as 'cancel' too, so it closed the panel and then the whole map: bigmapInput alone handles it)
     if (i === 3) { setPanel(!panel); return true; }                  // (Y: the icons panel)
-    if (panel) { if (i === 1) setPanel(false); return true; }
+    if (panel) return true;
     if (i === 2) { setWaypoint(cx, cz); openBigmap(false); return true; }   // (X puts the GPS's waypoint under the crosshair)
     if (i === 5) zoomBy(0.5); else if (i === 4) zoomBy(-0.5);
     else if (i === 10 || i === 11) { const p = E.me(); tx = p[0]; tz = p[1]; dirty = true; }
-    else if (i === 8 || i === 1) openBigmap(false);
+    else if (i === 8) openBigmap(false);
     return true;
 }
 function clampTarget() {

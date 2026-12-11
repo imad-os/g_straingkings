@@ -12,12 +12,15 @@ export function voiceInit(lang, ver) {
     fetch('assets/audio/voice/index.json' + V.ver).then((r) => r.ok ? r.json() : null).then((j) => { V.idx = j; }).catch(() => { /* no voices: silent */ });
 }
 function load(path, then) {
-    const b = V.buf[path]; if (b) { then(b); return; }
+    const b = V.buf[path]; if (b) { keep(path); then(b); return; }
     if (V.busy[path] || !snd.ctx) return; V.busy[path] = true;
     fetch('assets/audio/voice/' + path + '.ogg' + V.ver).then((r) => r.ok ? r.arrayBuffer() : null)
         .then((a) => a && snd.ctx ? snd.ctx.decodeAudioData(a) : null)
-        .then((d) => { V.busy[path] = false; if (d) { V.buf[path] = d; then(d); } }).catch(() => { V.busy[path] = false; });
+        .then((d) => { V.busy[path] = false; if (d) { V.buf[path] = d; keep(path); then(d); } }).catch(() => { V.busy[path] = false; });
 }
+// (0.47.0) every decoded line (radio, GPS, talk, cries) in one list, the most recently used last: at most 48 kept (the radio's and
+// the GPS's lines were kept for good, a session's worth of takes in every language played)
+function keep(path) { const i = TK.indexOf(path); if (i >= 0) TK.splice(i, 1); TK.push(path); if (TK.length > 48) delete V.buf[TK.shift()]; }
 // a dispatch line (police.js): at most one every 5 s, never over another
 export function radioLine(line, now) {
     const I = V.idx && V.idx.radio && V.idx.radio[V.lang]; if (!I || !I[line]) return;
@@ -61,8 +64,7 @@ export function talkVoice(P, a, her) {
     const I = V.idx && V.idx.talk && V.idx.talk[V.lang]; if (!I || !I[who] || I[who].indexOf(a.k) < 0) return;
     const path = 'talk/' + V.lang + '_' + who + '_' + a.k, want = V.tkey = path;
     load(path, (b) => {
-        const i = TK.indexOf(path); if (i >= 0) TK.splice(i, 1); TK.push(path); if (TK.length > 48) delete V.buf[TK.shift()];
-        if (V.tkey === want) V.tsrc = playVoice(b, 1, 'fx');
+        if (V.tkey === want) V.tsrc = playVoice(b, 1, 'fx');          // (0.47.0: kept by load's list, keep())
     });
 }
 export function talkHush() { V.tkey = ''; if (V.tsrc) { try { V.tsrc.stop(); } catch (e) { /* ended */ } V.tsrc = null; } }

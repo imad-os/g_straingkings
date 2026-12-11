@@ -14,8 +14,10 @@ const ICON = [
     'M10 2a8 8 0 0 1 6.3 12.9l5.4 5.4-1.4 1.4-5.4-5.4A8 8 0 1 1 10 2zm0 3a5 5 0 1 0 0 10 5 5 0 0 0 0-10z',
     'M4 2h16v20H4zm3 3v14h2V5zm4 0v14h2V5zm4 0v14h2V5z',
     'M9 2h2v4h5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h1zm0 7v3h6V9zm0 6v2h2v-2zm4 0v2h2v-2z',
-    'M7 3a3 3 0 1 1 0 6 3 3 0 0 1 0-6zm10 0a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM2 21v-6a4 4 0 0 1 4-4h2a4 4 0 0 1 4 4 4 4 0 0 1 4-4h2a4 4 0 0 1 4 4v6z'
+    'M7 3a3 3 0 1 1 0 6 3 3 0 0 1 0-6zm10 0a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM2 21v-6a4 4 0 0 1 4-4h2a4 4 0 0 1 4 4 4 4 0 0 1 4-4h2a4 4 0 0 1 4 4v6z',
+    'M3 3h8v2H5v14h6v2H3zM14 7l5 5-5 5v-3H8v-4h6z'   // (0.47.0: Let go, an arrow out of a door)
 ];
+function lbl(t, id) { return t['cw_' + id] || t['fx_cw_' + id] || id; }   // (0.47.0: Let go's label is in the new keys)
 function el(tag, cls, parent) { const e = document.createElement(tag); if (cls) e.className = cls; if (parent) parent.appendChild(e); return e; }
 export function initCmdWheel(hud, env) {
     E = env;
@@ -34,9 +36,9 @@ export function initCmdWheel(hud, env) {
 }
 function paint() {
     const t = E.t();
-    items.forEach((x, i) => { x[1].textContent = t['cw_' + CMDS[i]]; x[0].classList.toggle('f', i === cw.sel); x[0].classList.toggle('dim', !E.can(CMDS[i])); });
-    cap.textContent = t['cw_' + CMDS[cw.sel]]; sub.textContent = t.cw_title;
-    root.lastChild.textContent = cw.mode === 'hold' ? t.cw_hint : '◀ ▶  ·  OK  ·  Back';
+    items.forEach((x, i) => { x[1].textContent = lbl(t, CMDS[i]); x[0].classList.toggle('f', i === cw.sel); x[0].classList.toggle('dim', !E.can(CMDS[i])); });
+    cap.textContent = lbl(t, CMDS[cw.sel]); sub.textContent = t.cw_title;
+    root.lastChild.textContent = cw.mode === 'hold' ? t.cw_hint : t.fx_cwHint || '◀ ▶  ·  OK  ·  Back';   // (0.47.0: in the player's language)
 }
 export function openCmdWheel(mode) { if (!root) return false; cw.open = true; cw.mode = mode || 'hold'; cw.moved = false; root.style.display = ''; paint(); return true; }
 // close; give = give the order pointed at

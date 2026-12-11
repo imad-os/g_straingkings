@@ -104,6 +104,7 @@ export function towStep(dt) {
     const W = garage.tow; if (!W) return;
     W.t -= dt; if (W.t > 0) return;
     const G = W.G, L = world.cars.left; let c = null; for (const q of L) if (q.own === G.id) c = q;
+    if (drive.on && drive.own === G.id) { why('tow', ''); game.money += W.cost; garage.tow = null; garage.toast = 'fx_towOff'; garage.ver++; return; }   // (0.47.0: he got into it while it waited: called off and paid back, it made a second copy of the car he drives)
     if (c && garage.seen && garage.seen(c.x, c.z)) { W.t = 2; return; }   // (not before his eyes: taken when he looks away)
     if (c) { const k = L.indexOf(c); if (k >= 0) L.splice(k, 1); }
     if (G.gone) { G.gone = false; G.hp = 100; G.trk = G.trk | 0; } else if (c) G.hp = Math.max(G.hp, Math.round(c.hp || 0));
@@ -226,7 +227,7 @@ function nowOf(g) {
     return null;
 }
 export function garageSave() {
-    return { c3: 1, n: garage.next, sp: garage.spots, gl: garage.gar, l: garage.list.map(g => {
+    return { c3: 1, n: garage.next, sp: garage.spots, gl: garage.gar, tw: garage.tow ? garage.tow.cost | 0 : 0, l: garage.list.map(g => {   // (0.47.0 tw: a tow under way, paid back on load)
         const o = outOf(g), n = nowOf(g), col = n && n.c ? Array.from(n.c) : g.rgb;     // (0.32.0: a respray and the upgrades are kept)
         return [g.id, g.style, g.plate, g.paint, o ? o[3] : g.hp, o ? '' : g.at, col ? col.map(v => Math.round(v * 1000) / 1000) : null, o, n ? n.up | 0 : g.up | 0, g.trk | 0];
     }) };
@@ -252,6 +253,7 @@ export function restoreOut() {
 }
 export function garageLoad(o) {
     garage.list = []; garage.next = 1; garage.spots = {}; garage.gar = {}; garage.tow = null;
+    if (o && o.tw > 0) { why('tow', ''); game.money += o.tw | 0; }   // (0.47.0: the tow was not kept in the save: its fee paid back)
     if (o && o.sp && typeof o.sp === 'object') for (const k in o.sp) garage.spots[k] = Math.min(PARK_MAX, o.sp[k] | 0);
     if (o && o.gl && typeof o.gl === 'object') for (const k in o.gl) garage.gar[k] = Math.min(3, o.gl[k] | 0);
     if (o && Array.isArray(o.l)) {

@@ -39,7 +39,12 @@ function rnd() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 
 
 export function initJobs() { if (!jobs.wanted.length) for (let i = 0; i < 3; i++) jobs.wanted.push(newWanted()); }
 function newWanted() { const si = Math.floor(rnd() * STYLES.length), p = [0, 2, 3, 4, 5, 6, 7, 8][Math.floor(rnd() * 8)]; return { si, p, price: BASE[si] + Math.round(rnd() * 5) * 1500 }; }
-function here() { return player.on ? player : drive.on ? { x: drive.veh.px, z: drive.veh.pz } : player; }
+const HERE = { x: 0, z: 0 };   // (0.47.0: one object, not a new one each step while he drives)
+function here() { if (player.on || !drive.on) return player; HERE.x = drive.veh.px; HERE.z = drive.veh.pz; return HERE; }
+// (0.47.0) the objective's words rebuilt only when what they show changes (k: the line and its numbers, t: the language)
+let objK = -1, objT = null, objS = '';
+function objNew(k, t) { if (k === objK && t === objT && mission.obj === objS) return false; objK = k; objT = t; return true; }
+function objSet(s) { objS = s; mission.obj = s; }
 
 // ---------------------------------------------------------------- the export list
 // the wanted entry his car matches (body and colour), or -1
@@ -52,6 +57,7 @@ export function wantedText(i, t) { const w = jobs.wanted[i]; return t.bodies[w.s
 // sell the car he sits in (Mourad keeps it): paid, the entry replaced; he stands beside the garage
 export function sellCar(env) {
     const i = wantedMatch(); if (i < 0) return '';
+    if (drive.own) return 'fx_noExportOwn';   // (0.47.0: his own registered car was paid for and came back: refused)
     const w = jobs.wanted[i]; why('export', 'mourad'); game.money += w.price; game.rep += 25; jobs.count++;
     jobs.wanted[i] = newWanted();
     const v = drive.veh, R = v.R; leaveCar(); env.placeOut(v.px + R[0] * 2.5, v.pz + R[2] * 2.5, v.yaw());
@@ -104,7 +110,7 @@ export function jobStep(dt, t) {
     if (jobs.kind === 'fight') { fightStep(dt, t); return; }
     if (jobs.kind === 'courier') {
         target(jobs.tx, jobs.tz);
-        mission.obj = t.job_courier.replace('%s', jobs.street); mission.timer = Math.max(0, jobs.limit - jobs.t);
+        if (objNew(1, t)) objSet(t.job_courier.replace('%s', jobs.street)); mission.timer = Math.max(0, jobs.limit - jobs.t);
         if (Math.hypot(h.x - jobs.tx, h.z - jobs.tz) < 9) {
             why('courier', 'colis'); game.money += jobs.pay; game.rep += 10; jobs.courierN++; end('delivered', jobs.pay);
         } else if (jobs.t > jobs.limit) end('late', 0);
@@ -116,7 +122,7 @@ export function jobStep(dt, t) {
         const i = jobs.cp, x = jobs.cps[i * 2], z = jobs.cps[i * 2 + 1];
         target(x, z);
         if (jobs.t >= 0) jobs.place = racersStep(dt, jobs.t, drive.veh.px, drive.veh.pz);
-        mission.obj = jobs.t < 0 ? t.job_ready + ' ' + Math.ceil(-jobs.t) : t.rc_pos.replace('%p', jobs.place).replace('%n', 4) + '  ·  ' + t.job_race.replace('%n', (i + 1) + ' / ' + jobs.cpN);
+        if (objNew(jobs.t < 0 ? 2000 + Math.ceil(-jobs.t) : 10000 + jobs.place * 1000 + i, t)) objSet(jobs.t < 0 ? t.job_ready + ' ' + Math.ceil(-jobs.t) : t.rc_pos.replace('%p', jobs.place).replace('%n', 4) + '  ·  ' + t.job_race.replace('%n', (i + 1) + ' / ' + jobs.cpN));   // (0.47.0: built when the countdown, place or checkpoint changes)
         mission.timer = Math.max(0, jobs.t);
         if (jobs.t < 0) { drive.veh.vx *= 0.9; drive.veh.vz *= 0.9; return; }   // the countdown: held at the line
         if (Math.hypot(h.x - x, h.z - z) < 14) {
@@ -215,8 +221,8 @@ function fightStep(dt, t) {
     const S = jobs.venue, A = jobs.foe, F = jobs.F || FIGHTERS[jobs.tier], h = here(), nm = jobs.foeName || t.fighters[jobs.tier];
     mission.on = true; mission.timer = -1; mission.target = false;
     mission.foe = A && A.on ? Math.max(0, A.P.hp) / F.hp : 0; mission.foeName = nm;
-    if (jobs.t < 0) { mission.obj = t.job_ready + ' ' + Math.ceil(-jobs.t); if (A) { A.hostile = false; A.mode = 4; } return; }
-    mission.obj = t.job_fight.replace('%s', nm);
+    if (jobs.t < 0) { if (objNew(3000 + Math.ceil(-jobs.t), t)) objSet(t.job_ready + ' ' + Math.ceil(-jobs.t)); if (A) { A.hostile = false; A.mode = 4; } return; }
+    if (objNew(4000, t)) objSet(t.job_fight.replace('%s', nm));   // (0.47.0: built once a fight)
     if (A && A.on && A.P.hp > 0 && !A.hostile && !game.ko) { A.mode = 0; setHostile(A, true); }
     if (game.ko) { jobs.koT = 4; fightEnd(false); end('ringKO', 0); return; }
     if (!A || !A.on || A.P.hp <= 0) {                                         // he won: the purse, the next fighter
@@ -243,6 +249,14 @@ function end(msg, pay, tm) {
     mission.obj = ''; mission.timer = -1; mission.target = false; mission.rn = 0; fx.goal.on = false;
 }
 export function cancelJob() { if (jobs.kind === 'fight') fightEnd(false); if (jobs.kind) end('cancelled', 0); }
+// (0.47.0) New Game / another career: the side jobs as at the start (no job under way, a new export list, no best times);
+// the fight club's progress: ringReset
+export function jobsReset() {
+    if (jobs.kind === 'fight') fightEnd(false); if (jobs.kind === 'race') racersStop();
+    jobs.kind = ''; jobs.race = null; jobs.msg = ''; jobs.t = 0; jobs.wanted.length = 0; initJobs(); jobs.best = {}; jobs.courierN = 0; jobs.count = 0; jobs.raceId = '';
+    mission.obj = ''; mission.timer = -1; mission.target = false; fx.goal.on = false; objK = -1;
+}
+export function ringReset() { if (jobs.kind === 'fight') { fightEnd(false); jobs.kind = ''; } dismiss(); jobs.venue = null; jobs.foe = null; jobs.F = null; jobs.foeName = ''; jobs.tier = 0; jobs.koT = 0; jobs.ring = 0; jobs.rings = {}; jobs.wins = 0; }   // (0.47.0: the fight halls as at the start)
 // for the save
 export function jobsSave() { return { w: jobs.wanted.map(w => [w.si, w.p, w.price]), b: jobs.best, c: jobs.courierN, n: jobs.count, r: jobs.ring, f: jobs.wins, rh: jobs.rings }; }
 export function jobsLoad(o) {

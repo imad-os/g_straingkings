@@ -279,7 +279,7 @@ function pick(id) {
     const P = talk.P; if (!P) return;
     talk.guard = 0.35;
     if (talk.her) {                                                   // Salma: her answers and what they do (src/sim/romance.js)
-        talk.used[id] = 1; const a = E.salmaPick(id); talk.log.push('gf:' + id); E.sound('ok'); if (!talk.on) return;
+        talk.used[id] = 1; const a = E.salmaPick(id); talk.log.push('gf:' + id); if (talk.log.length > 20) talk.log.shift(); E.sound('ok'); if (!talk.on) return;   // (0.47.0: her talks' log kept short too)
         say(a);
         if (a.end) { paintLine(); talk.ending = a.endT || 2.4; hideChoices(); return; }
         talk.opts = E.salmaOpts(talk.used); talk.sel = 0; layout(); paint(); return;

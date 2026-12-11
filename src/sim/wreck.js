@@ -274,7 +274,7 @@ function othersStep(dt) {
 }
 // the first vehicle on the line from (gx, gy, gz) along (lx, ly, lz) within t < tmax (0..1 of the line): its record, the
 // point's t in LINE[0] (src/sim/combat.js: a bullet stops in it); the box of each style, in its own frame
-const HGT = new Float32Array([1.45, 1.45, 2.2, 1.5, 1.15, 1.2, 1.8, 1.75, 3.1, 1.45, 1.47, 3.35, 2.95]);
+const HGT = new Float32Array([1.45, 1.45, 2.2, 1.5, 1.15, 1.2, 1.8, 1.75, 3.1, 1.45, 1.47, 3.35, 2.95, 1.44]);   // (0.47.0: 13 the Tesla, world.js styles order: it was missing, NaN, bullets went through it)
 export const LINE = new Float32Array(1);
 export function carOnLine(gx, gy, gz, lx, ly, lz, tmax) {
     const W = world.cars; if (!W) return null;

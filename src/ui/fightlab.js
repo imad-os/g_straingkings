@@ -7,6 +7,7 @@
 // Controller (while the lab is on): D-pad ▲ slow motion, ▼ pause, ▶ one step (paused), ◀ the overlay. Keyboard: 1-4 slow motion,
 // P pause, N step, H overlay, R a new dummy, C the lab's camera (side / front views). Nothing here runs when the lab is off. Strings: technical, as the debug overlay.
 import { fighter, MOVE_LIST, reacts } from '../sim/fight/fight.js';
+import { TUNE } from '../sim/fight/moves.js';
 import { player } from '../sim/player.js';
 import { spawnAgent, freeAgent } from '../sim/agents.js';
 import { crowd } from '../world/people.js';
@@ -106,7 +107,7 @@ export function labText(now, fps, upd) {
         + 'speed x' + (lab.paused ? 0 : SCALES[lab.si]) + '   overlay ' + (lab.overlay ? 'on' : 'off') + '   cam ' + ['game', 'left', 'right', 'front', 'above'][lab.cam] + '\n'
         + 'move ' + (M ? M.id : '-') + '   chain ' + F.chain + '\n'
         + ph + (F.stop > 0 ? '   HITSTOP' : '') + '\n'
-        + 'layer ' + F.w.toFixed(2) + '  legs ' + F.legW.toFixed(2) + '   reacting ' + rn + '\n'
+        + (TUNE.clips ? 'clips (no built pose)' : 'layer ' + F.w.toFixed(2)) + '  legs ' + F.legW.toFixed(2) + '   reacting ' + rn + '\n'   // (0.47.0: with clips the layer is always 0)
         + 'last ' + (L.id || '-') + '  ' + (L.zone < 0 ? '-' : L.zone ? 'BODY' : 'HEAD') + '  ' + L.dmg + ' dmg\n'
         + 'hits ' + L.hits + '  misses ' + L.misses + '\n'
         + '▲ speed  ▼ pause  ▶ step  ◀ overlay  (keys: C camera, R dummy)';
@@ -138,7 +139,7 @@ export function labDraw(VP) {
     ring(c, VP, p.x, p.y, p.z, M.reach[1] + M.step, 'rgba(80,200,255,0.35)');            // with its step in
     if (F.w > 0.01) { dot(c, VP, F.fist[0], F.fist[1], F.fist[2], 6, '#4cf'); dot(c, VP, F.fist[3], F.fist[4], F.fist[5], 6, '#fc4'); }   // left / right fist
     for (let k = 0; k < 4; k++) dot(c, VP, F.ball[k & 2 ? 2 : 0], p.y + 0.02, F.ball[k & 2 ? 3 : 1], 4, '#9f9');                     // the feet's spots
-    if (F.m && F.aimOn) dot(c, VP, F.aim[0], F.aim[1], F.aim[2], 5, '#f4f');
+    if (F.m && F.V) dot(c, VP, F.aim[0], F.aim[1], F.aim[2], F.t >= F.c0 && F.t <= F.c1 ? 9 : 5, F.aimOn ? '#f4f' : 'rgba(255,80,255,0.45)');   // (0.47.0: the aimed point, faint out of reach, large in the contact window: with clips the fists above never show)
     const A = lab.dummy;
     if (A && A.on && crowd.J) {
         const Q = A.P, r = crowd.J.rest[Q.body], sc = 0.9 + Q.col[3] / 255 * 0.2;

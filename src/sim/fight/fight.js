@@ -25,6 +25,7 @@ export const fighter = {
     idleT: 0, fist: new Float32Array(6),
     c0: 0, c1: 0, total: 0, chainAt: 0,  // this move's contact window, its end and its chain window's start (ms)
     clip: null, fade: 0, fc: null, ff: 0, // (TUNE.clips) the punch clip, the crossfade left (ms) from clip fc at frame ff
+    kick: false, slid: 0, age: 0,        // (0.47.0: declared here, one hidden class) a kick pressed, the slide in this blow (m), the move's real time (ms, the watchdog)
     last: { id: '', zone: -1, dmg: 0, t: 0, x: 0, y: 0, z: 0, hits: 0, misses: 0 }
 };
 const F = fighter;
@@ -69,7 +70,7 @@ export function knockDown(P, fx, fz, stop) {
     if (!X) return false;
     let dx = P.rx - fx, dz = P.rz - fz; const d = Math.sqrt(dx * dx + dz * dz) || 1; dx /= d; dz /= d;
     X.P = P; X.t = 0; X.stop = stop || 0; X.dx = dx; X.dz = dz; X.done = 0; X.ph = 0;
-    P.knock = xi + 1; P.stag = 0;   // (its slot + 1: a person reused by the crowd meanwhile has 0 and is let go) P.w2 = 0; P.speed = 0; P.h = P.rh = Math.atan2(-dx, -dz);   // (facing the blow: he falls away from it)
+    P.knock = xi + 1; P.stag = 0; P.w2 = 0; P.speed = 0; P.h = P.rh = Math.atan2(-dx, -dz);   // (its slot + 1: a person reused by the crowd meanwhile has 0 and is let go) (facing the blow: he falls away from it) (0.47.0: this was inside the comment: he fell the wrong way and slid)
     P.clip = KB; P.frame = 0;
     return true;
 }
@@ -212,7 +213,7 @@ function startMove(M, T) {
     let st = 0; if (T && d > M.reach[1] - 0.05) st = Math.max(0, Math.min(M.step, d - (M.reach[1] - 0.1)));
     const KF = TUNE.clips && M.anim && M.anim.fist;                  // (the lunge: the fist onto his body's front)
     if (KF && T) st = Math.max(0, Math.min(M.step, d - TUNE.chestR - KF[1] * personScale(p.P)));
-    F.stepX = Math.sin(p.h) * st; F.stepZ = Math.cos(p.h) * st; F.rootDone = 0; F.backDone = 0; F.slid = 0;
+    F.stepX = Math.sin(p.h) * st; F.stepZ = Math.cos(p.h) * st; F.rootDone = 0; F.backDone = 0; F.slid = 0; F.age = 0;   // (0.47.0: the watchdog's clock)
     stance(p.x, p.z, p.h, p.P.body); F.ball0.set(F.ball);
     p.act = 'fight'; p.strike = true; p.strikeV = 0; p.speed = 0;
     F.last.id = M.id;
@@ -292,7 +293,7 @@ function tryHit() {
     struck(Q); hurt(Q, dmg, p.x, p.z, false);
     const real = hp0 - (Q.hp === undefined ? 100 : Q.hp);
     punch(M.heavy);
-    if (!arms.ring && !dummy) { alarm(p.x, p.z, 25); crime(p.x, p.z, 1); }
+    if (!arms.ring && !dummy) { alarm(p.x, p.z, 25); crime(p.x, p.z, 1, Q); }   // (0.47.0: Q, the victim: src/sim/cop.js excuses an officer's blow only on a suspect)
     F.hit = true; F.stop = M.hitstop;
     // the reaction: head / body, the push from the move's direction (his frame -> world), by the strength
     if (Q.hp > 0 && Q.rag < 0 && Q.down <= 0) {
@@ -348,10 +349,10 @@ export function fightTick(dt, ok) {
             }
             // aimed while striking (the IK pull toward him), checked during contact
             if (F.V && !F.hitDone && F.t > M.ends[0] * 0.5) { const e = aimAt(F.V); F.aimOn = e <= TUNE.fitMax + TUNE.fistR + 0.04; }
-            if (!F.hitDone && F.t >= F.c0) { if (tryHit()) F.hitDone = true; else if (F.t >= F.c1) { F.hitDone = true; F.miss = TUNE.missRecovery; F.last.misses++; F.aimOn = false; } }
+            if (!F.hitDone && F.t >= F.c0) { if (tryHit()) F.hitDone = true; else if (F.t >= F.c1) { F.hitDone = true; F.miss = TUNE.missRecovery; F.last.misses++; F.aimOn = false; F.chain = TUNE.maxChain; } }   // (0.47.0, COMBAT.md 4.2: a miss ends the chain; the next press opens a new one)
             if (F.t >= F.total + F.miss) endMove(false);
-            else if (F.t > F.total + F.miss + 500) endMove(true);   // (the watchdog: never stuck)
         }
+        if (F.m && !((F.age += ms) <= F.total + F.miss + 1500)) endMove(true);   // (the watchdog: never stuck) (0.47.0: real time, hitstops too, and a NaN length: it could never fire before)
         if (F.m && F.clip) showClip(P, F.clip, Math.min(F.t, F.total) / (1000 / 30 / M.anim.rate), ms);
         F.fitW = F.aimOn ? strikeW(M, F.t - M.lag[2]) : 0;
         F.lowW = F.low * strikeW(M, F.t - M.lag[1]);

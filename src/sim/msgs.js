@@ -5,7 +5,7 @@
 // Saved with the phone: at most 12 messages a contact.
 export const wu = { th: {}, order: [], call: null, ver: 0, seen: {} };   // seen: contact -> messages read
 export function wuAdd(who, m) {
-    const L = wu.th[who] || (wu.th[who] = []); L.push(m); if (L.length > 12) L.splice(0, L.length - 12);
+    const L = wu.th[who] || (wu.th[who] = []); L.push(m); if (L.length > 12) { const cut = L.length - 12; L.splice(0, cut); if (wu.seen[who]) wu.seen[who] = Math.max(0, wu.seen[who] - cut); }   // (0.47.0: the read count follows the trimmed thread, so new messages count as unread)
     const i = wu.order.indexOf(who); if (i >= 0) wu.order.splice(i, 1); wu.order.unshift(who);
     wu.ver++;
 }

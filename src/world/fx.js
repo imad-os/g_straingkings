@@ -125,6 +125,7 @@ export function initFx() {
     gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 32, 0); gl.vertexAttribDivisor(1, 1);
     gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 32, 16); gl.vertexAttribDivisor(2, 1);
     gl.bindVertexArray(null);
+    initSpot();                                                        // (0.47.0: at load: compiled on the first spotlight it stalled the chase)
 }
 const RIGHT = new Float32Array(3), UP = new Float32Array(3);
 // after the opaque world: the darkening ones first (multiplied), then the light (added); view = the camera's view matrix

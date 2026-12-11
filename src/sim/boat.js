@@ -12,14 +12,14 @@ export const BOAT = { len: 7.2, beam: 2.4, vmax: 21, accel: 6.5, turn: 0.85 };
 // each x, z of the edge and the way out to sea: the port's quay, the marina's pontoon by the Corniche, the Corniche's beach, the
 // cove past Malabata
 export const MOORS = [[469.8, -596, 1, 0], [873.7, -294.4, 0.82, -0.58], [2642.2, 427.3, -0.26, -0.97], [4594.8, -929.2, -0.47, -0.88]];
-export const boats = { list: [], drive: null, eye: new Float32Array(3), dir: new Float32Array(2), camInit: false, t: 0, wake: 0 };
+export const boats = { list: [], drive: null, eye: new Float32Array(3), dir: new Float32Array(2), camInit: false, t: 0, wake: 0, clk: null, tick: 0 };   // (0.47.0 clk: the boat whose steps run the swell's clock; tick: boats stepped so far)
 function sea() { return world.I ? world.I.seaY : -57.6; }
 // open water: where the sea is what is drawn (src/world/world.js openSea)
 export function water(x, z) { return openSea(x, z); }
 // dry ground he can stand on: above the water by a street (its pavement, a quay's road): always drawn
 export function quay(x, z) { return heightAt(x, z) > sea() + 0.8 && onStreet(x, z, 3); }
 export function makeBoat(x, z, h, paint, tag) {
-    const b = { x, z, h, v: 0, vs: 0, w: 0, y: sea(), pitch: 0, roll: 0, steer: 0, thr: 0, paint: paint || [0.92, 0.92, 0.9], tag: tag || '', npc: false, hp: 100, bump: 0 };
+    const b = { x, z, h, v: 0, vs: 0, w: 0, y: sea(), pitch: 0, roll: 0, steer: 0, thr: 0, paint: paint || [0.92, 0.92, 0.9], tag: tag || '', npc: false, hp: 100, bump: 0, tk: 0 };   // (0.47.0 tk: the step count when it was last stepped)
     boats.list.push(b); return b;
 }
 export function removeBoats(tag) { const L = boats.list; for (let i = L.length - 1; i >= 0; i--) if (L[i].tag === tag && L[i] !== boats.drive) L.splice(i, 1); }
@@ -85,7 +85,8 @@ export function stepBoat(b, dt, steer, thr, brk) {
     if (water(bx, bz) && water(nx, nz)) { b.x = nx; b.z = nz; }
     else { b.bump = Math.max(b.bump, Math.abs(b.v)); b.v *= -0.25; b.vs = 0; b.w *= 0.3; }
     // the swell, the bow up as it planes, heeling into the turn
-    boats.t += dt * 0.25;
+    b.tk = ++boats.tick; const c = boats.clk;                    // (0.47.0) the swell's clock runs once a step: with one boat's steps (another's once it is no longer stepped); each boat moved it: 2-3 boats = a faster sea
+    if (!c || c === b || boats.tick - c.tk > 8) { boats.clk = b; boats.t += dt * 0.25; }
     const sw = Math.sin(b.x * 0.09 + boats.t * 6.1) * 0.12 + Math.sin(b.z * 0.07 - boats.t * 4.3) * 0.08;
     const plane = Math.min(1, Math.max(0, (b.v - 4) / 8)) * (1 - Math.min(1, Math.max(0, (b.v - 16) / 10)) * 0.5);
     b.y = sea() + 0.05 + sw + plane * 0.18;

@@ -9,11 +9,11 @@ import { drive } from './drive.js';
 import { story, setStory } from './missions.js';
 import { shops, bizSave, bizLoad } from './shops.js';
 import { clock } from './clock.js';
-import { jobsSave, jobsLoad } from './jobs.js';
-import { gigSave, gigLoad } from './gigs.js';
+import { jobsSave, jobsLoad, jobsReset, ringReset } from './jobs.js';   // (0.47.0 the resets: a New Game starts them as new)
+import { gigSave, gigLoad, gigsReset } from './gigs.js';
 import { garageSave, garageLoad } from './garage.js';
-import { romanceSave, romanceLoad } from './romance.js';
-import { viceSave, viceLoad } from './vice.js';
+import { romanceSave, romanceLoad, romanceReset } from './romance.js';
+import { viceSave, viceLoad, viceReset } from './vice.js';
 import { memSave, memLoad, memReset } from './memory.js';
 import { clothesSave, clothesLoad, resetClothes, applyOutfit } from './clothes.js';
 import { career, slotKey, careerSave, careerLoad } from './career.js';   // (0.40.0 one slot per career)
@@ -52,4 +52,5 @@ export function clearSave() {
     setStory(0); story.track = true; bankReset(); game.money = 2000; game.rep = 0; game.deaths = game.arrests = game.kills = 0;
     for (let i = 0; i < arms.have.length; i++) { arms.have[i] = i === 0; arms.ammo[i] = arms.mag[i] = 0; } arms.cur = 0; player.armour = 0;
     for (const k in shops.owned) delete shops.owned[k]; shops.owned.home = true; bizLoad(null); garageLoad(null); memReset(); resetClothes(); applyOutfit(player.P);
+    gigsReset(); romanceReset(); viceReset(); jobsReset(); ringReset();   // (0.47.0: the gig apps, Salma, Nadia's arc, the side jobs and the fight halls were kept from the old run)
 }

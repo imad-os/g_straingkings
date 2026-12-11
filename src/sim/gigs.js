@@ -38,13 +38,14 @@ import { partyDress } from '../world/people.js';
 import { rcOwned } from './shops.js';
 import { SPY, spyHooks } from './spy.js';
 import { isPolice } from './career.js';   // (0.40.0 no Ghost jobs for an officer)
+import { TEXT } from '../i18n.js';   // (0.47.0: the streets' Arabic names in the objectives)
 
 export const FOOD = ['Snack Al Boughaz', 'Pizza Malabata', 'Tacos du Détroit', 'Chez Hadj Poisson', 'Burger Tanja', 'Dar Tajine', 'Sandwich Spartel', 'La Brochette d’Or', 'Msemen Lalla Fatima', 'Sushi Marina Bay'];
 export const SHOPN = ['Supérette Atlas', 'Hanout Souani', 'Mini-Marché Iberia', 'Épicerie du Marshan'];
 export const CLIENTS = ['Youssef', 'Salma', 'Hamza', 'Imane', 'Mehdi', 'Khadija', 'Omar', 'Nour', 'Ayoub', 'Sara', 'Rachid', 'Hiba', 'Anas', 'Meryem', 'Karim', 'Zineb', 'Ilyas B.', 'Ghita'];
 export const MARKS = ['Le Borgne', 'Tito', 'Driss “Moto”', 'Hamid Sardines', 'El Gordo', 'Saïd Lunettes', 'Babou'];
 export const APPS3 = ['yummo', 'yalla', 'ghost'];
-const MARKS2 = ['Councillor Bennani', 'Judge Alaoui', 'Mr. Kettani of the port authority', 'the banker Fassi', 'Commissioner Ziani'];   // (0.15.2 all fictional)
+const MARKS2_N = 5;   // (0.15.2 all fictional; 0.47.0: their names and titles in the texts, t.fx_marks2, the offer keeps the index: O.m2)
 let isNight = false;
 // on: online per app; offers: [{ id, app, kind, from, who, ax, az, bx, bz, d, pay, left, ask }]; cur: the gig under way;
 // st: per app { n done, earn, stars (sum), rated }; pax: the passenger seated in his car (look), or null
@@ -54,7 +55,8 @@ let seed = 4242, oid = 1;
 function rnd() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }
 function pick(L) { return L[Math.floor(rnd() * L.length)]; }
 const PT = new Float32Array(4), D2 = new Float32Array(2);
-function here() { return player.on ? player : drive.on ? { x: drive.veh.px, z: drive.veh.pz } : player; }
+const HERE = { x: 0, z: 0 };   // (0.47.0: one object, not a new one each call while he drives)
+function here() { if (player.on || !drive.on) return player; HERE.x = drive.veh.px; HERE.z = drive.veh.pz; return HERE; }
 function hx() { return player.on ? player.x : drive.on ? drive.veh.px : player.x; }
 function hz() { return player.on ? player.z : drive.on ? drive.veh.pz : player.z; }
 
@@ -113,7 +115,7 @@ function makeOffer(app) {
             const L = SHOPS.filter(S => S.kind === 'club' && isOpen(S, clock.min) && Math.hypot(S.px - x, S.pz - z) > 250 && Math.hypot(S.px - x, S.pz - z) < 2600);
             if (!L.length) return null;
             const S = pick(L); O.from = S.id; O.ax = S.px; O.az = S.pz; O.anx = -Math.cos(S.h); O.anz = Math.sin(S.h);
-            O.mark = O.kind === 'photo' ? pick(MARKS2) : '';
+            O.mark = ''; O.m2 = O.kind === 'photo' ? Math.floor(rnd() * MARKS2_N) : -1;   // (0.47.0: an index into t.fx_marks2)
             O.pay = Math.round((O.kind === 'protect' ? 8000 + rnd() * 4000 : O.kind === 'vip' ? 12000 + rnd() * 4000 : 9000 + rnd() * 4000) / 100) * 100;
         } else if (O.kind === 'debt') {
             O.mark = pick(MARKS); if (!streetPoint(x, z, 400, 2000, true)) return null; O.ax = PT[0]; O.az = PT[1]; O.anx = PT[2]; O.anz = PT[3]; O.aSt = streetName; O.aStAr = streetNameAr;
@@ -154,8 +156,18 @@ export function gigStep(dt, t, storyOn, night) {
             if (L.length) { const O = makeOffer(pick(L)); if (O) { gig.offers.push(O); gig.ver++; gig.note = O; } }
         }
     }
+    if (IN_LIST.length) stepLeaving(dt);   // (0.47.0: every step, also once the gig is over: they used to keep their place in the pool)
     if (gig.cur) step(dt, t);
 }
+// (0.47.0) the name of a photo job's man in the player's language (an offer kept with a name of its own: that name)
+export function gigMark(O, t) { return O.m2 >= 0 && t && t.fx_marks2 ? t.fx_marks2[O.m2] || O.mark : O.mark; }
+// (0.47.0) a street's name in the player's language (w: 0 the first point, 1 the second), as the phone's streetOf
+function stOf(O, w, t) { return t === TEXT.ar ? (w ? O.bStAr : O.aStAr) || (w ? O.bSt : O.aSt) : (w ? O.bSt : O.aSt); }
+// (0.47.0) the objective's words rebuilt only when what they show changes (k: the line, t: the language); the names in them
+// do not change during a gig
+let objK = -1, objT = null, objS = '';
+function ob(k, t) { if (k === objK && t === objT && mission.obj === objS) return false; objK = k; objT = t; return true; }
+function obs(s) { objS = s; mission.obj = s; }
 
 // ---------------------------------------------------------------- accepting
 // ask: the fare he asks for (inDrive: 0 = the passenger's own; 1 = +15 %, 2 = +30 %: they may pick another driver).
@@ -227,7 +239,6 @@ function leave(C, A) { if (!A || !A.on) return; goIn(C, A); A.inT = 0; if (IN_LI
 function step(dt, t) {
     const C = gig.cur, O = C.O, x = hx(), z = hz();
     C.t += dt; jobs.t = C.t;
-    stepLeaving(dt);
     mission.timer = C.lim ? Math.max(0, C.lim - C.t) : -1;
     if (O.app === 'yummo') {
         // (0.16.22, owner: "the first point is the restaurant or the grocery; there I get out and pick the order up from the shop,
@@ -237,22 +248,23 @@ function step(dt, t) {
         if (C.s === 0) {                                      // to the restaurant / shop: in through its door, on foot
             const dd = Math.hypot(x - C.door[0], z - C.door[1]);
             jobTarget(dd < 45 ? C.door[0] : O.ax, dd < 45 ? C.door[1] : O.az);
-            mission.obj = dd > 45 ? t.gg_pick.replace('%s', O.from) : (drive.on ? t.gg_park : t.gg_walkIn).replace('%s', O.from);
+            if (ob(dd > 45 ? 1 : drive.on ? 2 : 3, t)) obs(dd > 45 ? t.gg_pick.replace('%s', O.from) : (drive.on ? t.gg_park : t.gg_walkIn).replace('%s', O.from));   // (0.47.0: built when it changes)
             if (player.on && Math.hypot(player.x - C.door[0], player.z - C.door[1]) < 2.6) { C.A = comeOut(C, O.ax, O.az, O.anx, O.anz); if (C.A) { C.s = 1; C.t0 = C.t; C.handT = 0; } }
         } else if (C.s === 1) {                               // at the counter: the order brought to him at the door
-            mission.obj = t.gg_collect.replace('%s', O.from); fx.goal.on = false;
-            if (handover(C, C.A, dt, false)) { leave(C, C.A); C.A = null; C.s = 2; C.hp0 = drive.on ? drive.hp : 100; C.tPick = C.t; C.B = null; }
+            if (ob(4, t)) obs(t.gg_collect.replace('%s', O.from)); fx.goal.on = false;
+            if (handover(C, C.A, dt, false)) { leave(C, C.A); C.A = null; C.s = 2; C.hp0 = drive.on ? drive.hp : -1; C.tPick = C.t; C.B = null; }   // (0.47.0: on foot: the car's health taken the first step he drives, -1 till then)
         } else if (C.s === 2) {                               // to the client, who waits on the pavement
             const d = Math.hypot(x - O.bx, z - O.bz);
+            if (C.hp0 < 0 && drive.on) C.hp0 = drive.hp;   // (0.47.0: picked up on foot: the knocks counted from the car's health as he drives off, not from 100)
             if (!C.B && d < 140) { C.B = spawnAgent(1, 0, O.bx, O.bz, Math.atan2(-O.bnx, -O.bnz)); if (C.B) { C.B.tag = 'gig'; C.B.mode = 4; C.B.friend = true; civvies(C.B); } }
             const bx = C.B && C.B.on ? C.B.x : O.bx, bz = C.B && C.B.on ? C.B.z : O.bz;
             jobTarget(bx, bz);
-            mission.obj = d > 40 ? t.gg_drop.replace('%s', O.who).replace('%t', O.bSt) : (drive.on ? t.gg_handTo : t.gg_giveTo).replace('%s', O.who);
+            if (ob(d > 40 ? 5 : drive.on ? 6 : 7, t)) obs(d > 40 ? t.gg_drop.replace('%s', O.who).replace('%t', stOf(O, 1, t)) : (drive.on ? t.gg_handTo : t.gg_giveTo).replace('%s', O.who));   // (0.47.0: built when it changes; the street in Arabic too)
             if (C.t1 == null && d < 40) C.t1 = C.t;            // (on time: there before the limit)
             if (player.on && C.B && C.B.on && Math.hypot(player.x - bx, player.z - bz) < 3.2) { C.A = C.B; C.B = null; C.s = 3; C.handT = 0; }
             else if (player.on && !C.B && d < 4) { C.A = comeOut(C, O.bx, O.bz, O.bnx, O.bnz); if (C.A) { C.s = 3; C.handT = 0; } }
         } else if (C.s === 3) {                               // handing it over
-            mission.obj = t.gg_giveTo.replace('%s', O.who); fx.goal.on = false;
+            if (ob(8, t)) obs(t.gg_giveTo.replace('%s', O.who)); fx.goal.on = false;
             if (handover(C, C.A, dt, false)) {
                 const late = (C.t1 == null ? C.t : C.t1) > C.lim, knocks = Math.max(0, C.hp0 - (drive.on ? drive.hp : C.hpLast || C.hp0));
                 const stars = Math.max(1, 5 - (late ? 2 : 0) - (knocks > 12 ? 2 : knocks > 4 ? 1 : 0));
@@ -267,12 +279,12 @@ function step(dt, t) {
         if (C.s < 3 && (!drive.on || drive.veh.bike)) { C.off += dt; if (C.off > 25) { finish('gigNoCar', 0, 1); return; } mission.obj = t.gg_backCar; return; }
         C.off = 0;
         if (C.s === 0) {                                      // to the passenger
-            jobTarget(O.ax, O.az); mission.obj = t.gg_pax.replace('%s', O.who).replace('%t', O.aSt);
+            jobTarget(O.ax, O.az); if (ob(10, t)) obs(t.gg_pax.replace('%s', O.who).replace('%t', stOf(O, 0, t)));   // (0.47.0)
             const d = Math.hypot(x - O.ax, z - O.az);
             if (d < 70 && !C.A) { C.A = spawnAgent(1, 0, O.ax, O.az, Math.atan2(-O.anx, -O.anz)); if (C.A) { C.A.tag = 'gig'; C.A.mode = 4; C.A.friend = true; civvies(C.A); } }
             if (C.A && d < near() && stopped()) { C.s = 1; C.handT = 0; C.t0 = C.t; }
         } else if (C.s === 1) {                               // the passenger walks to the door and gets in
-            mission.obj = t.gg_getsIn.replace('%s', O.who); fx.goal.on = false;
+            if (ob(11, t)) obs(t.gg_getsIn.replace('%s', O.who)); fx.goal.on = false;
             const A = C.A; sideOf(D2, true);
             if (!A || !A.on) { C.s = 2; gig.pax = { body: 0, col: null }; }
             else {
@@ -281,8 +293,8 @@ function step(dt, t) {
                 else { gig.pax = { body: A.P.body, col: A.P.col.slice() }; A.tag = ''; freeAgent(A); C.A = null; C.s = 2; C.hp0 = drive.hp; C.tPick = C.t; }
             }
         } else if (C.s === 2) {                               // to the destination; scared off by the police, by a wild ride
-            jobTarget(O.bx, O.bz); mission.obj = t.gg_ride.replace('%s', O.who).replace('%t', O.bSt);
-            if (heat.level > 0 || drive.hp < C.hp0 - 30) { if (stopped()) { out(C, O); finish('gigScared', 0, 1); } else mission.obj = t.gg_scared.replace('%s', O.who); return; }
+            jobTarget(O.bx, O.bz); if (ob(12, t)) obs(t.gg_ride.replace('%s', O.who).replace('%t', stOf(O, 1, t)));   // (0.47.0)
+            if (heat.level > 0 || drive.hp < C.hp0 - 30) { if (stopped()) { out(C, O); finish('gigScared', 0, 1); } else if (ob(13, t)) obs(t.gg_scared.replace('%s', O.who)); return; }
             const d = Math.hypot(x - O.bx, z - O.bz);
             if (d < near() && stopped()) {
                 const late = C.t > C.lim, knocks = Math.max(0, C.hp0 - drive.hp);
@@ -296,23 +308,24 @@ function step(dt, t) {
     // Ghost
     if (O.kind === 'protect' || O.kind === 'vip' || O.kind === 'photo' || O.kind === 'debt') { vice(C, O, dt, t, x, z); return; }
     if (O.kind === 'hit') {
-        jobTarget(O.ax, O.az); mission.obj = t.gg_hit.replace('%s', O.mark).replace('%t', O.aSt);
+        jobTarget(O.ax, O.az); if (ob(20, t)) obs(t.gg_hit.replace('%s', O.mark).replace('%t', stOf(O, 0, t)));   // (0.47.0)
         const d = Math.hypot(x - O.ax, z - O.az);
         if (!C.A && d < 130) {
             C.A = spawnAgent(1, 2, O.ax, O.az, Math.atan2(-O.anx, -O.anz));
             if (C.A) { C.A.tag = 'mark'; C.A.mode = 4; C.A.aggro = 9; C.A.P.hp = 120; C.A.P.threat = true; C.B = spawnAgent(1, 4, O.ax + O.anx * 1.6 + O.anz * 1.2, O.az + O.anz * 1.6 - O.anx * 1.2, Math.atan2(-O.anx, -O.anz)); if (C.B) { C.B.tag = 'guard'; C.B.mode = 4; C.B.aggro = 11; } }
         }
         if (C.A) {
-            if (C.A.P.hp <= 0 || (!C.A.on && C.A.tag !== 'mark')) { if (C.B && C.B.on && C.B.tag === 'guard') C.B.tag = ''; finish('gigHit', O.pay, 5); return; }
-            if (!C.A.on) C.A = null;                          // (gone from the pool: he is back when he comes close again)
+            if (C.A.P.hp <= 0 && (!C.A.on || C.A.tag === 'mark')) { if (C.B && C.B.on && C.B.tag === 'guard') C.B.tag = ''; finish('gigHit', O.pay, 5); return; }   // (0.47.0: only when he is down; gone from the pool alive was paid as a hit)
+            if (!C.A.on || C.A.tag !== 'mark') C.A = null;   // (gone from the pool: he is back when he comes close again)
             else { fx.goal.on = true; fx.goal.x = C.A.x; fx.goal.z = C.A.z; }
         }
         return;
     }
     if (O.kind === 'steal') {
         const ok = drive.on && drive.style === STYLES[O.si] && COLOR[PAINTS.indexOf(drive.paint)] === COLOR[O.p];
-        if (!ok) { mission.obj = t.gg_steal.replace('%s', t.bodies[O.si] + ' · ' + t['col_' + COLOR[O.p]]); mission.target = false; fx.goal.on = false; mission.rn = 0; return; }
-        jobTarget(O.bx, O.bz); mission.obj = t.gg_stealDrop.replace('%t', O.bSt);
+        if (!ok) { if (ob(21, t)) obs(t.gg_steal.replace('%s', t.bodies[O.si] + ' · ' + t['col_' + COLOR[O.p]])); mission.target = false; fx.goal.on = false; mission.rn = 0; return; }
+        if (drive.own) { mission.obj = t.fx_stealOwn || t.gg_steal.replace('%s', t.bodies[O.si] + ' · ' + t['col_' + COLOR[O.p]]); mission.target = false; fx.goal.on = false; mission.rn = 0; return; }   // (0.47.0: his own registered car was paid for and came back: not taken)
+        jobTarget(O.bx, O.bz); if (ob(22, t)) obs(t.gg_stealDrop.replace('%t', stOf(O, 1, t)));   // (0.47.0)
         if (Math.hypot(x - O.bx, z - O.bz) < near() && stopped()) {
             const v = drive.veh, R = v.R, yw = v.yaw(); leaveCar(); gigEnv.placeOut(v.px + R[0] * 2.5, v.pz + R[2] * 2.5, yw);
             finish('gigStole', O.pay, 5);
@@ -321,14 +334,14 @@ function step(dt, t) {
     }
     // the package
     if (C.s === 0) {
-        jobTarget(O.ax, O.az); mission.obj = t.gg_pkgA.replace('%t', O.aSt);
+        jobTarget(O.ax, O.az); if (ob(23, t)) obs(t.gg_pkgA.replace('%t', stOf(O, 0, t)));   // (0.47.0)
         const d = Math.hypot(x - O.ax, z - O.az);
         if (d < near() && stopped()) { C.A = comeOut(C, O.ax, O.az, O.anx, O.anz); if (C.A) { C.s = 1; C.handT = 0; C.t = 0; dark(C.A); } }
     } else if (C.s === 1) {
         mission.obj = t.gg_wait; fx.goal.on = false;
         if (handover(C, C.A, dt, false)) { leave(C, C.A); C.A = null; C.s = 2; C.t = 0; C.tipped = !gig.noTip && rnd() < 0.4; C.tipT = 8 + rnd() * 10; }
     } else if (C.s === 2) {
-        jobTarget(O.bx, O.bz); mission.obj = t.gg_pkgB.replace('%t', O.bSt);
+        jobTarget(O.bx, O.bz); if (ob(24, t)) obs(t.gg_pkgB.replace('%t', stOf(O, 1, t)));   // (0.47.0)
         if (C.tipped && C.tipT > 0 && (C.tipT -= dt) <= 0) { crime(x, z, 12); gig.msg = 'gigTipped'; }
         if (C.t > C.lim) { finish('gigLate', 0, 1); return; }
         if (Math.hypot(x - O.bx, z - O.bz) < near() && stopped()) { C.A = comeOut(C, O.bx, O.bz, O.bnx, O.bnz); if (C.A) { C.s = 3; C.handT = 0; dark(C.A); } }
@@ -340,10 +353,11 @@ function step(dt, t) {
 // ---------------------------------------------------------------- (0.15.2) the vice jobs
 const LP = new Float32Array(2);
 function vice(C, O, dt, t, x, z) {
-    const S = SHOPS.find(q => q.id === O.from), name = S ? gigEnv.shopName(S) : '';
+    if (C.S === undefined) { C.S = SHOPS.find(q => q.id === O.from) || null; C.nm = C.S ? gigEnv.shopName(C.S) : ''; }   // (0.47.0: found once a gig, not every step)
+    const S = C.S, name = C.nm;
     if (O.kind === 'protect') {
         if (C.s === 0) {                                              // to the club: the manager comes out
-            jobTarget(O.ax, O.az); mission.obj = t.gg_protectA.replace('%c', name);
+            jobTarget(O.ax, O.az); if (ob(30, t)) obs(t.gg_protectA.replace('%c', name));   // (0.47.0)
             if (Math.hypot(x - O.ax, z - O.az) < 9 && stopped()) { C.A = spawnAgent(1, 0, O.ax, O.az, Math.atan2(O.anx, O.anz)); if (C.A) { C.A.tag = 'gig'; C.A.mode = 4; C.A.friend = true; suit(C.A); C.s = 1; C.t = 0; C.refuse = rnd() < 0.4; } }
         } else if (C.s === 1) {
             mission.obj = t.gg_wait; fx.goal.on = false;
@@ -362,7 +376,7 @@ function vice(C, O, dt, t, x, z) {
     }
     if (O.kind === 'vip') {
         const inHere = gigEnv.room() === S;
-        if (C.s === 0) { jobTarget(O.ax, O.az); mission.obj = t.gg_vipA.replace('%c', name); if (inHere) { C.s = 1; C.t = 0; C.inT = 0; vipOpen(); fx.goal.on = false; mission.target = false; } }
+        if (C.s === 0) { jobTarget(O.ax, O.az); if (ob(31, t)) obs(t.gg_vipA.replace('%c', name)); if (inHere) { C.s = 1; C.t = 0; C.inT = 0; vipOpen(); fx.goal.on = false; mission.target = false; } }
         else if (C.s === 1) {
             mission.obj = t.gg_vipB; if (!inHere) { finish('gigLeft', 0, 1); return; }
             toLocal(player.x, player.z, LP); if (LP[0] > 4.75 && LP[1] > 11.7 && LP[1] < 15.3) { if ((C.inT += dt) > 2.5) { C.s = 2; gig.msg = 'gigVipDone'; } } else C.inT = 0;
@@ -371,7 +385,7 @@ function vice(C, O, dt, t, x, z) {
     }
     if (O.kind === 'photo') {
         if (C.s === 0) {                                              // by the club: he comes out with her, walks off along the pavement
-            jobTarget(O.ax, O.az); mission.obj = t.gg_photoA.replace('%c', name).replace('%s', O.mark);
+            jobTarget(O.ax, O.az); if (ob(32, t)) obs(t.gg_photoA.replace('%c', name).replace('%s', gigMark(O, t)));   // (0.47.0)
             if (Math.hypot(x - O.ax, z - O.az) < 70) {
                 const fx0 = O.anz, fz0 = -O.anx;                       // (along the street)
                 C.A = spawnAgent(1, 0, O.ax, O.az, Math.atan2(fx0, fz0)); C.B = spawnAgent(1, 0, O.ax + O.anz * 0.8, O.az - O.anx * 0.8, Math.atan2(fx0, fz0));
@@ -380,16 +394,17 @@ function vice(C, O, dt, t, x, z) {
                 C.s = 1; C.t = 0;
             }
         } else {
-            const A = C.A; mission.obj = t.gg_photoB.replace('%s', O.mark); mission.target = false;
+            const A = C.A; if (ob(33, t)) obs(t.gg_photoB.replace('%s', gigMark(O, t))); mission.target = false;
             if (A && A.on) { fx.goal.on = true; fx.goal.x = A.x; fx.goal.z = A.z; }
             if (!A || !A.on || C.t > 80) { for (const Q of [C.A, C.B]) if (Q && Q.on) freeAgent(Q); C.A = C.B = null; finish('gigMissed', 0, 1); }
         }
         return;
     }
     // a debt: hurt him (under half his health), do not kill him
-    jobTarget(O.ax, O.az); mission.obj = t.gg_debtA.replace('%s', O.mark).replace('%t', O.aSt);
+    jobTarget(O.ax, O.az); if (ob(34, t)) obs(t.gg_debtA.replace('%s', O.mark).replace('%t', stOf(O, 0, t)));   // (0.47.0)
     if (!C.A && Math.hypot(x - O.ax, z - O.az) < 120) { C.A = spawnAgent(1, 0, O.ax, O.az, Math.atan2(-O.anx, -O.anz)); if (C.A) { C.A.tag = 'mark'; C.A.mode = 4; C.A.aggro = 7; C.A.P.hp = 100; C.A.P.threat = true; } }
     const A = C.A; if (!A) return;
+    if (!A.on || A.tag !== 'mark') { C.A = null; return; }   // (0.47.0: gone from the pool (its place maybe someone else's now): he is back when he comes close again)
     if (A.on) { fx.goal.on = true; fx.goal.x = A.x; fx.goal.z = A.z; }
     if (A.P.hp <= 0) { finish('gigDebtDead', 0, 1); return; }
     if (A.P.hp < 50) { setHostile(A, false); A.mode = 3; A.tag = ''; finish('gigDebt', O.pay, 5); }
@@ -422,6 +437,14 @@ function finish(msg, pay, stars, tip) {
     if (stars) { S.stars += stars; S.rated++; }
     gig.cur = null; gig.ver++;
     jobEnd(msg, pay); jobs.msgTip = tip || 0; jobs.msgStars = stars || 0; jobs.msgApp = O.app;
+}
+// (0.47.0) New Game / another career: the apps as at the start (offline, no orders done, no offers, no gig under way)
+export function gigsReset() {
+    if (gig.cur) { finish('', 0, 0); jobs.msgApp = ''; jobs.msgTip = 0; jobs.msgStars = 0; }
+    for (let i = 0; i < IN_LIST.length; i++) { const A = IN_LIST[i]; if (A.on && A.tag === 'gigIn') freeAgent(A); }
+    IN_LIST.length = 0; gig.offers.length = 0; gig.pax = null; gig.note = null; gig.msg = ''; gig.nextT = 6; objK = -1;
+    for (const a of APPS3) { gig.on[a] = false; const S = gig.st[a]; S.n = 0; S.earn = 0; S.stars = 0; S.rated = 0; }
+    gig.ver++;
 }
 export function gigRating(app) { const S = gig.st[app]; return S.rated ? Math.min(5, (S.stars + 4.8 * 5) / (S.rated + 5)) : 4.8; }   // (starts at 4.8, five reviews' weight)
 export const gigEnv = { placeOut: null, shopName: (S) => S.id, room: () => null, drone: null };

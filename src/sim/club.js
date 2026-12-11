@@ -143,24 +143,27 @@ export function garageView(eye, look) {
 }
 // the room's moving lights (fx.glow: after the fires'): a club's coloured floor lights by night, warm pools over the bar,
 // the café's tables, the dealer's lamp; the garage's booth
+// (0.47.0) one function and fixed lists, not a closure and new lists each step
+function add(lx, lz, size, r, g, b) {
+    if (fx.glowN >= 8) return;
+    toWorld(lx, lz, W2); const o = fx.glowN * 8;
+    fx.glow[o] = W2[0]; fx.glow[o + 1] = club.oy + 0.02; fx.glow[o + 2] = W2[1]; fx.glow[o + 3] = size; fx.glow[o + 4] = r; fx.glow[o + 5] = g; fx.glow[o + 6] = b; fx.glowN++;
+}
+const CAFE_L = [-3, 3.4, 0, 3.4, 3, 3.4, -3, 7, 0, 7, 3, 7], FIGHT_L = [-8.6, 14, 8.6, 10, -3.5, 21.6, 3.5, 21.6];   // (x, z pairs)
 function lights() {
-    const t = club.t, P = club.S.pal, T = club.S.tpl, add = (lx, lz, size, r, g, b) => {
-        if (fx.glowN >= 8) return;
-        toWorld(lx, lz, W2); const o = fx.glowN * 8;
-        fx.glow[o] = W2[0]; fx.glow[o + 1] = club.oy + 0.02; fx.glow[o + 2] = W2[1]; fx.glow[o + 3] = size; fx.glow[o + 4] = r; fx.glow[o + 5] = g; fx.glow[o + 6] = b; fx.glowN++;
-    };
+    const t = club.t, P = club.S.pal, T = club.S.tpl;
     if (T === 'club') {
         if (club.night) for (let k = 0; k < 4; k++) {
             const a = t * (0.5 + k * 0.17) + k * 1.6, c = P.tiles[k], p = (0.65 + 0.35 * Math.sin(t * 2.1 + k)) / 110;
             add(0.5 + Math.cos(a) * 2.6, 10.5 + Math.sin(a * 1.3) * 2.6, 3.4, c[0] * p * 1.4, c[1] * p * 1.4, c[2] * p * 1.4);
         }
         add(-7.4, 9, 7, 0.55, 0.36, 0.16); add(6.6, 21, 4.5, 0.6, 0.42, 0.2);
-    } else if (T === 'cafe') { for (const [x, z] of [[-3, 3.4], [0, 3.4], [3, 3.4], [-3, 7], [0, 7], [3, 7]]) add(x, z, 3.2, 0.42, 0.3, 0.16); add(0, 11.8, 6, 0.4, 0.3, 0.18); }
+    } else if (T === 'cafe') { for (let i = 0; i < CAFE_L.length; i += 2) add(CAFE_L[i], CAFE_L[i + 1], 3.2, 0.42, 0.3, 0.16); add(0, 11.8, 6, 0.4, 0.3, 0.18); }
     else if (T === 'guns') { add(0, 11.1, 4.5, 0.55, 0.38, 0.18); add(0, 3.5, 6, 0.3, 0.27, 0.2); }
     else if (T === 'office') { add(0, 4.5, 7, 0.32, 0.33, 0.36); }
     else if (T === 'hobby') { add(0, 4.2, 7, 0.34, 0.37, 0.42); add(0, 8.6, 4, 0.3, 0.3, 0.32); }
     else if (T === 'flat') { add(-0.8, 12.6, 3.5, 0.5, 0.36, 0.2); add(0, 3, 6, 0.3, 0.25, 0.18); }
-    else if (T === 'fight') { add(RING_C[0], RING_C[1], 11, 0.6, 0.5, 0.34); for (const [x, z] of [[-8.6, 14], [8.6, 10], [-3.5, 21.6], [3.5, 21.6]]) add(x, z, 3, 0.55 + Math.sin(t * 9 + x) * 0.08, 0.3, 0.1); }
+    else if (T === 'fight') { add(RING_C[0], RING_C[1], 11, 0.6, 0.5, 0.34); for (let i = 0; i < FIGHT_L.length; i += 2) add(FIGHT_L[i], FIGHT_L[i + 1], 3, 0.55 + Math.sin(t * 9 + FIGHT_L[i]) * 0.08, 0.3, 0.1); }
     else if (T === 'boutique') { add(0, 5.5, 7.5, 0.34, 0.32, 0.29); add(-1.4, 9.7, 3.6, 0.42, 0.4, 0.36); add(4, 11.5, 3.5, 0.32, 0.28, 0.22); }
     else if (T === 'garage') { add(0, 9.5, 8, 0.36, 0.38, 0.42); add(0, 3, 6, 0.25, 0.26, 0.28); }
 }

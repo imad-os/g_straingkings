@@ -225,7 +225,7 @@ export function collideTraffic(p, rad) {
     const fx = C.fx, fz = C.fz, lx = rx * fz - rz * fx, lz = rx * fx + rz * fz, HX = C.hw, HZ = C.hl + 0.05;
     let mx = 0, mz = 0;
     if (Math.abs(lx) < HX && Math.abs(lz) < HZ) { const a = HX - Math.abs(lx), b = HZ - Math.abs(lz); if (a < b) mx = (lx < 0 ? -1 : 1) * (a + rad); else mz = (lz < 0 ? -1 : 1) * (b + rad); }
-    else { const ex = lx - Math.max(-HX, Math.min(HX, lx)), ez = lz - Math.max(-HZ, Math.min(HZ, lz)), d = Math.sqrt(ex * ex + ez * ez); if (d >= rad) return; mx = ex / d * (rad - d); mz = ez / d * (rad - d); }
+    else { const ex = lx - Math.max(-HX, Math.min(HX, lx)), ez = lz - Math.max(-HZ, Math.min(HZ, lz)), d = Math.sqrt(ex * ex + ez * ez) || 1e-6; if (d >= rad) return; mx = ex / d * (rad - d); mz = ez / d * (rad - d); }   // (0.47.0: on the box's very edge d was 0: NaN)
     p.x += fz * mx + fx * mz; p.z += -fx * mx + fz * mz;
 }
 // the street's people (src/world/people.js asks through world.solid): out of the walls near them, the standing cars, the moving
@@ -257,7 +257,7 @@ function boxes(p, P, rad) {
             const px = HX - Math.abs(lx), pz = HZ - Math.abs(lz);
             if (px < pz) mx = Math.sign(lx || 1) * (px + rad); else mz = Math.sign(lz || 1) * (pz + rad);
         } else {
-            const cx = Math.max(-HX, Math.min(HX, lx)), cz = Math.max(-HZ, Math.min(HZ, lz)), ex = lx - cx, ez = lz - cz, d = Math.sqrt(ex * ex + ez * ez);
+            const cx = Math.max(-HX, Math.min(HX, lx)), cz = Math.max(-HZ, Math.min(HZ, lz)), ex = lx - cx, ez = lz - cz, d = Math.sqrt(ex * ex + ez * ez) || 1e-6;   // (0.47.0: on the box's very edge d was 0: NaN)
             if (d >= rad) continue;
             mx = ex / d * (rad - d); mz = ez / d * (rad - d);
         }

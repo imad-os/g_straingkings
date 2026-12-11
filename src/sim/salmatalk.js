@@ -17,7 +17,7 @@ import { stats } from './focus.js';
 let S = null;                          // env: say(k, extra) her line by name; air() flying or on the water; busy() not now; done() a mission is over
 export function banterInit(env) { S = env; }
 const T = { cool: 6, idle: 0, chat: 90, fast: 0, run: 0, rem: 90, objT: 0, first: false, since: 99, lastObj: '', obj: '', arr: '', qk: '', qt: 0, endT: 0, win: false,
-    on: false, drv: false, air: false, hp: 0, dhp: 0, heat: 0, kills: 0, rain: false, mark: null, story: null, idx: 0, gig: null, job: '', m: false };
+    on: false, drv: false, air: false, hp: 0, dhp: 0, heat: 0, kills: 0, rain: false, mark: null, story: null, idx: 0, gig: null, job: '', m: false, objRaw: null, objNum: '' };   // (0.47.0 objRaw / objNum: the objective without its numbers, kept)
 // when she joins him: everything as it is now is no news
 export function banterReset() {
     T.cool = 6; T.idle = 0; T.chat = 70 + Math.random() * 60; T.fast = 0; T.run = 0; T.qk = ''; T.endT = 0; T.obj = ''; T.arr = '';
@@ -61,13 +61,14 @@ export function banterStep(dt, long) {
     T.m = w; T.story = story.cur; T.gig = gig.cur; T.job = jobs.kind; if (story.cur) T.idx = story.idx;
     if (T.endT > 0 && (T.endT -= dt) <= 0) { must(T.win ? 'm_win' : 'm_fail'); if (long) S.done(); }
     if (w && mission.obj) {
-        const o = mission.obj.replace(/\d+/g, '');
+        if (mission.obj !== T.objRaw) { T.objRaw = mission.obj; T.objNum = mission.obj.replace(/\d+/g, ''); }   // (0.47.0: the numbers taken out only when the words change, not every step)
+        const o = T.objNum;
         if (o !== T.obj) { const first = !T.obj; T.obj = o; T.objT = first ? 4 : Math.random() < 0.6 ? 4 : 0; T.first = first; }
         if (T.objT > 0 && (T.objT -= dt) <= 0 && (T.first || T.cool <= 8)) remind();      // (the first objective: always)
         if ((T.rem -= dt) <= 0) { T.rem = 80 + Math.random() * 40; if (T.cool <= 0) remind(); }
         if (mission.target) {
             const x = drive.on ? drive.veh.px : player.x, z = drive.on ? drive.veh.pz : player.z;
-            const id = Math.round(mission.tx / 20) + ',' + Math.round(mission.tz / 20);
+            const id = Math.round(mission.tx / 20) * 100000 + Math.round(mission.tz / 20);   // (0.47.0: a number, not a new string each step)
             if (id !== T.arr && Math.hypot(x - mission.tx, z - mission.tz) < (drive.on ? 18 : 10)) { T.arr = id; if (must('arrive')) { T.qk = 'rem'; T.qt = 3; } }
         }
     }

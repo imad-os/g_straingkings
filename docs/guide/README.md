@@ -2,7 +2,7 @@
 
 This is how to play **Tanger City** (app id `strait-kings`), written for players and for anyone (or any AI) asked
 "how do I ...?". Every fact here was checked against the game's code and in-game texts at **version 0.44.2**
-(2026-12-10). Names are the in-game English names. Where something is not clear from the code, the page says so.
+(2026-12-10), and updated for **version 0.47.0** (2026-12-11). Names are the in-game English names. Where something is not clear from the code, the page says so.
 
 The game is an open-world crime game on the real streets of Tangier, with a second career as a police officer.
 You play **Rayan**, back in Tangier after five years in a Spanish prison (or, in the police career, an officer of the

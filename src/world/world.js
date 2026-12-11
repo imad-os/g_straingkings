@@ -41,7 +41,7 @@ export async function loadCity(base, V, progress) {
     world.I = I; world.base = base; world.V = V; world.T = I.T; GSH = I.west || 0;
     [world.bx, world.bz, world.NX, world.NZ] = I.box;
     world.half = Math.max(Math.abs(world.bx), Math.abs(world.bx + world.NX * I.T), Math.abs(world.bz), Math.abs(world.bz + world.NZ * I.T));
-    for (const t of I.tiles) { const o = { ti: t[0], tj: t[1], bytes: t[2], st: 0, buf: null, chunks: [], parked: [], slots: [], job: null, d: 0.5 }; world.tiles.set(t[0] * 1000 + t[1], o); TILES.push(o); }
+    for (const t of I.tiles) { const o = { ti: t[0], tj: t[1], bytes: t[2], st: 0, buf: null, chunks: [], parked: [], slots: [], job: null, d: 0.5, fails: 0, retry: 0 }; world.tiles.set(t[0] * 1000 + t[1], o); TILES.push(o); }
     progress(0.2);
     // roads (people, traffic, road paint, heights): 'SKR2' (tools/build-city.mjs): per street its class, half width, flags
     // (1 one-way, 2 roundabout, 4 steps, 8 lane), pavement, name, and its simplified centre line (first point f32, then steps
@@ -464,7 +464,7 @@ export function updateStreaming(cx, cz, radius, budgetMs, busy) {
             let best = null;
             for (let k = 0; k < TILES.length; k++) { const t = TILES[k]; if (t.st === 2 && (!best || t.d < best.d)) best = t; }
             if (!best) return;
-            startTile(best);
+            if (!startTileSafe(best)) continue;                           // (0.47.0: a bad tile waits and is fetched again, no exception every frame)
         }
         if (stepTile(active, t0, budgetMs)) active = null;
     }
@@ -483,7 +483,7 @@ function plan(cx, cz, radius) {
         let best = null;
         for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
             const t = world.tiles.get(i * 1000 + j);
-            if (t && t.st === 0 && t.d < r2 && (!best || t.d < best.d)) best = t;
+            if (t && t.st === 0 && t.d < r2 && (!best || t.d < best.d) && !(t.retry > performance.now())) best = t;   // (0.47.0: not a tile waiting after a failure)
         }
         if (!best) break;
         fetchTile(best);
@@ -491,11 +491,12 @@ function plan(cx, cz, radius) {
 }
 function fetchTile(t) {
     t.st = 1; inFlight++;
-    fetch(world.base + 't/' + t.ti + '_' + t.tj + '.bin' + world.V).then(r => r.arrayBuffer()).then(unpack).then(b => { inFlight--; if (t.st === 1) { t.buf = b; t.st = 2; } }, () => { inFlight--; t.st = 0; });
+    fetch(world.base + 't/' + t.ti + '_' + t.tj + '.bin' + world.V).then(r => { if (!r.ok) throw new Error('tile ' + r.status); return r.arrayBuffer(); }).then(unpack).then(b => { inFlight--; if (t.st === 1) { t.buf = b; t.st = 2; } }, () => { inFlight--; if (t.st === 1) { t.st = 0; tileRetry(t); } });   // (0.47.0: a 404 / 500 page was unpacked as a tile; a failed fetch waits before the next try)
 }
 function unloadTile(t) {
     if (active === t) active = null;
     if (t.st === 3) world.building--;                                   // (0.22.2: dropped half built: it stayed counted, the city 'busy' for good)
+    if (t.st === 3 && t.job) { const d = t.job.ch[t.job.k]; if (t.job.step === 1 && d && d.chunk) freeChunk(d.chunk); }   // (0.47.0: the chunk being built (meshes made, not yet in t.chunks) was never freed)
     for (const ch of t.chunks) {
         freeMesh(ch.mBase); freeMesh(ch.mProp); freeMesh(ch.mBaseA); freeMesh(ch.mGlow); freeMesh(ch.lod1); freeMesh(ch.m0); freeMesh(ch.m0a);
         const k = world.chunks.indexOf(ch); if (k >= 0) world.chunks.splice(k, 1);
@@ -507,6 +508,12 @@ function unloadTile(t) {
     t.slots.length = 0;
     if (t.st === 4) world.loadedTiles--;
     t.st = 0; t.buf = null; t.job = null;
+}
+function freeChunk(c) { freeMesh(c.mBase); freeMesh(c.mProp); freeMesh(c.mBaseA); freeMesh(c.mGlow); freeMesh(c.lod1); c.mBase = c.mProp = c.mBaseA = c.mGlow = c.lod1 = null; }   // (0.47.0: a chunk never listed in t.chunks)
+function tileRetry(t) { t.fails = (t.fails || 0) + 1; t.retry = performance.now() + Math.min(60000, 2000 * 2 ** Math.min(5, t.fails - 1)); }   // (0.47.0: 2 s, 4 s ... up to a minute between tries)
+function startTileSafe(t) {                                            // (0.47.0: a tile whose data is bad (truncated, an old format) is dropped and fetched again later)
+    try { startTile(t); t.fails = 0; return true; }
+    catch (e) { console.warn('tile ' + t.ti + '_' + t.tj + ': ' + (e && e.message)); unloadTile(t); tileRetry(t); return false; }
 }
 // a tile's data, read once into arrays per chunk
 function startTile(t) {
@@ -710,6 +717,7 @@ function stepTile(t, t0, budget) {
         }
         d.chunk.lod1 = mesh(sbL);
         if (d.chunk.mBase || d.chunk.mProp || d.chunk.lod1 || d.lots.length) { t.chunks.push(d.chunk); world.chunks.push(d.chunk); CHM.set(d.chunk.gi * 4096 + d.chunk.gj, d.chunk); }
+        else freeChunk(d.chunk);                                        // (0.47.0: an empty chunk's leaves / glow meshes, if any, were never freed)
         job.k++; job.step = 0;
     }
     t.st = 4; t.job = null; world.loadedTiles++; world.building--;
@@ -883,7 +891,7 @@ export function updateDetail(cx, cz, near, far, budgetMs) {
         }
         const lots = pend.lots;
         while (pendI < lots.length && performance.now() - t0 < budgetMs) buildLot(shared, sharedA, lots[pendI++], 0);
-        if (pendI >= lots.length) { pend.m0 = mesh(shared); pend.m0a = mesh(sharedA); pend.has0 = true; pend = null; }
+        if (pendI >= lots.length && performance.now() - t0 < budgetMs * 0.5) { pend.m0 = mesh(shared); pend.m0a = mesh(sharedA); pend.has0 = true; pend = null; }   // (0.47.0: the upload (up to a few MB) only with half the budget left, else first thing next frame: nothing drawn till then)
     }
 }
 
@@ -1324,7 +1332,7 @@ export async function preload(cx, cz, radius, near, progress) {
         if (active) { if (stepTile(active, performance.now(), 50)) active = null; }
         else {
             let best = null; for (let k = 0; k < TILES.length; k++) { const t = TILES[k]; if (t.st === 2 && (!best || t.d < best.d)) best = t; }
-            if (best) startTile(best);
+            if (best) startTileSafe(best);                               // (0.47.0: a bad tile waits and is fetched again)
         }
         let left = 0; const h = world.T * 0.5;
         for (let k = 0; k < TILES.length; k++) { const t = TILES[k]; if (t.st !== 4 && Math.max(0, Math.abs(world.bx + (t.ti + 0.5) * world.T - cx) - h) ** 2 + Math.max(0, Math.abs(world.bz + (t.tj + 0.5) * world.T - cz) - h) ** 2 < near * near) left++; }

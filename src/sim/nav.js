@@ -51,7 +51,8 @@ export function navStep(dt, hx, hz, driving) {
     const dT = Math.hypot(nav.tx - hx, nav.tz - hz);
     if (dT < (driving ? 22 : 14)) { nav.arrived = nav.name; navClear(); return; }
     nav.routeT -= dt; nav.checkT -= dt;
-    let again = nav.rn < 2 || walk !== nav.walk || driving !== nav.lastDrive;
+    let again = (nav.rn < 2 && nav.routeT <= 0) || walk !== nav.walk || driving !== nav.lastDrive;   // (0.47.0: no route: tried again every 2 s, not every step)
+    if (!again && nav.rn < 2) { nav.left = dT; nav.eta = dT / (walk ? SPEED_WALK : SPEED_DRIVE); return; }
     if (!again && nav.checkT <= 0) {                           // 3 times a second: how far along, how far off the line
         nav.checkT = 0.33; along(hx, hz);
         if (nav.off > nav.base + 22) again = true;
@@ -60,7 +61,7 @@ export function navStep(dt, hx, hz, driving) {
     if (!again) { nav.eta = nav.left / (walk ? SPEED_WALK : SPEED_DRIVE); return; }
     nav.walk = walk; nav.lastDrive = driving; nav.routeT = 6; nav.lastX = hx; nav.lastZ = hz;
     nav.rn = dT < 30 ? 0 : walk ? findRoute(hx, hz, nav.tx, nav.tz, nav.route, 512, false, true) : carRoute(hx, hz, nav.tx, nav.tz, nav.route, 512); nav.reach = nav.rn ? routeInfo.reach : 1;   // (0.13.1: walking on every street, lane and flight of steps)
-    if (nav.rn < 2) { nav.left = dT; nav.turn = 0; nav.eta = dT / (walk ? SPEED_WALK : SPEED_DRIVE); nav.ver++; return; }
+    if (nav.rn < 2) { nav.left = dT; nav.turn = 0; nav.eta = dT / (walk ? SPEED_WALK : SPEED_DRIVE); nav.ver++; nav.routeT = 2; return; }   // (0.47.0: the next try in 2 s)
     along(hx, hz); nav.base = nav.off; nav.eta = nav.left / (walk ? SPEED_WALK : SPEED_DRIVE); nav.ver++;
 }
 // where he is along the route: the nearest segment, the distance off it, the distance left, the next turn

@@ -502,6 +502,25 @@ unchanged or better than the Stage 1 baseline.
 
 ## 10. STATUS
 
+- **0.47.0 (2026-12-11), the code as it stands (after the code review; read this before the older notes below):**
+  - **Files:** the split of section 4 was never made. There is no `combo.js`, `select.js`, `hit.js` or `react.js`: the combo engine,
+    the move choice, the hit test, the reactions and the knockdowns are all in `src/sim/fight/fight.js`, with the data in
+    `moves.js` and the built pose in `pose.js`.
+  - **Clips vs pose.js:** `TUNE.clips` is true, so every blow plays a library / Mixamo clip and the fight layer's weight `F.w` stays
+    0. `pose.js` `buildFighter` / `buildReact` never run then: the built pose of Stage 1 is kept only for `TUNE.clips: false`. The
+    fight lab says "clips" in place of the layer and draws the aimed point (large in the contact window) in place of the fists.
+  - **Stage 2:** done as listed below. Two fixes in 0.47.0: `knockDown` now turns the one hit to face the blow and stops him (that
+    code was inside a comment, so he fell the wrong way and slid); **a miss now ends the chain** (section 4.2): the miss recovery
+    plays and the next press opens a new chain.
+  - **Stage 3:** partly there through Stage 2's kicks (X, `kickTry`: front, snap, round, MMA kicks and their combos,
+    0.17.14-0.17.15). Not made: the low kick, the knee, the push kick, the space checks (walls, cars, slopes) before a kick, the
+    leg / push / balance reactions.
+  - **Stage 4 (hold for the heavy punch, 4-hit chains, stamina): not started.** `maxChain` is still 3; `stam` in the moves is unused.
+  - **`fightReset`:** now called from `src/main.js` (0.47.0): on entering a car, when a cutscene starts, after death or a bust, on a
+    new game and on a career switch.
+  - **The watchdog:** it could never fire (its test sat behind the normal end's). Now it counts the move's real time, hitstops
+    included, and ends any move still running 1.5 s past its length (or with a broken length).
+  - **Police career:** an officer's blow is excused only when it lands on a suspect of his call (`crime(x, z, type, victim)`).
 - **Current stage: Stage 2 (owner's scope, 2026-12-04), part 1 released in 0.17.10 (reach punch, knockdowns, NPCs), knockdowns
   made rare in 0.17.11 (owner: "a fist fight is long"), auto aim in 0.17.12; the owner's Mixamo power hand + kick in 0.17.14 (Stage 2's scope done), three more kicks and kick combos in 0.17.15; No other punch in UAL1 / UAL2
   (checked 2026-12-04: only Punch_Jab, Punch_Cross, Melee_Hook; OverhandThrow offered as a haymaker, not taken yet).** Stage 1 started 2026-12-03 on the owner's word ("Pls start now").

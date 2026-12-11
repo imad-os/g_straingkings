@@ -31,6 +31,7 @@ export class Bike {
         this.yawA = this.lean = this.pitch = this.steerNow = this.wTurn = this.wHit = this.speed = this.fwdSpeed = this.airT = 0;
         this.qx = this.qy = this.qz = 0; this.qw = 1; this.input.steer = this.input.throttle = this.input.brake = 0; this.rpm = 1500; this.shiftT = this.skid = 0;
         this.wheels[0].spinAngle = this.wheels[1].spinAngle = 0;
+        this.hint = 0; this.fuelCut = false; this.stalled = false;   // (0.47.0: set from src/sim/drive.js: declared here, one shape)
     }
     yaw() { return this.yawA; }
     setPose(x, y, z, yaw) {
@@ -115,7 +116,7 @@ export class Bike {
         this.lean += (Math.max(-0.75, Math.min(0.75, lean)) - this.lean) * Math.min(1, dt * 7);
         this.steerNow += ((v > 0.2 ? Math.atan(this.wTurn * D.wb / Math.max(v, 0.6)) * Math.sign(fs || 1) : S.steer * steer) - this.steerNow) * Math.min(1, dt * 10);
         // the wheels, the engine (the variator holds the revs; the gears step them)
-        for (let k = 0; k < 2; k++) { const W = this.wheels[k]; W.spinAngle += fs / D.r * dt; W.contact = !this.air; }
+        for (let k = 0; k < 2; k++) { const W = this.wheels[k]; W.spinAngle = (W.spinAngle + fs / D.r * dt) % 12.566370614359172; W.contact = !this.air; }   // (0.47.0: wrapped at 4 pi, branchless: it grew without end)
         const top = S.top;
         if (S.cvt) this.rpm += ((1500 + (S.rpm - 2000) * Math.min(1, Math.max(I.throttle * 0.75, v / top))) - this.rpm) * Math.min(1, dt * 6);
         else {

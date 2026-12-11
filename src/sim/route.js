@@ -157,7 +157,7 @@ function buildWalk() {
     for (let i = 0; i < R.length; i++) { rs[i] = k; const p = R[i].p; for (let q = 0; q < p.length; q += 3) { X[k] = p[q]; Z[k] = p[q + 2]; root[k] = k; k++; } }
     rs[R.length] = k;
     const find = (a) => { while (root[a] !== a) { root[a] = root[root[a]]; a = root[a]; } return a; };
-    const key = (i, j) => (i + 40000) * 80000 + (j + 40000);
+    const key = (i, j) => (i + 8192) * 16384 + (j + 8192);           // (0.47.0: under 2^28, a small integer: no number boxed per look-up; cells of 3 m and 16 m, the city's |x|, |z| < 10.4 km: |i|, |j| < 3500)
     const vg = new Map();
     for (let v = 0; v < nv; v++) {                                     // merge the points within 2.5 m (junctions)
         const i = Math.floor(X[v] / C), j = Math.floor(Z[v] / C);

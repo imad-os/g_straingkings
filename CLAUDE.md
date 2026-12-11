@@ -848,6 +848,44 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   "1 / 2 arrested" on a two-suspect scene; larger text for the TV (.pcall 34vh wide, 1.7 / 2.6 / 1.9vh; wheel labels 1.6vh).
   phone.js Dispatch: a "Dispatch call" section (Take the call / Decline while offered, else the way on the GPS), repainted on
   cop.ver. Strings cl_take, cl_bk, cr_callHead, cr_decline in 4 languages.
+- **0.47.0 the code review's fixes** (owner 2026-12-11: "go full to check my game code for bugs and improvement
+  opportunities", then "Fix everything"; done from Claude Duet with no browser: checked by esbuild, eslint no-undef, node
+  harnesses importing src/ with stubs, not a play run). The review: Claude Doc "Tanger City 0.46.4 code review".
+  **Code hidden after a `//`** (5 lines, the worst bug class): main.js respawn (the hospital / bail fee was never taken),
+  soundFrame (rain and wind silent since 0.46.0), police.js stepCar (police never rammed at 3 stars and up), ryde.js
+  rydeOrder (the pick-up spot), fight.js knockDown (fell the wrong way and slid). **Rule: never write code after a
+  trailing `//` comment on the same line.** cop.js: `me()` (his car's place while driving, everywhere player.x was used),
+  a call ends after 60 s more than 400 m from the scene and every suspect, `letgo` order (CMDS[8], from 6 m, a clean or
+  cooperative suspect; `C.out[tag][4]`; half XP, no pay with nobody booked), `copRespawn()` (respawn: rogue hunt over with
+  no XP taken, the call ends next step), copCrime takes the victim: `crime(x, z, type, victim)` (combat.js, fight.js pass
+  it); force is excused only on a suspect still free. New Game / career switch: save.js clearSave calls gigsReset,
+  romanceReset, viceReset, jobsReset, ringReset; main.js `endActivities()` (gig, job, ride, date, vice, fight) in newGame
+  and switchCareer, `clkPrev` reset (no extra day). Respawn ends the gig, job, date and fight (`fightReset` also on getting
+  in and in cutscenes). Phone: Agenda `runRows` (Cancel this job / gig / the date / Nadia's job), Salma's and Nadia's
+  threads too; objectives as text (was [object Object]); D-pad mirrored in Arabic; Dispatch / gigs repaint only what
+  changed. Exploits: jobs.js sellCar and the steal gig refuse drive.own; shops.js `trySleep()` once per 20 game hours.
+  main.js onInput: camMode 6 / 7 arrows only steer (no preset / time change), the boat's Back opens the menu; screens
+  (talk, wardrobe, safe, lock, map) take their buttons first; bigmap's B handled once; held arrows cleared on pause;
+  quitSave saves the phone; autosave only on foot or in a car; `webglcontextlost` / restored (save, stop, reload);
+  update and render in try/catch (reported once). Physics: drive.js recover() keeps own, patrol, model, tracker,
+  upgrades, paint (was enterCar); auto-right after 2 s on the roof / side (drive.stuckT); vehicle.js no air gravity / air
+  control while the body lies on the ground, corners averaged (it rocked without end); constructor declares
+  bodyHit / bodyGap / trackQ_*, spinAngle wraps at 4 pi branchless (bike.js too); agents.js the literal declares every
+  later field; Tesla autopilot brakes to a stop at arrival and for left / police cars; wreck.js HGT[13] Tesla; nav.js
+  retries a missing route every 2 s; ragdoll rag.n, secondary() step; boat.js one swell clock; player.js NaN guard.
+  Render: shaders.js hashes and u_time highp (16-bit mediump TV), rain.js clouds wrap at 10; world.js fetchTile checks
+  r.ok, startTileSafe with back-off, half-built tile meshes freed, updateDetail's upload budgeted; gl.js one index
+  scratch; fx.js initSpot and markers init at load; people.js crowd capped at MAXP, a reused seated person reset.
+  Audio: decoded music freed (the new and the fading track only), failed loads retried after 30 s, context resumed on
+  input. CSS: --ui defined, TV safe margins, couch sizes (police HUD, phone 2.2vh, mini-games by canvas height), opacity
+  / transform animations. Arabic: copEnv.street reads nameAr, gigs' streets and MARKS2 (`fx_marks2`), the wheel's hint.
+  Smaller: setWanted never lowers the stars, missions fail only on their own friends, the arrest step with a full pool,
+  wuAdd unread count, the tow (driving it, not saved), radio page selection, police wheel D-pad, Controls labels, boats
+  lit at night (`L` shadowed), heli leaving, photos / talk.log / USB freed, ambience retry, safe's 3rd miss, retries
+  backed off (romance, depots), focus saves batched, stamp.mjs stamps every own file (and not `url(#id)`),
+  assets/LICENSES/earcut.txt. New texts in src/i18n-fix.js (FIXTXT, `fx_` keys, 4 languages). Left for later: back-face
+  culling, 16-bit indices, a lighting UBO, 4-byte normals, splitting stepTile's step 0, a full shader warm-up, music by
+  `<audio>`, splitting fight.js into the COMBAT.md files. Needs a run on the TV.
 - **0.44.1** (owner: "the arm badge is not ok, it must look as one badge, not cut"; "the helicopter: keep it, just the colours:
   white with green and yellow stripes like the police car"; "fix low detail at distance"): the patch placed by its angle round the
   arm's own axis (`PATCH_AT`, `PATCH_X` in PEOPLE_FS: the rest pose is a T-pose, the old `y > 0` window put it on the sleeve's

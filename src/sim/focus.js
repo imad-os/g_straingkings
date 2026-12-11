@@ -61,7 +61,11 @@ function applyLevel() {
     stam.max = stats.sprint; swim.max = stats.swim;
     return stats.hp - was;
 }
-function save() { try { MyPC.save('focus', { v: 2, cur: focus.char, c: C }); } catch (e) { } }
+function save() { dirty = false; saveT = 0; try { MyPC.save('focus', { v: 2, cur: focus.char, c: C }); } catch (e) { } }
+// (0.47.0) the small XP gains (driving, a headshot, sprinting...) saved at most every 10 s, not at each one; a level, a mission,
+// a job's bonus at once; focusFlush: now (the game's quit / pause save)
+let dirty = false, saveT = 0;
+export function focusFlush() { if (dirty) save(); }
 export function loadFocus(o) {
     if (o && (o.v === 1 || o.v === 2) && o.c && typeof o.c === 'object') for (const id in o.c) {
         const s = o.c[id], r = rec(id);
@@ -96,7 +100,8 @@ function award(kind, n) {
     if (up) {                                                // a new level: its gains at once, his health up by the new HP, all full
         stats.hpGain += applyLevel(); focus.upLevel = focus.level; focus.upT = 5; focus.energy = focusMax(); stam.v = stam.max; stam.tired = false;
     }
-    focus.ver++; save();
+    focus.ver++;
+    if (up || kind === 'mission' || kind === 'driveChal' || kind === 'combatChal' || kind === 'debug') save(); else dirty = true;   // (0.47.0: batched: see focusFlush)
 }
 // the next level's XP (0 at level 20) and what one more level gives
 export function nextXP() { return NEXT_XP[focus.level]; }
@@ -120,6 +125,7 @@ export function focusStep(dt, allowed) {
     if (Math.abs(focus.scale - want) < 0.005) focus.scale = want;
     for (let i = 0; i < focus.feed.length; i++) if (focus.feed[i].t > 0) focus.feed[i].t -= real;
     if (focus.upT > 0) focus.upT -= real;
+    if (dirty && (saveT += real) >= 10) save();   // (0.47.0)
 }
 // death, arrest (once per fate: n is the fate's own number, so a second call for the same fate does nothing): the XP toward
 // the next level is lost, the level stays; the energy and the stamina are full again, the encounter and the streak are over

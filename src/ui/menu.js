@@ -491,7 +491,7 @@ function paintControls(t) {
     const r = rows[focus], c = r.id === 'b' ? r.c : -1, lit = r.id === 'b' ? ctl.b[r.c][r.a] : r.id === 'invy' || r.id === 'camspd' ? 11 : r.id === 'assist' || r.id === 'xcol' || r.id === 'xsize' ? 6 : -1;
     setText(R.h, r.id === 'b' ? aname(r.c, r.a) : r.id === 'creset' ? t.c_reset : t['c_' + r.id]);
     R.big.textContent = '';
-    if (r.id === 'b') { chip(lit, R.big, true); el('span', 'ctx', c ? t.c_drive : t.c_foot, R.big); }
+    if (r.id === 'b') { chip(lit, R.big, true); el('span', 'ctx', c === POLICE ? t.c_police : c ? t.c_drive : t.c_foot, R.big); }   // (0.47.0: the officer's buttons said "Driving")
     else if (r.id === 'xcol' || r.id === 'xsize') {                    // the crosshair as it will look (and over a target, red)
         for (let h = 0; h < 2; h++) { const x = el('div', 'xhair on prev' + (h ? ' hit' : ''), null, R.big); x.style.setProperty('--xc', XCOLS[ctl.xcol][0]); x.style.setProperty('--xh', XCOLS[ctl.xcol][1]); x.style.setProperty('--xs', XSIZES[ctl.xsize]); for (let k = 0; k < 5; k++) el('i', null, null, x); }
     }
@@ -509,7 +509,7 @@ function pickOpen(c, a) {
 function pickClose() { if (!pick.el) return; pick.open = false; pick.el.classList.remove('on'); pick.el.style.display = 'none'; }
 function paintPick() {
     const t = E.t(), c = pick.c, cur = ctl.b[c][pick.a];
-    setText(pick.title, t.c_pick); setText(pick.sub, aname(c, pick.a) + '  ·  ' + (c ? t.c_drive : t.c_foot)); setText(pick.note, t.c_pickP);
+    setText(pick.title, t.c_pick); setText(pick.sub, aname(c, pick.a) + '  ·  ' + (c === POLICE ? t.c_police : c ? t.c_drive : t.c_foot)); setText(pick.note, t.c_pickP);   // (0.47.0: POLICE named)
     for (let k = 0; k < PICK_ORDER.length; k++) {
         const b = PICK_ORDER[k], tl = pick.tiles[k], o = b >= 0 ? ctl.rev[c][b] : -1;
         tl.classList.toggle('f', k === pick.f); tl.classList.toggle('cur', b === cur); tl.classList.toggle('used', o >= 0 && b !== cur);

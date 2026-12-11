@@ -126,6 +126,7 @@ export function program(vs, fs, defines, name) {
 export const NG = 5;
 export const GROUP = new Uint8Array(16);
 GROUP[1] = 1; GROUP[2] = GROUP[3] = GROUP[4] = GROUP[8] = GROUP[9] = GROUP[11] = 2; GROUP[10] = 3; GROUP[6] = 4;
+let IDX = new Uint32Array(65536);                // (0.47.0: Builder.indices' scratch, shared by every builder)
 export class Builder {
     constructor(cap) {
         this.alloc(cap || 4096); this.n = 0; this.ni = 0;
@@ -156,7 +157,8 @@ export class Builder {
     quad(a, b, c, d) { this.tri(a, b, c); this.tri(a, c, d); }
     reset() { this.n = 0; this.ni = 0; this.gn.fill(0); }
     indices() {                       // all groups in one index list + [start, count] per group
-        const out = new Uint32Array(this.ni), ranges = new Int32Array(NG * 2);
+        if (IDX.length < this.ni) IDX = new Uint32Array(Math.max(this.ni, IDX.length * 2));   // (0.47.0: one scratch list, grown as needed: a new array per mesh (MBs for a detailed chunk) was garbage; every caller uploads it at once, bufferData copies)
+        const out = IDX.subarray(0, this.ni), ranges = new Int32Array(NG * 2);
         let o = 0;
         for (let g = 0; g < NG; g++) { const k = this.gn[g]; ranges[g * 2] = o; ranges[g * 2 + 1] = k; out.set(this.gi[g].subarray(0, k), o); o += k; }
         return { out, ranges };

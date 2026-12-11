@@ -77,6 +77,8 @@ The phone's **WAiNK > My vehicles** lists your cars, their plates and where they
 - **Bring it here** (Scooter Bros, 250 DH): someone rides your car to you and parks it by you.
 - **Tow truck: nearest workshop** or **Tow truck: to your space**: for a car stuck, broken down or on fire, about a
   minute later; 500 DH in the city, up to 1 000 far out.
+- A tow called for the car you are now driving is called off and the fee paid back; a tow under way when the game
+  closes is paid back on the next load.
 - **Recover and rebuild**: a burnt-out car (it stays where it burnt) is towed to the nearest workshop and rebuilt as new
   (25 000 DH for a saloon; more for bigger vehicles, less for small ones).
 
@@ -108,6 +110,10 @@ The bar under the speed is the condition (0-100). Below 70 the car pulls less, b
 gives a haze, at 30 it smokes, coughs and wanders ("The engine is smoking"), at 0 it catches fire ("The car is on fire:
 get out!") and about 9 seconds later the tank explodes. Get out in time. Repair at a workshop.
 
+A car left on its roof or its side and nearly still for 2 seconds is set back on its wheels where it lies. A car that
+falls into the sea or through the ground comes back on the nearest street on land (else the last place it stood on its
+wheels), and stays yours: owner, plates, upgrades and paint are kept.
+
 ## Rayan's Citroën C3
 
 His own car from the start: white with a red roof, parked by Ilyas's door on a new game, registered, his to keep. Paint
@@ -125,7 +131,7 @@ white, orange, yellow, blue, grey).
   lose them. Registered, it **keeps the tracker** until **Mourad's workshop** takes it out (**Take out the tracker**,
   25 000 DH).
 - **Autopilot:** set a destination in the phone's **Maps**, then **Maps > Autopilot**: the car drives the GPS route by
-  itself (keeps its lane, slows for corners, brakes for what is ahead). Steering, braking or the handbrake takes over.
+  itself (keeps its lane, slows for corners, brakes for what is ahead, parked and police cars included). At the destination it brakes to a stop, then hands back. Steering, braking or the handbrake takes over.
 
 ## Headlights
 

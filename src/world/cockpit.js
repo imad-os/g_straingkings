@@ -219,7 +219,8 @@ export function buildDash(S, seat) {
     dashboard(b, D); sideWalls(b, D); shell(b, D); seats(b, D); fittings(b, S, D);
     return b;
 }
-export function wheelHub(seat) { return [seat[0], seat[1] + EYE_UP - 0.43, seat[2] + 0.47]; }   // (x, y, z in the car)
+const HUBO = [0, 0, 0], DIALO = [0, 0, 0];           // (0.47.0: wheelHub's and dialAt's answers, written in place each call (per frame in the cockpit): read them before the next call, or pass out)
+export function wheelHub(seat, out) { const o = out || HUBO; o[0] = seat[0]; o[1] = seat[1] + EYE_UP - 0.43; o[2] = seat[2] + 0.47; return o; }   // (x, y, z in the car)
 export const WHEEL_TILT = 0.38;                       // its plane leaning back from upright (rad)
 // the steering wheel in its own frame: the hub at 0, its plane x / y, the driver toward -z
 export function buildSteeringWheel() {
@@ -266,9 +267,9 @@ export function buildNeedle() {
     disc(b, 0, 0, -0.005, 0.008, 0, 0, -1, 10, [30, 30, 32], 3);
     return b;
 }
-function dashTop(seat, S) { return dims(seat, S).top; }
+function dashTop(seat, S) { const ey = seat[1] + EYE_UP; return Math.min(Math.min(S.belt, ey - 0.24) + 0.015, ey - 0.22); }   // (0.47.0: dims(seat, S).top without building all of dims each frame)
 function clusterY(seat, S) { return dashTop(seat, S) + 0.005; }     // (the dials just above the dash's lip, over the wheel's rim)
-export function dialAt(seat, S, which) {              // a dial's centre in the car (0 speed, 1 revs)
-    const by = clusterY(seat, S), bz = seat[2] + 0.62 - 0.05;
-    return [seat[0] + (which ? -0.095 : 0.095), by - 0.02, bz - 0.013];
+export function dialAt(seat, S, which, out) {         // a dial's centre in the car (0 speed, 1 revs)
+    const by = clusterY(seat, S), bz = seat[2] + 0.62 - 0.05, o = out || DIALO;   // (0.47.0: written in place, no array a frame)
+    o[0] = seat[0] + (which ? -0.095 : 0.095); o[1] = by - 0.02; o[2] = bz - 0.013; return o;
 }

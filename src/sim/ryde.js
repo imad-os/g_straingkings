@@ -34,12 +34,14 @@ export function rydeOrder(tx, tz, name, storyOn) {
         const a = a0 + k * 0.785, r = k < 8 ? 200 + Math.random() * 60 : 300 + Math.random() * 80;
         if (snapTo(player.x + Math.sin(a) * r, player.z + Math.cos(a) * r, true, SP) > 40) continue;
         const n = carRoute(SP[0], SP[1], player.x, player.z, RT, 512); if (n < 2) continue;
-        const L = routeLen(RT, n), sc = L < 180 ? 2000 - L : L;   // (the shortest real way of at least ~180 m) if (sc < bs) { bs = sc; bx = SP[0]; bz = SP[1]; bl = L; }
+        const L = routeLen(RT, n), sc = L < 180 ? 2000 - L : L;   // (the shortest real way of at least ~180 m)
+        if (sc < bs) { bs = sc; bx = SP[0]; bz = SP[1]; bl = L; }   // (0.47.0: this was inside the comment above, so the taxi always started 220 m off as the crow flies)
     }
     if (bs === 1e9) { const a = a0; bx = player.x + Math.sin(a) * 220; bz = player.z + Math.cos(a) * 220; if (nearestRoad(bx, bz, T2)) { bx = T2[0]; bz = T2[2]; } }
     const N = ryde.N = npcMake('taxi', bx, bz, TAXI); taxiRoute(N, player.x, player.z);
     ryde.driver = DRIVERS[Math.floor(Math.random() * DRIVERS.length)]; ryde.stk = 0; ryde.rt = 0; left(); ryde.limit = 90 + ryde.eta * 2.5;
     ryde.st = 1; ryde.tx = tx; ryde.tz = tz; ryde.name = name; ryde.t = 0; ryde.fare = rydeFare(Math.hypot(tx - player.x, tz - player.z)); ryde.ver++;
+    objSt = 0;   // (0.47.0: a new order: its objective built afresh)
     jobs.kind = 'ryde';
     return '';
 }
@@ -62,7 +64,8 @@ export function rydeStep(dt, t) {
     const N = ryde.N; ryde.t += dt;
     if (ryde.st === 1) {                                              // coming to him
         left(); unstick(N, dt);
-        mission.obj = t.ry_eta.replace('%s', ryde.driver).replace('%d', ryde.left < 1000 ? Math.round(ryde.left / 10) * 10 + ' m' : (ryde.left / 1000).toFixed(1) + ' km').replace('%m', Math.max(1, Math.round(ryde.eta / 60)));
+        const lk = ryde.left < 1000 ? Math.round(ryde.left / 10) : 1000 + Math.round(ryde.left / 100), mk = Math.max(1, Math.round(ryde.eta / 60));
+        if (!objSame(1, lk * 1000 + mk, t)) objSet(t.ry_eta.replace('%s', ryde.driver).replace('%d', ryde.left < 1000 ? Math.round(ryde.left / 10) * 10 + ' m' : (ryde.left / 1000).toFixed(1) + ' km').replace('%m', Math.max(1, Math.round(ryde.eta / 60))));   // (0.47.0: rebuilt only when the distance or the minutes change)
         mission.on = true; mission.target = false;
         fx.goal.on = true; fx.goal.x = N.c.x; fx.goal.z = N.c.z; fx.goal.y = N.c.y;
         if ((ryde.rt += dt) > 8 && N.n > 1 && Math.hypot(player.x - N.R[N.n * 2 - 2], player.z - N.R[N.n * 2 - 1]) > 30) { ryde.rt = 0; taxiRoute(N, player.x, player.z); }   // (he walked off: to where he is now)
@@ -75,11 +78,11 @@ export function rydeStep(dt, t) {
         const d = player.on ? Math.hypot(player.x - N.c.x, player.z - N.c.z) : 0;
         fx.goal.on = true; fx.goal.x = N.c.x; fx.goal.z = N.c.z; fx.goal.y = N.c.y;
         ryde.walk = d > 20;
-        if (ryde.walk) { mission.obj = t.ry_walk.replace('%d', Math.round(d / 10) * 10); mission.target = true; mission.tx = N.c.x; mission.tz = N.c.z; routeTick(dt); }
+        if (ryde.walk) { if (!objSame(2, Math.round(d / 10), t)) objSet(t.ry_walk.replace('%d', Math.round(d / 10) * 10)); mission.target = true; mission.tx = N.c.x; mission.tz = N.c.z; routeTick(dt); }
         else { mission.obj = t.ry_board; mission.target = false; }
         if (player.on && (d > ryde.d0 + 80 || ryde.t > 180)) { end(); ryde.msg = 'rydeLeft'; }
     } else if (ryde.st === 3) {                                       // driving him there
-        mission.obj = t.ry_riding.replace('%s', ryde.name); fx.goal.on = false; unstick(N, dt);
+        if (!objSame(3, 0, t)) objSet(t.ry_riding.replace('%s', ryde.name)); fx.goal.on = false; unstick(N, dt);   // (0.47.0: built once a ride)
         const there = npcDrive(N, dt, 12.5);
         if (there || Math.hypot(ryde.tx - N.c.x, ryde.tz - N.c.z) < 18) {      // there: he pays, gets out on the pavement side
             const pay = Math.min(game.money, ryde.fare); why('ryde', ''); game.money -= pay; ryde.paid = pay;
@@ -94,6 +97,10 @@ export function rydeStep(dt, t) {
         else if (jobs.kind === 'ryde') jobs.kind = '';
     }
 }
+// (0.47.0) the objective's words are rebuilt only when what they show changes (st: which line, k: its numbers, t: the language)
+let objSt = 0, objK = -1, objT = null, objS = '';
+function objSame(st, k, t) { if (st === objSt && k === objK && t === objT && mission.obj === objS) return true; objSt = st; objK = k; objT = t; return false; }
+function objSet(s) { objS = s; mission.obj = s; }
 const DRIVERS = ['Karim', 'Youssef', 'Hamid', 'Said', 'Nabil', 'Rachid', 'Omar', 'Mustapha', 'Abdelilah', 'Hicham'];
 const SP = [0, 0], RT = new Float32Array(1024);
 // its way on the GPS's car network (one-way streets kept; a place off the streets: the nearest point a car reaches)

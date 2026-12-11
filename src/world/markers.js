@@ -130,6 +130,7 @@ function init() {
 }
 // the places near the eye: (x, z) of the ring, (bx, by, bz) of the badge, the kind; filled by src/main.js placeMarks each frame
 export const MK = { n: 0, ring: new Float32Array(MAX * 3), badge: new Float32Array(MAX * 3), kind: new Uint8Array(MAX) };
+export function initMarkers() { if (!ringP) init(); }                // (0.47.0: called at load (src/main.js, beside initFx): the first marker compiled two programs and drew the atlas mid-game)
 export function markersTick(dt, night) { marks.t = (marks.t + dt) % 31.41593; marks.night = night; }   // (10 pi: both waves loop, small for mediump)
 export function drawMarkers(vp, view, eye, stats) {
     if (!MK.n || !marks.on) return;
