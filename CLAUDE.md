@@ -905,6 +905,20 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   quit mid-music continues on the next ride). Every vehicle with the radio goes through the one `inCar` edge in main.js (stolen /
   police / patrol cars too; boats and aircraft have no radio). Dev: `SK.openAppId`. Check: `tests/radio.mjs` section 4 (needs the newer SDK
   `_ref/g/sdk`: the old one lacks `MyPC.back`).
+- **0.52.0 the arrest played, criminals doing their crimes** (owner 2026-12-12: "when arresting criminals it should show the handcuffs and
+  the arresting animation"; "the criminals are just standing: criminal behaviour, the one who stole a car can run away and I chase them,
+  each case different"). **`src/sim/arrest.js`** (`AR`, `arrestStart(A, 'cuff' | 'search', done)`, `arrestPlayer` instead of the foot input,
+  `arrestPoses` live rows): the officer steps behind him, right then left wrist behind his back by arm IK (`buildCuffed` / `buildReach` /
+  `WRISTS` in fight/pose.js), cuffs and chain as meshes (`buildAcc` 12-15, `chainPose`), the camera on the clearest side (`camRoom` in
+  player.js); on foot only. A booked suspect waits in cuffs, a police car comes by road, he walks to its door, it drives off (`custody`,
+  `CUST`); before, the call ended and he vanished at once. Busted himself: the same cuffs on him (`AR.me`). **`src/sim/crimes.js`**: a
+  script per kind while a suspect is 'calm' (`S.act`), `crimeReact` how he takes the officer: rob (a victim at gun / knife point), fight
+  (agents' mode 8, `A.duel`), snatch and vandal (new kinds), stolen (gets in, `C.N` drives; rams, bullets, boxing in or ~80 s of chase stop
+  it; then runs / gives up / fights), sus (tries a car's doors), armed (shooting in the air). Runners follow streets (`walkRoute`), agents'
+  mode 6 = held at `fh`; car crimes only on car streets (`carStreet`). The call card says what to do by phase (`cs_*`, `src/i18n-crimes.js`).
+  **Rule: a driven car re-routed mid-street uses `carRoute`, never `npcRoute`/`findRoute` (starts at a far junction: the car leaps).**
+  Dev: `SK.AR`, `SK.CUST`, `cop.want` (the next call's kind), `cop.blind` (suspects do not react). Check: `tests/arrest-scene.mjs <out>
+  [cuff,rob,fight,snatch,vandal,sus,armed,stolen]`. tests/cases.mjs passes whole now (Case 5 too). Not measured on the TV.
 - **0.51.3** (owner: "make it look better, especially on the My PC desktop where it is small"): the icon cropped tight on the car's front (light bar, the green and red stripes, the headlight), colour and contrast lifted, sharpened, a larger corner radius; checked readable at 48 px.
 - **0.51.2** (owner 2026-12-11): the icon is the owner's picture of the Sûreté Nationale police car at sunset (`icon.png` 512x512, the picture's rounded corners made transparent); the README rewritten (name Tanger City, what the game is, both careers, the guide, credits, the icon); the app description in `mypc-app.json` updated.
 - **0.51.1** (owner: "the horn only sounds when I hold L3 for a specific time, shorter or longer it doesn't horn, I need it to horn as long as I press"): `assets/audio/loop/horn.ogg` is 0.3 s of honk and 0.7 s of silence and the loop used to start at a random place, so it only sounded when the press met the honk. Now only its steady part loops (`HORN_A` / `HORN_B` in src/audio/sound.js, a seamless loop pair found on the samples), started at once: the horn sounds as long as the button is down. `tests/horn.mjs` renders 3 s of the loop and checks it is loud throughout with no click. (In a police car a tap of the horn button is still the siren, a hold the horn: 0.46.0.)

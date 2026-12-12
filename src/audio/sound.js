@@ -215,7 +215,7 @@ export function gunshot(size, smg, pitch, id) {    // id 'shotgun' / 'rifle': th
 export function knifeSound() { playSfx('knife', 0.9, 0.92 + Math.random() * 0.16); }
 export function blastSound(gain, rate) { playSfx('blast', gain, rate); }
 // a punch or a bat landing (recorded), a bullet striking a wall
-export function punch(heavy) { playSfx(heavy ? 'impactPunch_heavy_00' + ((Math.random() * 2) | 0) : 'impactPunch_medium_00' + ((Math.random() * 3) | 0), heavy ? 0.9 : 0.75, 0.95 + Math.random() * 0.1); }
+export function punch(heavy, g) { playSfx(heavy ? 'impactPunch_heavy_00' + ((Math.random() * 2) | 0) : 'impactPunch_medium_00' + ((Math.random() * 3) | 0), (heavy ? 0.9 : 0.75) * (g === undefined ? 1 : g), 0.95 + Math.random() * 0.1); }
 export function ricochet(gain) { playSfx('impactGeneric_light_00' + ((Math.random() * 3) | 0), gain, 1.1 + Math.random() * 0.3); }
 // (0.16.4) the phone ringing: the chosen ringtone looped while a call rings, stopped when it is answered / declined / missed
 const RING = { src: null, which: 0 };

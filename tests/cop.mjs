@@ -53,7 +53,7 @@ await page.waitForTimeout(700);
 await shot('cop_call_offered');
 await ev(() => window.SK.openCmdWheel('menu')); await page.waitForTimeout(500);
 const wheel = await ev(() => [...document.querySelectorAll('.cw-it span')].map(e => e.textContent));
-check(wheel.length === 8 && wheel.includes('Cuff') && wheel.includes('Arrest'), 'the command wheel: ' + wheel.join(', '));
+check(wheel.length === 9 && wheel.includes('Cuff') && wheel.includes('Arrest'), 'the command wheel: ' + wheel.join(', '));
 await shot('cop_wheel');
 await ev(() => window.SK.closeCmdWheel(false));
 await ev(() => window.SK.copOrder('accept'));
@@ -70,7 +70,7 @@ check(scene && scene.st === 2 && scene.n >= 1, 'on scene: the suspects are there
 await ev(() => { const K = window.SK, A = K.cop.call.sus[0]; A.sus.nat = 0; K.walkTo(A.x + Math.sin(A.h) * 1.8, A.z + Math.cos(A.h) * 1.8, A.h + Math.PI); K.player.camYaw = A.h; });
 await page.waitForTimeout(900);
 const msgs = [];
-for (const o of ['stop', 'hands', 'cuff', 'search']) { await ev((id) => window.SK.copOrder(id), o); await page.waitForTimeout(500); msgs.push(o + ':' + await ev(() => window.SK.cop.call && window.SK.cop.call.sus[0].sus && window.SK.cop.call.sus[0].sus.st)); if (o === 'hands') await shot('cop_hands_up'); }
+for (const o of ['stop', 'hands', 'cuff', 'search']) { await ev((id) => window.SK.copOrder(id), o); await page.waitForTimeout(500); await page.waitForFunction(() => !window.SK.AR.on, null, { polling: 100, timeout: 15000 }); msgs.push(o + ':' + await ev(() => window.SK.cop.call && window.SK.cop.call.sus[0].sus && window.SK.cop.call.sus[0].sus.st)); if (o === 'hands') await shot('cop_hands_up'); }
 check(msgs.join(' ') === 'stop:stopped hands:hands cuff:cuffed search:cuffed', 'orders: ' + msgs.join(' '));
 const before = await ev(() => ({ m: window.SK.game.money, xp: window.SK.career.xp, arr: window.SK.career.st.arr }));
 await ev(() => window.SK.copOrder('arrest'));
@@ -90,7 +90,7 @@ await page.waitForFunction(() => window.SK.cop.call && window.SK.cop.call.st ===
 const fl = await ev(() => { const K = window.SK, A = K.cop.call && K.cop.call.sus[0]; if (!A) return 'none'; A.sus.nat = 1; K.walkTo(A.x + 3, A.z, 0); return 'ok'; });
 await page.waitForTimeout(600);
 await ev(() => { const K = window.SK, A = K.cop.call.sus[0]; if (A.sus.st === 'calm' || A.sus.st === 'stopped') { A.sus.st = 'calm'; } });
-let fst = ''; for (let i = 0; i < 30 && fst !== 'flee'; i++) { await ev(() => { const K = window.SK, A = K.cop.call.sus[0]; if (A.sus.st !== 'flee') { A.sus.st = 'calm'; A.sus.nat = 2; A.w = 0; K.copOrder('stop'); } }); fst = await ev(() => window.SK.cop.call.sus[0].sus.st); await page.waitForTimeout(100); }
+let fst = ''; for (let i = 0; i < 30 && fst !== 'flee'; i++) { await ev(() => { const K = window.SK, A = K.cop.call.sus[0]; if (A.sus.st !== 'flee') { A.sus.st = 'calm'; A.sus.act = ''; A.sus.nat = 2; A.w = 0; K.copOrder('stop'); } }); fst = await ev(() => window.SK.cop.call.sus[0].sus.st); await page.waitForTimeout(100); }
 check(fst === 'flee', 'a criminal runs from "Stop!" (' + fl + ', ' + fst + ')');
 await page.waitForTimeout(1500);
 await shot('cop_suspect_runs');

@@ -308,6 +308,65 @@ export function buildSwim(P, ph, k) {
     turnLocal(4, 3, body, 0, -0.55 * k, 0); turnLocal(5, 4, body, Math.sin(t) * 0.18 * k, -0.45 * k, 0);   // his face out of the water
     jp(M, 0, body, 0); euler(Rw, 0, 0.12 + 1.15 * k, Math.sin(t) * 0.16 * k); rotSub(0, 21, Rw, V[0], V[1], V[2]);
 }
+// (0.52.0) in handcuffs: his arms behind his back (src/sim/arrest.js), kl / kr how far each (left, right) has gone there (0..1), over
+// whatever clip he plays: standing, walking. The wrists meet over the small of his back, the elbows out and back, the hands' backs
+// to each other; where the wrists are goes into WRISTS (world: left x y z, right x y z), for the officer's hands
+export const WRISTS = new Float32Array(6);
+const HU = new Float32Array(6);
+export function buildCuffed(P, kl, kr) {
+    const body = P.body, sc = personScale(P), km = Math.max(kl, kr);
+    sampleBase(P); if (!frOk) frOk = fistRest();
+    turnLocal(2, 1, body, 0, 0.05 * km, 0); turnLocal(4, 3, body, 0, 0.12 * km, 0); turnLocal(5, 4, body, 0, 0.16 * km, 0);   // (his head down a little)
+    turnLocal(6, 3, body, 0.22 * kl, 0, 0); turnLocal(10, 3, body, -0.22 * kr, 0, 0);                                        // (the shoulders drawn back)
+    jp(M, 0, body, 29); const bx = V[29], by = V[30], bz = V[31];
+    for (let s = 0; s < 2; s++) {
+        const k = s ? kr : kl, sd = s ? -1 : 1, u = s ? 11 : 7, o = s * 3;
+        jp(M, u + 2, body, 20);
+        if (k > 0.001) {
+            jp(M, u, body, 23); jp(M, u + 1, body, 26);
+            // the elbow's side now, and where it ends up: out and back
+            const mx = V[26] - (V[23] + V[20]) * 0.5, my = V[27] - (V[24] + V[21]) * 0.5, mz = V[28] - (V[25] + V[22]) * 0.5, ml = Math.sqrt(mx * mx + my * my + mz * mz) || 1;
+            V[43] = mx / ml * (1 - k) + sd * 0.8 * k; V[44] = my / ml * (1 - k) + 0.1 * k; V[45] = mz / ml * (1 - k) - 0.75 * k;
+            const arc = Math.sin(k * 3.14159) * 0.16;                   // (round his side, not through him)
+            V[40] = V[20] + (bx + sd * 0.062 - V[20]) * k + sd * arc; V[41] = V[21] + (by + 0.045 - V[21]) * k; V[42] = V[22] + (bz - 0.185 - V[22]) * k;
+            // the hand as it is, for the turn
+            const fo = ((body & 1) * 2 + (s ? 0 : 1)) * 7;
+            limbIK(body, u, u + 1, u + 2, u + 2);
+            if (frOk) {
+                frameOf(u + 2, FR);
+                for (let i = 0; i < 3; i++) { HU[i] = FR[i * 3] * FRS[fo] + FR[i * 3 + 1] * FRS[fo + 1] + FR[i * 3 + 2] * FRS[fo + 2]; HU[3 + i] = FR[i * 3] * FRS[fo + 3] + FR[i * 3 + 1] * FRS[fo + 4] + FR[i * 3 + 2] * FRS[fo + 5]; }
+                V[34] = HU[0] * (1 - k) - sd * 0.42 * k; V[35] = HU[1] * (1 - k) - 0.9 * k; V[36] = HU[2] * (1 - k) - 0.12 * k;
+                V[37] = HU[3] * (1 - k) - sd * 0.35 * k; V[38] = HU[4] * (1 - k) + 0.1 * k; V[39] = HU[5] * (1 - k) - 0.9 * k;
+                orient(u + 2, body, 34, 37, FRS[fo], FRS[fo + 1], FRS[fo + 2], FRS[fo + 3], FRS[fo + 4], FRS[fo + 5]);
+            }
+            jp(M, u + 2, body, 20);
+        }
+        toWorld(P, sc, 20, WRISTS, o);
+    }
+}
+// (0.52.0) the officer's hands on the one before him: each wrist eased to a hand's length short of its world point (T: left x y z,
+// right x y z), his chest and head bent to it
+export function buildReach(P, kl, kr, T) {
+    const body = P.body, sc = personScale(P), km = Math.max(kl, kr);
+    sampleBase(P); if (!frOk) frOk = fistRest();
+    turnLocal(1, 0, body, 0, 0.1 * km, 0); turnLocal(2, 1, body, 0, 0.1 * km, 0); turnLocal(4, 3, body, 0, 0.14 * km, 0); turnLocal(5, 4, body, 0, 0.16 * km, 0);
+    for (let s = 0; s < 2; s++) {
+        const k = s ? kr : kl; if (k < 0.001) continue; const sd = s ? -1 : 1, u = s ? 11 : 7, o = s * 3, fo = ((body & 1) * 2 + (s ? 0 : 1)) * 7;
+        toModel(P, sc, T[o], T[o + 1], T[o + 2], 20); jp(M, u, body, 23); jp(M, u + 2, body, 26); jp(M, u + 1, body, 50);
+        let dx = V[20] - V[23], dy = V[21] - V[24], dz = V[22] - V[25]; const dl = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1, fl = 0.085; dx /= dl; dy /= dl; dz /= dl;
+        V[40] = V[26] + (V[20] + sd * 0.015 - dx * fl - V[26]) * k; V[41] = V[27] + (V[21] - dy * fl + 0.015 - V[27]) * k; V[42] = V[28] + (V[22] - dz * fl - V[28]) * k;
+        const mx = V[50] - (V[23] + V[26]) * 0.5, my = V[51] - (V[24] + V[27]) * 0.5, mz = V[52] - (V[25] + V[28]) * 0.5, ml = Math.sqrt(mx * mx + my * my + mz * mz) || 1;
+        V[43] = mx / ml * (1 - k) + sd * 0.55 * k; V[44] = my / ml * (1 - k) - 0.8 * k; V[45] = mz / ml * (1 - k) - 0.2 * k;
+        limbIK(body, u, u + 1, u + 2, u + 2);
+        if (frOk) {
+            frameOf(u + 2, FR);
+            for (let i = 0; i < 3; i++) { HU[i] = FR[i * 3] * FRS[fo] + FR[i * 3 + 1] * FRS[fo + 1] + FR[i * 3 + 2] * FRS[fo + 2]; HU[3 + i] = FR[i * 3] * FRS[fo + 3] + FR[i * 3 + 1] * FRS[fo + 4] + FR[i * 3 + 2] * FRS[fo + 5]; }
+            V[34] = HU[0] * (1 - k) + dx * k; V[35] = HU[1] * (1 - k) + dy * k; V[36] = HU[2] * (1 - k) + dz * k;
+            V[37] = HU[3] * (1 - k) + sd * 0.75 * k; V[38] = HU[4] * (1 - k) + 0.65 * k; V[39] = HU[5] * (1 - k);   // (palms in, thumbs up)
+            orient(u + 2, body, 34, 37, FRS[fo], FRS[fo + 1], FRS[fo + 2], FRS[fo + 3], FRS[fo + 4], FRS[fo + 5]);
+        }
+    }
+}
 // the pose into live row `slot` (floats for the hands' things: src/world/weapons.js; integers for the GPU)
 export function writeRow(P, slot) {
     const L = liveF, o = slot * NB * 12;

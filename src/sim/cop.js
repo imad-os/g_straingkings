@@ -8,6 +8,8 @@ import { agents, spawnAgent, walkAgent, setHostile, freeAgent } from './agents.j
 import { unitFor } from './uniforms.js';
 import { player } from './player.js';
 import { drive } from './drive.js';
+import { arrestStart, arrestStop, arrestBusy, arrestReset, custody, custodyStep, CUST, ME as AME } from './arrest.js';   // (0.52.0 the handcuffs, the prisoner's car)
+import { makeCrime, crimeStep, crimeReact, reactDist, boardCar, unscript, releaseVictim, freeCar } from './crimes.js';   // (0.52.0 what each call's criminals do)
 
 const R = Math.random;
 // the incidents: pay (DH, on a shift), police XP, the radio line, how many suspects, their nature (0 cooperative, 1 aggressive,
@@ -18,8 +20,11 @@ export const KINDS = {
     stolen: { pay: 280, xp: 130, radio: 'stolen', n: 1, nat: [2], w: [0, 4] },
     sus: { pay: 140, xp: 70, radio: 'witness', n: 1, nat: [0, 1], w: [0, 0] },
     armed: { pay: 520, xp: 220, radio: 'shots', n: 2, nat: [2, 2], w: [2, 6] },
+    snatch: { pay: 240, xp: 115, radio: 'onfoot', n: 1, nat: [2], w: [0, 0] },     // (0.52.0: a bag snatched, a car smashed up)
+    vandal: { pay: 200, xp: 95, radio: 'witness', n: 1, nat: [1], w: [1, 1] },
 };
-const KLIST = ['rob', 'fight', 'stolen', 'sus', 'armed'];
+const KLIST = ['rob', 'fight', 'snatch', 'vandal', 'stolen', 'sus', 'armed'];   // (off duty: the first five)
+let lastKind = '';
 // the wheel's commands, in order round the wheel from the top
 export const CMDS = ['stop', 'hands', 'down', 'cuff', 'search', 'arrest', 'accept', 'backup', 'letgo'];   // (0.47.0: Let go, the last: a clean or cooperative suspect released)
 // misconduct: what each crime (src/sim/combat.js crime types 1-12) weighs; at ROGUE his colleagues turn on him
@@ -36,19 +41,20 @@ export function copInit(env) { E = env; }
 const ME = [0, 0];
 function me() { if (!player.on && drive.on && drive.veh) { ME[0] = drive.veh.px; ME[1] = drive.veh.pz; } else { ME[0] = player.x; ME[1] = player.z; } return ME; }
 
-function natPick(K, i) { const L = K.nat; return L.length > 1 && i === 0 ? L[(R() * L.length) | 0] : L[Math.min(i, L.length - 1)]; }
 // a crime somewhere on a street: from d0 to d1 m from him (null: no street there)
-function placeAt(d0, d1) {
-    for (let k = 0; k < 8; k++) {
+function placeAt(d0, d1, car) {                               // (0.52.0 car: on a street cars use, not a lane or a path in a park)
+    for (let k = 0; k < (car ? 24 : 8); k++) {
         const a = R() * 6.2832, d = d0 + R() * (d1 - d0), Q = me(), p = E.roadAt(Q[0] + Math.sin(a) * d, Q[1] + Math.cos(a) * d);   // (0.47.0: me(): his car's place while driving)
-        if (p && Math.hypot(p[0] - Q[0], p[1] - Q[1]) > d0 * 0.7) return p;
+        if (p && Math.hypot(p[0] - Q[0], p[1] - Q[1]) > d0 * 0.7 && (!car || E.carStreet(p[0], p[1]))) return p;
     }
     return null;
 }
 function newCall() {
-    const onShift = career.shift, kind = KLIST[(R() * (onShift ? KLIST.length : 3)) | 0];
-    const p = placeAt(onShift ? 180 : 70, onShift ? 480 : 150); if (!p) return false;
-    cop.call = { kind, x: p[0], z: p[1], h: p[2], st: 0, t: onShift ? 30 : 45, sus: [], out: {}, all: 0, street: E.street(p[0], p[1]), dist: 0, met: false, car: null, farT: 0 };   // (0.47.0 farT: away from the scene)
+    const onShift = career.shift, n = onShift ? KLIST.length : 5; let kind = KLIST[(R() * n) | 0]; if (kind === lastKind) kind = KLIST[(KLIST.indexOf(kind) + 1 + ((R() * (n - 1)) | 0)) % n];   // (0.52.0: never the same twice running)
+    if (cop.want) kind = cop.want;                              // (tests)
+    const p = placeAt(onShift ? 180 : 70, onShift ? 480 : 150, kind === 'stolen' || kind === 'sus' || kind === 'vandal'); if (!p) return false;
+    lastKind = kind;
+    cop.call = { kind, x: p[0], z: p[1], h: p[2], st: 0, t: onShift ? 30 : 45, sus: [], out: {}, all: 0, street: E.street(p[0], p[1]), dist: 0, met: false, car: null, farT: 0, phase: '', vic: null, vt: 0, vs: 0, N: null, rw: 0 };   // (0.47.0 farT: away from the scene)
     cop.made++; cop.ver++;
     E.offered(cop.call);
     return true;
@@ -75,7 +81,7 @@ export function caseCount(tag, out) {
 }
 export function caseEnd() {
     const C = cop.call; if (!C || C.kind !== 'case') return;
-    for (const A of C.sus) if (A.on && A.sus) { A.sus = null; A.pose = ''; if (A.P.hp > 0) freeAgent(A); }
+    for (const A of C.sus) if (A.on && A.sus) { if (A.P.hp > 0 && A.sus.st === 'booked') { A.booked = true; custody(A, E.roadAt); continue; } A.sus = null; A.pose = ''; if (A.P.hp > 0) freeAgent(A); }
     cop.call = null; cop.ver++; cop.nextT = 60 + R() * 60;
 }
 // (0.46.4) suspect i out of play (k: 1 booked, 2 down, 3 escaped): counted on the call under his case's tag and taken off its list,
@@ -89,43 +95,54 @@ export function acceptCall() {
 export function declineCall() { const C = cop.call; if (!C || C.st !== 0) return false; endCall('declined'); return true; }
 function endCall(res) {
     const C = cop.call; if (!C) return;
-    for (const A of C.sus) if (A.on && A.sus) { A.sus = null; A.pose = ''; if (A.P.hp > 0) freeAgent(A); }
-    if (C.car) { const L = E.leftCars(), i = L.indexOf(C.car); if (i >= 0 && !(drive.on && drive.veh === C.car)) L.splice(i, 1); }
+    for (const A of C.sus) if (A.on && A.sus) { if (A.P.hp > 0 && A.sus.st === 'booked') { A.booked = true; custody(A, E.roadAt); continue; } A.sus = null; A.pose = ''; if (A.P.hp > 0) freeAgent(A); }
+    if (AR_A(C)) arrestStop(false);
+    releaseVictim(C); freeCar(C);                               // (0.52.0: the victim walks on, the car stays where it is)
     cop.call = null; cop.lastRes = res; cop.ver++;
     cop.nextT = career.shift ? 45 + R() * 65 : 150 + R() * 110;
     E.ended(C, res);
 }
-// the scene: its suspects (and for a stolen car, the car)
-function makeScene(C) {
-    const K = KINDS[C.kind], hx = Math.cos(C.h), hz = -Math.sin(C.h);
-    for (let i = 0; i < K.n; i++) {
-        const x = C.x + hx * (2.2 + i * 1.4), z = C.z + hz * (2.2 + i * 1.4), A = spawnAgent(1, K.w[Math.min(i, K.w.length - 1)], x, z, C.h + Math.PI / 2);
-        if (!A) continue;
-        A.sus = { nat: natPick(K, i), st: 'calm', t: 0, hold: 0, found: '' }; A.tag = 'sus'; A.mode = 4; A.P.noDie = false;
-        if (C.kind === 'fight' && i === 1) A.h = A.P.h = A.P.rh = C.h - Math.PI / 2;
-        C.sus.push(A);
-    }
-    C.all = C.sus.length;
-    if (C.kind === 'stolen') C.car = E.parkCar(C.x - hx * 3, C.z - hz * 3, C.h);
-}
+function AR_A(C) { return arrestBusy() && C.sus.some(A => A.sus && A.sus.st === 'cuffing'); }
 // a suspect reacts (on seeing him close, or to a command)
 function flee(A) {
+    unscript(A); A.cuff = 0; A.cl = A.cr = 0;
     const Q = me(), dx = A.x - Q[0], dz = A.z - Q[1], d = Math.hypot(dx, dz) || 1, p = E.roadAt(A.x + dx / d * 160, A.z + dz / d * 160);   // (0.47.0: away from his car too)
-    walkAgent(A, p ? p[0] : A.x + dx / d * 160, p ? p[1] : A.z + dz / d * 160, 5.4); A.sus.st = 'flee'; A.sus.t = 0;
-    if (career.shift) E.radio('pursuit');
+    const S = A.sus, tx = p ? p[0] : A.x + dx / d * 160, tz = p ? p[1] : A.z + dz / d * 160;
+    // (0.52.0) along the streets and lanes, not straight into the houses
+    if (!S.path) S.path = new Float32Array(256); S.pn = E.path ? E.path(A.x, A.z, tx, tz, S.path, 128) : 0; S.pi = 1; S.lx = A.x; S.lz = A.z; S.stuck = 0;
+    if (S.pn > 1 && Math.hypot(S.path[2] - A.x, S.path[3] - A.z) < 2.5) S.pi = 2;
+    if (S.pn > S.pi) walkAgent(A, S.path[S.pi * 2], S.path[S.pi * 2 + 1], RUN); else { S.pn = 0; walkAgent(A, tx, tz, RUN); }
+    S.st = 'flee'; S.t = 0;
+    if (career.shift && !S.ran) E.radio('pursuit'); S.ran = true;
 }
-function fight(A) { A.sus.st = 'hostile'; setHostile(A, true); }
-function stopped(A, pose) { A.mode = 4; A.speed = 0; A.gx = A.x; A.gz = A.z; A.sus.st = pose || 'stopped'; A.pose = pose === 'hands' ? 'cower' : pose === 'down' ? 'getUp' : ''; A.poseF = pose === 'down' ? 0 : -1; if (A.hostile) setHostile(A, false); }
+const RUN = 5.4;
+// (0.52.0) the next corner of his way; held up against something: another way
+function runStep(A, S) {
+    if (S.pn > S.pi) {
+        while (S.pi < S.pn - 1 && Math.hypot(S.path[S.pi * 2] - A.x, S.path[S.pi * 2 + 1] - A.z) < 2.6) S.pi++;
+        A.mode = 5; A.gx = S.path[S.pi * 2]; A.gz = S.path[S.pi * 2 + 1]; if (S.pi >= S.pn - 1 && Math.hypot(A.gx - A.x, A.gz - A.z) < 2) { flee(A); return; }
+    }
+    if ((S.stuck += 0.1) > 1.2) { if (Math.hypot(A.x - S.lx, A.z - S.lz) < 1.2) flee(A); S.lx = A.x; S.lz = A.z; S.stuck = 0; }
+}
+function fight(A) { unscript(A); A.sus.st = 'hostile'; setHostile(A, true); }
+function stopped(A, pose) { unscript(A); if (pose === 'hands' || pose === 'down') A.w = 0;   /* (0.52.0: his weapon dropped) */ A.mode = 4; A.speed = 0; A.gx = A.x; A.gz = A.z; A.sus.st = pose || 'stopped'; A.pose = pose === 'hands' ? 'cower' : pose === 'down' ? 'getUp' : ''; A.poseF = pose === 'down' ? 0 : -1; if (A.hostile) setHostile(A, false); }
 function react(A) {
     const S = A.sus; if (S.st !== 'calm') return;
+    if (S.act) { take(A, crimeReact(cop.call, A)); return; }    // (0.52.0: by his crime)
     if (S.nat === 0) stopped(A, 'stopped');
     else if (S.nat === 1) { if (R() < 0.5) flee(A); else stopped(A, 'stopped'); }
     else if (A.w > 0) fight(A); else flee(A);
 }
+function take(A, what) {
+    if (what === 'board') { boardCar(cop.call, A); return 'cs_drives'; }
+    if (what === 'fight') { fight(A); return 'c_resist'; }
+    if (what === 'flee') { flee(A); return 'c_runs'; }
+    stopped(A, what === 'hands' ? 'hands' : 'stopped'); return 'c_stopped';
+}
 // the nearest suspect still in play within d m (or null)
 function nearSus(d) {
     const C = cop.call; if (!C) return null; let B = null, bd = d * d; const Q = me();   // (0.47.0: me())
-    for (const A of C.sus) { if (!A.on || !A.sus || A.P.hp <= 0 || A.sus.st === 'booked' || A.sus.st === 'free') continue; const q = (A.x - Q[0]) ** 2 + (A.z - Q[1]) ** 2; if (q < bd) { bd = q; B = A; } }   // (0.47.0: one let go is out of it)
+    for (const A of C.sus) { if (!A.on || !A.sus || A.P.hp <= 0 || A.sus.st === 'booked' || A.sus.st === 'free' || A.sus.st === 'drive' || A.sus.st === 'cuffing') continue; const q = (A.x - Q[0]) ** 2 + (A.z - Q[1]) ** 2; if (q < bd) { bd = q; B = A; } }   // (0.47.0: one let go is out of it)
     return B;
 }
 
@@ -134,19 +151,25 @@ export function command(id) {
     if (!isPolice()) return '';
     if (id === 'accept') return acceptCall() ? 'c_accepted' : cop.call && cop.call.st > 0 ? 'c_already' : 'c_noCall';
     if (id === 'backup') return callBackup();
+    if (arrestBusy()) return '';                                // (0.52.0: his hands are full)
     const A = nearSus(id === 'stop' ? 22 : id === 'hands' || id === 'down' ? 14 : id === 'letgo' ? 6 : 2.6);   // (0.47.0: Let go, from a few steps)
     E.shout(id);
     if (!A) {
+        if (cop.call && cop.call.N) return 'cs_drives';            // (0.52.0: the thief is in the car)
         if (id === 'stop' || id === 'hands' || id === 'down') return E.obeyNear() ? 'c_civStop' : 'c_noOne';
         return 'c_noSuspect';
     }
     const S = A.sus; cop.ver++;                                 // (0.46.4: the call card shows the change)
     if (id === 'stop') {
+        if (S.st === 'calm' && S.act) return take(A, crimeReact(cop.call, A));
+        if (S.st === 'board') return 'cs_drives';
         if (S.st === 'calm') { if (S.nat === 2 && A.w > 0) { fight(A); return 'c_resist'; } if (S.nat === 2 || (S.nat === 1 && R() < 0.4)) { flee(A); return 'c_runs'; } stopped(A, 'stopped'); return 'c_stopped'; }
         if (S.st === 'flee') { if (S.nat === 1 && R() < 0.55) { stopped(A, 'hands'); return 'c_gives'; } return 'c_runs'; }
         return S.st === 'hostile' ? 'c_resist' : 'c_stopped';
     }
     if (id === 'hands' || id === 'down') {
+        if (S.st === 'board') return 'cs_drives';
+        if (S.st === 'calm' && S.act && (A.w > 0 || S.act === 'stolen' || S.act === 'snatch') && R() < 0.6) return take(A, crimeReact(cop.call, A));   // (0.52.0: caught in the act, not all of them give up at a word)
         if (S.st === 'hostile') { if (A.P.hp < 70 || R() < 0.25) { stopped(A, id); return 'c_gives'; } return 'c_resist'; }
         if (S.st === 'flee') return 'c_runs';
         if (S.st === 'cuffed') return 'c_cuffed';
@@ -156,11 +179,12 @@ export function command(id) {
         if (S.st === 'cuffed') return 'c_cuffed';
         if (S.st === 'hostile' || S.st === 'flee') return 'c_notYet';
         if (S.st === 'calm' || (S.st === 'stopped' && S.nat > 0)) return 'c_handsFirst';
-        S.st = 'cuffed'; A.pose = 'idle'; A.poseF = -1; A.mode = 4; E.sfx('cuff'); return 'c_cuffDone';
+        return cuffing(A, false);
     }
     if (id === 'search') {
         if (S.st === 'hostile' || S.st === 'flee' || S.st === 'calm') return 'c_notYet';
         if (S.found) return 'c_searched';
+        if (S.st !== 'down' && player.on) { const st = S.st; S.st = 'cuffing'; if (arrestStart(A, 'search', () => { if (A.sus === S) { S.st = st; if (st !== 'cuffed') { A.mode = 4; A.pose = st === 'hands' ? 'cower' : ''; A.poseF = -1; } } })) cop.ver++; else S.st = st; }   // (0.52.0: he is patted down)
         const p = S.nat === 2 ? 0.8 : S.nat === 1 ? 0.35 : 0.1; S.found = R() < p ? 'f' + ((R() * 4) | 0) : 'none';
         if (S.found !== 'none') addXp(25);
         return S.found === 'none' ? 'c_clean' : 'c_found';
@@ -168,8 +192,8 @@ export function command(id) {
     if (id === 'arrest') {
         if (S.st === 'hostile' || S.st === 'flee') return 'c_notYet';
         if (S.st === 'calm' || (S.st === 'stopped' && S.nat > 0)) return 'c_handsFirst';
-        if (S.st !== 'cuffed') E.sfx('cuff');                  // (0.46.4: hands up or down, Arrest cuffs him too: one order on the remote, not two)
-        S.st = 'booked'; S.t = 0; career.st.arr++; career.ver++; E.radio('caught'); return 'c_booked';
+        if (S.st !== 'cuffed') return cuffing(A, true);         // (0.46.4: hands up or down, Arrest cuffs him too: one order on the remote, not two)
+        book(A); return 'c_booked';
     }
     if (id === 'letgo') {                                       // (0.47.0) a stopped suspect found clean, or a cooperative one: free to go (dealt with; no misconduct)
         if (S.st === 'hostile' || S.st === 'flee' || S.st === 'calm') return 'c_notYet';
@@ -182,6 +206,18 @@ export function command(id) {
     }
     return '';
 }
+// (0.52.0) the handcuffs put on, played (src/sim/arrest.js); then: Arrest goes on to the booking
+function cuffing(A, then) {
+    if (!player.on) return 'cs_onFoot';
+    const S = A.sus; S.st = 'cuffing'; cop.ver++;
+    if (!arrestStart(A, 'cuff', (ok) => {
+        if (A.sus !== S) return; cop.ver++;
+        if (!ok) { if (S.st === 'cuffing') { if (A.P.hp > 0 && S.nat > 0 && R() < 0.4) flee(A); else stopped(A, 'hands'); } return; }
+        S.st = 'cuffed'; S.hold = 1.5; if (then) { book(A); E.say('c_booked', 0); } else E.say('c_cuffDone', 0);
+    })) { S.st = 'hands'; return 'c_notYet'; }
+    return 'cs_cuffing';
+}
+function book(A) { const S = A.sus; S.st = 'booked'; S.t = 0; career.st.arr++; career.ver++; cop.ver++; E.radio('caught'); }
 // the last suspect's search result, for the message
 export function lastFound() { const A = nearSus(3); return A && A.sus ? A.sus.found : ''; }
 function callBackup() {
@@ -199,6 +235,9 @@ function callBackup() {
 // ---------------------------------------------------------------- each step
 let tick = 0;
 export function copStep(dt) {
+    { const Q = me(); AME[0] = Q[0]; AME[1] = Q[1]; }
+    if (arrestBusy() && !player.on) arrestStop(false);
+    if (CUST.length) custodyStep(dt);                           // (0.52.0: the prisoners' cars)
     if (!isPolice()) { if (cop.call) endCall('gone'); return; }
     if (cop.msgT > 0) cop.msgT -= dt;
     if (cop.mh > 0) cop.mh = Math.max(0, cop.mh - dt / 60);     // (misconduct fades: one point a minute)
@@ -221,10 +260,11 @@ export function copStep(dt) {
     if (C.st === 0) { if ((C.t -= dt) <= 0) endCall(career.shift ? 'missed' : 'gone'); else if (!career.shift && C.dist < 120) acceptCall(); return; }   // (off duty: a crime near him is his)
     if (C.st === 1) {
         if ((C.t -= dt) <= 0) { career.st.fail++; endCall('late'); return; }
-        if (C.dist < 110) { C.st = 2; makeScene(C); cop.ver++; if (!C.sus.length) endCall('gone'); }
+        if (C.dist < 110) { C.st = 2; makeCrime(C, KINDS[C.kind], E); cop.ver++; if (!C.sus.length) endCall('gone'); }
         return;
     }
     if (C.st !== 2) return;
+    if (C.kind !== 'case') crimeStep(C, dt, E, px, pz);         // (0.52.0: what they are doing)
     if ((tick += dt) < 0.1) return; tick = 0;
     let live = 0, booked = 0, gone = 0, near = C.dist;          // (0.47.0 near: to the scene or the nearest suspect, a chase that left it included)
     for (let i = C.sus.length - 1; i >= 0; i--) {
@@ -233,21 +273,25 @@ export function copStep(dt) {
         const d = Math.hypot(A.x - px, A.z - pz);                // (0.47.0: px / pz, his car's place while he drives)
         if (d < near) near = d;
         S.t += 0.1;
-        if (S.st === 'calm') { if (d < (S.nat === 2 ? 26 : 12)) react(A); live++; continue; }
+        if (S.st === 'calm') { if (S.act && A.hostile) take(A, A.w > 0 || R() < 0.4 ? 'fight' : 'flee'); else if (!cop.blind && d < (S.act ? reactDist(C) : S.nat === 2 ? 26 : 12)) react(A); live++; continue; }
+        if (S.st === 'drive' || S.st === 'board' || S.st === 'cuffing') { live++; continue; }   // (0.52.0)
+        if (S.st === 'out') { if (S.t > 0.5) { const w = take(A, S.next); if (w === 'c_resist' && A.w === 0 && R() < 0.5) A.w = 4; cop.ver++; } live++; continue; }
+        if (S.st === 'escaped') { A.escaped = true; freeAgent(A); A.sus = null; outOf(C, i, 3); gone++; continue; }
         if (S.st === 'flee') {
             if (d < 2.2 && player.on) { if ((S.hold += 0.1) > 0.8) stopped(A, 'down'); } else S.hold = 0;   // (caught up with: tackled down)
             if (A.P.hp < 60 || A.P.knock > 0) stopped(A, 'down');
             if (d > 140) { S.st = 'escaped'; A.escaped = true; freeAgent(A); A.sus = null; outOf(C, i, 3); gone++; continue; }
-            if (A.mode === 4 && S.st === 'flee') flee(A);           // (reached where he ran to: on again)
+            if (S.st === 'flee') { if (A.mode === 4) flee(A); else if (S.path) runStep(A, S); }           // (reached where he ran to: on again)
             live++; continue;
         }
         if (S.st === 'hostile') { if (A.P.hp < 45) stopped(A, 'hands'); live++; continue; }
-        if (S.st === 'cuffed') { if (d > 2.4 && player.on && (S.hold -= 0.1) <= 0) { S.hold = 0.5; walkAgent(A, player.x - Math.sin(player.h) * 1.3, player.z - Math.cos(player.h) * 1.3, Math.min(4.5, 1.4 + d * 0.5)); A.pose = ''; } else if (A.mode === 4) A.pose = 'idle'; live++; continue; }
-        if (S.st === 'booked') { if (S.t > 1.5) { A.booked = true; freeAgent(A); A.sus = null; outOf(C, i, 1); } else booked++; continue; }
+        if (S.st === 'cuffed') { if (d > 2.4 && player.on && (S.hold -= 0.1) <= 0) { S.hold = 0.5; walkAgent(A, player.x - Math.sin(player.h) * 1.3, player.z - Math.cos(player.h) * 1.3, Math.min(4.5, 1.4 + d * 0.5)); A.pose = ''; } else if (A.mode === 4) { A.pose = 'idle'; A.mode = 6; A.fh = A.h; } live++; continue; }
+        if (S.st === 'booked') { if (S.t > 1.5) { A.booked = true; custody(A, E.roadAt); outOf(C, i, 1); } else live++; continue; }   // (0.52.0: the call stays until he is handed over: it used to end, and he to vanish, at once)
         if (S.st === 'free') { if (S.t > 6 || d > 30) { freeAgent(A); A.sus = null; outOf(C, i, 4); } else live++; continue; }   // (0.47.0: let go: walks off, then out of play)
         if (d > 60 && (S.st === 'stopped' || S.st === 'hands' || S.st === 'down')) { if (S.nat > 0) flee(A); }   // (left alone, a suspect slips away)
         live++;
     }
+    { const p = phaseOf(C); if (p !== C.phase) { C.phase = p; cop.ver++; } }   // (0.52.0: the card says what to do now)
     if (C.kind === 'case') return;                              // (0.43.0: the case's own steps decide)
     if (near > 400) C.farT += 0.1; else C.farT = 0;
     if (C.farT > 60) { endCall('gone'); return; }               // (0.47.0: he left the scene for a minute: the call goes to someone else)
@@ -259,6 +303,11 @@ export function copStep(dt) {
         } else career.st.fail++;
         endCall(ok ? 'done' : 'failed');
     }
+}
+// (0.52.0) what the scene asks of him now: a car to chase, a runner, a fight, hands up to cuff, one in cuffs to arrest; '' = the crime itself
+function phaseOf(C) {
+    let r = 0; for (const A of C.sus) { const st = !A.sus ? '' : A.sus.st === 'cuffing' && A.cuff ? 'cuffed' : A.sus.st; const k = st === 'drive' || st === 'board' ? 5 : st === 'hostile' ? 4 : st === 'flee' ? 3 : st === 'hands' || st === 'down' || st === 'cuffing' ? 2 : st === 'stopped' ? 1 : st === 'cuffed' ? 1.5 : 0; if (k > r) r = k; }
+    return r === 5 ? 'drive' : r === 4 ? 'shoot' : r === 3 ? 'run' : r === 2 ? 'cuff' : r === 1.5 ? 'book' : r === 1 ? 'stop' : '';
 }
 function stepBackup(dt) {
     const B = cop.backup; if (!B.length) return; const Q = me();   // (0.47.0: they come to his car too)
@@ -300,7 +349,7 @@ export function copCrime(type, x, z, victim) {
     if (cop.msgT <= 0) { cop.msgT = 6; E.say('msg_misconduct', 0); }
     return true;
 }
-export function copReset() { if (cop.call) endCall('gone'); for (const A of cop.backup) if (A.on) freeAgent(A); cop.backup.length = 0; cop.mh = 0; cop.nextT = 35; career.rogue = false; cop.resp = false; }   // (0.47.0: resp)
+export function copReset() { arrestReset(); if (cop.call) endCall('gone'); for (const A of cop.backup) if (A.on) freeAgent(A); cop.backup.length = 0; cop.mh = 0; cop.nextT = 35; career.rogue = false; cop.resp = false; }   // (0.47.0: resp)
 // (0.47.0) after a death or a bust (src/main.js respawn): a hunt by his colleagues over quietly (no "you lost them", no XP taken: the
 // hospital or the bail is the price), those of them still after him gone; a call under way ends at the next step (not the case of the
 // story: its mission decides). Safe to call any time

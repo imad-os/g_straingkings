@@ -199,6 +199,7 @@ for (let i = 0; i < NS; i++) SMOKERS.push({ c: null, smoke: 0, flame: 0 });
 for (let i = 0; i < NBN; i++) BURNS.push({ c: null, smoke: 0, flame: 0 });
 export const wreckHooks = { copDown: null, alarm: null };            // alarm (0.16.4): a parked car hit (src/main.js)                      // src/sim/police.js policeCarDown
 export function carDamage(c, d) {
+    if (c && c.chase && d > 0) c.chase.hp -= d * 0.55;               // (0.52.0: a stolen car he chases, shot at: src/sim/crimes.js)
     if (!c || c.wreck || c.npc || !(d > 0)) return;                 // (a car driven by the story, a taxi, a courier: their own rules)
     if (c.hp === undefined) c.hp = 100;
     if (c.hp <= 0) return;

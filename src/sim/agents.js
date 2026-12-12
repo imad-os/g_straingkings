@@ -55,7 +55,7 @@ function agent() {
         unit: 0, slot: 0, posT: 0,                      // (0.8.4) the law's unit (ACC_U), the place in the team (spread round him), a new spot in posT s
         resist: false, lostT: 0, accK: 1,
         ally: false, tgt: null, tgtT: 0, onAlly: false,   // (0.16.0) the partner: at his side, takes on his enemies (tgt); an enemy's shots at her (onAlly)                // accK: aim (0.13.1: a story crew's, by the mission: src/sim/missions.js)                      // (0.10.8) a robbed driver who only tries to stop him (shoves); seconds he has lost him
-        ctag: '', booked: false, escaped: false, civ: false, pose: '', poseF: -1, sus: null, hold: false, talking: false, gone: false, letgo: false, dest: null, destT: 0.5, best: 0.5, way: null, hat: -1, uniK: 0, hatC: null, bt: 0.5, post: 0, leg: 0, patT: 0.5, pat: 0, pcx: 0.5, pcz: 0.5, pr: 0.5, goT: 0.5, inT: 0.5 };   // (0.47.0: every field set later (cop.js, romance.js, salmawalk.js, spy.js, military.js, missions.js, vice.js, gigs.js, the looks) declared here: one shape for all; timers as doubles)
+        ctag: '', booked: false, escaped: false, civ: false, pose: '', poseF: -1, sus: null, hold: false, talking: false, gone: false, letgo: false, dest: null, destT: 0.5, best: 0.5, way: null, hat: -1, uniK: 0, hatC: null, bt: 0.5, post: 0, leg: 0, patT: 0.5, pat: 0, pcx: 0.5, pcz: 0.5, pr: 0.5, goT: 0.5, inT: 0.5, fh: 0.5, duel: null, cuff: 0, cl: 0.5, cr: 0.5, thru: false };   // (0.47.0: every field set later (cop.js, romance.js, salmawalk.js, spy.js, military.js, missions.js, vice.js, gigs.js, the looks) declared here: one shape for all; timers as doubles)
 }
 export function initAgents() {
     for (let i = 0; i < MAXA; i++) {
@@ -118,6 +118,7 @@ export function spawnAgent(role, w, x, z, h) {
     A.unit = 0; A.slot = 0; A.posT = 0;
     A.resist = false; A.lostT = 0; A.civ = false; A.dmgK = 1; A.accK = 1; A.rateK = 1; A.ring = false; A.cheer = 0; A.friend = false; A.talk = 0; A.walkV = 1.4; P.block = -0.5; P.burn = 0;
     A.ally = false; A.tgt = null; A.tgtT = 0; A.onAlly = false; A.pose = ''; A.poseF = -1; A.sus = null; P.noDie = false; A.hold = false; A.talking = false; A.gone = false; A.letgo = false; A.dest = null;
+    A.fh = h; A.duel = null; A.cuff = 0; A.cl = 0; A.cr = 0; A.thru = false;           // (0.52.0: mode 6 turned to fh, mode 8 fighting duel; the handcuffs: src/sim/arrest.js)
     A.pat = 0;                                                      // (0.47.0: a body used again no longer walks the last story foe's patrol)
     P.on = true; P.hp = role === 0 ? 100 : 85; P.down = 0; P.knock = 0; P.bal = 0; P.threat = false; P.extraLife = 30; P.onHurt = onHurtA; P.onDeath = onDeathA;
     P.x = P.rx = x; P.z = P.rz = z; P.y = A.y; P.h = P.rh = h; P.clip = clipOf('idle'); P.frame = R() * P.clip.n; P.w2 = 0; P.rate = 1; P.stand = true;
@@ -130,7 +131,7 @@ function surfY(x, z, A) { return A && A.P.inRoom && room.on ? room.y : footAt(x,
 
 function onHurtA(P, fx, fz) {                     // shot or struck (and still standing): flinch, and fight back
     const A = P.agent; A.hitT = 0.34; A.act = 0; A.mv = null; A.strafeT = 0;
-    if (!A.hostile && !A.friend) setHostile(A, true);     // (one of his people hit by mistake: no fight with him)
+    if (!A.hostile && !A.friend && !A.cuff && A.tag !== 'custody') setHostile(A, true);     // (one of his people hit by mistake: no fight with him)
     A.arrest = false;
     if (A.role === 0) crime(P.rx, P.rz, 4);         // an attack on an officer
     const dx = P.rx - fx, dz = P.rz - fz, d = Math.hypot(dx, dz) || 1; A.x += dx / d * 0.25; A.z += dz / d * 0.25;
@@ -212,6 +213,18 @@ export function updateAgents(dt) {
             want = 4.4; mh = Math.atan2(cx, cz); if (cd < 1.8) { A.inCar = true; P.on = false; A.mode = 0; }
         } else if (A.mode === 4) {                                  // watching (the fight club's crowd): turned to him
             face = Math.atan2(dx, dz);
+        } else if (A.mode === 6) {                                  // (0.52.0) held, or at something of his own: turned to fh (src/sim/arrest.js, crimes.js)
+            face = A.fh;
+        } else if (A.mode === 8) {                                  // (0.52.0) two people fighting each other (a street fight: src/sim/crimes.js)
+            const B = A.duel;
+            if (!B || !B.on || B.duel !== A || B.P.hp <= 0) { A.duel = null; A.mode = 4; }
+            else {
+                const ex = B.x - A.x, ez = B.z - A.z, ed = Math.sqrt(ex * ex + ez * ez); face = Math.atan2(ex, ez);
+                if (A.act) { /* the blow plays */ }
+                else if (ed > 1.15) { want = ed > 3 ? 3.2 : 1.6; mh = face; }
+                else if (A.cool <= 0 && FTUNE.clips) { fistChain(A, AWP[0], ed, 1); A.cool *= 0.7 + R() * 0.8; }
+                else { if (R() < dt * 0.8) A.side = -A.side; want = 0.9; mh = face + (ed < 0.8 ? 2.4 : 1.57) * A.side; }
+            }
         } else if (A.mode === 5) {                                  // walking somewhere (the story's people)
             const gx = A.gx - A.x, gz = A.gz - A.z, gd = Math.hypot(gx, gz);
             if (gd < 0.5) A.mode = 4; else { want = gd < 1.5 ? Math.min(A.walkV, 0.9) : A.walkV; mh = Math.atan2(gx, gz); }
@@ -321,7 +334,7 @@ export function updateAgents(dt) {
         }
         if (on && player.on && d < 0.7 && d > 1e-3) { A.x -= dx / d * (0.7 - d); A.z -= dz / d * (0.7 - d); }
         if (A.speed > 0.05 && !P.inRoom && d < 150 && openSea(A.x, A.z) && !openSea(A.px, A.pz)) { A.x = A.px; A.z = A.pz; A.speed = 0; }   // (0.25.0: nobody walks into the sea after him)
-        if (P.inRoom) { if (room.on) room.collide(A, 0.3); } else if (d < 150) { AQ.x = A.x; AQ.z = A.z; collideBody(AQ, 0.3); collideTraffic(AQ, 0.3); pushPosts(AQ, 0.25); A.x = AQ.x; A.z = AQ.z; }   // (0.12.1: the fight halls: the room's walls; 0.24.0 moving cars too)
+        if (P.inRoom) { if (room.on) room.collide(A, 0.3); } else if (d < 150 && !A.thru) { AQ.x = A.x; AQ.z = A.z; collideBody(AQ, 0.3); collideTraffic(AQ, 0.3); pushPosts(AQ, 0.25); A.x = AQ.x; A.z = AQ.z; }   // (0.12.1: the fight halls: the room's walls; 0.24.0 moving cars too)
         // stuck against something while running: a side step
         const moved = Math.hypot(A.x - A.px, A.z - A.pz); A.px = A.x; A.pz = A.z;
         if (want > 2 && moved < want * dt * 0.3) { if ((A.stuckT += dt) > 0.8) { A.strafeT = 0.9; A.side = -A.side; A.stuckT = 0; } } else A.stuckT = 0;
@@ -442,7 +455,8 @@ function fistStep(A, W, dt, d) {
     if (!A.actHit && A.actT >= a.hit * f) {
         A.actHit = true;
         const reach = (a.fist ? a.fist[1] + 0.45 : W.reach + 0.45), dmg = W.dmg * M.dmg / MOVES.jab.dmg * 0.5;   // (the jab: half the old punch, the cross 1.75x, the lunge 2x a jab)
-        if (A.ally) { const T = A.tgt; if (T && T.on && Math.hypot(T.x - A.x, T.z - A.z) < reach) { hurt(T.P, dmg * 0.8, A.x, A.z, false); punch(M.heavy); if (staggers(T.P, dmg * 0.8, M.knock) && T.P.hp > 0) knockPerson(T.P, A.x, A.z, M.hitstop); } }
+        if (A.duel) { const B = A.duel, dx = B.x - A.x, dz = B.z - A.z, q = Math.sqrt(dx * dx + dz * dz) || 1; if (q < reach) { B.hitT = 0.34; B.act = 0; B.mv = null; B.P.hitHead = R() < 0.5; B.x += dx / q * 0.12; B.z += dz / q * 0.12; B.P.hp = Math.max(62, B.P.hp - 1.5); if (A.dist < 45) punch(M.heavy, 1 - A.dist / 45); } }   // (0.52.0: each other)
+        else if (A.ally) { const T = A.tgt; if (T && T.on && Math.hypot(T.x - A.x, T.z - A.z) < reach) { hurt(T.P, dmg * 0.8, A.x, A.z, false); punch(M.heavy); if (staggers(T.P, dmg * 0.8, M.knock) && T.P.hp > 0) knockPerson(T.P, A.x, A.z, M.hitstop); } }
         else if (A.onAlly) { if (d < reach) { hurt(agents.ally.P, dmg * A.dmgK, A.x, A.z, false); punch(M.heavy); } }
         else if (player.on && d < reach) { hurtPlayer(dmg * A.dmgK, A.x, A.z); punch(M.heavy); if (staggers(player, dmg * A.dmgK, M.knock) && player.hp > 0 && player.knockT <= 0) knockPlayer(2.6); }
     }
@@ -471,8 +485,8 @@ function animate(A, P, dt) {
     if (A.act === 1) { const c = clipOf(AWP[A.w].clip); P.clip = c; P.frame = Math.min(c.n - 1, A.actT * 30 / 0.8); return; }
     if (A.arrestT > 0.05) { const c = clipOf('interact'); P.clip = c; P.frame = Math.min(c.n - 1, A.arrestT * 30); return; }
     if (A.talk > 0) A.talk -= dt;
-    if (A.pose && A.mode === 4 && A.speed < 0.3) { const c = clipOf(A.pose); P.clip = c; P.frame = A.poseF >= 0 ? Math.min(c.n - 1, A.poseF) : (A.idleT = (A.idleT + dt * 30) % c.n); return; }   // (0.40.0 a suspect: hands up / lying down, src/sim/cop.js)
-    if (A.mode === 4 && A.speed < 0.3) { const tk = A.cheer || A.talk > 0, c = clipOf(tk ? 'talk' : 'idle'); A.idleT = (A.idleT + dt * 30 * (A.cheer ? 1.25 : 1)) % c.n; P.clip = c; P.frame = A.idleT; P.w2 = 0; return; }   // watching: gesturing or standing
+    if (A.pose && (A.mode === 4 || A.mode === 6) && A.speed < 0.3) { const c = clipOf(A.pose); P.clip = c; P.frame = A.poseF >= 0 ? Math.min(c.n - 1, A.poseF) : (A.idleT = (A.idleT + dt * 30) % c.n); return; }   // (0.40.0 a suspect: hands up / lying down, src/sim/cop.js)
+    if ((A.mode === 4 || A.mode === 6) && A.speed < 0.3) { const tk = A.cheer || A.talk > 0, c = clipOf(tk ? 'talk' : 'idle'); A.idleT = (A.idleT + dt * 30 * (A.cheer ? 1.25 : 1)) % c.n; P.clip = c; P.frame = A.idleT; P.w2 = 0; return; }   // watching: gesturing or standing
     const v = A.speed, gun = !AWP[A.w].melee && ((A.hostile && A.sees && !A.arrest) || (A.ally && !!A.tgt && A.tgt.on && A.tgt.P.hp > 0));   // (0.16.0: the partner aims at her target)
     if (gun && v < 0.5) { const c = clipOf('aim'); P.clip = c; P.frame = Math.min(c.n - 1, A.act === 2 ? 9 : 8); return; }
     let a = 0; while (a < LOCO.length - 2 && v > LOCO[a + 1][1]) a++;

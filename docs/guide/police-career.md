@@ -87,6 +87,21 @@ and the flashing lights on or off. **Hold** it for the horn.
 
 ## Dispatch calls
 
+**What you find there** (the call card tells you what to do next):
+
+| Call | What they are doing | When they notice you |
+| --- | --- | --- |
+| Robbery | Holding up a passer-by with a gun or knife | Runs, or turns on you |
+| Street fight | Two men hitting each other | Stop, run or attack |
+| Bag snatcher | Pulling a bag from someone's hands | Runs through the streets |
+| Car vandal | Smashing a parked car with a bat | Runs, or comes at you |
+| Stolen vehicle | Breaking into a car | Drives off: ram it, shoot it, box it in or stay on it until it gives out |
+| Suspicious person | Trying a car's doors | Often stops, may run |
+| Armed criminal | Two men shooting in the street | Shoot it out |
+
+**Cuffing** is done on foot: get out of the car, go up to a suspect with hands up (or on the ground) and give the order.
+You put the handcuffs on; after the arrest a police car comes and takes the suspect away.
+
 - **On shift**, dispatch offers a call every **45-110 seconds**, 180-480 m away, of any kind. **Off duty**, a crime
   happens near you every 150-260 s (70-150 m away, only the lighter kinds); off duty a call pays XP only.
 - A call shows on the call card (with its distance and the seconds left to take it), the minimap (a beacon) and the
@@ -120,7 +135,7 @@ give the order (the D-pad moves the pointer too). It works on foot and at the wh
 | Get down | Then cuff |
 | Cuff | Needs hands up or on the ground first |
 | Search | After cuffing; may find a knife, stolen phones, a pistol or contraband cigarettes |
-| Arrest | After cuffing, or straight away on a suspect with hands up or on the ground (cuffs him too): a van takes the suspect to the station; the call pays |
+| Arrest | After cuffing, or straight away on a suspect with hands up or on the ground (cuffs him too): a police car comes for the suspect; the call pays |
 | Take the call | Accept the offered dispatch call |
 | Backup | Officers come to your side |
 | Let go | From a few steps: frees a stopped or cooperative suspect who was searched and found clean (not in a story case, not one carrying something). Counts as dealt with: half the XP, no pay when nobody was arrested |

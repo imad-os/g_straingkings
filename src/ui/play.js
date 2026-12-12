@@ -207,7 +207,7 @@ function texts(t, where) {
         const C = cop.call, key = C ? C.st * 100000 + Math.round(C.dist / 10) + (C.kind.length << 20) + cop.ver * 7 + (C.st === 0 ? Math.ceil(C.t) * 7919 : 0) : -1;   // (0.46.4: the seconds left to take it)
         if (key !== shown.callK) {
             shown.callK = key; E.call.style.display = C ? 'block' : 'none'; root.classList.toggle('callOn', !!C); E.call.className = 'pcall' + (C ? ' s' + C.st + ' k_' + C.kind : '');
-            if (C) { E.callK.textContent = C.kind === 'case' ? missionTitle(story.idx) : t['ck_' + C.kind]; E.callS.textContent = (C.street || '') + (C.st === 0 ? '  ·  ' + Math.round(C.dist / 10) * 10 + ' m' : ''); E.callD.textContent = C.st === 0 ? t.cl_take.replace('%b', glyph(btnOf(POLICE, PA.cmd))) + '  ·  ' + Math.max(0, Math.ceil(C.t)) + ' s' : C.st === 2 ? (C.kind !== 'case' && C.all > 1 && callBooked(C) ? t.cl_bk.replace('%n', callBooked(C)).replace('%m', C.all) : t.cl_scene) : Math.round(C.dist / 10) * 10 + ' m'; }   // (0.46.4: a case's own title; the distance and the seconds left while offered; how many arrested of several)
+            if (C) { E.callK.textContent = C.kind === 'case' ? missionTitle(story.idx) : t['ck_' + C.kind]; E.callS.textContent = (C.street || '') + (C.st === 0 ? '  ·  ' + Math.round(C.dist / 10) * 10 + ' m' : ''); E.callD.textContent = C.st === 0 ? t.cl_take.replace('%b', glyph(btnOf(POLICE, PA.cmd))) + '  ·  ' + Math.max(0, Math.ceil(C.t)) + ' s' : C.st === 2 ? (C.kind !== 'case' && C.all > 1 && callBooked(C) ? t.cl_bk.replace('%n', callBooked(C)).replace('%m', C.all) + '  ·  ' : '') + (C.kind === 'case' && !C.phase ? t.cl_scene : t['cs_' + (C.phase || C.kind)] || t.cl_scene) : Math.round(C.dist / 10) * 10 + ' m'; }   // (0.46.4: a case's own title; the distance and the seconds left while offered; how many arrested of several)
         }
     } else if (shown.callK !== -1) { shown.callK = -1; E.call.style.display = 'none'; }
     const seen = heat.seen; if (heat.level !== shown.heat || seen !== shown.seen) {
@@ -379,7 +379,8 @@ function drawMinimap(eye, yaw) {
     }
     const A = agents.list;
     for (let i = 0; i < A.length; i++) {
-        const a = A[i]; if (!a.on || a.inCar || a.P.hp <= 0 || (!a.hostile && a.role !== 0)) continue;
+        const a = A[i]; if (a.on && a.sus && a.P.hp > 0 && !a.hostile) { c.beginPath(); c.arc(a.x, a.z, (a.inCar ? 6 : 4.5) / k, 0, 6.2832); c.fillStyle = '#ffb02e'; c.fill(); c.lineWidth = 1.5 / k; c.strokeStyle = '#060a11'; c.stroke(); continue; }   // (0.52.0: the call's suspects, a stolen car's driver)
+        if (!a.on || a.inCar || a.P.hp <= 0 || (!a.hostile && a.role !== 0)) continue;
         c.beginPath(); c.arc(a.x, a.z, 4 / k, 0, 6.2832); c.fillStyle = a.role === 0 ? '#5d8cff' : '#ff4d4d'; c.fill();
     }
     const LK = mission.look;                                         // (0.37.0) a lookout he must keep out of: where he is looking

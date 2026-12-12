@@ -315,7 +315,7 @@ export function playerCamera(dt, eye, look) {
     BQ[0] = p.x; BQ[2] = p.z; gatherCars();
     BQ[0] = p.x - fz * sh; BQ[1] = p.y + 1.55; BQ[2] = p.z + fx * sh; if (blocked()) sh = 0;   // (a wall at his right shoulder: straight behind him)
     const tx = p.x - fz * sh, ty = p.y + 1.55 + 0.08 * k - 0.12 * (p.phoneK || 0), tz = p.z + fx * sh;
-    let dist = (p.camDist + Math.min(1.2, p.speed * 0.12)) * (1 - k) + 1.75 * k;
+    let dist = (p.camDist + Math.min(1.2, p.speed * 0.12)) * (1 - k) + 1.75 * k - (p.arrK || 0) * 1.15;   // (arrK: closer while he puts the handcuffs on, 0.52.0)
     // (0.8.2, owner: "near a car or a wall the camera gets inside it") pulled in before anything between him and it: the
     // buildings and the cars round him, tested along the line and to either side of it (the screen's width near the camera)
     const want = dist;
@@ -355,6 +355,17 @@ export function playerCamera(dt, eye, look) {
     const lf = Math.max(0, lift), la = lift < 0 ? 0.9 : 6 - lf * 3.2, lx = (lift < 0 ? p.x : tx) + fx * cp * la, ly = ty - sp * 1.5 + 0.1 - lf * 0.6 - (lift < 0 ? 0.25 : 0), lz = (lift < 0 ? p.z : tz) + fz * cp * la;   // (lifted: looking down nearer; from his side: a little ahead of him: he stays in sight)
     const ax = E[0] + fx * cp * 30, ay = E[1] - sp * 30, az = E[2] + fz * cp * 30;
     look[0] = lx + (ax - lx) * k; look[1] = ly + (ay - ly) * k; look[2] = lz + (az - lz) * k;
+}
+// (0.52.0) how far back the camera could stand from (x, z) looking along yaw (slope down pitch) before a wall or a car: the arrest
+// picks the clearest side with it (src/sim/arrest.js)
+export function camRoom(x, z, yaw, pitch, far) {
+    const p = player, cp = Math.cos(pitch), sp = Math.sin(pitch), fx = Math.sin(yaw), fz = Math.cos(yaw);
+    BQ[0] = x; BQ[2] = z; nearT = 0; parkX = 1e9; gatherCars();
+    for (let s = 0.4; s < far; s += 0.2) {
+        const a = x - fx * cp * s, b = z - fz * cp * s; BQ[1] = p.y + 1.45 + sp * s;
+        for (let k = -1; k <= 1; k++) { BQ[0] = a - fz * 0.4 * k; BQ[2] = b + fx * 0.4 * k; if (blocked()) return s; }
+    }
+    return far;
 }
 const SIDES = [1, -1];                                             // (his right, then his left: 0.13.1)
 // is the point inside something solid: a building (its lot below the roof) or, near him, a car / a van / a bus
