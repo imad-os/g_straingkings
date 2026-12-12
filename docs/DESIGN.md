@@ -1910,9 +1910,9 @@ source of truth every system asks (`isCriminal()` / `isPolice()`); what each car
 and what is left in todo.md ("Police career": the officer and patrol car models, dispatch, incidents, arrests, traffic stops,
 pursuits). An officer is never wanted: his crimes are misconduct on his record.
 
-## Arrests and crimes (0.52.0, owner 2026-12-12)
+## Arrests and crimes (0.53.0, owner 2026-12-12)
 
-Cuffing and searching are played scenes (~4 s, `src/sim/arrest.js`); the booked suspect is fetched by a police car. Each call's kind has
+Cuffing and searching are played scenes (~4 s, `src/sim/arrest.js`); on a call he takes the suspect to a station himself (0.52.0), in a story case a police car fetches him. Each call's kind has
 its own script until the officer is noticed, then its own odds of fleeing, fighting or giving up (`src/sim/crimes.js`): robbery,
 street fight, bag snatcher, car vandal, stolen car (a car chase), suspicious person, armed men.
 

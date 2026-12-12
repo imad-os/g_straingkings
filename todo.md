@@ -5,10 +5,10 @@ then Step 4; one by one, after each one update this file and push"). Done work l
 release notes of `docs/DESIGN.md` / `CLAUDE.md`. The phone's plan stays in `docs/phone_funcs.md`, the whole game's plan in
 `docs/DESIGN.md` (section 14: Act 2 and Act 3 after this list).
 
-## Arrests and crimes (0.52.0)
+## Arrests and crimes (0.53.0)
 
-- Done: handcuffs and the arrest scene, the prisoner's police car, seven kinds of crime with their own behaviour, the car chase.
-  Open: a handcuff click recording (a light metal sound stands in); how it runs on the TV.
+- Done: handcuffs and the arrest scene, the prisoner's police car in the cases, seven kinds of crime with their own behaviour, the car chase.
+  Open: a handcuff click recording (a light metal sound stands in); how it runs on the TV; Case 5 sometimes stops at "Land near the car" in tests/cases.mjs.
 
 ## Horn (0.51.1)
 Done: the horn sounds as long as the button is held (its recording is mostly silence: only its steady part loops).

@@ -64,7 +64,7 @@ function stepReacts(ms) {
 const KN = []; for (let i = 0; i < 8; i++) KN.push({ P: null, t: 0, stop: 0, dx: 0, dz: 0, done: 0, ph: 0 });
 let KB = null, GU = null;
 export function knockDown(P, fx, fz, stop) {
-    if (!P || !P.on || P.hero || P.rag >= 0 || P.down > 0 || P.seatArr || P.rider || P.knock > 0) return false;
+    if (!P || !P.on || P.hero || P.rag >= 0 || P.down > 0 || P.seatArr || P.rider || P.knock > 0 || (P.agent && P.agent.faint >= 0)) return false;   // (0.52.0: a suspect out cold stays down: src/sim/cop.js)
     if (!KB) { KB = clipOf('knockback'); GU = clipOf('getUp'); } if (!KB || !GU) return false;
     let X = null, xi = 0; for (let i = 0; i < KN.length; i++) if (!KN[i].P) { X = KN[i]; xi = i; break; }
     if (!X) return false;

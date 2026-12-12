@@ -1,4 +1,4 @@
-// (0.52.0) the arrest played and each call's crime: pictures of the cuffing at its moments from the side and behind, the prisoner's
+// (0.53.0) the arrest played and each call's crime: pictures of the cuffing at its moments from the side and behind, the prisoner's
 // car, every kind of call under way; checks: cuffs on, wrists together behind him, the car comes and takes him, the thief drives
 // off / is stopped, nobody just stands.   SDK=... PWCHROME=... node tests/arrest-scene.mjs <out> [cuff,rob,fight,...]
 import { createRequire } from 'node:module';
@@ -57,7 +57,7 @@ if (want('cuff')) {
     await page.waitForTimeout(900); await shot('cuff7_done');
     await ev(() => { const K = window.SK, A = K.cop.call.sus[0]; K.walkTo(A.x - Math.sin(A.h) * 1.4, A.z - Math.cos(A.h) * 1.4, A.h + Math.PI); K.player.camYaw = A.h + 0.5; }); await page.waitForTimeout(900); await shot('cuff8_behind');
     await ev(() => window.SK.copOrder('search')); await page.waitForTimeout(1700); await shot('cuff9_search'); await page.waitForFunction(() => !window.SK.AR.on, null, { polling: 100, timeout: 9000 });
-    console.log('     before arrest', JSON.stringify(await stateOf())); await ev(() => window.SK.copOrder('arrest')); for (let i = 0; i < 5; i++) { await page.waitForTimeout(450); console.log('     ', JSON.stringify(await stateOf()), JSON.stringify(await ev(() => [window.SK.CUST.length, window.SK.AR.on, window.SK.cop.lastRes]))); }
+    console.log('     before arrest', JSON.stringify(await stateOf())); await ev(() => { window.SK.cop.call.kind = 'case'; window.SK.copOrder('arrest'); });   /* (booked on the spot as in a story case: the police car; a call's custody run: tests/subdue.mjs) */ for (let i = 0; i < 5; i++) { await page.waitForTimeout(450); console.log('     ', JSON.stringify(await stateOf()), JSON.stringify(await ev(() => [window.SK.CUST.length, window.SK.AR.on, window.SK.cop.lastRes]))); }
     const cu = await ev(() => window.SK.CUST.map(C => ({ st: C.st, car: !!C.N })));
     check(cu.length === 1 && cu[0].car, 'booked: a police car is on its way (' + JSON.stringify(cu) + ')');
     let last = 99, seen = 0, d0 = 1e9; for (let i = 0; i < 330; i++) {

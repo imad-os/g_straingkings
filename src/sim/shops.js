@@ -74,7 +74,7 @@ export const shops = { near: null, owned: { home: true }, ready: false };
 // (0.36.0) the RC vehicles are bought at the drone shops (kept with what he owns: 'rc0' quadcopter, 'rc1' plane, 'rc2' car).
 // all: every one his (the older checks; src/main.js)
 export const rcShop = { all: false, price: [8500, 12000, 2500] };   // (0.39.0: a camera quadcopter, a fixed-wing FPV plane, a hobby RC car as sold today)
-export const rcOwned = (k) => rcShop.all || !!shops.owned['rc' + k] || (k === 0 && career.id === 'badge');   // (0.43.0: the police drone comes with the patrol car)
+export const rcOwned = (k) => rcShop.all || !!shops.owned['rc' + k] || (k <= 1 && career.id === 'badge');   // (0.43.0: the police drone comes with the patrol car) (0.52.0: the quadcopter and the RC plane)
 let env0 = { state: () => 0, act: () => 1 };                       // the side jobs' states (src/main.js: the export list, courier, races)
 export function setShopEnv(e) { env0 = e; }
 const TMP = new Float32Array(4);

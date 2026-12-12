@@ -18,7 +18,7 @@ import { spawnFx, fx } from '../world/fx.js';
 import { gunshot, punch, ricochet, knifeSound } from '../audio/sound.js';
 import { focusShot, isEnemyP, stats, focus } from './focus.js';
 import { fistInput, fightBusy, fighter } from './fight/fight.js';
-import { copCrime } from './cop.js';
+import { copCrime, copHit } from './cop.js';
 
 // spd: how fast each clip plays (1 = as baked x 0.8); hitAt: when in the clip it lands (one per clip, or one for all);
 // pellets / push: the shotgun's shot and how hard it throws a body; long: a long gun (the muzzle further out); thrown: a bottle
@@ -168,7 +168,8 @@ function release(W, T) {
 // a shot: from the gun, toward the target's chest (sometimes the head, closer = more often) or straight ahead; the first
 // person on the line within 0.45 m is hit, unless a building is in the way first. A shotgun: 8 such lines in a cone, the
 // damage of the pellets that hit one person added up (one hit, one spray of blood), less with distance, a hard push.
-const HITP = [null, null, null, null], HITD = new Float32Array(4);
+const HITP = [null, null, null, null], HITD = new Float32Array(4), HITZ = new Uint8Array(4);   // (0.52.0 HITZ: where each was hit, 0 body, 1 legs, 2 an arm)
+const HZ = new Uint8Array(1);                                     // (0.52.0) the zone of the hit hurt() is given (set just before it; read once, then 0)
 function shoot(W) {
     const A = arms, p = player, T = A.target;
     A.mag[A.cur]--; A.shots++;
@@ -217,10 +218,11 @@ function shoot(W) {
         const hy = gy + ly * hitT - hitP.y, hd = free ? hy > 1.47 && hitP.down <= 0 : hitP === T && head;   // (free aim: the head where the line meets him)
         if (isEnemyP(hitP)) { hitE = true; if (hd && !W.pellets) headE = true; }
         const dd = Math.sqrt(l2) * hitT, dmg = W.dmg * (W.pellets ? Math.max(0.25, 1.3 - dd / W.range) : hd ? 2.6 : 1);
+        const sx = gx + lx * hitT - hitP.rx, sz = gz + lz * hitT - hitP.rz, zn = hitP.down > 0 ? 0 : hy < 0.92 ? 1 : hy < 1.5 && sx * sx + sz * sz > 0.21 * 0.21 ? 2 : 0;   // (0.52.0: the legs, below the hips; an arm, wide of the chest)
         let q = 0; while (q < nh && HITP[q] !== hitP) q++;
-        if (q < nh) HITD[q] += dmg; else if (nh < 4) { HITP[nh] = hitP; HITD[nh] = dmg; nh++; }
+        if (q < nh) { HITD[q] += dmg; if (zn === 1 || HITZ[q] === 0) HITZ[q] = zn; } else if (nh < 4) { HITP[nh] = hitP; HITD[nh] = dmg; HITZ[nh] = zn; nh++; }
     }
-    for (let q = 0; q < nh; q++) { struck(HITP[q]); hurt(HITP[q], HITD[q], gx, gz, true, W.push || 0); HITP[q] = null; }
+    for (let q = 0; q < nh; q++) { struck(HITP[q]); HZ[0] = HITZ[q]; hurt(HITP[q], HITD[q], gx, gz, true, W.push || 0); HITP[q] = null; }
     focusShot(headE, hitE);
 }
 // a punch or a swing: everyone within reach in front (60 degrees) is struck
@@ -245,10 +247,13 @@ export function struck(P) { if (!P || hers(P) || (P.agent && (P.agent.role === 0
 export function hurt(P, dmg, fx0, fz0, shot, push, burn) {    // (burn: fire, src/sim/fire.js: no blood)
     if (P.hp === undefined) P.hp = 100;
     if (!shot && P.block > 0 && Math.random() < P.block) { dmg *= 0.2; }   // a boxer's guard (the fight club)
-    P.hp -= dmg; P.hurtT = 0.4;
+    const zone = HZ[0]; HZ[0] = 0;
+    const sub = P.agent && P.agent.sus ? copHit(P, dmg, fx0, fz0, !!shot, zone) : 0;   // (0.52.0) a suspect in the police career: never killed; down and out cold instead (src/sim/cop.js: 1 taken there, 2 already out cold)
+    if (!sub) P.hp -= dmg; P.hurtT = 0.4;
     if (P.noDie && P.hp < 1) P.hp = 1;                                 // (0.16.0: his partner is wounded, never killed: src/sim/romance.js takes her out)
     const dx = P.rx - fx0, dz = P.rz - fz0, d = Math.hypot(dx, dz) || 1;
-    if (arms.blood && !burn) for (let k = 0; k < (shot ? 6 : 3); k++) spawnFx(1, P.rx, P.y + 1.2 + Math.random() * 0.3, P.rz, dx / d * 1.5 + (Math.random() - 0.5) * 2, Math.random() * 1.5, dz / d * 1.5 + (Math.random() - 0.5) * 2, 0.5, 0.08, 0.16, 0.45, 0.05, 0.04, 8);
+    if (arms.blood && !burn && sub !== 2) for (let k = 0; k < (shot ? 6 : 3); k++) spawnFx(1, P.rx, P.y + 1.2 + Math.random() * 0.3, P.rz, dx / d * 1.5 + (Math.random() - 0.5) * 2, Math.random() * 1.5, dz / d * 1.5 + (Math.random() - 0.5) * 2, 0.5, 0.08, 0.16, 0.45, 0.05, 0.04, 8);
+    if (sub) return;
     if (P.hp <= 0) {
         const k = push || (shot ? 1.5 : 3);
         P.down = P.extraLife || 40; P.free = 0; P.fear = 0; P.vx = dx / d * k; P.vz = dz / d * k;

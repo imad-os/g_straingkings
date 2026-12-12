@@ -1,4 +1,4 @@
-// (0.52.0, owner: "when arresting criminals it should show the handcuffs and the arresting animation") The arrest, played: the
+// (0.53.0, owner: "when arresting criminals it should show the handcuffs and the arresting animation") The arrest, played: the
 // suspect is made to turn his back (lifted off the ground first when he lies there), the officer steps up behind him, takes one
 // wrist and then the other behind his back, the cuffs close on each (real meshes: src/world/weapons.js buildAcc 12-15), a hand
 // on his shoulder, done. The suspect keeps the cuffs on and his arms behind him, standing and walking. Booked, he does not vanish:
@@ -14,7 +14,7 @@ import { clipOf } from '../world/people.js';
 import { playSfx } from '../audio/sound.js';
 import { world } from '../world/world.js';
 
-export const AR = { on: false, kind: '', A: null, t: 0, ph: 0, h: 0, sx: 0, sz: 0, rise: 0, side: 1, pitch: 0.16, kl: 0, kr: 0, kh: 0, done: null, me: 0, n: 0 };   // ph: 0 lifting him / stepping up, 1 the hands; kl / kr: the officer's hands on the left / right wrist; me: his own arms behind him (arrested himself)
+export const AR = { on: false, kind: '', A: null, t: 0, ph: 0, h: 0, sx: 0, sz: 0, rise: 0, f0: 0, side: 1, pitch: 0.16, kl: 0, kr: 0, kh: 0, done: null, me: 0, n: 0 };   // ph: 0 lifting him / stepping up, 1 the hands; kl / kr: the officer's hands on the left / right wrist; me: his own arms behind him (arrested himself)
 const CAMS = [1.2, 0.8, 1.7, 0.5, 2.1];                       // where the camera may stand (rad from the line the two stand on)
 const GAP = 0.66;                                              // the officer's place behind him (m)
 const T_R = 0.15, T_L = 1.05, T_IN = 0.55, T_END = 2.35;       // the right wrist, the left wrist: when each starts, how long; the end
@@ -27,7 +27,8 @@ export function arrestStart(A, kind, done) {
     const dx = A.x - player.x, dz = A.z - player.z;
     AR.on = true; AR.kind = kind; AR.A = A; AR.t = 0; AR.ph = 0; AR.done = done; AR.kl = AR.kr = AR.kh = 0; AR.n++;
     AR.h = Math.hypot(dx, dz) > 0.2 ? Math.atan2(dx, dz) : player.h;
-    AR.rise = A.pose === 'getUp' ? 1 : 0;                      // lying: up first
+    AR.rise = A.pose === 'getUp' || A.faint >= 0 ? 1 : 0; AR.f0 = A.faint >= 0 ? A.fbase : 0;   // lying, or out cold (0.53.0): up first, from where he lies
+    if (A.faint >= 0) { A.faint = -0.5; A.fup = 0; }
     // the camera comes round to the side, the clearest one (a wall, a car in the way), the nearer first
     const near = Math.sin(player.camYaw - AR.h) >= 0 ? 1 : -1, cx = A.x - Math.sin(AR.h) * 0.4, cz = A.z - Math.cos(AR.h) * 0.4; let best = -1; AR.side = near * 1.2; AR.pitch = 0.16;
     for (let k = 0; k < CAMS.length; k++) for (let s = 0; s < 2; s++) for (let q = 0; q < 2; q++) {
@@ -58,7 +59,7 @@ export function arrestPlayer(dt) {
     p.h += ang((gd > 0.7 ? Math.atan2(gx, gz) : AR.h) - p.h) * Math.min(1, dt * 9); p.aimPose = false;
     if (AR.ph === 0) {
         if (AR.rise) {                                         // lifted to his feet, turned away
-            const c = clipOf('getUp'); A.pose = 'getUp'; A.poseF = Math.min(c.n - 1, AR.t / 1.25 * (c.n - 1)); AR.kh = ss(AR.t / 0.5);
+            const c = clipOf('getUp'); A.pose = 'getUp'; A.poseF = AR.f0 + Math.min(1, AR.t / 1.25) * (c.n - 1 - AR.f0); AR.kh = ss(AR.t / 0.5);
             if (AR.t >= 1.25) { AR.rise = 0; A.pose = 'idle'; A.poseF = -1; A.fh = AR.h; AR.t = 0.0; }
         } else { A.fh = AR.h; AR.kh = Math.max(0, AR.kh - dt * 3); if ((gd < 0.1 && Math.abs(ang(A.h - AR.h)) < 0.12 && AR.t > 0.45) || AR.t > 2.2) { AR.ph = 1; AR.t = 0; } }
         return true;
@@ -129,9 +130,22 @@ function letGone(i) {
     if (C.A && C.A.on && C.A.tag === 'custody') freeAgent(C.A);
     if (C.N && !CUST.some(B => B.N === C.N)) npcFree(C.N);
 }
+// at a station: he walks in at its door (x, z), and is gone inside
+export function intoStation(A, x, z) {
+    A.sus = null; A.tag = 'custody'; A.pose = ''; A.poseF = -1; A.hostile = false; A.P.threat = false; walkAgent(A, x, z, 1.5);
+    if (CUST.length >= 4) letGone(0);
+    CUST.push({ A, N: null, st: 3, t: 0, wait: 0, dx: x, dz: z, off: 0, held: 0, tries: 0, lx: A.x, lz: A.z });
+}
 export function custodyStep(dt) {
     for (let i = CUST.length - 1; i >= 0; i--) {
         const C = CUST[i], A = C.A, N = C.N; C.t += dt;
+        if (C.st === 3) {
+            if (!A.on || A.tag !== 'custody') { CUST.splice(i, 1); continue; }
+            if (A.mode !== 5) walkAgent(A, C.dx, C.dz, 1.5);
+            if ((C.held += dt) > 1) { if (Math.hypot(A.x - C.lx, A.z - C.lz) < 0.5) A.thru = true; C.lx = A.x; C.lz = A.z; C.held = 0; }
+            if (Math.hypot(A.x - C.dx, A.z - C.dz) < 1 || C.t > 45) letGone(i);
+            continue;
+        }
         const far = A ? Math.hypot(A.x - ME[0], A.z - ME[1]) : 0;
         if (A && (!A.on || A.tag !== 'custody' || A.P.hp <= 0)) { C.A = null; }
         if (C.A && (far > 110 || C.t > 100)) { letGone(i); continue; }

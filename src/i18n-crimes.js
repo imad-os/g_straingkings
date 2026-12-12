@@ -1,4 +1,4 @@
-// (0.52.0) the crimes' scenes and the arrest (src/sim/crimes.js, arrest.js): two more kinds of call, what the call card asks at each
+// (0.53.0) the crimes' scenes and the arrest (src/sim/crimes.js, arrest.js): two more kinds of call, what the call card asks at each
 // moment, what the one robbed says. Merged into TEXT by src/i18n.js; every string in en / fr / es / ar.
 export const CRIMETXT = {
     en: {

@@ -13,6 +13,7 @@ import { CARSTXT } from './i18n-cars.js';
 import { CAREERTXT } from './i18n-career.js';
 import { CRIMETXT } from './i18n-crimes.js';   // (0.52.0)
 import { FIXTXT } from './i18n-fix.js';   // (0.47.0)
+import { SUBTXT } from './i18n-subdue.js';   // (0.52.0)
 import { MENUTXT } from './i18n-menu.js';   // (0.48.0)
 // Every text of the game in English, French, Spanish and Arabic (fallback English; Arabic mirrors menus only).
 export const TEXT = {
@@ -343,4 +344,5 @@ for (const l in CARSTXT) { const C = CARSTXT[l]; for (const k in C) if (k === 'g
 for (const l in CAREERTXT) { const C = CAREERTXT[l]; for (const k in C) if (k === 'tk_o') Object.assign(TEXT[l].tk_o, C[k]); else if (k === 'tk') Object.assign(TEXT[l].tk, C[k]); else TEXT[l][k] = C[k]; }   // 0.40.0: the police career (src/i18n-career.js)
 for (const l in CRIMETXT) Object.assign(TEXT[l], CRIMETXT[l]);   // 0.52.0: the crimes' scenes
 for (const l in FIXTXT) Object.assign(TEXT[l], FIXTXT[l]);   // 0.47.0: the texts the fixes added (src/i18n-fix.js)
+for (const l in SUBTXT) { Object.assign(TEXT[l], SUBTXT[l]); TEXT[l].cs_faint = SUBTXT[l].sb_out; }   // 0.52.0: the police career's non-lethal force and custody (src/i18n-subdue.js)
 for (const l in MENUTXT) Object.assign(TEXT[l], MENUTXT[l]);   // 0.48.0: the menus' one layout, renamed rows (src/i18n-menu.js)

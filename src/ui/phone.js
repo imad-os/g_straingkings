@@ -901,6 +901,7 @@ function callRows(t) {
     const C = cop.call; if (!C || C.kind === 'case') return [{ t: t.cr_noCall, cls: 'dim' }];
     const R = [{ t: t.cr_callHead, cls: 'sec' }, { t: t['ck_' + C.kind], s: (C.street || '') + '  ·  ' + Math.round(C.dist / 10) * 10 + ' m', r: C.st === 2 ? '●' : '' }];
     if (C.st === 0) R.push({ t: t.cw_accept, cls: 'good', act: () => E.acceptCall && E.acceptCall() }, { t: t.cr_decline, cls: 'warn', act: () => E.declineCall && E.declineCall() });
+    else if (C.tr) R.push({ t: t.cr_wayStation, s: t.sb_toStation.replace('%n', '' + C.sus.filter(A => A.sus && (A.sus.st === 'custody' || A.sus.st === 'held')).length).replace('%d', Math.round(C.dist / 10) * 10), act: () => toStation() });   // (0.52.0: those he arrested, to a station)
     else R.push({ t: C.st === 2 ? t.cl_scene : t.cl_go.replace('%s', C.street || ''), act: () => go({ k: 'pin', id: 'call', n: t['ck_' + C.kind], x: C.x, z: C.z }) });
     return R;
 }

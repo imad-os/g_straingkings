@@ -1,4 +1,4 @@
-// (0.52.0, owner: "the criminals are just standing and they do nothing: they need to do some criminal behaviour, like the one who
+// (0.53.0, owner: "the criminals are just standing and they do nothing: they need to do some criminal behaviour, like the one who
 // stole a car can run away and I chase them, each case needs to be different") What each call's criminals are doing when the
 // officer gets there, and how they take his coming (src/sim/cop.js calls in):
 //   rob      one holds up a passer-by (hands up before his gun or knife); seen, he runs for it or turns on the officer
