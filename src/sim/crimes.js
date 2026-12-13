@@ -5,8 +5,9 @@
 //   fight    two of them really fighting: blows, steps, flinches; they break it up, run or turn on him when he is close
 //   snatch   a bag pulled from a passer-by's hands: he gets it loose as the officer comes and runs through the streets
 //   vandal   a man smashing a parked car with a bat, glass and dents; he runs, or comes on with the bat
-//   stolen   a thief working on a car's door with its alarm going: he gets in and drives off; a chase by car: rammed, shot up, boxed in
-//            or worn down the car stops, then he runs, gives up or fights
+//   stolen   (0.54.0) the thief already at the wheel of the car he took, driving it through the streets (the GPS on it); the officer
+//            close, a ram, a shot or the siren: he races off; a chase by car: rammed, shot up, boxed in or worn down the car stops,
+//            then he runs, gives up or fights
 //   sus      someone going round a parked car, trying its doors, looking over his shoulder
 //   armed    two armed men shooting in the street; people run; they shoot it out
 // Each suspect's state is cop.js's (A.sus.st); while it is 'calm' his script here runs. No allocation per step.
@@ -62,7 +63,7 @@ export function makeCrime(C, K, E) {
         C.car = E.parkCar(kx, kz, C.h); if (C.car) { C.car.npc = true; C.car.fixed = true; C.car.mission = 'call'; }
         const A = suspect(C, K, 0, kx + rx * 1.35 + fx * 0.3, kz + rz * 1.35 + fz * 0.3, out + Math.PI);
         if (A) { A.pose = C.kind === 'vandal' ? 'swingIdle' : 'interact'; A.poseF = C.kind === 'vandal' ? -1 : 0; }
-        if (C.kind === 'stolen') C.N = null;
+        if (C.kind === 'stolen') { C.N = null; if (A && C.car) takeWheel(C, A, E, false); }   // (0.54.0, owner: "it must be driving it, and I can chase it by car": he drove off with it before the officer got there)
         C.kx = kx; C.kz = kz; C.rx = rx; C.rz = rz; C.fx = fx; C.fz = fz;
     }
     C.all = C.sus.length;
@@ -132,10 +133,10 @@ export function crimeReact(C, A) {
     switch (C.kind) {
         case 'rob': return A.w === 2 ? (r < 0.4 ? 'fight' : 'flee') : r < 0.25 ? 'fight' : 'flee';
         case 'snatch': return 'flee';
-        case 'fight': return S.i === 0 ? (r < 0.4 ? 'flee' : r < 0.6 ? 'fight' : 'stop') : r < 0.3 ? 'flee' : 'stop';
-        case 'vandal': return r < 0.35 ? 'fight' : r < 0.85 ? 'flee' : 'stop';
+        case 'fight': return r < 0.55 ? 'flee' : 'fight';         // (0.54.0, owner: "the criminals must never stay standing still, they either run or drive to escape or fight")
+        case 'vandal': return r < 0.4 ? 'fight' : 'flee';
         case 'stolen': return C.car && C.car.hp > 0 ? 'board' : 'flee';
-        case 'sus': return S.nat === 0 ? 'stop' : r < 0.6 ? 'flee' : 'stop';
+        case 'sus': return r < 0.7 ? 'flee' : 'fight';
         case 'armed': return S.i === 1 && r < 0.2 ? 'flee' : 'fight';
     }
     return '';
@@ -147,10 +148,18 @@ function sideOf(C, A) { return (A.x - C.car.x) * Math.cos(C.car.h) - (A.z - C.ca
 function boardStep(C, A, S, dt, E) {
     S.q += dt; if (!C.car) { S.st = 'calm'; return; }
     if (S.q < 1.1) return;                                      // (the door, the seat)
-    const c = C.car; A.inCar = true; A.P.on = false; playSfx('impactMetal_heavy_001', Math.max(0, 0.4 * (1 - A.dist / 60)), 0.85);
-    c.lights = 1; const N = C.N = { c, R: new Float32Array(1024), n: 0, i: 0, s: 0, v: 0, hp: 100, go: true, ghost: 2.5, stuck: 0, hitT: 0, cor: 0, far: 0, t: 0 }; c.chase = N;
-    runTo(N, E); S.st = 'drive'; S.t = 0; E.radio('pursuit'); E.say('cs_drives', 0); E.follow(c.x, c.z, true);
+    playSfx('impactMetal_heavy_001', Math.max(0, 0.4 * (1 - A.dist / 60)), 0.85);
+    takeWheel(C, A, E, true);
 }
+// (0.54.0) the thief at the wheel: cruising with the car as if it were his (flee false: he has not seen the officer yet), or racing off
+function takeWheel(C, A, E, flee) {
+    const c = C.car, S = A.sus; unscript(A); A.inCar = true; A.P.on = false;
+    c.lights = 1; const N = C.N = { c, R: new Float32Array(1024), n: 0, i: 0, s: 0, v: 0, hp: 100, go: true, ghost: 2.5, stuck: 0, hitT: 0, cor: 0, far: 0, t: 0, flee: false, ft: 0 }; c.chase = N;
+    runTo(N, E); S.st = 'drive'; S.t = 0; E.follow(c.x, c.z, true);
+    if (flee) carFlee(C, E);
+}
+// he has seen the officer (cop.js: close, the siren), or the car was rammed or shot at: away at full speed, the chase is on
+export function carFlee(C, E) { const N = C.N; if (!N || N.flee) return; N.flee = true; N.ft = 0; E.radio('pursuit'); E.say('cs_drives', 0); E.follow(N.c.x, N.c.z, true); }
 // somewhere 500-800 m off, ahead rather than back
 function runTo(N, E) {
     for (let k = 0; k < 6; k++) {
@@ -166,17 +175,21 @@ function driveStep(C, A, S, dt, E, px, pz) {
     const d = Math.hypot(c.x - px, c.z - pz);
     if (N.hp > 0) {
         c.bk = 0;
-        if (npcDrive(N, dt, (d < 60 ? 16.5 : 13.5) * (0.6 + 0.4 * N.hp / 100))) runTo(N, E);
+        if (npcDrive(N, dt, N.flee ? (d < 60 ? 16.5 : 13.5) * (0.6 + 0.4 * N.hp / 100) : 9.5)) runTo(N, E);   // (0.54.0: unseen, at a town speed)
         if (N.v < 0.6) { if ((N.stuck += dt) > 1.6) { N.ghost = 3; N.stuck = 0; } } else N.stuck = 0;
         ram(N);
-        if (d < 8 && N.v < 2.2 && drive.on) N.cor += dt; else N.cor = Math.max(0, N.cor - dt * 0.5);   // (boxed in)
-        if (N.cor > 1.6) N.hp = 0;
-        if (N.t > 80 && d < 70) N.hp -= dt * 5;                 // (pushed hard that long, the car gives out)
+        if (!N.flee) { if (N.hp < 100) carFlee(C, E); }         // (0.54.0: rammed or shot at before he saw the officer)
+        else {
+            N.ft += dt;
+            if (d < 8 && N.v < 2.2 && drive.on) N.cor += dt; else N.cor = Math.max(0, N.cor - dt * 0.5);   // (boxed in)
+            if (N.cor > 1.6) N.hp = 0;
+            if (N.ft > 80 && d < 70) N.hp -= dt * 5;            // (pushed hard that long, the car gives out) (0.54.0: from the chase's start)
+        }
     } else { N.v = Math.max(0, N.v - dt * 9); c.bk = 1; N.R && npcCoast(N, dt); if (R() < dt * 8) spawnFx(1, c.x + Math.sin(c.h) * 1.7, c.y + 1.0, c.z + Math.cos(c.h) * 1.7, (R() - 0.5) * 0.6, 1.2, (R() - 0.5) * 0.6, 2.2, 0.5, 1.8, 0.45, 0.44, 0.44, -0.1); }
     c.hp = Math.max(26, N.hp); A.x = c.x; A.z = c.z; A.y = c.y; A.dist = d; C.x = c.x; C.z = c.z;
     E.follow(c.x, c.z, false);
-    N.far = d > 230 ? N.far + dt : 0;
-    if (N.far > 9) { S.st = 'escaped'; return; }
+    N.far = N.flee && d > 260 ? N.far + dt : 0;                 // (0.54.0: only once the chase is on; a little more room)
+    if (N.far > 12) { S.st = 'escaped'; return; }
     if (N.hp <= 0 && N.v < 0.3) bail(C, A, S);
 }
 function npcCoast(N, dt) { const n = N.n; N.i = Math.min(N.i, n - 2); const c = N.c; c.x += Math.sin(c.h) * N.v * dt; c.z += Math.cos(c.h) * N.v * dt; }
@@ -193,6 +206,6 @@ function ram(N) {
 function bail(C, A, S) {
     const c = C.N.c, hx = Math.cos(c.h), hz = -Math.sin(c.h); let s = 1; if (insideLot(c.x + hx * 1.5, c.z + hz * 1.5)) s = -1;
     A.inCar = false; A.P.on = true; A.x = A.px = c.x + hx * 1.45 * s; A.z = A.pz = c.z + hz * 1.45 * s; A.h = A.P.rh = Math.atan2(hx * s, hz * s); A.speed = 0; A.hitT = 0.4; A.act = 0; A.P.rx = A.x; A.P.rz = A.z; A.P.y = c.y;
-    freeCar(C); const r = R(); S.act = ''; S.t = 0; S.next = r < 0.55 ? 'flee' : r < 0.82 ? 'hands' : 'fight'; S.st = 'out';
+    freeCar(C); const r = R(); S.act = ''; S.t = 0; S.next = r < 0.65 ? 'flee' : 'fight'; S.st = 'out';   // (0.54.0: out of the car he runs or fights, never just stands)
 }
 export function freeCar(C) { const c = C.car; C.N = null; if (!c) return; c.npc = false; c.fixed = false; c.mission = ''; c.chase = null; c.lights = 0; c.bk = 0; C.car = null; }   // (left there as any car; far off and old it goes: garage.js strayStep)

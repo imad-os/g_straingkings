@@ -9,7 +9,7 @@ import { unitFor } from './uniforms.js';
 import { player } from './player.js';
 import { drive } from './drive.js';
 import { arrestStart, arrestStop, arrestBusy, arrestReset, custody, custodyStep, intoStation, CUST, ME as AME } from './arrest.js';   // (0.52.0 the handcuffs, the prisoner's car)
-import { makeCrime, crimeStep, crimeReact, reactDist, boardCar, unscript, releaseVictim, freeCar } from './crimes.js';   // (0.52.0 what each call's criminals do)
+import { makeCrime, crimeStep, crimeReact, reactDist, boardCar, unscript, releaseVictim, freeCar, carFlee } from './crimes.js';   // (0.52.0 what each call's criminals do)
 
 const R = Math.random;
 // the incidents: pay (DH, on a shift), police XP, the radio line, how many suspects, their nature (0 cooperative, 1 aggressive,
@@ -155,7 +155,7 @@ export function command(id) {
     const A = nearSus(id === 'stop' ? 22 : id === 'hands' || id === 'down' ? 14 : id === 'letgo' ? 6 : 2.6);   // (0.47.0: Let go, from a few steps)
     E.shout(id);
     if (!A) {
-        if (cop.call && cop.call.N) return 'cs_drives';            // (0.52.0: the thief is in the car)
+        if (cop.call && cop.call.N) { const N = cop.call.N, Q = me(); if (!N.flee && (id === 'stop' || id === 'hands' || id === 'down') && Math.hypot(N.c.x - Q[0], N.c.z - Q[1]) < 45) carFlee(cop.call, E); return 'cs_drives'; }   // (0.52.0: the thief is in the car) (0.54.0: told to stop, he races off)
         if (id === 'stop' || id === 'hands' || id === 'down') return E.obeyNear() ? 'c_civStop' : 'c_noOne';
         return 'c_noSuspect';
     }
@@ -165,13 +165,13 @@ export function command(id) {
         if (S.st === 'calm' && S.act) return take(A, crimeReact(cop.call, A));
         if (S.st === 'board') return 'cs_drives';
         if (S.st === 'calm') { if (S.nat === 2 && A.w > 0) { fight(A); return 'c_resist'; } if (S.nat === 2 || (S.nat === 1 && R() < 0.4)) { flee(A); return 'c_runs'; } stopped(A, 'stopped'); return 'c_stopped'; }
-        if (S.st === 'flee') { if (S.nat === 1 && R() < 0.55) { stopped(A, 'hands'); return 'c_gives'; } return 'c_runs'; }
+        if (S.st === 'flee') { if (S.nat === 1 && !S.act && R() < 0.55) { stopped(A, 'hands'); return 'c_gives'; } return 'c_runs'; }   // (0.54.0: a call's criminal runs on until caught)
         return S.st === 'hostile' ? 'c_resist' : 'c_stopped';
     }
     if (id === 'hands' || id === 'down') {
         if (S.st === 'board') return 'cs_drives';
-        if (S.st === 'calm' && S.act && (A.w > 0 || S.act === 'stolen' || S.act === 'snatch') && R() < 0.6) return take(A, crimeReact(cop.call, A));   // (0.52.0: caught in the act, not all of them give up at a word)
-        if (S.st === 'hostile') { if (A.P.hp < 70 || R() < 0.25) { stopped(A, id); return 'c_gives'; } return 'c_resist'; }
+        if (S.st === 'calm' && S.act) return take(A, crimeReact(cop.call, A));   // (0.52.0: caught in the act, not all of them give up at a word) (0.54.0: none of them: they run or fight)
+        if (S.st === 'hostile') { if (A.P.hp < 70 || (!S.act && R() < 0.25)) { stopped(A, id); return 'c_gives'; } return 'c_resist'; }   // (0.54.0: a call's criminal fights on until hurt)
         if (S.st === 'flee') return 'c_runs';
         if (S.st === 'cuffed') return 'c_cuffed';
         stopped(A, id); return id === 'hands' ? 'c_hands' : 'c_down';
@@ -240,7 +240,7 @@ export function copHit(P, dmg, fx, fz, shot, zone) {
     if (zone === 1 || P.hp <= FAINT_HP) { faint(A, fx, fz); return 1; }
     A.hitT = 0.34;                                               // (the flinch)
     if (S.st === 'hostile' && zone === 2) stopped(A, 'hands');   // (disarmed: he gives up)
-    else if (S.st === 'calm' || S.st === 'stopped') { if (S.nat === 2 && A.w > 0) fight(A); else if (S.nat > 0) flee(A); else stopped(A, 'hands'); }
+    else if (S.st === 'calm' || S.st === 'stopped') { if (S.nat === 2 && A.w > 0) fight(A); else if (S.nat > 0 || S.act) flee(A); else stopped(A, 'hands'); }   // (0.54.0: S.act: a call's criminal)
     return 1;
 }
 function faint(A, fx, fz) {
@@ -304,7 +304,7 @@ export function copStep(dt) {
         if (d < near) near = d;
         S.t += 0.1;
         if (S.st === 'faint') { live++; if (S.t > 90 && d > 8) { S.st = 'wake'; faintUp(A); } continue; }   // (0.52.0) out cold; left alone a minute and a half he comes round
-        if (S.st === 'wake') { live++; if (A.faint < 0) { A.pose = ''; if (S.nat > 0) flee(A); else stopped(A, 'stopped'); } continue; }
+        if (S.st === 'wake') { live++; if (A.faint < 0) { A.pose = ''; if (S.nat > 0 || S.act) flee(A); else stopped(A, 'stopped'); } continue; }   // (0.54.0: a call's criminal comes round and runs)
         if ((S.st === 'cuffed' || S.st === 'custody') && A.faint >= 0) { if (S.t > 2.5) faintUp(A); if (S.st === 'custody') held++; live++; continue; }   // (cuffed lying there: up on his feet a moment later)
         if (S.st === 'held') {                                   // (0.52.0) in his car: out with him when he gets out
             if (!drive.on && player.on) { A.inCar = false; A.P.on = true; A.x = A.P.x = A.P.rx = player.x - Math.sin(player.h) * 1.4 + Math.cos(player.h) * (0.6 + held * 0.7); A.z = A.P.z = A.P.rz = player.z - Math.cos(player.h) * 1.4 - Math.sin(player.h) * (0.6 + held * 0.7); A.y = player.y; A.mode = 4; A.speed = 0; A.pose = 'idle'; A.poseF = -1; S.st = 'custody'; S.hold = 0; cop.ver++; }
@@ -312,6 +312,7 @@ export function copStep(dt) {
         }
         if (S.st === 'custody' && drive.on && drive.veh && Math.hypot(A.x - drive.veh.px, A.z - drive.veh.pz) < 14) { A.inCar = true; A.P.on = false; A.mode = 4; A.speed = 0; S.st = 'held'; cop.ver++; held++; live++; continue; }   // (into his car)
         if (S.st === 'calm') { if (S.act && A.hostile) take(A, A.w > 0 || R() < 0.4 ? 'fight' : 'flee'); else if (!cop.blind && d < (S.act ? reactDist(C) : S.nat === 2 ? 26 : 12)) react(A); live++; continue; }
+        if (S.st === 'drive' && C.N && !C.N.flee && !cop.blind && (d < (drive.on ? 45 : 28) || (drive.on && drive.siren && d < 110))) carFlee(C, E);   // (0.54.0: the stolen car sees him close behind, or hears his siren: the chase is on)
         if (S.st === 'drive' || S.st === 'board' || S.st === 'cuffing') { live++; continue; }   // (0.52.0)
         if (S.st === 'out') { if (S.t > 0.5) { const w = take(A, S.next); if (w === 'c_resist' && A.w === 0 && R() < 0.5) A.w = 4; cop.ver++; } live++; continue; }
         if (S.st === 'escaped') { A.escaped = true; freeAgent(A); A.sus = null; outOf(C, i, 3); gone++; continue; }
@@ -357,7 +358,7 @@ export function copStep(dt) {
 }
 // (0.52.0) what the scene asks of him now: a car to chase, a runner, a fight, hands up to cuff, one in cuffs to arrest; '' = the crime itself
 function phaseOf(C) {
-    let r = 0; for (const A of C.sus) { const st = !A.sus ? '' : A.sus.st === 'cuffing' && A.cuff ? 'cuffed' : A.sus.st; const k = st === 'drive' || st === 'board' ? 5 : st === 'hostile' ? 4 : st === 'flee' ? 3 : st === 'hands' || st === 'down' || st === 'cuffing' ? 2 : st === 'stopped' ? 1 : st === 'cuffed' ? 1.5 : st === 'faint' ? 1.8 : 0; if (k > r) r = k; }
+    let r = 0; for (const A of C.sus) { const st = !A.sus ? '' : A.sus.st === 'cuffing' && A.cuff ? 'cuffed' : A.sus.st; const k = (st === 'drive' && C.N && C.N.flee) || st === 'board' ? 5 : st === 'hostile' ? 4 : st === 'flee' ? 3 : st === 'hands' || st === 'down' || st === 'cuffing' ? 2 : st === 'stopped' ? 1 : st === 'cuffed' ? 1.5 : st === 'faint' ? 1.8 : 0; if (k > r) r = k; }
     return r === 5 ? 'drive' : r === 4 ? 'shoot' : r === 3 ? 'run' : r === 2 ? 'cuff' : r === 1.8 ? 'faint' : r === 1.5 ? 'book' : r === 1 ? 'stop' : '';
 }
 function stepBackup(dt) {

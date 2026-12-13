@@ -1,6 +1,6 @@
 // (0.53.0) the arrest played and each call's crime: pictures of the cuffing at its moments from the side and behind, the prisoner's
 // car, every kind of call under way; checks: cuffs on, wrists together behind him, the car comes and takes him, the thief drives
-// off / is stopped, nobody just stands.   SDK=... PWCHROME=... node tests/arrest-scene.mjs <out> [cuff,rob,fight,...]
+// off / is stopped, nobody just stands.   SDK=... PWCHROME=... node tests/arrest-scene.mjs <out> [cuff,rob,fight,...,stolen,chase]
 import { createRequire } from 'node:module';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -71,6 +71,7 @@ if (want('cuff')) {
 for (const [k, d] of [['rob', 30], ['fight', 13], ['snatch', 30], ['vandal', 19], ['sus', 16], ['armed', 54], ['stolen', 30]]) {
     if (!want(k)) continue;
     await scene(k, d);
+    if (k === 'stolen') { const q0 = await ev(() => { const C = window.SK.cop.call, A = C.sus[0]; return { st: A.sus.st, N: !!C.N, inCar: !!A.inCar }; }); check(q0.st === 'drive' && q0.N && q0.inCar, 'stolen: the thief is already at the wheel when he gets there (' + JSON.stringify(q0) + ')'); }   // (0.54.0)
     const a = await stateOf(); const mv = []; for (let i = 0; i < 8; i++) { mv.push(await ev(() => { const A = window.SK.cop.call && window.SK.cop.call.sus[0]; return A ? [A.P.clip && A.P.frame, A.x, A.z, A.pose, A.act].join() : ''; })); await page.waitForTimeout(300); }
     const before = await stateOf();
     await ev((kk) => { const K = window.SK, C = K.cop.call, A = C.sus[0], p = K.player; if (A && kk !== 'armed') { const v = Math.atan2(A.x - p.x, A.z - p.z), dd = Math.hypot(A.x - p.x, A.z - p.z); C._st = C.st; p.camYaw = v; p.camPitch = 0.12; } }, k);
@@ -88,8 +89,8 @@ for (const [k, d] of [['rob', 30], ['fight', 13], ['snatch', 30], ['vandal', 19]
     if (k === 'stolen') {
         await ev(() => { const J = window.__J = { m: 0, x: null }; setInterval(() => { const C = window.SK.cop.call, c = C && C.N && C.N.c; if (!c) { J.x = null; return; } const t = performance.now(); if (J.x !== null) J.m = Math.max(J.m, Math.hypot(c.x - J.x, c.z - J.z) - (t - J.t) / 1000 * 20); J.x = c.x; J.z = c.z; J.t = t; }, 30); });
         await page.waitForFunction(() => window.SK.cop.call && window.SK.cop.call.N, null, { polling: 100, timeout: 8000 }).catch(() => {});
-        await page.waitForTimeout(4000); const q = await ev(() => { const C = window.SK.cop.call; return C && C.N ? { v: +C.N.v.toFixed(1), d: Math.round(C.dist), nav: window.SK.nav.id, n: C.N.n } : null; });
-        check(q && q.v > 4 && q.d < 130, 'the thief drives off (' + JSON.stringify(q) + ')');
+        await page.waitForTimeout(4000); const q = await ev(() => { const C = window.SK.cop.call; return C && C.N ? { v: +C.N.v.toFixed(1), d: Math.round(C.dist), nav: window.SK.nav.id, n: C.N.n, f: C.N.flee } : null; });
+        check(q && q.v > 4 && q.d < 130 && q.f, 'the thief drives off (' + JSON.stringify(q) + ')');
         // he chases it in a car, rams it
         await ev(() => { const K = window.SK, c = K.cop.call.N.c; K.driveIn(c.x - Math.sin(c.h) * 14, c.z - Math.cos(c.h) * 14, c.h, 'police'); }); await page.waitForTimeout(250); await shot('stolen3_chase');
         for (let i = 0; i < 3; i++) { await ev(() => { const K = window.SK, N = K.cop.call.N; if (!N) return; const c = N.c; K.driveIn(c.x - Math.sin(c.h) * 6.5, c.z - Math.cos(c.h) * 6.5, c.h, 'police'); const v = K.drive.veh; v.vx = Math.sin(c.h) * 24; v.vz = Math.cos(c.h) * 24; }); await page.waitForTimeout(900); if (i === 1) await shot('stolen3_ram'); }
@@ -98,6 +99,19 @@ for (const [k, d] of [['rob', 30], ['fight', 13], ['snatch', 30], ['vandal', 19]
         { const J = await ev(() => window.__J.m); check(J < 3, 'his car never leaps (' + J.toFixed(1) + ' m)'); } check(h0 === null || h0 < 80, 'ramming hurts his car (' + h0 + ')'); check(o && o.sus[0] && ['flee', 'hands', 'hostile', 'out', 'down'].includes(o.sus[0][0]), 'the car stopped: the thief is out (' + h0 + ', ' + JSON.stringify(o && o.sus) + ') card: ' + (await card()).replace(/\s+/g, ' '));
         await ev(() => window.SK.leaveCar && window.SK.leaveCar());
     }
+}
+// (0.54.0) the stolen car found driving: he comes up behind it in a police car; it races off at his siren
+if (want('chase')) {
+    await ev(() => { window.SK.cop.blind = true; }); await scene('stolen', 100);
+    const c0 = await ev(() => { const C = window.SK.cop.call; return C && C.N ? { st: C.sus[0].sus.st, f: C.N.flee, ph: C.phase } : null; });
+    check(c0 && c0.st === 'drive' && !c0.f && !c0.ph, 'chase: the stolen car drives through the streets, not yet fleeing (' + JSON.stringify(c0) + ') card: ' + (await card()).replace(/\s+/g, ' '));
+    await page.waitForTimeout(2500); await ev(() => { const K = window.SK, c = K.cop.call.N.c; K.cop.blind = false; K.driveIn(c.x - Math.sin(c.h) * 70, c.z - Math.cos(c.h) * 70, c.h, 'police'); K.drive.siren = false; }); await page.waitForTimeout(600);
+    const c1 = await ev(() => { const C = window.SK.cop.call; return C && C.N ? { f: C.N.flee, v: +C.N.v.toFixed(1), d: Math.round(C.dist) } : null; }); await shot('chase1_behind');
+    check(c1 && !c1.f && c1.v > 4, 'chase: 70 m behind it, no siren: it drives on at a town speed (' + JSON.stringify(c1) + ')');
+    await ev(() => { window.SK.drive.siren = true; }); await page.waitForTimeout(700);
+    const c2 = await ev(() => { const C = window.SK.cop.call; return C && C.N ? { f: C.N.flee, ph: C.phase } : null; }); await shot('chase2_siren');
+    check(c2 && c2.f && c2.ph === 'drive', 'chase: the siren: it races off, the card says chase it (' + JSON.stringify(c2) + ') card: ' + (await card()).replace(/\s+/g, ' '));
+    await ev(() => { window.SK.drive.siren = false; window.SK.leaveCar && window.SK.leaveCar(); });
 }
 check(errors.length === 0, 'no page errors' + (errors.length ? ': ' + [...new Set(errors)].slice(0, 4).join(' | ') : ''));
 console.log(fails.length ? fails.length + ' failed' : 'all passed');

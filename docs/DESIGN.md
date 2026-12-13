@@ -1915,6 +1915,10 @@ pursuits). An officer is never wanted: his crimes are misconduct on his record.
 Cuffing and searching are played scenes (~4 s, `src/sim/arrest.js`); on a call he takes the suspect to a station himself (0.52.0), in a story case a police car fetches him. Each call's kind has
 its own script until the officer is noticed, then its own odds of fleeing, fighting or giving up (`src/sim/crimes.js`): robbery,
 street fight, bag snatcher, car vandal, stolen car (a car chase), suspicious person, armed men.
+**0.54.0 (owner 2026-12-13):** a call's criminals never stand still once they see him: they run, drive off or fight (no "stop" or
+hands up at a word; they give up only once caught, hurt or their car stopped). The stolen car is driven by the thief from the start,
+at a town speed with the GPS on it; close behind (45 m in a car, 28 m on foot), the siren within 110 m, a ram, a shot or an order:
+the chase.
 
 ## The menus: one layout everywhere (0.48.0, owner 2026-12-11)
 

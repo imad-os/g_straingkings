@@ -905,6 +905,18 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   quit mid-music continues on the next ride). Every vehicle with the radio goes through the one `inCar` edge in main.js (stolen /
   police / patrol cars too; boats and aircraft have no radio). Dev: `SK.openAppId`. Check: `tests/radio.mjs` section 4 (needs the newer SDK
   `_ref/g/sdk`: the old one lacks `MyPC.back`).
+- **0.54.0 the stolen car driven, criminals never stand still** (owner 2026-12-13: "for police career when I go to someone stole a car I either
+  find him standing by the car or running by foot; it must be driving it, and I can chase it by car and try to stop him"; "the criminals must
+  never stay standing still, they either run or drive to escape or fight"). Why he stood or ran: 0.53.0 kept the thief at the door until the
+  officer was within 40 m (24 in a car), and the boxed-in test (his car < 8 m, the thief's < 2.2 m/s for 1.6 s) stopped the car the moment he
+  pulled up beside it. Now `src/sim/crimes.js` `takeWheel` puts him at the wheel when the scene is made: cruising at 9.5 m/s (`N.flee` false,
+  GPS on the car, card `cs_stolen` = "the stolen car is on the GPS"); `carFlee` starts the chase (radio, `cs_drives`, card `cs_drive`) when
+  cop.js sees him within 45 m in a car / 28 m on foot or his siren within 110 m, on a ram or a shot (`N.hp` < 100), or on Stop / Hands up /
+  Get down within 45 m. Boxed in, the 80 s wear (`N.ft`) and the escape (260 m for 12 s) count only once it flees. Every call's reaction
+  (`crimeReact`) is flee / fight / drive, never 'stop'; out of a stopped car he runs or fights; Hands up / Get down at one caught in the act
+  = his reaction; a fleeing call criminal no longer gives up at "Stop", a fighting one only once hurt; one hit while calm, or coming round,
+  runs. Story cases (no `S.act`) unchanged. Check: `node tests/chase-logic.mjs` (logic, no browser: cop.js + crimes.js bundled with stubs,
+  15 checks); `tests/arrest-scene.mjs` stolen + new `chase` section (not run: no browser could be installed in that cloud session).
 - **0.53.4 the patrol car is one of his vehicles** (owner 2026-12-13): saved with the game (garage.js `pt`: place, heading, condition, kind; taken from
   the wheel too) and put back by `restoreOut` (which also clears it on a career switch); only the latest one; never trimmed with the left cars
   (enter.js); WAiNK > My vehicles lists it (`patrolCar`), with Bring it to me (`callPatrol` now MOVES the car he has, its kind and condition; a new
