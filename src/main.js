@@ -1031,11 +1031,12 @@ function patrolInfo() {
 function caseInfo() {
     if (!isPolice() || !story.data) return null;
     const D = story.data, i = story.cur ? D.missions.indexOf(story.cur) : story.idx, M = D.missions[i];
-    if (!M) return { title: t.cr_caseAll, why: '', run: false, open: false };
+    if (!M) return { title: t.cr_caseAll, why: t.cr_caseEnd, run: false, open: false, end: true };   // (0.55.2: the five cases done: said plainly, no dead row)
     const run = !!story.cur;
     const why = run ? (mission.obj || '') : !career.shift ? t.cr_caseShift : career.rogue ? t.cr_caseRogue : career.caseDay === career.day ? t.cr_caseTomorrow
         : cop.call && cop.call.kind !== 'case' && cop.call.st > 0 ? t.cr_caseCall : t.cr_caseGo;
-    return { title: missionTitle(i), why, run, open: !run && caseOpen(), n: i + 1, total: D.missions.length };
+    const d = stationDoor();                                          // (0.55.2: the case begins at this station's door, not at the nearest one)
+    return { title: missionTitle(i), why, run, open: !run && caseOpen(), n: i + 1, total: D.missions.length, x: d[0], z: d[1] };
 }
 let hornWas = false, hornT = 0;
 function copCar() { return drive.on && (drive.patrol || drive.si === 3); }
@@ -2755,7 +2756,7 @@ const copEnv = {
     shout: (id) => { const L = t['sh_' + id]; if (L) copSay(t.c_you, pickLine(L)); },
     obeyNear: () => { let P = null, bd = 100; for (let i = 0; i < crowd.active; i++) { const Q = crowd.list[i]; if (!Q.on || Q.hero || Q.rider || Q.inRoom !== room.on) continue; const d = (Q.rx - player.x) ** 2 + (Q.rz - player.z) ** 2; if (d < bd) { bd = d; P = Q; } } if (!P) return false; P.chat = 15; P.chatH = Math.atan2(player.x - P.rx, player.z - P.rz); P.fear = 0; return true; },
     station: (x, z) => nearStation(x, z),                                            // (0.52.0: those he arrested are booked at a station's door)
-    toStation: () => { const m = mePos(), S = nearStation(m[0], m[1]); if (S) navSet('pin', 'call', t.cr_wayStation, S.x, S.z); },
+    toStation: () => { const m = mePos(), S = nearStation(m[0], m[1]); if (S) navSet('pin', 'call', t.cr_wayStation, S.px || S.x, S.pz || S.z); },   // (0.55.2: to its door on the street, where he books them)
     say: (key, n) => toast((t[key] || key).replace('%d', n), 4000),
     colleague: (key) => copSay(t.cg_name, pickLine(t[key])),
     heat: () => heat.level,
@@ -2808,6 +2809,7 @@ function missionList() {
         let x = null, z = null;
         if (st === 2) { if (mission.target) { x = mission.tx; z = mission.tz; } }
         else if (Array.isArray(M.start)) { x = M.start[0]; z = M.start[1]; }
+        else if (M.start === 'station') { const d = stationDoor(); x = d[0]; z = d[1]; }   // (0.55.2: a case not yet opened today: its station's door, for the GPS row)
         let pay = 0, rep = 0; for (const S of M.steps) if (S[0] === 'pay') { pay += S[1]; rep += S[2]; }
         const sn = x !== null ? streetAt(x, z, 40) : null;
         return { i, st, title: missionTitle(i), brief: missionBrief(i), x, z, street: sn ? (ar ? sn.nameAr : sn.name) : '', area: x !== null ? areaAt(x, z) : '',

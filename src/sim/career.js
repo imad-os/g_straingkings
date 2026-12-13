@@ -98,6 +98,7 @@ export function careerLoad(o) {
         career.car = Math.max(0, Math.min(PATROL.length - 1, o.c | 0)); career.shift = !!o.s; career.shiftMin = Math.max(0, +o.m || 0); career.misconduct = o.mc | 0;
         if (o.st) for (const k in S) S[k] = Math.max(0, o.st[k] | 0);
         career.day = Math.max(0, o.d | 0); career.caseDay = o.cd === undefined ? -1 : o.cd | 0; career.caseIdx = Math.max(0, o.k | 0);   // (0.43.0 the cases: the day, the last case's day, the next case)
+        if (career.caseDay > career.day) career.caseDay = -1;    // (0.55.2: a case day ahead of the day would hold the next case back for good)
     }
     career.ver++;
 }

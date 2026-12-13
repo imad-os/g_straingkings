@@ -906,7 +906,7 @@ function peopleScreen() {
 function caseRows(t) {
     const C = E.caseInfo ? E.caseInfo() : null; if (!C) return [];
     return [{ t: t.cr_caseHead + (C.total ? '  ·  ' + C.n + ' / ' + C.total : ''), cls: 'sec' },
-        { t: C.title, s: C.why, r: C.run ? '●' : '', cls: C.run || C.open ? 'good' : '', act: C.open ? toStation : null }];
+        { t: C.title, s: C.why, r: C.run ? '●' : '', cls: C.run || C.open ? 'good' : '', act: C.open ? () => go({ k: 'pin', id: 'station', n: T().cr_wayStation, x: C.x, z: C.z }) : !C.run && C.why === t.cr_caseShift ? toStation : null }];   // (0.55.2: the station where the commissioner waits, not the nearest one; off duty: the nearest, for the shift)
 }
 function toStation() { const S = E.stationAt && E.stationAt(); if (S) go({ k: 'pin', id: 'station', n: T().cr_wayStation, x: S.px || S.x, z: S.pz || S.z }); }
 // (0.46.4) the call offered or under way: take it or decline it here, or its way back on the GPS
@@ -954,7 +954,6 @@ function agendaMain() {
             if (isPolice()) {                                                       // (0.46.0: the cases, today's first, then the list)
                 const R2 = R.concat(caseRows(t));
                 for (const m of L) R2.push({ t: m.title, s: m.st === 0 ? t.ag_done : m.st === 2 ? t.ms_active : m.st === 1 ? t.cr_caseNext : t.ms_locked, r: m.st === 0 ? '✓' : m.st === 2 ? '●' : '', cls: m.st === 3 ? 'dim' : m.st === 2 ? 'good' : '', act: m.st !== 3 ? () => push(agendaItem(m.i)) : null });
-                R2.push({ t: t.cr_station, s: t.cr_wayStation, act: toStation });
                 return R2;
             }
             if (!L.length) { R.push({ t: t.wu_none, cls: 'dim' }); return R; }

@@ -310,6 +310,7 @@ export function copStep(dt) {
             if (!drive.on && player.on) { A.inCar = false; A.P.on = true; A.x = A.P.x = A.P.rx = player.x - Math.sin(player.h) * 1.4 + Math.cos(player.h) * (0.6 + held * 0.7); A.z = A.P.z = A.P.rz = player.z - Math.cos(player.h) * 1.4 - Math.sin(player.h) * (0.6 + held * 0.7); A.y = player.y; A.mode = 4; A.speed = 0; A.pose = 'idle'; A.poseF = -1; S.st = 'custody'; S.hold = 0; cop.ver++; }
             held++; live++; continue;
         }
+        if (S.st === 'custody' && d > 150) { S.st = 'booked'; S.t = 0; career.st.arr++; career.ver++; cop.ver++; E.radio('caught'); live++; continue; }   // (0.55.2: left behind in cuffs, he drove off: a colleague's car takes him in, the call no longer waits on him forever)
         if (S.st === 'custody' && drive.on && drive.veh && Math.hypot(A.x - drive.veh.px, A.z - drive.veh.pz) < 14) { A.inCar = true; A.P.on = false; A.mode = 4; A.speed = 0; S.st = 'held'; cop.ver++; held++; live++; continue; }   // (into his car)
         if (S.st === 'calm') { if (S.act && A.hostile) take(A, A.w > 0 || R() < 0.4 ? 'fight' : 'flee'); else if (!cop.blind && d < (S.act ? reactDist(C) : S.nat === 2 ? 26 : 12)) react(A); live++; continue; }
         if (S.st === 'drive' && C.N && !C.N.flee && !cop.blind && (d < (drive.on ? 45 : 28) || (drive.on && drive.siren && d < 110))) carFlee(C, E);   // (0.54.0: the stolen car sees him close behind, or hears his siren: the chase is on)
@@ -337,8 +338,8 @@ export function copStep(dt) {
     if (C.tr) {                                                 // (0.52.0) on the way to a station with those he arrested: booked at its door (on foot, or stopped by it)
         if (!held) C.tr = false;
         else {
-            const B = E.station(px, pz), sd = B ? Math.hypot(B.x - px, B.z - pz) : 1e9; C.dist = sd;
-            if (sd < 32 && (!drive.on || Math.abs(drive.veh.speed) < 3)) {
+            const B = E.station(px, pz), sd = B ? Math.min(Math.hypot((B.px || B.x) - px, (B.pz || B.z) - pz), Math.hypot(B.x - px, B.z - pz)) : 1e9; C.dist = sd;   // (0.55.2: from its door on the street too: its spot lies 23-26 m back from the street at two stations, so at the door nothing happened)
+            if (sd < 40 && (!drive.on || Math.abs(drive.veh.speed) < 3)) {
                 let n = 0; for (const A of C.sus) { const S = A.sus; if (!S || (S.st !== 'custody' && S.st !== 'held')) continue; if (S.st === 'held') { const s = drive.on ? 1 : 0, h = s ? drive.veh.yaw : player.h; A.inCar = false; A.P.on = true; A.x = A.P.x = A.P.rx = px + Math.cos(h) * (1.5 + n * 0.7) * s; A.z = A.P.z = A.P.rz = pz - Math.sin(h) * (1.5 + n * 0.7) * s; A.speed = 0; A.h = A.P.rh = h; }   // (0.53.0: out of the car, they walk in)
                     S.st = 'booked'; S.t = 0; S.in = B; career.st.arr++; n++; }
                 career.ver++; cop.ver++; C.tr = false; E.radio('caught'); E.say('sb_booked', n);

@@ -905,6 +905,20 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   quit mid-music continues on the next ride). Every vehicle with the radio goes through the one `inCar` edge in main.js (stolen /
   police / patrol cars too; boats and aircraft have no radio). Dev: `SK.openAppId`. Check: `tests/radio.mjs` section 4 (needs the newer SDK
   `_ref/g/sdk`: the old one lacks `MyPC.back`).
+- **0.55.2 the police career stuck: the boss stopped calling** (owner 2026-12-13: "police career missions by my boss is stuck, he doesn't
+  call me anymore; the missions app shows 5 or 6 missions and the last one is named 'police station', when I go nothing happens"; done from
+  Claude Duet, no browser: logic checked by `tests/custody-chain.mjs`, a node harness of src/sim/cop.js with stubs, not a play run). The
+  commissioner's case only opens (and he only rings) with no dispatch call under way (main.js `caseOpen`). **src/sim/cop.js**: a call's
+  custody run (`C.tr`, 0.52.0) booked them only within 32 m of the station's own spot `S.x / S.z`, which lies 23-26 m back from the street
+  at Marchan and the second station (measured on assets/city/roads.bin), so at its door or stopped a little along the street nothing
+  happened, and with `farT` off while `C.tr` the call stayed under way for good: no more cases, no ring. Now booked within 40 m of the door
+  (`px / pz`) or the spot; one left behind in cuffs more than 150 m from him (he drove off in another car) is taken in by a colleague's car
+  (`custody`), so the call ends. main.js `toStation` (copEnv) routes to the door. **Wrong station:** the case's marker is at the first
+  station's door (`stationDoor`), but the phone's case row sent him to the nearest station: `caseInfo` now gives the case's door (`x, z`),
+  phone.js `caseRows` routes there (off duty: the nearest, for the shift); `missionList` gives a case not opened today its door for the GPS
+  row. **The end:** after the five cases `caseInfo` says so (`cr_caseEnd`, 4 languages: no new case for now, dispatch calls go on); the
+  Agenda's extra "The police station" row (a GPS shortcut that read as a mission) is gone from it (still in Dispatch). career.js
+  `careerLoad`: a case day ahead of the day is reset. A stuck save: `cop.call` is not saved, so loading it clears the stuck call.
 - **0.55.1 the first-person and aiming 'white fog', getting out while reversing** (owner 2026-12-13: "the game can't show fpv mode, it
   shows a white foggy screen instead; fpv in vehicles and aiming on foot with the pistol, same issue"; "driving back even slowly and pressing
   A, it doesn't get out of the car till after seconds"). The fog is a camera with a NaN in it (only the sky and the fog colour drawn, as
