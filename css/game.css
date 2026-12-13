@@ -1,11 +1,11 @@
-@font-face { font-family: 'Barlow Condensed'; font-weight: 600; src: url(../assets/fonts/barlow-condensed-latin-600-normal.woff2?v=0.54.0) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Barlow Condensed'; font-weight: 700; src: url(../assets/fonts/barlow-condensed-latin-700-normal.woff2?v=0.54.0) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Barlow Condensed'; font-weight: 800; src: url(../assets/fonts/barlow-condensed-latin-800-normal.woff2?v=0.54.0) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Inter'; font-weight: 400; src: url(../assets/fonts/inter-latin-400-normal.woff2?v=0.54.0) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Inter'; font-weight: 500; src: url(../assets/fonts/inter-latin-500-normal.woff2?v=0.54.0) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Inter'; font-weight: 600; src: url(../assets/fonts/inter-latin-600-normal.woff2?v=0.54.0) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Cairo'; font-weight: 400; src: url(../assets/fonts/cairo-arabic-400-normal.woff2?v=0.54.0) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
-@font-face { font-family: 'Cairo'; font-weight: 700; src: url(../assets/fonts/cairo-arabic-700-normal.woff2?v=0.54.0) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 600; src: url(../assets/fonts/barlow-condensed-latin-600-normal.woff2?v=0.55.0) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 700; src: url(../assets/fonts/barlow-condensed-latin-700-normal.woff2?v=0.55.0) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 800; src: url(../assets/fonts/barlow-condensed-latin-800-normal.woff2?v=0.55.0) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Inter'; font-weight: 400; src: url(../assets/fonts/inter-latin-400-normal.woff2?v=0.55.0) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Inter'; font-weight: 500; src: url(../assets/fonts/inter-latin-500-normal.woff2?v=0.55.0) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Inter'; font-weight: 600; src: url(../assets/fonts/inter-latin-600-normal.woff2?v=0.55.0) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Cairo'; font-weight: 400; src: url(../assets/fonts/cairo-arabic-400-normal.woff2?v=0.55.0) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
+@font-face { font-family: 'Cairo'; font-weight: 700; src: url(../assets/fonts/cairo-arabic-700-normal.woff2?v=0.55.0) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
 :root { --acc: 243, 193, 78; --gold: #f3c14e; --hs: 1; --ink: #f4efe6; --mute: #8f9bb0; --deep: #060a11; --ok: #7fe28f; --warn: #ffc457; --bad: #ff6b52;
     --display: 'Barlow Condensed', 'Cairo', Arial, sans-serif; --text: 'Inter', 'Cairo', Arial, sans-serif; --ui: var(--display); --safe-x: 3.5vw; --safe-y: 3.5vh; }   /* (0.47.0: --ui was never set; the TV's safe area for the HUD's corners) */
 html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: var(--text); color: #fff; }
@@ -100,6 +100,28 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
 #hud .ply .foe span { display: block; font: 800 3.4vh/1 var(--display); letter-spacing: 0.3vh; color: #f4efe6; text-transform: uppercase; text-shadow: 0 0.3vh 0 #2a0a30, 0 0.5vh 1.4vh rgba(0, 0, 0, 0.7); unicode-bidi: plaintext; }
 #hud .ply .foe .fb { margin-top: 1vh; height: 1.5vh; border-radius: 0.8vh; background: rgba(6, 10, 18, 0.78); overflow: hidden; box-shadow: 0 0 0 0.2vh rgba(177, 79, 224, 0.55); }
 #hud .ply .foe .fb i { display: block; height: 100%; transform-origin: 50% 50%; background: linear-gradient(90deg, #8f2fd0, #e06a9a, #8f2fd0); transition: transform 0.2s ease-out; }
+/* (0.55.0) the takedown bar of a police car chase: red, it fills from the left with each knock; a hit flashes and shakes it, full it turns white */
+#hud .ply .pchase { position: absolute; top: 8.5vh; left: 50%; transform: translateX(-50%); width: 42vw; display: none; text-align: center; direction: ltr; }
+#hud .ply .pchase b { display: block; font: 800 3.4vh/1 var(--display); letter-spacing: 0.4vh; color: #fff; text-transform: uppercase; text-shadow: 0 0.3vh 0 #3a0008, 0 0.5vh 1.4vh rgba(0, 0, 0, 0.75); unicode-bidi: plaintext; }
+#hud .ply .pchase .cb { margin-top: 1vh; height: 2.4vh; border-radius: 1.2vh; background: rgba(6, 10, 18, 0.82); overflow: hidden; box-shadow: 0 0 0 0.25vh rgba(255, 60, 75, 0.7), 0 0.6vh 1.6vh rgba(0, 0, 0, 0.6); }
+#hud .ply .pchase .cb i { display: block; height: 100%; transform: scaleX(0); transform-origin: 0 50%; background: linear-gradient(90deg, #ff9a2e, #ff3348 60%, #ff0f2f); transition: transform 0.25s ease-out; }
+#hud .ply .pchase span { display: block; margin-top: 0.9vh; font: 700 2.6vh/1.2 var(--ui); color: #ffd8dc; text-shadow: 0 0.2vh 0.8vh #000; unicode-bidi: plaintext; }
+#hud .ply .pchase.hit .cb { animation: chasehit 0.3s ease-out; box-shadow: 0 0 0 0.35vh #fff, 0 0 2.4vh rgba(255, 80, 90, 0.95); }
+#hud .ply .pchase.hit .cb i { background: #fff; }
+#hud .ply .pchase.done .cb i { background: linear-gradient(90deg, #fff3c4, #fff); }
+#hud .ply .pchase.done span { color: #fff; font-size: 3vh; }
+@keyframes chasehit { 0% { transform: scaleY(1.4); } 30% { transform: translateX(-0.8vh); } 60% { transform: translateX(0.6vh); } 100% { transform: none; } }
+/* (0.55.0) the red arrow over the chased car, a ring pulsing round it, how far; off the screen: on its edge, turned towards the car */
+#hud .ply .ptag { position: absolute; left: 0; top: 0; width: 0; height: 0; display: none; will-change: transform; }
+#hud .ply .ptag i { position: absolute; left: -2.3vh; top: -5.6vh; width: 4.6vh; height: 4.6vh; background: #fff; clip-path: polygon(50% 0, 100% 100%, 50% 74%, 0 100%); }
+#hud .ply .ptag i::after { content: ''; position: absolute; left: 20%; top: 22%; width: 60%; height: 60%; background: #ff2a3d; clip-path: polygon(50% 0, 100% 100%, 50% 74%, 0 100%); }
+#hud .ply .ptag u { position: absolute; left: -3.4vh; top: -6.7vh; width: 6.8vh; height: 6.8vh; border-radius: 50%; border: 0.4vh solid rgba(255, 42, 61, 0.9); box-sizing: border-box; animation: tagping 1s ease-out infinite; }
+#hud .ply .ptag b { position: absolute; left: -10vh; width: 20vh; top: -9.6vh; text-align: center; font: 800 2.6vh/1 var(--display); color: #fff; text-shadow: 0 0.2vh 0 #3a0008, 0 0.3vh 1vh #000; }
+#hud .ply .ptag.edge i { top: -2.3vh; }
+#hud .ply .ptag.edge u { top: -3.4vh; }
+#hud .ply .ptag.edge b { top: 3.2vh; }
+@keyframes tagping { 0% { transform: scale(0.45); opacity: 1; } 100% { transform: scale(1.3); opacity: 0; } }
+#hud .ply.cine .pchase, #hud .ply.cine .ptag { opacity: 0; }
 #hud .ply .sub { position: absolute; bottom: 17vh; left: 50%; transform: translateX(-50%); max-width: 62vw; padding: 1vh 1.8vw; border-radius: 1vh; background: rgba(0, 0, 0, 0.62);
     font: 500 3.3vh/1.3 var(--text); color: #fff; text-align: center; display: none; unicode-bidi: plaintext; }
 .hurt { position: absolute; inset: 0; opacity: 0; transition: opacity 0.35s ease-out; background: radial-gradient(ellipse at center, transparent 55%, rgba(170, 0, 0, 0.55) 100%); }

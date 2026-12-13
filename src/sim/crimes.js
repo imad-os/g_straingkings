@@ -154,7 +154,7 @@ function boardStep(C, A, S, dt, E) {
 // (0.54.0) the thief at the wheel: cruising with the car as if it were his (flee false: he has not seen the officer yet), or racing off
 function takeWheel(C, A, E, flee) {
     const c = C.car, S = A.sus; unscript(A); A.inCar = true; A.P.on = false;
-    c.lights = 1; const N = C.N = { c, R: new Float32Array(1024), n: 0, i: 0, s: 0, v: 0, hp: 100, go: true, ghost: 2.5, stuck: 0, hitT: 0, cor: 0, far: 0, t: 0, flee: false, ft: 0 }; c.chase = N;
+    c.lights = 1; const N = C.N = { c, R: new Float32Array(1024), n: 0, i: 0, s: 0, v: 0, hp: 100, hitF: 0, dead: false, wt: 0, mh: 0, spin: 0, go: true, ghost: 2.5, stuck: 0, hitT: 0, cor: 0, far: 0, t: 0, flee: false, ft: 0 }; c.chase = N;
     runTo(N, E); S.st = 'drive'; S.t = 0; E.follow(c.x, c.z, true);
     if (flee) carFlee(C, E);
 }
@@ -171,7 +171,7 @@ function runTo(N, E) {
     if (N.n < 2) { N.R[0] = N.c.x; N.R[1] = N.c.z; N.R[2] = N.c.x + Math.sin(N.c.h) * 60; N.R[3] = N.c.z + Math.cos(N.c.h) * 60; N.n = 2; N.i = 0; N.s = 0; }
 }
 function driveStep(C, A, S, dt, E, px, pz) {
-    const N = C.N, c = N.c; N.t += dt; if (N.hitT > 0) N.hitT -= dt;
+    const N = C.N, c = N.c; N.t += dt; if (N.hitT > 0) N.hitT -= dt; if (N.hitF > 0) N.hitF -= dt;
     const d = Math.hypot(c.x - px, c.z - pz);
     if (N.hp > 0) {
         c.bk = 0;
@@ -182,24 +182,32 @@ function driveStep(C, A, S, dt, E, px, pz) {
         else {
             N.ft += dt;
             if (d < 8 && N.v < 2.2 && drive.on) N.cor += dt; else N.cor = Math.max(0, N.cor - dt * 0.5);   // (boxed in)
-            if (N.cor > 1.6) N.hp = 0;
+            if (N.cor > 0.6) N.hp -= dt * 45;                   // (0.55.0: pinned, the takedown bar fills in a second or two, not at once)
             if (N.ft > 80 && d < 70) N.hp -= dt * 5;            // (pushed hard that long, the car gives out) (0.54.0: from the chase's start)
         }
-    } else { N.v = Math.max(0, N.v - dt * 9); c.bk = 1; N.R && npcCoast(N, dt); if (R() < dt * 8) spawnFx(1, c.x + Math.sin(c.h) * 1.7, c.y + 1.0, c.z + Math.cos(c.h) * 1.7, (R() - 0.5) * 0.6, 1.2, (R() - 0.5) * 0.6, 2.2, 0.5, 1.8, 0.45, 0.44, 0.44, -0.1); }
+    } else { N.wt += dt; N.v = Math.max(0, N.v - dt * 9); c.bk = 1; N.R && npcCoast(N, dt); if (R() < dt * 8) spawnFx(1, c.x + Math.sin(c.h) * 1.7, c.y + 1.0, c.z + Math.cos(c.h) * 1.7, (R() - 0.5) * 0.6, 1.2, (R() - 0.5) * 0.6, 2.2, 0.5, 1.8, 0.45, 0.44, 0.44, -0.1); }
     c.hp = Math.max(26, N.hp); A.x = c.x; A.z = c.z; A.y = c.y; A.dist = d; C.x = c.x; C.z = c.z;
     E.follow(c.x, c.z, false);
     N.far = N.flee && d > 260 ? N.far + dt : 0;                 // (0.54.0: only once the chase is on; a little more room)
     if (N.far > 12) { S.st = 'escaped'; return; }
-    if (N.hp <= 0 && N.v < 0.3) bail(C, A, S);
+    if (N.hp <= 0 && !N.dead) wreckCar(N, E);                    // (0.55.0: the bar full, the crash at once, whatever emptied it)
+    if (N.dead && N.v < 0.3 && N.wt > 0.8) bail(C, A, S);       // (a moment to see it skid to a stop)
 }
-function npcCoast(N, dt) { const n = N.n; N.i = Math.min(N.i, n - 2); const c = N.c; c.x += Math.sin(c.h) * N.v * dt; c.z += Math.cos(c.h) * N.v * dt; }
+function npcCoast(N, dt) { const n = N.n; N.i = Math.min(N.i, n - 2); const c = N.c, h = N.dead ? N.mh : c.h; c.x += Math.sin(h) * N.v * dt; c.z += Math.cos(h) * N.v * dt; if (N.spin) { c.h += N.spin * dt; N.spin *= Math.max(0, 1 - dt * 1.8); } }   // (0.55.0: wrecked, it skids on the way it was going while it spins)
+// (0.55.0) the takedown bar full: the car is done for. A crash: sparks and smoke, a knock, it skids round and stops; then he is out
+function wreckCar(N, E) {
+    const c = N.c; N.dead = true; N.hp = 0; N.mh = c.h; N.spin = (R() < 0.5 ? -1 : 1) * (2.2 + R() * 1.2); impact(0.9, 2);
+    for (let k = 0; k < 14; k++) spawnFx(0, c.x + (R() - 0.5) * 2, c.y + 0.5, c.z + (R() - 0.5) * 2, (R() - 0.5) * 6, R() * 3.5, (R() - 0.5) * 6, 0.35, 0.05, 0.02, 1.8, 1.4, 0.8, 9);
+    for (let k = 0; k < 5; k++) spawnFx(1, c.x + Math.sin(c.h) * 1.7, c.y + 0.9, c.z + Math.cos(c.h) * 1.7, (R() - 0.5) * 1.2, 1.5 + R(), (R() - 0.5) * 1.2, 2.6, 0.6, 2.4, 0.4, 0.4, 0.4, -0.1);
+    E.say('cs_crash', 0);
+}
 // his car into it: the closing speed hurts it, a breath between two knocks
 function ram(N) {
     if (!drive.on || N.hitT > 0) return;
     const v = drive.veh, c = N.c, dx = c.x - v.px, dz = c.z - v.pz, d = Math.hypot(dx, dz); if (d > 6 || d < 0.01) return;
     const fx = Math.sin(c.h), fz = Math.cos(c.h), al = dx * fx + dz * fz, sd = dx * fz - dz * fx; if (Math.abs(al) > 4.9 || Math.abs(sd) > 2.3) return;
     const close = (v.vx - fx * N.v) * dx / d + (v.vz - fz * N.v) * dz / d; if (close < 1.2) return;
-    N.hp -= close * 8; N.v *= 0.55; N.hitT = 0.6; impact(Math.min(1, close / 10), 2);
+    N.hp -= Math.min(34, 10 + close * 3); N.v *= 0.55; N.hitT = 0.6; N.hitF = 0.45;   // (0.55.0: each knock a step of the takedown bar, from a sixth for a nudge to a third for a hard ram; hitF: the bar's flash) impact(Math.min(1, close / 10), 2);
     for (let k = 0; k < 6; k++) spawnFx(0, v.px + dx * 0.5, v.py + 0.3, v.pz + dz * 0.5, (R() - 0.5) * 4, R() * 2.5, (R() - 0.5) * 4, 0.3, 0.05, 0.02, 1.8, 1.4, 0.8, 9);
 }
 // the car done for: out at the driver's door; cop.js goes on with what he does then (S.next)

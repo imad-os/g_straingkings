@@ -1919,6 +1919,9 @@ street fight, bag snatcher, car vandal, stolen car (a car chase), suspicious per
 hands up at a word; they give up only once caught, hurt or their car stopped). The stolen car is driven by the thief from the start,
 at a town speed with the GPS on it; close behind (45 m in a car, 28 m on foot), the siren within 110 m, a ram, a shot or an order:
 the chase.
+**0.55.0 (owner 2026-12-13):** the car he chases has a red arrow over it on the screen with how far it is (on the screen's edge,
+turned towards it, when it is out of sight) and a red blip on the minimap. In the chase a takedown bar fills with each ram or shot;
+full, the car crashes and skids to a stop, and he gets out to run or fight.
 
 ## The menus: one layout everywhere (0.48.0, owner 2026-12-11)
 

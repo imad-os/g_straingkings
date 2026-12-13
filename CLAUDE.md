@@ -905,6 +905,18 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   quit mid-music continues on the next ride). Every vehicle with the radio goes through the one `inCar` edge in main.js (stolen /
   police / patrol cars too; boats and aircraft have no radio). Dev: `SK.openAppId`. Check: `tests/radio.mjs` section 4 (needs the newer SDK
   `_ref/g/sdk`: the old one lacks `MyPC.back`).
+- **0.55.0 the chased car's tag and the takedown bar** (owner 2026-12-13: "I need an indicator on the escaping car so I know where it is;
+  when chased by car it should show a bar where I should hit it till the progress bar is full, then he will crash"). `src/ui/play.js`
+  `chaseFrame` (from `playFrame`, which now gets main.js `VP`): while a call's suspect drives (`cop.call.N`), a red arrow with a pulsing
+  ring over the car and its distance, projected with VP; off the screen or behind the camera it sits on the screen's edge turned towards
+  the car (class `edge`). The minimap: a red and white blip on the car, on the rim with an arrow when far. Once the chase is on
+  (`N.flee`) the takedown bar (top middle, `.pchase`, under the money row, above the toasts at 22vh) = 100 - `N.hp`: a ram now takes
+  10 + 3 x the closing speed (at most 34; 4 to 6 rams), a shot as before (`wreck.js` carDamage), boxed in drains 45 a second after 0.6 s;
+  each hit sets `N.hitF` (white flash and a shake). Full: `crimes.js` `wreckCar` (sparks, smoke, a knock, `cs_crash` "He crashed! Get
+  him", the car skids on its way while it spins) and he gets out 0.8 s later at the earliest (runs or fights); the bar stays 2.2 s,
+  white. Strings `cs_td`, `cs_tdHint`, `cs_crash` in `src/i18n-crimes.js`. Check: `node tests/chase-logic.mjs` (now 20 checks: a ram's
+  step, rams to fill, the crash, out after it). Not seen in a browser (none could be installed in that cloud session): the tag's place
+  over the car and on the edge, and the bar, need a look on the TV.
 - **0.54.0 the stolen car driven, criminals never stand still** (owner 2026-12-13: "for police career when I go to someone stole a car I either
   find him standing by the car or running by foot; it must be driving it, and I can chase it by car and try to stop him"; "the criminals must
   never stay standing still, they either run or drive to escape or fight"). Why he stood or ran: 0.53.0 kept the thief at the door until the

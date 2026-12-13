@@ -1,4 +1,4 @@
-// (0.54.0) the police calls' criminals, logic only (no browser): the stolen car driven when he gets there, the chase and what starts it,
+// (0.54.0, 0.55.0 the takedown bar) the police calls' criminals, logic only (no browser): the stolen car driven when he gets there, the chase and what starts it,
 // out of a stopped car he runs or fights, and no criminal caught in the act just stands (owner 2026-12-13: "the criminals must never stay
 // standing still, they either run or drive to escape or fight"). src/sim/cop.js and src/sim/crimes.js bundled with the rest stubbed.
 // Needs esbuild (npm install).   node tests/chase-logic.mjs
@@ -65,6 +65,14 @@ const cmd = {}; for (const k of ['rob', 'fight', 'snatch', 'vandal', 'sus', 'arm
 // 11 rams and shots at the fleeing car are his job, not misconduct
 C = newStolen(); player.on = false; drive.on = true; drive.veh = { px: C.N.c.x, pz: C.N.c.z - 30, vx: 0, vz: 0 }; step(0.3); const m0 = career.misconduct; copCrime(8, C.N.c.x, C.N.c.z - 3); copCrime(2, C.N.c.x, C.N.c.z - 20); ok(career.misconduct === m0, 'ramming or shooting at the fleeing car: no misconduct');
 cop.blind = false; ok(Object.keys(cmd).every(k => k === 'flee' || k === 'hostile' || k === 'board'), 'orders to a criminal caught in the act: ' + JSON.stringify(cmd));
+// 12 (0.55.0) the takedown bar: a ram fills a step of it (a sixth to a third), flashes it; full, the car crashes and he gets out
+C = newStolen(); player.on = false; drive.on = true; drive.veh = { px: C.N.c.x, pz: C.N.c.z - 30, py: 0, vx: 0, vz: 0 }; drive.siren = true; step(0.3); drive.siren = false;
+{ const N = C.N, c = N.c, fx = Math.sin(c.h), fz = Math.cos(c.h), hits = []; said.length = 0;
+  for (let k = 0; k < 12 && N.hp > 0; k++) { const h0 = N.hp; drive.veh.px = c.x - fx * 4; drive.veh.pz = c.z - fz * 4; drive.veh.vx = fx * (N.v + 5); drive.veh.vz = fz * (N.v + 5); copStep(1 / 30); hits.push(Math.round(h0 - N.hp)); if (k === 0) ok(N.hitF > 0, 'a ram flashes the bar'); N.hitT = 0; }
+  ok(hits[0] >= 10 && hits[0] <= 34, 'a ram at 5 m/s fills ' + hits[0] + '% of the bar'); ok(hits.length >= 3 && hits.length <= 8, 'rams to fill the bar: ' + hits.length + ' ' + JSON.stringify(hits));
+  drive.veh.px = c.x - fx * 40; drive.veh.pz = c.z - fz * 40; drive.veh.vx = drive.veh.vz = 0; step(0.15);
+  ok(N.dead && N.spin !== 0 && said.includes('cs_crash'), 'bar full: the car crashes and spins (' + N.spin.toFixed(1) + '), "he crashed" said');
+  step(3); const S2 = C.sus[0] && C.sus[0].sus; ok(!C.N && S2 && (S2.st === 'flee' || S2.st === 'hostile' || S2.st === 'out'), 'after the crash he is out of the car (' + (S2 && S2.st) + ')'); }
 console.log(fails ? fails + ' failed' : 'all passed'); process.exit(fails ? 1 : 0);
 `.replaceAll('__ROOT__', ROOT.replaceAll('\\', '/')));
 await esbuild.build({ entryPoints: [path.join(TMP, 'entry.mjs')], bundle: true, format: 'esm', outfile: path.join(TMP, 'out.mjs'), platform: 'node', logLevel: 'error',

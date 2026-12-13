@@ -96,6 +96,9 @@ export function initPlay(hud, env) {
     E.dutyX = el('i', null, null, el('div', 'dxp', null, E.duty));
     const dm = el('div', 'dm', null, E.duty); E.dutyXt = el('span', null, '', dm); E.dutyS = el('span', 'dsh', '', dm);
     E.call = el('div', 'pcall', null, root); E.callK = el('small', null, '', E.call); E.callS = el('b', null, '', E.call); E.callD = el('span', null, '', E.call);
+    // (0.55.0) the car he chases: the takedown bar (top, in the middle) and the red tag over the car (src/ui/play.js chaseFrame)
+    E.chase = el('div', 'pchase', null, root); E.chK = el('b', null, '', E.chase); E.chB = el('i', null, null, el('div', 'cb', null, E.chase)); E.chD = el('span', null, '', E.chase);
+    E.tag = el('div', 'ptag', null, root); el('u', null, null, E.tag); E.tagA = el('i', null, null, E.tag); E.tagD = el('b', null, '', E.tag);
     // Focus (0.8.7): the energy (the seconds of slow motion left); 0.8.8: no level or XP on the HUD (Pause menu > Character), and
     // the stamina under it while it is not full (sprinting, getting his breath back)
     E.fo = el('div', 'fo', null, col); const fh = el('div', 'fo-h', null, E.fo);
@@ -165,7 +168,7 @@ function focusTexts(t) {
 function money(n) { const s = String(Math.max(0, Math.round(n))); let o = ''; for (let i = 0; i < s.length; i++) { if (i && (s.length - i) % 3 === 0) o += ' '; o += s[i]; } return o; }
 
 // every frame (cheap: a few comparisons; text at 10 Hz, the minimap at 15 Hz). show: the play HUD is on (on foot or driving)
-export function playFrame(dt, t, eye, yaw, show, where) {
+export function playFrame(dt, t, eye, yaw, show, where, vp) {
     if (!root) return;
     if (show !== shown.show) { shown.show = show; root.style.display = show ? 'block' : 'none'; if (show) applyOpts(); }
     // the fate card fades in and out over the picture (also while the rest is hidden)
@@ -174,11 +177,54 @@ export function playFrame(dt, t, eye, yaw, show, where) {
         shown.fate = f; E.fate.classList.toggle('on', !!f);
         if (f) { E.fateT.textContent = f === 'dead' ? t.fateDead : t.fateBusted; E.fateS.textContent = (f === 'dead' ? t.fateDeadSub : t.fateBustedSub) + (game.lost ? '   −' + money(game.lost) + ' DH' : ''); }
     }
-    if (!show) return;
+    if (!show) { if (CH.tag || CH.bar >= 0) chaseOff(); return; }
     const hurt = player.hurtT > 0 ? 1 : 0; if (hurt !== shown.hurt) { shown.hurt = hurt; E.hurt.classList.toggle('on', !!hurt); }
     if ((uiT -= dt) <= 0) { uiT = 0.1; texts(t, where); }
+    if (vp) chaseFrame(dt, t, vp);                                    // (0.55.0)
     if (hudOpt.minimap && (mmT -= dt) <= 0) { mmT = 1 / 15; drawMinimap(eye, yaw); mmDirty = true; }
     if (want.length) makeTile();
+}
+// (0.55.0, owner: "an indicator on the escaping car so I know where it is; when chased by car a bar I fill by hitting it, full
+// he crashes") The call's car, while a suspect drives it (cop.call.N, src/sim/crimes.js): a red arrow over it on the screen with
+// how far it is, and on the screen's edge, turned towards it, when it is off the screen or behind the camera. Once the chase is
+// on (N.flee) the takedown bar: 100 - N.hp, filled by each knock (ram) and shot (wreck.js carDamage), flashing on a hit; full,
+// the car crashes (crimes.js wreckCar) and the bar says so while he gets out. Written only when a value changes; the tag moves
+// by a transform (its own layer).
+const CH = { tag: false, x: -1, y: -1, a: 999, edge: null, d: -1, bar: -1, hit: null, done: null, after: 0, txt: '' };
+function chaseOff() {
+    if (CH.tag) { CH.tag = false; E.tag.style.display = 'none'; }
+    if (CH.bar >= 0) { CH.bar = -1; E.chase.style.display = 'none'; }
+}
+function chaseFrame(dt, t, vp) {
+    const C = cop.call, N = C && C.st > 0 && C.N && C.N.c ? C.N : null;
+    if (N && N.dead) CH.after = 2.2; else if (!N && CH.after > 0) CH.after -= dt;
+    if (!N && CH.after <= 0) { chaseOff(); return; }
+    // the bar: from the chase's start until a moment after the crash
+    const on = N ? N.flee || N.dead : CH.after > 0;
+    if (on) {
+        const done = !N || N.dead, p = done ? 100 : Math.max(0, Math.min(100, Math.round(100 - N.hp)));
+        if (CH.bar < 0) { E.chase.style.display = 'block'; E.chK.textContent = t.cs_td || 'Takedown'; CH.hit = null; CH.done = null; CH.txt = ''; }
+        if (p !== CH.bar) { CH.bar = p; E.chB.style.transform = 'scaleX(' + p / 100 + ')'; }
+        const hit = !done && N.hitF > 0; if (hit !== CH.hit) { CH.hit = hit; E.chase.classList.toggle('hit', hit); }
+        if (done !== CH.done) { CH.done = done; E.chase.classList.toggle('done', done); }
+        const tx = done ? t.cs_crash : t.cs_tdHint; if (tx !== CH.txt) { CH.txt = tx; E.chD.textContent = tx || ''; }
+    } else if (CH.bar >= 0) { CH.bar = -1; E.chase.style.display = 'none'; }
+    // the tag over the car (none once he is out of it)
+    if (!N) { if (CH.tag) { CH.tag = false; E.tag.style.display = 'none'; } return; }
+    const c = N.c, x = c.x, y = (c.y || 0) + 2.3, z = c.z, W = window.innerWidth, H = window.innerHeight;
+    const cx = vp[0] * x + vp[4] * y + vp[8] * z + vp[12], cy = vp[1] * x + vp[5] * y + vp[9] * z + vp[13], w = vp[3] * x + vp[7] * y + vp[11] * z + vp[15];
+    let nx, ny, edge;
+    if (w > 0.05) { nx = cx / w; ny = cy / w; edge = Math.abs(nx) > 0.9 || Math.abs(ny) > 0.82; }
+    else { nx = cx / (Math.abs(cx) + Math.abs(cy) + 1e-6) * 1.6; ny = -1; edge = true; }   // behind the camera: on its side, low on the screen
+    if (edge) { const m = Math.max(Math.abs(nx) / 0.88, Math.abs(ny) / 0.76) || 1; nx /= m; ny /= m; }
+    const X = Math.round((nx * 0.5 + 0.5) * W), Y = Math.round((0.5 - ny * 0.5) * H);
+    const a = edge ? Math.round(Math.atan2(nx * W, ny * H) * 57.3) : 180;   // (the arrow drawn pointing up; on the screen it points down at the car)
+    if (!CH.tag) { CH.tag = true; E.tag.style.display = 'block'; }
+    if (X !== CH.x || Y !== CH.y) { CH.x = X; CH.y = Y; E.tag.style.transform = 'translate(' + X + 'px,' + Y + 'px)'; }
+    if (a !== CH.a) { CH.a = a; E.tagA.style.transform = 'rotate(' + a + 'deg)'; }
+    if (edge !== CH.edge) { CH.edge = edge; E.tag.classList.toggle('edge', edge); }
+    const px = player.on ? player.x : drive.on ? drive.veh.px : x, pz = player.on ? player.z : drive.on ? drive.veh.pz : z;
+    const d = Math.round(Math.hypot(x - px, z - pz) / 5) * 5; if (d !== CH.d) { CH.d = d; E.tagD.textContent = d + ' m'; }
 }
 let TAXI_L = 'TAXI';
 function texts(t, where) {
@@ -450,6 +496,14 @@ function drawMinimap(eye, yaw) {
         c.beginPath(); c.arc(X, Z, d > lim ? 11 : 13, 0, 6.2832); c.fillStyle = '#2fd18f'; c.fill(); c.lineWidth = 3.5; c.strokeStyle = '#04160e'; c.stroke();
         if (d > lim) { const u = sx / d, v = sz / d; c.beginPath(); c.moveTo(X + u * 19, Z + v * 19); c.lineTo(X + v * 9, Z - u * 9); c.lineTo(X - v * 9, Z + u * 9); c.closePath(); c.fillStyle = '#2fd18f'; c.fill(); }
     }
+    // (0.55.0) the car of the call he chases: a red and white blip, on the rim pointing at it when far
+    { const C = cop.call, N = C && C.st > 0 && C.N; if (N && N.c && !room.on) {
+        const dx = N.c.x - px, dz = N.c.z - pz, a = yaw - Math.PI, sx = (dx * Math.cos(a) - dz * Math.sin(a)) * k, sz = (dx * Math.sin(a) + dz * Math.cos(a)) * k, d = mmD(sx, sz);
+        const lim = MMR - 14, f = d > lim ? lim / d : 1, X = cx + sx * f, Z = cx + sz * f, on = (performance.now() % 700) < 380, col = on ? '#ff2a3d' : '#ffffff';
+        c.beginPath(); c.arc(X, Z, on ? 19 : 15, 0, 6.2832); c.fillStyle = 'rgba(255,42,61,0.28)'; c.fill();
+        c.beginPath(); c.arc(X, Z, d > lim ? 10 : 12, 0, 6.2832); c.fillStyle = col; c.fill(); c.lineWidth = 3.5; c.strokeStyle = '#1a0306'; c.stroke();
+        if (d > lim) { const u = sx / d, v = sz / d; c.beginPath(); c.moveTo(X + u * 19, Z + v * 19); c.lineTo(X + v * 9, Z - u * 9); c.lineTo(X - v * 9, Z + u * 9); c.closePath(); c.fillStyle = '#ff2a3d'; c.fill(); }
+    } }
     // him: a white arrow (the way he faces, against the camera's); flying a drone: the drone in the middle, "he" where he stands
     if (rc.on) {
         const dx = rc.hx - px, dz = rc.hz - pz, a = yaw - Math.PI, sx = (dx * Math.cos(a) - dz * Math.sin(a)) * k, sz = (dx * Math.sin(a) + dz * Math.cos(a)) * k, d = mmD(sx, sz);

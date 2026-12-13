@@ -1469,7 +1469,7 @@ function frame(ts) {
     crowdDrawn = true;                                                  // (0.47.0: the crowd moves again in the next step)
     soundFrame();
     if (pfOn) pf(19);
-    playFrame(lastFrameD ? lastFrameD / 1000 : 0.016, t, eye, Math.atan2(look[0] - eye[0], look[2] - eye[2]), showHud && !CAM.on && !menuState.open && (camMode === 3 || camMode === 5 || camMode === 6 || camMode === 7) && !B.on && !BR.on, playWhere());   // (0.23.0: the map at a boat's wheel too)
+    playFrame(lastFrameD ? lastFrameD / 1000 : 0.016, t, eye, Math.atan2(look[0] - eye[0], look[2] - eye[2]), showHud && !CAM.on && !menuState.open && (camMode === 3 || camMode === 5 || camMode === 6 || camMode === 7) && !B.on && !BR.on, playWhere(), VP);   // (0.23.0: the map at a boat's wheel too) (0.55.0 VP: the tag over a chased car)
     if (CAM.want) { CAM.want = false; camCapture(); }                  // (0.14.0: the photo, read right after the frame is drawn)
     if (!CAM.on && !wd.open) drawMinimapGL();                                     // the minimap, inside the frame (src/ui/play.js)
     phoneTick(lastFrameD ? Math.min(0.1, lastFrameD / 1000) : 0.016, showHud && !menuState.open && (camMode === 3 || camMode === 5 || camMode === 7) && !B.on && !BR.on && !cine.on);
