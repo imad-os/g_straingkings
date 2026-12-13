@@ -7,6 +7,7 @@
  "gen.track": "Poursuite aérienne",
  "gen.needDrone": "Lancez le drone : près de votre voiture de patrouille, ouvrez le coffre (bouton parler / CH +)",
  "gen.needHeli": "Montez dans l’hélicoptère",
+ "gen.landClose": "Trop loin : posez-vous dans la rue plus près de la voiture, ou allez-y à pied",
  "gen.lost": "Cible hors de vue : retrouvez-la",
  "gen.suspects": "Suspects",
  "gen.close": "Trop près",

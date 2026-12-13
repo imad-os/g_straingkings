@@ -7,6 +7,7 @@
  "gen.track": "Air pursuit",
  "gen.needDrone": "Launch the drone: by your patrol car, open the trunk (talk button / CH +)",
  "gen.needHeli": "Get into the helicopter",
+ "gen.landClose": "Too far: land on the street closer to the car, or walk to it",
  "gen.lost": "Target out of sight: get it back in view",
  "gen.suspects": "Suspects",
  "gen.close": "Too close",

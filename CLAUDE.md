@@ -905,6 +905,11 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   quit mid-music continues on the next ride). Every vehicle with the radio goes through the one `inCar` edge in main.js (stolen /
   police / patrol cars too; boats and aircraft have no radio). Dev: `SK.openAppId`. Check: `tests/radio.mjs` section 4 (needs the newer SDK
   `_ref/g/sdk`: the old one lacks `MyPC.back`).
+- **0.53.1 Case 5 no longer stops at "Land near the car"** (owner 2026-12-13: "do 2"): the car drove on at full speed through Benali's 5 s line
+  and pulled up only after it (`say` before `halt`), up to ~93 m from where he had landed at once as told; the limit is 70 m and nothing said so.
+  police.json: `halt` first. missions.js `landnear`: waits for the car to stand, says when he is down too far off or on a roof (`gen.landClose`),
+  and is done on foot within 40 m of the car too. `tests/cases.mjs` checks the three and passes whole. **Rule: in a mission's steps, what a line
+  announces happens before the line, not after it.**
 - **0.53.0 the arrest played, criminals doing their crimes** (owner 2026-12-12: "when arresting criminals it should show the handcuffs and
   the arresting animation"; "the criminals are just standing: criminal behaviour, the one who stole a car can run away and I chase them,
   each case different"). **`src/sim/arrest.js`** (`AR`, `arrestStart(A, 'cuff' | 'search', done)`, `arrestPlayer` instead of the foot input,
@@ -919,7 +924,7 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   mode 6 = held at `fh`; car crimes only on car streets (`carStreet`). The call card says what to do by phase (`cs_*`, `src/i18n-crimes.js`).
   **Rule: a driven car re-routed mid-street uses `carRoute`, never `npcRoute`/`findRoute` (starts at a far junction: the car leaps).**
   Dev: `SK.AR`, `SK.CUST`, `cop.want` (the next call's kind), `cop.blind` (suspects do not react). Check: `tests/arrest-scene.mjs <out>
-  [cuff,rob,fight,snatch,vandal,sus,armed,stolen]`. tests/cases.mjs: cases 1-4 pass; Case 5 passes in some runs and stops at `landnear` in others (old, still not looked into). Not measured on the TV.
+  [cuff,rob,fight,snatch,vandal,sus,armed,stolen]`. tests/cases.mjs: cases 1-4 pass; Case 5 fixed in 0.53.1. Not measured on the TV.
 - **0.52.0 suspects never killed, custody to the station, the police drones** (owner 2026-12-11: "in the police career the police can spare
   the criminal's life by shooting his legs or arms, then I go and arrest him; when there are many I can beat them all, then arrest them all
   and get them to the police station ... like fainting; aim assist can be a pain, so make them faint always and never kill; they must stay

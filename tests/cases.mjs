@@ -174,9 +174,17 @@ check(h1.foe > 0.03 && hb === 1, 'from the air: Hamza\'s hatchback tracked, driv
 await shot('case5_air');
 const fe = await fly(60000);
 check(fe !== 'watch', 'tracked long enough: the roadblock (' + fe + ')');
-await ev(() => { const K = window.SK, N = K.story.npc.hamza, C = K.chop; const p = K.roadAt(N.c.x + 30, N.c.z + 12) || [N.c.x + 25, N.c.z + 10]; C.x = p[0]; C.z = p[1]; C.y = K.groundAt ? K.groundAt(C.x, C.z) : K.heightAt(C.x, C.z); C.vx = C.vz = C.vy = 0; C.ground = true; C.roof = false; });
-await runTo(['out'], 8000);
-await ev(() => window.SK.leaveChopper());
+await ev(() => { const K = window.SK, N = K.story.npc.hamza, C = K.chop; const p = K.roadAt(N.c.x + 30, N.c.z + 12) || [N.c.x + 25, N.c.z + 10]; C.x = p[0]; C.z = p[1]; C.y = K.groundAt ? K.groundAt(C.x, C.z) : K.heightAt(C.x, C.z); C.vx = C.vz = C.vy = 0; C.ground = true; C.roof = false; });      // (at once, as Benali asks: the car must pull up near him, 0.53.1)
+const near5 = await runTo(['out'], 12000), c5d = () => ev(() => { const K = window.SK, N = K.story.npc.hamza, C = K.chop; return { step: K.story.cur && K.story.cur.steps[K.story.step][0], d: Math.round(Math.hypot(C.x - N.c.x, C.z - N.c.z)), v: +N.v.toFixed(1), sub: K.mission.sub }; });
+const l5 = await c5d(); check(l5.step === 'out' && l5.v < 0.6 && l5.d < 70, 'landed at once: the car stopped near him, the case goes on (' + JSON.stringify(l5) + ')');
+// the same landing again, but 150 m off: told so; then out and on foot to the car
+await ev(() => { const K = window.SK, N = K.story.npc.hamza, C = K.chop; K.story.step = K.story.cur.steps.findIndex(S => S[0] === 'landnear'); let p = null; for (let a = 0; a < 6.28 && !p; a += 0.3) { const q = K.roadAt(N.c.x + Math.sin(a) * 150, N.c.z + Math.cos(a) * 150); if (q && Math.hypot(q[0] - N.c.x, q[1] - N.c.z) > 100) p = q; } C.x = p[0]; C.z = p[1]; C.y = K.heightAt(p[0], p[1]); C.vx = C.vy = C.vz = 0; C.ground = true; C.roof = false; });
+await settle(); const far5 = await c5d(); await shot('case5_toofar');
+check(far5.step === 'landnear' && far5.d > 70 && /Too far/.test(far5.sub), 'landed too far off: he is told (' + JSON.stringify(far5) + ')');
+const left5 = await ev(() => window.SK.leaveChopper());
+await ev(() => { const K = window.SK, N = K.story.npc.hamza; K.walkTo(N.c.x + 14, N.c.z + 3, 0); });
+const foot5 = await until(() => { const K = window.SK; return K.story.cur && ['out', 'arrest'].includes(K.story.cur.steps[K.story.step][0]); }, 8000);
+check(left5 && foot5, 'out, and on foot to the car: the case goes on too');
 await settle();
 await runTo(['arrest'], 15000);
 await sleep(1200);

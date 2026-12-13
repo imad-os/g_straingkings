@@ -471,7 +471,11 @@ export function missionStep(dt) {
             const N = story.npc[S[1]]; if (!N) { next(); break; }
             if (chop.on && chop.hp <= 0) { fail('lost'); return; }
             goal(true, N.c.x, N.c.z);
-            if (chop.on && chop.ground && !chop.roof && Math.hypot(chop.x - N.c.x, chop.z - N.c.z) < S[2] && Math.hypot(chop.vx, chop.vz) < 1.5) next();
+            if (N.v > 0.5) break;                       // (0.53.1: still pulling up: where it will stand is not known yet)
+            const set = chop.on && chop.ground && Math.hypot(chop.vx, chop.vz) < 1.5;
+            if ((set && !chop.roof && Math.hypot(chop.x - N.c.x, chop.z - N.c.z) < S[2]) || (player.on && Math.hypot(player.x - N.c.x, player.z - N.c.z) < 40)) { mission.sub = ''; mission.subT = 0; story.warn = -1; next(); break; }   // (0.53.1: or set down farther off and walked there)
+            const w = set ? 5 : 0;                      // down, but too far or on a roof: said so (it used to wait in silence)
+            if (w !== story.warn && (w || story.warn === 5)) { story.warn = w; mission.sub = w ? tx('gen.landClose') : ''; mission.subT = w ? 99 : 0; }
             break;
         }
         case 'xp': if (storyHooks.xp) storyHooks.xp(S[1]); next(); break;

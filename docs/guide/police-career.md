@@ -195,7 +195,7 @@ lists all five cases: done (✓), running (●), next, or locked.
 | c2 **Exchange Alarm** | m12 Cash Exchange | Silent alarm at the exchange office on Boulevard Pasteur: stop the robbers, stop the getaway car, arrest the driver | +4 000 DH, +550 XP |
 | c3 **Follow the Money** | m6 Follow the Money | Drive towards Iberia, film the red hatchback from the drone, follow it to the handover, arrest the men there | +3 500 DH, +500 XP |
 | c4 **The Deal** | m13 Bad Deal | Join the anti-gang brigade at a weapons deal in the east and arrest the buyers (a brigade officer down does not fail the case) | +5 000 DH, +700 XP |
-| c5 **Air Support** | m14 Hamza | Get into the **police helicopter**, keep Hamza's white hatchback in sight from the air until a roadblock stops it, land near the car, get out, arrest Hamza and his man | +6 000 DH, +900 XP |
+| c5 **Air Support** | m14 Hamza | Get into the **police helicopter**, keep Hamza's white hatchback in sight from the air until a roadblock stops it, land on the street within 70 m of the car (or land farther off and walk to it), get out, arrest Hamza and his man | +6 000 DH, +900 XP |
 
 Inspector Benali works the cases with you. A failed case can be started again.
 

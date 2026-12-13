@@ -8,7 +8,7 @@ release notes of `docs/DESIGN.md` / `CLAUDE.md`. The phone's plan stays in `docs
 ## Arrests and crimes (0.53.0)
 
 - Done: handcuffs and the arrest scene, the prisoner's police car in the cases, seven kinds of crime with their own behaviour, the car chase.
-  Open: a handcuff click recording (a light metal sound stands in); how it runs on the TV; Case 5 sometimes stops at "Land near the car" in tests/cases.mjs.
+  Open: a handcuff click recording (a light metal sound stands in); how it runs on the TV.
 
 ## Horn (0.51.1)
 Done: the horn sounds as long as the button is held (its recording is mostly silence: only its steady part loops).
@@ -34,7 +34,7 @@ Done: the horn sounds as long as the button is held (its recording is mostly sil
 - **Done in 0.46.4:** shots and rams at suspects no longer count as misconduct in a case or on a call's scene (the cases broke
   when he went rogue); a fallen anti-gang officer no longer fails c4; a two-suspect call counts the first arrest; tap ▶ takes a
   call; Dispatch shows the call (take / decline / GPS); the call card's case title, seconds left, arrests, larger TV text.
-  Left: a play run of c1-c5 and the calls on the TV (no browser where it was done); `tests/cases.mjs` c5 at `landnear`.
+  Left: a play run of c1-c5 and the calls on the TV (no browser where it was done).
 - **Done in 0.44.1:** the arm patch one whole badge on the outside of each sleeve; the helicopters white with green and yellow
   stripes for the police; the police models' far levels simplified (~200-300 triangles).
 - **Done in 0.44.0:** the real Moroccan police arm patch and the Sûreté Nationale livery (owner's photos, drawn by the shaders), the
