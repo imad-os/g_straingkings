@@ -905,6 +905,10 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   quit mid-music continues on the next ride). Every vehicle with the radio goes through the one `inCar` edge in main.js (stolen /
   police / patrol cars too; boats and aircraft have no radio). Dev: `SK.openAppId`. Check: `tests/radio.mjs` section 4 (needs the newer SDK
   `_ref/g/sdk`: the old one lacks `MyPC.back`).
+- **0.53.2 the patrol car on the road** (owner 2026-12-13: "when I take a car from the station's menu it is spawned inside the wall"): `spawnPatrol`
+  took `S.h` for the door's outward direction; it is the heading ALONG the street (outward = (-cos h, sin h)), so the car stood on the pavement, half in
+  the wall, at all three stations. Now main.js `roadSpot(x, z)` / `spotClear`: the nearest free place at a street's side (whole footprint on the asphalt, in
+  no building, clear of vehicles and of him, not in a junction); the same for the car called by phone. Check: `tests/station-car.mjs`.
 - **0.53.1 Case 5 no longer stops at "Land near the car"** (owner 2026-12-13: "do 2"): the car drove on at full speed through Benali's 5 s line
   and pulled up only after it (`say` before `halt`), up to ~93 m from where he had landed at once as told; the limit is 70 m and nothing said so.
   police.json: `halt` first. missions.js `landnear`: waits for the car to stand, says when he is down too far off or on a roof (`gen.landClose`),

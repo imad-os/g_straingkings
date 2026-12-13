@@ -78,7 +78,7 @@ cars ([Drones](drones.md#launching-a-drone)). You do not need to buy them. With 
 still opens the trunk, as long as you are not aiming (ZL) and nobody hostile is within 35 m; otherwise ZR fires. The police drone reaches **900 m** from where you
 launch it (a bought drone: 500 m); farther and the signal is lost.
 
-**You always have a patrol car on shift.** When your shift starts, your patrol car waits outside the police station. If you
+**You always have a patrol car on shift.** When your shift starts, your patrol car waits on the road outside the police station. If you
 have none (or it was wrecked), a new one is parked outside the nearest station within a few seconds. It is shown on the
 minimap and the city map as a **blue car with a red and blue light bar**. Far from it? Phone > **Dispatch > Patrol car >
 Bring it to me** parks it on the street next to you. You can still pick another model at the station.
