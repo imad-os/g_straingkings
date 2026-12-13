@@ -401,8 +401,22 @@ function updateCamera(dt) {
         const v = VIEWS[viewIdx % VIEWS.length]; const sway = crowd.frozen ? 0 : Math.sin(time * 0.15) * 3;
         eye[0] = v[0] + sway; eye[1] = v[1]; eye[2] = v[2]; look[0] = v[3]; look[1] = v[4]; look[2] = v[5];
     }
+    camGuard();
 }
-function pad(i) { if (!MyPC.gamepad) return 0; const v = MyPC.gamepad.axis(i, PADS.dev); return Math.abs(v) < 0.15 ? 0 : v; }
+// (0.55.1, owner: "first person in a vehicle and aiming with the pistol show a white foggy screen") a camera with a NaN in it
+// draws nothing but the sky: what broke is reset (the head's turn, the springs, the aim's zoom) and the view made again; if it
+// is still broken, the last good camera is kept, never the fog. The bug report names the view (BAD: 'cam m3/fpv', 'cam m5/aim')
+const GOOD = new Float64Array(6); let goodOn = false;
+function camOk() { return isFinite(eye[0] + eye[1] + eye[2] + look[0] + look[1] + look[2]) && (eye[0] !== look[0] || eye[1] !== look[1] || eye[2] !== look[2]); }
+function camGuard() {
+    if (camOk()) { for (let i = 0; i < 3; i++) { GOOD[i] = eye[i]; GOOD[i + 3] = look[i]; } goodOn = true; return; }
+    if (BAD.n++ < 3) BAD.why += 'cam m' + camMode + (cockpitOn() ? '/fpv' : player.aimCam ? '/aim' : '') + ' ';
+    COCK.yaw = 0; COCK.pitch = 0; susOff(); drive.camInit = false; player.camInit = false;
+    if (!isFinite(player.aimK)) player.aimK = 0;
+    if (cockpitOn()) { cockpitCamera(eye, look); if (camOk()) return; }
+    if (goodOn) for (let i = 0; i < 3; i++) { eye[i] = GOOD[i]; look[i] = GOOD[i + 3]; }
+}
+function pad(i) { if (!MyPC.gamepad) return 0; const v = MyPC.gamepad.axis(i, PADS.dev); return !(Math.abs(v) >= 0.15) ? 0 : v; }   // (0.55.1: a missing axis reads 0, never NaN: the first-person head's turn kept one)
 // the car's controls (0.6.4): the left stick steers (analog, a round dead zone, finer near the middle), the triggers or the
 // buttons the player chose (Settings > Controls) for gas / brake / handbrake; the remote's arrows: ▲ gas, ▼ brake / reverse,
 // ◀ ▶ steer (ramped in, so a tap is a small turn). A controller's stick always wins over arrows (a TV can mirror its D-pad as keys).
@@ -681,6 +695,8 @@ function safety() {
     const e = player.eye;
     if (e && !isFinite(e[0] + e[1] + e[2])) { player.camInit = false; if (BAD.n++ < 3) BAD.why += 'eye m' + camMode + ' '; e[0] = e[1] = e[2] = 0; }
     if (!isFinite(player.camYaw + player.camPitch)) { player.camYaw = isFinite(player.h) ? player.h : 0; player.camPitch = 0.18; player.camInit = false; }
+    if (!isFinite(player.aimK)) player.aimK = 0;                       // (0.55.1: the aim's zoom; and the first-person head's turn)
+    if (!isFinite(COCK.yaw + COCK.pitch)) { COCK.yaw = 0; COCK.pitch = 0; if (BAD.n++ < 3) BAD.why += 'cock '; }
     if (isFinite(player.x + player.y + player.z + player.h)) { SAFE[0] = player.x; SAFE[1] = player.z; SAFE[2] = player.h; safeOn = true; }
     else if (safeOn) { if (BAD.n++ < 3) BAD.why += 'player m' + camMode + ' '; placePlayer(SAFE[0], SAFE[1], SAFE[2]); player.speed = 0; }
 }
@@ -717,7 +733,9 @@ function update(dt) {
     updateFx(dt); markersTick(dt, fx.night);
     if (seq.on) {                                                   // getting in / out of a car
         if (seq.kind === 0) { if (stepEnter(dt)) { camMode = 3; drive.camInit = false; rider(); fightReset(); hudText(); } else if (!seq.own) syncPlayer(dt); }
-        else { if (drive.on) { stepCar(dt, 0, 0, 1, 0); rider(); } if (stepExit(dt) || (!drive.on && camMode === 3 && !seq.own)) { camMode = 5; camFrom(eye, look); hudText(); if (drive.own) saveGame(tod); } if (player.on && !seq.own) syncPlayer(dt); }
+        // (0.55.1, owner: "driving back, A gets me out only seconds later") in reverse the brake pedal drives backwards (src/sim/vehicle.js):
+        // getting out held it, so the car sped up backwards until the 3 s limit. Out of reverse, it brakes and he is out at once
+        else { if (drive.on) { const v = drive.veh; if (v.reverse) { v.reverse = false; v.stopT = 0; } stepCar(dt, 0, 0, 1, 0); if (v.stopT) v.stopT = 0; rider(); } if (stepExit(dt) || (!drive.on && camMode === 3 && !seq.own)) { camMode = 5; camFrom(eye, look); hudText(); if (drive.own) saveGame(tod); } if (player.on && !seq.own) syncPlayer(dt); }
     } else if (game.over) fateStep(dt);
     else if (camMode === 5 && player.on) { if (cine.on || talk.on || wd.open || safe.open || lock.open) stepPlayer(dt, 0, 0, false, 0, 0, false, 0, false); else if (arrestPlayer(dt)) { arms.aim = false; aimRay.on = false; syncPlayer(dt); } else if (!koStep(dt) && !stepKnock(dt)) footInput(dt); }   // (a cutscene: he stands)   // (knocked out in the ring, thrown off a bike: he gets up first)
     fightTick(dt, camMode === 5 && player.on && !cine.on && !talk.on && !wd.open && !safe.open && !lock.open && !seq.on && !phone.open && !arrestBusy() && !(room.on && jobs.kind !== 'fight'));   // (COMBAT.md: his fists, the reactions)

@@ -28,7 +28,7 @@ export const OUT = new Float64Array(5);                         // the drawn rot
 const KP_D = 0.0027, KR_D = 0.0035, KH_D = 0.00215, KP_T = 0.0035, KR_T = 0.0038, KH_T = 0.0031, AT = 6;   // (AT: traffic's accelerations clamped: its speed is set, not driven, and steps)
 const AMAX = 11, ANG = 0.075, HMAX = 0.05;              // (clamped: a crash's spike never folds the body)
 
-function clamp(v, a) { return v > a ? a : v < -a ? -a : v; }
+function clamp(v, a) { return v > a ? a : v < -a ? -a : v === v ? v : 0; }   // (0.55.1: a NaN reads 0: it stayed in his car's springs and broke the first-person view)
 // one step of the three spring-damper modes toward their targets (semi-implicit: stable at the frame steps used here)
 function modes(S, o, tp, tr, th, dt) {
     const w2 = SUS.w * SUS.w, c = 2 * SUS.z * SUS.w;

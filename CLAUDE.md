@@ -905,6 +905,21 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   quit mid-music continues on the next ride). Every vehicle with the radio goes through the one `inCar` edge in main.js (stolen /
   police / patrol cars too; boats and aircraft have no radio). Dev: `SK.openAppId`. Check: `tests/radio.mjs` section 4 (needs the newer SDK
   `_ref/g/sdk`: the old one lacks `MyPC.back`).
+- **0.55.1 the first-person and aiming 'white fog', getting out while reversing** (owner 2026-12-13: "the game can't show fpv mode, it
+  shows a white foggy screen instead; fpv in vehicles and aiming on foot with the pistol, same issue"; "driving back even slowly and pressing
+  A, it doesn't get out of the car till after seconds"). The fog is a camera with a NaN in it (only the sky and the fog colour drawn, as
+  0.53.3). Aiming: `src/sim/combat.js` `assistTarget` / `pickTarget` tested `t < 1 || t > range + 4`, `a >= bs`, `d > range`, which a person
+  with a NaN (or unset) place passes, so he became the assisted target and the aim's pull wrote NaN into `camYaw` / `camPitch` every step
+  while aiming (main.js `safety()` reset it, the pull broke it again before the camera). Now `!(t >= 1 && t <= range + 4)`, `!(a < bs)`,
+  `!(d <= range)`, and the pull only writes finite numbers. First person in a car (`cockpitCamera`) reads the springs (`src/sim/suspension.js`
+  DRV, whose `clamp` let a NaN through and kept it for the whole ride: now a NaN reads 0) and the head's turn `COCK` from `pad()` (a missing
+  axis was NaN: now 0). Under all of it `camGuard()` at the end of `updateCamera`: a NaN eye / look (or eye = look) resets the head's turn,
+  the springs and the aim's zoom, makes the cockpit view again, else keeps the last good camera; the bug report's BAD says `cam m3/fpv` or
+  `cam m5/aim` (and `cock`) so a next report names the view. The exit: in reverse the brake pedal is the reverse pedal (`vehicle.js` `thr =
+  this.reverse ? inp.brake : ...`), and getting out held the brake (`stepCar(dt, 0, 0, 1, 0)`), so the car sped up backwards until
+  `stepExit`'s 3 s limit. main.js now takes it out of reverse (and clears `stopT`) on each step of the exit: it brakes and he is out in
+  0.1-0.4 s. Check: `node tests/view-exit.mjs` (the car's physics backing up at 7 and 14 km/h: 3.02 s before, 0.12 / 0.37 s now; the clamp;
+  the aim tests). Not seen in a browser (none could be installed in that cloud session): the cockpit cause is guarded, not caught in the act.
 - **0.55.0 the chased car's tag and the takedown bar** (owner 2026-12-13: "I need an indicator on the escaping car so I know where it is;
   when chased by car it should show a bar where I should hit it till the progress bar is full, then he will crash"). `src/ui/play.js`
   `chaseFrame` (from `playFrame`, which now gets main.js `VP`): while a call's suspect drives (`cop.call.N`), a red arrow with a pulsing

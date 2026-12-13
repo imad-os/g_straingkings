@@ -50,9 +50,9 @@ function assistTarget(range, cone) {
     for (let k = -crowd.extra.length; k < crowd.active; k++) {
         const P = personAt(k); if (!P || P.down > 0 || P.hp <= 0) continue;
         const vx = P.rx - R.ox, vy = P.y + 1.2 - R.oy, vz = P.rz - R.oz, t = vx * R.dx + vy * R.dy + vz * R.dz;
-        if (t < 1 || t > range + 4) continue;
+        if (!(t >= 1 && t <= range + 4)) continue;                       // (0.55.1: written so a NaN place is turned away: one gave the aim's pull a NaN, the 'white fog')
         const ex = vx - R.dx * t, ey = (vy - R.dy * t) * 0.6, ez = vz - R.dz * t, a = Math.sqrt(ex * ex + ey * ey + ez * ez) / t;
-        if (a >= bs) continue;
+        if (!(a < bs)) continue;
         if (sightBlocked(R.ox, R.oy, R.oz, P.rx, P.y + 1.3, P.rz)) continue;
         bs = a; best = P;
     }
@@ -70,7 +70,7 @@ export function pickTarget(range, cone) {
     const hx = Math.sin(player.h), hz = Math.cos(player.h), cc = Math.cos(cone);
     for (let k = -crowd.extra.length; k < crowd.active; k++) {
         const P = personAt(k); if (!P || P.down > 0 || P.hp <= 0 || hers(P)) continue;   // (never his own Salma)
-        const dx = P.rx - player.x, dz = P.rz - player.z, d = Math.hypot(dx, dz); if (d > range || d < 0.3) continue;
+        const dx = P.rx - player.x, dz = P.rz - player.z, d = Math.hypot(dx, dz); if (!(d <= range) || d < 0.3) continue;
         const c = (dx * hx + dz * hz) / d; if (c < cc) continue;
         const s = (1 - c) * 30 + d * 0.15 - (P.threat ? 12 : 0); if (s >= bestS) continue;
         if (d > 3 && sightBlocked(player.x, player.y + 1.5, player.z, P.rx, P.y + 1.3, P.rz)) continue;
@@ -96,7 +96,7 @@ export function combatStep(dt, aimHeld, fire, fireHit, strike, easy) {
             const R = aimRay, vx = T.rx - R.ox, vy = T.y + 1.3 - R.oy, vz = T.rz - R.oz, d = Math.sqrt(vx * vx + vz * vz) || 1;
             let ey = Math.atan2(vx, vz) - Math.atan2(R.dx, R.dz); ey -= Math.round(ey / 6.283185) * 6.283185;
             const ep = Math.atan2(vy, d) - Math.asin(Math.max(-1, Math.min(1, R.dy))), k = dt / focus.scale * 0.05 * lv;   // (0.9.7: the pull in real time in Focus too)
-            player.camYaw += Math.max(-k, Math.min(k, ey)); player.camPitch -= Math.max(-k, Math.min(k, ep)) * 0.6;
+            if (isFinite(ey + ep + k)) { player.camYaw += Math.max(-k, Math.min(k, ey)); player.camPitch -= Math.max(-k, Math.min(k, ep)) * 0.6; }   // (0.55.1: never a NaN into the camera)
         }
     }
     else if (A.aim) {
