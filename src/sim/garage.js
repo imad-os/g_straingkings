@@ -22,6 +22,7 @@ import { PAINTS } from '../world/car.js';
 import { valueOf } from './vehdata.js';
 import { registerCost, towCost, rebuildCost } from './econ.js';
 import { BAYS, bayX, bayZ, BAY_D } from '../world/bays.js';
+import { PATROL } from './career.js';
 
 export const garage = { list: [], ver: 0, next: 1, del: null, msg: '', spots: {}, gar: {}, tow: null, extra: () => 0, seen: null, toast: '' };
 // del: the delivery under way; spots: car-park id -> spots rented; gar: his garage id -> level 1-3 (owned: 2 / 4 / 6 spaces);
@@ -226,8 +227,23 @@ function nowOf(g) {
     const L = world.cars && world.cars.left; if (L) for (const c of L) if (c.own === g.id) return c;
     return null;
 }
+// (0.53.4, owner: "my police car the same as my cars: saved where it is") the officer's one patrol car, where he left it or is
+// driving it: [x dm, z dm, heading crad, condition, kind (PATROL)]; null: none, or burnt out (another is issued)
+const kindOf = (mdl) => Math.max(0, PATROL.findIndex(P => (P[3] || 0) === (mdl | 0)));
+function patrolOut() {
+    if (drive.on && drive.patrol && drive.veh) return drive.hp > 0 ? [Math.round(drive.veh.px * 10), Math.round(drive.veh.pz * 10), Math.round(drive.veh.yaw() * 100), Math.round(drive.hp), kindOf(drive.mdl)] : null;
+    const L = world.cars && world.cars.left;
+    if (L) for (const c of L) if (c.patrol && !c.wreck && !(c.hp <= 0)) return [Math.round(c.x * 10), Math.round(c.z * 10), Math.round(c.h * 100), Math.round(c.hp == null ? 100 : c.hp), kindOf(c.mdl)];
+    return null;
+}
+function restorePatrol(L) {
+    const o = garage.pt; garage.pt = null; if (!o || !o.every(Number.isFinite)) return;
+    const P = PATROL[o[4]] || PATROL[0], si = world.cars.styles.indexOf(P[0]); if (si < 0) return;
+    const x = o[0] / 10, z = o[1] / 10;
+    L.push({ style: P[0], si, kvx: 0, kvz: 0, kw: 0, x, y: heightAt(x, z), z, h: o[2] / 100, c: P[1] || PAINTS[0], lights: 2, lean: 0, hp: o[3], dk: 0, wreck: false, fireT: 0, patrol: true, mdl: P[3] || 0 });
+}
 export function garageSave() {
-    return { c3: 1, n: garage.next, sp: garage.spots, gl: garage.gar, tw: garage.tow ? garage.tow.cost | 0 : 0, l: garage.list.map(g => {   // (0.47.0 tw: a tow under way, paid back on load)
+    return { c3: 1, pt: patrolOut(), n: garage.next, sp: garage.spots, gl: garage.gar, tw: garage.tow ? garage.tow.cost | 0 : 0, l: garage.list.map(g => {   // (0.47.0 tw: a tow under way, paid back on load)
         const o = outOf(g), n = nowOf(g), col = n && n.c ? Array.from(n.c) : g.rgb;     // (0.32.0: a respray and the upgrades are kept)
         return [g.id, g.style, g.plate, g.paint, o ? o[3] : g.hp, o ? '' : g.at, col ? col.map(v => Math.round(v * 1000) / 1000) : null, o, n ? n.up | 0 : g.up | 0, g.trk | 0];
     }) };
@@ -235,7 +251,8 @@ export function garageSave() {
 // the vehicles he had left out put back where they stood (after the save is read; on a new game: nothing, only cleared)
 export function restoreOut() {
     const L = world.cars && world.cars.left; if (!L) return;
-    for (let i = L.length - 1; i >= 0; i--) if (L[i].own) L.splice(i, 1);
+    for (let i = L.length - 1; i >= 0; i--) if (L[i].own || L[i].patrol) L.splice(i, 1);
+    restorePatrol(L);
     for (const g of garage.list) {
         const o = g.out; g.out = null; if (!o) continue;
         const si = world.cars.styles.indexOf(g.style), x = o[0] / 10, z = o[1] / 10, bike = g.style === 'scooter' || g.style === 'moto';
@@ -253,6 +270,7 @@ export function restoreOut() {
 }
 export function garageLoad(o) {
     garage.list = []; garage.next = 1; garage.spots = {}; garage.gar = {}; garage.tow = null;
+    garage.pt = o && Array.isArray(o.pt) ? o.pt : null;
     if (o && o.tw > 0) { why('tow', ''); game.money += o.tw | 0; }   // (0.47.0: the tow was not kept in the save: its fee paid back)
     if (o && o.sp && typeof o.sp === 'object') for (const k in o.sp) garage.spots[k] = Math.min(PARK_MAX, o.sp[k] | 0);
     if (o && o.gl && typeof o.gl === 'object') for (const k in o.gl) garage.gar[k] = Math.min(3, o.gl[k] | 0);

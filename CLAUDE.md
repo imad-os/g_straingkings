@@ -905,6 +905,10 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   quit mid-music continues on the next ride). Every vehicle with the radio goes through the one `inCar` edge in main.js (stolen /
   police / patrol cars too; boats and aircraft have no radio). Dev: `SK.openAppId`. Check: `tests/radio.mjs` section 4 (needs the newer SDK
   `_ref/g/sdk`: the old one lacks `MyPC.back`).
+- **0.53.4 the patrol car is one of his vehicles** (owner 2026-12-13): saved with the game (garage.js `pt`: place, heading, condition, kind; taken from
+  the wheel too) and put back by `restoreOut` (which also clears it on a career switch); only the latest one; never trimmed with the left cars
+  (enter.js); WAiNK > My vehicles lists it (`patrolCar`), with Bring it to me (`callPatrol` now MOVES the car he has, its kind and condition; a new
+  one only when he has none, on shift) and GPS. The vehicles' GPS row had the photos' label (`ph_go`): now `ph_gps`. Check: `tests/police-car.mjs`.
 - **0.53.3 "the game is very foggy, I can't see anything"** (his report `9dt6v6daa7lzsaeag5uc` on 0.53.1: `eye` / `look` null = NaN): not fog, the player's and the
   camera's positions were NaN, so only the sky was drawn (minimap empty). A driven car with no route (`npcMove` read R[-2]) got NaN, and `boxes()`'s
   "too far, skip" test (`>`) let a NaN car through and pushed NaN into him from any distance. Which car it was on the TV is not known (the prisoner's

@@ -78,6 +78,8 @@ cars ([Drones](drones.md#launching-a-drone)). You do not need to buy them. With 
 still opens the trunk, as long as you are not aiming (ZL) and nobody hostile is within 35 m; otherwise ZR fires. The police drone reaches **900 m** from where you
 launch it (a bought drone: 500 m); farther and the signal is lost.
 
+**It is your car.** The game saves where you left it (or where you are driving it), its kind and its condition, and it is there when you come back. You have one only: taking another at the station replaces it. It is on both maps (blue), and in the phone under **WAiNK > My vehicles**, where **Bring it to me** delivers it to your street for free.
+
 **You always have a patrol car on shift.** When your shift starts, your patrol car waits on the road outside the police station. If you
 have none (or it was wrecked), a new one is parked outside the nearest station within a few seconds. It is shown on the
 minimap and the city map as a **blue car with a red and blue light bar**. Far from it? Phone > **Dispatch > Patrol car >

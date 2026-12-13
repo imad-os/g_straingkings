@@ -66,6 +66,7 @@ Done: the horn sounds as long as the button is held (its recording is mostly sil
   spy jobs 900-1 400 now 7 500-11 000); `tests/business.mjs` no longer finds Le Phare at its door (0.47.0 throws in `goTo`,
   0.48.0 opens an empty screen); `tests/weather.mjs` "fog" compares saturation with a clear day that is already grey since the
   neutral daylight of 0.16.19.
+  `tests/garage.mjs` still stores a car without registering it (needed since 0.39.0) and fails the same on 0.53.3.
   `tests/devspawn.mjs`: Spawn a vehicle's kind 19 lands ~967 m away and index 16 is no longer the black C3 (the list grew).
 - `tests/talk.mjs` fails 2-3 of its checks at random (the gun's scared count, the robbery, someone speaking first): the crowd it
   picks from differs run to run (seen on 0.16.11 as on 0.16.12); the check needs fixed people, not the game a change.

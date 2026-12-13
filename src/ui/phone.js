@@ -549,7 +549,7 @@ function winkMain() {
         },
         rows: () => {
             const t = T(), c = scanRec;
-            const mine = { t: t.veh_mine, s: t.veh_mineD, r: '' + garage.list.length, act: () => push(vehList()) };   // (0.14.0: his own vehicles, Scooter Bros)
+            const mine = { t: t.veh_mine, s: t.veh_mineD, r: '' + (garage.list.length + (E.patrolCar && E.patrolCar() ? 1 : 0)), act: () => push(vehList()) };   // (0.14.0: his own vehicles, Scooter Bros)
             if (!c) return [mine, { t: t.wk_aim, s: t.wk_aimD, cls: 'dim' }];
             const M = MODELS[c.style] || MODELS.hatch, hp = c.hp === undefined ? 100 : Math.max(0, c.hp), pn = paintName(c.c), R = ratings(c.style, hp, RT);
             const sp = t.wk_special[c.style], ex = M[3] ? exportPrice(c.style, c.c) : 0, val = valueOf(c.style, hp);
@@ -581,8 +581,21 @@ function vehList() {
         app: 'wink', title: () => T().veh_mine,
         card: (cd) => { const t = T(); el('small', null, t.veh_count.replace('%d', garage.list.length).replace('%m', capacity()), cd); el('span', null, t.veh_how, cd); },
         rows: () => {
-            const t = T(); if (!garage.list.length) return [{ t: t.veh_none, s: t.veh_how, cls: 'dim' }];
-            return garage.list.map(G => ({ t: vehName(G), s: LTR(G.plate) + '  ·  ' + vehWhere(G), bar: G.hp / 100, r: G.hp + '%', act: () => push(vehScreen(G.id)) }));
+            const t = T(), P = E.patrolCar ? E.patrolCar() : null;       // (0.53.4: the officer's patrol car first)
+            const R = garage.list.map(G => ({ t: vehName(G), s: LTR(G.plate) + '  ·  ' + vehWhere(G), bar: G.hp / 100, r: G.hp + '%', act: () => push(vehScreen(G.id)) }));
+            if (P) R.unshift({ t: P.name, s: P.where, bar: P.hp / 100, r: P.hp + '%', act: () => push(patrolScreen()) });
+            return R.length ? R : [{ t: t.veh_none, s: t.veh_how, cls: 'dim' }];
+        }
+    };
+}
+function patrolScreen() {
+    return {
+        app: 'wink', title: () => T().cr_patrol,
+        card: (cd) => { const P = E.patrolCar(); if (!P) return; const t = T(); el('b', null, P.name, cd); el('em', null, t.wk_cond + ' ' + P.hp + '%', cd); el('span', null, P.where, cd); },
+        rows: () => {
+            const t = T(), P = E.patrolCar(); if (!P) return [{ t: t.veh_none, cls: 'dim' }];
+            if (P.driving) return [{ t: P.where, cls: 'dim' }];
+            return [{ t: t.cr_patrolCall, cls: 'good', act: () => E.callPatrol() }, { t: t.ph_gps, s: E.where(P.x, P.z), act: () => go({ k: 'pin', id: 'vehp', n: t.cr_patrol, x: P.x, z: P.z }) }];
         }
     };
 }
@@ -596,7 +609,7 @@ function vehScreen(id) {
             const w = whereOf(g), R = [];
             if (garage.del && garage.del.G === g) R.push({ t: t.veh_coming, cls: 'good' });
             else if (w !== 'driving' && !g.gone) R.push({ t: t.veh_deliver, s: t.veh_deliverD.replace('%d', DELIVER), cls: 'good', act: () => { const r = deliver(g); notify('wink', T().ap_wink, r ? (r === 'money' ? t.veh_money : t.gg_busy) : t.veh_onWay); E.save(); paint(); } });
-            if (w === 'out' && g.x !== undefined) R.push({ t: t.ph_go, s: E.where(g.x, g.z), act: () => go({ k: 'pin', id: 'veh' + id, n: vehName(g), x: g.x, z: g.z }) });
+            if (w === 'out' && g.x !== undefined) R.push({ t: t.ph_gps, s: E.where(g.x, g.z), act: () => go({ k: 'pin', id: 'veh' + id, n: vehName(g), x: g.x, z: g.z }) });
             // (0.39.0) the tow truck (dépannage) and, for a burnt-out one, its recovery rebuilt
             const towed = (r, ok) => { notify('wink', T().ap_wink, r ? (r === 'money' ? t.veh_money : r === 'none' ? t.veh_noSpace : r === 'here' ? t.veh_getOut : t.gg_busy) : ok); E.save(); paint(); };
             if (garage.tow && garage.tow.G === g) R.push({ t: t.veh_towing, s: t.veh_towingD.replace('%d', Math.max(1, Math.ceil(garage.tow.t))), cls: 'good' });

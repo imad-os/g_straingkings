@@ -172,7 +172,7 @@ export function stepExit(dt) {
             const rec = { style: STYLES[drive.si], si: drive.si, kvx: 0, kvz: 0, kw: 0, x: ORG[0], y: ORG[1], z: ORG[2], h: yaw, c: drive.paint, lights: (drive.si === 3 || drive.patrol) && drive.hp > 0 ? 2 : 0, lean: bike ? -0.13 : 0, hp: 100, dk: 0, wreck: false, fireT: 0, patrol: drive.patrol, mdl: drive.mdl, own: drive.own, patrol: drive.patrol, mdl: drive.mdl, up: drive.up, trk: drive.trk, tesla: drive.style === 'tesla' };
             C.left.push(rec); leftCar(rec);
             let n = 0; for (let i = 0; i < C.left.length; i++) if (!C.left[i].fixed) n++;
-            if (n > 8) for (let i = 0; i < C.left.length; i++) if (!C.left[i].fixed && !C.left[i].own) { C.left.splice(i, 1); break; }   // the oldest he left (not the fight club's)
+            if (n > 8) for (let i = 0; i < C.left.length; i++) if (!C.left[i].fixed && !C.left[i].own && !C.left[i].patrol) { C.left.splice(i, 1); break; }   // the oldest he left (not the fight club's)
             leaveCar();
             const off = bike ? 0.75 : 1.25;
             placePlayer(ORG[0] + R[0] * off, ORG[2] + R[2] * off, yaw - Math.PI / 2);
@@ -189,7 +189,7 @@ export function stepExit(dt) {
         const rec = { style: STYLES[drive.si], si: drive.si, kvx: 0, kvz: 0, kw: 0, x: ORG[0], y: ORG[1], z: ORG[2], h: yaw, c: drive.paint, lights: (drive.si === 3 || drive.patrol) && drive.hp > 0 ? 2 : 0, lean: 0, hp: 100, dk: 0, wreck: false, fireT: 0, patrol: drive.patrol, mdl: drive.mdl, own: drive.own, patrol: drive.patrol, mdl: drive.mdl, up: drive.up, trk: drive.trk, tesla: drive.style === 'tesla' };
         C.left.push(rec); leftCar(rec);
         let n = 0; for (let i = 0; i < C.left.length; i++) if (!C.left[i].fixed) n++;
-        if (n > 8) for (let i = 0; i < C.left.length; i++) if (!C.left[i].fixed && !C.left[i].own) { C.left.splice(i, 1); break; }
+        if (n > 8) for (let i = 0; i < C.left.length; i++) if (!C.left[i].fixed && !C.left[i].own && !C.left[i].patrol) { C.left.splice(i, 1); break; }
         leaveCar();
         carDoor.car = rec; exitRec = rec;
         door(rec);                                                   // where he will stand: by the door
@@ -219,7 +219,7 @@ export function bailOut(v, quiet) {                                  // quiet: t
     const rec = { style: STYLES[drive.si], si: drive.si, kvx: 0, kvz: 0, kw: 0, x: ORG[0], y: ORG[1], z: ORG[2], h: yaw, c: drive.paint, lights: 0, lean: side * 1.42, hp: 100, dk: 0, wreck: false, fireT: 0, own: drive.own, patrol: drive.patrol, mdl: drive.mdl, up: drive.up, trk: drive.trk, tesla: drive.style === 'tesla' };
     C.left.push(rec); leftCar(rec);
     let n = 0; for (let i = 0; i < C.left.length; i++) if (!C.left[i].fixed) n++;
-    if (n > 8) for (let i = 0; i < C.left.length; i++) if (!C.left[i].fixed && !C.left[i].own) { C.left.splice(i, 1); break; }
+    if (n > 8) for (let i = 0; i < C.left.length; i++) if (!C.left[i].fixed && !C.left[i].own && !C.left[i].patrol) { C.left.splice(i, 1); break; }
     leaveCar();
     const throwD = Math.min(3.5, 0.8 + v * 0.18);
     placePlayer(ORG[0] + fx * throwD + R[0] * 0.4 * side, ORG[2] + fz * throwD + R[2] * 0.4 * side, yaw + Math.PI);
