@@ -221,7 +221,7 @@ export function collideBody(p, rad) {
 export function collideTraffic(p, rad) {
     const W = world.cars; if (W) boxes(p, W.moving, rad);
     const C = world.pcar; if (!C.on || C.speed > 0.8) return;
-    const rx = p.x - C.x, rz = p.z - C.z; if (rx * rx + rz * rz > 49) return;
+    const rx = p.x - C.x, rz = p.z - C.z; if (!(rx * rx + rz * rz <= 49)) return;
     const fx = C.fx, fz = C.fz, lx = rx * fz - rz * fx, lz = rx * fx + rz * fz, HX = C.hw, HZ = C.hl + 0.05;
     let mx = 0, mz = 0;
     if (Math.abs(lx) < HX && Math.abs(lz) < HZ) { const a = HX - Math.abs(lx), b = HZ - Math.abs(lz); if (a < b) mx = (lx < 0 ? -1 : 1) * (a + rad); else mz = (lz < 0 ? -1 : 1) * (b + rad); }
@@ -248,7 +248,7 @@ world.solid = solidPerson;
 // cars standing still (parked, left, police): each a box 1.84 x 4.2; o pushed out of it
 function boxes(p, P, rad) {
     for (let i = 0; i < P.length; i++) {
-        const o = P[i], dx = o.x - p.x, dz = o.z - p.z; if (dx * dx + dz * dz > 49) continue;   // (7 m: a bus's end)
+        const o = P[i], dx = o.x - p.x, dz = o.z - p.z; if (!(dx * dx + dz * dz <= 49)) continue;   // (7 m: a bus's end; 0.53.3: `!(<=)` so a car at NaN is left out, `>` let it through)
         // the car as a box 1.84 x 4.2 in its own frame (across = (oz, -ox), along = (ox, oz)): him pushed out of it
         const ox = Math.sin(o.h), oz = Math.cos(o.h), rx = -dx, rz = -dz;
         const lx = rx * oz - rz * ox, lz = rx * ox + rz * oz, HX = BOX_W[o.si], HZ = HALF_L[o.si] + 0.05;   // (its size: a bike, a car, a bus)

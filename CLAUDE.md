@@ -905,6 +905,12 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   quit mid-music continues on the next ride). Every vehicle with the radio goes through the one `inCar` edge in main.js (stolen /
   police / patrol cars too; boats and aircraft have no radio). Dev: `SK.openAppId`. Check: `tests/radio.mjs` section 4 (needs the newer SDK
   `_ref/g/sdk`: the old one lacks `MyPC.back`).
+- **0.53.3 "the game is very foggy, I can't see anything"** (his report `9dt6v6daa7lzsaeag5uc` on 0.53.1: `eye` / `look` null = NaN): not fog, the player's and the
+  camera's positions were NaN, so only the sky was drawn (minimap empty). A driven car with no route (`npcMove` read R[-2]) got NaN, and `boxes()`'s
+  "too far, skip" test (`>`) let a NaN car through and pushed NaN into him from any distance. Which car it was on the TV is not known (the prisoner's
+  police car had no route fallback: the likeliest). Fixed: npcMove stands without a route, custody has the fallback, the distance tests are `!(<=)`,
+  main.js `safety()` removes broken cars / puts his last good position back, a broken position is never saved or loaded; bug reports carry `bad`
+  and `pos`. **Rule: reject by `!(d <= r)`, never `d > r`, where a NaN must not get in.** Check: `tests/fog.mjs`.
 - **0.53.2 the patrol car on the road** (owner 2026-12-13: "when I take a car from the station's menu it is spawned inside the wall"): `spawnPatrol`
   took `S.h` for the door's outward direction; it is the heading ALONG the street (outward = (-cos h, sin h)), so the car stood on the pavement, half in
   the wall, at all three stations. Now main.js `roadSpot(x, z)` / `spotClear`: the nearest free place at a street's side (whole footprint on the asphalt, in

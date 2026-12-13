@@ -123,6 +123,7 @@ export function custody(A, roadAt) {
     if (!best) return;
     const N = C.N = npcMake('police', best[0], best[1], [0.9, 0.9, 0.9]); N.c.lights = 6; N.c.mission = 'custody'; N.c.hp = 100; N.c.dk = 0; N.c.mdl = 1; N.stuck = 0;
     N.n = carRoute(N.c.x, N.c.z, A.x, A.z, N.R, 512); N.i = 0; N.s = 0;
+    if (N.n < 2) { N.R[0] = N.c.x; N.R[1] = N.c.z; N.R[2] = A.x; N.R[3] = A.z; N.n = 2; }
 }
 const WAY = new Float32Array(1024);
 function letGone(i) {

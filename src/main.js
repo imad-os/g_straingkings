@@ -672,9 +672,22 @@ function titleCamera(dt) {
     eye[0] = V[0] + Math.sin(k * 0.6) * 12; eye[2] = V[2] + Math.cos(k * 0.6) * 8; eye[1] = heightAt(V[0], V[2]) + C.h + Math.sin(k * 0.8) * 3;
     look[0] = eye[0] + Math.sin(a) * 100; look[2] = eye[2] + Math.cos(a) * 100; look[1] = eye[1] - C.drop * 100;
 }
+// (0.53.3, owner's "very foggy, I can't see anything": his position and the camera's had become NaN, so only the sky was drawn)
+// the net under everything: a broken number is taken out before it spreads, and named in the bug report
+const SAFE = new Float64Array(3), BAD = { n: 0, why: '' }; let safeOn = false;
+function badCars(L, k) { for (let i = L.length - 1; i >= 0; i--) { const c = L[i]; if (!isFinite(c.x + c.y + c.z + c.h)) { if (BAD.n++ < 3) BAD.why += k + ':' + c.style + (c.mission ? '/' + c.mission : c.patrol ? '/patrol' : c.racer ? '/racer' : '') + ' '; L.splice(i, 1); } } }
+function safety() {
+    const C = world.cars; if (C) { badCars(C.left, 'left'); badCars(C.police, 'police'); }
+    const e = player.eye;
+    if (e && !isFinite(e[0] + e[1] + e[2])) { player.camInit = false; if (BAD.n++ < 3) BAD.why += 'eye m' + camMode + ' '; e[0] = e[1] = e[2] = 0; }
+    if (!isFinite(player.camYaw + player.camPitch)) { player.camYaw = isFinite(player.h) ? player.h : 0; player.camPitch = 0.18; player.camInit = false; }
+    if (isFinite(player.x + player.y + player.z + player.h)) { SAFE[0] = player.x; SAFE[1] = player.z; SAFE[2] = player.h; safeOn = true; }
+    else if (safeOn) { if (BAD.n++ < 3) BAD.why += 'player m' + camMode + ' '; placePlayer(SAFE[0], SAFE[1], SAFE[2]); player.speed = 0; }
+}
 function update(dt) {
     if (stopWhen && stopWhen()) { hold = true; stopWhen = null; }
     if (hold) return;
+    safety();
     if (pfOn) pfT = performance.now();
     // the time of day: in play from the clock (src/sim/clock.js), elsewhere (the tour, the measurements) the time asked for
     if (clockLive()) { todNow = todOf(clock.min); tod = Math.round(todNow); }
@@ -1953,7 +1966,7 @@ function sendBug(kind, extra) {
     shotCanvas.getContext('2d').drawImage(canvas, 0, 0, 960, 540);
     const img = shotCanvas.toDataURL('image/jpeg', 0.7);
     const data = { v: VERSION, mode: modeText(S, TEXT.en), settings: code(S), tod, cam: camMode, view: viewIdx, eye: Array.from(eye, v => +v.toFixed(2)), look: Array.from(look, v => +v.toFixed(2)),
-        fps: +stats.fps.toFixed(1), draws: stats.draws, tris: Math.round(stats.tris), people: crowd.drawn, w: RES[resIdx][0], h: RES[resIdx][1], late: +stats.lateShown.toFixed(3), cpu: +cpuMs.toFixed(2), upd: +frameUpd.toFixed(2), tc: Array.from(stats.tc, v => +(v / 1000).toFixed(1)), gpuWaits: gpu.waits, gpuLag: gpu.lagN ? +(gpu.lagSum / gpu.lagN).toFixed(2) : 0, gpuLagMax: gpu.lagMax, gpuOff: gpu.off, lite: lite.n ? lite.n + ' ' + lite.why : 0, cars: carDiag(), times: TIMES, detailCut: [DC.k, DC.n], desync: caps.desync, astc: caps.astc,
+        fps: +stats.fps.toFixed(1), draws: stats.draws, tris: Math.round(stats.tris), people: crowd.drawn, w: RES[resIdx][0], h: RES[resIdx][1], late: +stats.lateShown.toFixed(3), cpu: +cpuMs.toFixed(2), upd: +frameUpd.toFixed(2), tc: Array.from(stats.tc, v => +(v / 1000).toFixed(1)), gpuWaits: gpu.waits, gpuLag: gpu.lagN ? +(gpu.lagSum / gpu.lagN).toFixed(2) : 0, gpuLagMax: gpu.lagMax, gpuOff: gpu.off, lite: lite.n ? lite.n + ' ' + lite.why : 0, cars: carDiag(), bad: BAD.n ? BAD.n + ' ' + BAD.why : 0, pos: [player.x, player.y, player.z].map(v => (isFinite(v) ? +v.toFixed(1) : String(v))), times: TIMES, detailCut: [DC.k, DC.n], desync: caps.desync, astc: caps.astc,
         tier: info && info.quality ? info.quality.tier : '?', ua: navigator.userAgent.slice(0, 160), kind, extra };
     if (kind === 'measure' || kind === 'play') MR.status = t.bugSending;
     if (info && info.standalone) { measureStatus(t.bugStandalone, kind); toast(t.bugStandalone + (kind === 'measure' ? '  ·  ' + extra.runs.map(r => Math.round(r.fps)).join(' / ') + ' FPS' : '')); return; }
@@ -2753,7 +2766,7 @@ function switchCareer(id) {
     liveFor(1500); resetPolice(); clearAgents(); clearFire(); clearWreck(); if (story.cur) fail('left'); mission.bannerT = 0; mission.cine = false; if (drive.on) leaveCar(); seq.on = false;
     copReset(); setCareer(id); useStory(id); resetRun(); loadPhone();
     const sv = loadGame(); restoreOut(); parkC3(); player.hp = CS.hp;
-    if (sv && sv.p) { placePlayer(sv.p[0] / 10, sv.p[1] / 10, sv.p[2] / 100); if (typeof sv.clk === 'number') { setClock(sv.clk); tod = Math.round(todOf(clock.min)); } }
+    if (sv && sv.p) { if (sv.p.every(Number.isFinite)) placePlayer(sv.p[0] / 10, sv.p[1] / 10, sv.p[2] / 100); if (typeof sv.clk === 'number') { setClock(sv.clk); tod = Math.round(todOf(clock.min)); } }
     else { startPlace(); if (isPolice()) startPolice(); }
     if (isPolice()) setStory(career.caseIdx);
     hadSave = !!sv; camMode = 5; clkPrev = clock.min; hudText(); return !!sv;   // (0.47.0 clkPrev: the saved clock is not a new day)
@@ -3674,7 +3687,7 @@ MyPC.init({
             if (isPolice() && !/[?&]story=/.test(location.search)) setStory(career.caseIdx);   // (0.43.0: the police career's next case)            // dev: the story from mission N
             if (/[?&]dev\b/.test(location.search) && /[?&]nostory\b/.test(location.search)) setStory(99);   // dev: no story (checks that drive freely: tests/ragdoll.mjs)
             if (startFoot && T) {                                 // a new story starts on foot at Place de France, looking down the boulevard
-                if (sv && sv.p) { placePlayer(sv.p[0] / 10, sv.p[1] / 10, sv.p[2] / 100); if (typeof sv.clk === 'number') { setClock(sv.clk); tod = Math.round(todOf(clock.min)); } else if (sv.tod >= 0 && sv.tod < 3) setTodNow(sv.tod); }
+                if (sv && sv.p) { if (sv.p.every(Number.isFinite)) placePlayer(sv.p[0] / 10, sv.p[1] / 10, sv.p[2] / 100); if (typeof sv.clk === 'number') { setClock(sv.clk); tod = Math.round(todOf(clock.min)); } else if (sv.tod >= 0 && sv.tod < 3) setTodNow(sv.tod); }
                 else { startPlace(); if (isPolice()) startPolice(); }
                 camMode = 5; clkPrev = clock.min;   // (0.47.0: the loaded clock is not a new day)
             }

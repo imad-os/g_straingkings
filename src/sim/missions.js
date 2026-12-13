@@ -664,6 +664,7 @@ function npcDrive(N, dt, vmax) {
 }
 function npcMove(N, dt) {
     const R = N.R, c = N.c;
+    if (N.n < 2) return;                                        // (0.53.3: no route: it stands; reading R[-2] gave a NaN position, and that reached him)
     N.s += N.v * dt;
     while (N.i < N.n - 1) { const i = N.i, L = Math.hypot(R[i * 2 + 2] - R[i * 2], R[i * 2 + 3] - R[i * 2 + 1]); if (N.s < L) break; N.s -= L; N.i++; }
     const i = Math.min(N.i, N.n - 2), ax = R[i * 2], az = R[i * 2 + 1], bx = R[i * 2 + 2], bz = R[i * 2 + 3], L = Math.hypot(bx - ax, bz - az) || 1, t = Math.min(1, N.s / L);
