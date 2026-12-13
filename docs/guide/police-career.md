@@ -179,17 +179,17 @@ What an officer does not have: gun dealers, drone shops, respray garages, fight 
 clubs, the **Ghost** and **Cop Scanner** apps, the crime story's missions. What both careers keep: Salma, Glovo, inDrive,
 the Tesla, clothes shops, cafés, the phone's other apps.
 
-## The case of the day (c1-c5)
+## The case of the day (c1-c9)
 
 Once a **game day**, while you are **on shift**, not rogue and not on a call, **Commissioner Haddou** calls you on WhatUp:
 a case waits at the station's door. Each case is the other side of a crime-story mission: the same places and people,
-the criminals played by the game. Its marker is at the station; press A / OK there. The cases come in order; after c5
-there are no more cases yet.
+the criminals played by the game. Its marker is at the station; press A / OK there. The cases come in order; after c9
+there are no more cases yet. c1-c5 mirror crime-story missions; c6-c9 (0.56.0) are new, with the police launch at sea, the police plane, the drone and the helicopter.
 
-**Where to see it:** the phone's **Dispatch** app (and **Agenda**) shows **Case of the day** with its number (1 / 5), its
+**Where to see it:** the phone's **Dispatch** app (and **Agenda**) shows **Case of the day** with its number (1 / 9), its
 title and what to do now: while it runs, the current objective; otherwise why it waits (start your shift, done for today,
 finish your call first) or "The commissioner is waiting at the police station" (A sets the GPS to the station). Agenda also
-lists all five cases: done (✓), running (●), next, or locked.
+lists all nine cases: done (✓), running (●), next, or locked.
 
 | Case | Mirror of | What you do | Pay |
 |---|---|---|---|
@@ -198,10 +198,14 @@ lists all five cases: done (✓), running (●), next, or locked.
 | c3 **Follow the Money** | m6 Follow the Money | Drive towards Iberia, film the red hatchback from the drone, follow it to the handover, arrest the men there | +3 500 DH, +500 XP |
 | c4 **The Deal** | m13 Bad Deal | Join the anti-gang brigade at a weapons deal in the east and arrest the buyers (a brigade officer down does not fail the case) | +5 000 DH, +700 XP |
 | c5 **Air Support** | m14 Hamza | Get into the **police helicopter**, keep Hamza's white hatchback in sight from the air until a roadblock stops it, land on the street within 70 m of the car (or land farther off and walk to it), get out, arrest Hamza and his man | +6 000 DH, +900 XP |
+| c6 **Night at the Port** | (new) | Drive to the old port's quay, **film the smugglers' skiff from the drone**, then take the **police launch** moored there and stay alongside the skiff (within 14 m for 4 s) before it reaches the open sea: they stop. Lead it back to the quay (it follows your launch), step ashore, arrest the smugglers. Too slow and it gets away | +5 500 DH, +800 XP |
+| c7 **Over the Strait** | (new) | Get to the airport (a police helicopter waits by the station), take the **police plane** on the apron, fly out over the Strait and keep the go-fast boat in sight from the plane (within 450 m, about 25 s) until the navy stops it, then land back in one piece and get out. A crashed or ditched plane fails the case | +6 000 DH, +850 XP |
+| c8 **The Courier** | (new) | Drive towards the medina, **film the white van from the drone**, follow it to where it stops, then ram it until it stops (the takedown bar), arrest the courier | +5 000 DH, +750 XP |
+| c9 **Sea Chase** | (new) | Get into the **police helicopter**, keep the red speedboat in sight from the air as it runs across the bay, follow it to the beach where it lands, land there, get out and arrest the crew | +7 000 DH, +950 XP |
 
 Inspector Benali works the cases with you. A failed case can be started again.
 
 ## Not in the game yet
 
 Traffic stops (ID, licence, ticket), car pursuits of a suspect driving off, a misconduct ladder, more cases (Act 2's
-heists from the police side), a police boat. See `todo.md` ("Police career").
+heists from the police side). See `todo.md` ("Police career").

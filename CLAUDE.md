@@ -905,6 +905,24 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   quit mid-music continues on the next ride). Every vehicle with the radio goes through the one `inCar` edge in main.js (stolen /
   police / patrol cars too; boats and aircraft have no radio). Dev: `SK.openAppId`. Check: `tests/radio.mjs` section 4 (needs the newer SDK
   `_ref/g/sdk`: the old one lacks `MyPC.back`).
+- **0.56.0 every police case finishable, four new cases at sea and in the air** (owner 2026-12-13: "go through the police career
+  missions and fix all bugs, all of them must be started and finished without dead ends; boss missions with drones, the helicopter,
+  the plane and boats"; done from Claude Duet, no browser: checked by `tests/police-cases.mjs`, a node harness that runs every case
+  c1-c9 from its first step to its end with src/sim/missions.js and src/sim/boat.js for real (their boats on the far grid of
+  terrain.bin: the quays' fine ground is not loaded there) and the fail paths of the new cases; not a play run). **Bugs:**
+  **src/main.js** `onCase` compared `story.which` with 'police' (the police story's id is 'badge'), so it never matched: in a case,
+  ramming the getaway car (c2) or shooting counted as misconduct (rogue after a few rams) and an offered dispatch call was not
+  withdrawn. **src/sim/crimes.js** `ram()`: its `impact()` sound sat inside the comment (no knock in stolen-car chases).
+  **src/sim/military.js** `militaryStep(..., auth)`: an officer on a case is no intruder (airport guards, the take-off alarm; shooting
+  a guard still raises it), for c7's plane. **src/sim/missions.js** 'chase' after a 'flee' drove the car twice a step (`N.bg = 0`).
+  **police.*.json** `getaway.name` missing (c2's chase bar had no name). **New steps** (missions.js): `skiff` (their boat, `story.sk`,
+  driven by `skiffStep`: 2 waits, 1 runs its points, 0 stopped, 3 follows his boat; slows off the shore), `bflee` (its points; 'wait'),
+  `intercept` (at a boat's wheel within r for s s: they stop; it reaches its last point or he is 1300 m off for 20 s: escaped),
+  `escort` (it follows his boat 16 m behind to x, z), `pland` (the plane down whole, he out); `watch` / `arrive` / `halt` take their
+  boat, `watch` the 'plane' source (`gen.needPlane`). **New cases** (police.json, 4 languages): c6 Night at the Port (drone over the
+  skiff, the police launch, alongside, back to the quay, arrest), c7 Over the Strait (helicopter to the airport, the Cessna, watch the
+  go-fast from the plane, land), c8 The Courier (drone on the van, follow, ram it), c9 Sea Chase (helicopter over the speedboat to the
+  beach, land, arrest). `tests/cases.mjs` expects 9 cases. Not seen: the boats near the quays on the real ground, flight times on a TV.
 - **0.55.2 the police career stuck: the boss stopped calling** (owner 2026-12-13: "police career missions by my boss is stuck, he doesn't
   call me anymore; the missions app shows 5 or 6 missions and the last one is named 'police station', when I go nothing happens"; done from
   Claude Duet, no browser: logic checked by `tests/custody-chain.mjs`, a node harness of src/sim/cop.js with stubs, not a play run). The

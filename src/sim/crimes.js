@@ -207,7 +207,8 @@ function ram(N) {
     const v = drive.veh, c = N.c, dx = c.x - v.px, dz = c.z - v.pz, d = Math.hypot(dx, dz); if (d > 6 || d < 0.01) return;
     const fx = Math.sin(c.h), fz = Math.cos(c.h), al = dx * fx + dz * fz, sd = dx * fz - dz * fx; if (Math.abs(al) > 4.9 || Math.abs(sd) > 2.3) return;
     const close = (v.vx - fx * N.v) * dx / d + (v.vz - fz * N.v) * dz / d; if (close < 1.2) return;
-    N.hp -= Math.min(34, 10 + close * 3); N.v *= 0.55; N.hitT = 0.6; N.hitF = 0.45;   // (0.55.0: each knock a step of the takedown bar, from a sixth for a nudge to a third for a hard ram; hitF: the bar's flash) impact(Math.min(1, close / 10), 2);
+    N.hp -= Math.min(34, 10 + close * 3); N.v *= 0.55; N.hitT = 0.6; N.hitF = 0.45;   // (0.55.0: each knock a step of the takedown bar, from a sixth for a nudge to a third for a hard ram; hitF: the bar's flash)
+    impact(Math.min(1, close / 10), 2);                       // (0.56.0: was inside the comment above: no knock heard)
     for (let k = 0; k < 6; k++) spawnFx(0, v.px + dx * 0.5, v.py + 0.3, v.pz + dz * 0.5, (R() - 0.5) * 4, R() * 2.5, (R() - 0.5) * 4, 0.3, 0.05, 0.02, 1.8, 1.4, 0.8, 9);
 }
 // the car done for: out at the driver's door; cop.js goes on with what he does then (S.next)

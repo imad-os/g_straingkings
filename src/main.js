@@ -860,7 +860,7 @@ const UNIFORM = { tops: 'shirt.navy', bottoms: 'chinos.navy', shoes: 'leather.bl
 function milTick(dt) {
     const aloft = chop.flying || plane.flying;
     militaryStep(dt, player.on || aloft ? player.x : drive.on ? drive.veh.px : player.x, player.on || aloft ? player.y : drive.on ? drive.veh.py - 0.5 : player.y,
-        player.on || aloft ? player.z : drive.on ? drive.veh.pz : player.z, camMode === 7 && aloft, !!story.disg, room.on, milWanted);
+        player.on || aloft ? player.z : drive.on ? drive.veh.pz : player.z, camMode === 7 && aloft, !!story.disg, room.on, milWanted, isPolice() && !!story.cur && story.which === 'badge');   // (0.56.0 auth: an officer on a case is let in, takes off with no alarm)
     if (mil.msg) { toast(t[mil.msg] || '', 3500); MyPC.announce(t[mil.msg] || ''); mil.msg = ''; }
     if (mil.meter) { mission.foe = mil.seen; mission.foeName = t.hs_seen; milShown = true; }
     else if (milShown) { mission.foe = -1; milShown = false; }
@@ -2761,7 +2761,7 @@ const copEnv = {
     colleague: (key) => copSay(t.cg_name, pickLine(t[key])),
     heat: () => heat.level,
     busy: () => !!story.cur || !!jobs.kind || room.on || game.over,
-    onCase: () => !!story.cur && story.which === 'police',                          // (0.46.4: shots and rams in a case are his job, src/sim/cop.js)
+    onCase: () => !!story.cur && story.which === 'badge',                           // (0.46.4: shots and rams in a case are his job, src/sim/cop.js) (0.56.0: the police story's id is 'badge': with 'police' it never matched)
     policeCars: () => world.cars.police,
     rogue: (x, z) => { let seen = false; const L = world.cars.police; for (let i = 0; i < L.length && !seen; i++) if ((L[i].x - x) ** 2 + (L[i].z - z) ** 2 < 6400) seen = true; for (let i = 0; i < agents.list.length && !seen; i++) { const A = agents.list[i]; if (A.on && A.role === 0 && A.P.hp > 0 && (A.x - x) ** 2 + (A.z - z) ** 2 < 6400) seen = true; } if (seen) setWanted(Math.max(2, heat.level), x, z); },
 };

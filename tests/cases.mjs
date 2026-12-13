@@ -64,7 +64,7 @@ const facts = () => ev(() => { const K = window.SK; return { idx: K.story.idx, c
 
 // the police story is loaded: five cases, each the other side of a crime-story mission
 const ld = await ev(() => { const K = window.SK, D = K.story.data; return { which: K.story.which, n: D.missions.length, mirror: D.missions.map(M => M.mirror), t0: K.story.text['c1.title'], boss: K.story.text.names.boss, idx: K.story.idx }; });
-check(ld.which === 'badge' && ld.n === 5 && ld.mirror.join() === 'm2,m12,m6,m13,m14' && ld.t0 && ld.idx === 0, 'the police story: 5 cases mirroring crime missions (' + JSON.stringify(ld) + ')');
+check(ld.which === 'badge' && ld.n === 9 && ld.mirror.slice(0, 5).join() === 'm2,m12,m6,m13,m14' && ld.t0 && ld.idx === 0, 'the police story: 9 cases, the first 5 mirroring crime missions (' + JSON.stringify(ld) + ')');
 // off duty: no case, no call
 await sleep(1500);
 const off = await ev(() => ({ call: !!window.SK.wu.call, near: window.SK.story.near, start: window.SK.fx.start.on }));

@@ -29,7 +29,7 @@ import { fx } from '../world/fx.js';
 import { findRoute, carRoute, walkRoute, snapTo, routeLen } from './route.js';
 import { focusMissionPass, focusMissionFail } from './focus.js';
 import { memPass, memFail } from './memory.js';
-import { boats, makeBoat, removeBoats, chaseBoat, moor, water } from './boat.js';
+import { boats, makeBoat, removeBoats, chaseBoat, moor, water, stepBoat } from './boat.js';
 import { chop } from './chopper.js';
 import { BASES, baseOf } from '../world/bases.js';
 import { plane } from './flight.js';
@@ -38,7 +38,7 @@ import { rc } from './rc.js';
 
 export const story = { data: null, text: null, idx: 0, cur: null, step: 0, t: 0, entered: false, cars: {}, near: -1, toast: null, done: null, started: null, routeT: 0, rx: 1e9, rz: 1e9, lastX: 0, lastZ: 0,
     sub: 0, gx: 0, gz: 0, gs: -1, wn: 0, wi: 0, walkT: 20, timerLen: 0, skip: false, track: true, tod: -1, coolT: 0, clock: -1, hold: 0, warn: 0, closeT: 0, farT: 0, hitT: 0, cargo: -1, cargoCar: '', lastHit: 0, ride: null, npc: {},
-    ph: null, phOk: false, sx: 0, sz: 0, safeCode: null, cgT: 0, seen: 0, alarm: false, disg: false, safeOn: false, safeT: 0, safeAway: true };
+    ph: null, phOk: false, sx: 0, sz: 0, sk: {}, safeCode: null, cgT: 0, seen: 0, alarm: false, disg: false, safeOn: false, safeT: 0, safeAway: true };
 // the cutscene's camera (src/main.js follows it): from (e0, l0) to (e1, l1) over dur seconds
 export const cine = { on: false, t: 0, dur: 1, e0: new Float32Array(3), e1: new Float32Array(3), l0: new Float32Array(3), l1: new Float32Array(3) };
 const TMP = new Float32Array(4);
@@ -117,6 +117,7 @@ export function missionStep(dt) {
     if (story.hitT > 0) story.hitT -= dt;
     for (let i = 0; i < agents.list.length; i++) { const A = agents.list[i]; if (A.on && A.friend && A.tag !== 'backup' && A.P.hp <= 0 && OWN.indexOf(A.tag) >= 0) { fail('friendDown'); return; } }   // (0.46.4: an officer of the team or of the backup down is no failed case) (0.47.0: only the mission's own people: Salma, a gig's client, a courier down fail nothing)
     for (let i = 0; i < BG.length; i++) { const N = BG[i]; if (N.bg === 1 && !N.arrived && npcDrive(N, dt, N.vmax)) N.arrived = true; }   // (0.43.0: the other side's cars, driving on their own)
+    for (let i = 0; i < SKB.length; i++) skiffStep(SKB[i], dt);   // (0.56.0: and their boats)
     switch (S[0]) {
         case 'wait': if (story.t > S[1]) next(); break;
         case 'say': if (first) say(S[1], S[2], S[3]); if (story.t > S[3]) next(); break;
@@ -193,7 +194,7 @@ export function missionStep(dt) {
         }
         case 'chase': {                                 // it flees to (x, z): he rams it until it stops
             const N = story.npc[S[1]]; if (!N) { next(); break; }
-            if (first) { npcRoute(N, S[2], S[3]); story.farT = 0; mission.foeName = tx(S[1] + '.name'); N.go = !S[5]; }
+            if (first) { npcRoute(N, S[2], S[3]); story.farT = 0; mission.foeName = tx(S[1] + '.name'); N.go = !S[5]; N.bg = 0; }   // (0.56.0 bg: a car that drove on its own before ('flee') was driven twice a step, by the chase and by the loop above)
             if (!N.go) {                                // it waits (parked, or at the lights) until he is within S[5] m: then it runs
                 goal(true, N.c.x, N.c.z); mission.foe = -1;
                 if (Math.hypot(h.x - N.c.x, h.z - N.c.z) < S[5]) N.go = true;
@@ -420,31 +421,69 @@ export function missionStep(dt) {
             npcRoute(N, S[2], S[3]); N.vmax = S[4] || 11; N.arrived = false; N.bg = S[5] === 'wait' ? 2 : 1; if (BG.indexOf(N) < 0) BG.push(N);
             next(); break;
         }
-        case 'watch': {                                 // keep its car (or a person) in sight from the drone / the helicopter (S[4]) within r for s seconds
-            const N = story.npc[S[1]], A = N ? null : actor(S[1]); if (!N && !A) { next(); break; }
-            const tx0 = N ? N.c.x : A.x, ty0 = (N ? N.c.y : A.y) + 1, tz0 = N ? N.c.z : A.z, heli = S[4] === 'heli';
-            if (first) { story.wt = 0; story.lostT = 0; story.seenOnce = false; mission.foeName = tx(heli ? 'gen.track' : 'gen.film'); mission.foe = 0; }
-            const up = heli ? chop.flying : rc.on && rc.kind === 0, src = heli ? chop : rc.o;
-            if (N && N.bg === 2 && ((up && Math.hypot(src.x - tx0, src.z - tz0) < S[3] * 2.2) || story.t > 90)) N.bg = 1;   // (it sets off once he is up and near, or after a while anyway)
+        case 'watch': {                                 // keep its car (or a person, or their boat) in sight from the drone / the helicopter / the plane (S[4]) within r for s seconds
+            const N = story.npc[S[1]], K = N ? null : story.sk[S[1]], A = N || K ? null : actor(S[1]); if (!N && !K && !A) { next(); break; }   // (0.56.0 K: a boat of theirs)
+            const tx0 = N ? N.c.x : K ? K.b.x : A.x, ty0 = (N ? N.c.y : K ? K.b.y : A.y) + 1, tz0 = N ? N.c.z : K ? K.b.z : A.z, heli = S[4] === 'heli', pl = S[4] === 'plane';
+            if (pl && (plane.wreck || plane.wet)) { fail('lost'); return; }
+            if (first) { story.wt = 0; story.lostT = 0; story.seenOnce = false; mission.foeName = tx(heli || pl ? 'gen.track' : 'gen.film'); mission.foe = 0; }
+            const up = heli ? chop.flying : pl ? plane.flying && !plane.ground : rc.on && rc.kind === 0, src = heli ? chop : pl ? plane : rc.o;
+            const go = (up && Math.hypot(src.x - tx0, src.z - tz0) < S[3] * 2.2) || story.t > 90;
+            if (N && N.bg === 2 && go) N.bg = 1;        // (it sets off once he is up and near, or after a while anyway)
+            if (K && K.mode === 2 && go) K.mode = 1;
             goal(true, tx0, tz0);
             let ok = false;
             if (up) { const d = Math.hypot(src.x - tx0, src.z - tz0); ok = d < S[3] && !sightBlocked(src.x, src.y - 0.3, src.z, tx0, ty0, tz0); }
             if (ok) { story.wt += dt; story.lostT = 0; story.seenOnce = true; } else if (story.seenOnce) story.lostT += dt;
             mission.foe = Math.min(1, story.wt / S[2]);
             const w = !up ? 3 : ok ? 0 : 4;
-            if (w !== story.warn) { story.warn = w; mission.sub = w ? tx(w === 3 ? (heli ? 'gen.needHeli' : 'gen.needDrone') : 'gen.lost') : ''; mission.subT = w ? 99 : 0; }
+            if (w !== story.warn) { story.warn = w; mission.sub = w ? tx(w === 3 ? (heli ? 'gen.needHeli' : pl ? 'gen.needPlane' : 'gen.needDrone') : 'gen.lost') : ''; mission.subT = w ? 99 : 0; }
             if (story.lostT > (S[5] || 25)) { mission.sub = ''; mission.foe = -1; fail('lostTail'); break; }
-            if (story.wt >= S[2] || (N && N.arrived && story.wt >= S[2] * 0.5)) { mission.sub = ''; mission.subT = 0; mission.foe = -1; story.warn = -1; next(); }
+            if (story.wt >= S[2] || (((N && N.arrived) || (K && K.arrived)) && story.wt >= S[2] * 0.5)) { mission.sub = ''; mission.subT = 0; mission.foe = -1; story.warn = -1; next(); }
             break;
         }
         case 'arrive': {                                // its car reaches where it was driving (he follows it on the GPS)
-            const N = story.npc[S[1]]; if (!N) { next(); break; }
+            const N = story.npc[S[1]], K = N ? null : story.sk[S[1]]; if (!N && !K) { next(); break; }   // (0.56.0 K: their boat)
+            if (K) { if (K.mode === 2) K.mode = 1; goal(true, K.b.x, K.b.z); if (K.arrived) next(); break; }
             if (N.bg !== 1) N.bg = 1;
             goal(true, N.c.x, N.c.z);
             if (N.arrived) next();
             break;
         }
-        case 'halt': { const N = story.npc[S[1]]; if (N) { N.n = Math.min(N.n, N.i + 2); N.vmax = 0; } next(); break; }   // (a roadblock: it pulls up)
+        case 'halt': { const N = story.npc[S[1]], K = story.sk[S[1]]; if (N) { N.n = Math.min(N.n, N.i + 2); N.vmax = 0; } if (K) K.mode = 0; next(); break; }   // (a roadblock: it pulls up) (0.56.0: their boat: it stops, the navy alongside)
+        // ---- 0.56.0 the cases at sea and in the plane: their boat (driven by the game, never his to take), stopped from his own boat, brought in
+        case 'skiff': { const b = makeBoat(S[2], S[3], S[4], S[5], 'm:' + S[1]); b.npc = true; const K = { b, P: [[S[2], S[3]]], i: 0, thr: 0.6, mode: 0, arrived: false, stuck: 0 }; story.sk[S[1]] = K; SKB.push(K); next(); break; }   // their boat at (x, z), heading h
+        case 'bflee': { const K = story.sk[S[1]]; if (K) { K.P = S[2]; K.i = 0; K.thr = S[3] || 0.6; K.arrived = false; K.stuck = 0; K.mode = S[4] === 'wait' ? 2 : 1; } next(); break; }   // it runs along the points [[x, z], ...] (at once, or once he comes: 'wait')
+        case 'intercept': {                             // at a boat's wheel, alongside theirs (within r) for s seconds: they give up and stop; it reaches its last point: gone
+            const K = story.sk[S[1]]; if (!K) { next(); break; }
+            if (first) { story.wt = 0; story.farT = 0; story.warn = -1; mission.foeName = tx('gen.stopBoat'); mission.foe = 0; }
+            const b = boats.drive, d = Math.hypot((b ? b.x : h.x) - K.b.x, (b ? b.z : h.z) - K.b.z);
+            if (K.mode === 2 && b && d < 450) K.mode = 1;           // (they see him come out: they run)
+            if (K.arrived) { mission.sub = ''; mission.foe = -1; fail('escaped'); return; }
+            story.farT = d > 1300 ? story.farT + dt : 0; if (story.farT > 20) { mission.sub = ''; mission.foe = -1; fail('escaped'); return; }
+            const w = b ? 0 : 7;
+            if (w !== story.warn) { story.warn = w; mission.sub = w ? tx('gen.needBoat') : ''; mission.subT = w ? 99 : 0; }
+            if (!b) { const B = myBoat(h); if (B) goal(true, B.qx !== undefined && Math.hypot(B.x - B.qx, B.z - B.qz) < 20 && !player.swim ? B.qx : B.x, B.qx !== undefined && Math.hypot(B.x - B.qx, B.z - B.qz) < 20 && !player.swim ? B.qz : B.z); else goal(false); break; }
+            story.myBoat = b; goal(true, K.b.x, K.b.z);
+            story.wt = d < S[2] ? story.wt + dt : Math.max(0, story.wt - dt * 0.5);
+            mission.foe = Math.min(1, story.wt / S[3]);
+            if (story.wt >= S[3]) { K.mode = 0; mission.sub = ''; mission.subT = 0; mission.foe = -1; story.warn = -1; next(); }
+            break;
+        }
+        case 'escort': {                                // theirs follows his boat in; he brings his to (x, z): within r, slow
+            const K = story.sk[S[1]]; if (!K) { next(); break; }
+            K.mode = boats.drive ? 3 : 0;
+            const b = boats.drive;
+            if (!b) { const B = story.myBoat && boats.list.indexOf(story.myBoat) >= 0 ? story.myBoat : myBoat(h); if (B) goal(true, B.x, B.z); break; }
+            story.myBoat = b; goal(true, S[2], S[3]);
+            if (Math.hypot(b.x - S[2], b.z - S[3]) < S[4] && Math.abs(b.v) < 4) { K.mode = 0; next(); }
+            break;
+        }
+        case 'pland': {                                 // the plane put down in one piece, stopped, and he out of it
+            if (plane.wreck || plane.wet) { fail('lost'); return; }
+            if (!plane.flying && player.on && !player.swim) { next(); break; }
+            const B = baseOf('airport'); goal(true, B.x + B.park[0], B.z + B.park[1]);
+            break;
+        }
         case 'free': { const A = actor(S[1]); if (A) freeAgent(A); next(); break; }
         case 'team': {                                  // colleagues at (x, z) (or by a car): n officers of a unit, on his side
             const N = typeof S[2] === 'string' && S[2] !== 'me' ? story.npc[S[2]] : null, cx = S[2] === 'me' ? h.x : N ? N.c.x : S[2], cz = S[2] === 'me' ? h.z : N ? N.c.z : S[3];
@@ -528,7 +567,7 @@ function carRec(id) {
     const L = world.cars.left; for (let i = 0; i < L.length; i++) if (L[i].c === c.c && !L[i].wreck) { story.cars[id] = L[i]; return L[i]; }   // (burnt out: gone, src/sim/wreck.js)
     return null;
 }
-const BG = [], CC = new Int32Array(4);
+const BG = [], CC = new Int32Array(4), SKB = [];                // (0.56.0 SKB: their boats, story.sk)
 const OWN = [];                                                // (0.47.0) the tags of the friends this mission made (actor, drop): only they fail it when down
 // (0.47.0) the case's suspects of tag (the arrest step found none): those of the tag already out made suspects, else one made by the
 // case's scene (with the nature its 'suspects' step gave); the pool still full: nothing, again next step
@@ -673,6 +712,28 @@ function npcMove(N, dt) {
     const x = ax + (bx - ax) * t - Math.cos(c.h) * 1.7, z = az + (bz - az) * t + Math.sin(c.h) * 1.7;   // (the right-hand lane)
     c.x += (x - c.x) * Math.min(1, dt * 8); c.z += (z - c.z) * Math.min(1, dt * 8); c.y = heightAt(c.x, c.z);
 }
+// (0.56.0) their boat: waiting (2), running along its points (1), stopped (0), following his in (3); off the shore, as the coast guard's
+function skiffStep(K, dt) {
+    const b = K.b;
+    if (K.mode === 3) { const d = boats.drive; if (d) { const tx = d.x - Math.sin(d.h) * 16, tz = d.z - Math.cos(d.h) * 16, dd = Math.hypot(tx - b.x, tz - b.z); steerBoat(b, dt, tx, tz, dd < 8 ? 0 : Math.min(0.95, 0.15 + dd / 50), dd < 8 ? 0.6 : 0); } else stepBoat(b, dt, 0, 0, Math.abs(b.v) > 0.3 ? 0.6 : 0); return; }
+    if (K.mode !== 1 || K.arrived) { stepBoat(b, dt, 0, 0, Math.abs(b.v) > 0.3 ? 0.8 : 0); return; }
+    const P = K.P, last = K.i >= P.length - 1, tx = P[K.i][0], tz = P[K.i][1], d = Math.hypot(tx - b.x, tz - b.z);
+    const land = steerBoat(b, dt, tx, tz, K.thr, 0);
+    K.stuck = land || Math.abs(b.v) < 1 ? K.stuck + dt : 0;
+    if (d < (last ? 30 : 45) || K.stuck > 8 || (last && land && d < 160)) { if (last) K.arrived = true; else { K.i++; K.stuck = 0; } }   // (held up by the shore: on to the next point; at the last: there)
+}
+function steerBoat(b, dt, tx, tz, thr, brk) {
+    let a = Math.atan2(tx - b.x, tz - b.z) - b.h; a -= Math.round(a / 6.283185) * 6.283185;
+    const land = !water(b.x + Math.sin(b.h) * 25, b.z + Math.cos(b.h) * 25);
+    stepBoat(b, dt, Math.max(-1, Math.min(1, -a * 2)), land ? Math.min(thr, 0.2) : thr, land ? Math.max(brk, 0.5) : brk);
+    return land;
+}
+// the boat he is to take: the case's police launch, else the nearest one he can take
+function myBoat(h) {
+    let B = null, bd = 1e18;
+    for (const q of boats.list) { if (q.npc) continue; const d = q.tag === 'm:launch' ? -1 : (q.x - h.x) * (q.x - h.x) + (q.z - h.z) * (q.z - h.z); if (d < bd) { bd = d; B = q; } }
+    return B;
+}
 // (0.14.0) the same driven car outside the story (src/sim/ryde.js: the inDrive taxi): made, routed, driven, removed
 export function npcMake(style, x, z, paint) {
     if (nearestRoad(x, z, TMP)) { x = TMP[0]; z = TMP[2]; }
@@ -747,7 +808,7 @@ export function begin(i) {                                          // (exported
     const M = story.data.missions[i];
     if (storyHooks.station) for (const S of M.steps) if (S[0] === 'actor' && S[2] === 'station') storyHooks.station(S);   // (0.43.0: the police station's door)
     story.cur = M; story.step = 0; story.t = 0; story.entered = false; story.gs = -1; story.cars = {}; story.reward = 0; story.rx = 1e9;
-    story.sub = 0; story.skip = false; story.clock = -1; story.cargo = -1; story.ride = null; story.npc = {}; BG.length = 0; OWN.length = 0; story.booked = 0; story.warn = -1; mission.timer = -1; mission.foe = -1;   // (0.47.0: OWN)
+    story.sub = 0; story.skip = false; story.clock = -1; story.cargo = -1; story.ride = null; story.npc = {}; BG.length = 0; OWN.length = 0; story.sk = {}; SKB.length = 0; story.myBoat = null; story.booked = 0; story.warn = -1; mission.timer = -1; mission.foe = -1;   // (0.47.0: OWN)
     mission.on = true; mission.obj = ''; mission.sub = ''; mission.target = false; mission.rn = 0; mission.title = tx(M.id + '.title');
     fx.start.on = false; fx.goal.on = false;
     mission.banner = mission.title; mission.bannerSub = ''; mission.bannerT = 3.5; mission.bannerKind = 'start'; story.started = M;   // (main.js: the giver's line from memory)
@@ -775,7 +836,7 @@ function clear() {
     mission.obj = ''; mission.target = false; mission.rn = 0; fx.goal.on = false;
     cine.on = false; mission.cine = false; story.skip = false; story.clock = -1; story.cargo = -1; mission.timer = -1; mission.foe = -1; story.ride = null;
     for (const id in story.npc) { const c = story.npc[id].c, L = world.cars.left, k = L.indexOf(c); if (k >= 0) L.splice(k, 1); }   // (the story's cars go)
-    story.npc = {}; BG.length = 0; OWN.length = 0; caseEnd();   // (0.47.0: OWN)
+    story.npc = {}; BG.length = 0; OWN.length = 0; story.sk = {}; SKB.length = 0; story.myBoat = null; caseEnd();   // (0.47.0: OWN) (0.56.0: their boats, gone with the 'm:' tags above)
     for (let i = 0; i < agents.list.length; i++) { const A = agents.list[i]; if (A.on && A.tag && A.tag !== 'keep' && A.tag !== 'custody' && A.tag !== 'mil' && A.tag !== 'gfPt' && A.tag !== 'gf' && A.tag !== 'gfGo' && A.tag !== 'gfDown') { A.tag = ''; A.aggro = 0; A.friend = false; if (!A.hostile) freeAgent(A); } }
 }
 // from a save: the next mission's index

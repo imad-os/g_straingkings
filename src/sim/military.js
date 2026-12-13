@@ -50,8 +50,9 @@ function planeHome(x, z) {
     else if (plane.on && Math.hypot(plane.x - px, plane.z - pz) > 3) plane.on = false;
 }
 
-// one fixed step. x, z: where he is; flying: at the helicopter's stick; disg: in uniform; indoors: in a room; wanted(l)
-export function militaryStep(dt, x, y, z, flying, disg, indoors, wanted) {
+// one fixed step. x, z: where he is; flying: at the helicopter's stick; disg: in uniform; indoors: in a room; wanted(l); auth: an
+// officer on one of the commissioner's cases (0.56.0): let in, the aircraft his to fly, never challenged (shooting a guard still is)
+export function militaryStep(dt, x, y, z, flying, disg, indoors, wanted, auth) {
     if (indoors) return;
     if (mil.warnT > 0) mil.warnT -= dt;
     // the guards come when he is near, go when he is far (never in sight: 170 m out, gone past 240 m)
@@ -69,10 +70,10 @@ export function militaryStep(dt, x, y, z, flying, disg, indoors, wanted) {
     }
     if (mil.base < 0) { mil.meter = false; return; }
     const B = BASES[mil.base];
-    mil.inside = inBase(B, x, z, -0.3) && !flying;
-    if (!mil.inside && !mil.alarm && mil.warnT <= 0 && !flying && inBase(B, x, z, 14)) { mil.msg = disg ? '' : B.id === 'airport' ? 'air_zone' : 'mil_zone'; mil.warnT = 25; }
+    mil.inside = inBase(B, x, z, -0.3) && !flying && !auth;
+    if (!mil.inside && !mil.alarm && mil.warnT <= 0 && !flying && !auth && inBase(B, x, z, 14)) { mil.msg = disg ? '' : B.id === 'airport' ? 'air_zone' : 'mil_zone'; mil.warnT = 25; }
     // taken off with it from inside the base
-    if (flying && !mil.alarm && inBase(B, x, z, 30) && (y - heightAt(x, z) > 5 || (B.park && plane.flying && plane.v > 7))) milAlarm(wanted);
+    if (flying && !auth && !mil.alarm && inBase(B, x, z, 30) && (y - heightAt(x, z) > 5 || (B.park && plane.flying && plane.v > 7))) milAlarm(wanted);
     let rate = 0;
     const L = agents.list;
     for (let i = 0; i < L.length; i++) {

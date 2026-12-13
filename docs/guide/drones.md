@@ -93,5 +93,5 @@ onto a roof terrace and set it down on the glowing mark), when you own the drone
 ## The drone in story and police missions
 
 The police cases **Stolen to Order** and **Follow the Money** ask you to film a car from the drone
-([The police career](police-career.md#the-case-of-the-day-c1-c5)). Spy work in the crime story's missions uses the
+([The police career](police-career.md#the-case-of-the-day-c1-c9)). Spy work in the crime story's missions uses the
 phone's camera, not drones.
