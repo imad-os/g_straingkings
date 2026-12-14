@@ -924,6 +924,9 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   after a click (My PC keeps the focus): a toast says so when W A S D F G arrive as `keys2`. **Menu:** Settings > Keyboard and
   mouse (`keys` screen, rows `kbind`, capture overlay on the pick box: Esc cancels, Backspace clears), mouse speed and invert, reset.
   Strings in src/i18n-keys.js.
+- **0.58.1 the coach on shift for the owner** (owner 2026-12-14: "it says I must end my shift as police ... use the same condition
+  used to show dev tools in my menu to allow me to travel without ending the shift"): main.js `travelWhy` skips 'shift' when
+  `devAllowed()` (src/hero.js, the menu's Developer tools row).
 - **0.58.0 towns beyond Tangier, the coach, fuel** (owner 2026-12-14: "add all cities between Tangier and Sidi Kacem and their
   roads, real road maps ... Sidi Kacem with roads and buildings like real life ... Douar Ouled Yahya [the mosque at 34.3683507,
   -5.658533] ... cars should have a fuel indicator, gas stations, highway rest areas with restaurants and gas stations, the real bus
