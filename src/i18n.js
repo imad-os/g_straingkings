@@ -16,6 +16,7 @@ import { FIXTXT } from './i18n-fix.js';   // (0.47.0)
 import { SUBTXT } from './i18n-subdue.js';   // (0.52.0)
 import { MENUTXT } from './i18n-menu.js';   // (0.48.0)
 import { SENDTXT } from './i18n-send.js';   // (0.57.0)
+import { TOWNSTXT } from './i18n-towns.js';   // (0.58.0)
 // Every text of the game in English, French, Spanish and Arabic (fallback English; Arabic mirrors menus only).
 export const TEXT = {
     en: { city: 'Tangier', km: 'km', cams: ['Boulevard tour', 'Free camera', 'View', 'Driving', 'Benchmark', 'On foot'], tods: ['Day', 'Sunset', 'Night'], weathers: ['Clear', 'Cloudy', 'Rain', 'Sea fog', 'Windy'],
@@ -348,3 +349,4 @@ for (const l in FIXTXT) Object.assign(TEXT[l], FIXTXT[l]);   // 0.47.0: the text
 for (const l in SUBTXT) { Object.assign(TEXT[l], SUBTXT[l]); TEXT[l].cs_faint = SUBTXT[l].sb_out; }   // 0.52.0: the police career's non-lethal force and custody (src/i18n-subdue.js)
 for (const l in MENUTXT) Object.assign(TEXT[l], MENUTXT[l]);   // 0.48.0: the menus' one layout, renamed rows (src/i18n-menu.js)
 for (const l in SENDTXT) Object.assign(TEXT[l], SENDTXT[l]);   // 0.57.0: Send to station, the police motorbike, street life from 16 (src/i18n-send.js)
+for (const l in TOWNSTXT) { const C = TOWNSTXT[l]; for (const k in C) if (k === 'bk_k2') Object.assign(TEXT[l].bk_k, C[k]); else if (k === 'ld_tips2') TEXT[l].ld_tips = (TEXT[l].ld_tips || []).concat(C[k]); else TEXT[l][k] = C[k]; }   // 0.58.0: the towns beyond Tangier, the coach, fuel (src/i18n-towns.js)

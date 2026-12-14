@@ -39,6 +39,7 @@ export async function loadCity(base, V, progress) {
     const I = await (await fetch(base + 'index.json' + V)).json();
     const [rb, fb, tb] = await Promise.all(['roads.bin', 'far.bin', 'terrain.bin'].map(f => fetch(base + f + V).then(r => r.arrayBuffer()).then(unpack)));
     world.I = I; world.base = base; world.V = V; world.T = I.T; GSH = I.west || 0;
+    world.town = I.town || null;                                       // (0.58.0: another town than Tangier: tools/build-town.mjs; null in Tangier)
     [world.bx, world.bz, world.NX, world.NZ] = I.box;
     world.half = Math.max(Math.abs(world.bx), Math.abs(world.bx + world.NX * I.T), Math.abs(world.bz), Math.abs(world.bz + world.NZ * I.T));
     for (const t of I.tiles) { const o = { ti: t[0], tj: t[1], bytes: t[2], st: 0, buf: null, chunks: [], parked: [], slots: [], job: null, d: 0.5, fails: 0, retry: 0 }; world.tiles.set(t[0] * 1000 + t[1], o); TILES.push(o); }
@@ -490,8 +491,24 @@ function plan(cx, cz, radius) {
     }
 }
 function fetchTile(t) {
-    t.st = 1; inFlight++;
-    fetch(world.base + 't/' + t.ti + '_' + t.tj + '.bin' + world.V).then(r => { if (!r.ok) throw new Error('tile ' + r.status); return r.arrayBuffer(); }).then(unpack).then(b => { inFlight--; if (t.st === 1) { t.buf = b; t.st = 2; } }, () => { inFlight--; if (t.st === 1) { t.st = 0; tileRetry(t); } });   // (0.47.0: a 404 / 500 page was unpacked as a tile; a failed fetch waits before the next try)
+    t.st = 1; inFlight++; const gen = GEN;                              // (0.58.0: a tile of a town left meanwhile is not counted again)
+    fetch(world.base + 't/' + t.ti + '_' + t.tj + '.bin' + world.V).then(r => { if (!r.ok) throw new Error('tile ' + r.status); return r.arrayBuffer(); }).then(unpack).then(b => { if (gen !== GEN) return; inFlight--; if (t.st === 1) { t.buf = b; t.st = 2; } }, () => { if (gen !== GEN) return; inFlight--; if (t.st === 1) { t.st = 0; tileRetry(t); } });   // (0.47.0: a 404 / 500 page was unpacked as a tile; a failed fetch waits before the next try)
+}
+// (0.58.0) leaving for another town (src/sim/travel.js): every tile, the far view, the terrain, the sea, the roads, the lights and the
+// traffic of this one freed; then loadCity(base) loads the other. The vehicles' meshes and the traffic's cars are kept (moved again)
+let GEN = 0;
+export function unloadCity() {
+    GEN++;
+    for (let k = 0; k < TILES.length; k++) if (TILES[k].st > 0) unloadTile(TILES[k]);
+    for (const g of world.farGroups) freeMesh(g.mesh);
+    world.farGroups.length = 0;
+    freeMesh(world.terrainRing); freeMesh(world.sea); world.terrainRing = world.sea = null;
+    TILES.length = 0; world.tiles.clear(); world.chunks.length = 0; CHM.clear(); PLZ.clear(); RG.clear(); SG.clear(); RINGS.length = 0;
+    signals.list.length = 0; signals.poles.length = 0; signals.byChunk.clear();
+    SURFG = null; TER = null; world.pvs = null; world.loadedTiles = 0; world.building = 0; active = null; pend = null; inFlight = 0; frameCount = 0;
+    const C = world.cars;
+    if (C) { C.parked.length = 0; C.left.length = 0; for (const m of C.moving) { m.far = true; m.road = null; m.nx = null; m.x = m.z = 1e9; } }
+    world.area = null; world.tour = null; world.town = null; world.half = 0;
 }
 function unloadTile(t) {
     if (active === t) active = null;
@@ -669,12 +686,12 @@ function stepTile(t, t0, budget) {
             }
             roadPaint(sb, ccx, ccz);
             fillHoles(sb, t, ux, uz);
-            for (const B of BASES) if ((B.run ? ccx > B.run - CH && ccx < B.x + B.hw + CH : Math.abs(B.x - ccx) < B.hw + CH) && Math.abs(B.z - ccz) < B.hd + CH) for (const k of ['lamps', 'palms', 'trees']) d[k] = d[k].filter(p => !baseClear(B, p[0], p[2]));
-            baseChunk(sb, d.lots, ux, uz, groundAt);                       // (0.26.0) the military bases
-            for (const B of BAYS) if (Math.abs(B.x - ccx) < CH && Math.abs(B.z - ccz) < CH) for (const k of ['lamps', 'palms', 'trees']) d[k] = d[k].filter(p => !bayClear(B, p[0], p[2]));
-            bayChunk(sb, d.lots, ux, uz, groundAt);                        // (0.32.0) the drive-in workshops
-            for (const P of PARKS) if (Math.abs(P.x - ccx) < CH && Math.abs(P.z - ccz) < CH) for (const k of ['lamps', 'palms', 'trees']) d[k] = d[k].filter(p => !parkClear(P, p[0], p[2]));
-            parkChunk(sb, d.lots, ux, uz, groundAt);                       // (0.39.0) the car parks
+            if (!world.town) for (const B of BASES) if ((B.run ? ccx > B.run - CH && ccx < B.x + B.hw + CH : Math.abs(B.x - ccx) < B.hw + CH) && Math.abs(B.z - ccz) < B.hd + CH) for (const k of ['lamps', 'palms', 'trees']) d[k] = d[k].filter(p => !baseClear(B, p[0], p[2]));
+            if (!world.town) baseChunk(sb, d.lots, ux, uz, groundAt);                       // (0.26.0) the military bases
+            if (!world.town) for (const B of BAYS) if (Math.abs(B.x - ccx) < CH && Math.abs(B.z - ccz) < CH) for (const k of ['lamps', 'palms', 'trees']) d[k] = d[k].filter(p => !bayClear(B, p[0], p[2]));
+            if (!world.town) bayChunk(sb, d.lots, ux, uz, groundAt);                        // (0.32.0) the drive-in workshops
+            if (!world.town) for (const P of PARKS) if (Math.abs(P.x - ccx) < CH && Math.abs(P.z - ccz) < CH) for (const k of ['lamps', 'palms', 'trees']) d[k] = d[k].filter(p => !parkClear(P, p[0], p[2]));
+            if (!world.town) parkChunk(sb, d.lots, ux, uz, groundAt);                       // (0.39.0) the car parks
             // 0.9.4: the props (lamps, signal poles, terraces, trunks) in their own mesh: drawn only as far as the leaves (G.cut);
             // they were drawn to the end of the streets (400 m) and were most of the triangles on the TV (the Corniche: 98k of 172k)
             for (const p of d.lamps) lamp(sbP, p[0], p[1], p[2], p[3], p[4], GLOW);
@@ -935,8 +952,8 @@ function cars(A) {
     const R = rng(4242);
     const styles = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pickup', 'suv', 'bus', 'taxi', 'c3', 'truck', 'tipper', 'tesla', 'pmoto'];   // (4, 5: two-wheelers, src/world/bike.js; 8: buses; 11, 12: trucks)
     // left: cars the player got out of (they stay where they are); police: the police cars (src/sim/police.js moves them)
-    const C = { styles, meshes: {}, parked: [], moving: [], left: [], police: [], drive: null, R };
-    for (const s of styles) C.meshes[s] = s === 'scooter' || s === 'moto' || s === 'pmoto' ? [buildBike(s, 0, 0), buildBike(s, 1, 0), buildBike(s, 2, 0)] : [buildCar(s, 0), buildCar(s, 1), buildCar(s, 2)];
+    const C = world.cars || { styles, meshes: {}, parked: [], moving: [], left: [], police: [], drive: null, R };   // (0.58.0: another town: the same cars, new streets)
+    if (C !== world.cars) for (const s of styles) C.meshes[s] = s === 'scooter' || s === 'moto' || s === 'pmoto' ? [buildBike(s, 0, 0), buildBike(s, 1, 0), buildBike(s, 2, 0)] : [buildCar(s, 0), buildCar(s, 1), buildCar(s, 2)];
     const drive = A.roads.filter(r => r.cls <= 4 && r.p.length >= 6);
     C.drive = drive;
     for (const r of drive) {
@@ -956,6 +973,7 @@ function cars(A) {
             for (let q = 0; q < l.length; q += 4) if (l[q] !== r && (l[q + 2] - x) ** 2 + (l[q + 3] - z) ** 2 < 16) r.conn[e].push(l[q], l[q + 1]);
         }
     }
+    if (C === world.cars) return;                                       // (0.58.0: the traffic's cars are already made)
     for (let k = 0; k < 26; k++) {
         // about one in four a two-wheeler (Tangier's scooters, a few motorbikes): ridden (main.js seats a rider on the near ones)
         const rs = R(); let st = k === 5 || k === 18 ? 'bus' : k % 4 === 3 ? (R() < 0.75 ? 'scooter' : 'moto') : rs < 0.5 ? 'hatch' : rs < 0.76 ? 'sedan' : rs < 0.86 ? 'van' : rs < 0.93 ? 'pickup' : 'suv';
@@ -1283,7 +1301,8 @@ export function insideLot(x, z) {                   // in a building (the lots o
 
 // ---------------------------------------------------------------- the tour: along Boulevard Pasteur from Place de France and back
 function tourPath(A) {
-    const segs = A.roads.filter(r => /pasteur/i.test(r.name)).map(r => { const q = []; for (let i = 0; i < r.p.length; i += 3) q.push([r.p[i], r.p[i + 1], r.p[i + 2]]); return q; });
+    let segs = A.roads.filter(r => /pasteur/i.test(r.name)).map(r => { const q = []; for (let i = 0; i < r.p.length; i += 3) q.push([r.p[i], r.p[i + 1], r.p[i + 2]]); return q; });
+    if (!segs.length && world.town) { let best = null; for (const r of A.roads) if (r.cls <= 2 && !r.lane && (!best || r.p.length > best.p.length)) best = r; if (best) segs = A.roads.filter(r => r.name && r.name === best.name).map(r => { const q = []; for (let i = 0; i < r.p.length; i += 3) q.push([r.p[i], r.p[i + 1], r.p[i + 2]]); return q; }); if (best && !segs.length) { const q = []; for (let i = 0; i < best.p.length; i += 3) q.push([best.p[i], best.p[i + 1], best.p[i + 2]]); segs = [q]; } }   // (0.58.0: a town's main street)
     if (!segs.length) return null;
     segs.sort((a, b) => b.length - a.length);
     let path = segs.shift();

@@ -200,6 +200,33 @@ minimap 2. About 100 in total.
 - 2–3 base bodies (CC0 sources such as Quaternius and Kenney, each with its licence file) with variation from colour
   palettes, scale, hair and hats. About 40 animation clips, quantised.
 
+### 4.9 The towns beyond Tangier (0.58.0, owner 2026-12-14)
+
+The owner: "add the cities between Tangier and Sidi Kacem ... keep the same optimization of loading map areas, it must not
+be affected by the new maps, never ... at first skip making the real highway roads, render each city when travelled with the
+bus, but make it expandable, with the full map showing the existing map with the roads between them".
+
+- **One map at a time.** Each town (tools/lib/towns.mjs: Asilah, Larache, Ksar El Kebir, Souk El Arbaa, Mechra Bel Ksiri,
+  Douar Ouled Yahya, Sidi Kacem) is a dataset of its own in `assets/towns/<id>/` in exactly Tangier's format (index.json,
+  `t/<i>_<j>.bin` 'SKT2', far.bin, terrain.bin, roads.bin 'SKR2'), so the streaming code is the same and Tangier's
+  `assets/city` is untouched. Each town has its own frame (x east, z south, metres from its centre). The coach swaps maps
+  (src/main.js `switchRegion`: `unloadCity` frees every tile, the far groups, the terrain and the sea, then `loadCity` of
+  the other base); Tangier's places, shop fronts and the vehicles left out wait meanwhile (shops.js `useRegion`,
+  garage.js `awayOut`). No PVS table for the towns (low-rise; `pvs.bin` is optional).
+- **Data.** OpenStreetMap via Overpass and AWS terrain tiles, fetched by GitHub Actions (`.github/workflows/osm-towns.yml`,
+  `tools/osm-towns.mjs`; the build container cannot reach them) into `data/osm/towns/`. Then per town
+  `tools/import-town.mjs <id>` (the network, as tools/import-roads.mjs) and `tools/build-town.mjs <id>` (as build-city:
+  buildings only on the built-up land: residential / commercial / industrial landuse and the mapped buildings; the douar is
+  rural, one or two floors). Google Maps and Street View are not used: their terms forbid copying them.
+- **Between the maps.** `tools/build-regions.mjs` -> `assets/towns/regions.json`: each map's centre and frame (kx, kz, its
+  offset: Tangier keeps its old origin), its fuel stations and bus station, the corridor's main roads (simplified to ~80 m)
+  and the highway's rest areas and fuel stations. src/sim/region.js reads it: `llOf` / `xzOf` convert any map's metres to
+  latitude / longitude and back, which the full map's region view uses (src/ui/bigmap.js, zoom out past the city), and which
+  the highways will use to join the maps later: a highway map would be one more dataset placed by its frame, entered at a
+  town's edge instead of by coach.
+- **Fuel.** drive.fuel (0-1) per vehicle, TANK_L litres by style, a tank for ~45 km of driving; `fuelCut` stops the engine.
+  Fuel stations are shops of kind 'fuel' (14.5 DH a litre), bus stations kind 'bus' (the ticket ~0.38 DH a km).
+
 ## 5. Simulation
 
 - **One `requestAnimationFrame` loop, fixed 60 Hz update,** cancelled in `onPause` and `onDestroy`. No `setInterval`.

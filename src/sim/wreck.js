@@ -116,7 +116,7 @@ export function wreckStep(dt) {
 }
 // he got out (src/sim/enter.js): the record left in the street carries the condition; a burning one burns on
 export function leftCar(c) {
-    c.hp = drive.hp; c.dk = sootOf(drive.hp, drive.hp <= 0); c.wreck = false; c.fireT = 0;
+    c.hp = drive.hp; c.dk = sootOf(drive.hp, drive.hp <= 0); c.wreck = false; c.fireT = 0; c.fu = drive.fuel;   // (0.58.0: and its tank)
     if (drive.hp <= 0) { c.fireT = Math.max(0, drive.fireT); addBurn(c); }
 }
 // the tank goes with him still inside: he dies; the car stays his (drawn burnt out) until he is back on his feet, then its

@@ -905,6 +905,25 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   quit mid-music continues on the next ride). Every vehicle with the radio goes through the one `inCar` edge in main.js (stolen /
   police / patrol cars too; boats and aircraft have no radio). Dev: `SK.openAppId`. Check: `tests/radio.mjs` section 4 (needs the newer SDK
   `_ref/g/sdk`: the old one lacks `MyPC.back`).
+- **0.58.0 towns beyond Tangier, the coach, fuel** (owner 2026-12-14: "add all cities between Tangier and Sidi Kacem and their
+  roads, real road maps ... Sidi Kacem with roads and buildings like real life ... Douar Ouled Yahya [the mosque at 34.3683507,
+  -5.658533] ... cars should have a fuel indicator, gas stations, highway rest areas with restaurants and gas stations, the real bus
+  station for travelling outside the city ... at first skip the real highways, render each city when travelled by bus, make it
+  expandable, the full map showing the roads between them"; Tangier's streaming must never be affected). Done from Claude Duet, no
+  browser: `tests/towns.mjs` (data and src/sim/region.js) and the node tests pass; the towns, the coach and the pumps not seen on
+  screen. Google Maps / Street View not used (their terms). **Data:** `.github/workflows/osm-towns.yml` (one job per town, three at
+  a time; Overpass is blocked from the container) runs `tools/osm-towns.mjs` -> `data/osm/towns/` (ODbL; terrain: AWS Terrain
+  Tiles). **Maps:** `tools/import-town.mjs <id>` + `tools/build-town.mjs <id>` -> `assets/towns/<id>/` in Tangier's format (own
+  frame, index.json `town`, no pvs.bin). Built land = OSM residential/commercial/industrial land, mapped buildings, and (new) 350 m+
+  of streets within 75 m (OSM maps the streets of Ksar El Kebir / Souk El Arbaa but few buildings). Sizes: Sidi Kacem 2740 streets,
+  168 km, ~12k lots; the douar 48 ways, rural (1-2 floors) with a hand-placed mosque + square minaret at the owner's pin (not in
+  OSM). `tools/build-regions.mjs` -> `assets/towns/regions.json` (frames, fuel + bus stations per map, ~2000 corridor roads, 148
+  rest areas / road-side fuel). Only Tangier and Asilah have a bus station in OSM; elsewhere the stop is at the centre's nearest
+  street. **Game:** src/sim/region.js (frames, km, fare ~0.38 DH/km min 20, ride time); main.js `travelTo` / `switchRegion`
+  (unloadCity + loadCity, Tangier's SHOPS kept in shops.js HOMEL, vehicles left out in garage.js `awayOut`; most Tangier systems
+  skipped while `world.town`); fuel in drive.js (`TANK_L`, ~45 km a tank, `fuelCut`; police / bus / Tesla free), shops kinds
+  'fuel' (14.5 DH/l, drive up to the pumps) and 'bus'; full map region view (bigmap.js, zoom out past the city); save `rg`.
+  Strings in src/i18n-towns.js. Guide page docs/guide/towns-and-travel.md; DESIGN.md 4.9.
 - **0.57.0 send to station, the police motorbike, street life locked under 16** (owner 2026-12-14: "a new police action 'send to
   station': when I caught a criminal in handcuffs I don't have to ride him to the station, a police car shows up to deliver him instead
   of me, fast; a motorcycle for the police role that already exists, with siren and lights, bigger like real ones, an open-source model

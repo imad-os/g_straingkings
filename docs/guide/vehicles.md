@@ -110,6 +110,9 @@ The bar under the speed is the condition (0-100). Below 70 the car pulls less, b
 gives a haze, at 30 it smokes, coughs and wanders ("The engine is smoking"), at 0 it catches fire ("The car is on fire:
 get out!") and about 9 seconds later the tank explodes. Get out in time. Repair at a workshop.
 
+Under it, the **fuel gauge** (0.58.0): a full tank goes about 45 km, and an empty one stops the engine. Fill up at a fuel
+station (orange pump on the map). Police vehicles, the bus and the Tesla need none. See [Towns and travel](towns-and-travel.md#fuel).
+
 A car left on its roof or its side and nearly still for 2 seconds is set back on its wheels where it lies. A car that
 falls into the sea or through the ground comes back on the nearest street on land (else the last place it stood on its
 wheels), and stays yours: owner, plates, upgrades and paint are kept.

@@ -11,6 +11,8 @@ import { player, placePlayer, hidePlayer, knockDown } from './player.js';
 import { hurtPlayer } from './agents.js';
 import { drive, enterCar, leaveCar, carOrigin, setCondition, setUpgrades } from './drive.js';
 import { leftCar, wreck } from './wreck.js';
+import { setFuel } from './drive.js';
+import { ownFuel } from './garage.js';
 import { takePoliceCar } from './police.js';
 import { crime } from './combat.js';
 import { isCriminal } from './career.js';   // (0.40.0: an officer takes only his own patrol car)
@@ -145,6 +147,7 @@ export function stepEnter(dt) {
             if (c.depot) crime(cx, cz, 12);
             if (list === world.cars.parked && !c.fixed && !c.mission) crime(cx, cz, 12);   // a parked car stolen (seen from near: src/sim/police.js)
             if (chp != null && list === world.cars.left) setCondition(chp);   // (the condition he left it in)
+            setFuel(c.fu != null ? c.fu : cown ? ownFuel(cown) : cpat ? 1 : 0.3 + ((c.x * 13 + c.z * 7) % 1 + 1) % 1 * 0.6);   // (0.58.0: the tank as it was; a car in the street: 30 to 90 %)
             p.act = null; hidePlayer(); player.P.on = true;                 // (he stays in sight, in the seat: main.js rider)
             if (!bike) { carDoor.car = null; carDoor.close = true; }                // the door shuts after him
             seq.on = false; seq.own = false;

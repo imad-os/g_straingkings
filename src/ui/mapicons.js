@@ -20,7 +20,9 @@ export const MAP_CATS = [
     ['parking', '#1d5fd1', 'mi_parking'],    // car parks (0.39.0)
     ['garage', '#3f7d58', 'mi_garage'],      // his garages, to buy (0.39.0)
     ['circuit', '#f97316', 'mi_circuit'],     // the drone circuits (0.39.3): the parks' quadcopter courses, the avenues' plane courses
-    ['station', '#1e4fd8', 'mi_station']     // (0.40.0) the police station (the police career only)
+    ['station', '#1e4fd8', 'mi_station'],    // (0.40.0) the police station (the police career only)
+    ['fuel', '#f08a1c', 'mi_fuel'],          // (0.58.0) the fuel stations
+    ['bus', '#2bb3ea', 'mi_bus']             // (0.58.0) the bus station (intercity coaches)
 ];
 export const CAT_N = MAP_CATS.length;
 const IDX = {}; MAP_CATS.forEach((c, i) => { IDX[c[0]] = i; });
@@ -29,13 +31,17 @@ export function catIndex(id) { return IDX[id] != null ? IDX[id] : -1; }
 export function catOf(S) {
     if (S.kind === 'safe') return 0; if (S.kind === 'guns') return 1; if (S.kind === 'respray') return 2;
     if (S.kind === 'club' || S.id === 'phare') return 3; if (S.kind === 'biz') return 4; if (S.kind === 'fight') return 5;
-    if (S.kind === 'race') return 6; if (S.kind === 'courier') return 7; if (S.kind === 'clothes') return 9; if (S.kind === 'drones') return 10; if (S.kind === 'parking') return 11; if (S.kind === 'garage') return 12; if (S.kind === 'station') return 14; return -1;
+    if (S.kind === 'race') return 6; if (S.kind === 'courier') return 7; if (S.kind === 'clothes') return 9; if (S.kind === 'drones') return 10; if (S.kind === 'parking') return 11; if (S.kind === 'garage') return 12; if (S.kind === 'station') return 14; if (S.kind === 'fuel') return 15; if (S.kind === 'bus') return 16; return -1;
 }
 // shown on the minimap (map 1) / the city map (map 2)?
-export function mapShow(cat, map) { if (cat < 0) return false; const v = hudOpt.mapi; return !!(((v >> (cat * 2)) & 3) & map); }
+// (0.58.0: two bits a kind in a 32-bit number: kinds 0-14 in mapi, from 15 on in mapj)
+export function mapShow(cat, map) { if (cat < 0) return false; return !!(mapState(cat) & map); }
 // what a kind's row shows in Settings: 3 both, 1 minimap only, 2 city map only, 0 off
-export function mapState(cat) { return (hudOpt.mapi >> (cat * 2)) & 3; }
-export function setMapState(cat, s) { hudOpt.mapi = (hudOpt.mapi & ~(3 << (cat * 2))) | ((s & 3) << (cat * 2)); }
+export function mapState(cat) { return cat >= 15 ? (hudOpt.mapj >> ((cat - 15) * 2)) & 3 : (hudOpt.mapi >> (cat * 2)) & 3; }
+export function setMapState(cat, s) {
+    if (cat >= 15) { const b = (cat - 15) * 2; hudOpt.mapj = (hudOpt.mapj & ~(3 << b)) | ((s & 3) << b); return; }
+    hudOpt.mapi = (hudOpt.mapi & ~(3 << (cat * 2))) | ((s & 3) << (cat * 2));
+}
 export function toggleMap(cat, map) { setMapState(cat, mapState(cat) ^ map); }
 
 // the badge: a disc of radius r at (x, y), its glyph; own: his (a small $ on the rim)
@@ -125,6 +131,16 @@ const GLYPH = [
     (c, u) => {                                                     // (0.40.0) a police shield with a star
         c.beginPath(); c.moveTo(0, -u); c.lineTo(0.82 * u, -0.66 * u); c.lineTo(0.72 * u, 0.2 * u); c.quadraticCurveTo(0.5 * u, 0.8 * u, 0, u); c.quadraticCurveTo(-0.5 * u, 0.8 * u, -0.72 * u, 0.2 * u); c.lineTo(-0.82 * u, -0.66 * u); c.closePath(); c.fill();
         c.fillStyle = '#1e4fd8'; c.beginPath(); for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? 0.2 * u : 0.46 * u; c.lineTo(Math.cos(a) * rr, Math.sin(a) * rr - 0.05 * u); } c.closePath(); c.fill();
+    },
+    (c, u) => {                                                     // (0.58.0) a fuel pump and its hose
+        c.fillRect(-0.72 * u, -0.85 * u, 0.9 * u, 1.75 * u);
+        c.save(); c.globalCompositeOperation = 'destination-out'; c.fillRect(-0.55 * u, -0.68 * u, 0.56 * u, 0.42 * u); c.restore();
+        c.lineWidth = 0.16 * u; c.beginPath(); c.moveTo(0.18 * u, -0.45 * u); c.lineTo(0.55 * u, -0.45 * u); c.lineTo(0.72 * u, -0.2 * u); c.lineTo(0.72 * u, 0.5 * u); c.stroke();
+    },
+    (c, u) => {                                                     // (0.58.0) a coach seen from the front
+        c.fillRect(-0.85 * u, -0.85 * u, 1.7 * u, 1.5 * u); c.fillRect(-0.78 * u, 0.62 * u, 0.36 * u, 0.3 * u); c.fillRect(0.42 * u, 0.62 * u, 0.36 * u, 0.3 * u);
+        c.save(); c.globalCompositeOperation = 'destination-out'; c.fillRect(-0.68 * u, -0.68 * u, 1.36 * u, 0.62 * u);
+        c.beginPath(); c.arc(-0.5 * u, 0.32 * u, 0.15 * u, 0, 6.2832); c.arc(0.5 * u, 0.32 * u, 0.15 * u, 0, 6.2832); c.fill(); c.restore();
     }
 ];
 // (0.39.3) the medal already won on a drone circuit, a small coin on the badge's rim (1 bronze, 2 silver, 3 gold)

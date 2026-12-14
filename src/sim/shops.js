@@ -8,7 +8,7 @@ import { why } from './bank.js';
 import { world, nearestRoad, streetHeading, onStreet, heightAt } from '../world/world.js';
 import { PAINTS, ACCENTS } from '../world/car.js';
 import { player } from './player.js';
-import { drive, setCondition, setUpgrades, upLevel } from './drive.js';
+import { drive, setCondition, setUpgrades, upLevel, setFuel, fuelFree, TANK_L } from './drive.js';
 import { bayAt, bayX, bayZ, BAY_D, OWN_BAYS } from '../world/bays.js';
 import { PARKS, parkAt } from '../world/parkings.js';
 import { garage, regState, regCar, storeAt, takeOut, spacesAt, usedAt, GAR_UP, PARK_MAX } from './garage.js';
@@ -110,6 +110,7 @@ export function shopNear() {
         const S = SHOPS[i];
         if (S.kind === 'respray' && (S.id !== 'mourad' || drive.on)) continue;
         if (S.kind === 'garage' && drive.on) continue;               // (0.39.0: driven into, as a workshop)
+        if (S.kind === 'fuel') { if (drive.on && Math.hypot(drive.veh.px - S.px, drive.veh.pz - S.pz) < 11 && drive.veh.speed < 3) shops.near = S; continue; }   // (0.58.0: driven up to the pumps)
         if (S.kind === 'parking') { const d = Math.hypot((drive.on ? drive.veh.px : player.x) - S.px, (drive.on ? drive.veh.pz : player.z) - S.pz); if (drive.on ? d < 8 && drive.veh.speed < 3 : player.on && d < 3) shops.near = S; continue; }
         if (S.kind === 'race' || (S.kind === 'safe' && drive.on && shops.owned[S.id] && !drive.veh.bike)) { if (drive.on && Math.hypot(drive.veh.px - S.px, drive.veh.pz - S.pz) < (S.kind === 'safe' ? 9 : 7) && drive.veh.speed < 3) shops.near = S; }   // (0.14.0: his safehouse's garage, in a car)
         else if (player.on && Math.hypot(player.x - S.px, player.z - S.pz) < (S.kind === 'fight' ? 3 : 2.5)) shops.near = S;
@@ -149,6 +150,8 @@ export function shopRows(S, at) {
     if (S.kind === 'drones') return ['dr0', 'dr1', 'dr2', 'sp0', 'sp1', 'sp2', 'sp3'];   // (0.37.0: and the spy contracts)
     if (S.kind === 'race') return ['race'];
     if (S.kind === 'fight') return ['fight'];
+    if (S.kind === 'fuel') return ['fill', 'f100', 'f200'];                     // (0.58.0) a full tank, or 100 / 200 DH of it
+    if (S.kind === 'bus') return (S.go || []).map(id => 'bt_' + id);             // (0.58.0) a ticket to each town the coaches go to
     if (S.kind === 'biz') return shops.owned[S.id] ? ['collect', 'up0', 'up1'] : ['buybiz'];
     return shops.owned[S.id] ? ['save', 'sleep'] : ['buyhome'];
 }
@@ -246,6 +249,8 @@ export function goodState(S, id) {                 // 'owned', 'full' or the pri
         return 0;
     }
     if (isGarId(id)) return garState(S, id);
+    if (S.kind === 'fuel') return fuelState(id);
+    if (S.kind === 'bus') return env0.fare ? env0.fare(id.slice(3)) : 0;
     if (id[1] === '_' && id[0] === 'm') { const m = menuItem(S, id.slice(2)); return m ? m[1] : 0; }   // (a café's / a bar's menu)
     if (id[1] === '_' && id[0] === 'c') return env0.state(S, 'courier');
     if (S.kind === 'guns') {
@@ -279,6 +284,13 @@ export function goodState(S, id) {                 // 'owned', 'full' or the pri
 export function menuItem(S, id) { const L = MENU[S.tpl === 'club' ? 'club' : 'cafe']; for (let i = 0; i < L.length; i++) if (L[i][0] === id) return L[i]; return null; }
 export function useGood(S, id, env) {
     if (S.kind === 'station') return env.station(S, id);                                          // (0.40.0 main.js)
+    if (S.kind === 'bus') return env.travel(id.slice(3));                                          // (0.58.0 main.js: the coach to another town)
+    if (S.kind === 'fuel') {                                                                       // (0.58.0) paid, the tank filled
+        const st = fuelState(id); if (typeof st !== 'number') return st;
+        if (st > game.money) return 'noMoney';
+        const L = TANK_L[drive.style] || 45, add = Math.min(1 - drive.fuel, st / FUEL_DH / L);
+        why('fuel', S.id); game.money -= st; setFuel(drive.fuel + add); biz.got = Math.round(add * L); env.save(); return 'fueled';
+    }
     if (id[1] === '_' && id[0] === 'c') return env.job(S, 'courier', id.slice(2));                    // (a courier office: its kinds of run)
     if (id[1] === '_' && id[0] === 'm') {                                                        // (a drink, a dish: paid, it heals)
         const m = menuItem(S, id.slice(2)); if (!m) return '';
@@ -354,16 +366,47 @@ export function trySleep() { if (clkAbs - sleptAt < 1200) return false; sleptAt 
 // each step: every business he owns fills its safe (up to three days); days: whole days passed at once (sleeping)
 export function bizStep(dt, days) {
     if (clkLast >= 0) { let d = clock.min - clkLast; if (d < 0) d += 1440; clkAbs += d; } clkLast = clock.min;   // (0.47.0 the time since the last sleep)
-    for (let i = 0; i < SHOPS.length; i++) {
-        const S = SHOPS[i]; if (S.kind !== 'biz' || !shops.owned[S.id]) continue;
+    const HL = homeShops();                                            // (0.58.0: his businesses earn while he is in another town)
+    for (let i = 0; i < HL.length; i++) {
+        const S = HL[i]; if (S.kind !== 'biz' || !shops.owned[S.id]) continue;
         const day = bizIncome(S), cap = day * 3, was = S.cash;
         S.cash = Math.min(cap, S.cash + day * (dt / BIZ_DAY + (days || 0)));
         if (was < cap && S.cash >= cap) biz.full = S.id;
     }
 }
-export function bizSave() { const o = []; for (const S of SHOPS) if (S.kind === 'biz' && shops.owned[S.id]) o.push([S.id, Math.floor(S.cash), S.up]); return o; }
+export function bizSave() { const o = []; for (const S of homeShops()) if (S.kind === 'biz' && shops.owned[S.id]) o.push([S.id, Math.floor(S.cash), S.up]); return o; }
 export function bizLoad(a) {
-    for (const S of SHOPS) if (S.kind === 'biz') { S.cash = 0; S.up = 0; }
+    for (const S of homeShops()) if (S.kind === 'biz') { S.cash = 0; S.up = 0; }
     if (!Array.isArray(a)) return;
-    for (const r of a) { const S = SHOPS.find(q => q.id === r[0]); if (S) { S.cash = +r[1] || 0; S.up = r[2] | 0; } }
+    for (const r of a) { const S = homeShops().find(q => q.id === r[0]); if (S) { S.cash = +r[1] || 0; S.up = r[2] | 0; } }
+}
+
+// ---------------------------------------------------------------- fuel and the coaches (0.58.0, owner 2026-12-14)
+// the fuel stations (OpenStreetMap's, src/sim/region.js) sell by the litre at today's price at the pump; in a car only
+export const FUEL_DH = 14.5;                                                  // DH a litre (diesel and petrol are near each other)
+function fuelState(id) {
+    if (!drive.on) return 'driveIn';
+    if (fuelFree() || !(TANK_L[drive.style] > 0)) return 'noTank';
+    if (drive.fuel >= 0.99) return 'full';
+    const need = Math.ceil((1 - drive.fuel) * (TANK_L[drive.style] || 45) * FUEL_DH);
+    return id === 'fill' ? need : Math.min(need, id === 'f100' ? 100 : 200);
+}
+// the places of the region he is in: Tangier's (SHOPS as it was) with its fuel and bus stations, or in another town only the
+// town's stations. Tangier's places wait in HOMEL meanwhile (their state kept: the businesses' safes, the owned places)
+let HOMEL = null;
+export const homeShops = () => HOMEL || SHOPS;
+export function useRegion(stops, home) {
+    if (home) { if (HOMEL) { SHOPS.length = 0; for (const S of HOMEL) SHOPS.push(S); HOMEL = null; } }
+    else if (!HOMEL) { HOMEL = SHOPS.slice(); SHOPS.length = 0; }
+    for (let i = SHOPS.length - 1; i >= 0; i--) if (SHOPS[i].rg) SHOPS.splice(i, 1);
+    for (const S of stops) { placeStop(S); SHOPS.push(S); }
+}
+// a station by its street: the pumps on the forecourt beside the street, the coach station's door on the pavement
+function placeStop(S) {
+    let x = S.x, z = S.z; if (nearestRoad(x, z, TMP)) { x = TMP[0]; z = TMP[2]; }
+    let h = streetHeading(x, z), sx = Math.cos(h), sz = -Math.sin(h);
+    const dx = S.x - x, dz = S.z - z; if (dx * sx + dz * sz < 0) { h += Math.PI; sx = -sx; sz = -sz; }   // (the side it stands on)
+    let o = 0; while (o < 14 && onStreet(x + sx * o, z + sz * o, 0)) o += 0.5;
+    const k = S.kind === 'fuel' ? o + 5 : o + 1.4;
+    S.px = x + sx * k; S.pz = z + sz * k; S.h = h;
 }

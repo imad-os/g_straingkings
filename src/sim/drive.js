@@ -47,7 +47,7 @@ let DIMS = dimsOf('hatch');
 
 export const drive = { thrown: new Float32Array(12), thrownN: 0, trk: 0, up: 0, safe: false, own: 0, rams: 0, ramCops: 0, crashAt: -1e9, on: false, veh: null, vehs: {}, style: 'hatch', si: 0, dims: DIMS, paint: [0.16, 0.55, 0.66], view: 0, behind: false, steerNow: 0, hit: 0, eye: new Float32Array(3), look: new Float32Array(3), dir: new Float32Array(2),
     camInit: false, model: new Float32Array(3), stuckT: 0, kmh: 0, hitKind: 0, scrape: 0, slide: 0, crash: 0, hitX: 0.5, hitZ: 0.5, hitN: 0,
-    hp: 100, dmg: 0, knockV: 0, knockT: 0, pull: 0, coughT: 0.5, coughOn: 0, t: 0, fireT: -1, lastDmg: 0 };   // crash: a two-wheeler's hardest hit this step (m/s into it: he comes off above ~6)
+    hp: 100, dmg: 0, knockV: 0, knockT: 0, pull: 0, coughT: 0.5, coughOn: 0, t: 0, fireT: -1, lastDmg: 0, fuel: 1, fuelMsg: '' };   // (0.58.0 fuel: the tank, 0 .. 1)   // crash: a two-wheeler's hardest hit this step (m/s into it: he comes off above ~6)
 const TMP = new Float32Array(3);
 const NOW = new Float64Array(1);                   // (0.47.0) performance.now() of this step (pushDyn; in a typed array: no number boxed)
 const LAND = new Float64Array(3);                 // (0.47.0) the last place it stood on its wheels above the sea: x, z, 1 once set
@@ -89,7 +89,22 @@ export function enterCar(x, z, heading, style, paint, snap, keep) {
     v.vx = v.vz = 0;
     LAND[2] = 0;                                                        // (0.47.0: another car, another place: no last spot on land yet)
     drive.on = true; drive.camInit = false; drive.stuckT = 0; drive.steerNow = 0;
-    if (!keep) setCondition(100);
+    if (!keep) { drive.fuel = 1; setCondition(100); }
+}
+// ---------------------------------------------------------------- the fuel (0.58.0, owner 2026-12-14: "cars should have a fuel
+// indicator, and gas stations where I fill up"). The tank, 0 .. 1: a full one goes about 45 km (the game's distances, shorter
+// than real life's so it matters in a town of a few km), a little at idle; empty, the engine stops (no drive, the brakes work).
+// A police car on duty, the bus and a helicopter or plane never run dry. Filled at the fuel stations (src/sim/shops.js 'fuel').
+export const TANK_L = { hatch: 45, sedan: 55, van: 70, police: 55, scooter: 7, moto: 14, pickup: 75, suv: 65, bus: 300, taxi: 50, c3: 45, truck: 300, tipper: 300, tesla: 0, pmoto: 18 };
+const FUEL_KM = 45;
+export function setFuel(f) { drive.fuel = Math.max(0, Math.min(1, f)); if (drive.veh) drive.veh.fuelCut = drive.hp <= 0 || drive.fuel <= 0; }
+export const fuelFree = () => drive.patrol || drive.style === 'police' || drive.style === 'pmoto' || drive.style === 'bus' || drive.style === 'tesla';   // (the Tesla: electric)
+export function fuelStep(dt) {
+    if (!drive.on || drive.hp <= 0 || fuelFree() || drive.fuel <= 0) return;
+    const was = drive.fuel, sp = Math.abs(drive.veh.fwdSpeed || 0);
+    drive.fuel = Math.max(0, was - (sp * dt / (FUEL_KM * 1000)) - dt * 0.00002);   // (idle: 1 % in about 8 minutes)
+    if (was > 0.12 && drive.fuel <= 0.12) drive.fuelMsg = 'fuelLow';
+    if (drive.fuel <= 0) { drive.veh.fuelCut = true; drive.fuelMsg = 'fuelOut'; }
 }
 // ---------------------------------------------------------------- the vehicle's condition (0.7.1, owner 2026-11-29: "health
 // points: it loses speed and control as it gets worse, smoke at 30 %, it catches fire at 0 %, side effects in between")
@@ -112,7 +127,7 @@ export function setUpgrades(up) {
 export function setCondition(hp) {
     drive.hp = hp; drive.fireT = hp > 0 ? -1 : 0; drive.coughOn = 0; drive.coughT = 0.5; drive.dmg = 0;
     drive.pull = Math.random() < 0.5 ? -1 : 1;
-    if (drive.veh) { drive.veh.fuelCut = hp <= 0; drive.veh.stalled = false; }
+    if (drive.veh) { drive.veh.fuelCut = hp <= 0 || drive.fuel <= 0; drive.veh.stalled = false; }   // (0.58.0: an empty tank too)
 }
 // d points off (no lower than 0); returns what it took
 export function damageCar(d) {

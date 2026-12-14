@@ -87,7 +87,7 @@ export class Bike {
         const grip = S.grip * (offF && offR ? 0.75 : 1), v = Math.abs(fs);
         let a = 0;
         if (!this.air) {
-            if (I.throttle > 0.02) a += I.throttle * Math.min(G * grip * 0.6, S.power * 1000 / this.mass / Math.max(v, 3)) * (fs < -0.5 ? 0 : 1);
+            if (I.throttle > 0.02 && !this.fuelCut) a += I.throttle * Math.min(G * grip * 0.6, S.power * 1000 / this.mass / Math.max(v, 3)) * (fs < -0.5 ? 0 : 1);
             const drag = (S.power * 1000 / S.top) / (S.top * S.top) * v * v / this.mass + 0.15;   // so full power holds the top speed
             a -= Math.sign(fs) * Math.min(v / dt, drag);
             if (I.brake > 0.02 && fs > 0.4) a -= I.brake * G * grip * 0.95;

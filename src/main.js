@@ -27,7 +27,7 @@ import { WORLD_VS, TEX_FS, GLASS_FS, PLAIN_FS, SEA_FS, CUT_FS, DEPTH_VS, DEPTH_F
 import { fronts, updateShopFronts } from './world/shopfront.js';
 import { mat4, perspective, ortho, lookAt, mul, invert, frustum, sphereVisible, rng } from './engine/math.js';
 import { detailBusy, IBQ, insideBuildingQ } from './world/world.js';
-import { world, RINGS, isBike, HALF_L, loadCity, preload, updateStreaming, updateDetail, updateCars, tourAt, heightAt, nearestRoad, onStreet, streetAt, tileReady, streetHeading, streamingBusy, dropHalfBuilt, replan, footAt, nearReady, openSea, pvsAt, pvsSees, insideLot , inPlaza, crossingPlace, roadsNear, insideBuilding, onBuiltLand, sightBlocked, parkStep, parkInfo, groundAt, terrainAt } from './world/world.js';
+import { world, RINGS, isBike, HALF_L, loadCity, unloadCity, preload, updateStreaming, updateDetail, updateCars, tourAt, heightAt, nearestRoad, onStreet, streetAt, tileReady, streetHeading, streamingBusy, dropHalfBuilt, replan, footAt, nearReady, openSea, pvsAt, pvsSees, insideLot , inPlaza, crossingPlace, roadsNear, insideBuilding, onBuiltLand, sightBlocked, parkStep, parkInfo, groundAt, terrainAt } from './world/world.js';
 import { refitCrowd, crowd, loadPeople, setupCrowd, startCrowd, setCrowdSize, updateCrowd, fillCrowd, drawCrowd, drawCrowdBlobs, lineup, clipOf, newPerson, dress, uploadLive, LIVE, flee, ejectPerson, alarm } from './world/people.js';
 import { TEXT } from './i18n.js';
 import { talk, talkInit, talkNear, talkOpen, talkClose, talkInput, talkStep, socialStep } from './sim/talk.js';
@@ -39,7 +39,7 @@ import { initMenu, openMenu, openShop, openTitle, menuInput, menuRefresh, menuGo
 import { hudOpt, loadHud, saveHud } from './ui/theme.js';
 import * as FOCUS from './sim/focus.js';
 import { NEXT_XP, MAX_LEVEL, stats as CS, stamina, sprintStep, setCurve, abilityAt, focus, loadFocus, focusStep, focusDrive, focusCollision, focusLeftCar, focusFate, toggleFocus, focusDebug, setCharacter } from './sim/focus.js';
-import { drive, enterCar, leaveCar, stepCar, carCamera, carOrigin, damageCar, setCondition, knockStep, MASS, upLevel } from './sim/drive.js';
+import { drive, enterCar, leaveCar, stepCar, carCamera, carOrigin, damageCar, setCondition, knockStep, MASS, upLevel, fuelStep, fuelFree, TANK_L } from './sim/drive.js';
 import { player, makePlayer, placePlayer, hidePlayer, stepPlayer, lookFrame, lookBy, playerCamera, camFrom, syncPlayer, stepKnock, rideSync, room, jump } from './sim/player.js';
 import { inside, enterClub, leaveClub, clubStep, garageView, vipOpen } from './sim/club.js';
 import { vc, viceInit, viceStep, vicePhoto, viceTake, viceOffer, viceCancel } from './sim/vice.js';   // (0.47.0 viceCancel)
@@ -72,7 +72,7 @@ import { buildHeli, buildRotor, HELI } from './world/heli.js';
 import { buildBoat, buildSlat } from './world/boat.js';
 import { boats, BOAT, setupBoats, boatNear, stepBoat, landNear, boatCamera, boatQuat, makeBoat, quay, water, moor, MOORS } from './sim/boat.js';
 import { game, fate } from './sim/state.js';
-import { initPlay, playFrame, drawMinimapGL, mission } from './ui/play.js';
+import { initPlay, playFrame, drawMinimapGL, mission, minimapReset } from './ui/play.js';
 import { radio, initRadio, readLists, closeRadio, radioAct, setRadioOpt, radioCarIn, radioCarOut, playing as radioPlaying } from './audio/radio.js';
 import { street, streetPick, streetGain, shopPlays, housePlays, spellOf } from './audio/streetmusic.js';
 import { initRadioUI, radioFrame, wheel, openWheel, closeWheel, wheelInput } from './ui/radio.js';
@@ -91,10 +91,11 @@ import { AR, arrestBusy, arrestPlayer, arrestPoses, CUST } from './sim/arrest.js
 import { cop, copInit, copStep, copReset, command as copCommand, lastFound, acceptCall, declineCall, KINDS as COP_KINDS, CMDS as COP_CMDS, copRespawn } from './sim/cop.js';   // (0.41.0 the officer's work)
 import { cw, initCmdWheel, openCmdWheel, closeCmdWheel, cmdWheelStick, cmdWheelInput } from './ui/cmdwheel.js';
 import { FOOT, DRIVE, POLICE, P as PA, F, D, ACTS, ctl, CAM_SPEEDS, XCOLS, XSIZES, loadControls, val, down, actAt, btnOf, glyph, stick, isClick, pads as PADS } from './controls.js';
-import { bigmap, initBigmap, openBigmap, bigmapInput, bigmapPad, bigmapButton, bigmapPrepare } from './ui/bigmap.js';
-import { findRoute, reachable, routeInfo, carRoute, walkRoute, snapTo, routeLen } from './sim/route.js';
+import { bigmap, initBigmap, openBigmap, bigmapInput, bigmapPad, bigmapButton, bigmapPrepare, bigmapReset } from './ui/bigmap.js';
+import { findRoute, reachable, routeInfo, carRoute, walkRoute, snapTo, routeLen, routeReset } from './sim/route.js';
+import { region, loadRegions, regionOf, isTown, townBase, kmTo, fare, rideMinutes, nameOf, stopsOf } from './sim/region.js';   // (0.58.0 the towns beyond Tangier)
 import { photos, photosInit, photoAdd } from './sim/photos.js';
-import { parkC3, restoreOut } from './sim/garage.js';
+import { parkC3, restoreOut, awayOut } from './sim/garage.js';
 import { BAYS, BAY_H, bayLz, bayAt, bayX, bayZ, BAY_D } from './world/bays.js';
 import { bay, bayStep, bayPose, bayView, bayReset, bayLeaving, bayOutView } from './sim/bay.js';
 import { SPY, spy, startSpy, spyStep, spyDrop, spyCamera } from './sim/spy.js';
@@ -117,7 +118,7 @@ import { fit, fitStep, fitSaveData, fitLoad } from './sim/fit.js';
 import { fighter, fightTick, fightPoses, fightReset, fistInput, kickTry, fightDev, reactLevel } from './sim/fight/fight.js';
 import { buildSwim, writeRow } from './sim/fight/pose.js';   // (COMBAT.md: street fighting)
 import { lab, labScale, labStep, labToggle, labButton, labTick, labText, labDraw, labDummy, labCamera } from './ui/fightlab.js';
-import { SHOPS, GEAR, stationRank, GOODS, shops, setupShops, shopNear, shopRows, shopMenu, isAcc, PT, goodState, useGood, setShopEnv, BIZ, biz, bizStep, bizIncome, rcShop, rcOwned, trySleep } from './sim/shops.js';   // (0.47.0 trySleep)
+import { SHOPS, GEAR, stationRank, GOODS, shops, setupShops, shopNear, shopRows, shopMenu, isAcc, PT, goodState, useGood, setShopEnv, BIZ, biz, bizStep, bizIncome, rcShop, rcOwned, trySleep, useRegion, FUEL_DH } from './sim/shops.js';   // (0.47.0 trySleep)
 import { jobs, initJobs, jobStep, cancelJob, wantedMatch, wantedText, sellCar, startCourier, startRace, startFight, ringTick, koStep, ringTier, FIGHTERS, fighterName, foeOf } from './sim/jobs.js';
 
 const VERSION = __VERSION__;
@@ -723,7 +724,7 @@ function update(dt) {
     if (CAM.on && (camMode !== 5 || !player.on || seq.on || cine.on || game.over || player.dead)) camClose(false);   // (0.14.0: the camera put away: in a car, a cutscene, down)
     fitStep(dt, player.on && camMode === 5, player.speed || 0, player.air, drive.on, drive.on ? Math.abs(drive.veh.fwdSpeed || 0) : 0, clock.min);   // (0.10.5 Fitness)
     bankStep(game.money, clock.min);                                   // (0.10.2 BuckMe: every change of his money, with why)
-    if ((parkT -= dt) <= 0) { parkT = 0.5; if (circHud && !rc.on) { mission.obj = ''; mission.timer = -1; circHud = false; }   /* (0.39.0: the circuit line gone with the drone) */ const px = player.on ? player.x : drive.on ? drive.veh.px : eye[0], pz = player.on ? player.z : drive.on ? drive.veh.pz : eye[2]; parkStep(px, pz, Math.min(170, G.carL[2]), parkSeen); depotStep(px, pz, parkSeen, LOAD.on); teslaStep(px, pz, parkSeen, LOAD.on); racersIdle(SHOPS, px, pz, parkSeen, LOAD.on, jobs.kind === 'race'); if (tesla.why) { toast(t['ts_' + tesla.why] || '', 4500); tesla.why = ''; } parkDecoStep(px, pz, parkSeen, LOAD.on); towStep(0.5); strayStep(0.5, time, px, pz); if (garage.toast) { toast(t['veh_' + garage.toast] || '', 4500); garage.toast = ''; } }   // (0.10.8: 2-4 parked vehicles near him)
+    if ((parkT -= dt) <= 0) { parkT = 0.5; if (circHud && !rc.on) { mission.obj = ''; mission.timer = -1; circHud = false; }   /* (0.39.0: the circuit line gone with the drone) */ const px = player.on ? player.x : drive.on ? drive.veh.px : eye[0], pz = player.on ? player.z : drive.on ? drive.veh.pz : eye[2]; parkStep(px, pz, Math.min(170, G.carL[2]), parkSeen); if (!world.town) { depotStep(px, pz, parkSeen, LOAD.on); teslaStep(px, pz, parkSeen, LOAD.on); racersIdle(SHOPS, px, pz, parkSeen, LOAD.on, jobs.kind === 'race'); if (tesla.why) { toast(t['ts_' + tesla.why] || '', 4500); tesla.why = ''; } parkDecoStep(px, pz, parkSeen, LOAD.on); towStep(0.5); } strayStep(0.5, time, px, pz); if (garage.toast) { toast(t['veh_' + garage.toast] || '', 4500); garage.toast = ''; } }   // (0.10.8: 2-4 parked vehicles near him)
     if ((phoneEvT -= dt) <= 0) { phoneEvT = 0.25; phoneEvents(); }      // (0.10.2: WhatUp / Snapmatic from what happened)
     nav.hide = !!(story.cur && mission.target) || ryde.walk;            // (a mission's own route first; 0.16.20: the way to the waiting taxi)
     if (!nav.hide) navStep(dt, player.on ? player.x : drive.on ? drive.veh.px : eye[0], player.on ? player.z : drive.on ? drive.veh.pz : eye[2], drive.on);   // (0.10.0 the phone's GPS)
@@ -767,26 +768,27 @@ function update(dt) {
     if (drive.rams !== ramsSeen) { ramsSeen = drive.rams; crime(world.pcar.x, world.pcar.z, 8); }
     if (drive.ramCops !== ramCopsSeen) { ramCopsSeen = drive.ramCops; crime(world.pcar.x, world.pcar.z, 4); }   // a car in traffic rammed on purpose (src/sim/drive.js)
     if (pfOn) pf(5);
-    ringTick(todNow >= 0.95);                                         // the fight club's crowd at night
-    gigStep(dt, t, !!story.cur, todNow >= 1.5 || todNow < 0.15);              // (0.12.0 the gig apps: offers, the gig under way: src/sim/gigs.js)
+    const away = !!world.town;                                        // (0.58.0: in another town Tangier's own life waits: its fight club, the gigs, the taxis, Salma, the bases, the calls, the ring, the story)
+    if (!away) ringTick(todNow >= 0.95);                                         // the fight club's crowd at night
+    if (!away) gigStep(dt, t, !!story.cur, todNow >= 1.5 || todNow < 0.15);              // (0.12.0 the gig apps: offers, the gig under way: src/sim/gigs.js)
     if (gig.msg) { toast(t['msg_' + gig.msg] || gig.msg, 4000); gig.msg = ''; }
-    rydeStep(dt, t);                                                  // (0.14.0 a taxi ride as a passenger: src/sim/ryde.js)
-    romanceStep(dt, room.on ? club.S : null);
-    milTick(dt);                                                       // (0.26.0 the military bases and their helicopter: src/sim/military.js)
+    if (!away) rydeStep(dt, t);                                                  // (0.14.0 a taxi ride as a passenger: src/sim/ryde.js)
+    if (!away) romanceStep(dt, room.on ? club.S : null);
+    if (!away) milTick(dt);                                                       // (0.26.0 the military bases and their helicopter: src/sim/military.js)
     if (pfOn) pf(6);
     talkStep(dt); if (!room.on) socialStep(dt);                       // (0.16.0 talking with people, 0.16.7 people with each other: src/sim/talk.js)                         // (0.15.1 his girlfriend: src/sim/romance.js)
     if (rel.msg) { toast(t[rel.msg] || '', 3500); rel.msg = ''; saveGame(tod); }
     if (pfOn) pf(7);
-    copStep(dt); cmdWheelStick(); uniformCheck();                                     // (0.41.0 the officer's calls and suspects, src/sim/cop.js)
-    if (isCriminal()) viceStep(dt, clock.min >= 21 * 60 || clock.min < 5 * 60);         // (0.15.3 the arc against the ring: src/sim/vice.js)
+    if (!away) copStep(dt); cmdWheelStick(); uniformCheck();                                     // (0.41.0 the officer's calls and suspects, src/sim/cop.js)
+    if (isCriminal() && !away) viceStep(dt, clock.min >= 21 * 60 || clock.min < 5 * 60);         // (0.15.3 the arc against the ring: src/sim/vice.js)
     if (vc.msg) { toast(t[vc.msg] || '', 3500); vc.msg = ''; saveGame(tod); }
     if (vc.card) { mission.banner = t[vc.card] || ''; mission.bannerSub = ''; mission.bannerT = 6; mission.bannerKind = 'note'; vc.card = ''; }
     if (rel.card) { mission.banner = t[rel.card] || ''; mission.bannerSub = ''; mission.bannerT = 5; mission.bannerKind = rel.card === 'rl_c_night' ? 'card' : 'note'; rel.card = ''; }   // (a sentence: 'note')
-    ownVehStep(dt); courierStep(dt);                                  // (0.14.0 his vehicles: Scooter Bros bringing one: src/sim/garage.js)
+    if (!away) { ownVehStep(dt); courierStep(dt); }                                  // (0.14.0 his vehicles: Scooter Bros bringing one: src/sim/garage.js)
     if (garage.msg) { toast(t['msg_' + garage.msg] || garage.msg, 4000); notify('wink', t.ap_wink, t['msg_' + garage.msg] || ''); if (garage.msg === 'vehNear') setWaypoint(garage.wx, garage.wz); garage.msg = ''; saveGame(tod); }
     if (ryde.msg) { toast((t['msg_' + ryde.msg] || ryde.msg).replace('%d', ryde.paid), 4000); if (ryde.msg === 'rydeHere') notify('yalla', t.ap_yalla, t.msg_rydeHere); ryde.msg = ''; if (ryde.st === 4 || ryde.st === 0) { camMode = 5; hudText(); } }
     if (jobs.kind === 'spy') { spyStep(dt, t); if (spy.ping) { spy.ping = false; uiSound('ok'); } } else if (spy.m >= 0) spyDrop();
-    if (jobs.kind) { if (jobs.kind !== 'spy') jobStep(dt, t); } else if (!B.on && !BR.on) missionStep(dt);
+    if (jobs.kind) { if (jobs.kind !== 'spy') jobStep(dt, t); } else if (!B.on && !BR.on && !away) missionStep(dt);
     lockTick(dt);                                                        // (0.34.0: breaking into a car)
     safeStep(dt, safe.open ? pad(0) : 0);                                 // (0.17.0: the left stick turns the safe's dial)
     if (jobs.msg) jobEnded();
@@ -826,14 +828,16 @@ function update(dt) {
     if (camMode === 3 && drive.on && !seq.on && !game.over) {
         if (cine.on || bay.st) stepCar(dt, 0, 0, 1, 0); else { carInput(dt); focusDrive(dt, Math.abs(drive.veh.fwdSpeed)); }   // (0.11.0: held in the respray garage)   // (a cutscene: the car brakes, no control)   // (0.8.7: the clean minute)
         rider();
+        if (!cine.on && !bay.st && !fuelFree()) fuelStep(dt);          // (0.58.0 the tank: src/sim/drive.js)
+        if (drive.fuelMsg) { toast(t['msg_' + drive.fuelMsg] || '', 4500); MyPC.announce(t['msg_' + drive.fuelMsg] || ''); drive.fuelMsg = ''; }
         if (drive.crash > 6.5) { playSfx('hit_bike', 0.9, 0.92 + Math.random() * 0.16, 'veh'); bailOut(drive.crash); camMode = 5; camFrom(eye, look); hudText(); }      // thrown off the bike by a hard hit
-        if ((speedT -= dt) <= 0 && hudSpeedN) { speedT = 0.2; const k = Math.round(drive.kmh); if (k !== hudSpeedV) { hudSpeedV = k; hudSpeedN.textContent = k; } condHud(); hlHud(); }
+        if ((speedT -= dt) <= 0 && hudSpeedN) { speedT = 0.2; const k = Math.round(drive.kmh); if (k !== hudSpeedV) { hudSpeedV = k; hudSpeedN.textContent = k; } condHud(); fuelHud(); hlHud(); }
         lightsStep(dt);
     }
     if (!(focus.scale < 0.999 && camMode === 5 && player.on && !cine.on)) updateCamera(dt);   // (in Focus on foot: each drawn frame, below)
     if (pfOn) pf(9);
     paxSeat();                                                          // (0.24.0: every step, so a passenger who has got out is not left drawn in the seat)
-    sirenStep(dt); patrolStep(dt);
+    sirenStep(dt); if (!world.town) patrolStep(dt);
     world.carSurfR = LERP.noFlat ? 1e9 : (G.carL ? G.carL[2] : 260) + 40; updateCars(dt, eye[0], eye[2]); seatRiders();
     if (world.cars) { susStepTraffic(world.cars.moving, susMoving, dt, eye[0], eye[2], G.carL[1]); susStepTraffic(world.cars.police, susPolice, dt, eye[0], eye[2], G.carL[1]); }   // (0.16.32 the sprung bodies, near cars only)
     if (drive.on && !drive.veh.bike) susStepDriven(drive.veh, dt); else susOff();
@@ -885,6 +889,7 @@ function actHooks() {
     safeSetup({ t: () => t, sound: (k) => { if (k === 'tick') playSfx('switch_001', 0.25, 1.6, 'ui'); else if (k === 'click') playSfx('select_001', 0.8, 0.7, 'ui'); else if (k === 'ok') uiSound('ok'); else if (k === 'bad') uiSound('back'); } });
 }
 function quitSave() {
+    if (travelBusy) return;                                           // (0.58.0: between two towns)
     if (phoneOk) savePhone();                                       // (0.47.0: the phone's messages, bank log, posts too: only saved 8 s after a change before)
     try { if (!world.cars || menuState.title || game.over || !(player.on || drive.on)) return; saveGame(tod, room.on); } catch (e) { }
 }
@@ -933,6 +938,7 @@ function shopTitle() { return shops.near ? shopNameOf(shops.near) : ''; }
 function doorText(S) {
     if (!S) return '';
     if (S.kind === 'race') return t['pr_' + S.kind] || shopNameOf(S);
+    if (S.kind === 'fuel') return t.pr_fuel + ':  ' + shopNameOf(S);   // (0.58.0)
     if (S.kind === 'safe' && drive.on) return t.pr_store + ':  ' + shopNameOf(S);   // (0.14.0: into his garage)
     if (ageHidden(S)) return shopNameOf(S) + '  ·  ' + t.pr_locked;   // (0.13.0: a night club, for a child: locked)
     if (S.tpl && !isOpen(S, clock.min)) { const h = Math.floor(S.open / 60) % 24; return shopNameOf(S) + '  ·  ' + t.pr_closed.replace('%s', (h < 10 ? '0' : '') + h + ':00'); }
@@ -953,6 +959,8 @@ function shopNameOf(S) {
     if (S.kind === 'guns' && S.id !== 'hakim') return t.tp_guns.replace('%s', nm);
     if (S.kind === 'courier' && S.id !== 'colis') return t.tp_colis.replace('%s', areaAt(S.px || S.x, S.pz || S.z) || '');
     if (S.kind === 'race' && !t['sh_' + S.id]) return t.tp_race.replace('%s', areaAt(S.px || S.x, S.pz || S.z) || '');
+    if (S.kind === 'fuel') return nm ? t.tp_fuel.replace('%s', nm) : t.sh_fuel;   // (0.58.0)
+    if (S.kind === 'bus') return t.tp_bus.replace('%s', nameOf(S.rg, (info && info.lang) || 'en'));
     return shopNameOld(S);
 }
 function shopNameOld(S) { return S.kind === 'guns' ? t.sh_guns : S.kind === 'respray' ? (S.id === 'mourad' ? t.sh_mourad : t.sh_atlas) : S.kind === 'courier' ? t.sh_colis : S.kind === 'race' ? t['sh_' + S.id] : S.kind === 'fight' ? t.sh_ring : S.id === 'home' ? t.sh_home : S.kind === 'biz' ? t['sh_' + S.id] : t.sh_fes; }
@@ -963,6 +971,7 @@ function goodName(id) {
     if (id.length === 2 && id[0] === 'w') return wantedText(+id[1], t);   // (0.48.0: in the Export list's panel)
     if (isAcc(id)) return t.accNames[+id[2]];
     if (id === 'shift' || id === 'shiftEnd') return t.n_shiftRow;
+    if (id[0] === 'b' && id[1] === 't' && id[2] === '_') return t.n_bt.replace('%s', nameOf(id.slice(3), (info && info.lang) || 'en')).replace('%d', kmTo(region.id, id.slice(3)));   // (0.58.0 a coach ticket)
     if (id[0] === 'u' && shops.near && shops.near.kind === 'biz') return t['u_' + BIZ[shops.near.id].ups[+id[2]][0]];   // (a business's improvement)
     if (id[0] === 'u' && id[1] === 'g') { const n = upLevel(drive.up, +id[2]); return t['n_' + id] + '  ' + '●'.repeat(n) + '○'.repeat(3 - n); }   // (0.32.0)
     const g = GOODS.find(q => q.id === id); return t['n_' + id] || (g && g.w !== undefined ? t.weapons[g.w] : id);
@@ -981,8 +990,55 @@ setShopEnv({ state: (S, id) => {
     if (jobs.kind) return 'busy';
     if (id === 'fight') return 'fight';                                // (0.12.1: the halls keep their own hours at the door)
     return id === 'race' ? 'race' : 'courier';
-}, act: () => story.idx >= 16 ? 2 : 1 });                          // (Act 1 done: the club is for sale)
+}, act: () => story.idx >= 16 ? 2 : 1, fare: (id) => travelWhy() || fare(region.id, id) });   // (Act 1 done: the club is for sale) (0.58.0 a coach ticket)
+shopEnv.travel = (id) => travelTo(id);                                // (0.58.0 the coach: below)
 shopEnv.ate = (id) => { if (id === 'energy' || id === 'coffee') { stamina.v = stamina.max; stamina.tired = false; } };   // (a coffee, an energy drink: breath back)
+// ---------------------------------------------------------------- the towns beyond Tangier (0.58.0, owner 2026-12-14: "add the cities
+// between Tangier and Sidi Kacem ... we must add the real-life bus station for travelling outside the city ... render each city when
+// travelled with the bus, but make it expandable"). The coach from a bus station (src/sim/shops.js 'bus') takes him to another
+// town: one map is loaded at a time (src/sim/region.js, assets/towns/), so each streams as Tangier always has. Not during a
+// mission, a job, a gig, a ride, on shift or wanted; his vehicles left out in Tangier wait there (src/sim/garage.js awayOut);
+// the time on the road passes on the clock. Behind the loading screen nothing is stepped or drawn (travelBusy, frame())
+let travelBusy = false, frontsHome = null;
+function travelWhy() { return story.cur ? 'story' : jobs.kind || gig.cur || ryde.st ? 'busy' : heat.level ? 'wanted' : isPolice() && career.shift ? 'shift' : ''; }
+function travelTo(id) {
+    if (travelBusy || id === region.id || !regionOf(id)) return '';
+    const w = travelWhy(); if (w) return w;
+    const price = fare(region.id, id); if (price > game.money) return 'noMoney';
+    why('bus', id); game.money -= price;
+    openMenu(false); endActivities();
+    switchRegion(id, true, rideMinutes(region.id, id)).then(() => { toast(t.tv_arrive.replace('%s', nameOf(id, (info && info.lang) || 'en')), 4500); uiSound('ok'); });
+    return '';
+}
+// from the map loaded to the map of town id: place = out of the coach at its bus station, minutes = the time on the road
+async function switchRegion(id, place, minutes) {
+    travelBusy = true; loadShow();
+    const lang = (info && info.lang) || 'en';
+    if (LOAD.tip) LOAD.tip.textContent = minutes ? t.tv_ride.replace('%s', nameOf(id, lang)).replace('%t', Math.floor(minutes / 60) + ' h ' + String(minutes % 60).padStart(2, '0')) : nameOf(id, lang);
+    try {
+        if (drive.on) leaveCar(); seq.on = false;
+        if (region.id === 'tanger') { awayOut(true); frontsHome = fronts.list; fronts.list = []; }   // (Tangier's shop fronts wait with its places)
+        resetPolice(); clearAgents(); clearFire(); navClear(); romanceEnd(); bayReset();
+        unloadCity(); routeReset(); bigmapReset(); minimapReset();
+        await loadCity(townBase(id), V);
+        region.id = id;
+        setupCrowd(world.area, 777, onStreet);
+        useRegion(stopsOf(id), id === 'tanger');
+        if (id === 'tanger') { fronts.list = frontsHome || []; frontsHome = null; awayOut(false); parkC3(); }
+        if (place) {
+            const S = SHOPS.find(q => q.kind === 'bus'); let x = S ? S.px : 0, z = S ? S.pz : 0;
+            if (!S && nearestRoad(0, 0, tmp4)) { x = tmp4[0]; z = tmp4[2]; }
+            placePlayer(x, z, S ? S.h + Math.PI : 0); camMode = 5;
+        }
+        if (minutes) { setClock(clock.min + minutes); todNow = todOf(clock.min); tod = Math.round(todNow); }
+        updateCamera(0); blendLight();
+        await preload(eye[0], eye[2], G.load, NEAR_TILES);
+        if (!crowd.frozen) startCrowd(G.ppl, eye[0], eye[2]);
+        updateDetail(eye[0], eye[2], NEAR_DETAIL, G.lod + 110, 1e9);
+    } catch (e) { MyPC.report(e, { where: 'travel', to: id }); }
+    travelBusy = false; LOAD.x = NaN; clkPrev = clock.min; hudText(); hudWhere();
+    if (place) saveGame(tod);
+}
 // (0.40.0) the police station's rows (src/sim/shops.js kind 'station'): the shift, the uniforms, his patrol car, his record
 function wearUniform(k) { career.uni = k; career.ver++; uniformCheck(); }
 // (0.42.0) his unit's uniform over his own clothes (src/sim/uniforms.js), whenever the career or his choice says another
@@ -1162,6 +1218,7 @@ function goodValue(id) {
         return st === 'start' ? t.st_offDuty : st === 'worn' ? t.st_worn : st === 'wear' ? t.st_wear : st === 'takeCar' ? t.st_takeCar : st === 'info' ? t.cr_ranks[career.rank] : '';
     }
     if (st === 'notWanted' || st === 'busy' || st === 'story' || st === 'locked' || st === 'empty') return t['st_' + st];
+    if (st === 'driveIn' || st === 'noTank' || st === 'wanted' || st === 'shift') return t['st_' + st];   // (0.58.0 fuel, the coach)
     if (st === 'cash') return Math.floor(S.cash) + ' DH';
     if (st === 'courier') return t.st_courier;
     if (st === 'spyOn') return t.st_spyOn;
@@ -1184,6 +1241,8 @@ function goodText(id) {
         const p = id === 'buybiz' ? (B.act > 1 ? t.p_buyclub : t.p_buybiz).replace('%d', B.day) : id === 'collect' ? t.p_collect.replace('%d', day).replace('%c', day * 3) : t['pu_' + up[0]].replace('%p', Math.round(up[2] * 100));
         return p + '   ·   ' + t.st_money + ': ' + game.money + ' DH';
     }
+    if (id[0] === 'b' && id[1] === 't' && id[2] === '_') { const m = rideMinutes(region.id, id.slice(3)); return t.p_bt.replace('%t', Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0')) + '   ·   ' + t.st_money + ': ' + game.money + ' DH'; }   // (0.58.0)
+    if (S && S.kind === 'fuel') return t['p_' + id].replace('%d', FUEL_DH) + (drive.on && TANK_L[drive.style] ? '   ·   ' + t.fuelHud + ': ' + Math.round(drive.fuel * 100) + '%' : '') + '   ·   ' + t.st_money + ': ' + game.money + ' DH';
     return (id.length === 2 && id[0] === 'w' ? t.p_wanted : t['p_' + id] || '') + '   ·   ' + t.st_money + ': ' + game.money + ' DH';
 }
 function goodUse(id) {
@@ -1244,7 +1303,7 @@ function placeMarks() {
     let n = 0; fx.pinN = 0;
     if (shops.ready && !room.on && !mission.cine) for (let i = 0; i < SHOPS.length && n < 24; i++) {
         const S = SHOPS[i]; if ((S.px - eye[0]) ** 2 + (S.pz - eye[2]) ** 2 > 19600 || ageHidden(S)) continue;   // (0.22.2: 140 m, seen from a car)
-        const F = S.front, k = S.tpl === 'club' ? ICON.club : ICON[S.kind]; if (k === undefined || (!F && S.kind !== 'race' && S.kind !== 'parking')) continue;   // (0.39.0: a car park's marker at its barrier)
+        const F = S.front, k = S.tpl === 'club' ? ICON.club : ICON[S.kind]; if (k === undefined || (!F && S.kind !== 'race' && S.kind !== 'parking' && S.kind !== 'fuel' && S.kind !== 'bus')) continue;   // (0.39.0: a car park's marker at its barrier)
         const R = MK.ring, B = MK.badge, o = n * 3;
         if (F) {
             const gy = F.y - 1.6;
@@ -1276,7 +1335,8 @@ function respawn() {
     if (drive.on) leaveCar();
     seq.on = false;
     let best = HOSP[0], bd = 1e18;
-    for (let i = 0; i < HOSP.length; i++) { const d = (HOSP[i][0] - px) ** 2 + (HOSP[i][1] - pz) ** 2 + (dead ? 0 : 1e5 * ((i + 1) % 2)); if (d < bd) { bd = d; best = HOSP[i]; } }
+    const BS = world.town ? SHOPS.find(q => q.kind === 'bus') : null; if (BS) best = [BS.px, BS.pz];   // (0.58.0: in another town, by its bus station)
+    if (!BS) for (let i = 0; i < HOSP.length; i++) { const d = (HOSP[i][0] - px) ** 2 + (HOSP[i][1] - pz) ** 2 + (dead ? 0 : 1e5 * ((i + 1) % 2)); if (d < bd) { bd = d; best = HOSP[i]; } }
     let x = best[0] + (dead ? 0 : 60), z = best[1] + (dead ? 0 : 40); if (nearestRoad(x, z, tmp4)) { x = tmp4[0]; z = tmp4[2]; }
     const h = streetHeading(x, z), sx = Math.cos(h), sz = -Math.sin(h);           // out of the street, onto its pavement
     for (let o = 0; o < 14 && onStreet(x, z, 0); o += 0.5) { x += sx * 0.5; z += sz * 0.5; }
@@ -1435,6 +1495,7 @@ let frameErrN = 0;
 function frameErr(e) { if (frameErrN++) return; try { console.error(e); if (MyPC.report) MyPC.report(e, { v: VERSION, cam: camMode }); } catch (x) { } }   // (0.47.0: one throw in a step or a frame: reported once, the game goes on)
 function frame(ts) {
     raf = requestAnimationFrame(frame);
+    if (travelBusy) { last = ts; soundFrame(); return; }             // (0.58.0: another town loading behind the loading screen)
     if (!last) last = ts;
     acc += Math.min(250, ts - last) * focus.scale * labScale() + labStep() * STEP; last = ts;        // (0.8.7 Focus: the world's clock slowed; the fight lab's slow motion / pause / step)
     const c0 = performance.now();
@@ -2020,7 +2081,7 @@ function drawCars() {
     const CL = cutDist(DC.car, G.carL); fillCars(C.parked, CL, null); fillCars(C.moving, CL, susMoving); fillCars(C.left, CL, null); fillCars(C.police, CL, susPolice);
     if (drive.on) fillDriven();
     if (carDoor.a > 0.001) fillDoor();
-    fillWeapons(); fillHeli(); fillBoats(); fillChopper(); fillAir(); fillBays();
+    fillWeapons(); fillHeli(); if (!world.town) { fillBoats(); fillChopper(); fillAir(); fillBays(); }   // (0.58.0: Tangier's boats, helicopter, plane and workshops stay there)
     for (let k = 0; k < carKeys; k++) { if (!carCount[k]) continue; gl.bindBuffer(gl.ARRAY_BUFFER, carInst[k]); gl.bufferSubData(gl.ARRAY_BUFFER, 0, carData[k], 0, carCount[k] * INST); }
     for (let k = 0; k < carKeys; k++) {
         const n = carCount[k]; if (!n) continue;
@@ -2577,6 +2638,7 @@ function fillBike() {
 
 // ---------------------------------------------------------------- HUD (DOM, written only when something changes)
 function el(tag, cls, text, parent) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; }
+let hudFuel = null, hudFuelF = null, hudFuelV = -2;
 let hudCond = null, hudCondF = null, hudCondV = -1, hudX = null, hudXV = -1;
 // the crosshair: shown while he aims freely (a controller, a gun or a bottle), red over a person the assist holds
 let hudXVer = -1;
@@ -2599,6 +2661,13 @@ function condHud() {
     hudCondF.style.width = v + '%';
     hudCond.className = 'cond' + (v <= 0 ? ' fire' : v < 30 ? ' low' : v < 60 ? ' mid' : '');
 }
+function fuelHud() {                                                   // (0.58.0) the tank under the condition: orange, red and pulsing when low
+    if (!hudFuel) return;
+    const v = !drive.on || fuelFree() || !(TANK_L[drive.style] > 0) ? -1 : Math.ceil(drive.fuel * 100);
+    if (v === hudFuelV) return; hudFuelV = v;
+    hudFuel.style.display = v < 0 ? 'none' : ''; if (v < 0) return;
+    hudFuelF.style.width = v + '%'; hudFuel.className = 'cond fuel' + (v <= 12 ? ' low' : '');
+}
 function buildHud() {
     hud.innerHTML = '';
     const top = el('div', 'top', null, hud);
@@ -2612,6 +2681,7 @@ function buildHud() {
     hudSpeed = el('div', 'speed', null, hud); hudSpeedN = el('b', null, '0', hudSpeed); hudUnit = el('small', null, t.kmh, hudSpeed); hudSpeedV = -1;
     hudHL = el('div', 'hl', null, hudSpeed); hudHL.innerHTML = HL_SVG; hudHLV = -1;   // (the headlights' tell-tale, 0.9.3)
     hudCond = el('div', 'cond', null, hudSpeed); el('span', null, t.cond, hudCond); hudCondF = el('i', null, null, el('u', null, null, hudCond)); hudCondV = -1;
+    hudFuel = el('div', 'cond fuel', null, hudSpeed); el('span', null, t.fuelHud, hudFuel); hudFuelF = el('i', null, null, el('u', null, null, hudFuel)); hudFuelV = -2;   // (0.58.0)
     hudX = el('div', 'xhair', null, hud); for (let k = 0; k < 5; k++) el('i', null, null, hudX); hudXV = -1; hudXVer = -1;   // the crosshair (0.8.2)
     if (dbg.el) hud.appendChild(dbg.el);
     hudText();
@@ -2699,7 +2769,9 @@ function menuEnv() {
             hudText(); toast(t.n_goto + ':  ' + menuEnvCache.placeName(pi), 3000);
         },
         storyText: () => isPolice() ? t.cr_ranks[career.rank] + '  ·  ' + career.xp + ' XP' : story.cur ? missionTitle(story.data.missions.indexOf(story.cur)) : missionTitle(story.idx) || t.storyEnd,
-        newGame: () => { liveFor(1500); resetPolice(); clearAgents(); clearFire(); clearWreck(); if (story.cur) fail('left'); endActivities(); mission.bannerT = 0; clearSave(); if (drive.on) leaveCar(); restoreOut(); parkC3(); seq.on = false; copReset(); startPlace(); if (isPolice()) startPolice(); player.hp = CS.hp; camMode = 5; clkPrev = clock.min; hudText(); },   // (0.47.0 endActivities, clkPrev)
+        newGame: () => { liveFor(1500); resetPolice(); clearAgents(); clearFire(); clearWreck(); if (story.cur) fail('left'); endActivities(); mission.bannerT = 0; clearSave(); if (drive.on) leaveCar(); seq.on = false; copReset();
+            const go = () => { restoreOut(); parkC3(); startPlace(); if (isPolice()) startPolice(); player.hp = CS.hp; camMode = 5; clkPrev = clock.min; hudText(); };
+            if (region.id !== 'tanger') switchRegion('tanger', false, 0).then(go); else go(); },   // (0.58.0: a new game starts in Tangier)   // (0.47.0 endActivities, clkPrev)
         openMap: () => openBigmap(true), openPhone: () => openPhone(true),
         mix: () => mix, mixChanged: (k) => { applyMix(); MyPC.save('audio', Object.assign({}, mix)); if (k === 'radio') radioLine('backup', performance.now() / 1000 + 10); else if (k === 'gps') gpsLine('straight', performance.now() / 1000 + 10); else mixSample(k); }, mixReset: () => { for (const k of MIX_KEYS) mix[k] = 8; applyMix(); MyPC.save('audio', Object.assign({}, mix)); },
         missions: missionList, missionGo, gps: () => (mission.target && mission.rn > 1 ? mission : null), toast: (s) => toast(s, 3500), controlsChanged: () => { promptK = '#'; hudText(); },
@@ -2798,11 +2870,16 @@ function switchCareer(id) {
     savePhone(); mission.sub = ''; mission.subT = 0; cine.on = false; toast('', 1);   // (no line of the other career left on screen)
     liveFor(1500); resetPolice(); clearAgents(); clearFire(); clearWreck(); if (story.cur) fail('left'); mission.bannerT = 0; mission.cine = false; if (drive.on) leaveCar(); seq.on = false;
     copReset(); setCareer(id); useStory(id); resetRun(); loadPhone();
-    const sv = loadGame(); restoreOut(); parkC3(); player.hp = CS.hp;
-    if (sv && sv.p) { if (sv.p.every(Number.isFinite)) placePlayer(sv.p[0] / 10, sv.p[1] / 10, sv.p[2] / 100); if (typeof sv.clk === 'number') { setClock(sv.clk); tod = Math.round(todOf(clock.min)); } }
-    else { startPlace(); if (isPolice()) startPolice(); }
-    if (isPolice()) setStory(career.caseIdx);
-    hadSave = !!sv; camMode = 5; clkPrev = clock.min; hudText(); return !!sv;   // (0.47.0 clkPrev: the saved clock is not a new day)
+    const sv = loadGame(), rg = sv && sv.p && sv.rg && regionOf(sv.rg) ? sv.rg : 'tanger';   // (0.58.0: the town that run was in)
+    const go = () => {
+        restoreOut(); parkC3(); player.hp = CS.hp;
+        if (sv && sv.p) { if (sv.p.every(Number.isFinite)) placePlayer(sv.p[0] / 10, sv.p[1] / 10, sv.p[2] / 100); if (typeof sv.clk === 'number') { setClock(sv.clk); tod = Math.round(todOf(clock.min)); } }
+        else { startPlace(); if (isPolice()) startPolice(); }
+        if (isPolice()) setStory(career.caseIdx);
+        camMode = 5; clkPrev = clock.min; hudText();
+    };
+    if (rg !== region.id) switchRegion(rg, false, 0).then(go); else go();
+    hadSave = !!sv; return !!sv;   // (0.47.0 clkPrev: the saved clock is not a new day)
 }
 function missionList() {
     const Dm = story.data; if (!Dm) return [];                              // (0.43.0: the police career's list = its cases)
@@ -3680,6 +3757,7 @@ MyPC.init({
             await loadTesla('', V);                                                               // (0.49.0) the owner's roadster as the Tesla
             await loadC3('', V, G.carq > 0);                                                      // (0.16.28) his own C3: the scan, before the cars are built
             await loadCity('assets/city/', V, p => MyPC.progress(0.3 + p * 0.15));
+            await loadRegions(V);                                                                 // (0.58.0 the towns beyond Tangier)
             bootMark('city index + models');
             // every typeface of the HUD and the menu, loaded now (nothing loads later in play; 3 s at most)
             if (document.fonts && document.fonts.load) await Promise.race([Promise.all(['600', '700', '800'].map(w => document.fonts.load(w + ' 20px "Barlow Condensed"', 'Ab'))
@@ -3688,7 +3766,7 @@ MyPC.init({
             carBuffers(); if (G.carq) carQuality(G.carq);
             bootMark('vehicles');
             peopleTex = await loadArray('assets/people/people.ktx2' + V, false);
-            await loadPeople('assets/people/', V); setupCrowd(world.area, 777, onStreet); romanceHome(); makePlayer(); initAgents(); makeRiders(); initPolice(); setupShops(); setupBoats(); initJobs(); jobs.venue = SHOPS.find(S => S.kind === 'fight') || null; MyPC.progress(0.95);
+            await loadPeople('assets/people/', V); setupCrowd(world.area, 777, onStreet); romanceHome(); makePlayer(); initAgents(); makeRiders(); initPolice(); setupShops(); useRegion(stopsOf('tanger'), true); setupBoats(); initJobs(); jobs.venue = SHOPS.find(S => S.kind === 'fight') || null; MyPC.progress(0.95);
             // viewpoints: down the boulevard from Place de France, over the bay, above the boulevard
             const T = world.tour;
             if (T) {
@@ -3725,6 +3803,8 @@ MyPC.init({
                 else { startPlace(); if (isPolice()) startPolice(); }
                 camMode = 5; clkPrev = clock.min;   // (0.47.0: the loaded clock is not a new day)
             }
+            if (sv && sv.p && sv.rg && sv.rg !== 'tanger' && isTown(sv.rg) && startFoot && T) { const p = [player.x, player.z, player.h]; await switchRegion(sv.rg, false, 0); placePlayer(p[0], p[1], p[2]); }   // (0.58.0: saved in another town: that town)
+            else if (/[?&]town=(\w+)/.test(location.search) && isTown(RegExp.$1)) await switchRegion(RegExp.$1, true, 0);   // dev: ?town=sidikacem
             if (/[?&]car\b/.test(location.search)) getIn();         // dev: start in the test car
             updateCamera(0); blendLight();
             await preload(eye[0], eye[2], G.load, NEAR_TILES, p => MyPC.progress(0.5 + p * 0.4));     // the tiles close round the start

@@ -16,17 +16,19 @@ import { romanceSave, romanceLoad, romanceReset } from './romance.js';
 import { viceSave, viceLoad, viceReset } from './vice.js';
 import { memSave, memLoad, memReset } from './memory.js';
 import { clothesSave, clothesLoad, resetClothes, applyOutfit } from './clothes.js';
-import { career, slotKey, careerSave, careerLoad } from './career.js';   // (0.40.0 one slot per career)
+import { career, slotKey, careerSave, careerLoad } from './career.js';
+import { region } from './region.js';                                // (0.58.0 the town he is in)   // (0.40.0 one slot per career)
 
 export function saveGame(tod, keepPos) {
     const on = player.on, x = on ? player.x : drive.on ? drive.veh.px : player.x, z = on ? player.z : drive.on ? drive.veh.pz : player.z, h = on ? player.h : drive.on ? drive.veh.yaw() : player.h;
     let p = [Math.round(x * 10), Math.round(z * 10), Math.round(h * 100)];
     if (!on && drive.on && drive.own) p = [Math.round((x + Math.cos(h) * 1.9) * 10), Math.round((z - Math.sin(h) * 1.9) * 10), p[2]];   // (0.30.0: his own car is saved where it is: he stands by its door)
     if (!p.every(Number.isFinite)) keepPos = true;                  // (0.53.3: a broken position is never saved: the last good one stays)
-    if (keepPos) { const old = MyPC.load(slotKey(), null); if (old && old.p) p = old.p; }   // (0.16.31: in a room: the last place outside)
+    let rg = region.id;
+    if (keepPos) { const old = MyPC.load(slotKey(), null); if (old && old.p) { p = old.p; rg = old.rg || 'tanger'; } }   // (0.16.31: in a room: the last place outside)
     MyPC.save(slotKey(), { v: 1, cr: career.id, pc: careerSave(), m: story.idx, money: Math.round(game.money), rep: game.rep, d: game.deaths, a: game.arrests, k: game.kills,
         w: arms.have.map(b => (b ? 1 : 0)), ammo: Array.from(arms.ammo), mag: Array.from(arms.mag), cur: arms.cur, ar: Math.round(player.armour || 0), own: Object.keys(shops.owned), bz: bizSave(), jobs: jobsSave(), gg: gigSave(), gv: garageSave(), gf: romanceSave(), vc: viceSave(), mm: memSave(), cl: clothesSave(),
-        p, tod, clk: Math.floor(clock.min), trk: story.track ? 1 : 0 });
+        p, rg, tod, clk: Math.floor(clock.min), trk: story.track ? 1 : 0 });
 }
 // the saved run (null: a new story)
 export function loadGame() {

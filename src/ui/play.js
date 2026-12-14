@@ -317,6 +317,7 @@ export function playLayout() {
     MMF[0] = (b.left - c.left) / c.width; MMF[1] = (c.bottom - b.bottom) / c.height; MMF[2] = b.width / c.width; MMF[3] = b.height / c.height;
 }
 // after the picture is drawn: the minimap over it (the HUD's ring is the page's, above)
+export function minimapReset() { tiles.clear(); want.length = 0; }   // (0.58.0: another town: its streets drawn again)
 export function drawMinimapGL() {
     if (!mmGL || !shown.show || mission.cine || !hudOpt.minimap || MMF[2] <= 0 || document.body.classList.contains('talkOn')) return;   // (not in a cutscene or a talk)
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, mmGL.tex);
@@ -452,13 +453,13 @@ function drawMinimap(eye, yaw) {
         if (sx * sx + sz * sz > (MMR - 16) * (MMR - 16)) continue;
         mapIcon(c, ci, cx + sx, cx + sz, 19, ownsPlace(S));
     }
-    if (mapShow(13, 1)) for (let i = 0; i < CIRCUITS.length; i++) {      // (0.39.3) the drone circuits, with the medal won
+    if (mapShow(13, 1) && !world.town) for (let i = 0; i < CIRCUITS.length; i++) {      // (0.39.3) the drone circuits, with the medal won
         const C = CIRCUITS[i], dx = C.mx - px, dz = C.mz - pz; if (Math.abs(dx) > view * 1.5 || Math.abs(dz) > view * 1.5) continue;
         const a = yaw - Math.PI, sx = (dx * Math.cos(a) - dz * Math.sin(a)) * k, sz = (dx * Math.sin(a) + dz * Math.cos(a)) * k;
         if (sx * sx + sz * sz > (MMR - 16) * (MMR - 16)) continue;
         mapIcon(c, 13, cx + sx, cx + sz, 19); medalTag(c, cx + sx, cx + sz, 19, jobs.best[C.id + '_m'] | 0);
     }
-    if (!story.cur && story.data && mapShow(8, 1)) {
+    if (!story.cur && story.data && mapShow(8, 1) && !world.town) {
         const M = story.data.missions[story.idx];
         if (M && Array.isArray(M.start)) {
             const dx = M.start[0] - px, dz = M.start[1] - pz, a = yaw - Math.PI, sx = (dx * Math.cos(a) - dz * Math.sin(a)) * k, sz = (dx * Math.sin(a) + dz * Math.cos(a)) * k, d = mmD(sx, sz);

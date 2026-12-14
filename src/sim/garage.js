@@ -56,7 +56,7 @@ export function storeAt(key) {
     if (!drive.on) return 'car';
     const G = drive.own ? garage.list.find(g => g.id === drive.own) : null; if (!G) return 'unreg';
     if (usedAt(key) >= spacesAt(key)) return 'full';
-    G.style = drive.style; G.rgb = drive.paint.slice ? Array.from(drive.paint) : G.rgb; G.hp = Math.round(drive.hp); G.at = key; G.up = drive.up; G.gone = false;
+    G.style = drive.style; G.rgb = drive.paint.slice ? Array.from(drive.paint) : G.rgb; G.hp = Math.round(drive.hp); G.at = key; G.up = drive.up; G.gone = false; keepFuel(G.id, drive.fuel);
     removeOut(G.id); leaveCar(); garage.ver++;
     return '';
 }
@@ -142,16 +142,25 @@ export function storeCar(S) {
     leaveCar(); garage.ver++;
     return '';
 }
+// (0.58.0) in another town: his vehicles left out in Tangier wait here, out of the town's streets (the same records, saved as
+// before), and stand again where he left them when he comes back (src/main.js travel)
+let AWAY = null;
+const leftL = () => AWAY || (world.cars && world.cars.left);
+export function awayOut(on) {
+    const C = world.cars; if (!C) return;
+    if (on) { if (!AWAY) AWAY = C.left.filter(c => c.own || c.patrol); }
+    else if (AWAY) { for (const c of AWAY) { c.y = heightAt(c.x, c.z); C.left.push(c); } AWAY = null; }
+}
 function removeOut(id) { const L = world.cars && world.cars.left; if (!L) return; for (let i = L.length - 1; i >= 0; i--) if (L[i].own === id) L.splice(i, 1); }
 // where it is now: a safehouse's id, or 'out' (in the city: x, z of its record), or 'driving' (he is in it)
 export function whereOf(G) {
     if (drive.on && drive.own === G.id) return 'driving';
-    const L = world.cars && world.cars.left; if (L) for (const c of L) if (c.own === G.id) { G.x = c.x; G.z = c.z; G.hp = c.hp == null ? G.hp : Math.round(c.hp); if (c.wreck || c.hp <= 0) { G.gone = true; G.wx = c.x; G.wz = c.z; G.wh = c.h; } return 'out'; }
+    const L = leftL(); if (L) for (const c of L) if (c.own === G.id) { G.x = c.x; G.z = c.z; G.hp = c.hp == null ? G.hp : Math.round(c.hp); if (c.wreck || c.hp <= 0) { G.gone = true; G.wx = c.x; G.wz = c.z; G.wh = c.h; } return 'out'; }
     return G.at || 'out';
 }
 // Scooter Bros: bring vehicle G to him ('' on its way, else why not: 'busy', 'money', 'here', 'gone')
 export function deliver(G) {
-    if (garage.del) return 'busy';
+    if (garage.del || AWAY) return 'busy';                            // (0.58.0: not to another town)
     if (game.money < DELIVER) return 'money';
     const w = whereOf(G); if (w === 'driving') return 'here'; if (G.gone) return 'gone'; if (garage.tow && garage.tow.G === G) return 'busy';
     removeOut(G.id);
@@ -202,7 +211,7 @@ export function giveC3() {
 }
 // it waits parked in the street by Ilyas's door the first time (main.js after the save is read and on a new game)
 export function parkC3() {
-    const G = garage.list.find(g => g.style === 'c3' && g.fresh); if (!G || !world.cars) return null;
+    const G = garage.list.find(g => g.style === 'c3' && g.fresh); if (!G || !world.cars || AWAY) return null;   // (0.58.0: in Tangier only)
     const T = DT2; let x = -650, z = -800; if (nearestRoad(x, z, T)) { x = T[0]; z = T[2]; }
     const h = streetHeading(x, z), si = world.cars.styles.indexOf('c3'), cx = x - Math.cos(h) * 1.7, cz = z + Math.sin(h) * 1.7;
     const c = { style: 'c3', si, kvx: 0, kvz: 0, kw: 0, x: cx, y: heightAt(cx, cz), z: cz, h, c: G.rgb.slice(), lights: 0, lean: 0, hp: 100, dk: 0, wreck: false, fireT: 0, own: G.id };
@@ -217,14 +226,14 @@ function outOf(g) {
     if (g.gone && g.wx !== undefined) return [Math.round(g.wx * 10), Math.round(g.wz * 10), Math.round((g.wh || 0) * 100), 0, 1];   // (0.39.0: the shell stays where it burnt)
     if (g.gone) return [0, 0, 0, 0, 1];
     if (drive.on && drive.own === g.id && drive.veh) return [Math.round(drive.veh.px * 10), Math.round(drive.veh.pz * 10), Math.round(drive.veh.yaw() * 100), Math.round(drive.hp), 0];
-    const L = world.cars && world.cars.left;
+    const L = leftL();
     if (L) for (const c of L) if (c.own === g.id) return [Math.round(c.x * 10), Math.round(c.z * 10), Math.round(c.h * 100), Math.round(c.hp == null ? g.hp : c.hp), c.wreck ? 1 : 0];
     return null;
 }
 // the car itself, when it is out: the one he drives or the record he left (its colour and upgrades may be newer than G's)
 function nowOf(g) {
     if (drive.on && drive.own === g.id) return { c: drive.paint, up: drive.up };
-    const L = world.cars && world.cars.left; if (L) for (const c of L) if (c.own === g.id) return c;
+    const L = leftL(); if (L) for (const c of L) if (c.own === g.id) return c;
     return null;
 }
 // (0.53.4, owner: "my police car the same as my cars: saved where it is") the officer's one patrol car, where he left it or is
@@ -232,7 +241,7 @@ function nowOf(g) {
 const kindOf = (mdl, st) => Math.max(0, PATROL.findIndex(P => (P[3] || 0) === (mdl | 0) && (!st || P[0] === st)));   // (0.57.0: and its style: the motorbike's model is 0)
 function patrolOut() {
     if (drive.on && drive.patrol && drive.veh) return drive.hp > 0 ? [Math.round(drive.veh.px * 10), Math.round(drive.veh.pz * 10), Math.round(drive.veh.yaw() * 100), Math.round(drive.hp), kindOf(drive.mdl, drive.style)] : null;
-    const L = world.cars && world.cars.left;
+    const L = leftL();
     if (L) for (const c of L) if (c.patrol && !c.wreck && !(c.hp <= 0)) return [Math.round(c.x * 10), Math.round(c.z * 10), Math.round(c.h * 100), Math.round(c.hp == null ? 100 : c.hp), kindOf(c.mdl, c.style)];
     return null;
 }
@@ -242,15 +251,21 @@ function restorePatrol(L) {
     const x = o[0] / 10, z = o[1] / 10;
     L.push({ style: P[0], si, kvx: 0, kvz: 0, kw: 0, x, y: heightAt(x, z), z, h: o[2] / 100, c: P[1] || PAINTS[0], lights: 2, lean: P[0] === 'pmoto' ? -0.13 : 0, hp: o[3], dk: 0, wreck: false, fireT: 0, patrol: true, mdl: P[3] || 0 });
 }
+// (0.58.0) his vehicles' tanks, by id: kept when he stores one or leaves it out, saved with them (garageSave fu)
+const FUEL = {};
+export function ownFuel(id) { const f = FUEL[id]; return typeof f === 'number' ? f : 1; }
+export function keepFuel(id, f) { if (id && Number.isFinite(f)) FUEL[id] = Math.round(Math.max(0, Math.min(1, f)) * 1000) / 1000; }
 export function garageSave() {
-    return { c3: 1, pt: patrolOut(), n: garage.next, sp: garage.spots, gl: garage.gar, tw: garage.tow ? garage.tow.cost | 0 : 0, l: garage.list.map(g => {   // (0.47.0 tw: a tow under way, paid back on load)
+    if (drive.on && drive.own) keepFuel(drive.own, drive.fuel);
+    { const L = leftL(); if (L) for (const c of L) if (c.own && c.fu != null) keepFuel(c.own, c.fu); }
+    return { c3: 1, fu: FUEL, pt: patrolOut(), n: garage.next, sp: garage.spots, gl: garage.gar, tw: garage.tow ? garage.tow.cost | 0 : 0, l: garage.list.map(g => {   // (0.47.0 tw: a tow under way, paid back on load)
         const o = outOf(g), n = nowOf(g), col = n && n.c ? Array.from(n.c) : g.rgb;     // (0.32.0: a respray and the upgrades are kept)
         return [g.id, g.style, g.plate, g.paint, o ? o[3] : g.hp, o ? '' : g.at, col ? col.map(v => Math.round(v * 1000) / 1000) : null, o, n ? n.up | 0 : g.up | 0, g.trk | 0];
     }) };
 }
 // the vehicles he had left out put back where they stood (after the save is read; on a new game: nothing, only cleared)
 export function restoreOut() {
-    const L = world.cars && world.cars.left; if (!L) return;
+    const L = leftL(); if (!L) return;                               // (0.58.0: in another town, into the list kept for Tangier)
     for (let i = L.length - 1; i >= 0; i--) if (L[i].own || L[i].patrol) L.splice(i, 1);
     restorePatrol(L);
     for (const g of garage.list) {
@@ -270,6 +285,7 @@ export function restoreOut() {
 }
 export function garageLoad(o) {
     garage.list = []; garage.next = 1; garage.spots = {}; garage.gar = {}; garage.tow = null;
+    for (const k in FUEL) delete FUEL[k]; if (o && o.fu && typeof o.fu === 'object') for (const k in o.fu) keepFuel(+k, +o.fu[k]);   // (0.58.0)
     garage.pt = o && Array.isArray(o.pt) ? o.pt : null;
     if (o && o.tw > 0) { why('tow', ''); game.money += o.tw | 0; }   // (0.47.0: the tow was not kept in the save: its fee paid back)
     if (o && o.sp && typeof o.sp === 'object') for (const k in o.sp) garage.spots[k] = Math.min(PARK_MAX, o.sp[k] | 0);

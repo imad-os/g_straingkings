@@ -267,6 +267,7 @@ export function snapTo(x, z, car, out) {
     out[0] = SB.x; out[1] = SB.z; return SB.d;
 }
 // the length of a route of n points in out
+export function routeReset() { D = null; WG = null; }              // (0.58.0: another town's streets: the graphs made again when next asked)
 export function routeLen(out, n) { let l = 0; for (let i = 1; i < n; i++) l += Math.hypot(out[i * 2] - out[i * 2 - 2], out[i * 2 + 1] - out[i * 2 - 1]); return l; }
 // dev / the city bot: is (bx, bz) reachable from (ax, az)? 1 yes, 0 only near it (the nearest reachable point), -1 no street at all
 // the GPS's driving way (0.13.1): the same network, a car's streets only (no lanes, steps or footpaths), one-way streets kept

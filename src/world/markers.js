@@ -12,8 +12,8 @@ import { gl, program, canvasTexture } from '../engine/gl.js';
 const MAX = 24;
 export const marks = { n: 0, d: new Float32Array(MAX * 8), t: 0, night: 0, on: true };   // x, y, z, size, r, g, b, icon (a < 0: the ring)
 // the icons' order in the atlas (8 across, 128 px each)
-export const ICON = { club: 0, biz: 1, guns: 2, safe: 3, respray: 4, courier: 5, race: 6, fight: 7, clothes: 8, parking: 9, garage: 10, station: 11 };   // (0.41.0 the police stations)
-export const MARK_COL = { station: [0.27, 0.55, 1.0], club: [1.0, 0.25, 0.72], biz: [0.15, 0.85, 0.7], safe: [0.25, 0.9, 0.45], guns: [1.0, 0.3, 0.22], respray: [0.3, 0.6, 1.0], courier: [1.0, 0.76, 0.18], race: [0.95, 0.95, 0.95], fight: [0.72, 0.32, 1.0], clothes: [0.2, 0.85, 0.95], parking: [0.2, 0.5, 1.0], garage: [0.3, 0.78, 0.5] };
+export const ICON = { club: 0, biz: 1, guns: 2, safe: 3, respray: 4, courier: 5, race: 6, fight: 7, clothes: 8, parking: 9, garage: 10, station: 11, fuel: 12, bus: 13 };   // (0.41.0 the police stations) (0.58.0 the fuel stations, the bus stations)
+export const MARK_COL = { station: [0.27, 0.55, 1.0], club: [1.0, 0.25, 0.72], biz: [0.15, 0.85, 0.7], safe: [0.25, 0.9, 0.45], guns: [1.0, 0.3, 0.22], respray: [0.3, 0.6, 1.0], courier: [1.0, 0.76, 0.18], race: [0.95, 0.95, 0.95], fight: [0.72, 0.32, 1.0], clothes: [0.2, 0.85, 0.95], parking: [0.2, 0.5, 1.0], garage: [0.3, 0.78, 0.5], fuel: [1.0, 0.55, 0.12], bus: [0.2, 0.72, 0.95] };
 
 const VS = `
 precision highp float;
@@ -114,6 +114,15 @@ function atlas() {
     cell(11, () => {                                                  // (0.41.0) a police station: a shield, a star cut out of it
         c.beginPath(); c.moveTo(0, -46); c.lineTo(40, -32); c.lineTo(36, 10); c.quadraticCurveTo(26, 34, 0, 46); c.quadraticCurveTo(-26, 34, -36, 10); c.lineTo(-40, -32); c.closePath(); c.fill();
         c.globalCompositeOperation = 'destination-out'; c.beginPath(); for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, r = k % 2 ? 9 : 22; c.lineTo(Math.cos(a) * r, Math.sin(a) * r - 2); } c.closePath(); c.fill(); c.globalCompositeOperation = 'source-over';
+    });
+    cell(12, () => {                                                  // (0.58.0) a fuel pump and its hose
+        c.fillRect(-34, -40, 40, 80); c.globalCompositeOperation = 'destination-out'; c.fillRect(-26, -32, 24, 20); c.globalCompositeOperation = 'source-over';
+        c.lineWidth = 7; c.beginPath(); c.moveTo(6, -22); c.lineTo(22, -22); c.lineTo(30, -10); c.lineTo(30, 22); c.quadraticCurveTo(30, 30, 22, 30); c.stroke();
+    });
+    cell(13, () => {                                                  // (0.58.0) a coach seen from the front
+        c.beginPath(); c.moveTo(-34, -40); c.lineTo(34, -40); c.quadraticCurveTo(40, -40, 40, -32); c.lineTo(40, 30); c.lineTo(-40, 30); c.lineTo(-40, -32); c.quadraticCurveTo(-40, -40, -34, -40); c.fill();
+        c.fillRect(-36, 30, 16, 12); c.fillRect(20, 30, 16, 12);
+        c.globalCompositeOperation = 'destination-out'; c.fillRect(-32, -32, 64, 30); c.beginPath(); c.arc(-24, 16, 7, 0, 6.283); c.arc(24, 16, 7, 0, 6.283); c.fill(); c.globalCompositeOperation = 'source-over';
     });
     return canvasTexture(cv, false);
 }
