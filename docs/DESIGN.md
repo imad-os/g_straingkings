@@ -226,6 +226,9 @@ bus, but make it expandable, with the full map showing the existing map with the
   town's edge instead of by coach.
 - **Fuel.** drive.fuel (0-1) per vehicle, TANK_L litres by style, a tank for ~45 km of driving; `fuelCut` stops the engine.
   Fuel stations are shops of kind 'fuel' (14.5 DH a litre), bus stations kind 'bus' (the ticket ~0.38 DH a km).
+- **The switch (0.59.2).** `switchRegion` (src/main.js): `unloadCity()` then `loadCity` / `preload` of the other map behind the
+  loading screen. A load that throws never leaves an empty map: the coach goes back to the map left, fare refunded.
+  tests/town-travel.mjs runs that path in node (WebGL stubbed) for Tangier, every town and Tangier again.
 
 ## 5. Simulation
 
