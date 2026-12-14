@@ -13,7 +13,7 @@
 // or of tools/lib/towns.mjs).
 import fs from 'node:fs';
 import zlib from 'node:zlib';
-import { TOWNS, CORRIDOR, frameOf } from './lib/towns.mjs';
+import { TOWNS, CORRIDOR, frameOf, boxOf } from './lib/towns.mjs';
 
 const MIRRORS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter',
     'https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
@@ -86,12 +86,20 @@ async function heightAt(lat, lon) {
     return ((await v(px, py)) * (1 - ax) + (await v(px + 1, py)) * ax) * (1 - ay) + ((await v(px, py + 1)) * (1 - ax) + (await v(px + 1, py + 1)) * ax) * ay;
 }
 
+// (0.60.0) node tools/osm-towns.mjs --fresh <id>: prints 1 when that town's files are there and fetched for its land as it is
+// now in tools/lib/towns.mjs (the workflow fetches it again when its box changed)
+if (process.argv[2] === '--fresh') {
+    const T = TOWNS.find(q => q.id === process.argv[3]), f = `data/osm/towns/${process.argv[3]}.json`;
+    let ok = !!T && fs.existsSync(f) && fs.existsSync(`data/osm/towns/${process.argv[3]}-ground.bin`);
+    if (ok) { const j = JSON.parse(fs.readFileSync(f, 'utf8')); ok = JSON.stringify(j.box || [-T.half[0], -T.half[1], T.half[0], T.half[1]]) === JSON.stringify(boxOf(T)); }
+    console.log(ok ? 1 : 0); process.exit(0);
+}
 fs.mkdirSync('data/osm/towns', { recursive: true });
 const only = process.argv[2] ? new Set(process.argv[2].split(',')) : null;
 const report = [], failed = [];
 // a town already fetched (its files committed by an earlier run) is kept, unless named in the run's input: a run that fails
 // half way keeps what it got, and the next run fetches only the rest. Sidi Kacem and the douar first.
-const order = [...TOWNS].sort((a, b) => (b.id === 'sidikacem' || b.id === 'ouledyahya') - (a.id === 'sidikacem' || a.id === 'ouledyahya'));
+const order = [...TOWNS].sort((a, b) => (b.id === 'sidikacem') - (a.id === 'sidikacem'));
 for (const T of order) {
     if (only && !only.has(T.id)) continue;
     const have = fs.existsSync(`data/osm/towns/${T.id}.json`) && fs.existsSync(`data/osm/towns/${T.id}-ground.bin`);
@@ -113,8 +121,8 @@ async function town(T) {
         if (place) c = place.p;
         await sleep(3000);
     }
-    const F = frameOf({ c }), [hx, hz] = T.half, M = 600;       // fetch a little beyond the land
-    const [s, w] = F.toLL(-hx - M, hz + M), [n, e] = F.toLL(hx + M, -hz - M);
+    const F = frameOf({ c }), [bx0, bz0, bx1, bz1] = boxOf(T), M = 600;       // fetch a little beyond the land
+    const [s, w] = F.toLL(bx0 - M, bz1 + M), [n, e] = F.toLL(bx1 + M, bz0 - M);
     const bb = `(${r6(s)},${r6(w)},${r6(n)},${r6(e)})`;
     console.log('==', T.id, 'centre', c, place ? 'from place ' + place.n : '(ours)', bb);
 
@@ -177,10 +185,10 @@ async function town(T) {
             : t.highway ? 'hw:' + t.highway : t.railway ? 'rw:' + t.railway : t.public_transport ? 'pt:' + t.public_transport : t.leisure ? 'l:' + t.leisure : t.place ? 'p:' + t.place : '';
         pois.push({ id: el.type[0] + el.id, k, n: nm(t), nar: nar(t), br: t.brand || t.operator || '', p });
     }
-    const out = { id: T.id, license: 'ODbL 1.0, (c) OpenStreetMap contributors', date: new Date().toISOString().slice(0, 10), c, place, bbox: [s, w, n, e].map(r6), roads, areas, coast, blds, pois };
+    const out = { id: T.id, license: 'ODbL 1.0, (c) OpenStreetMap contributors', date: new Date().toISOString().slice(0, 10), c, place, bbox: [s, w, n, e].map(r6), box: boxOf(T), roads, areas, coast, blds, pois };
     fs.writeFileSync(`data/osm/towns/${T.id}.json`, JSON.stringify(out));
     // the ground: 16 m cells over the land and 1.6 km round it (the hills seen from the town)
-    const C = 16, G0 = 1600, X0 = -hx - G0, Z0 = -hz - G0, NX = Math.ceil(2 * (hx + G0) / C) + 1, NZ = Math.ceil(2 * (hz + G0) / C) + 1;
+    const C = 16, G0 = 1600, X0 = bx0 - G0, Z0 = bz0 - G0, NX = Math.ceil((bx1 - bx0 + 2 * G0) / C) + 1, NZ = Math.ceil((bz1 - bz0 + 2 * G0) / C) + 1;
     const H = new Int16Array(NX * NZ);
     for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const [la, lo] = F.toLL(X0 + i * C, Z0 + j * C); H[j * NX + i] = Math.round(Math.max(-50, await heightAt(la, lo)) * 10); }
     fs.writeFileSync(`data/osm/towns/${T.id}-ground.bin`, Buffer.concat([Buffer.from(new Float32Array([X0, Z0, C, NX, NZ]).buffer), Buffer.from(H.buffer)]));

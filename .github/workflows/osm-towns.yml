@@ -2,7 +2,7 @@ name: OpenStreetMap towns (Asilah to Sidi Kacem) + terrain
 on:
   push:
     branches: [main]
-    paths: ['tools/osm-towns.mjs', 'tools/lib/towns.mjs']
+    paths: ['tools/osm-towns.mjs', 'tools/lib/towns.mjs', 'tools/street-photos.mjs']
   workflow_dispatch:
     inputs:
       only: { description: 'town ids (comma separated, corridor for the roads between); empty = all not fetched yet', required: false, default: '' }
@@ -18,7 +18,7 @@ jobs:
       fail-fast: false
       max-parallel: 3
       matrix:
-        town: [sidikacem, ouledyahya, corridor, asilah, larache, ksarelkebir, soukelarbaa, mechrabelksiri]
+        town: [sidikacem, corridor, asilah, larache, ksarelkebir, soukelarbaa, mechrabelksiri]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -29,7 +29,7 @@ jobs:
           t="${{ matrix.town }}"
           if [ "$only" != ",," ]; then case "$only" in *",$t,"*) echo "go=1" >> "$GITHUB_OUTPUT";; *) echo "go=0" >> "$GITHUB_OUTPUT";; esac
           elif [ "$t" = corridor ] && [ -f data/osm/towns/corridor.json ]; then echo "go=0" >> "$GITHUB_OUTPUT"
-          elif [ "$t" != corridor ] && [ -f "data/osm/towns/$t.json" ] && [ -f "data/osm/towns/$t-ground.bin" ]; then echo "go=0" >> "$GITHUB_OUTPUT"
+          elif [ "$t" != corridor ] && [ "$(node tools/osm-towns.mjs --fresh "$t")" = 1 ]; then echo "go=0" >> "$GITHUB_OUTPUT"
           else echo "go=1" >> "$GITHUB_OUTPUT"; fi
       - if: steps.want.outputs.go == '1'
         run: node tools/osm-towns.mjs "${{ matrix.town }}" && mv data/osm/towns/report.txt "data/osm/towns/report-${{ matrix.town }}.txt"
@@ -39,5 +39,30 @@ jobs:
           git config user.email "osm-bot@users.noreply.github.com"
           git add data/osm/towns
           git commit -m "OpenStreetMap ${{ matrix.town }} (Asilah to Sidi Kacem)" || exit 0
+          for i in 1 2 3 4 5; do git pull --rebase origin main && git push origin HEAD:main && exit 0; sleep $((i * 7)); done
+          exit 1
+  # (0.60.0) open street-level photos of Sidi Kacem and its countryside (Panoramax, Wikimedia Commons; Mapillary needs an access
+  # token): what there is, and small copies of some with their author and licence, to check the buildings' looks against
+  photos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - id: want
+        run: |
+          only=",${{ github.event.inputs.only }},"
+          if [ "$only" != ",," ]; then case "$only" in *",photos,"*) echo "go=1" >> "$GITHUB_OUTPUT";; *) echo "go=0" >> "$GITHUB_OUTPUT";; esac
+          elif [ -f data/photos/sidikacem/photos.json ]; then echo "go=0" >> "$GITHUB_OUTPUT"
+          else echo "go=1" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.want.outputs.go == '1'
+        run: node tools/street-photos.mjs sidikacem
+      - if: steps.want.outputs.go == '1'
+        run: |
+          git config user.name "osm-bot"
+          git config user.email "osm-bot@users.noreply.github.com"
+          git add data/photos
+          git commit -m "Street photos of Sidi Kacem (Panoramax, Wikimedia Commons)" || exit 0
           for i in 1 2 3 4 5; do git pull --rebase origin main && git push origin HEAD:main && exit 0; sleep $((i * 7)); done
           exit 1
