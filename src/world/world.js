@@ -30,12 +30,13 @@ let SURFG = null; const SIO = new Float64Array(4);            // the street surf
 
 // ---------------------------------------------------------------- loading: the index, roads, skyline, terrain
 // our binary files are stored gzipped (GitHub Pages does not compress .bin): unpacked by the browser (DecompressionStream)
+function NOP() { }
 export function unpack(buf) {
     const u = new Uint8Array(buf, 0, 2);
     if (u[0] !== 0x1f || u[1] !== 0x8b) return Promise.resolve(buf);
     return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 }
-export async function loadCity(base, V, progress) {
+export async function loadCity(base, V, progress = NOP) {          // (0.59.2: the coach loads a town with no progress bar: progress was undefined)
     const I = await (await fetch(base + 'index.json' + V)).json();
     const [rb, fb, tb] = await Promise.all(['roads.bin', 'far.bin', 'terrain.bin'].map(f => fetch(base + f + V).then(r => r.arrayBuffer()).then(unpack)));
     world.I = I; world.base = base; world.V = V; world.T = I.T; GSH = I.west || 0;
@@ -1344,7 +1345,7 @@ export function nearReady(x, z, near) {
     }
     return true;
 }
-export async function preload(cx, cz, radius, near, progress) {
+export async function preload(cx, cz, radius, near, progress = NOP) {
     let most = 1;
     for (let guard = 0; guard < 4000; guard++) {
         plan(cx, cz, radius);

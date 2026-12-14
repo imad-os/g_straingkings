@@ -905,6 +905,12 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   quit mid-music continues on the next ride). Every vehicle with the radio goes through the one `inCar` edge in main.js (stolen /
   police / patrol cars too; boats and aircraft have no radio). Dev: `SK.openAppId`. Check: `tests/radio.mjs` section 4 (needs the newer SDK
   `_ref/g/sdk`: the old one lacks `MyPC.back`).
+- **0.59.2 arriving in a town by coach** (owner 2026-12-14: "I travelled to Sidi Kacem, the world is not rendered, I opened the map
+  and nothing is shown and it stopped responding"): `switchRegion` called `loadCity` and `preload` (src/world/world.js) with no
+  progress function, so the first `progress(0.2)` threw after `unloadCity()`: an empty world. Both now default to a no-op. A load
+  that throws takes him back to the map he left (or Tangier) at its bus station, fare refunded (`tv_fail`, src/i18n-towns.js);
+  a save in a town that fails to load leaves him at Tangier's bus station. **tests/town-travel.mjs** (node, WebGL stub) loads
+  Tangier, every town and Tangier again as the coach does: run it after any change to the loading path.
 - **0.59.0 keyboard and mouse** (owner 2026-12-14: "when a mouse and keyboard are connected and pressed it should switch to
   them, be able to map them, and not affect the controller mappings"). Done from Claude Duet, no browser: `tests/keys-logic.mjs`
   (src/controls.js with a stand-in My PC and window) and the node tests pass; not played with a real keyboard or mouse on the TV.

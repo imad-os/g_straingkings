@@ -1007,17 +1007,20 @@ function travelTo(id) {
     const price = fare(region.id, id); if (price > game.money) return 'noMoney';
     why('bus', id); game.money -= price;
     openMenu(false); endActivities();
-    switchRegion(id, true, rideMinutes(region.id, id)).then(() => { toast(t.tv_arrive.replace('%s', nameOf(id, (info && info.lang) || 'en')), 4500); uiSound('ok'); });
+    switchRegion(id, true, rideMinutes(region.id, id)).then(ok => { if (!ok) game.money += price; toast((ok ? t.tv_arrive : t.tv_fail).replace('%s', nameOf(id, (info && info.lang) || 'en')), 4500); uiSound(ok ? 'ok' : 'back'); });   // (0.59.2: a town that fails to load: back where he was, fare refunded)
     return '';
 }
-// from the map loaded to the map of town id: place = out of the coach at its bus station, minutes = the time on the road
-async function switchRegion(id, place, minutes) {
+// from the map loaded to the map of town id: place = out of the coach at its bus station, minutes = the time on the road;
+// true once there. (0.59.2, owner: "I travelled to Sidi Kacem, the world is not rendered ... it stopped responding") a load that
+// throws never leaves him on an empty map: he is taken back to the map he left (back = that try), or to Tangier
+async function switchRegion(id, place, minutes, back) {
+    const from = region.id;
     travelBusy = true; loadShow();
     const lang = (info && info.lang) || 'en';
     if (LOAD.tip) LOAD.tip.textContent = minutes ? t.tv_ride.replace('%s', nameOf(id, lang)).replace('%t', Math.floor(minutes / 60) + ' h ' + String(minutes % 60).padStart(2, '0')) : nameOf(id, lang);
     try {
         if (drive.on) leaveCar(); seq.on = false;
-        if (region.id === 'tanger') { awayOut(true); frontsHome = fronts.list; fronts.list = []; }   // (Tangier's shop fronts wait with its places)
+        if (region.id === 'tanger' && !frontsHome) { awayOut(true); frontsHome = fronts.list; fronts.list = []; }   // (0.59.2: once, also when a failed load comes back)   // (Tangier's shop fronts wait with its places)
         resetPolice(); clearAgents(); clearFire(); navClear(); romanceEnd(); bayReset();
         unloadCity(); routeReset(); bigmapReset(); minimapReset();
         await loadCity(townBase(id), V);
@@ -1035,9 +1038,15 @@ async function switchRegion(id, place, minutes) {
         await preload(eye[0], eye[2], G.load, NEAR_TILES);
         if (!crowd.frozen) startCrowd(G.ppl, eye[0], eye[2]);
         updateDetail(eye[0], eye[2], NEAR_DETAIL, G.lod + 110, 1e9);
-    } catch (e) { MyPC.report(e, { where: 'travel', to: id }); }
+    } catch (e) {
+        try { console.error(e); MyPC.report(e, { where: 'travel', to: id, from, v: VERSION }); } catch (x) { }
+        travelBusy = false;
+        if (!back) { await switchRegion(from !== id ? from : 'tanger', true, 0, true); return false; }
+        if (id !== 'tanger') { await switchRegion('tanger', true, 0, true); return false; }
+    }
     travelBusy = false; LOAD.x = NaN; clkPrev = clock.min; hudText(); hudWhere();
     if (place) saveGame(tod);
+    return region.id === id;
 }
 // (0.40.0) the police station's rows (src/sim/shops.js kind 'station'): the shift, the uniforms, his patrol car, his record
 function wearUniform(k) { career.uni = k; career.ver++; uniformCheck(); }
@@ -2872,14 +2881,14 @@ function switchCareer(id) {
     liveFor(1500); resetPolice(); clearAgents(); clearFire(); clearWreck(); if (story.cur) fail('left'); mission.bannerT = 0; mission.cine = false; if (drive.on) leaveCar(); seq.on = false;
     copReset(); setCareer(id); useStory(id); resetRun(); loadPhone();
     const sv = loadGame(), rg = sv && sv.p && sv.rg && regionOf(sv.rg) ? sv.rg : 'tanger';   // (0.58.0: the town that run was in)
-    const go = () => {
+    const go = (far) => {   // (far: the saved town did not load, 0.59.2: he stays at Tangier's bus station)
         restoreOut(); parkC3(); player.hp = CS.hp;
-        if (sv && sv.p) { if (sv.p.every(Number.isFinite)) placePlayer(sv.p[0] / 10, sv.p[1] / 10, sv.p[2] / 100); if (typeof sv.clk === 'number') { setClock(sv.clk); tod = Math.round(todOf(clock.min)); } }
+        if (sv && sv.p) { if (!far && sv.p.every(Number.isFinite)) placePlayer(sv.p[0] / 10, sv.p[1] / 10, sv.p[2] / 100); if (typeof sv.clk === 'number') { setClock(sv.clk); tod = Math.round(todOf(clock.min)); } }
         else { startPlace(); if (isPolice()) startPolice(); }
         if (isPolice()) setStory(career.caseIdx);
         camMode = 5; clkPrev = clock.min; hudText();
     };
-    if (rg !== region.id) switchRegion(rg, false, 0).then(go); else go();
+    if (rg !== region.id) switchRegion(rg, false, 0).then(ok => go(!ok)); else go();
     hadSave = !!sv; return !!sv;   // (0.47.0 clkPrev: the saved clock is not a new day)
 }
 function missionList() {
@@ -3841,7 +3850,7 @@ MyPC.init({
                 else { startPlace(); if (isPolice()) startPolice(); }
                 camMode = 5; clkPrev = clock.min;   // (0.47.0: the loaded clock is not a new day)
             }
-            if (sv && sv.p && sv.rg && sv.rg !== 'tanger' && isTown(sv.rg) && startFoot && T) { const p = [player.x, player.z, player.h]; await switchRegion(sv.rg, false, 0); placePlayer(p[0], p[1], p[2]); }   // (0.58.0: saved in another town: that town)
+            if (sv && sv.p && sv.rg && sv.rg !== 'tanger' && isTown(sv.rg) && startFoot && T) { const p = [player.x, player.z, player.h]; if (await switchRegion(sv.rg, false, 0)) placePlayer(p[0], p[1], p[2]); }   // (0.58.0: saved in another town: that town)
             else if (/[?&]town=(\w+)/.test(location.search) && isTown(RegExp.$1)) await switchRegion(RegExp.$1, true, 0);   // dev: ?town=sidikacem
             if (/[?&]car\b/.test(location.search)) getIn();         // dev: start in the test car
             updateCamera(0); blendLight();

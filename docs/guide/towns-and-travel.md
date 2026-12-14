@@ -31,6 +31,7 @@ yet: you go by coach (below). The roads between them are drawn on the full map.
   0.38 DH a kilometre on the road, 20 DH at the least (`src/sim/region.js fare`).
 - Buying the ticket takes you there: a loading screen ("On the coach to ..."), and the time on the road passes on the clock
   (15 minutes plus the distance at about 70 km/h). You get off at that town's bus station.
+- If a town cannot be loaded, the coach brings you back to the bus station you left and the ticket is refunded (0.59.2).
 - Not possible during a mission, a job, a gig or a ride, while wanted, or on a police shift (on a profile that has the
   Developer tools in its menu, the shift does not stop it: 0.59.1): the row says why.
 - Your cars, the C3 and the patrol car left out in Tangier wait there until you are back. In the other towns there are
