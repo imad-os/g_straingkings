@@ -5,23 +5,39 @@ on:
     paths: ['tools/osm-towns.mjs', 'tools/lib/towns.mjs']
   workflow_dispatch:
     inputs:
-      only: { description: 'town ids (comma separated, corridor for the roads between); empty = all', required: false, default: '' }
+      only: { description: 'town ids (comma separated, corridor for the roads between); empty = all not fetched yet', required: false, default: '' }
 permissions:
   contents: write
 jobs:
+  # one job per town (and one for the roads between), three at a time: a busy Overpass server stops one town, not all of
+  # them, and each commits its own files. A town already in data/osm/towns is kept unless named in the input.
   fetch:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        town: [sidikacem, ouledyahya, corridor, asilah, larache, ksarelkebir, soukelarbaa, mechrabelksiri]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
-      - run: node tools/osm-towns.mjs "${{ github.event.inputs.only }}"
-      - if: always()
+      - id: want
+        run: |
+          only=",${{ github.event.inputs.only }},"
+          t="${{ matrix.town }}"
+          if [ "$only" != ",," ]; then case "$only" in *",$t,"*) echo "go=1" >> "$GITHUB_OUTPUT";; *) echo "go=0" >> "$GITHUB_OUTPUT";; esac
+          elif [ "$t" = corridor ] && [ -f data/osm/towns/corridor.json ]; then echo "go=0" >> "$GITHUB_OUTPUT"
+          elif [ "$t" != corridor ] && [ -f "data/osm/towns/$t.json" ] && [ -f "data/osm/towns/$t-ground.bin" ]; then echo "go=0" >> "$GITHUB_OUTPUT"
+          else echo "go=1" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.want.outputs.go == '1'
+        run: node tools/osm-towns.mjs "${{ matrix.town }}" && mv data/osm/towns/report.txt "data/osm/towns/report-${{ matrix.town }}.txt"
+      - if: steps.want.outputs.go == '1'
         run: |
           git config user.name "osm-bot"
           git config user.email "osm-bot@users.noreply.github.com"
           git add data/osm/towns
-          git commit -m "OpenStreetMap towns + terrain (Asilah to Sidi Kacem)" || exit 0
-          git pull --rebase origin main
-          git push origin HEAD:main
+          git commit -m "OpenStreetMap ${{ matrix.town }} (Asilah to Sidi Kacem)" || exit 0
+          for i in 1 2 3 4 5; do git pull --rebase origin main && git push origin HEAD:main && exit 0; sleep $((i * 7)); done
+          exit 1

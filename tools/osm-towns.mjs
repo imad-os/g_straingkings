@@ -22,7 +22,7 @@ async function overpass(q) {
     // busy servers answer 429 / 502 / 504 for minutes at a time: wait longer each round (about 25 minutes in all)
     for (let round = 0; round < 6; round++) for (const url of MIRRORS) {
         try {
-            const r = await fetch(url, { method: 'POST', body: 'data=' + encodeURIComponent(q),
+            const r = await fetch(url, { method: 'POST', body: 'data=' + encodeURIComponent(q), signal: AbortSignal.timeout(420000),
                 headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'tanger-city-build/1.0' } });
             if (!r.ok) throw new Error(url + ' ' + r.status);
             const j = await r.json();
@@ -71,7 +71,7 @@ async function tile(tx, ty) {
     const k = tx + '_' + ty;
     if (!tiles.has(k)) {
         let r;
-        for (let i = 0; i < 4; i++) { r = await fetch(`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${Z}/${tx}/${ty}.png`); if (r.ok) break; await sleep(3000); }
+        for (let i = 0; i < 4; i++) { r = await fetch(`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${Z}/${tx}/${ty}.png`, { signal: AbortSignal.timeout(60000) }).catch(() => ({ ok: false })); if (r.ok) break; await sleep(3000); }
         if (!r.ok) throw new Error('terrain ' + k + ' ' + r.status);
         tiles.set(k, decodePng(Buffer.from(await r.arrayBuffer())));
     }
