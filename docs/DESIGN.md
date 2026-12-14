@@ -1909,6 +1909,10 @@ Two careers, each with its own save slot: the crime story (underworld) and a pol
 source of truth every system asks (`isCriminal()` / `isPolice()`); what each career sees, earns and may do is in CLAUDE.md (0.40.0)
 and what is left in todo.md ("Police career": the officer and patrol car models, dispatch, incidents, arrests, traffic stops,
 pursuits). An officer is never wanted: his crimes are misconduct on his record.
+**0.57.0 (owner 2026-12-14):** a player whose profile age is under 16 gets the police career only (`streetOk()` in
+`src/sim/age.js`; the title's street life row is shown locked). The motorcycle unit rides a police motorbike (style `pmoto`, built in
+code in `src/world/bike.js`: white tourer, fairing, panniers, mast flashers and siren). "Send to station" on the Police wheel books the
+cuffed suspect where he stands: a police car comes fast, an officer gets out and walks him in (`src/sim/arrest.js`).
 
 ## Arrests and crimes (0.53.0, owner 2026-12-12)
 

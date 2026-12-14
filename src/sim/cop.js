@@ -26,7 +26,7 @@ export const KINDS = {
 const KLIST = ['rob', 'fight', 'snatch', 'vandal', 'stolen', 'sus', 'armed'];   // (off duty: the first five)
 let lastKind = '';
 // the wheel's commands, in order round the wheel from the top
-export const CMDS = ['stop', 'hands', 'down', 'cuff', 'search', 'arrest', 'accept', 'backup', 'letgo'];   // (0.47.0: Let go, the last: a clean or cooperative suspect released)
+export const CMDS = ['stop', 'hands', 'down', 'cuff', 'search', 'arrest', 'accept', 'backup', 'letgo', 'send'];   // (0.47.0: Let go, the last: a clean or cooperative suspect released)
 // misconduct: what each crime (src/sim/combat.js crime types 1-12) weighs; at ROGUE his colleagues turn on him
 const WEIGHT = [0, 1, 1, 3, 3, 5, 1, 1, 1, 2, 2, 3, 1], ROGUE = 4;
 
@@ -81,7 +81,7 @@ export function caseCount(tag, out) {
 }
 export function caseEnd() {
     const C = cop.call; if (!C || C.kind !== 'case') return;
-    for (const A of C.sus) if (A.on && A.sus) { if (A.P.hp > 0 && A.sus.st === 'booked') { A.booked = true; custody(A, E.roadAt); continue; } A.sus = null; A.pose = ''; if (A.P.hp > 0) freeAgent(A); }
+    for (const A of C.sus) if (A.on && A.sus) { if (A.P.hp > 0 && A.sus.st === 'booked') { A.booked = true; custody(A, E.roadAt, A.sus.fast); continue; } A.sus = null; A.pose = ''; if (A.P.hp > 0) freeAgent(A); }
     cop.call = null; cop.ver++; cop.nextT = 60 + R() * 60;
 }
 // (0.46.4) suspect i out of play (k: 1 booked, 2 down, 3 escaped): counted on the call under his case's tag and taken off its list,
@@ -95,7 +95,7 @@ export function acceptCall() {
 export function declineCall() { const C = cop.call; if (!C || C.st !== 0) return false; endCall('declined'); return true; }
 function endCall(res) {
     const C = cop.call; if (!C) return;
-    for (const A of C.sus) if (A.on && A.sus) { if (A.P.hp > 0 && A.sus.st === 'booked') { A.booked = true; custody(A, E.roadAt); continue; } A.sus = null; A.pose = ''; if (A.P.hp > 0) freeAgent(A); }
+    for (const A of C.sus) if (A.on && A.sus) { if (A.P.hp > 0 && A.sus.st === 'booked') { A.booked = true; custody(A, E.roadAt, A.sus.fast); continue; } A.sus = null; A.pose = ''; if (A.P.hp > 0) freeAgent(A); }
     if (AR_A(C)) arrestStop(false);
     releaseVictim(C); freeCar(C);                               // (0.52.0: the victim walks on, the car stays where it is)
     cop.call = null; cop.lastRes = res; cop.ver++;
@@ -152,6 +152,7 @@ export function command(id) {
     if (id === 'accept') return acceptCall() ? 'c_accepted' : cop.call && cop.call.st > 0 ? 'c_already' : 'c_noCall';
     if (id === 'backup') return callBackup();
     if (arrestBusy()) return '';                                // (0.52.0: his hands are full)
+    if (id === 'send') return sendOff();                        // (0.57.0)
     const A = nearSus(id === 'stop' ? 22 : id === 'hands' || id === 'down' ? 14 : id === 'letgo' ? 6 : 2.6);   // (0.47.0: Let go, from a few steps)
     E.shout(id);
     if (!A) {
@@ -224,6 +225,29 @@ function taken(A) {
     A.sus.st = 'custody'; A.sus.hold = 1; cop.ver++; if (!cop.call.tr) { cop.call.tr = true; E.toStation(); } E.radio('caught'); return 'sb_custody';
 }
 function book(A) { const S = A.sus; S.st = 'booked'; S.t = 0; career.st.arr++; career.ver++; cop.ver++; E.radio('caught'); }
+// (0.57.0, owner: "a new police action 'send to station': when I have caught a criminal in handcuffs I don't have to ride him to the
+// station; a police car shows up to deliver him instead of me, fast") the nearest one in cuffs (or in his custody, on foot by him) is
+// booked here: a car comes at once, an officer walks him in (src/sim/arrest.js custody, fast). An arrest like any other (the call
+// paid, the case's count), only the drive is not his.
+function sendOff() {
+    const C = cop.call; if (!C) return 'c_noSuspect';
+    let B = null, bd = 64, inCar = null, loose = false; const Q = me();
+    for (const A of C.sus) {
+        const S = A.sus; if (!A.on || !S || A.P.hp <= 0) continue;
+        if (S.st === 'held') { inCar = A; continue; }
+        const q = (A.x - Q[0]) ** 2 + (A.z - Q[1]) ** 2; if (q >= bd) continue;
+        if (S.st === 'cuffed' || S.st === 'custody') { bd = q; B = A; } else if (S.st !== 'booked' && S.st !== 'free' && S.st !== 'drive' && S.st !== 'escaped') loose = true;
+    }
+    E.shout('send');
+    if (!B && inCar) {                                          // in his car: out beside it, for the car that comes for him
+        if (drive.on && Math.abs(drive.veh.speed) > 3) return 'sd_stopFirst';
+        const h = drive.on ? drive.veh.yaw : player.h; B = inCar; B.inCar = false; B.P.on = true; B.x = B.P.x = B.P.rx = Q[0] + Math.cos(h) * 1.8; B.z = B.P.z = B.P.rz = Q[1] - Math.sin(h) * 1.8; B.speed = 0; B.mode = 4; B.h = B.P.rh = h;
+    }
+    if (!B) return loose ? 'sd_cuffFirst' : 'c_noSuspect';
+    book(B); B.sus.fast = true; B.sus.t = 1.2;                  // (a moment, then the car is on its way)
+    if (C.tr && !C.sus.some(A => A.sus && (A.sus.st === 'custody' || A.sus.st === 'held'))) { C.tr = false; E.gps(C.x, C.z, E.callName(C)); }   // (nobody left to drive in: the way back to the call)
+    return 'sd_sent';
+}
 // (0.52.0, owner: "in the police career the police can spare the criminal's life by shooting his legs or arms, then I go and arrest him;
 // when there are many I can beat them all, then arrest them all ... like fainting; make them faint always and never kill") a suspect
 // hurt by anyone (his shots, his fists, a colleague's) is never killed: shot in the legs he goes down at once, shot in an arm he
@@ -328,7 +352,7 @@ export function copStep(dt) {
         if (S.st === 'custody') held++;
         if (S.st === 'cuffed' || S.st === 'custody') { if (d > 2.4 && player.on && (S.hold -= 0.1) <= 0) { S.hold = 0.5; walkAgent(A, player.x - Math.sin(player.h) * 1.3, player.z - Math.cos(player.h) * 1.3, Math.min(4.5, 1.4 + d * 0.5)); A.pose = ''; } else if (A.mode === 4) { A.pose = 'idle'; A.mode = 6; A.fh = A.h; } live++; continue; }
         if (S.st === 'booked' && S.in) { A.booked = true; intoStation(A, S.in.px || S.in.x, S.in.pz || S.in.z); outOf(C, i, 1); continue; }   // (0.53.0: at the station: in at its door)
-        if (S.st === 'booked') { if (S.t > 1.5) { A.booked = true; custody(A, E.roadAt); outOf(C, i, 1); } else live++; continue; }   // (0.52.0: the call stays until he is handed over: it used to end, and he to vanish, at once)
+        if (S.st === 'booked') { if (S.t > 1.5) { A.booked = true; custody(A, E.roadAt, A.sus.fast); outOf(C, i, 1); } else live++; continue; }   // (0.52.0: the call stays until he is handed over: it used to end, and he to vanish, at once)
         if (S.st === 'free') { if (S.t > 6 || d > 30) { freeAgent(A); A.sus = null; outOf(C, i, 4); } else live++; continue; }   // (0.47.0: let go: walks off, then out of play)
         if (d > 60 && (S.st === 'stopped' || S.st === 'hands' || S.st === 'down')) { if (S.nat > 0) flee(A); }   // (left alone, a suspect slips away)
         live++;

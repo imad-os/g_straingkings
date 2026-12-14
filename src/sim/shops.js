@@ -145,7 +145,7 @@ export function shopRows(S, at) {
         if (S.kind === 'garage' && drive.on) r.push('repair');
         return r;
     }
-    if (S.kind === 'station') return [career.shift ? 'shiftEnd' : 'shift', 'uni0', 'uni1', 'uni2', 'uni3', 'uni4', 'uni5', 'uni6', 'uni7', 'civ', 'pv0', 'pv1', 'pv2', 'pv3', 'kit', 'ga_pistol', 'ga_bat', 'ga_armour', 'ga_shotgun', 'ga_smg', 'ga_rifle', 'stats'];   // (0.48.0: one list; the menu groups it: src/sim/shops.js shopMenu)
+    if (S.kind === 'station') return [career.shift ? 'shiftEnd' : 'shift', 'uni0', 'uni1', 'uni2', 'uni3', 'uni4', 'uni5', 'uni6', 'uni7', 'civ', 'pv0', 'pv1', 'pv2', 'pv3', 'pv4', 'kit', 'ga_pistol', 'ga_bat', 'ga_armour', 'ga_shotgun', 'ga_smg', 'ga_rifle', 'stats'];   // (0.48.0: one list; the menu groups it: src/sim/shops.js shopMenu)
     if (S.kind === 'drones') return ['dr0', 'dr1', 'dr2', 'sp0', 'sp1', 'sp2', 'sp3'];   // (0.37.0: and the spy contracts)
     if (S.kind === 'race') return ['race'];
     if (S.kind === 'fight') return ['fight'];

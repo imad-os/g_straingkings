@@ -21,7 +21,7 @@ import { playSfx, blastSound } from '../audio/sound.js';
 import { shakeAt } from './shake.js';
 
 export const BLOW_T = 9;
-const NAMES = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pickup', 'suv', 'bus', 'taxi', 'c3', 'truck', 'tipper', 'tesla'];
+const NAMES = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pickup', 'suv', 'bus', 'taxi', 'c3', 'truck', 'tipper', 'tesla', 'pmoto'];
 // where the engine is, in the body's frame: height, distance ahead of the middle (per style index)
 const ENG_Y = new Float32Array(NAMES.length), ENG_Z = new Float32Array(NAMES.length);   // (was 10: the C3's engine nowhere)
 for (let i = 0; i < NAMES.length; i++) {
@@ -140,7 +140,7 @@ export function drivenSoot() { return drive.hp > 0 ? sootOf(drive.hp, false) : d
 // the explosion at the engine's spot (x, y, z) of the record c
 function blow(c, x, y, z) {
     c.hp = 0; c.dk = 0.85; c.wreck = true; c.lights = 0; wreck.blown++;
-    if (c.si === 4 || c.si === 5) c.lean = c.lean ? c.lean : 1.42;                       // (a bike ends on its side)
+    if (c.si === 4 || c.si === 5 || c.si === 14) c.lean = c.lean ? c.lean : 1.42;                       // (a bike ends on its side)
     // the sound: the recorded heavy metal impacts and glass, played low (until a recording of an explosion is found)
     blastSound(1, 0.86); playSfx('impactMetal_heavy_00' + ((Math.random() * 3) | 0), 0.6, 0.5); playSfx('impactGlass_heavy_000', 0.6, 0.75);   // (0.10.11: the blast recording, deep and loudest; metal and glass under it)
     shakeAt(x, y, z, 1.1, 75);                                                         // (the screen shakes: hard near it, nothing past 75 m)
@@ -275,7 +275,7 @@ function othersStep(dt) {
 }
 // the first vehicle on the line from (gx, gy, gz) along (lx, ly, lz) within t < tmax (0..1 of the line): its record, the
 // point's t in LINE[0] (src/sim/combat.js: a bullet stops in it); the box of each style, in its own frame
-const HGT = new Float32Array([1.45, 1.45, 2.2, 1.5, 1.15, 1.2, 1.8, 1.75, 3.1, 1.45, 1.47, 3.35, 2.95, 1.44]);   // (0.47.0: 13 the Tesla, world.js styles order: it was missing, NaN, bullets went through it)
+const HGT = new Float32Array([1.45, 1.45, 2.2, 1.5, 1.15, 1.2, 1.8, 1.75, 3.1, 1.45, 1.47, 3.35, 2.95, 1.44, 1.45]);   // (0.47.0: 13 the Tesla, world.js styles order: it was missing, NaN, bullets went through it)
 export const LINE = new Float32Array(1);
 export function carOnLine(gx, gy, gz, lx, ly, lz, tmax) {
     const W = world.cars; if (!W) return null;

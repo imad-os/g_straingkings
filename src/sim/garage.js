@@ -12,7 +12,7 @@
 // The tow truck (dépannage, towReq): any of his cars, stuck, broken or burning, taken to a workshop or to one of his spaces,
 // 500-1000 DH by the distance, about a minute later, out of his sight.
 import { npcMake, npcRoute, npcDrive, npcFree } from './missions.js';
-import { world, nearestRoad, heightAt, streetHeading } from '../world/world.js';
+import { world, nearestRoad, heightAt, streetHeading, isBike } from '../world/world.js';
 import { player } from './player.js';
 import { drive, leaveCar } from './drive.js';
 import { game } from './state.js';
@@ -65,7 +65,7 @@ export function takeOut(G, x, z, h) {
     if (drive.on && drive.own === G.id) return 'busy';
     const si = world.cars.styles.indexOf(G.style); if (si < 0) return 'busy';
     removeOut(G.id);
-    const bike = G.style === 'scooter' || G.style === 'moto';
+    const bike = isBike(si);
     world.cars.left.push({ style: G.style, si, kvx: 0, kvz: 0, kw: 0, x, y: heightAt(x, z), z, h, c: G.rgb ? G.rgb.slice() : PAINTS[G.paint] || PAINTS[0], lights: 0, lean: bike ? -0.13 : 0, hp: G.hp, dk: 0, wreck: false, fireT: 0, own: G.id, up: G.up | 0, trk: G.trk | 0 });
     G.at = ''; garage.ver++;
     return '';
@@ -229,18 +229,18 @@ function nowOf(g) {
 }
 // (0.53.4, owner: "my police car the same as my cars: saved where it is") the officer's one patrol car, where he left it or is
 // driving it: [x dm, z dm, heading crad, condition, kind (PATROL)]; null: none, or burnt out (another is issued)
-const kindOf = (mdl) => Math.max(0, PATROL.findIndex(P => (P[3] || 0) === (mdl | 0)));
+const kindOf = (mdl, st) => Math.max(0, PATROL.findIndex(P => (P[3] || 0) === (mdl | 0) && (!st || P[0] === st)));   // (0.57.0: and its style: the motorbike's model is 0)
 function patrolOut() {
-    if (drive.on && drive.patrol && drive.veh) return drive.hp > 0 ? [Math.round(drive.veh.px * 10), Math.round(drive.veh.pz * 10), Math.round(drive.veh.yaw() * 100), Math.round(drive.hp), kindOf(drive.mdl)] : null;
+    if (drive.on && drive.patrol && drive.veh) return drive.hp > 0 ? [Math.round(drive.veh.px * 10), Math.round(drive.veh.pz * 10), Math.round(drive.veh.yaw() * 100), Math.round(drive.hp), kindOf(drive.mdl, drive.style)] : null;
     const L = world.cars && world.cars.left;
-    if (L) for (const c of L) if (c.patrol && !c.wreck && !(c.hp <= 0)) return [Math.round(c.x * 10), Math.round(c.z * 10), Math.round(c.h * 100), Math.round(c.hp == null ? 100 : c.hp), kindOf(c.mdl)];
+    if (L) for (const c of L) if (c.patrol && !c.wreck && !(c.hp <= 0)) return [Math.round(c.x * 10), Math.round(c.z * 10), Math.round(c.h * 100), Math.round(c.hp == null ? 100 : c.hp), kindOf(c.mdl, c.style)];
     return null;
 }
 function restorePatrol(L) {
     const o = garage.pt; garage.pt = null; if (!o || !o.every(Number.isFinite)) return;
     const P = PATROL[o[4]] || PATROL[0], si = world.cars.styles.indexOf(P[0]); if (si < 0) return;
     const x = o[0] / 10, z = o[1] / 10;
-    L.push({ style: P[0], si, kvx: 0, kvz: 0, kw: 0, x, y: heightAt(x, z), z, h: o[2] / 100, c: P[1] || PAINTS[0], lights: 2, lean: 0, hp: o[3], dk: 0, wreck: false, fireT: 0, patrol: true, mdl: P[3] || 0 });
+    L.push({ style: P[0], si, kvx: 0, kvz: 0, kw: 0, x, y: heightAt(x, z), z, h: o[2] / 100, c: P[1] || PAINTS[0], lights: 2, lean: P[0] === 'pmoto' ? -0.13 : 0, hp: o[3], dk: 0, wreck: false, fireT: 0, patrol: true, mdl: P[3] || 0 });
 }
 export function garageSave() {
     return { c3: 1, pt: patrolOut(), n: garage.next, sp: garage.spots, gl: garage.gar, tw: garage.tow ? garage.tow.cost | 0 : 0, l: garage.list.map(g => {   // (0.47.0 tw: a tow under way, paid back on load)
@@ -255,7 +255,7 @@ export function restoreOut() {
     restorePatrol(L);
     for (const g of garage.list) {
         const o = g.out; g.out = null; if (!o) continue;
-        const si = world.cars.styles.indexOf(g.style), x = o[0] / 10, z = o[1] / 10, bike = g.style === 'scooter' || g.style === 'moto';
+        const si = world.cars.styles.indexOf(g.style), x = o[0] / 10, z = o[1] / 10, bike = isBike(si);
         if (si < 0) { g.at = 'home'; continue; }
         if (o[4]) {                                                   // (0.39.0) burnt out: the shell where it burnt, until the phone recovers it
             if (!o[0] && !o[1]) { g.at = 'home'; g.hp = 15; g.gone = false; continue; }   // (an older save: no place kept)

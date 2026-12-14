@@ -51,7 +51,7 @@ export function susStepTraffic(list, T, dt, ex, ez, r) {
     for (let i = 0; i < n; i++) {
         const c = list[i], q = i * P, o = i * N;
         const ox = c.x - ex, oz = c.z - ez;
-        if (!SUS.on || dt <= 0 || c.si === 4 || c.si === 5 || ox * ox + oz * oz > r2) { p[q + 6] = 0; continue; }
+        if (!SUS.on || dt <= 0 || c.si === 4 || c.si === 5 || c.si === 14 || ox * ox + oz * oz > r2) { p[q + 6] = 0; continue; }
         const dx = c.x - p[q], dz = c.z - p[q + 1], dy = c.y - p[q + 2];
         if (p[q + 6] < 1 || dx * dx + dz * dz > 25) {            // first seen, or moved on to another street (a reused record): settle
             p[q] = c.x; p[q + 1] = c.z; p[q + 2] = c.y; p[q + 3] = c.h; p[q + 4] = 0; p[q + 5] = 0; p[q + 6] = 1;

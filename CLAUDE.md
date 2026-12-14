@@ -905,6 +905,24 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   quit mid-music continues on the next ride). Every vehicle with the radio goes through the one `inCar` edge in main.js (stolen /
   police / patrol cars too; boats and aircraft have no radio). Dev: `SK.openAppId`. Check: `tests/radio.mjs` section 4 (needs the newer SDK
   `_ref/g/sdk`: the old one lacks `MyPC.back`).
+- **0.57.0 send to station, the police motorbike, street life locked under 16** (owner 2026-12-14: "a new police action 'send to
+  station': when I caught a criminal in handcuffs I don't have to ride him to the station, a police car shows up to deliver him instead
+  of me, fast; a motorcycle for the police role that already exists, with siren and lights, bigger like real ones, an open-source model
+  not too high or low poly; players under 16 must not have access to street life mode, police career only"; done from Claude Duet, no
+  browser: logic checked by `tests/send-station.mjs` (node harness of src/sim/cop.js, crimes.js and arrest.js with stubs), not a play
+  run; the look and the animation not seen). **Send** (src/sim/cop.js `sendOff`, 10th command, src/ui/cmdwheel.js icon, offered only
+  with a cuffed / custody / held suspect): the nearest one in cuffs within 8 m (or in his car, once it is stopped: taken out by the door)
+  is booked there, so the call is paid and a case counts as for a drop-off; `custody(A, roadAt, fast)` (src/sim/arrest.js) starts the
+  car 40-70 m away (not 75-120) already at speed, drives at 19, and an officer (`escort`, tag 'escort') gets out, walks over (he waits
+  turned to him), takes him to the back door, walks back in (st 4), then the car leaves. Strings in src/i18n-send.js (4 languages).
+  **Motorbike:** Sketchfab and Hugging Face are blocked from where it was made, so it is built in code: style 14 `pmoto` (Kazan Patrol
+  1250, src/world/bike.js `polBody` / `polFront`: white tourer, fairing, windscreen, red / green stripes, boxer cylinders, panniers,
+  top box, mast and fairing flashers on the light-bar lens part, crash bars; LOD0 ~3150 tris, LOD1 ~2090, LOD2 ~830; 2.24 m long);
+  specs in src/sim/bike.js, and every per-style table (world, drive, wreck, enter, sound, econ, vehdata, carlights, ragdoll, garage)
+  gained it. career.js `PATROL[4]` and main.js `ROLE_CAR[3]` (the motorcycle unit) now give it; keys 42-44, `KEY_BODY` 45. **Under 16:**
+  src/sim/age.js `streetOk()` (false while the profile age is under 16, which old saves read as); main.js forces `career.id = 'badge'`
+  at start and in `switchCareer`, and switches away (with a toast) when the age is set under 16 in a street life game; the title's
+  street life row is locked with a line pointing to Settings > Game & content > Player age.
 - **0.56.0 every police case finishable, four new cases at sea and in the air** (owner 2026-12-13: "go through the police career
   missions and fix all bugs, all of them must be started and finished without dead ends; boss missions with drones, the helicopter,
   the plane and boats"; done from Claude Duet, no browser: checked by `tests/police-cases.mjs`, a node harness that runs every case

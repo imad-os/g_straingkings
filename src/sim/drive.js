@@ -41,7 +41,7 @@ const CAR_SPECS = {
     tesla: Object.assign({ model: 'tesla', cls: 'T', mass: 1850, power: 300, torque: 493, rpm: 16000, gears: [1.0], final: 9.0, cda: 0.53, mu: 1.06, steer: 0.68 }, CITY, { drive: 'a', ev: 1, diesel: 0, turbo: 0, cyl: 0, shift: 0 }),
     suv: Object.assign({ model: 'suv', cls: 'T', mass: 1760, power: 125, torque: 320, rpm: 4800, gears: [3.8, 2.1, 1.4, 1.0, 0.8, 0.66], final: 3.9, cda: 0.95, mu: 1.0, steer: 0.62 }, CITY)   // a 2.0 diesel
 };
-const STYLE_NAMES = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pickup', 'suv', 'bus', 'taxi', 'c3', 'truck', 'tipper', 'tesla'];
+const STYLE_NAMES = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pickup', 'suv', 'bus', 'taxi', 'c3', 'truck', 'tipper', 'tesla', 'pmoto'];
 for (const k in CAR_SPECS) SPECS['strait_' + k] = CAR_SPECS[k];
 let DIMS = dimsOf('hatch');
 
@@ -101,7 +101,7 @@ export function enterCar(x, z, heading, style, paint, snap, keep) {
 //   more often the worse it gets) and the car wanders
 //   at 0 the engine dies and catches fire: 9 s to get out before the tank goes (src/sim/wreck.js)
 // Mended at the respray garages (src/sim/shops.js); a car he gets into keeps the condition he left it in.
-const TOUGH = { hatch: 1, sedan: 1.05, van: 1.25, police: 1.15, scooter: 0.85, moto: 0.9, pickup: 1.35, suv: 1.3, bus: 2.2, truck: 1.9, tipper: 2.1, tesla: 1.15 };
+const TOUGH = { hatch: 1, sedan: 1.05, van: 1.25, police: 1.15, scooter: 0.85, moto: 0.9, pickup: 1.35, suv: 1.3, bus: 2.2, truck: 1.9, tipper: 2.1, tesla: 1.15, pmoto: 1 };
 // (0.32.0) the workshop's upgrades, two bits each: engine, brakes, tyres, armour (0..3)
 export function upLevel(up, k) { return (up >> (k * 2)) & 3; }
 export function setUpgrades(up) {
@@ -264,13 +264,13 @@ function against(v, P) {
 // car hardly slows; a parked car is shoved and turned, his car loses as much as it gives; a bus barely moves. What was hit
 // slides on, turning, and stops with the tyres' grip (knockStep); a car in traffic loses its speed and stops. His damage is
 // the knock as felt: a light thing hit hard hurts his car little. The pushing out of the overlap is shared the same way.
-export const MASS = new Float32Array([1150, 1350, 1900, 1450, 130, 210, 2000, 2100, 11500, 1150, 1090, 7500, 9000, 1850]);
+export const MASS = new Float32Array([1150, 1350, 1900, 1450, 130, 210, 2000, 2100, 11500, 1150, 1090, 7500, 9000, 1850, 290]);
 const KN = []; const KN_MAX = 12; const KO = { o: null, t: 0 };
 function P_MOVING(o) { return !!world.cars && world.cars.moving.indexOf(o) >= 0; }
 // a traffic vehicle knocked out of the traffic: a record among the left ones with the knock's momentum (its own speed + the
 // impulse), the traffic slot freed to drive on somewhere else (as when he takes a car); a rider thrown off. Only on a crash
 function detach(o, Fx, Fz, x, z, mo) {
-    const C = world.cars, sh = Math.sin(o.h), ch = Math.cos(o.h), ov = o.v || 0, bike = o.si === 4 || o.si === 5;
+    const C = world.cars, sh = Math.sin(o.h), ch = Math.cos(o.h), ov = o.v || 0, bike = o.si === 4 || o.si === 5 || o.si === 14;
     const L = HALF_L[o.si], W = BOX_W[o.si], I = mo * (4 * L * L + 4 * W * W) / 12, cx = x - o.x, cz = z - o.z;
     const r = { style: o.style, si: o.si, kvx: sh * ov + Fx / mo, kvz: ch * ov + Fz / mo, kw: (cz * Fx - cx * Fz) / I, x: o.x, y: o.y, z: o.z, h: o.h, c: o.c, lights: 0, lean: 0, hp: o.hp, dk: o.dk || 0, wreck: false, fireT: 0, knocked: true };
     if (bike) r.lean = (cx * ch - cz * sh) > 0 ? -1.42 : 1.42;
@@ -304,14 +304,14 @@ function pushDyn(v, o, x, z, nx, nz, depth, traffic) {
         // (0.39.0, owner: "physics for any vehicle that touches me: my car hitting a motorcycle must respect the mass") a traffic
         // vehicle given a real shove (a bike, or a car hit hard) leaves the traffic: it slides, turns and stops as the knocked
         // parked ones do, a bike goes over and its rider is thrown (main.js takes drive.thrown)
-        const kick = j / mo; if (!o.crew && P_MOVING(o) && (kick > 2.6 || ((o.si === 4 || o.si === 5) && -vn > 2.2))) detach(o, Fx, Fz, x, z, mo); }
+        const kick = j / mo; if (!o.crew && P_MOVING(o) && (kick > 2.6 || ((o.si === 4 || o.si === 5 || o.si === 14) && -vn > 2.2))) detach(o, Fx, Fz, x, z, mo); }
     else {
         const L = HALF_L[o.si], W = BOX_W[o.si], I = mo * (4 * L * L + 4 * W * W) / 12, cx = x - o.x, cz = z - o.z;
         o.kvx += Fx / mo; o.kvz += Fz / mo; o.kw += (cz * Fx - cx * Fz) / I;
-        if ((o.si === 4 || o.si === 5) && Math.abs(-vn) > 2 && Math.abs(o.lean) < 1) o.lean = (cx * Math.cos(o.h) - cz * Math.sin(o.h)) > 0 ? -1.42 : 1.42;   // (a bike goes over)
+        if ((o.si === 4 || o.si === 5 || o.si === 14) && Math.abs(-vn) > 2 && Math.abs(o.lean) < 1) o.lean = (cx * Math.cos(o.h) - cz * Math.sin(o.h)) > 0 ? -1.42 : 1.42;   // (a bike goes over)
         if (KN.indexOf(o) < 0) { if (KN.length >= KN_MAX) { const q = KN.shift(); q.kvx = q.kvz = q.kw = 0; } KN.push(o); }
     }
-    const hk = Math.min(1, felt / 8); if (hk > drive.hit) drive.hitKind = o.si === 4 || o.si === 5 ? 3 : isBig(o.si) ? 4 : 2;
+    const hk = Math.min(1, felt / 8); if (hk > drive.hit) drive.hitKind = o.si === 4 || o.si === 5 || o.si === 14 ? 3 : isBig(o.si) ? 4 : 2;
     if (tl > 3 && -vn < 4) drive.scrape = Math.max(drive.scrape, tl);
     drive.hit = Math.max(drive.hit, hk); if (DIMS.bike) drive.crash = Math.max(drive.crash, felt);
     if (felt > 1) focusCollision();                                  // (a car or a bike struck)
@@ -321,7 +321,7 @@ function pushDyn(v, o, x, z, nx, nz, depth, traffic) {
 // each step: what was knocked slides on and turns, the tyres' grip (a bike on its side: its body) stopping it; not into buildings
 export function knockStep(dt) {
     for (let i = KN.length - 1; i >= 0; i--) {
-        const o = KN[i], sp = Math.sqrt(o.kvx * o.kvx + o.kvz * o.kvz), dec = (o.si === 4 || o.si === 5 ? 7 : 6.5) * dt;
+        const o = KN[i], sp = Math.sqrt(o.kvx * o.kvx + o.kvz * o.kvz), dec = (o.si === 4 || o.si === 5 || o.si === 14 ? 7 : 6.5) * dt;
         if (sp > dec) { o.kvx -= o.kvx / sp * dec; o.kvz -= o.kvz / sp * dec; } else { o.kvx = 0; o.kvz = 0; }
         o.kw *= Math.exp(-dt * 2.5);
         const nx = o.x + o.kvx * dt, nz = o.z + o.kvz * dt;

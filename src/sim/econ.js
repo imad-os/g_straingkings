@@ -2,7 +2,7 @@
 // The prices that depend on a vehicle's state, kept in one place: the workshop's repair, the tow truck (dépannage), the papers
 // of a car registered at a workshop. Moroccan prices of today: a tow in the city 500-1000 DH, a repair from a hundred dirhams
 // (a scratch) to fifty thousand (a car near written off).
-const CLASS = { scooter: 0.3, moto: 0.4, hatch: 0.85, taxi: 0.85, c3: 0.95, sedan: 1, police: 1, van: 1.1, pickup: 1.25, suv: 1.35, tesla: 1.6, bus: 2, truck: 1.8, tipper: 1.9 };
+const CLASS = { scooter: 0.3, moto: 0.4, hatch: 0.85, taxi: 0.85, c3: 0.95, sedan: 1, police: 1, van: 1.1, pickup: 1.25, suv: 1.35, tesla: 1.6, bus: 2, truck: 1.8, tipper: 1.9, pmoto: 0.8 };
 const r50 = (v) => Math.round(v / 50) * 50;
 // the repair of a vehicle at this condition (0-100): 50 DH for a scratch, ~4 000 at half, 15 000 for a wreck (a saloon)
 // (0.39.1, owner 2026-12-10: "lower the garage services, painting and repair"; was 100 / ~12 500 / 50 000)

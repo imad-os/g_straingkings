@@ -13,6 +13,9 @@ import { careerHidden } from './career.js';
 // adult, or not known (no night clubs, blood or Ghost app).
 export const age = { v: 0, kid: true, m: false, x: false, get love() { return this.v === 1 || this.v === 3; } };
 export const AGES = [2, 3, 1];                                      // in the order shown: under 16 first (the default)
+// (0.57.0, owner: "players under 16 years old must not have access to the criminal mode, I mean street life mode; they can play
+// the police career only") street life (the underworld career) from 16: false under 16
+export function streetOk() { return age.v !== 2; }
 export function setAge(v) { age.v = v; age.kid = v !== 1; age.x = v === 1 && age.m; }
 export function setMature(on) { age.m = !!on; age.x = age.v === 1 && age.m; }
 export const MATURE_CODES = ['free', 'libre', 'gratis', 'مجاني', 'حر'];

@@ -11,7 +11,7 @@ export const SALARY = [60, 85, 115, 150, 200];                 // DH per game ho
 export const SHIFT_XP = 40;                                    // police XP per game hour on shift
 // the patrol cars at the station, by the rank that unlocks them: [style, paint, rank, model] (0.44.0: model = the owner's police cars,
 // src/world/polcars.js: 1 saloon, 2 SUV, 3 muscle car, 4 coupé; all in the Sûreté Nationale's livery)
-export const PATROL = [['police', null, 0, 1], ['suv', [0.025, 0.025, 0.03], 2, 2], ['sedan', [0.93, 0.94, 0.96], 3, 3], ['sedan', [0.93, 0.94, 0.96], 4, 4]];
+export const PATROL = [['police', null, 0, 1], ['suv', [0.025, 0.025, 0.03], 2, 2], ['sedan', [0.93, 0.94, 0.96], 3, 3], ['sedan', [0.93, 0.94, 0.96], 4, 4], ['pmoto', [0.95, 0.95, 0.97], 0, 0]];   // (0.57.0: 4 the police motorbike, the motorcycle unit's)
 // the uniforms (the clothes system's cuts): service blue, summer shirt, intervention
 export const UNIFORMS = [
     { tops: 'shirt.navy', bottoms: 'chinos.navy', shoes: 'leather.black', trad: '', hats: 'cap.navy', glasses: '', watches: '', cases: '' },

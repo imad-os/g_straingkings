@@ -7,7 +7,7 @@ import { specOf } from './drive.js';
 export const MODELS = {
     hatch: ['Ranel', 'Piko 1.5 dCi', 'compact', 52000], sedan: ['Ranel', 'Sela 1.6', 'saloon', 78000], van: ['Kargo', 'Duo L2', 'van', 69000],
     police: ['Ranel', 'Sela Interceptor', 'police', 0], pickup: ['Hayato', 'Ridge 2.4 D', 'pickup', 128000], suv: ['Hayato', 'Atlas X 2.0 D', 'suv', 165000],
-    taxi: ['Ranel', 'Piko 1.5 dCi', 'taxi', 46000], scooter: ['Volta', 'Città 125', 'scooter', 14000], moto: ['Kazan', 'Strada 250', 'moto', 34000],
+    taxi: ['Ranel', 'Piko 1.5 dCi', 'taxi', 46000], scooter: ['Volta', 'Città 125', 'scooter', 14000], moto: ['Kazan', 'Strada 250', 'moto', 34000], pmoto: ['Kazan', 'Patrol 1250', 'moto', 0],
     bus: ['Ostrava', 'Urbis 12', 'bus', 0], truck: ['Kargo', 'Titan 7.5', 'truck', 260000], tipper: ['Hayato', 'Goliath Tipper', 'tipper', 310000],
     tesla: ['Tesla', 'Model 3 Long Range', 'ev', 520000],   // (0.39.0, owner's request: the one real car brand besides his own C3)
     c3: ['Citroën', 'C3', 'compact', 98000]

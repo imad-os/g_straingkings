@@ -64,7 +64,7 @@ const GEO = {};
 function geo(style) {
     let g = GEO[style]; if (g) return g;
     const s = STYLES[style === 'taxi' ? 'hatch' : style];
-    g = s ? { hl: s.L / 2, hw: s.W / 2, hy: s.hood - 0.13, ty: s.deck - 0.21, bike: false } : { hl: style === 'moto' ? 1.0 : 0.9, hw: 0, hy: 0.95, ty: 0.8, bike: true };
+    g = s ? { hl: s.L / 2, hw: s.W / 2, hy: s.hood - 0.13, ty: s.deck - 0.21, bike: false } : { hl: style === 'pmoto' ? 1.1 : style === 'moto' ? 1.0 : 0.9, hw: 0, hy: 0.95, ty: 0.8, bike: true };
     GEO[style] = g; return g;
 }
 let EX = 0, EY = 0, EZ = 0;

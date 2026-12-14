@@ -11,7 +11,9 @@ const G = 9.81;
 export const BIKE_SPECS = {
     scooter: { mass: 205, power: 6.5, top: 22, grip: 0.82, steer: 0.62, cvt: true, rpm: 8500 },        // a 125 cc scooter: ~80 km/h
     moto:    { mass: 245, power: 18, top: 36, grip: 0.92, steer: 0.55, cvt: false, rpm: 10500,          // a 250 cc naked: ~130 km/h
-        gears: [8, 14, 20, 26, 31, 36] }
+        gears: [8, 14, 20, 26, 31, 36] },
+    pmoto:   { mass: 300, power: 52, top: 52, grip: 0.96, steer: 0.5, cvt: false, rpm: 8500,            // (0.57.0) the police's 1250 tourer: ~185 km/h
+        gears: [11, 19, 27, 35, 43, 52] }
 };
 
 export class Bike {

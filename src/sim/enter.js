@@ -16,7 +16,7 @@ import { crime } from './combat.js';
 import { isCriminal } from './career.js';   // (0.40.0: an officer takes only his own patrol car)
 import { doorDims } from '../world/car.js';
 
-export const STYLES = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pickup', 'suv', 'bus', 'taxi', 'c3', 'truck', 'tipper', 'tesla'];
+export const STYLES = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pickup', 'suv', 'bus', 'taxi', 'c3', 'truck', 'tipper', 'tesla', 'pmoto'];
 const LISTS = [];
 // (0.10.8) what the pulled-out driver does next: main.js (resist, attack, or run)
 export const enterHooks = { jacked: null, alarm: null };

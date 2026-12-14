@@ -101,7 +101,8 @@ function build(name) {
     if (name === 'title') {
         if (E.hasSave()) I.push(act('cont', t.n_cont, E.storyText() + '  ·  ' + E.moneyText(), '', () => { closeTitle(); E.titleDone(false); }));
         I.push(act('newg', t.n_newg, E.hasSave() ? t.ti_newSub : t.ti_newFirst, '', () => { closeTitle(); E.titleDone(true); }, { conf: E.hasSave(), confV: t.ti_newConfirm }));
-        I.push(act('career', E.career() === 'badge' ? t.ti_crime : t.ti_police, careerSub(t), '', () => { closeTitle(); E.careerSwitch(E.career() === 'badge' ? 'underworld' : 'badge'); E.titleDone(false); }));   // (0.40.0)
+        if (!E.streetOk() && E.career() === 'badge') I.push(act('career', t.ti_crime, t.sd_lock16, '', () => E.street16()));   // (0.57.0: under 16, street life locked)
+        else I.push(act('career', E.career() === 'badge' ? t.ti_crime : t.ti_police, careerSub(t), '', () => { closeTitle(); E.careerSwitch(E.career() === 'badge' ? 'underworld' : 'badge'); E.titleDone(false); }));   // (0.40.0)
         I.push(settingsRow());
     } else if (name === 'main') {
         I.push(act('resume', t.n_resume, t.v_resume, t.p_resume, () => openMenu(false)));
