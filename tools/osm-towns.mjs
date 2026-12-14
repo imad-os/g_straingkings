@@ -15,11 +15,12 @@ import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { TOWNS, CORRIDOR, frameOf } from './lib/towns.mjs';
 
-const MIRRORS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter',
-    'https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
+const MIRRORS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter',
+    'https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
 async function overpass(q) {
     let last;
-    for (let round = 0; round < 4; round++) for (const url of MIRRORS) {
+    // busy servers answer 429 / 502 / 504 for minutes at a time: wait longer each round (about 25 minutes in all)
+    for (let round = 0; round < 6; round++) for (const url of MIRRORS) {
         try {
             const r = await fetch(url, { method: 'POST', body: 'data=' + encodeURIComponent(q),
                 headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'tanger-city-build/1.0' } });
@@ -27,7 +28,7 @@ async function overpass(q) {
             const j = await r.json();
             if (j.remark && /runtime error|timed out/i.test(j.remark)) throw new Error(url + ' ' + j.remark);
             return j;
-        } catch (e) { last = e; console.log('retry', e.message); await new Promise(r => setTimeout(r, 10000)); }
+        } catch (e) { last = e; console.log('retry', e.message); await new Promise(r => setTimeout(r, 10000 + round * 15000)); }
     }
     throw last;
 }
@@ -87,9 +88,17 @@ async function heightAt(lat, lon) {
 
 fs.mkdirSync('data/osm/towns', { recursive: true });
 const only = process.argv[2] ? new Set(process.argv[2].split(',')) : null;
-const report = [];
-for (const T of TOWNS) {
+const report = [], failed = [];
+// a town already fetched (its files committed by an earlier run) is kept, unless named in the run's input: a run that fails
+// half way keeps what it got, and the next run fetches only the rest. Sidi Kacem and the douar first.
+const order = [...TOWNS].sort((a, b) => (b.id === 'sidikacem' || b.id === 'ouledyahya') - (a.id === 'sidikacem' || a.id === 'ouledyahya'));
+for (const T of order) {
     if (only && !only.has(T.id)) continue;
+    const have = fs.existsSync(`data/osm/towns/${T.id}.json`) && fs.existsSync(`data/osm/towns/${T.id}-ground.bin`);
+    if (have && !only) { report.push(T.id + ': kept from an earlier run'); continue; }
+    try { await town(T); } catch (e) { console.log('FAILED', T.id, e.message); failed.push(T.id); report.push(T.id + ': failed (' + e.message + ')'); }
+}
+async function town(T) {
     // its centre: OpenStreetMap's place node of that name near our guess (the douar: the mosque the owner gave)
     let c = T.c, place = null;
     if (T.place && !T.fixed) {
@@ -181,7 +190,7 @@ for (const T of TOWNS) {
 }
 
 // ---- between the towns: main roads, rest areas, fuel; Tangier's own fuel and bus stations
-if (!only || only.has('corridor')) {
+if ((!only && !fs.existsSync('data/osm/towns/corridor.json')) || (only && only.has('corridor'))) try {
     const [s, w, n, e] = CORRIDOR, bb = `(${s},${w},${n},${e})`;
     const M = await overpass(`[out:json][timeout:300];way["highway"~"^(motorway|motorway_link|trunk|primary|secondary)$"]${bb};out tags geom;`);
     const main = [];
@@ -198,5 +207,6 @@ if (!only || only.has('corridor')) {
     fs.writeFileSync('data/osm/towns/corridor.json', JSON.stringify({ license: 'ODbL 1.0, (c) OpenStreetMap contributors', date: new Date().toISOString().slice(0, 10), bbox: CORRIDOR, main, stops }));
     const line = `corridor: ${main.length} main road ways, ${stops.length} stops`;
     console.log(line); report.push(line);
-}
+} catch (e) { console.log('FAILED corridor', e.message); failed.push('corridor'); report.push('corridor: failed (' + e.message + ')'); }
 fs.writeFileSync('data/osm/towns/report.txt', report.join('\n') + '\n');
+if (failed.length) { console.log('failed:', failed.join(',')); process.exitCode = 2; }
