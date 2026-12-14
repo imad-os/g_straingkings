@@ -1000,7 +1000,7 @@ shopEnv.ate = (id) => { if (id === 'energy' || id === 'coffee') { stamina.v = st
 // mission, a job, a gig, a ride, on shift or wanted; his vehicles left out in Tangier wait there (src/sim/garage.js awayOut);
 // the time on the road passes on the clock. Behind the loading screen nothing is stepped or drawn (travelBusy, frame())
 let travelBusy = false, frontsHome = null;
-function travelWhy() { return story.cur ? 'story' : jobs.kind || gig.cur || ryde.st ? 'busy' : heat.level ? 'wanted' : isPolice() && career.shift && !devAllowed() ? 'shift' : ''; }   // (0.58.1, owner: on shift too where his menu has the Developer tools)
+function travelWhy() { return story.cur ? 'story' : jobs.kind || gig.cur || ryde.st ? 'busy' : heat.level ? 'wanted' : isPolice() && career.shift && !devAllowed() ? 'shift' : ''; }   // (0.59.1, owner: on shift too where his menu has the Developer tools)
 function travelTo(id) {
     if (travelBusy || id === region.id || !regionOf(id)) return '';
     const w = travelWhy(); if (w) return w;
