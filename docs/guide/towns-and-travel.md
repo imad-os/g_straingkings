@@ -22,6 +22,13 @@ then the tracks into the douar. The villages on the way (Bab Tiouka, Douar Rhami
 places list, with the douar. Beyond 3.2 km from Sidi Kacem's centre the houses are a village's, one or two floors. The
 douar is no longer a coach stop. A game saved in the douar before 0.60.0 continues there, in Sidi Kacem's map.
 
+Since 0.61.0 the whole douar is there, each house where it really stands: the outlines of the countryside's buildings
+come from satellite pictures (Microsoft's Global ML Building Footprints, an open licence, ODbL), about 220 houses round the
+douar's mosque and 5,400 in the countryside of Sidi Kacem's map. They are village houses of one floor: a flat roof inside
+a low parapet, the front painted (white, ochre, pink, pale green or blue) over a darker band at the foot, a metal door,
+small barred windows, and a walled yard where a few houses stand round one. The GPS now takes you into the douar on its
+tracks, to its mosque. Inside 3.2 km of Sidi Kacem's centre the town's houses are as before.
+
 (The sizes are each map's box in `tools/lib/towns.mjs`.) Where OpenStreetMap has few buildings mapped, the town's
 blocks are filled with houses of its kind inside the built-up land it shows; the fields between stay open.
 

@@ -46,7 +46,7 @@ for (let n = 0; n < ids.length; n++) {
             const [x, z] = F.toXZ(q.c[0], q.c[1]), out = [], n = R.findRoute(B.px, B.pz, x, z, out, 20000);
             let L = 0; for (let k = 2; k < n * 2; k += 2) L += Math.hypot(out[k] - out[k - 2], out[k + 1] - out[k - 1]);
             const end = n ? Math.hypot(out[n * 2 - 2] - x, out[n * 2 - 1] - z) : 1e9;
-            ok(n > 0 && end < 800, id + ': ' + q.id + ': the GPS route from the bus station, ' + (L / 1000).toFixed(1) + ' km on the main roads, ends ' + end.toFixed(0) + ' m from the pin');
+            ok(n > 0 && end < 60, id + ': ' + q.id + ': the GPS route from the bus station, ' + (L / 1000).toFixed(1) + ' km, ends ' + end.toFixed(0) + ' m from the pin');   // (0.61.0: into the douar on its tracks)
             // and the whole way by street and track (the douar's own lanes are not on the GPS's network): its streets joined end to end
             const RD = world.area.roads.filter(r => r.cls <= 6), cell = new Map(), K = (x, z) => Math.floor(x / 6) * 100000 + Math.floor(z / 6);
             for (const r of RD) for (const k of [0, r.p.length - 3]) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const kk = K(r.p[k], r.p[k + 2]) + a * 100000 + b; let l = cell.get(kk); if (!l) cell.set(kk, l = []); l.push(r); }
@@ -55,6 +55,11 @@ for (let n = 0; n < ids.length; n++) {
             while (todo.length) { const r = todo.pop(); for (const k of [0, r.p.length - 3]) for (const o of cell.get(K(r.p[k], r.p[k + 2])) || []) if (!seen.has(o)) { const e0 = Math.hypot(o.p[0] - r.p[k], o.p[2] - r.p[k + 2]), e1 = Math.hypot(o.p[o.p.length - 3] - r.p[k], o.p[o.p.length - 1] - r.p[k + 2]); if (Math.min(e0, e1) < 4) { seen.add(o); todo.push(o); } } }
             ok(seen.has(r1) && d1 < 60, id + ': ' + q.id + ': streets and tracks join the bus station to it (the nearest ' + d1.toFixed(0) + ' m from the pin)');
             ok((world.I.places || []).some(p => Math.hypot(p[2] - x, p[3] - z) < 50), id + ': ' + q.id + ' is one of its places');
+            // (0.61.0, owner: "make the whole village ... the buildings are all one floor") its real houses (Microsoft's outlines), one floor
+            await W.preload(x, z, q.r, 300);
+            const DI = (world.I.districts || []).indexOf('douar'); let hs = 0, tall = 0, yards = 0;
+            for (const ch of world.chunks) for (const lt of ch.lots) { if (lt.d !== DI || Math.hypot((lt.x0 + lt.x1) / 2 - x, (lt.z0 + lt.z1) / 2 - z) > q.r) continue; if (lt.n === 0) yards++; else { hs++; if (lt.n > 1) tall++; } }
+            ok(DI > 0 && hs > 200 && !tall, id + ': ' + q.id + ': ' + hs + ' houses of one floor and ' + yards + ' yard walls round its mosque');
         }
     } catch (e) { ok(false, id + ': ' + (e.stack || e).toString().split('\n').slice(0, 3).join(' | ')); }
 }

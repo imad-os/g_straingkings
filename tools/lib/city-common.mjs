@@ -80,7 +80,8 @@ export const LOOKS = {
     villa: { base: 2, min: 2, max: 3, shops: 0.02 },          // Malabata's hills: villas behind walls and hedges
     industrial: { base: 2, min: 2, max: 3, shops: 0 },        // the Free Zone, Gzenaya: sheds and factories, blank walls
     dradeb: { base: 3, min: 2, max: 5, shops: 0.3 },          // Dradeb: dense hillside houses, pastel colours
-    iberia: { base: 5, min: 3, max: 8, shops: 0.35 }          // Iberia: white 1950s apartment buildings
+    iberia: { base: 5, min: 3, max: 8, shops: 0.35 },         // Iberia: white 1950s apartment buildings
+    douar: { base: 1, min: 1, max: 1, shops: 0 }              // (0.61.0) a douar's houses (Sidi Kacem's countryside): one floor, src/world/facade.js
 };
 for (const k in LOOKS) DIST[k] = LOOKS[k];
 DIST_IDS.push(...Object.keys(LOOKS));                       // (district ids 7..13: after the original seven, which keep theirs)

@@ -225,6 +225,12 @@ bus, but make it expandable, with the full map showing the existing map with the
   build-town puts the mosque at a spot's pin; villages (OSM place=village / hamlet / locality) and the spots are places.
   Tiles exist only where streets or houses are, so the fields cost only terrain (40 m). Street photos: Panoramax has none
   there, Wikimedia Commons no street pictures, Mapillary needs an access token (tools/street-photos.mjs, data/photos/).
+- **The countryside's real houses (0.61.0).** Owner: "make the whole village, not just the mosque ... all one floor and very
+  traditional homes". OpenStreetMap has almost no buildings round Sidi Kacem, so the outlines come from Microsoft's Global ML
+  Building Footprints (traced from satellite pictures, ODbL; tools/footprints.mjs in GitHub Actions). Beyond `urban` they
+  replace the made-up houses: one lot each, district 14 `douar` (src/world/facade.js: one floor, a painted front over a darker
+  foot band, sheet-metal door, barred windows, flat roof in a low parapet), and the walls of the yards that a few houses stand
+  round (lots of no floor). The tracks to a spot and inside it are cls 4, on the GPS's and the traffic's network.
 - **Between the maps.** `tools/build-regions.mjs` -> `assets/towns/regions.json`: each map's centre and frame (kx, kz, its
   offset: Tangier keeps its old origin), its fuel stations and bus station, the corridor's main roads (simplified to ~80 m)
   and the highway's rest areas and fuel stations. src/sim/region.js reads it: `llOf` / `xzOf` convert any map's metres to

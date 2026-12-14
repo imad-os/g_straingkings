@@ -140,6 +140,7 @@ for (const e of parts) {
         if (w.o === -1) e.pts.reverse(), [e.ka, e.kb] = [e.kb, e.ka];
         e.lim = [80, 60, 60, 50, 40, 30, 20][e.cls];
         e.ra = w.j === 'roundabout' ? 1 : 0;
+        if (w.h === 'track' && SPOTS.length && keepTrack(w)) { e.cls = 4; e.lim = 30; }   // (0.61.0: the way to a douar and its lanes on the GPS's and the traffic's network (cls <= 4), still a track's width)
     } else {
         if (!med && w.h !== 'pedestrian' && w.h !== 'steps') { e.drop = true; continue; }
         e.cls = 7; e.hw = w.h === 'pedestrian' ? 2.6 : w.h === 'steps' ? 1.3 : 1.5; e.pv = 0; e.fl = 4 | 2 | (w.h === 'steps' ? 1 : 0); e.one = 0; e.lim = 0; e.ra = 0;

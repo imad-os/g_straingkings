@@ -32,8 +32,17 @@ const LOOK = {
 };
 const BLOCK_COLOUR = { 8: 1, 9: 1 };                     // residences: one colour for the whole block
 const FLOOR = 3.1, GROUND = 4.3, PARAPET = 1.0;
+// (0.61.0) district 14, a douar (tools/lib/city-common.mjs LOOKS.douar): the Gharb's village houses, as the owner describes his
+// (Douar Ouled Yahya: "the buildings are all one floor and very traditional homes"): one floor of rendered block, a low parapet
+// round a flat concrete roof, the front often painted (whitewash, ochre, pink, pale green or blue) over a darker band at the foot,
+// the sides left grey, a sheet-metal door, small barred windows; the yards' walls (lots of no floor) 2.2 m with a cap
+const DOUAR = 14, DH = 3.0, DP = 0.45;
+const D_WALLS = [[238, 234, 224], [242, 240, 234], [226, 232, 236], [222, 196, 150], [204, 168, 122], [228, 186, 168], [204, 216, 190], [198, 214, 228], [232, 214, 170]];
+const D_BARE = [[178, 176, 170], [168, 164, 156], [190, 184, 172]];
+const D_BAND = [[72, 108, 148], [168, 112, 66], [86, 118, 88], [140, 138, 132], [150, 60, 52], [60, 120, 140]];
+const D_DOORS = [[42, 96, 150], [46, 116, 84], [150, 44, 40], [60, 62, 66], [200, 196, 186], [30, 120, 160], [120, 70, 40]];
 
-export function buildingHeight(lot) { return GROUND + (lot.n - 1) * FLOOR + PARAPET; }
+export function buildingHeight(lot) { return lot.d === DOUAR ? (lot.n ? DH + (lot.n - 1) * 3.0 + DP : 2.2) : GROUND + (lot.n - 1) * FLOOR + PARAPET; }
 
 // one wall quad in facade space: s0..s1 along, h0..h1 up, at depth d (normal = the wall's outward n, or `nx, nz` given)
 function wall(b, F, s0, s1, h0, h1, d, col, ao, layer, kind, rnd, extra, uvMode) {
@@ -110,6 +119,7 @@ export function buildLot(b, bA, lot, lod) {
     const fronts = {}; for (let k = 0; k < lot.f.length; k++) fronts[lot.f[k]] = lot.fy ? lot.fy[k] : top;
 
     if (lot.d === 11) { shed(b, lot, R, poly, top, H, wc, fronts, lod); roof(b, lot, R, poly, H, roofY, wc, lod, true); return; }
+    if (lot.d === DOUAR) { douar(b, bA, lot, R, poly, top, lod); return; }
     for (let i = 0; i < nv; i++) {
         const F = frame(poly, i, lot.y);
         if (F.w < 0.5) continue;
@@ -348,3 +358,55 @@ function hedge(b, F, y) {
 // ---- 0.9.0: Résidence Al Manzel 2 (the owner's picture): white blocks, the bays in deep red or ochre panels up the floors
 const MZ_RED = [154, 36, 44], MZ_OCHRE = [196, 146, 56];
 function manzelBay(lot, k, wc) { const q = (k + lot.k) % 5; return q === 1 || q === 3 ? MZ_RED : q === 4 && k % 2 === 0 ? MZ_OCHRE : wc; }
+
+// ---- 0.61.0: a douar's house (district 14), or the wall of its yard (no floor). Its front: the side by the street if it faces
+// one, else its longest; a door there and a barred window or two; the others plain, a window on the long ones.
+function douar(b, bA, lot, R, poly, top, lod) {
+    const nv = poly.length / 2, y0 = lot.y, H = top + buildingHeight(lot), roofY = H - DP;
+    const painted = R() < 0.85, face = D_WALLS[Math.floor(R() * D_WALLS.length)], bare = D_BARE[Math.floor(R() * D_BARE.length)];
+    const band = D_BAND[Math.floor(R() * D_BAND.length)], bandH = R() < 0.6 ? 0.7 + R() * 0.5 : 0, door = D_DOORS[Math.floor(R() * D_DOORS.length)];
+    if (!lot.n) {                                                   // a yard's wall: plain, both faces and a cap
+        const c = R() < 0.5 ? face : bare;
+        for (let i = 0; i < nv; i++) { const F = frame(poly, i, y0); if (F.w < 0.05) continue; wall(b, F, 0, F.w, y0, H, 0, c, 225, L.plaster2, 0, 0, 0); }
+        roof(b, lot, R, poly, H, H, c, 1);
+        return;
+    }
+    let fi = lot.f.length ? lot.f[0] : -1, best = 0;
+    if (fi < 0) for (let i = 0; i < nv; i++) { const F = frame(poly, i, y0); if (F.w > best) { best = F.w; fi = i; } }
+    for (let i = 0; i < nv; i++) {
+        const F = frame(poly, i, y0);
+        if (F.w < 0.3) continue;
+        const front = i === fi, col = front && painted ? face : painted && R() < 0.7 ? face : bare;
+        if (lod > 0 || F.w < 2.2) { wall(b, F, 0, F.w, y0, H, 0, col, front ? 235 : 215, L.plaster2, 0, 0, 0); continue; }
+        // openings: the door on the front (a sheet-metal door, set in), small windows with iron bars
+        const ops = [], wins = [];
+        if (front) { const dw = 1.0 + R() * 0.3, m = F.w * (0.25 + R() * 0.5); ops.push([Math.max(0.4, m - dw / 2), Math.min(F.w - 0.4, m + dw / 2), top + 0.02, top + 2.15]); }
+        const nw = F.w < 4 ? (front ? 0 : R() < 0.4 ? 1 : 0) : Math.min(3, Math.floor(F.w / (front ? 3.6 : 5)));
+        for (let k = 0; k < nw; k++) {
+            const m = (k + 0.5) * F.w / nw, ww = 0.7 + R() * 0.3, op = [m - ww / 2, m + ww / 2, top + 1.15, top + 2.05];
+            if (ops.some(o => op[0] < o[1] + 0.4 && op[1] > o[0] - 0.4) || op[0] < 0.3 || op[1] > F.w - 0.3) continue;
+            ops.push(op); wins.push(op);
+        }
+        ops.sort((a, c) => a[0] - c[0]);
+        if (bandH && (front || col === face)) {                                       // the painted band at the foot
+            const hb = top + bandH;
+            wallWithOpenings(b, F, 0, F.w, y0, hb, ops.filter(o => o[2] < hb).map(o => [o[0], o[1], o[2], Math.min(o[3], hb)]), 0.16, band, L.plaster);
+            wallWithOpenings(b, F, 0, F.w, hb, H, ops.filter(o => o[3] > hb).map(o => [o[0], o[1], Math.max(o[2], hb), o[3]]), 0.16, col, L.plaster);
+        } else wallWithOpenings(b, F, 0, F.w, y0, H, ops, 0.16, col, L.plaster);
+        for (const o of ops) {
+            if (wins.indexOf(o) < 0) { wall(b, F, o[0], o[1], o[2], o[3], -0.14, door, 230, 0, 2, 0, 0); continue; }      // the door
+            wall(b, F, o[0], o[1], o[2], o[3], -0.14, [52, 58, 62], 255, 0, 1, (R() * 255) | 0, 0, 1);                 // glass
+            if (bA) wall(bA, F, o[0], o[1], o[2], o[3], 0.02, [34, 36, 38], 255, 0, 6, 0, 1, 1);                       // its bars
+        }
+    }
+    // the flat roof: grey concrete inside a low parapet; rods sticking up at the corners (a floor to come), a dish on many
+    roof(b, lot, R, poly, H, roofY, bare, lod, true);
+    if (lod > 0) return;
+    let cx = 0, cz = 0; for (let i = 0; i < nv; i++) { cx += poly[i * 2]; cz += poly[i * 2 + 1]; } cx /= nv; cz /= nv;
+    if (R() < 0.45) for (let i = 0; i < nv && i < 6; i++) {
+        const x = poly[i * 2] + (cx - poly[i * 2]) * 0.06, z = poly[i * 2 + 1] + (cz - poly[i * 2 + 1]) * 0.06;
+        box(b, x - 0.03, H, z - 0.03, 0.06, 0.7 + R() * 0.5, 0.06, [96, 64, 48], L.plaster);
+    }
+    if (R() < 0.6) dish(b, cx + 2 * (R() - 0.5), roofY, cz + 2 * (R() - 0.5), R() * 6.28);
+    if (R() < 0.15) tank(b, cx + 2 * (R() - 0.5), roofY, cz + 2 * (R() - 0.5));
+}

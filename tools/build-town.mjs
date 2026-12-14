@@ -816,6 +816,118 @@ if (!isMainThread) {
             for (const l of m.lots) { const k = tileOf(l.cx, l.cz).join('_'); if (!lotsBy.has(k)) lotsBy.set(k, []); lotsBy.get(k).push(l); nlots++; }
             for (const h of m.hulls) hulls.push(h);
         });
+        // (0.61.0, owner: "make the whole village, not just the mosque ... the buildings are all one floor and very traditional
+        // homes") the countryside's houses where they really stand: every building outline beyond the town (TOWN.urban) from
+        // Microsoft's Global ML Building Footprints (tools/footprints.mjs, ODbL), instead of the made-up ones along the tracks.
+        // Each one floor in the douar's look (district 14, src/world/facade.js), cut clear of the streets and tracks; where a few
+        // stand round a yard, the yard's wall (2.2 m) with its gate on the street's side.
+        const FPF = `data/osm/towns/${ID}-buildings.json`;
+        if (fs.existsSync(FPF)) {
+            const FP = JSON.parse(fs.readFileSync(FPF, 'utf8')), di = DIST_IDS.indexOf('douar');
+            let dropped = 0, cut = 0, kept = 0, walls = 0;
+            for (const [k, L] of lotsBy) { const keep = L.filter(l => Math.hypot(l.cx, l.cz) <= RURAL_R); dropped += L.length - keep.length; nlots -= L.length - keep.length; lotsBy.set(k, keep); }
+            hulls = hulls.filter(h => { let x = 0, z = 0; for (const q of h.p) { x += q[0]; z += q[1]; } return Math.hypot(x / h.p.length, z / h.p.length) <= RURAL_R; });
+            const roadsNear = (x0, z0, x1, z1, m) => ROADS.filter(r => r.x1 > x0 - m && r.x0 < x1 + m && r.z1 > z0 - m && r.z0 < z1 + m);
+            const streetsAround = (x0, z0, x1, z1) => { const out = []; for (const r of roadsNear(x0, z0, x1, z1, 12)) for (const q of offsetOpen([r.pts.map(p => [p[0], p[2]])], r.hw + r.pv + 0.4)) out.push(q); return out; };
+            const houses = [];
+            for (const g of FP.b) {
+                let poly = []; for (let k = 0; k < g.length; k += 2) { const [x, z] = toXY(g[k], g[k + 1]); poly.push([x - ORIGIN[0], z - ORIGIN[1]]); }
+                let cx = 0, cz = 0; for (const q of poly) { cx += q[0]; cz += q[1]; } cx /= poly.length; cz /= poly.length;
+                if (Math.hypot(cx, cz) <= RURAL_R || cx < BOX.x0 || cx > BOX.x1 || cz < BOX.z0 || cz > BOX.z1) continue;
+                let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const q of poly) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); }
+                if (x1 - x0 > 80 || z1 - z0 > 80) continue;
+                let pieces = [P(poly)];
+                const st = streetsAround(x0, z0, x1, z1);
+                if (st.length) { const c = clip(C.ClipType.ctDifference, pieces, st); if (c.length !== 1 || Math.abs(area(c[0]) - area(pieces[0])) > 0.5) cut++; pieces = c; }
+                for (const pc of pieces) {
+                    if (area(pc) < 14) continue;
+                    let q = simplify(U(C.Clipper.CleanPolygon(pc, 0.05 * S)), 0.3);
+                    if (q.length < 3 || q.length > 40) continue;
+                    if (signedArea(q) < 0) q.reverse();
+                    houses.push(q);
+                }
+            }
+            // a house's lot: its front the side nearest a street (if within 25 m), its floor on the lowest ground under it
+            const toLot = (q, floors, seed) => {
+                let lx = 0, lz = 0; for (const p of q) { lx += p[0]; lz += p[1]; } lx /= q.length; lz /= q.length;
+                let y0 = 1e9; for (const p of q) { SIO[0] = p[0]; SIO[1] = p[1]; y0 = Math.min(y0, surfaceAt(SURF, SIO) ? SIO[2] : terrainBin(p[0], p[1])); }   // (as the blocks' F.roadY)
+                let best = 25, fi = -1, nm = 0, cls = 6;
+                for (const r of roadsNear(lx - 25, lz - 25, lx + 25, lz + 25, 0)) for (let i = 1; i < r.pts.length; i++) {
+                    const A = r.pts[i - 1], B = r.pts[i], dx = B[0] - A[0], dz = B[2] - A[2], l2 = dx * dx + dz * dz || 1e-9;
+                    for (let e = 0; e < q.length; e++) {
+                        const mx = (q[e][0] + q[(e + 1) % q.length][0]) / 2, mz = (q[e][1] + q[(e + 1) % q.length][1]) / 2;
+                        const t = Math.max(0, Math.min(1, ((mx - A[0]) * dx + (mz - A[2]) * dz) / l2)), d = Math.hypot(A[0] + dx * t - mx, A[2] + dz * t - mz);
+                        if (d < best && Math.hypot(q[(e + 1) % q.length][0] - q[e][0], q[(e + 1) % q.length][1] - q[e][1]) > 2.5) { best = d; fi = e; nm = r.nm; cls = r.cls; }
+                    }
+                }
+                return { poly: q, cx: lx, cz: lz, fronts: floors && fi >= 0 ? [fi] : [], fy: floors && fi >= 0 ? [y0 + 0.45] : [], floors, y0: y0 - 0.3, shop: 0, cls: Math.min(7, cls), nm, dist: di, seed, block: 64000, max: floors, min: floors };
+            };
+            let seed = 12345; const rnd = () => { seed ^= seed << 13; seed >>>= 0; seed ^= seed >> 17; seed ^= seed << 5; seed >>>= 0; return seed / 4294967296; };
+            const add = (l) => { const k = tileOf(l.cx, l.cz).join('_'); if (!lotsBy.has(k)) lotsBy.set(k, []); lotsBy.get(k).push(l); nlots++; };
+            const lots = houses.map(q => toLot(q, 1, Math.floor(rnd() * 1e6)));
+            for (const l of lots) { add(l); kept++; }
+            // the yards: houses within 5 m of each other, two or more, their hull (a little out) where no house stands, a 3 m gate
+            // on the side nearest a street
+            const near = (a, b) => { for (const p of a.poly) for (let i = 0; i < b.poly.length; i++) if (distToSeg(p, b.poly[i], b.poly[(i + 1) % b.poly.length]) < 5) return true; return false; };
+            const grid = new Map(), G = 40, gk = (x, z) => Math.floor(x / G) * 100000 + Math.floor(z / G);
+            lots.forEach((l, i) => { const k = gk(l.cx, l.cz); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(i); });
+            const grp = lots.map((_, i) => i), find = (i) => grp[i] === i ? i : (grp[i] = find(grp[i]));
+            lots.forEach((l, i) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const j of grid.get(gk(l.cx, l.cz) + a * 100000 + b) || []) if (j > i && find(i) !== find(j) && Math.hypot(lots[j].cx - l.cx, lots[j].cz - l.cz) < 45 && near(l, lots[j])) grp[find(i)] = find(j); });
+            const groups = new Map(); lots.forEach((l, i) => { const r = find(i); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(l); });
+            for (const g of groups.values()) {
+                if (g.length < 2) continue;
+                const pts = g.flatMap(l => l.poly).sort((a, b) => a[0] - b[0] || a[1] - b[1]), cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+                const lo = [], hi = []; for (const p of pts) { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+                for (let i = pts.length - 1; i >= 0; i--) { const p = pts[i]; while (hi.length > 1 && cr(hi[hi.length - 2], hi[hi.length - 1], p) <= 0) hi.pop(); hi.push(p); }
+                const hull = lo.slice(0, -1).concat(hi.slice(0, -1)); if (hull.length < 3) continue;
+                const ha = Math.abs(signedArea(hull)), ba = g.reduce((s, l) => s + Math.abs(signedArea(l.poly)), 0);
+                if (ha > 1400 || ha < ba * 1.25) continue;                                        // (a hamlet, not a yard; or no yard)
+                const ring = offsetClosed([P(hull)], 0.3)[0]; if (!ring) continue;
+                const R0 = U(ring), inHouse = (x, z) => g.some(l => pip(l.poly, x, z) || l.poly.some((p, i) => distToSeg([x, z], p, l.poly[(i + 1) % l.poly.length]) < 0.5));
+                const st = streetsAround(...[Math.min(...R0.map(p => p[0])), Math.min(...R0.map(p => p[1])), Math.max(...R0.map(p => p[0])), Math.max(...R0.map(p => p[1]))]);
+                const onStreet = (x, z) => st.some(q => pip(U(q), x, z));
+                // the gate: the middle of the side nearest a street
+                let gate = -1, gd = 1e9;
+                for (let i = 0; i < R0.length; i++) {
+                    const a = R0[i], b = R0[(i + 1) % R0.length]; if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 4) continue;
+                    const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
+                    for (const r of roadsNear(mx, mz, mx, mz, 60)) for (let k = 1; k < r.pts.length; k++) { const d = distToSeg([mx, mz], [r.pts[k - 1][0], r.pts[k - 1][2]], [r.pts[k][0], r.pts[k][2]]); if (d < gd) { gd = d; gate = i; } }
+                    if (gate < 0) gate = i;
+                }
+                for (let i = 0; i < R0.length; i++) {
+                    const a = R0[i], b = R0[(i + 1) % R0.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (len < 0.5) continue;
+                    const tx = (b[0] - a[0]) / len, tz = (b[1] - a[1]) / len, n = Math.max(1, Math.ceil(len / 0.5));
+                    let s0 = -1;
+                    for (let k = 0; k <= n; k++) {
+                        const s = k / n * len, x = a[0] + tx * s, z = a[1] + tz * s;
+                        const free = k < n && !inHouse(x, z) && !onStreet(x, z) && !(i === gate && Math.abs(s - len / 2) < 1.5);
+                        if (free && s0 < 0) s0 = s;
+                        if ((!free || k === n) && s0 >= 0) {
+                            const s1 = Math.min(len, s), w = 0.13;
+                            if (s1 - s0 > 0.8) {
+                                const A = [a[0] + tx * s0, a[1] + tz * s0], B = [a[0] + tx * s1, a[1] + tz * s1];
+                                const q = [[A[0] + tz * w, A[1] - tx * w], [B[0] + tz * w, B[1] - tx * w], [B[0] - tz * w, B[1] + tx * w], [A[0] - tz * w, A[1] + tx * w]];
+                                if (signedArea(q) < 0) q.reverse();
+                                add(toLot(q, 0, Math.floor(rnd() * 1e6))); walls++;
+                            }
+                            s0 = -1;
+                        }
+                    }
+                }
+            }
+            // their skyline from far (one hull for houses close together, as the blocks')
+            for (const g of groups.values()) {
+                const merged = offsetClosed(union(g.map(l => P(l.poly))), 1.5);
+                for (const m of offsetClosed(merged, -1.5)) {
+                    if (area(m) < 60 || C.Clipper.Area(m) < 0) continue;
+                    const o = U(m); let tol = 2, hp = simplify(o, tol); while (hp.length > 48 && tol < 64) hp = simplify(o, tol *= 2);
+                    if (hp.length < 3 || hp.length > 48) continue;
+                    const tri = earcut(hp.flat()); if (!tri.length) continue;
+                    hulls.push({ p: hp, tri, h: 3.4, y: Math.min(...g.map(l => l.y0)), d: di });
+                }
+            }
+            console.log('countryside: made-up houses dropped', dropped, '; real outlines', kept, '(cut clear of a street', cut + ')', '; yard walls', walls);
+        }
         // (0.58.0) the douar's mosque, at the owner's pin (the town's centre; OpenStreetMap does not have it): a prayer hall of one
         // floor and its square minaret at a corner, as Moroccan minarets are, on the first spot near the pin clear of the streets
         for (const MOSQUE of MOSQUES) {
@@ -894,7 +1006,8 @@ if (!isMainThread) {
     fs.writeFileSync(path.join(OUT, 'roads.bin'), zlib.gzipSync(rw.done(), { level: 9 }));
     console.log('road points', npts, 'of', ROADS.reduce((s, r) => s + r.pts.length, 0));
     fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify({
-        v: 2, license: 'Streets, lanes, parks, coast: (c) OpenStreetMap contributors, ODbL 1.0 (main streets through imad-os/g_taxi). Heights: AWS Terrain Tiles.',
+        v: 2, license: 'Streets, lanes, parks, coast: (c) OpenStreetMap contributors, ODbL 1.0 (main streets through imad-os/g_taxi). Heights: AWS Terrain Tiles.' +
+            (fs.existsSync(`data/osm/towns/${ID}-buildings.json`) ? ' Countryside buildings: Microsoft Global ML Building Footprints, ODbL 1.0.' : ''),
         origin: [ORIGIN[0], Y0, ORIGIN[1]], seaY: +(1.4 - Y0).toFixed(2), T, box: [BOX.x0 - ORIGIN[0], BOX.z0 - ORIGIN[1], NX, NZ], districts: DIST_IDS,
         tiles: tiles.sort((a, b) => a[1] - b[1] || a[0] - b[0]), names: city.names.map(n => Array.isArray(n) ? n : [n || '', '']),
         // places to go to (menu): Boulevard Pasteur, then the named areas west to east [name, Arabic name, x, z]

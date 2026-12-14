@@ -905,6 +905,18 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   quit mid-music continues on the next ride). Every vehicle with the radio goes through the one `inCar` edge in main.js (stolen /
   police / patrol cars too; boats and aircraft have no radio). Dev: `SK.openAppId`. Check: `tests/radio.mjs` section 4 (needs the newer SDK
   `_ref/g/sdk`: the old one lacks `MyPC.back`).
+- **0.61.0 the whole of Douar Ouled Yahya, real houses** (owner 2026-12-14: "I wanted to make the whole village, not just the
+  mosque ... the buildings are all one floor and very traditional homes ... check Google Maps to see their routes ... now there
+  is nothing in there"): OpenStreetMap has no buildings there (161 in the whole map); 0.60.0 made up ~300 houses along the few
+  tracks. Now tools/footprints.mjs (workflow job `buildings`) gets Microsoft's Global ML Building Footprints (ODbL; Google Open
+  Buildings has no coverage north of ~29 N) -> data/osm/towns/sidikacem-buildings.json (13,437 outlines, 5,600 beyond
+  `urban`). build-town: beyond `urban` the made-up lots and hulls are dropped and every outline is a lot (cut clear of the
+  streets, front = the side nearest a street), district 14 `douar` (city-common LOOKS), one floor; houses within 5 m of each
+  other round a yard get its wall (lots of 0 floors, 2.2 m, gate on the street side); hulls per group. facade.js `douar()`:
+  painted front over a foot band, metal door, barred windows, parapet, rods, dishes; `buildingHeight` 3.45 m (walls 2.2).
+  import-town: the kept tracks (the way to a spot and its lanes) are cls 4, so the GPS and traffic go into the douar (track
+  width, no pavement). Sidi Kacem 1627 tiles, 5.8 MB. tests/town-travel.mjs: GPS ends < 60 m from the pin; > 200 one-floor
+  houses in the douar (217, 118 yard walls).
 - **0.60.0 Douar Ouled Yahya inside Sidi Kacem's map** (owner 2026-12-14: "in Sidi Kacem it must have the town Ouled Yahya, in
   the main Sidi Kacem map, so I can go there by car only ... add the locations between Sidi Kacem main city and its rural
   region ... use Google Street or equivalent to refine the buildings"): towns.mjs `box` / `urban` / `spots`, `boxOf`;
