@@ -905,6 +905,16 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   quit mid-music continues on the next ride). Every vehicle with the radio goes through the one `inCar` edge in main.js (stolen /
   police / patrol cars too; boats and aircraft have no radio). Dev: `SK.openAppId`. Check: `tests/radio.mjs` section 4 (needs the newer SDK
   `_ref/g/sdk`: the old one lacks `MyPC.back`).
+- **0.62.0 the douar's one asphalt road, dirt lanes, light countryside traffic** (owner 2026-12-14: "the village has only one
+  asphalt road, the one going through the whole village; the other routes are not asphalt and rarely a vehicle goes in them;
+  vehicles should be very few, not crowded; no bus and no taxi can go to that village, taxis are city only"): import-town:
+  a spot's kept tracks on ONPATH (the way in from the paved roads to the pin) are its asphalt road (hw 2.9, pv 0.6, lim 40),
+  the rest dirt (net fl 16, hw 2.0, pv 0.8 as an earth edge, lim 20). build-town: dirt -> ground kind 8 (earth, world.js
+  GROUND[8]) at the street surface, its edge rising to the ground's 15 cm, no kerb, no pavement; roads.bin flag 16 -> road
+  `dirt`; index.json town.urban. world.js: roads beyond `urban` are `rur`; with the camera there only cars ix < RURAL_N (4)
+  drive, never a bus (si 8) or taxi (si 9); buses and taxis never place on or turn into a `rur` road; a dirt lane weighs 0.06
+  in chooseNext; a parked taxi out there is a plain hatch. Check: tests/town-travel.mjs (22 dirt lanes; at most 3 vehicles
+  in 2 minutes, none a bus or taxi).
 - **0.61.0 the whole of Douar Ouled Yahya, real houses** (owner 2026-12-14: "I wanted to make the whole village, not just the
   mosque ... the buildings are all one floor and very traditional homes ... check Google Maps to see their routes ... now there
   is nothing in there"): OpenStreetMap has no buildings there (161 in the whole map); 0.60.0 made up ~300 houses along the few

@@ -141,6 +141,10 @@ for (const e of parts) {
         e.lim = [80, 60, 60, 50, 40, 30, 20][e.cls];
         e.ra = w.j === 'roundabout' ? 1 : 0;
         if (w.h === 'track' && SPOTS.length && keepTrack(w)) { e.cls = 4; e.lim = 30; }   // (0.61.0: the way to a douar and its lanes on the GPS's and the traffic's network (cls <= 4), still a track's width)
+        // (0.62.0, owner: "the village has only one asphalt road, the one going through the whole village; the other routes are not
+        // asphalt and a vehicle rarely goes in them") the way in from the paved roads, on through the douar, is its one asphalt road;
+        // its other lanes are dirt (flag 16: no asphalt, no pavement, drawn as earth; the traffic rarely turns in)
+        if (w.h === 'track' && SPOTS.length && keepTrack(w)) { if (ONPATH.has(w.id)) { e.hw = 2.9; e.pv = 0.6; e.lim = 40; } else { e.hw = 2.0; e.pv = 0.8; e.fl |= 16; e.lim = 20; } }
     } else {
         if (!med && w.h !== 'pedestrian' && w.h !== 'steps') { e.drop = true; continue; }
         e.cls = 7; e.hw = w.h === 'pedestrian' ? 2.6 : w.h === 'steps' ? 1.3 : 1.5; e.pv = 0; e.fl = 4 | 2 | (w.h === 'steps' ? 1 : 0); e.one = 0; e.lim = 0; e.ra = 0;

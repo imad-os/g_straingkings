@@ -231,6 +231,12 @@ bus, but make it expandable, with the full map showing the existing map with the
   replace the made-up houses: one lot each, district 14 `douar` (src/world/facade.js: one floor, a painted front over a darker
   foot band, sheet-metal door, barred windows, flat roof in a low parapet), and the walls of the yards that a few houses stand
   round (lots of no floor). The tracks to a spot and inside it are cls 4, on the GPS's and the traffic's network.
+- **A douar's roads and the countryside's traffic (0.62.0).** Owner: "the village has only one asphalt road ... the other
+  routes are not asphalt and rarely a vehicle goes in them ... vehicles very few ... no bus and no taxi, taxis are city only".
+  The way in from the paved roads, on through the douar to the pin, is its one asphalt road; its other lanes are dirt (earth
+  ground, no kerb or pavement, flag 16), still on the GPS's network but rarely chosen by the traffic. Beyond the town
+  (`urban`, 3.2 km in Sidi Kacem) only four of the traffic's vehicles drive, none a bus or a taxi; buses and taxis keep to the
+  town's roads wherever the camera is.
 - **Between the maps.** `tools/build-regions.mjs` -> `assets/towns/regions.json`: each map's centre and frame (kx, kz, its
   offset: Tangier keeps its old origin), its fuel stations and bus station, the corridor's main roads (simplified to ~80 m)
   and the highway's rest areas and fuel stations. src/sim/region.js reads it: `llOf` / `xzOf` convert any map's metres to

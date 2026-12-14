@@ -95,7 +95,7 @@ function cells() {
     const X = extent(), R = world.area.roads; CX0 = X.x0; CZ0 = X.z0; CN = Math.ceil(Math.max(X.w, X.h) / CELL);
     CELLS = new Array(CN * CN);
     for (let i = 0; i < R.length; i++) {
-        const r = R[i], p = r.p, kind = r.cls <= 2 ? 2 : r.cls > 4 ? 0 : 1;
+        const r = R[i], p = r.p, kind = r.cls <= 2 ? 2 : r.cls > 4 || r.dirt ? 0 : 1;   // (0.62.0: a douar's dirt lanes as small streets)
         const ci = Math.max(0, Math.min(CN - 1, Math.floor(((r.x0 + r.x1) / 2 - CX0) / CELL))), cj = Math.max(0, Math.min(CN - 1, Math.floor(((r.z0 + r.z1) / 2 - CZ0) / CELL)));
         const k = cj * CN + ci; let C = CELLS[k]; if (!C) C = CELLS[k] = { P: [new Path2D(), new Path2D(), new Path2D()], x0: 1e9, z0: 1e9, x1: -1e9, z1: -1e9 };
         const P = C.P[kind];

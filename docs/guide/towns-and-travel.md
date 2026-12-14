@@ -29,6 +29,10 @@ a low parapet, the front painted (white, ochre, pink, pale green or blue) over a
 small barred windows, and a walled yard where a few houses stand round one. The GPS now takes you into the douar on its
 tracks, to its mosque. Inside 3.2 km of Sidi Kacem's centre the town's houses are as before.
 
+Since 0.62.0 the douar has one asphalt road, the one that comes in from the paved road and runs through the village past
+the mosque. Its other lanes are dirt tracks (earth, no kerbs), where a car turns in only now and then. Out in the
+countryside (beyond 3.2 km of the town's centre) only a few vehicles are about, and no bus or taxi: those stay in the town.
+
 (The sizes are each map's box in `tools/lib/towns.mjs`.) Where OpenStreetMap has few buildings mapped, the town's
 blocks are filled with houses of its kind inside the built-up land it shows; the fields between stay open.
 

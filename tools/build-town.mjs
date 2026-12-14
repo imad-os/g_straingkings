@@ -314,10 +314,11 @@ function simplify(pts, tol) {
 }
 // asphalt (streets + junction plazas), the streets with their pavements, the lanes (paved, no kerb)
 function streetParts(roads, JL) {
-    const asphaltParts = [], paveParts = [], laneParts = [];
+    const asphaltParts = [], paveParts = [], laneParts = [], dirtParts = [], dirtEdgeParts = [];
     for (const r of roads) {
         const line = r.pts.map(p => [p[0], p[2]]);
         if (r.lane) { for (const x of offsetOpen([line], r.hw)) laneParts.push(x); continue; }
+        if (r.fl & 16) { for (const x of offsetOpen([line], r.hw)) dirtParts.push(x); for (const x of offsetOpen([line], r.hw + r.pv)) dirtEdgeParts.push(x); continue; }   // (0.62.0: a douar's dirt lane, its edge sloping up to the ground beside it)
         for (const x of offsetOpen([line], r.hw)) asphaltParts.push(x);
         for (const x of offsetOpen([line], r.hw + r.pv)) paveParts.push(x);
     }
@@ -327,7 +328,7 @@ function streetParts(roads, JL) {
         for (let i = 0; i < n; i++) { const c = Math.cos(i / n * 6.2832), s = Math.sin(i / n * 6.2832); ring.push([J.x + c * J.r, J.z + s * J.r]); ring2.push([J.x + c * (J.r + 0.9), J.z + s * (J.r + 0.9)]); }
         asphaltParts.push(P(ring)); paveParts.push(P(ring2));
     }
-    return { asphaltParts, paveParts, laneParts };
+    return { asphaltParts, paveParts, laneParts, dirtParts, dirtEdgeParts };
 }
 const shift = (paths, dx, dz) => paths.map(p => p.map(q => ({ X: q.X + Math.round(dx * S), Y: q.Y + Math.round(dz * S) })));
 
@@ -422,7 +423,7 @@ function buildBlock(id, rings) {                    // rings: [outer, ...holes] 
 
 // ---------------------------------------------------------------- one tile: ground, curbs, props (the lots come from the blocks)
 // ground kinds (src/world/world.js GROUND): 0 asphalt, 1 pavement, 2 block floor, 3 lane (cobbles), 4 lawn, 5 sand, 6 square, 7 quay
-const GK = { asphalt: 0, pave: 1, yard: 2, lane: 3, green: 4, sand: 5, square: 6, quay: 7 };
+const GK = { asphalt: 0, pave: 1, yard: 2, lane: 3, green: 4, sand: 5, square: 6, quay: 7, dirt: 8, dirtEdge: 8 };   // (0.62.0: 8 earth, a douar's dirt lanes)
 function buildTile(ti, tj, lotPolys) {
     let seed = (ti * 7919 + tj * 104729 + 12345) >>> 0 || 1;
     const rnd = () => { seed ^= seed << 13; seed >>>= 0; seed ^= seed >> 17; seed ^= seed << 5; seed >>>= 0; return seed / 4294967296; };
@@ -445,7 +446,7 @@ function buildTile(ti, tj, lotPolys) {
         if (p.a && loc.length > 3) pierParts.push(P(loc)); else for (const x of offsetOpen([loc], p.k === 'breakwater' ? 6 : 2.5)) pierParts.push(x);
     }
     if (!roads.length && !(lotPolys && lotPolys.length) && !pierParts.length) return null;
-    const { asphaltParts, paveParts, laneParts } = streetParts(roads, JL);
+    const { asphaltParts, paveParts, laneParts, dirtParts, dirtEdgeParts } = streetParts(roads, JL);
     // outlines without their near-straight corners (within 10 cm): the 4 m street samples leave a corner at every one,
     // which made the pavements alone 15 MB; the 16 m cells still give heights along the streets
     const clean = (p) => C.Clipper.CleanPolygons(p, 0.1 * S);
@@ -456,7 +457,9 @@ function buildTile(ti, tj, lotPolys) {
     surf.asphalt = clip(I, asphaltAll, TILE);
     surf.pave = clip(I, clip(D, streets, asphaltAll), TILE);
     surf.lane = clip(I, lanesAll, TILE);
-    let open = clip(D, clip(I, land, TILE), union(streets.concat(lanesAll)));
+    const dirtAll = dirtParts.length ? clean(clip(D, union(dirtParts), streets.concat(lanesAll))) : [], dirtWide = dirtParts.length ? clean(clip(D, union(dirtEdgeParts), streets.concat(lanesAll))) : [];
+    if (dirtAll.length) { surf.dirt = clip(I, dirtAll, TILE); surf.dirtEdge = clip(I, clip(D, dirtWide, dirtAll), TILE); }
+    let open = clip(D, clip(I, land, TILE), union(streets.concat(lanesAll, dirtWide)));
     if (greenA.length) { const g = AP(greenA); surf.green = clip(I, open, g); open = clip(D, open, g); }
     if (beachA.length) { const g = AP(beachA); surf.sand = clip(I, open, g); open = clip(D, open, g); }
     if (squareA.length) { const g = AP(squareA); surf.square = clip(I, open, g); open = clip(D, open, g); }
@@ -467,7 +470,8 @@ function buildTile(ti, tj, lotPolys) {
     const sandY = (x, z) => { const [y, d] = F.roadYD(x, z); const k = Math.max(0, Math.min(1, (d - 6) / 35)), s = k * k * (3 - 2 * k); return Math.max(SEA + 0.08, (y + 0.15) * (1 - s) + (SEA + 0.08) * s); };
     const yOf = { asphalt: (x, z) => roadY(x, z), pave: (x, z) => roadY(x, z) + 0.15, lane: (x, z) => roadY(x, z) + 0.15, yard: (x, z) => roadY(x, z) + 0.15,
         green: greenY, square: (x, z) => roadY(x, z) + 0.15, sand: sandY, quay: () => QUAY };
-    const CELLS = { asphalt: 16, pave: 16, lane: 16, square: 16, yard: 32, green: 32, sand: 32, quay: 32 };
+    yOf.dirt = (x, z) => roadY(x, z) + 0.02; yOf.dirtEdge = (x, z) => { const [y, d] = F.roadYD(x, z); return y + 0.02 + 0.13 * Math.max(0, Math.min(1, (d - 2.0) / 0.8)); };   // (0.62.0: driven where drawn; the edge up to the ground's 15 cm)
+    const CELLS = { asphalt: 16, pave: 16, lane: 16, square: 16, yard: 32, green: 32, sand: 32, quay: 32, dirt: 16, dirtEdge: 16 };
     function cellMesh(paths, yf, CELL) {
         const pos = [], idx = [];
         if (!paths || !paths.length) return { pos, idx };
@@ -802,8 +806,8 @@ if (!isMainThread) {
     if (INDEX_ONLY) tiles = JSON.parse(fs.readFileSync(path.join(OUT, 'index.json'), 'utf8')).tiles;
     else {
         // 1. the city's blocks: what the streets (with their pavements) and the lanes leave of the land in the city's box
-        const { paveParts, asphaltParts, laneParts } = streetParts(ROADS, JUNCS);
-        const streets = union(paveParts.concat(asphaltParts, laneParts));
+        const { paveParts, asphaltParts, laneParts, dirtEdgeParts } = streetParts(ROADS, JUNCS);
+        const streets = union(paveParts.concat(asphaltParts, laneParts, dirtEdgeParts));
         console.log('streets merged', ((Date.now() - t0) / 1000).toFixed(0) + ' s');
         const bt = tree(C.ClipType.ctDifference, LAND, streets);
         const blockJobs = [];
@@ -992,7 +996,7 @@ if (!isMainThread) {
     for (const r of ROADS) {
         const q = rdp3(r.pts, 0.25, 0.12);
         npts += q.length;
-        rw.u16(q.length); rw.u8(r.cls); rw.u8(Math.round(r.hw * 10)); rw.u8((r.one ? 1 : 0) | (r.ra ? 2 : 0) | (r.fl & 1 ? 4 : 0) | (r.lane ? 8 : 0)); rw.u8(Math.round(r.pv * 10)); rw.u16(r.nm);
+        rw.u16(q.length); rw.u8(r.cls); rw.u8(Math.round(r.hw * 10)); rw.u8((r.one ? 1 : 0) | (r.ra ? 2 : 0) | (r.fl & 1 ? 4 : 0) | (r.lane ? 8 : 0) | (r.fl & 16)); rw.u8(Math.round(r.pv * 10)); rw.u16(r.nm);
         const qx = q.map(p => Math.round(p[0] * 10)), qz = q.map(p => Math.round(p[2] * 10));
         rw.f32(qx[0] / 10); rw.f32(q[0][1]); rw.f32(qz[0] / 10);
         W.ctx = 'road ' + r.id;
@@ -1018,7 +1022,7 @@ if (!isMainThread) {
         west: 0,
         land: [[BOX.x0, BOX.z0, BOX.x1, BOX.z1]],
         // (0.58.0) which town this is (src/world/world.js world.town; src/sim/region.js has its place on the Earth)
-        town: { id: ID, n: { en: TOWN.en, fr: TOWN.fr, es: TOWN.es, ar: TOWN.ar }, c: city.c, Y0 }
+        town: { id: ID, n: { en: TOWN.en, fr: TOWN.fr, es: TOWN.es, ar: TOWN.ar }, c: city.c, Y0, urban: TOWN.urban || 0 }
     }));
     console.log('done', ((Date.now() - t0) / 1000).toFixed(0) + ' s', 'far', (fs.statSync(path.join(OUT, 'far.bin')).size / 1024).toFixed(0) + ' KB',
         'terrain', (fs.statSync(path.join(OUT, 'terrain.bin')).size / 1024).toFixed(0) + ' KB', 'roads', (fs.statSync(path.join(OUT, 'roads.bin')).size / 1024).toFixed(0) + ' KB');

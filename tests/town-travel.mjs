@@ -60,6 +60,18 @@ for (let n = 0; n < ids.length; n++) {
             const DI = (world.I.districts || []).indexOf('douar'); let hs = 0, tall = 0, yards = 0;
             for (const ch of world.chunks) for (const lt of ch.lots) { if (lt.d !== DI || Math.hypot((lt.x0 + lt.x1) / 2 - x, (lt.z0 + lt.z1) / 2 - z) > q.r) continue; if (lt.n === 0) yards++; else { hs++; if (lt.n > 1) tall++; } }
             ok(DI > 0 && hs > 200 && !tall, id + ': ' + q.id + ': ' + hs + ' houses of one floor and ' + yards + ' yard walls round its mosque');
+            // (0.62.0, owner: "only one asphalt road through the village, the other routes not asphalt and rarely a vehicle; vehicles
+            // very few; no bus and no taxi can go to that village") its lanes are dirt, and out there few cars, none a bus or a taxi
+            const inR = (r) => { for (let k = 0; k < r.p.length; k += 3) if (Math.hypot(r.p[k] - x, r.p[k + 2] - z) < q.r) return true; return false; };
+            const near = world.area.roads.filter(r => !r.lane && inR(r)), dirt = near.filter(r => r.dirt), paved = near.filter(r => !r.dirt && r.cls >= 4);
+            ok(dirt.length >= 8 && paved.length >= 1 && near.every(r => r.rur), id + ': ' + q.id + ': ' + dirt.length + ' dirt lanes and ' + paved.length + ' pieces of its one asphalt road');
+            let most = 0, cityCar = 0, onDirt = 0;
+            for (let i = 0; i < 2400; i++) {
+                W.updateCars(0.05, x, z); let n = 0;
+                for (const m of world.cars.moving) { if (m.far) continue; n++; if (m.si === 8 || m.si === 9) cityCar++; if (m.road && m.road.dirt) onDirt++; }
+                if (n > most) most = n;
+            }
+            ok(most <= 4 && most >= 1 && !cityCar, id + ': ' + q.id + ': at most ' + most + ' vehicles about in 2 minutes, no bus or taxi (' + (onDirt * 0.05).toFixed(0) + ' car-seconds on its dirt lanes)');
         }
     } catch (e) { ok(false, id + ': ' + (e.stack || e).toString().split('\n').slice(0, 3).join(' | ')); }
 }

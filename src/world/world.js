@@ -63,9 +63,13 @@ export async function loadCity(base, V, progress = NOP) {          // (0.59.2: t
         for (let k = 0; k < p.length; k += 3) { if (p[k] < x0) x0 = p[k]; if (p[k] > x1) x1 = p[k]; if (p[k + 2] < z0) z0 = p[k + 2]; if (p[k + 2] > z1) z1 = p[k + 2]; }
         const N = NAMES[nm] || NONE;
         roads.push({ p, hw, cls, pv, one: fl & 1, ra: (fl >> 1) & 1, steps: (fl >> 2) & 1, lane: (fl >> 3) & 1, name: N[0], nameAr: N[1], x0, z0, x1, z1, idx: r, ns: 0,
-            light: null, len: 0, conn: null, di: -1, comp: 0 });   // (ns: roadsNearN's stamp; 0.16.15 every field from the start, one shape: the traffic's
+            light: null, len: 0, conn: null, di: -1, comp: 0, dirt: (fl >> 4) & 1, rur: 0 });   // (ns: roadsNearN's stamp; 0.16.15 every field from the start, one shape: the traffic's
             // code stays optimised: light (signals.js), len / conn (drivable: cars()), di / comp (src/sim/route.js))
     }
+    // (0.62.0) the countryside: beyond the town's own houses (index.json town.urban, tools/lib/towns.mjs; 0: Tangier); its roads
+    // take few cars, no taxi and no bus; dirt: a douar's earth lanes (roads.bin flag 16), rarely driven
+    world.rur = (I.town && I.town.urban) || 0;
+    if (world.rur) for (const r of roads) { const mx = (r.x0 + r.x1) / 2, mz = (r.z0 + r.z1) / 2; r.rur = mx * mx + mz * mz > world.rur * world.rur ? 1 : 0; }
     // the junction plazas (asphalt circles of the big junctions) in 32 m cells: x, z, radius
     const np = o + 4 <= rb.byteLength ? dv.getUint32(o, true) : 0; o += 4;
     for (let k = 0; k < np; k++, o += 9) {
@@ -586,6 +590,7 @@ function startTile(t) {
         const car = { style: C.styles[sf], si: sf, kvx: 0, kvz: 0, kw: 0, x: cx + dv.getInt16(o, true) / 100, y: dv.getInt16(o + 2, true) / 100, z: cz + dv.getInt16(o + 4, true) / 100, h: dv.getInt16(o + 6, true) / 1000,
             c: taxi ? TAXI : PAINTS[Math.floor(R() * PAINTS.length)], lights: 0, lean: 0 };
         if (c3) car.c = C3_VARS[(k + t.ti + t.tj) % C3_VARS.length];
+        if (taxi && world.rur && car.x * car.x + car.z * car.z > world.rur * world.rur) { car.style = C.styles[0]; car.si = 0; car.c = PAINTS[k % PAINTS.length]; }   // (0.62.0: taxis are the town's only)
         // 0.10.8 (owner: "sometimes empty, sometimes crowded: at most 4 in the drawn distance, 2 where there are buildings, none
         // without"): every parking place is kept as a slot; parkStep fills a few of them near him (the random numbers still drawn,
         // so everything after stays as it was)
@@ -627,7 +632,8 @@ function startTile(t) {
 // one chunk in small steps: ground, curbs, paint, props -> base meshes; then its buildings (simple) -> LOD1
 // ground kinds: tint, material layer, metres per texture repeat (texture coordinates from the chunk's corner: small numbers)
 const GROUND = [[150, 150, 152, L.asphalt, 6], [222, 216, 204, L.paving, 2], [176, 170, 160, L.curb, 8], [222, 210, 190, L.cobble, 2.6],
-    [150, 168, 118, L.grass, 5], [238, 224, 196, L.sand, 7], [226, 218, 204, L.paving, 3], [188, 184, 176, L.curb, 6]];
+    [150, 168, 118, L.grass, 5], [238, 224, 196, L.sand, 7], [226, 218, 204, L.paving, 3], [188, 184, 176, L.curb, 6],
+    [190, 158, 118, L.sand, 5]];   // (0.62.0: 8 earth: a douar's dirt lanes)
 const NEARR = [];
 // is any ground drawn at (x, z) in this tile?
 function drawnAt(g, x, z) {
@@ -986,6 +992,7 @@ function cars(A) {
             x: 1e9, y: 0.5, z: 1e9, h: 0.5, tx: 0.5, ty: 0.5, tz: 0.5, th: 0.5, lights: 1, far: true, snap: false, blockT: 0.5, honk: false, hitT: 0.5, lean: 0.5, hl: 0.5, pv: 0.5, bk: 0.5, hp: 100, dk: 0,
             nx: null, nf: 0, nAng: 0.5, nSg: 0.5, turnAcc: 0.5, dead: false, park: 0.5,
             jx: 0.5, jz: 0.5, jd: 0.5, lx: 0.5, lz: 0.5, ld: 0.5, yT: 0.5, yGo: false, waitT: 0.5, hT: 0.5, tem: 0.5, why: 0 };   // (0.16.11: the junction ahead / behind, giving way, waiting, a tap of the horn, temper)   // (0.16.8: the next street chosen ahead, its turn, a dead end ahead, waiting there)
+        m.ix = k;                                                       // (0.62.0: the first RURAL_N are the countryside's few)
         m.lean = 0; m.hl = HALF_L[si]; m.nAng = 0; m.nSg = 0; m.turnAcc = 0; m.park = 0; m.yT = 0; m.waitT = 0; m.hT = -9; m.tem = R(); C.moving.push(m);
     }
     world.cars = C;
@@ -997,6 +1004,7 @@ function placeCar(m) {                              // on a main street near the
     for (let tries = 0; tries < 16 && nn; tries++) {
         const r = near[Math.floor(R() * nn)];
         if (!r || r.cls > 3 || !r.len) continue;
+        if (r.rur && (m.si === 8 || m.si === 9)) continue;            // (0.62.0: no taxi and no bus out in the countryside)
         const s = R() * r.len, k = Math.min(r.p.length / 3 - 1, Math.floor(s / r.len * (r.p.length / 3))) * 3;
         const d2 = (r.p[k] - ex) ** 2 + (r.p[k + 2] - ez) ** 2;
         if (d2 < minD * minD && tries < 12) continue;
@@ -1034,6 +1042,7 @@ function chooseNext(m) {
         let u = pass ? R() * total : 0;
         for (let i = 0; i < c.length; i += 2) {
             const q = c[i], f = c[i + 1]; if (q === r || (f === 1 && q.one) || !q.len) continue;
+            if (q.rur && (m.si === 8 || m.si === 9)) continue;            // (0.62.0, owner: "no bus and no taxi can go to that village; taxis are city only")
             if (!exits(q, f === 0 ? 1 : 0)) continue;                      // (0.16.23: never into a street with no way out at its far end: it stood there)
             if (q.len < 12) {                                              // (0.16.11: a street so short both its ends touch the junction: only in
                 const qp = q.p, qn = qp.length / 3 - 1, jx = r.p[e ? (r.p.length / 3 - 1) * 3 : 0], jz = r.p[e ? (r.p.length / 3 - 1) * 3 + 2 : 2];   // from its nearer end, never driven backwards)
@@ -1044,7 +1053,7 @@ function chooseNext(m) {
             if (dot < (q.ra !== r.ra ? -0.95 : -0.57)) continue;           // (more than ~125°: a turn back; 0.16.22: into / out of a roundabout the ring's curve makes the join sharp: up to ~160°)
             const sg = Math.atan2(-(TD[0] * TD[3] - TD[1] * TD[2]), dot);   // (signed: two quick turns the same way add up to a U-turn)
             if (!(q.ra || r.ra) && Math.abs(m.turnAcc + sg) > 2.05) continue;   // (0.16.22: round a ring the turns add up: not a U-turn)
-            const w = (q.cls <= 3 ? 4 : 1) * (1.2 + dot) * (r.ra && q.ra ? 0.45 : 1);   // (0.16.22: on a ring, an exit rather than another round)
+            const w = (q.cls <= 3 ? 4 : q.dirt ? 0.06 : 1) * (1.2 + dot) * (r.ra && q.ra ? 0.45 : 1);   // (0.16.22: on a ring, an exit rather than another round)
             if (!pass) { total += w; continue; }
             u -= w; if (u <= 0) { m.nx = q; m.nf = f; m.nAng = Math.acos(Math.max(-1, Math.min(1, dot))); m.nSg = Math.atan2(-(TD[0] * TD[3] - TD[1] * TD[2]), dot); m.dead = false; return; }
         }
@@ -1145,8 +1154,15 @@ function junctionsOf(m) {
     m.jx = p[kA]; m.jz = p[kA + 2]; m.jd = m.dir > 0 ? m.road.len - m.s : m.s;
     m.lx = p[kB]; m.lz = p[kB + 2]; m.ld = m.dir > 0 ? m.s : m.road.len - m.s;
 }
+const RURAL_N = 4;
 function farCheck(m) {                               // far from him (or never placed): put again on a main street near him, out of sight
     const ex = CU[1], ez = CU[2];
+    // (0.62.0, owner: "vehicles should be very few, not crowded; no bus and no taxi can go to that village") out in the countryside
+    // only the first RURAL_N cars drive (none a bus or a taxi); the others leave once out of his sight and wait for the town
+    if (world.rur && ex * ex + ez * ez > world.rur * world.rur && (m.ix >= RURAL_N || m.si === 8 || m.si === 9)) {
+        if (!m.far && (m.x - ex) * (m.x - ex) + (m.z - ez) * (m.z - ez) > 160 * 160) { m.far = true; m.road = null; m.nx = null; m.x = m.z = 1e9; m.v = 0; }
+        if (m.far) return;
+    }
     if (m.far || (m.x - ex) * (m.x - ex) + (m.z - ez) * (m.z - ez) > 420 * 420) { CU[5] = m.far && m.x > 1e8 ? 0 : 140; placeCar(m); }
 }
 // the car ahead on the same street, same way; near the junction also the cars just into the street it turns into (a queue goes on
