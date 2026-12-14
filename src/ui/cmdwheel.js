@@ -2,6 +2,7 @@
 // the police career opens it, the right stick points at an order, letting go of L gives it (a tap without pointing = the old L).
 // With the TV remote it opens from the Pause menu: ◀ ▶ choose, OK gives the order, Back closes. Orders: src/sim/cop.js CMDS.
 import { CMDS } from '../sim/cop.js';
+import { axis } from '../controls.js';   // (0.59.0: the right stick, or the mouse)
 
 export const cw = { open: false, sel: 0, moved: false, mode: 'hold' };
 let root = null, items = [], cap = null, sub = null, E = null;
@@ -46,8 +47,8 @@ export function openCmdWheel(mode) { if (!root) return false; cw.open = true; cw
 export function closeCmdWheel(give) { if (!cw.open) return ''; cw.open = false; root.style.display = 'none'; return give ? CMDS[cw.sel] : ''; }
 // the right stick (each frame while held open)
 export function cmdWheelStick() {
-    if (!cw.open) return; const g = MyPC.gamepad; if (!g || !g.axis) return;
-    const x = g.axis(2), y = g.axis(3); if (x * x + y * y < 0.3) return;
+    if (!cw.open) return;
+    const x = axis(2), y = axis(3); if (x * x + y * y < 0.3) return;
     let a = Math.atan2(x, -y); if (a < 0) a += Math.PI * 2;
     const k = Math.round(a / (Math.PI * 2 / CMDS.length)) % CMDS.length;
     if (k !== cw.sel || !cw.moved) { cw.sel = k; cw.moved = true; paint(); }

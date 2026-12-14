@@ -52,18 +52,20 @@ rebuild();
 // the controllers: how many, and the one the player moved last (its sticks are read; MyPC.gamepad.axis without a device only
 // follows the last pad whose BUTTON changed, so a stick moved before any button press read 0 when standalone). Kept from the
 // SDK's events, so nothing is asked (or allocated) per frame.
-export const pads = { n: 0, dev: undefined };
+// (0.59.0) n: the controllers plugged in; while the keyboard and mouse are the player's (km.on) it counts as one, so the game
+// plays as with a controller (free aim, the camera on the mouse, the prompts with the keys' names)
+export const pads = { np: 0, dev: undefined, get n() { return km.on ? Math.max(1, this.np) : this.np; } };
 let hooked = false;
 function hook() {
     const gp = MyPC.gamepad; if (hooked || !gp || !gp.on) return; hooked = true;
-    const set = (l) => { pads.n = l.length; if (!l.some(p => p.dev === pads.dev)) pads.dev = l.length ? l[0].dev : undefined; };
+    const set = (l) => { pads.np = l.length; if (!l.some(p => p.dev === pads.dev)) pads.dev = l.length ? l[0].dev : undefined; };
     if (gp.pads) set(gp.pads());
     gp.on('pads', set);
-    gp.on('axes', (a, dev) => { if (dev && (Math.abs(a[0]) > 0.3 || Math.abs(a[1]) > 0.3 || Math.abs(a[2]) > 0.3 || Math.abs(a[3]) > 0.3)) pads.dev = dev; });
-    gp.on('button', (i, p, v, dev) => { if (p && dev) pads.dev = dev; });
+    gp.on('axes', (a, dev) => { if (dev && (Math.abs(a[0]) > 0.3 || Math.abs(a[1]) > 0.3 || Math.abs(a[2]) > 0.3 || Math.abs(a[3]) > 0.3)) { pads.dev = dev; kmSet(false); } });
+    gp.on('button', (i, p, v, dev) => { if (p && dev) pads.dev = dev; if (p) kmSet(false); });   // (0.59.0: a controller's button: the controller is the player's again)
 }
 export function loadControls() {
-    hook();
+    hook(); loadKeys();
     let s = null; try { s = MyPC.load('pad', null); } catch (e) { s = null; }
     if (!s || typeof s !== 'object' || s.v !== 1) { rebuild(); return; }
     const sets = [s.f, s.d, s.p];
@@ -106,19 +108,23 @@ export function bindTo(c, a, btn) {
 export function isDefault(c) { const B = ctl.b[c], d = DEF[c]; for (let a = 0; a < B.length; a++) if (B[a] !== d[a]) return false; return true; }
 // how far the button of action a is held (0..1: the triggers are analog), on any controller
 export function val(c, a) {
+    const k = kb.b[c][a]; if (k >= KB0 && km.held[k - KB0]) return 1;   // (0.59.0: its key, held)
     const b = ctl.b[c][a], gp = MyPC.gamepad; if (b < 0 || !gp) return 0;
     const v = gp.value(b); return v > 0 ? v : gp.pressed(b) ? 1 : 0;
 }
 export function down(c, a) { return val(c, a) > 0.3; }
 // a stick's click works as a switch (pressed once: on until let go of in the game's own rule), any other button is held
-export function isClick(c, a) { const b = ctl.b[c][a]; return b === 10 || b === 11; }
-// the action of set c on button i (-1: none)
-export function actAt(c, i) { return i >= 0 && i < 20 ? ctl.rev[c][i] : -1; }
-export function btnOf(c, a) { return ctl.b[c][a]; }
+// (a key is always held: Shift runs while held)
+export function isClick(c, a) { if (km.on) return false; const b = ctl.b[c][a]; return b === 10 || b === 11; }
+// the action of set c on button i (-1: none); i >= KB0: a key or a mouse button (km below)
+export function actAt(c, i) { return i >= KB0 ? (i - KB0 < KMAX ? kb.rev[c][i - KB0] : -1) : i >= 0 && i < 20 ? ctl.rev[c][i] : -1; }
+// the button of action a: the key's while the keyboard is the player's (the prompts name what he presses)
+export function btnOf(c, a) { return km.on ? kb.b[c][a] : ctl.b[c][a]; }
 // the name of a button as printed on the player's controller (A B X Y by letter; ✕ ○ … on a PlayStation pad), else the
 // Nintendo names the game uses everywhere
 export function glyph(i) {
     if (i < 0) return '—';
+    if (i >= KB0) return keyName(i);
     if (i < 4 && MyPC.gamepad && MyPC.gamepad.label) { try { const s = MyPC.gamepad.label(i); if (s && s.length <= 2) return s; } catch (e) { /* older SDK */ } }
     return NAMES[i] || 'B' + i;
 }
@@ -135,3 +141,209 @@ export function stick(ix, iy, out) {
     out[0] = x * s; out[1] = y * s; out[2] = k;
     return out;
 }
+
+// ---------------------------------------------------------------- 0.59.0: the keyboard and the mouse
+// (owner 2026-12-14: "when a mouse and keyboard are connected and pressed, switch to them, map them, without touching the
+// controller's mapping"). Each key or mouse button the game knows gets an id from KB0 up, so the rest of the game reads it as
+// one more button (actAt, btnOf, glyph, val). Its own three sets, saved apart from the controller's: MyPC.save('keys').
+// The page only hears the keyboard once it has the focus (a click on the game): until then the TV's own keys go to My PC.
+export const KB0 = 100, KMAX = 120;
+const KCODE = [], KLBL = [];                          // id - KB0 -> KeyboardEvent.code ('M0'..'M4' the mouse's buttons, 'WU' / 'WD' its wheel), the name printed on it
+function keyId(code) {
+    if (!code) return -1;
+    let i = KCODE.indexOf(code); if (i < 0 && KCODE.length < KMAX) { i = KCODE.length; KCODE.push(code); KLBL.push(''); }
+    return i < 0 ? -1 : KB0 + i;
+}
+export function keyCode(id) { return id >= KB0 && id - KB0 < KCODE.length ? KCODE[id - KB0] : ''; }
+// the defaults (KeyboardEvent.code: where the key is, so WASD stays under the left hand on an AZERTY keyboard, as ZQSD)
+export const KDEF = [
+    ['KeyE', 'ShiftLeft', 'KeyF', 'M2', 'M0', 'WU', 'WD', 'KeyM', 'KeyW', 'KeyS', 'KeyA', 'KeyD', 'Space', 'KeyQ', 'KeyG', 'KeyT', 'KeyC', 'KeyR'],
+    ['KeyW', 'KeyS', 'Space', 'KeyE', 'KeyA', 'KeyD', 'KeyV', 'KeyH', 'KeyM', 'KeyR', 'KeyN', 'KeyB', '', 'KeyX', 'KeyQ', 'KeyG', 'KeyL', 'KeyT', 'KeyC'],
+    ['KeyZ', 'KeyH']                                                            // (the siren on the horn's key: a tap the siren, held the horn, as on a controller)
+];
+export const km = {
+    on: false,                                        // the keyboard and mouse are the player's (the last thing he used)
+    held: new Uint8Array(KMAX), taken: new Uint8Array(KMAX),   // held now; pressed in play and kept from My PC (its release too)
+    sens: 5, invY: false,                             // the mouse: speed 1..10, up / down inverted
+    dx: 0, dy: 0, vx: 0, vy: 0,                       // the mouse's movement since the last frame; a right stick made of it (the wheels, a cockpit, the aircraft)
+    lock: false, cap: null, ver: 0, onChange: null
+};
+export const kb = {
+    b: [new Int16Array(ACTS[0].length).fill(-1), new Int16Array(ACTS[1].length).fill(-1), new Int16Array(ACTS[2].length).fill(-1)],
+    rev: [new Int8Array(KMAX).fill(-1), new Int8Array(KMAX).fill(-1), new Int8Array(KMAX).fill(-1)]
+};
+function kbRebuild() { for (let c = 0; c < 3; c++) { const R = kb.rev[c], B = kb.b[c]; R.fill(-1); for (let a = 0; a < B.length; a++) if (B[a] >= KB0) R[B[a] - KB0] = a; } }
+function kbDefaults() { for (let c = 0; c < 3; c++) for (let a = 0; a < KDEF[c].length; a++) kb.b[c][a] = keyId(KDEF[c][a]); km.sens = 5; km.invY = false; kbRebuild(); }
+kbDefaults();
+const okCode = (s) => typeof s === 'string' && s.length > 0 && s.length < 24 && /^[A-Za-z0-9]+$/.test(s);
+function loadKeys() {
+    let s = null; try { s = MyPC.load('keys', null); } catch (e) { s = null; }
+    if (!s || typeof s !== 'object' || s.v !== 1) return;
+    if (s.lb && typeof s.lb === 'object') for (const k in s.lb) { const v = s.lb[k]; if (okCode(k) && typeof v === 'string' && v.length <= 3) { const i = keyId(k); if (i >= 0) KLBL[i - KB0] = v; } }
+    const sets = [s.f, s.d, s.p];
+    for (let c = 0; c < 3; c++) {
+        const L = sets[c]; if (!Array.isArray(L)) continue;
+        const B = kb.b[c], used = {};
+        for (let a = 0; a < B.length; a++) {
+            const v = a < L.length ? L[a] : KDEF[c][a];                       // (an action added later: its default key)
+            const id = okCode(v) && !used[v] ? keyId(v) : -1; B[a] = id; if (id >= 0) used[v] = 1;
+        }
+        for (let a = L.length; a < B.length; a++) if (B[a] >= 0 && L.indexOf(KDEF[c][a]) >= 0) B[a] = -1;   // (its default taken meanwhile)
+    }
+    km.sens = s.ms >= 1 && s.ms <= 10 ? s.ms | 0 : 5; km.invY = !!s.mi;
+    kbRebuild(); ctl.ver++;
+}
+export function saveKeys() {
+    ctl.ver++; km.ver++;
+    const codes = (c) => Array.from(kb.b[c], id => keyCode(id)), lb = {};
+    for (let c = 0; c < 3; c++) for (const id of kb.b[c]) { const k = keyCode(id); if (k && KLBL[id - KB0]) lb[k] = KLBL[id - KB0]; }
+    try { MyPC.save('keys', { v: 1, f: codes(0), d: codes(1), p: codes(2), lb, ms: km.sens, mi: km.invY ? 1 : 0 }); } catch (e) { /* standalone without storage */ }
+}
+export function resetKeys() { kbDefaults(); saveKeys(); }
+// action a of set c on key id (-1: none); the action that had it takes a's old key (a swap, as on the controller)
+export function kbBind(c, a, id) {
+    const B = kb.b[c], old = B[a];
+    if (id >= KB0) { const o = kb.rev[c][id - KB0]; if (o >= 0 && o !== a) B[o] = old; }
+    B[a] = id; kbRebuild(); saveKeys();
+}
+export function kbDefault(c) { const B = kb.b[c]; for (let a = 0; a < B.length; a++) if (keyCode(B[a]) !== KDEF[c][a]) return false; return true; }
+// the name of a key or mouse button: the letter printed on it (learnt from the keyboard itself), else from its place
+let textOf = () => ({});
+export function keyText(f) { textOf = f; }
+const KN = { Space: 'k_space', Enter: '↵', NumpadEnter: '↵', Backspace: '⌫', Tab: 'Tab', CapsLock: 'Caps', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→',
+    ShiftLeft: 'Shift', ShiftRight: 'Shift', ControlLeft: 'Ctrl', ControlRight: 'Ctrl', AltLeft: 'Alt', AltRight: 'Alt', MetaLeft: 'Win', MetaRight: 'Win',
+    M0: 'k_m0', M1: 'k_m1', M2: 'k_m2', M3: 'k_m3', M4: 'k_m4', WU: 'k_wu', WD: 'k_wd', Delete: 'Del', Insert: 'Ins', Home: 'Home', End: 'End', PageUp: 'PgUp', PageDown: 'PgDn' };
+export function keyName(id) {
+    if (id < KB0 || id - KB0 >= KCODE.length) return '—';
+    const code = KCODE[id - KB0], n = KN[code];
+    if (n && n.indexOf('k_') === 0) return textOf()[n] || code;
+    if (KLBL[id - KB0]) return KLBL[id - KB0];
+    if (n) return n;
+    if (/^Key[A-Z]$/.test(code)) return code.slice(3);
+    if (/^Digit\d$/.test(code)) return code.slice(5);
+    if (/^Numpad/.test(code)) return 'Num ' + code.slice(6);
+    return code.length > 6 ? code.slice(0, 6) : code;
+}
+export function isMouse(id) { const k = keyCode(id); return k.length === 2 && (k[0] === 'M' || k[0] === 'W'); }
+// a stick read: the controller's axis i; with the keyboard and mouse, the mouse's own stick for the right one (2, 3)
+export function axis(i) {
+    const gp = MyPC.gamepad; let v = gp ? +gp.axis(i, pads.dev) || 0 : 0;
+    if (km.on && (i === 2 || i === 3)) { const m = i === 2 ? km.vx : km.vy; if (Math.abs(m) > Math.abs(v)) v = m; }
+    return v;
+}
+// the mouse's stick from its movement this frame (a push that eases back to the middle; nothing allocated)
+export function kmStick(dt, dx, dy) {
+    const k = Math.exp(-dt * 5); km.vx = km.vx * k + dx * 0.012; km.vy = km.vy * k + dy * 0.012;
+    const m = Math.sqrt(km.vx * km.vx + km.vy * km.vy); if (m > 1) { km.vx /= m; km.vy /= m; } else if (m < 0.02) km.vx = km.vy = 0;
+}
+export function kmSet(on) {
+    if (km.on === on) return;
+    km.on = on; km.ver++; ctl.ver++; km.vx = km.vy = 0;
+    if (!on) kmRelease();
+    if (km.onChange) km.onChange(on);
+}
+let kmPress = null;
+export function kmRelease() {                                          // every key let go of (the page lost the focus, a pause)
+    for (let i = 0; i < KMAX; i++) { km.held[i] = 0; if (km.taken[i]) { km.taken[i] = 0; if (kmPress) kmPress(KB0 + i, false); } }
+}
+// the keys a TV remote sends too (arrows, OK, Back, the colour and media keys): they never switch the controls over
+function remoteKey(k) { return (k >= 37 && k <= 40) || k === 13 || k === 10009 || k >= 400; }
+// H: wants(id, keyCode) a key the game takes now (in play, bound); press(id, down) its press; playing() the mouse may be
+// locked to the picture (in play); el the picture. The listeners sit on the window and catch first: a key the game takes
+// never reaches My PC (no Space as OK nor Shift as Run behind the player's own action).
+export function kmInit(H) {
+    kmPress = H.press;
+    let touchT = -1e9, capKey = 0;
+    try {                                                                // the letters as this keyboard prints them (Z Q S D on an AZERTY one)
+        if (navigator.keyboard && navigator.keyboard.getLayoutMap) navigator.keyboard.getLayoutMap().then((m) => {
+            for (let i = 0; i < KCODE.length; i++) { const k = m.get(KCODE[i]); if (k && k.length === 1 && /^Key|^Digit/.test(KCODE[i])) KLBL[i] = k.toUpperCase(); }
+            km.ver++; ctl.ver++;
+        }).catch(() => { });
+    } catch (e) { /* not offered in this frame */ }
+    const fromTouch = (e) => (e.sourceCapabilities && e.sourceCapabilities.firesTouchEvents) || performance.now() - touchT < 900;
+    const learn = (id, e) => { const k = e.key; if (k && k.length === 1 && k !== ' ' && /^Key|^Digit/.test(e.code)) { const u = k.toUpperCase(); if (KLBL[id - KB0] !== u) { KLBL[id - KB0] = u; km.ver++; ctl.ver++; } } };
+    const kd = (e) => {
+        const kc = e.keyCode | 0; if (kc === 229) return;                 // (a text composition)
+        const code = e.code || (kc ? 'K' + kc : '');
+        if (km.cap) {                                                    // the menu waits for a key to bind
+            if (kc === 9 || kc === 117 || kc >= 400) return;               // (Tab, F6, the media keys: My PC's)
+            e.preventDefault(); e.stopPropagation(); capKey = kc; if (e.repeat) return;
+            if (!remoteKey(kc)) kmSet(true);
+            const id = kc === 27 || kc === 10009 ? -2 : kc === 8 || kc === 46 ? -1 : keyId(code);   // (Esc: cancel; Backspace / Delete: no key)
+            if (id >= KB0) learn(id, e);
+            km.cap(id);
+            return;
+        }
+        if (remoteKey(kc) && !km.on) return;                              // (a remote's key while the controller plays: My PC's, as always)
+        if (kc === 27 || kc === 9 || kc === 117 || kc === 10009) { if (!remoteKey(kc)) kmSet(true); return; }   // (Esc: the menu; Tab, F6: My PC's)
+        const id = keyId(code); if (id < 0) return;
+        if (!remoteKey(kc)) kmSet(true);
+        const i = id - KB0;
+        learn(id, e);
+        if (km.taken[i]) { e.preventDefault(); e.stopPropagation(); return; }   // (the key's repeats)
+        if (e.repeat) return;
+        km.held[i] = 1;
+        if (H.wants(id, kc)) { e.preventDefault(); e.stopPropagation(); km.taken[i] = 1; H.press(id, true); }
+    };
+    const ku = (e) => {
+        const kc = e.keyCode | 0;
+        if (capKey && kc === capKey) { capKey = 0; e.preventDefault(); e.stopPropagation(); return; }
+        const i = KCODE.indexOf(e.code || (kc ? 'K' + kc : '')); if (i < 0) return;
+        km.held[i] = 0;
+        if (km.taken[i]) { km.taken[i] = 0; e.preventDefault(); e.stopPropagation(); H.press(KB0 + i, false); }
+    };
+    const md = (e) => {
+        if (fromTouch(e)) return;
+        if (km.cap) {                                                    // (the first click only gives the page the focus)
+            if (!document.hasFocus()) return;
+            e.preventDefault(); e.stopPropagation(); kmSet(true); km.cap(keyId('M' + e.button)); return;
+        }
+        if (!km.lock) {
+            if (H.playing() && e.button === 0) { kmSet(true); try { window.focus(); } catch (x) { } try { H.el.requestPointerLock(); } catch (x) { } e.preventDefault(); }
+            return;
+        }
+        kmSet(true);
+        const id = keyId('M' + e.button), i = id - KB0; if (id < 0) return;
+        km.held[i] = 1; e.preventDefault();
+        if (!km.taken[i] && H.wants(id, 0)) { km.taken[i] = 1; H.press(id, true); }
+    };
+    const mu = (e) => {
+        const i = KCODE.indexOf('M' + e.button); if (i < 0) return;
+        km.held[i] = 0;
+        if (km.taken[i]) { km.taken[i] = 0; H.press(KB0 + i, false); }
+    };
+    const wh = (e) => {
+        if (fromTouch(e) || !e.deltaY) return;
+        const id = keyId(e.deltaY < 0 ? 'WU' : 'WD');
+        if (km.cap) { if (document.hasFocus()) { e.preventDefault(); kmSet(true); km.cap(id); } return; }
+        if (!km.lock) return;
+        e.preventDefault(); kmSet(true);
+        if (H.wants(id, 0)) { H.press(id, true); H.press(id, false); }  // (a notch: pressed and let go)
+    };
+    const mm = (e) => { if (!km.lock) return; const x = e.movementX || 0, y = e.movementY || 0; if (x || y) { km.dx += x; km.dy += y; kmSet(true); } };
+    const plc = () => {                                                // (Esc frees the mouse in the browser itself: the game pauses, H.lost)
+        const was = km.lock; km.lock = document.pointerLockElement === H.el;
+        if (!km.lock) { km.dx = km.dy = 0; if (was && !unlocking && H.lost) H.lost(); unlocking = false; }
+    };
+    const cm = (e) => { if (km.lock || km.cap) e.preventDefault(); };
+    const ts = () => { touchT = performance.now(); };
+    const bl = () => kmRelease();
+    window.addEventListener('keydown', kd, true); window.addEventListener('keyup', ku, true);
+    window.addEventListener('mousedown', md, true); window.addEventListener('mouseup', mu, true);
+    window.addEventListener('wheel', wh, { capture: true, passive: false }); window.addEventListener('mousemove', mm, true);
+    window.addEventListener('contextmenu', cm, true); window.addEventListener('touchstart', ts, { capture: true, passive: true });
+    window.addEventListener('blur', bl);
+    document.addEventListener('pointerlockchange', plc);
+    return () => {
+        window.removeEventListener('keydown', kd, true); window.removeEventListener('keyup', ku, true);
+        window.removeEventListener('mousedown', md, true); window.removeEventListener('mouseup', mu, true);
+        window.removeEventListener('wheel', wh, { capture: true }); window.removeEventListener('mousemove', mm, true);
+        window.removeEventListener('contextmenu', cm, true); window.removeEventListener('touchstart', ts, { capture: true });
+        window.removeEventListener('blur', bl); document.removeEventListener('pointerlockchange', plc);
+        try { if (document.pointerLockElement) document.exitPointerLock(); } catch (x) { }
+    };
+}
+// the mouse's movement since the last frame, taken (main.js turns the camera with it, or feeds the mouse's stick)
+export function kmTake(out) { out[0] = km.dx; out[1] = km.dy; km.dx = km.dy = 0; return out; }
+let unlocking = false;
+export function kmUnlock() { try { if (document.pointerLockElement) { unlocking = true; document.exitPointerLock(); } } catch (x) { } }

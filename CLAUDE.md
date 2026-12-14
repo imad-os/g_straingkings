@@ -905,6 +905,25 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   quit mid-music continues on the next ride). Every vehicle with the radio goes through the one `inCar` edge in main.js (stolen /
   police / patrol cars too; boats and aircraft have no radio). Dev: `SK.openAppId`. Check: `tests/radio.mjs` section 4 (needs the newer SDK
   `_ref/g/sdk`: the old one lacks `MyPC.back`).
+- **0.59.0 keyboard and mouse** (owner 2026-12-14: "when a mouse and keyboard are connected and pressed it should switch to
+  them, be able to map them, and not affect the controller mappings"). Done from Claude Duet, no browser: `tests/keys-logic.mjs`
+  (src/controls.js with a stand-in My PC and window) and the node tests pass; not played with a real keyboard or mouse on the TV.
+  **How:** each key (`KeyboardEvent.code`, so WASD stays under the hand on AZERTY as ZQSD; the printed letter learnt from
+  `e.key` / `navigator.keyboard.getLayoutMap`) or mouse button (`M0`..`M4`, the wheel `WU` / `WD`) gets an id from `KB0` (100);
+  `kb.b[set][action]` (own three sets, every action incl. walking / steering) saved as `MyPC.save('keys')` (codes, labels, mouse
+  speed `ms`, invert `mi`), the controller's `ctl` / `'pad'` untouched. `actAt` / `btnOf` / `glyph` / `val` / `down` read both;
+  `btnOf` gives the key while `km.on` (prompts name the key); `isClick` false on a keyboard (Shift held sprints); `pads.n` is a getter
+  that counts the keyboard as one controller (free aim, camera rules). **Switching:** `km.on` on any key a TV remote can't send
+  (not arrows / OK / Back / >= 400) or a mouse use; off on a controller button or stick, or a key through My PC while the page has
+  no focus. **Events** (`kmInit`, window capture, before the SDK's own `forwardKey`): in play a bound key is taken (preventDefault +
+  stopPropagation, so My PC gets no Space-as-OK etc.) and comes to `onButton(id)`; over a screen (map, phone, lock, wheels, talk)
+  the SDK's keys (arrows, Enter, Space, Z, Shift, X, Esc, Backspace, P) still go to My PC for the screens' remote controls; Esc,
+  Tab, F6 never taken. The mouse: first click locks it to the canvas (pointer lock, sandbox allows it), on foot it turns the camera
+  (`lookBy`, `km.sens`, x0.6 aiming), elsewhere it pushes a decaying virtual right stick (`axis(2/3)`: radio / police wheels,
+  cockpit, aircraft; not the city map). Unlocked by the browser (Esc): the menu opens (`kmLost`). The page hears the keyboard only
+  after a click (My PC keeps the focus): a toast says so when W A S D F G arrive as `keys2`. **Menu:** Settings > Keyboard and
+  mouse (`keys` screen, rows `kbind`, capture overlay on the pick box: Esc cancels, Backspace clears), mouse speed and invert, reset.
+  Strings in src/i18n-keys.js.
 - **0.58.0 towns beyond Tangier, the coach, fuel** (owner 2026-12-14: "add all cities between Tangier and Sidi Kacem and their
   roads, real road maps ... Sidi Kacem with roads and buildings like real life ... Douar Ouled Yahya [the mosque at 34.3683507,
   -5.658533] ... cars should have a fuel indicator, gas stations, highway rest areas with restaurants and gas stations, the real bus

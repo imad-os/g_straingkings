@@ -11,7 +11,7 @@
 // are described by build(screen) (texts, values, choices); the DOM is built once per screen and paint() only sets texts and
 // classes. Nothing here runs per frame: only on a press or a settings change.
 import { CUSTOM, COUNT, load, modeText, valueText, setIdx, optText, pips } from '../settings.js';
-import { DEF_XCOL, POLICE, ACTS, RADIO_ACTS, MOVE_ACTS, FOOT, DRIVE, ctl, XCOLS, XSIZES, bindTo, resetControls, isDefault, glyph, saveControls } from '../controls.js';
+import { DEF_XCOL, POLICE, ACTS, RADIO_ACTS, MOVE_ACTS, FOOT, DRIVE, ctl, XCOLS, XSIZES, bindTo, resetControls, isDefault, glyph, saveControls, KB0, km as KMS, kb, kbBind, kbDefault, resetKeys, saveKeys, keyName } from '../controls.js';
 import { strokeRoute } from './gps.js';
 import { ACCENTS, HUD_PARTS, hudOpt, applyTheme, saveHud, resetHud, isDefaultHud } from './theme.js';
 import { MAP_CATS, mapIcon, mapState, setMapState } from './mapicons.js';
@@ -25,17 +25,17 @@ let pf = -1;                                               // in the panel: the 
 let armId = '', armT = 0;                                  // a row that asks for a second OK (a reset, New game) and until when
 let MS = [];                                               // the Missions screen's list (E.missions(), when it opens)
 let P = {};                                                // the panel's parts
-const pick = { open: false, c: 0, a: 0, f: 0, el: null, title: null, sub: null, grid: null, tiles: [] };   // the button grid
+const pick = { open: false, kb: false, c: 0, a: 0, f: 0, el: null, title: null, sub: null, grid: null, tiles: [] };   // the button grid
 export const menuState = { open: false, map: false, title: false, top: false };   // title: the title screen; map: a map is on the panel (main.js: no live frames then)
 
-const PARENT = { settings: 'main', dev: 'main', missions: 'main', graphics: 'settings', controls: 'settings', audio: 'settings', hudset: 'settings', game: 'settings', goto: 'dev' };
-const PREVIEW = { settings: 1, graphics: 1, controls: 1, audio: 1, hudset: 1, game: 1, dev: 1 };   // a page's row shows that page's rows in the panel
-const DENSE = { graphics: 1, controls: 1, audio: 1, hudset: 1, dev: 1 };                    // long pages: smaller rows
+const PARENT = { settings: 'main', dev: 'main', missions: 'main', graphics: 'settings', controls: 'settings', keys: 'settings', audio: 'settings', hudset: 'settings', game: 'settings', goto: 'dev' };
+const PREVIEW = { settings: 1, graphics: 1, controls: 1, keys: 1, audio: 1, hudset: 1, game: 1, dev: 1 };   // a page's row shows that page's rows in the panel
+const DENSE = { graphics: 1, controls: 1, keys: 1, audio: 1, hudset: 1, dev: 1 };                    // long pages: smaller rows
 const AROWS = ['master', 'fx', 'veh', 'amb', 'music', 'ui', 'radio', 'gps'];      // Settings > Audio (0.8.0)
 const MI_CYCLE = [3, 1, 2, 0];                                                   // the map icons' choices: both maps, minimap, city map, off
 const PICK_ORDER = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, -1, 12, 13, 14, 15];       // the grid's buttons, four to a row
 const IMPACT = { preset: 3, fps: 3, res: 3, numbers: 0, shadows: 3, surface: 2, build: 3, view: 2, people: 2, cars: 1, carq: 2, reset: 0 };
-function shape(b) { return b < 0 ? 'gn' : b < 4 ? 'gf' : b < 8 ? 'gs' : b < 10 ? 'gx' : b < 12 ? 'gk' : 'gd'; }   // a button's chip: face, shoulder, small, stick, D-pad, none
+function shape(b) { return b < 0 ? 'gn' : b >= KB0 ? 'gkb' : b < 4 ? 'gf' : b < 8 ? 'gs' : b < 10 ? 'gx' : b < 12 ? 'gk' : 'gd'; }   // a button's chip: face, shoulder, small, stick, D-pad, none
 function chip(b, parent, big) { return el('span', 'bg ' + shape(b) + (big ? ' big' : ''), glyph(b), parent); }
 function el(tag, cls, text, parent) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; }
 function setText(e, s) { if (e && e.textContent !== s) e.textContent = s; }
@@ -117,6 +117,7 @@ function build(name) {
         const M = E.mix();
         I.push(sub('graphics', t.n_graphics, modeText(S, t) + '  ·  ' + valueText(S, 'res', t), t.p_graphics, go('graphics')));
         I.push(sub('controls', t.n_controls, ctlDefault() ? t.c_default : t.c_custom, t.p_controls, go('controls')));
+        I.push(sub('keys', t.n_keys, kbDefault(FOOT) && kbDefault(DRIVE) && kbDefault(POLICE) && KMS.sens === 5 && !KMS.invY ? t.c_default : t.c_custom, t.p_keys, go('keys')));   // (0.59.0)
         I.push(sub('audio', t.n_audio, t.a_master + '  ·  ' + pct(t, M.master), t.p_audio, go('audio')));
         I.push(sub('hudset', t.n_hudset, hudOpt.on ? t.accents[hudOpt.acc] + '  ·  ' + t.hsizes[hudOpt.size] : t.off, t.p_hudset, go('hudset')));
         I.push(sub('game', t.n_game, E.seasonText() + '  ·  ' + t.n_blood + ' ' + (E.blood() ? t.on : t.off).toLowerCase() + '  ·  ' + E.ageText(), t.p_game, go('game')));
@@ -178,6 +179,23 @@ function build(name) {
         I.push(opt('xsize', t.c_xsize, t.c_xsizeP, t.xsizeV, ctl.xsize, (i) => { ctl.xsize = i; saveControls(); }, { xh: 1 }));
         sec('');
         I.push(act('creset', t.c_reset, '', t.c_resetP, () => { resetControls(); E.controlsChanged(); E.toast(t.c_resetDone); }, { conf: 1 }));
+    } else if (name === 'keys') {                            // (0.59.0) the keyboard and the mouse: every action, walking and steering too
+        for (let c = 0; c < 3; c++) {
+            if (c === POLICE && !E.isCop()) continue;
+            sec(c === POLICE ? t.c_police : c ? t.c_drive : t.c_foot);
+            const order = ACTS[c].map((id, i) => i), k = ACTS[c].indexOf('kick');
+            if (k >= 0) { order.splice(k, 1); order.splice(ACTS[c].indexOf('attack') + 1, 0, k); }
+            for (const m of MOVE_ACTS[c].slice().reverse()) { order.splice(order.indexOf(m), 1); order.unshift(m); }   // (walking / steering first)
+            for (const a of order) {
+                if (c === DRIVE && RADIO_ACTS.indexOf(a) >= 0 && !E.radioOk()) continue;
+                I.push({ id: 'k' + c + '_' + a, k: 'kbind', c, a, n: t['a_' + ACTS[c][a]], v: keyName(kb.b[c][a]), chip: kb.b[c][a], d: c === POLICE ? t.km_policeP : c ? t.km_driveP : t.km_footP });
+            }
+        }
+        sec(t.km_mouse);
+        I.push(lvl('msens', t.km_sens, t.km_sensP, KMS.sens, 10, '⁦' + KMS.sens + ' / 10⁩', (v) => { KMS.sens = Math.max(1, v); saveKeys(); }));
+        I.push(opt('minv', t.km_inv, t.km_invP, OF(t), KMS.invY ? 1 : 0, (i) => { KMS.invY = !!i; saveKeys(); }));
+        sec('');
+        I.push(act('kreset', t.km_reset, '', t.km_resetP, () => { resetKeys(); E.controlsChanged(); E.toast(t.km_resetDone); }, { conf: 1 }));
     } else if (name === 'audio') {
         const M = E.mix();
         sec(t.s_audio);
@@ -221,7 +239,7 @@ function render(items) {
     elList.textContent = ''; rows = []; listY = -1;
     for (const r of items) {
         if (r.s !== undefined) { el('div', 'gs-sec', r.s, elList); continue; }
-        const e = el('div', 'gm-item' + (r.k === 'sub' ? ' sub' : '') + (r.k === 'bind' ? ' ck' : ''), null, elList);
+        const e = el('div', 'gm-item' + (r.k === 'sub' ? ' sub' : '') + (r.k === 'bind' || r.k === 'kbind' ? ' ck' : ''), null, elList);
         const l = el('div', 'l', null, e);
         if (r.icon !== undefined) { const cv = el('canvas', 'mi', null, l); cv.width = cv.height = 64; mapIcon(cv.getContext('2d'), r.icon, 32, 32, 26); }
         const n = el('span', null, r.n, l);
@@ -297,6 +315,7 @@ function buildRight() {
         const B = P.pad.querySelectorAll('[data-b]'); for (let k = 0; k < B.length; k++) P.padB[B[k].getAttribute('data-b')] = B[k];
         P.note = el('div', 'ck-note', t.c_sticks, card);
     }
+    if (screen === 'keys') P.note = el('div', 'ck-note', t.km_note, card);
     if (screen === 'hudset') buildPreview(card);
     if (screen === 'dev') mapParts(card, t);
 }
@@ -306,9 +325,10 @@ function mapParts(card, t) {
     for (let k = 0; k < 3; k++) P.chipEls.push(el('div', 'gm-chip', t.heights[k], P.chips));
 }
 function buildFoot() {
-    const t = E.t(), pad = E.pads() > 0, A = pad ? 'A' : 'OK', B = pad ? 'B' : '↩';
+    const t = E.t(), kmo = KMS.on, pad = !kmo && E.pads() > 0, A = kmo ? '↵' : pad ? 'A' : 'OK', B = kmo ? 'Esc' : pad ? 'B' : '↩';   // (0.59.0: Enter / Esc on a keyboard)
     elFoot.textContent = '';
     const hint = (key, cls, text) => { const s = el('span', null, null, elFoot); el('span', 'k ' + (cls || ''), key, s); s.appendChild(document.createTextNode(text)); };
+    if (pick.open && pick.kb) { hint('Esc', 'b', t.f_cancel); hint('⌫', '', t.f_nokey); return; }
     if (pick.open) { hint(A, 'a', t.f_assign); hint(B, 'b', t.f_cancel); hint('◀ ▶ ▲ ▼', '', t.f_choose); return; }
     if (screen === 'missions') {
         const m = rows[focus] && rows[focus].m;
@@ -318,7 +338,7 @@ function buildFoot() {
     if (screen === 'goto') { hint(A, 'a', t.f_go); hint(B, 'b', t.f_back); hint('◀ ▶', '', t.go_height); hint('▲ ▼', '', t.f_choose); return; }
     if (pf >= 0) { hint(A, 'a', screen === 'shop' ? t.f_take : t.f_set); hint(B, 'b', t.f_back); hint('▲ ▼', '', t.f_choose); return; }
     const r = rows[focus] && rows[focus].d;
-    hint(A, 'a', !r ? t.f_select : r.k === 'opt' || r.k === 'grp' ? t.f_options : r.k === 'sub' ? t.f_open : r.k === 'bind' ? t.f_change : t.f_select);
+    hint(A, 'a', !r ? t.f_select : r.k === 'opt' || r.k === 'grp' ? t.f_options : r.k === 'sub' ? t.f_open : r.k === 'bind' || r.k === 'kbind' ? t.f_change : t.f_select);
     if (screen === 'title') { hint('▲ ▼', '', t.f_choose); return; }
     hint(B, 'b', screen === 'main' ? t.f_resume : screen === 'shop' ? t.f_leave : t.f_back);
     if (r && (r.k === 'opt' || r.k === 'lvl' || r.k === 'cyc' || r.step)) hint('◀ ▶', '', screen === 'dev' && r.id === 'goto' ? t.f_place : t.f_change);
@@ -345,7 +365,7 @@ function paint() {
         const R0 = rows[k], r = R0.d;
         R0.el.classList.toggle('f', k === focus); R0.el.classList.toggle('held', k === focus && pf >= 0); R0.el.classList.toggle('dim', !!r.dim);
         setText(R0.n, r.n);
-        if (r.k === 'bind') { if (R0.chipB !== r.chip) { R0.v.textContent = ''; chip(r.chip, R0.v); R0.chipB = r.chip; } }
+        if (r.k === 'bind' || r.k === 'kbind') { const key = r.k === 'kbind' ? r.chip + ':' + r.v : r.chip; if (R0.chipB !== key) { R0.v.textContent = ''; chip(r.chip, R0.v); R0.chipB = key; } }   // (a key's name: learnt from the keyboard)
         else setText(R0.v, armId === r.id && armT > now ? r.confV || t.f_again : r.v || '');
     }
     if (screen === 'title') { setText(elTitleSub, t.ti_tag); setText(elTitleVer, 'v' + E.version()); buildFoot(); follow(); return; }
@@ -380,6 +400,7 @@ function paintPanel(t, S) {
         setText(P.mode, modeText(S, t) + '  ·  ' + valueText(S, 'res', t));
     }
     if (screen === 'controls') paintControls(t, r);
+    if (screen === 'keys') paintKeys(t, r);
     if (screen === 'hudset') paintPreview();
     if (P.map && screen === 'dev') {
         const on = !!r.map;
@@ -488,6 +509,7 @@ export function menuInput(action) {
     else if (r.k === 'lvl') r.set(r.val >= r.max ? 0 : r.val + 1);
     else if (r.k === 'cyc') r.step(1);
     else if (r.k === 'bind') { pickOpen(r.c, r.a); return true; }
+    else if (r.k === 'kbind') { capOpen(r.c, r.a); return true; }
     else if (r.conf && !(armId === r.id && armT > performance.now())) { armId = r.id; armT = performance.now() + 4000; }
     else { armId = ''; const s0 = screen; r.go(); if (screen !== s0) return true; }
     if (menuState.open) paint();
@@ -612,7 +634,7 @@ function pickOpen(c, a) {
     pick.el.style.display = 'flex'; void pick.el.offsetWidth; pick.el.classList.add('on');
     paintPick(); buildFoot();
 }
-function pickClose() { if (!pick.el) return; pick.open = false; pick.el.classList.remove('on'); pick.el.style.display = 'none'; }
+function pickClose() { KMS.cap = null; if (!pick.el) return; pick.open = false; pick.kb = false; pick.el.classList.remove('on'); pick.el.style.display = 'none'; }
 function paintPick() {
     const t = E.t(), c = pick.c, cur = ctl.b[c][pick.a];
     setText(pick.title, t.c_pick); setText(pick.sub, aname(c, pick.a) + '  ·  ' + ctxName(t, c)); setText(pick.note, t.c_pickP);
@@ -624,6 +646,7 @@ function paintPick() {
 }
 function pickInput(action) {
     if (action === 'cancel' || action === 'menu') { pickClose(); paint(); return true; }
+    if (pick.kb) return true;                                    // (a key to bind: it comes from the keyboard itself, capGot)
     const rtl = document.documentElement.dir === 'rtl', n = PICK_ORDER.length;
     if (action === 'left' || action === 'right') { const d = (action === 'right' ? 1 : -1) * (rtl ? -1 : 1), row = pick.f - pick.f % 4; pick.f = row + (pick.f % 4 + d + 4) % 4; paintPick(); return true; }
     if (action === 'up' || action === 'down') { pick.f = (pick.f + (action === 'down' ? 4 : n - 4)) % n; paintPick(); return true; }
@@ -634,6 +657,37 @@ function pickInput(action) {
     paint();
     return true;
 }
+
+// (0.59.0) Settings > Keyboard and mouse: the action's key, big, and the set it belongs to
+function paintKeys(t, r) {
+    if (r.k !== 'kbind') { P.big.className = 'gm-big'; return; }
+    P.big.textContent = ''; P.big.className = 'gm-big ck-big'; P.big.style.display = '';
+    chip(r.chip, P.big, true); el('span', 'ctx', ctxName(t, r.c), P.big);
+}
+// the next key or mouse button pressed is the action's (src/controls.js KMS.cap): Esc cancels, Backspace / Delete leaves it free
+function capOpen(c, a) {
+    pick.open = true; pick.kb = true; pick.c = c; pick.a = a;
+    pick.grid.textContent = ''; pick.tiles = [];
+    const tl = el('div', 'pk-tile f cur', null, pick.grid); chip(kb.b[c][a], tl, true); el('div', 'u', E.t().c_now, tl);
+    pick.el.style.display = 'flex'; void pick.el.offsetWidth; pick.el.classList.add('on');
+    paintCap(); buildFoot();
+    KMS.cap = capGot;
+}
+function paintCap() {
+    if (!pick.open || !pick.kb) return;
+    const t = E.t();
+    setText(pick.title, t.km_press); setText(pick.sub, aname(pick.c, pick.a) + '  ·  ' + ctxName(t, pick.c));
+    setText(pick.note, document.hasFocus() ? t.km_pressP : t.km_focus + '  ' + t.km_pressP);
+}
+function capGot(id) {
+    if (!pick.open || !pick.kb) return;
+    if (id === -2) { pickClose(); paint(); return; }
+    const c = pick.c, a = pick.a, b = id >= KB0 ? id : -1, was = kb.b[c][a], other = b >= 0 ? kb.rev[c][b - KB0] : -1;
+    kbBind(c, a, b); pickClose(); E.controlsChanged();
+    E.toast(aname(c, a) + '  ' + keyName(b) + (other >= 0 && other !== a ? '   ·   ' + aname(c, other) + '  ' + keyName(was) : ''));
+    paint();
+}
+if (typeof window !== 'undefined') window.addEventListener('focus', () => paintCap());   // (the first click gave the page the keyboard)
 
 // ---------------------------------------------------------------- the city map (drawn once, then the markers)
 function drawMap(sel) {

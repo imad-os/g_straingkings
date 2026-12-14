@@ -90,7 +90,7 @@ import { UNITS } from './sim/uniforms.js';   // (0.42.0)
 import { AR, arrestBusy, arrestPlayer, arrestPoses, CUST } from './sim/arrest.js';   // (0.52.0 the handcuffs)
 import { cop, copInit, copStep, copReset, command as copCommand, lastFound, acceptCall, declineCall, KINDS as COP_KINDS, CMDS as COP_CMDS, copRespawn } from './sim/cop.js';   // (0.41.0 the officer's work)
 import { cw, initCmdWheel, openCmdWheel, closeCmdWheel, cmdWheelStick, cmdWheelInput } from './ui/cmdwheel.js';
-import { FOOT, DRIVE, POLICE, P as PA, F, D, ACTS, ctl, CAM_SPEEDS, XCOLS, XSIZES, loadControls, val, down, actAt, btnOf, glyph, stick, isClick, pads as PADS } from './controls.js';
+import { FOOT, DRIVE, POLICE, P as PA, F, D, ACTS, ctl, CAM_SPEEDS, XCOLS, XSIZES, loadControls, val, down, actAt, btnOf, glyph, stick, isClick, pads as PADS, km as KM, KB0, axis, kmInit, kmTake, kmStick, kmSet, kmRelease, kmUnlock, keyText } from './controls.js';
 import { bigmap, initBigmap, openBigmap, bigmapInput, bigmapPad, bigmapButton, bigmapPrepare, bigmapReset } from './ui/bigmap.js';
 import { findRoute, reachable, routeInfo, carRoute, walkRoute, snapTo, routeLen, routeReset } from './sim/route.js';
 import { region, loadRegions, regionOf, isTown, townBase, kmTo, fare, rideMinutes, nameOf, stopsOf } from './sim/region.js';   // (0.58.0 the towns beyond Tangier)
@@ -417,7 +417,7 @@ function camGuard() {
     if (cockpitOn()) { cockpitCamera(eye, look); if (camOk()) return; }
     if (goodOn) for (let i = 0; i < 3; i++) { eye[i] = GOOD[i]; look[i] = GOOD[i + 3]; }
 }
-function pad(i) { if (!MyPC.gamepad) return 0; const v = MyPC.gamepad.axis(i, PADS.dev); return !(Math.abs(v) >= 0.15) ? 0 : v; }   // (0.55.1: a missing axis reads 0, never NaN: the first-person head's turn kept one)
+function pad(i) { const v = axis(i); return !(Math.abs(v) >= 0.15) ? 0 : v; }   // (0.59.0 axis: the right stick is the mouse's too)   // (0.55.1: a missing axis reads 0, never NaN: the first-person head's turn kept one)
 // the car's controls (0.6.4): the left stick steers (analog, a round dead zone, finer near the middle), the triggers or the
 // buttons the player chose (Settings > Controls) for gas / brake / handbrake; the remote's arrows: ▲ gas, ▼ brake / reverse,
 // ◀ ▶ steer (ramped in, so a tap is a small turn). A controller's stick always wins over arrows (a TV can mirror its D-pad as keys).
@@ -632,7 +632,7 @@ function footInput(dt) {
     if (!player.aimCam) aimRay.on = false;
     stick(0, 1, STK); stick(2, 3, STR);
     const touch = TCH.on && !pads;                                  // (0.38.0 the phone's pad: the stick only runs, a finger turns the camera)
-    player.touch = touch;
+    player.touch = touch || KM.on;                                  // (0.59.0: the mouse turns the camera: no drift behind him either)
     let mx = STK[0] + (down(FOOT, F.right) ? 1 : 0) - (down(FOOT, F.left) ? 1 : 0), mz = STK[1] + (down(FOOT, F.up) ? 1 : 0) - (down(FOOT, F.down) ? 1 : 0);
     if (touch && touchRun(TRUN)) { mx = TRUN[0]; mz = TRUN[1]; }
     const ml = Math.sqrt(mx * mx + mz * mz); if (ml > 1) { mx /= ml; mz /= ml; }
@@ -1506,6 +1506,7 @@ function frame(ts) {
     loadWatch();
     if (botDrive.on) for (let k = 1; k < botDrive.turbo; k++) update(STEP / 1000);   // (dev: the drive bot, faster than real time; it draws 1 frame in botDrive.draw, below)
     if (focus.scale < 0.999 && camMode === 5 && player.on && !cine.on && !menuState.open && !hold) focusLook(Math.min(0.1, (ts - last0) / 1000));
+    kmFrame(Math.min(0.1, (ts - last0) / 1000));                       // (0.59.0 the mouse: the camera, or its stick)
     updMs += performance.now() - c0;
     if (bigmap.open) bigmapPad(Math.min(0.1, (ts - last0) / 1000), pad(0), pad(1), pad(3));   // the stick moves the city map (0.16.22: the right stick zooms)
     last0 = ts;
@@ -2049,7 +2050,7 @@ const phoneKey = () => isPolice() ? 'phone_b' : 'phone';                  // (0.
 function loadPhone() { const o = MyPC.load(phoneKey(), null); wuLoad({ th: {} }); bankLoad([]); snLoad({ p: [] }, 0); if (o) { phoneLoad(o); navLoad(o.g); wuLoad(o.w); bankLoad(o.b); snLoad(o.s, 0); fitLoad(o.f); } }
 function savePhone() { try { const o = phoneSaveData(); o.g = navSaveData(); o.w = wuSaveData(); o.b = bank.log; o.s = snSaveData(world.time); o.f = fitSaveData(); MyPC.save(phoneKey(), o); } catch (e) { /* standalone without storage */ } }
 let emptyVao = null, wantBug = false, shotCanvas = null, toastT = 0;
-let loadHideT = 0, hintT = 0, ringT = 0, padOff = null, touchOff = null, ctxLost = false;   // (0.47.0: the timers onDestroy clears; the controller's listener; the GL context lost)
+let loadHideT = 0, hintT = 0, ringT = 0, padOff = null, touchOff = null, kmOff = null, ctxLost = false;   // (0.47.0: the timers onDestroy clears; the controller's listener; the GL context lost)
 function onCtxLost(e) { e.preventDefault(); if (ctxLost) return; ctxLost = true; quitSave(); stopLoop(); }   // (0.47.0: the TV took the chip back: save, stop drawing)
 function onCtxBack() { location.reload(); }                         // (0.47.0: every buffer and texture is gone: the game starts again from its save)
 function toast(text, ms) { if (!hudToast) return; hudToast.textContent = text; hudToast.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => { hudToast.style.display = 'none'; }, ms || 7000); }
@@ -2426,7 +2427,7 @@ function airMode() {
 const AX = new Float32Array(4);
 function sticks() {
     const gp = MyPC.gamepad;
-    for (let i = 0; i < 4; i++) { const v = gp ? gp.axis(i, PADS.dev) : 0, m = Math.abs(v); AX[i] = m > 0.14 ? Math.sign(v) * (Math.min(1, m) - 0.14) / 0.86 : 0; }
+    for (let i = 0; i < 4; i++) { const v = axis(i), m = Math.abs(v); AX[i] = m > 0.14 ? Math.sign(v) * (Math.min(1, m) - 0.14) / 0.86 : 0; }
 }
 function planeInput(dt) {
     sticks();
@@ -2453,7 +2454,7 @@ function planeHint() {
 // the remote: ▲ ▼ forward / back, ◀ ▶ turn, CH + / CH - up or down a step
 function chopperInput(dt) {
     const gp = MyPC.gamepad; let ax = 0, ay = 0, rx = 0;
-    if (gp) { const x = gp.axis(0, PADS.dev), y = gp.axis(1, PADS.dev), r = gp.axis(2, PADS.dev); if (Math.abs(x) > 0.14) ax = Math.sign(x) * (Math.min(1, Math.abs(x)) - 0.14) / 0.86; if (Math.abs(y) > 0.14) ay = Math.sign(y) * (Math.min(1, Math.abs(y)) - 0.14) / 0.86; if (Math.abs(r) > 0.2) rx = r; }
+    if (gp || KM.on) { const x = axis(0), y = axis(1), r = axis(2); if (Math.abs(x) > 0.14) ax = Math.sign(x) * (Math.min(1, Math.abs(x)) - 0.14) / 0.86; if (Math.abs(y) > 0.14) ay = Math.sign(y) * (Math.min(1, Math.abs(y)) - 0.14) / 0.86; if (Math.abs(r) > 0.2) rx = r; }
     const turn = ax ? -ax : Math.max(-1, Math.min(1, (held.left ? 1 : 0) - (held.right ? 1 : 0) + (down(DRIVE, D.left) ? 1 : 0) - (down(DRIVE, D.right) ? 1 : 0)));
     const fwd = ay ? -ay : (held.up ? 1 : 0) - (held.down ? 1 : 0);
     const lift = cine.on ? 0 : val(DRIVE, D.accel) - val(DRIVE, D.brake);
@@ -2518,7 +2519,7 @@ let wasBack = false;
 function lookBack() {
     if (menuState.open || phone.open || seq.on || cine.on || CAM.on) return false;
     if (camMode === 5 && player.on) return !player.aimCam && down(FOOT, F.behind);
-    if (camMode === 3 && drive.on) return down(DRIVE, D.behind) || (!cockpitOn() && pad(3) > 0.85);
+    if (camMode === 3 && drive.on) return down(DRIVE, D.behind) || (!cockpitOn() && !KM.on && pad(3) > 0.85);   // (0.59.0: not the mouse pulled down)
     return false;
 }
 function cockpitOn() { return camMode === 3 && drive.on && !drive.veh.bike && drive.view === 3 && !seq.on && !cine.on && !bay.st; }
@@ -2738,7 +2739,7 @@ const HEIGHTS = [1.7, 40, 160];
 function menuEnv() {
     return {
         t: () => t, S: () => S, tier: () => tier, tod: () => tod, hud: () => showHud,
-        pads: () => (MyPC.gamepad && MyPC.gamepad.pads ? MyPC.gamepad.pads().length : 0),
+        pads: () => PADS.n,                                   // (0.59.0: the keyboard counts: the phone has its own key)
         places: () => world.I.places,
         placeName: placeLabel,
         placeArea: (i) => { const P = world.I.places[i]; return Math.round(Math.hypot(P[2] - eye[0], P[3] - eye[2]) / 100) / 10 + ' ' + t.km; },
@@ -3212,6 +3213,11 @@ function touchPlay() { return camMode === 5 && player.on && !menuState.open && !
 function onInput(action, pressed, repeat, dev) {
     if (INPUTLOG) INPUTLOG.push(action + (pressed ? '+' : '-') + (repeat ? 'r' : '') + ' cam' + camMode + (seq.on ? ' seq' : '') + (menuState.open ? ' menu' : '') + (drive.on ? ' kmh' + Math.round(drive.kmh) : '') + (shops.near ? ' shop:' + shops.near.id : '') + (story.near >= 0 ? ' start' : ''));
     const pad = dev && /^pad/.test(dev);
+    if (pressed && dev && !pad && dev !== 'touch' && !document.hasFocus()) {   // (0.59.0) a key through My PC: the page has no focus, so no keyboard of its own
+        if (KM.on) kmSet(false);
+        if (dev === 'keys2' && performance.now() - kmHintT > 30000) { kmHintT = performance.now(); toast(t.km_click, 4500); }   // (W A S D F G: My PC's second player; a click gives the game the keyboard)
+    }
+    if (action === 'cancel' && pressed && menuState.open && performance.now() - kmEscT < 700) return true;   // (that same Esc arriving late: the menu stays)
     if (pressed && raf && snd.ctx && snd.ctx.state === 'suspended') resumeSound();   // (0.47.0: a sound the TV held back until a key: on again with the first press)
     if (AGEQ.open) { if (pressed) ageInput(action); return true; }          // (0.13.0: the age question first)
     // 0.38.0 the phone's touch pad (device 'touch'): on foot its stick is only the run (src/touch.js), not the remote's turn-on-the-spot
@@ -3302,6 +3308,37 @@ function endBenchCancel() { B.on = false; diagOff(); const Bs = B.saved; tod = t
 let lastMenuBtn = -1, padMenuT = 0;
 // (0.25.0: the boat too: no button did anything in it on a controller, A to get off included)
 function playCtx() { return (camMode === 3 && drive.on) || camMode === 7 || (camMode === 6 && boats.drive) ? DRIVE : camMode === 5 && player.on ? FOOT : -1; }
+// (0.59.0) the keyboard and the mouse (src/controls.js): a key or mouse button the player bound comes to onButton as one more
+// button (KB0 up). In play the game takes a bound key for itself; a screen over the play (the map, the phone, a lock, the
+// wheels) keeps the TV's keys (arrows, OK, Space, Back) for its own remote controls, as they reach it through My PC.
+const SDK_KEYS = [37, 38, 39, 40, 13, 32, 90, 16, 88, 27, 8, 80];
+function kmWants(id, kc) {
+    if (menuState.open || AGEQ.open || LOAD.on || B.on || game.over || CAM.on || BR.on || BR.shown || MR.shown) return false;
+    const c = playCtx(); if (c < 0) return false;
+    if (actAt(c, id) < 0 && !(isPolice() && actAt(POLICE, id) >= 0)) return false;
+    if ((screenOpen() || bigmap.open || lock.open || talk.on) && SDK_KEYS.indexOf(kc) >= 0) return false;
+    return true;
+}
+function kmPlaying() { return playCtx() >= 0 && !menuState.open && !AGEQ.open && !LOAD.on && !game.over && !B.on && !CAM.on; }   // (the mouse locked to the picture)
+// Esc with the mouse locked: the browser frees the mouse and may keep the key: the game's menu, unless Esc opened it already
+let kmEscT = -1e9;
+function kmLost() { setTimeout(() => { if (kmPlaying() && !menuState.open) { openMenu(true); kmEscT = performance.now(); } }, 250); }
+function kmChanged(on) { if (!on) kmUnlock(); promptK = '#'; hudText(); menuRefresh(); }
+// each drawn frame: on foot the mouse turns the camera (finer while aiming); anywhere else (a wheel open, a cockpit, an
+// aircraft) it pushes the mouse's stick, which src/controls.js axis() reads as the right stick
+const KMD = new Float32Array(2); let kmHintT = -1e9;
+function kmFrame(rdt) {
+    if (!KM.on) { KM.dx = KM.dy = 0; return; }
+    if (KM.lock && !kmPlaying()) kmUnlock();
+    kmTake(KMD);
+    const dy = KM.invY ? -KMD[1] : KMD[1];
+    if (touchPlay() && !cw.open && !hold) {
+        const k = 0.0005 * KM.sens * (player.aimCam ? 0.6 : 1);
+        if (KMD[0] || dy) lookBy(KMD[0] * k, dy * k);
+        kmStick(rdt, 0, 0);
+    } else if (bigmap.open) kmStick(rdt, 0, 0);                        // (the city map: the keys and the arrows move it, not the mouse)
+    else kmStick(rdt, KMD[0] * KM.sens / 5, dy * KM.sens / 5);
+}
 let cwBtn = -1, copSkip = false;                                  // (0.46.3) the button holding the police wheel open; a tap's replay
 function onButton(i, pressed) {
     if (pressed && (i === 8 || i === 9)) lastMenuBtn = i;
@@ -3323,8 +3360,8 @@ function onButton(i, pressed) {
     }
     if (!pressed && phone.game) { phoneButtonUp(i); return; }               // (0.12.0: a mini-game's held buttons)
     if (!pressed || menuState.open || B.on || game.over) return;
-    if (arrestBusy() && camMode === 5 && i !== 9 && i < 16) return;          // (0.52.0: his hands are on the cuffs; + still opens the menu)
-    if (i >= 17) { wantBug = true; return; }
+    if (arrestBusy() && camMode === 5 && i !== 9 && (i < 16 || i >= KB0)) return;          // (0.52.0: his hands are on the cuffs; + still opens the menu)
+    if (i >= 17 && i < KB0) { wantBug = true; return; }
     if (lab.on && labButton(i)) return;                                 // (COMBAT.md: the fight lab's D-pad)
     if (i === 11 && playCtx() >= 0 && actAt(playCtx(), 11) < 0) { focusButton(); return; }   // R3 (when no action of his is on it): Focus (0.8.7)                        // Capture: send a bug report with a picture
     if ((i === 10 || i === 11) && MyPC.gamepad.pressed(10) && MyPC.gamepad.pressed(11)) { setDebug(!dbg.on); return; }   // both sticks: the debug overlay
@@ -3657,6 +3694,7 @@ MyPC.init({
         if (inf.rtl) document.documentElement.setAttribute('dir', 'rtl');
         canvas = document.getElementById('c'); hud = document.getElementById('hud');
         touchOff = touchLookInit(canvas, touchPlay, lookBy);   // (0.38.0 a finger on the picture turns the camera) (0.47.0 touchOff: its listeners off in onDestroy, when touch.js gives a remover)
+        kmOff = kmInit({ el: canvas, wants: kmWants, press: onButton, playing: kmPlaying, lost: kmLost }); keyText(() => t); KM.onChange = kmChanged;   // (0.59.0 the keyboard and the mouse)
         tier = inf.quality && inf.quality.tier || 'mid';
         S = clean(MyPC.load('gfx', null), tier);          // the profile's graphics settings
         loadControls();                                   // the profile's controller buttons (Settings > Controls)
@@ -3825,7 +3863,7 @@ MyPC.init({
         initPlay(hud, {});
         initCmdWheel(hud, { t: () => t, can: (id) => copCan(id) });   // (0.41.0)
         copInit(copEnv);
-        initBigmap({ t: () => t, pads: () => (MyPC.gamepad && MyPC.gamepad.pads ? MyPC.gamepad.pads().length : 0), placeName: placeLabel,
+        initBigmap({ t: () => t, pads: () => (KM.on ? 0 : MyPC.gamepad && MyPC.gamepad.pads ? MyPC.gamepad.pads().length : 0), placeName: placeLabel,
             me: () => player.on ? [player.x, player.z, player.h] : drive.on ? [drive.veh.px, drive.veh.pz, drive.veh.yaw()] : [eye[0], eye[2], Math.atan2(look[0] - eye[0], look[2] - eye[2])],
             onOpen: (on) => { hudText(); if (MyPC.apiLevel >= 17) MyPC.back(on); held.up = held.down = held.left = held.right = false; if (!on) liveFor(300); } });
         arms.blood = !(info && info.config && info.config.blood === false);       // app_config.blood (on by default)
@@ -3834,7 +3872,7 @@ MyPC.init({
         if (/[?&]arms\b/.test(location.search)) { arms.have.fill(true); arms.cur = 2; arms.mag[2] = 12; arms.ammo[2] = 36; arms.mag[3] = 30; arms.ammo[3] = 90; arms.mag[5] = 6; arms.ammo[5] = 18; arms.mag[6] = 30; arms.ammo[6] = 90; arms.ammo[7] = 5; }   // dev: every weapon
         initMenu(menuEnvCache = menuEnv());
         initPhone({ caseInfo, callPatrol, patrolInfo, patrolCar, acceptCall: () => copOrder('accept'), declineCall: () => declineCall(), stationAt: () => { const m = mePos(); return nearStation(m[0], m[1]); }, ring: (on, w) => ringStep(on && !menuState.open, w), note: (w) => noteSound(w), ringTry: (w) => { ringStep(true, w); clearTimeout(ringT); ringT = setTimeout(() => { if (!wu.call) ringStep(false, w); }, 2600); },   // (0.16.4 the owner's ringtones / notification sounds)
-            t: () => t, lang: () => (info && info.lang) || 'en', pads: () => PADS.n, placeName: placeLabel, shopName: shopNameOf,
+            t: () => t, lang: () => (info && info.lang) || 'en', pads: () => (KM.on ? 0 : PADS.n), placeName: placeLabel, shopName: shopNameOf,
             me: () => player.on ? [player.x, player.z, player.h] : drive.on ? [drive.veh.px, drive.veh.pz, drive.veh.yaw()] : [eye[0], eye[2], 0],
             bizOpen: (S) => shops.owned[S.id] || BIZ[S.id].act <= (story.idx >= 16 ? 2 : 1),
             nextMission: () => { const D = story.data, M = D && !story.cur && D.missions[story.idx]; return M && Array.isArray(M.start) ? { i: story.idx, title: missionTitle(story.idx), x: M.start[0], z: M.start[1] } : null; },
@@ -3905,13 +3943,13 @@ MyPC.init({
     },
     onStart: function () { if (!/[?&]nosound\b/.test(location.search)) startSound(V); voiceInit(info && info.lang, V); startLoop(); MyPC.announce(menuState.title ? 'Tanger City' : 'Tanger City. ' + placeText()); },
     onSave: function () { quitSave(); },                              // (0.47.0: SDK API 29: My PC's Quit, its pause menu, the background)
-    onPause: function () { quitSave(); stopLoop(); pauseSound(); releaseHeld(); },   // (0.16.31: where he is kept when he leaves or pauses)
+    onPause: function () { quitSave(); stopLoop(); pauseSound(); releaseHeld(); kmRelease(); kmUnlock(); },   // (0.16.31: where he is kept when he leaves or pauses)
     onResume: function () { releaseHeld(); resumeSound(); startLoop(); readLists(); },
     onDestroy: function () {
         quitSave(); stopLoop(); clearTimeout(toastT); closeSound(); closeRadio();   // (closeRadio: pauses the music when "Stop the music when I quit" is on)
         clearTimeout(loadHideT); clearTimeout(hintT); clearTimeout(ringT); ctxLost = true;   // (0.47.0: no timer or loop after the end)
         if (canvas) { canvas.removeEventListener('webglcontextlost', onCtxLost); canvas.removeEventListener('webglcontextrestored', onCtxBack); }
-        try { if (typeof touchOff === 'function') touchOff(); if (typeof padOff === 'function') padOff(); else if (MyPC.gamepad && MyPC.gamepad.off) MyPC.gamepad.off('button', onButton); } catch (e) { }
+        try { if (typeof kmOff === 'function') kmOff(); if (typeof touchOff === 'function') touchOff(); if (typeof padOff === 'function') padOff(); else if (MyPC.gamepad && MyPC.gamepad.off) MyPC.gamepad.off('button', onButton); } catch (e) { }
         const lose = gl && gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext();
     },
     onInput

@@ -7,6 +7,7 @@
 // source at a time (Radio: the favourite stations; Playlists), with "Radio off" at the top; more than 11: pages.
 // DOM work only when something changes (radio.ver) and 4 times a second for the progress bar: nothing per frame.
 import { radio, tuneStation, tuneList, radioAct, playing } from '../audio/radio.js';
+import { axis } from '../controls.js';   // (0.59.0: the right stick, or the mouse)
 
 const PER = 11;                   // items on one page of the wheel (+ "Radio off")
 let E = null, hud = null;
@@ -144,8 +145,7 @@ function setSrc(src) { if (src === wheel.src) return; wheel.src = src; wheel.pag
 function setPage(d) { const np = pages(), p = Math.max(0, Math.min(np - 1, wheel.page + d)); if (p === wheel.page) return; wheel.page = p; wheel.sel = Math.min(wheel.sel, PER); build(); wheel.sel = Math.max(0, Math.min(wheel.sel, wheel.items.length - 1)); }   // (0.47.0: kept on the new page's items; past its end OK tuned nothing)
 // the right stick points at one (held L)
 function wheelStick() {
-    const g = MyPC.gamepad; if (!g || !g.axis) return;
-    const x = g.axis(2), y = g.axis(3), m = x * x + y * y; if (m < 0.3) return;
+    const x = axis(2), y = axis(3), m = x * x + y * y; if (m < 0.3) return;
     const N = Math.max(wheel.items.length, 6); let a = Math.atan2(x, -y); if (a < 0) a += Math.PI * 2;
     const k = Math.round(a / (Math.PI * 2 / N)) % N;
     if (k < wheel.items.length && k !== wheel.sel) { wheel.sel = k; wheel.moved = true; paintWheel(); }
