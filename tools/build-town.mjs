@@ -240,12 +240,15 @@ const INDUS = [], MED = (city.medina || []).map(m => ({ x: m[0], z: m[1], r: m[2
 const builtAt = (x, z) => { const i = Math.floor((x - BOX.x0) / BC), j = Math.floor((z - BOX.z0) / BC); return i >= 0 && j >= 0 && i < BNX && j < BNZ && BUILT[j * BNX + i] === 1; };
 // the looks: the old town (medina zones of import-town), industry, the main streets' busier centre, the rest low houses; a
 // douar's houses 1-2 floors
-const MOSQUE = ID === 'ouledyahya' ? [0, 0] : null;            // (the owner's pin: the town's centre)
-const RURAL = ID === 'ouledyahya', CENTRE_R = Math.min(BOX.x1 - BOX.x0, BOX.z1 - BOX.z0) * 0.16;
+// (0.60.0) the douar is in Sidi Kacem's map: its mosque at the owner's pin (tools/lib/towns.mjs spots), and every house farther
+// than TOWN.urban from the centre a douar's (1-2 floors)
+const SPOTS = (TOWN.spots || []).map(q => { const [x, z] = toXY(q.c[0], q.c[1]); return { ...q, x, z }; });
+const MOSQUES = SPOTS.filter(q => q.mosque).map(q => [q.x, q.z]);
+const RURAL_R = TOWN.urban || 1e9, CENTRE_R = Math.min(2 * TOWN.half[0], 2 * TOWN.half[1]) * 0.16;
 const districtAt = (x, z) => {
     if (MED.some(m => Math.hypot(m.x - x, m.z - z) < m.r)) return 'medina';
     for (const a of INDUS) if (x > a.x0 && x < a.x1 && z > a.z0 && z < a.z1 && pip(a.q, x, z)) return 'industrial';
-    if (RURAL) return 'marshan';
+    if (Math.hypot(x, z) > RURAL_R) return 'marshan';
     return Math.hypot(x, z) < CENTRE_R ? 'south' : 'mghogha';
 };
 
@@ -383,6 +386,7 @@ function buildBlock(id, rings) {                    // rings: [outer, ...holes] 
         let lx = 0, lz = 0; for (const p of poly) { lx += p[0]; lz += p[1]; } lx /= poly.length; lz /= poly.length;
         if (open.length && inArea(open, lx + cx, lz + cz)) continue;
         if (!builtAt(lx + cx, lz + cz)) continue;                       // (the fields between the towns' houses stay open)
+        const rural = Math.hypot(lx + cx, lz + cz) > RURAL_R;           // (0.60.0: a douar's houses beyond the town)
         for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length]; if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 1.2 && onOutline(a) && onOutline(b)) fronts.push(i); }
         if (fronts.length > 16) fronts.length = 16;
         const st = F.streetNear(lx, lz);
@@ -392,7 +396,7 @@ function buildBlock(id, rings) {                    // rings: [outer, ...holes] 
         let y0 = 1e9; for (const p of poly) y0 = Math.min(y0, F.roadY(p[0], p[1]));
         const shop = fronts.length > 0 && rnd() < D.shops * (st.cls <= 3 ? 1.2 : 0.7) ? 1 : 0;
         lots.push({ poly: poly.map(p => [p[0] + cx, p[1] + cz]), cx: lx + cx, cz: lz + cz, fronts, fy, floors, y0: y0 - 0.6, shop, cls: st.cls, nm: st.nm, dist: di,
-            seed: Math.floor(rnd() * 1e6), block: id, max: RURAL ? 2 : dname === 'centre' ? 24 : D.max, min: RURAL ? 1 : D.min });
+            seed: Math.floor(rnd() * 1e6), block: id, max: rural ? 2 : dname === 'centre' ? 24 : D.max, min: rural ? 1 : D.min });
     }
     for (let pass = 0; pass < 2; pass++) for (let i = 1; i < lots.length; i++) if (lots[i].floors < 15) lots[i].floors = Math.max(lots[i - 1].floors - 3, Math.min(lots[i - 1].floors + 3, lots[i].floors));
     let fsum = 0, ymin = 1e9;
@@ -814,7 +818,7 @@ if (!isMainThread) {
         });
         // (0.58.0) the douar's mosque, at the owner's pin (the town's centre; OpenStreetMap does not have it): a prayer hall of one
         // floor and its square minaret at a corner, as Moroccan minarets are, on the first spot near the pin clear of the streets
-        if (MOSQUE) {
+        for (const MOSQUE of MOSQUES) {
             const clear = (x, z) => { for (const r of ROADS) { if (x < r.x0 - 30 || x > r.x1 + 30 || z < r.z0 - 30 || z > r.z1 + 30) continue;
                 for (let i = 1; i < r.pts.length; i++) { const A = r.pts[i - 1], B = r.pts[i], dx = B[0] - A[0], dz = B[2] - A[2], l2 = dx * dx + dz * dz || 1e-9;
                     const t = Math.max(0, Math.min(1, ((x - A[0]) * dx + (z - A[2]) * dz) / l2)); if (Math.hypot(A[0] + dx * t - x, A[2] + dz * t - z) - r.hw - r.pv < 11) return false; } } return true; };
@@ -829,6 +833,7 @@ if (!isMainThread) {
                 const k = tileOf(l.cx, l.cz).join('_'); if (!lotsBy.has(k)) lotsBy.set(k, []); lotsBy.get(k).push(l); }
             console.log('the mosque and its minaret at', mx.toFixed(0), mz.toFixed(0));
         }
+        for (const q of SPOTS) { let n = 0; for (const L of lotsBy.values()) for (const l of L) if (Math.hypot(l.cx - q.x, l.cz - q.z) < q.r) n++; console.log(q.id, 'houses', n); }
         console.log('lots', nlots, 'hulls', hulls.length, ((Date.now() - t0) / 1000).toFixed(0) + ' s');
         // 2. tiles: ground, curbs, props; with their lots
         const has = new Uint8Array(NX * NZ);

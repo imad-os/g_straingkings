@@ -5,14 +5,16 @@
 // net.json edges: [id, off, n, a, b, hw, cls, one, ra, lim, name, br, pv, fl, osm]; junctions [x, z, r, y] (as data/city);
 // cls 0 trunk .. 5 residential, 6 living street / service / track, 7 lane (no cars). Data (c) OpenStreetMap contributors, ODbL 1.0.
 import fs from 'node:fs';
-import { TOWNS, frameOf } from './lib/towns.mjs';
+import { TOWNS, frameOf, boxOf } from './lib/towns.mjs';
 
 const id = process.argv[2], T = TOWNS.find(q => q.id === id);
 if (!T) { console.log('usage: node tools/import-town.mjs <' + TOWNS.map(q => q.id).join('|') + '>'); process.exit(1); }
 const t0 = Date.now();
 const osm = JSON.parse(fs.readFileSync(`data/osm/towns/${id}.json`, 'utf8'));
-const F = frameOf({ c: osm.c }), [HX, HZ] = T.half;
-const inBox = (x, z, m) => x > -HX + m && x < HX - m && z > -HZ + m && z < HZ - m;
+const F = frameOf({ c: osm.c }), [BX0, BZ0, BX1, BZ1] = boxOf(T);
+const inBox = (x, z, m) => x > BX0 + m && x < BX1 - m && z > BZ0 + m && z < BZ1 - m;
+// (0.60.0) the countryside's places inside the map (tools/lib/towns.mjs spots: the douar): [x, z, r] in the town's frame
+const SPOTS = (T.spots || []).map(q => { const [x, z] = F.toXZ(q.c[0], q.c[1]); return { ...q, x, z }; });
 const PAVE_BASE = { 0: 3, 1: 4.5, 2: 5, 3: 4, 4: 3, 5: 3 };
 
 // ---------------------------------------------------------------- the ground (16 m) blurred
@@ -56,11 +58,45 @@ const STREET = { residential: 5, living_street: 6, unclassified: 4, tertiary: 3,
     trunk: 0, trunk_link: 0, motorway: 0, motorway_link: 1, service: 6, track: 6, road: 5 };
 const LANE = { footway: 1, path: 1, pedestrian: 1, steps: 1 };
 const ways = [];
+// (0.60.0) a track is kept inside a spot (the douar's lanes) and on the shortest way by road and track from the town's centre to
+// each spot (so a car gets there), the rest of the tracks into the fields are left out
+const ONPATH = new Set();
+if (SPOTS.length) {
+    const G = new Map(), node = (k) => { let n = G.get(k); if (!n) G.set(k, n = { k, e: [] }); return n; };
+    for (const w of osm.roads) {
+        if (w.tu || w.a || STREET[w.h] == null || w.h === 'motorway' || w.h === 'motorway_link') continue;
+        const cost = w.h === 'track' ? 1.6 : /^(residential|service|living_street|road)$/.test(w.h) ? 1.15 : 1;
+        for (let k = 2; k < w.g.length; k += 2) {
+            const a = w.g[k - 2].toFixed(6) + ',' + w.g[k - 1].toFixed(6), b = w.g[k].toFixed(6) + ',' + w.g[k + 1].toFixed(6);
+            const [ax, az] = F.toXZ(w.g[k - 2], w.g[k - 1]), [bx, bz] = F.toXZ(w.g[k], w.g[k + 1]); if (!inBox(ax, az, 30) || !inBox(bx, bz, 30)) continue;
+            const A = node(a), B = node(b); A.x = ax; A.z = az; B.x = bx; B.z = bz;
+            const L = Math.hypot(bx - ax, bz - az) * cost; A.e.push([B, L, w.id]); if (w.o !== 1) B.e.push([A, L, w.id]); else B.e.push([A, L * 3, w.id]);
+        }
+    }
+    const nearest = (x, z) => { let best = null, bd = 1e9; for (const n of G.values()) { const d = Math.hypot(n.x - x, n.z - z); if (d < bd) { bd = d; best = n; } } return best; };
+    const start = nearest(0, 0);
+    // Dijkstra from the centre (a binary heap)
+    const dist = new Map([[start, 0]]), from = new Map(), H = [[0, start]];
+    const push = (v) => { H.push(v); let i = H.length - 1; while (i) { const p = (i - 1) >> 1; if (H[p][0] <= H[i][0]) break; [H[p], H[i]] = [H[i], H[p]]; i = p; } };
+    const pop = () => { const top = H[0], last = H.pop(); if (H.length) { H[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < H.length && H[l][0] < H[m][0]) m = l; if (r < H.length && H[r][0] < H[m][0]) m = r; if (m === i) break; [H[m], H[i]] = [H[i], H[m]]; i = m; } } return top; };
+    while (H.length) { const [d, n] = pop(); if (d > dist.get(n)) continue; for (const [m, L, wid] of n.e) { const nd = d + L; if (nd < (dist.has(m) ? dist.get(m) : 1e18)) { dist.set(m, nd); from.set(m, [n, wid]); push([nd, m]); } } }
+    for (const q of SPOTS) {
+        let best = null, bd = 1e18;   // the reachable node nearest the spot's pin
+        for (const [n] of dist) { const d = Math.hypot(n.x - q.x, n.z - q.z); if (d < bd) { bd = d; best = n; } }
+        let n = best, km = 0; while (n && from.has(n)) { const [p, wid] = from.get(n); ONPATH.add(wid); km += Math.hypot(n.x - p.x, n.z - p.z); n = p; }
+        console.log(id, q.id, 'reached by road from the centre:', (km / 1000).toFixed(1) + ' km, the nearest street', bd.toFixed(0) + ' m from the pin');
+    }
+}
+function keepTrack(w) {
+    if (ONPATH.has(w.id)) return true;
+    for (let k = 0; k < w.g.length; k += 2) { const [x, z] = F.toXZ(w.g[k], w.g[k + 1]); if (SPOTS.some(q => Math.hypot(q.x - x, q.z - z) < q.r)) return true; }
+    return false;
+}
 for (const w of osm.roads) {
     if (w.tu || w.a) continue;
     if (STREET[w.h] != null) {
         if (w.h === 'service' && /parking_aisle|driveway|drive-through|emergency_access/.test(w.s)) continue;
-        if (w.h === 'track' && T.id !== 'ouledyahya' && !w.n) continue;            // (tracks into the fields; the douar's own lanes are tracks)
+        if (w.h === 'track' && !w.n && !keepTrack(w)) continue;                     // (tracks into the fields; a douar's own lanes are tracks)
         ways.push({ ...w, lane: false });
     } else if (LANE[w.h]) ways.push({ ...w, o: 0, lane: true });
 }
@@ -217,9 +253,10 @@ for (const p of osm.pois) if (p.k === 'hw:traffic_signals') {
 }
 // named areas (districts, places to go): the town's neighbourhoods [x, z, name index, weight]
 const areas = [];
-for (const p of osm.pois) if (/^p:(suburb|neighbourhood|quarter)$/.test(p.k) && (p.n || p.nar)) {
-    const [x, z] = F.toXZ(p.p[0], p.p[1]); if (inBox(x, z, 0)) areas.push([+x.toFixed(1), +z.toFixed(1), nameOf(p.n, p.nar), 1]);
+for (const p of osm.pois) if (/^p:(suburb|neighbourhood|quarter|village|hamlet|locality)$/.test(p.k) && (p.n || p.nar)) {   // (0.60.0: and the villages round)
+    const [x, z] = F.toXZ(p.p[0], p.p[1]); if (inBox(x, z, 0) && !SPOTS.some(q => Math.hypot(q.x - x, q.z - z) < q.r)) areas.push([+x.toFixed(1), +z.toFixed(1), nameOf(p.n, p.nar), 1]);
 }
+for (const q of SPOTS) areas.push([+q.x.toFixed(1), +q.z.toFixed(1), nameOf(q.fr, q.ar), 2]);   // (the douar: the owner's pin)
 
 fs.mkdirSync(`data/towns/${id}`, { recursive: true });
 let nS = 0; for (const e of E) nS += e.pts.length;
@@ -233,7 +270,7 @@ for (let i = 0; i < E.length; i++) {
 fs.writeFileSync(`data/towns/${id}/net.bin`, Buffer.from(bin.buffer));
 fs.writeFileSync(`data/towns/${id}/net.json`, JSON.stringify({
     license: 'Streets: (c) OpenStreetMap contributors, ODbL 1.0. Heights: AWS Terrain Tiles.', town: id, c: osm.c,
-    box: { x0: -HX, x1: HX, z0: -HZ, z1: HZ }, step: 4, frame: 'x east, z south (m) from the town centre c (lat, lon)',
+    box: { x0: BX0, x1: BX1, z0: BZ0, z1: BZ1 }, step: 4, frame: 'x east, z south (m) from the town centre c (lat, lon)',
     edges: rows, junctions: J.map(j => [+j.x.toFixed(2), +j.z.toFixed(2), +j.r.toFixed(2), +j.y.toFixed(2)]),
     lights, areas, names, medina: MEDINA.map(m => [+m.x.toFixed(1), +m.z.toFixed(1), +m.r.toFixed(1)])
 }));

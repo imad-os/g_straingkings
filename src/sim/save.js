@@ -36,6 +36,7 @@ export function loadGame() {
     if (!s || typeof s !== 'object' || !(s.v >= 1)) { careerLoad(null); return null; }
     if ((s.cr || 'underworld') !== career.id) { careerLoad(null); return null; }   // (0.40.0: a slot of the other career is never loaded; a save from before has no cr: the crime story)
     careerLoad(s.pc);
+    if (s.rg === 'ouledyahya') { s.rg = 'sidikacem'; if (Array.isArray(s.p)) { s.p[0] += 45482; s.p[1] -= 163847; } }   // (0.60.0: the douar is in Sidi Kacem's map, 4548 m east, 16385 m north of its centre; p in dm)
     setStory(s.m || 0); story.track = s.trk !== 0;      // (the next mission on the GPS: Missions screen)
     bankReset(); game.money = s.money | 0; game.rep = s.rep | 0; game.deaths = s.d | 0; game.arrests = s.a | 0; game.kills = s.k | 0;
     const NW = arms.have.length;                                    // (8 weapons from Phase 4; an older save has 4)

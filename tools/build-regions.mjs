@@ -3,7 +3,7 @@
 // region view, src/ui/bigmap.js). From data/osm/towns/corridor.json (tools/osm-towns.mjs). (c) OpenStreetMap contributors, ODbL 1.0
 //   node tools/build-regions.mjs
 import fs from 'fs';
-import { TOWNS, TANGER, CORRIDOR, frameOf } from './lib/towns.mjs';
+import { TOWNS, TANGER, CORRIDOR, frameOf, boxOf } from './lib/towns.mjs';
 import { ORIGIN, toXY } from './lib/city-common.mjs';
 
 const C = JSON.parse(fs.readFileSync('data/osm/towns/corridor.json', 'utf8'));
@@ -23,7 +23,7 @@ const maps = [];
 for (const T of TOWNS) {
     const F = frameOf(T), dir = 'assets/towns/' + T.id + '/';
     if (!fs.existsSync(dir + 'index.json')) { console.log('skip', T.id, '(no map yet: tools/build-town.mjs)'); continue; }
-    maps.push({ id: T.id, T, xz: F.toXZ, box: [-T.half[0], -T.half[1], T.half[0], T.half[1]], c: T.c, kx: F.KX, kz: F.KZ, ox: 0, oz: 0, ll: T.c });
+    maps.push({ id: T.id, T, xz: F.toXZ, box: boxOf(T), c: T.c, kx: F.KX, kz: F.KZ, ox: 0, oz: 0, ll: T.c });
 }
 const inBox = (M, p, m = 0) => p[0] > M.box[0] + m && p[0] < M.box[2] - m && p[1] > M.box[1] + m && p[1] < M.box[3] - m;
 

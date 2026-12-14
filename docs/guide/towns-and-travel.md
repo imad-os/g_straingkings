@@ -4,7 +4,7 @@
 
 ## The towns
 
-Since 0.58.0 the game has seven more places south of Tangier, each a map of its own built from OpenStreetMap (streets,
+Since 0.58.0 the game has more places south of Tangier, each a map of its own built from OpenStreetMap (streets,
 parks, fields, the mapped buildings and the built-up land, the ground's real heights):
 
 | Town | Size of the map | Notes |
@@ -14,8 +14,13 @@ parks, fields, the mapped buildings and the built-up land, the ground's real hei
 | Ksar El Kebir | 4.6 km square | |
 | Souk El Arbaa | 3.6 km square | |
 | Mechra Bel Ksiri | 3.2 km square | |
-| Douar Ouled Yahya | 1.6 km square | a village round its mosque: low houses among the fields |
-| Sidi Kacem | 5 km square | the biggest of the towns |
+| Sidi Kacem | 8 x 19.8 km | the town, and the countryside north of it up to Douar Ouled Yahya (below) |
+
+**Douar Ouled Yahya** (since 0.60.0) is in Sidi Kacem's map, about 16 km north and 4.5 km east of the town's centre,
+round its mosque (at the spot you pinned; OpenStreetMap does not have it). You drive there from Sidi Kacem: the road north,
+then the tracks into the douar. The villages on the way (Bab Tiouka, Douar Rhami, Bir Taleb) are on the map and in the
+places list, with the douar. Beyond 3.2 km from Sidi Kacem's centre the houses are a village's, one or two floors. The
+douar is no longer a coach stop. A game saved in the douar before 0.60.0 continues there, in Sidi Kacem's map.
 
 (The sizes are each map's box in `tools/lib/towns.mjs`.) Where OpenStreetMap has few buildings mapped, the town's
 blocks are filled with houses of its kind inside the built-up land it shows; the fields between stay open.

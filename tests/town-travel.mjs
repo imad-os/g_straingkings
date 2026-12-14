@@ -8,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
+import { TOWNS, frameOf } from '../tools/lib/towns.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'travel-')), OUT = path.join(TMP, 'bundle.mjs');
 await build({ stdin: { contents: ['engine/gl.js', 'world/world.js', 'world/people.js', 'sim/route.js', 'sim/shops.js', 'sim/region.js'].map((f, i) => `export * as M${i} from './src/${f}';`).join('\n'), resolveDir: ROOT },
@@ -39,6 +40,22 @@ for (let n = 0; n < ids.length; n++) {
         for (let i = 0; i < 20; i++) { W.updateStreaming(B.px, B.pz, 600, 50, false); W.updateDetail(B.px, B.pz, 150, 400, 1e9); W.updateCars(0.016, B.px, B.pz); }
         ok(Number.isFinite(W.heightAt(B.px, B.pz)) && world.cars && world.cars.moving.length > 0, id + ': streaming, detail and traffic run');
         ok(R.findRoute(B.px, B.pz, tmp[0] + 200, tmp[2], [], 4000) >= 0, id + ': a route from the bus station');
+        // (0.60.0) the countryside's places inside a town's map (the douar in Sidi Kacem's): a car gets there from the bus station
+        const TW = TOWNS.find(q => q.id === id), F = TW && frameOf(TW);
+        for (const q of (TW && TW.spots) || []) {
+            const [x, z] = F.toXZ(q.c[0], q.c[1]), out = [], n = R.findRoute(B.px, B.pz, x, z, out, 20000);
+            let L = 0; for (let k = 2; k < n * 2; k += 2) L += Math.hypot(out[k] - out[k - 2], out[k + 1] - out[k - 1]);
+            const end = n ? Math.hypot(out[n * 2 - 2] - x, out[n * 2 - 1] - z) : 1e9;
+            ok(n > 0 && end < 800, id + ': ' + q.id + ': the GPS route from the bus station, ' + (L / 1000).toFixed(1) + ' km on the main roads, ends ' + end.toFixed(0) + ' m from the pin');
+            // and the whole way by street and track (the douar's own lanes are not on the GPS's network): its streets joined end to end
+            const RD = world.area.roads.filter(r => r.cls <= 6), cell = new Map(), K = (x, z) => Math.floor(x / 6) * 100000 + Math.floor(z / 6);
+            for (const r of RD) for (const k of [0, r.p.length - 3]) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const kk = K(r.p[k], r.p[k + 2]) + a * 100000 + b; let l = cell.get(kk); if (!l) cell.set(kk, l = []); l.push(r); }
+            const nearest = (x, z) => { let best = null, bd = 1e9; for (const r of RD) for (let k = 0; k < r.p.length; k += 3) { const d = Math.hypot(r.p[k] - x, r.p[k + 2] - z); if (d < bd) { bd = d; best = r; } } return [best, bd]; };
+            const [r0] = nearest(B.px, B.pz), [r1, d1] = nearest(x, z), seen = new Set([r0]), todo = [r0];
+            while (todo.length) { const r = todo.pop(); for (const k of [0, r.p.length - 3]) for (const o of cell.get(K(r.p[k], r.p[k + 2])) || []) if (!seen.has(o)) { const e0 = Math.hypot(o.p[0] - r.p[k], o.p[2] - r.p[k + 2]), e1 = Math.hypot(o.p[o.p.length - 3] - r.p[k], o.p[o.p.length - 1] - r.p[k + 2]); if (Math.min(e0, e1) < 4) { seen.add(o); todo.push(o); } } }
+            ok(seen.has(r1) && d1 < 60, id + ': ' + q.id + ': streets and tracks join the bus station to it (the nearest ' + d1.toFixed(0) + ' m from the pin)');
+            ok((world.I.places || []).some(p => Math.hypot(p[2] - x, p[3] - z) < 50), id + ': ' + q.id + ' is one of its places');
+        }
     } catch (e) { ok(false, id + ': ' + (e.stack || e).toString().split('\n').slice(0, 3).join(' | ')); }
 }
 fs.rmSync(TMP, { recursive: true, force: true });

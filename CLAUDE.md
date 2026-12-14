@@ -905,6 +905,15 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   quit mid-music continues on the next ride). Every vehicle with the radio goes through the one `inCar` edge in main.js (stolen /
   police / patrol cars too; boats and aircraft have no radio). Dev: `SK.openAppId`. Check: `tests/radio.mjs` section 4 (needs the newer SDK
   `_ref/g/sdk`: the old one lacks `MyPC.back`).
+- **0.60.0 Douar Ouled Yahya inside Sidi Kacem's map** (owner 2026-12-14: "in Sidi Kacem it must have the town Ouled Yahya, in
+  the main Sidi Kacem map, so I can go there by car only ... add the locations between Sidi Kacem main city and its rural
+  region ... use Google Street or equivalent to refine the buildings"): towns.mjs `box` / `urban` / `spots`, `boxOf`;
+  sidikacem box 8 x 19.8 km (1374 tiles, 5.3 MB, 298 km of streets); import-town keeps the tracks inside a spot and on the
+  shortest way from the centre to it (Dijkstra), villages as places; build-town: the mosque at the spot's pin, houses past
+  3.2 km rural. The douar's own map is gone (a save there moves to Sidi Kacem: save.js, +4548 m, -16385 m). Street photos
+  (tools/street-photos.mjs, workflow job `photos`): Panoramax 0, Commons 7 geotagged files, none street pictures; Mapillary
+  needs a token. tests/town-travel.mjs checks the douar by GPS and by the streets. osm-towns.mjs `--fresh <id>`: the workflow
+  fetches a town again when its box changed.
 - **0.59.2 arriving in a town by coach** (owner 2026-12-14: "I travelled to Sidi Kacem, the world is not rendered, I opened the map
   and nothing is shown and it stopped responding"): `switchRegion` called `loadCity` and `preload` (src/world/world.js) with no
   progress function, so the first `progress(0.2)` threw after `unloadCity()`: an empty world. Both now default to a no-op. A load
