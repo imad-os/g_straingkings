@@ -2,7 +2,7 @@ name: OpenStreetMap towns (Asilah to Sidi Kacem) + terrain
 on:
   push:
     branches: [main]
-    paths: ['tools/osm-towns.mjs', 'tools/lib/towns.mjs', 'tools/street-photos.mjs']
+    paths: ['tools/osm-towns.mjs', 'tools/lib/towns.mjs', 'tools/street-photos.mjs', 'tools/footprints.mjs']
   workflow_dispatch:
     inputs:
       only: { description: 'town ids (comma separated, corridor for the roads between); empty = all not fetched yet', required: false, default: '' }
@@ -64,5 +64,30 @@ jobs:
           git config user.email "osm-bot@users.noreply.github.com"
           git add data/photos
           git commit -m "Street photos of Sidi Kacem (Panoramax, Wikimedia Commons)" || exit 0
+          for i in 1 2 3 4 5; do git pull --rebase origin main && git push origin HEAD:main && exit 0; sleep $((i * 7)); done
+          exit 1
+  # (0.61.0) the outline of every building in Sidi Kacem's map (Microsoft's Global ML Building Footprints, ODbL): OpenStreetMap has
+  # almost none there, and none in Douar Ouled Yahya
+  buildings:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - id: want
+        run: |
+          only=",${{ github.event.inputs.only }},"
+          if [ "$only" != ",," ]; then case "$only" in *",buildings,"*) echo "go=1" >> "$GITHUB_OUTPUT";; *) echo "go=0" >> "$GITHUB_OUTPUT";; esac
+          elif [ -f data/osm/towns/sidikacem-buildings.json ]; then echo "go=0" >> "$GITHUB_OUTPUT"
+          else echo "go=1" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.want.outputs.go == '1'
+        run: node tools/footprints.mjs sidikacem
+      - if: steps.want.outputs.go == '1'
+        run: |
+          git config user.name "osm-bot"
+          git config user.email "osm-bot@users.noreply.github.com"
+          git add data/osm/towns
+          git commit -m "Building outlines of Sidi Kacem's map (Microsoft Global ML Building Footprints, ODbL)" || exit 0
           for i in 1 2 3 4 5; do git pull --rebase origin main && git push origin HEAD:main && exit 0; sleep $((i * 7)); done
           exit 1
