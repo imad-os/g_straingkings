@@ -1,0 +1,19 @@
+{
+ "box": [
+  34.19851699090688,
+  -5.73519035231255,
+  34.37658242292434,
+  -5.64818122491239
+ ],
+ "date": "2026-12-14",
+ "panoramax": {
+  "total": 0,
+  "note": "",
+  "byArea": {}
+ },
+ "commons": {
+  "total": 7
+ },
+ "mapillary": "not checked: its API needs an access token",
+ "photos": []
+}
