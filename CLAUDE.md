@@ -905,6 +905,17 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   quit mid-music continues on the next ride). Every vehicle with the radio goes through the one `inCar` edge in main.js (stolen /
   police / patrol cars too; boats and aircraft have no radio). Dev: `SK.openAppId`. Check: `tests/radio.mjs` section 4 (needs the newer SDK
   `_ref/g/sdk`: the old one lacks `MyPC.back`).
+- **0.63.0 A arrests: the police order on the interact button** (owner 2026-12-15: "arresting a criminal when I'm near him must
+  appear in the fast action, A; make sure not to make a miss when there is a car and a criminal together near me, make it
+  convenient"): src/sim/cop.js `quickOrder()` picks, on foot in the police career with a call on scene, the suspect within
+  reach and the order: **Arrest** within 3.4 m to one under control (hands up, on the ground, out cold, come round, cuffed, or
+  stopped and cooperative: cuffs on, then taken / booked as the wheel's Arrest), **Hands up** within 6 m to one still standing
+  there (calm, or stopped and not cooperative); never to one running, fighting, in a car or being cuffed. Score = distance - 0.8
+  x facing - 3 for Arrest (the one in front, and one ready to arrest, first). `cop.qA` is that suspect and `command(id, T)` gives
+  the order to him, so a nearer one fighting no longer takes it (before, Arrest went to the nearest within 2.6 m). src/main.js
+  `copQuick()` runs first in `padInteract` (A / E) and on the remote's OK, before Salma, taxis, doors, talking and cars; the
+  prompt shows it first (`k = 'Q'`, the wheel's own label `cw_arrest` / `cw_hands`, blue key, `.prompt.cop`). The wheel (L)
+  keeps every order. Check: tests/quick-arrest.mjs (17 checks; the two-suspect case failed on the old pick).
 - **0.62.0 the douar's one asphalt road, dirt lanes, light countryside traffic** (owner 2026-12-14: "the village has only one
   asphalt road, the one going through the whole village; the other routes are not asphalt and rarely a vehicle goes in them;
   vehicles should be very few, not crowded; no bus and no taxi can go to that village, taxis are city only"): import-town:

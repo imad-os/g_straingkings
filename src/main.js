@@ -88,7 +88,7 @@ import { saveGame, loadGame, clearSave, resetRun } from './sim/save.js';
 import { slotKey } from './sim/career.js';
 import { UNITS } from './sim/uniforms.js';   // (0.42.0)
 import { AR, arrestBusy, arrestPlayer, arrestPoses, CUST } from './sim/arrest.js';   // (0.52.0 the handcuffs)
-import { cop, copInit, copStep, copReset, command as copCommand, lastFound, acceptCall, declineCall, KINDS as COP_KINDS, CMDS as COP_CMDS, copRespawn } from './sim/cop.js';   // (0.41.0 the officer's work)
+import { cop, copInit, copStep, copReset, command as copCommand, quickOrder, lastFound, acceptCall, declineCall, KINDS as COP_KINDS, CMDS as COP_CMDS, copRespawn } from './sim/cop.js';   // (0.41.0 the officer's work)
 import { cw, initCmdWheel, openCmdWheel, closeCmdWheel, cmdWheelStick, cmdWheelInput } from './ui/cmdwheel.js';
 import { FOOT, DRIVE, POLICE, P as PA, F, D, ACTS, ctl, CAM_SPEEDS, XCOLS, XSIZES, loadControls, val, down, actAt, btnOf, glyph, stick, isClick, pads as PADS, km as KM, KB0, axis, kmInit, kmTake, kmStick, kmSet, kmRelease, kmUnlock, keyText } from './controls.js';
 import { bigmap, initBigmap, openBigmap, bigmapInput, bigmapPad, bigmapButton, bigmapPrepare, bigmapReset } from './ui/bigmap.js';
@@ -567,6 +567,7 @@ function hudPromptUpdate() {
     const tkey = pads && !aTalks() ? glyph(btnOf(FOOT, F.fire)) : key, own = tkey !== key;   // (0.24.0 talking's button; own: not the interact one)
     let k = '';
     const ms = !menuState.open && !seq.on && !room.on && (camMode === 5 || camMode === 3) ? nearStart() : '';   // (not in a boat: OK steps off)
+    const cq = copQuickId();                                        // (0.63.0: Arrest / Hands up near a suspect, before everything else)
     if (room.on) {                                                  // in the club: its door, its safe
         const tp2 = !menuState.open && !inside.near && !talk.on && camMode === 5 && talkNear();
         const k2 = !menuState.open && inside.near && !inside.garage ? 'y' + key + inside.near : tp2 ? 'p' + tkey : '';
@@ -579,7 +580,8 @@ function hudPromptUpdate() {
     const sh = !ms && !menuState.open && !seq.on && jobs.kind !== 'fight' && (camMode === 5 || camMode === 3) ? shopNear() : null;
     const gn = !menuState.open && !seq.on && camMode === 5 ? relNear() : '';   // (0.15.1 Salma first: she stands by a café's door)
     const gk = gn === 'wait' ? key : tkey;
-    if (ms) k = 'm' + key + ms;
+    if (cq) k = 'Q' + key + cq;
+    else if (ms) k = 'm' + key + ms;
     else if (gn) k = 'g' + gk + gn;
     else if (!own && !menuState.open && !seq.on && !talk.on && camMode === 5 && salmaNear()) k = 'S' + key;   // (0.17.16: her before the café's door)
     else if (sh) k = 's' + key + sh.id;
@@ -604,6 +606,8 @@ function hudPromptUpdate() {
         if (!k) { hudPrompt.style.display = 'block'; el('span', 'key', rk, hudPrompt); hudPrompt.appendChild(document.createTextNode(t.rc_kit)); return; }
     }
     hudPrompt.style.display = 'block';
+    if (k[0] === 'Q') { el('span', 'key', key, hudPrompt); hudPrompt.appendChild(document.createTextNode(t['cw_' + k.slice(1 + key.length)] || '')); hudPrompt.classList.add('cop'); return; }   // (0.63.0)
+    hudPrompt.classList.remove('cop');
     el('span', 'key', k[0] === 'S' || k[0] === 'p' ? tkey : k[0] === 'g' ? gk : key, hudPrompt); hudPrompt.appendChild(document.createTextNode(k[0] === 'm' ? t.startMission + ':  ' + k.slice(1 + key.length) : k[0] === 'g' ? t['rl_p_' + k.slice(1 + gk.length)] || '' : k[0] === 's' ? doorText(sh) : k[0] === 'p' ? t.tk_p : k[0] === 'h' ? t.hc_board : k[0] === 'a' ? t.pl_board : k[0] === 'R' ? t.rc_exit : k[0] === 'H' ? t.hc_leave : k[0] === 'S' ? t.gf_p : k[0] === 'L' ? (k[2] === 'm' || (k[2] === 'h' && k[3] === 'm') ? (+k[1] >= 2 && !gunOut() ? t.lk_pDriver : t.takeCar) : +k[1] >= 2 && k[2] !== 'h' ? t.lk_pHack : t.lk_pPick) : k[0] === 'b' ? t.bt_board : k[0] === 'B' ? t.bt_leave : k[0] === 't' ? t.takeCar : k[0] === 'i' ? t.getIn : k[0] === 'r' ? t.ride : k[1] === 'f' ? t.getOff : t.getOut));
     if (kit) { el('span', 'key', pads ? glyph(btnOf(FOOT, F.fire)) : 'CH +', hudPrompt).style.marginLeft = '18px'; hudPrompt.appendChild(document.createTextNode(t.rc_kit)); }
 }
@@ -2848,8 +2852,8 @@ const copEnv = {
     policeCars: () => world.cars.police,
     rogue: (x, z) => { let seen = false; const L = world.cars.police; for (let i = 0; i < L.length && !seen; i++) if ((L[i].x - x) ** 2 + (L[i].z - z) ** 2 < 6400) seen = true; for (let i = 0; i < agents.list.length && !seen; i++) { const A = agents.list[i]; if (A.on && A.role === 0 && A.P.hp > 0 && (A.x - x) ** 2 + (A.z - z) ** 2 < 6400) seen = true; } if (seen) setWanted(Math.max(2, heat.level), x, z); },
 };
-function copOrder(id) {
-    const r = copCommand(id); if (!r) return;
+function copOrder(id, T) {
+    const r = copCommand(id, T); if (!r) return;
     let m = t[r] || r; if (r === 'c_found') { const f = lastFound(); m = m.replace('%f', t.fnd[+(f || 'f0').slice(1)] || ''); }
     toast(m, 2600);
 }
@@ -3261,6 +3265,7 @@ function onInput(action, pressed, repeat, dev) {
     if (bigmap.open) return bigmapInput(action);
     if (CAM.on && !menuState.open) { if (pad && action !== 'menu') return true; if (camInput(action)) return true; }
     if (ryde.st === 3 && !menuState.open && !screenOpen() && (action === 'confirm' || action === 'cancel')) { rydeSkipNow(); return true; }   // (0.14.0: the ride skipped) (0.47.0: not under a screen)
+    if (action === 'confirm' && !pad && !menuState.open && !screenOpen() && !cw.open && !wheel.open && !seq.on && !cine.on && !game.over && copQuick()) return true;   // (0.63.0: OK near a suspect: Arrest / Hands up)
     if (rydeNear() && action === 'confirm' && !menuState.open && !screenOpen()) { rydeBoard(); rydeViewReset(); return true; }   // (0.47.0: not with the safe / the clothes / a talk open)
     if (action === 'confirm' && !menuState.open && !screenOpen() && relNear()) { relTalk(); return true; }   // (0.15.1 Salma)   // (0.14.0 the camera; ◀ ▶ still turn him)
     if (safe.open && !menuState.open) { if (pad && action !== 'menu') return true; return safeInput(action); }   // (0.17.0 the safe's dial)
@@ -3475,10 +3480,16 @@ function lockTick(dt) {
     lockStep(dt, lx, ry > 0.5 || held9(7) || held9(0), Math.abs(rx) + Math.abs(ry) > Math.abs(pad(0)) + Math.abs(ly) ? rx : pad(0), Math.abs(rx) + Math.abs(ry) > Math.abs(pad(0)) + Math.abs(ly) ? ry : ly);
 }
 // the interact button (A by default): a mission's marker, a shop's door, a car next to him, or out of the car
+// (0.63.0, owner: "arresting a criminal when I'm near him must appear as the fast action on A; no miss when a car and a criminal are
+// near me together") on foot in the police career, A (OK on the remote, E on the keyboard) gives the order src/sim/cop.js quickOrder
+// picks for the suspect in reach, before a car, a door or a person beside him; the prompt says which, as the wheel names it
+function copQuickId() { return isPolice() && camMode === 5 && player.on && player.knockT <= 0 && !room.on && !menuState.open && !seq.on && !talk.on && !phone.open && !cine.on && !arrestBusy() ? quickOrder() : ''; }
+function copQuick() { const id = copQuickId(); if (!id) return false; copOrder(id, cop.qA); promptK = '#'; return true; }
 function padInteract() {
     // (0.45.3, owner: "on a drone the interaction with people, doors or cars must be disabled completely so A returns") flying,
     // A only lands / packs up: nothing near where he stands (Salma, a taxi, a door, a mission, a car) takes it
     if (camMode === 7) { leaveAir(); return; }
+    if (copQuick()) return;                                         // (0.63.0: a suspect within reach: Arrest / Hands up, before a car beside him)
     const g = relNear(); if (g && (g === 'wait' || aTalks())) { relTalk(); return; }   // (0.15.1 Salma: waiting for her; meeting, dinner)
     if (rydeNear()) { rydeBoard(); rydeViewReset(); return; }       // (0.14.0: into the taxi)
     if (room.on) { if (!inside.near && aTalks() && talkNear()) talkOpen(talkNear()); else roomInteract(); return; }   // (0.16.0: someone in the place)

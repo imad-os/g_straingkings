@@ -34,6 +34,7 @@ export const cop = {
     call: null,          // the incident offered or under way: { kind, x, z, st 0 offered / 1 accepted / 2 on scene / 3 over, t, sus: [], street, dist }
     nextT: 35,           // seconds to the next crime
     backup: [], greetT: 8, mh: 0, rogueT: 0, rogueSeen: false, msgT: 0, ver: 0, lastRes: '', made: 0, resp: false,   // (0.47.0 resp: copRespawn asked, the call ends at the next step)
+    qA: null,            // (0.63.0) the suspect A's quick order is for (quickOrder)
 };
 let E = null;
 export function copInit(env) { E = env; }
@@ -145,15 +146,37 @@ function nearSus(d) {
     for (const A of C.sus) { if (!A.on || !A.sus || A.P.hp <= 0 || A.sus.st === 'booked' || A.sus.st === 'free' || A.sus.st === 'drive' || A.sus.st === 'cuffing' || A.sus.st === 'custody' || A.sus.st === 'held') continue; const q = (A.x - Q[0]) ** 2 + (A.z - Q[1]) ** 2; if (q < bd) { bd = q; B = A; } }   // (0.47.0: one let go is out of it)
     return B;
 }
+// (0.63.0, owner: "arresting a criminal when I'm near him must appear as the fast action on A; no miss when a car and a criminal
+// are near me together, make it convenient") the order A gives on foot (src/main.js padInteract, the prompt), before any car,
+// door or person beside him: Arrest to a suspect within reach who is under control (hands up, on the ground, out cold, cuffed),
+// Hands up to one still standing there; the nearest, the one he faces first. '' none. cop.qA: that suspect, so the order goes to
+// him and not to another one standing nearer.
+const Q_ARR = { hands: 1, down: 1, faint: 1, wake: 1, cuffed: 1 }, Q_ARR_D = 3.4, Q_HANDS_D = 6;
+export function quickOrder() {
+    cop.qA = null; const C = cop.call;
+    if (!C || C.st === 0 || !isPolice() || arrestBusy() || !player.on) return '';
+    let best = '', bs = 1e9; const hx = Math.sin(player.h), hz = Math.cos(player.h);
+    for (const A of C.sus) {
+        const S = A.sus; if (!A.on || !S || A.inCar || A.P.hp <= 0) continue;
+        const dx = A.x - player.x, dz = A.z - player.z, d = Math.sqrt(dx * dx + dz * dz); if (d >= Q_HANDS_D) continue;
+        let id = '';
+        if (d < Q_ARR_D && (Q_ARR[S.st] || (S.st === 'stopped' && S.nat === 0))) id = 'arrest';
+        else if ((S.st === 'calm' || S.st === 'stopped') && !(A.faint >= 0)) id = 'hands';
+        if (!id) continue;
+        const s = d - (d > 0.3 ? (dx * hx + dz * hz) / d : 1) * 0.8 - (id === 'arrest' ? 3 : 0);   // (in front of him first; one ready to arrest before one to stop)
+        if (s < bs) { bs = s; best = id; cop.qA = A; }
+    }
+    return best;
+}
 
 // ---------------------------------------------------------------- the wheel's commands: a message key back
-export function command(id) {
+export function command(id, T) {   // (0.63.0 T: the suspect it is for, from quickOrder)
     if (!isPolice()) return '';
     if (id === 'accept') return acceptCall() ? 'c_accepted' : cop.call && cop.call.st > 0 ? 'c_already' : 'c_noCall';
     if (id === 'backup') return callBackup();
     if (arrestBusy()) return '';                                // (0.52.0: his hands are full)
     if (id === 'send') return sendOff();                        // (0.57.0)
-    const A = nearSus(id === 'stop' ? 22 : id === 'hands' || id === 'down' ? 14 : id === 'letgo' ? 6 : 2.6);   // (0.47.0: Let go, from a few steps)
+    const A = T && T.on && T.sus && cop.call && cop.call.sus.indexOf(T) >= 0 && T.sus.st !== 'cuffing' ? T : nearSus(id === 'stop' ? 22 : id === 'hands' || id === 'down' ? 14 : id === 'letgo' ? 6 : 2.6);   // (0.47.0: Let go, from a few steps) (0.63.0: A's quick order, to the one shown)
     E.shout(id);
     if (!A) {
         if (cop.call && cop.call.N) { const N = cop.call.N, Q = me(); if (!N.flee && (id === 'stop' || id === 'hands' || id === 'down') && Math.hypot(N.c.x - Q[0], N.c.z - Q[1]) < 45) carFlee(cop.call, E); return 'cs_drives'; }   // (0.52.0: the thief is in the car) (0.54.0: told to stop, he races off)

@@ -231,6 +231,10 @@ bus, but make it expandable, with the full map showing the existing map with the
   replace the made-up houses: one lot each, district 14 `douar` (src/world/facade.js: one floor, a painted front over a darker
   foot band, sheet-metal door, barred windows, flat roof in a low parapet), and the walls of the yards that a few houses stand
   round (lots of no floor). The tracks to a spot and inside it are cls 4, on the GPS's and the traffic's network.
+- **A arrests (0.63.0).** On foot in the police career, near a suspect the interact button (A, E, the remote's OK) gives the
+  police order that fits, ahead of any car, door or person beside him: Arrest to the suspect under control within a few steps,
+  Hands up to one still standing there; the prompt names it. The one he faces and one ready to arrest come first; running or
+  fighting suspects get nothing on A (chase them, fight them). The L wheel keeps every order.
 - **A douar's roads and the countryside's traffic (0.62.0).** Owner: "the village has only one asphalt road ... the other
   routes are not asphalt and rarely a vehicle goes in them ... vehicles very few ... no bus and no taxi, taxis are city only".
   The way in from the paved roads, on through the douar to the pin, is its one asphalt road; its other lanes are dirt (earth
