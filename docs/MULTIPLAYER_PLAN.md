@@ -301,7 +301,7 @@ Salma / gig fares / suspects moved onto the same seats.
 suspect goes in the back; Salma takes a free seat; `tests/seats.mjs` checks every style's seats and doors; the owner has
 tried it on the TV.
 
-### Phase 2: the link and the friend's body
+### Phase 2: the link and the friend's body (built in 0.66.0, waiting for the try on two devices)
 `src/net/link.js`, `src/net/remote.js`, the Play together screen, `hello` with version / career / age checks, `me` messages,
 the friend drawn walking, running, aiming, with name tag and minimap dot; Leave and drop handling; nothing shared yet.
 **Done when:** two browser tabs (standalone) see each other walk around Tangier; under-16 and version checks refuse

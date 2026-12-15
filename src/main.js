@@ -85,8 +85,10 @@ import { safe, safeSetup, safeOpen, safeClose, safeInput, safeButton, safeStep }
 import { lock, lockSetup, pickOpen, hackOpen, lockClose, lockInput, lockButton, lockStep } from './ui/lock.js';
 import { locks, lockOf, pinsOf } from './sim/locks.js';
 import { TCH, touchRun, touchClear, touchLookInit } from './touch.js';   // (0.38.0 the phone's pad: run with the stick, look with a finger)
-import { saveGame, loadGame, clearSave, resetRun } from './sim/save.js';
+import { saveGame, loadGame, clearSave, resetRun, saveOpt } from './sim/save.js';
 import { slotKey } from './sim/career.js';
+import { PROTO, link, coopSupported, hostGame, joinGame, leave as coopLeave, send as coopSend, sendMe } from './net/link.js';   // (0.66.0 Play together)
+import { mate, MCAR, mateOutfit, mateMsg, mateStep, mateOff, clipName } from './net/remote.js';
 import { UNITS } from './sim/uniforms.js';   // (0.42.0)
 import { AR, arrestBusy, arrestPlayer, arrestPoses, CUST } from './sim/arrest.js';   // (0.52.0 the handcuffs)
 import { cop, copInit, copStep, copReset, command as copCommand, quickOrder, lastFound, acceptCall, declineCall, KINDS as COP_KINDS, CMDS as COP_CMDS, copRespawn } from './sim/cop.js';   // (0.41.0 the officer's work)
@@ -901,6 +903,7 @@ function update(dt) {
     }
     if (!(focus.scale < 0.999 && camMode === 5 && player.on && !cine.on)) updateCamera(dt);   // (in Focus on foot: each drawn frame, below)
     if (pfOn) pf(9);
+    coopStep(dt);                                                       // (0.66.0 the friend, Play together)
     paxSeat();                                                          // (0.24.0: every step, so a passenger who has got out is not left drawn in the seat)
     sirenStep(dt); if (!world.town) patrolStep(dt);
     world.carSurfR = LERP.noFlat ? 1e9 : (G.carL ? G.carL[2] : 260) + 40; updateCars(dt, eye[0], eye[2]); seatRiders();
@@ -1113,6 +1116,109 @@ async function switchRegion(id, place, minutes, back) {
     travelBusy = false; LOAD.x = NaN; clkPrev = clock.min; hudText(); hudWhere();
     if (place) saveGame(tod);
     return region.id === id;
+}
+// ---------------------------------------------------------------- Play together (0.66.0, docs/MULTIPLAYER_PLAN.md phase 2): two
+// devices on the same Wi-Fi through My PC (src/net/link.js). Each device keeps its own game: money, bag, phone, cars, saves stay
+// on it. The friend is drawn from his messages (src/net/remote.js). The guest plays the host's side (police or street life) in the
+// host's town, next to him; his own place stays in his save (saveOpt.keepPos) and he goes back there when he leaves.
+const MEB = ['m', 0, 0, 0, 0, '', 0, '', 0, 0, 0, 0, 0, 100, 0], MECAR = [0, 0, 0, 0, 0, 0, 0, 0, 0], MEO = new Float32Array(3), COLS = new Uint8Array(24);
+const MATE_CARS = [MCAR];
+const COOP = { pre: null, swapped: false, placed: true, rg: '', tag: null, tagX: -1e4, tagY: -1e4, tagV: -1, tagOn: false };
+function myHello() {
+    const P = player.P; if (P) COLS.set(P.col.subarray(0, 24));
+    COOP.rg = region.id;
+    return ['h', PROTO, VERSION, isPolice() ? 'badge' : 'underworld', streetOk(), '', P ? Math.round((P.scale || 1) * 50) : 50, Array.from(COLS), region.id];
+}
+function coopText() { return link.st === 'ok' ? t.co_with.replace('%s', link.name || t.co_friend) : link.st ? t.co_wait : t.co_off; }
+function coopHost() { hostGame(myHello).then(() => { if (menuState.open) menuRefresh(); }); }
+function coopJoin() {
+    if (travelWhy()) { toast(t.co_busy, 5000); uiSound('back'); return false; }   // (a mission, a job, the police on him, a shift)
+    joinGame(myHello).then(() => { if (menuState.open) menuRefresh(); });
+    return true;
+}
+link.hooks.hello = (h) => {
+    if (h.proto !== PROTO || h.ver !== VERSION) return 'ver';
+    if (link.host ? isCriminal() && !h.street16 : h.career === 'underworld' && !streetOk()) return 'u16';   // (0.57.0: street life from 16)
+    mateOutfit(h.body, h.col); mate.on = true; mate.seen = false; mate.rg = h.rg; mate.name = link.name;
+    toast(t.co_joined.replace('%s', link.name || t.co_friend), 5000); uiSound('ok');
+    if (!link.host) {                                                 // the guest: his own place kept, then the host's side and town
+        saveGame(tod);
+        const x = drive.on ? drive.veh.px : player.x, z = drive.on ? drive.veh.pz : player.z;
+        COOP.pre = { career: career.id, rg: region.id, x, z, h: player.h }; COOP.placed = false; COOP.swapped = false;
+        saveOpt.keepPos = true;
+        if (h.career !== career.id) { COOP.swapped = true; switchCareer(h.career); }
+    }
+    if (menuState.open) menuRefresh();
+    return '';
+};
+link.hooks.me = (m) => mateMsg(m, performance.now());
+link.hooks.outfit = (b, col) => mateOutfit(b, col);
+link.hooks.region = () => { if (!link.host) COOP.placed = false; };   // (the host took the coach: the guest follows him)
+link.hooks.failed = () => { if (menuState.open) menuRefresh(); };   // (My PC shows its own errors; a cancel shows nothing)
+link.hooks.closed = (why, was) => {
+    mateOff(); tagShow(false);
+    const name = link.name || t.co_friend;
+    if (why === 'ver') toast(t.co_ver, 7000); else if (why === 'u16') toast(t.co_u16, 7000); else if (was) toast(t.co_left.replace('%s', name), 5000);
+    const P = COOP.pre; COOP.pre = null; COOP.placed = true;
+    if (P) {                                                          // the guest goes back to his own game and place
+        if (COOP.swapped) { switchCareer(P.career); saveOpt.keepPos = false; }   // (its save still holds his own place)
+        else {
+            saveOpt.keepPos = false; seq.on = false; if (drive.on) leaveCar();
+            const put = () => { placePlayer(P.x, P.z, P.h); camMode = 5; hudText(); saveGame(tod); };
+            if (P.rg !== region.id && regionOf(P.rg)) switchRegion(P.rg, false, 0).then(put); else put();
+        }
+    }
+    if (menuState.open) menuRefresh();
+};
+// every frame (frame()): my body to him, 15 times a second; my town and my outfit when they change
+function coopTick() {
+    const now = performance.now(); if (now - link.sentT < 66) return;
+    const P = player.P, vis = !!P && P.on && !room.on && Number.isFinite(P.rx) && Number.isFinite(P.y) && Number.isFinite(P.rz);
+    MEB[5] = vis ? clipName(P.clip) : '';
+    if (vis) {
+        MEB[1] = P.rx; MEB[2] = P.y; MEB[3] = P.rz; MEB[4] = P.rh || 0; MEB[6] = Math.min(1e4, P.frame || 0);
+        const two = !!P.clip2 && P.w2 > 0; MEB[7] = two ? clipName(P.clip2) : ''; MEB[8] = two ? Math.min(1e4, P.frame2 || 0) : 0; MEB[9] = two ? Math.max(0, Math.min(1, P.w2)) : 0;
+        MEB[10] = Math.max(-4, Math.min(4, P.lean || 0)); MEB[11] = drive.on || seq.on ? 0 : arms.cur | 0; MEB[12] = player.aimK > 0.5 ? 1 : 0; MEB[13] = Math.max(0, Math.min(1000, player.hp || 0));
+    }
+    if (drive.on && vis) {
+        carOrigin(MEO); const c = drive.paint;
+        MECAR[0] = drive.si + 100 * (drive.mdl | 0); MECAR[1] = MEO[0]; MECAR[2] = MEO[1]; MECAR[3] = MEO[2]; MECAR[4] = drive.veh.yaw();
+        MECAR[5] = c ? c[0] : 0.5; MECAR[6] = c ? c[1] : 0.5; MECAR[7] = c ? c[2] : 0.5; MECAR[8] = drive.seat | 0; MEB[14] = MECAR;
+    } else MEB[14] = 0;
+    sendMe(now, MEB);
+    if (COOP.rg !== region.id && !travelBusy) { COOP.rg = region.id; coopSend(['r', region.id]); }
+    if (P) { const C = P.col; let d = false; for (let i = 0; i < 24; i++) if (C[i] !== COLS[i]) { COLS[i] = C[i]; d = true; } if (d) coopSend(['o', Math.round((P.scale || 1) * 50), Array.from(COLS)]); }
+}
+// every step: the friend eased toward his messages; the guest taken to the host's town and set down beside him once
+function coopStep(dt) {
+    if (!mate.on) return;
+    if (room.on) tagShow(false);
+    const now = performance.now();
+    mateStep(dt, !!link.them && link.them.rg === region.id, now);
+    if (link.host || COOP.placed || !link.on || !mate.seen || LOAD.on || travelBusy || seq.on || room.on || game.over || cine.on) return;
+    const rg = link.them.rg;
+    if (rg !== region.id) { if (regionOf(rg)) switchRegion(rg, false, 0); else COOP.placed = true; return; }
+    if (!mate.P || !mate.P.on) return;                                // (he is in a room: wait for him outside)
+    if (drive.on) leaveCar();
+    const off = mate.car ? 3.2 : 1.6;
+    placePlayer(mate.tx + off * Math.cos(mate.th), mate.tz - off * Math.sin(mate.th), mate.th); camMode = 5; hudText();
+    COOP.placed = true; toast(t.co_near.replace('%s', link.name || t.co_friend), 4000);
+}
+// (render) his My PC name over his head: a page element, text only (never HTML)
+function tagShow(on) { if (COOP.tag && COOP.tagOn !== on) { COOP.tagOn = on; COOP.tag.style.display = on ? '' : 'none'; } }
+function mateTag() {
+    const P = mate.P;
+    if (!P || !P.on || menuState.open || cine.on || CAM.on || !hud) { tagShow(false); return; }
+    if (!COOP.tag) { COOP.tag = document.createElement('div'); COOP.tag.className = 'mateTag'; hud.appendChild(COOP.tag); COOP.tagOn = true; }
+    if (COOP.tagV !== link.ver) { COOP.tagV = link.ver; COOP.tag.textContent = link.name || t.co_friend; }
+    const x = mate.x, y = mate.y + (mate.car ? 1.6 : 2.1), z = mate.z;
+    const cw = VP[3] * x + VP[7] * y + VP[11] * z + VP[15];
+    if (cw < 0.2) { tagShow(false); return; }
+    const cx = (VP[0] * x + VP[4] * y + VP[8] * z + VP[12]) / cw, cy = (VP[1] * x + VP[5] * y + VP[9] * z + VP[13]) / cw;
+    if (cx < -1.1 || cx > 1.1 || cy < -1.1 || cy > 1.1) { tagShow(false); return; }
+    tagShow(true);
+    const W = hud.clientWidth || innerWidth, H = hud.clientHeight || innerHeight, sx = Math.round((cx * 0.5 + 0.5) * W), sy = Math.round((0.5 - cy * 0.5) * H);
+    if (Math.abs(sx - COOP.tagX) + Math.abs(sy - COOP.tagY) >= 2) { COOP.tagX = sx; COOP.tagY = sy; COOP.tag.style.transform = 'translate(' + sx + 'px,' + sy + 'px) translate(-50%,-100%)'; }
 }
 // (0.40.0) the police station's rows (src/sim/shops.js kind 'station'): the shift, the uniforms, his patrol car, his record
 function wearUniform(k) { career.uni = k; career.ver++; uniformCheck(); }
@@ -1570,6 +1676,7 @@ let frameErrN = 0;
 function frameErr(e) { if (frameErrN++) return; try { console.error(e); if (MyPC.report) MyPC.report(e, { v: VERSION, cam: camMode }); } catch (x) { } }   // (0.47.0: one throw in a step or a frame: reported once, the game goes on)
 function frame(ts) {
     raf = requestAnimationFrame(frame);
+    if (link.st === 'ok') coopTick();                                 // (0.66.0: also behind the menu and a loading screen, so the friend's link stays alive)
     if (travelBusy) { last = ts; soundFrame(); return; }             // (0.58.0: another town loading behind the loading screen)
     if (!last) last = ts;
     acc += Math.min(250, ts - last) * focus.scale * labScale() + labStep() * STEP; last = ts;        // (0.8.7 Focus: the world's clock slowed; the fight lab's slow motion / pause / step)
@@ -1911,6 +2018,7 @@ function render(G) {
     perspective(PROJ, (1.0 - 0.22 * (camMode === 5 ? player.aimK : 0)) / (CAM.on ? CAM.zoom : 1), W / H, camMode === 5 ? (CAM.on && CAM.selfie ? 0.2 : 0.45) : cockpitOn() ? 0.06 : 0.8, 3500);   // (the camera's zoom: 0.14.0)   // (aiming: a little zoom; on foot the near plane closer: the camera can come in close)
     lookAt(VIEW, eye[0], eye[1], eye[2], look[0], look[1], look[2], 0, 1, 0);
     mul(VP, PROJ, VIEW); invert(INV, VP); frustum(PLANES, VP);
+    if (COOP.tag || mate.on) mateTag();                                   // (0.66.0: the friend's name over his head)
     const vx = look[0] - eye[0], vz = look[2] - eye[2], fl = Math.sqrt(vx * vx + vz * vz) || 1;   // (0.14.5: not 'fx', which hid the effects' fx here: their night was always 0)
     const useShadow = G.shadow && !shAuto && shadow && L.night < 0.9, lod = DIAG.detail ? G.lod * DC.k : -1;
     if (pfOn) pf(19);
@@ -2155,6 +2263,7 @@ function drawCars() {
     for (let k = 0; k < carKeys; k++) carCount[k] = 0;
     CARDIAG.nd = 1e9;
     const CL = cutDist(DC.car, G.carL); fillCars(C.parked, CL, null); fillCars(C.moving, CL, susMoving); fillCars(C.left, CL, null); fillCars(C.police, CL, susPolice);
+    if (mate.car && mate.P && mate.P.on) fillCars(MATE_CARS, CL, null);   // (0.66.0: the friend's car, drawn where his device has it)
     if (drive.on) fillDriven();
     if (carDoor.a > 0.001) fillDoor();
     fillWeapons(); fillHeli(); if (!world.town) { fillBoats(); fillChopper(); fillAir(); fillBays(); }   // (0.58.0: Tangier's boats, helicopter, plane and workshops stay there)
@@ -2309,6 +2418,7 @@ function fillWeapons() {
     for (let i = 0; i < A.length; i++) { const a = A[i]; if (a.on && !a.inCar && (a.hostile || a.role === 1 || (a.ally && a.w > 0))) weaponAt(a.P, a.w, false); }
     for (let i = 0; i < A.length; i++) { const a = A[i]; if (a.on && !a.inCar && a.cuff > 0 && a.P.on && a.dist < 70) cuffsOn(a.P, a.cuff); }   // (0.52.0: the handcuffs)
     if (AR.me > 0.6 && player.P && player.P.on && !player.P.hideCam) cuffsOn(player.P, 2);
+    if (mate.w > 0 && !mate.car && mate.P && mate.P.on) weaponAt(mate.P, mate.w, false);   // (0.66.0: the friend's gun in his hands)
     for (let i = 0; i < A.length; i++) { const a = A[i]; if (a.on && !a.inCar && a.hat >= 0 && a.P.on && a.dist < 80 && accPose(a.P, a.hat, WP)) accInst(KEY_ACC + a.hat, a.hatC); }   // (0.42.0 the officers' caps and helmets)
     for (let i = 0; i < fire.bottles.length; i++) if (bottlePose(i, WP)) wpnInst(KEY_WPN + 6);
 }
@@ -2859,6 +2969,7 @@ function menuEnv() {
         hudChanged: () => { showHud = hudOpt.on; hudText(); liveFor(400); },               // Settings > HUD (0.8.5)
         num: (n) => moneyText(n).replace(' DH', ''),
         hasSave: () => hadSave, moneyText: () => moneyText(game.money), version: () => VERSION,
+        coopOk: () => coopSupported() || link.st !== '', coopOn: () => link.st !== '', coopText: () => coopText(), coopHost: () => coopHost(), coopJoin: () => coopJoin(), coopLeave: () => coopLeave('left'),   // (0.66.0)
         back: (on) => { if (MyPC.apiLevel >= 17) MyPC.back(on); },
         isCop: () => isPolice(), cmdWheel: () => { if (player.on || (drive.on && camMode === 3)) openCmdWheel('menu'); else toast(t.fx_cmdCar || '', 3000); }, career: () => career.id, careerSwitch: (id) => switchCareer(id), streetOk: () => streetOk(), street16: () => toast(t.sd_under16, 5000), hasSaveOf: (id) => hasSlot(id),   // (0.47.0 cmdWheel: in a car too, as the controller's button; elsewhere a word, not nothing)
         titleDone: (fresh) => { if (fresh) { menuEnvCache.newGame(); hadSave = true; } else { camMode = 5; hudText(); } MyPC.announce('Tanger City. ' + placeText()); },

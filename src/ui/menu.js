@@ -28,7 +28,7 @@ let P = {};                                                // the panel's parts
 const pick = { open: false, kb: false, c: 0, a: 0, f: 0, el: null, title: null, sub: null, grid: null, tiles: [] };   // the button grid
 export const menuState = { open: false, map: false, title: false, top: false };   // title: the title screen; map: a map is on the panel (main.js: no live frames then)
 
-const PARENT = { settings: 'main', dev: 'main', missions: 'main', graphics: 'settings', controls: 'settings', keys: 'settings', audio: 'settings', hudset: 'settings', game: 'settings', goto: 'dev' };
+const PARENT = { coop: 'main', settings: 'main', dev: 'main', missions: 'main', graphics: 'settings', controls: 'settings', keys: 'settings', audio: 'settings', hudset: 'settings', game: 'settings', goto: 'dev' };
 const PREVIEW = { settings: 1, graphics: 1, controls: 1, keys: 1, audio: 1, hudset: 1, game: 1, dev: 1 };   // a page's row shows that page's rows in the panel
 const DENSE = { graphics: 1, controls: 1, keys: 1, audio: 1, hudset: 1, dev: 1 };                    // long pages: smaller rows
 const AROWS = ['master', 'fx', 'veh', 'amb', 'music', 'ui', 'radio', 'gps'];      // Settings > Audio (0.8.0)
@@ -109,10 +109,17 @@ function build(name) {
         if (E.isCop()) I.push(act('cmds', t.n_cmds, t.v_cmds, t.p_cmds, () => { openMenu(false); E.cmdWheel(); }));   // (0.41.0 the police wheel for the remote)
         else I.push(sub('missions', t.n_missions, E.storyText(), t.p_missions, () => show('missions', -1)));
         if (!(E.pads() > 0)) I.push(act('phone', t.n_phone, t.v_phone, t.p_phone, () => { openMenu(false); E.openPhone(); }));   // (a controller has its own button for it)
+        if (E.coopOk()) I.push(sub('coop', t.n_coop, E.coopText(), t.p_coop, go('coop')));   // (0.66.0 Play together: My PC on the same Wi-Fi)
         if (E.radioOk() && E.driving()) I.push(act('radio', t.n_radio, t.v_radio, t.p_radio, () => { openMenu(false); E.radioWheel(); }));
         I.push(settingsRow());
         I.push(act('bug', t.n_bug, t.v_bug, t.p_bug, () => { openMenu(false); E.bug(); }));
         if (E.devOk()) I.push(sub('dev', t.n_dev, t.v_dev, t.p_dev, go('dev')));   // (0.39.4: the owner's profile only)
+    } else if (name === 'coop') {   // (0.66.0) My PC draws the rooms, the Accept dialog and the errors
+        if (E.coopOn()) I.push(act('coop_leave', t.co_leave, E.coopText(), t.p_co_leave, () => { E.coopLeave(); show('main', 0); }));
+        else {
+            I.push(act('coop_host', t.co_host, t.v_co_host, t.p_co_host, () => { openMenu(false); E.coopHost(); }));
+            I.push(act('coop_join', t.co_join, t.v_co_join, t.p_co_join, () => { openMenu(false); E.coopJoin(); }));
+        }
     } else if (name === 'settings') {
         const M = E.mix();
         I.push(sub('graphics', t.n_graphics, modeText(S, t) + '  ·  ' + valueText(S, 'res', t), t.p_graphics, go('graphics')));

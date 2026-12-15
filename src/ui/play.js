@@ -35,6 +35,7 @@ import { career, isPolice, RANK_XP } from '../sim/career.js';   // (0.40.0)
 import { cop } from '../sim/cop.js';                       // (0.41.0 the call card)
 import { POLICE, P as PA, btnOf, glyph } from '../controls.js';   // (0.46.4 the card's button to take a call)
 import { focus, focusMax, stamina, abilityAt, stats as CS } from '../sim/focus.js';
+import { mate } from '../net/remote.js';   // (0.66.0)
 function callHeld(C) { let n = 0; for (const A of C.sus) if (A.sus && (A.sus.st === 'custody' || A.sus.st === 'held')) n++; return n; }   // (0.52.0 those he takes to the station)
 function callBooked(C) { const o = C.out && C.out['']; let n = o ? o[1] : 0; for (const A of C.sus) if (A.sus && A.sus.st === 'booked') n++; return n; }   // (0.46.4 of a call's suspects, those arrested)
 
@@ -431,6 +432,7 @@ function drawMinimap(eye, yaw) {
         if (!a.on || a.inCar || a.P.hp <= 0 || (!a.hostile && a.role !== 0)) continue;
         c.beginPath(); c.arc(a.x, a.z, 4 / k, 0, 6.2832); c.fillStyle = a.role === 0 ? '#5d8cff' : '#ff4d4d'; c.fill();
     }
+    if (mate.P && mate.P.on) { c.beginPath(); c.arc(mate.x, mate.z, 6 / k, 0, 6.2832); c.fillStyle = '#3ee07a'; c.fill(); c.lineWidth = 2 / k; c.strokeStyle = '#ffffff'; c.stroke(); }   // (0.66.0 Play together: the friend, green ringed white)
     const LK = mission.look;                                         // (0.37.0) a lookout he must keep out of: where he is looking
     if (LK && LK.on) {
         const a0 = 1.5708 - LK.h;

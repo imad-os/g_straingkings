@@ -68,6 +68,7 @@ Opened with **+** on a controller, **Back** (or OK when nothing else is near) on
 | Police wheel | police career only (the command wheel for the remote) |
 | Missions | crime story only: every mission so far, what to do, where; choose one to follow it on the GPS |
 | Phone | only when no controller is connected (a controller has its own phone button) |
+| Play together | when My PC has multiplayer and is online: Open a room / Join a friend, or Leave ([Play together](play-together.md)) |
 | Radio wheel | in a vehicle, when My PC has MyMusic |
 | Settings | always |
 | Report a bug | sends a picture of this moment and a code to the developer |

@@ -905,6 +905,26 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   quit mid-music continues on the next ride). Every vehicle with the radio goes through the one `inCar` edge in main.js (stolen /
   police / patrol cars too; boats and aircraft have no radio). Dev: `SK.openAppId`. Check: `tests/radio.mjs` section 4 (needs the newer SDK
   `_ref/g/sdk`: the old one lacks `MyPC.back`).
+- **0.66.0 Play together (co-op plan, phase 2: the link and the friend's body)** (owner 2026-12-15: "multiplayer update, so i
+  can play with my friend, using MyPC sdk ... every player have its own menu and its own stats and its own bag ... they must stay
+  separated"; "when you finish phase 1 go for next phase"). New `src/net/link.js`: `MyPC.multiplayer` (API 3, `max: 1`),
+  `hostGame` / `joinGame` / `leave`, one peer; messages are small arrays (`h` hello with proto / version / career / street16 /
+  height / colours / region, `m` the body 15 a second via `sendMe`, `o` outfit, `r` region, `b` bye with a reason), each one
+  checked on arrival (finite numbers in range, short plain strings, nothing ever into innerHTML); a hello is sent again on
+  receipt so one sent before the other side listened is not lost. `coopSupported()` hides it offline and before API 3. New
+  `src/net/remote.js`: `mate` (a crowd.extra person dressed from his colours, eased toward each message, his clip / frame by
+  name via `clipName`) and `MCAR` (his car as a car record, drawn by `fillCars`: no physics yet). main.js block "Play
+  together": `coopTick` in `frame()` (also behind the menu / loading), `coopStep` in update (the guest switches to the host's
+  career with `switchCareer`, then `switchRegion` to the host's town, then `placePlayer` beside him; follows him when he takes
+  the coach), the hello checks ('ver' on a version or proto mismatch; 'u16' when the host is on street life and the guest is
+  under 16), `mateTag` (his My PC name over his head, a `#hud .mateTag` div, textContent only), his gun via `weaponAt`, a
+  green minimap dot (src/ui/play.js). The guest's own place: `saveOpt.keepPos` (src/sim/save.js) keeps the save's p / rg
+  while joined; on Leave or a drop he goes back (switchCareer back, or switchRegion + placePlayer). Menu: Pause > Play
+  together (Open a room / Join a friend, or Leave); Join is refused while `travelWhy()` says busy. Texts in
+  `src/i18n-coop.js`; guide page `docs/guide/play-together.md`. Not shared yet (phase 3+): traffic, people, police, missions,
+  clock, weather; no getting into his car; shots do not reach the other game. Check: `tests/coop-link.mjs` (two module copies
+  over a fake `MyPC.multiplayer`: hello, the version and under-16 refusals, bad messages dropped, the 15-a-second throttle,
+  leave and drop); the two-tab browser try needs Chromium, not run here.
 - **0.65.0 every seat by its own door (co-op plan, phase 1)** (owner 2026-12-15: "riding car is now will use the nearest seat,
   if i m at top right door it should go the that seat so i can let my friend go to driving place and i take next one";
   docs/MULTIPLAYER_PLAN.md section 5). New `src/sim/seats.js`: per style (same order as enter.js STYLES) the seats in the car's
