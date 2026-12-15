@@ -905,6 +905,18 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   quit mid-music continues on the next ride). Every vehicle with the radio goes through the one `inCar` edge in main.js (stolen /
   police / patrol cars too; boats and aircraft have no radio). Dev: `SK.openAppId`. Check: `tests/radio.mjs` section 4 (needs the newer SDK
   `_ref/g/sdk`: the old one lacks `MyPC.back`).
+- **0.70.0 Play together, phase 6: coach together, rejoin, pauses, summary, friend arrow** (owner 2026-12-15: "Start phase 6"; plan
+  `docs/MULTIPLAYER_PLAN.md` phase 6, guide `docs/guide/play-together.md`). `PROTO` 5. New messages: `T` (host -> guest: town id or ''
+  for "went without you", ride minutes, fare), `t` (guest -> host: 0 stay, 1 come, 2 cannot pay), `p` (0 / 1 My PC pause, re-sent every
+  second while paused; the guest's world freezes while the host's `p` is fresh, 3.5 s), `X` (every 10 s: money, police XP, arrests,
+  kills since the start; `sumShow` banner on leaving). Coach: `travelTo` as the linked host sends `T` and waits (`COOP.trip`); the guest's
+  answer runs `travelGo` (the old ticket code); 30 s with no answer: he goes alone and the guest leaves; the guest's own station says
+  `coHost`. Rejoin: link.js `end('closed')` on the host keeps the session, `st 'wait'`, `waitName`; `onPeer` refuses another name;
+  `linkStep` ends it with `gone` after 60 s; the guest keeps `COOP.last` and is placed there on a Join within 60 s (same name, same
+  map). Menus and the map no longer stop `update()` while linked: `controls.gate.off` zeroes input instead (phone games still stop).
+  Friend arrow `#hud .mateArrow` (off screen or behind), far hint over 2 km (`tether` GPS pin, cleared under 150 m). Checks:
+  tests/coop-link.mjs section 6. Open: the two-tab browser test (`tests/coop.mjs`) and the frame-time check on the TV were not done
+  here; not tried on two devices.
 - **0.69.0 Play together, phase 5: careers together** (owner 2026-12-15: "Start phase 5"; plan `docs/MULTIPLAYER_PLAN.md` phase 5,
   guide `docs/guide/play-together.md`). `PROTO` 4. src/net/career.js holds the team state (`team`, `teamInit(env)` from main.js). Police:
   the host sends `C` (his call copy: kind, x z, state, time, suspects booked, case index; kind -1 ends it); the guest builds a mirror

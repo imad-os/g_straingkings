@@ -10,6 +10,7 @@ export const mate = {
     x: 0, y: 0, z: 0, h: 0,         // where he is drawn (eased)
     tx: 0, ty: 0, tz: 0, th: 0,     // where his last message put him
     w: 0, aim: false, hp: 100, rg: 'tanger', name: '',
+    paused: false,                  // (0.70.0) My PC's menu is over his game: drawn still, no target
     car: false, P: null,
     net: 0, seat: -1,               // (0.67.0) his car's id and his seat in it (-1 on foot)
     t: 0,                           // when his last message came (performance.now)
@@ -67,7 +68,7 @@ export function mateStep(dt, sameTown, now) {
     const c2 = clip2 ? clipOf(clip2) : null;
     if (c2) { P.clip2 = c2; P.frame2 = Math.max(0, Math.min(c2.n - 1, frame2)); P.w2 = w2; } else { P.clip2 = null; P.w2 = 0; }
 }
-export function mateOff() { mate.on = mate.seen = mate.car = false; mate.net = 0; mate.seat = -1; mate.stars = 0; mate.fate = 0; dressed = false; if (mate.P) mate.P.on = false; }
+export function mateOff() { mate.on = mate.seen = mate.car = mate.paused = false; mate.net = 0; mate.seat = -1; mate.stars = 0; mate.fate = 0; dressed = false; if (mate.P) mate.P.on = false; }
 // the name of a clip object (his own clips, to send): the people.json key, found once and kept on the clip
 export function clipName(c) {
     if (!c) return '';

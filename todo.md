@@ -9,8 +9,9 @@ release notes of `docs/DESIGN.md` / `CLAUDE.md`. The phone's plan stays in `docs
 
 - Plan: `docs/MULTIPLAYER_PLAN.md` (6 phases, seats first). Phase 1 (seats) shipped in 0.65.0, phase 2 (Play together: the link, the friend drawn) in 0.66.0, phase 3 (riding in one
   car, the host's clock and weather) in 0.67.0 and phase 4 (fighting together, one wanted level, helping up / freeing) in 0.68.0, phase 5 (careers together: shared police
-  calls and missions, give money / weapon, quick lines, mark my spot) in 0.69.0, all to try on the TV (phases 2 to 5 need two devices on the same Wi-Fi, or two tabs
-  of one browser); phase 6 (travel, reconnect, polish) next, after the owner's yes. Open from phase 4: cars go through the friend's enemies;
+  calls and missions, give money / weapon, quick lines, mark my spot) in 0.69.0 and phase 6 (coach together, rejoin within a minute, pauses, summary, friend arrow,
+  far hint) in 0.70.0, all to try on the TV (phases 2 to 6 need two devices on the same Wi-Fi, or two tabs of one browser). Open from phase 6: the two-tab
+  browser test `tests/coop.mjs` and the frame-time check with the friend on screen. Open from phase 4: cars go through the friend's enemies;
   passers-by are not shared. Open from phase 5: mission drones / boats / plane / helicopter not drawn on the guest; the mate's
   cuffing has no hands; assists not a saved stat.
 

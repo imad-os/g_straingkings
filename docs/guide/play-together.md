@@ -3,8 +3,9 @@
 Since **version 0.66.0** two people can play Tanger City together as teammates, each on their own device: two TVs, a TV and
 a phone, or a TV and a computer, each with **My PC** and the game installed. Version 0.67.0 (phase 3 of
 `docs/MULTIPLAYER_PLAN.md`) adds riding in one car and a shared clock and weather. Version 0.68.0 (phase 4) adds fighting
-together: shots seen on both screens, enemies who fight both players, one wanted level, and helping each other up; later
-versions add more (see "What is not shared yet" below).
+together: shots seen on both screens, enemies who fight both players, one wanted level, and helping each other up. Version
+0.69.0 (phase 5) adds careers together, and 0.70.0 (phase 6) the coach together, coming back after a Wi-Fi drop, pauses and
+a summary (see "What is not shared yet" below for what is still missing).
 
 ## What you need
 
@@ -124,7 +125,38 @@ In the pause menu, **Play together** has three more rows while your friend is in
 - **Quick lines**: Follow me, Wait here, Go, go, go!, I need help, Thanks!, Nice one! Your friend sees and hears the line.
 - **Mark my spot**: your spot shows on your friend's map and minimap as a green diamond for a minute, with how far it is.
 
-## What is not shared yet (version 0.69.0)
+## Taking the coach together (0.70.0)
+
+Only the host buys the coach ticket while you play together (the guest's bus station says "Only the host can buy the coach
+while you play together"). When the host picks a town, the guest sees "<name> is taking the coach to <town>: come along?"
+and the **Play together** screen opens with two rows:
+- **Come along to <town>** (with the fare): the guest pays their own fare and both arrive in the town together.
+- **Stay here**: the guest leaves the game and plays on alone.
+
+If the guest does not have the fare, nobody goes and the host is told to give them money first. With no answer in 30
+seconds the host goes alone and the guest leaves the game ("<name> went on without you").
+
+## Pauses and menus (0.70.0)
+
+While you play together, the game's own menus and the map no longer stop the world: your character stands still while you
+are in a menu, and your friend plays on. The My PC menu (the Home button) does pause:
+- When the **host** opens it, the guest's game stops too ("<name> paused the game") until the host is back.
+- When the **guest** opens it, the host sees "<name> paused" and the guest's character is drawn still, with "(paused)"
+  next to the name; enemies leave them alone.
+
+Phone games (the arcade on the phone) still pause your own game.
+
+## Finding each other (0.70.0)
+
+- When your friend is off the screen or behind you, a green arrow at the edge of the screen points to them.
+- When you are more than 2 km apart in the same town, the game says how far your friend is (once every 3 minutes) and puts
+  them on the GPS, if the GPS is free. The GPS line goes away when you are within 150 m.
+
+## When the game ends (0.70.0)
+
+When you leave, a banner shows what each of you did in this game: money earned, police XP, arrests and kills.
+
+## What is not shared yet (version 0.70.0)
 
 Each player's world still runs on its own device. So:
 - **Traffic and passers-by are each player's own**: the cars and people walking around your friend on their screen are
@@ -138,6 +170,13 @@ Each player's world still runs on its own device. So:
 
 ## How to stop
 
-Pick **Play together** > **Leave** in the pause menu. The other player sees "<name> left the game". If the Wi-Fi drops or
-one device stops for 5 seconds, the game ends the same way. Each player's game goes on; the guest goes back to their own
-place.
+Pick **Play together** > **Leave** in the pause menu. The other player sees "<name> left the game". Each player's game goes
+on; the guest goes back to their own place.
+
+If the Wi-Fi drops or one device stops for 5 seconds (0.70.0):
+- **The guest dropped:** the host's room stays open for one minute ("Waiting for <name> to come back"). Only the same
+  friend can join in that minute. After it, the room closes.
+- **On the guest's side:** the guest goes back to their own place and sees "Lost the link with <name>. Join again within a
+  minute to go back where you were". Picking **Join** again within the minute puts them back where they were in the host's
+  town.
+- **The host dropped:** the game ends for the guest the same way, and the host opens a new room.

@@ -349,11 +349,19 @@ mission start and end go as `Q`; the guest's own story and cases are locked whil
 Quick lines `Y`, spot `Z`. Not done: a mission's drones / boats / plane / helicopter are not drawn on the guest; the mate's
 cuffing has no hands and the cuffed suspect follows the host; assists are not a saved stat. Not tried on two devices yet.
 
-### Phase 6: travel, reconnect, polish
+### Phase 6: travel, reconnect, polish (built in 0.70.0, waiting for the try on two devices)
 Coach travel together, reconnect within 60 s, pause rules, session summary, teammate HUD arrow, tether hint, the guide
 pages, a two-tab test script (`tests/coop.mjs`) and a frame-time check with the friend on screen.
 **Done when:** both ride the coach to Sidi Kacem and back; a dropped Wi-Fi rejoins; frame pacing on the TV is the same as
 solo (Quality 30 FPS) with the friend and their car on screen.
+**As built (0.70.0):** only the host buys the coach; his pick goes as `T` and the guest answers `t` (come and pay his own fare,
+stay and leave, or cannot pay, and then nobody goes); 30 s with no answer, the host goes alone. A guest whose link drops is
+waited for 60 s (`st 'wait'`, only the same name let in) and goes back to where he was on a Join within that minute. My PC's
+pause goes as `p` (the host's freezes the guest's world; a paused guest is drawn still, tagged, and is no target); the game's
+own menus and map no longer stop the world while linked (input is gated instead). `X` carries each player's numbers for the
+banner on leaving. A green arrow at the screen edge points to the friend off screen; over 2 km apart, a hint and a GPS pin.
+Not done here: the two-tab browser test (`tests/coop.mjs`; this build's checks are in `tests/coop-link.mjs`) and the frame-time
+check on the TV. Not tried on two devices yet.
 
 ---
 

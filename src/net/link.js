@@ -24,18 +24,24 @@
 //   ['Q', mission (-1 none), x, z, target]   from the host: his story mission, the guest as backup
 //   ['G', n, kind (1 money, 2 weapon), amount or weapon, ammo] an offer   ['g', n, yes]   his answer   ['J', n, kind, amount or weapon, ammo]   given
 //   ['Y', line]   a quick line      ['Z', x, z]   a spot marked on the map
+// (0.70.0, docs/MULTIPLAYER_PLAN.md phase 6: travel, rejoin, polish)
+//   ['T', town, minutes, fare]   from the host: he bought the coach to that town, the guest comes along?  (town '' : he went without him)
+//   ['t', answer]   from the guest: 1 coming (he paid his own fare), 0 staying (he leaves the game), 2 not enough money
+//   ['p', paused]   1 My PC's menu is over my game (sent each second while it is), 0 back      ['X', money, XP, arrests, kills]   my session so far (every 10 s)
+//   a dropped guest (no bye): the host keeps the room open 60 s for the same friend (st 'wait'), and his Join comes back in
 //   ['o', body, col[]]  his outfit changed      ['r', region]  he is in another town now      ['b', why]  bye (he left, or his side refused)
 // Nothing of the friend's own game (money, bag, phone, saves) ever comes here: each device keeps its own (plan section 2).
-export const PROTO = 4;   // (0.67.0: 2, the car's full state, the host's world, cars left) (0.68.0: 3, fighting together) (0.69.0: 4, careers together)
+export const PROTO = 5;   // (0.67.0: 2, the car's full state, the host's world, cars left) (0.68.0: 3, fighting together) (0.69.0: 4, careers together) (0.70.0: 5, travel, rejoin, pause)
 export const link = {
     on: false,          // a friend is connected and said a hello we accept
     host: false,        // this device opened the room
-    st: '',             // '' none, 'open' (My PC's screens), 'hello' (connected, waiting for his hello), 'ok'
+    st: '',             // '' none, 'open' (My PC's screens), 'hello' (connected, waiting for his hello), 'ok', 'wait' (0.70.0: the host, his guest dropped: 60 s to come back)
+    waitT: 0, waitName: '',   // (0.70.0) when the guest dropped, and his name (only he comes back in)
     name: '',           // his My PC profile name (shown as text only)
     peer: null, session: null,
     them: null,         // his hello: { ver, career, street16, body, col, rg }
     sentT: 0, ver: 0,   // ver: bumped on each change (the menu's line)
-    hooks: { hello: null, me: null, outfit: null, region: null, closed: null, failed: null, world: null, left: null, shot: null, foes: null, hit: null, hurt: null, help: null, call: null, accept: null, order: null, reply: null, pay: null, story: null, offer: null, answer: null, given: null, line: null, ping: null }
+    hooks: { hello: null, me: null, outfit: null, region: null, closed: null, failed: null, world: null, left: null, shot: null, foes: null, hit: null, hurt: null, help: null, call: null, accept: null, order: null, reply: null, pay: null, story: null, offer: null, answer: null, given: null, line: null, ping: null, trip: null, tripAnswer: null, paused: null, sum: null }
 };
 export function coopSupported() {
     const M = typeof MyPC !== 'undefined' ? MyPC : null;
@@ -55,7 +61,10 @@ export function hostGame(hello) {
     mine = hello; link.st = 'open'; link.host = true; changed();
     return MyPC.multiplayer.host({ max: 1 }).then((session) => {
         link.session = session;
-        session.onPeer((peer) => { if (link.peer) { try { peer.close(); } catch (e) { } return; } attach(peer); });
+        session.onPeer((peer) => {
+            if (link.peer || (link.st === 'wait' && typeof peer.name === 'string' && link.waitName && peer.name.slice(0, 40) !== link.waitName)) { try { peer.close(); } catch (e) { } return; }   // (0.70.0: while waiting, only the same friend)
+            attach(peer);
+        });
         return true;
     }, (e) => { link.st = ''; link.host = false; changed(); if (link.hooks.failed) link.hooks.failed(e && e.code || ''); return false; });
 }
@@ -73,12 +82,20 @@ export function leave(why) {
 }
 function end(why) {
     const was = link.on, P = link.peer, S = link.session;
+    if (why === 'closed' && was && link.host && S) {                  // (0.70.0) his device dropped (no bye): the room stays open 60 s for him
+        link.on = false; link.peer = null; link.st = 'wait'; link.them = null; link.waitT = Date.now(); link.waitName = link.name; changed();
+        if (P) { try { P.close(); } catch (e) { } }
+        if (link.hooks.closed) link.hooks.closed('wait', true);
+        return;
+    }
     link.on = false; link.peer = null; link.session = null; link.st = ''; link.them = null; changed();
     if (P) { try { P.close(); } catch (e) { } }
     if (S) { try { S.close(); } catch (e) { } }
     link.host = false;
     if (link.hooks.closed) link.hooks.closed(why, was);
 }
+// (0.70.0, main.js every frame) the host's 60 s for a dropped guest: then the room closes
+export function linkStep(now) { if (link.st === 'wait' && now - link.waitT > 60000) end('gone'); }
 export function send(m) { const P = link.peer; return !!P && link.st === 'ok' && P.send(m) !== false; }
 // (main.js, every step) my body, 15 times a second
 export function sendMe(now, m) { if (link.st !== 'ok' || now - link.sentT < 66) return; link.sentT = now; send(m); }
@@ -193,5 +210,10 @@ function onMsg(m) {
     if (k === 'g') { if (m.length === 3 && num(m[1], 1e6) && m[1] >= 0 && (m[2] === 0 || m[2] === 1) && link.hooks.answer) link.hooks.answer(m); return; }
     if (k === 'Y') { if (m.length === 2 && num(m[1], 7) && m[1] >= 0 && link.hooks.line) link.hooks.line(m[1] | 0); return; }
     if (k === 'Z') { if (m.length === 3 && num(m[1], 1e6) && num(m[2], 1e6) && link.hooks.ping) link.hooks.ping(m[1], m[2]); return; }
+    // (0.70.0) travel, pause, the session's numbers
+    if (k === 'T') { if (!link.host && m.length === 4 && (m[1] === '' || str(m[1], 24)) && num(m[2], 1440) && m[2] >= 0 && num(m[3], 1e5) && m[3] >= 0 && link.hooks.trip) link.hooks.trip(m); return; }
+    if (k === 't') { if (link.host && m.length === 2 && (m[1] === 0 || m[1] === 1 || m[1] === 2) && link.hooks.tripAnswer) link.hooks.tripAnswer(m[1]); return; }
+    if (k === 'p') { if (m.length === 2 && (m[1] === 0 || m[1] === 1) && link.hooks.paused) link.hooks.paused(m[1] === 1); return; }
+    if (k === 'X') { if (m.length === 5 && num(m[1], 1e9) && num(m[2], 1e9) && num(m[3], 1e6) && m[3] >= 0 && num(m[4], 1e6) && m[4] >= 0 && link.hooks.sum) link.hooks.sum(m); return; }
     if (k === 'r') { if (str(m[1], 24) && link.them) { link.them.rg = m[1]; if (link.hooks.region) link.hooks.region(m[1]); } return; }
 }

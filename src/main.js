@@ -87,7 +87,7 @@ import { locks, lockOf, pinsOf } from './sim/locks.js';
 import { TCH, touchRun, touchClear, touchLookInit } from './touch.js';   // (0.38.0 the phone's pad: run with the stick, look with a finger)
 import { saveGame, loadGame, clearSave, resetRun, saveOpt } from './sim/save.js';
 import { slotKey } from './sim/career.js';
-import { PROTO, link, coopSupported, hostGame, joinGame, leave as coopLeave, send as coopSend, sendMe } from './net/link.js';   // (0.66.0 Play together)
+import { PROTO, link, coopSupported, hostGame, joinGame, leave as coopLeave, send as coopSend, sendMe, linkStep } from './net/link.js';   // (0.66.0 Play together) (0.70.0 linkStep: the host's 60 s for a dropped guest)
 import { mate, MCAR, MT, mateOutfit, mateMsg, mateStep, mateOff, clipName } from './net/remote.js';
 import { foesMsg, foesStep, foesOff, foesDraw, foesOut, mateFoe, GH } from './net/foes.js';   // (0.68.0 fighting together)
 import { team, teamInit, teamHost, teamXp, teamMission, teamPay, teamOff, teamStep, CK as TEAM_CK, onAccept as teamAccept, onOrder as teamOrder, onCall as teamCall, onReply as teamReply, onPay as teamPayIn, onStory as teamStory, mateQuick, mateCommand, giveOffer, giveWhy, giveText, onOffer as teamOffer, offerOpen, offerTake, onAnswer as teamAnswer, onGiven as teamGiven, sayLine, onLine as teamLine, sendPing, onPing as teamPing, LINES as TEAM_LINES } from './net/career.js';   // (0.69.0 careers together)
@@ -95,7 +95,7 @@ import { UNITS } from './sim/uniforms.js';   // (0.42.0)
 import { AR, arrestBusy, arrestPlayer, arrestPoses, CUST } from './sim/arrest.js';   // (0.52.0 the handcuffs)
 import { cop, copInit, copStep, copReset, command as copCommand, quickOrder, lastFound, acceptCall, declineCall, KINDS as COP_KINDS, CMDS as COP_CMDS, copRespawn, dropCall } from './sim/cop.js';   // (0.41.0 the officer's work)
 import { cw, initCmdWheel, openCmdWheel, closeCmdWheel, cmdWheelStick, cmdWheelInput } from './ui/cmdwheel.js';
-import { FOOT, DRIVE, POLICE, P as PA, F, D, ACTS, ctl, CAM_SPEEDS, XCOLS, XSIZES, loadControls, val, down, actAt, btnOf, glyph, stick, isClick, pads as PADS, km as KM, KB0, axis, kmInit, kmTake, kmStick, kmSet, kmRelease, kmUnlock, keyText } from './controls.js';
+import { FOOT, DRIVE, POLICE, P as PA, F, D, ACTS, ctl, CAM_SPEEDS, XCOLS, XSIZES, loadControls, val, down, actAt, btnOf, glyph, stick, isClick, pads as PADS, km as KM, KB0, axis, kmInit, kmTake, kmStick, kmSet, kmRelease, kmUnlock, keyText, gate as GATE } from './controls.js';
 import { bigmap, initBigmap, openBigmap, bigmapInput, bigmapPad, bigmapButton, bigmapPrepare, bigmapReset } from './ui/bigmap.js';
 import { findRoute, reachable, routeInfo, carRoute, walkRoute, snapTo, routeLen, routeReset } from './sim/route.js';
 import { region, loadRegions, regionOf, isTown, townBase, kmTo, fare, rideMinutes, nameOf, stopsOf } from './sim/region.js';   // (0.58.0 the towns beyond Tangier)
@@ -431,7 +431,7 @@ function carInput(dt) {
     if (coopPuppet(dt)) { HL.brkIn = false; if (mate.seat !== 0 && Math.max(val(DRIVE, D.accel), held.up ? 1 : 0) > 0.6) takeWheel(); return; }   // (0.67.0 Play together: the friend's device runs this car; it moves as his does; the gas takes the free wheel)
     const gp = MyPC.gamepad;
     let ax = 0;
-    if (gp) { const x = gp.axis(0, PADS.dev), a = Math.abs(x); if (a > 0.12) ax = Math.sign(x) * (Math.min(1, a) - 0.12) / 0.88; }
+    if (gp && !GATE.off) { const x = gp.axis(0, PADS.dev), a = Math.abs(x); if (a > 0.12) ax = Math.sign(x) * (Math.min(1, a) - 0.12) / 0.88; }   // (0.70.0 GATE: the menu open in Play together)
     const digital = Math.max(-1, Math.min(1, (held.left ? 1 : 0) - (held.right ? 1 : 0) + (down(DRIVE, D.left) ? 1 : 0) - (down(DRIVE, D.right) ? 1 : 0)));
     let steer = 0;
     if (ax) { carSteerD = 0; steer = -ax; }                          // (0.13.1, owner: the stick's angle, straight: 10 % of the stick = 10 % of the turn)
@@ -787,7 +787,7 @@ function update(dt) {
     else todNow += Math.max(-dt * 0.6, Math.min(dt * 0.6, tod - todNow));
     blendLight();
     if (menuState.title) { titleCamera(dt); updateCars(dt, eye[0], eye[2]); updateCrowd(dt, eye[0], eye[2], PLANES); return; }   // the title screen: the city from the air, traffic and people going on (0.8.5)
-    if (menuState.open || bigmap.open || (wheel.open && wheel.mode === 'menu') || (phone.open && !phone.keep && !phone.live) || phone.game) return;   // (0.12.0: a mini-game too)   // (0.10.0: the phone too, unless Settings > Keep the game running)   // the world waits behind the menu, the city map and the radio wheel opened from the menu
+    if ((!coopRun() && (menuState.open || bigmap.open || (wheel.open && wheel.mode === 'menu') || (phone.open && !phone.keep && !phone.live))) || phone.game) return;   // (0.70.0: in Play together the world goes on behind them)   // (0.12.0: a mini-game too)   // (0.10.0: the phone too, unless Settings > Keep the game running)   // the world waits behind the menu, the city map and the radio wheel opened from the menu
     if (clockLive() && !cine.on && !inside.dir) { stepClock(dt); careerStep(dt * clock.rate); }
     if (clock.min < clkPrev - 600) { career.day++; career.ver++; } clkPrev = clock.min;   // (0.43.0: a new game day, a new case)   // (0.40.0: the shift's game minutes)
     if (CS.hpGain) { player.hp = Math.min(CS.hp, player.hp + CS.hpGain); CS.hpGain = 0; }   // (a new level: the new HP at once)
@@ -1080,10 +1080,19 @@ shopEnv.ate = (id) => { if (id === 'energy' || id === 'coffee') { stamina.v = st
 // mission, a job, a gig, a ride, on shift or wanted; his vehicles left out in Tangier wait there (src/sim/garage.js awayOut);
 // the time on the road passes on the clock. Behind the loading screen nothing is stepped or drawn (travelBusy, frame())
 let travelBusy = false, frontsHome = null;
-function travelWhy() { return story.cur ? 'story' : jobs.kind || gig.cur || ryde.st ? 'busy' : heat.level ? 'wanted' : isPolice() && career.shift && !devAllowed() ? 'shift' : ''; }   // (0.59.1, owner: on shift too where his menu has the Developer tools)
+function travelWhy() { return link.st === 'ok' && !link.host ? 'coHost' : COOP.trip ? 'coWait' : story.cur ? 'story' : jobs.kind || gig.cur || ryde.st ? 'busy' : heat.level ? 'wanted' : isPolice() && career.shift && !devAllowed() ? 'shift' : ''; }   // (0.59.1, owner: on shift too where his menu has the Developer tools)
 function travelTo(id) {
     if (travelBusy || id === region.id || !regionOf(id)) return '';
     const w = travelWhy(); if (w) return w;
+    const price = fare(region.id, id); if (price > game.money) return 'noMoney';
+    if (link.st === 'ok' && link.host) {                              // (0.70.0 Play together: the guest is asked first; both go, or he leaves)
+        COOP.trip = { id, price, t: performance.now() }; coopSend(['T', id, rideMinutes(region.id, id), fare(region.id, id)]);
+        openMenu(false); toast(t.co_tAsk.replace('%s', link.name || t.co_friend), 6000); return '';
+    }
+    return travelGo(id);
+}
+function travelGo(id) {                                               // (0.70.0: the ticket bought and the ride; the host's after the guest's answer)
+    if (travelBusy || id === region.id || !regionOf(id)) return '';
     const price = fare(region.id, id); if (price > game.money) return 'noMoney';
     why('bus', id); game.money -= price;
     openMenu(false); endActivities();
@@ -1137,13 +1146,14 @@ const MEB = ['m', 0, 0, 0, 0, '', 0, '', 0, 0, 0, 0, 0, 100, 0, 0, 0], MECAR = n
 const MATE_CARS = [MCAR];
 const COOP = { pre: null, swapped: false, placed: true, rg: '', tag: null, tagX: -1e4, tagY: -1e4, tagV: -1, tagOn: false,
     ids: 0, lastNet: 0, wT: 0, wHeld: false, held0: false, held: {}, MW: ['w', 0, 0, 0, 0, 0, 0, 0, 0], ML: ['L', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-    ff: false, ffMine: false, eT: 0, sT: 0, MS: ['S', 0, 0, 0, 0, 0, 0, 0], MK: ['K', 0, 0, 0, 0, 0], MH: ['H', 0, 0, 0], mStars: 0, waitT: 0, waitSaid: false, giveUp: false, helpT: 0 };   // (0.68.0 ff: friendly fire as the host set it (ffMine: my choice as a host); eT / sT: my enemies, my shots last sent; mStars: his stars last seen; waitT: how long I have waited for his help)   // (0.67.0 ids: my cars' ids; lastNet: the car I was in; held: his cars kept out of the street while he drives them)
+    ff: false, ffMine: false, eT: 0, sT: 0, MS: ['S', 0, 0, 0, 0, 0, 0, 0], MK: ['K', 0, 0, 0, 0, 0], MH: ['H', 0, 0, 0], mStars: 0, waitT: 0, waitSaid: false, giveUp: false, helpT: 0,
+    trip: null, inv: null, tripTo: '', frozen: false, pT: 0, pInt: 0, s0: null, ms: null, xT: 0, MX: ['X', 0, 0, 0, 0], last: null, lastUse: false, farT: -1e9, pinT: 0, arrow: null, arrowOn: false, arX: -1e4, arY: -1e4, arA: 1e4, tagK: -1 };   // (0.70.0 phase 6: trip / inv: the coach asked / offered; tripTo: the town he rides to with the host; frozen: the host's My PC menu; s0 / ms: the session's numbers (mine at the start, his last); last: where he was when the link dropped (his Join within a minute puts him back); farT: the far-away hint; arrow: the friend off screen)   // (0.68.0 ff: friendly fire as the host set it (ffMine: my choice as a host); eT / sT: my enemies, my shots last sent; mStars: his stars last seen; waitT: how long I have waited for his help)   // (0.67.0 ids: my cars' ids; lastNet: the car I was in; held: his cars kept out of the street while he drives them)
 function myHello() {
     const P = player.P; if (P) COLS.set(P.col.subarray(0, 24));
     COOP.rg = region.id;
     return ['h', PROTO, VERSION, isPolice() ? 'badge' : 'underworld', streetOk(), '', P ? Math.round((P.scale || 1) * 50) : 50, Array.from(COLS), region.id];
 }
-function coopText() { return link.st === 'ok' ? t.co_with.replace('%s', link.name || t.co_friend) : link.st ? t.co_wait : t.co_off; }
+function coopText() { return link.st === 'ok' ? t.co_with.replace('%s', link.name || t.co_friend) : link.st === 'wait' ? t.co_back.replace('%s', link.waitName || t.co_friend) : link.st ? t.co_wait : t.co_off; }
 function coopHost() { hostGame(myHello).then(() => { if (menuState.open) menuRefresh(); }); }
 function coopJoin() {
     if (travelWhy()) { toast(t.co_busy, 5000); uiSound('back'); return false; }   // (a mission, a job, the police on him, a shift)
@@ -1161,7 +1171,11 @@ link.hooks.hello = (h) => {
         COOP.pre = { career: career.id, rg: region.id, x, z, h: player.h, clk: clock.min }; COOP.placed = false; COOP.swapped = false;
         saveOpt.keepPos = true;
         if (h.career !== career.id) { COOP.swapped = true; switchCareer(h.career); }
+        const L = COOP.last; COOP.last = null;                        // (0.70.0: back within a minute of a drop, to the same host in the same town: where he was)
+        COOP.lastUse = !!L && performance.now() - L.t < 60000 && L.name === link.name && L.rg === h.rg ? L : null;
     }
+    if (!COOP.s0 || (!link.host && !COOP.lastUse)) COOP.s0 = sumNow([0, 0, 0, 0]);   // (0.70.0: the session's numbers from here; back after a drop: the same session)
+    COOP.ms = null; COOP.xT = 0;
     if (menuState.open) menuRefresh();
     return '';
 };
@@ -1170,11 +1184,16 @@ link.hooks.outfit = (b, col) => mateOutfit(b, col);
 link.hooks.region = () => { if (!link.host) COOP.placed = false; };   // (the host took the coach: the guest follows him)
 link.hooks.failed = () => { if (menuState.open) menuRefresh(); };   // (My PC shows its own errors; a cancel shows nothing)
 link.hooks.closed = (why, was) => {
+    coopPausedOff(); COOP.trip = null; COOP.inv = null; COOP.tripTo = ''; tetherOff(); arrowShow(false);   // (0.70.0)
+    if (why === 'wait') { coopApart(); foesOff(); mateT.on = false; mateT.dmg = 0; teamOff(); mateOff(); tagShow(false); toast(t.co_back.replace('%s', link.waitName || t.co_friend), 8000); if (menuState.open) menuRefresh(); return; }   // (the host: his room open a minute for the friend who dropped)
+    if (why === 'gone') toast(t.co_left.replace('%s', link.waitName || t.co_friend), 5000);
+    if (COOP.pre && why === 'closed') { const x = drive.on ? drive.veh.px : player.x, z = drive.on ? drive.veh.pz : player.z; COOP.last = { name: link.name, rg: region.id, x, z, h: player.h, t: performance.now() }; }   // (the guest's link dropped: his Join within a minute brings him back here)
+    sumShow(why === 'closed' && !!COOP.pre);
     coopApart(); foesOff(); mateT.on = false; mateT.dmg = 0; COOP.ff = false; COOP.mStars = 0;   // (0.68.0)
     teamOff(); story.lock = false;                                    // (0.69.0: his call and mission copies gone, my own story mine again)
     mateOff(); tagShow(false);
     const name = link.name || t.co_friend;
-    if (why === 'ver') toast(t.co_ver, 7000); else if (why === 'u16') toast(t.co_u16, 7000); else if (was) toast(t.co_left.replace('%s', name), 5000);
+    if (why === 'ver') toast(t.co_ver, 7000); else if (why === 'u16') toast(t.co_u16, 7000); else if (why === 'closed' && COOP.pre) toast(t.co_lost.replace('%s', name), 9000); else if (was) toast(t.co_left.replace('%s', name), 5000);
     const P = COOP.pre; COOP.pre = null; COOP.placed = true;
     if (P && COOP.wHeld) { COOP.wHeld = false; weather.held = COOP.held0; setClock(P.clk); todNow = todOf(clock.min); tod = Math.round(todNow); }   // (0.67.0: his own sky and clock back)
     if (P) {                                                          // the guest goes back to his own game and place
@@ -1190,6 +1209,8 @@ link.hooks.closed = (why, was) => {
 // every frame (frame()): my body to him, 15 times a second; my town and my outfit when they change
 function coopTick() {
     const now = performance.now(); if (now - link.sentT < 66) return;
+    if (now - COOP.xT > 10000 && COOP.s0) { COOP.xT = now; coopSend(sumOut()); }   // (0.70.0: my session's numbers, for his summary)
+    if (COOP.trip) tripStep(now);
     const P = player.P, vis = !!P && P.on && !room.on && Number.isFinite(P.rx) && Number.isFinite(P.y) && Number.isFinite(P.rz);
     MEB[5] = vis ? clipName(P.clip) : '';
     if (vis) {
@@ -1344,6 +1365,78 @@ link.hooks.answer = (m) => teamAnswer(m);
 link.hooks.given = (m) => teamGiven(m);
 link.hooks.line = (i) => teamLine(i);
 link.hooks.ping = (x, z) => teamPing(x, z);
+// ---------------------------------------------------------------- (0.70.0, docs/MULTIPLAYER_PLAN.md phase 6) travel, pauses, the
+// session's numbers, the friend off screen or far away. The coach: only the host buys the ticket; the guest is asked to come along
+// (his own fare) and both load the town on their own devices, or he says no and leaves the game. My PC's menu: the friend's body
+// stands still on the other screen (no target), and the host's menu holds the guest's world too. The game's own menus and the
+// city map do not stop the world while two play (one world for both): only his input waits (GATE)
+function coopRun() { return link.st === 'ok'; }
+function coopIdle() { return link.st === 'ok' && (menuState.open || bigmap.open || (wheel.open && wheel.mode === 'menu')); }
+function coopFrozen() { if (!COOP.frozen) return false; if (link.st !== 'ok' || performance.now() - COOP.pT > 3500) { COOP.frozen = false; return false; } return true; }   // (the host's heartbeat stopped: not held for good)
+const MP1 = ['p', 1], MP0 = ['p', 0];
+function coopPause(on) {                                              // (onPause / onResume: My PC's menu over my game)
+    if (COOP.pInt) { clearInterval(COOP.pInt); COOP.pInt = 0; }
+    if (link.st !== 'ok') return;
+    coopSend(on ? MP1 : MP0);
+    if (on) COOP.pInt = setInterval(() => { if (link.st === 'ok') coopSend(MP1); else { clearInterval(COOP.pInt); COOP.pInt = 0; } }, 1000);   // (a peer silent 5 s is closed)
+}
+function coopPausedOff() { mate.paused = false; COOP.frozen = false; if (COOP.pInt) { clearInterval(COOP.pInt); COOP.pInt = 0; } }
+link.hooks.paused = (on) => {
+    const was = mate.paused; mate.paused = on; if (on) mate.t = performance.now();   // (his body stays drawn while his messages wait)
+    if (!link.host) { COOP.frozen = on; COOP.pT = performance.now(); if (on && !was) toast(t.co_hPaused.replace('%s', link.name || t.co_friend), 4000); }
+    else if (on !== was) toast((on ? t.co_gPaused : t.co_gBack).replace('%s', link.name || t.co_friend), 3000);
+};
+// the numbers of the session: money, police XP, arrests, kills; mine now minus mine at the start; his from his last 'X'
+function sumNow(o) { o[0] = game.money; o[1] = isPolice() ? career.xp : 0; o[2] = career.st.arr; o[3] = game.kills; return o; }
+const SUMN = [0, 0, 0, 0];
+function sumOut() { const a = COOP.s0, n = sumNow(SUMN), X = COOP.MX; for (let i = 0; i < 4; i++) X[i + 1] = a ? (i < 2 ? n[i] - a[i] : Math.max(0, n[i] - a[i])) : 0; return X; }
+link.hooks.sum = (m) => { COOP.ms = [m[1], m[2], m[3], m[4]]; };
+function sumText(v) {
+    let s = (v[0] >= 0 ? '+' : '') + v[0] + ' DH';
+    if (v[1]) s += '  ·  +' + v[1] + ' XP';
+    if (v[2]) s += '  ·  ' + t.co_sumArr.replace('%d', v[2]);
+    if (v[3]) s += '  ·  ' + t.co_sumKill.replace('%d', v[3]);
+    return s;
+}
+function sumShow(keep) {                                              // (leaving: a banner with both; a guest who dropped keeps his start for his Join)
+    if (!COOP.s0) return;
+    const X = sumOut(), me = [X[1], X[2], X[3], X[4]], his = COOP.ms, name = link.name || t.co_friend;
+    if (!keep) COOP.s0 = null;
+    mission.bannerHead = t.co_sumHead.replace('%s', name); mission.banner = t.co_you + ': ' + sumText(me);
+    mission.bannerSub = his ? name + ': ' + sumText(his) : ''; mission.bannerT = 8; mission.bannerKind = 'jobpass';
+}
+// far apart in one town (over 2 km): said once every 3 minutes, and the GPS to him while nothing else is on it
+function tetherOff() { if (nav.on && nav.id === 'tether') navClear(); }
+function tetherStep(now) {
+    if (!mateHere() || !mate.P || !mate.P.on) return;
+    const mx = player.on ? player.x : drive.on ? drive.veh.px : eye[0], mz = player.on ? player.z : drive.on ? drive.veh.pz : eye[2], d = Math.hypot(mate.x - mx, mate.z - mz);   // (no array a frame)
+    if (d > 2000 && now - COOP.farT > 180000) { COOP.farT = now; toast(t.co_far.replace('%s', link.name || t.co_friend).replace('%d', (d / 1000).toFixed(1)), 5000); if (!nav.on) { navSet('pin', 'tether', link.name || t.co_friend, mate.x, mate.z); COOP.pinT = now; } }
+    else if (nav.on && nav.id === 'tether') { if (d < 150) navClear(); else if (now - COOP.pinT > 3000) { COOP.pinT = now; navSet('pin', 'tether', link.name || t.co_friend, mate.x, mate.z); } }
+}
+// the coach (src/sim/shops.js 'bus' -> travelTo): the host asks, the guest answers
+link.hooks.trip = (m) => {
+    if (m[1] === '') { if (COOP.inv) { COOP.inv = null; toast(t.co_tGone.replace('%s', link.name || t.co_friend), 6000); coopLeave('left'); } return; }   // (he went on without an answer)
+    if (!regionOf(m[1]) || m[1] === region.id) return;
+    COOP.inv = { id: m[1], min: m[2] | 0, price: m[3] | 0, t: performance.now() };
+    toast(t.co_tInv.replace('%s', link.name || t.co_friend).replace('%t', nameOf(m[1], (info && info.lang) || 'en')), 8000); uiSound('ok');
+    menuGo('cooptrip');
+};
+function coopTripAns(yes) {
+    const I = COOP.inv; if (!I || link.st !== 'ok') return;
+    if (yes && I.price > game.money) { COOP.inv = null; coopSend(['t', 2]); toast(t.co_tPoorMe.replace('%d', I.price), 6000); uiSound('back'); openMenu(false); return; }
+    COOP.inv = null; coopSend(['t', yes ? 1 : 0]); openMenu(false);
+    if (!yes) { coopLeave('left'); return; }
+    why('bus', I.id); game.money -= I.price; endActivities(); COOP.tripTo = I.id; COOP.placed = true;
+    switchRegion(I.id, true, I.min).then(ok => { if (!ok) { game.money += I.price; COOP.tripTo = ''; } toast((ok ? t.tv_arrive : t.tv_fail).replace('%s', nameOf(I.id, (info && info.lang) || 'en')), 4500); uiSound(ok ? 'ok' : 'back'); });
+}
+link.hooks.tripAnswer = (a) => {
+    const T = COOP.trip; if (!T) return;
+    COOP.trip = null; const name = link.name || t.co_friend;
+    if (a === 2) { toast(t.co_tPoor.replace('%s', name).replace('%d', T.price), 6000); uiSound('back'); return; }   // (not enough money: nobody goes; a gift can help)
+    toast((a ? t.co_tYes : t.co_tNo).replace('%s', name), 4000);
+    const r = travelGo(T.id); if (r) toast(t['msg_' + r] || r, 3000);
+};
+function tripStep(now) { const T = COOP.trip; if (T && now - T.t > 30000) { COOP.trip = null; coopSend(['T', '', 0, 0]); const r = travelGo(T.id); if (r) toast(t['msg_' + r] || r, 3000); } }   // (no answer in 30 s: he goes, the guest leaves)
 function coopTake() { if (!offerOpen()) return false; offerTake(); promptK = '#'; return true; }
 function teamPin(id, name, x, z) { if (id === 'call' || !nav.on || nav.id === id || nav.id === 'ping' || nav.id === 'mate') navSet('pin', id, name, x, z); }
 teamInit({
@@ -1397,22 +1490,27 @@ function coopApart() {
 // every step: the friend eased toward his messages; the guest taken to the host's town and set down beside him once
 function coopStep(dt) {
     if (!mate.on) { if (coopCars.length) coopCars.length = 0; if (mateT.on) { mateT.on = false; mateT.dmg = 0; foesOff(); } return; }
-    if (room.on) tagShow(false);
+    if (room.on) { tagShow(false); arrowShow(false); }
     const now = performance.now();
     mateStep(dt, !!link.them && link.them.rg === region.id, now);
     coopRide(now);
     const here = mateHere(), MP = mate.P;                             // (0.68.0 fighting together)
     foesStep(dt, here, now);
-    mateT.on = here && !mate.car && mate.fate === 0 && !!MP && MP.on;
+    mateT.on = here && !mate.car && mate.fate === 0 && !mate.paused && !!MP && MP.on;   // (0.70.0: paused in My PC's menu: no target)
     if (mateT.on) { mateT.x = mate.x; mateT.y = mate.y; mateT.z = mate.z; }
     if (MP) { MP.ghost = -1; MP.rider = !(COOP.ff && mateT.on); }
     if (here && !travelBusy && !LOAD.on) coopStars();
     const guest = !link.host && link.st === 'ok';                     // (0.69.0 careers together: the host's calls and missions are the team's)
     if (guest && !cop.team) dropCall();
     cop.team = guest && isPolice(); story.lock = guest; teamStep(dt);
+    if (here) tetherStep(now);                                       // (0.70.0: far apart in one town)
+    if (COOP.inv && now - COOP.inv.t > 40000) COOP.inv = null;       // (the host gave up at 30 s ('T' '' ends it here); this only clears a lost one)
     if (link.host || COOP.placed || !link.on || !mate.seen || LOAD.on || travelBusy || seq.on || room.on || game.over || cine.on) return;
     const rg = link.them.rg;
+    if (COOP.tripTo) { if (rg !== COOP.tripTo) return; COOP.tripTo = ''; }   // (0.70.0: on the coach with him: wait until his town is the one we ride to)
     if (rg !== region.id) { if (regionOf(rg)) switchRegion(rg, false, 0); else COOP.placed = true; return; }
+    const L = COOP.lastUse;                                           // (0.70.0: back after a drop: where he was)
+    if (L) { COOP.lastUse = null; if (drive.on) leaveCar(); placePlayer(L.x, L.z, L.h); camMode = 5; hudText(); COOP.placed = true; toast(t.co_rejoined.replace('%s', link.name || t.co_friend), 4000); return; }
     if (!mate.P || !mate.P.on) return;                                // (he is in a room: wait for him outside)
     if (drive.on) leaveCar();
     const off = mate.car ? 3.2 : 1.6;
@@ -1449,17 +1547,28 @@ function coopRide(now) {
 function tagShow(on) { if (COOP.tag && COOP.tagOn !== on) { COOP.tagOn = on; COOP.tag.style.display = on ? '' : 'none'; } }
 function mateTag() {
     const P = mate.P;
-    if (!P || !P.on || menuState.open || cine.on || CAM.on || !hud) { tagShow(false); return; }
+    if (!P || !P.on || menuState.open || cine.on || CAM.on || !hud) { tagShow(false); arrowShow(false); return; }
     if (!COOP.tag) { COOP.tag = document.createElement('div'); COOP.tag.className = 'mateTag'; hud.appendChild(COOP.tag); COOP.tagOn = true; }
-    if (COOP.tagV !== link.ver) { COOP.tagV = link.ver; COOP.tag.textContent = link.name || t.co_friend; }
+    const tk = link.ver * 2 + (mate.paused ? 1 : 0);                 // (0.70.0: "(paused)" while My PC's menu is over his game)
+    if (COOP.tagV !== tk) { COOP.tagV = tk; COOP.tag.textContent = mate.paused ? t.co_pausedTag.replace('%s', link.name || t.co_friend) : link.name || t.co_friend; }
     const x = mate.x, y = mate.y + (mate.car ? 1.6 : 2.1), z = mate.z;
     const cw = VP[3] * x + VP[7] * y + VP[11] * z + VP[15];
-    if (cw < 0.2) { tagShow(false); return; }
-    const cx = (VP[0] * x + VP[4] * y + VP[8] * z + VP[12]) / cw, cy = (VP[1] * x + VP[5] * y + VP[9] * z + VP[13]) / cw;
-    if (cx < -1.1 || cx > 1.1 || cy < -1.1 || cy > 1.1) { tagShow(false); return; }
-    tagShow(true);
+    const px = VP[0] * x + VP[4] * y + VP[8] * z + VP[12], py = VP[1] * x + VP[5] * y + VP[9] * z + VP[13];
+    if (cw < 0.2) { tagShow(false); if (cw < 0) mateArrow(-px, -py); else mateArrow(px, py); return; }   // (0.70.0: behind me: the arrow at the screen's edge)
+    const cx = px / cw, cy = py / cw;
+    if (cx < -1.1 || cx > 1.1 || cy < -1.1 || cy > 1.1) { tagShow(false); mateArrow(cx, cy); return; }
+    tagShow(true); arrowShow(false);
     const W = hud.clientWidth || innerWidth, H = hud.clientHeight || innerHeight, sx = Math.round((cx * 0.5 + 0.5) * W), sy = Math.round((0.5 - cy * 0.5) * H);
     if (Math.abs(sx - COOP.tagX) + Math.abs(sy - COOP.tagY) >= 2) { COOP.tagX = sx; COOP.tagY = sy; COOP.tag.style.transform = 'translate(' + sx + 'px,' + sy + 'px) translate(-50%,-100%)'; }
+}
+// (0.70.0) the friend out of view: an arrow at the screen's edge pointing to him (a page element; moved only when it moves)
+function arrowShow(on) { if (COOP.arrow && COOP.arrowOn !== on) { COOP.arrowOn = on; COOP.arrow.style.display = on ? '' : 'none'; } }
+function mateArrow(dx, dy) {
+    if (!COOP.arrow) { COOP.arrow = document.createElement('div'); COOP.arrow.className = 'mateArrow'; hud.appendChild(COOP.arrow); COOP.arrowOn = true; }
+    const W = hud.clientWidth || innerWidth, H = hud.clientHeight || innerHeight, ax = dx * W, ay = -dy * H, m = Math.max(Math.abs(ax) / (W * 0.44), Math.abs(ay) / (H * 0.42)) || 1;
+    const sx = Math.round(W * 0.5 + ax / m), sy = Math.round(H * 0.5 + ay / m), a = Math.round(Math.atan2(ay, ax) * 57.3);
+    arrowShow(true);
+    if (Math.abs(sx - COOP.arX) + Math.abs(sy - COOP.arY) >= 2 || a !== COOP.arA) { COOP.arX = sx; COOP.arY = sy; COOP.arA = a; COOP.arrow.style.transform = 'translate(' + sx + 'px,' + sy + 'px) translate(-50%,-50%) rotate(' + a + 'deg)'; }
 }
 // (0.40.0) the police station's rows (src/sim/shops.js kind 'station'): the shift, the uniforms, his patrol car, his record
 function wearUniform(k) { career.uni = k; career.ver++; uniformCheck(); }
@@ -1640,7 +1749,7 @@ function goodValue(id) {
         return st === 'start' ? t.st_offDuty : st === 'worn' ? t.st_worn : st === 'wear' ? t.st_wear : st === 'takeCar' ? t.st_takeCar : st === 'info' ? t.cr_ranks[career.rank] : '';
     }
     if (st === 'notWanted' || st === 'busy' || st === 'story' || st === 'locked' || st === 'empty') return t['st_' + st];
-    if (st === 'driveIn' || st === 'noTank' || st === 'wanted' || st === 'shift') return t['st_' + st];   // (0.58.0 fuel, the coach)
+    if (st === 'driveIn' || st === 'noTank' || st === 'wanted' || st === 'shift' || st === 'coHost' || st === 'coWait') return t['st_' + st];   // (0.58.0 fuel, the coach) (0.70.0 Play together: the host buys the coach)
     if (st === 'cash') return Math.floor(S.cash) + ' DH';
     if (st === 'courier') return t.st_courier;
     if (st === 'spyOn') return t.st_spyOn;
@@ -1919,13 +2028,16 @@ function frameErr(e) { if (frameErrN++) return; try { console.error(e); if (MyPC
 function frame(ts) {
     raf = requestAnimationFrame(frame);
     if (link.st === 'ok') coopTick();                                 // (0.66.0: also behind the menu and a loading screen, so the friend's link stays alive)
+    else if (link.st === 'wait') linkStep(Date.now());                // (0.70.0: the host's minute for a dropped guest)
     if (travelBusy) { last = ts; soundFrame(); return; }             // (0.58.0: another town loading behind the loading screen)
     if (!last) last = ts;
     acc += Math.min(250, ts - last) * focus.scale * labScale() + labStep() * STEP; last = ts;        // (0.8.7 Focus: the world's clock slowed; the fight lab's slow motion / pause / step)
     const c0 = performance.now();
     if (acc > CATCH * STEP && !botDrive.on) acc = CATCH * STEP;      // (0.44.3) a late frame runs at most CATCH steps: no spiral where each slow frame
     let nStep = 0;                                                      //  runs more steps and is slower still (the world slows a moment instead)
-    while (acc >= STEP) { if (!LOAD.on) { lerpPrev(); if (acc < 2 * STEP) carsPrev(); try { update(STEP / 1000); } catch (e) { frameErr(e); } nStep++; } acc -= STEP; }   // (0.45.4: the cars' step before only before the last one)   // (0.12.0: the world waits behind the loading screen)
+    GATE.off = coopIdle();                                              // (0.70.0 Play together: a menu or the map open, the world goes on without his input)
+    while (acc >= STEP) { if (!LOAD.on && !coopFrozen()) { lerpPrev(); if (acc < 2 * STEP) carsPrev(); try { update(STEP / 1000); } catch (e) { frameErr(e); } nStep++; } acc -= STEP; }   // (0.45.4: the cars' step before only before the last one)   // (0.12.0: the world waits behind the loading screen)
+    GATE.off = false;
     if (pfOn) { PF[22] += nStep; if (nStep > 1) PF[26]++; if (nStep > 2) PF[27]++; }
     loadWatch();
     if (botDrive.on) for (let k = 1; k < botDrive.turbo; k++) update(STEP / 1000);   // (dev: the drive bot, faster than real time; it draws 1 frame in botDrive.draw, below)
@@ -2260,7 +2372,7 @@ function render(G) {
     perspective(PROJ, (1.0 - 0.22 * (camMode === 5 ? player.aimK : 0)) / (CAM.on ? CAM.zoom : 1), W / H, camMode === 5 ? (CAM.on && CAM.selfie ? 0.2 : 0.45) : cockpitOn() ? 0.06 : 0.8, 3500);   // (the camera's zoom: 0.14.0)   // (aiming: a little zoom; on foot the near plane closer: the camera can come in close)
     lookAt(VIEW, eye[0], eye[1], eye[2], look[0], look[1], look[2], 0, 1, 0);
     mul(VP, PROJ, VIEW); invert(INV, VP); frustum(PLANES, VP);
-    if (COOP.tag || mate.on) mateTag();                                   // (0.66.0: the friend's name over his head)
+    if (COOP.tag || mate.on) mateTag(); else if (COOP.arrowOn) arrowShow(false);                                   // (0.66.0: the friend's name over his head)
     const vx = look[0] - eye[0], vz = look[2] - eye[2], fl = Math.sqrt(vx * vx + vz * vz) || 1;   // (0.14.5: not 'fx', which hid the effects' fx here: their night was always 0)
     const useShadow = G.shadow && !shAuto && shadow && L.night < 0.9, lod = DIAG.detail ? G.lod * DC.k : -1;
     if (pfOn) pf(19);
@@ -2919,7 +3031,7 @@ function fillBoats() {
 // at the wheel of a boat (camMode 6): the car's controls (the stick / arrows steer, gas, brake = reverse); he stands at the console
 function boatInput(dt) {
     const b = boats.drive, gp = MyPC.gamepad; let ax = 0;
-    if (gp) { const x = gp.axis(0, PADS.dev), a = Math.abs(x); if (a > 0.12) ax = Math.sign(x) * (Math.min(1, a) - 0.12) / 0.88; }
+    if (gp && !GATE.off) { const x = gp.axis(0, PADS.dev), a = Math.abs(x); if (a > 0.12) ax = Math.sign(x) * (Math.min(1, a) - 0.12) / 0.88; }   // (0.70.0 GATE: the menu open in Play together)
     const digital = (held.left ? 1 : 0) - (held.right ? 1 : 0) + (down(DRIVE, D.left) ? 1 : 0) - (down(DRIVE, D.right) ? 1 : 0);
     const steer = ax ? -ax : Math.max(-1, Math.min(1, digital));
     const thr = cine.on ? 0 : Math.max(val(DRIVE, D.accel), held.up ? 1 : 0), brk = cine.on ? 1 : Math.max(val(DRIVE, D.brake), held.down ? 1 : 0);
@@ -3214,7 +3326,8 @@ function menuEnv() {
         num: (n) => moneyText(n).replace(' DH', ''),
         hasSave: () => hadSave, moneyText: () => moneyText(game.money), version: () => VERSION,
         coopOk: () => coopSupported() || link.st !== '', coopOn: () => link.st !== '', coopText: () => coopText(), coopHost: () => coopHost(), coopJoin: () => coopJoin(), coopLeave: () => coopLeave('left'),   // (0.66.0)
-        coopTeam: () => link.st === 'ok', coopGive: (k, v) => { if (giveOffer(k, v)) openMenu(false); }, coopGiveWhy: (k, v) => giveWhy(k, v), coopWeapon: () => arms.cur > 0 && arms.have[arms.cur] ? t.weapons[arms.cur] : '', coopSay: (i) => { if (sayLine(i)) openMenu(false); }, coopLines: TEAM_LINES, coopPing: () => { const m = mePos(); if (sendPing(m[0], m[1])) openMenu(false); },   // (0.69.0 careers together)
+        coopTeam: () => link.st === 'ok', coopInv: () => COOP.inv ? COOP.inv : null, coopTripAns: (y) => coopTripAns(y), coopTown: (id) => nameOf(id, (info && info.lang) || 'en'),   // (0.70.0 the coach: his invite)
+         coopGive: (k, v) => { if (giveOffer(k, v)) openMenu(false); }, coopGiveWhy: (k, v) => giveWhy(k, v), coopWeapon: () => arms.cur > 0 && arms.have[arms.cur] ? t.weapons[arms.cur] : '', coopSay: (i) => { if (sayLine(i)) openMenu(false); }, coopLines: TEAM_LINES, coopPing: () => { const m = mePos(); if (sendPing(m[0], m[1])) openMenu(false); },   // (0.69.0 careers together)
         coopGuest: () => link.st !== '' && !link.host, coopFF: () => (link.st === 'ok' && !link.host ? COOP.ff : COOP.ffMine), coopFFSet: (v) => { COOP.ffMine = v; COOP.wT = 0; },   // (0.68.0 friendly fire: the host's choice)
         back: (on) => { if (MyPC.apiLevel >= 17) MyPC.back(on); },
         isCop: () => isPolice(), cmdWheel: () => { if (player.on || (drive.on && camMode === 3)) openCmdWheel('menu'); else toast(t.fx_cmdCar || '', 3000); }, career: () => career.id, careerSwitch: (id) => switchCareer(id), streetOk: () => streetOk(), street16: () => toast(t.sd_under16, 5000), hasSaveOf: (id) => hasSlot(id),   // (0.47.0 cmdWheel: in a car too, as the controller's button; elsewhere a word, not nothing)
@@ -4390,8 +4503,8 @@ MyPC.init({
     },
     onStart: function () { if (!/[?&]nosound\b/.test(location.search)) startSound(V); voiceInit(info && info.lang, V); startLoop(); MyPC.announce(menuState.title ? 'Tanger City' : 'Tanger City. ' + placeText()); },
     onSave: function () { quitSave(); },                              // (0.47.0: SDK API 29: My PC's Quit, its pause menu, the background)
-    onPause: function () { quitSave(); stopLoop(); pauseSound(); releaseHeld(); kmRelease(); kmUnlock(); },   // (0.16.31: where he is kept when he leaves or pauses)
-    onResume: function () { releaseHeld(); resumeSound(); startLoop(); readLists(); },
+    onPause: function () { coopPause(true); quitSave(); stopLoop(); pauseSound(); releaseHeld(); kmRelease(); kmUnlock(); },   // (0.16.31: where he is kept when he leaves or pauses)
+    onResume: function () { coopPause(false); releaseHeld(); resumeSound(); startLoop(); readLists(); },
     onDestroy: function () {
         quitSave(); stopLoop(); clearTimeout(toastT); closeSound(); closeRadio();   // (closeRadio: pauses the music when "Stop the music when I quit" is on)
         clearTimeout(loadHideT); clearTimeout(hintT); clearTimeout(ringT); ctxLost = true;   // (0.47.0: no timer or loop after the end)

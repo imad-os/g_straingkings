@@ -107,8 +107,12 @@ export function bindTo(c, a, btn) {
     B[a] = btn; rebuild(); saveControls();
 }
 export function isDefault(c) { const B = ctl.b[c], d = DEF[c]; for (let a = 0; a < B.length; a++) if (B[a] !== d[a]) return false; return true; }
+// (0.70.0 Play together) while the pause menu or the city map is open the world goes on (one world for two), but nothing he holds
+// reaches the game: main.js sets gate.off around its step (the menu and the map read their own input outside it)
+export const gate = { off: false };
 // how far the button of action a is held (0..1: the triggers are analog), on any controller
 export function val(c, a) {
+    if (gate.off) return 0;
     const k = kb.b[c][a]; if (k >= KB0 && km.held[k - KB0]) return 1;   // (0.59.0: its key, held)
     const b = ctl.b[c][a], gp = MyPC.gamepad; if (b < 0 || !gp) return 0;
     const v = gp.value(b); return v > 0 ? v : gp.pressed(b) ? 1 : 0;
@@ -135,7 +139,7 @@ export function glyph(i) {
 const DZ = 0.17;
 export function stick(ix, iy, out) {
     const gp = MyPC.gamepad;
-    if (!gp) { out[0] = out[1] = out[2] = 0; return out; }
+    if (!gp || gate.off) { out[0] = out[1] = out[2] = 0; return out; }
     const x = gp.axis(ix, pads.dev), y = -gp.axis(iy, pads.dev), m = Math.sqrt(x * x + y * y);
     if (m < DZ) { out[0] = out[1] = out[2] = 0; return out; }
     const k = Math.min(1, (Math.min(1, m) - DZ) / (1 - DZ)), s = k / m;
@@ -228,6 +232,7 @@ export function keyName(id) {
 export function isMouse(id) { const k = keyCode(id); return k.length === 2 && (k[0] === 'M' || k[0] === 'W'); }
 // a stick read: the controller's axis i; with the keyboard and mouse, the mouse's own stick for the right one (2, 3)
 export function axis(i) {
+    if (gate.off) return 0;
     const gp = MyPC.gamepad; let v = gp ? +gp.axis(i, pads.dev) || 0 : 0;
     if (km.on && (i === 2 || i === 3)) { const m = i === 2 ? km.vx : km.vy; if (Math.abs(m) > Math.abs(v)) v = m; }
     return v;

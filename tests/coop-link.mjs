@@ -126,9 +126,41 @@ const ME = (over) => Object.assign(['m', 10, 2, -30, 1.5, 'walk', 3, '', 0, 0, 0
     const H = await fresh('h4'), G = await fresh('g4');
     const lh = wire(H, 'host', {}), lg = wire(G, 'guest', {});
     await H.hostGame(hello('0.66.0', 'badge', true)); await G.joinGame(hello('0.66.0', 'badge', true)); await tick();
-    G.link.peer.close(); await tick();
-    check(!H.link.on && lh.closed.length === 1 && lh.closed[0][0] === 'closed', 'a dropped peer ends the game on the other side');
-    check(H.link.st === '' && !H.link.peer && !H.link.host, 'after a drop a new game can start');
+    H.link.peer.close(); await tick();   // (0.70.0: the host dropped; a dropped guest is waited for, test 6)
+    check(!G.link.on && lg.closed.length === 1 && lg.closed[0][0] === 'closed', 'a dropped peer ends the game on the other side');
+    check(G.link.st === '' && !G.link.peer && !G.link.host, 'after a drop a new game can start');
+}
+// 6) (0.70.0) travel, pause, numbers; a dropped guest: the room waits a minute for him, only for him
+{
+    const H = await fresh('h6'), G = await fresh('g6');
+    const lh = wire(H, 'host', {}), lg = wire(G, 'guest', {});
+    const L6 = { trip: [], tripAnswer: [], paused: [], sum: [] }, G6 = { trip: [], tripAnswer: [], paused: [], sum: [] };
+    for (const k in L6) H.link.hooks[k] = (m) => L6[k].push(m);
+    for (const k in G6) G.link.hooks[k] = (m) => G6[k].push(m);
+    await H.hostGame(hello('0.70.0', 'badge', true)); await G.joinGame(hello('0.70.0', 'badge', true)); await tick();
+    H.send(['T', 'sidikacem', 150, 60]); H.send(['T', '', 0, 0]); H.send(['T', '<x>', 150, 60]); H.send(['T', 'sidikacem', -1, 60]); G.send(['T', 'sidikacem', 150, 60]); await tick();
+    check(G6.trip.length === 2 && G6.trip[0][1] === 'sidikacem' && G6.trip[1][1] === '' && L6.trip.length === 0, 'the coach offer reaches the guest (and "went without you"); bad town, time or the wrong way dropped');
+    G.send(['t', 1]); G.send(['t', 2]); G.send(['t', 3]); H.send(['t', 1]); await tick();
+    check(L6.tripAnswer.length === 2 && L6.tripAnswer[0] === 1 && L6.tripAnswer[1] === 2 && G6.tripAnswer.length === 0, "the guest's answer reaches the host; a bad answer or the wrong way dropped");
+    H.send(['p', 1]); G.send(['p', 0]); G.send(['p', 5]); await tick();
+    check(G6.paused.length === 1 && G6.paused[0] === true && L6.paused.length === 1 && L6.paused[0] === false, 'pause both ways; a bad one dropped');
+    G.send(['X', -200, 40, 2, 1]); G.send(['X', 0, 0, -1, 0]); G.send(['X', 0, 0, 0]); await tick();
+    check(L6.sum.length === 1 && L6.sum[0][1] === -200, "the session's numbers arrive; negative arrests or short dropped");
+    const drop = () => { const a = G.link.peer, b = a.other; a.open = false; b.open = false; for (const f of b.c) f(); for (const f of a.c) f(); };
+    drop(); await tick();
+    check(H.link.st === 'wait' && !H.link.on && lh.closed.length === 1 && lh.closed[0][0] === 'wait', 'the guest dropped: the host waits for him (the room open)');
+    check(G.link.st === '' && lg.closed.length === 1 && lg.closed[0][0] === 'closed', 'the guest is back on his own');
+    let other = null;
+    { const [toHost, toGuest] = pair(); toHost.name = 'Stranger'; other = toHost; room.cb(toHost); await tick(); }
+    check(!other.open && H.link.st === 'wait', 'another friend is not let in while waiting');
+    await G.joinGame(hello('0.70.0', 'badge', true)); await tick();
+    check(H.link.st === 'ok' && G.link.st === 'ok' && H.link.on, 'the same friend joins again within the minute: back together');
+    drop(); await tick();
+    H.linkStep(Date.now() + 59000); check(H.link.st === 'wait', 'still waiting at 59 s');
+    H.linkStep(Date.now() + 61000); check(H.link.st === '' && lh.closed.some((c) => c[0] === 'gone'), 'after a minute the room closes (gone)');
+    await H.hostGame(hello('0.70.0', 'badge', true)); await G.joinGame(hello('0.70.0', 'badge', true)); await tick();
+    G.leave('left'); await tick();
+    check(H.link.st === '' && lh.closed.some((c) => c[0] === 'bye'), 'a guest who leaves on purpose: no waiting');
 }
 // 5) not offered offline or before API 3
 {

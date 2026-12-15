@@ -28,7 +28,7 @@ let P = {};                                                // the panel's parts
 const pick = { open: false, kb: false, c: 0, a: 0, f: 0, el: null, title: null, sub: null, grid: null, tiles: [] };   // the button grid
 export const menuState = { open: false, map: false, title: false, top: false };   // title: the title screen; map: a map is on the panel (main.js: no live frames then)
 
-const PARENT = { coopgive: 'coop', coopsay: 'coop', coop: 'main', settings: 'main', dev: 'main', missions: 'main', graphics: 'settings', controls: 'settings', keys: 'settings', audio: 'settings', hudset: 'settings', game: 'settings', goto: 'dev' };
+const PARENT = { coopgive: 'coop', coopsay: 'coop', cooptrip: 'main', coop: 'main', settings: 'main', dev: 'main', missions: 'main', graphics: 'settings', controls: 'settings', keys: 'settings', audio: 'settings', hudset: 'settings', game: 'settings', goto: 'dev' };
 const PREVIEW = { settings: 1, graphics: 1, controls: 1, keys: 1, audio: 1, hudset: 1, game: 1, dev: 1 };   // a page's row shows that page's rows in the panel
 const DENSE = { graphics: 1, controls: 1, keys: 1, audio: 1, hudset: 1, dev: 1 };                    // long pages: smaller rows
 const AROWS = ['master', 'fx', 'veh', 'amb', 'music', 'ui', 'radio', 'gps'];      // Settings > Audio (0.8.0)
@@ -95,6 +95,12 @@ const pct = (t, m) => m ? m * 10 + ' %' : t.a_off;
 function ctlDefault() { return isDefault(FOOT) && isDefault(DRIVE) && isDefault(POLICE) && !ctl.invY && ctl.cam === 2 && ctl.assist === 5 && ctl.xcol === DEF_XCOL && ctl.xsize === 1; }
 function careerSub(t) { return E.career() === 'badge' ? t.ti_crimeSub : t.ti_policeNew; }
 function hudSave() { applyTheme(); saveHud(); E.hudChanged(); }
+function tripRows(I, t) {   // (0.70.0) the coach with the host: his question, also at the top of Play together
+    const V = E.coopInv(); if (!V) return false;
+    I.push(act('ct_yes', t.co_tGo.replace('%t', E.coopTown(V.id)), V.price + ' DH', t.p_co_trip, () => E.coopTripAns(true)));
+    I.push(act('ct_no', t.co_tStay, t.v_co_tStay, t.p_co_trip, () => E.coopTripAns(false)));
+    return true;
+}
 function build(name) {
     const t = E.t(), S = E.S(), I = [], sec = (s) => I.push({ s }), go = (n) => () => show(n, 0);
     const settingsRow = () => sub('settings', t.n_settings, modeText(S, t), t.p_settings, go('settings'));
@@ -114,7 +120,10 @@ function build(name) {
         I.push(settingsRow());
         I.push(act('bug', t.n_bug, t.v_bug, t.p_bug, () => { openMenu(false); E.bug(); }));
         if (E.devOk()) I.push(sub('dev', t.n_dev, t.v_dev, t.p_dev, go('dev')));   // (0.39.4: the owner's profile only)
+    } else if (name === 'cooptrip') {   // (0.70.0) the host bought the coach: come along (his own fare) or stay (he leaves the game)
+        if (!tripRows(I, t)) I.push(act('ct_none', t.co_tOver, '', '', () => show('main', 0)));
     } else if (name === 'coop') {   // (0.66.0) My PC draws the rooms, the Accept dialog and the errors
+        tripRows(I, t);
         if (E.coopOn()) I.push(act('coop_leave', t.co_leave, E.coopText(), t.p_co_leave, () => { E.coopLeave(); show('main', 0); }));
         else {
             I.push(act('coop_host', t.co_host, t.v_co_host, t.p_co_host, () => { openMenu(false); E.coopHost(); }));
