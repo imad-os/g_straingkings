@@ -50,7 +50,8 @@ import { signTexture } from './world/shopfront.js';
 import { clock, todOf, setClock, stepClock, TOD_MIN, clockText } from './sim/clock.js';
 import { club, toWorld } from './world/interior.js';
 import { wd, wdOpen, wdClose, wdInput, wdButton } from './ui/wardrobe.js';
-import { STYLES as SI_NAMES, seq, enterHooks, carNear, startEnter, stepEnter, startExit, stepExit, bailOut, carDoor, doorStep, seatLocal } from './sim/enter.js';
+import { STYLES as SI_NAMES, seq, enterHooks, carNear, startEnter, stepEnter, startExit, stepExit, bailOut, carDoor, doorStep, seatLocal, sw as SEATSW, startSwitch, stepSwitch } from './sim/enter.js';
+import { seatAt, nextSeat, seatCount, doorOf } from './sim/seats.js';   // (0.65.0 every seat by its own door: docs/MULTIPLAYER_PLAN.md phase 1)
 import { arms, WEAPONS, GUNS, combatStep, nextWeapon, pickTarget, crime, hurt, aimRay, hooks } from './sim/combat.js';
 import { fire, initFire, fireStep, clearFire, bottlePose, blaze } from './sim/fire.js';
 import { wreck, wreckStep, clearWreck, dropDriven, drivenSoot, addBurn, carDamage, carOnLine, dentOf, wreckHooks } from './sim/wreck.js';
@@ -222,8 +223,8 @@ function carBuffers() {
     KEY_PMB = list.length; for (let m = 1; m < 4; m++) list.push(buildPolice(m, 0, true));      // and their driven bodies
     KEY_WHEEL = list.length; for (const st of C.styles) list.push(bike(st) ? buildBikeWheel(st) : buildWheel(st));
     KEY_FRONT = list.length; for (const st of C.styles) if (bike(st)) list.push(buildBike(st, 0, 2));
-    KEY_DOOR = list.length; for (const st of C.styles) list.push(buildDoor(st));                  // the driver's door leaf, per style (0.8.0)
-    KEY_WAY = list.length; for (const st of C.styles) list.push(buildDoorway(st));                // the doorway behind it
+    KEY_DOOR = list.length; for (let si = 0; si < C.styles.length; si++) for (let d = 0; d < 4; d++) { const DO = doorOf(si, d); list.push(DO ? buildDoor(C.styles[si], DO) : new Builder(4)); }   // the door leaves, four per style (0.8.0 the driver's; 0.65.0 every door)
+    KEY_WAY = list.length; for (let si = 0; si < C.styles.length; si++) for (let d = 0; d < 4; d++) { const DO = doorOf(si, d); list.push(DO ? buildDoorway(C.styles[si], DO) : new Builder(4)); }   // the doorway behind each
     KEY_WPN = list.length; for (const w of WEAPON_MESH) list.push(buildWeapon(w));               // weapons in hands (src/world/weapons.js)
     KEY_PHONE = list.length; list.push(buildWeapon('phone'));                                     // his phone in his hand (0.10.4)
     KEY_HELI = list.length; list.push(buildHeli(0), buildHeli(1), buildRotor());
@@ -374,7 +375,7 @@ function updateCamera(dt) {
         const back = lookBack(); if (back !== wasBack) { drive.camInit = false; wasBack = back; }
         drive.behind = back;
         if (cockpitOn()) cockpitCamera(eye, look); else carCamera(dt, eye, look);
-        if (!drive.veh.bike && !seq.on && player.P) player.P.hideCam = true;      // (0.16.33, owner: his body not drawn in a car: his head showed through roofs)
+        if (!drive.veh.bike && (!seq.on || seq.kind === 2) && player.P) player.P.hideCam = true;      // (0.16.33, owner: his body not drawn in a car: his head showed through roofs)
     }
     else if (camMode === 3) {}                                 // getting out (0.8.6): the car's camera held while he stands up (it used to fall
                                                                 // through to the tour's viewpoint at Place de France: the city redrawn there and back)
@@ -433,6 +434,7 @@ function carInput(dt) {
     else carSteerD = 0;
     const thr = Math.max(val(DRIVE, D.accel), held.up ? 1 : 0), brk = Math.max(val(DRIVE, D.brake), held.down ? 1 : 0);
     HL.brkIn = brk > 0.1 || down(DRIVE, D.hand);                       // (the brake lights: his foot on the brake, 0.9.3)
+    if (drive.seat > 0 && !drive.veh.bike) { HL.brkIn = false; stepCar(dt, 0, 0, 1, 1); if (thr > 0.6) takeWheel(); return; }   // (0.65.0) a passenger: nobody at the wheel, the car held; the gas takes him over to it
     if (tesla.auto) {                                                  // (0.39.0) the Tesla's autopilot: his steering / brake takes over
         if (Math.abs(steer) > 0.3 || brk > 0.2 || down(DRIVE, D.hand)) { autoOff(); toast(t.ts_autoOff || '', 2500); }
         else if (autoControls(dt, BOTIN)) { HL.brkIn = BOTIN[2] > 0.1; stepCar(dt, BOTIN[0], Math.max(BOTIN[1], thr), BOTIN[2], 0); return; }
@@ -502,21 +504,78 @@ function rider() {
     carOrigin(RO);
     if (drive.veh.bike) { rideSync(drive.style, RO, drive.veh.R, drive.veh.yaw(), drive.veh.lean); return; }
     // in a car (0.8.0): in sight in the driver's seat, hands on the wheel (seen through the glass)
-    const R = drive.veh.R, P = player.P, c = clipOf('drive'); seatLocal(drive.si, SEATL);
-    P.on = true; P.clip = c; P.frame = Math.min(12, c.n - 1); P.w2 = 0; P.lean = 0;
-    P.x = P.rx = RO[0] + R[0] * SEATL[0] + R[3] * SEATL[1] + R[6] * SEATL[2]; P.y = RO[1] + R[1] * SEATL[0] + R[4] * SEATL[1] + R[7] * SEATL[2];
+    const R = drive.veh.R, P = player.P, ps = paxIn(), c = clipOf(ps > 0 ? 'sit' : 'drive'); mySeat(SEATL);   // (0.65.0: in any seat; a passenger sits as the fare does)
+    P.frame = ps > 0 ? (P.clip === c ? (P.frame + 0.5) % (c.n - 1) : 0) : Math.min(12, c.n - 1); P.on = true; P.clip = c; P.w2 = 0; P.lean = 0;
+    P.x = P.rx = RO[0] + R[0] * SEATL[0] + R[3] * SEATL[1] + R[6] * SEATL[2]; P.y = RO[1] + R[1] * SEATL[0] + R[4] * SEATL[1] + R[7] * SEATL[2] + PAX_Y * ps;
     P.z = P.rz = RO[2] + R[2] * SEATL[0] + R[5] * SEATL[1] + R[8] * SEATL[2]; P.h = P.rh = drive.veh.yaw();
 }
 const SEATL = new Float32Array(3);
+// (0.65.0, docs/MULTIPLAYER_PLAN.md phase 1) his seat in the car's frame (src/sim/seats.js), between two seats while he moves over,
+// ducking a little half-way; paxIn: how much he sits as a passenger (0 at the wheel, 1 in another seat, between while he moves)
+const SEATF = new Float32Array(3);
+function mySeat(out) {
+    if (!(seq.on && seq.kind === 2)) return seatAt(drive.si, drive.seat | 0, out);
+    const k = SEATSW.k; seatAt(drive.si, SEATSW.from, SEATF); seatAt(drive.si, SEATSW.to, out);
+    for (let i = 0; i < 3; i++) out[i] = SEATF[i] + (out[i] - SEATF[i]) * k;
+    out[1] -= Math.sin(k * Math.PI) * 0.12; return out;
+}
+function paxIn() { if (!(seq.on && seq.kind === 2)) return drive.seat > 0 ? 1 : 0; const k = SEATSW.k; return (SEATSW.from > 0 ? 1 - k : 0) + (SEATSW.to > 0 ? k : 0); }
+// who else sits where (0.65.0): the fare or Salma (gig.pax) in the front passenger seat, else the next free one; the suspects he holds
+// (src/sim/cop.js 'held') in the back, else where there is room; never the driver's seat (he takes it whenever he wants). others: their seats (bits)
+const SUSP = [], SUSS = new Int8Array(4);
+let paxAt = -1, nSus = 0, others = 0;
+function freeSeat(n, m, from) { for (let s = from; s < n; s++) if (!(m >> s & 1)) return s; for (let s = 1; s < from && s < n; s++) if (!(m >> s & 1)) return s; return -1; }
+function seatOthers() {
+    paxAt = -1; nSus = 0; others = 0;
+    if (!drive.on || drive.veh.bike) return 0;
+    const n = seatCount(drive.si); let m = 1 | 1 << (drive.seat | 0);
+    if (seq.on && seq.kind === 2) m |= 1 << SEATSW.from | 1 << SEATSW.to;
+    if (gig.pax) { const s = freeSeat(n, m, 1); if (s > 0) { paxAt = s; m |= 1 << s; others |= 1 << s; } }
+    const C = cop.call;
+    if (C) for (let i = 0; i < C.sus.length && nSus < 4; i++) {
+        const A = C.sus[i]; if (!A.inCar || !A.sus || A.sus.st !== 'held') continue;
+        const s = freeSeat(n, m, 2); if (s <= 0) break;
+        SUSS[nSus++] = s; m |= 1 << s; others |= 1 << s;
+    }
+    return others;
+}
+// the held suspects drawn in their seats: people of their own dressed as they are (their bodies stay hidden: src/sim/cop.js)
+function backSeats() {
+    let k = 0;
+    if (drive.on && !drive.veh.bike && camMode === 3 && cop.call) {
+        const R = drive.veh.R, c = clipOf('sit'); carOrigin(RO);
+        for (let i = 0, j = 0; i < cop.call.sus.length && j < nSus; i++) {
+            const A = cop.call.sus[i]; if (!A.inCar || !A.sus || A.sus.st !== 'held') continue;
+            if (k >= SUSP.length) { const Q = newPerson(); Q.stand = true; Q.rider = true; Q.on = false; crowd.extra.push(Q); SUSP.push(Q); }
+            const P = SUSP[k++]; seatAt(drive.si, SUSS[j++], SEATF);
+            if (P.paxOf !== A) { P.paxOf = A; if (A.P.col) P.col.set(A.P.col); P.body = A.P.body; P.frame = 0; }
+            P.on = true; P.clip = c; P.frame = (P.frame + 0.5) % (c.n - 1); P.w2 = 0; P.lean = 0;
+            P.x = P.rx = RO[0] + R[0] * SEATF[0] + R[3] * SEATF[1] + R[6] * SEATF[2]; P.y = RO[1] + R[1] * SEATF[0] + R[4] * SEATF[1] + R[7] * SEATF[2] + PAX_Y;
+            P.z = P.rz = RO[2] + R[2] * SEATF[0] + R[5] * SEATF[1] + R[8] * SEATF[2]; P.h = P.rh = drive.veh.yaw();
+        }
+    }
+    for (; k < SUSP.length; k++) { SUSP[k].on = false; SUSP[k].paxOf = null; }
+}
+// a passenger's gas pedal (the remote's ▲): over to the wheel; the seat button: the next free seat (the car stopped)
+function takeWheel() { if (startSwitch(0) && tesla.auto) autoOff(); }
+function seatButton() {
+    if (!drive.on || drive.veh.bike || seq.on) return;
+    if (Math.abs(drive.veh.fwdSpeed) > 2) { toast(t.sd_stopFirst || '', 2000); return; }
+    const to = nextSeat(drive.si, drive.seat | 0, seatOthers() | 1 << (drive.seat | 0));
+    if (to < 0) { toast(t.st_full || '', 2000); return; }
+    if (startSwitch(to) && tesla.auto) autoOff();
+}
 // (0.12.0) a inDrive passenger in the front passenger seat (the driver's seat mirrored), dressed as he was on the pavement
 let PAXP = null;
 function paxSeat() {
-    const on = !!gig.pax && drive.on && !drive.veh.bike && camMode === 3;
+    seatOthers();                                                    // (0.65.0: who sits where; the held suspects drawn in the back)
+    backSeats();
+    const on = !!gig.pax && drive.on && !drive.veh.bike && camMode === 3 && paxAt > 0;
     if (!on) { if (PAXP) PAXP.on = false; return; }
     if (!PAXP) { PAXP = newPerson(); PAXP.stand = true; PAXP.rider = true; crowd.extra.push(PAXP); }
     const P = PAXP, R = drive.veh.R, c = clipOf('sit');
     if (P.paxOf !== gig.pax) { P.paxOf = gig.pax; if (gig.pax.col) { P.col.set(gig.pax.col); P.body = gig.pax.body; } P.frame = 0; }
-    carOrigin(RO); seatLocal(drive.si, SEATL); SEATL[0] = -SEATL[0];
+    carOrigin(RO); seatAt(drive.si, paxAt, SEATL);                   // (0.65.0: the front passenger seat, or the next free one)
     P.on = true; P.clip = c; P.frame = (P.frame + 0.5) % (c.n - 1); P.w2 = 0; P.lean = 0;
     P.x = P.rx = RO[0] + R[0] * SEATL[0] + R[3] * SEATL[1] + R[6] * SEATL[2]; P.y = RO[1] + R[1] * SEATL[0] + R[4] * SEATL[1] + R[7] * SEATL[2] + PAX_Y;
     P.z = P.rz = RO[2] + R[2] * SEATL[0] + R[5] * SEATL[1] + R[8] * SEATL[2]; P.h = P.rh = drive.veh.yaw();
@@ -538,6 +597,7 @@ function padHint(c, bike) {
     const B = (a) => btnOf(c, a), it = (a, s) => B(a) >= 0 ? '  ·  ' + glyph(B(a)) + '\u00a0' + s.replace(/ /g, '\u00a0') : '';
     if (c === FOOT) return '+ ' + t.h_menu + '  ·  ' + t.h_walk + it(F.sprint, t.a_sprint) + it(F.aim, t.a_aim) + it(F.fire, t.a_fire) + it(F.attack, t.a_attack) + it(F.kick, t.a_kick) + it(F.jump, t.a_jump)
         + (B(F.wprev) >= 0 && B(F.wnext) >= 0 ? '  ·  ' + glyph(B(F.wprev)) + '\u00a0/\u00a0' + glyph(B(F.wnext)) + '\u00a0' + t.h_weapon : it(F.wprev, t.a_wprev) + it(F.wnext, t.a_wnext)) + it(F.interact, t.h_interact);
+    if (!bike && drive.on && drive.seat > 0) return '+ ' + t.h_menu + it(D.accel, t.st_wheel) + it(D.seat, t.a_seat) + it(D.cam, t.a_camera) + it(D.exit, t.a_exit);   // (0.65.0 a passenger)
     return '+ ' + t.h_menu + it(D.accel, bike ? t.b_accel : t.a_accel) + it(D.brake, bike ? t.b_brake : t.a_brake) + it(D.hand, bike ? t.b_handbrake : t.a_handbrake) + it(D.cam, t.a_camera) + it(D.exit, bike ? t.b_exit : t.a_exit);
 }
 // (0.24.0, owner 2026-12-05: "ZL talks to people too; interaction is A's button; talking to people can have its own, like ZR;
@@ -738,6 +798,7 @@ function update(dt) {
     updateFx(dt); markersTick(dt, fx.night);
     if (seq.on) {                                                   // getting in / out of a car
         if (seq.kind === 0) { if (stepEnter(dt)) { camMode = 3; drive.camInit = false; rider(); fightReset(); hudText(); } else if (!seq.own) syncPlayer(dt); }
+        else if (seq.kind === 2) { if (!drive.on) seq.on = false; else { stepCar(dt, 0, 0, 1, 1); rider(); if (stepSwitch(dt)) hudText(); } }   // (0.65.0 moving to another seat: the car held)
         // (0.55.1, owner: "driving back, A gets me out only seconds later") in reverse the brake pedal drives backwards (src/sim/vehicle.js):
         // getting out held it, so the car sped up backwards until the 3 s limit. Out of reverse, it brakes and he is out at once
         else { if (drive.on) { const v = drive.veh; if (v.reverse) { v.reverse = false; v.stopT = 0; } stepCar(dt, 0, 0, 1, 0); if (v.stopT) v.stopT = 0; rider(); } if (stepExit(dt) || (!drive.on && camMode === 3 && !seq.own)) { camMode = 5; camFrom(eye, look); hudText(); if (drive.own) saveGame(tod); } if (player.on && !seq.own) syncPlayer(dt); }
@@ -816,7 +877,7 @@ function update(dt) {
     crowd.density = hourBusy * (1 - 0.45 * L.night) * (1 - 0.45 * weather.rain) * (1 - 0.15 * weather.wind) * (1 - 0.12 * weather.fog);   // the streets empty out at night, in the rain, a little in the wind and the fog
     if ((promptT -= dt) <= 0) { promptT = 0.2; hudPromptUpdate(); }
     crossHud();
-    const inCar = camMode === 3 && drive.on && !seq.on && !game.over && !cine.on;
+    const inCar = camMode === 3 && drive.on && (!seq.on || seq.kind === 2) && !game.over && !cine.on;   // (0.65.0: moving seats he stays in)
     if (inCar !== wasInCar) { wasInCar = inCar; if (!inCar) { focusLeftCar(); HL.was = false; } if (radio.ok) { if (inCar) radioCarIn(); else radioCarOut(); } btLink(inCar); }   // (the radio: back on as he left it; off when he gets out if the game turned it on)
     radioFrame(dt, inCar);
     if (camMode === 6 && boats.drive && !game.over) boatInput(dt);     // (0.17.0 a boat)
@@ -832,7 +893,7 @@ function update(dt) {
     if (camMode === 3 && drive.on && !seq.on && !game.over) {
         if (cine.on || bay.st) stepCar(dt, 0, 0, 1, 0); else { carInput(dt); focusDrive(dt, Math.abs(drive.veh.fwdSpeed)); }   // (0.11.0: held in the respray garage)   // (a cutscene: the car brakes, no control)   // (0.8.7: the clean minute)
         rider();
-        if (!cine.on && !bay.st && !fuelFree()) fuelStep(dt);          // (0.58.0 the tank: src/sim/drive.js)
+        if (!cine.on && !bay.st && !fuelFree() && !drive.seat) fuelStep(dt);          // (0.58.0 the tank: src/sim/drive.js)
         if (drive.fuelMsg) { toast(t['msg_' + drive.fuelMsg] || '', 4500); MyPC.announce(t['msg_' + drive.fuelMsg] || ''); drive.fuelMsg = ''; }
         if (drive.crash > 6.5) { playSfx('hit_bike', 0.9, 0.92 + Math.random() * 0.16, 'veh'); bailOut(drive.crash); camMode = 5; camFrom(eye, look); hudText(); }      // thrown off the bike by a hard hit
         if ((speedT -= dt) <= 0 && hudSpeedN) { speedT = 0.2; const k = Math.round(drive.kmh); if (k !== hudSpeedV) { hudSpeedV = k; hudSpeedN.textContent = k; } condHud(); fuelHud(); hlHud(); }
@@ -2261,7 +2322,7 @@ function fillDoor() {
     if (c ? mdlOf(c) : drive.si === 3 || drive.mdl) return;
     if (TCAR.ready && STYLE_NAMES9[carDoor.si] === 'tesla') return;   // (0.49.0: the Tesla model's doors are part of its body)
            // (0.44.0: a police model's own doors are part of its body)
-    const D = doorDims(STYLE_NAMES9[carDoor.si]); if (!D) return;
+    const D = doorOf(carDoor.si, carDoor.door); if (!D) return;   // (0.65.0: the door of his seat)
     const cs = Math.cos(h), sn = Math.sin(h), a = carDoor.a * 1.15;
     const put = (key, px, pz, yaw) => {
         const n = carCount[key]; if (n >= CAR_MAX) return;
@@ -2269,8 +2330,8 @@ function fillDoor() {
         d[o] = px; d[o + 1] = y; d[o + 2] = pz; d[o + 3] = yaw; d[o + 4] = P[0] * sk; d[o + 5] = P[1] * sk; d[o + 6] = P[2] * sk; d[o + 7] = 0;
         d[o + 8] = 0; d[o + 9] = Math.sin(yaw * 0.5); d[o + 10] = 0; d[o + 11] = Math.cos(yaw * 0.5); carCount[key] = n + 1;
     };
-    put(KEY_WAY + carDoor.si, x, z, h);
-    put(KEY_DOOR + carDoor.si, x + D.hx * D.side * cs + D.hz * sn, z - D.hx * D.side * sn + D.hz * cs, h - a * D.side);
+    put(KEY_WAY + carDoor.si * 4 + carDoor.door, x, z, h);
+    put(KEY_DOOR + carDoor.si * 4 + carDoor.door, x + D.hx * D.side * cs + D.hz * sn, z - D.hx * D.side * sn + D.hz * cs, h - a * D.side);
 }
 const STYLE_NAMES9 = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pickup', 'suv', 'bus', 'taxi', 'c3', 'truck', 'tipper', 'tesla', 'pmoto'];
 // the driven car: its body turned by the physics (pitch and roll too), and four wheels that steer, spin and follow the springs
@@ -2536,7 +2597,7 @@ function lookBack() {
     if (camMode === 3 && drive.on) return down(DRIVE, D.behind) || (!cockpitOn() && !KM.on && pad(3) > 0.85);   // (0.59.0: not the mouse pulled down)
     return false;
 }
-function cockpitOn() { return camMode === 3 && drive.on && !drive.veh.bike && drive.view === 3 && !seq.on && !cine.on && !bay.st; }
+function cockpitOn() { return camMode === 3 && drive.on && !drive.veh.bike && drive.view === 3 && (!seq.on || seq.kind === 2) && !cine.on && !bay.st; }
 function qrotL(q, x, y, z, out) {                                  // a local vector turned by q (x, y, z, w)
     const qx = q[0], qy = q[1], qz = q[2], qw = q[3];
     const tx = 2 * (qy * z - qz * y), ty = 2 * (qz * x - qx * z), tz = 2 * (qx * y - qy * x);
@@ -2549,7 +2610,7 @@ function bodyPose() {                                               // the drawn
 }
 // his eyes in the seat; the right stick turns his head (up to ~100° each way, a little up and down), back ahead when let go
 function cockpitCamera(eye, look) {
-    bodyPose(); seatLocal(drive.si, SEATL);
+    bodyPose(); mySeat(SEATL);                                       // (0.65.0: from his own seat)
     qrotL(CQ, SEATL[0], SEATL[1] + EYE_UP, SEATL[2] - 0.02, CV);
     eye[0] = CO[0] + CV[0]; eye[1] = CO[1] + CV[1]; eye[2] = CO[2] + CV[2];
     const yaw = drive.behind ? Math.PI * 0.94 : COCK.yaw, cp = Math.cos(COCK.pitch);   // (looking back over his shoulder through the rear window)
@@ -2581,8 +2642,10 @@ function fillCockpit(bd) {
     const h = wheelHub(SEATL), turn = -v.steerNow * 4.2, hands = Math.max(-0.45, Math.min(0.45, turn));   // (his hands follow the wheel to ~25°, then the rim slides through them; the forearms half as far)
     const sk = player.P.col, top = 1;
     cockInst(KEY_SWHEEL, h[0], h[1], h[2], WHEEL_TILT, turn, 1, 1, 1);
+    if (!drive.seat && !seq.on) {                                    // (0.65.0: his hands on the wheel only in the driver's seat)
     cockInst(KEY_HANDS, h[0], h[1], h[2], WHEEL_TILT, hands, sk[0] / 255, sk[1] / 255, sk[2] / 255);
     cockInst(KEY_CUFFS, h[0], h[1], h[2], WHEEL_TILT, hands * 0.5, sk[4] / 255, sk[5] / 255, sk[6] / 255);
+    }
     const kmh = Math.abs(v.fwdSpeed) * 3.6, rpm = v.rpm || 0;
     const a0 = -2.356 + Math.min(1, kmh / 200) * 4.712, a1 = -2.356 + Math.min(1, rpm / 7000) * 4.712;
     const SS = CAR_STYLES[drive.style];
@@ -2739,7 +2802,7 @@ function hudText() {
     hudMode.textContent = (camMode === 4 ? t.benching : camMode === 7 ? (airK === 2 ? t['rc_' + RC_KINDS[rc.kind]] + (rc.kind < 2 ? '  ·  ' + (rc.o.manual ? t.pl_manual : t.pl_stab) : '') : airK === 1 ? t.pl_title + '  ·  ' + (plane.manual ? t.pl_manual : t.pl_stab) : t.hc_title) : camMode === 6 ? t.bt_title : t.cams[camMode]) + (camMode === 2 ? ' ' + (viewIdx % VIEWS.length + 1) : '') + '  ·  ' + t.tods[tod] + '  ·  ' + modeText(S, t);
     const pads = MyPC.gamepad && MyPC.gamepad.pads ? MyPC.gamepad.pads().length : 0;
     hudHint.style.display = showHints ? '' : 'none';                // (Settings > Button hints: off unless he wants them, 0.8.2)
-    hudHint.textContent = camMode === 3 ? (pads ? padHint(DRIVE, drive.on && drive.veh.bike) : drive.on && drive.veh.bike ? t.hintBikeRemote : t.hintCarRemote) : camMode === 7 ? (airK === 2 ? (pads ? rcHint() : t.rc_remote) : airK === 1 ? (pads ? planeHint() : t.pl_remote) : pads ? chopHint() : t.hc_remote) : camMode === 6 ? (pads ? padHint(DRIVE, false) : t.hintCarRemote) : camMode === 5 ? (pads ? padHint(FOOT, false) : t.hintFootRemote) : pads ? t.hintPad : t.hintRemote;
+    hudHint.textContent = camMode === 3 ? (pads ? padHint(DRIVE, drive.on && drive.veh.bike) : drive.on && drive.veh.bike ? t.hintBikeRemote : drive.on && drive.seat > 0 ? t.hintCarRemoteP : t.hintCarRemote) : camMode === 7 ? (airK === 2 ? (pads ? rcHint() : t.rc_remote) : airK === 1 ? (pads ? planeHint() : t.pl_remote) : pads ? chopHint() : t.hc_remote) : camMode === 6 ? (pads ? padHint(DRIVE, false) : t.hintCarRemote) : camMode === 5 ? (pads ? padHint(FOOT, false) : t.hintFootRemote) : pads ? t.hintPad : t.hintRemote;
 }
 function hudStats() {
     if (!hudStat || !showHud || !S.numbers) return;
@@ -3434,6 +3497,7 @@ function onButton(i, pressed) {
             else if (a === D.focus) focusButton();
             else if (a === D.gps) gpsButton();
             else if (a === D.lights) cycleLights(1);
+            else if (a === D.seat) seatButton();                         // (0.65.0 the next free seat)
         }
         return;
     }

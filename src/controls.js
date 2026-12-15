@@ -7,12 +7,12 @@ export const FOOT = 0, DRIVE = 1, POLICE = 2;   // (0.46.3 POLICE: the officer's
 // action ids (strings for the menu and its texts, an index each for the game)
 export const ACTS = [
     ['interact', 'sprint', 'attack', 'aim', 'fire', 'wprev', 'wnext', 'map', 'mup', 'mdown', 'mleft', 'mright', 'jump', 'focus', 'gps', 'phone', 'behind', 'kick'],
-    ['accel', 'brake', 'handbrake', 'exit', 'sleft', 'sright', 'camera', 'horn', 'map', 'radio', 'rnext', 'rprev', 'rsrc', 'rwheel', 'focus', 'gps', 'lights', 'phone', 'behind'],
+    ['accel', 'brake', 'handbrake', 'exit', 'sleft', 'sright', 'camera', 'horn', 'map', 'radio', 'rnext', 'rprev', 'rsrc', 'rwheel', 'focus', 'gps', 'lights', 'phone', 'behind', 'seat'],
     ['cmd', 'siren']
 ];
 export const P = { cmd: 0, siren: 1 };
 export const F = { interact: 0, sprint: 1, attack: 2, aim: 3, fire: 4, wprev: 5, wnext: 6, map: 7, up: 8, down: 9, left: 10, right: 11, jump: 12, focus: 13, gps: 14, phone: 15, behind: 16, kick: 17 };
-export const D = { accel: 0, brake: 1, hand: 2, exit: 3, left: 4, right: 5, cam: 6, horn: 7, map: 8, radio: 9, rnext: 10, rprev: 11, rsrc: 12, rwheel: 13, focus: 14, gps: 15, lights: 16, phone: 17, behind: 18 };   // (0.9.3: the headlights: auto, dipped, high beam, off)
+export const D = { accel: 0, brake: 1, hand: 2, exit: 3, left: 4, right: 5, cam: 6, horn: 7, map: 8, radio: 9, rnext: 10, rprev: 11, rsrc: 12, rwheel: 13, focus: 14, gps: 15, lights: 16, phone: 17, behind: 18, seat: 19 };   // (0.9.3: the headlights: auto, dipped, high beam, off)
 // 0.9.0 (owner: "the D-pad should not control the character's movements, its buttons are shortcuts for functions"): walking and
 // steering are the left stick's only (the TV remote's arrows still walk and steer); these actions are no longer bound or listed
 export const MOVE_ACTS = [[8, 9, 10, 11], [4, 5], []];
@@ -24,7 +24,8 @@ export const RADIO_ACTS = [9, 10, 11, 12, 13];               // (the car radio's
 // Y strike, ZL aim, ZR fire, ◀ / ▶ previous / next weapon, − map, B jump, R3 focus, ▼ GPS, ▲ phone, X kick (look behind: none, ▶ is the next weapon).
 // At the wheel: ZR gas, ZL brake, B handbrake, A out, Y view, L3 horn, − map, X radio play / pause, R next, L radio wheel, R3 focus, ▼ lights, ▲ phone
 // (steer, previous, source, GPS, look behind: none). The officer's set is unchanged. His slots missing from the older block took the default where free.
-export const DEF = [[0, 10, 3, 6, 7, 14, 15, 8, -1, -1, -1, -1, 1, 11, 13, 12, -1, 2], [7, 6, 1, 0, -1, -1, 3, 10, 8, 2, 5, -1, -1, 4, 11, -1, 13, 12, -1], [15, 10]];
+export const DEF = [[0, 10, 3, 6, 7, 14, 15, 8, -1, -1, -1, -1, 1, 11, 13, 12, -1, 2], [7, 6, 1, 0, -1, -1, 3, 10, 8, 2, 5, -1, -1, 4, 11, -1, 13, 12, -1, 14], [15, 10]];
+// (0.65.0 'seat': move to the next free seat of the car, on ◀ / F; a passenger's ZR takes the wheel)
 export const DEF_XCOL = 1;   // (the owner's green crosshair)
 // the former defaults (until 0.50.0), kept for the record:
 // [[0, 10, 3, 6, 7, 4, 5, 8, -1, -1, -1, -1, 1, 12, 13, 14, 15, 2], [7, 6, 1, 0, -1, -1, 3, 10, 8, 2, 5, 13, 12, 4, 14, -1, 11, 15, -1], [15, 10]]
@@ -158,7 +159,7 @@ export function keyCode(id) { return id >= KB0 && id - KB0 < KCODE.length ? KCOD
 // the defaults (KeyboardEvent.code: where the key is, so WASD stays under the left hand on an AZERTY keyboard, as ZQSD)
 export const KDEF = [
     ['KeyE', 'ShiftLeft', 'KeyF', 'M2', 'M0', 'WU', 'WD', 'KeyM', 'KeyW', 'KeyS', 'KeyA', 'KeyD', 'Space', 'KeyQ', 'KeyG', 'KeyT', 'KeyC', 'KeyR'],
-    ['KeyW', 'KeyS', 'Space', 'KeyE', 'KeyA', 'KeyD', 'KeyV', 'KeyH', 'KeyM', 'KeyR', 'KeyN', 'KeyB', '', 'KeyX', 'KeyQ', 'KeyG', 'KeyL', 'KeyT', 'KeyC'],
+    ['KeyW', 'KeyS', 'Space', 'KeyE', 'KeyA', 'KeyD', 'KeyV', 'KeyH', 'KeyM', 'KeyR', 'KeyN', 'KeyB', '', 'KeyX', 'KeyQ', 'KeyG', 'KeyL', 'KeyT', 'KeyC', 'KeyF'],
     ['KeyZ', 'KeyH']                                                            // (the siren on the horn's key: a tap the siren, held the horn, as on a controller)
 ];
 export const km = {

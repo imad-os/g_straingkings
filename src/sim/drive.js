@@ -45,7 +45,7 @@ const STYLE_NAMES = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pick
 for (const k in CAR_SPECS) SPECS['strait_' + k] = CAR_SPECS[k];
 let DIMS = dimsOf('hatch');
 
-export const drive = { thrown: new Float32Array(12), thrownN: 0, trk: 0, up: 0, safe: false, own: 0, rams: 0, ramCops: 0, crashAt: -1e9, on: false, veh: null, vehs: {}, style: 'hatch', si: 0, dims: DIMS, paint: [0.16, 0.55, 0.66], view: 0, behind: false, steerNow: 0, hit: 0, eye: new Float32Array(3), look: new Float32Array(3), dir: new Float32Array(2),
+export const drive = { seat: 0, thrown: new Float32Array(12), thrownN: 0, trk: 0, up: 0, safe: false, own: 0, rams: 0, ramCops: 0, crashAt: -1e9, on: false, veh: null, vehs: {}, style: 'hatch', si: 0, dims: DIMS, paint: [0.16, 0.55, 0.66], view: 0, behind: false, steerNow: 0, hit: 0, eye: new Float32Array(3), look: new Float32Array(3), dir: new Float32Array(2),
     camInit: false, model: new Float32Array(3), stuckT: 0, kmh: 0, hitKind: 0, scrape: 0, slide: 0, crash: 0, hitX: 0.5, hitZ: 0.5, hitN: 0,
     hp: 100, dmg: 0, knockV: 0, knockT: 0, pull: 0, coughT: 0.5, coughOn: 0, t: 0, fireT: -1, lastDmg: 0, fuel: 1, fuelMsg: '' };   // (0.58.0 fuel: the tank, 0 .. 1)   // crash: a two-wheeler's hardest hit this step (m/s into it: he comes off above ~6)
 const TMP = new Float32Array(3);
@@ -77,7 +77,7 @@ const Q = { y: 0.5, nx: 0.5, ny: 0.5, nz: 0.5, i: 0, s: 0, d: 0, off: 0 };   // 
 // ---------------------------------------------------------------- get in, get out
 // the car of a style (hatch / sedan / van) at (x, z) facing heading; snap: onto the nearest street first (the test car)
 export function enterCar(x, z, heading, style, paint, snap, keep) {
-    style = style || 'hatch'; drive.own = 0; drive.patrol = false; drive.siren = false; drive.mdl = 0; drive.trk = style === 'tesla' ? 1 : 0;                         // (0.14.0: src/sim/enter.js sets it again for one of his own)
+    style = style || 'hatch'; drive.seat = 0; drive.own = 0; drive.patrol = false; drive.siren = false; drive.mdl = 0; drive.trk = style === 'tesla' ? 1 : 0;                         // (0.14.0: src/sim/enter.js sets it again for one of his own)
     if (!drive.vehs[style]) { drive.vehs[style] = BIKES[style] ? new Bike(BIKE_SPECS[style], dimsOf(style)) : new Vehicle(CAR_SPECS[style], dimsOf(style)); drive.vehs[style].hint = 0; }
     drive.veh = drive.vehs[style]; drive.style = style; drive.si = STYLE_NAMES.indexOf(style); drive.dims = DIMS = drive.veh.dims || (drive.veh.dims = dimsOf(style));
     if (paint) drive.paint = paint;

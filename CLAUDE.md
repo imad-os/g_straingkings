@@ -905,6 +905,21 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   quit mid-music continues on the next ride). Every vehicle with the radio goes through the one `inCar` edge in main.js (stolen /
   police / patrol cars too; boats and aircraft have no radio). Dev: `SK.openAppId`. Check: `tests/radio.mjs` section 4 (needs the newer SDK
   `_ref/g/sdk`: the old one lacks `MyPC.back`).
+- **0.65.0 every seat by its own door (co-op plan, phase 1)** (owner 2026-12-15: "riding car is now will use the nearest seat,
+  if i m at top right door it should go the that seat so i can let my friend go to driving place and i take next one";
+  docs/MULTIPLAYER_PLAN.md section 5). New `src/sim/seats.js`: per style (same order as enter.js STYLES) the seats in the car's
+  frame (x toward the driver's side) with the door each is reached by, the door dims (front ones mirrored; the four-door styles
+  get back doors from just behind the front ones), `doorStand`, `pickSeat` (nearest door, bit mask of taken seats),
+  `nextSeat`, `toLocal` / `toWorld`; `SEAT_Y` moved there. enter.js: `seq.seat`, `carDoor.door`; startEnter picks the seat of the
+  nearest door (always 0 for a carjack, a bike, a police car in use); out by his own seat's door; `seq.kind` 2 = moving seats
+  (`startSwitch` / `stepSwitch`, 0.7 s, the car held). drive.js `drive.seat` (enterCar resets it to 0). main.js: four door
+  leaves / doorways per style (`KEY_DOOR + si * 4 + d`, built from `doorOf`); `mySeat` / `paxIn` (the rider in any seat, the
+  `sit` clip + PAX_Y as a passenger, interpolated while moving over); in a passenger seat carInput holds the car and the gas
+  (remote ▲) calls `takeWheel`; the new drive action `seat` (D.seat 19, default D-pad ◀ 14, key F) = `seatButton` (stopped
+  only, `t.sd_stopFirst`); no fuel burnt as a passenger; the cockpit view from his seat, hands only in seat 0; `seatOthers`
+  puts gig.pax / Salma in seat 1 or the next free one and held suspects (cop.js 'held') in the back, drawn by `backSeats`
+  as people of their own. Texts in `src/i18n-seats.js`. Check: `tests/seats.mjs` (every style's seats and doors, nearest-door
+  pick, next free seat, the frame); the browser tests (door, cockpit) need Chromium, not run here.
 - **0.64.0 douar houses on the ground, Souk El Arbaa's real buildings, coach-station doors, police fuel** (owner 2026-12-15: "in
   Ouled Yahya there are buildings high up and others under ground, they must be at ground level / in Sidi Kacem's bus
   station the icon and door are not visible / make sure there are stations and police require to fill up the gas too / add

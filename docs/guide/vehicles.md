@@ -16,6 +16,14 @@ light helicopter and the Cessna ([Air and sea](air-and-sea.md)).
 
 - Walk up to a vehicle and press **A** (remote **OK**): he opens the driver's door and gets in. On the wrong side of a
   bus or truck he walks round.
+- **The nearest door, that door's seat** (since 0.65.0): at a parked or empty car he takes the door nearest him and sits in
+  its seat: the front right door puts him in the front passenger seat, a back door in the back. Cars, taxis, SUVs and
+  pickups have four seats; vans, trucks, the tipper and the Tesla two; a bus is always the driver's seat. Pulling a driver
+  out of moving traffic, or taking a police car in use, is always the driver's seat.
+- **In a passenger seat** nobody is at the wheel, so the car stays put. **ZR** (remote **▲**) moves him over to the wheel;
+  **D-pad ◀** moves him to the next free seat (stop the car first); **A** gets out by his own door. In the view from his
+  seat he sees from where he sits. A fare or Salma takes the front passenger seat, or the next free one, and suspects you
+  hold sit in the back.
 - **Moving traffic:** he pulls the driver out (carjacking, a crime). The driver may resist, attack or run. Drivers of
   modern cars **lock their doors** when they see you coming, unless you have a gun out ("A gun would change that").
 - **Police cars:** in the crime story any police car can be taken (a crime); in the police career only your own patrol

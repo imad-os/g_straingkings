@@ -294,7 +294,7 @@ Things that are easy to miss, with the answer this plan gives:
 Every phase keeps single-player exactly as it is, keeps zero allocation per frame, has strings in en / fr / es / ar, works
 with the TV remote alone, updates `docs/guide/` and bumps the version.
 
-### Phase 1: seats for every vehicle (single player first)
+### Phase 1: seats for every vehicle (single player first) (built in 0.65.0, waiting for the TV try)
 `src/sim/seats.js`, the seat lists, nearest-door choice, switch seat, getting out by your own door, passenger camera,
 Salma / gig fares / suspects moved onto the same seats.
 **Done when:** in solo play the player can enter any car from any door and sit in that door's seat; Switch seat works; a

@@ -32,7 +32,7 @@ The city map and the phone have no remote key in play: open them from the pause 
 
 | Remote | Does |
 |---|---|
-| ▲ | Gas (two-wheeler: throttle) |
+| ▲ | Gas (two-wheeler: throttle); in a passenger seat: over to the wheel |
 | ▼ | Brake / reverse |
 | ◀ ▶ | Steer (two-wheeler: lean) |
 | OK | Stop and get out (get off) |
@@ -103,7 +103,8 @@ Since 0.51.0 these are the buttons of the owner's own controller (see "The defau
 | **L (hold)** | Radio wheel (choose with the right stick, let go to tune) |
 | **D-pad ▼** | Headlights: Auto / Dipped / High beam / Off |
 | **D-pad ▲** | Phone |
-| Radio previous, Radio / Playlists, GPS, Look behind, D-pad ◀ ▶ | no button by default (you can give them one) |
+| **D-pad ◀** | Change seat (the car stopped; since 0.65.0). In a passenger seat **ZR** takes the wheel |
+| Radio previous, Radio / Playlists, GPS, Look behind, D-pad ▶ | no button by default (you can give them one) |
 
 The radio buttons only work when My PC has MyMusic ([Vehicles](vehicles.md#the-car-radio)). **Settings > Controls > Reset
 controls** gives these buttons back (and the green crosshair); a mapping you saved yourself is never replaced by an update.
@@ -144,6 +145,7 @@ the number of its button (the standard gamepad layout, `-1` = no button). Source
 | | | | | 16 | Headlights | D-pad ▼ (13) |
 | | | | | 17 | Phone | D-pad ▲ (12) |
 | | | | | 18 | Look behind | none |
+| | | | | 19 | Change seat | D-pad ◀ (14) |
 
 Options saved with it: invert up / down off, camera speed Normal, aim assist 5 / 10, crosshair **Green** (the one default that
 differs from before), crosshair size Medium. The police officer's own buttons (command wheel on ▶ held, siren on L3 tapped)

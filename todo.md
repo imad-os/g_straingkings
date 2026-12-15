@@ -7,7 +7,7 @@ release notes of `docs/DESIGN.md` / `CLAUDE.md`. The phone's plan stays in `docs
 
 ## Two-player co-op (planned 2026-12-15)
 
-- Plan written, waiting for the owner's go-ahead: `docs/MULTIPLAYER_PLAN.md` (6 phases, seats first).
+- Plan: `docs/MULTIPLAYER_PLAN.md` (6 phases, seats first). Phase 1 (seats) shipped in 0.65.0, to try on the TV; phase 2 (the link) next.
 
 ## Arrests and crimes (0.53.0)
 

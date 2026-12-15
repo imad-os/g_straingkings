@@ -426,8 +426,8 @@ function doorDims0(style) {
     const bz = (S.zf + S.zr) / 2 + (style === 'van' ? 0.25 : 0), hz = S.zf + 0.04;
     return { side: 1, hz, bz, hx: W2 + 0.004, belt: S.belt, top: S.H - 0.09 - (style === 'van' ? 0.05 : 0), bot: 0.33, W2, sx: W2 - 0.5, sz: bz + 0.05 };
 }
-export function buildDoor(style) {
-    const b = new Builder(256), D = doorDims(style); if (!D) return b;
+export function buildDoor(style, DO) {   // (0.65.0 DO: another of its doors, src/sim/seats.js)
+    const b = new Builder(256), D = DO || doorDims(style); if (!D) return b;
     const L = D.hz - D.bz, y0 = D.bot, y1 = D.belt, y2 = D.top, t = 0.06, PAINT = [255, 255, 255], TRIM = [44, 40, 38], DARK = [20, 20, 22];
     const sg = D.side, out = [sg, 0, 0], inn = [-sg, 0, 0];
     const face = (bb, P, n, col, ao, pt) => face3(bb, sg > 0 ? P : P.map(p => [-p[0], p[1], p[2]]), n, col, ao, pt);   // (a door on the right: mirrored)
@@ -456,8 +456,8 @@ export function buildDoor(style) {
     face(b, [[0.012, y1 - 0.1, -L + 0.12], [0.012, y1 - 0.1, -L + 0.27], [0.012, y1 - 0.07, -L + 0.27], [0.012, y1 - 0.07, -L + 0.12]], out, [210, 210, 214], 240, 2);   // the handle
     return b;
 }
-export function buildDoorway(style) {
-    const b = new Builder(64), D = doorDims(style); if (!D) return b;
+export function buildDoorway(style, DO) {
+    const b = new Builder(64), D = DO || doorDims(style); if (!D) return b;
     const x = (D.hx + 0.006) * D.side, z0 = D.bz + 0.02, z1 = D.hz - 0.01, c = [30, 26, 24];   // (the cabin's dim inside)
     face3(b, [[x, D.bot + 0.02, z0], [x, D.bot + 0.02, z1], [x, D.belt - 0.005, z1], [x, D.belt - 0.005, z0]], [D.side, 0, 0], c, 90, 3);
     return b;
