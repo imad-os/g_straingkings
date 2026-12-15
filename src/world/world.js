@@ -335,6 +335,7 @@ export function groundV() {
                 if (e < best) { best = e; by = y; }
             }
             if (best < 3) { GQ[2] = by; return; }
+            if (best < 1e9 && world.rur && x * x + z * z > world.rur * world.rur) { GQ[2] = by; return; }   // (0.64.0: out in the hills the street's surface, carried far from its street, can be metres off the ground drawn: the ground)
         }
     }
     OQ[0] = x; OQ[1] = z; OQ[2] = 0; GQ[2] = hint + (onStreetQ() ? 0 : 0.15);

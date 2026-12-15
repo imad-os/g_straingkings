@@ -399,7 +399,7 @@ export function useRegion(stops, home) {
     if (home) { if (HOMEL) { SHOPS.length = 0; for (const S of HOMEL) SHOPS.push(S); HOMEL = null; } }
     else if (!HOMEL) { HOMEL = SHOPS.slice(); SHOPS.length = 0; }
     for (let i = SHOPS.length - 1; i >= 0; i--) if (SHOPS[i].rg) SHOPS.splice(i, 1);
-    for (const S of stops) { placeStop(S); SHOPS.push(S); }
+    for (const S of stops) { if (S.kind === 'fuel' && !nearestRoad(S.x, S.z, TMP)) continue; placeStop(S); SHOPS.push(S); }   // (0.64.0: a fuel station more than 100 m from any street can't be driven to: left out)
 }
 // a station by its street: the pumps on the forecourt beside the street, the coach station's door on the pavement
 function placeStop(S) {

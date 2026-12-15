@@ -11,7 +11,7 @@ export const TOWNS = [
     { id: 'asilah', en: 'Asilah', fr: 'Asilah', es: 'Arcila', ar: 'أصيلة', c: [35.4640, -6.0310], half: [1600, 1700], sea: 'w', place: 'Asilah' },
     { id: 'larache', en: 'Larache', fr: 'Larache', es: 'Larache', ar: 'العرائش', c: [35.1880, -6.1470], half: [2200, 2300], sea: 'w', place: 'Larache' },
     { id: 'ksarelkebir', en: 'Ksar El Kebir', fr: 'Ksar El Kébir', es: 'Alcazarquivir', ar: 'القصر الكبير', c: [35.0010, -5.9050], half: [2300, 2300], place: 'Ksar El Kebir' },
-    { id: 'soukelarbaa', en: 'Souk El Arbaa', fr: 'Souk El Arbaâ du Gharb', es: 'Zoco el Arbaa', ar: 'سوق الأربعاء الغرب', c: [34.6840, -5.9990], half: [1800, 1800], place: 'Souk El Arbaa' },
+    { id: 'soukelarbaa', en: 'Souk El Arbaa', fr: 'Souk El Arbaâ du Gharb', es: 'Zoco el Arbaa', ar: 'سوق الأربعاء الغرب', c: [34.6840, -5.9990], half: [1800, 1800], place: 'Souk El Arbaa', fpTown: 1 },
     { id: 'mechrabelksiri', en: 'Mechra Bel Ksiri', fr: 'Mechra Bel Ksiri', es: 'Mechra Bel Ksiri', ar: 'مشرع بلقصيري', c: [34.5710, -5.9570], half: [1600, 1600], place: 'Mechra Bel Ksiri' },
     // (0.60.0, owner 2026-12-14: "in Sidi Kacem it must have the town Ouled Yahya, in the main Sidi Kacem map, so I can go there by
     // car only ... also add the locations between Sidi Kacem main city and its rural region"): the douar (the mosque the owner

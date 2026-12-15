@@ -1024,6 +1024,7 @@ async function switchRegion(id, place, minutes, back) {
     if (LOAD.tip) LOAD.tip.textContent = minutes ? t.tv_ride.replace('%s', nameOf(id, lang)).replace('%t', Math.floor(minutes / 60) + ' h ' + String(minutes % 60).padStart(2, '0')) : nameOf(id, lang);
     try {
         if (drive.on) leaveCar(); seq.on = false;
+        if (region.id !== 'tanger') { for (const S of stopsOf(region.id)) S.front = null; fronts.list = []; }   // (0.64.0: a town's coach-station door stays in its town)
         if (region.id === 'tanger' && !frontsHome) { awayOut(true); frontsHome = fronts.list; fronts.list = []; }   // (0.59.2: once, also when a failed load comes back)   // (Tangier's shop fronts wait with its places)
         resetPolice(); clearAgents(); clearFire(); navClear(); romanceEnd(); bayReset();
         unloadCity(); routeReset(); bigmapReset(); minimapReset();

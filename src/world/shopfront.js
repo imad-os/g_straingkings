@@ -11,7 +11,7 @@ import { world, onStreet, footAt } from './world.js';
 import { bayAt } from './bays.js';
 
 // the signs (0.11.0: one small texture per place, drawn from its name when its front is built: src/sim/places.js S.name)
-const DOORS = { safe: [[24, 58, 44], [32, 72, 56]], guns: [[58, 36, 22], [72, 46, 30]], courier: [[20, 42, 80], [28, 56, 102]], club: [[16, 16, 20], [30, 30, 36]], biz: [[22, 70, 128], [30, 88, 156]], clothes: [[30, 32, 36], [44, 46, 52]], drones: [[14, 74, 68], [22, 96, 88]] };
+const DOORS = { bus: [[24, 96, 150], [36, 124, 186]], safe: [[24, 58, 44], [32, 72, 56]], guns: [[58, 36, 22], [72, 46, 30]], courier: [[20, 42, 80], [28, 56, 102]], club: [[16, 16, 20], [30, 30, 36]], biz: [[22, 70, 128], [30, 88, 156]], clothes: [[30, 32, 36], [44, 46, 52]], drones: [[14, 74, 68], [22, 96, 88]] };
 const STONE = [206, 196, 176], STEP = [178, 170, 152], BRASS = [208, 168, 76], METAL = [128, 134, 140], RIB = [150, 156, 162], BOARD = [26, 26, 30];
 
 export const fronts = { list: [], tex: true, tried: 0 };
@@ -125,7 +125,7 @@ function nearestFace(x, z, others) {
                 if (st2 > st) { nx = -nx; nz = -nz; st = st2; }
                 if (!st || onStreet(px + nx * 1.2, pz + nz * 1.2, 0)) continue;   // (a street out there, and a pavement at the door)
                 let clash = false; for (const o of others) if (o.front && (o.front.x - px) ** 2 + (o.front.z - pz) ** 2 < 625) { clash = true; break; }
-                if (clash) continue;
+                if (clash || inLot(px + nx * 1.3, pz + nz * 1.3)) continue;
                 best = d2; F = { ax: px, az: pz, tx: nz, tz: -nx, nx, nz };
             }
         }
@@ -141,6 +141,31 @@ function built(x, z, r) {
     }
     return true;
 }
+// (0.64.0) inside a building's outline? (a wall whose front is another building's: a door there is hidden, as Sidi Kacem's
+// coach station's was)
+function inLot(x, z) {
+    const C = world.chunks;
+    for (let c = 0; c < C.length; c++) {
+        const ch = C[c]; if (Math.abs(ch.cx - x) > 90 || Math.abs(ch.cz - z) > 90) continue;
+        for (const lot of ch.lots) {
+            if (x < lot.x0 || x > lot.x1 || z < lot.z0 || z > lot.z1) continue;
+            const q = lot.p; let ins = false;
+            for (let i = 0, j = q.length - 2; i < q.length; j = i, i += 2) if ((q[i + 1] > z) !== (q[j + 1] > z) && x < (q[j] - q[i]) * (z - q[i + 1]) / (q[j + 1] - q[i + 1]) + q[i]) ins = !ins;
+            if (ins) return true;
+        }
+    }
+    return false;
+}
+// the wall a place's door goes on (null: its buildings not loaded yet). (0.64.0: on its own, so tests/town-travel.mjs can check
+// that each town's coach station gets one)
+export function frontFor(S, SHOPS) {
+    const dx = Math.cos(S.h), dz = -Math.sin(S.h);                         // (shops.js: the pavement, then the building, lie that way from the street)
+    let F = null;                                                           // straight in, then a fan either side, then behind
+    for (const a of FAN) { const c = Math.cos(a), s = Math.sin(a); F = faceBehind(S.px, S.pz, dx * c - dz * s, dx * s + dz * c); if (F && !inLot(F.ax + F.nx * 1.3, F.az + F.nz * 1.3)) break; F = null; }
+    if (!F) { F = faceBehind(S.px, S.pz, -dx, -dz); if (F && inLot(F.ax + F.nx * 1.3, F.az + F.nz * 1.3)) F = null; }
+    if (!F) { if (!built(S.px, S.pz, 100)) return null; F = nearestFace(S.px, S.pz, SHOPS); }   // (0.15.5: no wall there: the nearest one that looks onto a street)
+    return F;
+}
 // each second: the places near the camera whose building is loaded get their front (once; at most three a second)
 // (0.22.2, owner: "places should have a ring on the ground and a banner over the door, now none": it waited until nothing at all
 // was streaming, which hardly happens at the wheel; the tiles round the place, checked by built(), are what it needs)
@@ -148,7 +173,7 @@ export function updateShopFronts(SHOPS, ex, ez) {
     let made = 0;
     for (let i = 0; i < SHOPS.length && made < 1; i++) {                 // (0.47.0: one a call (a second): each is two meshes and a sign texture drawn and uploaded, three in one frame was a hitch)
         const S = SHOPS[i];
-        if (S.front || S.px === undefined || S.kind === 'race' || S.kind === 'parking' || S.kind === 'fuel' || S.kind === 'bus') continue;   // (0.39.0: a car park has its own signs) (0.58.0: a fuel station's forecourt, a coach stop: the marker)
+        if (S.front || S.px === undefined || S.kind === 'race' || S.kind === 'parking' || S.kind === 'fuel') continue;   // (0.39.0: a car park has its own signs) (0.58.0: a fuel station's forecourt) (0.64.0, owner: "in Sidi Kacem's bus station the icon and door are not visible": a coach station has its door and sign as a shop has, its marker at the door)
         const d2 = (S.px - ex) ** 2 + (S.pz - ez) ** 2; if (d2 > 220 * 220 || !built(S.px, S.pz)) continue;
         if (S.kind === 'respray' || S.kind === 'garage') {                      // (0.32.0) a workshop: only its sign, over its door (0.39.0: his garages too)
             const B = bayAt(S.id); if (!B || B.y === null) continue;
@@ -158,11 +183,7 @@ export function updateShopFronts(SHOPS, ex, ez) {
             const f = { m: mesh(b), face: mesh(face), tex: signTexture(S), x: F.ax, y: B.y + 3.4, z: F.az, nx: F.nx, nz: F.nz, vis: false };
             S.front = f; fronts.list.push(f); made++; continue;
         }
-        const dx = Math.cos(S.h), dz = -Math.sin(S.h);                         // (shops.js: the pavement, then the building, lie that way from the street)
-        let F = null;                                                           // straight in, then a fan either side, then behind
-        for (const a of FAN) { const c = Math.cos(a), s = Math.sin(a); F = faceBehind(S.px, S.pz, dx * c - dz * s, dx * s + dz * c); if (F) break; }
-        if (!F) F = faceBehind(S.px, S.pz, -dx, -dz);
-        if (!F) { if (!built(S.px, S.pz, 100)) continue; F = nearestFace(S.px, S.pz, SHOPS); }   // (0.15.5: no wall there: the nearest one that looks onto a street)
+        const F = frontFor(S, SHOPS);
         if (!F) continue;                                                       // (its building not loaded yet: tried again next time)
         if (!(S.kind === 'safe' && S.garage)) {        // (0.15.5) the place's spot: on the pavement at its door, facing in
             S.px = F.ax + F.nx * 1.3; S.pz = F.az + F.nz * 1.3; S.h = Math.atan2(F.nz, -F.nx); S.moved = true;

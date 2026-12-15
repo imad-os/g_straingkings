@@ -905,6 +905,23 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   quit mid-music continues on the next ride). Every vehicle with the radio goes through the one `inCar` edge in main.js (stolen /
   police / patrol cars too; boats and aircraft have no radio). Dev: `SK.openAppId`. Check: `tests/radio.mjs` section 4 (needs the newer SDK
   `_ref/g/sdk`: the old one lacks `MyPC.back`).
+- **0.64.0 douar houses on the ground, Souk El Arbaa's real buildings, coach-station doors, police fuel** (owner 2026-12-15: "in
+  Ouled Yahya there are buildings high up and others under ground, they must be at ground level / in Sidi Kacem's bus
+  station the icon and door are not visible / make sure there are stations and police require to fill up the gas too / add
+  buildings for Souk Larba3 and make it similar to the real world"). build-town: `countryY` (the 16 m DEM `groundAbs`,
+  eased into the street surface within 5-19 m of a street) is the yard's and green's height beyond `urban` (16 m cells); a
+  footprint house's y0 / front fy from the min / max of countryY and its 16 m cell's bilinear at each corner, every house
+  a front. world.js groundV: beyond `world.rur` the nearest drawn triangle whatever its distance from the street's surface
+  (it fell back to the street surface's height, metres off in the hills). `TOWN.fpTown` (tools/lib/towns.mjs: soukelarbaa)
+  drops the made-up lots and hulls inside data/osm/towns/<id>-buildings.json's box and adds each outline (cut clear of the
+  streets) as a town lot: district by districtAt, `industrial` over 900 m2, floors D.base +1 on cls <= 2, 1-2 under 70 m2,
+  fronts = sides within 3.5 m of a kerb (else the nearest / longest side), y0 / fy from the yard's 32 m mesh at the
+  corners, hulls of the merged outlines; the Actions `buildings` job fetches soukelarbaa too (9,260 outlines, 9,041 lots).
+  shopfront.js: a `bus` stop gets a door (DOORS.bus) and sign; `frontFor()` (exported) skips a wall whose spot 1.3 m out is
+  inside a lot (`inLot`: Sidi Kacem's stop faced another building). main.js switchRegion clears a town's stop fronts on
+  leaving it. shops.js useRegion leaves out a fuel station > 100 m from every street (Tangier 24 -> 22). drive.js fuelFree:
+  only the bus and the Tesla (police, pmoto, patrol burn fuel). Check: tests/town-travel.mjs (every douar house on the
+  ground; each bus station's door on a building, its marker outside any; fuel stations by a street).
 - **0.63.0 A arrests: the police order on the interact button** (owner 2026-12-15: "arresting a criminal when I'm near him must
   appear in the fast action, A; make sure not to make a miss when there is a car and a criminal together near me, make it
   convenient"): src/sim/cop.js `quickOrder()` picks, on foot in the police career with a call on scene, the suspect within

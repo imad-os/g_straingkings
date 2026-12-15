@@ -231,6 +231,15 @@ bus, but make it expandable, with the full map showing the existing map with the
   replace the made-up houses: one lot each, district 14 `douar` (src/world/facade.js: one floor, a painted front over a darker
   foot band, sheet-metal door, barred windows, flat roof in a low parapet), and the walls of the yards that a few houses stand
   round (lots of no floor). The tracks to a spot and inside it are cls 4, on the GPS's and the traffic's network.
+- **Real towns, grounded houses, coach-station doors, police fuel (0.64.0).** Owner: "the douar's buildings are high up and
+  others underground ... they must be at ground level", "Sidi Kacem's bus station's icon and door are not visible", "police
+  need to fill up the gas too", "add buildings for Souk Larba3 like the real world". The countryside's yards and fields are
+  drawn from the 16 m terrain the streets were laid on (16 m cells), each house's floor under the lowest ground drawn at
+  its corners and its door over the highest; out there the game's ground height is the ground drawn. A town marked
+  `fpTown` (Souk El Arbaa) takes every building outline inside its footprints' box in place of the made-up blocks: town
+  houses of its district (fewer floors when small, sheds over 900 m2), fronts on the streets they stand along. A coach
+  station gets a door and sign like a shop's, on a wall whose front is not inside another building. Police and patrol
+  vehicles burn fuel.
 - **A arrests (0.63.0).** On foot in the police career, near a suspect the interact button (A, E, the remote's OK) gives the
   police order that fits, ahead of any car, door or person beside him: Arrest to the suspect under control within a few steps,
   Hands up to one still standing there; the prompt names it. The one he faces and one ready to arrest come first; running or

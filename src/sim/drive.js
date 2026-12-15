@@ -98,7 +98,7 @@ export function enterCar(x, z, heading, style, paint, snap, keep) {
 export const TANK_L = { hatch: 45, sedan: 55, van: 70, police: 55, scooter: 7, moto: 14, pickup: 75, suv: 65, bus: 300, taxi: 50, c3: 45, truck: 300, tipper: 300, tesla: 0, pmoto: 18 };
 const FUEL_KM = 45;
 export function setFuel(f) { drive.fuel = Math.max(0, Math.min(1, f)); if (drive.veh) drive.veh.fuelCut = drive.hp <= 0 || drive.fuel <= 0; }
-export const fuelFree = () => drive.patrol || drive.style === 'police' || drive.style === 'pmoto' || drive.style === 'bus' || drive.style === 'tesla';   // (the Tesla: electric)
+export const fuelFree = () => drive.style === 'bus' || drive.style === 'tesla';   // (the Tesla: electric) (0.64.0, owner: "police require to fill up the gas too": a patrol car, a police car, the police motorbike burn fuel and fill up at the pumps as any car)
 export function fuelStep(dt) {
     if (!drive.on || drive.hp <= 0 || fuelFree() || drive.fuel <= 0) return;
     const was = drive.fuel, sp = Math.abs(drive.veh.fwdSpeed || 0);

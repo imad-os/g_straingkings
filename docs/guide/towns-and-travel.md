@@ -33,6 +33,13 @@ Since 0.62.0 the douar has one asphalt road, the one that comes in from the pave
 the mosque. Its other lanes are dirt tracks (earth, no kerbs), where a car turns in only now and then. Out in the
 countryside (beyond 3.2 km of the town's centre) only a few vehicles are about, and no bus or taxi: those stay in the town.
 
+Since 0.64.0 every house of the douar stands on the ground: none floats above it or is half under it (the ground round
+them is drawn from the 16 m terrain, and each floor follows the ground drawn at its corners).
+
+Since 0.64.0 **Souk El Arbaa** has its real buildings: about 9,000 outlines from the same satellite footprints, each where
+it stands, in place of the made-up blocks. Along the streets they are town houses of two to five floors, with shops on the
+busier streets; the small ones have one or two floors, and the big ones (over 900 m2) are low sheds and halls.
+
 (The sizes are each map's box in `tools/lib/towns.mjs`.) Where OpenStreetMap has few buildings mapped, the town's
 blocks are filled with houses of its kind inside the built-up land it shows; the fields between stay open.
 
@@ -43,6 +50,8 @@ yet: you go by coach (below). The roads between them are drawn on the full map.
 
 - Every map has a **bus station** (in Tangier and the bigger towns, OpenStreetMap's gare routière; in a town where none is
   mapped, a coach stop on the main street at the centre). It is a blue **BUS** marker on both maps and the minimap.
+  Since 0.64.0 it also has a blue door and a **BUS** sign on the building beside it, with the marker on the pavement in
+  front of the door (in Sidi Kacem the stop had ended up behind another building's wall, where neither could be seen).
 - Walk up to it and press **OK**: one row per town, **Coach to <town> · <km>**, with the ticket price. The price is about
   0.38 DH a kilometre on the road, 20 DH at the least (`src/sim/region.js fare`).
 - Buying the ticket takes you there: a loading screen ("On the coach to ..."), and the time on the road passes on the clock
@@ -59,9 +68,12 @@ yet: you go by coach (below). The roads between them are drawn on the full map.
 - Every car, van, pickup, truck, scooter and motorbike now has a **fuel gauge** (under the condition bar while driving).
   A full tank goes about 45 km; idling uses a little.
 - At about an eighth left you get **"Fuel is low"**; at empty the engine stops ("Out of fuel").
-- Police cars and the police motorbike, the bus and the Tesla (electric) need no fuel.
+- Since 0.64.0 police cars, patrol cars and the police motorbike use fuel too and fill up at the pumps like any car
+  (paid from your money, at the same price). A patrol car taken at the station starts full. The bus and the Tesla
+  (electric) need no fuel.
 - Cars you find in the street have 30-90 % of a tank; your own cars keep their level (saved).
-- **Fuel stations** are OpenStreetMap's, in Tangier and in every town: an orange pump marker. **Drive up to the pumps**,
+- **Fuel stations** are OpenStreetMap's, in Tangier and in every town (at least two in each; one too far from any street
+  to drive to is left out): an orange pump marker. **Drive up to the pumps**,
   stop, press **OK**: **Fill the tank**, **100 DH of fuel** or **200 DH of fuel**, at 14.5 DH a litre.
 
 ## The full map: from Tangier to Sidi Kacem

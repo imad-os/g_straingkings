@@ -11,14 +11,14 @@ import { build } from 'esbuild';
 import { TOWNS, frameOf } from '../tools/lib/towns.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'travel-')), OUT = path.join(TMP, 'bundle.mjs');
-await build({ stdin: { contents: ['engine/gl.js', 'world/world.js', 'world/people.js', 'sim/route.js', 'sim/shops.js', 'sim/region.js'].map((f, i) => `export * as M${i} from './src/${f}';`).join('\n'), resolveDir: ROOT },
+await build({ stdin: { contents: ['engine/gl.js', 'world/world.js', 'world/people.js', 'sim/route.js', 'sim/shops.js', 'sim/region.js', 'world/shopfront.js'].map((f, i) => `export * as M${i} from './src/${f}';`).join('\n'), resolveDir: ROOT },
     bundle: true, format: 'esm', platform: 'neutral', outfile: OUT, logLevel: 'error' });
 globalThis.fetch = async (u) => {
     const p = path.join(ROOT, String(u).replace(/\?.*$/, '')), ok = fs.existsSync(p), b = ok ? fs.readFileSync(p) : Buffer.alloc(0);
     return { ok, status: ok ? 200 : 404, json: async () => { if (!ok) throw new Error('404 ' + u); return JSON.parse(b.toString()); }, arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) };
 };
 const glStub = new Proxy({}, { get: (t, k) => k === 'getExtension' ? () => null : typeof k === 'string' && /^[A-Z_0-9]+$/.test(k) ? 1 : () => ({}) });
-const { M0: G, M1: W, M2: P, M3: R, M4: S, M5: RG } = await import(pathToFileURL(OUT).href);
+const { M0: G, M1: W, M2: P, M3: R, M4: S, M5: RG, M6: SF } = await import(pathToFileURL(OUT).href);
 G.createContext({ getContext: () => glStub });
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const V = '?v=test', world = W.world, tmp = [0, 0, 0];
@@ -40,6 +40,13 @@ for (let n = 0; n < ids.length; n++) {
         for (let i = 0; i < 20; i++) { W.updateStreaming(B.px, B.pz, 600, 50, false); W.updateDetail(B.px, B.pz, 150, 400, 1e9); W.updateCars(0.016, B.px, B.pz); }
         ok(Number.isFinite(W.heightAt(B.px, B.pz)) && world.cars && world.cars.moving.length > 0, id + ': streaming, detail and traffic run');
         ok(R.findRoute(B.px, B.pz, tmp[0] + 200, tmp[2], [], 4000) >= 0, id + ': a route from the bus station');
+        // (0.64.0, owner: "in Sidi Kacem's bus station the icon and door are not visible") its door on a wall that looks onto the
+        // street, its marker on the pavement in front of it, in no building; and the town's fuel stations by its streets
+        { const F = SF.frontFor(B, S.SHOPS), mx = F ? F.ax + F.nx * 1.3 : 0, mz = F ? F.az + F.nz * 1.3 : 0;
+          let inside = 0; for (const ch of world.chunks) for (const lt of ch.lots) { const q = lt.p; let c = false; for (let i = 0, j = q.length - 2; i < q.length; j = i, i += 2) if ((q[i + 1] > mz) !== (q[j + 1] > mz) && mx < (q[j] - q[i]) * (mz - q[i + 1]) / (q[j + 1] - q[i + 1]) + q[i]) c = !c; if (c) inside++; }
+          ok(F && Math.hypot(mx - B.px, mz - B.pz) < 80 && !inside && !W.onStreet(mx, mz, 0), id + ': the bus station has its door on a building, its marker in front of it' + (F ? ' (' + Math.hypot(mx - B.px, mz - B.pz).toFixed(0) + ' m from the stop)' : '')); }
+        { const FU = S.SHOPS.filter(q => q.kind === 'fuel'); let far = 0; for (const q of FU) if (!W.nearestRoad(q.px, q.pz, tmp) || Math.hypot(tmp[0] - q.px, tmp[2] - q.pz) > 40) far++;
+          ok(FU.length >= 2 && !far, id + ': ' + FU.length + ' fuel stations, each by a street'); }
         // (0.60.0) the countryside's places inside a town's map (the douar in Sidi Kacem's): a car gets there from the bus station
         const TW = TOWNS.find(q => q.id === id), F = TW && frameOf(TW);
         for (const q of (TW && TW.spots) || []) {
@@ -60,6 +67,17 @@ for (let n = 0; n < ids.length; n++) {
             const DI = (world.I.districts || []).indexOf('douar'); let hs = 0, tall = 0, yards = 0;
             for (const ch of world.chunks) for (const lt of ch.lots) { if (lt.d !== DI || Math.hypot((lt.x0 + lt.x1) / 2 - x, (lt.z0 + lt.z1) / 2 - z) > q.r) continue; if (lt.n === 0) yards++; else { hs++; if (lt.n > 1) tall++; } }
             ok(DI > 0 && hs > 200 && !tall, id + ': ' + q.id + ': ' + hs + ' houses of one floor and ' + yards + ' yard walls round its mosque');
+            // (0.64.0, owner: "some buildings are high up and others under the ground: they must be at ground level") every house
+            // and yard wall stands on the ground drawn under its corners: its foot no higher than the lowest, its floor no lower than the highest
+            for (let i = 0; i < 5; i++) { W.updateStreaming(x, z, q.r, 50, false); W.updateDetail(x, z, 150, 400, 1e9); }
+            let fl = 0, sk = 0, worst = 0;
+            for (const ch of world.chunks) for (const lt of ch.lots) {
+                if (lt.d !== DI || Math.hypot((lt.x0 + lt.x1) / 2 - x, (lt.z0 + lt.z1) / 2 - z) > q.r) continue;
+                let g0 = 1e9, g1 = -1e9; for (let k = 0; k < lt.p.length; k += 2) { const g = W.groundAt(lt.p[k], lt.p[k + 1]); g0 = Math.min(g0, g); g1 = Math.max(g1, g); }
+                const top = lt.fy && lt.fy.length ? Math.max(...lt.fy) : lt.y + 0.75;
+                if (lt.y - g0 > 0.3) fl++; if (lt.n && g1 - top > 0.3) sk++; worst = Math.max(worst, lt.y - g0, lt.n ? g1 - top : 0);
+            }
+            ok(!fl && !sk, id + ': ' + q.id + ': every house on the ground (' + fl + ' above it, ' + sk + ' in it; at worst ' + worst.toFixed(2) + ' m)');
             // (0.62.0, owner: "only one asphalt road through the village, the other routes not asphalt and rarely a vehicle; vehicles
             // very few; no bus and no taxi can go to that village") its lanes are dirt, and out there few cars, none a bus or a taxi
             const inR = (r) => { for (let k = 0; k < r.p.length; k += 3) if (Math.hypot(r.p[k] - x, r.p[k + 2] - z) < q.r) return true; return false; };

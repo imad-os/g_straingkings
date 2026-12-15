@@ -97,6 +97,15 @@ function terrainBin(x, z) {                                // game coordinates
     return ((h[j * nx + i] * (1 - a) + h[j * nx + i + 1] * a) * (1 - b) + (h[(j + 1) * nx + i] * (1 - a) + h[(j + 1) * nx + i + 1] * a) * b) / 10;
 }
 const SIO = new Float64Array(4);
+// (0.64.0, owner: "in Ouled Yahya some buildings are high up and others under the ground: they must be at ground level") the
+// countryside's ground (beyond TOWN.urban): the street's surface beside a street, easing over 5-19 m into the land (+15 cm)
+// away from it (the town's ground keeps the street's height up to ~60 m off it: on the hills round a douar that was metres
+// above or below the land, a cliff where it met the terrain); the houses out there stand on this same ground
+function countryY(x, z) {                                    // game coordinates
+    SIO[0] = x; SIO[1] = z; const t = groundAbs(x + ORIGIN[0], z + ORIGIN[1]) - Y0 + 0.15; if (!surfaceAt(SURF, SIO)) return t;   // (the 16 m ground the streets were laid on)
+    const k = Math.max(0, Math.min(1, (SIO[3] - 5) / 14)), w = k * k * (3 - 2 * k);
+    return (SIO[2] + 0.15) * (1 - w) + t * w;
+}
 
 // ---------------------------------------------------------------- land and sea, parks, beaches, squares (OpenStreetMap)
 const gp = (g) => { const q = []; for (let k = 0; k < g.length; k += 2) { const [x, z] = toXY(g[k], g[k + 1]); q.push([x - ORIGIN[0], z - ORIGIN[1]]); } return q; };
@@ -472,6 +481,7 @@ function buildTile(ti, tj, lotPolys) {
         green: greenY, square: (x, z) => roadY(x, z) + 0.15, sand: sandY, quay: () => QUAY };
     yOf.dirt = (x, z) => roadY(x, z) + 0.02; yOf.dirtEdge = (x, z) => { const [y, d] = F.roadYD(x, z); return y + 0.02 + 0.13 * Math.max(0, Math.min(1, (d - 2.0) / 0.8)); };   // (0.62.0: driven where drawn; the edge up to the ground's 15 cm)
     const CELLS = { asphalt: 16, pave: 16, lane: 16, square: 16, yard: 32, green: 32, sand: 32, quay: 32, dirt: 16, dirtEdge: 16 };
+    if (Math.hypot(CX, CZ) > RURAL_R - 200) for (const k of ['yard', 'green']) { const town = yOf[k]; yOf[k] = (x, z) => Math.hypot(x + CX, z + CZ) > RURAL_R ? countryY(x + CX, z + CZ) : town(x, z); CELLS[k] = 16; }   // (0.64.0: the countryside's yards and fields)
     function cellMesh(paths, yf, CELL) {
         const pos = [], idx = [];
         if (!paths || !paths.length) return { pos, idx };
@@ -854,7 +864,14 @@ if (!isMainThread) {
             // a house's lot: its front the side nearest a street (if within 25 m), its floor on the lowest ground under it
             const toLot = (q, floors, seed) => {
                 let lx = 0, lz = 0; for (const p of q) { lx += p[0]; lz += p[1]; } lx /= q.length; lz /= q.length;
-                let y0 = 1e9; for (const p of q) { SIO[0] = p[0]; SIO[1] = p[1]; y0 = Math.min(y0, surfaceAt(SURF, SIO) ? SIO[2] : terrainBin(p[0], p[1])); }   // (as the blocks' F.roadY)
+                // (0.64.0) on the ground as drawn there: at each corner the ground itself and as the 16 m mesh draws it (bilinear in
+                // its cell, tiles' yard cells from BOX.x0 + T / 2); the lowest and the highest
+                let y0 = 1e9, y1 = -1e9; const G0x = BOX.x0 - ORIGIN[0] + T / 2, G0z = BOX.z0 - ORIGIN[1] + T / 2;
+                for (const p of q) {
+                    const i = Math.floor((p[0] - G0x) / 16), j = Math.floor((p[1] - G0z) / 16), ax = G0x + i * 16, az = G0z + j * 16, u = (p[0] - ax) / 16, v = (p[1] - az) / 16;
+                    const m = (countryY(ax, az) * (1 - u) + countryY(ax + 16, az) * u) * (1 - v) + (countryY(ax, az + 16) * (1 - u) + countryY(ax + 16, az + 16) * u) * v, g = countryY(p[0], p[1]);
+                    y0 = Math.min(y0, g, m); y1 = Math.max(y1, g, m);
+                }
                 let best = 25, fi = -1, nm = 0, cls = 6;
                 for (const r of roadsNear(lx - 25, lz - 25, lx + 25, lz + 25, 0)) for (let i = 1; i < r.pts.length; i++) {
                     const A = r.pts[i - 1], B = r.pts[i], dx = B[0] - A[0], dz = B[2] - A[2], l2 = dx * dx + dz * dz || 1e-9;
@@ -864,7 +881,8 @@ if (!isMainThread) {
                         if (d < best && Math.hypot(q[(e + 1) % q.length][0] - q[e][0], q[(e + 1) % q.length][1] - q[e][1]) > 2.5) { best = d; fi = e; nm = r.nm; cls = r.cls; }
                     }
                 }
-                return { poly: q, cx: lx, cz: lz, fronts: floors && fi >= 0 ? [fi] : [], fy: floors && fi >= 0 ? [y0 + 0.45] : [], floors, y0: y0 - 0.3, shop: 0, cls: Math.min(7, cls), nm, dist: di, seed, block: 64000, max: floors, min: floors };
+                if (floors && fi < 0) { let L = -1; for (let e = 0; e < q.length; e++) { const l = Math.hypot(q[(e + 1) % q.length][0] - q[e][0], q[(e + 1) % q.length][1] - q[e][1]); if (l > L) { L = l; fi = e; } } }   // (0.64.0: every house has a front, so its floor sits on its highest corner)
+                return { poly: q, cx: lx, cz: lz, fronts: floors && fi >= 0 ? [fi] : [], fy: floors && fi >= 0 ? [y1 + 0.12] : [], floors, y0: y0 - 0.3, shop: 0, cls: Math.min(7, cls), nm, dist: di, seed, block: 64000, max: floors, min: floors };
             };
             let seed = 12345; const rnd = () => { seed ^= seed << 13; seed >>>= 0; seed ^= seed >> 17; seed ^= seed << 5; seed >>>= 0; return seed / 4294967296; };
             const add = (l) => { const k = tileOf(l.cx, l.cz).join('_'); if (!lotsBy.has(k)) lotsBy.set(k, []); lotsBy.get(k).push(l); nlots++; };
@@ -927,10 +945,91 @@ if (!isMainThread) {
                     const o = U(m); let tol = 2, hp = simplify(o, tol); while (hp.length > 48 && tol < 64) hp = simplify(o, tol *= 2);
                     if (hp.length < 3 || hp.length > 48) continue;
                     const tri = earcut(hp.flat()); if (!tri.length) continue;
-                    hulls.push({ p: hp, tri, h: 3.4, y: Math.min(...g.map(l => l.y0)), d: di });
+                    { const y = Math.min(...g.map(l => l.y0)); hulls.push({ p: hp, tri, h: Math.max(...g.map(l => (l.fy.length ? Math.max(...l.fy) : l.y0 + 0.75) + (l.floors ? 3.45 : 2.2))) - y, y, d: di }); }   // (0.64.0: up to its highest roof)
                 }
             }
             console.log('countryside: made-up houses dropped', dropped, '; real outlines', kept, '(cut clear of a street', cut + ')', '; yard walls', walls);
+            // (0.64.0, owner 2026-12-15: "add buildings for Souk Larba3 and make it similar to the real world") a town whose
+            // buildings are all real (TOWN.fpTown): every outline in the town from the same footprints, instead of the made-up
+            // lots; town buildings (the district's floors, fewer for the small ones, sheds for the big ones), their fronts on the
+            // streets they stand along, their floors at the street's height
+            if (TOWN.fpTown) {
+                const [fa0, fo0] = toXY(FP.box[2], FP.box[1]), [fa1, fo1] = toXY(FP.box[0], FP.box[3]);
+                const fx0 = fa0 - ORIGIN[0], fz0 = fo0 - ORIGIN[1], fx1 = fa1 - ORIGIN[0], fz1 = fo1 - ORIGIN[1];
+                const inFP = (x, z) => x > fx0 && x < fx1 && z > fz0 && z < fz1 && Math.hypot(x, z) <= RURAL_R;
+                let tdrop = 0, tkept = 0, tcut = 0, sheds = 0, tshops = 0;
+                for (const [k, L] of lotsBy) { const keep = L.filter(l => !inFP(l.cx, l.cz)); tdrop += L.length - keep.length; nlots -= L.length - keep.length; lotsBy.set(k, keep); }
+                hulls = hulls.filter(h => { let x = 0, z = 0; for (const q of h.p) { x += q[0]; z += q[1]; } return !inFP(x / h.p.length, z / h.p.length); });
+                const open = [0, 1, 2].flatMap(k => areasIn(k, fx0, fz0, fx1, fz1));
+                const G0x = BOX.x0 - ORIGIN[0] + T / 2, G0z = BOX.z0 - ORIGIN[1] + T / 2;
+                const townY = (x, z) => { SIO[0] = x; SIO[1] = z; return surfaceAt(SURF, SIO) ? SIO[2] : terrainBin(x, z); };
+                const kerb = (x, z, m) => { let best = 1e9, r0 = null; for (const r of roadsNear(x, z, x, z, m + 20)) for (let i = 1; i < r.pts.length; i++) { const d = distToSeg([x, z], [r.pts[i - 1][0], r.pts[i - 1][2]], [r.pts[i][0], r.pts[i][2]]) - r.hw - r.pv; if (d < best) { best = d; r0 = r; } } return [best, r0]; };
+                let ts = 777; const trnd = () => { ts ^= ts << 13; ts >>>= 0; ts ^= ts >> 17; ts ^= ts << 5; ts >>>= 0; return ts / 4294967296; };
+                const tlots = [];
+                for (const g of FP.b) {
+                    let poly = []; for (let k = 0; k < g.length; k += 2) { const [x, z] = toXY(g[k], g[k + 1]); poly.push([x - ORIGIN[0], z - ORIGIN[1]]); }
+                    let cx = 0, cz = 0; for (const q of poly) { cx += q[0]; cz += q[1]; } cx /= poly.length; cz /= poly.length;
+                    if (!inFP(cx, cz) || (open.length && inArea(open, cx, cz))) continue;
+                    let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const q of poly) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); }
+                    if (x1 - x0 > 140 || z1 - z0 > 140) continue;
+                    let pieces = [P(poly)];
+                    const st = streetsAround(x0, z0, x1, z1);
+                    if (st.length) { const c = clip(C.ClipType.ctDifference, pieces, st); if (c.length !== 1 || Math.abs(area(c[0]) - area(pieces[0])) > 0.5) tcut++; pieces = c; }
+                    for (const pc of pieces) {
+                        if (area(pc) < 12) continue;
+                        let q = simplify(U(C.Clipper.CleanPolygon(pc, 0.05 * S)), 0.3);
+                        if (q.length < 3 || q.length > 40) continue;
+                        if (signedArea(q) < 0) q.reverse();
+                        let lx = 0, lz = 0; for (const p of q) { lx += p[0]; lz += p[1]; } lx /= q.length; lz /= q.length;
+                        const A = Math.abs(signedArea(q)), shed = A > 900;
+                        const dname = shed ? 'industrial' : districtAt(lx, lz), D = DIST[dname];
+                        // its fronts: the sides along a street (both ends within 3.5 m of its kerb); none, the side nearest one
+                        const fronts = []; let near = 1e9, fi = -1, st0 = null;
+                        for (let e = 0; e < q.length; e++) {
+                            const a = q[e], b = q[(e + 1) % q.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (len < 1.2) continue;
+                            const ka = kerb(a[0], a[1], 4), kb = kerb(b[0], b[1], 4), km = kerb((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 25);
+                            if (ka[0] < 3.5 && kb[0] < 3.5 && fronts.length < 16) { fronts.push(e); st0 = st0 || km[1]; }
+                            if (km[0] < near && len > 2.5) { near = km[0]; fi = e; if (!st0) st0 = km[1]; }
+                        }
+                        const onStreet = fronts.length > 0;
+                        if (!onStreet && fi >= 0) fronts.push(fi);
+                        if (!fronts.length) { let L = -1; for (let e = 0; e < q.length; e++) { const l = Math.hypot(q[(e + 1) % q.length][0] - q[e][0], q[(e + 1) % q.length][1] - q[e][1]); if (l > L) { L = l; fi = e; } } fronts.push(fi); }
+                        // on the ground as drawn: at each corner the yard's height there and as its 32 m mesh draws it (bilinear
+                        // in its cell); the floor under the lowest, the doors over the highest
+                        let y0 = 1e9, y1 = -1e9;
+                        for (const p of q) {
+                            const i = Math.floor((p[0] - G0x) / 32), j = Math.floor((p[1] - G0z) / 32), ax = G0x + i * 32, az = G0z + j * 32, u = (p[0] - ax) / 32, v = (p[1] - az) / 32;
+                            const m = (townY(ax, az) * (1 - u) + townY(ax + 32, az) * u) * (1 - v) + (townY(ax, az + 32) * (1 - u) + townY(ax + 32, az + 32) * u) * v, g = townY(p[0], p[1]);
+                            y0 = Math.min(y0, g, m); y1 = Math.max(y1, g, m);
+                        }
+                        const fy = fronts.map(e => { const a = q[e], b = q[(e + 1) % q.length]; let m = y1 + 0.27; for (let t = 0; t <= 4; t++) m = Math.max(m, townY(a[0] + (b[0] - a[0]) * t / 4, a[1] + (b[1] - a[1]) * t / 4) + 0.15); return m; });
+                        const cls = st0 ? st0.cls : 5;
+                        let floors = shed ? 1 + (trnd() < 0.3 ? 1 : 0) : D.base + (onStreet && cls <= 2 ? 1 : 0) + Math.floor(trnd() * 3) - 1;
+                        if (!shed) floors = Math.max(D.min, Math.min(D.max, floors));
+                        if (A < 70) floors = Math.min(floors, 1 + (trnd() < 0.5 ? 1 : 0)); else if (A < 120) floors = Math.min(floors, 2 + (trnd() < 0.4 ? 1 : 0));
+                        const shop = onStreet && !shed && trnd() < D.shops * (cls <= 3 ? 1.2 : 0.7) ? 1 : 0; tshops += shop; if (shed) sheds++;
+                        const l = { poly: q, cx: lx, cz: lz, fronts, fy, floors, y0: y0 - 0.45, shop, cls: Math.min(7, cls), nm: st0 ? st0.nm : 0, dist: DIST_IDS.indexOf(dname),
+                            seed: Math.floor(trnd() * 1e6), block: 63000 + (tlots.length % 1000), max: floors, min: floors };
+                        tlots.push(l); add(l); tkept++;
+                    }
+                }
+                // their skyline from far: the outline of the buildings that touch (as the blocks'), at their mean height
+                const grid = new Map(), G = 60, gk = (x, z) => Math.floor(x / G) * 100000 + Math.floor(z / G);
+                tlots.forEach((l, i) => { const k = gk(l.cx, l.cz); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(i); });
+                const merged = offsetClosed(union(tlots.map(l => P(l.poly))), 1.5);
+                for (const m of offsetClosed(merged, -1.5)) {
+                    if (area(m) < 120 || C.Clipper.Area(m) < 0) continue;
+                    const o = U(m); let tol = 4, hp = simplify(o, tol); while (hp.length > 48 && tol < 64) hp = simplify(o, tol *= 2);
+                    if (hp.length < 3 || hp.length > 48) continue;
+                    const tri = earcut(hp.flat()); if (!tri.length) continue;
+                    let bx0 = 1e9, bz0 = 1e9, bx1 = -1e9, bz1 = -1e9; for (const p of o) { bx0 = Math.min(bx0, p[0]); bx1 = Math.max(bx1, p[0]); bz0 = Math.min(bz0, p[1]); bz1 = Math.max(bz1, p[1]); }
+                    let fs2 = 0, n = 0, y = 1e9;
+                    for (let a = Math.floor(bx0 / G); a <= Math.floor(bx1 / G); a++) for (let b = Math.floor(bz0 / G); b <= Math.floor(bz1 / G); b++) for (const i of grid.get(a * 100000 + b) || []) { const l = tlots[i]; if (pip(o, l.cx, l.cz)) { fs2 += l.floors; n++; y = Math.min(y, l.y0); } }
+                    if (!n) continue;
+                    hulls.push({ p: hp, tri, h: (fs2 / n) * 3.1 + 2.4, y, d: DIST_IDS.indexOf(districtAt(o[0][0], o[0][1])) });
+                }
+                console.log('the town: made-up buildings dropped', tdrop, '; real outlines', tkept, '(cut clear of a street', tcut + ')', '; sheds', sheds, '; shops', tshops);
+            }
         }
         // (0.58.0) the douar's mosque, at the owner's pin (the town's centre; OpenStreetMap does not have it): a prayer hall of one
         // floor and its square minaret at a corner, as Moroccan minarets are, on the first spot near the pin clear of the streets
