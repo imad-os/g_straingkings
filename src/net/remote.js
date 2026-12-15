@@ -12,7 +12,8 @@ export const mate = {
     w: 0, aim: false, hp: 100, rg: 'tanger', name: '',
     car: false, P: null,
     net: 0, seat: -1,               // (0.67.0) his car's id and his seat in it (-1 on foot)
-    t: 0                            // when his last message came (performance.now)
+    t: 0,                           // when his last message came (performance.now)
+    stars: 0, fate: 0               // (0.68.0) his wanted level; 0 in play, 1 down, 2 arrested
 };
 // his car: the fields src/main.js fillCars reads from a car record
 export const MCAR = { x: 0, y: 0, z: 0, h: 0, si: 0, c: new Float32Array(4), lights: 0, bk: 0, hp: 100, dk: 0, lean: 0, own: 0, mdl: 0, patrol: false, tx: 0, ty: 0, tz: 0, th: 0, seat: 0,
@@ -34,7 +35,7 @@ export function mateOutfit(b, col) { body = b | 0; colN = Math.min(COL.length, c
 export function mateMsg(m, now) {
     const first = !mate.seen;
     mate.tx = m[1]; mate.ty = m[2]; mate.tz = m[3]; mate.th = m[4];
-    clip = m[5]; frame = m[6]; clip2 = m[7] || ''; frame2 = m[8]; w2 = m[9]; lean = m[10]; mate.w = m[11] | 0; mate.aim = !!m[12]; mate.hp = m[13];
+    clip = m[5]; frame = m[6]; clip2 = m[7] || ''; frame2 = m[8]; w2 = m[9]; lean = m[10]; mate.w = m[11] | 0; mate.aim = !!m[12]; mate.hp = m[13]; mate.stars = m[15] | 0; mate.fate = m[16] | 0;
     const c = m[14];
     mate.car = c !== 0;
     if (mate.car) {
@@ -66,7 +67,7 @@ export function mateStep(dt, sameTown, now) {
     const c2 = clip2 ? clipOf(clip2) : null;
     if (c2) { P.clip2 = c2; P.frame2 = Math.max(0, Math.min(c2.n - 1, frame2)); P.w2 = w2; } else { P.clip2 = null; P.w2 = 0; }
 }
-export function mateOff() { mate.on = mate.seen = mate.car = false; mate.net = 0; mate.seat = -1; dressed = false; if (mate.P) mate.P.on = false; }
+export function mateOff() { mate.on = mate.seen = mate.car = false; mate.net = 0; mate.seat = -1; mate.stars = 0; mate.fate = 0; dressed = false; if (mate.P) mate.P.on = false; }
 // the name of a clip object (his own clips, to send): the people.json key, found once and kept on the clip
 export function clipName(c) {
     if (!c) return '';

@@ -317,11 +317,20 @@ full state (origin, rotation, velocity, seat) goes in the `m` message, and the d
 the host's); the other device's copy follows it. Seats are not asked of the host: each player takes a free one, and if both land
 at the wheel the guest moves over. Two-wheelers are drawn but not shared. Slow motion (Focus) is off while playing together.
 
-### Phase 4: fighting, police and the team's fate
+### Phase 4: fighting, police and the team's fate (built in 0.68.0, waiting for the try on two devices)
 `shot` / `hit` events, NPCs hit through the host, ambient people promoted on contact, team wanted level, police chasing both,
 down + revive, busted + free, friendly fire setting.
 **Done when:** a fight with a gang works with both shooting; stars rise for both; police chase both; a downed player is
 revived; an arrested player is freed by the friend.
+**As built (0.68.0):** no NPCs run through the host: each device keeps running its own enemies (police, crews) and sends the
+ones near the friend (`E`, 10 a second, 8 at most: id, pose, kind, dead / fired); the other device draws them as "ghosts"
+(`src/net/foes.js`, `P.ghost` = the id). A hit on a ghost goes back as `K` and the owner's device hurts the real agent. An
+enemy nearer the friend than its own player goes for the friend (`src/sim/agents.js` `mateT`); its damage goes as `H`. Shots
+are drawn on both screens (`S`). Ambient passers-by are not promoted yet (each device's own). The team's stars: the host's
+count (`m` carries each player's stars and fate); the guest takes the host's and loses them with him; the host takes the
+guest's when they rise. Down or arrested with the friend near: a 30 s wait (Back gives up), the friend's A / OK sends `U` and
+the player is back where he lies (no bill, no bail; freed: 4 s before the officers try again). Friendly fire: the host's
+setting, off by default (`w` carries it); off, the friend is no target at all.
 
 ### Phase 5: careers together
 Police: shift, dispatch calls to both, arrests by either, Send to station, the boss's cases with the drones / boats / plane /

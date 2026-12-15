@@ -36,8 +36,8 @@ export const ORDER = [0, 4, 1, 2, 5, 3, 6, 7];             // the order L / R st
 export const GUNS = [2, 3, 5, 6, 7];                        // what the police take away (an arrest)
 export const arms = { have: [true, false, false, false, false, false, false, false], ammo: [0, 0, 0, 0, 0, 0, 0, 0], mag: [0, 0, 0, 0, 0, 0, 0, 0], cur: 0, cool: 0, reloadT: 0, aim: false, target: null,
     act: 0, actT: 0, actDur: 0, actHit: false, combo: 0, blood: true, crimes: 0, cq: new Float32Array(48), cn: 0, kills: 0, shots: 0,
-    ring: false };              // a fight in the ring (src/sim/jobs.js): fists only, nobody calls the police, nobody runs
-export const hooks = { throwAt: null, fightBack: null, bark: null };   // fightBack: src/main.js (a civilian who hits back)                     // src/sim/fire.js: a bottle leaves his hand (x, y, z, aim x, y, z)
+    ring: false, byMate: false };   // byMate (0.68.0): the friend's hit, applied here (not my kill)              // a fight in the ring (src/sim/jobs.js): fists only, nobody calls the police, nobody runs
+export const hooks = { throwAt: null, fightBack: null, bark: null, shot: null, ghostHit: null };   // (0.68.0 Play together: shot, my shot for the friend; ghostHit, a hit on one drawn from his messages: src/main.js)   // fightBack: src/main.js (a civilian who hits back)                     // src/sim/fire.js: a bottle leaves his hand (x, y, z, aim x, y, z)
 // free aim (0.8.2, owner: "the aim is not really aiming, make it right like real games"; a controller, a gun or a bottle): the
 // camera's line through the middle of the screen, set each frame by src/main.js; the shot goes where it points. A light
 // assist: a person within ~2.5 degrees of it is the target (the crosshair turns red, the aim slows over him: src/sim/player.js,
@@ -48,7 +48,7 @@ export const aimRay = { on: false, ox: 0, oy: 0, oz: 0, dx: 0, dy: 0, dz: 1 };
 function assistTarget(range, cone) {
     const R = aimRay; let best = null, bs = cone;
     for (let k = -crowd.extra.length; k < crowd.active; k++) {
-        const P = personAt(k); if (!P || P.down > 0 || P.hp <= 0) continue;
+        const P = personAt(k); if (!P || P.down > 0 || P.hp <= 0 || P.ghost === -1) continue;   // (0.68.0: never the aim pulled onto the friend)
         const vx = P.rx - R.ox, vy = P.y + 1.2 - R.oy, vz = P.rz - R.oz, t = vx * R.dx + vy * R.dy + vz * R.dz;
         if (!(t >= 1 && t <= range + 4)) continue;                       // (0.55.1: written so a NaN place is turned away: one gave the aim's pull a NaN, the 'white fog')
         const ex = vx - R.dx * t, ey = (vy - R.dy * t) * 0.6, ez = vz - R.dz * t, a = Math.sqrt(ex * ex + ey * ey + ez * ez) / t;
@@ -69,7 +69,7 @@ export function pickTarget(range, cone) {
     bestP = null; bestS = 1e9;
     const hx = Math.sin(player.h), hz = Math.cos(player.h), cc = Math.cos(cone);
     for (let k = -crowd.extra.length; k < crowd.active; k++) {
-        const P = personAt(k); if (!P || P.down > 0 || P.hp <= 0 || hers(P)) continue;   // (never his own Salma)
+        const P = personAt(k); if (!P || P.down > 0 || P.hp <= 0 || hers(P) || P.ghost === -1) continue;   // (never his own Salma) (0.68.0: nor the friend)
         const dx = P.rx - player.x, dz = P.rz - player.z, d = Math.hypot(dx, dz); if (!(d <= range) || d < 0.3) continue;
         const c = (dx * hx + dz * hz) / d; if (c < cc) continue;
         const s = (1 - c) * 30 + d * 0.15 - (P.threat ? 12 : 0); if (s >= bestS) continue;
@@ -189,6 +189,7 @@ function shoot(W) {
     gunshot(W.id === 'shotgun' || W.id === 'rifle' ? 1 : W.loud || 1, W.id === 'smg' || W.id === 'rifle', W.pitch || 1, W.id);   // (0.10.11: the shotgun's and the rifle's own recordings)
     shakeKick(W.id === 'shotgun' ? 0.045 : W.id === 'rifle' ? 0.011 : W.id === 'smg' ? 0.005 : 0.008, W.id === 'shotgun' ? 0.42 : W.id === 'rifle' ? 0.1 : W.id === 'smg' ? 0.03 : 0.05);   // (the power felt: recoil + shake)
     alarm(p.x, p.z, W.pellets ? 60 : 45); crime(p.x, p.z, 2);
+    if (hooks.shot) hooks.shot(gx, gy, gz, tx, ty, tz, A.cur);          // (0.68.0: seen and heard on the friend's device)
     const n = W.pellets || 1, sp = W.spread * (1 + p.speed * 0.25), d0 = Math.hypot(tx - gx, tz - gz) || 1;
     let nh = 0, sparks = 0, headE = false, hitE = false;           // (0.8.7 Focus: a headshot / any hit on an enemy)
     for (let k = 0; k < n; k++) {
@@ -242,9 +243,10 @@ function melee(W) {
 // (0.17.16, owner: "she should attack when I attack") the one he is attacking, for his partner (src/sim/agents.js): 15 s
 export const mark = { P: null, t: 0 };
 export function hers(P) { const A = P && P.agent; return !!(A && A.friend && A.tag.startsWith('gf')); }
-export function struck(P) { if (!P || hers(P) || (P.agent && (P.agent.role === 0 || P.agent.tag === 'dummy'))) return; mark.P = P; mark.t = 15; }
+export function struck(P) { if (!P || hers(P) || P.ghost || (P.agent && (P.agent.role === 0 || P.agent.tag === 'dummy'))) return; mark.P = P; mark.t = 15; }
 // damage to a person: falls back (hit), runs; or dies (the body stays a while, blood when allowed)
 export function hurt(P, dmg, fx0, fz0, shot, push, burn) {    // (burn: fire, src/sim/fire.js: no blood)
+    if (P.ghost) { HZ[0] = 0; if (hooks.ghostHit) hooks.ghostHit(P, dmg, fx0, fz0, shot ? 1 : 0, burn); return; }   // (0.68.0: his enemy or himself, drawn from his messages: his device hurts them)
     if (P.hp === undefined) P.hp = 100;
     if (!shot && P.block > 0 && Math.random() < P.block) { dmg *= 0.2; }   // a boxer's guard (the fight club)
     const zone = HZ[0]; HZ[0] = 0;
@@ -259,7 +261,7 @@ export function hurt(P, dmg, fx0, fz0, shot, push, burn) {    // (burn: fire, sr
         P.down = P.extraLife || 40; P.free = 0; P.fear = 0; P.vx = dx / d * k; P.vz = dz / d * k;
         P.clip = clipOf('die'); P.frame = 0; P.rate = 1.2; P.w2 = 0; P.stand = true; P.speed = 0; P.h = P.rh = Math.atan2(-dx, -dz);
         if (arms.blood && !arms.ring && !burn) spawnFx(2, P.rx + dx / d * 0.9, P.y + 0.02, P.rz + dz / d * 0.9, 0, 0, 0, 40, 0.3, 1.1, 0.42, 0.04, 0.04, 0);
-        if (!arms.ring) { arms.kills++; if (!(P.agent && P.agent.role === 0)) crime(P.rx, P.rz, 3, P); }   // (a knockout in the ring: no pool of blood, no crime; an officer: src/sim/agents.js reports it) (0.47.0: P, the victim)
+        if (!arms.ring) { if (!arms.byMate) arms.kills++; if (!(P.agent && P.agent.role === 0)) crime(P.rx, P.rz, 3, P); }   // (a knockout in the ring: no pool of blood, no crime; an officer: src/sim/agents.js reports it) (0.47.0: P, the victim)
         if (P.onDeath) P.onDeath(P);
         return;
     }

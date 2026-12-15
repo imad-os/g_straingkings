@@ -64,10 +64,10 @@ import { buildWeapon, weaponPose, WEAPON_MESH, WEAPON_TIP, twoHanded, holdPose, 
 import { clo, look as LOOK, applyOutfit } from './sim/clothes.js';
 import { weather, KINDS, setWeather, initRain, updateWeather, drawRain, season, setSeason, loadSeason } from './world/rain.js';
 import { voice, voiceInit, radioLine, gpsLine, gpsVoiceStep, talkVoice, bark } from './audio/voice.js';
-import { snd, playSfx, startSound, updateSound, impact, scrapeSound, skidSound, ambienceNow, uiSound, ringStep, noteSound, carAlarm, alarmStep, alarmOn, ringOn, pauseSound, resumeSound, closeSound, mix, MIX_KEYS, applyMix, loadMix, mixSample } from './audio/sound.js';
-import { agents, initAgents, updateAgents, spawnAgent, setHostile, clearAgents, hurtPlayer, freeAgent } from './sim/agents.js';
+import { snd, playSfx, startSound, updateSound, impact, scrapeSound, skidSound, ambienceNow, uiSound, ringStep, noteSound, carAlarm, alarmStep, alarmOn, ringOn, pauseSound, resumeSound, closeSound, mix, MIX_KEYS, applyMix, loadMix, mixSample, gunshot } from './audio/sound.js';
+import { agents, initAgents, updateAgents, spawnAgent, setHostile, clearAgents, hurtPlayer, freeAgent, mateT } from './sim/agents.js';
 import { mem, memLine, memGreeting, memSave, memLoad } from './sim/memory.js';
-import { heat, initPolice, policeStep, resetPolice, policeFlash, loseHeat, setWanted, policeCars, policeCarDown, WIT, silenceWitness } from './sim/police.js';
+import { heat, initPolice, policeStep, resetPolice, policeFlash, loseHeat, setWanted, policeCars, policeCarDown, WIT, silenceWitness, teamLevel } from './sim/police.js';
 import { heli, heliQuat } from './sim/heli.js';
 import { buildHeli, buildRotor, HELI } from './world/heli.js';
 import { buildBoat, buildSlat } from './world/boat.js';
@@ -89,6 +89,7 @@ import { saveGame, loadGame, clearSave, resetRun, saveOpt } from './sim/save.js'
 import { slotKey } from './sim/career.js';
 import { PROTO, link, coopSupported, hostGame, joinGame, leave as coopLeave, send as coopSend, sendMe } from './net/link.js';   // (0.66.0 Play together)
 import { mate, MCAR, MT, mateOutfit, mateMsg, mateStep, mateOff, clipName } from './net/remote.js';
+import { foesMsg, foesStep, foesOff, foesDraw, foesOut, mateFoe } from './net/foes.js';   // (0.68.0 fighting together)
 import { UNITS } from './sim/uniforms.js';   // (0.42.0)
 import { AR, arrestBusy, arrestPlayer, arrestPoses, CUST } from './sim/arrest.js';   // (0.52.0 the handcuffs)
 import { cop, copInit, copStep, copReset, command as copCommand, quickOrder, lastFound, acceptCall, declineCall, KINDS as COP_KINDS, CMDS as COP_CMDS, copRespawn } from './sim/cop.js';   // (0.41.0 the officer's work)
@@ -644,7 +645,9 @@ function hudPromptUpdate() {
     const sh = !ms && !menuState.open && !seq.on && jobs.kind !== 'fight' && (camMode === 5 || camMode === 3) ? shopNear() : null;
     const gn = !menuState.open && !seq.on && camMode === 5 ? relNear() : '';   // (0.15.1 Salma first: she stands by a café's door)
     const gk = gn === 'wait' ? key : tkey;
+    const ch = cq ? 0 : coopHelpKind();                             // (0.68.0: the friend down / arrested beside him)
     if (cq) k = 'Q' + key + cq;
+    else if (ch) k = 'T' + key + ch;
     else if (ms) k = 'm' + key + ms;
     else if (gn) k = 'g' + gk + gn;
     else if (!own && !menuState.open && !seq.on && !talk.on && camMode === 5 && salmaNear()) k = 'S' + key;   // (0.17.16: her before the café's door)
@@ -670,6 +673,7 @@ function hudPromptUpdate() {
         if (!k) { hudPrompt.style.display = 'block'; el('span', 'key', rk, hudPrompt); hudPrompt.appendChild(document.createTextNode(t.rc_kit)); return; }
     }
     hudPrompt.style.display = 'block';
+    if (k[0] === 'T') { el('span', 'key', key, hudPrompt); hudPrompt.appendChild(document.createTextNode((k.slice(1 + key.length) === '1' ? t.co_helpUp : t.co_free).replace('%s', link.name || t.co_friend))); hudPrompt.classList.remove('cop'); return; }   // (0.68.0)
     if (k[0] === 'Q') { el('span', 'key', key, hudPrompt); hudPrompt.appendChild(document.createTextNode(t['cw_' + k.slice(1 + key.length)] || '')); hudPrompt.classList.add('cop'); return; }   // (0.63.0)
     hudPrompt.classList.remove('cop');
     el('span', 'key', k[0] === 'S' || k[0] === 'p' ? tkey : k[0] === 'g' ? gk : key, hudPrompt); hudPrompt.appendChild(document.createTextNode(k[0] === 'm' ? t.startMission + ':  ' + k.slice(1 + key.length) : k[0] === 'g' ? t['rl_p_' + k.slice(1 + gk.length)] || '' : k[0] === 's' ? doorText(sh) : k[0] === 'p' ? t.tk_p : k[0] === 'h' ? t.hc_board : k[0] === 'a' ? t.pl_board : k[0] === 'R' ? t.rc_exit : k[0] === 'H' ? t.hc_leave : k[0] === 'S' ? t.gf_p : k[0] === 'L' ? (k[2] === 'm' || (k[2] === 'h' && k[3] === 'm') ? (+k[1] >= 2 && !gunOut() ? t.lk_pDriver : t.takeCar) : +k[1] >= 2 && k[2] !== 'h' ? t.lk_pHack : t.lk_pPick) : k[0] === 'b' ? t.bt_board : k[0] === 'B' ? t.bt_leave : k[0] === 't' ? t.takeCar : k[0] === 'i' ? t.getIn : k[0] === 'r' ? t.ride : k[1] === 'f' ? t.getOff : t.getOut));
@@ -967,19 +971,20 @@ const wR = rng(Date.now() & 0xffff);
 const HOSP = [[-180, 520], [-690, -600], [-600, 3050], [-2880, 1180], [2850, 3420], [3700, 1100]];
 function fateStep(dt) {
     game.overT += dt;
+    game.wait = !respawned && coopWait(dt); if (!game.wait) game.cardT += dt;   // (0.68.0 Play together: the friend can help him first)
     if (drive.on && drive.veh.bike && !respawned) { bailOut(drive.veh.speed, true); camMode = 5; }   // down or held on a two-wheeler: off it, it falls
     if (drive.on) carHold(dt, 0);
     if (respawned) {                                                // back on his feet: the card fades out once the streets are there
         if (player.on) syncPlayer(dt);
-        if (game.overT > 5 && (!streamingBusy() || game.overT > 12)) { game.over = ''; respawned = false; hudText(); }
+        if (game.cardT > 5 && (!streamingBusy() || game.cardT > 12)) { game.over = ''; respawned = false; hudText(); }
         return;
     }
     if (player.on && game.over === 'dead') { const c = clipOf('die'), P = player.P; player.act = 'dead'; player.dead = true; P.clip = c; P.frame = Math.min(c.n - 1.01, game.overT * 30); P.w2 = 0; }
     else if (player.on) { const c = clipOf('idle'), P = player.P; player.act = 'held'; P.clip = c; P.frame = 0; P.w2 = 0; }
     AR.me = game.over === 'busted' && player.on && !respawned ? Math.min(1, game.overT / 0.8) : 0; AR.me *= AR.me * (3 - 2 * AR.me);   // (0.52.0: arrested himself: his hands behind him, cuffed)
     arms.aim = false; arms.target = null; fx.marker.on = false; player.speed = 0;
-    if (game.overT < 1.2) game.lost = fateCost(game.over === 'dead');   // (0.47.0: the card's cost, set before the card shows it at 1.2 s)
-    if (game.overT > 3.2 && !respawned) { respawned = true; AR.me = 0; respawn(); }
+    if (game.cardT < 1.2) game.lost = fateCost(game.over === 'dead');   // (0.47.0: the card's cost, set before the card shows it at 1.2 s)
+    if (game.cardT > 3.2 && !respawned) { respawned = true; AR.me = 0; respawn(); }
 }
 function heatBlocks() { return heat.level > 0 && shops.near && shops.near.kind !== 'respray' && heat.seen; }   // no shopping with the police watching
 // the shops' screen (src/ui/menu.js 'shop'): titles, rows, prices, what buying does
@@ -1123,10 +1128,11 @@ async function switchRegion(id, place, minutes, back) {
 // devices on the same Wi-Fi through My PC (src/net/link.js). Each device keeps its own game: money, bag, phone, cars, saves stay
 // on it. The friend is drawn from his messages (src/net/remote.js). The guest plays the host's side (police or street life) in the
 // host's town, next to him; his own place stays in his save (saveOpt.keepPos) and he goes back there when he leaves.
-const MEB = ['m', 0, 0, 0, 0, '', 0, '', 0, 0, 0, 0, 0, 100, 0], MECAR = new Array(18).fill(0), MEO = new Float32Array(3), COLS = new Uint8Array(24);
+const MEB = ['m', 0, 0, 0, 0, '', 0, '', 0, 0, 0, 0, 0, 100, 0, 0, 0], MECAR = new Array(18).fill(0), MEO = new Float32Array(3), COLS = new Uint8Array(24);
 const MATE_CARS = [MCAR];
 const COOP = { pre: null, swapped: false, placed: true, rg: '', tag: null, tagX: -1e4, tagY: -1e4, tagV: -1, tagOn: false,
-    ids: 0, lastNet: 0, wT: 0, wHeld: false, held0: false, held: {}, MW: ['w', 0, 0, 0, 0, 0, 0, 0], ML: ['L', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] };   // (0.67.0 ids: my cars' ids; lastNet: the car I was in; held: his cars kept out of the street while he drives them)
+    ids: 0, lastNet: 0, wT: 0, wHeld: false, held0: false, held: {}, MW: ['w', 0, 0, 0, 0, 0, 0, 0, 0], ML: ['L', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    ff: false, ffMine: false, eT: 0, sT: 0, MS: ['S', 0, 0, 0, 0, 0, 0, 0], MK: ['K', 0, 0, 0, 0, 0], MH: ['H', 0, 0, 0], mStars: 0, waitT: 0, waitSaid: false, giveUp: false, helpT: 0 };   // (0.68.0 ff: friendly fire as the host set it (ffMine: my choice as a host); eT / sT: my enemies, my shots last sent; mStars: his stars last seen; waitT: how long I have waited for his help)   // (0.67.0 ids: my cars' ids; lastNet: the car I was in; held: his cars kept out of the street while he drives them)
 function myHello() {
     const P = player.P; if (P) COLS.set(P.col.subarray(0, 24));
     COOP.rg = region.id;
@@ -1159,7 +1165,7 @@ link.hooks.outfit = (b, col) => mateOutfit(b, col);
 link.hooks.region = () => { if (!link.host) COOP.placed = false; };   // (the host took the coach: the guest follows him)
 link.hooks.failed = () => { if (menuState.open) menuRefresh(); };   // (My PC shows its own errors; a cancel shows nothing)
 link.hooks.closed = (why, was) => {
-    coopApart();
+    coopApart(); foesOff(); mateT.on = false; mateT.dmg = 0; COOP.ff = false; COOP.mStars = 0;   // (0.68.0)
     mateOff(); tagShow(false);
     const name = link.name || t.co_friend;
     if (why === 'ver') toast(t.co_ver, 7000); else if (why === 'u16') toast(t.co_u16, 7000); else if (was) toast(t.co_left.replace('%s', name), 5000);
@@ -1194,12 +1200,15 @@ function coopTick() {
         MECAR[9] = v.vx; MECAR[10] = v.vy; MECAR[11] = v.vz; MECAR[12] = c ? c[0] : 0.5; MECAR[13] = c ? c[1] : 0.5; MECAR[14] = c ? c[2] : 0.5;
         MECAR[15] = drive.seat | 0; MECAR[16] = (drive.patrol ? 1 : 0) | (drive.siren ? 2 : 0); MECAR[17] = v.fwdSpeed; MEB[14] = MECAR;
     } else MEB[14] = 0;
+    MEB[15] = Math.max(0, Math.min(5, heat.level | 0)); MEB[16] = game.over && !respawned ? (game.over === 'dead' ? 1 : 2) : 0;   // (0.68.0 my stars, my fate)
     sendMe(now, MEB);
+    if (mateT.dmg > 0) { const H = COOP.MH; H[1] = Math.round(mateT.dmg * 10) / 10; H[2] = mateT.fx; H[3] = mateT.fz; mateT.dmg = 0; coopSend(H); }   // (0.68.0 what my enemies did to him)
+    if (now - COOP.eT > 100 && mate.seen && link.them && link.them.rg === region.id) { COOP.eT = now; const E = foesOut(mate.x, mate.z); if (E) coopSend(E); }
     if (COOP.lastNet && !drive.on && !seq.on) leftSend(COOP.lastNet);   // (0.67.0: out of a car: where it stands, for his copy of it)
     COOP.lastNet = drive.on ? drive.net : 0;
     if (link.host && now - COOP.wT > 2000) {                          // (0.67.0: my clock and sky, for his: the host's world counts)
         COOP.wT = now; const W = COOP.MW;
-        W[1] = Math.floor(clock.min) % 1440; W[2] = weather.kind; W[3] = weather.want; W[4] = weather.wantC; W[5] = weather.wantF; W[6] = weather.wantW; W[7] = weather.dirA || 0;
+        W[1] = Math.floor(clock.min) % 1440; W[2] = weather.kind; W[3] = weather.want; W[4] = weather.wantC; W[5] = weather.wantF; W[6] = weather.wantW; W[7] = weather.dirA || 0; W[8] = COOP.ffMine ? 1 : 0; COOP.ff = COOP.ffMine;
         coopSend(W);
     }
     if (COOP.rg !== region.id && !travelBusy) { COOP.rg = region.id; coopSend(['r', region.id]); }
@@ -1240,9 +1249,77 @@ link.hooks.world = (m) => {
     if (weather.kind !== k || weather.want !== m[3] || weather.wantC !== m[4] || weather.wantF !== m[5] || weather.wantW !== m[6]) {
         weather.kind = k; weather.want = m[3]; weather.wantC = m[4]; weather.wantF = m[5]; weather.wantW = m[6]; weather.ver++;
     }
-    weather.dirA = m[7];
+    weather.dirA = m[7]; COOP.ff = m[8] === 1;                         // (0.68.0 friendly fire: the host's setting)
     const d = ((m[1] - clock.min) % 1440 + 2160) % 1440 - 720;
     if (Math.abs(d) > 2) { setClock(clock.min + d); todNow = todOf(clock.min); tod = Math.round(todNow); clkPrev = clock.min; }
+};
+// (0.68.0, docs/MULTIPLAYER_PLAN.md phase 4) fighting together. Each device runs its own enemies; his are drawn here from his
+// messages (src/net/foes.js) and mine on his device. My shots are seen there ('S'); a hit on one of his goes to his device ('K'),
+// which hurts it; my enemies go for him too, and what they do to him goes to his device ('H'). Him: no target unless the host
+// turned friendly fire on (off by default)
+function mateHere() { return mate.on && mate.seen && !!link.them && link.them.rg === region.id && performance.now() - mate.t < 3000; }
+hooks.shot = (gx, gy, gz, tx, ty, tz, w) => {
+    const now = performance.now(); if (link.st !== 'ok' || !mateHere() || now - COOP.sT < 40) return;
+    COOP.sT = now; const S = COOP.MS; S[1] = gx; S[2] = gy; S[3] = gz; S[4] = tx; S[5] = ty; S[6] = tz; S[7] = w | 0; coopSend(S);
+};
+link.hooks.shot = (m) => {                                            // his shot: the flash, the sound by how far, sparks where it went
+    if (!mateHere()) return;
+    const W = WEAPONS[m[7] | 0] || WEAPONS[2], ex = player.on ? player.x : eye[0], ez = player.on ? player.z : eye[2];
+    const dx = m[4] - m[1], dz = m[6] - m[3], d = Math.hypot(dx, dz) || 1;
+    spawnFx(0, m[1] + dx / d * 0.15, m[2], m[3] + dz / d * 0.15, 0, 0, 0, 0.06, 0.22, 0.32, 2.4, 1.7, 0.7, 0);
+    const att = 1 - Math.min(1, Math.hypot(m[1] - ex, m[3] - ez) / 120);
+    if (att > 0.05) gunshot((W.loud || 1) * att, W.id === 'smg' || W.id === 'rifle', W.pitch || 1, W.id === 'shotgun' || W.id === 'rifle' ? W.id : '');
+    for (let q = 0; q < 2; q++) spawnFx(0, m[4], m[5], m[6], (Math.random() - 0.5) * 3, Math.random() * 2, (Math.random() - 0.5) * 3, 0.2, 0.04, 0.02, 1.8, 1.4, 0.8, 9);
+    alarm(m[1], m[3], 40);
+};
+hooks.ghostHit = (P, dmg, fx0, fz0, shot, burn) => {                  // (src/sim/combat.js hurt) one drawn from his messages
+    if (link.st !== 'ok' || dmg <= 0) return;
+    if (P.ghost === -1 && (!COOP.ff || mate.fate)) return;            // (him: only with friendly fire on, never once he is down)
+    if (arms.blood && !burn) for (let k = 0; k < (shot ? 6 : 3); k++) spawnFx(1, P.rx, P.y + 1.2 + Math.random() * 0.3, P.rz, (Math.random() - 0.5) * 2, Math.random() * 1.5, (Math.random() - 0.5) * 2, 0.5, 0.08, 0.16, 0.45, 0.05, 0.04, 8);
+    if (P.ghost === -1) { mateT.dmg = Math.min(500, mateT.dmg + dmg); mateT.fx = fx0; mateT.fz = fz0; return; }
+    const K = COOP.MK; K[1] = P.ghost; K[2] = Math.min(500, Math.round(dmg * 10) / 10); K[3] = fx0; K[4] = fz0; K[5] = shot ? 1 : 0; coopSend(K);
+};
+link.hooks.foes = (m) => { if (mateHere()) foesMsg(m, performance.now(), player.on ? player.x : eye[0], player.on ? player.z : eye[2]); };
+link.hooks.hit = (m) => {                                             // his hit on one of my enemies: my device hurts it (his kill, not mine)
+    const A = mateFoe(m[1] | 0); if (!A || !mateHere()) return;
+    arms.byMate = true; try { hurt(A.P, m[2], m[3], m[4], m[5] === 1); } finally { arms.byMate = false; }
+};
+link.hooks.hurt = (m) => { if (mateHere() && !game.over && (player.on || drive.on)) hurtPlayer(m[1], m[2], m[3]); };
+// (0.68.0) the team's wanted level: the host's counts. The guest takes the host's stars (and loses them with him); the host takes
+// the guest's when they go up (a crime the guest did)
+function coopStars() {
+    const s = mate.stars | 0;
+    if (link.host) { if (s > COOP.mStars && s > heat.level) teamLevel(s, mate.x, mate.z); }
+    else if (s > heat.level) teamLevel(s, mate.x, mate.z);
+    else if (COOP.mStars > 0 && s === 0 && heat.level > 0 && !game.over) loseHeat();
+    COOP.mStars = s;
+}
+// (0.68.0) down or arrested with the friend near and in play: no hospital / station yet; he can help me up or free me (30 s),
+// Back / B gives up
+function coopWait(dt) {
+    if (COOP.giveUp || game.spar || !mateHere() || mate.fate !== 0 || !mate.P || !mate.P.on) return false;
+    COOP.waitT += dt; if (COOP.waitT > 30) return false;
+    if (!COOP.waitSaid && game.overT > 1) { COOP.waitSaid = true; toast((game.over === 'dead' ? t.co_waitUp : t.co_waitFree).replace('%s', link.name || t.co_friend), 31000); }
+    return true;
+}
+function coopHelpKind() {
+    if (!mateHere() || !mate.fate || mate.car || !mate.P || !mate.P.on || game.over || !player.on || camMode !== 5 || seq.on || room.on || menuState.open) return 0;
+    return Math.hypot(mate.x - player.x, mate.z - player.z) < 2.2 ? mate.fate : 0;
+}
+function coopHelp() {
+    const k = coopHelpKind(), now = performance.now(); if (!k || now - COOP.helpT < 1500) return false;
+    COOP.helpT = now; coopSend(['U', k]); promptK = '#';
+    toast((k === 1 ? t.co_upDone : t.co_freeDone).replace('%s', link.name || t.co_friend), 4000); uiSound('ok');
+    return true;
+}
+link.hooks.help = (k) => {                                            // he helped me: back on my feet where I am (no hospital, no bail)
+    if (!game.over || respawned || !mateHere() || (k === 1) !== (game.over === 'dead')) return;
+    const busted = game.over === 'busted';
+    game.over = ''; game.wait = false; game.overT = 0; game.cardT = 0; COOP.waitT = 0; COOP.waitSaid = false; COOP.giveUp = false;
+    player.dead = false; player.act = null; player.hurtT = 0; player.hp = Math.max(player.hp, CS.hp * 0.35); AR.me = 0; fire.playerBurn = 0;
+    if (player.P) { player.P.clip = clipOf('idle'); player.P.frame = 0; player.P.w2 = 0; }
+    if (busted) for (let i = 0; i < agents.list.length; i++) { const A = agents.list[i]; if (A.on && A.arrest) A.arrestT = -4; }   // (a few seconds to get away)
+    toast((busted ? t.co_freed : t.co_upped).replace('%s', link.name || t.co_friend), 4000); uiSound('ok'); hudText();
 };
 // (0.67.0, docs/MULTIPLAYER_PLAN.md phase 3) riding together: both devices have the car; the one at the wheel runs it (its physics),
 // the other's copy follows his messages. Nobody at the wheel: the host's. Not a two-wheeler (one seat), not when his messages stop
@@ -1285,11 +1362,17 @@ function coopApart() {
 }
 // every step: the friend eased toward his messages; the guest taken to the host's town and set down beside him once
 function coopStep(dt) {
-    if (!mate.on) { if (coopCars.length) coopCars.length = 0; return; }
+    if (!mate.on) { if (coopCars.length) coopCars.length = 0; if (mateT.on) { mateT.on = false; mateT.dmg = 0; foesOff(); } return; }
     if (room.on) tagShow(false);
     const now = performance.now();
     mateStep(dt, !!link.them && link.them.rg === region.id, now);
     coopRide(now);
+    const here = mateHere(), MP = mate.P;                             // (0.68.0 fighting together)
+    foesStep(dt, here, now);
+    mateT.on = here && !mate.car && mate.fate === 0 && !!MP && MP.on;
+    if (mateT.on) { mateT.x = mate.x; mateT.y = mate.y; mateT.z = mate.z; }
+    if (MP) { MP.ghost = -1; MP.rider = !(COOP.ff && mateT.on); }
+    if (here && !travelBusy && !LOAD.on) coopStars();
     if (link.host || COOP.placed || !link.on || !mate.seen || LOAD.on || travelBusy || seq.on || room.on || game.over || cine.on) return;
     const rg = link.them.rg;
     if (rg !== region.id) { if (regionOf(rg)) switchRegion(rg, false, 0); else COOP.placed = true; return; }
@@ -1624,6 +1707,7 @@ function startPlace() {                                    // Place de France, l
 function fateCost(dead) { return Math.min(game.money, (dead ? 1500 : 2500) + Math.round(game.money * 0.1)); }   // (0.47.0: what the fate costs, shown on its card before the respawn charges it)
 function respawn() {
     const dead = game.over === 'dead';
+    COOP.waitT = 0; COOP.waitSaid = false; COOP.giveUp = false; game.wait = false;   // (0.68.0)
     loadShow();                                                       // (0.12.0: the hospital / the police station behind the loading screen)
     const cost = fateCost(dead); why(dead ? 'hospital' : 'bail', ''); game.money -= cost; game.lost = cost;   // (0.39.0: a night at the hospital, the bail) (0.47.0: the code was inside the comment, so nothing was ever charged)
     if (dead) game.deaths++; else { game.arrests++; for (let i = 0; i < GUNS.length; i++) arms.have[GUNS[i]] = false; arms.ammo[7] = 0; }   // (arrested: the guns and the bottles are gone)
@@ -2525,6 +2609,7 @@ function wpnInst(k) {
 }
 function accInst(k, c) { wpnInst(k); const n = carCount[k]; if (!n || !c) return; const d = carData[k], o = (n - 1) * INST; d[o + 4] = c[0]; d[o + 5] = c[1]; d[o + 6] = c[2]; }
 const CST = [0, 0];
+const GUNF = (P, w) => weaponAt(P, w, false), HATF = (P, h, c) => { if (accPose(P, h, WP)) accInst(KEY_ACC + h, c); };
 function cuffsOn(P, n) { if (accPose(P, 13, WP)) wpnInst(KEY_ACC + 13); if (n > 1) { if (accPose(P, 12, WP)) wpnInst(KEY_ACC + 12); if (chainPose(P, WP)) wpnInst(KEY_ACC + 14); } }
 function fillWeapons() {
     if (!crowd.ready) return;
@@ -2540,6 +2625,7 @@ function fillWeapons() {
     for (let i = 0; i < A.length; i++) { const a = A[i]; if (a.on && !a.inCar && a.cuff > 0 && a.P.on && a.dist < 70) cuffsOn(a.P, a.cuff); }   // (0.52.0: the handcuffs)
     if (AR.me > 0.6 && player.P && player.P.on && !player.P.hideCam) cuffsOn(player.P, 2);
     if (mate.w > 0 && !mate.car && mate.P && mate.P.on) weaponAt(mate.P, mate.w, false);   // (0.66.0: the friend's gun in his hands)
+    if (mate.on) foesDraw(GUNF, HATF);                                 // (0.68.0: his enemies' guns and caps)
     for (let i = 0; i < A.length; i++) { const a = A[i]; if (a.on && !a.inCar && a.hat >= 0 && a.P.on && a.dist < 80 && accPose(a.P, a.hat, WP)) accInst(KEY_ACC + a.hat, a.hatC); }   // (0.42.0 the officers' caps and helmets)
     for (let i = 0; i < fire.bottles.length; i++) if (bottlePose(i, WP)) wpnInst(KEY_WPN + 6);
 }
@@ -3091,6 +3177,7 @@ function menuEnv() {
         num: (n) => moneyText(n).replace(' DH', ''),
         hasSave: () => hadSave, moneyText: () => moneyText(game.money), version: () => VERSION,
         coopOk: () => coopSupported() || link.st !== '', coopOn: () => link.st !== '', coopText: () => coopText(), coopHost: () => coopHost(), coopJoin: () => coopJoin(), coopLeave: () => coopLeave('left'),   // (0.66.0)
+        coopGuest: () => link.st !== '' && !link.host, coopFF: () => (link.st === 'ok' && !link.host ? COOP.ff : COOP.ffMine), coopFFSet: (v) => { COOP.ffMine = v; COOP.wT = 0; },   // (0.68.0 friendly fire: the host's choice)
         back: (on) => { if (MyPC.apiLevel >= 17) MyPC.back(on); },
         isCop: () => isPolice(), cmdWheel: () => { if (player.on || (drive.on && camMode === 3)) openCmdWheel('menu'); else toast(t.fx_cmdCar || '', 3000); }, career: () => career.id, careerSwitch: (id) => switchCareer(id), streetOk: () => streetOk(), street16: () => toast(t.sd_under16, 5000), hasSaveOf: (id) => hasSlot(id),   // (0.47.0 cmdWheel: in a car too, as the controller's button; elsewhere a word, not nothing)
         titleDone: (fresh) => { if (fresh) { menuEnvCache.newGame(); hadSave = true; } else { camMode = 5; hudText(); } MyPC.announce('Tanger City. ' + placeText()); },
@@ -3561,7 +3648,7 @@ function onInput(action, pressed, repeat, dev) {
     if (bigmap.open) return bigmapInput(action);
     if (CAM.on && !menuState.open) { if (pad && action !== 'menu') return true; if (camInput(action)) return true; }
     if (ryde.st === 3 && !menuState.open && !screenOpen() && (action === 'confirm' || action === 'cancel')) { rydeSkipNow(); return true; }   // (0.14.0: the ride skipped) (0.47.0: not under a screen)
-    if (action === 'confirm' && !pad && !menuState.open && !screenOpen() && !cw.open && !wheel.open && !seq.on && !cine.on && !game.over && copQuick()) return true;   // (0.63.0: OK near a suspect: Arrest / Hands up)
+    if (action === 'confirm' && !pad && !menuState.open && !screenOpen() && !cw.open && !wheel.open && !seq.on && !cine.on && !game.over && (coopHelp() || copQuick())) return true;   // (0.68.0 coopHelp: the friend beside him)   // (0.63.0: OK near a suspect: Arrest / Hands up)
     if (rydeNear() && action === 'confirm' && !menuState.open && !screenOpen()) { rydeBoard(); rydeViewReset(); return true; }   // (0.47.0: not with the safe / the clothes / a talk open)
     if (action === 'confirm' && !menuState.open && !screenOpen() && relNear()) { relTalk(); return true; }   // (0.15.1 Salma)   // (0.14.0 the camera; ◀ ▶ still turn him)
     if (safe.open && !menuState.open) { if (pad && action !== 'menu') return true; return safeInput(action); }   // (0.17.0 the safe's dial)
@@ -3571,7 +3658,7 @@ function onInput(action, pressed, repeat, dev) {
     if (cw.open) { if (pad) { if (action === 'menu') closeCmdWheel(false); return true; } const id = cmdWheelInput(action); if (id) copOrder(id); return true; }   // (0.41.0 the police wheel with the remote)
     if (wheel.open) { if (pad) { if (action === 'menu') closeWheel(false); return true; } return wheelInput(action); }   // the radio wheel (the remote: arrows, OK, Back; a controller: onButton)
     if (menuState.open) { if (pad && action === 'confirm' && performance.now() - padMenuT < 400) return true; return menuInput(action); }
-    if (game.over) return true;                                                        // the fate card: nothing until he is back
+    if (game.over) { if (game.wait && action === 'cancel') COOP.giveUp = true; return true; }   // the fate card: nothing until he is back (0.68.0: Back, no waiting for the friend)
     if (seq.on) return true;                                                           // getting in / out: wait
     if (cine.on && (action === 'confirm' || action === 'cancel' || action === 'jump')) { if (action !== 'jump') story.skip = true; return true; }   // a cutscene: OK / Back skips it
     // in play a controller's buttons do what Settings > Controls says (onButton); only + (the menu) comes through as an action
@@ -3669,6 +3756,7 @@ function onButton(i, pressed) {
         return;
     }
     if (!pressed && phone.game) { phoneButtonUp(i); return; }               // (0.12.0: a mini-game's held buttons)
+    if (pressed && i === 1 && game.wait && !menuState.open) { COOP.giveUp = true; return; }   // (0.68.0: B, no waiting for the friend)
     if (!pressed || menuState.open || B.on || game.over) return;
     if (arrestBusy() && camMode === 5 && i !== 9 && (i < 16 || i >= KB0)) return;          // (0.52.0: his hands are on the cuffs; + still opens the menu)
     if (i >= 17 && i < KB0) { wantBug = true; return; }
@@ -3786,6 +3874,7 @@ function padInteract() {
     // (0.45.3, owner: "on a drone the interaction with people, doors or cars must be disabled completely so A returns") flying,
     // A only lands / packs up: nothing near where he stands (Salma, a taxi, a door, a mission, a car) takes it
     if (camMode === 7) { leaveAir(); return; }
+    if (coopHelp()) return;                                         // (0.68.0: the friend down / arrested beside him)
     if (copQuick()) return;                                         // (0.63.0: a suspect within reach: Arrest / Hands up, before a car beside him)
     const g = relNear(); if (g && (g === 'wait' || aTalks())) { relTalk(); return; }   // (0.15.1 Salma: waiting for her; meeting, dinner)
     if (rydeNear()) { rydeBoard(); rydeViewReset(); return; }       // (0.14.0: into the taxi)

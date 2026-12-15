@@ -3,14 +3,22 @@
 // peer, says hello, checks it, and passes the friend's messages on, checked (they come from another device: numbers in range, known
 // kinds, nothing ever put into the page as HTML). One friend at most (max: 1). Messages are small arrays:
 //   ['h', proto, version, career, street16, name, height (scale x 50), col[], region]   once, both ways, as soon as the peer is there
-//   ['m', x, y, z, h, clip, frame, clip2, frame2, w2, lean, weapon, aim, hp, car]   15 a second: where he is drawn, his pose
+//   ['m', x, y, z, h, clip, frame, clip2, frame2, w2, lean, weapon, aim, hp, car, stars, fate]   15 a second: where he is drawn, his pose
 //        car: 0 on foot, else [id, style index + 100 x model, origin x, y, z, rotation qx, qy, qz, qw, velocity x, y, z, r, g, b,
 //             seat, flags (1 patrol, 2 siren), forward speed]   (0.67.0: the full state, so a passenger's copy follows the driver's)
-//   ['w', minute, weather kind, rain, cloud, fog, wind, wind direction]   from the host, every 2 s: the clock and the sky (0.67.0)
+//        stars: his wanted level 0-5; fate: 0 in play, 1 down, 2 arrested (0.68.0)
+//   ['w', minute, weather kind, rain, cloud, fog, wind, wind direction, friendly fire]   from the host, every 2 s: the clock and the sky (0.67.0), friendly fire 0 / 1 (0.68.0)
 //   ['L', id, style + 100 x model, x, y, z, heading, r, g, b, flags (1 patrol)]   a car he left in the street, nobody in it (0.67.0)
+// (0.68.0, docs/MULTIPLAYER_PLAN.md phase 4: fighting together; each device runs its own enemies, the other draws them)
+//   ['S', gun x, y, z, target x, y, z, weapon]   a shot he fired (the flash, the sound, the sparks where it went)
+//   ['E', [id, x, y, z, h, clip, frame, role, state (1 dead, 2 fired), weapon, unit, body] ...]   10 a second: the enemies near him (8 at most), every
+//        one each time (one not in it is gone); id 1-64: his agents' list
+//   ['K', id, damage, from x, z, shot]   I hit one of his enemies (his device hurts it)
+//   ['H', damage, from x, z]   one of my enemies (or I, with friendly fire on) hurt him: his device hurts him
+//   ['U', kind]   I helped him: 1 up on his feet, 2 freed from the police
 //   ['o', body, col[]]  his outfit changed      ['r', region]  he is in another town now      ['b', why]  bye (he left, or his side refused)
 // Nothing of the friend's own game (money, bag, phone, saves) ever comes here: each device keeps its own (plan section 2).
-export const PROTO = 2;   // (0.67.0: 2, the car's full state, the host's world, cars left)
+export const PROTO = 3;   // (0.67.0: 2, the car's full state, the host's world, cars left) (0.68.0: 3, fighting together)
 export const link = {
     on: false,          // a friend is connected and said a hello we accept
     host: false,        // this device opened the room
@@ -19,7 +27,7 @@ export const link = {
     peer: null, session: null,
     them: null,         // his hello: { ver, career, street16, body, col, rg }
     sentT: 0, ver: 0,   // ver: bumped on each change (the menu's line)
-    hooks: { hello: null, me: null, outfit: null, region: null, closed: null, failed: null, world: null, left: null }
+    hooks: { hello: null, me: null, outfit: null, region: null, closed: null, failed: null, world: null, left: null, shot: null, foes: null, hit: null, hurt: null, help: null }
 };
 export function coopSupported() {
     const M = typeof MyPC !== 'undefined' ? MyPC : null;
@@ -91,13 +99,14 @@ function onMsg(m) {
         if (!str(m[5], 24) || !num(m[6], 1e4) || !(m[7] === '' || str(m[7], 24)) || !num(m[8], 1e4) || !num(m[9], 1) || !num(m[10], 4) || !num(m[11], 64) || !num(m[12], 1) || !num(m[13], 1000)) return;
         const c = m[14];
         if (c !== 0 && !(Array.isArray(c) && c.length === 18 && c.every((v) => num(v, 1e6)) && c[15] >= 0 && c[15] < 8 && c[1] >= 0 && c[1] < 1000)) return;
+        if (!num(m[15], 5) || m[15] < 0 || !num(m[16], 2) || m[16] < 0) return;   // (0.68.0: his stars, his fate)
         if (link.hooks.me) link.hooks.me(m);
         return;
     }
     if (k === 'o') { if (num(m[1], 64) && colOk(m[2]) && link.hooks.outfit) link.hooks.outfit(m[1] | 0, m[2]); return; }
     if (k === 'w') {                                                   // (only the host's world counts)
-        if (link.host || m.length !== 8) return;
-        for (let i = 1; i < 8; i++) if (!num(m[i], 1e4)) return;
+        if (link.host || m.length !== 9) return;
+        for (let i = 1; i < 9; i++) if (!num(m[i], 1e4)) return;
         if (m[1] < 0 || m[1] >= 1440 || m[2] < 0 || m[2] > 4) return;
         if (link.hooks.world) link.hooks.world(m);
         return;
@@ -109,5 +118,34 @@ function onMsg(m) {
         if (link.hooks.left) link.hooks.left(m);
         return;
     }
+    if (k === 'S') {                                                   // (0.68.0) a shot
+        if (m.length !== 8) return;
+        for (let i = 1; i < 7; i++) if (!num(m[i], 1e6)) return;
+        if (!num(m[7], 63) || m[7] < 0) return;
+        if (link.hooks.shot) link.hooks.shot(m);
+        return;
+    }
+    if (k === 'E') {                                                   // (0.68.0) his enemies: each entry checked, a bad one drops the message
+        if (m.length > 9) return;
+        for (let i = 1; i < m.length; i++) {
+            const e = m[i];
+            if (!Array.isArray(e) || e.length !== 12 || !num(e[0], 64) || e[0] < 1) return;
+            for (let j = 1; j < 5; j++) if (!num(e[j], 1e6)) return;
+            if (!str(e[5], 24) || !num(e[6], 1e4) || !num(e[7], 9) || !num(e[8], 3) || e[8] < 0 || !num(e[9], 7) || e[9] < 0 || !num(e[10], 99) || !num(e[11], 1) || e[11] < 0) return;
+        }
+        if (link.hooks.foes) link.hooks.foes(m);
+        return;
+    }
+    if (k === 'K') {                                                   // (0.68.0) a hit on one of my enemies
+        if (m.length !== 6 || !num(m[1], 64) || m[1] < 1 || !num(m[2], 500) || m[2] < 0 || !num(m[3], 1e6) || !num(m[4], 1e6) || !num(m[5], 1)) return;
+        if (link.hooks.hit) link.hooks.hit(m);
+        return;
+    }
+    if (k === 'H') {                                                   // (0.68.0) damage to me
+        if (m.length !== 4 || !num(m[1], 500) || m[1] <= 0 || !num(m[2], 1e6) || !num(m[3], 1e6)) return;
+        if (link.hooks.hurt) link.hooks.hurt(m);
+        return;
+    }
+    if (k === 'U') { if (m.length === 2 && (m[1] === 1 || m[1] === 2) && link.hooks.help) link.hooks.help(m[1]); return; }   // (0.68.0) he helped me
     if (k === 'r') { if (str(m[1], 24) && link.them) { link.them.rg = m[1]; if (link.hooks.region) link.hooks.region(m[1]); } return; }
 }

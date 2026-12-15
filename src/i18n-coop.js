@@ -23,7 +23,18 @@ export const COOPTXT = {
         co_busy: 'Finish what you are doing first (a mission, a job, the police on you or a shift).',
         co_near: 'You are next to %s',
         co_noFocus: 'Slow motion is off while you play together',
-        co_wheel: '%s is at the wheel'
+        co_wheel: '%s is at the wheel',
+        co_waitUp: 'You are down. %s can help you up (Back: give up)',
+        co_waitFree: 'You are arrested. %s can free you (Back: give up)',
+        co_helpUp: 'Help %s up',
+        co_free: 'Free %s',
+        co_upDone: 'You helped %s up',
+        co_freeDone: 'You freed %s',
+        co_upped: '%s helped you up',
+        co_freed: '%s freed you',
+        co_ff: 'Friendly fire',
+        co_ffHost: 'set by the host',
+        p_co_ff: 'Off: your shots and blows never hurt your friend. The host of the room decides.'
     },
     fr: {
         n_coop: 'Jouer ensemble',
@@ -47,7 +58,18 @@ export const COOPTXT = {
         co_busy: 'Terminez d\'abord ce que vous faites (une mission, un travail, la police à vos trousses ou un service).',
         co_near: 'Vous êtes à côté de %s',
         co_noFocus: 'Le ralenti est coupé quand vous jouez ensemble',
-        co_wheel: '%s est au volant'
+        co_wheel: '%s est au volant',
+        co_waitUp: 'Tu es à terre. %s peut te relever (Retour : abandonner)',
+        co_waitFree: 'Tu es arrêté. %s peut te libérer (Retour : abandonner)',
+        co_helpUp: 'Relever %s',
+        co_free: 'Libérer %s',
+        co_upDone: 'Tu as relevé %s',
+        co_freeDone: 'Tu as libéré %s',
+        co_upped: '%s t\'a relevé',
+        co_freed: '%s t\'a libéré',
+        co_ff: 'Tir allié',
+        co_ffHost: 'choisi par l\'hôte',
+        p_co_ff: 'Désactivé : tes tirs et tes coups ne blessent jamais ton ami. C\'est l\'hôte de la partie qui décide.'
     },
     es: {
         n_coop: 'Jugar juntos',
@@ -71,7 +93,18 @@ export const COOPTXT = {
         co_busy: 'Termina primero lo que estás haciendo (una misión, un trabajo, la policía detrás o un turno).',
         co_near: 'Estás al lado de %s',
         co_noFocus: 'La cámara lenta está desactivada cuando jugáis juntos',
-        co_wheel: '%s está al volante'
+        co_wheel: '%s está al volante',
+        co_waitUp: 'Estás en el suelo. %s puede levantarte (Atrás: rendirse)',
+        co_waitFree: 'Estás detenido. %s puede liberarte (Atrás: rendirse)',
+        co_helpUp: 'Levantar a %s',
+        co_free: 'Liberar a %s',
+        co_upDone: 'Has levantado a %s',
+        co_freeDone: 'Has liberado a %s',
+        co_upped: '%s te ha levantado',
+        co_freed: '%s te ha liberado',
+        co_ff: 'Fuego amigo',
+        co_ffHost: 'lo elige el anfitrión',
+        p_co_ff: 'Desactivado: tus disparos y golpes nunca hieren a tu amigo. Lo decide el anfitrión de la sala.'
     },
     ar: {
         n_coop: 'اللعب معًا',
@@ -95,6 +128,17 @@ export const COOPTXT = {
         co_busy: 'أنهِ ما تفعله أولًا (مهمة أو عمل أو الشرطة تلاحقك أو مناوبة).',
         co_near: 'أنت بجانب %s',
         co_noFocus: 'الحركة البطيئة متوقفة عندما تلعبان معاً',
-        co_wheel: '%s يقود السيارة'
+        co_wheel: '%s يقود السيارة',
+        co_waitUp: 'أنت مصاب. يمكن لـ %s أن يساعدك على النهوض (رجوع: استسلام)',
+        co_waitFree: 'أنت معتقل. يمكن لـ %s أن يحررك (رجوع: استسلام)',
+        co_helpUp: 'ساعد %s على النهوض',
+        co_free: 'حرر %s',
+        co_upDone: 'ساعدت %s على النهوض',
+        co_freeDone: 'حررت %s',
+        co_upped: 'ساعدك %s على النهوض',
+        co_freed: 'حررك %s',
+        co_ff: 'النيران الصديقة',
+        co_ffHost: 'يختارها المضيف',
+        p_co_ff: 'معطلة: طلقاتك وضرباتك لا تصيب صديقك أبداً. مضيف الغرفة هو من يقرر.'
     }
 };

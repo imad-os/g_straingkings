@@ -6,9 +6,10 @@ export const game = {
     deaths: 0, arrests: 0, kills: 0,
     dmgK: 1,                    // damage taken (Easy controls on the remote: less)
     over: '', overT: 0,         // 'dead' / 'busted' while its screen plays (src/main.js), '' in play
+    wait: false, cardT: 0,      // (0.68.0 Play together) wait: the friend can still help him up / free him, no card yet; cardT: the card's time
     lost: 0,                    // what the last fate cost (shown on its screen)
     spar: false, ko: false,     // a fight in the ring (src/sim/jobs.js): hits cannot kill; ko: he went down
     msg: ''
 };
 // the player is down or arrested: the screen fades, then he is back at a hospital / outside a police station (main.js)
-export function fate(kind) { if (game.over) return; game.over = kind; game.overT = 0; }
+export function fate(kind) { if (game.over) return; game.over = kind; game.overT = 0; game.cardT = 0; game.wait = false; }

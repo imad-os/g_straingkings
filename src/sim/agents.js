@@ -38,6 +38,10 @@ const AWP = [
 ];
 for (const W of AWP) W.fists = W.melee && (W.clip === 'jab' || W.clip === 'cross');   // (Stage 2: fists fight with his moves)
 const LOCO = [['idle', 0], ['walk', 1.35], ['jog', 3.3], ['run', 6.2]];
+// (0.68.0 Play together, docs/MULTIPLAYER_PLAN.md phase 4) the friend on foot in my town (src/main.js sets it each step): my enemies
+// nearer him than me go for him; what they do to him adds up in dmg (from fx, fz), sent to his device, which hurts him
+export const mateT = { on: false, x: 0, y: 0, z: 0, dmg: 0, fx: 0, fz: 0 };
+function mateHurt(d, x, z) { mateT.dmg = Math.min(500, mateT.dmg + d); mateT.fx = x; mateT.fz = z; }
 export const agents = { list: [], seen: false, armedSeen: false, level: 0, ally: null, uni: -1 };   // uni (0.42.0): the unit of the next officer spawned (-1: by the stars)   // ally (0.16.0): the partner at his side (src/sim/romance.js)   // level: the stars (src/sim/police.js sets it)
 // the law's units (0.8.4): police, the intervention unit, the army: their aim, their weapons' harm, how much they take
 const ACC_U = [1, 1.2, 1.4], DMG_U = [1, 1.25, 1.6], HP_U = [100, 150, 175];
@@ -54,7 +58,7 @@ function agent() {
         friend: false, talk: 0, walkV: 1.4,             // the story's people (src/sim/missions.js): on his side; talking (seconds left)
         unit: 0, slot: 0, posT: 0,                      // (0.8.4) the law's unit (ACC_U), the place in the team (spread round him), a new spot in posT s
         resist: false, lostT: 0, accK: 1,
-        ally: false, tgt: null, tgtT: 0, onAlly: false,   // (0.16.0) the partner: at his side, takes on his enemies (tgt); an enemy's shots at her (onAlly)                // accK: aim (0.13.1: a story crew's, by the mission: src/sim/missions.js)                      // (0.10.8) a robbed driver who only tries to stop him (shoves); seconds he has lost him
+        ally: false, tgt: null, tgtT: 0, onAlly: false, onMate: false, fired: false,   // (0.16.0) the partner: at his side, takes on his enemies (tgt); an enemy's shots at her (onAlly)                // accK: aim (0.13.1: a story crew's, by the mission: src/sim/missions.js)                      // (0.10.8) a robbed driver who only tries to stop him (shoves); seconds he has lost him
         ctag: '', booked: false, escaped: false, civ: false, pose: '', poseF: -1, sus: null, hold: false, talking: false, gone: false, letgo: false, dest: null, destT: 0.5, best: 0.5, way: null, hat: -1, uniK: 0, hatC: null, bt: 0.5, post: 0, leg: 0, patT: 0.5, pat: 0, pcx: 0.5, pcz: 0.5, pr: 0.5, goT: 0.5, inT: 0.5, fh: 0.5, duel: null, cuff: 0, cl: 0.5, cr: 0.5, thru: false, faint: -0.5, fup: 0, fbase: 0.5, fseed: 0.5, fdx: 0.5, fdz: 0.5 };   // (0.52.0 faint..fdz: a suspect subdued by the police, src/sim/cop.js faint(); 0.53.0 fh..thru: src/sim/arrest.js, crimes.js)   // (0.47.0: every field set later (cop.js, romance.js, salmawalk.js, spy.js, military.js, missions.js, vice.js, gigs.js, the looks) declared here: one shape for all; timers as doubles)
 }
 export function initAgents() {
@@ -84,6 +88,12 @@ function outfit(A, role) {
     }
 }
 
+// (0.68.0) one of the friend's enemies drawn here (src/net/foes.js): dressed as one of mine of that kind (an officer of unit u)
+const GA = { P: null, hat: -1, uniK: 0, hatC: null };
+export function ghostOutfit(P, role, u, body) {
+    const u0 = agents.uni; GA.P = P; GA.hat = -1; GA.hatC = null; agents.uni = u; outfit(GA, role); agents.uni = u0; GA.P = null;
+    if (role === 0) P.body = body; return GA;
+}
 // the story's people dress as themselves: top, trousers, shoes (r, g, b each), long sleeves / a collar, a woman
 export function dressAgent(A, L) {
     const c = A.P.col; A.P.body = L[9] ? 1 : 0;
@@ -117,7 +127,7 @@ export function spawnAgent(role, w, x, z, h) {
     A.strafeT = 0; A.arrestT = 0; A.warnT = 0; A.stuckT = 0; A.car = null; A.inCar = false; A.wanderT = 0; A.aggro = 0; A.tag = ''; A.ctag = ''; A.booked = false; A.escaped = false; A.onDeath = null; A.dist = 1e9;
     A.unit = 0; A.slot = 0; A.posT = 0;
     A.resist = false; A.lostT = 0; A.civ = false; A.dmgK = 1; A.accK = 1; A.rateK = 1; A.ring = false; A.cheer = 0; A.friend = false; A.talk = 0; A.walkV = 1.4; P.block = -0.5; P.burn = 0;
-    A.ally = false; A.tgt = null; A.tgtT = 0; A.onAlly = false; A.pose = ''; A.poseF = -1; A.sus = null; P.noDie = false; A.hold = false; A.talking = false; A.gone = false; A.letgo = false; A.dest = null;
+    A.ally = false; A.tgt = null; A.tgtT = 0; A.onAlly = false; A.onMate = false; A.pose = ''; A.poseF = -1; A.sus = null; P.noDie = false; A.hold = false; A.talking = false; A.gone = false; A.letgo = false; A.dest = null;
     A.fh = h; A.duel = null; A.cuff = 0; A.cl = 0; A.cr = 0; A.thru = false;           // (0.52.0: mode 6 turned to fh, mode 8 fighting duel; the handcuffs: src/sim/arrest.js)
     A.pat = 0;                                                      // (0.47.0: a body used again no longer walks the last story foe's patrol)
     A.faint = -0.5; A.fup = 0;                                      // (0.52.0: a body used again is not lying out cold)
@@ -200,6 +210,11 @@ export function updateAgents(dt) {
         if (A.hostile && AL && AL !== A && AL.on && !AL.inCar && AL.P.hp > 0 && !A.ring && !A.arrest) {
             const ax = AL.x - A.x, az = AL.z - A.z, ad = Math.sqrt(ax * ax + az * az);
             if (ad < 22 && ad < d * 0.7) { dx = ax; dz = az; d = ad; A.onAlly = true; A.sees = true; A.lx = AL.x; A.lz = AL.z; }
+        }
+        A.onMate = false;                                           // (0.68.0) an enemy nearer the friend than me: at him
+        if (A.hostile && mateT.on && !A.onAlly && !A.ring && !A.arrest && !A.civ) {
+            const mx = mateT.x - A.x, mz = mateT.z - A.z, md = Math.sqrt(mx * mx + mz * mz);
+            if (md < 30 && md < d * 0.8) { dx = mx; dz = mz; d = md; A.onMate = true; A.sees = true; A.lx = mateT.x; A.lz = mateT.z; }
         }
         A.seenT += dt;
         if (A.hostile && A.sees && A.role === 0) agents.seen = true;
@@ -395,11 +410,12 @@ function fire(A, W, d) {
     spawnFx(0, gx + hx * 0.12, gy, gz + hz * 0.12, 0, 0, 0, 0.06, 0.2, 0.3, 2.4, 1.7, 0.7, 0);
     const att = 1 - Math.min(1, d / 110); if (att > 0.05) gunshot(W.size * att, A.w === 3, 1, A.w === 5 ? 'shotgun' : A.w === 6 ? 'rifle' : '');
     alarm(A.x, A.z, 40);
-    A.act = 2; A.actT = 0;
+    A.act = 2; A.actT = 0; A.fired = true;                          // (0.68.0 fired: for the friend's device)
     const moving = player.on ? Math.min(1, player.speed / 6) : 0;
     const lv = A.role === 0 ? Math.min(5, agents.level) : 0;
     const p = W.acc * A.accK * (A.role === 1 ? 0.75 : ACC_U[A.unit] * ACC_S[lv]) * Math.max(0.15, 1 - d / W.range * 0.75) * (1 - moving * 0.5) * (drive.on ? 0.6 : 1);   // crews aim worse than officers; the unit and the army better
     const k = (A.role === 0 ? DMG_U[A.unit] * DMG_S[lv] : 1) * A.dmgK;
+    if (A.onMate) { if (R() < p) mateHurt((W.fall ? W.dmg * Math.max(0.3, 1.3 - d / W.range) : W.dmg) * k, A.x, A.z); return; }   // (0.68.0: at the friend)
     if (A.onAlly) { const AL = agents.ally; if (R() < p * 0.8) hurt(AL.P, (W.fall ? W.dmg * Math.max(0.3, 1.3 - d / W.range) : W.dmg) * k * 0.8, A.x, A.z, true); return; }   // (0.16.0: at his partner)
     if (R() < p) hurtPlayer((W.fall ? W.dmg * Math.max(0.3, 1.3 - d / W.range) : W.dmg) * k, A.x, A.z);
     else spawnFx(0, TGT[0] + (R() - 0.5) * 2, TGT[1] + 0.1 + R() * 1.4, TGT[2] + (R() - 0.5) * 2, (R() - 0.5) * 3, R() * 2.5, (R() - 0.5) * 3, 0.2, 0.04, 0.02, 1.8, 1.4, 0.8, 9);
@@ -463,6 +479,7 @@ function fistStep(A, W, dt, d) {
         if (A.duel) { const B = A.duel, dx = B.x - A.x, dz = B.z - A.z, q = Math.sqrt(dx * dx + dz * dz) || 1; if (q < reach) { B.hitT = 0.34; B.act = 0; B.mv = null; B.P.hitHead = R() < 0.5; B.x += dx / q * 0.12; B.z += dz / q * 0.12; B.P.hp = Math.max(62, B.P.hp - 1.5); if (A.dist < 45) punch(M.heavy, 1 - A.dist / 45); } }   // (0.52.0: each other)
         else if (A.ally) { const T = A.tgt; if (T && T.on && Math.hypot(T.x - A.x, T.z - A.z) < reach) { hurt(T.P, dmg * 0.8, A.x, A.z, false); punch(M.heavy); if (staggers(T.P, dmg * 0.8, M.knock) && T.P.hp > 0) knockPerson(T.P, A.x, A.z, M.hitstop); } }
         else if (A.onAlly) { if (d < reach) { hurt(agents.ally.P, dmg * A.dmgK, A.x, A.z, false); punch(M.heavy); } }
+        else if (A.onMate) { if (d < reach) { mateHurt(dmg * A.dmgK, A.x, A.z); punch(M.heavy); } }   // (0.68.0)
         else if (player.on && d < reach) { hurtPlayer(dmg * A.dmgK, A.x, A.z); punch(M.heavy); if (staggers(player, dmg * A.dmgK, M.knock) && player.hp > 0 && player.knockT <= 0) knockPlayer(2.6); }
     }
     if (A.actT >= a.end * f) { A.act = 0; A.mv = null; }
@@ -476,6 +493,7 @@ function melee(A, W, dt, d) {
             A.actHit = true;
             if (A.ally) { const T = A.tgt; if (T && T.on && Math.hypot(T.x - A.x, T.z - A.z) < W.reach + 0.45) { hurt(T.P, W.dmg * 0.8, A.x, A.z, false); punch(A.w === 1); } }
             else if (A.onAlly) { if (d < W.reach + 0.45) { hurt(agents.ally.P, W.dmg * A.dmgK, A.x, A.z, false); punch(A.w === 1); } }
+            else if (A.onMate) { if (d < W.reach + 0.45) { mateHurt(W.dmg * A.dmgK, A.x, A.z); punch(A.w === 1); } }   // (0.68.0)
             else if (player.on && d < W.reach + 0.45) { hurtPlayer(W.dmg * A.dmgK, A.x, A.z); punch(A.w === 1); }   // (a knife: a stab, the same sound)
         }
         if (A.actT >= dur) A.act = 0;

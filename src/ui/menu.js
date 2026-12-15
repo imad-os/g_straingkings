@@ -120,6 +120,8 @@ function build(name) {
             I.push(act('coop_host', t.co_host, t.v_co_host, t.p_co_host, () => { openMenu(false); E.coopHost(); }));
             I.push(act('coop_join', t.co_join, t.v_co_join, t.p_co_join, () => { openMenu(false); E.coopJoin(); }));
         }
+        if (E.coopGuest()) I.push(act('coop_ff', t.co_ff, (E.coopFF() ? t.on : t.off) + '  ·  ' + t.co_ffHost, t.p_co_ff, () => { }));   // (0.68.0: the host decides)
+        else I.push(opt('coop_ff', t.co_ff, t.p_co_ff, OF(t), E.coopFF() ? 1 : 0, (i) => E.coopFFSet(!!i)));
     } else if (name === 'settings') {
         const M = E.mix();
         I.push(sub('graphics', t.n_graphics, modeText(S, t) + '  ·  ' + valueText(S, 'res', t), t.p_graphics, go('graphics')));

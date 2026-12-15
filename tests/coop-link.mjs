@@ -26,8 +26,8 @@ function wire(L, side, opts) {
     L.link.hooks.closed = (why, was) => log.closed.push([why, was]);
     return log;
 }
-const hello = (ver, career, s16) => () => ['h', 2, ver, career, s16, '', 20, [1, 2, 3], 'tanger'];
-const ME = (over) => Object.assign(['m', 10, 2, -30, 1.5, 'walk', 3, '', 0, 0, 0, 0, 0, 100, 0], over || {});
+const hello = (ver, career, s16) => () => ['h', 3, ver, career, s16, '', 20, [1, 2, 3], 'tanger'];
+const ME = (over) => Object.assign(['m', 10, 2, -30, 1.5, 'walk', 3, '', 0, 0, 0, 0, 0, 100, 0, 2, 1], over || {});   // (0.68.0: his stars, his fate)
 
 // 1) a good hello both ways, then messages
 {
@@ -49,15 +49,35 @@ const ME = (over) => Object.assign(['m', 10, 2, -30, 1.5, 'walk', 3, '', 0, 0, 0
     check(lh.me.length === 2 && Array.isArray(lh.me[1][14]), 'a body message with a car');
     G.send(ME({ 14: [3, 1, 2, 3, 0.5, 0.2, 0.3, 0.4, 1] })); G.send(ME({ 14: Object.assign(CAR.slice(), { 15: 9 }) })); G.send(ME({ 14: Object.assign(CAR.slice(), { 1: 1000 }) })); await tick();
     check(lh.me.length === 2, 'old (0.66.0) car messages and a bad seat or style dropped');
+    G.send(ME({ 15: 6 })); G.send(ME({ 16: 3 })); G.send(ME().slice(0, 15)); await tick();
+    check(lh.me.length === 2 && lh.me[0][15] === 2 && lh.me[0][16] === 1, 'stars over 5, an unknown fate or an old (0.67.0) body message dropped');
     const lw = [], ll = [];
     H.link.hooks.world = (m) => lw.push(m); G.link.hooks.world = (m) => lw.push(['guest', m]);
     H.link.hooks.left = (m) => ll.push(m);
-    H.send(['w', 600, 2, 0.8, 0.9, 0, 0.3, -1.5]); G.send(['w', 600, 2, 0.8, 0.9, 0, 0.3, -1.5]); await tick();
+    H.send(['w', 600, 2, 0.8, 0.9, 0, 0.3, -1.5, 1]); G.send(['w', 600, 2, 0.8, 0.9, 0, 0.3, -1.5, 0]); await tick();
     check(lw.length === 1 && lw[0][0] === 'guest' && lw[0][1][1] === 600, "the host's clock and sky reach the guest; the guest's are not taken by the host");
-    H.send(['w', 1440, 2, 0, 0, 0, 0, 0]); H.send(['w', 60, 7, 0, 0, 0, 0, 0]); H.send(['w', 60, 1]); await tick();
-    check(lw.length === 1, 'a bad clock, weather kind or short world message dropped');
+    check(lw[0][1][8] === 1, 'friendly fire from the host');
+    H.send(['w', 1440, 2, 0, 0, 0, 0, 0, 0]); H.send(['w', 60, 7, 0, 0, 0, 0, 0, 0]); H.send(['w', 60, 1]); H.send(['w', 600, 2, 0.8, 0.9, 0, 0.3, -1.5]); await tick();
+    check(lw.length === 1, 'a bad clock, weather kind, short or old (0.67.0) world message dropped');
     G.send(['L', 5, 103, 10, 2, -30, 1.2, 0.5, 0.5, 0.5, 1]); G.send(['L', 0, 1, 0, 0, 0, 0, 0, 0, 0, 0]); G.send(['L', 5, 1, 0, 0, 0, 0, 0, 0, 0]); G.send(['L', 5, 1, 1e9, 0, 0, 0, 0, 0, 0, 0]); await tick();
     check(ll.length === 1 && ll[0][1] === 5 && ll[0][10] === 1, 'a car left in the street arrives; no id, short or far ones dropped');
+    // (0.68.0) fighting together: shots, enemies, hits, damage, help
+    const lf = { shot: [], foes: [], hit: [], hurt: [], help: [] };
+    for (const k in lf) H.link.hooks[k] = (m) => lf[k].push(m);
+    G.send(['S', 1, 2, 3, 10, 2, 30, 2]); G.send(['S', 1, 2, 3, 10, 2, 30, 64]); G.send(['S', 1, 2, 3, 10, 2]); G.send(['S', NaN, 2, 3, 10, 2, 30, 2]); await tick();
+    check(lf.shot.length === 1 && lf.shot[0][7] === 2, 'a shot arrives; a bad weapon, short or NaN one dropped');
+    const FOE = (o) => Object.assign([3, 12, 1, -20, 0.5, 'run', 4, 1, 2, 2, -1, 0], o || {});
+    G.send(['E', FOE(), FOE({ 0: 4, 7: 0, 10: 3, 11: 1 })]); G.send(['E']); await tick();
+    check(lf.foes.length === 2 && lf.foes[0].length === 3 && lf.foes[1].length === 1, 'enemies arrive (an empty list too: all gone)');
+    G.send(['E', FOE({ 0: 0 })]); G.send(['E', FOE({ 0: 65 })]); G.send(['E', FOE({ 5: '<b>' })]); G.send(['E', FOE({ 8: 4 })]); G.send(['E', FOE().slice(0, 11)]); G.send(['E', FOE(), 5]);
+    G.send(['E', FOE(), FOE(), FOE(), FOE(), FOE(), FOE(), FOE(), FOE(), FOE()]); await tick();
+    check(lf.foes.length === 2, 'bad enemies dropped (id 0 or over 64, HTML clip, bad state, short, not a list, more than 8)');
+    G.send(['K', 3, 25, 10, -20, 1]); G.send(['K', 0, 25, 10, -20, 1]); G.send(['K', 3, 900, 10, -20, 1]); G.send(['K', 3, -5, 10, -20, 1]); await tick();
+    check(lf.hit.length === 1 && lf.hit[0][2] === 25, 'a hit arrives; id 0, too much or negative damage dropped');
+    G.send(['H', 12.5, 10, -20]); G.send(['H', 0, 10, -20]); G.send(['H', 600, 10, -20]); G.send(['H', 5, NaN, 0]); await tick();
+    check(lf.hurt.length === 1 && lf.hurt[0][1] === 12.5, 'damage arrives; none, too much or NaN dropped');
+    G.send(['U', 1]); G.send(['U', 2]); G.send(['U', 3]); G.send(['U', '1']); await tick();
+    check(lf.help.length === 2 && lf.help[0] === 1 && lf.help[1] === 2, 'help up / free arrive; others dropped');
     let n = 0; H.link.sentT = 0; for (let i = 0; i < 10; i++) { const before = H.link.sentT; H.sendMe(1000 + i * 10, ME()); if (H.link.sentT !== before) n++; }
     check(n === 2, 'sendMe throttled to about 15 a second (got ' + n + ' in 100 ms)');
     G.leave('left'); await tick();

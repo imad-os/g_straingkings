@@ -173,7 +173,7 @@ export function playFrame(dt, t, eye, yaw, show, where, vp) {
     if (!root) return;
     if (show !== shown.show) { shown.show = show; root.style.display = show ? 'block' : 'none'; if (show) applyOpts(); }
     // the fate card fades in and out over the picture (also while the rest is hidden)
-    const f = game.over && game.overT > 1.2 ? game.over : '';
+    const f = game.over && game.cardT > 1.2 && !game.wait ? game.over : '';   // (0.68.0: not while the friend can still help him)
     if (f !== shown.fate) {
         shown.fate = f; E.fate.classList.toggle('on', !!f);
         if (f) { E.fateT.textContent = f === 'dead' ? t.fateDead : t.fateBusted; E.fateS.textContent = (f === 'dead' ? t.fateDeadSub : t.fateBustedSub) + (game.lost ? '   −' + money(game.lost) + ' DH' : ''); }

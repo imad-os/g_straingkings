@@ -214,6 +214,8 @@ export function policeStep(dt, planes) {
     for (let i = 0; i < CARS.length; i++) { const c = CARS[i]; if (c.mode) stepCar(c, dt, planes, on); }
     beacons();
 }
+// (0.68.0 Play together) the friend's stars on my device too: one wanted level for the team (raised only; src/main.js coopStars)
+export function teamLevel(l, x, z) { if (l > heat.level) setLevel(l, x, z); }
 export function loseHeat() {
     if (heat.level > 0) log('lost', heat.cx, heat.cz, heat.level, 0); scan.searching = false;
     dropWitnesses(); heat.dsc = 0;

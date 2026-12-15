@@ -2,8 +2,9 @@
 
 Since **version 0.66.0** two people can play Tanger City together as teammates, each on their own device: two TVs, a TV and
 a phone, or a TV and a computer, each with **My PC** and the game installed. Version 0.67.0 (phase 3 of
-`docs/MULTIPLAYER_PLAN.md`) adds riding in one car and a shared clock and weather; later versions add more (see "What is not
-shared yet" below).
+`docs/MULTIPLAYER_PLAN.md`) adds riding in one car and a shared clock and weather. Version 0.68.0 (phase 4) adds fighting
+together: shots seen on both screens, enemies who fight both players, one wanted level, and helping each other up; later
+versions add more (see "What is not shared yet" below).
 
 ## What you need
 
@@ -74,14 +75,41 @@ game ends, the guest gets back the clock they had before joining and their own w
 **Slow motion (Focus) is off** while you play together, because both players share one clock: "Slow motion is off while you
 play together".
 
-## What is not shared yet (version 0.67.0)
+## Fighting together (0.68.0)
+
+- **Each player's shots are seen and heard on the other's screen**: the flash at the gun, the shot (quieter far away) and
+  the sparks where it went.
+- **The enemies of each player are on both screens**: the police and the gangs after your friend are drawn in your game
+  (up to 8 near your friend), with their guns and caps. You can shoot them, punch them and hit them with a bat; the hit
+  counts in your friend's game, where they fall. Your aim's lock-on and assist pick them like your own enemies.
+- **Enemies go for both of you**: an enemy nearer your friend than you (within 30 m) goes for your friend, and what it does
+  to them hurts them in their game.
+- **Friendly fire** (Play together > Friendly fire): **Off** by default, so your shots and blows never hurt your friend and
+  the aim never locks onto them. Only the host can change it; the guest sees "set by the host". When it is On, a shot or a
+  blow on your friend hurts them (never while they are down or in a car).
+- **One wanted level for the team**: the host's stars count. The guest gets the host's stars and loses them when the host
+  loses them; when the guest's own stars go up (a crime the guest did), the host's go up to match. In the police career
+  nobody is hunted, as in solo play.
+
+## Helping each other (0.68.0)
+
+- When you go **down** or get **arrested** while your friend is near and in play, you are not sent to the hospital or the
+  police station yet: "You are down. <name> can help you up (Back: give up)" (or "can free you"). You wait up to 30
+  seconds; Back (or B on a controller) gives up and goes on as in solo play.
+- Your friend walks up to you and sees the prompt **Help <name> up** or **Free <name>**; OK (or A) does it. You are back
+  on your feet where you lie, with about a third of your health, and no hospital bill or bail. Freed from the police, you
+  have a few seconds to get away before the officers try again. Your wanted level stays.
+- If you are both down or arrested, or your friend is in another town, or 30 seconds pass, it goes on as in solo play.
+
+## What is not shared yet (version 0.68.0)
 
 Each player's world still runs on its own device. So:
-- **Traffic, people, the police and missions are each player's own**: the cars and people around your friend on their screen
-  are not the ones on yours, and a mission or a police chase is only in the game of the player who started it.
+- **Traffic, passers-by and missions are each player's own**: the cars and people walking around your friend on their
+  screen are not the ones on yours, and a mission is only in the game of the player who started it. Only enemies (the
+  police and gangs after a player) are drawn on both screens.
 - Your friend's car is drawn without physics in your game: your car drives through it, and a crash on one screen is not on
-  the other.
-- **Shots do not hit the friend**, and their shots do not hit anyone in your game yet.
+  the other. Your car also goes through your friend's enemies (they are not knocked down).
+- Each player's kills count in the game of the player whose enemy it was.
 
 ## How to stop
 

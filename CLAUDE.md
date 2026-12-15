@@ -905,6 +905,24 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   quit mid-music continues on the next ride). Every vehicle with the radio goes through the one `inCar` edge in main.js (stolen /
   police / patrol cars too; boats and aircraft have no radio). Dev: `SK.openAppId`. Check: `tests/radio.mjs` section 4 (needs the newer SDK
   `_ref/g/sdk`: the old one lacks `MyPC.back`).
+- **0.68.0 Play together, phase 4: fighting together, one wanted level, helping each other** (owner 2026-12-15: "Start phase 4";
+  plan `docs/MULTIPLAYER_PLAN.md` phase 4, guide `docs/guide/play-together.md`). `PROTO` 3: `m` gains `[15]` stars and `[16]` fate (0 /
+  1 down / 2 arrested); `w` gains `[8]` friendly fire; new `S` (a shot: gun xyz, target xyz, weapon; from combat `hooks.shot`, 40 ms
+  apart), `E` (the enemies near the friend, 10 a second, up to 8 entries `[id = agent index + 1, x y z h, clip, frame, role, state 1 dead
+  2 fired, weapon, unit, body]`, an empty list once when none are left), `K` (a hit on one of his: id, damage, from x z, shot), `H`
+  (damage to him), `U` (1 helped up, 2 freed). src/net/foes.js: `foesOut` (mine), `foesMsg` / `foesStep` (his drawn as 8 ghost persons
+  in `crowd.extra`, `P.ghost` = id, dressed by `ghostOutfit` in agents.js, hidden after 600 ms or in another town), `foesDraw` (guns,
+  caps). combat.js `hurt`: a `P.ghost` goes to `hooks.ghostHit` (main.js: `K`, or with friendly fire on the friend `mateT.dmg` -> `H`)
+  and nothing else; `arms.byMate` while his `K` is applied (no kill counted for me); the friend (`ghost -1`) is never a lock-on or
+  assist target; fight.js `knockDown` skips ghosts. agents.js `mateT` (main.js sets it: the friend on foot, in play, here): a hostile
+  agent (not arresting, not a passer-by) nearer him than me within 30 m goes for him (`A.onMate`), fire / fists / melee add to
+  `mateT.dmg`; `A.fired` set in `fire()` for `E`. Stars: police.js `teamLevel`; `coopStars` (host takes the guest's on a rise; guest
+  takes the host's and `loseHeat` when the host's drop to 0). Fate: `game.wait` / `game.cardT` (state.js; the card and the respawn
+  follow `cardT`, which stops while waiting); `coopWait` (friend here and in play, 30 s, `COOP.giveUp` by Back / B); `coopHelpKind`
+  / `coopHelp` (prompt `T`, A in `padInteract`, OK on the remote); `link.hooks.help` puts him back where he lies (hp at least 35 %,
+  no cost; busted: arresting officers `arrestT = -4`). Menu: Play together > Friendly fire (the host's choice, `COOP.ffMine`; the
+  guest sees it read-only). Strings: 11 new keys in src/i18n-coop.js (4 languages). Check: `tests/coop-link.mjs` (32),
+  `tests/coop-fight.mjs` (20: the `E` round trip). Not tried on devices yet.
 - **0.67.0 Play together, phase 3: riding in one car, the host's clock and weather** (owner 2026-12-15: "Start phase 3"; plan
   `docs/MULTIPLAYER_PLAN.md` phase 3, guide `docs/guide/play-together.md`). `PROTO` 2: the `m` message's car is now 18 numbers
   (`[id, style + 100 x model, origin xyz, quaternion, velocity, rgb, seat, flags 1 patrol 2 siren, forward speed]`); new `w` (host only:
