@@ -79,15 +79,19 @@ jobs:
         run: |
           only=",${{ github.event.inputs.only }},"
           if [ "$only" != ",," ]; then case "$only" in *",buildings,"*) echo "go=1" >> "$GITHUB_OUTPUT";; *) echo "go=0" >> "$GITHUB_OUTPUT";; esac
-          elif [ -f data/osm/towns/sidikacem-buildings.json ]; then echo "go=0" >> "$GITHUB_OUTPUT"
+          elif [ -f data/osm/towns/sidikacem-buildings.json ] && [ -f data/osm/towns/soukelarbaa-buildings.json ]; then echo "go=0" >> "$GITHUB_OUTPUT"
           else echo "go=1" >> "$GITHUB_OUTPUT"; fi
       - if: steps.want.outputs.go == '1'
-        run: node tools/footprints.mjs sidikacem
+        run: |
+          only=",${{ github.event.inputs.only }},"
+          for t in sidikacem soukelarbaa; do
+            if [ "$only" != ",," ] || [ ! -f data/osm/towns/$t-buildings.json ]; then node tools/footprints.mjs $t; fi
+          done
       - if: steps.want.outputs.go == '1'
         run: |
           git config user.name "osm-bot"
           git config user.email "osm-bot@users.noreply.github.com"
           git add data/osm/towns
-          git commit -m "Building outlines of Sidi Kacem's map (Microsoft Global ML Building Footprints, ODbL)" || exit 0
+          git commit -m "Building outlines of the towns' maps (Microsoft Global ML Building Footprints, ODbL)" || exit 0
           for i in 1 2 3 4 5; do git pull --rebase origin main && git push origin HEAD:main && exit 0; sleep $((i * 7)); done
           exit 1
