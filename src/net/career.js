@@ -73,7 +73,8 @@ export function onAccept() { if (acceptCall()) E.toast(E.say('co_took').replace(
 // his order on one of my suspects: done here, what it did back to him
 const MR = ['R', '', 0, 0, 0];
 export function onOrder(m) {
-    const id = CMDS[m[1] | 0], A = m[2] > 0 ? mateFoe(m[2] | 0) : null; if (!id) return;
+    const id = CMDS[m[1] | 0]; let A = m[2] > 0 ? mateFoe(m[2] | 0) : null; if (!id) return;
+    if (A && Math.hypot(A.x - m[5], A.z - m[6]) > 4) A = null;   // (0.70.1: not where he saw it: that one went and another took its place)
     const r = mateOrder(id, A, m[3], m[4]);
     MR[1] = r[0] || ''; MR[2] = r[1]; MR[3] = r[2]; MR[4] = r[3]; send(MR);
     if (r[2]) E.toast(E.say('co_arrested').replace('%s', nm()), 3000);
@@ -115,7 +116,7 @@ export function mateQuick(px, pz, h) {
     return best;
 }
 // an order of mine on his call (the wheel, or A): to the suspect shown, else the nearest in reach; '' sent, else a message key
-const MO = ['O', 0, 0, 0, 0], RNG = { stop: 24, hands: 16, down: 16, letgo: 7, cuff: 4, search: 4, arrest: 4, send: 8 };
+const MO = ['O', 0, 0, 0, 0, 0, 0], RNG = { stop: 24, hands: 16, down: 16, letgo: 7, cuff: 4, search: 4, arrest: 4, send: 8 };
 export function mateCommand(id, G, px, pz) {
     const C = cop.call; if (!C || !C.mate) return 'c_noCall';
     if (id === 'accept') { if (C.st !== 0) return 'c_already'; send(['A']); return 'c_accepted'; }
@@ -128,7 +129,7 @@ export function mateCommand(id, G, px, pz) {
         for (let i = 0; i < GH.length; i++) { const Q = GH[i]; if (!Q || !Q.id || !Q.P.on || Q.dead || !Q.sus || Q.sus >= 13) continue; const q = (Q.x - px) ** 2 + (Q.z - pz) ** 2; if (q < bd) { bd = q; T = Q; } }
         if (!T) return id === 'stop' || id === 'hands' || id === 'down' ? 'c_noOne' : 'c_noSuspect';
     }
-    MO[1] = k; MO[2] = T ? T.id : 0; MO[3] = Math.round(px * 10) / 10; MO[4] = Math.round(pz * 10) / 10; send(MO);
+    MO[1] = k; MO[2] = T ? T.id : 0; MO[3] = Math.round(px * 10) / 10; MO[4] = Math.round(pz * 10) / 10; MO[5] = T ? Math.round(T.x * 10) / 10 : 0; MO[6] = T ? Math.round(T.z * 10) / 10 : 0; send(MO);   // (0.70.1: where he saw it)
     return '';
 }
 // what my order did, from his device
@@ -210,6 +211,7 @@ export function onAnswer(m) {
     if (g.kind === 1) { if (game.money < g.val) { E.toast(E.say('co_gNoMoney'), 3000); return; } E.money(-g.val, 'gift'); }
     else {
         const w = g.val; if (!arms.have[w]) { E.toast(E.say('co_gNoWeapon'), 3000); return; }
+        const W = WEAPONS[w]; g.ammo = W && !W.melee ? Math.min(1e4, (arms.mag[w] | 0) + (arms.ammo[w] | 0)) : 0;   // (0.70.1: the ammo he has now, not when he offered)
         arms.have[w] = false; arms.mag[w] = 0; arms.ammo[w] = 0; if (arms.cur === w) arms.cur = 0;
     }
     send(['J', g.n, g.kind, g.val, g.ammo]);

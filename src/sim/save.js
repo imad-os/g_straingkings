@@ -26,11 +26,11 @@ export function saveGame(tod, keepPos) {
     let p = [Math.round(x * 10), Math.round(z * 10), Math.round(h * 100)];
     if (!on && drive.on && drive.own) p = [Math.round((x + Math.cos(h) * 1.9) * 10), Math.round((z - Math.sin(h) * 1.9) * 10), p[2]];   // (0.30.0: his own car is saved where it is: he stands by its door)
     if (!p.every(Number.isFinite)) keepPos = true;                  // (0.53.3: a broken position is never saved: the last good one stays)
-    let rg = region.id;
-    if (keepPos || saveOpt.keepPos) { const old = MyPC.load(slotKey(), null); if (old && old.p) { p = old.p; rg = old.rg || 'tanger'; } }   // (0.16.31: in a room: the last place outside)
+    let rg = region.id, clk = Math.floor(clock.min), td = tod;
+    if (keepPos || saveOpt.keepPos) { const old = MyPC.load(slotKey(), null); if (old && old.p) { p = old.p; rg = old.rg || 'tanger'; if (saveOpt.keepPos && typeof old.clk === 'number') { clk = old.clk; if (typeof old.tod === "number") td = old.tod; } } }   // (0.16.31: in a room: the last place outside)   // (0.70.1 Play together: the guest's own clock, not the host's)
     MyPC.save(slotKey(), { v: 1, cr: career.id, pc: careerSave(), m: story.idx, money: Math.round(game.money), rep: game.rep, d: game.deaths, a: game.arrests, k: game.kills,
         w: arms.have.map(b => (b ? 1 : 0)), ammo: Array.from(arms.ammo), mag: Array.from(arms.mag), cur: arms.cur, ar: Math.round(player.armour || 0), own: Object.keys(shops.owned), bz: bizSave(), jobs: jobsSave(), gg: gigSave(), gv: garageSave(), gf: romanceSave(), vc: viceSave(), mm: memSave(), cl: clothesSave(),
-        p, rg, tod, clk: Math.floor(clock.min), trk: story.track ? 1 : 0 });
+        p, rg, tod: td, clk, trk: story.track ? 1 : 0 });
 }
 // the saved run (null: a new story)
 export function loadGame() {

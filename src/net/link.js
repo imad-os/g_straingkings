@@ -18,20 +18,20 @@
 //   ['U', kind]   I helped him: 1 up on his feet, 2 freed from the police
 // (0.69.0, docs/MULTIPLAYER_PLAN.md phase 5: careers together; the host's calls, cases and missions are the team's: src/net/career.js)
 //   ['C', kind (-1 none), x, z, state, seconds, phase, suspects, arrested, case, result]   from the host: his police call (the guest's copy)
-//   ['A']   from the guest: he takes the call offered      ['O', order, suspect id, x, z]   from the guest: an order to one of the host's suspects
+//   ['A']   from the guest: he takes the call offered      ['O', order, suspect id, x, z, suspect x, z]   from the guest: an order to one of the host's suspects (0.70.1: where he saw it)
 //   ['R', message, XP, arrested, found]   from the host: what the order did
 //   ['P', kind (1 call, 2 mission passed, 3 mission failed), pay, XP, rep, mission, call kind]   from the host: the guest's share
 //   ['Q', mission (-1 none), x, z, target]   from the host: his story mission, the guest as backup
 //   ['G', n, kind (1 money, 2 weapon), amount or weapon, ammo] an offer   ['g', n, yes]   his answer   ['J', n, kind, amount or weapon, ammo]   given
 //   ['Y', line]   a quick line      ['Z', x, z]   a spot marked on the map
 // (0.70.0, docs/MULTIPLAYER_PLAN.md phase 6: travel, rejoin, polish)
-//   ['T', town, minutes, fare]   from the host: he bought the coach to that town, the guest comes along?  (town '' : he went without him)
-//   ['t', answer]   from the guest: 1 coming (he paid his own fare), 0 staying (he leaves the game), 2 not enough money
+//   ['T', town, minutes, fare, step]   from the host: step 0 he asks (his fare kept aside), 1 go (both ride now), 2 he cannot go after all  (town '' : he went without him)   (0.70.1: step)
+//   ['t', answer]   from the guest: 1 coming (he pays his own fare on the host's go), 0 staying (he leaves the game), 2 not enough money
 //   ['p', paused]   1 My PC's menu is over my game (sent each second while it is), 0 back      ['X', money, XP, arrests, kills]   my session so far (every 10 s)
 //   a dropped guest (no bye): the host keeps the room open 60 s for the same friend (st 'wait'), and his Join comes back in
 //   ['o', body, col[]]  his outfit changed      ['r', region]  he is in another town now      ['b', why]  bye (he left, or his side refused)
 // Nothing of the friend's own game (money, bag, phone, saves) ever comes here: each device keeps its own (plan section 2).
-export const PROTO = 5;   // (0.67.0: 2, the car's full state, the host's world, cars left) (0.68.0: 3, fighting together) (0.69.0: 4, careers together) (0.70.0: 5, travel, rejoin, pause)
+export const PROTO = 6;   // (0.67.0: 2, the car's full state, the host's world, cars left) (0.68.0: 3, fighting together) (0.69.0: 4, careers together) (0.70.0: 5, travel, rejoin, pause) (0.70.1: 6, the coach's go, where a suspect was seen)
 export const link = {
     on: false,          // a friend is connected and said a hello we accept
     host: false,        // this device opened the room
@@ -62,7 +62,7 @@ export function hostGame(hello) {
     return MyPC.multiplayer.host({ max: 1 }).then((session) => {
         link.session = session;
         session.onPeer((peer) => {
-            if (link.peer || (link.st === 'wait' && typeof peer.name === 'string' && link.waitName && peer.name.slice(0, 40) !== link.waitName)) { try { peer.close(); } catch (e) { } return; }   // (0.70.0: while waiting, only the same friend)
+            if (link.peer || (link.st === 'wait' && (typeof peer.name !== 'string' || !link.waitName || peer.name.slice(0, 40) !== link.waitName))) { try { peer.close(); } catch (e) { } return; }   // (0.70.0: while waiting, only the same friend; 0.70.1: one with no name can not be told apart, nobody then)
             attach(peer);
         });
         return true;
@@ -182,7 +182,7 @@ function onMsg(m) {
     }
     if (k === 'A') { if (link.host && m.length === 1 && link.hooks.accept) link.hooks.accept(); return; }
     if (k === 'O') {
-        if (!link.host || m.length !== 5 || !num(m[1], 9) || m[1] < 0 || !num(m[2], 64) || m[2] < 0 || !num(m[3], 1e6) || !num(m[4], 1e6)) return;
+        if (!link.host || m.length !== 7 || !num(m[1], 9) || m[1] < 0 || !num(m[2], 64) || m[2] < 0 || !num(m[3], 1e6) || !num(m[4], 1e6) || !num(m[5], 1e6) || !num(m[6], 1e6)) return;
         if (link.hooks.order) link.hooks.order(m);
         return;
     }
@@ -211,7 +211,7 @@ function onMsg(m) {
     if (k === 'Y') { if (m.length === 2 && num(m[1], 7) && m[1] >= 0 && link.hooks.line) link.hooks.line(m[1] | 0); return; }
     if (k === 'Z') { if (m.length === 3 && num(m[1], 1e6) && num(m[2], 1e6) && link.hooks.ping) link.hooks.ping(m[1], m[2]); return; }
     // (0.70.0) travel, pause, the session's numbers
-    if (k === 'T') { if (!link.host && m.length === 4 && (m[1] === '' || str(m[1], 24)) && num(m[2], 1440) && m[2] >= 0 && num(m[3], 1e5) && m[3] >= 0 && link.hooks.trip) link.hooks.trip(m); return; }
+    if (k === 'T') { if (!link.host && m.length === 5 && (m[1] === '' || str(m[1], 24)) && num(m[2], 1440) && m[2] >= 0 && num(m[3], 1e5) && m[3] >= 0 && (m[4] === 0 || m[4] === 1 || m[4] === 2) && link.hooks.trip) link.hooks.trip(m); return; }
     if (k === 't') { if (link.host && m.length === 2 && (m[1] === 0 || m[1] === 1 || m[1] === 2) && link.hooks.tripAnswer) link.hooks.tripAnswer(m[1]); return; }
     if (k === 'p') { if (m.length === 2 && (m[1] === 0 || m[1] === 1) && link.hooks.paused) link.hooks.paused(m[1] === 1); return; }
     if (k === 'X') { if (m.length === 5 && num(m[1], 1e9) && num(m[2], 1e9) && num(m[3], 1e6) && m[3] >= 0 && num(m[4], 1e6) && m[4] >= 0 && link.hooks.sum) link.hooks.sum(m); return; }

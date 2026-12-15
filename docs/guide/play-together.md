@@ -128,13 +128,17 @@ In the pause menu, **Play together** has three more rows while your friend is in
 ## Taking the coach together (0.70.0)
 
 Only the host buys the coach ticket while you play together (the guest's bus station says "Only the host can buy the coach
-while you play together"). When the host picks a town, the guest sees "<name> is taking the coach to <town>: come along?"
-and the **Play together** screen opens with two rows:
-- **Come along to <town>** (with the fare): the guest pays their own fare and both arrive in the town together.
+while you play together). When the host picks a town, the host's fare is taken at once and the guest sees "<name> is
+taking the coach to <town>: come along?". On foot and out of trouble, the **Play together** screen opens with two rows;
+driving, wanted or in a fight, the guest is told to answer in the pause menu, Play together, instead (0.70.1):
+- **Come along to <town>** (with the fare): the guest pays their own fare when the host sets off, and both arrive in the
+  town together.
 - **Stay here**: the guest leaves the game and plays on alone.
 
-If the guest does not have the fare, nobody goes and the host is told to give them money first. With no answer in 30
-seconds the host goes alone and the guest leaves the game ("<name> went on without you").
+If the guest does not have the fare, nobody goes and the host gets the fare back; give them money first. If the host
+started a mission or got wanted stars while waiting, nobody goes, the host gets the fare back and the guest is told
+"<name> can not take the coach now". With no answer in 30 seconds the host goes alone and the guest leaves the game
+("<name> went on without you"). If the host's town fails to load, the guest is taken back to the host after 90 seconds.
 
 ## Pauses and menus (0.70.0)
 
@@ -156,7 +160,7 @@ Phone games (the arcade on the phone) still pause your own game.
 
 When you leave, a banner shows what each of you did in this game: money earned, police XP, arrests and kills.
 
-## What is not shared yet (version 0.70.0)
+## What is not shared yet (version 0.70.1)
 
 Each player's world still runs on its own device. So:
 - **Traffic and passers-by are each player's own**: the cars and people walking around your friend on their screen are
@@ -175,7 +179,8 @@ on; the guest goes back to their own place.
 
 If the Wi-Fi drops or one device stops for 5 seconds (0.70.0):
 - **The guest dropped:** the host's room stays open for one minute ("Waiting for <name> to come back"). Only the same
-  friend can join in that minute. After it, the room closes.
+  friend can join in that minute (a friend with no My PC name can not be told apart, so nobody can). After it, the room
+  closes.
 - **On the guest's side:** the guest goes back to their own place and sees "Lost the link with <name>. Join again within a
   minute to go back where you were". Picking **Join** again within the minute puts them back where they were in the host's
   town.

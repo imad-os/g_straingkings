@@ -905,6 +905,14 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   quit mid-music continues on the next ride). Every vehicle with the radio goes through the one `inCar` edge in main.js (stolen /
   police / patrol cars too; boats and aircraft have no radio). Dev: `SK.openAppId`. Check: `tests/radio.mjs` section 4 (needs the newer SDK
   `_ref/g/sdk`: the old one lacks `MyPC.back`).
+- **0.70.1 Play together: fixes from the code review** (owner 2026-12-15: "Fix all 8"). `PROTO` 6. Coach: the host's fare is
+  taken at the ask (back on no answer to go, a poor guest, the link closing), `T` gains a 5th field step (0 ask, 1 go, 2 he can not go
+  after all); the guest answers `t` and pays and rides only on the go (`tripRide`); `tripGo` checks `travelWhy` again before the host
+  sets off; the invite opens the menu only on foot and out of trouble (else `co_tMenu` in the toast); a guest's `COOP.tripTo` is given
+  up after 90 s. A swapped guest's `career` key is put back to his own right after the swap; `saveOpt.keepPos` saves keep the old
+  `clk` / `tod` (src/sim/save.js). Weapon gift: ammo counted when given (src/net/career.js onAnswer). Rejoin: nobody when the dropped
+  friend had no name (src/net/link.js). `co_lost` says "if they are still playing". `O` gains where the guest saw the suspect; the host
+  drops the order if its agent is over 4 m from there. Checks: tests/coop-link.mjs.
 - **0.70.0 Play together, phase 6: coach together, rejoin, pauses, summary, friend arrow** (owner 2026-12-15: "Start phase 6"; plan
   `docs/MULTIPLAYER_PLAN.md` phase 6, guide `docs/guide/play-together.md`). `PROTO` 5. New messages: `T` (host -> guest: town id or ''
   for "went without you", ride minutes, fare), `t` (guest -> host: 0 stay, 1 come, 2 cannot pay), `p` (0 / 1 My PC pause, re-sent every

@@ -1086,15 +1086,16 @@ function travelTo(id) {
     const w = travelWhy(); if (w) return w;
     const price = fare(region.id, id); if (price > game.money) return 'noMoney';
     if (link.st === 'ok' && link.host) {                              // (0.70.0 Play together: the guest is asked first; both go, or he leaves)
-        COOP.trip = { id, price, t: performance.now() }; coopSend(['T', id, rideMinutes(region.id, id), fare(region.id, id)]);
+        why('bus', id); game.money -= price;                          // (0.70.1: his fare kept aside while the guest answers; back to him if nobody goes)
+        COOP.trip = { id, price, t: performance.now() }; coopSend(['T', id, rideMinutes(region.id, id), price, 0]);
         openMenu(false); toast(t.co_tAsk.replace('%s', link.name || t.co_friend), 6000); return '';
     }
     return travelGo(id);
 }
-function travelGo(id) {                                               // (0.70.0: the ticket bought and the ride; the host's after the guest's answer)
-    if (travelBusy || id === region.id || !regionOf(id)) return '';
-    const price = fare(region.id, id); if (price > game.money) return 'noMoney';
-    why('bus', id); game.money -= price;
+function travelGo(id, paid) {                                         // (0.70.0: the ticket bought and the ride; the host's after the guest's answer)   // (0.70.1 paid: his fare already taken at the ask)
+    if (travelBusy || id === region.id || !regionOf(id)) { if (paid) game.money += paid; return ''; }
+    const price = paid || fare(region.id, id); if (!paid && price > game.money) return 'noMoney';
+    if (!paid) { why('bus', id); game.money -= price; }
     openMenu(false); endActivities();
     switchRegion(id, true, rideMinutes(region.id, id)).then(ok => { if (!ok) game.money += price; toast((ok ? t.tv_arrive : t.tv_fail).replace('%s', nameOf(id, (info && info.lang) || 'en')), 4500); uiSound(ok ? 'ok' : 'back'); });   // (0.59.2: a town that fails to load: back where he was, fare refunded)
     return '';
@@ -1147,7 +1148,7 @@ const MATE_CARS = [MCAR];
 const COOP = { pre: null, swapped: false, placed: true, rg: '', tag: null, tagX: -1e4, tagY: -1e4, tagV: -1, tagOn: false,
     ids: 0, lastNet: 0, wT: 0, wHeld: false, held0: false, held: {}, MW: ['w', 0, 0, 0, 0, 0, 0, 0, 0], ML: ['L', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
     ff: false, ffMine: false, eT: 0, sT: 0, MS: ['S', 0, 0, 0, 0, 0, 0, 0], MK: ['K', 0, 0, 0, 0, 0], MH: ['H', 0, 0, 0], mStars: 0, waitT: 0, waitSaid: false, giveUp: false, helpT: 0,
-    trip: null, inv: null, tripTo: '', frozen: false, pT: 0, pInt: 0, s0: null, ms: null, xT: 0, MX: ['X', 0, 0, 0, 0], last: null, lastUse: false, farT: -1e9, pinT: 0, arrow: null, arrowOn: false, arX: -1e4, arY: -1e4, arA: 1e4, tagK: -1 };   // (0.70.0 phase 6: trip / inv: the coach asked / offered; tripTo: the town he rides to with the host; frozen: the host's My PC menu; s0 / ms: the session's numbers (mine at the start, his last); last: where he was when the link dropped (his Join within a minute puts him back); farT: the far-away hint; arrow: the friend off screen)   // (0.68.0 ff: friendly fire as the host set it (ffMine: my choice as a host); eT / sT: my enemies, my shots last sent; mStars: his stars last seen; waitT: how long I have waited for his help)   // (0.67.0 ids: my cars' ids; lastNet: the car I was in; held: his cars kept out of the street while he drives them)
+    trip: null, inv: null, tripTo: '', tripT: 0, frozen: false, pT: 0, pInt: 0, s0: null, ms: null, xT: 0, MX: ['X', 0, 0, 0, 0], last: null, lastUse: false, farT: -1e9, pinT: 0, arrow: null, arrowOn: false, arX: -1e4, arY: -1e4, arA: 1e4, tagK: -1 };   // (0.70.0 phase 6: trip / inv: the coach asked / offered; tripTo: the town he rides to with the host; frozen: the host's My PC menu; s0 / ms: the session's numbers (mine at the start, his last); last: where he was when the link dropped (his Join within a minute puts him back); farT: the far-away hint; arrow: the friend off screen)   // (0.68.0 ff: friendly fire as the host set it (ffMine: my choice as a host); eT / sT: my enemies, my shots last sent; mStars: his stars last seen; waitT: how long I have waited for his help)   // (0.67.0 ids: my cars' ids; lastNet: the car I was in; held: his cars kept out of the street while he drives them)
 function myHello() {
     const P = player.P; if (P) COLS.set(P.col.subarray(0, 24));
     COOP.rg = region.id;
@@ -1170,7 +1171,7 @@ link.hooks.hello = (h) => {
         const x = drive.on ? drive.veh.px : player.x, z = drive.on ? drive.veh.pz : player.z;
         COOP.pre = { career: career.id, rg: region.id, x, z, h: player.h, clk: clock.min }; COOP.placed = false; COOP.swapped = false;
         saveOpt.keepPos = true;
-        if (h.career !== career.id) { COOP.swapped = true; switchCareer(h.career); }
+        if (h.career !== career.id) { COOP.swapped = true; switchCareer(h.career); try { MyPC.save('career', COOP.pre.career); } catch (e) { } }   // (0.70.1: his game closed mid-session opens his own career again)
         const L = COOP.last; COOP.last = null;                        // (0.70.0: back within a minute of a drop, to the same host in the same town: where he was)
         COOP.lastUse = !!L && performance.now() - L.t < 60000 && L.name === link.name && L.rg === h.rg ? L : null;
     }
@@ -1184,7 +1185,7 @@ link.hooks.outfit = (b, col) => mateOutfit(b, col);
 link.hooks.region = () => { if (!link.host) COOP.placed = false; };   // (the host took the coach: the guest follows him)
 link.hooks.failed = () => { if (menuState.open) menuRefresh(); };   // (My PC shows its own errors; a cancel shows nothing)
 link.hooks.closed = (why, was) => {
-    coopPausedOff(); COOP.trip = null; COOP.inv = null; COOP.tripTo = ''; tetherOff(); arrowShow(false);   // (0.70.0)
+    coopPausedOff(); if (COOP.trip) game.money += COOP.trip.price; COOP.trip = null; COOP.inv = null; COOP.tripTo = ''; tetherOff(); arrowShow(false);   // (0.70.0)   // (0.70.1: the host's fare kept aside back to him)
     if (why === 'wait') { coopApart(); foesOff(); mateT.on = false; mateT.dmg = 0; teamOff(); mateOff(); tagShow(false); toast(t.co_back.replace('%s', link.waitName || t.co_friend), 8000); if (menuState.open) menuRefresh(); return; }   // (the host: his room open a minute for the friend who dropped)
     if (why === 'gone') toast(t.co_left.replace('%s', link.waitName || t.co_friend), 5000);
     if (COOP.pre && why === 'closed') { const x = drive.on ? drive.veh.px : player.x, z = drive.on ? drive.veh.pz : player.z; COOP.last = { name: link.name, rg: region.id, x, z, h: player.h, t: performance.now() }; }   // (the guest's link dropped: his Join within a minute brings him back here)
@@ -1416,27 +1417,43 @@ function tetherStep(now) {
 // the coach (src/sim/shops.js 'bus' -> travelTo): the host asks, the guest answers
 link.hooks.trip = (m) => {
     if (m[1] === '') { if (COOP.inv) { COOP.inv = null; toast(t.co_tGone.replace('%s', link.name || t.co_friend), 6000); coopLeave('left'); } return; }   // (he went on without an answer)
+    if (m[4] === 1) { const I = COOP.inv; if (I && I.ans && I.id === m[1]) tripRide(I); return; }   // (0.70.1: the host's go: now both ride)
+    if (m[4] === 2) { if (COOP.inv) { COOP.inv = null; toast(t.co_tCancel.replace('%s', link.name || t.co_friend), 6000); uiSound('back'); if (menuState.open) menuRefresh(); } return; }   // (he can not go after all)
     if (!regionOf(m[1]) || m[1] === region.id) return;
-    COOP.inv = { id: m[1], min: m[2] | 0, price: m[3] | 0, t: performance.now() };
-    toast(t.co_tInv.replace('%s', link.name || t.co_friend).replace('%t', nameOf(m[1], (info && info.lang) || 'en')), 8000); uiSound('ok');
-    menuGo('cooptrip');
+    COOP.inv = { id: m[1], min: m[2] | 0, price: m[3] | 0, t: performance.now(), ans: 0 };
+    const calm = menuState.open || (player.on && !drive.on && !heat.level && !game.over && !seq.on && !cine.on && !player.dead && !story.cur);   // (0.70.1: never a menu over his drive or his fight)
+    toast(t.co_tInv.replace('%s', link.name || t.co_friend).replace('%t', nameOf(m[1], (info && info.lang) || 'en')) + (calm ? '' : '. ' + t.co_tMenu), 9000); uiSound('ok');
+    if (calm) menuGo('cooptrip');
 };
 function coopTripAns(yes) {
-    const I = COOP.inv; if (!I || link.st !== 'ok') return;
+    const I = COOP.inv; if (!I || I.ans || link.st !== 'ok') return;
     if (yes && I.price > game.money) { COOP.inv = null; coopSend(['t', 2]); toast(t.co_tPoorMe.replace('%d', I.price), 6000); uiSound('back'); openMenu(false); return; }
-    COOP.inv = null; coopSend(['t', yes ? 1 : 0]); openMenu(false);
-    if (!yes) { coopLeave('left'); return; }
-    why('bus', I.id); game.money -= I.price; endActivities(); COOP.tripTo = I.id; COOP.placed = true;
+    coopSend(['t', yes ? 1 : 0]); openMenu(false);
+    if (!yes) { COOP.inv = null; coopLeave('left'); return; }
+    I.ans = 1; I.t = performance.now(); toast(t.co_tWait.replace('%s', link.name || t.co_friend), 5000);   // (0.70.1: he pays and rides on the host's go)
+}
+function tripRide(I) {
+    COOP.inv = null;
+    if (I.price > game.money || travelBusy) { toast(t.co_tPoorMe.replace('%d', I.price), 6000); uiSound('back'); coopLeave('left'); return; }   // (he spent it meanwhile: the host goes, he stays on his own)
+    why('bus', I.id); game.money -= I.price; endActivities(); COOP.tripTo = I.id; COOP.tripT = performance.now(); COOP.placed = true;
     switchRegion(I.id, true, I.min).then(ok => { if (!ok) { game.money += I.price; COOP.tripTo = ''; } toast((ok ? t.tv_arrive : t.tv_fail).replace('%s', nameOf(I.id, (info && info.lang) || 'en')), 4500); uiSound(ok ? 'ok' : 'back'); });
 }
 link.hooks.tripAnswer = (a) => {
     const T = COOP.trip; if (!T) return;
     COOP.trip = null; const name = link.name || t.co_friend;
-    if (a === 2) { toast(t.co_tPoor.replace('%s', name).replace('%d', T.price), 6000); uiSound('back'); return; }   // (not enough money: nobody goes; a gift can help)
+    if (a === 2) { game.money += T.price; toast(t.co_tPoor.replace('%s', name).replace('%d', T.price), 6000); uiSound('back'); return; }   // (not enough money: nobody goes; a gift can help)   // (0.70.1: his fare back)
     toast((a ? t.co_tYes : t.co_tNo).replace('%s', name), 4000);
-    const r = travelGo(T.id); if (r) toast(t['msg_' + r] || r, 3000);
+    tripGo(T, a === 1);
 };
-function tripStep(now) { const T = COOP.trip; if (T && now - T.t > 30000) { COOP.trip = null; coopSend(['T', '', 0, 0]); const r = travelGo(T.id); if (r) toast(t['msg_' + r] || r, 3000); } }   // (no answer in 30 s: he goes, the guest leaves)
+function tripStep(now) { const T = COOP.trip; if (T && now - T.t > 30000) { COOP.trip = null; coopSend(['T', '', 0, 0, 0]); tripGo(T, false); } }   // (no answer in 30 s: he goes, the guest leaves)
+// (0.70.1) the host sets off after the answer: still free to go (no mission, no stars meanwhile)? else his fare back and, if the
+// guest is coming, he is told nobody goes; ask: the guest comes along (he rides on the go)
+function tripGo(T, ask) {
+    const w = travelBusy ? 'busy' : travelWhy();
+    if (w) { game.money += T.price; if (ask) coopSend(['T', T.id, 0, 0, 2]); toast(t['st_' + w] || w, 4000); uiSound('back'); return; }
+    if (ask) coopSend(['T', T.id, rideMinutes(region.id, T.id), T.price, 1]);
+    travelGo(T.id, T.price);
+}
 function coopTake() { if (!offerOpen()) return false; offerTake(); promptK = '#'; return true; }
 function teamPin(id, name, x, z) { if (id === 'call' || !nav.on || nav.id === id || nav.id === 'ping' || nav.id === 'mate') navSet('pin', id, name, x, z); }
 teamInit({
@@ -1504,10 +1521,10 @@ function coopStep(dt) {
     if (guest && !cop.team) dropCall();
     cop.team = guest && isPolice(); story.lock = guest; teamStep(dt);
     if (here) tetherStep(now);                                       // (0.70.0: far apart in one town)
-    if (COOP.inv && now - COOP.inv.t > 40000) COOP.inv = null;       // (the host gave up at 30 s ('T' '' ends it here); this only clears a lost one)
+    if (COOP.inv && now - COOP.inv.t > 40000) COOP.inv = null;       // (the host gave up at 30 s ('T' '' ends it here); this only clears a lost one; 0.70.1: answered, t is the answer's time)
     if (link.host || COOP.placed || !link.on || !mate.seen || LOAD.on || travelBusy || seq.on || room.on || game.over || cine.on) return;
     const rg = link.them.rg;
-    if (COOP.tripTo) { if (rg !== COOP.tripTo) return; COOP.tripTo = ''; }   // (0.70.0: on the coach with him: wait until his town is the one we ride to)
+    if (COOP.tripTo) { if (rg !== COOP.tripTo && now - COOP.tripT < 90000) return; COOP.tripTo = ''; }   // (0.70.0: on the coach with him: wait until his town is the one we ride to)   // (0.70.1: his load failed: after 90 s, back to where he is)
     if (rg !== region.id) { if (regionOf(rg)) switchRegion(rg, false, 0); else COOP.placed = true; return; }
     const L = COOP.lastUse;                                           // (0.70.0: back after a drop: where he was)
     if (L) { COOP.lastUse = null; if (drive.on) leaveCar(); placePlayer(L.x, L.z, L.h); camMode = 5; hudText(); COOP.placed = true; toast(t.co_rejoined.replace('%s', link.name || t.co_friend), 4000); return; }
@@ -3326,7 +3343,7 @@ function menuEnv() {
         num: (n) => moneyText(n).replace(' DH', ''),
         hasSave: () => hadSave, moneyText: () => moneyText(game.money), version: () => VERSION,
         coopOk: () => coopSupported() || link.st !== '', coopOn: () => link.st !== '', coopText: () => coopText(), coopHost: () => coopHost(), coopJoin: () => coopJoin(), coopLeave: () => coopLeave('left'),   // (0.66.0)
-        coopTeam: () => link.st === 'ok', coopInv: () => COOP.inv ? COOP.inv : null, coopTripAns: (y) => coopTripAns(y), coopTown: (id) => nameOf(id, (info && info.lang) || 'en'),   // (0.70.0 the coach: his invite)
+        coopTeam: () => link.st === 'ok', coopInv: () => COOP.inv && !COOP.inv.ans ? COOP.inv : null, coopTripAns: (y) => coopTripAns(y), coopTown: (id) => nameOf(id, (info && info.lang) || 'en'),   // (0.70.0 the coach: his invite)
          coopGive: (k, v) => { if (giveOffer(k, v)) openMenu(false); }, coopGiveWhy: (k, v) => giveWhy(k, v), coopWeapon: () => arms.cur > 0 && arms.have[arms.cur] ? t.weapons[arms.cur] : '', coopSay: (i) => { if (sayLine(i)) openMenu(false); }, coopLines: TEAM_LINES, coopPing: () => { const m = mePos(); if (sendPing(m[0], m[1])) openMenu(false); },   // (0.69.0 careers together)
         coopGuest: () => link.st !== '' && !link.host, coopFF: () => (link.st === 'ok' && !link.host ? COOP.ff : COOP.ffMine), coopFFSet: (v) => { COOP.ffMine = v; COOP.wT = 0; },   // (0.68.0 friendly fire: the host's choice)
         back: (on) => { if (MyPC.apiLevel >= 17) MyPC.back(on); },

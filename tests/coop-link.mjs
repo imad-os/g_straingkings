@@ -84,7 +84,7 @@ const ME = (over) => Object.assign(['m', 10, 2, -30, 1.5, 'walk', 3, '', 0, 0, 0
     for (const k in lh5) H.link.hooks[k] = (m) => lh5[k].push(m);
     H.send(['C', 2, 100, -50, 1, 30, 2, 3, 1, 4, 0]); H.send(['C', -1, 0, 0, 0, 0, 0, 0, 0, 0, 0]); H.send(['C', 8, 0, 0, 0, 0, 0, 0, 0, 0, 0]); H.send(['C', 2, 100, -50, 1, 30, 2]); G.send(['C', 2, 100, -50, 1, 30, 2, 3, 1, 4, 0]); await tick();
     check(lc.call.length === 2 && lc.call[0][1] === 2 && lc.call[1][1] === -1, 'a call copy reaches the guest (and its end); bad kind, short or the wrong way dropped');
-    G.send(['A']); G.send(['O', 1, 3, 10, -20]); G.send(['O', 12, 3, 10, -20]); G.send(['O', 1, 3, NaN, 0]); H.send(['O', 1, 3, 10, -20]); H.send(['A']); await tick();
+    G.send(['A']); G.send(['O', 1, 3, 10, -20, 11, -20]); G.send(['O', 12, 3, 10, -20, 0, 0]); G.send(['O', 1, 3, NaN, 0, 0, 0]); G.send(['O', 1, 3, 10, -20]); H.send(['O', 1, 3, 10, -20]); H.send(['A']); await tick();
     check(lh5.accept.length === 1 && lh5.order.length === 1 && lh5.order[0][2] === 3 && lc.order.length === 0, "the guest's accept and order reach the host; bad or wrong way dropped");
     H.send(['R', 'arrested', 20, 1, 0]); H.send(['R', '<b>x</b>'.repeat(9), 20, 1, 0]); H.send(['R', 'x', 900, 1, 0]); await tick();
     check(lc.reply.length === 1 && lc.reply[0][2] === 20, 'a reply arrives; too long or too much XP dropped');
@@ -138,8 +138,8 @@ const ME = (over) => Object.assign(['m', 10, 2, -30, 1.5, 'walk', 3, '', 0, 0, 0
     for (const k in L6) H.link.hooks[k] = (m) => L6[k].push(m);
     for (const k in G6) G.link.hooks[k] = (m) => G6[k].push(m);
     await H.hostGame(hello('0.70.0', 'badge', true)); await G.joinGame(hello('0.70.0', 'badge', true)); await tick();
-    H.send(['T', 'sidikacem', 150, 60]); H.send(['T', '', 0, 0]); H.send(['T', '<x>', 150, 60]); H.send(['T', 'sidikacem', -1, 60]); G.send(['T', 'sidikacem', 150, 60]); await tick();
-    check(G6.trip.length === 2 && G6.trip[0][1] === 'sidikacem' && G6.trip[1][1] === '' && L6.trip.length === 0, 'the coach offer reaches the guest (and "went without you"); bad town, time or the wrong way dropped');
+    H.send(['T', 'sidikacem', 150, 60, 0]); H.send(['T', '', 0, 0, 0]); H.send(['T', 'sidikacem', 150, 60, 1]); H.send(['T', 'sidikacem', 0, 0, 2]); H.send(['T', 'sidikacem', 150, 60, 3]); H.send(['T', 'sidikacem', 150, 60]); H.send(['T', '<x>', 150, 60, 0]); H.send(['T', 'sidikacem', -1, 60, 0]); G.send(['T', 'sidikacem', 150, 60, 0]); await tick();
+    check(G6.trip.length === 4 && G6.trip[0][1] === 'sidikacem' && G6.trip[1][1] === '' && G6.trip[2][4] === 1 && G6.trip[3][4] === 2 && L6.trip.length === 0, 'the coach offer reaches the guest (and "went without you"); bad town, time or the wrong way dropped');
     G.send(['t', 1]); G.send(['t', 2]); G.send(['t', 3]); H.send(['t', 1]); await tick();
     check(L6.tripAnswer.length === 2 && L6.tripAnswer[0] === 1 && L6.tripAnswer[1] === 2 && G6.tripAnswer.length === 0, "the guest's answer reaches the host; a bad answer or the wrong way dropped");
     H.send(['p', 1]); G.send(['p', 0]); G.send(['p', 5]); await tick();
@@ -153,6 +153,7 @@ const ME = (over) => Object.assign(['m', 10, 2, -30, 1.5, 'walk', 3, '', 0, 0, 0
     let other = null;
     { const [toHost, toGuest] = pair(); toHost.name = 'Stranger'; other = toHost; room.cb(toHost); await tick(); }
     check(!other.open && H.link.st === 'wait', 'another friend is not let in while waiting');
+    { const nm = H.link.waitName; H.link.waitName = ''; const [toHost] = pair(); toHost.name = ''; room.cb(toHost); await tick(); check(!toHost.open && H.link.st === 'wait', 'with no name to tell him apart, nobody is let in'); H.link.waitName = nm; }
     await G.joinGame(hello('0.70.0', 'badge', true)); await tick();
     check(H.link.st === 'ok' && G.link.st === 'ok' && H.link.on, 'the same friend joins again within the minute: back together');
     drop(); await tick();
