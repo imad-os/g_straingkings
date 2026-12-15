@@ -22,7 +22,9 @@ import { seatAt, doorOfSeat, doorOf, doorStand, pickSeat, toLocal, seatCount } f
 export const STYLES = ['hatch', 'sedan', 'van', 'police', 'scooter', 'moto', 'pickup', 'suv', 'bus', 'taxi', 'c3', 'truck', 'tipper', 'tesla', 'pmoto'];
 const LISTS = [];
 // (0.10.8) what the pulled-out driver does next: main.js (resist, attack, or run)
-export const enterHooks = { jacked: null, alarm: null };
+export const enterHooks = { jacked: null, alarm: null, canExit: null };   // (0.67.0 canExit: Play together, not out of the friend's car at speed)
+// (0.67.0 Play together) the friend's car when he is in it (src/main.js coopStep fills it): got into as a parked car, by a free seat
+export const coopCars = [];
 export const seq = { on: false, kind: 0, list: null, car: null, t: 0, phase: 0, dx: 0, dz: 0, steal: false, near: null, nearList: null, own: false, h0: 0, seat: 0 };   // (0.65.0 seat: the one he goes to / leaves; kind 2: changing seats)
 // the driver's door (0.8.0, owner: "he sits outside; he should open the door, get inside, then sit"): a: 0 shut .. 1 open;
 // car: the record it belongs to, or null = his car (src/main.js draws the leaf and the doorway: src/world/car.js buildDoor)
@@ -46,7 +48,7 @@ export function carNear() {
     seq.near = null; seq.nearList = null;
     const C = world.cars; if (!C || !player.on) return null;
     let best = 3.4 * 3.4;
-    if (!LISTS.length) LISTS.push(C.parked, C.left, C.moving, C.police);
+    if (!LISTS.length) LISTS.push(C.parked, C.left, C.moving, C.police, coopCars);
     for (let l = 0; l < LISTS.length; l++) {
         const list = LISTS[l];
         for (let i = 0; i < list.length; i++) {
@@ -56,7 +58,7 @@ export function carNear() {
                 const s = Math.sin(c.h), k = Math.cos(c.h), ex = Math.max(0, Math.abs(dz * s - dx * k) - BOX_W[c.si]), ez = Math.max(0, Math.abs(dx * s + dz * k) - HALF_L[c.si]);
                 const e = Math.sqrt(ex * ex + ez * ez) + 1.0; d = e * e;
             }
-            if (d < best && !c.npc && !c.wreck && (isCriminal() || (list !== C.police && (c.si !== 3 || c.patrol))) && c !== wreck.rec && !(c.hp <= 0) && (list === C.parked || list === C.left || c.v < 1.5 && (list === C.moving || c.mode >= 3 && c.mode !== 4))) { best = d; seq.near = c; seq.nearList = list; }
+            if (d < best && !c.npc && !c.wreck && (isCriminal() || (list !== C.police && (c.si !== 3 || c.patrol))) && c !== wreck.rec && !(c.hp <= 0) && (list === C.parked || list === C.left || c.v < 1.5 && (list === coopCars || list === C.moving || c.mode >= 3 && c.mode !== 4))) { best = d; seq.near = c; seq.nearList = list; }
         }
     }
     return seq.near;
@@ -87,7 +89,7 @@ export function startEnter() {
     else if (seq.list === world.cars.parked && !c.own && !c.picked && enterHooks.alarm) enterHooks.alarm(c);   // (0.34.0: a picked lock stays quiet)   // (0.16.4: a parked car broken into: maybe its alarm)
     // (0.65.0) the seat of the door nearest him; the driver's when there is a driver to pull out (traffic, a police car in use)
     toLocal(c.x, c.z, c.h, player.x, player.z, DS);
-    seq.seat = isBike(c.si) || seq.steal || (seq.list === world.cars.police && !c.patrol) ? 0 : Math.max(0, pickSeat(c.si, DS[0], DS[2], 0, -1));
+    seq.seat = isBike(c.si) || seq.steal || (seq.list === world.cars.police && !c.patrol) ? 0 : Math.max(0, pickSeat(c.si, DS[0], DS[2], c.seatsT | 0, -1));   // (0.67.0 seatsT: the friend's seat in his car)
     door(c, seq.seat); around(c);
     return true;
 }
@@ -136,7 +138,7 @@ export function stepEnter(dt) {
         if (bike) act('sitEnter', seq.t * 2.4);
         if (!bike || seq.t > 0.42) {
             const list = seq.list, i = list.indexOf(c);
-            const cx = c.x, cz = c.z, ch = c.h, cs = c.si, cc = c.c, chp = c.hp;
+            const cx = c.x, cz = c.z, ch = c.h, cs = c.si, cc = list === coopCars ? Float32Array.from(c.c) : c.c, chp = c.hp;   // (0.67.0: the friend's car's paint copied: his record keeps changing)
             if (list === world.cars.moving) { c.far = true; c.x = 1e9; c.road = null; }      // its slot drives on somewhere else later
             else if (list === world.cars.police) { takePoliceCar(c); crime(cx, cz, 9); }   // (its record goes back to the pool; a police car taken: src/sim/police.js)
             else if (i >= 0) list.splice(i, 1);
@@ -145,6 +147,7 @@ export function stepEnter(dt) {
             enterCar(cx, cz, ch, STYLES[cs] || 'hatch', cc, false);
             drive.own = cown; drive.patrol = cpat; drive.mdl = cmdl; setUpgrades(cup); if (drive.style === 'tesla') drive.trk = c.trk === 0 ? 0 : 1;   // (0.39.0: a Tesla's tracker, out only at Mourad's)                             // (0.14.0: one of his own vehicles: src/sim/garage.js)
             drive.seat = seq.seat < seatCount(cs) ? seq.seat : 0;   // (0.65.0: the seat he sat in)
+            drive.net = c.net | 0;                                            // (0.67.0 Play together: a shared car keeps its id)
             if (c.depot) crime(cx, cz, 12);
             if (list === world.cars.parked && !c.fixed && !c.mission) crime(cx, cz, 12);   // a parked car stolen (seen from near: src/sim/police.js)
             if (chp != null && list === world.cars.left) setCondition(chp);   // (the condition he left it in)
@@ -159,7 +162,7 @@ export function stepEnter(dt) {
 }
 // getting out: from the driver's seat at the door, standing up; the car stays where it stopped
 export function startExit() {
-    if (seq.on || !drive.on) return false;
+    if (seq.on || !drive.on || (enterHooks.canExit && !enterHooks.canExit())) return false;
     seq.on = true; seq.kind = 1; seq.t = 0; seq.phase = 0; seq.own = false; seq.seat = drive.seat | 0;   // (0.65.0: out by his own seat's door)
     return true;
 }

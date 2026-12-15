@@ -21,7 +21,9 @@ export const COOPTXT = {
         co_ver: 'Both devices need the same version of the game. Update it on both and try again.',
         co_u16: 'Street life is locked for a player under 16, so you can play together as police only.',
         co_busy: 'Finish what you are doing first (a mission, a job, the police on you or a shift).',
-        co_near: 'You are next to %s'
+        co_near: 'You are next to %s',
+        co_noFocus: 'Slow motion is off while you play together',
+        co_wheel: '%s is at the wheel'
     },
     fr: {
         n_coop: 'Jouer ensemble',
@@ -43,7 +45,9 @@ export const COOPTXT = {
         co_ver: 'Les deux appareils doivent avoir la même version du jeu. Mettez-le à jour sur les deux et réessayez.',
         co_u16: 'La vie de rue est bloquée pour un joueur de moins de 16 ans : vous pouvez jouer ensemble dans la police seulement.',
         co_busy: 'Terminez d\'abord ce que vous faites (une mission, un travail, la police à vos trousses ou un service).',
-        co_near: 'Vous êtes à côté de %s'
+        co_near: 'Vous êtes à côté de %s',
+        co_noFocus: 'Le ralenti est coupé quand vous jouez ensemble',
+        co_wheel: '%s est au volant'
     },
     es: {
         n_coop: 'Jugar juntos',
@@ -65,7 +69,9 @@ export const COOPTXT = {
         co_ver: 'Los dos aparatos necesitan la misma versión del juego. Actualízalo en los dos y vuelve a probar.',
         co_u16: 'La vida en la calle está bloqueada para un jugador menor de 16 años: podéis jugar juntos solo como policía.',
         co_busy: 'Termina primero lo que estás haciendo (una misión, un trabajo, la policía detrás o un turno).',
-        co_near: 'Estás al lado de %s'
+        co_near: 'Estás al lado de %s',
+        co_noFocus: 'La cámara lenta está desactivada cuando jugáis juntos',
+        co_wheel: '%s está al volante'
     },
     ar: {
         n_coop: 'اللعب معًا',
@@ -87,6 +93,8 @@ export const COOPTXT = {
         co_ver: 'يجب أن يكون لدى الجهازين نفس إصدار اللعبة. حدّثها على الجهازين وحاول مرة أخرى.',
         co_u16: 'حياة الشارع مقفلة للاعب أقل من 16 سنة، لذا يمكنكما اللعب معًا كشرطة فقط.',
         co_busy: 'أنهِ ما تفعله أولًا (مهمة أو عمل أو الشرطة تلاحقك أو مناوبة).',
-        co_near: 'أنت بجانب %s'
+        co_near: 'أنت بجانب %s',
+        co_noFocus: 'الحركة البطيئة متوقفة عندما تلعبان معاً',
+        co_wheel: '%s يقود السيارة'
     }
 };

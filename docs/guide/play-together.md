@@ -1,8 +1,9 @@
 # Play together (two players)
 
 Since **version 0.66.0** two people can play Tanger City together as teammates, each on their own device: two TVs, a TV and
-a phone, or a TV and a computer, each with **My PC** and the game installed. This is phase 2 of `docs/MULTIPLAYER_PLAN.md`;
-later versions add more (see "What is not shared yet" below).
+a phone, or a TV and a computer, each with **My PC** and the game installed. Version 0.67.0 (phase 3 of
+`docs/MULTIPLAYER_PLAN.md`) adds riding in one car and a shared clock and weather; later versions add more (see "What is not
+shared yet" below).
 
 ## What you need
 
@@ -51,15 +52,36 @@ their outfit, the gun in their hands, their car's style and colour, and their My
 - When they drive, their car is drawn with them in their seat.
 - Each of you only sees the other in the same town.
 
-## What is not shared yet (version 0.66.0)
+## Riding together (0.67.0)
 
-This is the first step of the plan; each player's world still runs on its own device. So:
+- Walk up to your friend's car while it is stopped (or nearly) and press the get-in button: you get in by the door nearest
+  you, into that door's seat. The seat your friend is in is never taken.
+- Whoever sits at the wheel drives the car for both of you: on the passenger's screen the car moves as the driver's does.
+  When nobody is at the wheel, the car stands still.
+- A passenger can move to another free seat with the seat button, or take the wheel with the gas when it is free. While the
+  friend drives, the passenger sees "<name> is at the wheel".
+- If you both reach the wheel at once, the guest moves to the next free seat.
+- A passenger can get out only once the car has (nearly) stopped: "Stop the vehicle first".
+- When you leave a car in the street, your friend sees it parked where you left it and can get into it.
+- Fuel is used only from the driver's own tank, as in solo play.
+- Two-wheelers are not shared: you see your friend on a motorbike or scooter, but you cannot get on behind them.
+
+## One clock and one sky (0.67.0)
+
+The **host's** time of day and weather count for both: the guest's clock and sky follow the host's every 2 seconds. When the
+game ends, the guest gets back the clock they had before joining and their own weather.
+
+**Slow motion (Focus) is off** while you play together, because both players share one clock: "Slow motion is off while you
+play together".
+
+## What is not shared yet (version 0.67.0)
+
+Each player's world still runs on its own device. So:
 - **Traffic, people, the police and missions are each player's own**: the cars and people around your friend on their screen
   are not the ones on yours, and a mission or a police chase is only in the game of the player who started it.
-- **You cannot get into your friend's car yet**, and their car is drawn without physics (you drive through it). Riding
-  together in one car comes next (phase 3).
+- Your friend's car is drawn without physics in your game: your car drives through it, and a crash on one screen is not on
+  the other.
 - **Shots do not hit the friend**, and their shots do not hit anyone in your game yet.
-- The time of day and the weather are each device's own.
 
 ## How to stop
 

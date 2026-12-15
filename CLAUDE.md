@@ -905,6 +905,22 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   quit mid-music continues on the next ride). Every vehicle with the radio goes through the one `inCar` edge in main.js (stolen /
   police / patrol cars too; boats and aircraft have no radio). Dev: `SK.openAppId`. Check: `tests/radio.mjs` section 4 (needs the newer SDK
   `_ref/g/sdk`: the old one lacks `MyPC.back`).
+- **0.67.0 Play together, phase 3: riding in one car, the host's clock and weather** (owner 2026-12-15: "Start phase 3"; plan
+  `docs/MULTIPLAYER_PLAN.md` phase 3, guide `docs/guide/play-together.md`). `PROTO` 2: the `m` message's car is now 18 numbers
+  (`[id, style + 100 x model, origin xyz, quaternion, velocity, rgb, seat, flags 1 patrol 2 siren, forward speed]`); new `w` (host only:
+  minute, weather kind, rain / cloud / fog / wind targets, wind direction, every 2 s) and `L` (a car left in the street: id, style, x y z,
+  heading, rgb, flags). Every car a player is in gets `drive.net` (coopTick: host odd, guest even; kept by `leftCar` and `stepEnter`
+  through `c.net`). Shared car (`sharedCar()`: same id, friend live < 3 s, not a two-wheeler): the device at the wheel runs it
+  (`coopAuth`: my seat 0, else the friend's, else the host); the other copies it each step (`coopPuppet`: quaternion nlerp, origin
+  + velocity x age up to 0.3 s, snap past 8 m; replaces stepCar in carInput and every hold via `carHold`). The friend's body sits in his
+  seat of my car (`coopRide`), MCAR is not drawn then; `seatOthers` counts his seat; `takeWheel` refuses while he drives
+  (`co_wheel`); `enterHooks.canExit` refuses a passenger's exit above 2 m/s; both at the wheel: the guest moves over. His car to get
+  into: `coopCars` in src/sim/enter.js (MCAR when stopped, `seatsT` his seat for `pickSeat`). My street copy of a car he now drives is
+  kept in `COOP.held` and put back from his `L`, or at his car on close (`coopApart`); cars made from his `L` are `coop: true` (not
+  mine: myPatrol, the map, the patrol pool skip them) and removed on close. Guest: `weather.held` and the clock set when 2 minutes off,
+  both restored on close (`COOP.pre.clk`). Focus slow motion refused and stopped while `mate.on` (`co_noFocus`). src/net/remote.js eases
+  MCAR ahead by its velocity. Check: `tests/coop-link.mjs` (24: the 18-number car, `w` taken only by the guest, `L`). Not tried on
+  devices yet.
 - **0.66.0 Play together (co-op plan, phase 2: the link and the friend's body)** (owner 2026-12-15: "multiplayer update, so i
   can play with my friend, using MyPC sdk ... every player have its own menu and its own stats and its own bag ... they must stay
   separated"; "when you finish phase 1 go for next phase"). New `src/net/link.js`: `MyPC.multiplayer` (API 3, `max: 1`),

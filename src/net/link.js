@@ -4,10 +4,13 @@
 // kinds, nothing ever put into the page as HTML). One friend at most (max: 1). Messages are small arrays:
 //   ['h', proto, version, career, street16, name, height (scale x 50), col[], region]   once, both ways, as soon as the peer is there
 //   ['m', x, y, z, h, clip, frame, clip2, frame2, w2, lean, weapon, aim, hp, car]   15 a second: where he is drawn, his pose
-//        car: 0 on foot, else [style index, x, y, z, heading, r, g, b, seat]
+//        car: 0 on foot, else [id, style index + 100 x model, origin x, y, z, rotation qx, qy, qz, qw, velocity x, y, z, r, g, b,
+//             seat, flags (1 patrol, 2 siren), forward speed]   (0.67.0: the full state, so a passenger's copy follows the driver's)
+//   ['w', minute, weather kind, rain, cloud, fog, wind, wind direction]   from the host, every 2 s: the clock and the sky (0.67.0)
+//   ['L', id, style + 100 x model, x, y, z, heading, r, g, b, flags (1 patrol)]   a car he left in the street, nobody in it (0.67.0)
 //   ['o', body, col[]]  his outfit changed      ['r', region]  he is in another town now      ['b', why]  bye (he left, or his side refused)
 // Nothing of the friend's own game (money, bag, phone, saves) ever comes here: each device keeps its own (plan section 2).
-export const PROTO = 1;
+export const PROTO = 2;   // (0.67.0: 2, the car's full state, the host's world, cars left)
 export const link = {
     on: false,          // a friend is connected and said a hello we accept
     host: false,        // this device opened the room
@@ -16,7 +19,7 @@ export const link = {
     peer: null, session: null,
     them: null,         // his hello: { ver, career, street16, body, col, rg }
     sentT: 0, ver: 0,   // ver: bumped on each change (the menu's line)
-    hooks: { hello: null, me: null, outfit: null, region: null, closed: null, failed: null }
+    hooks: { hello: null, me: null, outfit: null, region: null, closed: null, failed: null, world: null, left: null }
 };
 export function coopSupported() {
     const M = typeof MyPC !== 'undefined' ? MyPC : null;
@@ -87,10 +90,24 @@ function onMsg(m) {
         for (let i = 1; i <= 4; i++) if (!num(m[i], 1e6)) return;
         if (!str(m[5], 24) || !num(m[6], 1e4) || !(m[7] === '' || str(m[7], 24)) || !num(m[8], 1e4) || !num(m[9], 1) || !num(m[10], 4) || !num(m[11], 64) || !num(m[12], 1) || !num(m[13], 1000)) return;
         const c = m[14];
-        if (c !== 0 && !(Array.isArray(c) && c.length === 9 && c.every((v) => num(v, 1e6)))) return;
+        if (c !== 0 && !(Array.isArray(c) && c.length === 18 && c.every((v) => num(v, 1e6)) && c[15] >= 0 && c[15] < 8 && c[1] >= 0 && c[1] < 1000)) return;
         if (link.hooks.me) link.hooks.me(m);
         return;
     }
     if (k === 'o') { if (num(m[1], 64) && colOk(m[2]) && link.hooks.outfit) link.hooks.outfit(m[1] | 0, m[2]); return; }
+    if (k === 'w') {                                                   // (only the host's world counts)
+        if (link.host || m.length !== 8) return;
+        for (let i = 1; i < 8; i++) if (!num(m[i], 1e4)) return;
+        if (m[1] < 0 || m[1] >= 1440 || m[2] < 0 || m[2] > 4) return;
+        if (link.hooks.world) link.hooks.world(m);
+        return;
+    }
+    if (k === 'L') {
+        if (m.length !== 11) return;
+        for (let i = 1; i < 11; i++) if (!num(m[i], 1e6)) return;
+        if (m[1] <= 0 || m[2] < 0 || m[2] >= 1000) return;
+        if (link.hooks.left) link.hooks.left(m);
+        return;
+    }
     if (k === 'r') { if (str(m[1], 24) && link.them) { link.them.rg = m[1]; if (link.hooks.region) link.hooks.region(m[1]); } return; }
 }

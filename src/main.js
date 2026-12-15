@@ -50,7 +50,7 @@ import { signTexture } from './world/shopfront.js';
 import { clock, todOf, setClock, stepClock, TOD_MIN, clockText } from './sim/clock.js';
 import { club, toWorld } from './world/interior.js';
 import { wd, wdOpen, wdClose, wdInput, wdButton } from './ui/wardrobe.js';
-import { STYLES as SI_NAMES, seq, enterHooks, carNear, startEnter, stepEnter, startExit, stepExit, bailOut, carDoor, doorStep, seatLocal, sw as SEATSW, startSwitch, stepSwitch } from './sim/enter.js';
+import { STYLES as SI_NAMES, seq, enterHooks, coopCars, carNear, startEnter, stepEnter, startExit, stepExit, bailOut, carDoor, doorStep, seatLocal, sw as SEATSW, startSwitch, stepSwitch } from './sim/enter.js';
 import { seatAt, nextSeat, seatCount, doorOf } from './sim/seats.js';   // (0.65.0 every seat by its own door: docs/MULTIPLAYER_PLAN.md phase 1)
 import { arms, WEAPONS, GUNS, combatStep, nextWeapon, pickTarget, crime, hurt, aimRay, hooks } from './sim/combat.js';
 import { fire, initFire, fireStep, clearFire, bottlePose, blaze } from './sim/fire.js';
@@ -88,7 +88,7 @@ import { TCH, touchRun, touchClear, touchLookInit } from './touch.js';   // (0.3
 import { saveGame, loadGame, clearSave, resetRun, saveOpt } from './sim/save.js';
 import { slotKey } from './sim/career.js';
 import { PROTO, link, coopSupported, hostGame, joinGame, leave as coopLeave, send as coopSend, sendMe } from './net/link.js';   // (0.66.0 Play together)
-import { mate, MCAR, mateOutfit, mateMsg, mateStep, mateOff, clipName } from './net/remote.js';
+import { mate, MCAR, MT, mateOutfit, mateMsg, mateStep, mateOff, clipName } from './net/remote.js';
 import { UNITS } from './sim/uniforms.js';   // (0.42.0)
 import { AR, arrestBusy, arrestPlayer, arrestPoses, CUST } from './sim/arrest.js';   // (0.52.0 the handcuffs)
 import { cop, copInit, copStep, copReset, command as copCommand, quickOrder, lastFound, acceptCall, declineCall, KINDS as COP_KINDS, CMDS as COP_CMDS, copRespawn } from './sim/cop.js';   // (0.41.0 the officer's work)
@@ -426,6 +426,7 @@ function pad(i) { const v = axis(i); return !(Math.abs(v) >= 0.15) ? 0 : v; }   
 // ◀ ▶ steer (ramped in, so a tap is a small turn). A controller's stick always wins over arrows (a TV can mirror its D-pad as keys).
 let carSteerD = 0; const BOTIN = new Float32Array(3);
 function carInput(dt) {
+    if (coopPuppet(dt)) { HL.brkIn = false; if (mate.seat !== 0 && Math.max(val(DRIVE, D.accel), held.up ? 1 : 0) > 0.6) takeWheel(); return; }   // (0.67.0 Play together: the friend's device runs this car; it moves as his does; the gas takes the free wheel)
     const gp = MyPC.gamepad;
     let ax = 0;
     if (gp) { const x = gp.axis(0, PADS.dev), a = Math.abs(x); if (a > 0.12) ax = Math.sign(x) * (Math.min(1, a) - 0.12) / 0.88; }
@@ -532,6 +533,7 @@ function seatOthers() {
     if (!drive.on || drive.veh.bike) return 0;
     const n = seatCount(drive.si); let m = 1 | 1 << (drive.seat | 0);
     if (seq.on && seq.kind === 2) m |= 1 << SEATSW.from | 1 << SEATSW.to;
+    if (sharedCar() && mate.seat > 0 && mate.seat < n) { m |= 1 << mate.seat; others |= 1 << mate.seat; }   // (0.67.0: the friend's seat; the wheel is bit 0, always in m)
     if (gig.pax) { const s = freeSeat(n, m, 1); if (s > 0) { paxAt = s; m |= 1 << s; others |= 1 << s; } }
     const C = cop.call;
     if (C) for (let i = 0; i < C.sus.length && nSus < 4; i++) {
@@ -559,7 +561,7 @@ function backSeats() {
     for (; k < SUSP.length; k++) { SUSP[k].on = false; SUSP[k].paxOf = null; }
 }
 // a passenger's gas pedal (the remote's ▲): over to the wheel; the seat button: the next free seat (the car stopped)
-function takeWheel() { if (startSwitch(0) && tesla.auto) autoOff(); }
+function takeWheel() { if (sharedCar() && mate.seat === 0) { toast(t.co_wheel.replace('%s', link.name || t.co_friend), 2000); return; } if (startSwitch(0) && tesla.auto) autoOff(); }   // (0.67.0: not while the friend drives)
 function seatButton() {
     if (!drive.on || drive.veh.bike || seq.on) return;
     if (Math.abs(drive.veh.fwdSpeed) > 2) { toast(t.sd_stopFirst || '', 2000); return; }
@@ -800,10 +802,10 @@ function update(dt) {
     updateFx(dt); markersTick(dt, fx.night);
     if (seq.on) {                                                   // getting in / out of a car
         if (seq.kind === 0) { if (stepEnter(dt)) { camMode = 3; drive.camInit = false; rider(); fightReset(); hudText(); } else if (!seq.own) syncPlayer(dt); }
-        else if (seq.kind === 2) { if (!drive.on) seq.on = false; else { stepCar(dt, 0, 0, 1, 1); rider(); if (stepSwitch(dt)) hudText(); } }   // (0.65.0 moving to another seat: the car held)
+        else if (seq.kind === 2) { if (!drive.on) seq.on = false; else { carHold(dt, 1); rider(); if (stepSwitch(dt)) hudText(); } }   // (0.65.0 moving to another seat: the car held)
         // (0.55.1, owner: "driving back, A gets me out only seconds later") in reverse the brake pedal drives backwards (src/sim/vehicle.js):
         // getting out held it, so the car sped up backwards until the 3 s limit. Out of reverse, it brakes and he is out at once
-        else { if (drive.on) { const v = drive.veh; if (v.reverse) { v.reverse = false; v.stopT = 0; } stepCar(dt, 0, 0, 1, 0); if (v.stopT) v.stopT = 0; rider(); } if (stepExit(dt) || (!drive.on && camMode === 3 && !seq.own)) { camMode = 5; camFrom(eye, look); hudText(); if (drive.own) saveGame(tod); } if (player.on && !seq.own) syncPlayer(dt); }
+        else { if (drive.on) { const v = drive.veh; if (v.reverse) { v.reverse = false; v.stopT = 0; } carHold(dt, 0); if (v.stopT) v.stopT = 0; rider(); } if (stepExit(dt) || (!drive.on && camMode === 3 && !seq.own)) { camMode = 5; camFrom(eye, look); hudText(); if (drive.own) saveGame(tod); } if (player.on && !seq.own) syncPlayer(dt); }
     } else if (game.over) fateStep(dt);
     else if (camMode === 5 && player.on) { if (cine.on || talk.on || wd.open || safe.open || lock.open) stepPlayer(dt, 0, 0, false, 0, 0, false, 0, false); else if (arrestPlayer(dt)) { arms.aim = false; aimRay.on = false; syncPlayer(dt); } else if (!koStep(dt) && !stepKnock(dt)) footInput(dt); }   // (a cutscene: he stands)   // (knocked out in the ring, thrown off a bike: he gets up first)
     fightTick(dt, camMode === 5 && player.on && !cine.on && !talk.on && !wd.open && !safe.open && !lock.open && !seq.on && !phone.open && !arrestBusy() && !(room.on && jobs.kind !== 'fight'));   // (COMBAT.md: his fists, the reactions)
@@ -893,7 +895,7 @@ function update(dt) {
     if (camMode === 7 && airK === 1 && !game.over) { planeInput(dt); if ((speedT -= dt) <= 0) { speedT = 0.2; planeHud(); } }   // (0.28.0)
     else if (plane.on && (airK !== 1 || game.over)) { if (airK !== 1) plane.flying = false; if (!plane.ground || plane.v > 0 || plane.rpm > 0) stepPlane(plane, dt, 0, 0, 0, 0); }
     if (camMode === 3 && drive.on && !seq.on && !game.over) {
-        if (cine.on || bay.st) stepCar(dt, 0, 0, 1, 0); else { carInput(dt); focusDrive(dt, Math.abs(drive.veh.fwdSpeed)); }   // (0.11.0: held in the respray garage)   // (a cutscene: the car brakes, no control)   // (0.8.7: the clean minute)
+        if (cine.on || bay.st) carHold(dt, 0); else { carInput(dt); focusDrive(dt, Math.abs(drive.veh.fwdSpeed)); }   // (0.11.0: held in the respray garage)   // (a cutscene: the car brakes, no control)   // (0.8.7: the clean minute)
         rider();
         if (!cine.on && !bay.st && !fuelFree() && !drive.seat) fuelStep(dt);          // (0.58.0 the tank: src/sim/drive.js)
         if (drive.fuelMsg) { toast(t['msg_' + drive.fuelMsg] || '', 4500); MyPC.announce(t['msg_' + drive.fuelMsg] || ''); drive.fuelMsg = ''; }
@@ -966,7 +968,7 @@ const HOSP = [[-180, 520], [-690, -600], [-600, 3050], [-2880, 1180], [2850, 342
 function fateStep(dt) {
     game.overT += dt;
     if (drive.on && drive.veh.bike && !respawned) { bailOut(drive.veh.speed, true); camMode = 5; }   // down or held on a two-wheeler: off it, it falls
-    if (drive.on) stepCar(dt, 0, 0, 1, 0);
+    if (drive.on) carHold(dt, 0);
     if (respawned) {                                                // back on his feet: the card fades out once the streets are there
         if (player.on) syncPlayer(dt);
         if (game.overT > 5 && (!streamingBusy() || game.overT > 12)) { game.over = ''; respawned = false; hudText(); }
@@ -1121,9 +1123,10 @@ async function switchRegion(id, place, minutes, back) {
 // devices on the same Wi-Fi through My PC (src/net/link.js). Each device keeps its own game: money, bag, phone, cars, saves stay
 // on it. The friend is drawn from his messages (src/net/remote.js). The guest plays the host's side (police or street life) in the
 // host's town, next to him; his own place stays in his save (saveOpt.keepPos) and he goes back there when he leaves.
-const MEB = ['m', 0, 0, 0, 0, '', 0, '', 0, 0, 0, 0, 0, 100, 0], MECAR = [0, 0, 0, 0, 0, 0, 0, 0, 0], MEO = new Float32Array(3), COLS = new Uint8Array(24);
+const MEB = ['m', 0, 0, 0, 0, '', 0, '', 0, 0, 0, 0, 0, 100, 0], MECAR = new Array(18).fill(0), MEO = new Float32Array(3), COLS = new Uint8Array(24);
 const MATE_CARS = [MCAR];
-const COOP = { pre: null, swapped: false, placed: true, rg: '', tag: null, tagX: -1e4, tagY: -1e4, tagV: -1, tagOn: false };
+const COOP = { pre: null, swapped: false, placed: true, rg: '', tag: null, tagX: -1e4, tagY: -1e4, tagV: -1, tagOn: false,
+    ids: 0, lastNet: 0, wT: 0, wHeld: false, held0: false, held: {}, MW: ['w', 0, 0, 0, 0, 0, 0, 0], ML: ['L', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] };   // (0.67.0 ids: my cars' ids; lastNet: the car I was in; held: his cars kept out of the street while he drives them)
 function myHello() {
     const P = player.P; if (P) COLS.set(P.col.subarray(0, 24));
     COOP.rg = region.id;
@@ -1144,7 +1147,7 @@ link.hooks.hello = (h) => {
     if (!link.host) {                                                 // the guest: his own place kept, then the host's side and town
         saveGame(tod);
         const x = drive.on ? drive.veh.px : player.x, z = drive.on ? drive.veh.pz : player.z;
-        COOP.pre = { career: career.id, rg: region.id, x, z, h: player.h }; COOP.placed = false; COOP.swapped = false;
+        COOP.pre = { career: career.id, rg: region.id, x, z, h: player.h, clk: clock.min }; COOP.placed = false; COOP.swapped = false;
         saveOpt.keepPos = true;
         if (h.career !== career.id) { COOP.swapped = true; switchCareer(h.career); }
     }
@@ -1156,10 +1159,12 @@ link.hooks.outfit = (b, col) => mateOutfit(b, col);
 link.hooks.region = () => { if (!link.host) COOP.placed = false; };   // (the host took the coach: the guest follows him)
 link.hooks.failed = () => { if (menuState.open) menuRefresh(); };   // (My PC shows its own errors; a cancel shows nothing)
 link.hooks.closed = (why, was) => {
+    coopApart();
     mateOff(); tagShow(false);
     const name = link.name || t.co_friend;
     if (why === 'ver') toast(t.co_ver, 7000); else if (why === 'u16') toast(t.co_u16, 7000); else if (was) toast(t.co_left.replace('%s', name), 5000);
     const P = COOP.pre; COOP.pre = null; COOP.placed = true;
+    if (P && COOP.wHeld) { COOP.wHeld = false; weather.held = COOP.held0; setClock(P.clk); todNow = todOf(clock.min); tod = Math.round(todNow); }   // (0.67.0: his own sky and clock back)
     if (P) {                                                          // the guest goes back to his own game and place
         if (COOP.swapped) { switchCareer(P.career); saveOpt.keepPos = false; }   // (its save still holds his own place)
         else {
@@ -1180,21 +1185,111 @@ function coopTick() {
         const two = !!P.clip2 && P.w2 > 0; MEB[7] = two ? clipName(P.clip2) : ''; MEB[8] = two ? Math.min(1e4, P.frame2 || 0) : 0; MEB[9] = two ? Math.max(0, Math.min(1, P.w2)) : 0;
         MEB[10] = Math.max(-4, Math.min(4, P.lean || 0)); MEB[11] = drive.on || seq.on ? 0 : arms.cur | 0; MEB[12] = player.aimK > 0.5 ? 1 : 0; MEB[13] = Math.max(0, Math.min(1000, player.hp || 0));
     }
+    if (drive.on && !drive.net) drive.net = (link.host ? 1 : 2) + 2 * ++COOP.ids;   // (0.67.0: every car I am in has an id: the host's odd, the guest's even)
     if (drive.on && vis) {
-        carOrigin(MEO); const c = drive.paint;
-        MECAR[0] = drive.si + 100 * (drive.mdl | 0); MECAR[1] = MEO[0]; MECAR[2] = MEO[1]; MECAR[3] = MEO[2]; MECAR[4] = drive.veh.yaw();
-        MECAR[5] = c ? c[0] : 0.5; MECAR[6] = c ? c[1] : 0.5; MECAR[7] = c ? c[2] : 0.5; MECAR[8] = drive.seat | 0; MEB[14] = MECAR;
+        const v = drive.veh, c = drive.paint; carOrigin(MEO);
+        MECAR[0] = drive.net; MECAR[1] = drive.si + 100 * (drive.mdl | 0); MECAR[2] = MEO[0]; MECAR[3] = MEO[1]; MECAR[4] = MEO[2];
+        if (v.bike) { const h = v.yaw() / 2; MECAR[5] = 0; MECAR[6] = Math.sin(h); MECAR[7] = 0; MECAR[8] = Math.cos(h); }   // (a two-wheeler: its heading only)
+        else { MECAR[5] = v.qx; MECAR[6] = v.qy; MECAR[7] = v.qz; MECAR[8] = v.qw; }
+        MECAR[9] = v.vx; MECAR[10] = v.vy; MECAR[11] = v.vz; MECAR[12] = c ? c[0] : 0.5; MECAR[13] = c ? c[1] : 0.5; MECAR[14] = c ? c[2] : 0.5;
+        MECAR[15] = drive.seat | 0; MECAR[16] = (drive.patrol ? 1 : 0) | (drive.siren ? 2 : 0); MECAR[17] = v.fwdSpeed; MEB[14] = MECAR;
     } else MEB[14] = 0;
     sendMe(now, MEB);
+    if (COOP.lastNet && !drive.on && !seq.on) leftSend(COOP.lastNet);   // (0.67.0: out of a car: where it stands, for his copy of it)
+    COOP.lastNet = drive.on ? drive.net : 0;
+    if (link.host && now - COOP.wT > 2000) {                          // (0.67.0: my clock and sky, for his: the host's world counts)
+        COOP.wT = now; const W = COOP.MW;
+        W[1] = Math.floor(clock.min) % 1440; W[2] = weather.kind; W[3] = weather.want; W[4] = weather.wantC; W[5] = weather.wantF; W[6] = weather.wantW; W[7] = weather.dirA || 0;
+        coopSend(W);
+    }
     if (COOP.rg !== region.id && !travelBusy) { COOP.rg = region.id; coopSend(['r', region.id]); }
     if (P) { const C = P.col; let d = false; for (let i = 0; i < 24; i++) if (C[i] !== COLS[i]) { COLS[i] = C[i]; d = true; } if (d) coopSend(['o', Math.round((P.scale || 1) * 50), Array.from(COLS)]); }
 }
+// (0.67.0) the car I just left, for his device: a car of mine left in the street (src/sim/wreck.js leftCar keeps its id). Not when
+// he is still in it: his device has it then
+function leftSend(net) {
+    if (mate.car && mate.net === net) return;
+    const L = world.cars ? world.cars.left : null; if (!L) return;
+    for (let i = 0; i < L.length; i++) {
+        const c = L[i]; if (c.net !== net || c.wreck || c.coop) continue;
+        const M = COOP.ML, p = c.c; M[1] = net; M[2] = c.si + 100 * (c.mdl | 0); M[3] = c.x; M[4] = c.y; M[5] = c.z; M[6] = c.h;
+        M[7] = p ? p[0] : 0.5; M[8] = p ? p[1] : 0.5; M[9] = p ? p[2] : 0.5; M[10] = c.patrol ? 1 : 0; coopSend(M); return;
+    }
+}
+// a car he left: the one I kept (held) while he drove it, else a new one; marked coop (his, not one of mine: src/ui/play.js, myPatrol)
+link.hooks.left = (m) => {
+    const L = world.cars ? world.cars.left : null; if (!L || !mate.on || !link.them || link.them.rg !== region.id) return;
+    const net = m[1] | 0;
+    for (let i = 0; i < L.length; i++) if (L[i].net === net) return;
+    let c = COOP.held[net];
+    if (c) delete COOP.held[net];
+    else {
+        const si = (m[2] | 0) % 100, st = SI_NAMES[si] || 'hatch', pat = (m[10] | 0) === 1;
+        c = { style: st, si, kvx: 0, kvz: 0, kw: 0, x: 0, y: 0, z: 0, h: 0, c: [m[7], m[8], m[9]], lights: pat ? 2 : 0, lean: isBike(si) ? -0.13 : 0, hp: 100, dk: 0, wreck: false, fireT: 0,
+            patrol: pat, mdl: ((m[2] | 0) / 100) | 0, own: 0, up: 0, trk: 0, tesla: st === 'tesla', net, coop: true };
+    }
+    c.x = m[3]; c.y = m[4]; c.z = m[5]; c.h = m[6];
+    L.push(c);
+};
+// his clock and sky on the guest's device (the host's world counts): the weather held to his, the clock set when 2 minutes off
+link.hooks.world = (m) => {
+    if (!COOP.pre) return;
+    if (!COOP.wHeld) { COOP.wHeld = true; COOP.held0 = weather.held; }
+    weather.held = true;
+    const k = m[2] | 0;
+    if (weather.kind !== k || weather.want !== m[3] || weather.wantC !== m[4] || weather.wantF !== m[5] || weather.wantW !== m[6]) {
+        weather.kind = k; weather.want = m[3]; weather.wantC = m[4]; weather.wantF = m[5]; weather.wantW = m[6]; weather.ver++;
+    }
+    weather.dirA = m[7];
+    const d = ((m[1] - clock.min) % 1440 + 2160) % 1440 - 720;
+    if (Math.abs(d) > 2) { setClock(clock.min + d); todNow = todOf(clock.min); tod = Math.round(todNow); clkPrev = clock.min; }
+};
+// (0.67.0, docs/MULTIPLAYER_PLAN.md phase 3) riding together: both devices have the car; the one at the wheel runs it (its physics),
+// the other's copy follows his messages. Nobody at the wheel: the host's. Not a two-wheeler (one seat), not when his messages stop
+function sharedCar() { return drive.on && drive.net !== 0 && mate.on && mate.car && mate.net === drive.net && !drive.veh.bike && performance.now() - mate.t < 3000; }
+function coopAuth() { return drive.seat === 0 || (mate.seat !== 0 && link.host); }
+function coopPuppet(dt) {
+    if (!sharedCar() || coopAuth()) return false;
+    const v = drive.veh, a = Math.min(0.3, (performance.now() - MT.t) / 1000), k = Math.min(1, dt * 12);
+    let qx = MT.qx, qy = MT.qy, qz = MT.qz, qw = MT.qw;
+    if (qx * v.qx + qy * v.qy + qz * v.qz + qw * v.qw < 0) { qx = -qx; qy = -qy; qz = -qz; qw = -qw; }
+    v.qx += (qx - v.qx) * k; v.qy += (qy - v.qy) * k; v.qz += (qz - v.qz) * k; v.qw += (qw - v.qw) * k;
+    const n = Math.hypot(v.qx, v.qy, v.qz, v.qw) || 1; v.qx /= n; v.qy /= n; v.qz /= n; v.qw /= n; v.updateR();
+    const R = v.R, cg = drive.dims.cg, cz = v.cgZ || 0;
+    const x = MT.ox + MT.vx * a + R[3] * cg + R[6] * cz, y = MT.oy + MT.vy * a + R[4] * cg + R[7] * cz, z = MT.oz + MT.vz * a + R[5] * cg + R[8] * cz;
+    if (Math.abs(x - v.px) + Math.abs(z - v.pz) > 8) { v.px = x; v.py = y; v.pz = z; }
+    else { v.px += (x - v.px) * k; v.py += (y - v.py) * k; v.pz += (z - v.pz) * k; }
+    v.vx = MT.vx; v.vy = MT.vy; v.vz = MT.vz; v.wx = v.wy = v.wz = 0;
+    v.fwdSpeed = MT.fwd; v.speed = Math.hypot(MT.vx, MT.vy, MT.vz); drive.kmh = Math.abs(MT.fwd) * 3.6; drive.siren = (MT.flags & 2) !== 0;
+    return true;
+}
+// the car held still (getting out, a cutscene, a seat change), unless it is his to run
+function carHold(dt, hb) { if (!coopPuppet(dt)) stepCar(dt, 0, 0, 1, hb); }
+enterHooks.canExit = () => {                                          // (out of the friend's car only once it has (nearly) stopped)
+    if (!sharedCar() || coopAuth() || Math.abs(drive.veh.fwdSpeed) <= 2) return true;
+    toast(t.sd_stopFirst || '', 2000); return false;
+};
+// the link closed: his cars I kept back in the street where he had them; the ones he left (marked coop) gone
+function coopApart() {
+    coopCars.length = 0;
+    const L = world.cars ? world.cars.left : null;
+    if (L) {
+        for (let i = L.length - 1; i >= 0; i--) if (L[i].coop && !(drive.on && drive.net === L[i].net)) L.splice(i, 1);
+        for (const net in COOP.held) {
+            const c = COOP.held[net]; if (c.coop) continue;
+            if (mate.car && mate.net === c.net) { c.x = MCAR.x; c.y = MCAR.y; c.z = MCAR.z; c.h = MCAR.h; }
+            if (!(drive.on && drive.net === c.net)) L.push(c);
+        }
+    }
+    COOP.held = {}; COOP.lastNet = 0;
+}
 // every step: the friend eased toward his messages; the guest taken to the host's town and set down beside him once
 function coopStep(dt) {
-    if (!mate.on) return;
+    if (!mate.on) { if (coopCars.length) coopCars.length = 0; return; }
     if (room.on) tagShow(false);
     const now = performance.now();
     mateStep(dt, !!link.them && link.them.rg === region.id, now);
+    coopRide(now);
     if (link.host || COOP.placed || !link.on || !mate.seen || LOAD.on || travelBusy || seq.on || room.on || game.over || cine.on) return;
     const rg = link.them.rg;
     if (rg !== region.id) { if (regionOf(rg)) switchRegion(rg, false, 0); else COOP.placed = true; return; }
@@ -1203,6 +1298,32 @@ function coopStep(dt) {
     const off = mate.car ? 3.2 : 1.6;
     placePlayer(mate.tx + off * Math.cos(mate.th), mate.tz - off * Math.sin(mate.th), mate.th); camMode = 5; hudText();
     COOP.placed = true; toast(t.co_near.replace('%s', link.name || t.co_friend), 4000);
+}
+// (0.67.0) the cars between us: his car to get into (by a free seat), the street copy of it kept back while he drives it, both at
+// the wheel (the guest moves over), him drawn in his seat of my car; no slow motion (one clock for both)
+const MSEAT = new Float32Array(3);
+function coopRide(now) {
+    if (focus.on) FOCUS.stopFocus();
+    const live = now - mate.t < 3000 && !!link.them && link.them.rg === region.id;
+    coopCars.length = 0;
+    if (mate.car && live && !isBike(MCAR.si) && seatCount(MCAR.si) > 1 && !(drive.on && drive.net === mate.net)) coopCars.push(MCAR);
+    const L = world.cars ? world.cars.left : null;
+    if (L && mate.car && mate.net) for (let i = 0; i < L.length; i++) {
+        const c = L[i]; if (c.net !== mate.net || c === seq.car) continue;
+        L.splice(i, 1); COOP.held[mate.net] = c; break;
+    }
+    if (!sharedCar()) return;
+    const n = seatCount(drive.si);
+    if (!link.host && drive.seat === 0 && mate.seat === 0 && !seq.on) {   // (both at the wheel: the guest moves over, else gets out)
+        const s = freeSeat(n, 1 | others, 1);
+        if (s > 0) { drive.seat = s; hudText(); } else startExit();
+    }
+    const P = mate.P; if (!P || mate.seat < 0 || mate.seat >= n) return;
+    const R = drive.veh.R; carOrigin(RO); seatAt(drive.si, mate.seat, MSEAT);
+    const y = mate.seat > 0 ? PAX_Y : 0;
+    P.x = P.rx = RO[0] + R[0] * MSEAT[0] + R[3] * MSEAT[1] + R[6] * MSEAT[2]; P.y = RO[1] + R[1] * MSEAT[0] + R[4] * MSEAT[1] + R[7] * MSEAT[2] + y;
+    P.z = P.rz = RO[2] + R[2] * MSEAT[0] + R[5] * MSEAT[1] + R[8] * MSEAT[2]; P.h = P.rh = drive.veh.yaw();
+    mate.x = P.x; mate.y = P.y; mate.z = P.z; mate.h = P.h;
 }
 // (render) his My PC name over his head: a page element, text only (never HTML)
 function tagShow(on) { if (COOP.tag && COOP.tagOn !== on) { COOP.tagOn = on; COOP.tag.style.display = on ? '' : 'none'; } }
@@ -1228,7 +1349,7 @@ function uniformCheck() { const u = isPolice() ? career.uni : -1; if (u === clo.
 // always has one: none (or a wreck) -> a new one outside the nearest station (2 s check); the Dispatch app brings it to the street
 // he is on; it is on both maps (blue). Its siren and light bar: a tap of the horn button (L3), held = the horn (as in most games)
 function mePos() { return player.on ? [player.x, player.z] : drive.on ? [drive.veh.px, drive.veh.pz] : [eye[0], eye[2]]; }
-function myPatrol() { const L = world.cars ? world.cars.left : null; if (L) for (let i = 0; i < L.length; i++) if (L[i].patrol && !L[i].wreck) return L[i]; return null; }
+function myPatrol() { const L = world.cars ? world.cars.left : null; if (L) for (let i = 0; i < L.length; i++) if (L[i].patrol && !L[i].wreck && !L[i].coop) return L[i]; return null; }   // (0.67.0 coop: the friend's, not mine)
 function nearStation(x, z) { let b = null, bd = 1e18; for (const S of SHOPS) if (S.kind === 'station') { const d = (S.x - x) * (S.x - x) + (S.z - z) * (S.z - z); if (d < bd) { bd = d; b = S; } } return b; }
 function patrolKind() { const k = career.car | 0; return k >= 0 && k < PATROL.length && career.rank >= PATROL[k][2] ? k : 0; }
 let patrolT = 0;
@@ -1327,7 +1448,7 @@ function roadSpot(x, z) {
 }
 function spawnPatrol(S, k) {
     const L = world.cars.left;
-    for (let i = L.length - 1; i >= 0; i--) if (L[i].patrol && !(drive.on && drive.veh === L[i])) L.splice(i, 1);   // (one patrol car of his at a time)
+    for (let i = L.length - 1; i >= 0; i--) if (L[i].patrol && !L[i].coop && !(drive.on && drive.veh === L[i])) L.splice(i, 1);   // (one patrol car of his at a time)
     const P = PATROL[k], st = P[0], si = world.cars.styles.indexOf(st); if (si < 0) return false;
     const x0 = S.px || S.x, z0 = S.pz || S.z; let x, z, h;
     if (roadSpot(x0, z0)) { x = RSPOT[0]; z = RSPOT[1]; h = RSPOT[2]; }
@@ -2263,7 +2384,7 @@ function drawCars() {
     for (let k = 0; k < carKeys; k++) carCount[k] = 0;
     CARDIAG.nd = 1e9;
     const CL = cutDist(DC.car, G.carL); fillCars(C.parked, CL, null); fillCars(C.moving, CL, susMoving); fillCars(C.left, CL, null); fillCars(C.police, CL, susPolice);
-    if (mate.car && mate.P && mate.P.on) fillCars(MATE_CARS, CL, null);   // (0.66.0: the friend's car, drawn where his device has it)
+    if (mate.car && mate.P && mate.P.on && !sharedCar()) fillCars(MATE_CARS, CL, null);   // (0.66.0: the friend's car, drawn where his device has it; 0.67.0: not when we ride in it together: mine is drawn)
     if (drive.on) fillDriven();
     if (carDoor.a > 0.001) fillDoor();
     fillWeapons(); fillHeli(); if (!world.town) { fillBoats(); fillChopper(); fillAir(); fillBays(); }   // (0.58.0: Tangier's boats, helicopter, plane and workshops stay there)
@@ -2506,7 +2627,7 @@ const pick = { open: false, i: 0 };
 function ownCarNear() {
     if (!player.on || camMode !== 5 || !world.cars) return null;
     const L = world.cars.left;
-    for (let i = 0; i < L.length; i++) { const q = L[i]; if ((q.own || q.patrol) && !q.wreck && (q.x - player.x) * (q.x - player.x) + (q.z - player.z) * (q.z - player.z) < 4.2 * 4.2) return q; }
+    for (let i = 0; i < L.length; i++) { const q = L[i]; if ((q.own || q.patrol) && !q.coop && !q.wreck && (q.x - player.x) * (q.x - player.x) + (q.z - player.z) * (q.z - player.z) < 4.2 * 4.2) return q; }
     return null;
 }
 function rcOpen(on) {
@@ -3740,6 +3861,7 @@ function hlHud() {
 }
 function focusButton() {
     if (!(camMode === 5 || camMode === 3) || seq.on || cine.on || game.over || menuState.open || bigmap.open || wheel.open) return;
+    if (mate.on) { toast(t.co_noFocus, 2500); return; }               // (0.67.0: one clock for both: no slow motion while playing together)
     if (toggleFocus()) MyPC.announce(focus.on ? t.fo_on : t.fo_off); else toast(t.fo_empty, 1500);
 }
 function fightBack(P) {

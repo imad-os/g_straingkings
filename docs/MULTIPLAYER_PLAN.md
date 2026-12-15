@@ -307,11 +307,15 @@ the friend drawn walking, running, aiming, with name tag and minimap dot; Leave 
 **Done when:** two browser tabs (standalone) see each other walk around Tangier; under-16 and version checks refuse
 correctly; a closed tab sends the other back to solo; then two devices on the owner's Wi-Fi.
 
-### Phase 3: shared world and riding together
+### Phase 3: shared world and riding together (built in 0.67.0, waiting for the try on two devices)
 Host's clock / weather / town; shared entity list (`src/net/shared.js`); cars driven by players synced from the driver's
 device; seat requests through the host; both in one car (driver + passenger), switching seats, the driver changing.
 **Done when:** the guest sits in the host's car and sees it drive smoothly; they swap seats; the guest drives the host away;
 both see a parked car where it was left; time and rain match.
+**As built (0.67.0):** no `shared.js` entity list yet: each car a player is in has an id (the host's odd, the guest's even), its
+full state (origin, rotation, velocity, seat) goes in the `m` message, and the device at the wheel runs it (nobody at the wheel:
+the host's); the other device's copy follows it. Seats are not asked of the host: each player takes a free one, and if both land
+at the wheel the guest moves over. Two-wheelers are drawn but not shared. Slow motion (Focus) is off while playing together.
 
 ### Phase 4: fighting, police and the team's fate
 `shot` / `hit` events, NPCs hit through the host, ambient people promoted on contact, team wanted level, police chasing both,

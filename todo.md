@@ -7,8 +7,9 @@ release notes of `docs/DESIGN.md` / `CLAUDE.md`. The phone's plan stays in `docs
 
 ## Two-player co-op (planned 2026-12-15)
 
-- Plan: `docs/MULTIPLAYER_PLAN.md` (6 phases, seats first). Phase 1 (seats) shipped in 0.65.0 and phase 2 (Play together: the link, the friend drawn) in 0.66.0, both to try on the TV
-  (phase 2 needs two devices on the same Wi-Fi, or two tabs of one browser); phase 3 (shared world, riding together) next.
+- Plan: `docs/MULTIPLAYER_PLAN.md` (6 phases, seats first). Phase 1 (seats) shipped in 0.65.0, phase 2 (Play together: the link, the friend drawn) in 0.66.0 and phase 3 (riding in one
+  car, the host's clock and weather) in 0.67.0, all to try on the TV (phases 2 and 3 need two devices on the same Wi-Fi, or two tabs
+  of one browser); phase 4 (fighting, police and the team's fate) next, after the owner's yes.
 
 ## Arrests and crimes (0.53.0)
 
