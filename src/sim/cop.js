@@ -4,7 +4,7 @@
 // call, backup), colleagues who greet him, and who turn on him if he behaves like a criminal. src/sim/career.js keeps the career
 // and his record; main.js gives the world through copInit's env. No allocation per frame (incidents are made once per call).
 import { career, isPolice, addXp, rankOf } from './career.js';
-import { agents, spawnAgent, walkAgent, setHostile, freeAgent, faintStart, faintUp } from './agents.js';
+import { agents, spawnAgent, walkAgent, setHostile, freeAgent, faintStart, faintUp, mateT } from './agents.js';   // (0.69.0 mateT: the teammate, src/main.js)
 import { unitFor } from './uniforms.js';
 import { player } from './player.js';
 import { drive } from './drive.js';
@@ -35,12 +35,14 @@ export const cop = {
     nextT: 35,           // seconds to the next crime
     backup: [], greetT: 8, mh: 0, rogueT: 0, rogueSeen: false, msgT: 0, ver: 0, lastRes: '', made: 0, resp: false,   // (0.47.0 resp: copRespawn asked, the call ends at the next step)
     qA: null,            // (0.63.0) the suspect A's quick order is for (quickOrder)
+    team: false,         // (0.69.0 Play together) the teammate's device runs the calls: none of mine (the guest); cop.call is then his call's copy (call.mate)
 };
 let E = null;
 export function copInit(env) { E = env; }
 // (0.47.0) where he is: his car's place while he drives (player.x / z stay where he got in), else his own
 const ME = [0, 0];
-function me() { if (!player.on && drive.on && drive.veh) { ME[0] = drive.veh.px; ME[1] = drive.veh.pz; } else { ME[0] = player.x; ME[1] = player.z; } return ME; }
+let ORD = null;                                                // (0.69.0) the teammate's order: where he stands, for the suspect's reaction
+function me() { if (ORD) return ORD; if (!player.on && drive.on && drive.veh) { ME[0] = drive.veh.px; ME[1] = drive.veh.pz; } else { ME[0] = player.x; ME[1] = player.z; } return ME; }
 
 // a crime somewhere on a street: from d0 to d1 m from him (null: no street there)
 function placeAt(d0, d1, car) {                               // (0.52.0 car: on a street cars use, not a lane or a path in a park)
@@ -93,7 +95,7 @@ export function acceptCall() {
     C.st = 1; C.t = 300; cop.ver++; E.gps(C.x, C.z, E.callName(C)); E.radio(KINDS[C.kind].radio); career.st.calls++;
     return true;
 }
-export function declineCall() { const C = cop.call; if (!C || C.st !== 0) return false; endCall('declined'); return true; }
+export function declineCall() { const C = cop.call; if (!C || C.st !== 0 || C.mate) return false; endCall('declined'); return true; }
 function endCall(res) {
     const C = cop.call; if (!C) return;
     for (const A of C.sus) if (A.on && A.sus) { if (A.P.hp > 0 && A.sus.st === 'booked') { A.booked = true; custody(A, E.roadAt, A.sus.fast); continue; } A.sus = null; A.pose = ''; if (A.P.hp > 0) freeAgent(A); }
@@ -174,10 +176,10 @@ export function command(id, T) {   // (0.63.0 T: the suspect it is for, from qui
     if (!isPolice()) return '';
     if (id === 'accept') return acceptCall() ? 'c_accepted' : cop.call && cop.call.st > 0 ? 'c_already' : 'c_noCall';
     if (id === 'backup') return callBackup();
-    if (arrestBusy()) return '';                                // (0.52.0: his hands are full)
+    if (arrestBusy() && !MATE) return '';                       // (0.52.0: his hands are full) (0.69.0: not the teammate's)
     if (id === 'send') return sendOff();                        // (0.57.0)
     const A = T && T.on && T.sus && cop.call && cop.call.sus.indexOf(T) >= 0 && T.sus.st !== 'cuffing' ? T : nearSus(id === 'stop' ? 22 : id === 'hands' || id === 'down' ? 14 : id === 'letgo' ? 6 : 2.6);   // (0.47.0: Let go, from a few steps) (0.63.0: A's quick order, to the one shown)
-    E.shout(id);
+    if (!MATE) E.shout(id);                                     // (0.69.0: the teammate shouts on his device)
     if (!A) {
         if (cop.call && cop.call.N) { const N = cop.call.N, Q = me(); if (!N.flee && (id === 'stop' || id === 'hands' || id === 'down') && Math.hypot(N.c.x - Q[0], N.c.z - Q[1]) < 45) carFlee(cop.call, E); return 'cs_drives'; }   // (0.52.0: the thief is in the car) (0.54.0: told to stop, he races off)
         if (id === 'stop' || id === 'hands' || id === 'down') return E.obeyNear() ? 'c_civStop' : 'c_noOne';
@@ -247,7 +249,7 @@ function taken(A) {
     if (cop.call && cop.call.kind === 'case') { book(A); return 'c_booked'; }
     A.sus.st = 'custody'; A.sus.hold = 1; cop.ver++; if (!cop.call.tr) { cop.call.tr = true; E.toStation(); } E.radio('caught'); return 'sb_custody';
 }
-function book(A) { const S = A.sus; S.st = 'booked'; S.t = 0; career.st.arr++; career.ver++; cop.ver++; E.radio('caught'); }
+function book(A, m) { const S = A.sus; S.st = 'booked'; S.t = 0; if (!m) career.st.arr++; career.ver++; cop.ver++; E.radio('caught'); }   // (0.69.0 m: the teammate's arrest, counted on his device)
 // (0.57.0, owner: "a new police action 'send to station': when I have caught a criminal in handcuffs I don't have to ride him to the
 // station; a police car shows up to deliver him instead of me, fast") the nearest one in cuffs (or in his custody, on foot by him) is
 // booked here: a car comes at once, an officer walks him in (src/sim/arrest.js custody, fast). An arrest like any other (the call
@@ -271,6 +273,54 @@ function sendOff() {
     if (C.tr && !C.sus.some(A => A.sus && (A.sus.st === 'custody' || A.sus.st === 'held'))) { C.tr = false; E.gps(C.x, C.z, E.callName(C)); }   // (nobody left to drive in: the way back to the call)
     return 'sd_sent';
 }
+// (0.69.0, docs/MULTIPLAYER_PLAN.md phase 5: careers together) an order of the teammate's on a suspect of my call or case (his device
+// draws them, src/net/career.js), from where he stands. My device plays no scene of his hands, so his cuffs close at once (never on
+// one my cuffs are on: the first one has him); his Arrest and his Send to station book the suspect and a police car takes him in (he
+// has no custody of mine to walk with); his search's XP is his. MR: [message key, XP for him, 1 he arrested someone, what he found]
+let MATE = false;
+const MR = ['', 0, 0, 0], MO = [0, 0];
+export function mateOrder(id, A, mx, mz) {
+    MR[0] = ''; MR[1] = MR[2] = MR[3] = 0;
+    const C = cop.call; if (!isPolice() || !C || C.mate || C.st === 0) { MR[0] = 'c_noCall'; return MR; }
+    if (id === 'send') {
+        let B = null, bd = 64;
+        for (const Q of C.sus) { const S = Q.sus; if (!Q.on || !S || Q.inCar || Q.P.hp <= 0 || (S.st !== 'cuffed' && S.st !== 'custody')) continue; const q = (Q.x - mx) ** 2 + (Q.z - mz) ** 2; if (q < bd) { bd = q; B = Q; } }
+        if (!B) { MR[0] = 'c_noSuspect'; return MR; }
+        book(B, true); B.sus.fast = true; B.sus.t = 1.2; MR[0] = 'sd_sent'; MR[2] = 1; return MR;
+    }
+    if (!A || !A.on || !A.sus || C.sus.indexOf(A) < 0 || A.inCar || A.P.hp <= 0) { MR[0] = 'c_noSuspect'; return MR; }
+    const S = A.sus;
+    if (S.st === 'cuffing') { MR[0] = 'co_taken'; return MR; }
+    if (S.st === 'booked' || S.st === 'free' || S.st === 'held' || S.st === 'escaped') { MR[0] = 'c_noSuspect'; return MR; }
+    if (Math.hypot(A.x - mx, A.z - mz) > (id === 'stop' ? 24 : id === 'hands' || id === 'down' ? 16 : id === 'letgo' ? 7 : 4.5)) { MR[0] = 'c_noSuspect'; return MR; }
+    MO[0] = mx; MO[1] = mz; ORD = MO; MATE = true;
+    try {
+        if (id === 'cuff' || id === 'arrest') {
+            if (S.st === 'hostile' || S.st === 'flee') MR[0] = 'c_notYet';
+            else if (S.st === 'calm' || (S.st === 'stopped' && S.nat > 0)) MR[0] = 'c_handsFirst';
+            else if (id === 'cuff' && (S.st === 'cuffed' || S.st === 'custody')) MR[0] = 'c_cuffed';
+            else {
+                if (S.st !== 'cuffed' && S.st !== 'custody') {
+                    unscript(A); if (A.hostile) setHostile(A, false); A.w = 0; A.cuff = 2; A.cl = A.cr = 1;
+                    if (!(A.faint >= 0)) { A.mode = 6; A.speed = 0; A.fh = A.h; A.pose = 'idle'; A.poseF = -1; }   // (out cold: up on his feet a moment later, copStep)
+                    S.st = 'cuffed'; S.hold = 1.5; S.t = 0; cop.ver++;
+                }
+                if (id === 'cuff') MR[0] = 'c_cuffDone';
+                else { book(A, true); S.fast = true; S.t = 1.2; MR[0] = C.kind === 'case' ? 'c_booked' : 'sd_sent'; MR[2] = 1; }
+            }
+        } else if (id === 'search') {
+            if (S.st === 'hostile' || S.st === 'flee' || S.st === 'calm') MR[0] = 'c_notYet';
+            else if (S.found) MR[0] = 'c_searched';
+            else {
+                const p = S.nat === 2 ? 0.8 : S.nat === 1 ? 0.35 : 0.1, k = (R() * 4) | 0; S.found = R() < p ? 'f' + k : 'none'; cop.ver++;
+                if (S.found !== 'none') { MR[1] = 25; MR[3] = k; MR[0] = 'c_found'; } else MR[0] = 'c_clean';
+            }
+        } else if (id === 'stop' || id === 'hands' || id === 'down' || id === 'letgo') MR[0] = command(id, A) || '';
+    } finally { ORD = null; MATE = false; }
+    return MR;
+}
+// (0.69.0) the guest's own call, if any, given up as the host's calls become the team's
+export function dropCall() { if (cop.call && !cop.call.mate) endCall('gone'); }
 // (0.52.0, owner: "in the police career the police can spare the criminal's life by shooting his legs or arms, then I go and arrest him;
 // when there are many I can beat them all, then arrest them all ... like fainting; make them faint always and never kill") a suspect
 // hurt by anyone (his shots, his fists, a colleague's) is never killed: shot in the legs he goes down at once, shot in an arm he
@@ -327,7 +377,9 @@ export function copStep(dt) {
     stepBackup(dt);
     greet(dt);
     const C = cop.call;
+    if (C && C.mate) { C.dist = Math.hypot(C.x - ME[0], C.z - ME[1]); return; }   // (0.69.0: the teammate's call: his device runs it)
     if (!C) {
+        if (cop.team) return;                                    // (0.69.0: his calls are ours)
         if (player.on || drive.on) { cop.nextT -= dt; if (cop.nextT <= 0 && !E.busy()) { if (!newCall()) cop.nextT = 10; } }
         return;
     }
@@ -347,7 +399,7 @@ export function copStep(dt) {
     for (let i = C.sus.length - 1; i >= 0; i--) {
         const A = C.sus[i], S = A.sus; if (!S) continue;
         if (!A.on || A.P.hp <= 0) { S.st = 'dead'; A.sus = null; outOf(C, i, 2); gone++; continue; }
-        const d = Math.hypot(A.x - px, A.z - pz);                // (0.47.0: px / pz, his car's place while he drives)
+        const d = Math.min(Math.hypot(A.x - px, A.z - pz), mateT.on ? Math.hypot(A.x - mateT.x, A.z - mateT.z) : 1e9);   // (0.47.0: px / pz, his car's place while he drives) (0.69.0: or the teammate, on foot)
         if (d < near) near = d;
         S.t += 0.1;
         if (S.st === 'faint') { live++; if (S.t > 90 && d > 8) { S.st = 'wake'; faintUp(A); } continue; }   // (0.52.0) out cold; left alone a minute and a half he comes round
@@ -365,7 +417,7 @@ export function copStep(dt) {
         if (S.st === 'out') { if (S.t > 0.5) { const w = take(A, S.next); if (w === 'c_resist' && A.w === 0 && R() < 0.5) A.w = 4; cop.ver++; } live++; continue; }
         if (S.st === 'escaped') { A.escaped = true; freeAgent(A); A.sus = null; outOf(C, i, 3); gone++; continue; }
         if (S.st === 'flee') {
-            if (d < 2.2 && player.on) { if ((S.hold += 0.1) > 0.8) stopped(A, 'down'); } else S.hold = 0;   // (caught up with: tackled down)
+            if (d < 2.2 && (player.on || mateT.on)) { if ((S.hold += 0.1) > 0.8) stopped(A, 'down'); } else S.hold = 0;   // (caught up with: tackled down)
             if (A.P.hp < 60 || A.P.knock > 0) stopped(A, 'down');
             if (d > 140) { S.st = 'escaped'; A.escaped = true; freeAgent(A); A.sus = null; outOf(C, i, 3); gone++; continue; }
             if (S.st === 'flee') { if (A.mode === 4) flee(A); else if (S.path) runStep(A, S); }           // (reached where he ran to: on again)
@@ -399,7 +451,7 @@ export function copStep(dt) {
         const K = KINDS[C.kind], o = C.out[''], all = Math.max(1, C.all); booked += o ? o[1] : 0; const freed = o ? o[4] | 0 : 0, ok = booked > 0 || freed > 0;   // (0.46.4: the first one booked still counts once the last one is dealt with) (0.47.0: those let go are dealt with too)
         if (ok) {
             const pay = career.shift ? Math.round(K.pay * (booked / all)) : 0, xp = Math.round(K.xp * (0.5 + 0.5 * (booked + freed) / all) * (booked ? 1 : 0.5));   // (0.47.0: no pay for the innocent let go; half the XP when nobody was booked)
-            const up = addXp(xp); E.paid(pay, xp, up, C);
+            const up = addXp(xp); E.paid(pay, xp, up, C, Math.round(K.pay * (booked / all)));   // (0.69.0: the pay on a shift, for the teammate's device)
         } else career.st.fail++;
         endCall(ok ? 'done' : 'failed');
     }

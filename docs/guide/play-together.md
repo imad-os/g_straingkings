@@ -101,12 +101,37 @@ play together".
   have a few seconds to get away before the officers try again. Your wanted level stays.
 - If you are both down or arrested, or your friend is in another town, or 30 seconds pass, it goes on as in solo play.
 
-## What is not shared yet (version 0.68.0)
+## Careers together (0.69.0)
+
+- **Police, both on shift:** the **host's** dispatch calls and the commissioner's cases count for both. The guest gets no
+  calls of their own while joined: the host's call shows on the guest's phone, minimap and GPS too, and either player can
+  take it ("<name> took the call"). Both can work it: stop, hands up, cuff, search, arrest and Send to station work on the
+  suspect from either device (a suspect your friend is cuffing shows "Your teammate is cuffing this one"). Suspects are drawn
+  on both screens, in orange on the minimap, with cuffs once cuffed. An arrest by the guest sends a police car for the
+  suspect.
+- **Pay and XP per player:** when a call ends well, each player is paid in their own game (the guest only while on shift);
+  each gets their own XP. A failed call is told to both.
+- **Street life:** the **host's** mission counts. The guest's own missions and cases are paused while joined; the guest
+  sees "<name> started: <mission>" with the place pinned, helps as backup, and at the end gets an **Assist** pay, XP and
+  reputation in their own game ("The mission of <name> failed" if it fails).
+
+## Giving and talking (0.69.0)
+
+In the pause menu, **Play together** has three more rows while your friend is in the game:
+- **Give**: 100, 500 or 1000 DH, or **Give my weapon** (the one you hold). Stand next to your friend (5 m); they see
+  "<name> offers you …" and the prompt **Take … from <name>**; OK (or A) takes it. The offer goes away after 25 seconds.
+  Money and the weapon leave your bag only when your friend takes them. A gift shows in the bank history as "Between friends".
+- **Quick lines**: Follow me, Wait here, Go, go, go!, I need help, Thanks!, Nice one! Your friend sees and hears the line.
+- **Mark my spot**: your spot shows on your friend's map and minimap as a green diamond for a minute, with how far it is.
+
+## What is not shared yet (version 0.69.0)
 
 Each player's world still runs on its own device. So:
-- **Traffic, passers-by and missions are each player's own**: the cars and people walking around your friend on their
-  screen are not the ones on yours, and a mission is only in the game of the player who started it. Only enemies (the
-  police and gangs after a player) are drawn on both screens.
+- **Traffic and passers-by are each player's own**: the cars and people walking around your friend on their screen are
+  not the ones on yours. Only enemies and a call's suspects are drawn on both screens.
+- A mission's drones, boats, plane and helicopter are only drawn in the host's game.
+- When your friend cuffs a suspect, the suspect follows the host, and no hands are drawn doing it.
+- Assists are not counted in the stats yet.
 - Your friend's car is drawn without physics in your game: your car drives through it, and a crash on one screen is not on
   the other. Your car also goes through your friend's enemies (they are not knocked down).
 - Each player's kills count in the game of the player whose enemy it was.

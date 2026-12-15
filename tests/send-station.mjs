@@ -21,7 +21,7 @@ function npcDrive(N, dt, vmax) { if (N.i >= N.n - 1) { N.v = Math.max(0, N.v - d
   const tx = N.R[N.i * 2 + 2], tz = N.R[N.i * 2 + 3], dx = tx - N.c.x, dz = tz - N.c.z, d = Math.hypot(dx, dz);
   N.v += Math.max(-dt * 8, Math.min(dt * 4, vmax - N.v)); N.c.h = Math.atan2(dx, dz); const m = N.v * dt;
   if (m >= d) { N.c.x = tx; N.c.z = tz; N.i++; } else { N.c.x += dx / d * m; N.c.z += dz / d * m; } return false; }
-globalThis.__STUB = {
+globalThis.__STUB = { mateT: { on: false, x: 0, z: 0 },
   player, drive, career, agents, isPolice: () => true, addXp: () => false, rankOf: () => 0, unitFor: () => 0, camRoom: () => false,
   spawnAgent: mkAgent, walkAgent: (A, x, z, s) => { A.mode = 5; A.gx = x; A.gz = z; A.speed = s; }, setHostile: (A, h) => { A.hostile = h; }, freeAgent: A => { A.on = false; }, dressAgent: () => {},
   faintStart: A => { A.faint = 0; }, faintUp: A => { A.faint = -1; },

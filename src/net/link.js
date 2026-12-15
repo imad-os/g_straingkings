@@ -11,14 +11,22 @@
 //   ['L', id, style + 100 x model, x, y, z, heading, r, g, b, flags (1 patrol)]   a car he left in the street, nobody in it (0.67.0)
 // (0.68.0, docs/MULTIPLAYER_PLAN.md phase 4: fighting together; each device runs its own enemies, the other draws them)
 //   ['S', gun x, y, z, target x, y, z, weapon]   a shot he fired (the flash, the sound, the sparks where it went)
-//   ['E', [id, x, y, z, h, clip, frame, role, state (1 dead, 2 fired), weapon, unit, body] ...]   10 a second: the enemies near him (8 at most), every
+//   ['E', [id, x, y, z, h, clip, frame, role, state (1 dead, 2 fired, 4 a suspect not fighting), weapon, unit, body, suspect] ...]   10 a second: the enemies near him (8 at most), every
 //        one each time (one not in it is gone); id 1-64: his agents' list
 //   ['K', id, damage, from x, z, shot]   I hit one of his enemies (his device hurts it)
 //   ['H', damage, from x, z]   one of my enemies (or I, with friendly fire on) hurt him: his device hurts him
 //   ['U', kind]   I helped him: 1 up on his feet, 2 freed from the police
+// (0.69.0, docs/MULTIPLAYER_PLAN.md phase 5: careers together; the host's calls, cases and missions are the team's: src/net/career.js)
+//   ['C', kind (-1 none), x, z, state, seconds, phase, suspects, arrested, case, result]   from the host: his police call (the guest's copy)
+//   ['A']   from the guest: he takes the call offered      ['O', order, suspect id, x, z]   from the guest: an order to one of the host's suspects
+//   ['R', message, XP, arrested, found]   from the host: what the order did
+//   ['P', kind (1 call, 2 mission passed, 3 mission failed), pay, XP, rep, mission, call kind]   from the host: the guest's share
+//   ['Q', mission (-1 none), x, z, target]   from the host: his story mission, the guest as backup
+//   ['G', n, kind (1 money, 2 weapon), amount or weapon, ammo] an offer   ['g', n, yes]   his answer   ['J', n, kind, amount or weapon, ammo]   given
+//   ['Y', line]   a quick line      ['Z', x, z]   a spot marked on the map
 //   ['o', body, col[]]  his outfit changed      ['r', region]  he is in another town now      ['b', why]  bye (he left, or his side refused)
 // Nothing of the friend's own game (money, bag, phone, saves) ever comes here: each device keeps its own (plan section 2).
-export const PROTO = 3;   // (0.67.0: 2, the car's full state, the host's world, cars left) (0.68.0: 3, fighting together)
+export const PROTO = 4;   // (0.67.0: 2, the car's full state, the host's world, cars left) (0.68.0: 3, fighting together) (0.69.0: 4, careers together)
 export const link = {
     on: false,          // a friend is connected and said a hello we accept
     host: false,        // this device opened the room
@@ -27,7 +35,7 @@ export const link = {
     peer: null, session: null,
     them: null,         // his hello: { ver, career, street16, body, col, rg }
     sentT: 0, ver: 0,   // ver: bumped on each change (the menu's line)
-    hooks: { hello: null, me: null, outfit: null, region: null, closed: null, failed: null, world: null, left: null, shot: null, foes: null, hit: null, hurt: null, help: null }
+    hooks: { hello: null, me: null, outfit: null, region: null, closed: null, failed: null, world: null, left: null, shot: null, foes: null, hit: null, hurt: null, help: null, call: null, accept: null, order: null, reply: null, pay: null, story: null, offer: null, answer: null, given: null, line: null, ping: null }
 };
 export function coopSupported() {
     const M = typeof MyPC !== 'undefined' ? MyPC : null;
@@ -129,9 +137,9 @@ function onMsg(m) {
         if (m.length > 9) return;
         for (let i = 1; i < m.length; i++) {
             const e = m[i];
-            if (!Array.isArray(e) || e.length !== 12 || !num(e[0], 64) || e[0] < 1) return;
+            if (!Array.isArray(e) || e.length !== 13 || !num(e[0], 64) || e[0] < 1) return;
             for (let j = 1; j < 5; j++) if (!num(e[j], 1e6)) return;
-            if (!str(e[5], 24) || !num(e[6], 1e4) || !num(e[7], 9) || !num(e[8], 3) || e[8] < 0 || !num(e[9], 7) || e[9] < 0 || !num(e[10], 99) || !num(e[11], 1) || e[11] < 0) return;
+            if (!str(e[5], 24) || !num(e[6], 1e4) || !num(e[7], 9) || !num(e[8], 7) || e[8] < 0 || !num(e[9], 7) || e[9] < 0 || !num(e[10], 99) || !num(e[11], 1) || e[11] < 0 || !num(e[12], 19) || e[12] < 0) return;
         }
         if (link.hooks.foes) link.hooks.foes(m);
         return;
@@ -147,5 +155,43 @@ function onMsg(m) {
         return;
     }
     if (k === 'U') { if (m.length === 2 && (m[1] === 1 || m[1] === 2) && link.hooks.help) link.hooks.help(m[1]); return; }   // (0.68.0) he helped me
+    // (0.69.0) careers together: the host sends C, R, P, Q; the guest A, O; both the gifts, lines and spots
+    if (k === 'C') {
+        if (link.host || m.length !== 11 || !num(m[1], 7) || m[1] < -1) return;
+        for (let i = 2; i < 11; i++) if (!num(m[i], 1e6)) return;
+        if (m[4] < 0 || m[4] > 3 || m[6] < 0 || m[6] > 8 || m[7] < 0 || m[7] > 99 || m[8] < 0 || m[8] > 99 || m[9] < -1 || m[9] > 99 || m[10] < 0 || m[10] > 9) return;
+        if (link.hooks.call) link.hooks.call(m);
+        return;
+    }
+    if (k === 'A') { if (link.host && m.length === 1 && link.hooks.accept) link.hooks.accept(); return; }
+    if (k === 'O') {
+        if (!link.host || m.length !== 5 || !num(m[1], 9) || m[1] < 0 || !num(m[2], 64) || m[2] < 0 || !num(m[3], 1e6) || !num(m[4], 1e6)) return;
+        if (link.hooks.order) link.hooks.order(m);
+        return;
+    }
+    if (k === 'R') {
+        if (link.host || m.length !== 5 || !str(m[1], 24) || !num(m[2], 500) || m[2] < 0 || !num(m[3], 1) || m[3] < 0 || !num(m[4], 3) || m[4] < 0) return;
+        if (link.hooks.reply) link.hooks.reply(m);
+        return;
+    }
+    if (k === 'P') {
+        if (link.host || m.length !== 7 || !num(m[1], 3) || m[1] < 1 || !num(m[2], 1e6) || m[2] < 0 || !num(m[3], 1e5) || m[3] < 0 || !num(m[4], 1e4) || !num(m[5], 99) || m[5] < -1 || !num(m[6], 7) || m[6] < -1) return;
+        if (link.hooks.pay) link.hooks.pay(m);
+        return;
+    }
+    if (k === 'Q') {
+        if (link.host || m.length !== 5 || !num(m[1], 99) || m[1] < -1 || !num(m[2], 1e6) || !num(m[3], 1e6) || !num(m[4], 1) || m[4] < 0) return;
+        if (link.hooks.story) link.hooks.story(m);
+        return;
+    }
+    if (k === 'G' || k === 'J') {
+        if (m.length !== 5 || !num(m[1], 1e6) || m[1] < 0 || (m[2] !== 1 && m[2] !== 2) || !num(m[3], 1e6) || m[3] < 0 || !num(m[4], 1e4) || m[4] < 0) return;
+        if (m[2] === 2 && (m[3] < 1 || m[3] > 7)) return;
+        if (k === 'G' && link.hooks.offer) link.hooks.offer(m); else if (k === 'J' && link.hooks.given) link.hooks.given(m);
+        return;
+    }
+    if (k === 'g') { if (m.length === 3 && num(m[1], 1e6) && m[1] >= 0 && (m[2] === 0 || m[2] === 1) && link.hooks.answer) link.hooks.answer(m); return; }
+    if (k === 'Y') { if (m.length === 2 && num(m[1], 7) && m[1] >= 0 && link.hooks.line) link.hooks.line(m[1] | 0); return; }
+    if (k === 'Z') { if (m.length === 3 && num(m[1], 1e6) && num(m[2], 1e6) && link.hooks.ping) link.hooks.ping(m[1], m[2]); return; }
     if (k === 'r') { if (str(m[1], 24) && link.them) { link.them.rg = m[1]; if (link.hooks.region) link.hooks.region(m[1]); } return; }
 }

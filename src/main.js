@@ -89,10 +89,11 @@ import { saveGame, loadGame, clearSave, resetRun, saveOpt } from './sim/save.js'
 import { slotKey } from './sim/career.js';
 import { PROTO, link, coopSupported, hostGame, joinGame, leave as coopLeave, send as coopSend, sendMe } from './net/link.js';   // (0.66.0 Play together)
 import { mate, MCAR, MT, mateOutfit, mateMsg, mateStep, mateOff, clipName } from './net/remote.js';
-import { foesMsg, foesStep, foesOff, foesDraw, foesOut, mateFoe } from './net/foes.js';   // (0.68.0 fighting together)
+import { foesMsg, foesStep, foesOff, foesDraw, foesOut, mateFoe, GH } from './net/foes.js';   // (0.68.0 fighting together)
+import { team, teamInit, teamHost, teamXp, teamMission, teamPay, teamOff, teamStep, CK as TEAM_CK, onAccept as teamAccept, onOrder as teamOrder, onCall as teamCall, onReply as teamReply, onPay as teamPayIn, onStory as teamStory, mateQuick, mateCommand, giveOffer, giveWhy, giveText, onOffer as teamOffer, offerOpen, offerTake, onAnswer as teamAnswer, onGiven as teamGiven, sayLine, onLine as teamLine, sendPing, onPing as teamPing, LINES as TEAM_LINES } from './net/career.js';   // (0.69.0 careers together)
 import { UNITS } from './sim/uniforms.js';   // (0.42.0)
 import { AR, arrestBusy, arrestPlayer, arrestPoses, CUST } from './sim/arrest.js';   // (0.52.0 the handcuffs)
-import { cop, copInit, copStep, copReset, command as copCommand, quickOrder, lastFound, acceptCall, declineCall, KINDS as COP_KINDS, CMDS as COP_CMDS, copRespawn } from './sim/cop.js';   // (0.41.0 the officer's work)
+import { cop, copInit, copStep, copReset, command as copCommand, quickOrder, lastFound, acceptCall, declineCall, KINDS as COP_KINDS, CMDS as COP_CMDS, copRespawn, dropCall } from './sim/cop.js';   // (0.41.0 the officer's work)
 import { cw, initCmdWheel, openCmdWheel, closeCmdWheel, cmdWheelStick, cmdWheelInput } from './ui/cmdwheel.js';
 import { FOOT, DRIVE, POLICE, P as PA, F, D, ACTS, ctl, CAM_SPEEDS, XCOLS, XSIZES, loadControls, val, down, actAt, btnOf, glyph, stick, isClick, pads as PADS, km as KM, KB0, axis, kmInit, kmTake, kmStick, kmSet, kmRelease, kmUnlock, keyText } from './controls.js';
 import { bigmap, initBigmap, openBigmap, bigmapInput, bigmapPad, bigmapButton, bigmapPrepare, bigmapReset } from './ui/bigmap.js';
@@ -646,8 +647,10 @@ function hudPromptUpdate() {
     const gn = !menuState.open && !seq.on && camMode === 5 ? relNear() : '';   // (0.15.1 Salma first: she stands by a café's door)
     const gk = gn === 'wait' ? key : tkey;
     const ch = cq ? 0 : coopHelpKind();                             // (0.68.0: the friend down / arrested beside him)
+    const gt = cq || ch || !player.on || camMode !== 5 || menuState.open || seq.on ? false : offerOpen();   // (0.69.0: his gift)
     if (cq) k = 'Q' + key + cq;
     else if (ch) k = 'T' + key + ch;
+    else if (gt) k = 'W' + key + team.got.n;
     else if (ms) k = 'm' + key + ms;
     else if (gn) k = 'g' + gk + gn;
     else if (!own && !menuState.open && !seq.on && !talk.on && camMode === 5 && salmaNear()) k = 'S' + key;   // (0.17.16: her before the café's door)
@@ -673,6 +676,7 @@ function hudPromptUpdate() {
         if (!k) { hudPrompt.style.display = 'block'; el('span', 'key', rk, hudPrompt); hudPrompt.appendChild(document.createTextNode(t.rc_kit)); return; }
     }
     hudPrompt.style.display = 'block';
+    if (k[0] === 'W') { const g = team.got; el('span', 'key', key, hudPrompt); hudPrompt.appendChild(document.createTextNode(g ? t.co_gTake.replace('%g', giveText(g.kind, g.val, g.ammo)).replace('%s', link.name || t.co_friend) : '')); hudPrompt.classList.remove('cop'); return; }   // (0.69.0)
     if (k[0] === 'T') { el('span', 'key', key, hudPrompt); hudPrompt.appendChild(document.createTextNode((k.slice(1 + key.length) === '1' ? t.co_helpUp : t.co_free).replace('%s', link.name || t.co_friend))); hudPrompt.classList.remove('cop'); return; }   // (0.68.0)
     if (k[0] === 'Q') { el('span', 'key', key, hudPrompt); hudPrompt.appendChild(document.createTextNode(t['cw_' + k.slice(1 + key.length)] || '')); hudPrompt.classList.add('cop'); return; }   // (0.63.0)
     hudPrompt.classList.remove('cop');
@@ -868,7 +872,8 @@ function update(dt) {
     if (story.toast) { toast(story.toast, 3500); story.toast = null; }
     if (story.tod >= 0) { setTodNow(story.tod); story.tod = -1; hudText(); }   // a mission's title card moves the time ("That night")
     if (story.started) { const M = story.started; story.started = null; memStart(M); }   // (0.16.13)
-    if (story.done) { story.done = null; if (isPolice()) { career.caseDay = career.day; career.caseIdx = story.idx; career.ver++; } saveGame(tod); if (MyPC.submitScore) MyPC.submitScore(game.rep); MyPC.announce(isPolice() ? t.mCaseOk : t.mPassed); }
+    if (story.done) { story.done = null; if (link.on && link.host) { teamPay(2, Math.max(0, story.reward), team.xp, story.repG, story.idx - 1, -1); teamMission(false); }   // (0.69.0: the guest's share, as an assist)
+        if (isPolice()) { career.caseDay = career.day; career.caseIdx = story.idx; career.ver++; } saveGame(tod); if (MyPC.submitScore) MyPC.submitScore(game.rep); MyPC.announce(isPolice() ? t.mCaseOk : t.mPassed); }
     if (mission.bannerKind === 'start' && mission.bannerT > 3.4) { mission.bannerT = 3.39; MyPC.announce(mission.banner); }
     if (game.deliver) { game.deliver = false; if (drive.on) startExit(); }        // the car stays at the garage: he gets out
     if (!story.cur && !heat.level && !game.over && !seq.on && !room.on && (camMode === 5 || camMode === 3) && (player.on || drive.on) && (saveT -= dt) <= 0) { saveT = 30; saveGame(tod); }   // (0.16.31: every 30 s, was 90) (0.47.0: on foot or in a car only: never a place at sea or in the air)
@@ -951,7 +956,7 @@ function actHooks() {
     storyHooks.gate = (M) => { if (story.which !== 'badge') return true; if (!caseOpen()) return false; if (M.start === 'station' || M.start === STA) M.start = stationDoor(); return true; };
     storyHooks.station = (S) => { const d = stationDoor(), S0 = stationShop(), h = S0 ? S0.h || 0 : 0, k = S[3] | 0; S[2] = d[0] + Math.cos(h) * (1.6 + k * 1.4); S[3] = d[1] - Math.sin(h) * (1.6 + k * 1.4); };
     storyHooks.chopper = (x, z) => { if (x === 'station') { const d = stationDoor(); x = d[0]; z = d[1]; } const p = player.on ? [player.x, player.z, player.h] : null; player.x = x; player.z = z; spawnChopper(); if (p) { player.x = p[0]; player.z = p[1]; player.h = p[2]; } };
-    storyHooks.xp = (n) => { const up = addXp(n); career.ver++; toast('+' + n + ' XP' + (up ? '  ·  ' + t.cr_ranks[career.rank] : ''), 3500); };
+    storyHooks.xp = (n) => { teamXp(n); const up = addXp(n); career.ver++; toast('+' + n + ' XP' + (up ? '  ·  ' + t.cr_ranks[career.rank] : ''), 3500); };
     storyHooks.own = (id) => { shops.owned[id] = true; };
     storyHooks.disguise = (on) => { if (player.P) applyOutfit(player.P, on === 2 ? ARMY : on ? UNIFORM : clo.wear); };
     storyHooks.safeOpen = (code) => safeOpen(code);
@@ -1166,6 +1171,7 @@ link.hooks.region = () => { if (!link.host) COOP.placed = false; };   // (the ho
 link.hooks.failed = () => { if (menuState.open) menuRefresh(); };   // (My PC shows its own errors; a cancel shows nothing)
 link.hooks.closed = (why, was) => {
     coopApart(); foesOff(); mateT.on = false; mateT.dmg = 0; COOP.ff = false; COOP.mStars = 0;   // (0.68.0)
+    teamOff(); story.lock = false;                                    // (0.69.0: his call and mission copies gone, my own story mine again)
     mateOff(); tagShow(false);
     const name = link.name || t.co_friend;
     if (why === 'ver') toast(t.co_ver, 7000); else if (why === 'u16') toast(t.co_u16, 7000); else if (was) toast(t.co_left.replace('%s', name), 5000);
@@ -1210,6 +1216,11 @@ function coopTick() {
         COOP.wT = now; const W = COOP.MW;
         W[1] = Math.floor(clock.min) % 1440; W[2] = weather.kind; W[3] = weather.want; W[4] = weather.wantC; W[5] = weather.wantF; W[6] = weather.wantW; W[7] = weather.dirA || 0; W[8] = COOP.ffMine ? 1 : 0; COOP.ff = COOP.ffMine;
         coopSend(W);
+    }
+    if (link.host) {                                                  // (0.69.0 careers together: my call and my mission, for his copies; his share when a mission fails)
+        if (team.on && !story.cur && !story.done) { teamPay(3, 0, 0, 0, -1, -1); teamMission(false); }
+        teamMission(!!story.cur);
+        teamHost(now, story.cur ? story.data.missions.indexOf(story.cur) : -1, mission.tx, mission.tz, mission.target);
     }
     if (COOP.rg !== region.id && !travelBusy) { COOP.rg = region.id; coopSend(['r', region.id]); }
     if (P) { const C = P.col; let d = false; for (let i = 0; i < 24; i++) if (C[i] !== COLS[i]) { COLS[i] = C[i]; d = true; } if (d) coopSend(['o', Math.round((P.scale || 1) * 50), Array.from(COLS)]); }
@@ -1321,6 +1332,29 @@ link.hooks.help = (k) => {                                            // he help
     if (busted) for (let i = 0; i < agents.list.length; i++) { const A = agents.list[i]; if (A.on && A.arrest) A.arrestT = -4; }   // (a few seconds to get away)
     toast((busted ? t.co_freed : t.co_upped).replace('%s', link.name || t.co_friend), 4000); uiSound('ok'); hudText();
 };
+// (0.69.0, docs/MULTIPLAYER_PLAN.md phase 5) careers together: src/net/career.js; the world's side of it here
+link.hooks.call = (m) => { if (mateHere()) teamCall(m); };
+link.hooks.accept = () => { if (mateHere()) teamAccept(); };
+link.hooks.order = (m) => { if (mateHere()) teamOrder(m); };
+link.hooks.reply = (m) => teamReply(m);
+link.hooks.pay = (m) => teamPayIn(m);
+link.hooks.story = (m) => teamStory(m);
+link.hooks.offer = (m) => teamOffer(m);
+link.hooks.answer = (m) => teamAnswer(m);
+link.hooks.given = (m) => teamGiven(m);
+link.hooks.line = (i) => teamLine(i);
+link.hooks.ping = (x, z) => teamPing(x, z);
+function coopTake() { if (!offerOpen()) return false; offerTake(); promptK = '#'; return true; }
+function teamPin(id, name, x, z) { if (id === 'call' || !nav.on || nav.id === id || nav.id === 'ping' || nav.id === 'mate') navSet('pin', id, name, x, z); }
+teamInit({
+    toast: (s, ms) => toast(s, ms), say: (k) => t[k] || k, name: () => link.name || t.co_friend, sound: (id) => uiSound(id),
+    pin: teamPin, unpin: (id) => { if (nav.on && nav.id === id) navClear(); }, pinned: (id) => nav.on && nav.id === id,
+    street: (x, z) => copEnv.street(x, z), here: () => mateHere(), near: () => { const m = mePos(); return Math.hypot(mate.x - m[0], mate.z - m[1]); }, me: () => mePos(),
+    money: (n, k) => { why(k === 'police' ? 'salary' : k, k === 'police' ? 'police' : ''); game.money = Math.max(0, game.money + n); },
+    banner: (head, title, sub) => { mission.banner = title; mission.bannerSub = sub; mission.bannerHead = head; mission.bannerT = 4.5; mission.bannerKind = 'jobpass'; },
+    up: () => '   ·   ' + t.msg_rankUp.replace('%r', t.cr_ranks[career.rank]), title: (i) => missionTitle(i) || '', found: (k) => t.fnd[k] || '', weapon: (w) => t.weapons[w] || '',
+    backup: (s) => { mission.obj = s ? t.co_backup.replace('%s', link.name || t.co_friend).replace('%m', s) : ''; }, save: () => { if (!game.over && (player.on || drive.on)) saveGame(tod); }
+});
 // (0.67.0, docs/MULTIPLAYER_PLAN.md phase 3) riding together: both devices have the car; the one at the wheel runs it (its physics),
 // the other's copy follows his messages. Nobody at the wheel: the host's. Not a two-wheeler (one seat), not when his messages stop
 function sharedCar() { return drive.on && drive.net !== 0 && mate.on && mate.car && mate.net === drive.net && !drive.veh.bike && performance.now() - mate.t < 3000; }
@@ -1373,6 +1407,9 @@ function coopStep(dt) {
     if (mateT.on) { mateT.x = mate.x; mateT.y = mate.y; mateT.z = mate.z; }
     if (MP) { MP.ghost = -1; MP.rider = !(COOP.ff && mateT.on); }
     if (here && !travelBusy && !LOAD.on) coopStars();
+    const guest = !link.host && link.st === 'ok';                     // (0.69.0 careers together: the host's calls and missions are the team's)
+    if (guest && !cop.team) dropCall();
+    cop.team = guest && isPolice(); story.lock = guest; teamStep(dt);
     if (link.host || COOP.placed || !link.on || !mate.seen || LOAD.on || travelBusy || seq.on || room.on || game.over || cine.on) return;
     const rg = link.them.rg;
     if (rg !== region.id) { if (regionOf(rg)) switchRegion(rg, false, 0); else COOP.placed = true; return; }
@@ -2609,7 +2646,7 @@ function wpnInst(k) {
 }
 function accInst(k, c) { wpnInst(k); const n = carCount[k]; if (!n || !c) return; const d = carData[k], o = (n - 1) * INST; d[o + 4] = c[0]; d[o + 5] = c[1]; d[o + 6] = c[2]; }
 const CST = [0, 0];
-const GUNF = (P, w) => weaponAt(P, w, false), HATF = (P, h, c) => { if (accPose(P, h, WP)) accInst(KEY_ACC + h, c); };
+const GUNF = (P, w) => weaponAt(P, w, false), HATF = (P, h, c) => { if (accPose(P, h, WP)) accInst(KEY_ACC + h, c); }, CUFFF = (P) => cuffsOn(P, 2);
 function cuffsOn(P, n) { if (accPose(P, 13, WP)) wpnInst(KEY_ACC + 13); if (n > 1) { if (accPose(P, 12, WP)) wpnInst(KEY_ACC + 12); if (chainPose(P, WP)) wpnInst(KEY_ACC + 14); } }
 function fillWeapons() {
     if (!crowd.ready) return;
@@ -2625,7 +2662,7 @@ function fillWeapons() {
     for (let i = 0; i < A.length; i++) { const a = A[i]; if (a.on && !a.inCar && a.cuff > 0 && a.P.on && a.dist < 70) cuffsOn(a.P, a.cuff); }   // (0.52.0: the handcuffs)
     if (AR.me > 0.6 && player.P && player.P.on && !player.P.hideCam) cuffsOn(player.P, 2);
     if (mate.w > 0 && !mate.car && mate.P && mate.P.on) weaponAt(mate.P, mate.w, false);   // (0.66.0: the friend's gun in his hands)
-    if (mate.on) foesDraw(GUNF, HATF);                                 // (0.68.0: his enemies' guns and caps)
+    if (mate.on) foesDraw(GUNF, HATF, CUFFF);                          // (0.68.0: his enemies' guns and caps) (0.69.0: his suspects' cuffs)
     for (let i = 0; i < A.length; i++) { const a = A[i]; if (a.on && !a.inCar && a.hat >= 0 && a.P.on && a.dist < 80 && accPose(a.P, a.hat, WP)) accInst(KEY_ACC + a.hat, a.hatC); }   // (0.42.0 the officers' caps and helmets)
     for (let i = 0; i < fire.bottles.length; i++) if (bottlePose(i, WP)) wpnInst(KEY_WPN + 6);
 }
@@ -3177,6 +3214,7 @@ function menuEnv() {
         num: (n) => moneyText(n).replace(' DH', ''),
         hasSave: () => hadSave, moneyText: () => moneyText(game.money), version: () => VERSION,
         coopOk: () => coopSupported() || link.st !== '', coopOn: () => link.st !== '', coopText: () => coopText(), coopHost: () => coopHost(), coopJoin: () => coopJoin(), coopLeave: () => coopLeave('left'),   // (0.66.0)
+        coopTeam: () => link.st === 'ok', coopGive: (k, v) => { if (giveOffer(k, v)) openMenu(false); }, coopGiveWhy: (k, v) => giveWhy(k, v), coopWeapon: () => arms.cur > 0 && arms.have[arms.cur] ? t.weapons[arms.cur] : '', coopSay: (i) => { if (sayLine(i)) openMenu(false); }, coopLines: TEAM_LINES, coopPing: () => { const m = mePos(); if (sendPing(m[0], m[1])) openMenu(false); },   // (0.69.0 careers together)
         coopGuest: () => link.st !== '' && !link.host, coopFF: () => (link.st === 'ok' && !link.host ? COOP.ff : COOP.ffMine), coopFFSet: (v) => { COOP.ffMine = v; COOP.wT = 0; },   // (0.68.0 friendly fire: the host's choice)
         back: (on) => { if (MyPC.apiLevel >= 17) MyPC.back(on); },
         isCop: () => isPolice(), cmdWheel: () => { if (player.on || (drive.on && camMode === 3)) openCmdWheel('menu'); else toast(t.fx_cmdCar || '', 3000); }, career: () => career.id, careerSwitch: (id) => switchCareer(id), streetOk: () => streetOk(), street16: () => toast(t.sd_under16, 5000), hasSaveOf: (id) => hasSlot(id),   // (0.47.0 cmdWheel: in a car too, as the controller's button; elsewhere a word, not nothing)
@@ -3222,7 +3260,7 @@ const copEnv = {
     leftCars: () => world.cars.left,
     parkCar: (x, z, h) => { const si = world.cars.styles.indexOf('sedan'); if (si < 0) return null; const c = { style: 'sedan', si, kvx: 0, kvz: 0, kw: 0, x, y: heightAt(x, z), z, h, c: PAINTS[(Math.random() * PAINTS.length) | 0], lights: 0, lean: 0, hp: 100, dk: 0, wreck: false, fireT: 0 }; world.cars.left.push(c); return c; },
     ended: (C, res) => { if (nav.on && nav.id === 'call') navClear(); if (res !== 'done' && res !== 'gone' && t['cl_' + res]) toast(t['cl_' + res], 3500); saveGame(tod); },
-    paid: (pay, xp, up, C) => { if (pay > 0) { why('salary', 'police'); game.money += pay; } mission.banner = t['ck_' + C.kind]; mission.bannerSub = (pay ? t.cl_done : t.cl_doneOff).replace('%d', pay).replace('%x', xp) + (up ? '   ·   ' + t.msg_rankUp.replace('%r', t.cr_ranks[career.rank]) : ''); mission.bannerHead = t.ap_disp; mission.bannerT = 4.5; mission.bannerKind = 'jobpass'; },
+    paid: (pay, xp, up, C, bp) => { teamPay(1, bp || 0, xp, 0, -1, TEAM_CK.indexOf(C.kind)); if (pay > 0) { why('salary', 'police'); game.money += pay; } mission.banner = t['ck_' + C.kind]; mission.bannerSub = (pay ? t.cl_done : t.cl_doneOff).replace('%d', pay).replace('%x', xp) + (up ? '   ·   ' + t.msg_rankUp.replace('%r', t.cr_ranks[career.rank]) : ''); mission.bannerHead = t.ap_disp; mission.bannerT = 4.5; mission.bannerKind = 'jobpass'; },
     shout: (id) => { const L = t['sh_' + id]; if (L) copSay(t.c_you, pickLine(L)); },
     obeyNear: () => { let P = null, bd = 100; for (let i = 0; i < crowd.active; i++) { const Q = crowd.list[i]; if (!Q.on || Q.hero || Q.rider || Q.inRoom !== room.on) continue; const d = (Q.rx - player.x) ** 2 + (Q.rz - player.z) ** 2; if (d < bd) { bd = d; P = Q; } } if (!P) return false; P.chat = 15; P.chatH = Math.atan2(player.x - P.rx, player.z - P.rz); P.fear = 0; return true; },
     station: (x, z) => nearStation(x, z),                                            // (0.52.0: those he arrested are booked at a station's door)
@@ -3236,6 +3274,7 @@ const copEnv = {
     rogue: (x, z) => { let seen = false; const L = world.cars.police; for (let i = 0; i < L.length && !seen; i++) if ((L[i].x - x) ** 2 + (L[i].z - z) ** 2 < 6400) seen = true; for (let i = 0; i < agents.list.length && !seen; i++) { const A = agents.list[i]; if (A.on && A.role === 0 && A.P.hp > 0 && (A.x - x) ** 2 + (A.z - z) ** 2 < 6400) seen = true; } if (seen) setWanted(Math.max(2, heat.level), x, z); },
 };
 function copOrder(id, T) {
+    if (cop.call && cop.call.mate) { const m = mePos(); if (id !== 'accept' && id !== 'backup') copEnv.shout(id); const r = id === 'backup' ? copCommand(id) : mateCommand(id, T, m[0], m[1]); if (r) toast(t[r] || r, 2600); return; }   // (0.69.0: his call: the order goes to his device)
     const r = copCommand(id, T); if (!r) return;
     let m = t[r] || r; if (r === 'c_found') { const f = lastFound(); m = m.replace('%f', t.fnd[+(f || 'f0').slice(1)] || ''); }
     toast(m, 2600);
@@ -3243,6 +3282,7 @@ function copOrder(id, T) {
 function copCan(id) {
     if (id === 'accept') return !!(cop.call && cop.call.st === 0);
     if (id === 'backup') return !cop.backup.length;
+    if (id === 'send' && cop.call && cop.call.mate) return GH.some(G => G && G.id && G.P.on && (G.sus === 7 || G.sus === 11));   // (0.69.0: his suspects)
     if (id === 'send') return !!cop.call && cop.call.sus.some(A => A.sus && (A.sus.st === 'cuffed' || A.sus.st === 'custody' || A.sus.st === 'held'));   // (0.57.0: someone in cuffs to send)
     return true;
 }
@@ -3252,7 +3292,7 @@ function endActivities() { gigCancel(); cancelJob(); rydeCancel(); romanceEnd();
 // (0.43.0) the police career's case of the day: on duty, once a game day, no call under way; the station's door for its marker
 const STA = [0, 0];
 function stationDoor() { const S = stationShop(); if (S) { const h = S.h || 0; STA[0] = (S.px || S.x) + Math.sin(h) * 2.5; STA[1] = (S.pz || S.z) + Math.cos(h) * 2.5; } return STA; }
-function caseOpen() { return isPolice() && career.shift && !career.rogue && career.caseDay !== career.day && !(cop.call && cop.call.kind !== 'case' && cop.call.st > 0); }
+function caseOpen() { return isPolice() && career.shift && !career.rogue && !story.lock && career.caseDay !== career.day && !(cop.call && cop.call.kind !== 'case' && cop.call.st > 0); }
 function stationShop() { for (const S of SHOPS) if (S.kind === 'station') return S; return null; }
 function startPolice() {
     setStory(0);                                                                 // (0.43.0: the police career's own cases from the first)
@@ -3648,7 +3688,7 @@ function onInput(action, pressed, repeat, dev) {
     if (bigmap.open) return bigmapInput(action);
     if (CAM.on && !menuState.open) { if (pad && action !== 'menu') return true; if (camInput(action)) return true; }
     if (ryde.st === 3 && !menuState.open && !screenOpen() && (action === 'confirm' || action === 'cancel')) { rydeSkipNow(); return true; }   // (0.14.0: the ride skipped) (0.47.0: not under a screen)
-    if (action === 'confirm' && !pad && !menuState.open && !screenOpen() && !cw.open && !wheel.open && !seq.on && !cine.on && !game.over && (coopHelp() || copQuick())) return true;   // (0.68.0 coopHelp: the friend beside him)   // (0.63.0: OK near a suspect: Arrest / Hands up)
+    if (action === 'confirm' && !pad && !menuState.open && !screenOpen() && !cw.open && !wheel.open && !seq.on && !cine.on && !game.over && (coopHelp() || coopTake() || copQuick())) return true;   // (0.68.0 coopHelp: the friend beside him)   // (0.63.0: OK near a suspect: Arrest / Hands up)
     if (rydeNear() && action === 'confirm' && !menuState.open && !screenOpen()) { rydeBoard(); rydeViewReset(); return true; }   // (0.47.0: not with the safe / the clothes / a talk open)
     if (action === 'confirm' && !menuState.open && !screenOpen() && relNear()) { relTalk(); return true; }   // (0.15.1 Salma)   // (0.14.0 the camera; ◀ ▶ still turn him)
     if (safe.open && !menuState.open) { if (pad && action !== 'menu') return true; return safeInput(action); }   // (0.17.0 the safe's dial)
@@ -3868,13 +3908,13 @@ function lockTick(dt) {
 // (0.63.0, owner: "arresting a criminal when I'm near him must appear as the fast action on A; no miss when a car and a criminal are
 // near me together") on foot in the police career, A (OK on the remote, E on the keyboard) gives the order src/sim/cop.js quickOrder
 // picks for the suspect in reach, before a car, a door or a person beside him; the prompt says which, as the wheel names it
-function copQuickId() { return isPolice() && camMode === 5 && player.on && player.knockT <= 0 && !room.on && !menuState.open && !seq.on && !talk.on && !phone.open && !cine.on && !arrestBusy() ? quickOrder() : ''; }
-function copQuick() { const id = copQuickId(); if (!id) return false; copOrder(id, cop.qA); promptK = '#'; return true; }
+function copQuickId() { return isPolice() && camMode === 5 && player.on && player.knockT <= 0 && !room.on && !menuState.open && !seq.on && !talk.on && !phone.open && !cine.on && !arrestBusy() ? (cop.call && cop.call.mate ? mateQuick(player.x, player.z, player.h) : quickOrder()) : ''; }   // (0.69.0: his call's suspects)
+function copQuick() { const id = copQuickId(); if (!id) return false; copOrder(id, cop.call && cop.call.mate ? team.G : cop.qA); promptK = '#'; return true; }
 function padInteract() {
     // (0.45.3, owner: "on a drone the interaction with people, doors or cars must be disabled completely so A returns") flying,
     // A only lands / packs up: nothing near where he stands (Salma, a taxi, a door, a mission, a car) takes it
     if (camMode === 7) { leaveAir(); return; }
-    if (coopHelp()) return;                                         // (0.68.0: the friend down / arrested beside him)
+    if (coopHelp() || coopTake()) return;                           // (0.68.0: the friend down / arrested beside him) (0.69.0: his gift)
     if (copQuick()) return;                                         // (0.63.0: a suspect within reach: Arrest / Hands up, before a car beside him)
     const g = relNear(); if (g && (g === 'wait' || aTalks())) { relTalk(); return; }   // (0.15.1 Salma: waiting for her; meeting, dinner)
     if (rydeNear()) { rydeBoard(); rydeViewReset(); return; }       // (0.14.0: into the taxi)

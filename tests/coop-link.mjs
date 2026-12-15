@@ -66,18 +66,38 @@ const ME = (over) => Object.assign(['m', 10, 2, -30, 1.5, 'walk', 3, '', 0, 0, 0
     for (const k in lf) H.link.hooks[k] = (m) => lf[k].push(m);
     G.send(['S', 1, 2, 3, 10, 2, 30, 2]); G.send(['S', 1, 2, 3, 10, 2, 30, 64]); G.send(['S', 1, 2, 3, 10, 2]); G.send(['S', NaN, 2, 3, 10, 2, 30, 2]); await tick();
     check(lf.shot.length === 1 && lf.shot[0][7] === 2, 'a shot arrives; a bad weapon, short or NaN one dropped');
-    const FOE = (o) => Object.assign([3, 12, 1, -20, 0.5, 'run', 4, 1, 2, 2, -1, 0], o || {});
+    const FOE = (o) => Object.assign([3, 12, 1, -20, 0.5, 'run', 4, 1, 2, 2, -1, 0, 0], o || {});   // (0.69.0: 13 fields, the suspect's state last)
     G.send(['E', FOE(), FOE({ 0: 4, 7: 0, 10: 3, 11: 1 })]); G.send(['E']); await tick();
     check(lf.foes.length === 2 && lf.foes[0].length === 3 && lf.foes[1].length === 1, 'enemies arrive (an empty list too: all gone)');
-    G.send(['E', FOE({ 0: 0 })]); G.send(['E', FOE({ 0: 65 })]); G.send(['E', FOE({ 5: '<b>' })]); G.send(['E', FOE({ 8: 4 })]); G.send(['E', FOE().slice(0, 11)]); G.send(['E', FOE(), 5]);
+    G.send(['E', FOE({ 0: 0 })]); G.send(['E', FOE({ 0: 65 })]); G.send(['E', FOE({ 5: '<b>' })]); G.send(['E', FOE({ 8: 8 })]); G.send(['E', FOE({ 12: 20 })]); G.send(['E', FOE().slice(0, 12)]); G.send(['E', FOE(), 5]);
     G.send(['E', FOE(), FOE(), FOE(), FOE(), FOE(), FOE(), FOE(), FOE(), FOE()]); await tick();
-    check(lf.foes.length === 2, 'bad enemies dropped (id 0 or over 64, HTML clip, bad state, short, not a list, more than 8)');
+    check(lf.foes.length === 2, 'bad enemies dropped (id 0 or over 64, HTML clip, bad state or suspect state, short, not a list, more than 8)');
     G.send(['K', 3, 25, 10, -20, 1]); G.send(['K', 0, 25, 10, -20, 1]); G.send(['K', 3, 900, 10, -20, 1]); G.send(['K', 3, -5, 10, -20, 1]); await tick();
     check(lf.hit.length === 1 && lf.hit[0][2] === 25, 'a hit arrives; id 0, too much or negative damage dropped');
     G.send(['H', 12.5, 10, -20]); G.send(['H', 0, 10, -20]); G.send(['H', 600, 10, -20]); G.send(['H', 5, NaN, 0]); await tick();
     check(lf.hurt.length === 1 && lf.hurt[0][1] === 12.5, 'damage arrives; none, too much or NaN dropped');
     G.send(['U', 1]); G.send(['U', 2]); G.send(['U', 3]); G.send(['U', '1']); await tick();
     check(lf.help.length === 2 && lf.help[0] === 1 && lf.help[1] === 2, 'help up / free arrive; others dropped');
+    // (0.69.0) careers together: the host's call copy, the guest's orders, replies, pay, missions, gifts, lines, pings
+    const lc = { call: [], accept: [], order: [], reply: [], pay: [], story: [], offer: [], answer: [], given: [], line: [], ping: [] }, lh5 = { order: [], accept: [], offer: [], answer: [], given: [], line: [], ping: [] };
+    for (const k in lc) G.link.hooks[k] = (m) => lc[k].push(m);
+    for (const k in lh5) H.link.hooks[k] = (m) => lh5[k].push(m);
+    H.send(['C', 2, 100, -50, 1, 30, 2, 3, 1, 4, 0]); H.send(['C', -1, 0, 0, 0, 0, 0, 0, 0, 0, 0]); H.send(['C', 8, 0, 0, 0, 0, 0, 0, 0, 0, 0]); H.send(['C', 2, 100, -50, 1, 30, 2]); G.send(['C', 2, 100, -50, 1, 30, 2, 3, 1, 4, 0]); await tick();
+    check(lc.call.length === 2 && lc.call[0][1] === 2 && lc.call[1][1] === -1, 'a call copy reaches the guest (and its end); bad kind, short or the wrong way dropped');
+    G.send(['A']); G.send(['O', 1, 3, 10, -20]); G.send(['O', 12, 3, 10, -20]); G.send(['O', 1, 3, NaN, 0]); H.send(['O', 1, 3, 10, -20]); H.send(['A']); await tick();
+    check(lh5.accept.length === 1 && lh5.order.length === 1 && lh5.order[0][2] === 3 && lc.order.length === 0, "the guest's accept and order reach the host; bad or wrong way dropped");
+    H.send(['R', 'arrested', 20, 1, 0]); H.send(['R', '<b>x</b>'.repeat(9), 20, 1, 0]); H.send(['R', 'x', 900, 1, 0]); await tick();
+    check(lc.reply.length === 1 && lc.reply[0][2] === 20, 'a reply arrives; too long or too much XP dropped');
+    H.send(['P', 1, 300, 40, 0, -1, 2]); H.send(['P', 2, 900, 80, 3, 2, -1]); H.send(['P', 4, 300, 40, 0, -1, 2]); H.send(['P', 1, -5, 40, 0, -1, 2]); await tick();
+    check(lc.pay.length === 2 && lc.pay[1][1] === 2, 'call and mission pay arrive; bad kind or negative pay dropped');
+    H.send(['Q', 4, 100, 200, 1]); H.send(['Q', -1, 0, 0, 0]); H.send(['Q', 4, 100, 200, 2]); await tick();
+    check(lc.story.length === 2, 'a mission start and end reach the guest; a bad flag dropped');
+    G.send(['G', 1, 1, 500, 0]); G.send(['G', 2, 2, 3, 0]); G.send(['G', 3, 2, 9, 0]); G.send(['G', 4, 3, 1, 0]); G.send(['G', 5, 1, -1, 0]); await tick();
+    check(lh5.offer.length === 2 && lh5.offer[1][3] === 3, 'money and weapon offers arrive; a bad weapon, kind or amount dropped');
+    H.send(['g', 1, 1]); H.send(['g', 1, 2]); H.send(['J', 1, 1, 500, 0]); await tick();
+    check(lc.answer.length === 1 && lc.given.length === 1, 'an answer and a gift arrive; a bad answer dropped');
+    G.send(['Y', 3]); G.send(['Y', 8]); G.send(['Z', 10, -20]); G.send(['Z', NaN, 0]); await tick();
+    check(lh5.line.length === 1 && lh5.line[0] === 3 && lh5.ping.length === 1, 'a quick line and a ping arrive; bad ones dropped');
     let n = 0; H.link.sentT = 0; for (let i = 0; i < 10; i++) { const before = H.link.sentT; H.sendMe(1000 + i * 10, ME()); if (H.link.sentT !== before) n++; }
     check(n === 2, 'sendMe throttled to about 15 a second (got ' + n + ' in 100 ms)');
     G.leave('left'); await tick();

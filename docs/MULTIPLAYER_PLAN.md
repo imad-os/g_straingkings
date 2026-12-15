@@ -332,12 +332,22 @@ guest's when they rise. Down or arrested with the friend near: a 30 s wait (Back
 the player is back where he lies (no bill, no bail; freed: 4 s before the officers try again). Friendly fire: the host's
 setting, off by default (`w` carries it); off, the friend is no target at all.
 
-### Phase 5: careers together
+### Phase 5: careers together (built in 0.69.0, waiting for the try on two devices)
 Police: shift, dispatch calls to both, arrests by either, Send to station, the boss's cases with the drones / boats / plane /
 helicopter, pay and XP per player. Street life: host's mission with the guest as backup, rewards, Give money / weapon,
 quick lines and ping marker.
 **Done when:** a full police case and a full crime mission are finished by two players; each player's money, XP and
 inventory are right after leaving and loading again.
+**As built (0.69.0):** the host's world runs the career for both (`src/net/career.js`). Police: the host sends a copy of
+his call (`C`: kind, place, state, suspects booked, case); the guest draws it as a mirror call (`cop.call.mate`) with no calls
+of his own while joined (`cop.team`). The guest's accept goes as `A`, his orders as `O` (order, suspect's ghost id, where he
+stands); the host runs them through `mateOrder` (`src/sim/cop.js`: the mate's cuffs are instant, his arrest books the suspect
+by police car) and answers `R`. Suspects ride the enemy list (`E`, a 13th field: the suspect's state; bit 4: not fighting).
+Pay and XP go as `P` (call, mission assist, failed); the guest's pay on a call only on his shift. Street life: the host's
+mission start and end go as `Q`; the guest's own story and cases are locked while joined (`story.lock`). Gifts: `G` offer,
+`g` answer, `J` the gift (taken from the giver on the answer, added to the taker only for the offer he took); 5 m, 25 s.
+Quick lines `Y`, spot `Z`. Not done: a mission's drones / boats / plane / helicopter are not drawn on the guest; the mate's
+cuffing has no hands and the cuffed suspect follows the host; assists are not a saved stat. Not tried on two devices yet.
 
 ### Phase 6: travel, reconnect, polish
 Coach travel together, reconnect within 60 s, pause rules, session summary, teammate HUD arrow, tether hint, the guide

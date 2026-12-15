@@ -15,7 +15,7 @@ const career = { shift: true, st: { calls: 0, fail: 0, arr: 0 }, ver: 0, xp: 0, 
 const agents = { list: [], uni: -1 };
 function mkAgent(role, w, x, z, h) { const A = { on: true, role, w, x, z, h, y: 0, P: { hp: 100, on: true }, mode: 4, pose: '', poseF: -1, dist: 50, faint: -1 }; agents.list.push(A); return A; }
 const car = (x, z, h) => ({ x, z, h, y: 0, hp: 100 });
-globalThis.__STUB = {
+globalThis.__STUB = { mateT: { on: false, x: 0, z: 0 },
   player, drive, career, agents, isPolice: () => true, addXp: () => false, rankOf: () => 0, unitFor: () => 0,
   spawnAgent: mkAgent, walkAgent: (A, x, z, s) => { A.mode = 5; A.gx = x; A.gz = z; A.speed = s; }, setHostile: (A, h) => { A.hostile = h; }, freeAgent: A => { A.on = false; }, dressAgent: () => {},
   faintStart: A => { A.faint = 0; }, faintUp: A => { A.faint = -1; },

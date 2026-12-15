@@ -28,7 +28,7 @@ let P = {};                                                // the panel's parts
 const pick = { open: false, kb: false, c: 0, a: 0, f: 0, el: null, title: null, sub: null, grid: null, tiles: [] };   // the button grid
 export const menuState = { open: false, map: false, title: false, top: false };   // title: the title screen; map: a map is on the panel (main.js: no live frames then)
 
-const PARENT = { coop: 'main', settings: 'main', dev: 'main', missions: 'main', graphics: 'settings', controls: 'settings', keys: 'settings', audio: 'settings', hudset: 'settings', game: 'settings', goto: 'dev' };
+const PARENT = { coopgive: 'coop', coopsay: 'coop', coop: 'main', settings: 'main', dev: 'main', missions: 'main', graphics: 'settings', controls: 'settings', keys: 'settings', audio: 'settings', hudset: 'settings', game: 'settings', goto: 'dev' };
 const PREVIEW = { settings: 1, graphics: 1, controls: 1, keys: 1, audio: 1, hudset: 1, game: 1, dev: 1 };   // a page's row shows that page's rows in the panel
 const DENSE = { graphics: 1, controls: 1, keys: 1, audio: 1, hudset: 1, dev: 1 };                    // long pages: smaller rows
 const AROWS = ['master', 'fx', 'veh', 'amb', 'music', 'ui', 'radio', 'gps'];      // Settings > Audio (0.8.0)
@@ -122,6 +122,16 @@ function build(name) {
         }
         if (E.coopGuest()) I.push(act('coop_ff', t.co_ff, (E.coopFF() ? t.on : t.off) + '  ·  ' + t.co_ffHost, t.p_co_ff, () => { }));   // (0.68.0: the host decides)
         else I.push(opt('coop_ff', t.co_ff, t.p_co_ff, OF(t), E.coopFF() ? 1 : 0, (i) => E.coopFFSet(!!i)));
+        if (E.coopTeam()) {   // (0.69.0 careers together: gifts face to face, the quick lines, a spot on the map)
+            I.push(sub('coopgive', t.n_coopgive, t.v_co_give, t.p_co_give, go('coopgive')));
+            I.push(sub('coopsay', t.n_coopsay, t.v_co_say, t.p_co_say, go('coopsay')));
+            I.push(act('coop_ping', t.co_pingRow, t.v_co_ping, t.p_co_ping, () => E.coopPing()));
+        }
+    } else if (name === 'coopgive') {   // (0.69.0) money or the weapon in his hand, next to the friend; the friend takes it with OK
+        for (const n of [100, 500, 1000]) { const w = E.coopGiveWhy(1, n); I.push(act('cg_' + n, t.co_giveM.replace('%d', n), w ? t[w].replace('%s', t.co_friend) : '', t.p_co_give, () => E.coopGive(1, n))); }
+        const w = E.coopGiveWhy(2, 0); I.push(act('cg_w', t.co_giveW, w ? t[w].replace('%s', t.co_friend) : E.coopWeapon(), t.p_co_give, () => E.coopGive(2, 0)));
+    } else if (name === 'coopsay') {   // (0.69.0) the quick lines: shown on the friend's screen
+        for (let i = 0; i < E.coopLines; i++) I.push(act('cs_' + i, t['co_l' + i], '', t.p_co_say, () => E.coopSay(i)));
     } else if (name === 'settings') {
         const M = E.mix();
         I.push(sub('graphics', t.n_graphics, modeText(S, t) + '  ·  ' + valueText(S, 'res', t), t.p_graphics, go('graphics')));

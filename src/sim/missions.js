@@ -36,7 +36,8 @@ import { plane } from './flight.js';
 import { cop, caseScene, caseAdd, caseCount, caseEnd } from './cop.js';
 import { rc } from './rc.js';
 
-export const story = { data: null, text: null, idx: 0, cur: null, step: 0, t: 0, entered: false, cars: {}, near: -1, toast: null, done: null, started: null, routeT: 0, rx: 1e9, rz: 1e9, lastX: 0, lastZ: 0,
+// (0.69.0 Play together) lock: the teammate's story runs (the guest starts none of his own); repG: the reputation a mission gave so far, for the guest's share
+export const story = { lock: false, repG: 0, data: null, text: null, idx: 0, cur: null, step: 0, t: 0, entered: false, cars: {}, near: -1, toast: null, done: null, started: null, routeT: 0, rx: 1e9, rz: 1e9, lastX: 0, lastZ: 0,
     sub: 0, gx: 0, gz: 0, gs: -1, wn: 0, wi: 0, walkT: 20, timerLen: 0, skip: false, track: true, tod: -1, coolT: 0, clock: -1, hold: 0, warn: 0, closeT: 0, farT: 0, hitT: 0, cargo: -1, cargoCar: '', lastHit: 0, ride: null, npc: {},
     ph: null, phOk: false, sx: 0, sz: 0, sk: {}, safeCode: null, cgT: 0, seen: 0, alarm: false, disg: false, safeOn: false, safeT: 0, safeAway: true };
 // the cutscene's camera (src/main.js follows it): from (e0, l0) to (e1, l1) over dur seconds
@@ -282,7 +283,7 @@ export function missionStep(dt) {
             break;
         }
         case 'armour': player.armour = Math.min(100, (player.armour || 0) + S[1]); if (S[2]) toast(tx(S[2])); next(); break;
-        case 'pay': why('mission', story.cur ? story.cur.id : ''); game.money = Math.max(0, game.money + S[1]); game.rep += S[2]; story.reward += S[1]; next(); break;   // (a cut: less)
+        case 'pay': why('mission', story.cur ? story.cur.id : ''); game.money = Math.max(0, game.money + S[1]); game.rep += S[2]; story.reward += S[1]; story.repG += S[2] || 0; next(); break;   // (a cut: less)
         // ---- Act 2 (0.17.0)
         case 'own': if (storyHooks.own) storyHooks.own(S[1]); next(); break;          // a business is his (the club)
         case 'photo': {                                 // a photo of (x, z) from within r, the phone's camera on it (main.js camCapture -> storyPhoto)
@@ -337,7 +338,7 @@ export function missionStep(dt) {
             let pct = 100; const T = storyHooks.t ? storyHooks.t() : {}, N = (story.text && story.text.names) || {}, parts = [];
             for (const c of S[2]) { pct -= c[1]; parts.push((N[c[0]] || c[0]) + ' ' + c[1] + ' %'); }
             const mine = Math.round(S[1] * pct / 100);
-            why('mission', story.cur ? story.cur.id : ''); game.money += mine; game.rep += S[3] || 0; story.reward += mine;
+            why('mission', story.cur ? story.cur.id : ''); game.money += mine; game.rep += S[3] || 0; story.reward += mine; story.repG += S[3] || 0;
             mission.banner = (T.hs_take || 'Take') + '  ' + S[1].toLocaleString() + ' DH'; mission.bannerSub = parts.join('  ·  ') + '  ·  ' + (T.hs_yours || 'Yours') + ' ' + mine.toLocaleString() + ' DH';
             mission.bannerT = 6; mission.bannerKind = 'start';
             next(); break;
@@ -802,12 +803,12 @@ function markers() {
     const h = here(), d = Math.hypot(h.x - M.start[0], h.z - M.start[1]);
     if ((player.on && d < 3.5) || (drive.on && d < 8 && drive.veh.speed < 3)) story.near = story.idx;
 }
-export function nearStart() { return story.near >= 0 && !story.cur && story.coolT <= 0 ? missionTitle(story.near) : ''; }   // (not just after a mission: an OK meant for its last scene)
-export function startNear() { if (story.near >= 0 && !story.cur && story.coolT <= 0) { begin(story.near); return true; } return false; }
+export function nearStart() { return story.near >= 0 && !story.cur && !story.lock && story.coolT <= 0 ? missionTitle(story.near) : ''; }   // (not just after a mission: an OK meant for its last scene)
+export function startNear() { if (story.near >= 0 && !story.cur && !story.lock && story.coolT <= 0) { begin(story.near); return true; } return false; }
 export function begin(i) {                                          // (exported for the checks: tests/foes.mjs)
     const M = story.data.missions[i];
     if (storyHooks.station) for (const S of M.steps) if (S[0] === 'actor' && S[2] === 'station') storyHooks.station(S);   // (0.43.0: the police station's door)
-    story.cur = M; story.step = 0; story.t = 0; story.entered = false; story.gs = -1; story.cars = {}; story.reward = 0; story.rx = 1e9;
+    story.cur = M; story.step = 0; story.t = 0; story.entered = false; story.gs = -1; story.cars = {}; story.reward = 0; story.repG = 0; story.rx = 1e9;
     story.sub = 0; story.skip = false; story.clock = -1; story.cargo = -1; story.ride = null; story.npc = {}; BG.length = 0; OWN.length = 0; story.sk = {}; SKB.length = 0; story.myBoat = null; story.booked = 0; story.warn = -1; mission.timer = -1; mission.foe = -1;   // (0.47.0: OWN)
     mission.on = true; mission.obj = ''; mission.sub = ''; mission.target = false; mission.rn = 0; mission.title = tx(M.id + '.title');
     fx.start.on = false; fx.goal.on = false;

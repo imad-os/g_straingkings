@@ -16,7 +16,7 @@ const career = { shift: true, st: { calls: 0, fail: 0, arr: 0 }, ver: 0, xp: 0, 
 const agents = { list: [], uni: -1 };
 function mkAgent(role, w, x, z, h) { const A = { on: true, role, w, x, z, h, y: 0, P: { hp: 100, on: true }, mode: 4, pose: '', poseF: -1, dist: 50, faint: -1 }; agents.list.push(A); return A; }
 const car = (x, z, h) => ({ x, z, h, y: 0, hp: 100 });
-globalThis.__STUB = {
+globalThis.__STUB = { mateT: { on: false, x: 0, z: 0 },
   player, drive, career, agents, isPolice: () => true, addXp: () => false, rankOf: () => 0, unitFor: () => 0,
   spawnAgent: mkAgent, walkAgent: (A, x, z, s) => { A.mode = 5; A.gx = x; A.gz = z; A.speed = s; }, setHostile: (A, h) => { A.hostile = h; }, freeAgent: A => { A.on = false; }, dressAgent: () => {},
   faintStart: A => { A.faint = 0; }, faintUp: A => { A.faint = -1; },
@@ -26,7 +26,7 @@ globalThis.__STUB = {
   carRoute: (x, z, tx, tz, R) => { R[0] = x; R[1] = z; R[2] = tx; R[3] = tz; return 2; },
   arms: {}, world: { cars: { moving: [], left: [] } }, onStreet: () => false, insideLot: () => false, clipOf: () => ({ n: 40 }),
 };
-const { cop, copInit, copStep, command, acceptCall, copCrime } = await import('__ROOT__/src/sim/cop.js');
+const { cop, copInit, copStep, command, acceptCall, copCrime, mateOrder } = await import('__ROOT__/src/sim/cop.js');
 const { crimeReact } = await import('__ROOT__/src/sim/crimes.js');
 const said = [], radio = [], ends = [];
 const STA = { x: -690, z: -600, px: -680, pz: -575 };
@@ -52,6 +52,13 @@ ok(!cop.call && ends[0] === 'done', 'left behind 400 m away in cuffs: taken in b
 C = arrested(); player.x = 2000; player.z = 2000; C.sus[0].x = player.x; C.sus[0].z = player.z - 1.5; ends.length = 0; step(4);
 ok(cop.call === C && C.tr && C.dist > 1000, 'far from a station with him in cuffs: still taking him in (dist ' + Math.round(C.dist) + ')');
 cop.blind = false;
+// 6 (0.69.0) the teammate's orders, on the host's call: too far is refused; hands up then cuffed by the mate; his arrest sends him in by car
+C = arrested(); const M = C.sus[0]; M.sus.st = 'hands'; M.x = player.x + 30; M.z = player.z;
+let R = mateOrder('cuff', M, M.x + 10, M.z); ok(R[0] === 'c_noSuspect' && M.sus.st === 'hands', 'the mate 10 m away: no cuffs (' + R[0] + ')');
+R = mateOrder('cuff', M, M.x + 1, M.z); ok(R[0] === 'c_cuffDone' && M.sus.st === 'cuffed', 'the mate next to him: cuffed (' + R[0] + ', ' + M.sus.st + ')');
+R = mateOrder('arrest', M, M.x + 1, M.z); ok(R[2] === 1 && M.sus.fast === true, 'the mate arrests: booked by a police car (' + R[0] + ')');
+ok(mateOrder('cuff', null, 0, 0)[0] === 'c_noSuspect', 'no suspect: refused');
+cop.call = null; ok(mateOrder('cuff', M, M.x, M.z)[0] === 'c_noCall', 'no call: refused');
 console.log(fails ? fails + ' failed' : 'all passed'); process.exit(fails ? 1 : 0);
 `.replaceAll('__ROOT__', ROOT.replaceAll('\\', '/')));
 await esbuild.build({ entryPoints: [path.join(TMP, 'entry.mjs')], bundle: true, format: 'esm', outfile: path.join(TMP, 'out.mjs'), platform: 'node', logLevel: 'error',

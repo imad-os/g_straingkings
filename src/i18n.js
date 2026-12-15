@@ -353,6 +353,6 @@ for (const l in SUBTXT) { Object.assign(TEXT[l], SUBTXT[l]); TEXT[l].cs_faint = 
 for (const l in MENUTXT) Object.assign(TEXT[l], MENUTXT[l]);   // 0.48.0: the menus' one layout, renamed rows (src/i18n-menu.js)
 for (const l in SENDTXT) Object.assign(TEXT[l], SENDTXT[l]);   // 0.57.0: Send to station, the police motorbike, street life from 16 (src/i18n-send.js)
 for (const l in SEATTXT) Object.assign(TEXT[l], SEATTXT[l]);   // 0.65.0: the car seats (src/i18n-seats.js)
-for (const l in COOPTXT) Object.assign(TEXT[l], COOPTXT[l]);   // 0.66.0: Play together (src/i18n-coop.js)
+for (const l in COOPTXT) { const C = COOPTXT[l]; for (const k in C) if (k === 'bk_k2') Object.assign(TEXT[l].bk_k, C[k]); else TEXT[l][k] = C[k]; }   // 0.66.0: Play together (src/i18n-coop.js) (0.69.0: bk_k2, the ledger's gifts)
 for (const l in TOWNSTXT) { const C = TOWNSTXT[l]; for (const k in C) if (k === 'bk_k2') Object.assign(TEXT[l].bk_k, C[k]); else if (k === 'ld_tips2') TEXT[l].ld_tips = (TEXT[l].ld_tips || []).concat(C[k]); else TEXT[l][k] = C[k]; }   // 0.58.0: the towns beyond Tangier, the coach, fuel (src/i18n-towns.js)
 for (const l in KEYSTXT) Object.assign(TEXT[l], KEYSTXT[l]);   // 0.59.0: the keyboard and the mouse (src/i18n-keys.js)

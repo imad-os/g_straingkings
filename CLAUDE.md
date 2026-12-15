@@ -905,6 +905,19 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   quit mid-music continues on the next ride). Every vehicle with the radio goes through the one `inCar` edge in main.js (stolen /
   police / patrol cars too; boats and aircraft have no radio). Dev: `SK.openAppId`. Check: `tests/radio.mjs` section 4 (needs the newer SDK
   `_ref/g/sdk`: the old one lacks `MyPC.back`).
+- **0.69.0 Play together, phase 5: careers together** (owner 2026-12-15: "Start phase 5"; plan `docs/MULTIPLAYER_PLAN.md` phase 5,
+  guide `docs/guide/play-together.md`). `PROTO` 4. src/net/career.js holds the team state (`team`, `teamInit(env)` from main.js). Police:
+  the host sends `C` (his call copy: kind, x z, state, time, suspects booked, case index; kind -1 ends it); the guest builds a mirror
+  `cop.call` with `mate: true` (copStep only updates its distance) and runs no calls of his own (`cop.team`). Guest -> host: `A`
+  (accept), `O` (order index in `CK`-style list, ghost id, his x z; 300 ms apart); host runs `mateOrder(id, A, mx, mz)` in cop.js (the
+  mate's cuffs instant, his arrest / send books by police car, `MR` = [key, xp, arrested, found]) and answers `R`. `P` pay (1 call, only
+  on the guest's shift; 2 mission assist with rep and XP; 3 failed), `Q` the host's mission start / end (guest: `story.lock`, his own
+  story and cases paused). Suspects ride `E` as a 13th field (index in foes.js `SUS`), `e[8]` bit 4 = not fighting (no target);
+  `foesDraw(gun, hat, cuffs)` cuffs states 7 / 11 / 13. Gifts: `G` offer (1 money, 2 weapon), `g` answer, `J` the gift; 5 m, 25 s;
+  taken from the giver only on a yes, added only for the offer taken; bank line `bk_k2` "Between friends". Quick lines `Y` (6, menu
+  screen `coopsay`), spot `Z` (green diamond on the minimap, 60 s, GPS pin past 40 m). Checks: tests/coop-link.mjs (new messages),
+  tests/coop-fight.mjs (a suspect sent and drawn), tests/custody-chain.mjs section 6 (`mateOrder`). Open: mission drones / boats /
+  plane / helicopter not drawn on the guest; the mate's cuffing has no hands, the cuffed suspect follows the host; assists not saved.
 - **0.68.0 Play together, phase 4: fighting together, one wanted level, helping each other** (owner 2026-12-15: "Start phase 4";
   plan `docs/MULTIPLAYER_PLAN.md` phase 4, guide `docs/guide/play-together.md`). `PROTO` 3: `m` gains `[15]` stars and `[16]` fate (0 /
   1 down / 2 arrested); `w` gains `[8]` friendly fire; new `S` (a shot: gun xyz, target xyz, weapon; from combat `hooks.shot`, 40 ms

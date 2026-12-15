@@ -36,8 +36,10 @@ import { cop } from '../sim/cop.js';                       // (0.41.0 the call c
 import { POLICE, P as PA, btnOf, glyph } from '../controls.js';   // (0.46.4 the card's button to take a call)
 import { focus, focusMax, stamina, abilityAt, stats as CS } from '../sim/focus.js';
 import { mate } from '../net/remote.js';   // (0.66.0)
+import { GH } from '../net/foes.js';
+import { team } from '../net/career.js';   // (0.69.0 careers together: his suspects, his spot)
 function callHeld(C) { let n = 0; for (const A of C.sus) if (A.sus && (A.sus.st === 'custody' || A.sus.st === 'held')) n++; return n; }   // (0.52.0 those he takes to the station)
-function callBooked(C) { const o = C.out && C.out['']; let n = o ? o[1] : 0; for (const A of C.sus) if (A.sus && A.sus.st === 'booked') n++; return n; }   // (0.46.4 of a call's suspects, those arrested)
+function callBooked(C) { if (C.mate) return C.nb; const o = C.out && C.out['']; let n = o ? o[1] : 0; for (const A of C.sus) if (A.sus && A.sus.st === 'booked') n++; return n; }   // (0.46.4 of a call's suspects, those arrested)
 
 const TILE = 256, MMPX = 300, MMR = 150, VIEW = 150;
 let mmSq = false;                                                     // (0.42.0) the police career's square map: markers kept inside its edges
@@ -255,7 +257,7 @@ function texts(t, where) {
         const C = cop.call, key = C ? C.st * 100000 + Math.round(C.dist / 10) + (C.kind.length << 20) + cop.ver * 7 + (C.st === 0 ? Math.ceil(C.t) * 7919 : 0) : -1;   // (0.46.4: the seconds left to take it)
         if (key !== shown.callK) {
             shown.callK = key; E.call.style.display = C ? 'block' : 'none'; root.classList.toggle('callOn', !!C); E.call.className = 'pcall' + (C ? ' s' + C.st + ' k_' + C.kind : '');
-            if (C) { E.callK.textContent = C.kind === 'case' ? missionTitle(story.idx) : t['ck_' + C.kind]; E.callS.textContent = (C.street || '') + (C.st === 0 ? '  ·  ' + Math.round(C.dist / 10) * 10 + ' m' : ''); E.callD.textContent = C.tr ? t.sb_toStation.replace('%n', callHeld(C)).replace('%d', Math.round(C.dist / 10) * 10) : C.st === 0 ? t.cl_take.replace('%b', glyph(btnOf(POLICE, PA.cmd))) + '  ·  ' + Math.max(0, Math.ceil(C.t)) + ' s' : C.st === 2 ? (C.kind !== 'case' && C.all > 1 && callBooked(C) ? t.cl_bk.replace('%n', callBooked(C)).replace('%m', C.all) + '  ·  ' : '') + (C.kind === 'case' && !C.phase ? t.cl_scene : t['cs_' + (C.phase || C.kind)] || t.cl_scene) : Math.round(C.dist / 10) * 10 + ' m'; }   // (0.46.4: a case's own title; the distance and the seconds left while offered; how many arrested of several)
+            if (C) { E.callK.textContent = C.kind === 'case' ? missionTitle(C.mate ? C.idx : story.idx) : t['ck_' + C.kind]; E.callS.textContent = (C.street || '') + (C.st === 0 ? '  ·  ' + Math.round(C.dist / 10) * 10 + ' m' : ''); E.callD.textContent = C.tr ? t.sb_toStation.replace('%n', callHeld(C)).replace('%d', Math.round(C.dist / 10) * 10) : C.st === 0 ? t.cl_take.replace('%b', glyph(btnOf(POLICE, PA.cmd))) + '  ·  ' + Math.max(0, Math.ceil(C.t)) + ' s' : C.st === 2 ? (C.kind !== 'case' && C.all > 1 && callBooked(C) ? t.cl_bk.replace('%n', callBooked(C)).replace('%m', C.all) + '  ·  ' : '') + (C.kind === 'case' && !C.phase ? t.cl_scene : t['cs_' + (C.phase || C.kind)] || t.cl_scene) : Math.round(C.dist / 10) * 10 + ' m'; }   // (0.46.4: a case's own title; the distance and the seconds left while offered; how many arrested of several)
         }
     } else if (shown.callK !== -1) { shown.callK = -1; E.call.style.display = 'none'; }
     const seen = heat.seen; if (heat.level !== shown.heat || seen !== shown.seen) {
@@ -432,6 +434,8 @@ function drawMinimap(eye, yaw) {
         if (!a.on || a.inCar || a.P.hp <= 0 || (!a.hostile && a.role !== 0)) continue;
         c.beginPath(); c.arc(a.x, a.z, 4 / k, 0, 6.2832); c.fillStyle = a.role === 0 ? '#5d8cff' : '#ff4d4d'; c.fill();
     }
+    for (let i = 0; i < GH.length; i++) { const G = GH[i]; if (G && G.id && G.P.on && !G.dead && G.sus > 0 && G.sus < 13 && G.sus !== 10) { c.beginPath(); c.arc(G.x, G.z, 4.5 / k, 0, 6.2832); c.fillStyle = '#ffb02e'; c.fill(); c.lineWidth = 1.5 / k; c.strokeStyle = '#060a11'; c.stroke(); } }   // (0.69.0: the suspects of his call)
+    if (team.ping.t > 0) { const q = team.ping, r = (7 + 2 * Math.sin(q.t * 6)) / k; c.beginPath(); c.moveTo(q.x, q.z - r); c.lineTo(q.x + r, q.z); c.lineTo(q.x, q.z + r); c.lineTo(q.x - r, q.z); c.closePath(); c.fillStyle = '#3ee07a'; c.fill(); c.lineWidth = 2 / k; c.strokeStyle = '#ffffff'; c.stroke(); }   // (0.69.0: the spot he marked)
     if (mate.P && mate.P.on) { c.beginPath(); c.arc(mate.x, mate.z, 6 / k, 0, 6.2832); c.fillStyle = '#3ee07a'; c.fill(); c.lineWidth = 2 / k; c.strokeStyle = '#ffffff'; c.stroke(); }   // (0.66.0 Play together: the friend, green ringed white)
     const LK = mission.look;                                         // (0.37.0) a lookout he must keep out of: where he is looking
     if (LK && LK.on) {
