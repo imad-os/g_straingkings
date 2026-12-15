@@ -5,6 +5,10 @@ then Step 4; one by one, after each one update this file and push"). Done work l
 release notes of `docs/DESIGN.md` / `CLAUDE.md`. The phone's plan stays in `docs/phone_funcs.md`, the whole game's plan in
 `docs/DESIGN.md` (section 14: Act 2 and Act 3 after this list).
 
+## Two-player co-op (planned 2026-12-15)
+
+- Plan written, waiting for the owner's go-ahead: `docs/MULTIPLAYER_PLAN.md` (6 phases, seats first).
+
 ## Arrests and crimes (0.53.0)
 
 - Done: handcuffs and the arrest scene, the prisoner's police car in the cases, seven kinds of crime with their own behaviour, the car chase.
