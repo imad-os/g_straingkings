@@ -26,6 +26,7 @@ export const world = { carSurfR: 300, peds: new Float32Array(48), pedN: 0, treeS
     T: 256, bx: 0, bz: 0, NX: 0, NZ: 0, loadedTiles: 0, building: 0, onTileData: null, noTraffic: false, solid: null };   // (dev: onTileData the city bot; noTraffic the checks that need empty streets)
 
 import { surfaceGrid, surfaceAt } from './surface.js';
+import { packCache } from '../engine/pack.js';
 let SURFG = null; const SIO = new Float64Array(4);            // the street surface (src/world/surface.js): the same the city was built on
 
 // ---------------------------------------------------------------- loading: the index, roads, skyline, terrain
@@ -498,13 +499,22 @@ function plan(cx, cz, radius) {
 }
 function fetchTile(t) {
     t.st = 1; inFlight++; const gen = GEN;                              // (0.58.0: a tile of a town left meanwhile is not counted again)
-    fetch(world.base + 't/' + t.ti + '_' + t.tj + '.bin' + world.V).then(r => { if (!r.ok) throw new Error('tile ' + r.status); return r.arrayBuffer(); }).then(unpack).then(b => { if (gen !== GEN) return; inFlight--; if (t.st === 1) { t.buf = b; t.st = 2; } }, () => { if (gen !== GEN) return; inFlight--; if (t.st === 1) { t.st = 0; tileRetry(t); } });   // (0.47.0: a 404 / 500 page was unpacked as a tile; a failed fetch waits before the next try)
+    tileBytes(t).then(unpack).then(b => { if (gen !== GEN) return; inFlight--; if (t.st === 1) { t.buf = b; t.st = 2; } }, () => { if (gen !== GEN) return; inFlight--; if (t.st === 1) { t.st = 0; tileRetry(t); } });   // (0.47.0: a 404 / 500 page was unpacked as a tile; a failed fetch waits before the next try)
+}
+// (0.71.0) a town's tiles come in packs of 4 x 4 (its index.json "pack", tools/lib/pack.mjs: My PC's USB copy takes 4000 files at
+// most); Tangier's tiles one by one, as before
+const TPK = packCache(6);
+function tileBytes(t) {
+    const P = world.I && world.I.pack;
+    if (P) return TPK.get(world.base + 'p/' + Math.floor(t.ti / P) + '_' + Math.floor(t.tj / P) + '.bin' + world.V, t.ti + '_' + t.tj);
+    return fetch(world.base + 't/' + t.ti + '_' + t.tj + '.bin' + world.V).then(r => { if (!r.ok) throw new Error('tile ' + r.status); return r.arrayBuffer(); });
 }
 // (0.58.0) leaving for another town (src/sim/travel.js): every tile, the far view, the terrain, the sea, the roads, the lights and the
 // traffic of this one freed; then loadCity(base) loads the other. The vehicles' meshes and the traffic's cars are kept (moved again)
 let GEN = 0;
 export function unloadCity() {
     GEN++;
+    TPK.clear();                                                        // (0.71.0: the packs of the town left)
     for (let k = 0; k < TILES.length; k++) if (TILES[k].st > 0) unloadTile(TILES[k]);
     for (const g of world.farGroups) freeMesh(g.mesh);
     world.farGroups.length = 0;

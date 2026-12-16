@@ -905,6 +905,17 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   quit mid-music continues on the next ride). Every vehicle with the radio goes through the one `inCar` edge in main.js (stolen /
   police / patrol cars too; boats and aircraft have no radio). Dev: `SK.openAppId`. Check: `tests/radio.mjs` section 4 (needs the newer SDK
   `_ref/g/sdk`: the old one lacks `MyPC.back`).
+- **0.71.0 under My PC's 4000 files** (owner 2026-12-16: "Every time i open the game it start to update from 0.55.2 to latest
+  version"). The TV's USB copy was 0.55.2; v0.70.2 has patches from the last 10 versions only, 0.55.2 -> 0.70.2 changed 2800 files
+  (over 300: no file-by-file update), so My PC took the whole zip, 7675 entries, and refused it (`MAX_FILES` 4000, GUIDE section 27):
+  the same at every launch. (The game passed 4000 files at 0.48; it only kept updating through patches.) Now **packs** ('SKP1',
+  `tools/lib/pack.mjs`, read by `src/engine/pack.js` `packCache`, last few packs kept): the people's and Salma's lines
+  (`assets/audio/voice/talk/p/<lang>_<who>_<n>.bin`, 32 lines each in index.json's order, `tpack`; `voice.js talkGet`;
+  `.github/workflows/voices.yml` runs `node tools/pack.mjs voices` after voices.py) and the towns' tiles (`assets/towns/<id>/p/<I>_<J>.bin`,
+  4 x 4 tiles, index.json `pack`; `world.js tileBytes`; `tools/build-town.mjs` packs at the end, `--index` keeps them). Tangier's own
+  tiles (`assets/city/t`) stay loose. 7608 -> 2331 files; every packed file byte-identical to the loose one. **Rule: keep the app under
+  3800 files** (`node tests/mypc-files.mjs`); pack new many-file assets. Checks: `tests/mypc-files.mjs`, `tests/towns.mjs`,
+  `tests/town-travel.mjs` (towns stream from packs).
 - **0.70.2 the radio keeps his pause from car to car** (owner 2026-12-15: "when I enter a car and stop music and go out and ride
   another car it starts music ... if paused it must stay paused"). The 0.50.0 logic only stopped a car from starting music when
   Auto-play radio was off; with it on, every car started the radio even after he paused it. `radio.held` (src/audio/radio.js,

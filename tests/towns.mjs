@@ -5,6 +5,7 @@ import zlib from 'node:zlib';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TOWNS } from '../tools/lib/towns.mjs';
+import { readPack } from '../tools/lib/pack.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const R = await import(path.join(ROOT, 'src/sim/region.js'));
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
@@ -26,7 +27,10 @@ for (const id of ids) {
     ok(I.town && I.town.id === id && I.west === 0 && I.land.length === 1, id + ': index.json says which town it is');
     const [bx, bz, nx, nz] = I.box;
     ok(bus[0].x > bx && bus[0].x < bx + nx * I.T && bus[0].z > bz && bus[0].z < bz + nz * I.T, id + ': its bus station is inside its map');
-    ok(I.tiles.every(([i, j]) => fs.existsSync(path.join(dir, 't', i + '_' + j + '.bin'))), id + ': all ' + I.tiles.length + ' tiles there');
+    // (0.71.0) in packs of I.pack x I.pack tiles (tools/lib/pack.mjs), each tile as it was (gzipped, its size in the index)
+    const PK = new Map(), tileOf = (i, j) => { const f = path.join(dir, 'p', Math.floor(i / I.pack) + '_' + Math.floor(j / I.pack) + '.bin'); if (!PK.has(f)) PK.set(f, fs.existsSync(f) ? readPack(fs.readFileSync(f)) : new Map()); return PK.get(f).get(i + '_' + j); };
+    ok(I.pack > 0 && I.tiles.every(([i, j, n]) => { const b = tileOf(i, j); return b && b.length === n && b[0] === 0x1f && b[1] === 0x8b; }), id + ': all ' + I.tiles.length + ' tiles there, in ' + PK.size + ' packs');
+    ok(!fs.existsSync(path.join(dir, 't')), id + ': no loose tiles (t/)');
     const rb = zlib.gunzipSync(fs.readFileSync(path.join(dir, 'roads.bin')));
     ok(rb.readUInt32LE(0) === 0x32524B53 && rb.readUInt32LE(4) > 0, id + ': roads.bin SKR2, ' + rb.readUInt32LE(4) + ' streets');
     for (const f of ['far.bin', 'terrain.bin']) ok(fs.existsSync(path.join(dir, f)), id + ': ' + f);

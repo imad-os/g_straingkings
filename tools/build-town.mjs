@@ -18,6 +18,7 @@ import earcut from 'earcut';
 import { DIST, DIST_IDS } from './lib/city-common.mjs';
 import { TOWNS, frameOf } from './lib/towns.mjs';
 import { surfaceGrid, surfaceAt } from '../src/world/surface.js';
+import { packTown, TILE_PACK } from './lib/pack.mjs';
 
 const ID = process.env.TOWN || process.argv[2], TOWN = TOWNS.find(q => q.id === ID);
 if (!TOWN) { console.log('usage: node tools/build-town.mjs <' + TOWNS.map(q => q.id).join('|') + '>'); process.exit(1); }
@@ -1123,6 +1124,9 @@ if (!isMainThread) {
         // (0.58.0) which town this is (src/world/world.js world.town; src/sim/region.js has its place on the Earth)
         town: { id: ID, n: { en: TOWN.en, fr: TOWN.fr, es: TOWN.es, ar: TOWN.ar }, c: city.c, Y0, urban: TOWN.urban || 0 }
     }));
+    // (0.71.0) the tiles in packs of 4 x 4 (tools/lib/pack.mjs: My PC's USB copy takes 4000 files at most); --index keeps the packs
+    if (!INDEX_ONLY) console.log('packs', packTown(OUT).packs);
+    else if (fs.existsSync(path.join(OUT, 'p'))) { const I = JSON.parse(fs.readFileSync(path.join(OUT, 'index.json'), 'utf8')); I.pack = TILE_PACK; fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify(I)); }
     console.log('done', ((Date.now() - t0) / 1000).toFixed(0) + ' s', 'far', (fs.statSync(path.join(OUT, 'far.bin')).size / 1024).toFixed(0) + ' KB',
         'terrain', (fs.statSync(path.join(OUT, 'terrain.bin')).size / 1024).toFixed(0) + ' KB', 'roads', (fs.statSync(path.join(OUT, 'roads.bin')).size / 1024).toFixed(0) + ' KB');
 }

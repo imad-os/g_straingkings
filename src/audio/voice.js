@@ -2,6 +2,7 @@
 // tools/voices.py (Piper's voices, GitHub Action .github/workflows/voices.yml). assets/audio/voice/index.json lists them:
 // radio lines have several takes (other voices, a second officer), one picked at random and never the same take twice running.
 import { snd, playVoice } from './sound.js';
+import { packCache } from '../engine/pack.js';
 
 const V = { idx: null, lang: 'en', ver: '', buf: {}, busy: {}, last: {}, radioAt: -100, gpsAt: -100, src: null, gsrc: null, gkey: '', tsrc: null, tkey: '' };
 export const voice = V;
@@ -11,12 +12,20 @@ export function voiceInit(lang, ver) {
     if (V.idx) return;
     fetch('assets/audio/voice/index.json' + V.ver).then((r) => r.ok ? r.json() : null).then((j) => { V.idx = j; }).catch(() => { /* no voices: silent */ });
 }
-function load(path, then) {
+function load(path, then, get) {
     const b = V.buf[path]; if (b) { keep(path); then(b); return; }
     if (V.busy[path] || !snd.ctx) return; V.busy[path] = true;
-    fetch('assets/audio/voice/' + path + '.ogg' + V.ver).then((r) => r.ok ? r.arrayBuffer() : null)
+    (get ? get() : fetch('assets/audio/voice/' + path + '.ogg' + V.ver).then((r) => r.ok ? r.arrayBuffer() : null))
         .then((a) => a && snd.ctx ? snd.ctx.decodeAudioData(a) : null)
         .then((d) => { V.busy[path] = false; if (d) { V.buf[path] = d; keep(path); then(d); } }).catch(() => { V.busy[path] = false; });
+}
+// (0.71.0) the people's and Salma's lines come in packs of index.json's "tpack" lines (tools/lib/pack.mjs: My PC's USB copy takes
+// 4000 files at most): talk/p/<lang>_<who>_<n>.bin, n = the line's place in talk[lang][who] / tpack; the last 4 packs kept
+const TPK = packCache(4);
+function talkGet(who, k) {
+    const N = V.idx && V.idx.tpack; if (!N) return null;
+    const lang = V.lang, i = V.idx.talk[lang][who].indexOf(k);
+    return () => TPK.get('assets/audio/voice/talk/p/' + lang + '_' + who + '_' + ((i / N) | 0) + '.bin' + V.ver, k);
 }
 // (0.47.0) every decoded line (radio, GPS, talk, cries) in one list, the most recently used last: at most 48 kept (the radio's and
 // the GPS's lines were kept for good, a session's worth of takes in every language played)
@@ -65,7 +74,7 @@ export function talkVoice(P, a, her) {
     const path = 'talk/' + V.lang + '_' + who + '_' + a.k, want = V.tkey = path;
     load(path, (b) => {
         if (V.tkey === want) V.tsrc = playVoice(b, 1, 'fx');          // (0.47.0: kept by load's list, keep())
-    });
+    }, talkGet(who, a.k));
 }
 export function talkHush() { V.tkey = ''; if (V.tsrc) { try { V.tsrc.stop(); } catch (e) { /* ended */ } V.tsrc = null; } }
 // (0.17.16) a passer-by's cry when struck or setting on him ('hurt' | 'scared' | 'angry', 3 takes), louder the nearer; at most
@@ -78,5 +87,5 @@ export function bark(P, kind, dist, now) {
     const k = 'bark_' + kind + '_' + i;
     const I = V.idx && V.idx.talk && V.idx.talk[V.lang]; if (!I || !I[who] || I[who].indexOf(k) < 0) return;
     BARK.at = now; BARK.last = i;
-    load('talk/' + V.lang + '_' + who + '_' + k, (b) => { playVoice(b, Math.max(0.15, 1 - dist / 30), 'fx'); });
+    load('talk/' + V.lang + '_' + who + '_' + k, (b) => { playVoice(b, Math.max(0.15, 1 - dist / 30), 'fx'); }, talkGet(who, k));
 }
