@@ -905,6 +905,13 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   quit mid-music continues on the next ride). Every vehicle with the radio goes through the one `inCar` edge in main.js (stolen /
   police / patrol cars too; boats and aircraft have no radio). Dev: `SK.openAppId`. Check: `tests/radio.mjs` section 4 (needs the newer SDK
   `_ref/g/sdk`: the old one lacks `MyPC.back`).
+- **0.70.2 the radio keeps his pause from car to car** (owner 2026-12-15: "when I enter a car and stop music and go out and ride
+  another car it starts music ... if paused it must stay paused"). The 0.50.0 logic only stopped a car from starting music when
+  Auto-play radio was off; with it on, every car started the radio even after he paused it. `radio.held` (src/audio/radio.js,
+  saved as `hd` in `MyPC.save('radio')`, additive): set by his own pause (car X through `toggle`, the wheel's Off, the phone's
+  Pause), cleared by his own play / tune or by any state that plays (My PC's menu, a media key). While held, `radioCarIn` starts
+  nothing (Auto-play included) and `radioCarOut` never marks it to resume. Each device keeps its own (nothing in src/net carries
+  the radio). Checks: `tests/radio-held.mjs` (node, 21 checks).
 - **0.70.1 Play together: fixes from the code review** (owner 2026-12-15: "Fix all 8"). `PROTO` 6. Coach: the host's fare is
   taken at the ask (back on no answer to go, a poor guest, the link closing), `T` gains a 5th field step (0 ask, 1 go, 2 he can not go
   after all); the guest answers `t` and pays and rides only on the go (`tripRide`); `tripGo` checks `travelWhy` again before the host
