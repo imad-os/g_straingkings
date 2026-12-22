@@ -34,7 +34,8 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
 
 - **Owner decisions (2026-11-27):** name Strait Kings, id `strait-kings` (never changes), repo `imad-os/g_straingkings`;
   real Tangier names (districts, streets), while every person, gang, police unit, business and brand is fictional (one
-  exception, owner 2026-12-01, a private non-commercial game: the phone's delivery and ride apps are named Glovo and inDrive; 2026-12-09: the Tesla Model 3, besides his own Citroën C3);
+  exception, owner 2026-12-01, a private non-commercial game: the phone's delivery and ride apps are named Glovo and inDrive; 2026-12-09: the Tesla Model 3, besides his own Citroën C3; 2026-12-22 "Use real names": Tangier's famous cafés,
+  hotels, cinemas and other well-known businesses, from step 8 of `docs/XBOX_TV_PLAN.md` on, with the limits written there);
   **brutal**, blood on by default (`app_config.blood`); scores = Reputation (`MyPC.submitScore`); no multiplayer in 1.0.
   Content limits that stay: no sexual content or sexual violence, no children in the world, places of worship are never
   battlegrounds, no real person or organisation depicted (exception 2026-12-10: the Moroccan police's real patch and livery, 0.44.0).

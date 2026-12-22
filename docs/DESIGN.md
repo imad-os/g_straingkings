@@ -1037,7 +1037,7 @@ newer devices: 1080p, sharper shadows, the farthest view and the most people).
 | Question | Decision |
 |---|---|
 | Name and id | **Strait Kings**, id `strait-kings` (never changes) |
-| City names | **Real Tangier names** (districts, streets); people, gangs, police units and brands stay fictional |
+| City names | **Real Tangier names** (districts, streets); people, gangs, police units and brands stay fictional; from step 8 of `docs/XBOX_TV_PLAN.md` Tangier's famous cafés, hotels and cinemas carry their real names (owner 2026-12-22) |
 | Content | **Brutal**, blood on by default ("I am a 37 year old man") |
 | Repo | `imad-os/g_straingkings`, push straight to `main` |
 | Extras | Scores = Reputation, no multiplayer in 1.0, the `app_config` keys above |

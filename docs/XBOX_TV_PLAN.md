@@ -179,8 +179,12 @@ OpenStreetMap's buildings with their floors. To check first: how well they separ
   every area. Old saves must still load, with nobody inside a wall.
 - Streets keep their order and ids (`data/city/edges-ref.json`).
 - Places of worship are shown with respect and are never battlegrounds. No real person, face or number plate.
-- **To decide by the owner:** today every business has an invented name. Famous cafes, hotels and cinemas could carry their real names,
-  or keep the right look with an invented one.
+- **Real names** (owner, 2026-12-22: "Use real names"): the famous cafes, hotels, cinemas and other well-known businesses of Tangier
+  carry their real names on their signs, in French and Arabic as they are written there. Each name is checked against photos or
+  OpenStreetMap, never written from memory. Lettering and signs are drawn by us, no logo file is copied.
+  Proposed limits, following the rule that no real organisation is depicted in the crime story: a place with a real name is never a
+  gang's, a crime front, a robbery target or a business he can buy; those, and the ordinary small shops, keep invented names. The
+  README's line on fictional names changes with the first release that has them.
 
 ## Step 8: the popular places
 
