@@ -906,6 +906,13 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   quit mid-music continues on the next ride). Every vehicle with the radio goes through the one `inCar` edge in main.js (stolen /
   police / patrol cars too; boats and aircraft have no radio). Dev: `SK.openAppId`. Check: `tests/radio.mjs` section 4 (needs the newer SDK
   `_ref/g/sdk`: the old one lacks `MyPC.back`).
+- **0.77.0 the console bench** (step 6 of `docs/XBOX_TV_PLAN.md`, first part; **the owner is to run Measure & send on the Xbox One X**). `src/engine/post.js` = the
+  Console level's picture (the city into a 16-bit picture of its own, contact shadows, reflections, glow, light shafts, edges, the film curve last), `src/engine/conbench.js` = its bench:
+  1080p, 1440p, 4K, each pass alone, timed by drawing many times and reading one pixel back. It runs at the end of Measure & send on `devKind` 'xbox' (after 6 runs of its own, `BENCH_XB`) and on
+  a PC of tier 'high' (`conWanted`); the report has it as `con`. Before each step it is saved (`MyPC.save('conb')`, `at` = the step): a run the console killed comes with the next report
+  (`conLeft`) and that step is not tried again. **None of it exists on a TV or phone**: no shader compiled, no picture made before `postOpen`. `defs.extra` in gl.js = what programs made from
+  now on are defined with; `HDR` in `tonemap()` keeps the light whole (`hdrSet`, `renderCon` in main.js: dev only until the level is there, `SK.con(true)`). **Never name a file `con.*`** (a
+  device name on Windows: it is written to nowhere). Test: `tests/conbench.mjs` (as an Xbox, after a run cut short, as a TV).
 - **0.76.0 graphics for every device** (step 5 of `docs/XBOX_TV_PLAN.md`). (1) **Side and back walls' windows are drawn per pixel** (`wallWindows` in
   `TEX_FS`, material `K.winwall`; `winwall()` in facade.js gives the wall its bays, floors and a code: shutter and frame colours + a seed). `TEX_FS` is
   two programs now: **`WALL`** (windows) and **`GND`** (asphalt, the shore), so neither pays for the other's code; `V74` still draws the old look for Measure & send. (2) Doors, roller

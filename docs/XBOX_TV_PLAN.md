@@ -1,6 +1,6 @@
 # Xbox support, TV speed, animations and graphics: the plan (2026-12-22, on 0.71.0)
 
-Status: **step 1 done (0.72.0); step 2 done (My PC builds 220 and 221, game 0.73.0), to be tried on a real Xbox; step 3 done (0.74.0); step 4 done (0.75.0), to be measured on the TV (Measure & send); step 5 done (0.76.0); step 6 next; steps 8 and 9 (Tangier like the real one) added 2026-12-22, not started.** One release per step, each measured before and after.
+Status: **step 1 done (0.72.0); step 2 done (My PC builds 220 and 221, game 0.73.0), to be tried on a real Xbox; step 3 done (0.74.0); step 4 done (0.75.0), to be measured on the TV (Measure & send); step 5 done (0.76.0); step 6 begun: the console bench is in (0.77.0), **to be run by the owner on the Xbox One X**; the level itself next; steps 8 and 9 (Tangier like the real one) added 2026-12-22, not started.** One release per step, each measured before and after.
 
 Marks: **[run]** seen in a real browser run, **[code]** read in the code, **[web]** from a web page, not tried on a console.
 There is no Xbox and no Samsung TV here: steps 2, 4, 5 and 6 need the owner's "Measure and send" on both to be called done.
@@ -135,6 +135,17 @@ make it look like Xbox games". A fourth level above Ultra; Light, Detailed and U
 here. So before anything is built, a short bench in the game (Settings > Measure and send, run by the owner on the Xbox One X)
 times the chip at 1080p, 1440p and 4K, each effect below on its own, and the memory it can use before Edge gives up. The budget
 of the level is set from those numbers, not from the console's data sheet.
+
+**The bench (0.77.0):** Measure and send on the Xbox (6 runs, then the bench) or on a strong PC. The owner's PC (Intel HD 530), ms of the chip,
+the same street in Ultra's detail:
+
+| | street | contact shadows | reflections | glow | light shafts | edges over time | last pass | edges x4 | pictures' memory |
+|---|---|---|---|---|---|---|---|---|---|
+| 1920 x 1080 | 12.7 | 5.0 | 4.1 | 2.6 | 3.0 | 4.2 | 2.6 | +15.8 | 66 MB (x4: 161) |
+| 2560 x 1440 | 14.5 | 9.5 | 9.9 | 4.9 | 7.6 | 6.8 | 3.6 | +30.1 | 117 MB (286) |
+| 3840 x 2160 | 24.7 | 25.3 | 34.1 | 10.2 | 31.4 | 15.3 | 8.2 | +58.2 | 264 MB (644) |
+
+Full detail 1.6 x further: +3.5 ms (449k triangles instead of 274k), 2.4 x: +7 ms (592k). One whole redraw of the sun's shadow at 2048: 1.5 ms, 4096: 5 ms.
 
 **What it adds**, in this order, each measured and kept only if it fits:
 

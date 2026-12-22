@@ -5,7 +5,7 @@
 An open-world crime game on the real streets of Tangier, for **My PC** (Samsung TVs, the Xbox, browsers, phones), with a second career
 as a **Moroccan police officer**. Play it with the TV remote alone or with a controller.
 
-**Now: version 0.76.0.** The whole city of Tangier streamed around you, on foot and at the wheel.
+**Now: version 0.77.0.** The whole city of Tangier streamed around you, on foot and at the wheel.
 
 ## What is in it
 

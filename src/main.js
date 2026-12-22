@@ -4,7 +4,9 @@
 import { initCarLights, drawCarLights, CL as CARL } from './world/carlights.js';
 import { ragdollStep, ragdollPoses, profileOf as carProfile, rag, ragFree, ragClear, devThrow, VIEW as RAG_VIEW } from './sim/ragdoll.js';
 import { buildBike, buildBikeWheel, BIKES } from './world/bike.js';
-import { Builder, gl, caps, createContext, program, loadArray, initBasis, canvasTexture, shadowTarget, warmUp, gpuBehind, gpuMark, gpu, lite, gt, gtPoll, gpuT, GT_NAMES } from './engine/gl.js';
+import { post, postOpen, postClose, postBegin, postEnd, passAO, passSSR, passGlow, passRays, passFinal } from './engine/post.js';
+import { CB, consoleBench } from './engine/conbench.js';
+import { Builder, gl, defs, caps, createContext, program, loadArray, initBasis, canvasTexture, shadowTarget, warmUp, gpuBehind, gpuMark, gpu, lite, gt, gtPoll, gpuT, GT_NAMES } from './engine/gl.js';
 import { C3, loadC3 } from './world/c3.js';
 import { PCARS, loadPolice, buildPolice, mdlOf, TCAR, loadTesla } from './world/polcars.js';
 import { CHOP, loadChopper } from './world/chopper.js';
@@ -2075,6 +2077,7 @@ function frame(ts) {
     raf = requestAnimationFrame(frame);
     if (link.st === 'ok') coopTick();                                 // (0.66.0: also behind the menu and a loading screen, so the friend's link stays alive)
     else if (link.st === 'wait') linkStep(Date.now());                // (0.70.0: the host's minute for a dropped guest)
+    if (CB.on) { last = ts; lastDraw = 0; return; }                 // (0.77.0: the console bench draws by itself, src/engine/conbench.js)
     if (travelBusy) { last = ts; soundFrame(); return; }             // (0.58.0: another town loading behind the loading screen)
     if (!last) last = ts;
     acc += Math.min(250, ts - last) * focus.scale * labScale() + labStep() * STEP; last = ts;        // (0.8.7 Focus: the world's clock slowed; the fight lab's slow motion / pause / step)
@@ -2127,7 +2130,7 @@ function frame(ts) {
     carsLerped = lerped && carsLerp(acc / STEP);                        // (0.45.4: the traffic too, with the camera)
     if (LERP.cars || LERP.all) carLog(ts);
     shakeApply(eye, look); shook = true;                                // (0.10.11: explosions and the big guns shake the drawn camera only)
-    render(G);
+    renderAny(G);
     } catch (e) { frameErr(e); if (gl) gl.bindFramebuffer(gl.FRAMEBUFFER, null); }   // (0.47.0: reported once; the positions put back below)
     if (shook) shakeRestore(eye, look);
     if (lerped) lerpRestore();
@@ -2294,7 +2297,7 @@ function adapt() {
 }
 // (0.76.0) what the picture is cleared to shows only through the sea near the eye (the sky covers the rest): the water's own depth (shaders.js
 // seaDepth, tonemap); it was the pale fog
-function seaTone(d, k) { const x = d * (L.sky[k] * 1.5 + L.sunCol[k] * 0.1 * Math.max(L.sun[1], 0)); return Math.sqrt(Math.max(0, Math.min(1, (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14)))); }
+function seaTone(d, k) { const x = d * (L.sky[k] * 1.5 + L.sunCol[k] * 0.1 * Math.max(L.sun[1], 0)); if (DIAG.hdr) return Math.sqrt(x); return Math.sqrt(Math.max(0, Math.min(1, (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14)))); }
 // (only where the eye is near enough to see into the water, SEA_FS: 45 m; else the fog as before: a frame shown half drawn is not blue)
 function clearSea() { if (eye[1] - world.I.seaY > 46) gl.clearColor(L.fog[0], L.fog[1], L.fog[2], 1); else gl.clearColor(seaTone(0.022, 0), seaTone(0.13, 1), seaTone(0.17, 2), 1); }
 function setLight(p) {
@@ -2411,8 +2414,9 @@ function swapLight(into) {
 const SHOWN = [0, 1, 2].map(() => ({ x: 0, y: 0, z: 0, q: new Float32Array([0, 0, 0, 1]), rot: 0 })), TW = new Float32Array(2);
 function renderRoom(G) {
     stats.draws = 0; stats.tris = 0; stats.tc.fill(0); tcat = 0;
-    const W = RES[resIdx][0], H = RES[resIdx][1];
-    if (canvas.width !== W) { canvas.width = W; canvas.height = H; }
+    const W = post.fb ? post.w : RES[resIdx][0], H = post.fb ? post.h : RES[resIdx][1];
+    if (!post.fb && canvas.width !== W) { canvas.width = W; canvas.height = H; }
+    if (post.fb) gl.bindFramebuffer(gl.FRAMEBUFFER, post.fb);
     perspective(PROJ, 1.0, W / H, 0.1, 80);
     lookAt(VIEW, eye[0], eye[1], eye[2], look[0], look[1], look[2], 0, 1, 0);
     mul(VP, PROJ, VIEW); invert(INV, VP); frustum(PLANES, VP);
@@ -2456,12 +2460,42 @@ function renderRoom(G) {
     gl.depthMask(true);
     swapLight(false);
 }
+// (0.77.0) the Console picture (docs/XBOX_TV_PLAN.md step 6, src/engine/post.js): the city drawn with its light kept whole into a picture of its own,
+// then finished. Its programs are made the first time it is asked for; a device that cannot goes on with the ordinary picture
+let PH = null;
+const CU2 = { ao: 0.85, ssr: 0, glow: 0.07, rays: 0, edges: 1, sun: [0, 0, 0], sat: 1.06, con: 0.16 }, CONP = { ms: 4, off: false };
+function hdrSet(on) {
+    if (on === !!DIAG.hdr) return;
+    if (!PH) { const old = P; P = {}; defs.extra = ['HDR']; try { programs(); PH = P; } finally { P = old; defs.extra = []; } }
+    const p = P; P = PH; PH = p; DIAG.hdr = on;
+}
+function renderCon(G) {
+    const W = RES[resIdx][0], H = RES[resIdx][1];
+    if (CONP.off || !postOpen(W, H, CONP.ms)) { if (!CONP.off) { CONP.off = true; if (MyPC.apiLevel >= 11) MyPC.report('Tanger City ' + VERSION + ' console picture: ' + post.err); } hdrSet(false); render(G); return; }
+    hdrSet(true);
+    if (canvas.width !== W) { canvas.width = W; canvas.height = H; }
+    render(G);
+    const inside = room.on && club.m, U = CU2, sx = L.sun[0], sy = L.sun[1], sz = L.sun[2], w = VP[3] * sx + VP[7] * sy + VP[11] * sz, wet = inside ? 0 : weather.rain, sea = world.I ? world.I.seaY - eye[1] : -1e4;
+    postBegin(PROJ);
+    passAO();
+    U.ssr = !inside && (wet > 0.05 || sea > -45) ? 1 : 0; if (U.ssr) passSSR(VIEW, wet, sea);
+    passGlow();
+    U.rays = 0;                                                         // the light shafts: only with the sun in front of him, by day, not under clouds
+    if (!inside && w > 0.05 && L.night < 0.6) {
+        const x = (VP[0] * sx + VP[4] * sy + VP[8] * sz) / w * 0.5 + 0.5, y = (VP[1] * sx + VP[5] * sy + VP[9] * sz) / w * 0.5 + 0.5, far = Math.max(Math.abs(x - 0.5), Math.abs(y - 0.5));
+        const k = Math.max(0, 1 - Math.max(0, far - 0.5) * 1.6) * (1 - L.night) * (1 - weather.cloud) * 0.35;
+        if (k > 0.01) { passRays(x, y, 1); U.rays = k; for (let i = 0; i < 3; i++) U.sun[i] = L.sunCol[i] * 0.3; }
+    }
+    passFinal(U);
+    postEnd();
+}
+function renderAny(G) { if (G.con) renderCon(G); else render(G); }
 function cullSet(bit) { if (DIAG.cull & bit) gl.enable(gl.CULL_FACE); else gl.disable(gl.CULL_FACE); }
 function render(G) {
     if (room.on && club.m) { SJOB.on = false; renderRoom(G); return; }
     stats.draws = 0; stats.tris = 0; stats.tc.fill(0); tcat = 7;
-    const W = RES[resIdx][0], H = RES[resIdx][1];
-    if (canvas.width !== W) { canvas.width = W; canvas.height = H; }
+    const W = post.fb ? post.w : RES[resIdx][0], H = post.fb ? post.h : RES[resIdx][1];   // (0.77.0: into a picture of its own: src/engine/post.js)
+    if (!post.fb && canvas.width !== W) { canvas.width = W; canvas.height = H; }
     perspective(PROJ, (1.0 - 0.22 * (camMode === 5 ? player.aimK : 0)) / (CAM.on ? CAM.zoom : 1), W / H, camMode === 5 ? (CAM.on && CAM.selfie ? 0.2 : 0.45) : cockpitOn() ? 0.06 : 0.8, 3500);   // (the camera's zoom: 0.14.0)   // (aiming: a little zoom; on foot the near plane closer: the camera can come in close)
     lookAt(VIEW, eye[0], eye[1], eye[2], look[0], look[1], look[2], 0, 1, 0);
     mul(VP, PROJ, VIEW); invert(INV, VP); frustum(PLANES, VP);
@@ -2475,6 +2509,7 @@ function render(G) {
     collect(G);
     chunkNeeds(lod, DIAG.split);
     if (pfOn) { pf(14); gt(12, stats.draws); }
+    if (post.fb) gl.bindFramebuffer(gl.FRAMEBUFFER, post.fb);
     gl.viewport(0, 0, W, H);
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL);
     clearSea(); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -3630,7 +3665,7 @@ let devGfx = false, tier = 'mid', devKind = 'tv';                      // ?gfx=N
 // player fixed one). 7-14: what each part costs, at one resolution: Light at 960x540 with everything, without people,
 // without cars, with simple buildings, at 768x432; Detailed at 1280x720 with everything, without sun shadows, without
 // surface detail. p = preset (0 Detailed, 1 Light, -1 the player's), and any option to override.
-const BENCH_RUNS = [{ p: 1, fps: 30, tod: 0 }, { p: 0, fps: 60, tod: 0 }, { p: -1, tod: 0 }, { p: 1, fps: 30, tod: 2 }, { p: 0, fps: 60, tod: 2 }, { p: -1, tod: 2 },
+let BENCH_RUNS = [{ p: 1, fps: 30, tod: 0 }, { p: 0, fps: 60, tod: 0 }, { p: -1, tod: 0 }, { p: 1, fps: 30, tod: 2 }, { p: 0, fps: 60, tod: 2 }, { p: -1, tod: 2 },
     { p: 0, fps: 60, tod: 0, res: 960, cut: 'all' }, { p: 0, fps: 60, tod: 0, res: 960, people: 0, cut: 'no people' },
     { p: 0, fps: 60, tod: 0, res: 960, people: 0, cars: 0, cut: 'no people, no cars' },
     { p: 0, fps: 60, tod: 0, res: 960, people: 0, cars: 0, detail: 0, cut: 'no people, no cars, simple buildings' },
@@ -3638,10 +3673,13 @@ const BENCH_RUNS = [{ p: 1, fps: 30, tod: 0 }, { p: 0, fps: 60, tod: 0 }, { p: -
     // (0.75.0) before and after, one right behind the other: the same street drawn as 0.74.0 did (drawAs74), at sizes this TV does not hold
     { p: 1, fps: 30, tod: 0, res: 1280, v74: 1, cut: '1280x720, drawn as 0.74' }, { p: 1, fps: 60, tod: 0, res: 960, cut: 'all at 960x540' }, { p: 1, fps: 60, tod: 0, res: 960, v74: 1, cut: '960x540, drawn as 0.74' },
     { p: 1, fps: 30, tod: 0, res: 1280, shadows: 0, cut: 'no sun shadows' }, { p: 1, fps: 30, tod: 0, res: 1280, surface: 0, cut: 'no surface detail' }];
+// (0.77.0) on an Xbox: the TV's runs say nothing there; its own few, then the console bench (conBench)
+const BENCH_TV = BENCH_RUNS, BENCH_XB = [{ p: -1, tod: 0 }, { p: -1, tod: 2 }, { p: 1, fps: 60, tod: 0, res: 1280 }, { p: 2, fps: 60, tod: 0, res: 1280 }, { p: 2, fps: 60, tod: 0, res: 1920 }, { p: 2, fps: 60, tod: 2, res: 1920 }];
 let BENCH_SECONDS = 10, BENCH_WARM = 2;            // ?bench=N: N seconds a run (browser checks)
 const B = { ft: new Float32Array(2048), ftN: 0, on: false, i: 0, t0: 0, prev: 0, n: 0, sum: 0, late: 0, worst: 0, draws: 0, tris: 0, ppl: 0, cpu: 0, upd: 0, tc: new Float64Array(8), shadows: 0, waits: 0, lockRes: -1, runs: null, saved: null };
 function startBench() {
     B.saved = { S: Object.assign({}, S), tod, cam: camMode, hud: showHud };
+    BENCH_RUNS = devKind === 'xbox' ? BENCH_XB : BENCH_TV; B.con = null;
     B.on = true; B.i = -1; B.runs = []; nextRun(0);
 }
 function nextRun(ts) {
@@ -3661,7 +3699,8 @@ function nextRun(ts) {
     B.t0 = r.v74 ? 0 : ts; B.prev = 0; B.n = 0; B.ftN = 0; B.sum = 0; B.late = 0; B.worst = 0; B.draws = 0; B.tris = 0; B.ppl = 0; B.cpu = 0; B.upd = 0; B.tc.fill(0); B.shadows = stats.shadowFrames; B.waits = gpu.waits; B.lagS = gpu.lagSum; B.lagN = gpu.lagN; gpu.lagMax = 0;
     toast(t.measuring + ' ' + (B.i + 1) + ' / ' + BENCH_RUNS.length + '  ·  ' + modeText(S, t) + '  ·  ' + t.tods[r.tod] + (r.cut ? '  ·  ' + t.costTest : ''));
 }
-function benchFrame(ts) {                               // called after each drawn frame
+function benchFrame(ts) {
+    if (B.hold) return;                                           // (called after each drawn frame)
     if (!B.t0) B.t0 = ts;
     const el2 = (ts - B.t0) / 1000;
     if (el2 >= BENCH_WARM) {
@@ -3685,15 +3724,41 @@ function benchSpread() {
     const s = Float32Array.from(v).sort(), p99 = s.length ? s[Math.min(s.length - 1, Math.floor(s.length * 0.99))] : 0;
     return { low: lo < 1e9 ? +lo.toFixed(1) : 0, high: +hi.toFixed(1), low1: p99 ? +(1000 / p99).toFixed(1) : 0 };
 }
+// (0.77.0) on an Xbox and on a strong PC "Measure and send" goes on with the console bench: what the chip can draw at 1080p, 1440p and 4K, and each
+// pass of the Console picture alone (src/engine/conbench.js), about a minute. What is known is saved before each size (MyPC.save 'conb'), so a page
+// the console gives up in the middle still tells how far it came: conLeft at the next start
+const CON = { want: false, left: null };
+function conWanted() { return CON.want || devKind === 'xbox' || (devKind === 'pc' && tier === 'high'); }
+function conBench(size) {
+    const lod = G.lod, pl = G.pplL, back = canvas.width;
+    const env = { PROJ, VIEW, size: size || 2160, stop: CON.left ? CON.left.at : '',
+        scene: () => { stats.tris = stats.draws = 0; render(G); }, keep: (o) => { if (CON.left && !o.at) o.at = CON.left.at; if (CON.left) o.told = 1; MyPC.save('conb', o); }, say: (s) => toast(t.measuring + '  ·  ' + t.conTest + ' ' + (CB.step) + ' / ' + CB.steps + '  ·  ' + s, 20000),
+        lod: (k) => { G.lod = lod * k; G.pplL = pl.map(v => v * k); for (let i = 0; i < 4000 && k > 1; i++) { const n = performance.now(); updateDetail(eye[0], eye[2], G.lod + 50, G.lod + 110, 8); if (performance.now() - n < 0.3) break; } return () => Math.round(stats.tris); },
+        shadow: (size) => {
+            if (!size) { shadowMaps(); return null; }
+            for (const m of [shadow, shadowBack]) if (m) { gl.deleteTexture(m.tex); gl.deleteFramebuffer(m.fb); }
+            shadow = shadowTarget(size, false); shadowBack = shadowTarget(size, false); SJOB.on = false; if (!shadow || !shadowBack) return null;
+            return () => { shadowSX = 1e9; SJOB.on = false; const vx = look[0] - eye[0], vz = look[2] - eye[2]; shadowPass(vx, vz, Math.sqrt(vx * vx + vz * vz) || 1); };
+        } };
+    return consoleBench(env).then(o => { G.lod = lod; G.pplL = pl; canvas.width = back; gl.bindFramebuffer(gl.FRAMEBUFFER, null); return o; });
+}
+function conLeft() {                                                   // (at the start) the bench that the console stopped in the middle
+    const o = MyPC.load('conb', null); if (!o || !o.at) return;
+    CON.left = o; if (MyPC.apiLevel >= 11 && !o.told) { o.told = 1; MyPC.save('conb', o); MyPC.report('Tanger City ' + VERSION + ' console bench stopped at ' + o.at, o); }
+}
 function diagOff() { drawAs74(false); DIAG.cars = DIAG.detail = 1; B.lockRes = -1; S = B.saved.S; applySettings(true); }
 function endBench() {
-    B.on = false; diagOff();
+    if (conWanted() && !B.con) {                                       // (the street of the first run, by day, as the picture of a console game would have it)
+        B.con = { err: ['running'] }; diagOff(); S = Object.assign({}, B.saved.S); applyPreset(S, 2); applySettings(false); tod = todNow = 0; camMode = 0; tourS = 0; shadowTod = -1;
+        const t0 = performance.now(), go = () => { if (performance.now() - t0 < 2500 || (streamingBusy() && performance.now() - t0 < 20000)) setTimeout(go, 300); else conBench().then(o => { B.con = o; endBench(); }, e => { CB.on = false; B.con = { err: [String(e && e.message || e)] }; endBench(); }); }; B.hold = true; go(); return;
+    }
+    B.on = false; B.hold = false; diagOff();
     const Bs = B.saved; tod = todNow = Bs.tod; camMode = Bs.cam; showHud = Bs.hud; hudText();
     const lines = B.runs.map(r => r.mode + ' · ' + t.tods[r.tod] + (r.cut ? ' (' + r.cut + ')' : '') + ': ' + Math.round(r.fps) + ' FPS, ' + Math.round(r.late * 100) + '% ' + t.late + ', ' + r.res + ', ' + r.cpu + ' ms');
     console.log(lines.join('\n'));
     window.SK_BENCH = B.runs;
     showMeasure(B.runs);
-    sendBug('measure', { runs: B.runs });
+    sendBug('measure', { runs: B.runs, con: B.con || null, conLeft: CON.left }); B.con = null;
     if (MyPC.apiLevel >= 11) MyPC.report('Tanger City ' + VERSION + ' measure: ' + B.runs.slice(0, 6).map(r => r.mode + '/' + r.tod + ' ' + Math.round(r.fps) + 'fps ' + Math.round(r.late * 100) + '%').join(', '), { runs: B.runs });
 }
 
@@ -3812,12 +3877,16 @@ function showMeasure(runs, play) {
         const R = play ? { p: i === runs.length - 1 ? -1 : -2, fps: r.want } : BENCH_RUNS[i] || {}, row = el('div', 'tr' + (R.p === -1 ? ' own' : ''), null, tb), want = R.fps || B.saved.S.fps, ok = r.fps >= want * 0.95, okLow = r.low >= want * 0.85;
         const n = el('div', 'n', null, row);
         if (play) { el('b', null, r.label, n); el('i', null, r.what, n); }
-        else { el('b', null, R.p === -1 ? t.m_yours : (R.p === 1 ? t.presets[1] : t.presets[0]) + ' ' + want, n); el('i', null, t.tods[r.tod] + (r.cut ? '  ·  ' + ((t.m_cuts && t.m_cuts[r.cut]) || r.cut) : ''), n); }
+        else { el('b', null, R.p === -1 ? t.m_yours : t.presets[R.p || 0] + ' ' + want, n); el('i', null, t.tods[r.tod] + (r.cut ? '  ·  ' + ((t.m_cuts && t.m_cuts[r.cut]) || r.cut) : ''), n); }
         el('div', null, r.res.replace('x', '×'), row);
         el('div', 'big ' + (ok ? 'good' : 'bad'), r.fps.toFixed(1), row); el('div', okLow ? null : 'bad', r.low.toFixed(1), row); el('div', null, r.high.toFixed(1), row);
         el('div', null, r.low1.toFixed(1), row); el('div', r.worst > 50 ? 'bad' : null, r.worst.toFixed(0) + ' ms', row);
         el('div', r.late > 0.1 ? 'bad' : null, Math.round(r.late * 100) + ' %', row); el('div', null, r.cpu.toFixed(1) + ' ms', row); el('div', null, Math.round(r.tris / 1000) + 'k', row);
     });
+    if (!play && B.con && B.con.sizes) for (const k in B.con.sizes) {      // (0.77.0: the console bench: a size, the street's ms, the ms of all its effects)
+        const q = B.con.sizes[k]; if (!(q.scene > 0)) continue;
+        el('div', 'route', t.conTest + '  ·  ' + k.replace('x', ' × ') + '  ·  ' + q.scene.toFixed(1) + ' ms + ' + (q.ao + q.ssr + q.glow + q.rays + q.final).toFixed(1) + ' ms' + (q.ms4 ? '  ·  ×4: ' + q.ms4.toFixed(1) + ' ms' : ''), card);
+    }
     MR.st = el('div', 'route', MR.status || t.bugSending, card);
     const f = el('div', 'foot', null, card);
     const hint = (k, cls, text) => { const s = el('span', null, null, f); el('span', 'key ' + cls, k, s); s.appendChild(document.createTextNode(text)); };
@@ -3913,6 +3982,7 @@ function onInput(action, pressed, repeat, dev) {
     if (pad && action === 'menu' && lastMenuBtn === 8) return true;   // (− alone also comes as 'menu' when let go: it is the city map's button)
     if (phone.game) { if (!pressed) { if (!pad) phoneHeld(action, false); return true; } if (repeat && (action === 'confirm' || action === 'left' || action === 'right')) return true; }   // (0.12.0 a mini-game: held steering / sprint; no key repeats)
     if (!pressed) return action === 'cancel' ? !menuState.top && (menuState.open || B.on || camMode === 3 || camMode === 5 || camMode === 6 || camMode === 7) : true;   // (top: the title screen itself, 0.8.5) (0.47.0: the boat's Back too)
+    if (B.hold) return true;                                          // (0.77.0: the console bench: a minute, it cannot be stopped in the middle)
     if (B.on) { if (action === 'cancel') { B.i = BENCH_RUNS.length; endBenchCancel(); return true; } return true; }
     if (BR.on) { if (action === 'cancel') cancelRoute(); return true; }
     if (MR.shown) {                                            // (0.45.5) the measure's report: ▲▼ scroll, A / B close
@@ -4405,6 +4475,7 @@ MyPC.init({
         S = clean(MyPC.load(gfxKey(devKind), null), tier, devKind);   // the profile's graphics settings on this kind of device (0.72.0)
         feel.fn = buzz;                                  // (0.73.0 shots and explosions felt in the controller)
         loadControls();                                   // the profile's controller buttons (Settings > Controls)
+        conLeft();
         try { const m = MyPC.load('lights', 0); if (m >= 0 && m < 4) HL.mode = m | 0; } catch (e) { }   // (his headlights' mode, 0.9.3)
         loadMix(MyPC.load('audio', null));                // the profile's sound levels (Settings > Audio)
         loadSeason();                                     // (0.14.6 the season: its weather odds, how people dress)
@@ -4641,7 +4712,7 @@ MyPC.init({
             roadAt: (x, z) => nearestRoad(x, z, tmp4) ? [tmp4[0], tmp4[2], streetHeading(tmp4[0], tmp4[2])] : null,
             geo: { insideLot, onStreet, nearestRoad, streetHeading, heightAt, groundAt, footAt, inPlaza },   // (0.39.0: tests/spots.mjs finds free ground)
             walkTo: (x, z, h) => { if (drive.on) leaveCar(); placePlayer(x, z, h || 0); camMode = 5; hudText(); },
-            setTod: (v) => { setTodNow(v); hudText(); }, clock, setClock, aimRay, jump, insideBuilding, todNow: () => todNow, MASS, radio, wheel, openAppId, heli, policeCars, setWanted: (l) => setWanted(l, player.on ? player.x : drive.veh.px, player.on ? player.z : drive.veh.pz),
+            setTod: (v) => { setTodNow(v); hudText(); }, clock, setClock, aimRay, jump, insideBuilding, todNow: () => todNow, L, conBench, startBench, B, CB, post, CON, CONP, CU2, con: (on) => { G.con = on; if (!on) { postClose(); hdrSet(false); } }, MASS, radio, wheel, openAppId, heli, policeCars, setWanted: (l) => setWanted(l, player.on ? player.x : drive.veh.px, player.on ? player.z : drive.veh.pz),
             at: (x, z, h, p) => { camMode = 1; if (nearestRoad(x, z, tmp4)) { x = tmp4[0]; z = tmp4[2]; } camPos[0] = x; camPos[2] = z; camPos[1] = heightAt(x, z) + h; freeYaw = streetHeading(x, z); freePitch = p === undefined ? -0.03 : p; hudText(); } };      // for the browser checks
         if (/[?&]bench=(\d+)/.test(location.search)) { BENCH_SECONDS = +RegExp.$1; BENCH_WARM = 1; }
         if (MyPC.gamepad && MyPC.gamepad.on) padOff = MyPC.gamepad.on('button', onButton);   // (0.47.0 padOff: what onDestroy calls, if the SDK gives one)

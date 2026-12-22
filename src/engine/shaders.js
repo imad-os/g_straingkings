@@ -19,8 +19,12 @@ vec3 skyColor(vec3 r) {                      // the sky seen in a direction (wha
 }`;
 const TONE = `
 vec3 tonemap(vec3 x) {                       // ACES fit, then to the screen's gamma (about sqrt)
+#ifdef HDR
+    return sqrt(clamp(x, 0.0, 64.0));        // (0.77.0 the Console picture: the light kept whole; src/engine/post.js puts the film curve on)
+#else
     x = clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
     return sqrt(x);
+#endif
 }
 vec3 seaDepth() { return vec3(0.022, 0.13, 0.17) * (u_skyCol * 1.5 + u_sunCol * 0.1 * max(u_sunDir.y, 0.0)); }   // (0.76.0) what clear water shows where nothing lies under it (main.js clearSea: the same sum)`;
 const LIGHT = UNI + SKYFN + TONE + `

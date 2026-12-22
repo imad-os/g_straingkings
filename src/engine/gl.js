@@ -104,8 +104,9 @@ function build(vs, fs, defines) {
     gl.deleteShader(v); gl.deleteShader(f);
     return p;
 }
+export const defs = { extra: [] };                 // (0.77.0: what every program made from now on is defined with: 'HDR', main.js hdrSet)
 export function program(vs, fs, defines, name) {
-    defines = (defines || []).concat(caps.d3d ? 'GRAD' : []);
+    defines = (defines || []).concat(caps.d3d ? 'GRAD' : [], defs.extra);
     const tries = [defines, defines.concat('LITE')];
     if (defines.includes('SHADOW')) { const ns = defines.filter(d => d !== 'SHADOW'); tries.push(ns, ns.concat('LITE')); }
     let p = null, first = '';
