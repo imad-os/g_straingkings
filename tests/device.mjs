@@ -99,7 +99,7 @@ const job2 = async () => {
     await Promise.all([page.waitForNavigation({ timeout: 60000 }), page.keyboard.press('Enter')]);
     await ready(page);
     const s = await page.evaluate(() => ({ p: window.SK.S.preset, tv: window.MyPC.load('gfx', null), me: window.MyPC.load('gfx_xbox', null) }));
-    check('Xbox: one step lighter, saved apart', s.p === 1 && s.tv && s.tv.res === 768 && s.me && s.me.build === 2, 'preset ' + s.p + ', saved ' + JSON.stringify(s.me));
+    check('Xbox: one step lighter, saved apart', s.p === 0 && s.tv && s.tv.res === 768 && s.me && s.me.build === 0 && s.me.res === 1280 && s.me.a60 === 0, 'preset ' + s.p + ', saved ' + JSON.stringify(s.me));
     check('Xbox: page errors', !page.errors.length, page.errors.slice(0, 3).join(' | '));
     await ctx.close();
 };

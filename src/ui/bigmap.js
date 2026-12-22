@@ -27,6 +27,7 @@ import { MAP_CATS, CAT_N, catOf, mapShow, mapIcon, toggleMap, foodIcon, ownTag, 
 import { CIRCUITS } from '../sim/circuits.js';
 import { jobs } from '../sim/jobs.js';
 import { saveHud } from './theme.js';
+import { btnText } from '../controls.js';
 import { region, regionOf, llOf } from '../sim/region.js';
 
 const W = 1280, H = 720, SC = W / 1600;                         // (the canvas; SC: sizes were made for 1600 wide)
@@ -61,7 +62,7 @@ export function openBigmap(on, mode) {
 }
 function hints() {
     const t = E.t(), pad = E.pads();
-    foot.textContent = panel ? t.bmFilterHint : rgv ? t.bmRegionHint : pad ? t.bmPad : pick ? t.bmPick : t.bmRemote;
+    foot.textContent = panel ? t.bmFilterHint : rgv ? t.bmRegionHint : pad ? btnText(t.bmPad) : pick ? t.bmPick : t.bmRemote;
     title.textContent = panel ? t.bmFilter : rgv ? t.bmRegion : world.town && region.data ? nameNow(region.id) : t.bmTitle;
 }
 // the land once: a canvas of the whole city (sea / land in 20 m cells) used at every zoom. 0.10.3 (owner: "why is opening the

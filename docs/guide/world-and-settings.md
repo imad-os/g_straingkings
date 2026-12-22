@@ -48,7 +48,7 @@ In three groups (Display, Detail, and the reset). The panel shows each row's cos
 |---|---|
 | Quality preset | **Light** ("Smooth 60 on TVs"), **Detailed** ("Full detail, steady 30"), **Ultra** ("For stronger devices"), or **Custom** (shown as soon as you change any row below by hand) |
 | Frame rate | 30 / 60 |
-| Resolution | Automatic or fixed sizes. On a TV or phone, Automatic starts at 960 × 540 and goes no sharper than 1024 × 576, so the frame rate stays steady |
+| Resolution | Automatic or fixed sizes. On a TV or phone, Automatic starts at 960 × 540 and goes no sharper than 1024 × 576, so the frame rate stays steady. On an Xbox it starts at 1280 × 720 and goes up to 1920 × 1080 while every frame is on time |
 | Performance numbers | Show the frame rate etc. |
 | Sun shadows | Off / On / High |
 | Surface relief | Off / On |
@@ -60,6 +60,9 @@ In three groups (Display, Detail, and the reset). The panel shows each row's cos
 | Reset to recommended | Put back the suggested settings for this device (a second OK) |
 
 Choosing a preset sets every row at once. Picking **Quality preset** while on Custom goes back to Detailed.
+
+**On an Xbox** the game starts at Detailed, 30 frames a second. After some seconds without a late frame it tries 60: if the console keeps up, 60
+stays; if not, it goes back to 30 and does not try again. Choosing a frame rate yourself ends this; **Reset to recommended** starts it again.
 
 The graphics settings are kept apart for each kind of device (TV, Xbox, PC, phone), also with a My PC player account: what you
 choose on the PC does not change the TV.

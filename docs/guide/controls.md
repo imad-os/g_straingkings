@@ -3,8 +3,8 @@
 [Back to the guide](README.md)
 
 The game works with the **TV remote alone**, with a **controller**, or with **My PC's touch pad on a phone**.
-Controller buttons are named in the Nintendo places, by letter: **A = OK, B = Back** in every menu. (On a PlayStation
-pad the game shows your pad's own symbols for the four face buttons.) Source: `src/controls.js` (defaults `DEF`) and
+Controller buttons are named by letter: **A = OK, B = Back** in every menu. This page uses the Nintendo names; the game shows the
+names printed on **your** controller (on an Xbox pad ZL ZR = **LT RT**, L R = **LB RB**, L3 R3 = **LS RS**, − = **View**, + = **Menu**). Source: `src/controls.js` (defaults `DEF`) and
 `src/main.js` (`onInput`, `onButton`).
 
 ## TV remote
@@ -187,6 +187,20 @@ On the quadcopter, **Manual** means: left stick = throttle (centre hovers) and t
 | Police command wheel (orders, take a radio call) | hold **▶** (on foot and at the wheel), right stick to choose, let go to give the order; a quick tap of ▶ still does what ▶ does (the phone at the wheel) | Pause menu > Police commands |
 | Siren and lights (in a police car) | tap **L3**; hold L3 for the horn | — |
 
+## On an Xbox
+
+Open My PC (https://pc.geekspro.us/) in **Microsoft Edge** on the Xbox and start Tanger City from there.
+
+1. If the controller moves an arrow on the screen, **hold the Menu button (☰)** and choose **Use game controls**. The game says so too when
+   you press A with the arrow. Until then A only clicks.
+2. **View**, a short press: the city map. **View held**: My PC's menu (the Xbox button stays with the console).
+3. **Menu**, a short press: the game's menu. Held, it is Edge's.
+4. The controller **vibrates** with shots, explosions, crashes, kerbs, blows and wounds (Settings > Controls > Vibration), if Edge on
+   your console allows it.
+
+The picture starts at a steady 30 frames a second and tries 60 by itself: see [World and settings](world-and-settings.md#graphics).
+This was tested with a simulated Xbox, not yet on a real console.
+
 ## Settings > Controls (rebinding)
 
 - Two lists, **On foot** and **Driving**. Under each action you see its button. Choose an action and press OK: the right panel shows every button of the controller
@@ -194,6 +208,7 @@ On the quadcopter, **Manual** means: left stick = throttle (centre hovers) and t
   old one, so no action is lost.
 - Walking and steering stay on the left stick and cannot be put on the D-pad.
 - **Camera:** Invert up / down (off by default), Camera speed (Slowest, Slow, Normal, Fast, Fastest).
+- **Vibration:** on by default; the row is there only while a controller that can vibrate is connected.
 - **Aiming:** Aim assist 0-10 (default 5; 0 = the shot goes exactly where the crosshair is), Crosshair colour (White,
   Green, Red, Yellow, Cyan, Pink), Crosshair size (Small, Medium, Large, Extra large).
 - **Reset controls** (a second OK) puts everything back. Your buttons are saved on your My PC profile; the on-screen hints and prompts

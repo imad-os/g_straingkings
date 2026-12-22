@@ -905,6 +905,16 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   quit mid-music continues on the next ride). Every vehicle with the radio goes through the one `inCar` edge in main.js (stolen /
   police / patrol cars too; boats and aircraft have no radio). Dev: `SK.openAppId`. Check: `tests/radio.mjs` section 4 (needs the newer SDK
   `_ref/g/sdk`: the old one lacks `MyPC.back`).
+- **0.73.0 the Xbox** (owner 2026-12-22: "add support of xbox, I'll be running this from the browser of xbox"; step 2 of `docs/XBOX_TV_PLAN.md`; needs My PC
+  build 220, vibration 221). `devKind` 'xbox' also from `gamepadInputEmulation` in navigator (Edge on an Xbox only); `PADS.xbox`, `html.xbox` (HUD 5 % inside
+  the edges). **View (button 8) acts at the let-go there, only under 0.6 s** (`onButton` -> `button`): held, it is My PC's menu. Never ask the player to hold View or
+  Menu. A click of Edge's pointer in play (`H.cursor`, `xboxCursor`) never locks the mouse, it says "hold Menu, Use game controls". `glyph()` = the
+  names printed on the pad for every button (LT RT LB RB View Menu, PlayStation too; `btnText()` for texts that name buttons; the Controls picture follows
+  `layout()`): write button names in texts the Nintendo way, `btnText` turns them. **Vibration** `src/rumble.js` (`buzz(strong, weak, ms)`, on events only):
+  through `MyPC.gamepad.vibrate` (a game cannot read the pads inside My PC), alone in a browser by itself; `feel.fn` in `shake.js`, `feelFrame()`; `ctl.vib`,
+  saved as `vb` in 'pad'. **Graphics there**: Detailed at 30 from 1280x720 up to 1920x1080, `src/auto60.js` tries 60 once (`S.a60`). **Every device**: a late
+  second within 10 s after a loading no longer locks a picture size out for 5 min (`resLoadT`). Not proven on a real Xbox. Tests: `tests/xbox.mjs`
+  (`PART=rules|play|drive`); `controls`, `padmap`, `device` brought up to date. **Run browser tests on the graphics chip, one at a time** (owner: CPU heat, loud fan).
 - **0.72.0 the TV's start, settings per device, the lost graphics chip** (owner 2026-12-22: "do a review on its code and fix any bugs ...
   improve its performance for my TV, also add support of xbox"; plan `docs/XBOX_TV_PLAN.md`, step 1). (1) The TV's cap on automatic
   resolution (start 960x540, top 1024x576, 0.45.5) sat only in `applySettings`, so every start ran at 1280x720 until a setting was

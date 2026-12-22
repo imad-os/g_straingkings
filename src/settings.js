@@ -30,29 +30,33 @@ export function presetOf(S) {
 }
 // a profile's first settings, by the device's speed: Ultra at 60 on strong devices, Detailed at a steady 30 on TVs like
 // the owner's, Light on the slowest
-export function defaults(tier) {
+// (0.73.0: an Xbox, whichever it is: Detailed at 30, then 60 by itself where it keeps up, a60: src/auto60.js)
+export function defaults(tier, kind) {
     const S = { preset: 1, fps: 30, res: 0, shadows: 1, surface: 1, build: 2, view: 2, people: 3, cars: 2, carq: 0, numbers: 1 };
-    if (tier === 'high') { applyPreset(S, 2); S.fps = 60; }
+    if (kind === 'xbox') { applyPreset(S, 1); S.a60 = 1; }
+    else if (tier === 'high') { applyPreset(S, 2); S.fps = 60; }
     else applyPreset(S, tier === 'low' ? 0 : 1);
     return S;
 }
 // saved data -> settings (anything unknown or broken falls back to the defaults; 0.1.6 saved the resolution as 1..6)
 const OLD_RES = [0, 1280, 1152, 1024, 960, 854, 768];
-export function clean(v, tier) {
-    const S = defaults(tier);
+export function clean(v, tier, kind) {
+    const S = defaults(tier, kind);
     if (v && typeof v === 'object') {
+        if (S.a60 && v.a60 !== 1) S.a60 = 0;                             // (tried, or his own choice)
         if (v.fps === 30 || v.fps === 60) S.fps = v.fps;
         if (v.res === 0 || RES_W.indexOf(v.res) >= 0) S.res = v.res;
         else if (Number.isInteger(v.res) && v.res > 0 && v.res < OLD_RES.length) S.res = OLD_RES[v.res];
         for (const k of ['shadows', 'surface', 'build', 'view', 'people', 'cars', 'carq', 'numbers']) if (Number.isInteger(v[k]) && v[k] >= 0 && v[k] < COUNT[k]) S[k] = v[k];
     }
+    if (S.a60) S.fps = 30;                                              // (left in the middle of the try: from the start)
     S.preset = presetOf(S);
     return S;
 }
 // one step of an option (left / right): the preset goes Light -> Detailed -> Ultra (Custom only by changing an option)
 export function step(S, k, dir) {
     if (k === 'preset') applyPreset(S, S.preset === CUSTOM ? 1 : Math.max(0, Math.min(2, S.preset + dir)));
-    else if (k === 'fps') S.fps = S.fps === 30 ? 60 : 30;
+    else if (k === 'fps') { S.fps = S.fps === 30 ? 60 : 30; if (S.a60) S.a60 = 0; }
     else if (k === 'res') {                                          // right = sharper; the first choice is automatic
         const i = S.res ? RES.length - RES_W.indexOf(S.res) : 0, n = Math.max(0, Math.min(RES.length, i + dir));
         S.res = n ? RES_W[RES.length - n] : 0;
@@ -69,7 +73,7 @@ export function pips(S, k) {
 // (0.48.0 the menus' panel) one choice of an option set directly, and the text of choice i (menu screens only, not per frame)
 export function setIdx(S, k, i) {
     if (k === 'preset') applyPreset(S, Math.max(0, Math.min(2, i)));
-    else if (k === 'fps') S.fps = i ? 60 : 30;
+    else if (k === 'fps') { S.fps = i ? 60 : 30; if (S.a60) S.a60 = 0; }
     else if (k === 'res') S.res = i ? RES_W[RES.length - i] : 0;
     else { S[k] = Math.max(0, Math.min(COUNT[k] - 1, i)); S.preset = presetOf(S); }
 }
@@ -77,16 +81,19 @@ export function optText(S, k, i, t) { const C = Object.assign({}, S); setIdx(C, 
 // (0.72.0) one step lighter, for the next start after the graphics chip was lost: Ultra -> Detailed -> Light -> Light with the
 // picture one size smaller each time. A custom choice: every option down to Detailed's, or to Light's when it is there already.
 // false: nothing left to take away
-export function lighter(S) {
+// kind 'xbox': its automatic size goes up to 1920x1080 on any preset, so 1280x720 is kept too, and 60 is not tried
+export function lighter(S, kind) {
+    if (S.a60) S.a60 = 0;
+    const auto = kind === 'xbox' && !(S.res && S.res <= 1280) ? 1280 : S.res && kind === 'xbox' ? S.res : 0;
     const cost = (P) => { let n = 0; for (const k in P) n += Math.max(0, S[k] - P[k]); return n; };
-    for (const p of [1, 0]) if (cost(PRESETS[p]) > 0) { for (const k in PRESETS[p]) S[k] = Math.min(S[k], PRESETS[p][k]); S.res = 0; S.preset = presetOf(S); return true; }
-    if (S.fps === 60) { S.fps = 30; S.res = 0; return true; }
+    for (const p of [1, 0]) if (cost(PRESETS[p]) > 0) { for (const k in PRESETS[p]) S[k] = Math.min(S[k], PRESETS[p][k]); S.res = auto; S.preset = presetOf(S); return true; }
+    if (S.fps === 60) { S.fps = 30; S.res = auto; return true; }
     const i = S.res ? RES_W.indexOf(S.res) : 4;
     if (i >= RES.length - 1) return false;
     S.res = RES_W[i + 1]; return true;
 }
-// what the renderer reads. tier: the device's speed (My PC)
-export function derive(S, G, tier) {
+// what the renderer reads. tier: the device's speed, kind: the kind of device (My PC, src/device.js)
+export function derive(S, G, tier, kind) {
     G.fps = S.fps; G.shadow = S.shadows > 0; G.shadowSize = S.shadows > 1 ? 2048 : 1024; G.nmap = !!S.surface;
     G.lod = LOD[S.build]; G.pplL = PPL_L[S.people >= 4 ? 3 : Math.min(2, S.build)]; G.ppl = PPL[S.people]; G.carL = CAR_L[S.cars]; G.carq = S.carq;
     G.load = LOAD[S.view]; G.base = BASE[S.view]; G.cut = CUT[S.view]; G.far = FAR[S.view];
@@ -97,7 +104,9 @@ export function derive(S, G, tier) {
     // settings a steady 30) on a TV or phone (My PC's tier below 'high') automatic starts at 960x540 and goes no sharper than
     // 1024x576: it started at 1280x720 at 30 FPS and climbed back to it every minute, a few late seconds each time.
     // (0.72.0: here, so the game's start has it too: before, only after a setting was changed)
-    if (tier !== 'high') { G.rTop = Math.max(G.rTop, 4); G.r0 = Math.max(G.r0, 5); }
+    // (0.73.0) an Xbox: from the middle (1280x720 at 30, 1024x576 at 60 or on one My PC found slow) up to 1920x1080 while it is on time
+    if (kind === 'xbox') { G.rTop = 0; G.r0 = S.fps === 60 || tier !== 'high' ? 4 : 2; }
+    else if (tier !== 'high') { G.rTop = Math.max(G.rTop, 4); G.r0 = Math.max(G.r0, 5); }
     return G;
 }
 // how heavy the settings are for this device: 0 (light) .. 1 (its limit) .. more (for stronger devices). From the owner's

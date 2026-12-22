@@ -115,7 +115,7 @@ if (part('1')) {
     await page.screenshot({ path: path.join(OUT, 'car-pad.png') });
     // the hints name the buttons the player chose
     const hint = await page.evaluate(() => (document.querySelector('#hud .hint') || {}).textContent || '');
-    check('car hint', /ZR/.test(hint) && /ZL/.test(hint), hint);
+    check('car hint', /RT/.test(hint) && /LT/.test(hint) && /^Menu /.test(hint), hint);
     check('page errors', !page.errors.length, page.errors.slice(0, 3).join(' | '));
     await ctx.close();
 }

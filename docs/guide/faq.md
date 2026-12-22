@@ -69,6 +69,8 @@ Crime story: buy it at a drone shop, **Aéro Détroit** (near Ilyas's flat) or *
 
 **"The graphics stopped"?** The device took its graphics chip back; the game is saved. Restart with lighter graphics, or with the same. [World and settings](world-and-settings.md#graphics).
 
+**Can I play on an Xbox?** Yes, in Microsoft Edge, through My PC. If the controller moves an arrow, hold **Menu (☰)** and choose **Use game controls**. [Controls](controls.md#on-an-xbox).
+
 **Can I change the buttons?** Settings > Controls. [Controls](controls.md).
 
 **How do I save?** It saves by itself every 30 s (not during a mission, while wanted or inside a place) and when My PC pauses or closes the game. Sleeping at a safehouse saves too. [Getting started](getting-started.md).

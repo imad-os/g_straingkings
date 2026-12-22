@@ -6,14 +6,16 @@
 // see it.
 export const shake = { trauma: 0, peak: 0, kick: 0, t: 0, on: true, eye: new Float32Array(3) };   // (eye: the camera, set by main.js each frame)
 const SAVE = new Float32Array(6);
+// (0.73.0) felt(strong, weak, ms): the controller's vibration, set by main.js (src/rumble.js)
+export const feel = { fn: null };
 export function shakeAdd(a) { shake.trauma = Math.min(1, shake.trauma + a); if (shake.trauma > shake.peak) shake.peak = shake.trauma; }   // (peak: for the checks)
 // an explosion or a blast of power p at (x, y, z): full trauma within ~6 m of the camera, none past r m
 export function shakeAt(x, y, z, p, r) {
     const eye = shake.eye;
     const d = Math.sqrt((x - eye[0]) ** 2 + (y - eye[1]) ** 2 + (z - eye[2]) ** 2), k = Math.max(0, 1 - Math.max(0, d - 6) / (r - 6));
-    if (k > 0) shakeAdd(p * k * k);
+    if (k > 0) { shakeAdd(p * k * k); if (feel.fn && k > 0.15) feel.fn(k * k, k, 180 + 320 * k); }
 }
-export function shakeKick(rad, trauma) { shake.kick = Math.min(0.12, shake.kick + rad); shakeAdd(trauma); }
+export function shakeKick(rad, trauma) { if (feel.fn) feel.fn(Math.min(1, trauma * 2.3), Math.min(1, 0.3 + trauma * 1.6), 55 + trauma * 330); shake.kick = Math.min(0.12, shake.kick + rad); shakeAdd(trauma); }
 export function shakeStep(dt) {
     shake.t += dt;
     shake.trauma = Math.max(0, shake.trauma - dt * 1.4);

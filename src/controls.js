@@ -39,6 +39,7 @@ export const CAM_SPEEDS = [0.6, 0.8, 1, 1.25, 1.55];
 export const ctl = {
     b: [Int8Array.from(DEF[0]), Int8Array.from(DEF[1]), Int8Array.from(DEF[2])],                        // action -> button (-1: none)
     rev: [new Int8Array(20).fill(-1), new Int8Array(20).fill(-1), new Int8Array(20).fill(-1)],               // button -> action (-1: none)
+    vib: true,                                                                   // (0.73.0) vibration (src/rumble.js)
     invY: false, cam: 2,                                                         // the right stick: inverted up / down, speed (index of CAM_SPEEDS)
     assist: 5, xcol: DEF_XCOL, xsize: 1, ver: 0                                         // (0.8.2) aim assist 0 (off) .. 10, the crosshair's colour and size (XCOLS, XSIZES); ver: bumped on each change
 };
@@ -55,11 +56,11 @@ rebuild();
 // SDK's events, so nothing is asked (or allocated) per frame.
 // (0.59.0) n: the controllers plugged in; while the keyboard and mouse are the player's (km.on) it counts as one, so the game
 // plays as with a controller (free aim, the camera on the mouse, the prompts with the keys' names)
-export const pads = { np: 0, dev: undefined, get n() { return km.on ? Math.max(1, this.np) : this.np; } };
+export const pads = { np: 0, dev: undefined, xbox: false, list: [], get n() { return km.on ? Math.max(1, this.np) : this.np; } };
 let hooked = false;
 function hook() {
     const gp = MyPC.gamepad; if (hooked || !gp || !gp.on) return; hooked = true;
-    const set = (l) => { pads.np = l.length; if (!l.some(p => p.dev === pads.dev)) pads.dev = l.length ? l[0].dev : undefined; };
+    const set = (l) => { pads.np = l.length; pads.list = l; if (!l.some(p => p.dev === pads.dev)) pads.dev = l.length ? l[0].dev : undefined; };
     if (gp.pads) set(gp.pads());
     gp.on('pads', set);
     gp.on('axes', (a, dev) => { if (dev && (Math.abs(a[0]) > 0.3 || Math.abs(a[1]) > 0.3 || Math.abs(a[2]) > 0.3 || Math.abs(a[3]) > 0.3)) { pads.dev = dev; kmSet(false); } });
@@ -93,12 +94,12 @@ export function loadControls() {
         for (let a = 0; a < L.length; a++) { const v = L[a] | 0; if (v !== -1 && (PICK.indexOf(v) < 0 || used[v])) { ok = false; break; } used[v] = 1; }
         if (ok) for (let a = 0; a < L.length; a++) B[a] = L[a] | 0;
     }
-    ctl.invY = !!s.iy; ctl.cam = s.cs >= 0 && s.cs < CAM_SPEEDS.length ? s.cs | 0 : 2;
+    ctl.vib = s.vb !== 0; ctl.invY = !!s.iy; ctl.cam = s.cs >= 0 && s.cs < CAM_SPEEDS.length ? s.cs | 0 : 2;
     ctl.assist = s.as >= 0 && s.as <= 10 ? s.as | 0 : 5; ctl.xcol = s.xc >= 0 && s.xc < XCOLS.length ? s.xc | 0 : DEF_XCOL; ctl.xsize = s.xs >= 0 && s.xs < XSIZES.length ? s.xs | 0 : 1; ctl.ver++;
     rebuild();
 }
-export function saveControls() { ctl.ver++; try { MyPC.save('pad', { v: 1, f: Array.from(ctl.b[0]), d: Array.from(ctl.b[1]), p: Array.from(ctl.b[2]), iy: ctl.invY ? 1 : 0, cs: ctl.cam, as: ctl.assist, xc: ctl.xcol, xs: ctl.xsize }); } catch (e) { /* standalone without storage */ } }
-export function resetControls() { for (let c = 0; c < 3; c++) ctl.b[c].set(DEF[c]); ctl.invY = false; ctl.cam = 2; ctl.assist = 5; ctl.xcol = DEF_XCOL; ctl.xsize = 1; rebuild(); saveControls(); }
+export function saveControls() { ctl.ver++; try { MyPC.save('pad', { v: 1, f: Array.from(ctl.b[0]), d: Array.from(ctl.b[1]), p: Array.from(ctl.b[2]), vb: ctl.vib ? 1 : 0, iy: ctl.invY ? 1 : 0, cs: ctl.cam, as: ctl.assist, xc: ctl.xcol, xs: ctl.xsize }); } catch (e) { /* standalone without storage */ } }
+export function resetControls() { for (let c = 0; c < 3; c++) ctl.b[c].set(DEF[c]); ctl.vib = true; ctl.invY = false; ctl.cam = 2; ctl.assist = 5; ctl.xcol = DEF_XCOL; ctl.xsize = 1; rebuild(); saveControls(); }
 // bind action a of set c to button btn (-1: none); the action that had btn gets a's old button (a swap), so nothing is lost
 export function bindTo(c, a, btn) {
     if (MOVE_ACTS[c].indexOf(a) >= 0) return;
@@ -125,12 +126,22 @@ export function isClick(c, a) { if (km.on) return false; const b = ctl.b[c][a]; 
 export function actAt(c, i) { return i >= KB0 ? (i - KB0 < KMAX ? kb.rev[c][i - KB0] : -1) : i >= 0 && i < 20 ? ctl.rev[c][i] : -1; }
 // the button of action a: the key's while the keyboard is the player's (the prompts name what he presses)
 export function btnOf(c, a) { return km.on ? kb.b[c][a] : ctl.b[c][a]; }
-// the name of a button as printed on the player's controller (A B X Y by letter; ✕ ○ … on a PlayStation pad), else the
-// Nintendo names the game uses everywhere
+// the name of a button as printed on the player's controller (A B X Y by letter; ✕ ○ … on a PlayStation pad; 0.73.0: the others
+// too: LB RB LT RT View Menu LS RS on an Xbox pad), else the Nintendo names the game uses everywhere. pads.xbox: the game runs on an
+// Xbox (main.js): its pads are always Xbox pads, whatever name the browser gives them
+const XBOX_NAMES = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'LS', 'RS', '▲', '▼', '◀', '▶'];
+export function layout() { if (pads.xbox) return 'xbox'; for (let i = 0; i < pads.list.length; i++) if (pads.list[i].dev === pads.dev) return pads.list[i].layout || 'other'; return 'other'; }
+// a text that names the buttons ("A / R, L zoom", "−", "+: the menu") with the names printed on his controller
+export function btnText(s) {
+    if (glyph(6) === 'ZL') return s;
+    return s.replace(/\b(ZL|ZR|L3|R3)\b/g, (m) => glyph(m === 'ZL' ? 6 : m === 'ZR' ? 7 : m === 'L3' ? 10 : 11))
+        .replace(/(^|[\s/])([LR])(?=$|[\s/,.])/g, (m, a, b) => a + glyph(b === 'L' ? 4 : 5)).replace(/(: ?)−/g, (m, a) => a + glyph(8)).replace(/\+(?=\s?:)/g, () => glyph(9));
+}
 export function glyph(i) {
     if (i < 0) return '—';
     if (i >= KB0) return keyName(i);
-    if (i < 4 && MyPC.gamepad && MyPC.gamepad.label) { try { const s = MyPC.gamepad.label(i); if (s && s.length <= 2) return s; } catch (e) { /* older SDK */ } }
+    if (pads.xbox) return XBOX_NAMES[i] || 'B' + i;
+    if (MyPC.gamepad && MyPC.gamepad.label) { try { const s = MyPC.gamepad.label(i, pads.dev); if (s && s[0] !== '#') return s; } catch (e) { /* older SDK */ } }
     return NAMES[i] || 'B' + i;
 }
 
@@ -305,6 +316,7 @@ export function kmInit(H) {
             e.preventDefault(); e.stopPropagation(); kmSet(true); km.cap(keyId('M' + e.button)); return;
         }
         if (!km.lock) {
+            if (H.playing() && e.button === 0 && H.cursor && !km.on && H.cursor()) { e.preventDefault(); return; }   // (0.73.0 an Xbox: Edge's pointer, moved by the controller: no mouse to lock)
             if (H.playing() && e.button === 0) { kmSet(true); try { window.focus(); } catch (x) { } try { H.el.requestPointerLock(); } catch (x) { } e.preventDefault(); }
             return;
         }

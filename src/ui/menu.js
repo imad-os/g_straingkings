@@ -11,7 +11,7 @@
 // are described by build(screen) (texts, values, choices); the DOM is built once per screen and paint() only sets texts and
 // classes. Nothing here runs per frame: only on a press or a settings change.
 import { CUSTOM, COUNT, load, modeText, valueText, setIdx, optText, pips } from '../settings.js';
-import { DEF_XCOL, POLICE, ACTS, RADIO_ACTS, MOVE_ACTS, FOOT, DRIVE, ctl, XCOLS, XSIZES, bindTo, resetControls, isDefault, glyph, saveControls, KB0, km as KMS, kb, kbBind, kbDefault, resetKeys, saveKeys, keyName } from '../controls.js';
+import { DEF_XCOL, POLICE, ACTS, RADIO_ACTS, MOVE_ACTS, FOOT, DRIVE, ctl, XCOLS, XSIZES, bindTo, resetControls, isDefault, glyph, saveControls, KB0, km as KMS, kb, kbBind, kbDefault, resetKeys, saveKeys, keyName, btnText, layout } from '../controls.js';
 import { strokeRoute } from './gps.js';
 import { ACCENTS, HUD_PARTS, hudOpt, applyTheme, saveHud, resetHud, isDefaultHud } from './theme.js';
 import { MAP_CATS, mapIcon, mapState, setMapState } from './mapicons.js';
@@ -36,7 +36,7 @@ const MI_CYCLE = [3, 1, 2, 0];                                                  
 const PICK_ORDER = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, -1, 12, 13, 14, 15];       // the grid's buttons, four to a row
 const IMPACT = { preset: 3, fps: 3, res: 3, numbers: 0, shadows: 3, surface: 2, build: 3, view: 2, people: 2, cars: 1, carq: 2, reset: 0 };
 function shape(b) { return b < 0 ? 'gn' : b >= KB0 ? 'gkb' : b < 4 ? 'gf' : b < 8 ? 'gs' : b < 10 ? 'gx' : b < 12 ? 'gk' : 'gd'; }   // a button's chip: face, shoulder, small, stick, D-pad, none
-function chip(b, parent, big) { return el('span', 'bg ' + shape(b) + (big ? ' big' : ''), glyph(b), parent); }
+function chip(b, parent, big) { const g = glyph(b); return el('span', 'bg ' + shape(b) + (g.length > 2 && b >= 0 && b < KB0 ? ' gw' : '') + (big ? ' big' : ''), g, parent); }   // (0.73.0 gw: a word on it, View / Menu)
 function el(tag, cls, text, parent) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; }
 function setText(e, s) { if (e && e.textContent !== s) e.textContent = s; }
 const lab = (x) => typeof x === 'string' ? x : x.t;
@@ -92,7 +92,7 @@ function sub(id, n, v, d, go, o) { const r = { id, k: 'sub', n, v, d, go }; if (
 function lvl(id, n, d, val, max, v, set) { return { id, k: 'lvl', n, d, val, max, v, set }; }
 const OF = (t) => [t.off, t.on];
 const pct = (t, m) => m ? m * 10 + ' %' : t.a_off;
-function ctlDefault() { return isDefault(FOOT) && isDefault(DRIVE) && isDefault(POLICE) && !ctl.invY && ctl.cam === 2 && ctl.assist === 5 && ctl.xcol === DEF_XCOL && ctl.xsize === 1; }
+function ctlDefault() { return isDefault(FOOT) && isDefault(DRIVE) && isDefault(POLICE) && ctl.vib && !ctl.invY && ctl.cam === 2 && ctl.assist === 5 && ctl.xcol === DEF_XCOL && ctl.xsize === 1; }
 function careerSub(t) { return E.career() === 'badge' ? t.ti_crimeSub : t.ti_policeNew; }
 function hudSave() { applyTheme(); saveHud(); E.hudChanged(); }
 function tripRows(I, t) {   // (0.70.0) the coach with the host: his question, also at the top of Play together
@@ -162,7 +162,7 @@ function build(name) {
         I.push({ id: 'camera', k: 'cyc', n: t.n_camera, v: E.camText(), d: t.p_camera, step: (d) => E.camStep(d) });
         I.push(sub('goto', t.n_goto, E.placeName(placeIdx) + '  ·  ' + t.heights[heightIdx], t.p_goto, () => show('goto', placeIdx), { step: (d) => { const m = E.places().length; placeIdx = (placeIdx + d + m) % m; }, map: 1 }));
         sec(t.ds_veh);
-        I.push(act('car', E.driving() ? t.n_carOut : t.n_car, '', t.p_car, () => { openMenu(false); E.car(); }));
+        I.push(act('car', E.driving() ? t.n_carOut : t.n_car, '', btnText(t.p_car), () => { openMenu(false); E.car(); }));
         I.push(opt('spawn', t.n_spawn, t.p_spawn, E.spawnNames(), E.spawnIdx(), (i) => { E.spawnSet(i); openMenu(false); E.spawn(); }, { step: (d) => E.spawnStep(d) }));   // (OK in the panel: that one, now)
         I.push(opt('carlod', t.n_carlod, t.p_carlod, t.cl_lv, E.carlodIdx(), (i) => E.carlodSet(i)));
         I.push(opt('carview', t.n_carview, t.p_carview, t.cv_md, E.carviewIdx(), (i) => E.carviewSet(i)));
@@ -201,6 +201,7 @@ function build(name) {
         sec(t.c_cam);
         I.push(opt('invy', t.c_invy, t.c_invyP, OF(t), ctl.invY ? 1 : 0, (i) => { ctl.invY = !!i; saveControls(); }));
         I.push(opt('camspd', t.c_camspd, t.c_camspdP, t.camSpdV, ctl.cam, (i) => { ctl.cam = i; saveControls(); }));
+        if (E.canRumble()) I.push(opt('vib', t.c_vib, t.c_vibP, OF(t), ctl.vib ? 1 : 0, (i) => { ctl.vib = !!i; saveControls(); if (i) E.buzz(0.6, 0.6, 200); }));   // (0.73.0: where the controller can)
         sec(t.c_aim);                                                                    // (0.8.2: the free aim's assist and crosshair)
         I.push(lvl('assist', t.c_assist, t.c_assistP, ctl.assist, 10, ctl.assist ? '⁦' + ctl.assist + ' / 10⁩' : t.a_off, (v) => { ctl.assist = v; saveControls(); }));   // (the number isolated left-to-right)
         I.push(opt('xcol', t.c_xcol, t.c_xcolP, t.xcolV.map((x, q) => ({ t: x, sw: XCOLS[q][0] })), ctl.xcol, (i) => { ctl.xcol = i; saveControls(); }, { xh: 1, wrap: 1 }));
@@ -339,9 +340,9 @@ function buildRight() {
         P.mode = el('p', null, '', ld); P.mode.style.marginTop = '1vh';
     }
     if (screen === 'controls') {
-        P.pad = el('div', 'ck-pad', null, card); P.pad.innerHTML = PAD_SVG; P.padB = {};
+        P.pad = el('div', 'ck-pad', null, card); P.pad.innerHTML = PAD_SVG; P.padB = {}; padFor = '';
         const B = P.pad.querySelectorAll('[data-b]'); for (let k = 0; k < B.length; k++) P.padB[B[k].getAttribute('data-b')] = B[k];
-        P.note = el('div', 'ck-note', t.c_sticks, card);
+        P.note = el('div', 'ck-note', btnText(t.c_sticks), card);
     }
     if (screen === 'keys') P.note = el('div', 'ck-note', t.km_note, card);
     if (screen === 'hudset') buildPreview(card);
@@ -636,8 +637,26 @@ const PAD_SVG = '<svg viewBox="0 0 420 250" xmlns="http://www.w3.org/2000/svg">'
     + '<g data-b="1"><circle class="k" cx="306" cy="122" r="15"/><text x="306" y="128">B</text></g>'
     + '<g data-b="3"><circle class="k" cx="278" cy="94" r="15"/><text x="278" y="100">Y</text></g>'
     + '<g data-b="8"><circle class="k" cx="184" cy="74" r="10"/><text x="184" y="79">−</text></g>'
-    + '<g class="fixed"><circle class="k" cx="236" cy="74" r="10"/><text x="236" y="79">+</text></g>'
+    + '<g class="fixed" data-b="9"><circle class="k" cx="236" cy="74" r="10"/><text x="236" y="79">+</text></g>'
     + '</svg>';
+// (0.73.0) the picture as his controller is: the names printed on it, and A B X Y (✕ ○ □ △) where an Xbox or a PlayStation pad has them:
+// A at the bottom, B on the right, X on the left, Y on top (a Nintendo pad: A right, B bottom, X top, Y left)
+const FACE_N = [[334, 94], [306, 122], [306, 66], [278, 94]], FACE_X = [[306, 122], [334, 94], [278, 94], [306, 66]];
+// what is printed on an Xbox pad's two small buttons: two windows (View), three lines (Menu)
+const SIGN = { 8: 'M180.5 70.5h5.5v5.5h-5.5z M182.8 73v5h5v-5z', 9: 'M231.5 70.5h9 M231.5 74h9 M231.5 77.5h9' };
+let padFor = '';
+function padFace() {
+    const L = layout(); if (padFor === L) return; padFor = L;
+    const F4 = L === 'xbox' || L === 'playstation' ? FACE_X : FACE_N;
+    for (const k in P.padB) {
+        const b = +k, g = P.padB[k], x = g.querySelector('text'), c = g.querySelector('circle'), s = glyph(b);
+        x.textContent = L === 'xbox' && SIGN[b] ? '' : s; x.style.fontSize = s.length > 2 ? '7.5px' : '';
+        const o = g.querySelector('.ic'); if (o) o.remove();
+        if (L === 'xbox' && SIGN[b]) { const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('class', 'ic'); p.setAttribute('d', SIGN[b]); g.appendChild(p); }
+        if (b < 4) { c.setAttribute('cx', F4[b][0]); c.setAttribute('cy', F4[b][1]); x.setAttribute('x', F4[b][0]); x.setAttribute('y', F4[b][1] + 6); }
+        else if (b === 8 || b === 9) x.setAttribute('y', s.length > 2 ? 77 : 79);
+    }
+}
 function aname(c, a) { return E.t()['a_' + ACTS[c][a]]; }
 function ctxName(t, c) { return c === POLICE ? t.c_police : c ? t.c_drive : t.c_foot; }
 function paintControls(t, r) {
@@ -652,7 +671,8 @@ function paintControls(t, r) {
         x.style.setProperty('--xc', XCOLS[ctl.xcol][0]); x.style.setProperty('--xh', XCOLS[ctl.xcol][1]); x.style.setProperty('--xs', XSIZES[ctl.xsize]);
         for (let k = 0; k < 5; k++) el('i', null, null, x);
     }
-    for (const k in P.padB) { const b = +k, g = P.padB[k]; g.classList.toggle('on', b === lit); g.classList.toggle('used', c >= 0 && ctl.rev[c][b] >= 0 && b !== lit); }
+    padFace();
+    for (const k in P.padB) { const b = +k, g = P.padB[k]; if (b === 9) continue; g.classList.toggle('on', b === lit); g.classList.toggle('used', c >= 0 && ctl.rev[c][b] >= 0 && b !== lit); }
 }
 // the grid of every button: OK gives the action that button (a button already in use swaps), Back closes it
 function pickOpen(c, a) {

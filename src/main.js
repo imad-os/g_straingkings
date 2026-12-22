@@ -80,7 +80,9 @@ import { radio, initRadio, readLists, closeRadio, radioAct, setRadioOpt, radioCa
 import { street, streetPick, streetGain, shopPlays, housePlays, spellOf } from './audio/streetmusic.js';
 import { initRadioUI, radioFrame, wheel, openWheel, closeWheel, wheelInput } from './ui/radio.js';
 import { bot, tileData, scanRoads, scanCrossings, scanNetwork } from './sim/citybot.js';
-import { shake, shakeStep, shakeApply, shakeRestore, shakeAt } from './sim/shake.js';
+import { shake, shakeStep, shakeApply, shakeRestore, shakeAt, feel } from './sim/shake.js';
+import { buzz, canRumble, rumble, rumbleOff } from './rumble.js';   // (0.73.0)
+import { auto60, A60 } from './auto60.js';
 import { botDrive, botDriveStart, botControls, botWatch, botReady, botHeld, botCoverage } from './sim/botdrive.js';
 import { useStory, story, cine, loadStory, missionStep, nearStart, startNear, fail, missionTitle, setStory, missionBrief, missionObjs, trackStory, begin, storyFoe, storyHooks, storyPhoto } from './sim/missions.js';
 import { safe, safeSetup, safeOpen, safeClose, safeInput, safeButton, safeStep } from './ui/safe.js';
@@ -97,7 +99,7 @@ import { UNITS } from './sim/uniforms.js';   // (0.42.0)
 import { AR, arrestBusy, arrestPlayer, arrestPoses, CUST } from './sim/arrest.js';   // (0.52.0 the handcuffs)
 import { cop, copInit, copStep, copReset, command as copCommand, quickOrder, lastFound, acceptCall, declineCall, KINDS as COP_KINDS, CMDS as COP_CMDS, copRespawn, dropCall } from './sim/cop.js';   // (0.41.0 the officer's work)
 import { cw, initCmdWheel, openCmdWheel, closeCmdWheel, cmdWheelStick, cmdWheelInput } from './ui/cmdwheel.js';
-import { FOOT, DRIVE, POLICE, P as PA, F, D, ACTS, ctl, CAM_SPEEDS, XCOLS, XSIZES, loadControls, val, down, actAt, btnOf, glyph, stick, isClick, pads as PADS, km as KM, KB0, axis, kmInit, kmTake, kmStick, kmSet, kmRelease, kmUnlock, keyText, gate as GATE } from './controls.js';
+import { FOOT, DRIVE, POLICE, P as PA, F, D, ACTS, ctl, CAM_SPEEDS, XCOLS, XSIZES, loadControls, val, down, actAt, btnOf, glyph, stick, isClick, pads as PADS, km as KM, KB0, axis, kmInit, kmTake, kmStick, kmSet, kmRelease, kmUnlock, keyText, gate as GATE, btnText, layout } from './controls.js';
 import { bigmap, initBigmap, openBigmap, bigmapInput, bigmapPad, bigmapButton, bigmapPrepare, bigmapReset } from './ui/bigmap.js';
 import { findRoute, reachable, routeInfo, carRoute, walkRoute, snapTo, routeLen, routeReset } from './sim/route.js';
 import { region, loadRegions, regionOf, isTown, townBase, kmTo, fare, rideMinutes, nameOf, stopsOf } from './sim/region.js';   // (0.58.0 the towns beyond Tangier)
@@ -139,7 +141,7 @@ let t = TEXT.en, info = null, canvas = null, hud = null;
 // automatic resolution: when frames come late the picture gets smaller (the TV stretches it), sharper again when there is room
 let S = null;
 const G = { pvs: true, fps: 30, shadow: true, shadowSize: 1024, nmap: true, lod: 100, ppl: 56, pplL: null, carL: null, far: 3000, cut: 500, base: 580, load: 500, res: -1, r0: 2, rTop: 2 };
-let resIdx = 0, resGood = 0, resBadT = 0, resBadIdx = -1;
+let resIdx = 0, resGood = 0, resBadT = 0, resBadIdx = -1, resLoadT = -1e9;   // (resLoadT: the last frame drawn while loading)
 let camMode = 0, tod = 0, todNow = 0, showHud = true, startFoot = false, hadSave = false, wantTitle = false;
 function moneyText(n) { const s = String(Math.max(0, Math.round(n))); let o = ''; for (let i = 0; i < s.length; i++) { if (i && (s.length - i) % 3 === 0) o += ' '; o += s[i]; } return o + ' DH'; }
 function clockLive() { return (camMode === 5 || camMode === 3 || camMode === 6 || camMode === 7) && !B.on && !BR.on; }
@@ -597,16 +599,16 @@ function threatNear() {                                     // someone hostile w
 }             // the car stops, he gets out at the driver's door (src/sim/enter.js)
 function chopHint() {
     const B = (a) => btnOf(DRIVE, a), it = (a, s) => B(a) >= 0 ? '  ·  ' + glyph(B(a)) + '\u00a0' + s.replace(/ /g, '\u00a0') : '';
-    return '+ ' + t.h_menu + '  ·  ' + t.hc_stick + it(D.accel, t.hc_up) + it(D.brake, t.hc_down) + it(D.cam, t.a_camera) + it(D.exit, t.hc_exit);
+    return glyph(9) + ' ' + t.h_menu + '  ·  ' + t.hc_stick + it(D.accel, t.hc_up) + it(D.brake, t.hc_down) + it(D.cam, t.a_camera) + it(D.exit, t.hc_exit);
 }
 // the prompt over the hints: what A / OK does here (get into the car next to him, get out)
 // the controls line for a controller, from the player's own buttons (Settings > Controls)
 function padHint(c, bike) {
     const B = (a) => btnOf(c, a), it = (a, s) => B(a) >= 0 ? '  ·  ' + glyph(B(a)) + '\u00a0' + s.replace(/ /g, '\u00a0') : '';
-    if (c === FOOT) return '+ ' + t.h_menu + '  ·  ' + t.h_walk + it(F.sprint, t.a_sprint) + it(F.aim, t.a_aim) + it(F.fire, t.a_fire) + it(F.attack, t.a_attack) + it(F.kick, t.a_kick) + it(F.jump, t.a_jump)
+    if (c === FOOT) return glyph(9) + ' ' + t.h_menu + '  ·  ' + t.h_walk + it(F.sprint, t.a_sprint) + it(F.aim, t.a_aim) + it(F.fire, t.a_fire) + it(F.attack, t.a_attack) + it(F.kick, t.a_kick) + it(F.jump, t.a_jump)
         + (B(F.wprev) >= 0 && B(F.wnext) >= 0 ? '  ·  ' + glyph(B(F.wprev)) + '\u00a0/\u00a0' + glyph(B(F.wnext)) + '\u00a0' + t.h_weapon : it(F.wprev, t.a_wprev) + it(F.wnext, t.a_wnext)) + it(F.interact, t.h_interact);
-    if (!bike && drive.on && drive.seat > 0) return '+ ' + t.h_menu + it(D.accel, t.st_wheel) + it(D.seat, t.a_seat) + it(D.cam, t.a_camera) + it(D.exit, t.a_exit);   // (0.65.0 a passenger)
-    return '+ ' + t.h_menu + it(D.accel, bike ? t.b_accel : t.a_accel) + it(D.brake, bike ? t.b_brake : t.a_brake) + it(D.hand, bike ? t.b_handbrake : t.a_handbrake) + it(D.cam, t.a_camera) + it(D.exit, bike ? t.b_exit : t.a_exit);
+    if (!bike && drive.on && drive.seat > 0) return glyph(9) + ' ' + t.h_menu + it(D.accel, t.st_wheel) + it(D.seat, t.a_seat) + it(D.cam, t.a_camera) + it(D.exit, t.a_exit);   // (0.65.0 a passenger)
+    return glyph(9) + ' ' + t.h_menu + it(D.accel, bike ? t.b_accel : t.a_accel) + it(D.brake, bike ? t.b_brake : t.a_brake) + it(D.hand, bike ? t.b_handbrake : t.a_handbrake) + it(D.cam, t.a_camera) + it(D.exit, bike ? t.b_exit : t.a_exit);
 }
 // (0.24.0, owner 2026-12-05: "ZL talks to people too; interaction is A's button; talking to people can have its own, like ZR;
 // ZR punches and Y punches too") one thing to a button on a controller: A the places and vehicles, Y the strike, ZL the aim,
@@ -2076,7 +2078,7 @@ function frame(ts) {
     if (phoneSlow(ts)) { soundFrame(); phoneTick(Math.min(0.1, (ts - phT) / 1000), false); phT = ts; return; }   // (0.16.25: the phone gets the chip)
     phT = ts;
     lastFrameD = 0;
-    if (lastDraw) { const d = ts - lastDraw; lastFrameD = d; if (!phSkipped && !LOAD.on) { stats.lateN++; if (d > (G.fps === 30 ? 40 : 22)) stats.late++; } if (dbg.on) debugFrame(d, ts / 1000); }
+    if (lastDraw) { const d = ts - lastDraw; lastFrameD = d; if (LOAD.on) resLoadT = ts; else if (!phSkipped) { stats.lateN++; if (d > (G.fps === 30 ? 40 : 22)) stats.late++; } if (dbg.on) debugFrame(d, ts / 1000); }
     phSkipped = false;
     lastDraw = ts;
     if (pfOn) pfT = performance.now();
@@ -2155,6 +2157,22 @@ function place() {
     for (let i = 0; i < C.length; i++) { const c = C[i], dx = c.cx - x, dz = c.cz - z; if (dx * dx + dz * dz > 110 * 110) continue; const L2 = c.lots; for (let l = 0; l < L2.length; l += 4) { all++; if (L2[l].d === 0) med++; } }
     return all > 3 && med > all * 0.55 ? 'medina' : 'city';
 }
+// (0.73.0) what the controller's motors are told once a frame, from the state itself (src/rumble.js): a crash, somebody run over, a kerb or a
+// hole (a wheel pushed up at once), a wound, his own blow landing. Shots and explosions: src/sim/shake.js
+const FL = { hit: 0, hits: 0, hp: 1e9, blow: false, comp: new Float32Array(4), kerbT: 0, veh: null };
+function feelFrame() {
+    const now = performance.now();
+    if (drive.hit > FL.hit + 0.12) { const k = Math.min(1, drive.hit); buzz(k, 0.3 + k * 0.5, 110 + k * 260); } FL.hit = drive.hit;
+    if (crowd.hits !== FL.hits) { FL.hits = crowd.hits; buzz(0.6, 0.6, 160); }
+    if (player.hp < FL.hp - 1.5) buzz(Math.min(1, 0.25 + (FL.hp - player.hp) / 40), 0.6, 140); FL.hp = player.hp;
+    const B = !!fighter.m && fighter.hit; if (B && !FL.blow) buzz(0.35, 0.55, 90); FL.blow = B;
+    const v = drive.on ? drive.veh : null;
+    if (v && v.wheels) {
+        let up = 0; for (let i = 0; i < 4 && i < v.wheels.length; i++) { const w = v.wheels[i], d = w.comp - FL.comp[i]; FL.comp[i] = w.comp; if (d > up) up = d; }
+        if (v === FL.veh && up > 0.03 && drive.kmh > 8 && now - FL.kerbT > 140) { const k = Math.min(1, up / 0.12); buzz(k * 0.55, 0.2 + k * 0.4, 60 + k * 70); FL.kerbT = now; }
+    }
+    FL.veh = v;
+}
 function soundFrame() {
     const open = menuState.open;
     alarmStep(lastFrameD ? Math.min(0.1, lastFrameD / 1000) : 0.016, eye[0], eye[2]);   // (0.16.4 a car alarm, by the distance)
@@ -2188,6 +2206,7 @@ function soundFrame() {
     }
     if (room.on) { SND.rain = 0; SND.wind = 0; SND.traffic.d = 1e9; SND.honk = 1e9; SND.siren = 1e9; SND.lane = true; } else SND.lane = false;   // in the club: the street muffled
     updateSound(SND);
+    feelFrame();
     if (drive.hit > sndHit + 0.12) impact(drive.hit, drive.hitKind);   // a knock: as hard as the car's hit, by what was hit (0.20.0)
     sndHit = drive.hit;
     if (drive.on && !open) { if (drive.scrape > 3) scrapeSound(drive.scrape); if (drive.slide > 0.15) skidSound(drive.slide); }
@@ -2229,10 +2248,19 @@ function adapt() {
     stats.lateShown = late; stats.late = 0; stats.lateN = 0;
     if (shadowGuard(late)) return;                                  // (the shadows went off: the resolution waits a second)
     if (detailGuard(late)) { hudText(); return; }
+    if (S.a60 && !B.on && resLock < 0 && G.res < 0 && !shAuto && DC.k === 1 && !menuState.open) {   // (0.73.0 an Xbox: 60 by itself where it keeps up)
+        const a = auto60(late, resIdx);
+        if (a === 'try' || a === 'back') {
+            const up = a === 'try'; S.fps = up ? 60 : 30; if (!up) { S.a60 = 0; saveSettings(); }
+            derive(S, G, tier, devKind); if (up) { A60.res = resIdx; resIdx = Math.max(resIdx, 2); } else resIdx = A60.res;   // (back: the picture as it was)
+            resGood = 0; resBadIdx = -1; hudText(); return;
+        }
+        if (a === 'keep') { S.a60 = 0; saveSettings(); }
+    }
     if (resLock >= 0) { resIdx = resLock; return; }
     if (B.on && B.lockRes >= 0) { resIdx = B.lockRes; return; }
     if (G.res >= 0) { resIdx = G.res; return; }
-    if (late > 0.1 && resIdx < RES.length - 1) { resBadIdx = resIdx; resBadT = time; resIdx++; resGood = 0; hudText(); }
+    if (late > 0.1 && resIdx < RES.length - 1) { resBadIdx = performance.now() - resLoadT < 10000 ? -1 : resIdx; resBadT = time; resIdx++; resGood = 0; hudText(); }   // (0.73.0: late right after a loading is the loading's: that size may be tried again as soon as all is on time, not in 5 min)
     else if (late < 0.02) {
         if (++resGood >= 8 && resIdx > G.rTop && !(resIdx - 1 === resBadIdx && time - resBadT < 300))   /* (0.45.5: 5 min, was 1) */ { resIdx--; resGood = 0; hudText(); }
     } else resGood = 0;
@@ -2614,17 +2642,19 @@ function onCtxLost(e) {
     const away = document.hidden || (!raf && !LOAD.on);            // (behind another app, or paused under My PC's menu)
     quitSave(); stopLoop(); try { pauseSound(); releaseHeld(); kmRelease(); kmUnlock(); } catch (x) { /* lost while loading */ }
     MyPC.report(new Error('graphics context lost'), { where: LOAD.on ? 'load' : 'play', kind: devKind, tier, set: code(S), w: RES[resIdx][0], h: RES[resIdx][1], hidden: document.hidden });
-    lostAsk({ t, lighter: () => { const L = Object.assign({}, S); return !devGfx && lighter(L) ? L : null; }, name: (L) => modeText(L, t) + (L.res ? '  ·  ' + valueText(L, 'res', t) : ''),
+    lostAsk({ t, lighter: () => { const L = Object.assign({}, S); return !devGfx && lighter(L, devKind) ? L : null; }, name: (L) => modeText(L, t) + (L.res ? '  ·  ' + valueText(L, 'res', t) : ''),
         save: (L) => MyPC.save(gfxKey(devKind), L), away });
 }
 function toast(text, ms) { if (!hudToast) return; hudToast.textContent = text; hudToast.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => { hudToast.style.display = 'none'; }, ms || 7000); }
+// (0.73.0) the graphics chip's name, for the reports (which Xbox it is)
+function chipName() { try { const e = gl.getExtension('WEBGL_debug_renderer_info'); return String(e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)).slice(0, 120); } catch (e) { return ''; } }
 function sendBug(kind, extra) {
     if (!shotCanvas) { shotCanvas = document.createElement('canvas'); shotCanvas.width = 960; shotCanvas.height = 540; }
     shotCanvas.getContext('2d').drawImage(canvas, 0, 0, 960, 540);
     const img = shotCanvas.toDataURL('image/jpeg', 0.7);
     const data = { v: VERSION, mode: modeText(S, TEXT.en), settings: code(S), tod, cam: camMode, view: viewIdx, eye: Array.from(eye, v => +v.toFixed(2)), look: Array.from(look, v => +v.toFixed(2)),
         fps: +stats.fps.toFixed(1), draws: stats.draws, tris: Math.round(stats.tris), people: crowd.drawn, w: RES[resIdx][0], h: RES[resIdx][1], late: +stats.lateShown.toFixed(3), cpu: +cpuMs.toFixed(2), upd: +frameUpd.toFixed(2), tc: Array.from(stats.tc, v => +(v / 1000).toFixed(1)), gpuWaits: gpu.waits, gpuLag: gpu.lagN ? +(gpu.lagSum / gpu.lagN).toFixed(2) : 0, gpuLagMax: gpu.lagMax, gpuOff: gpu.off, lite: lite.n ? lite.n + ' ' + lite.why : 0, cars: carDiag(), bad: BAD.n ? BAD.n + ' ' + BAD.why : 0, pos: [player.x, player.y, player.z].map(v => (isFinite(v) ? +v.toFixed(1) : String(v))), times: TIMES, detailCut: [DC.k, DC.n], desync: caps.desync, astc: caps.astc,
-        tier: info && info.quality ? info.quality.tier : '?', ua: navigator.userAgent.slice(0, 160), kind, extra };
+        tier: info && info.quality ? info.quality.tier : '?', kind: devKind, a60: S.a60, chip: chipName(), pads: PADS.list.map(p => p.name + ' / ' + p.layout), ua: navigator.userAgent.slice(0, 160), kind, extra };
     if (kind === 'measure' || kind === 'play') MR.status = t.bugSending;
     if (info && info.standalone) { measureStatus(t.bugStandalone, kind); toast(t.bugStandalone + (kind === 'measure' ? '  ·  ' + extra.runs.map(r => Math.round(r.fps)).join(' / ') + ' FPS' : '')); return; }
     if (!(MyPC.apiLevel >= 22) || !MyPC.bug) { measureStatus(t.bugFail + 'old My PC', kind); toast(t.bugFail + 'old My PC'); return; }
@@ -2973,7 +3003,7 @@ function rcHud() {
 let rcBeep = 0;
 function rcHint() {
     const B = (a) => btnOf(DRIVE, a), it = (a, s) => B(a) >= 0 ? '  ·  ' + glyph(B(a)) + '\u00a0' + s.replace(/ /g, '\u00a0') : '';
-    return '+ ' + t.h_menu + '  ·  ' + (rc.kind === 2 ? t.rc_c : rc.kind === 1 ? t.pl_sticks : rc.o.manual ? t.rc_qm : t.rc_q) + (rc.kind < 2 ? '  ·  ▲\u00a0' + t.pl_mode.replace(/ /g, '\u00a0') : '') + it(D.cam, t.a_camera) + it(D.exit, t.rc_exit);
+    return glyph(9) + ' ' + t.h_menu + '  ·  ' + (rc.kind === 2 ? t.rc_c : rc.kind === 1 ? t.pl_sticks : rc.o.manual ? t.rc_qm : t.rc_q) + (rc.kind < 2 ? '  ·  ▲\u00a0' + t.pl_mode.replace(/ /g, '\u00a0') : '') + it(D.cam, t.a_camera) + it(D.exit, t.rc_exit);
 }
 function flyPlane() { if (!planeNear(plane, player.x, player.z, 6.5)) return; hidePlayer(); plane.flying = true; plane.camInit = false; airK = 1; camMode = 7; hudText(); toast(t.pl_title + '  ·  ' + (plane.manual ? t.pl_manual : t.pl_stab), 2500); }
 const EXIT = [0, 0];
@@ -3002,8 +3032,8 @@ function planeInput(dt) {
     const off = cine.on, dthr = off ? 0 : Math.max(-1, Math.min(1, -AX[1] + val(DRIVE, D.accel) - val(DRIVE, D.brake)));
     const pit = off ? 0 : AX[3] || (held.up ? 1 : 0) - (held.down ? 1 : 0), rol = off ? 0 : AX[2] || (held.right ? 1 : 0) - (held.left ? 1 : 0);
     stepPlane(plane, dt, dthr, off ? 0 : AX[0], pit, rol);
-    if (plane.knock > 0) impact(plane.knock, 1);
-    if (plane.thump > 0) { impact(plane.thump, 1); if (plane.thump > 0.5) hurtPlayer(plane.thump * 22, plane.x, plane.z); }
+    if (plane.knock > 0) { impact(plane.knock, 1); buzz(plane.knock, 0.6, 200); }
+    if (plane.thump > 0) { impact(plane.thump, 1); buzz(plane.thump, 0.6, 160); if (plane.thump > 0.5) hurtPlayer(plane.thump * 22, plane.x, plane.z); }
     player.x = plane.x; player.z = plane.z; player.y = plane.y; player.h = plane.h;
     if ((plane.wreck || plane.wet) && plane.v < 1.5 && (plane.ground || plane.wet)) { if (plane.wreck) toast(t.pl_wreck, 3000); leavePlane(true); }
 }
@@ -3016,7 +3046,7 @@ function planeHud() {
 }
 function planeHint() {
     const B = (a) => btnOf(DRIVE, a), it = (a, s) => B(a) >= 0 ? '  ·  ' + glyph(B(a)) + '\u00a0' + s.replace(/ /g, '\u00a0') : '';
-    return '+ ' + t.h_menu + '  ·  ' + t.pl_sticks + '  ·  ▲\u00a0' + t.pl_mode.replace(/ /g, '\u00a0') + it(D.cam, t.a_camera) + it(D.exit, t.pl_exit);
+    return glyph(9) + ' ' + t.h_menu + '  ·  ' + t.pl_sticks + '  ·  ▲\u00a0' + t.pl_mode.replace(/ /g, '\u00a0') + it(D.cam, t.a_camera) + it(D.exit, t.pl_exit);
 }
 // flying it (camMode 7): a controller's left stick forward / back and turn, gas up, brake down, the right stick looks round;
 // the remote: ▲ ▼ forward / back, ◀ ▶ turn, CH + / CH - up or down a step
@@ -3028,8 +3058,8 @@ function chopperInput(dt) {
     const lift = cine.on ? 0 : val(DRIVE, D.accel) - val(DRIVE, D.brake);
     chop.yaw += (-rx * 1.9 - chop.yaw) * Math.min(1, dt * 5);
     stepChopper(dt, cine.on ? 0 : fwd, cine.on ? 0 : turn, lift);
-    if (chop.knock > 0) impact(chop.knock, 1);
-    if (chop.thump > 0) impact(chop.thump, 1);
+    if (chop.knock > 0) { impact(chop.knock, 1); buzz(chop.knock, 0.6, 200); }
+    if (chop.thump > 0) { impact(chop.thump, 1); buzz(chop.thump, 0.5, 140); }
     player.x = chop.x; player.z = chop.z; player.y = chop.y; player.h = chop.h;
 }
 function chopHud() {                                              // speed, and the height above the ground under it
@@ -3330,7 +3360,7 @@ function menuEnv() {
         weatherText: () => t.weathers[weather.kind], weatherStep: (d) => { liveFor(2500); setWeather((weather.kind + d + KINDS.length) % KINDS.length, true); weather.t = 300; },   // (then the weather goes on changing by itself)
         camXZ: () => [eye[0], eye[2], Math.atan2(look[0] - eye[0], look[2] - eye[2])],
         drawCity, changed: (resetRes) => { liveFor(3000); applySettings(resetRes); }, save: saveSettings,
-        reset: () => { const r = defaults(tier); for (const k in r) S[k] = r[k]; },
+        reset: () => { const r = defaults(tier, devKind); A60.good = 0; A60.trying = false; if (S.a60) S.a60 = 0; for (const k in r) S[k] = r[k]; },
         goTo: (pi, hi) => {
             const P = world.I.places[pi], hgt = HEIGHTS[hi];
             if (hgt < 5 && camMode === 5) { let x = P[2], z = P[3]; if (nearestRoad(x, z, tmp4)) { x = tmp4[0]; z = tmp4[2]; } placePlayer(x, z, streetHeading(x, z)); hudText(); toast(t.n_goto + ':  ' + menuEnvCache.placeName(pi), 3000); return; }
@@ -3345,7 +3375,7 @@ function menuEnv() {
             if (region.id !== 'tanger') switchRegion('tanger', false, 0).then(go); else go(); },   // (0.58.0: a new game starts in Tangier)   // (0.47.0 endActivities, clkPrev)
         openMap: () => openBigmap(true), openPhone: () => openPhone(true),
         mix: () => mix, mixChanged: (k) => { applyMix(); MyPC.save('audio', Object.assign({}, mix)); if (k === 'radio') radioLine('backup', performance.now() / 1000 + 10); else if (k === 'gps') gpsLine('straight', performance.now() / 1000 + 10); else mixSample(k); }, mixReset: () => { for (const k of MIX_KEYS) mix[k] = 8; applyMix(); MyPC.save('audio', Object.assign({}, mix)); },
-        missions: missionList, missionGo, gps: () => (mission.target && mission.rn > 1 ? mission : null), toast: (s) => toast(s, 3500), controlsChanged: () => { promptK = '#'; hudText(); },
+        missions: missionList, missionGo, gps: () => (mission.target && mission.rn > 1 ? mission : null), toast: (s) => toast(s, 3500), canRumble, buzz, controlsChanged: () => { promptK = '#'; hudText(); },
         shopTitle, shopMenu: () => shops.near ? shopMenu(shops.near, shopAt) : [], goodName, goodValue, goodText, goodUse, groupValue, goodCur, goodLock, goodSwatch, goodInfo,   // (0.48.0 the categories)
         measure: () => startBench(), playrec: () => startPlayRec(), bench: () => startRoute(), bug: () => { wantBug = true; }, ui: uiSound,
         hudToggle: () => { showHud = hudOpt.on = !showHud; saveHud(); hudText(); },
@@ -3510,7 +3540,7 @@ function drawCity(w, h) {
 }
 // the settings changed: what the renderer reads, the crowd, the shadow maps, the resolution (when the frame rate or size changed)
 function applySettings(resetRes) {
-    derive(S, G, tier);
+    derive(S, G, tier, devKind);
     if (carKeys && G.carq !== carQ) carQuality(G.carq);
     if (shadow && shadow.size !== G.shadowSize) {
         for (const m of [shadow, shadowBack]) { gl.deleteTexture(m.tex); gl.deleteFramebuffer(m.fb); }
@@ -3914,13 +3944,29 @@ function kmFrame(rdt) {
     else kmStick(rdt, KMD[0] * KM.sens / 5, dy * KM.sens / 5);
 }
 let cwBtn = -1, copSkip = false;                                  // (0.46.3) the button holding the police wheel open; a tap's replay
+// (0.73.0) on an Xbox, View held is My PC's menu (the Xbox button never reaches a page): what the game does with View waits for the let-go, and
+// a press held longer than a tap does nothing here. Its 'menu' (sent at the let-go) is known as View's already at the press
+let viewAt = 0;
 function onButton(i, pressed) {
+    if (i !== 8 || !PADS.xbox) { button(i, pressed); return; }
+    if (pressed) { viewAt = performance.now(); lastMenuBtn = 8; return; }
+    if (viewAt && performance.now() - viewAt < 600) { button(8, true); button(8, false); }
+    viewAt = 0;
+}
+// a click of Edge's pointer in play: the controller still moves it. True: not a mouse to lock
+let curT = -1e9;
+function xboxCursor() {
+    if (devKind !== 'xbox') return false;
+    if (performance.now() - curT > 12000) { curT = performance.now(); toast(t.xb_cursor, 9000); }
+    return true;
+}
+function button(i, pressed) {
     if (LOST.open) { if (pressed) lostInput(i === 0 ? 'confirm' : i === 12 ? 'up' : i === 13 ? 'down' : ''); return; }
     if (pressed && (i === 8 || i === 9)) lastMenuBtn = i;
     if (AGEQ.open) { if (pressed) ageInput(i === 0 ? 'confirm' : i === 12 || i === 14 ? 'up' : i === 13 || i === 15 ? 'down' : ''); return; }
     if (LOAD.on && pressed && !menuState.open) return;                  // (0.12.0: behind the loading screen)
     if (cw.open) {                                                  // (0.41.0) the police command wheel: letting go of L gives the order pointed at (a tap: the old L)
-        if (!pressed) { if (cw.mode === 'hold' && i === cwBtn) { const moved = cw.moved, id = closeCmdWheel(moved); if (id) copOrder(id); else if (!moved && cop.call && cop.call.st === 0) copOrder('accept'); else if (!moved) { copSkip = true; onButton(i, true); onButton(i, false); copSkip = false; } } return; }   // (0.46.3: a tap without pointing: the button's own action; 0.46.4: with a call offered, a tap takes it)
+        if (!pressed) { if (cw.mode === 'hold' && i === cwBtn) { const moved = cw.moved, id = closeCmdWheel(moved); if (id) copOrder(id); else if (!moved && cop.call && cop.call.st === 0) copOrder('accept'); else if (!moved) { copSkip = true; button(i, true); button(i, false); copSkip = false; } } return; }   // (0.46.3: a tap without pointing: the button's own action; 0.46.4: with a call offered, a tap takes it)
         if (i === 0) { const id = closeCmdWheel(true); if (id) copOrder(id); } else if (i === 1) closeCmdWheel(false);
         else if (i >= 12 && i <= 15) cmdWheelInput(PAD_DIR[i - 12]);   // (0.47.0: the D-pad moves the pointer, as the remote's arrows do)
         return;
@@ -4279,10 +4325,12 @@ MyPC.init({
         if (inf.rtl) document.documentElement.setAttribute('dir', 'rtl');
         canvas = document.getElementById('c'); hud = document.getElementById('hud');
         touchOff = touchLookInit(canvas, touchPlay, lookBy);   // (0.38.0 a finger on the picture turns the camera) (0.47.0 touchOff: its listeners off in onDestroy, when touch.js gives a remover)
-        kmOff = kmInit({ el: canvas, wants: kmWants, press: onButton, playing: kmPlaying, lost: kmLost }); keyText(() => t); KM.onChange = kmChanged;   // (0.59.0 the keyboard and the mouse)
+        kmOff = kmInit({ el: canvas, wants: kmWants, press: onButton, playing: kmPlaying, lost: kmLost, cursor: xboxCursor }); keyText(() => t); KM.onChange = kmChanged;   // (0.59.0 the keyboard and the mouse)
         tier = inf.quality && inf.quality.tier || 'mid';
-        devKind = kindOf(navigator.userAgent, inf.device && inf.device.kind);
-        S = clean(MyPC.load(gfxKey(devKind), null), tier);   // the profile's graphics settings on this kind of device (0.72.0)
+        devKind = kindOf(navigator.userAgent, inf.device && inf.device.kind || ('gamepadInputEmulation' in navigator ? 'xbox' : ''));   // (that one exists in Edge on an Xbox only)
+        if (devKind === 'xbox') { PADS.xbox = true; document.documentElement.classList.add('xbox'); }   // (its buttons' names; the HUD inside a TV's safe area: css/game.css)
+        S = clean(MyPC.load(gfxKey(devKind), null), tier, devKind);   // the profile's graphics settings on this kind of device (0.72.0)
+        feel.fn = buzz;                                  // (0.73.0 shots and explosions felt in the controller)
         loadControls();                                   // the profile's controller buttons (Settings > Controls)
         try { const m = MyPC.load('lights', 0); if (m >= 0 && m < 4) HL.mode = m | 0; } catch (e) { }   // (his headlights' mode, 0.9.3)
         loadMix(MyPC.load('audio', null));                // the profile's sound levels (Settings > Audio)
@@ -4353,7 +4401,7 @@ MyPC.init({
             for (const kv of RegExp.$1.split(',')) { const [k, v] = kv.split(':'); if (k === 'fps') S.fps = +v === 60 ? 60 : 30; else if (k in COUNT && +v >= 0 && +v < COUNT[k]) S[k] = +v; }
             S.preset = presetOf(S);
         }
-        derive(S, G, tier);
+        derive(S, G, tier, devKind);
         if (/[?&]tod=(\d)/.test(location.search)) { tod = todNow = +RegExp.$1; setClock(TOD_MIN[tod]); }
         if (/[?&]cam=(\d)/.test(location.search)) camMode = +RegExp.$1; else startFoot = true;
         if (/[?&]at=(-?[\d.]+),(-?[\d.]+),(-?[\d.]+),(-?[\d.]+)/.test(location.search)) {   // dev: free camera at x, z, height above the street, heading (deg)
@@ -4486,7 +4534,7 @@ MyPC.init({
         if (/[?&]nopvs\b/.test(location.search)) G.pvs = false;          // dev: no visibility table
         if (/[?&]route=(\d+)/.test(location.search)) { BR_SEG = +RegExp.$1; setTimeout(startRoute, 300); }   // dev: the benchmark, N s a stretch
         if (/[?&]dev\b/.test(location.search) && /[?&]fightlab\b/.test(location.search)) labToggle(true, hud);   // (COMBAT.md: the fight lab from the start)
-        if (/[?&]dev\b/.test(location.search)) window.SK = { AR, CUST, menuGo, CMDS: COP_CMDS, stationMenu: () => { shops.near = stationShop(); openShop(); }, shopMenuOf: (id) => { shops.near = SHOPS.find(q => q.id === id); shopAt = ''; openShop(); },   /* (0.48.0 tests/menus.mjs) */ startPlayRec, quitSave, callPatrol, caseInfo, patrolInfo, myPatrol, PCARS, TCAR, cop, copOrder, openCmdWheel, closeCmdWheel, cw, copReset, career, wu, storyCur: () => !!story.cur, switchCareer, stationShop, crime, careerHeat: () => heat.level, missionList, stationHidden: () => ageHidden(stationShop()), callPatrol, stationUse: (id, at) => shopEnv.station(at ? SHOPS.find(q => q.id === at) : stationShop(), id), clo, cancelJob, leaveCar, rcEnd, startRace, droneAt: (k, x, z, h) => { setSea(world.I.seaY); placePlayer(x, z, h); rcLaunch(k, player.x, player.y, player.z, h); airK = 2; camMode = 7; rcHp = player.hp; hudText(); }, circ, CIRCUITS, parOf, racers, tesla, teslaStep, autoOn, autoOff, TCH, touchPlay, onInput, pinsOf, spy, startSpy, SPY, jobs, locks, lock, lockOf, tryEnter, carNear, seq, bay, BAYS, rc, rcStart, ownCarNear, pick, garageList: () => garage.list, plane, AIRM, flyPlane, leavePlane, putPlane, airKind: () => airK, mil, BASES, parkAtBase, clearGuards, milAlarm, openSea, moor, MOORS, TIMES, DC, nearReady, SJOB, dropHalfBuilt, street, streetPick, shopPlays, housePlays, spellOf, soundNow: () => SND, shopList: SHOPS, minute: () => clock.min, gameTime: () => time, beginStory: begin, salmaSaid, salmaSeen, goneCount, heatNow: heat, mis: mission, storyNow: story, input: (a) => { onInput(a, true, false, 'remote'); onInput(a, false, false, 'remote'); }, chop, CHOP, putChopper, flyChopper, leaveChopper, spawnChopper, ambienceNow, depots, CARDIAG, carDiag, carSelfTest, carQuality: (q) => { G.carq = q; carQuality(q); }, lite, storyPhoto, safeInput, voice, radioLine, gpsLine, quay, boats, boardBoat, leaveBoat, makeBoat, safe, storyHooks, driveIn: (x, z, h, st, paint) => { if (drive.on) leaveCar(); if (player.on) hidePlayer(); enterCar(x, z, h, st, paint, true); camMode = 3; hudText(); }, COCK, cockpitOn, susMoving, SUS, susNow, susReset, quitSave, spawnVehicle, SPAWN, C3_VARS, shopRows, useGood, goodState, RINGS, PHS, clo, wd, wdInput, openWardrobe: () => openWardrobe(), applyOutfit: (w) => applyOutfit(player.P, w), shadowAuto: () => ({ off: shAuto, n: stats.shAuto || 0, res: resIdx }), fakeLate: (v) => { devLate = v; }, missionFail: fail, mem, memLine, memGreeting, memSave, memLoad, WIT, silenceWitness, aimHold: (on) => { devAim = !!on; }, routines, socialStep, carAlarm, ringStep, noteSound, alarmOn, ringOn, LERP, talk, talkNear, talkOpen, talkInput, talkClose, salmaP, salmaOpts, salmaPick, MK, askPartner, sendHome, partnerOn, partnerOffer, hero, setMature, matureToggle, text: () => t, rag, streamingBusy, lotsNear: (r) => { let n = 0; for (const c of world.chunks) if (Math.hypot(c.cx - eye[0], c.cz - eye[2]) < r) n += c.lots.length; return n; }, F: FOCUS, clearAgents, hurtPlayer, hurt, fate, respawnNow: () => respawn(), focus, focusDebug, setCharacter, focusButton, TITLE_CAM, openMenu, room, club, inside, enterClub, leaveClub, mixNow: () => mix, stopWhen: (f) => { stopWhen = f; }, carDoor, twoHanded, BIZ, bizStep, wreck, damageCar, setCondition, resetPolice, streetHeading, ctl, menuState, bigmap, openBigmap, bigmapInput, fire, saveGame: () => saveGame(tod), loadGame, GOODS, openShop: () => padInteract(), shopScreen: () => { shopAt = ''; openShop(); }, world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
+        if (/[?&]dev\b/.test(location.search)) window.SK = { rumble, buzz, canRumble, A60, layout, kindNow: () => devKind, onButton, AR, CUST, menuGo, CMDS: COP_CMDS, stationMenu: () => { shops.near = stationShop(); openShop(); }, shopMenuOf: (id) => { shops.near = SHOPS.find(q => q.id === id); shopAt = ''; openShop(); },   /* (0.48.0 tests/menus.mjs) */ startPlayRec, quitSave, callPatrol, caseInfo, patrolInfo, myPatrol, PCARS, TCAR, cop, copOrder, openCmdWheel, closeCmdWheel, cw, copReset, career, wu, storyCur: () => !!story.cur, switchCareer, stationShop, crime, careerHeat: () => heat.level, missionList, stationHidden: () => ageHidden(stationShop()), callPatrol, stationUse: (id, at) => shopEnv.station(at ? SHOPS.find(q => q.id === at) : stationShop(), id), clo, cancelJob, leaveCar, rcEnd, startRace, droneAt: (k, x, z, h) => { setSea(world.I.seaY); placePlayer(x, z, h); rcLaunch(k, player.x, player.y, player.z, h); airK = 2; camMode = 7; rcHp = player.hp; hudText(); }, circ, CIRCUITS, parOf, racers, tesla, teslaStep, autoOn, autoOff, TCH, touchPlay, onInput, pinsOf, spy, startSpy, SPY, jobs, locks, lock, lockOf, tryEnter, carNear, seq, bay, BAYS, rc, rcStart, ownCarNear, pick, garageList: () => garage.list, plane, AIRM, flyPlane, leavePlane, putPlane, airKind: () => airK, mil, BASES, parkAtBase, clearGuards, milAlarm, openSea, moor, MOORS, TIMES, DC, nearReady, SJOB, dropHalfBuilt, street, streetPick, shopPlays, housePlays, spellOf, soundNow: () => SND, shopList: SHOPS, minute: () => clock.min, gameTime: () => time, beginStory: begin, salmaSaid, salmaSeen, goneCount, heatNow: heat, mis: mission, storyNow: story, input: (a) => { onInput(a, true, false, 'remote'); onInput(a, false, false, 'remote'); }, chop, CHOP, putChopper, flyChopper, leaveChopper, spawnChopper, ambienceNow, depots, CARDIAG, carDiag, carSelfTest, carQuality: (q) => { G.carq = q; carQuality(q); }, lite, storyPhoto, safeInput, voice, radioLine, gpsLine, quay, boats, boardBoat, leaveBoat, makeBoat, safe, storyHooks, driveIn: (x, z, h, st, paint) => { if (drive.on) leaveCar(); if (player.on) hidePlayer(); enterCar(x, z, h, st, paint, true); camMode = 3; hudText(); }, COCK, cockpitOn, susMoving, SUS, susNow, susReset, quitSave, spawnVehicle, SPAWN, C3_VARS, shopRows, useGood, goodState, RINGS, PHS, clo, wd, wdInput, openWardrobe: () => openWardrobe(), applyOutfit: (w) => applyOutfit(player.P, w), shadowAuto: () => ({ off: shAuto, n: stats.shAuto || 0, res: resIdx }), fakeLate: (v) => { devLate = v; }, missionFail: fail, mem, memLine, memGreeting, memSave, memLoad, WIT, silenceWitness, aimHold: (on) => { devAim = !!on; }, routines, socialStep, carAlarm, ringStep, noteSound, alarmOn, ringOn, LERP, talk, talkNear, talkOpen, talkInput, talkClose, salmaP, salmaOpts, salmaPick, MK, askPartner, sendHome, partnerOn, partnerOffer, hero, setMature, matureToggle, text: () => t, rag, streamingBusy, lotsNear: (r) => { let n = 0; for (const c of world.chunks) if (Math.hypot(c.cx - eye[0], c.cz - eye[2]) < r) n += c.lots.length; return n; }, F: FOCUS, clearAgents, hurtPlayer, hurt, fate, respawnNow: () => respawn(), focus, focusDebug, setCharacter, focusButton, TITLE_CAM, openMenu, room, club, inside, enterClub, leaveClub, mixNow: () => mix, stopWhen: (f) => { stopWhen = f; }, carDoor, twoHanded, BIZ, bizStep, wreck, damageCar, setCondition, resetPolice, streetHeading, ctl, menuState, bigmap, openBigmap, bigmapInput, fire, saveGame: () => saveGame(tod), loadGame, GOODS, openShop: () => padInteract(), shopScreen: () => { shopAt = ''; openShop(); }, world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
             agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, weaponPose, carCount, kw: () => KEY_WPN, openBigmap, bigmapInput, bigmapButton, weather, SHOPS, shops, jobs, PAINTS, hold: (v) => { hold = v; }, isHeld: () => hold, eye, look, ride, camMode: () => camMode, heightAt, onStreet, insideLot, startFight, FIGHTERS, setWeather, KINDS, nearestRoad, streetAt, cine, getOut,
             inPlaza, crossingPlace, roadsNear, bot, botStart: () => { bot.on = true; world.onTileData = tileData; world.noTraffic = true; crowd.frozen = true; }, botRoads: scanRoads, botDrive, botCoverage, botDriveStart: (x, z, h) => { bot.on = true; setClock(720); clock.rate = 0; todNow = tod = 0; world.noTraffic = true; crowd.frozen = true; if (player.on) hidePlayer(); botDriveStart(x, z, h); camMode = 3; hudText(); }, botCross: scanCrossings, botNet: scanNetwork,   // (the city bot: tools/citybot.mjs)
             lookAt: (x, z) => { freeYaw = Math.atan2(x - camPos[0], z - camPos[2]); }, busy: () => streamingBusy(),
@@ -4529,7 +4577,7 @@ MyPC.init({
     },
     onStart: function () { if (!/[?&]nosound\b/.test(location.search)) startSound(V); voiceInit(info && info.lang, V); startLoop(); MyPC.announce(menuState.title ? 'Tanger City' : 'Tanger City. ' + placeText()); },
     onSave: function () { quitSave(); },                              // (0.47.0: SDK API 29: My PC's Quit, its pause menu, the background)
-    onPause: function () { coopPause(true); quitSave(); stopLoop(); pauseSound(); releaseHeld(); kmRelease(); kmUnlock(); },   // (0.16.31: where he is kept when he leaves or pauses)
+    onPause: function () { coopPause(true); quitSave(); stopLoop(); pauseSound(); releaseHeld(); rumbleOff(); viewAt = 0; kmRelease(); kmUnlock(); },   // (0.16.31: where he is kept when he leaves or pauses)
     onResume: function () { if (ctxLost) return; coopPause(false); releaseHeld(); resumeSound(); startLoop(); readLists(); },
     onDestroy: function () {
         quitSave(); stopLoop(); clearTimeout(toastT); closeSound(); closeRadio();   // (closeRadio: pauses the music when "Stop the music when I quit" is on)

@@ -1,6 +1,6 @@
 # Xbox support, TV speed, animations and graphics: the plan (2026-12-22, on 0.71.0)
 
-Status: **step 1 done (0.72.0); step 2 in progress.** One release per step, each measured before and after.
+Status: **step 1 done (0.72.0); step 2 done (My PC builds 220 and 221, game 0.73.0), to be tried on a real Xbox; step 3 next.** One release per step, each measured before and after.
 
 Marks: **[run]** seen in a real browser run, **[code]** read in the code, **[web]** from a web page, not tried on a console.
 There is no Xbox and no Samsung TV here: steps 2, 4 and 5 need the owner's "Measure and send" on both to be called done.

@@ -23,7 +23,7 @@ const server = await new Promise(res => {
 const browser = await chromium.launch({ executablePath: process.env.PWCHROME || undefined, args: ['--use-gl=angle', '--use-angle=' + (process.env.ANGLE || 'd3d11'), '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 let fails = 0;
 function check(name, ok, info) { console.log((ok ? 'ok   ' : 'FAIL ') + name.padEnd(30) + ' ' + (info || '')); if (!ok) fails++; }
-const FOOT = '0,10,3,6,7,14,15,8,-1,-1,-1,-1,1,11,13,12,-1,2', DRIVE = '7,6,1,0,-1,-1,3,10,8,2,5,-1,-1,4,11,-1,13,12,-1';
+const FOOT = '0,10,3,6,7,14,15,8,-1,-1,-1,-1,1,11,13,12,-1,2', DRIVE = '7,6,1,0,-1,-1,3,10,8,2,5,-1,-1,4,11,-1,13,12,-1,14';   // (the last: change seats, 0.65.0)
 const OLD_F = [0, 10, 3, 6, 7, 4, 5, 8, -1, -1, -1, -1, 1, 12, 13, 14, 15, 2], OLD_D = [7, 6, 1, 0, -1, -1, 3, 10, 8, 2, 5, 13, 12, 4, 14, -1, 11, 15, -1];
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
 const page = await ctx.newPage();
@@ -42,7 +42,7 @@ check('no conflicts', !dup(s.f) && !dup(s.d));
 await page.evaluate(([f, d]) => MyPC.save('pad', { v: 1, f, d, p: [15, 10], iy: 1, cs: 3, as: 7, xc: 0, xs: 2 }), [OLD_F, OLD_D]);
 await page.reload(); await ready();
 s = await state();
-check('old save kept', s.f === OLD_F.join(',') && s.d === OLD_D.join(',') && s.xc === 0, s.f + ' xc ' + s.xc);
+check('old save kept', s.f === OLD_F.join(',') && s.d === OLD_D.join(',') + ',-1' && s.xc === 0, s.f + ' | ' + s.d + ' xc ' + s.xc);
 // Settings > Controls > Default buttons
 await page.evaluate(() => window.SK.menuGo('controls')); await page.waitForTimeout(600);
 await page.screenshot({ path: path.join(OUT, 'padmap-old.png') });

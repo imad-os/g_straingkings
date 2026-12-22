@@ -6,6 +6,7 @@
 //  hack: (a modern electronic lock, from WAiNK) a code of arrows shows for a moment, then he enters it: the D-pad, the arrows
 //        or flicks of a stick. Through the last code the doors open.
 // done: 1 opened, -1 failed (the alarm), -2 stepped away. B / Back steps away.
+import { btnText } from '../controls.js';
 export const lock = { open: false, mode: '', tier: 1, done: 0, ang: 90, sweet: 90, tol: 12, pins: 2, picks0: 3, ticks: 0, k: 0, turn: 0, stress: 0, picks: 3,
     hl: false, hr: false, ht: false, armed: false, zone: 0, code: [], round: 0, rounds: 2, at: 0, show: 0, left: 0, strikes: 0, flick: false };
 const DIRS = ['up', 'right', 'down', 'left'], GLYPH = { up: '▲', right: '▶', down: '▼', left: '◀' };
@@ -30,7 +31,7 @@ function open(mode, tier, name) {
     if (!root) build();
     lock.open = true; lock.mode = mode; lock.tier = tier; lock.done = 0; lock.hl = lock.hr = lock.ht = false; lock.armed = false;
     const t = E.t(); elSub.textContent = name || ''; elState.textContent = '';
-    elTitle.textContent = mode === 'pick' ? t.lk_pick : t.lk_hack; elHint.textContent = mode === 'pick' ? t.lk_pickHint : t.lk_hackHint;
+    elTitle.textContent = mode === 'pick' ? t.lk_pick : t.lk_hack; elHint.textContent = mode === 'pick' ? btnText(t.lk_pickHint) : t.lk_hackHint;
     pickBox.style.display = elPins.style.display = elPicks.style.display = mode === 'pick' ? '' : 'none'; hackBox.style.display = mode === 'hack' ? '' : 'none';
     root.classList.add('on'); document.body.classList.add('safeOn');
 }
