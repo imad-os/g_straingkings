@@ -231,7 +231,7 @@ OpenStreetMap's buildings with their floors. To check first: how well they separ
 
 ## Step 8: the popular places
 
-1. **Count what exists**: photos and outlines per area, with a map of the gaps, so that the owner knows which photos would help.
+1. **Count what exists** (done 2026-12-22, table at the end of this step): photos and outlines per area, with a map of the gaps, so that the owner knows which photos would help.
 2. **One place as a trial**: the Grand Socco. Finished completely, then shown beside real photos. The others start when the owner says
    it is right.
 3. **The places**, one release per group (a first list, the owner adds or removes):
@@ -247,6 +247,57 @@ OpenStreetMap's buildings with their floors. To check first: how well they separ
 
 **Done when:** for every place, a picture of the game from the same spot as a real photo, side by side; the owner drives through with the
 street names and the map hidden and recognises it; "Measure and send" on the TV shows no more late frames than before.
+
+### Item 1, the result (2026-12-22)
+
+`tools/tangier-data.mjs` asks the open sources (GitHub job "The real Tangier"), `tools/tangier-gaps.mjs` counts per place:
+
+- **Outlines: enough almost everywhere.** 9,671 from OpenStreetMap (named, only 203 with floors) + 65,547 from Microsoft (traced from
+  satellite pictures, no name, no floors). OpenStreetMap alone has 3 to 10 % of the medina's ground; with Microsoft 59 to 75 %, but still
+  only 9 % round Borj al-Hajoui.
+- **Photos: the gap.** 515 on Wikimedia Commons in the whole city, most in the medina and at Cap Spartel; Panoramax has 3. **None or
+  almost none**: Cafe Hafa, Malabata, Casabarata, Bni Makada, Route de Rabat, Gran Teatro Cervantes, the Corniche, the Grand Stade,
+  Boulevard Pasteur, the Marchan, Parc Perdicaris. There the owner's own photos, or a Mapillary key (repository secret `MAPILLARY_TOKEN`,
+  then the job by hand with parts `photos` and fresh `1`), decide how close it gets.
+- **Not in the game's map**: Cap Spartel, the Caves of Hercules and Achakar, Parc Perdicaris (2 to 7 km west of its edge) and the Grand
+  Stade (230 m east of the south-west part). Each needs new land first.
+- "Same ground" = of the ground the game builds on, how much has a real building too: 0 to 57 % today, 46 % at the Grand Socco.
+
+| Place | In the game's map | Real outlines (OSM / Microsoft) | With floors | Ground built: real / game | Same ground | Commons photos (since 2015) | Named places |
+|---|---|---|---|---|---|---|---|
+| **Grand Socco (the trial)** | | | | | | | |
+| The square and Bab Al Fahs | yes | 20 / 7 | 0 | 45 % / 36 % | 46 % | 14 (9) | 15 |
+| Sidi Bou Abid mosque and St Andrew's church | yes | 6 / 8 | 0 | 30 % / 24 % | 37 % | 5 (5) | 15 |
+| Mendoubia gardens | yes | 28 / 6 | 0 | 26 % / 23 % | 48 % | 13 (11) | 14 |
+| **Centre** | | | | | | | |
+| Place de France | yes | 13 / 7 | 0 | 44 % / 32 % | 43 % | 3 (1) | 10 |
+| Terrace with the cannons | yes | 12 / 2 | 0 | 44 % / 35 % | 56 % | 10 (7) | 9 |
+| Boulevard Pasteur | yes | 17 / 27 | 0 | 65 % / 50 % | 57 % | 2 (2) | 27 |
+| Boulevard Mohammed V | yes | 36 / 30 | 3 | 55 % / 45 % | 47 % | 4 (4) | 28 |
+| Gran Teatro Cervantes | yes | 10 / 10 | 0 | 36 % / 31 % | 34 % | 1 (1) | 4 |
+| **Medina and Kasbah** | | | | | | | |
+| Petit Socco and Rue Siaghine | yes | 26 / 17 | 0 | 59 % / 66 % | 52 % | 27 (22) | 24 |
+| Borj al-Hajoui, Grand Mosque | yes | 4 / 14 | 0 | 9 % / 55 % | 9 % | 9 (7) | 15 |
+| The Kasbah square and its gates | yes | 12 / 6 | 1 | 75 % / 48 % | 53 % | 56 (53) | 28 |
+| **Seafront** | | | | | | | |
+| The port and the old marina | yes | 1 / 1 | 0 | 0 % / 1 % | 0 % | 7 (5) | 0 |
+| Marina Bay, start of the Corniche | yes | 27 / 52 | 0 | 29 % / 27 % | 42 % | 7 (3) | 17 |
+| Corniche and town beach | yes | 120 / 70 | 90 | 42 % / 32 % | 40 % | 1 (1) | 64 |
+| Railway station and its towers | yes | 14 / 27 | 0 | 36 % / 20 % | 16 % | 9 (8) | 12 |
+| **Marchan and Iberia** | | | | | | | |
+| Cafe Hafa and the cliff | yes | 11 / 32 | 0 | 14 % / 15 % | 17 % | 0 (0) | 4 |
+| Marchan square and avenue | yes | 26 / 72 | 0 | 28 % / 24 % | 29 % | 2 (2) | 6 |
+| Place du Koweit, Mohammed V mosque, the cathedral | yes | 17 / 37 | 0 | 42 % / 28 % | 31 % | 4 (4) | 20 |
+| **Malabata and the big districts** | | | | | | | |
+| Malabata, Villa Harris | yes | 6 / 17 | 0 | 9 % / 0 % | 0 % | 0 (0) | 4 |
+| Casabarata market | yes | 4 / 85 | 0 | 51 % / 11 % | 8 % | 0 (0) | 3 |
+| Bni Makada, its market | yes | 16 / 210 | 0 | 48 % / 40 % | 42 % | 0 (0) | 4 |
+| Grand Stade | **no** | 1 / 18 | 0 | 17 % / 0 % | 0 % | 1 (1) | 0 |
+| Route de Rabat | yes | 12 / 123 | 0 | 26 % / 30 % | 26 % | 0 (0) | 3 |
+| **The cape** | | | | | | | |
+| Cap Spartel lighthouse | **no** | 7 / 12 | 0 | 2 % / 0 % | 0 % | 71 (70) | 7 |
+| Caves of Hercules, Achakar | **no** | 14 / 54 | 1 | 8 % / 0 % | 0 % | 12 (9) | 8 |
+| Parc Perdicaris | **no** | 0 / 34 | 0 | 1 % / 0 % | 0 % | 0 (0) | 0 |
 
 ## Step 9: the rest of Tangier
 
