@@ -1,6 +1,6 @@
 // Graphics settings (owner 2026-11-28): presets Light, Detailed and Ultra (for stronger devices) set every option; the
 // frame rate is chosen on its own (30 steady or 60); any option can be changed (the preset then reads "Custom"). Saved per
-// My PC profile with MyPC.save('gfx', S). The renderer reads G (derive), filled in place: nothing is made per frame.
+// My PC profile and kind of device with MyPC.save(gfxKey(kind), S) (src/device.js, 0.72.0). The renderer reads G (derive), filled in place: nothing is made per frame.
 // DESIGN.md section 10.
 export const RES = [[1920, 1080], [1600, 900], [1280, 720], [1152, 648], [1024, 576], [960, 540], [854, 480], [768, 432]];
 export const RES_W = RES.map(r => r[0]);
@@ -74,14 +74,30 @@ export function setIdx(S, k, i) {
     else { S[k] = Math.max(0, Math.min(COUNT[k] - 1, i)); S.preset = presetOf(S); }
 }
 export function optText(S, k, i, t) { const C = Object.assign({}, S); setIdx(C, k, i); return valueText(C, k, t); }
-// what the renderer reads
-export function derive(S, G) {
+// (0.72.0) one step lighter, for the next start after the graphics chip was lost: Ultra -> Detailed -> Light -> Light with the
+// picture one size smaller each time. A custom choice: every option down to Detailed's, or to Light's when it is there already.
+// false: nothing left to take away
+export function lighter(S) {
+    const cost = (P) => { let n = 0; for (const k in P) n += Math.max(0, S[k] - P[k]); return n; };
+    for (const p of [1, 0]) if (cost(PRESETS[p]) > 0) { for (const k in PRESETS[p]) S[k] = Math.min(S[k], PRESETS[p][k]); S.res = 0; S.preset = presetOf(S); return true; }
+    if (S.fps === 60) { S.fps = 30; S.res = 0; return true; }
+    const i = S.res ? RES_W.indexOf(S.res) : 4;
+    if (i >= RES.length - 1) return false;
+    S.res = RES_W[i + 1]; return true;
+}
+// what the renderer reads. tier: the device's speed (My PC)
+export function derive(S, G, tier) {
     G.fps = S.fps; G.shadow = S.shadows > 0; G.shadowSize = S.shadows > 1 ? 2048 : 1024; G.nmap = !!S.surface;
     G.lod = LOD[S.build]; G.pplL = PPL_L[S.people >= 4 ? 3 : Math.min(2, S.build)]; G.ppl = PPL[S.people]; G.carL = CAR_L[S.cars]; G.carq = S.carq;
     G.load = LOAD[S.view]; G.base = BASE[S.view]; G.cut = CUT[S.view]; G.far = FAR[S.view];
     G.res = S.res ? RES_W.indexOf(S.res) : -1;                  // a fixed resolution, or -1 = automatic
     G.rTop = S.build >= 3 || S.shadows > 1 ? 0 : 2;              // automatic: up to 1920x1080 on Ultra, else 1280x720
     G.r0 = S.fps === 60 && G.rTop ? 5 : G.rTop;                  // where automatic starts (960x540 at 60 unless Ultra)
+    // (0.45.5, owner: "even Light at 30 struggles"; his measure of 0.45.4: at 1280x720 Detailed 20.6 FPS, at 1024x576 his own
+    // settings a steady 30) on a TV or phone (My PC's tier below 'high') automatic starts at 960x540 and goes no sharper than
+    // 1024x576: it started at 1280x720 at 30 FPS and climbed back to it every minute, a few late seconds each time.
+    // (0.72.0: here, so the game's start has it too: before, only after a setting was changed)
+    if (tier !== 'high') { G.rTop = Math.max(G.rTop, 4); G.r0 = Math.max(G.r0, 5); }
     return G;
 }
 // how heavy the settings are for this device: 0 (light) .. 1 (its limit) .. more (for stronger devices). From the owner's

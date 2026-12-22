@@ -34,7 +34,9 @@ import { talk, talkInit, talkNear, talkOpen, talkClose, talkInput, talkStep, soc
 import { MK, ICON, drawMarkers, markersTick, initMarkers } from './world/markers.js';   // (0.47.0 initMarkers)
 import { hero, heroFromProfile, nameTexts, devAllowed } from './hero.js';
 import { career, isPolice, isCriminal, setCareer, lastCareer, startShift, endShift, careerStep, UNIFORMS, PATROL, RANKS, RANK_XP, toNext, addXp } from './sim/career.js';   // (0.40.0 the police career)
-import { RES, RES_W, COUNT, applyPreset, presetOf, defaults, clean, step, derive, modeText, code } from './settings.js';
+import { RES, RES_W, COUNT, applyPreset, presetOf, defaults, clean, step, derive, modeText, code, lighter, valueText } from './settings.js';
+import { kindOf, gfxKey } from './device.js';   // (0.72.0)
+import { LOST, lostAsk, lostInput } from './ui/lost.js';
 import { initMenu, openMenu, openShop, openTitle, menuInput, menuRefresh, menuGo, menuState } from './ui/menu.js';
 import { hudOpt, loadHud, saveHud } from './ui/theme.js';
 import * as FOCUS from './sim/focus.js';
@@ -2605,8 +2607,16 @@ function loadPhone() { const o = MyPC.load(phoneKey(), null); wuLoad({ th: {} })
 function savePhone() { try { const o = phoneSaveData(); o.g = navSaveData(); o.w = wuSaveData(); o.b = bank.log; o.s = snSaveData(world.time); o.f = fitSaveData(); MyPC.save(phoneKey(), o); } catch (e) { /* standalone without storage */ } }
 let emptyVao = null, wantBug = false, shotCanvas = null, toastT = 0;
 let loadHideT = 0, hintT = 0, ringT = 0, padOff = null, touchOff = null, kmOff = null, ctxLost = false;   // (0.47.0: the timers onDestroy clears; the controller's listener; the GL context lost)
-function onCtxLost(e) { e.preventDefault(); if (ctxLost) return; ctxLost = true; quitSave(); stopLoop(); }   // (0.47.0: the TV took the chip back: save, stop drawing)
-function onCtxBack() { location.reload(); }                         // (0.47.0: every buffer and texture is gone: the game starts again from its save)
+// (0.47.0: the TV took the chip back: save, stop drawing; 0.72.0: and say so. It used to be a frozen picture with no word, for
+// ever when the browser did not give the chip back) Everything drawn is gone with it, so the game starts again from its save
+function onCtxLost(e) {
+    e.preventDefault(); if (ctxLost) return; ctxLost = true;
+    const away = document.hidden || (!raf && !LOAD.on);            // (behind another app, or paused under My PC's menu)
+    quitSave(); stopLoop(); try { pauseSound(); releaseHeld(); kmRelease(); kmUnlock(); } catch (x) { /* lost while loading */ }
+    MyPC.report(new Error('graphics context lost'), { where: LOAD.on ? 'load' : 'play', kind: devKind, tier, set: code(S), w: RES[resIdx][0], h: RES[resIdx][1], hidden: document.hidden });
+    lostAsk({ t, lighter: () => { const L = Object.assign({}, S); return !devGfx && lighter(L) ? L : null; }, name: (L) => modeText(L, t) + (L.res ? '  ·  ' + valueText(L, 'res', t) : ''),
+        save: (L) => MyPC.save(gfxKey(devKind), L), away });
+}
 function toast(text, ms) { if (!hudToast) return; hudToast.textContent = text; hudToast.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => { hudToast.style.display = 'none'; }, ms || 7000); }
 function sendBug(kind, extra) {
     if (!shotCanvas) { shotCanvas = document.createElement('canvas'); shotCanvas.width = 960; shotCanvas.height = 540; }
@@ -3500,11 +3510,7 @@ function drawCity(w, h) {
 }
 // the settings changed: what the renderer reads, the crowd, the shadow maps, the resolution (when the frame rate or size changed)
 function applySettings(resetRes) {
-    derive(S, G);
-    // (0.45.5, owner: "even Light at 30 struggles"; his measure of 0.45.4: at 1280x720 Detailed 20.6 FPS, at 1024x576 his own
-    // settings a steady 30) on a TV or phone (My PC's tier below 'high') automatic starts at 960x540 and goes no sharper than
-    // 1024x576: it started at 1280x720 at 30 FPS and climbed back to it every minute, a few late seconds each time
-    if (tier !== 'high') { G.rTop = Math.max(G.rTop, 4); G.r0 = Math.max(G.r0, 5); }
+    derive(S, G, tier);
     if (carKeys && G.carq !== carQ) carQuality(G.carq);
     if (shadow && shadow.size !== G.shadowSize) {
         for (const m of [shadow, shadowBack]) { gl.deleteTexture(m.tex); gl.deleteFramebuffer(m.fb); }
@@ -3516,8 +3522,8 @@ function applySettings(resetRes) {
     if (crowd.ready && !crowd.frozen) setCrowdSize(G.ppl, eye[0], eye[2]);
     hudText(); hudStats(); menuRefresh();
 }
-function saveSettings() { if (!devGfx) MyPC.save('gfx', S); }
-let devGfx = false, tier = 'mid';                      // ?gfx=N (browser checks): not saved; the device's speed (My PC)
+function saveSettings() { if (!devGfx) MyPC.save(gfxKey(devKind), S); }
+let devGfx = false, tier = 'mid', devKind = 'tv';                      // ?gfx=N (browser checks): not saved; the device's speed (My PC)
 
 // ---------------------------------------------------------------- "Measure and send": the same drive in every mode, by day and night
 // 1-6: Detailed at 30, Light at 60 and the player's own settings, by day and by night (automatic resolution unless the
@@ -3779,6 +3785,7 @@ function touchPlay() { return camMode === 5 && player.on && !menuState.open && !
 function onInput(action, pressed, repeat, dev) {
     if (INPUTLOG) INPUTLOG.push(action + (pressed ? '+' : '-') + (repeat ? 'r' : '') + ' cam' + camMode + (seq.on ? ' seq' : '') + (menuState.open ? ' menu' : '') + (drive.on ? ' kmh' + Math.round(drive.kmh) : '') + (shops.near ? ' shop:' + shops.near.id : '') + (story.near >= 0 ? ' start' : ''));
     const pad = dev && /^pad/.test(dev);
+    if (LOST.open) { if (pressed && !repeat) lostInput(action); return true; }   // (0.72.0: the graphics chip was lost: only its two buttons)
     if (pressed && dev && !pad && dev !== 'touch' && !document.hasFocus()) {   // (0.59.0) a key through My PC: the page has no focus, so no keyboard of its own
         if (KM.on) kmSet(false);
         if (dev === 'keys2' && performance.now() - kmHintT > 30000) { kmHintT = performance.now(); toast(t.km_click, 4500); }   // (W A S D F G: My PC's second player; a click gives the game the keyboard)
@@ -3908,6 +3915,7 @@ function kmFrame(rdt) {
 }
 let cwBtn = -1, copSkip = false;                                  // (0.46.3) the button holding the police wheel open; a tap's replay
 function onButton(i, pressed) {
+    if (LOST.open) { if (pressed) lostInput(i === 0 ? 'confirm' : i === 12 ? 'up' : i === 13 ? 'down' : ''); return; }
     if (pressed && (i === 8 || i === 9)) lastMenuBtn = i;
     if (AGEQ.open) { if (pressed) ageInput(i === 0 ? 'confirm' : i === 12 || i === 14 ? 'up' : i === 13 || i === 15 ? 'down' : ''); return; }
     if (LOAD.on && pressed && !menuState.open) return;                  // (0.12.0: behind the loading screen)
@@ -4273,7 +4281,8 @@ MyPC.init({
         touchOff = touchLookInit(canvas, touchPlay, lookBy);   // (0.38.0 a finger on the picture turns the camera) (0.47.0 touchOff: its listeners off in onDestroy, when touch.js gives a remover)
         kmOff = kmInit({ el: canvas, wants: kmWants, press: onButton, playing: kmPlaying, lost: kmLost }); keyText(() => t); KM.onChange = kmChanged;   // (0.59.0 the keyboard and the mouse)
         tier = inf.quality && inf.quality.tier || 'mid';
-        S = clean(MyPC.load('gfx', null), tier);          // the profile's graphics settings
+        devKind = kindOf(navigator.userAgent, inf.device && inf.device.kind);
+        S = clean(MyPC.load(gfxKey(devKind), null), tier);   // the profile's graphics settings on this kind of device (0.72.0)
         loadControls();                                   // the profile's controller buttons (Settings > Controls)
         try { const m = MyPC.load('lights', 0); if (m >= 0 && m < 4) HL.mode = m | 0; } catch (e) { }   // (his headlights' mode, 0.9.3)
         loadMix(MyPC.load('audio', null));                // the profile's sound levels (Settings > Audio)
@@ -4344,7 +4353,7 @@ MyPC.init({
             for (const kv of RegExp.$1.split(',')) { const [k, v] = kv.split(':'); if (k === 'fps') S.fps = +v === 60 ? 60 : 30; else if (k in COUNT && +v >= 0 && +v < COUNT[k]) S[k] = +v; }
             S.preset = presetOf(S);
         }
-        derive(S, G);
+        derive(S, G, tier);
         if (/[?&]tod=(\d)/.test(location.search)) { tod = todNow = +RegExp.$1; setClock(TOD_MIN[tod]); }
         if (/[?&]cam=(\d)/.test(location.search)) camMode = +RegExp.$1; else startFoot = true;
         if (/[?&]at=(-?[\d.]+),(-?[\d.]+),(-?[\d.]+),(-?[\d.]+)/.test(location.search)) {   // dev: free camera at x, z, height above the street, heading (deg)
@@ -4357,7 +4366,7 @@ MyPC.init({
         bootMark('start');
         try {
             if (!createContext(canvas, !/[?&]nodesync\b/.test(location.search))) { MyPC.fail(t.nogl); return; }   // (0.47.0: the regex held a backspace character, not \b: ?nodesync never matched)
-            canvas.addEventListener('webglcontextlost', onCtxLost); canvas.addEventListener('webglcontextrestored', onCtxBack);   // (0.47.0)
+            canvas.addEventListener('webglcontextlost', onCtxLost);   // (0.47.0)
             MyPC.progress(0.05);
             programs(); MyPC.progress(0.15);
             bootMark('shaders');
@@ -4428,7 +4437,7 @@ MyPC.init({
             updateDetail(eye[0], eye[2], NEAR_DETAIL, G.lod + 110, 1e9);
             bootMark('detail');
             MyPC.progress(1);
-        } catch (e) { MyPC.report(e, { where: 'load' }); MyPC.fail(String(e && e.message || e).slice(0, 200)); return; }
+        } catch (e) { if (ctxLost) { MyPC.fail(t.lost_t); return; } MyPC.report(e, { where: 'load' }); MyPC.fail(String(e && e.message || e).slice(0, 200)); return; }
         initDebug(hud); initSignals(); initCarLights(); initFx(); initMarkers(); initFire(); initRain(); buildHud();   // (0.47.0 initMarkers: their shaders and atlas at load, not on the first marker)
         initRadio();                                   // (0.8.3: the car radio, only with MyPC.music: src/audio/radio.js)
         initRadioUI(hud, { t: () => t, glyph, btn: (a) => ctl.b[DRIVE][D[a]] });
@@ -4521,11 +4530,11 @@ MyPC.init({
     onStart: function () { if (!/[?&]nosound\b/.test(location.search)) startSound(V); voiceInit(info && info.lang, V); startLoop(); MyPC.announce(menuState.title ? 'Tanger City' : 'Tanger City. ' + placeText()); },
     onSave: function () { quitSave(); },                              // (0.47.0: SDK API 29: My PC's Quit, its pause menu, the background)
     onPause: function () { coopPause(true); quitSave(); stopLoop(); pauseSound(); releaseHeld(); kmRelease(); kmUnlock(); },   // (0.16.31: where he is kept when he leaves or pauses)
-    onResume: function () { coopPause(false); releaseHeld(); resumeSound(); startLoop(); readLists(); },
+    onResume: function () { if (ctxLost) return; coopPause(false); releaseHeld(); resumeSound(); startLoop(); readLists(); },
     onDestroy: function () {
         quitSave(); stopLoop(); clearTimeout(toastT); closeSound(); closeRadio();   // (closeRadio: pauses the music when "Stop the music when I quit" is on)
         clearTimeout(loadHideT); clearTimeout(hintT); clearTimeout(ringT); ctxLost = true;   // (0.47.0: no timer or loop after the end)
-        if (canvas) { canvas.removeEventListener('webglcontextlost', onCtxLost); canvas.removeEventListener('webglcontextrestored', onCtxBack); }
+        if (canvas) { canvas.removeEventListener('webglcontextlost', onCtxLost); }
         try { if (typeof kmOff === 'function') kmOff(); if (typeof touchOff === 'function') touchOff(); if (typeof padOff === 'function') padOff(); else if (MyPC.gamepad && MyPC.gamepad.off) MyPC.gamepad.off('button', onButton); } catch (e) { }
         const lose = gl && gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext();
     },

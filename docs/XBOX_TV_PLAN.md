@@ -1,0 +1,100 @@
+# Xbox support, TV speed, animations and graphics: the plan (2026-12-22, on 0.71.0)
+
+Status: **step 1 done (0.72.0); step 2 in progress.** One release per step, each measured before and after.
+
+Marks: **[run]** seen in a real browser run, **[code]** read in the code, **[web]** from a web page, not tried on a console.
+There is no Xbox and no Samsung TV here: steps 2, 4 and 5 need the owner's "Measure and send" on both to be called done.
+
+## What was measured
+
+Owner's PC (Intel HD 530), 1280 x 720, by day, locked 30. The chip lowers its own clock under a frame limit, so read these as
+shares of the frame, not as absolute costs.
+
+| | draws | triangles | chip ms | of it near walls + ground | of it people |
+|---|---|---|---|---|---|
+| Detailed, calm street | 255 | 174k | 20.7 | 10.0 | 4.0 |
+| Detailed, on foot, 4 stars | 232 | 156k | 18.1 | 8.4 | 5.1 |
+| Detailed, at the wheel, 5 stars | 184 | 84k | 11.7 | 4.8 | 0.05 |
+| Ultra, calm street | 346 | 239k | 23.0 | 10.9 | 5.2 |
+
+- Memory at Ultra: 142 MB JavaScript + 79 MB meshes + 57 MB textures (render targets not all counted). [run]
+- Garbage collections in 5 s of a chase: 24 in one run, 10 in another. The rule is none. [run]
+- Static check of all of `src/`: no undefined names; the repeated keys looked at (`src/sim/enter.js` 179, 196) hold the same value twice.
+
+## Step 1: bugs that hurt today
+
+1. **The TV starts too sharp.** 0.45.5 capped automatic resolution on TVs (start 960 x 540, top 1024 x 576), but only inside
+   `applySettings()` (`src/main.js:3507`). The start calls `derive()` alone (`src/main.js:4347`), so until a setting is changed the
+   TV starts at 1280 x 720 and may climb back to it. [run: `rTop` 2 on a mid-tier device] Fix: the cap moves into one place used by both.
+2. **Graphics settings follow the account.** `MyPC.save('gfx')` goes with the player account to every device: Ultra chosen on the
+   Xbox opens on the TV, Light chosen on the TV opens on the Xbox. [code + My PC guide] Fix: one saved set per kind of device; the
+   old one is kept for the TV.
+3. **The chip lost = frozen for good.** After `webglcontextlost` the loop stops and only a "restored" event brings the game back;
+   when none comes the last picture stays with no message. [run] Fix: a message with Restart, and one graphics step lower next time.
+4. **Old tests.** `controls.mjs` fails 6 checks and `menus.mjs` 2. Most look like old expectations (five settings pages, there are
+   six now; the default buttons), the D-pad / GPS one still has to be looked at. Fix: right checks first, so later steps are guarded.
+
+## Step 2: Xbox
+
+### In My PC (`imad-os/g`)
+
+My PC does not know the Xbox: it is "a PC" (`js/core/backup.js` `kind()`), full screen is asked on phones only (`js/core/pwa.js`), and
+nothing handles the browser's own Back.
+
+1. Recognise the Xbox: its own kind of device (saves, "saved on", reports).
+2. A first-run screen in 4 languages: press A on **Full screen**, then **hold the Menu button and choose game controls**. The order
+   matters: reports say controller presses no longer count as a click afterwards. A page cannot switch the mode by itself. [web]
+3. Back guard: Back opens My PC's menu instead of leaving the page. Reports differ on when B does this, so it is guarded always. [web]
+4. My PC's menu is Start + Select held 1 s, and holding Menu is Edge's own switch: on the Xbox, hold **View** instead.
+5. A hint when the cursor is still on while a game runs.
+
+### In the game
+
+1. Cursor mode: the first A press is a mouse click, which locks the pointer and switches to keyboard + mouse. [run, with a click]
+   On the Xbox a click never does that.
+2. Button names: A B X Y are right, but LB RB LT RT View Menu show as L R ZL ZR − + (`src/controls.js:133`). Use the printed names.
+3. Vibration: there is none anywhere. Add it for shots, crashes, hits and kerbs, with a switch, where the browser offers it.
+4. A **Console** preset with automatic resolution. Players report WebGL crashes in Xbox Edge at high settings [web], so it starts
+   in the middle and climbs only while frames are on time. An older Xbox One must land on a lighter level by itself.
+5. HUD kept inside the TV's safe area.
+
+## Step 3: animations
+
+1. **Passers-by snap between poses.** The shader can blend two clips and the hero and officers do, but `src/world/people.js` only ever
+   sets the blend to 0: walk, talk, run, jog and cower change in one frame. [code] Fix: a 0.2 s blend on every change.
+2. **They turn in one frame** when they flee or change their mind (`flee()` sets the heading at once). Fix: a fast, limited turn.
+3. Feet: walk speed and step length matched on every change, so nobody slides.
+4. Then a filmed pass: getting in and out, falls and getting up, aiming, the arrest. Fixed where the film shows a fault.
+
+## Step 4: speed on the TV
+
+1. **People's clothes baked once** into a small texture instead of worked out per pixel each frame (Plan B2 in `docs/ULTRA60.md`).
+   People are 20-28 % of the frame on foot.
+2. **Near walls and ground**, about half the frame: cheaper far away, full detail near. Compared by pictures, the same look.
+3. **Garbage to zero in play:** `boxes`, `updateCrowd`, `carMove`, `playerCamera`, the car's `step`, `placeMarks`, `cells`,
+   `socialStep`, the minimap.
+4. **No hitch on first sight:** every shader variant drawn once behind the loading screen (`todo.md` item 12).
+
+Kept: no depth pre-pass (it slowed the TV in 0.45.0).
+
+## Step 5: graphics
+
+For every device, cheap enough for the TV:
+
+1. **Side walls.** Only street-facing walls get real windows; side and back walls keep flat painted ones even at arm's length
+   (`src/world/facade.js:127`). Side walls seen from a street get frames, sills and shutters when near.
+2. Shop shutters: the plain brown slabs get slats, a frame, a handle and wear.
+3. The dotted light lines on building corners (gaps between wall pieces) closed.
+4. The shore: a sand / wet edge and foam instead of grass cut straight into flat water.
+
+For Console and Ultra only:
+
+5. Smooth edges (there is no anti-aliasing at all today).
+6. Soft contact shadows in corners and under things, glow on lights at night, a light colour grade.
+7. Sun shadows further than today's 128 m window, in two rings.
+
+## Step 6: proof on the real devices
+
+"Measure and send" on the TV and on the Xbox after steps 2, 4 and 5, and the player's guide updated.
+**Done when:** the TV holds a steady 30 at Detailed with under 2 % late frames, the Xbox a steady 60 on Console, and no crash in an
+hour of play on either.

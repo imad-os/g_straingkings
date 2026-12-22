@@ -61,11 +61,13 @@ Crime story: buy it at a drone shop, **Aéro Détroit** (near Ilyas's flat) or *
 
 **Why can't I see clubs / Ghost / blood?** You answered under 18 at the age question (Settings > Game & content > Player age). [Getting started](getting-started.md).
 
-**How do I use Focus (slow motion)?** D-pad **▲** on foot, **◀** driving. [City life](city-life.md).
+**How do I use Focus (slow motion)?** Click the right stick (**R3**), or Play / Pause on the remote. [City life](city-life.md).
 
 ## Settings
 
 **The game is slow.** Settings > Graphics > Quality preset **Light**, or lower Crowd size / View distance / Sun shadows. [World and settings](world-and-settings.md#graphics).
+
+**"The graphics stopped"?** The device took its graphics chip back; the game is saved. Restart with lighter graphics, or with the same. [World and settings](world-and-settings.md#graphics).
 
 **Can I change the buttons?** Settings > Controls. [Controls](controls.md).
 

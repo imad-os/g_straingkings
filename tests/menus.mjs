@@ -1,5 +1,5 @@
 // 0.48.0 (owner 2026-12-11): every menu on one layout, walked with the TV remote's keys only (arrows, OK = Enter, Back = Escape):
-// the pause menu, Settings and its five pages (a choice set in the panel, a level, the HUD's theme colour, Game & content, the
+// the pause menu, Settings and its six pages (a choice set in the panel, a level, the HUD's theme colour, Game & content, the
 // Controls' button grid over the panel), Developer tools (weather from the panel, Teleport's map), a gun dealer's sections, a
 // workshop's categories (◀ ▶ browse without buying, an upgrade bought in the panel), the police station's five rows (a role
 // worn from the panel, the service record's numbers), the title screen; then Arabic (right to left). Each row shows its value.
@@ -56,8 +56,10 @@ async function goRow(page, re) {
 const shot = (page, n) => page.screenshot({ path: path.join(OUT, n + '.png'), timeout: 120000 });
 const allValued = (v, skip) => v.rows.filter(r => !(skip && skip.test(r.n))).every(r => r.v.trim() || r.chip);
 
+// PART=story or station runs one part only (both at once: half the wait)
+const part = (p) => !process.env.PART || process.env.PART === p;
 // ---------------------------------------------------------------- English, the crime story
-{
+if (part('story')) {
     const { page, ctx } = await open('en-US', 'dev&gfx=0&res=3');
     await page.evaluate(() => { window.SK.game.money = 900000; });
     await key(page, 'Enter'); await page.waitForTimeout(400);
@@ -65,10 +67,10 @@ const allValued = (v, skip) => v.rows.filter(r => !(skip && skip.test(r.n))).eve
     check('pause menu opens', v.title === 'Paused' && v.rows.length >= 5, v.rows.map(r => r.n).join(', '));
     check('pause rows show a value line', allValued(v), v.rows.map(r => r.n + '=' + r.v).join(' | '));
     await goRow(page, /^Settings/); v = await view(page);
-    check('Settings: its pages in the panel', v.opts.length === 5 && /Graphics/.test(v.opts[0].t) && v.opts[0].v.length > 0, v.opts.map(o => o.t + '=' + o.v).join(' | '));
+    check('Settings: its pages in the panel', v.opts.length === 6 && /Graphics/.test(v.opts[0].t) && v.opts[0].v.length > 0, v.opts.map(o => o.t + '=' + o.v).join(' | '));
     await shot(page, 'menus-pause');
     await key(page, 'Enter'); v = await view(page);
-    check('Settings: five pages', v.rows.map(r => r.n).join(',') === 'Graphics,Controls,Audio,HUD & map,Game & content', v.rows.map(r => r.n + '=' + r.v).join(' | '));
+    check('Settings: six pages', v.rows.map(r => r.n).join(',') === 'Graphics,Controls,Keyboard and mouse,Audio,HUD & map,Game & content', v.rows.map(r => r.n + '=' + r.v).join(' | '));
     check('Settings: every page has a value', allValued(v));
     // Graphics: the frame rate chosen in the panel
     await key(page, 'Enter'); await goRow(page, /^Frame rate/);
@@ -171,7 +173,7 @@ const allValued = (v, skip) => v.rows.filter(r => !(skip && skip.test(r.n))).eve
     await ctx.close();
 }
 // ---------------------------------------------------------------- the police station (English) and Arabic
-for (const lang of ['en-US', 'ar']) {
+if (part('station')) for (const lang of ['en-US', 'ar']) {
     const ar = lang === 'ar', { page, ctx } = await open(lang, 'dev&gfx=0&res=3');
     await page.evaluate(() => { const K = window.SK; K.switchCareer('badge'); });
     await page.waitForTimeout(2500);

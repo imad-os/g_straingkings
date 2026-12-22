@@ -32,7 +32,7 @@ Every menu has the same layout: the list on the left, a big panel on the right. 
 
 ## Settings
 
-Open from the title screen or the pause menu. Five pages: **Graphics, Controls, Audio, HUD & map, Game & content**. Each
+Open from the title screen or the pause menu. Six pages: **Graphics, Controls, Keyboard and mouse, Audio, HUD & map, Game & content**. Each
 row shows a summary (for example "Detailed · 30 FPS · Automatic").
 
 - **Controls**: rebind every button, on foot and driving. See [Controls](controls.md).
@@ -60,6 +60,12 @@ In three groups (Display, Detail, and the reset). The panel shows each row's cos
 | Reset to recommended | Put back the suggested settings for this device (a second OK) |
 
 Choosing a preset sets every row at once. Picking **Quality preset** while on Custom goes back to Detailed.
+
+The graphics settings are kept apart for each kind of device (TV, Xbox, PC, phone), also with a My PC player account: what you
+choose on the PC does not change the TV.
+
+**"The graphics stopped"**: the device took its graphics chip back (another app needs it, or the settings are too heavy for it).
+Your game is saved. Choose **Restart with lighter graphics** (one step down) or **Restart with the same graphics**.
 
 ### Audio
 

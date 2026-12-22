@@ -905,6 +905,16 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   quit mid-music continues on the next ride). Every vehicle with the radio goes through the one `inCar` edge in main.js (stolen /
   police / patrol cars too; boats and aircraft have no radio). Dev: `SK.openAppId`. Check: `tests/radio.mjs` section 4 (needs the newer SDK
   `_ref/g/sdk`: the old one lacks `MyPC.back`).
+- **0.72.0 the TV's start, settings per device, the lost graphics chip** (owner 2026-12-22: "do a review on its code and fix any bugs ...
+  improve its performance for my TV, also add support of xbox"; plan `docs/XBOX_TV_PLAN.md`, step 1). (1) The TV's cap on automatic
+  resolution (start 960x540, top 1024x576, 0.45.5) sat only in `applySettings`, so every start ran at 1280x720 until a setting was
+  changed: now in `derive(S, G, tier)`, used by both. (2) `MyPC.save` follows the account to every device, so the TV's graphics landed on
+  the PC and back: one save per kind of device, `gfxKey(kindOf(ua, inf.device.kind))` in `src/device.js` ('tv' keeps the old `gfx`,
+  else `gfx_pc` / `gfx_xbox` / `gfx_phone`, starting from that device's defaults). (3) A lost WebGL context froze the picture with no
+  word (`webglcontextrestored` may never come): `src/ui/lost.js` says so and restarts (a page reload, from the save) with lighter
+  graphics (`lighter(S)`, one step; first choice in play) or the same; `MyPC.report` tells the owner's Errors page; a loss while loading
+  = `MyPC.fail`. Texts: `src/i18n-device.js`. Tests: `tests/device.mjs`; `controls.mjs` / `menus.mjs` brought up to six pages, 27 actions
+  and the 0.51.0 mapping (they had failed since 0.59.0); `PART=1|en|ar` / `PART=story|station` runs one part, to run them side by side.
 - **0.71.0 under My PC's 4000 files** (owner 2026-12-16: "Every time i open the game it start to update from 0.55.2 to latest
   version"). The TV's USB copy was 0.55.2; v0.70.2 has patches from the last 10 versions only, 0.55.2 -> 0.70.2 changed 2800 files
   (over 300: no file-by-file update), so My PC took the whole zip, 7675 entries, and refused it (`MAX_FILES` 4000, GUIDE section 27):

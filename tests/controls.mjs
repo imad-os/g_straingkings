@@ -65,8 +65,10 @@ async function choose(page, re) {
 }
 const st = (page) => page.evaluate(() => { const p = window.SK.player; return { x: p.x, z: p.z, h: p.h, cy: p.camYaw, sp: p.speed, menu: window.SK.menuState.open }; });
 
+// PART=1, en or ar runs one part only (three at once: a third of the wait)
+const part = (p) => !process.env.PART || process.env.PART === p;
 // ---------------------------------------------------------------- 1. on foot and in the car (English)
-{
+if (part('1')) {
     const { page, ctx } = await open('en-GB', 'dev&fresh&gfx=2&res=5&tod=0&nosound');
     await page.mouse.click(640, 360).catch(() => {});
     // a sideways push: he walks to the camera's right, in a straight line, and the camera does not swing round after him
@@ -120,6 +122,7 @@ const st = (page) => page.evaluate(() => { const p = window.SK.player; return { 
 
 // ---------------------------------------------------------------- 2. the menus (English, then Arabic)
 for (const [lang, tag] of [['en-GB', 'en'], ['ar', 'ar']]) {
+    if (!part(tag)) continue;
     const { page, ctx } = await open(lang, 'dev&fresh&story=1&gfx=2&res=5&tod=1&nosound');
     await page.mouse.click(640, 360).catch(() => {});
     // + opens the menu; Settings > Controls with the remote's keys
@@ -142,10 +145,10 @@ for (const [lang, tag] of [['en-GB', 'en'], ['ar', 'ar']]) {
     // Settings > Controls
     await choose(page, /Settings|الإعدادات/);
     const srows = await titles();
-    check(tag + ': settings rows', srows.length === 5 && srows.some(r => /Controls|التحكم/.test(r)), srows.join(' | '));   // (0.48.0: Graphics, Controls, Audio, HUD & map, Game & content)
+    check(tag + ': settings rows', srows.length === 6 && srows.some(r => /Controls|التحكم/.test(r)), srows.join(' | '));   // (0.48.0: Graphics, Controls, Audio, HUD & map, Game & content; 0.59.0 + Keyboard and mouse)
     await choose(page, /Controls|التحكم/); await page.waitForTimeout(300);
     const crow = await page.evaluate(() => document.querySelectorAll('.gm-item.ck').length);
-    check(tag + ': controls screen', crow === 26,   // (0.10.0 + Phone on foot and at the wheel)
+    check(tag + ': controls screen', crow === 27,   // (0.10.0 + Phone on foot and at the wheel)
           // (0.21.1: + Kick; 0.8.2: + jump; 0.9.0: the D-pad is shortcuts: no walk / steer rows, + Focus and GPS; 0.9.3 + Headlights)
           crow + ' actions');
     await key(page, 'ArrowDown'); await page.waitForTimeout(300);           // Sprint
@@ -171,17 +174,19 @@ for (const [lang, tag] of [['en-GB', 'en'], ['ar', 'ar']]) {
         check('X sprints, B does not', sx > 6 && sb < 4, 'X ' + sx.toFixed(2) + ' m/s, B ' + sb.toFixed(2) + ' m/s');
         const hint = await page.evaluate(() => (document.querySelector('#hud .hint') || {}).textContent || '');
         check('foot hint follows', /X\sSprint/.test(hint), hint);
-        // 0.9.0: the D-pad does not walk; ▲ is Focus, ▼ the GPS (owner: shortcuts for functions)
+        // 0.9.0: the D-pad does not walk: shortcuts (owner). 0.51.0, his mapping: ▲ the phone, ▼ the GPS; Focus on R3
         await page.evaluate(() => window.__press(12, true)); await page.waitForTimeout(1200);
-        const dsp = (await st(page)).sp; const fo = await page.evaluate(() => window.SK.focus.on);
-        await page.evaluate(() => window.__press(12, false)); await page.waitForTimeout(300);
-        if (fo) { await page.evaluate(() => window.__press(12, true)); await page.waitForTimeout(200); await page.evaluate(() => window.__press(12, false)); }
+        const dsp = (await st(page)).sp; await page.evaluate(() => window.__press(12, false)); await page.waitForTimeout(300);
+        const ph = await page.evaluate(() => { const e = document.querySelector('.ph-row, .ph-app, [class^=ph-]'); return !!e && !!e.getClientRects().length; });
+        await page.evaluate(() => window.SK.openPhone(false)); await page.waitForTimeout(600);
+        await press(page, 11, 250); const fo = await page.evaluate(() => window.SK.focus.on);
+        if (fo) await press(page, 11, 250);
         const tr0 = await page.evaluate(() => window.SK.story.track);
         await page.evaluate(() => window.__press(13, true)); await page.waitForTimeout(250); await page.evaluate(() => window.__press(13, false)); await page.waitForTimeout(300);
         const tr1 = await page.evaluate(() => window.SK.story.track);
         await page.evaluate(() => window.__press(13, true)); await page.waitForTimeout(250); await page.evaluate(() => window.__press(13, false)); await page.waitForTimeout(300);
         const tr2 = await page.evaluate(() => window.SK.story.track);
-        check('D-pad: shortcuts, no walking', dsp < 0.5 && fo && tr1 === !tr0 && tr2 === tr0, 'speed on ▲ ' + dsp.toFixed(2) + ' m/s, Focus on ' + fo + ', GPS ' + tr0 + ' -> ' + tr1 + ' -> ' + tr2);
+        check('D-pad: shortcuts, no walking', dsp < 0.5 && ph && fo && tr1 === !tr0 && tr2 === tr0, 'speed on ▲ ' + dsp.toFixed(2) + ' m/s, phone on ▲ ' + ph + ', Focus on R3 ' + fo + ', GPS ' + tr0 + ' -> ' + tr1 + ' -> ' + tr2);
         // the GPS from the phone's Agenda: the next job on it (0.10.5)
         await page.evaluate(() => { const K = window.SK; K.openAppId('agenda'); for (let k = 0; k < 3; k++) K.phoneInput('up'); K.phoneInput('confirm'); }); await page.waitForTimeout(500);
         await page.evaluate(() => window.SK.phoneInput('confirm')); await page.waitForTimeout(800);
@@ -194,7 +199,7 @@ for (const [lang, tag] of [['en-GB', 'en'], ['ar', 'ar']]) {
         await press(page, 9, 120); await choose(page, /^Settings/); await choose(page, /^Controls/);
         await key(page, 'ArrowUp'); await key(page, 'Enter'); await key(page, 'Enter'); await page.waitForTimeout(300);     // (the last row: Reset controls; 0.48.0: a second OK)
         const d = await page.evaluate(() => Array.from(window.SK.ctl.b[0]).join(','));
-        check('default buttons', d === '0,10,3,6,7,4,5,8,-1,-1,-1,-1,1,12,13,14,15,2', d);   // (0.10.0: the phone on ◀)
+        check('default buttons', d === '0,10,3,6,7,14,15,8,-1,-1,-1,-1,1,11,13,12,-1,2', d);   // (0.51.0: the owner's mapping)
     }
     check(tag + ': page errors', !page.errors.length, page.errors.slice(0, 3).join(' | '));
     await ctx.close();

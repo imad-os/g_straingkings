@@ -1,11 +1,11 @@
-@font-face { font-family: 'Barlow Condensed'; font-weight: 600; src: url(../assets/fonts/barlow-condensed-latin-600-normal.woff2?v=0.71.0) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Barlow Condensed'; font-weight: 700; src: url(../assets/fonts/barlow-condensed-latin-700-normal.woff2?v=0.71.0) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Barlow Condensed'; font-weight: 800; src: url(../assets/fonts/barlow-condensed-latin-800-normal.woff2?v=0.71.0) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Inter'; font-weight: 400; src: url(../assets/fonts/inter-latin-400-normal.woff2?v=0.71.0) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Inter'; font-weight: 500; src: url(../assets/fonts/inter-latin-500-normal.woff2?v=0.71.0) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Inter'; font-weight: 600; src: url(../assets/fonts/inter-latin-600-normal.woff2?v=0.71.0) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Cairo'; font-weight: 400; src: url(../assets/fonts/cairo-arabic-400-normal.woff2?v=0.71.0) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
-@font-face { font-family: 'Cairo'; font-weight: 700; src: url(../assets/fonts/cairo-arabic-700-normal.woff2?v=0.71.0) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 600; src: url(../assets/fonts/barlow-condensed-latin-600-normal.woff2?v=0.72.0) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 700; src: url(../assets/fonts/barlow-condensed-latin-700-normal.woff2?v=0.72.0) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 800; src: url(../assets/fonts/barlow-condensed-latin-800-normal.woff2?v=0.72.0) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Inter'; font-weight: 400; src: url(../assets/fonts/inter-latin-400-normal.woff2?v=0.72.0) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Inter'; font-weight: 500; src: url(../assets/fonts/inter-latin-500-normal.woff2?v=0.72.0) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Inter'; font-weight: 600; src: url(../assets/fonts/inter-latin-600-normal.woff2?v=0.72.0) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Cairo'; font-weight: 400; src: url(../assets/fonts/cairo-arabic-400-normal.woff2?v=0.72.0) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
+@font-face { font-family: 'Cairo'; font-weight: 700; src: url(../assets/fonts/cairo-arabic-700-normal.woff2?v=0.72.0) format('woff2'); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }
 :root { --acc: 243, 193, 78; --gold: #f3c14e; --hs: 1; --ink: #f4efe6; --mute: #8f9bb0; --deep: #060a11; --ok: #7fe28f; --warn: #ffc457; --bad: #ff6b52;
     --display: 'Barlow Condensed', 'Cairo', Arial, sans-serif; --text: 'Inter', 'Cairo', Arial, sans-serif; --ui: var(--display); --safe-x: 3.5vw; --safe-y: 3.5vh; }   /* (0.47.0: --ui was never set; the TV's safe area for the HUD's corners) */
 html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: var(--text); color: #fff; }
@@ -794,6 +794,15 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
 #ageq .ageq-in { width: 64vh; max-width: 92vw; padding: 4.4vh 4.6vh; border-radius: 2.4vh; background: linear-gradient(160deg, #2a1a12, #120b08); box-shadow: 0 0 0 0.2vh rgba(232, 182, 76, 0.4), 0 3vh 8vh rgba(0, 0, 0, 0.6); text-align: center; }
 #ageq b { display: block; font: 800 5vh/1.1 var(--display); letter-spacing: 0.3vh; color: var(--gold, #e8b64c); }
 #ageq span { display: block; margin: 1.8vh 0 3.2vh; font: 400 2vh/1.45 var(--text); color: rgba(244, 239, 230, 0.78); }
+/* (0.72.0) "The graphics stopped" (src/ui/lost.js): over everything, the frozen picture dark behind it */
+#lost { position: fixed; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center; background: rgba(6, 4, 3, 0.92); }
+#lost .lost-in { width: 84vh; max-width: 92vw; padding: 4.4vh 4.6vh; border-radius: 2.4vh; background: linear-gradient(160deg, #2a1a12, #120b08); box-shadow: 0 0 0 0.2vh rgba(232, 182, 76, 0.35); }
+#lost b { display: block; font: 800 5vh/1.1 var(--display); color: var(--gold, #e8b64c); }
+#lost span { display: block; margin: 1.8vh 0 3.2vh; font: 400 2.4vh/1.45 var(--text); color: rgba(244, 239, 230, 0.86); }
+#lost .lost-b { display: flex; flex-direction: column; gap: 1.4vh; }
+#lost i { font: 700 2.6vh var(--text); font-style: normal; padding: 1.7vh 2vh; border-radius: 1.4vh; background: rgba(255, 255, 255, 0.07); color: #f4efe6; cursor: pointer; }
+#lost i small { display: block; margin-top: 0.5vh; font: 500 2vh var(--text); opacity: 0.8; }
+#lost i.f { background: var(--gold, #e8b64c); color: #1a120c; box-shadow: 0 0 0 0.3vh rgba(255, 255, 255, 0.5); }
 #ageq .ageq-b { display: flex; flex-direction: column; gap: 1.4vh; }
 #ageq .ageq-b i { font: 700 2.6vh var(--text); font-style: normal; padding: 1.7vh; border-radius: 1.4vh; background: rgba(255, 255, 255, 0.07); color: #f4efe6; cursor: pointer; }
 #ageq .ageq-b i.f { background: var(--gold, #e8b64c); color: #1a120c; box-shadow: 0 0 0 0.3vh rgba(255, 255, 255, 0.5); }
