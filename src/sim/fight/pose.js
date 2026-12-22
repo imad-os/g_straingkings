@@ -11,14 +11,13 @@
 // Bones: 0 pelvis, 1-3 spine, 4 neck, 5 head, 6-9 left clavicle / upper arm / forearm / hand, 10-13 right, 14-17 left thigh / calf /
 // foot / ball, 18-21 right. Model frame: +z forward, +y up, +x his left. No allocation per frame.
 import { crowd } from '../../world/people.js';
-import { boneMatrix, liveF } from '../../world/weapons.js';
+import { boneNow, liveF } from '../../world/weapons.js';
 import { PI_HIP, PI_CHEST, PI_HEAD, PI_L, PI_R, PI_FEET, NP, TUNE, LOWV } from './moves.js';
 
 const NB = 22;
 const END = new Int8Array([21, 13, 13, 13, 5, 5, 9, 9, 9, 9, 13, 13, 13, 13, 17, 17, 17, 17, 21, 21, 21, 21]);   // last bone of each subtree
 const B = new Float32Array(NB * 12);      // the base pose
 const M = new Float32Array(NB * 12);      // the pose being built
-const T12 = new Float32Array(12);
 const R = new Float32Array(9), Rw = new Float32Array(9), FR = new Float32Array(9), TMP = new Float32Array(9);
 const V = new Float32Array(64);           // scratch vectors
 const Q1 = new Float32Array(4), Q2 = new Float32Array(4);
@@ -158,11 +157,7 @@ function blendBone(b, body, w) {
     M[k + 11] = jz - (M[k + 8] * r[0] + M[k + 9] * r[1] + M[k + 10] * r[2]);
 }
 function sampleBase(P) {
-    const body = P.body;
-    for (let b = 0; b < NB; b++) {
-        boneMatrix(P.clip, P.frame, body, b, B, b * 12);
-        if (P.clip2 && P.w2 > 0.001) { boneMatrix(P.clip2, P.frame2, body, b, T12, 0); const k = b * 12, t = P.w2; for (let i = 0; i < 12; i++) B[k + i] += (T12[i] - B[k + i]) * t; }
-    }
+    for (let b = 0; b < NB; b++) boneNow(P, b, B, b * 12);            // (0.74.0: with the pose he comes from while it fades, src/world/ease.js)
     for (let i = 0; i < NB * 12; i++) M[i] = B[i];
 }
 
@@ -285,6 +280,8 @@ function addReact(P, X, body, sc) {
     turnLocal(5, 4, body, hy * 0.6, hp * 0.6, hr * 0.6);
     const bk = D.back / 100 * e / sc; moveSub(0, 21, X.lx * bk, 0, X.lz * bk);
 }
+// (0.74.0) his clips alone, for a pose still fading in from a snapshot (src/world/ease.js)
+export function buildNow(P) { sampleBase(P); }
 // a victim's reaction alone (no fight layer): his own clip + the reaction
 export function buildReact(P, X) {
     sampleBase(P);

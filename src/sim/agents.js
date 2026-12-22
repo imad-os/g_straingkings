@@ -5,7 +5,7 @@
 // arrest him instead: close in, hold him for a moment (he can run). Officers also get back into their car (src/sim/police.js).
 // No allocation per step.
 import { vehicleHits } from './ragdoll.js';
-import { crowd, newPerson, clipOf, alarm } from '../world/people.js';
+import { crowd, newPerson, clipOf, alarm, footFrame, gaitOf, GAIT } from '../world/people.js';
 import { world, sightBlocked, heightAt, onStreet, insideLot, footAt, pushPosts, openSea, GQ, groundV } from '../world/world.js';
 import { player, collideBody, collideTraffic, room } from './player.js';
 import { drive, damageCar } from './drive.js';
@@ -37,7 +37,6 @@ const AWP = [
     { melee: true, reach: 1.35, dmg: 7, rate: 0.95, clip: 'jab', hitAt: 0.4, range: 1.4, burst: 1, pause: 0, acc: 1, size: 0 }
 ];
 for (const W of AWP) W.fists = W.melee && (W.clip === 'jab' || W.clip === 'cross');   // (Stage 2: fists fight with his moves)
-const LOCO = [['idle', 0], ['walk', 1.35], ['jog', 3.3], ['run', 6.2]];
 // (0.68.0 Play together, docs/MULTIPLAYER_PLAN.md phase 4) the friend on foot in my town (src/main.js sets it each step): my enemies
 // nearer him than me go for him; what they do to him adds up in dmg (from fx, fz), sent to his device, which hurts him
 export const mateT = { on: false, x: 0, y: 0, z: 0, dmg: 0, fx: 0, fz: 0 };
@@ -530,7 +529,6 @@ function faintPose(A, P, dt) {
     P.clip = FGU; P.frame = A.fbase = FGU.n * (0.015 + 0.14 * w * g * s);
 }
 // the clips: walk / jog / run blended by speed (one phase, as his), the gun up, a strike, a flinch, holding him
-function footFrame(c, body, ph) { const f = c.foot ? c.foot[body] || 0 : 0; let u = ph + f; if (u >= 1) u -= 1; return u * c.n; }
 function animate(A, P, dt) {
     P.x = P.rx = A.x; P.z = P.rz = A.z; P.y = A.y; P.h = P.rh = A.h; P.w2 = 0;
     if (A.hitT > 0) { const c = clipOf(P.hitHead ? 'hitHead' : 'hit'); P.clip = c; P.frame = Math.min(c.n - 1, (0.34 - A.hitT) * 30); return; }
@@ -543,10 +541,9 @@ function animate(A, P, dt) {
     if ((A.mode === 4 || A.mode === 6) && A.speed < 0.3) { const tk = A.cheer || A.talk > 0, c = clipOf(tk ? 'talk' : 'idle'); A.idleT = (A.idleT + dt * 30 * (A.cheer ? 1.25 : 1)) % c.n; P.clip = c; P.frame = A.idleT; P.w2 = 0; return; }   // watching: gesturing or standing
     const v = A.speed, gun = !AWP[A.w].melee && ((A.hostile && A.sees && !A.arrest) || (A.ally && !!A.tgt && A.tgt.on && A.tgt.P.hp > 0));   // (0.16.0: the partner aims at her target)
     if (gun && v < 0.5) { const c = clipOf('aim'); P.clip = c; P.frame = Math.min(c.n - 1, A.act === 2 ? 9 : 8); return; }
-    let a = 0; while (a < LOCO.length - 2 && v > LOCO[a + 1][1]) a++;
-    const ca = clipOf(LOCO[a][0]), cb = clipOf(LOCO[a + 1][0]), w = clamp((v - LOCO[a][1]) / (LOCO[a + 1][1] - LOCO[a][1]), 0, 1);
-    const dur = a === 0 ? cb.dur : ca.dur + (cb.dur - ca.dur) * w;
-    A.phase = (A.phase + dt / dur) % 1; A.idleT = (A.idleT + dt * 30) % clipOf('idle').n;
-    P.clip = ca; P.frame = a === 0 ? A.idleT : footFrame(ca, P.body, A.phase); P.clip2 = cb; P.frame2 = footFrame(cb, P.body, A.phase); P.w2 = w;   // (0.16.2: the clips in step on the left foot)
+    gaitOf(v, P.body, P.scale);                                       // (0.74.0: his stride matched to his speed, as the hero's: src/world/people.js)
+    const g = GAIT[0], slow = g < 0, ca = clipOf(slow ? 'idle' : 'walk'), cb = clipOf(slow ? 'walk' : 'run'), w = slow ? 1 + g : g;
+    A.phase = (A.phase + dt * GAIT[1]) % 1; A.idleT = (A.idleT + dt * 30) % clipOf('idle').n;
+    P.clip = ca; P.frame = slow ? A.idleT : footFrame(ca, P.body, A.phase); P.clip2 = cb; P.frame2 = footFrame(cb, P.body, A.phase); P.w2 = w;   // (0.16.2: the clips in step on the left foot)
     if (gun) { P.clip = w > 0.5 ? cb : ca; P.frame = footFrame(P.clip, P.body, A.phase); P.clip2 = clipOf('aim'); P.frame2 = 8; P.w2 = 0.6; }
 }

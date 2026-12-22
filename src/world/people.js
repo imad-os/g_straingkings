@@ -84,8 +84,9 @@ function person() {
         clip: null, frame: 0, clip2: null, frame2: 0, w2: 0, stand: false, free: 0, ox: 0, oz: 0, vx: 0, vz: 0, down: 0, fear: 0, base: null, seatArr: null, seatI: 0, hp: 100, threat: false, onHurt: null, onDeath: null, extraLife: 0, west: false, fstyle: 0, walk2: false, fbot: new Uint8Array(3), col: new Uint8Array(24), scale: 1,
         hurtT: 0.5, headShot: false, agent: null, blockT: 0.5, block: -0.5, lean: 0.5, rider: false, burn: 0.5, live: -1, inRoom: false, hideCam: false, brave: 0.5, probeT: 0.5, watch: 0.5,
         rag: -1, limp: 0.5, stag: 0.5, knock: 0, hitHead: false, agentUp: false, dodge: true, hero: false, gy: -1e9, vic: false,
-        soc: 0.5, warm: 0.5, aggr: 0.5, cur: 0.5, mood: 0.5, met: 0.5, memV: 0.5, chat: 0.5, chatH: 0.5, nm: 0.5, said: 0.5, socT: 0.5, argue: false, lead: null, dx: 0.5, dz: 0.5, goIn: false, crs: 0, crT: 0.5, crS: 0.5, wit: 0, witH: 0.5 };   // (0.16.0 a mind: src/sim/talk.js)   // (0.9.2 src/sim/ragdoll.js: its ragdoll, seconds of limping / stumbling left)   // (every field from the start: one shape;
-    p.lean = 0; p.burn = 0; p.limp = 0; p.stag = 0; p.hurtT = 0; p.met = 0; p.memV = 0; p.chat = 0; p.chatH = 0; p.nm = 0; p.said = 0; p.socT = 0; p.crT = 0; p.crS = 0; p.witH = 0; return p;          // block: a boxer's chance to block a punch, none below 0; lean: a rider's roll with his bike, rad; burn: seconds on fire left, src/sim/fire.js)
+        soc: 0.5, warm: 0.5, aggr: 0.5, cur: 0.5, mood: 0.5, met: 0.5, memV: 0.5, chat: 0.5, chatH: 0.5, nm: 0.5, said: 0.5, socT: 0.5, argue: false, lead: null, dx: 0.5, dz: 0.5, goIn: false, crs: 0, crT: 0.5, crS: 0.5, wit: 0, witH: 0.5,
+        pc: null, pf: 0.5, pc2: null, pf2: 0.5, pw: 0.5, px: 0.5, pz: 0.5, e: 0.5, ed: 0.2, ec: null, ef: 0.5, es: -1, sp: 0.5, lw: 0.5, aimK: 0.5, holdK: 0.5, held: -1 };   // (0.74.0 src/world/ease.js: the pose of the frame before (p*), the fade from it (e*); sp the speed he has now (speed: the one he wants), lw how much of the run is in his walk   // (0.16.0 a mind: src/sim/talk.js)   // (0.9.2 src/sim/ragdoll.js: its ragdoll, seconds of limping / stumbling left)   // (every field from the start: one shape;
+    p.lean = 0; p.burn = 0; p.limp = 0; p.stag = 0; p.hurtT = 0; p.met = 0; p.memV = 0; p.chat = 0; p.chatH = 0; p.nm = 0; p.said = 0; p.socT = 0; p.crT = 0; p.crS = 0; p.witH = 0; p.pf = p.pf2 = p.pw = p.px = p.pz = p.e = p.ef = p.sp = p.lw = p.aimK = p.holdK = 0; return p;          // block: a boxer's chance to block a punch, none below 0; lean: a rider's roll with his bike, rad; burn: seconds on fire left, src/sim/fire.js)
 }
 
 // ---------------------------------------------------------------- the sidewalks: every street but roundabouts, as polylines
@@ -210,6 +211,8 @@ export function partyDress(P, R, role) {
         put(c, 2, R() < 0.7 ? [0.07, 0.07, 0.08] : [0.16, 0.22, 0.36], c[11], 0.06, R); c[23] = 0;
     }
 }
+export function footFrame(c, body, ph) { const f = c.foot ? c.foot[body] || 0 : 0; let u = ph + f; if (u >= 1) u -= 1; return u * c.n; }   // phase 0 = the left foot down
+export function phaseOf(c, body, frame) { let u = frame / c.n - (c.foot ? c.foot[body] || 0 : 0); if (u < 0) u += 1; return u; }
 export function walkClipOf(P) { return clip(fashionOn(P) ? 'strut' : P.walk2 ? 'walk2' : 'walk'); }
 export function refitCrowd() {
     const R = crowd.rand || Math.random;
@@ -223,6 +226,7 @@ function dress(P, R) {
     P.hp = 100; P.threat = false; P.onHurt = null; P.onDeath = null; P.extraLife = 0; P.west = false; P.fstyle = 0; P.walk2 = R() < 0.2;
     const male = R() < 0.56, c = P.col;
     P.body = male ? 0 : 1;
+    P.pc = null; P.sp = 0; P.lw = 0;                                  // (0.74.0: another person: no fade from the pose of the one before)
     P.brave = R() * (male ? 1 : 0.7); P.watch = 0; P.probeT = R() * 0.3;            // (0.8.2: how each one reacts: src/sim/combat.js hurt, alarm)
     // (0.16.0) a personality (src/sim/talk.js): sociable, warm, quick to anger, curious, the mood today; nothing remembered yet
     P.soc = R(); P.warm = 0.15 + R() * 0.85; P.aggr = R() * (male ? 0.9 : 0.6); P.cur = R(); P.mood = 0.25 + R() * 0.6;
@@ -371,10 +375,13 @@ function spawn(P, eyeX, eyeZ, minD, maxD, planes) {
 // (0.16.11) crossing the street he walks along, straight over at s (P.crS): first at the kerb, facing the street, until it is
 // clear (a light red for its traffic with time left to cross; without a light: no vehicle coming that would reach the line within
 // ~6 s), then across at a brisk walk. The drivers see him in world.peds (src/world/world.js updateCars) and stop for him.
+// (0.74.0) his steps at the rate that keeps his feet planted at v m/s (a walk clip; assets/people/people.json `speed`: its own speed)
+function pace(P, v) { const s = P.clip.speed; P.rate = s && s.length ? Math.max(0.6, Math.min(1.7, v / Math.max(0.3, s[P.body] * P.scale))) : 1; }
 function startCross(P, r, go) {
     P.crs = go ? 2 : 1; P.crT = 0; P.crS = P.s;
     roadAt(r, P.s, -P.side * (r.hw + r.pave * P.lane)); P.dx = OUT[0]; P.dz = OUT[2];
     if (!go) { P.clip = clip('idle'); P.frame = crowd.rand() * P.clip.n; P.h = Math.atan2(P.dx - P.x, P.dz - P.z); }
+    else pace(P, Math.max(1.2, P.speed * 1.15));
 }
 const CR = 30, CR_RED = 15;                                             // (the lights' cycle: src/world/signals.js)
 function crossClear(P, r) {
@@ -400,10 +407,10 @@ function crossStep(P, dt) {
     if (P.crs === 1) {
         P.crT += dt;
         if (!(P.crT > 0.8 && (crossClear(P, r) || P.crT > 20))) return;     // (a look both ways first; after 20 s he goes anyway: the cars stop)
-        P.crs = 2; P.clip = walkClipOf(P); P.frame = 0;
+        P.crs = 2; P.clip = walkClipOf(P); P.frame = 0; pace(P, Math.max(1.2, P.speed * 1.15));
     }
     const ex = P.dx - P.x, ez = P.dz - P.z, ed = Math.sqrt(ex * ex + ez * ez);
-    if (ed < 0.35) { P.crs = 0; P.side = -P.side; P.s = P.crS; return; }  // over: on along the other pavement
+    if (ed < 0.35) { P.crs = 0; P.side = -P.side; P.s = P.crS; pace(P, P.speed); return; }  // over: on along the other pavement
     P.h = Math.atan2(ex, ez); const st = Math.min(ed, Math.max(1.2, P.speed * 1.15) * dt); P.x += ex / ed * st; P.z += ez / ed * st;
     P.y = footAt(P.x, P.z) + 0.02;
     if (world.pedN < 24) { world.peds[world.pedN * 2] = P.x; world.peds[world.pedN * 2 + 1] = P.z; world.pedN++; }
@@ -500,18 +507,49 @@ export function alarm(x, z, r) {
         const u = crowd.rand();
         if (fight && P.brave > 0.55 && d > 3) {                         // they stop and watch it a while
             if (P.free > 0 || P.watch > 0) continue;
-            P.watch = 5 + crowd.rand() * 6; P.stand = true; P.speed = 0; P.h = P.rh = Math.atan2(-dx, -dz); P.clip = clip(u < 0.5 ? 'talk' : 'idle'); P.frame = u * P.clip.n; P.base = null;
+            P.watch = 5 + crowd.rand() * 6; P.stand = true; P.speed = 0; P.h = Math.atan2(-dx, -dz); P.clip = clip(u < 0.5 ? 'talk' : 'idle'); P.rate = 1; P.frame = u * P.clip.n; P.base = null;
             continue;
         }
-        if (!fight && u < 0.2 && d < r * 0.5) { P.fear = 4 + crowd.rand() * 3; P.free = 0; P.stand = true; P.speed = 0; P.clip = clip('cower'); P.frame = crowd.rand() * P.clip.n; P.base = null; continue; }
+        if (!fight && u < 0.2 && d < r * 0.5) { P.fear = 4 + crowd.rand() * 3; P.free = 0; P.stand = true; P.speed = 0; P.clip = clip('cower'); P.frame = crowd.rand() * P.clip.n; P.rate = 1; P.base = null; continue; }
         flee(P, Math.atan2(dx, dz) + (crowd.rand() - 0.5) * 0.8, fight ? (u < 0.25 ? 2 : 1) : P.brave > 0.8 ? 1 : 2);
     }
 }
 // away along heading h: kind 2 runs (then slows to a jog), 1 walks briskly
 export function flee(P, h, kind) {
-    P.watch = 0; P.crs = 0; P.free = kind === 2 ? 7 + crowd.rand() * 4 : 8 + crowd.rand() * 4; P.h = P.rh = h; P.stand = false; P.w2 = 0; P.rate = 1;
-    P.speed = kind === 2 ? 4.6 + crowd.rand() * 1.2 : 1.9; P.clip = kind === 2 ? clip('run') : walkClipOf(P); P.frame = crowd.rand() * P.clip.n;
+    if (P.free <= 0) { P.sp = P.stand || P.chat > 0 || P.fear > 0 || P.watch > 0 || P.wit > 0 || P.crs === 1 ? 0 : P.speed; P.lw = 0; P.w2 = 0; }   // (0.74.0: from the speed he had, up to the one he wants)
+    P.watch = 0; P.crs = 0; P.free = kind === 2 ? 7 + crowd.rand() * 4 : 8 + crowd.rand() * 4; P.h = h; P.stand = false;   // (he turns to it: turnTo)
+    P.speed = kind === 2 ? 4.6 + crowd.rand() * 1.2 : 1.6;
+    if (!P.clip || !P.clip.foot || (kind === 2 && P.clip === clip('strut'))) { P.clip = kind === 2 ? clip(P.walk2 ? 'walk2' : 'walk') : walkClipOf(P); P.frame = footFrame(P.clip, P.body, crowd.rand() < 0.5 ? 0 : 0.5); }   // (already walking: on with the same step)
 }
+// (0.74.0) one stride for every speed, for everyone who walks and runs (the hero and the officers too): the walk with as much of
+// the run in it as makes the steps long enough, at the step rate people walk and run at. The run clip alone is a sprint of 9 m/s and
+// the jog one of 6: played at 3-6 m/s their feet slid by half. Mixed so, a foot on the ground stays where it was put down (the
+// strides of the two clips add up to within 2 % for every mix, measured on the ball of the foot). gaitOf: the step for v m/s into
+// GAIT: [0] how much of the run is in it (below 0: standing still .. -0 the walk whole: 1 + it is the walk's share), [1] full steps a second
+const RATE0 = 1.12, RATE1 = 1.4;                                       // full steps (left + right) a second up to 1.5 m/s and at 5.5 m/s
+export const GAIT = new Float32Array(2);
+export function gaitOf(v, body, scale) {
+    const c = crowd.J.clips.walk, R = crowd.J.clips.run, S0 = c.speed[body] * c.n / 30 * scale, S1 = R.speed[body] * R.n / 30 * scale;   // (metres a full step of each covers)
+    const f = v < 1.5 ? RATE0 : RATE0 + (RATE1 - RATE0) * (v - 1.5) / 4;
+    if (v < S0 * RATE0) { GAIT[0] = v / (S0 * RATE0) - 1; GAIT[1] = RATE0; return; }
+    const w = Math.min(1, (v / f - S0) / (S1 - S0));
+    GAIT[0] = w; GAIT[1] = v / (S0 + (S1 - S0) * w);
+}
+// someone moving on their own (running off, hurrying away): speeding up and slowing down as a body does, slower while he turns
+// round. The run waits until the pose he comes from has faded (the chip mixes two clips).
+function stride(P, dt) {
+    let dh = P.h - P.rh; dh -= Math.round(dh / 6.283185) * 6.283185;
+    const want = P.speed * Math.max(0.1, 1 - Math.abs(dh) * 0.75), c = P.clip, R = crowd.J.clips.run, b = P.body;
+    P.sp += Math.max(-9 * dt, Math.min(7 * dt, want - P.sp));
+    if (!c.foot) return;
+    gaitOf(P.sp, b, P.scale);
+    const w = P.e > 0 && P.ec ? 0 : Math.max(0, GAIT[0]), S0 = c.speed[b] * c.n / 30 * P.scale, S1 = R.speed[b] * R.n / 30 * P.scale;
+    P.lw += Math.max(-4 * dt, Math.min(4 * dt, w - P.lw));
+    P.rate = Math.max(0.35, Math.min(2.1, P.sp / (S0 + (S1 - S0) * P.lw))) * c.n / 30;
+    if (P.lw > 0.002) { P.clip2 = R; P.frame2 = footFrame(R, b, phaseOf(c, b, P.frame)); P.w2 = P.lw; } else P.w2 = 0;
+}
+// turned toward the heading he wants, at most w rad/s, easing in at the end
+function turnTo(P, dt, w) { let dh = P.h - P.rh; dh -= Math.round(dh / 6.283185) * 6.283185; const s = dh * Math.min(1, dt * 10), m = w * dt; P.rh += s > m ? m : s < -m ? -m : s; }
 // gone only out of sight (0.8.2, owner: "they spawn and disappear in front of me")
 function canGo(P, eyeX, eyeZ, planes) {
     const dx = P.rx - eyeX, dz = P.rz - eyeZ, d2 = dx * dx + dz * dz;
@@ -548,7 +586,7 @@ export function ejectPerson(x, y, z, fx, fz) {
     dress(P, crowd.rand);
     const h = Math.atan2(x - fx, z - fz);
     P.on = true; P.stand = false; P.free = 5; P.road = -1; P.x = P.rx = x; P.y = y; P.z = P.rz = z; P.h = P.rh = h;
-    P.clip = clip('run'); P.frame = 0; P.rate = 1; P.speed = 5.2; P.w2 = 0; P.vic = true;   // (0.10.8: a victim: gone only far away and out of sight)
+    P.clip = clip(P.walk2 ? 'walk2' : 'walk'); P.frame = 0; P.rate = 1; P.speed = 5.2; P.sp = 1.5; P.lw = 0; P.w2 = 0; P.vic = true;   // (0.10.8: a victim: gone only far away and out of sight)
     return P;
 }
 export function updateCrowd(dt, eyeX, eyeZ, planes) {
@@ -566,6 +604,7 @@ export function updateCrowd(dt, eyeX, eyeZ, planes) {
             continue;
         }
         const c = P.clip;
+        if (P.free <= 0) P.w2 = 0;                                       // (0.74.0: two clips mixed only while running off)
         if (P.hurtT > 0) P.hurtT -= dt;
         if (P.rag >= 0) {                                               // a ragdoll (src/sim/ragdoll.js) moves him; dead: the body goes once unseen
             if (P.down > 0 && ragDead(P) && (P.down -= dt) <= 0) { if (canGo(P, eyeX, eyeZ, planes)) P.on = false; else P.down = 2; }
@@ -590,21 +629,22 @@ export function updateCrowd(dt, eyeX, eyeZ, planes) {
             continue;
         }
         if (P.fear > 0) {                                               // cowering, then up and walking off
-            P.fear -= dt; if (P.fear <= 0) { if (canGo(P, eyeX, eyeZ, planes)) P.on = false; else flee(P, P.h + Math.PI + (crowd.rand() - 0.5), 2); }   // (then off at a run, 0.9.4)
+            P.fear -= dt; turnTo(P, dt, 9); if (P.fear <= 0) { if (canGo(P, eyeX, eyeZ, planes)) P.on = false; else flee(P, P.h + Math.PI + (crowd.rand() - 0.5), 2); }   // (then off at a run, 0.9.4)
             continue;
         }
         if (P.watch > 0) {                                              // watching a fight; then on their way
-            P.watch -= dt; if (P.watch <= 0) { if (canGo(P, eyeX, eyeZ, planes)) P.on = false; else flee(P, P.h + Math.PI * 0.5 * (crowd.rand() < 0.5 ? 1 : -1), 1); }
+            P.watch -= dt; turnTo(P, dt, 6); if (P.watch <= 0) { if (canGo(P, eyeX, eyeZ, planes)) P.on = false; else flee(P, P.h + Math.PI * 0.5 * (crowd.rand() < 0.5 ? 1 : -1), 1); }
             continue;
         }
         if (P.free > 0) {                                               // away from danger: around the buildings, slowing down; gone out of sight
             P.free -= dt; steer(P, dt);
-            if (P.limp > 0) limpStep(P, dt);                            // hurt by a car: limping away (0.9.2)
-            else if (P.speed > 3.4 && P.free < 4) { P.speed = 3.2; P.clip = clip('jog'); }   // (out of breath: a jog)
-            P.x += Math.sin(P.h) * P.speed * dt; P.z += Math.cos(P.h) * P.speed * dt; P.rx = P.x; P.rz = P.z; P.rh = P.h;
+            if (P.limp > 0) { limpStep(P, dt); P.sp = P.speed; P.lw = 0; P.w2 = 0; }   // hurt by a car: limping away (0.9.2)
+            else { if (P.speed > 3.4 && P.free < 4) P.speed = 3.2; stride(P, dt); }   // (out of breath: a jog)
+            turnTo(P, dt, 7);                                           // (0.74.0: he turns, he no longer snaps round)
+            P.x += Math.sin(P.rh) * P.sp * dt; P.z += Math.cos(P.rh) * P.sp * dt; P.rx = P.x; P.rz = P.z;
             if (world.solid) { world.solid(P, false); P.x = P.rx; P.z = P.rz; }   // (0.24.0 running off: round the cars, not through)
             ground(P);
-            if (P.free <= 0) { if (canGo(P, eyeX, eyeZ, planes)) P.on = false; else { P.free = 1.5; if (P.speed > 2) { P.speed = 1.5; P.clip = walkClipOf(P); } } }
+            if (P.free <= 0) { if (canGo(P, eyeX, eyeZ, planes)) P.on = false; else { P.free = 1.5; if (P.speed > 1.5) P.speed = 1.5; } }
             continue;
         }
         if (P.crs && P.chat <= 0) {                                     // (0.16.11) crossing the street: waiting at the kerb, then across (a talk holds them)
@@ -661,7 +701,7 @@ export function updateCrowd(dt, eyeX, eyeZ, planes) {
         // smoothed position and heading (corners, a new street's sidewalk), plus the step aside
         P.rx += (P.x + P.ox - P.rx) * k; P.rz += (P.z + P.oz - P.rz) * k;
         if (solid) world.solid(P, false);
-        let dh = P.h - P.rh; dh -= Math.round(dh / 6.283185) * 6.283185; P.rh += dh * k;
+        let dh = P.h - P.rh; dh -= Math.round(dh / 6.283185) * 6.283185; const tm = 7 * dt; dh *= k; P.rh += dh > tm ? tm : dh < -tm ? -tm : dh;   // (0.74.0: 400 degrees a second at most)
         const dx = P.rx - eyeX, dz = P.rz - eyeZ;
         if (dx * dx + dz * dz > 130 * 130 && !crowd.frozen) P.on = false;   // far: comes back near the camera, out of view
     }
@@ -726,12 +766,16 @@ export function fillCrowd(eye, planes, D) {          // D: [detail 0 within, det
         const l = P.hero && d2 < 900 ? 0 : d2 < l0 ? 0 : d2 < l1 ? 1 : 2;   // (0.9.4: only he always full; fighters by distance like everyone)
         const gr = G[P.body * nl + l], n = gr.n, o = n * (IST / 4);
         if (n >= MAXP) continue;                                          // (0.47.0: the pool plus the extra people could pass a group's MAXP rows: u8.set threw a RangeError)
-        const f = gr.f;
+        const f = gr.f; let loop = false;
         f[o] = P.rx; f[o + 1] = P.y; f[o + 2] = P.rz; f[o + 3] = P.rh; f[o + 18] = P.gy > -1e8 ? P.gy : P.y;   // (the shadow on the ground: P.gy while in the air)
         if (P.live >= 0) { f[o + 4] = crowd.liveRow0 + P.live; f[o + 5] = 0; f[o + 6] = 1; f[o + 7] = 0; f[o + 11] = 0; }   // (his pose built this frame)
-        else { f[o + 4] = P.clip.row + P.body * crowd.J.anim.rows; f[o + 5] = P.frame; f[o + 6] = P.clip.n; }
-        if (P.live < 0) f[o + 7] = (P.clip.loop ? 1 : 0) + (P.lean !== 0 ? 4 * Math.round((P.lean + 1.5) * 1000) : 0);   // + a rider's lean (the shader: k / 4)
+        else {
+            const m = P.e > 0 && P.ec && P.clip2 && P.w2 > 0.5, c = m ? P.clip2 : P.clip;   // (0.74.0: while a pose fades out, the clip that shows most: the chip mixes two)
+            f[o + 4] = c.row + P.body * crowd.J.anim.rows; f[o + 5] = m ? P.frame2 : P.frame; f[o + 6] = c.n; loop = c.loop;
+        }
+        if (P.live < 0) f[o + 7] = (loop ? 1 : 0) + (P.lean !== 0 ? 4 * Math.round((P.lean + 1.5) * 1000) : 0);   // + a rider's lean (the shader: k / 4)
         if (P.live >= 0) { /* one frame, no blend */ }
+        else if (P.e > 0 && P.ec) { const c = P.ec; f[o + 8] = c.row + P.body * crowd.J.anim.rows; f[o + 9] = P.ef; f[o + 10] = c.loop ? -c.n : c.n; f[o + 11] = P.e * P.e * (3 - 2 * P.e); }   // (0.74.0 src/world/ease.js)
         else if (P.clip2 && P.w2 > 0.001) { f[o + 8] = P.clip2.row + P.body * crowd.J.anim.rows; f[o + 9] = P.frame2; f[o + 10] = P.clip2.loop ? -P.clip2.n : P.clip2.n; f[o + 11] = P.w2; }
         else f[o + 11] = 0;
         gr.u8.set(P.col, n * IST + 48);

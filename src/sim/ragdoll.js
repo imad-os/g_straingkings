@@ -24,7 +24,7 @@
 // none once asleep), every array made once, no allocation per frame.
 import { crowd, clipOf, alarm, flee } from '../world/people.js';
 import { world, heightAt, insideBuilding } from '../world/world.js';
-import { boneMatrix } from '../world/weapons.js';
+import { boneMatrix, boneNow } from '../world/weapons.js';
 import { STYLES } from '../world/car.js';
 import { sphereVisible } from '../engine/math.js';
 // the camera's view planes this frame (main.js setRagView): a body out of sight can give its place
@@ -166,10 +166,7 @@ function startOn(P, slotPref) {
     for (let b = 0; b < NB; b++) {
         const o = b * 12;
         if (fromLive) { for (let k = 0; k < 12; k++) MB[k] = s.M[o + k]; }
-        else {
-            boneMatrix(P.clip, P.frame, P.body, b, MB, 0);
-            if (P.clip2 && P.w2 > 0.001) { boneMatrix(P.clip2, P.frame2, P.body, b, V3, 0); for (let k = 0; k < 12; k++) MB[k] += (V3[k] - MB[k]) * P.w2; }
-        }
+        else boneNow(P, b, MB, 0);
         // into the world: W0 = T(anchor) Ry(rh) S(sc) M
         for (let k = 0; k < 4; k++) {
             const mx = MB[k] * sc, my = MB[4 + k] * sc, mz = MB[8 + k] * sc;
@@ -236,7 +233,7 @@ function stagger(P, vx, vz) {
     if (!g) return;
     g.P = P; g.t = 0; g.vx = vx * 0.9; g.vz = vz * 0.9; g.next = 0;
     P.stag = 0.7; P.clip = P.hitHead ? clipOf('hitHead') : HIT || clipOf('hit'); P.hitHead = false; P.frame = 0; P.rate = 1; P.w2 = 0; P.stand = true;   // (COMBAT.md: Hit_Head for a blow to the head)
-    P.rh = P.h = Math.atan2(-vx, -vz) + (Math.random() - 0.5) * 0.8;  // (turned to what pushed him, roughly)
+    P.h = Math.atan2(-vx, -vz) + (Math.random() - 0.5) * 0.8;         // (turned to what pushed him, roughly: 0.74.0 in stepStaggers, quickly, not at once)
     rag.staggers++;
 }
 function stepStaggers(dt) {
@@ -248,11 +245,12 @@ function stepStaggers(dt) {
         const nx = P.rx + g.vx * dt, nz = P.rz + g.vz * dt;
         if (!insideBuilding(nx, P.y + 0.8, nz)) { P.rx = P.x = nx; P.rz = P.z = nz; P.y = groundAt(nx, nz); }
         P.frame = Math.min(P.clip.n - 1.01, g.t * 30);
+        { let dh = P.h - P.rh; dh -= Math.round(dh / 6.283185) * 6.283185; const m = 15 * dt; P.rh += dh > m ? m : dh < -m ? -m : dh; }
         if ((P.stag -= dt) <= 0) {                                  // back on his feet: off, away from the car (or from the man who hit him)
             g.P = null; P.stag = 0; const away = Math.atan2(g.vx, g.vz) || P.rh;
             if (g.next === 1) flee(P, away + (Math.random() - 0.5) * 0.6, 2);
-            else if (g.next === 2) { P.fear = 1.2 + Math.random() * 1.2; P.free = 0; P.stand = true; P.speed = 0; P.clip = COWER; P.frame = 0; P.h = P.rh = away + Math.PI; P.base = null; }
-            else { P.free = 4; P.speed = 1.6; P.clip = WALK; P.frame = 0; P.stand = false; P.h = P.rh = away; }
+            else if (g.next === 2) { P.fear = 1.2 + Math.random() * 1.2; P.free = 0; P.stand = true; P.speed = 0; P.clip = COWER; P.frame = 0; P.h = away + Math.PI; P.base = null; }
+            else { P.free = 4; P.speed = 1.6; P.sp = 0.3; P.lw = 0; P.clip = WALK; P.frame = 0; P.stand = false; P.h = away; }
         }
     }
 }
@@ -632,7 +630,7 @@ function stepGetUp(s, dt) {
         const sev = s.sev, agent = !!P.agent;
         release(s, false);
         P.down = 0; P.stand = false; P.clip = WALK; P.frame = 0; P.rate = 1; P.w2 = 0;
-        if (!agent) { P.free = sev > 4.5 ? 12 + Math.random() * 8 : 5; P.speed = sev > 4.5 ? 0.9 : 1.5; P.limp = sev > 4.5 ? P.free : 0; P.x = P.rx; P.z = P.rz; }
+        if (!agent) { P.free = sev > 4.5 ? 12 + Math.random() * 8 : 5; P.speed = sev > 4.5 ? 0.9 : 1.5; P.sp = 0; P.lw = 0; P.limp = sev > 4.5 ? P.free : 0; P.x = P.rx; P.z = P.rz; }
         else P.agentUp = true;
     }
 }

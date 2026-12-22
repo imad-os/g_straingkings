@@ -905,6 +905,18 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   quit mid-music continues on the next ride). Every vehicle with the radio goes through the one `inCar` edge in main.js (stolen /
   police / patrol cars too; boats and aircraft have no radio). Dev: `SK.openAppId`. Check: `tests/radio.mjs` section 4 (needs the newer SDK
   `_ref/g/sdk`: the old one lacks `MyPC.back`).
+- **0.74.0 the animations** (step 3 of `docs/XBOX_TV_PLAN.md`; owner: "fix bugs or bad animations"). **Nobody changes pose in one frame any more**:
+  `src/world/ease.js` `easeStep` once per drawn frame, after the steps, for the crowd and `crowd.extra`: it finds a clip that does not follow from the
+  one before (the clip that showed most is gone, or a one-shot restarted) and fades (0.2 s; blows, shots, jumps 0.06-0.13: `QUICK`). **Set `P.clip` as
+  before, never fade by hand.** The street: the clip left is the instance's second clip (`P.ec / ef / e`, `fillCrowd`), on the chip; the hero and mission
+  people within 30 m: a snapshot of the whole pose (`SNAPS`, 5) mixed on the CPU, drawn as a live row. Every reader of a pose goes through
+  `boneNow(P, bone, out, oo)` in weapons.js. A new person: `dress` clears it (`P.pc = null`); moved over 1.5 m in a frame: no fade.
+  **One stride for every speed** (`gaitOf(v, body, scale)` -> `GAIT` [run share, steps a second], people.js): walk + run mixed so that the step is as long
+  as the speed needs (true to 2 %), for the hero, the officers and people running off (`stride`: speeding up, slower while turning). The jog clip is no longer
+  used to move. `flee` / `alarm` set `P.h` only: `turnTo` turns `P.rh` (7 rad/s). **Guns raised and lowered** (`P.aimK`; the hero's arms to a long gun and
+  back: `P.holdK`, `HELD`, `easeFrom`). Getting out: no frame standing outside first; at the door the last step and turn are eased. Test:
+  `tests/moves.mjs` (`PART=street|hero|acts|film`, `ONLY=`; dev `SK.EASE.on = false` = without fades). The owner also asked for a "Console" graphics
+  level for the Xbox One X: step 6 of the plan, not started.
 - **0.73.0 the Xbox** (owner 2026-12-22: "add support of xbox, I'll be running this from the browser of xbox"; step 2 of `docs/XBOX_TV_PLAN.md`; needs My PC
   build 220, vibration 221). `devKind` 'xbox' also from `gamepadInputEmulation` in navigator (Edge on an Xbox only); `PADS.xbox`, `html.xbox` (HUD 5 % inside
   the edges). **View (button 8) acts at the let-go there, only under 0.6 s** (`onButton` -> `button`): held, it is My PC's menu. Never ask the player to hold View or

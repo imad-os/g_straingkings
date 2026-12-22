@@ -103,10 +103,23 @@ function boneAt(clip, frame, body, bone, out, oo) {             // a bone's 3x4 
         out[oo + r * 4 + c] = (I[o0] + (I[o1] - I[o0]) * f) * k;
     }
 }
+// (0.74.0) a person's bone as he is drawn now, live poses aside: the clip or the mix of two, and the pose he comes from while it fades
+// (src/world/ease.js: P.e 1 -> 0; from a snapshot of his whole pose, or on the chip from one clip, as src/world/people.js fillCrowd)
+export const SNAPS = []; for (let i = 0; i < 5; i++) SNAPS.push(new Float32Array(22 * 12));
+const NW = new Float32Array(12);
+export function boneNow(P, bone, out, oo) {
+    const two = P.clip2 && P.w2 > 0.001, h = P.e > 0 ? P.e * P.e * (3 - 2 * P.e) : 0;
+    if (h > 0 && P.ec) {
+        const m = two && P.w2 > 0.5; boneAt(m ? P.clip2 : P.clip, m ? P.frame2 : P.frame, P.body, bone, out, oo);
+        boneAt(P.ec, P.ef, P.body, bone, NW, 0); for (let i = 0; i < 12; i++) out[oo + i] += (NW[i] - out[oo + i]) * h; return;
+    }
+    boneAt(P.clip, P.frame, P.body, bone, out, oo);
+    if (two) { boneAt(P.clip2, P.frame2, P.body, bone, NW, 0); for (let i = 0; i < 12; i++) out[oo + i] += (NW[i] - out[oo + i]) * P.w2; }
+    if (h > 0 && P.es >= 0) { const S = SNAPS[P.es], k = bone * 12; for (let i = 0; i < 12; i++) out[oo + i] += (S[k + i] - out[oo + i]) * h; }
+}
 function pose(P, out) {                                       // the person's current hand matrix (two clips blended, or his live pose)
     if (P.live >= 0) { const o = (P.live * NB + HAND) * 12, L = LF; for (let i = 0; i < 12; i++) out[i] = L[o + i]; return; }
-    boneRow(P.clip, P.frame, P.body, out);
-    if (P.clip2 && P.w2 > 0.001) { boneRow(P.clip2, P.frame2, P.body, MB); for (let i = 0; i < 12; i++) out[i] += (MB[i] - out[i]) * P.w2; }
+    boneNow(P, HAND, out, 0);
 }
 // the weapon's frame in the rest pose (from the aim pose, where it points ahead): rest barrel / up, per body
 const RB = new Float32Array(6), RU = new Float32Array(6), LRB = new Float32Array(6), LRU = new Float32Array(6);
@@ -319,28 +332,35 @@ export function twoHanded(P, w) {
     if (w === 3 || w === 5 || w === 6) return true;
     // the pistol: aimed (0.8.2, owner: "real aiming like real games"), both arms out along the aim, the left hand cupping the
     // right; held down, the clip's own pose
-    return w === 2 && (P.clip === AIM || P.clip === SHOOT || (P.clip2 === AIM && P.w2 > 0.3));
+    return w === 2 && (gunUp(P) || P.aimK > 0);
 }
+export function gunUp(P) { return P.clip === AIM || P.clip === SHOOT || (P.clip2 === AIM && P.w2 > 0.3); }
+export function shooting(P) { return P.clip === SHOOT; }
 // build P's pose into live row `slot` (twoHanded first); pitch: the aim's up / down (rad)
+// (0.74.0) the gun is raised and lowered, no longer there from one frame to the next: P.aimK (0 carried .. 1 up) and P.holdK (the hero:
+// 0 his arms as the clip has them .. 1 on the gun he just took), stepped by src/world/ease.js. HELD: the hero's pose with a gun as
+// last drawn, for the fade when he puts it away (src/main.js livePoses)
+export const HELD = new Float32Array(22 * 12);
+const BASE = new Float32Array(22 * 12);
 export function holdPose(P, w, slot, pitch) {
     if (!ready) { ready = setup() && gripSetup(); if (!ready) return false; }
     const o = slot * NB * 12, body = P.body, b3 = body * 3;
-    for (let bn = 0; bn < NB; bn++) {
-        boneAt(P.clip, P.frame, body, bn, LF, o + bn * 12);
-        if (P.clip2 && P.w2 > 0.001) { boneAt(P.clip2, P.frame2, body, bn, MB, 0); const k = o + bn * 12, t = P.w2; for (let i = 0; i < 12; i++) LF[k + i] += (MB[i] - LF[k + i]) * t; }
-    }
-    const aim = P.clip === AIM || P.clip === SHOOT || (P.clip2 === AIM && P.w2 > 0.3);
-    if (w !== 2) twist(o, body, aim ? 0.5 : 0.35);                    // (0.16.19) a long gun: the chest turned, the left shoulder forward
+    for (let bn = 0; bn < NB; bn++) boneNow(P, bn, LF, o + bn * 12);
+    const ak = P.aimK * P.aimK * (3 - 2 * P.aimK), hk = w === 2 ? ak : P.hero ? P.holdK * P.holdK * (3 - 2 * P.holdK) : 1;
+    if (hk < 1) for (let i = 24; i < 168; i++) BASE[i] = LF[o + i];   // (spine_02 .. hand_r)
+    if (w !== 2) twist(o, body, 0.35 + 0.15 * ak);                    // (0.16.19) a long gun: the chest turned, the left shoulder forward
     {
         // the gun's frame in model space (he faces +z, his right is -x): Z the barrel, Y up, X = Y × Z
         jointPos(o, UA[0], body, V, 33);                             // the right shoulder
         let Zx, Zy, Zz, Bx, By, Bz;
-        if (aim && w === 2) { const cp = Math.cos(pitch), sp = Math.sin(pitch); Zx = -0.03; Zy = sp; Zz = cp; Bx = V[33] + 0.03; By = V[34] - 0.06 + sp * 0.56; Bz = V[35] + cp * 0.56; }   // (arms out, nearly straight: the grip ~56 cm ahead of the right shoulder (0.16.19: was 72, out of reach for the curled hand), seen past him over the shoulder)
-        else if (aim) { const cp = Math.cos(pitch), sp = Math.sin(pitch); Zx = 0; Zy = sp; Zz = cp; Bx = V[33] + 0.06; By = V[34] - 0.035; Bz = V[35] + 0.06; }
-        else { Zx = 0.42; Zy = -0.24; Zz = 0.86; Bx = V[33] + 0.02; By = V[34] - 0.24; Bz = V[35] + 0.1; }
+        if (w === 2) { const cp = Math.cos(pitch), sp = Math.sin(pitch); Zx = -0.03; Zy = sp; Zz = cp; Bx = V[33] + 0.03; By = V[34] - 0.06 + sp * 0.56; Bz = V[35] + cp * 0.56; }   // (arms out, nearly straight: the grip ~56 cm ahead of the right shoulder (0.16.19: was 72, out of reach for the curled hand), seen past him over the shoulder)
+        else {                                                       // carried -> in the shoulder, aimed
+            const cp = Math.cos(pitch), sp = Math.sin(pitch), j = 1 - ak;
+            Zx = 0.42 * j; Zy = -0.24 * j + sp * ak; Zz = 0.86 * j + cp * ak; Bx = V[33] + 0.02 * j + 0.06 * ak; By = V[34] - 0.24 * j - 0.035 * ak; Bz = V[35] + 0.1 * j + 0.06 * ak;
+        }
         let l = Math.sqrt(Zx * Zx + Zy * Zy + Zz * Zz); Zx /= l; Zy /= l; Zz /= l;
         let Yx = -Zx * Zy, Yy = 1 - Zy * Zy, Yz = -Zz * Zy; l = Math.sqrt(Yx * Yx + Yy * Yy + Yz * Yz) || 1; Yx /= l; Yy /= l; Yz /= l;
-        if (!aim) { const c = 0.82, s2 = 0.57; const Xx = Yy * Zz - Yz * Zy, Xy = Yz * Zx - Yx * Zz, Xz = Yx * Zy - Yy * Zx; Yx = Yx * c - Xx * s2; Yy = Yy * c - Xy * s2; Yz = Yz * c - Xz * s2; }   // (carried: canted, the top toward him)
+        if (w !== 2 && ak < 1) { const ca = 0.607 * (1 - ak), c = Math.cos(ca), s2 = Math.sin(ca); const Xx = Yy * Zz - Yz * Zy, Xy = Yz * Zx - Yx * Zz, Xz = Yx * Zy - Yy * Zx; Yx = Yx * c - Xx * s2; Yy = Yy * c - Xy * s2; Yz = Yz * c - Xz * s2; }   // (carried: canted, the top toward him)
         const Xx = Yy * Zz - Yz * Zy, Xy = Yz * Zx - Yx * Zz, Xz = Yx * Zy - Yy * Zx;
         const bt = BUTT[w], fo = FORE[w];
         const O0x = Bx - (Xx * bt[0] + Yx * bt[1] + Zx * bt[2]), O0y = By - (Xy * bt[0] + Yy * bt[1] + Zy * bt[2]), O0z = Bz - (Xz * bt[0] + Yz * bt[1] + Zz * bt[2]);
@@ -364,6 +384,8 @@ export function holdPose(P, w, slot, pitch) {
             const px = ex - Zx * al, py = ey - Zy * al, pz = ez - Zz * al; gripDbg.sup = Math.sqrt(px * px + py * py + pz * pz);
         }
     }
+    if (hk < 1) for (let i = 24; i < 168; i++) LF[o + i] = BASE[i] + (LF[o + i] - BASE[i]) * hk;
+    if (P.hero) { for (let i = 0; i < NB * 12; i++) HELD[i] = LF[o + i]; P.held = w; }
     // into the texture's integers (rotation / 32767, translation 4 / 32767)
     const A = crowd.J.anim, D = crowd.live, W = A.width;
     for (let bn = 0; bn < NB; bn++) for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) {
@@ -399,20 +421,14 @@ const PREF = [null, null];                                         // per body: 
 export function phonePose(P, slot, k) {
     if (!ready) { ready = setup() && gripSetup(); if (!ready) return false; }
     const o = slot * NB * 12, body = P.body;
-    for (let bn = 0; bn < NB; bn++) {
-        boneAt(P.clip, P.frame, body, bn, LF, o + bn * 12);
-        if (P.clip2 && P.w2 > 0.001) { boneAt(P.clip2, P.frame2, body, bn, MB, 0); const kk = o + bn * 12, t = P.w2; for (let i = 0; i < 12; i++) LF[kk + i] += (MB[i] - LF[kk + i]) * t; }
-    }
+    for (let bn = 0; bn < NB; bn++) boneNow(P, bn, LF, o + bn * 12);
     // (0.12.0, owner: "the phone not movable") the phone's place comes from the standing pose, not the clip of the moment: walking,
     // it stays put in front of his chest instead of swinging with the stride (the arm follows by IK)
     if (!PREF[body]) {
         const ic = clipOf('idle'), R = PREF[body] = new Float32Array(6);
         for (let bn = 0; bn < NB; bn++) boneAt(ic, 0, body, bn, LF, o + bn * 12);
         jointPos(o, UA[0], body, V, 33); jointPos(o, 5, body, V, 36); for (let i = 0; i < 6; i++) R[i] = V[33 + i];
-        for (let bn = 0; bn < NB; bn++) {
-            boneAt(P.clip, P.frame, body, bn, LF, o + bn * 12);
-            if (P.clip2 && P.w2 > 0.001) { boneAt(P.clip2, P.frame2, body, bn, MB, 0); const kk = o + bn * 12, t = P.w2; for (let i = 0; i < 12; i++) LF[kk + i] += (MB[i] - LF[kk + i]) * t; }
-        }
+        for (let bn = 0; bn < NB; bn++) boneNow(P, bn, LF, o + bn * 12);
     }
     { const R = PREF[body]; for (let i = 0; i < 6; i++) V[33 + i] = R[i]; }   // the right shoulder, the head (model space: he faces +z, his left is +x)
     // the phone's place: in front of his chest, toward the middle; its screen (+x of the grip's frame) facing his eyes
@@ -536,11 +552,9 @@ export function buildAcc(i) {
     return b;
 }
 // where accessory i goes on P: position + rotation (quaternion) into out[0..6]; false before the animation is in
-const AB = new Float32Array(12);
 function poseBone(P, bone, out) {
     if (P.live >= 0) { const o = (P.live * NB + bone) * 12; for (let i = 0; i < 12; i++) out[i] = LF[o + i]; return; }
-    boneAt(P.clip, P.frame, P.body, bone, out, 0);
-    if (P.clip2 && P.w2 > 0.001) { boneAt(P.clip2, P.frame2, P.body, bone, AB, 0); for (let i = 0; i < 12; i++) out[i] += (AB[i] - out[i]) * P.w2; }
+    boneNow(P, bone, out, 0);
 }
 export function accPose(P, i, out) {
     if (!crowd.animI || !crowd.J.rest) return false;

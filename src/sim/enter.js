@@ -102,7 +102,7 @@ export function stepEnter(dt) {
         if (seq.steal) c.v = 0;
         if (walk && (d < 0.3 || seq.t > 3.5)) { if (seq.t > 3.5) { p.x += dx; p.z += dz; } via++; seq.t = 0; return false; }
         if (!walk && (d < 0.25 || seq.t > 2.5)) {
-            p.x = seq.dx; p.z = seq.dz; p.h = p.wantH = Math.atan2(c.x - p.x, c.z - p.z); p.speed = 0;   // facing the car
+            p.wantH = Math.atan2(c.x - seq.dx, c.z - seq.dz); p.speed = 0;   // facing the car (0.74.0: the last step to the door and the turn to it in the next moments, not in one frame)
             seq.phase = seq.steal ? 1 : 2; seq.t = 0;
             act(seq.steal ? 'push' : 'interact', 0);
         } else {
@@ -112,6 +112,7 @@ export function stepEnter(dt) {
         }
         return false;
     }
+    if (seq.phase === 1 || seq.phase === 2) { const k = Math.min(1, dt * 14); p.x += (seq.dx - p.x) * k; p.z += (seq.dz - p.z) * k; p.h = turnTo(p.h, p.wantH, k); }
     if (seq.phase === 1) {                                           // pull the driver out: he runs off
         act('push', seq.t);
         if (!isBike(c.si)) { carDoor.car = c; carDoor.si = c.si; carDoor.door = 0; carDoor.close = false; carDoor.a = Math.min(1, seq.t / 0.35); }
@@ -200,8 +201,7 @@ export function stepExit(dt) {
         leaveCar();
         carDoor.car = rec; exitRec = rec;
         door(rec, seq.seat);                                         // where he will stand: by his seat's door
-        placePlayer(seq.dx, seq.dz, yaw - Math.PI / 2 * exitSide(rec.si)); seq.own = true; seq.phase = 5; seq.t = 0;
-        return false;
+        placePlayer(seq.dx, seq.dz, yaw - Math.PI / 2 * exitSide(rec.si)); seq.own = true; seq.phase = 5; seq.t = 0;   // (0.74.0: on into phase 5 at once: for one frame he was drawn standing outside, then back in his seat)
     }
     if (seq.phase === 5) {                                           // out of the seat, through the doorway, standing up
         const c = exitRec, k = smooth(seq.t / 0.8), cs = Math.cos(c.h), sn = Math.sin(c.h);

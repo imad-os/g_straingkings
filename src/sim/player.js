@@ -5,7 +5,7 @@
 // and parked cars, and is drawn by the crowd's renderer with two clips blended: idle / walk / jog / sprint by his speed,
 // in step with his feet. Nothing is allocated per step.
 import { hullPush, hullTop } from './boat.js';
-import { crowd, newPerson, dress, clipOf } from '../world/people.js';
+import { crowd, newPerson, dress, clipOf, footFrame, gaitOf, GAIT } from '../world/people.js';
 import { applyOutfit } from './clothes.js';
 import { world, heightAt, onStreet, BOX_W, HALF_L, IBQ, insideBuildingQ, footAt, pushLots, pushPosts, openSea } from '../world/world.js';
 import { rng } from '../engine/math.js';
@@ -15,7 +15,6 @@ import { focus } from './focus.js';
 const WALK = 1.35, JOG = 3.6, SPRINT = 6.6, AIM_RUN = 2.5, R0 = 0.3;          // (0.6.5: a little quicker, nearer the clips' own strides)
 // the clips' natural speed (m/s) and loop length (s): playing a clip at another speed makes the feet slide less than
 // changing its rate would make them look hurried, so the blend follows the speed and the phase is shared
-const LOCO = [['idle', 0], ['walk', WALK], ['jog', JOG], ['run', SPRINT]];
 
 export const player = { on: false, touch: false, strike: false, strikeV: 0, P: null, x: 0, y: 0, z: 0, h: 0, vx: 0, vz: 0, speed: 0, want: 0, wantH: 0, phase: 0, idleT: 0,
     aimPose: false, aimCam: false, aimK: 0, assist: false, over: false, back: false, air: false, vy: 0, airT: 0, landT: 0, hp: 100, armour: 0, calmT: 0, dead: false, hurtT: 0, camBlend: 0, camYaw: 0, camPitch: 0.18, camDist: 3.6, lookT: 9, eye: new Float32Array(3), look: new Float32Array(3), camInit: false, upT: 0, turnT: 0, act: null, actT: 0,
@@ -265,10 +264,8 @@ function boxes(p, P, rad) {
     }
 }
 
-function clipSpeed(c) { const s = c.speed; return s && s.length ? s[0] : 0; }
-// the animation: two locomotion clips blended by his speed, sharing one phase (the feet stay in step); idle on its own
+// the animation: the walk and the run mixed by his speed, sharing one phase (the feet stay in step); idle on its own
 export function syncPlayer(dt) { const p = player; if (!p.air) p.y += (surfY(p.x, p.z) - p.y) * Math.min(1, dt * 12); syncPerson(dt); }
-function footFrame(c, body, ph) { const f = c.foot ? c.foot[body] || 0 : 0; let u = ph + f; if (u >= 1) u -= 1; return u * c.n; }
 function syncPerson(dt) {
     const p = player, P = p.P, v = p.speed;
     P.x = P.rx = p.x; P.y = p.y; P.z = P.rz = p.z; P.h = P.rh = p.h; P.gy = p.air ? surfY(p.x, p.z) : -1e9;   // (0.9.7: in the air his shadow stays on the ground)
@@ -281,22 +278,14 @@ function syncPerson(dt) {
         return;
     }
     if (p.aimPose && v < 0.4) { const c = clipOf('aim'); P.clip = c; P.frame = Math.min(c.n - 1, 8); P.w2 = 0; return; }   // the gun up
-    let a = 0; while (a < LOCO.length - 2 && v > LOCO[a + 1][1]) a++;
-    const A = LOCO[a], B = LOCO[a + 1], w = Math.max(0, Math.min(1, (v - A[1]) / (B[1] - A[1])));
-    const ca = clipOf(A[0]), cb = clipOf(B[0]);
-    const durA = ca.dur, durB = cb.dur, dur = a === 0 ? durB : durA + (durB - durA) * w;
-    // 0.6.5 (owner: "fix the running animation"): each clip played at its own rate whatever his speed, so at a jog (3.3 m/s) the
-    // jog clip, made for a much faster stride, pumped his legs like a sprint and his feet slid. The rate now follows his speed
-    // against the clip's own stride speed (people.json `speed`, measured from the planted foot), half way in proportion (the
-    // clips' strides are long: fully in proportion they would look like slow motion), between 0.85 and 1.25
-    const sa = a === 0 ? 0 : clipSpeed(ca), sb = clipSpeed(cb), ref = a === 0 ? sb : sa + (sb - sa) * w;
-    const rate = ref > 0 && v > 0.05 ? Math.max(0.85, Math.min(1.25, Math.sqrt(v / ref))) : 1;
-    p.phase = (p.phase + (p.back && p.aimCam ? 1 - dt * rate / dur : dt * rate / dur)) % 1;   // (aiming, going backwards: the steps backwards)
+    // (0.74.0) the walk and the run mixed for his speed, so that his feet stay where he puts them down (src/world/people.js gaitOf: the
+    // jog and run clips alone, made for 6 and 9 m/s, slid under him at 3.6 and 6.6; 0.6.5 had met them half way). Standing <-> walking
+    // below that. Both clips are read from the left foot's plant (0.16.2, owner: "sprinting and turning ... like shaking")
+    gaitOf(v, P.body, P.scale);
+    const g = GAIT[0], slow = g < 0, ca = clipOf(slow ? 'idle' : 'walk'), cb = clipOf(slow ? 'walk' : 'run'), w = slow ? 1 + g : g, st = dt * GAIT[1];
+    p.phase = (p.phase + (p.back && p.aimCam ? 1 - st : st)) % 1;     // (aiming, going backwards: the steps backwards)
     p.idleT = (p.idleT + dt * 30) % clipOf('idle').n;
-    // (0.16.2, owner: "sprinting and turning, sometimes not smooth, like shaking") the clips plant the left foot at different
-    // points of their cycles (people.json `foot`: the jog at 18 %, the run at 5 %): blended as they were, speeding up or slowing
-    // down mixed legs out of step. Each clip is now read from its own left-foot plant: phase 0 = the left foot down in all of them
-    P.clip = ca; P.frame = a === 0 ? p.idleT : footFrame(ca, P.body, p.phase); P.clip2 = cb; P.frame2 = footFrame(cb, P.body, p.phase); P.w2 = w;
+    P.clip = ca; P.frame = slow ? p.idleT : footFrame(ca, P.body, p.phase); P.clip2 = cb; P.frame2 = footFrame(cb, P.body, p.phase); P.w2 = w;
     if (p.aimPose) { P.clip = w > 0.5 ? cb : ca; P.frame = footFrame(P.clip, P.body, p.phase); P.clip2 = clipOf('aim'); P.frame2 = 8; P.w2 = 0.6; }   // walking with the gun up
 }
 
