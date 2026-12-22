@@ -72,30 +72,41 @@ function landStart() {
     const X = extent(), k = Math.min(1600 / X.w, 900 / X.h);
     const cvL = document.createElement('canvas'); cvL.width = Math.ceil(X.w * k); cvL.height = Math.ceil(X.h * k);
     const g = cvL.getContext('2d'); g.fillStyle = '#0b2033'; g.fillRect(0, 0, cvL.width, cvL.height);
-    landJob = { X, k, cv: cvL, g, z: 0, sea: world.I.seaY + 0.6 };
+    landJob = { X, k, cv: cvL, g, z: 0, x: 0, sea: world.I.seaY + 0.6 };
 }
+// (0.75.0: the clock was looked at once a row: a row of 700 heights is 20-50 ms on a TV, a missed frame for each in the first minute.
+// Now every 8 cells, and cells of one colour side by side are filled together)
 function landRows(ms) {                                      // fills rows of 20 m for about ms milliseconds; true when done
     if (land) return true; if (!landJob) landStart();
     const J = landJob, X = J.X, g = J.g, k = J.k, t0 = performance.now();
     while (J.z < X.h) {
-        for (let x = 0; x < X.w; x += 20) if (heightAt(X.x0 + x + 10, X.z0 + J.z + 10) > J.sea) {
-            g.fillStyle = onBuiltLand(X.x0 + x + 10, X.z0 + J.z + 10) ? '#1b2431' : '#131a25';      // (0.9.0: the countryside around the city darker)
-            g.fillRect(x * k, J.z * k, 20 * k + 0.6, 20 * k + 0.6);
+        let from = J.x, kind = 0, x = J.x, late = false;       // (kind: 0 sea, 1 the countryside, 2 the city)
+        for (let n = 1; x < X.w && !late; x += 20, n++) {
+            const wx = X.x0 + x + 10, wz = X.z0 + J.z + 10, q = heightAt(wx, wz) > J.sea ? (onBuiltLand(wx, wz) ? 2 : 1) : 0;
+            if (q !== kind) { landRun(J, from, x, kind); from = x; kind = q; }
+            if ((n & 7) === 0) late = performance.now() - t0 > ms;
         }
-        J.z += 20;
-        if (performance.now() - t0 > ms) return false;
+        landRun(J, from, x, kind);
+        if (x < X.w) J.x = x; else { J.x = 0; J.z += 20; }
+        if (late) return false;
     }
     land = { cv: J.cv, k }; landJob = null; return true;
 }
-export function bigmapPrepare(ms) { if (land || !world.I || !world.area) return; if (landRows(ms)) cells(); }
+function landRun(J, x0, x1, kind) {
+    if (!kind || x1 <= x0) return;
+    const c = kind === 2 ? '#1b2431' : '#131a25'; if (J.c !== c) { J.c = c; J.g.fillStyle = c; }      // (0.9.0: the countryside around the city darker)
+    J.g.fillRect(x0 * J.k, J.z * J.k, (x1 - x0) * J.k + 0.6, 20 * J.k + 0.6);
+}
+export function bigmapPrepare(ms) { if (!world.I || !world.area || (land && CELLS && CI < 0)) return; if (landRows(ms)) cells(ms); }
 // the streets as paths in world units, per 512 m cell and kind (0 the small ones, 1 the others, 2 the main ones): made once
-let CELLS = null, CN = 0, CX0 = 0, CZ0 = 0;
+let CELLS = null, CN = 0, CX0 = 0, CZ0 = 0, CI = 0;           // (CI: the next street to put in, -1: all done)
 const CELL = 512;
-function cells() {
-    if (CELLS || !world.area) return;
-    const X = extent(), R = world.area.roads; CX0 = X.x0; CZ0 = X.z0; CN = Math.ceil(Math.max(X.w, X.h) / CELL);
-    CELLS = new Array(CN * CN);
-    for (let i = 0; i < R.length; i++) {
+function cells(ms) {                                          // (0.75.0: for about ms milliseconds, then on with it at the next call)
+    if ((CELLS && CI < 0) || !world.area) return;
+    const X = extent(), R = world.area.roads, t0 = performance.now(); CX0 = X.x0; CZ0 = X.z0; CN = Math.ceil(Math.max(X.w, X.h) / CELL);
+    if (!CELLS) { CELLS = new Array(CN * CN); CI = 0; }
+    for (let i = CI; i < R.length; i++) {
+        if ((i & 7) === 7 && performance.now() - t0 > ms) { CI = i; return; }
         const r = R[i], p = r.p, kind = r.cls <= 2 ? 2 : r.cls > 4 || r.dirt ? 0 : 1;   // (0.62.0: a douar's dirt lanes as small streets)
         const ci = Math.max(0, Math.min(CN - 1, Math.floor(((r.x0 + r.x1) / 2 - CX0) / CELL))), cj = Math.max(0, Math.min(CN - 1, Math.floor(((r.z0 + r.z1) / 2 - CZ0) / CELL)));
         const k = cj * CN + ci; let C = CELLS[k]; if (!C) C = CELLS[k] = { P: [new Path2D(), new Path2D(), new Path2D()], x0: 1e9, z0: 1e9, x1: -1e9, z1: -1e9 };
@@ -103,11 +114,12 @@ function cells() {
         for (let q = 0; q < p.length; q += 3) { if (q) P.lineTo(p[q], p[q + 2]); else P.moveTo(p[q], p[q + 2]); }
         C.x0 = Math.min(C.x0, r.x0); C.z0 = Math.min(C.z0, r.z0); C.x1 = Math.max(C.x1, r.x1); C.z1 = Math.max(C.z1, r.z1);
     }
+    CI = -1;
 }
 // the cached picture of the streets and the districts' names around (x, z) at zoom z
 function build(x, z, zz) {
     if (!land) landRows(1e9);
-    cells();
+    cells(1e9);
     if (!cache.cv) { cache.cv = document.createElement('canvas'); cache.cv.width = CW; cache.cv.height = CH; cache.g = cache.cv.getContext('2d'); }
     const g = cache.g, m = mppAt(zz), x0 = x - CW / 2 * m, z0 = z - CH / 2 * m, x1 = x0 + CW * m, z1 = z0 + CH * m;
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, CW, CH);

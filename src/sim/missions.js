@@ -15,7 +15,7 @@
 // Fails when he is down or arrested, the mission's car is lost, one of his people falls, the clock runs out, the car he
 // tails sees him or gets away, the load breaks; he can start it again at its marker.
 import { why } from './bank.js';
-import { world, nearestRoad, streetHeading, onStreet, heightAt, sightBlocked, HIT } from '../world/world.js';
+import { world, standing, nearestRoad, streetHeading, onStreet, heightAt, sightBlocked, HIT } from '../world/world.js';
 import { player } from './player.js';
 import { drive } from './drive.js';
 import { arms, WEAPONS } from './combat.js';
@@ -229,7 +229,7 @@ export function missionStep(dt) {
             const hd = streetHeading(x, z), sx = Math.cos(hd), sz = -Math.sin(hd);
             let o = 0; while (o < 12 && onStreet(x + sx * (o + 0.5), z + sz * (o + 0.5), 0)) o += 0.5;
             x += sx * Math.max(0, o - 1.1); z += sz * Math.max(0, o - 1.1);
-            const si = world.cars.styles.indexOf(S[2]), c = { style: S[2], si, kvx: 0, kvz: 0, kw: 0, x, y: TMP[1] || 0, z, h: hd, c: S[5].slice(), lights: 0, mission: S[1] };
+            const si = world.cars.styles.indexOf(S[2]), c = standing({ style: S[2], si, kvx: 0, kvz: 0, kw: 0, x, y: TMP[1] || 0, z, h: hd, c: S[5].slice(), lights: 0, mission: S[1] });
             world.cars.left.push(c); story.cars[S[1]] = c;
             next(); break;
         }
@@ -674,7 +674,7 @@ function shot(a, b, dur, kind) {
 // on the street by (x, z), in its right-hand lane; drawn with the cars left in the street (world.cars.left), not enterable
 function npcCar(id, style, x, z, paint) {
     if (nearestRoad(x, z, TMP)) { x = TMP[0]; z = TMP[2]; }
-    const hd = streetHeading(x, z), c = { style, si: world.cars.styles.indexOf(style), kvx: 0, kvz: 0, kw: 0, x: x - Math.cos(hd) * 1.7, y: heightAt(x, z), z: z + Math.sin(hd) * 1.7, h: hd, c: paint.slice(), lights: 1, lean: 0, mission: id, fixed: true, npc: true };
+    const hd = streetHeading(x, z), c = standing({ style, si: world.cars.styles.indexOf(style), kvx: 0, kvz: 0, kw: 0, x: x - Math.cos(hd) * 1.7, y: heightAt(x, z), z: z + Math.sin(hd) * 1.7, h: hd, c: paint.slice(), lights: 1, lean: 0, mission: id, fixed: true, npc: true });
     world.cars.left.push(c);
     story.npc[id] = { c, R: new Float32Array(1024), n: 0, i: 0, s: 0, v: 0, hp: 100, go: true };
 }
@@ -738,7 +738,7 @@ function myBoat(h) {
 // (0.14.0) the same driven car outside the story (src/sim/ryde.js: the inDrive taxi): made, routed, driven, removed
 export function npcMake(style, x, z, paint) {
     if (nearestRoad(x, z, TMP)) { x = TMP[0]; z = TMP[2]; }
-    const hd = streetHeading(x, z), c = { style, si: world.cars.styles.indexOf(style), kvx: 0, kvz: 0, kw: 0, x: x - Math.cos(hd) * 1.7, y: heightAt(x, z), z: z + Math.sin(hd) * 1.7, h: hd, c: paint.slice(), lights: 1, lean: 0, mission: 'taxi', fixed: true, npc: true };
+    const hd = streetHeading(x, z), c = standing({ style, si: world.cars.styles.indexOf(style), kvx: 0, kvz: 0, kw: 0, x: x - Math.cos(hd) * 1.7, y: heightAt(x, z), z: z + Math.sin(hd) * 1.7, h: hd, c: paint.slice(), lights: 1, lean: 0, mission: 'taxi', fixed: true, npc: true });
     world.cars.left.push(c);
     return { c, R: new Float32Array(1024), n: 0, i: 0, s: 0, v: 0, hp: 100, go: true };
 }

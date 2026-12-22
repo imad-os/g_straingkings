@@ -113,7 +113,7 @@ if (!ONLY.length || ONLY.includes('menu')) {
     await page.waitForTimeout(200);
     await goRow(/measure/i);                                                                     // Measure & send
     await page.keyboard.press('Enter');
-    const runs = await page.waitForFunction(() => window.SK_BENCH && window.SK_BENCH.length === 14 ? window.SK_BENCH : null, null, { timeout: 900000 }).then(h => h.jsonValue()).catch(() => null);
+    const runs = await page.waitForFunction(() => window.SK_BENCH && window.SK_BENCH.length === 17 ? window.SK_BENCH : null, null, { timeout: 900000 }).then(h => h.jsonValue()).catch(() => null);
     await page.waitForTimeout(500);
     await page.screenshot({ path: path.join(OUT, 'measured.png') });
     const toastText = await page.textContent('#hud .toast');

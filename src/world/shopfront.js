@@ -183,7 +183,8 @@ export function updateShopFronts(SHOPS, ex, ez) {
             const f = { m: mesh(b), face: mesh(face), tex: signTexture(S), x: F.ax, y: B.y + 3.4, z: F.az, nx: F.nx, nz: F.nz, vis: false };
             S.front = f; fronts.list.push(f); made++; continue;
         }
-        const F = frontFor(S, SHOPS);
+        const F = S.signTex && frontFor(S, SHOPS);
+        if (!S.signTex) { signTexture(S); made++; continue; }                     // (0.75.0: the lettered sign in one call, the door in the next: together a late frame on a TV)
         if (!F) continue;                                                       // (its building not loaded yet: tried again next time)
         if (!(S.kind === 'safe' && S.garage)) {        // (0.15.5) the place's spot: on the pavement at its door, facing in
             S.px = F.ax + F.nx * 1.3; S.pz = F.az + F.nz * 1.3; S.h = Math.atan2(F.nz, -F.nx); S.moved = true;

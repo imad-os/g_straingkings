@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as esbuild from 'esbuild';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'coopfight-'));
 fs.writeFileSync(path.join(TMP, 'stub.cjs'), 'module.exports = globalThis.__STUB;\n');
@@ -23,7 +23,7 @@ export { F, crowd, agents, fx, shots, dressed, CLIPS };
 `);
 await esbuild.build({ entryPoints: [path.join(TMP, 'entry.mjs')], bundle: true, format: 'esm', outfile: path.join(TMP, 'out.mjs'), platform: 'node', logLevel: 'error',
     plugins: [{ name: 'stub', setup(b) { b.onResolve({ filter: /\.js$/ }, a => { const f = path.resolve(a.resolveDir, a.path); if (f.endsWith(path.join('net', 'foes.js'))) return; return { path: path.join(TMP, 'stub.cjs') }; }); } }] });
-const { F, crowd, agents, fx, shots, dressed, CLIPS } = await import(path.join(TMP, 'out.mjs'));
+const { F, crowd, agents, fx, shots, dressed, CLIPS } = await import(pathToFileURL(path.join(TMP, 'out.mjs')).href);
 let fail = 0, ok = 0;
 const check = (c, msg) => { if (c) ok++; else { fail++; console.log('FAIL', msg); } };
 const agent = (i, o) => Object.assign({ on: true, inCar: false, hostile: true, role: 1, w: 2, uniK: 0, fired: false, x: i * 2, z: 0,

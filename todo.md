@@ -107,8 +107,8 @@ Done (0.16.7-0.16.13).
 12. **A rare 85-110 ms frame of the chip at the wheel** (seen in 0.44.3 and 0.45.0 measurements, `docs/ULTRA60.md` section 0; p95 normal):
    most likely a newly streamed tile's first draw (shader / buffer first use). Find with `SK.prof(1, true)` which pass.
    0.47.0 (code review): the helicopter searchlight's and the markers' shaders now built at load (the searchlight compiled
-   mid-chase), near buildings' big uploads wait for half the frame budget, streaming and detail share one budget. Left: a
-   warm-up draw of every program and variant behind the loading screen, splitting stepTile's step 0; then measure again.
+   mid-chase), near buildings' big uploads wait for half the frame budget, streaming and detail share one budget.
+   **0.75.0: done** (`warmUp` in gl.js behind the loading screen, stepTile's step 0 in three parts); to be measured on the TV.
 
 
 ## 0.39.0 left (owner 2026-12-09)

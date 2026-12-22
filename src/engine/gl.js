@@ -3,7 +3,7 @@
 // TV where a normal canvas averages 50 (DESIGN.md 18.2).
 
 export let gl = null;
-export const caps = { astc: false, etc: false, bptc: false, s3tc: false, aniso: null, desync: false, maxAniso: 1 };
+export const caps = { astc: false, etc: false, bptc: false, s3tc: false, aniso: null, desync: false, maxAniso: 1, d3d: false };
 
 export function createContext(canvas, lowLatency) {
     const attrs = { antialias: false, alpha: false, depth: true, stencil: false, premultipliedAlpha: false, preserveDrawingBuffer: false,
@@ -16,6 +16,8 @@ export function createContext(canvas, lowLatency) {
     caps.bptc = !!gl.getExtension('EXT_texture_compression_bptc');
     caps.s3tc = !!gl.getExtension('WEBGL_compressed_texture_s3tc');
     caps.aniso = gl.getExtension('EXT_texture_filter_anisotropic');
+    const ri = gl.getExtension('WEBGL_debug_renderer_info');
+    caps.d3d = /Direct3D|D3D1/i.test(String(gl.getParameter(ri ? ri.UNMASKED_RENDERER_WEBGL : gl.RENDERER)));   // (0.75.0: Windows, the Xbox)
     if (caps.aniso) caps.maxAniso = gl.getParameter(caps.aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT);
     return gl;
 }
@@ -56,7 +58,7 @@ export function gpuMark() {
 // (0.45.0, dev profiler) the chip's time per pass: TIME_ELAPSED queries one after the other through a frame (gt(k) ends the
 // pass before and starts pass k, gt(-1) ends the last); a fixed pool reused, read a few frames later (gtPoll); only while
 // gpuT.on (SK.prof) and where the driver has the timer (EXT_disjoint_timer_query_webgl2)
-export const GT_NAMES = ['shadow', 'walls', 'plain', 'glass', 'cars', 'people', 'seaBlobs', 'cutouts', 'sky', 'effects', 'pools', 'hud', 'clear', 'walls150', 'farCity'];
+export const GT_NAMES = ['shadow', 'walls', 'plain', 'glass', 'cars', 'people', 'seaBlobs', 'cutouts', 'sky', 'effects', 'pools', 'hud', 'clear', 'walls150', 'farCity', 'ground'];
 export const gpuT = { on: false, ms: new Float64Array(GT_NAMES.length), draws: new Float64Array(GT_NAMES.length), frames: 0, ext: undefined };
 const GTN = 160, GTQ = [], GTK = new Int8Array(GTN).fill(-1);
 let gtw = 0, gtCur = -1, gtK = -1, gtD = 0;
@@ -103,7 +105,7 @@ function build(vs, fs, defines) {
     return p;
 }
 export function program(vs, fs, defines, name) {
-    defines = defines || [];
+    defines = (defines || []).concat(caps.d3d ? 'GRAD' : []);
     const tries = [defines, defines.concat('LITE')];
     if (defines.includes('SHADOW')) { const ns = defines.filter(d => d !== 'SHADOW'); tries.push(ns, ns.concat('LITE')); }
     let p = null, first = '';
@@ -114,8 +116,27 @@ export function program(vs, fs, defines, name) {
     }
     if (!p) throw new Error(('shader ' + (name || '') + ' ' + defines.join(',') + ': ' + first).slice(0, 1500));
     const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
-    for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name.replace('[0]', '')] = gl.getUniformLocation(p, a.name); }
-    return { p, u };
+    const tex = [];
+    for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i), l = gl.getUniformLocation(p, a.name); u[a.name.replace('[0]', '')] = l; const k = SAMPLERS.indexOf(a.type); if (k >= 0) tex.push(l, 8 + k); }
+    const q = { p, u, tex, name: name || (defines.join(' ') || 'small') }; made.push(q);
+    return q;
+}
+const SAMPLERS = [0x8B5E, 0x8DC1, 0x8B62, 0x8DCA, 0x8DCF, 0x8B60, 0x8B5F, 0x8DC4];   // (2D, 2D array, 2D shadow, int 2D, int 2D array, cube, 3D, 2D array shadow)
+const made = [];                                   // every program made (warmUp)
+// (0.75.0, todo.md item 12) every program draws one triangle of no size, in one pixel, behind the loading screen: a driver finishes
+// a shader at its first draw, and that was in play (the first rain, the first officer's lights, the first far shop sign). vaoOf(q):
+// the vertex layout it is used with, null for its own small one. each(q): called after each (tests/warm.mjs measures)
+export function warmUp(vaoOf, none, each) {
+    gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, 1, 1); gl.depthMask(false);
+    for (const q of made) {
+        if (!gl.isProgram(q.p)) continue;
+        gl.useProgram(q.p);
+        for (let k = 0; k < q.tex.length; k += 2) gl.uniform1i(q.tex[k], q.tex[k + 1]);      // (each kind of picture on its own unit: two kinds on one are an error; every pass sets its own again)
+        gl.bindVertexArray(vaoOf(q) || none); gl.drawArraysInstanced(gl.TRIANGLES, 0, 3, 1);
+        if (each) each(q);
+    }
+    gl.bindVertexArray(null); gl.disable(gl.SCISSOR_TEST); gl.depthMask(true);
+    return made.length;
 }
 
 // ---------------------------------------------------------------- the world vertex (32 bytes)
@@ -130,7 +151,7 @@ let IDX = new Uint32Array(65536);                // (0.47.0: Builder.indices' sc
 export class Builder {
     constructor(cap) {
         this.alloc(cap || 4096); this.n = 0; this.ni = 0;
-        this.gi = []; this.gn = new Int32Array(NG);
+        this.gi = []; this.gn = new Int32Array(NG); this.two = false;
         for (let g = 0; g < NG; g++) this.gi.push(new Uint32Array(Math.max(64, (cap || 4096) >> 1)));
     }
     alloc(cap) {
@@ -148,8 +169,15 @@ export class Builder {
         this.u8[ob + 28] = layer; this.u8[ob + 29] = kind; this.u8[ob + 30] = rnd; this.u8[ob + 31] = extra || 0;
         return this.n++;
     }
+    // (0.75.0) every triangle turned to face the way its normal points (half the city's were the other way round), so the chip can skip
+    // the ones turned away from the camera (CULL_FACE, main.js render). c stays the last corner: the flat values are read from it
     tri(a, b, c) {
-        const g = GROUP[this.u8[a * 32 + 29] & 15];
+        const g = GROUP[this.u8[a * 32 + 29] & 15], f = this.f, n = this.i8, A = a * 8, B = b * 8, C = c * 8, na = a * 32 + 12, nb = b * 32 + 12, nc = c * 32 + 12;
+        const ux = f[B] - f[A], uy = f[B + 1] - f[A + 1], uz = f[B + 2] - f[A + 2], vx = f[C] - f[A], vy = f[C + 1] - f[A + 1], vz = f[C + 2] - f[A + 2];
+        if ((uy * vz - uz * vy) * (n[na] + n[nb] + n[nc]) + (uz * vx - ux * vz) * (n[na + 1] + n[nb + 1] + n[nc + 1]) + (ux * vy - uy * vx) * (n[na + 2] + n[nb + 2] + n[nc + 2]) < 0) { const t = a; a = b; b = t; }
+        this.put(g, a, b, c); if (this.two) this.put(g, b, a, c);          // (two: a sheet seen from both sides, an awning)
+    }
+    put(g, a, b, c) {
         let arr = this.gi[g], k = this.gn[g];
         if (k + 3 > arr.length) { const o = arr; arr = this.gi[g] = new Uint32Array(o.length * 2); arr.set(o); }
         arr[k] = a; arr[k + 1] = b; arr[k + 2] = c; this.gn[g] = k + 3; this.ni += 3;
@@ -203,7 +231,7 @@ function target(hasAlpha) {
     if (caps.s3tc) return { tf: 3, gl: 0x83F3, block: 16 };                                    // COMPRESSED_RGBA_S3TC_DXT5_EXT
     return { tf: 13, gl: 0, block: 0 };
 }
-export async function loadArray(url, hasAlpha) {
+export async function loadArray(url, hasAlpha, aniso) {      // (aniso: how sharp at a slant; each step is one more read)
     const buf = new Uint8Array(await (await fetch(url)).arrayBuffer());
     const k = new BASIS.KTX2File(buf);
     if (!k.isValid()) { k.close(); k.delete(); throw new Error('bad ktx2 ' + url); }
@@ -226,7 +254,7 @@ export async function loadArray(url, hasAlpha) {
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.REPEAT);
-    if (caps.aniso) gl.texParameterf(gl.TEXTURE_2D_ARRAY, caps.aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(4, caps.maxAniso));
+    if (caps.aniso) gl.texParameterf(gl.TEXTURE_2D_ARRAY, caps.aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(aniso || 4, caps.maxAniso));
     return { tex, w, h, layers, format: t.tf };
 }
 
@@ -242,9 +270,10 @@ export function canvasTexture(cv, repeat) {
 }
 
 // the sun's shadow map: a depth texture compared in the shader (2 x 2 filtering by the hardware)
-export function shadowTarget(size) {
+// (0.75.0: 16 bits deep, was 24: 6 mm steps over its 400 m, half the memory to write and to read on a TV's chip)
+export function shadowTarget(size, deep) {
     const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
-    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, size, size);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, deep ? gl.DEPTH_COMPONENT24 : gl.DEPTH_COMPONENT16, size, size);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);

@@ -4,7 +4,7 @@
 import { initCarLights, drawCarLights, CL as CARL } from './world/carlights.js';
 import { ragdollStep, ragdollPoses, profileOf as carProfile, rag, ragFree, ragClear, devThrow, VIEW as RAG_VIEW } from './sim/ragdoll.js';
 import { buildBike, buildBikeWheel, BIKES } from './world/bike.js';
-import { Builder, gl, caps, createContext, program, loadArray, initBasis, canvasTexture, shadowTarget, gpuBehind, gpuMark, gpu, lite, gt, gtPoll, gpuT, GT_NAMES } from './engine/gl.js';
+import { Builder, gl, caps, createContext, program, loadArray, initBasis, canvasTexture, shadowTarget, warmUp, gpuBehind, gpuMark, gpu, lite, gt, gtPoll, gpuT, GT_NAMES } from './engine/gl.js';
 import { C3, loadC3 } from './world/c3.js';
 import { PCARS, loadPolice, buildPolice, mdlOf, TCAR, loadTesla } from './world/polcars.js';
 import { CHOP, loadChopper } from './world/chopper.js';
@@ -27,7 +27,7 @@ import { WORLD_VS, TEX_FS, GLASS_FS, PLAIN_FS, SEA_FS, CUT_FS, DEPTH_VS, DEPTH_F
 import { fronts, updateShopFronts } from './world/shopfront.js';
 import { mat4, perspective, ortho, lookAt, mul, invert, frustum, sphereVisible, rng } from './engine/math.js';
 import { detailBusy, IBQ, insideBuildingQ } from './world/world.js';
-import { world, RINGS, isBike, HALF_L, loadCity, unloadCity, preload, updateStreaming, updateDetail, updateCars, tourAt, heightAt, nearestRoad, onStreet, streetAt, tileReady, streetHeading, streamingBusy, dropHalfBuilt, replan, footAt, nearReady, openSea, pvsAt, pvsSees, insideLot , inPlaza, crossingPlace, roadsNear, insideBuilding, onBuiltLand, sightBlocked, parkStep, parkInfo, groundAt, terrainAt } from './world/world.js';
+import { world, standing, RINGS, isBike, HALF_L, loadCity, unloadCity, preload, updateStreaming, updateDetail, updateCars, tourAt, heightAt, nearestRoad, onStreet, streetAt, tileReady, streetHeading, streamingBusy, dropHalfBuilt, replan, footAt, nearReady, openSea, pvsAt, pvsSees, insideLot , inPlaza, crossingPlace, roadsNear, insideBuilding, onBuiltLand, sightBlocked, parkStep, parkInfo, groundAt, terrainAt } from './world/world.js';
 import { refitCrowd, crowd, loadPeople, setupCrowd, startCrowd, setCrowdSize, updateCrowd, fillCrowd, drawCrowd, drawCrowdBlobs, lineup, clipOf, newPerson, dress, uploadLive, LIVE, flee, ejectPerson, alarm } from './world/people.js';
 import { TEXT } from './i18n.js';
 import { talk, talkInit, talkNear, talkOpen, talkClose, talkInput, talkStep, socialStep } from './sim/talk.js';
@@ -42,7 +42,7 @@ import { hudOpt, loadHud, saveHud } from './ui/theme.js';
 import * as FOCUS from './sim/focus.js';
 import { NEXT_XP, MAX_LEVEL, stats as CS, stamina, sprintStep, setCurve, abilityAt, focus, loadFocus, focusStep, focusDrive, focusCollision, focusLeftCar, focusFate, toggleFocus, focusDebug, setCharacter } from './sim/focus.js';
 import { drive, enterCar, leaveCar, stepCar, carCamera, carOrigin, damageCar, setCondition, knockStep, MASS, upLevel, fuelStep, fuelFree, TANK_L } from './sim/drive.js';
-import { player, makePlayer, placePlayer, hidePlayer, stepPlayer, lookFrame, lookBy, playerCamera, camFrom, syncPlayer, stepKnock, rideSync, room, jump } from './sim/player.js';
+import { player, makePlayer, placePlayer, hidePlayer, stepPlayer, lookFrame, lookBy, playerCamera, camFrom, syncPlayer, stepKnock, rideSync, room, jump, boxStep } from './sim/player.js';
 import { inside, enterClub, leaveClub, clubStep, garageView, vipOpen } from './sim/club.js';
 import { vc, viceInit, viceStep, vicePhoto, viceTake, viceOffer, viceCancel } from './sim/vice.js';   // (0.47.0 viceCancel)
 import { rel, romanceInit, romanceStep, romanceHome, relNear, relTalk, askOut, sendSweet, sendGift, dangerNow, cafeOf, askPartner, sendHome, partnerOn, partnerOffer, salmaP, salmaHold, salmaGreet, salmaOpts, salmaPick, said as salmaSaid, romanceOff, romanceEnd } from './sim/romance.js';   // (0.47.0 romanceEnd)
@@ -199,6 +199,26 @@ function programs() {          // one small shader per material group; S = with 
     P.sky = program(SKY_VS, SKY_FS, []); P.glow = program(GLOW_VS, GLOW_FS, []); P.blob = program(BLOB_VS, BLOB_FS, []); P.pblob = program(BLOB_VS, BLOB_FS, ['GROUND']);
     P.pQ = program(PEOPLE_VS, PEOPLE_FS, ['SHADOW'], 'people'); P.pP = program(PEOPLE_VS, PEOPLE_FS, [], 'people');
     P.signS = program(WORLD_VS, SIGN_FS, ['SHADOW'], 'sign'); P.signP = program(WORLD_VS, SIGN_FS, [], 'sign');
+}
+// (0.75.0) drawing as 0.74.0 did, for the before / after runs of "Measure and send" (startBench): its programs, both sides of every
+// surface, one program for all distances, the 24-bit shadow map. The same picture; only the work differs
+let P74 = null; const PPL_L74 = [12, 34, 90];                        // (its people's distances at Detailed)
+function warmShaders(each) {                                         // (0.75.0) behind the loading screen, once everything is made
+    const near = world.chunks.find(c => c.mBase), car = [P.cQ, P.cP], ppl = [P.pQ, P.pP], small = [P.sky, P.blob, P.pblob], w = near ? near.mBase.vao : null, set = new Set(Object.values(P));
+    return warmUp(q => car.includes(q) ? carVao[0].vao : ppl.includes(q) ? crowd.groups[0].vao : set.has(q) && !small.includes(q) ? w : null, emptyVao, each);
+}
+function drawAs74(on) {
+    if (on === DIAG.v74) return;                                      // (B.t0 = 0 in nextRun: its shaders' building is not in the 2 s before the measuring)
+    if (!P74) P74 = { texQ: program(WORLD_VS, TEX_FS, ['TEX', 'SHADOW', 'NORMALMAP', 'V74']), texS: program(WORLD_VS, TEX_FS, ['TEX', 'SHADOW', 'V74']), glassS: program(WORLD_VS, GLASS_FS, ['GLASS', 'SHADOW', 'V74']),
+        plainS: program(WORLD_VS, PLAIN_FS, ['PLAIN', 'SHADOW', 'V74']), cutS: program(WORLD_VS, CUT_FS, ['CUT', 'SHADOW', 'V74']), pQ: program(PEOPLE_VS, PEOPLE_FS, ['SHADOW', 'V74'], 'people') };
+    for (const k in P74) { const p = P[k]; P[k] = P74[k]; P74[k] = p; }
+    DIAG.v74 = on; DIAG.cull = on ? 0 : 23; DIAG.split = on ? 0 : 1;
+    shadowMaps();
+}
+function shadowMaps() {
+    if (shadow) for (const m of [shadow, shadowBack]) { gl.deleteTexture(m.tex); gl.deleteFramebuffer(m.fb); }
+    shadow = shadowTarget(G.shadowSize, DIAG.v74); shadowBack = shadowTarget(G.shadowSize, DIAG.v74); shadowSX = 1e9; SJOB.on = false;
+    if (!shadowBack) shadow = null;
 }
 function cloudTexture() {      // tileable value noise, 4 octaves, drawn once
     const N = 256, cv = document.createElement('canvas'); cv.width = cv.height = N;
@@ -747,7 +767,7 @@ function pf(k) { const n = performance.now(); PF[k] += n - pfT; pfT = n; }
 let last0 = 0, time = 0, raf = 0, last = 0, acc = 0, lastDraw = 0, cpuMs = 0, updMs = 0, frameUpd = 0, lastFrameD = 0;
 // cost tests of "Measure and send" switch parts off: people, cars, detailed buildings, sun shadows
 // (0.45.2: the depth pre-pass of 0.45.0 removed: slower on the owner's TV, docs/ULTRA60.md section 0)
-const DIAG = { cars: 1, detail: 1 };
+const DIAG = { cars: 1, detail: 1, cull: 23, split: 1, v74: false };
 const STEP = 1000 / 60, CATCH = 4;
 const held = { up: false, down: false, left: false, right: false };
 let cineWas = false;                                                // (0.47.0: a cutscene's start, seen in update)
@@ -757,7 +777,7 @@ const stats = { frames: 0, t0: 0, fps: 0, late: 0, lateN: 0, draws: 0, tris: 0, 
 const TC_NAMES = ['ground', 'detailed', 'simple', 'far', 'cars', 'people', 'cutouts', 'shadow'];
 let tcat = 0;
 
-let hold = false, frontT = 0, wasInCar = false, ramsSeen = 0, ramCopsSeen = 0;                // dev: the world stands still (the visibility check compares two pictures)
+let hold = false, frontT = 0, signT = 0, wasInCar = false, ramsSeen = 0, ramCopsSeen = 0;                // dev: the world stands still (the visibility check compares two pictures)
 let stopWhen = null, fadeEl = null, fadeV = 0;                       // dev: hold the world the moment this is true (the checks' pictures)
 // the title screen's camera (0.8.5): high over Place de France, looking over the bay toward the strait, a slow sweep and drift
 let titleT = 0;
@@ -786,7 +806,7 @@ function safety() {
 function update(dt) {
     if (stopWhen && stopWhen()) { hold = true; stopWhen = null; }
     if (hold) return;
-    safety();
+    safety(); boxStep();
     if (pfOn) pfT = performance.now();
     // the time of day: in play from the clock (src/sim/clock.js), elsewhere (the tour, the measurements) the time asked for
     if (clockLive()) { todNow = todOf(clock.min); tod = Math.round(todNow); }
@@ -799,7 +819,8 @@ function update(dt) {
     if (CS.hpGain) { player.hp = Math.min(CS.hp, player.hp + CS.hpGain); CS.hpGain = 0; }   // (a new level: the new HP at once)
     focusStep(dt, (camMode === 5 || camMode === 3) && !cine.on && !game.over && !seq.on && !B.on && !BR.on);   // (0.8.7 Focus: the energy, the slow motion)
     if ((whereT -= dt) <= 0) { whereT = 0.5; hudWhere(); }
-    if ((frontT -= dt) <= 0) { frontT = 1; if (shops.ready) { updateShopFronts(SHOPS, eye[0], eye[2]); routines(); } }   // the shop fronts of the loaded buildings; (0.16.10) the hour's routines
+    if ((signT -= dt) <= 0) { signT = 0.5; if (shops.ready) updateShopFronts(SHOPS, eye[0], eye[2]); }   // the shop fronts of the loaded buildings: one's sign, half a second later its door (0.75.0)
+    if ((frontT -= dt) <= 0) { frontT = 1; if (shops.ready) routines(); }   // (0.16.10) the hour's routines
     time += dt;
     phoneHold = Math.max(0, Math.min(1, phoneHold + ((phone.open || CAM.on) && player.on && camMode === 5 && !player.dead && !seq.on ? dt : -dt) * 4));   // (0.10.4: the phone raised / lowered)
     player.phoneK = phoneHold * phoneHold * (3 - 2 * phoneHold);
@@ -1273,8 +1294,8 @@ link.hooks.left = (m) => {
     if (c) delete COOP.held[net];
     else {
         const si = (m[2] | 0) % 100, st = SI_NAMES[si] || 'hatch', pat = (m[10] | 0) === 1;
-        c = { style: st, si, kvx: 0, kvz: 0, kw: 0, x: 0, y: 0, z: 0, h: 0, c: [m[7], m[8], m[9]], lights: pat ? 2 : 0, lean: isBike(si) ? -0.13 : 0, hp: 100, dk: 0, wreck: false, fireT: 0,
-            patrol: pat, mdl: ((m[2] | 0) / 100) | 0, own: 0, up: 0, trk: 0, tesla: st === 'tesla', net, coop: true };
+        c = standing({ style: st, si, kvx: 0, kvz: 0, kw: 0, x: 0, y: 0, z: 0, h: 0, c: [m[7], m[8], m[9]], lights: pat ? 2 : 0, lean: isBike(si) ? -0.13 : 0, hp: 100, dk: 0, wreck: false, fireT: 0,
+            patrol: pat, mdl: ((m[2] | 0) / 100) | 0, own: 0, up: 0, trk: 0, tesla: st === 'tesla', net, coop: true });
     }
     c.x = m[3]; c.y = m[4]; c.z = m[5]; c.h = m[6];
     L.push(c);
@@ -1706,7 +1727,7 @@ function spawnPatrol(S, k) {
     if (roadSpot(x0, z0)) { x = RSPOT[0]; z = RSPOT[1]; h = RSPOT[2]; }
     else if (nearestRoad(x0, z0, NRP)) { x = NRP[0]; z = NRP[2]; h = streetHeading(x, z); }   // (nothing free: the middle of the nearest street, never a wall)
     else return false;
-    L.push({ style: st, si, kvx: 0, kvz: 0, kw: 0, x, y: heightAt(x, z), z, h, c: P[1] || PAINTS[0], lights: 2, lean: isBike(si) ? -0.13 : 0, hp: 100, dk: 0, wreck: false, fireT: 0, patrol: true, mdl: P[3] || 0 });   // (0.44.0: the Sûreté's livery, the owner's models)
+    L.push(standing({ style: st, si, kvx: 0, kvz: 0, kw: 0, x, y: heightAt(x, z), z, h, c: P[1] || PAINTS[0], lights: 2, lean: isBike(si) ? -0.13 : 0, hp: 100, dk: 0, wreck: false, fireT: 0, patrol: true, mdl: P[3] || 0 }));   // (0.44.0: the Sûreté's livery, the owner's models)
     return true;
 }
 shopEnv.station = (S, id) => {
@@ -2298,6 +2319,19 @@ function drawRange(m, g) { if (!m) return; const n = m.ranges[g * 2 + 1]; if (!n
 
 // visible chunks, nearest first (the chip skips the hidden pixels of what is drawn later)
 const VIS = new Int32Array(1024), VISD = new Float32Array(1024);
+// (0.75.0) what a visible chunk still needs: 1 = some of it lies in the sun's shadow window, 2 = some of it is near enough for the
+// surface detail (it ends at 55 m). The rest is drawn by the shorter programs: the same picture, less work a pixel
+const VISK = new Uint8Array(1024);
+function meshNeeds(m) {
+    if (!m) return 0;
+    const dx = m.x - eye[0], dy = m.y - eye[1], dz = m.z - eye[2], r = 1 + (m.r + 0.2) / 64;
+    const sx = SVP[0] * m.x + SVP[4] * m.y + SVP[8] * m.z + SVP[12], sy = SVP[1] * m.x + SVP[5] * m.y + SVP[9] * m.z + SVP[13];
+    return (sx < r && sx > -r && sy < r && sy > -r ? 1 : 0) | (Math.sqrt(dx * dx + dy * dy + dz * dz) - m.r < 55 ? 2 : 0);
+}
+function chunkNeeds(lod, on) {
+    const ch = world.chunks;
+    for (let k = 0; k < nVis; k++) { const c = ch[VIS[k]]; VISK[k] = on ? meshNeeds(c.mBase) | meshNeeds(c.mProp) | (VISD[k] < lod && c.m0 ? meshNeeds(c.m0) | meshNeeds(c.m0a) : meshNeeds(c.lod1)) | meshNeeds(c.mBaseA) : 3; }
+}
 let nVis = 0, shadowSX = 1e9, shadowSZ = 1e9, shadowSY = 1e9, shadowTod = -1;
 // At street level the visibility table (tools/build-pvs.mjs) also skips chunks hidden behind the buildings
 function collect(G) {
@@ -2415,6 +2449,7 @@ function renderRoom(G) {
     gl.depthMask(true);
     swapLight(false);
 }
+function cullSet(bit) { if (DIAG.cull & bit) gl.enable(gl.CULL_FACE); else gl.disable(gl.CULL_FACE); }
 function render(G) {
     if (room.on && club.m) { SJOB.on = false; renderRoom(G); return; }
     stats.draws = 0; stats.tris = 0; stats.tc.fill(0); tcat = 7;
@@ -2431,6 +2466,7 @@ function render(G) {
     if (useShadow) shadowPass(vx, vz, fl); else SJOB.on = false;      // (0.22.2: a redraw left half done held the city's loading for good: night, the guard, Settings)
     if (pfOn) pf(13);
     collect(G);
+    chunkNeeds(lod, DIAG.split);
     if (pfOn) { pf(14); gt(12, stats.draws); }
     gl.viewport(0, 0, W, H);
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL);
@@ -2439,21 +2475,38 @@ function render(G) {
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY, normals.tex);
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, shadow ? shadow.tex : null);
     const ch = world.chunks;
-    // 1 photo materials: walls and ground, front to back
+    // 1 photo materials: walls, front to back, then the ground
     if (pfOn) gt(1, stats.draws);
-    worldProgram(useShadow ? (G.nmap ? P.texQ : P.texS) : P.texP);
-    let gfar = pfOn;
-    for (let k = 0; k < nVis; k++) { if (gfar && VISD[k] > 150) { gt(13, stats.draws); gfar = false; } const c = ch[VIS[k]], d = VISD[k] < lod && c.m0; tcat = 0; drawRange(c.mBase, 0); if (VISD[k] < G.cut) drawRange(c.mProp, 0); tcat = d ? 1 : 2; drawRange(d ? c.m0 : c.lod1, 0); }
+    cullSet(1);
+    let gfar = pfOn, prog = null;
+    for (let k = 0; k < nVis; k++) {
+        const need = VISK[k], q = useShadow ? (need & 2 && G.nmap ? P.texQ : need & 1 ? P.texS : P.texP) : P.texP;   // (nearest first: at most a few changes of program)
+        if (q !== prog) { prog = q; worldProgram(q); }
+        if (gfar && VISD[k] > 150) { gt(13, stats.draws); gfar = false; } const c = ch[VIS[k]], d = VISD[k] < lod && c.m0; tcat = 0; if (VISD[k] < G.cut) drawRange(c.mProp, 0); tcat = d ? 1 : 2; drawRange(d ? c.m0 : c.lod1, 0);
+    }
     if (pfOn) gt(14, stats.draws);
+    if (prog !== P.texP) worldProgram(P.texP);                        // (the far city: always outside the shadow window)
     tcat = 3; drawFar(G, 0);
+    // (0.75.0) the ground, quays and sea walls from both sides: seen from above nothing is saved, and from below or behind (a hillside, a quay
+    // across the water) their back is all there is to see
+    if (pfOn) gt(15, stats.draws);
+    cullSet(0); prog = P.texP; tcat = 0;
+    for (let k = 0; k < nVis; k++) { const need = VISK[k], q = useShadow ? (need & 2 && G.nmap ? P.texQ : need & 1 ? P.texS : P.texP) : P.texP; if (q !== prog) { prog = q; worldProgram(q); } drawRange(ch[VIS[k]].mBase, 0); }
     // 2 plain: paint, lamps, signs, awnings, trunks, road paint, the far ground
     if (pfOn) gt(2, stats.draws);
-    worldProgram(useShadow ? P.plainS : P.plainP);
-    for (let k = 0; k < nVis; k++) { const c = ch[VIS[k]]; tcat = 0; drawRange(c.mBase, 2); if (VISD[k] < G.cut) drawRange(c.mProp, 2); tcat = 1; if (VISD[k] < lod && c.m0) drawRange(c.m0, 2); }
+    cullSet(2);
+    prog = null;
+    for (let k = 0; k < nVis; k++) {
+        const q = useShadow && VISK[k] & 1 ? P.plainS : P.plainP; if (q !== prog) { prog = q; worldProgram(q); }
+        const c = ch[VIS[k]]; tcat = 0; if (VISD[k] < G.cut) drawRange(c.mProp, 2); tcat = 1; if (VISD[k] < lod && c.m0) drawRange(c.m0, 2);
+    }
+    cullSet(0); tcat = 0;
+    for (let k = 0; k < nVis; k++) { const q = useShadow && VISK[k] & 1 ? P.plainS : P.plainP; if (q !== prog) { prog = q; worldProgram(q); } drawRange(ch[VIS[k]].mBase, 2); }
+    if (prog !== P.plainP) { prog = P.plainP; worldProgram(prog); }
     tcat = 3; drawFar(G, 2); drawRange(world.terrainRing, 2);
     // 2b the shop fronts (src/world/shopfront.js): doors, shutters, sign boards, then the signs' lettered faces
     const FL = fronts.list;
-    tcat = 0; for (let i = 0; i < FL.length; i++) { const f = FL[i]; f.vis = (f.x - eye[0]) ** 2 + (f.z - eye[2]) ** 2 < 150 * 150 && sphereVisible(PLANES, f.x, f.y, f.z, 4); if (f.vis) drawRange(f.m, 2); }
+    tcat = 0; for (let i = 0; i < FL.length; i++) { const f = FL[i]; f.vis = (f.x - eye[0]) ** 2 + (f.z - eye[2]) ** 2 < 150 * 150 && sphereVisible(PLANES, f.x, f.y, f.z, 4); if (!f.vis) continue; if (useShadow && prog !== P.plainS) { prog = P.plainS; worldProgram(prog); } drawRange(f.m, 2); }
     if (FL.length) {
         worldProgram(useShadow ? P.signS : P.signP);
         gl.activeTexture(gl.TEXTURE6); gl.uniform1i((useShadow ? P.signS : P.signP).u.u_sign, 6);
@@ -2462,8 +2515,9 @@ function render(G) {
     }
     // 3 glass (near buildings only)
     if (pfOn) gt(3, stats.draws);
-    worldProgram(useShadow ? P.glassS : P.glassP);
-    tcat = 1; for (let k = 0; k < nVis; k++) { const c = ch[VIS[k]]; if (VISD[k] < lod && c.m0) drawRange(c.m0, 1); }
+    cullSet(4);
+    prog = null; tcat = 1;
+    for (let k = 0; k < nVis; k++) { const c = ch[VIS[k]]; if (VISD[k] >= lod || !c.m0) continue; const q = useShadow && VISK[k] & 1 ? P.glassS : P.glassP; if (q !== prog) { prog = q; worldProgram(q); } drawRange(c.m0, 1); }
     // 4 the sea: after the people (0.39.0: see-through near the eye)
     // 5 cars, then their soft shadows on the ground
     if (pfOn) gt(4, stats.draws);
@@ -2482,6 +2536,7 @@ function render(G) {
     if (pfOn) pf(17);
     // 6 people (skinned on the GPU), then the soft shadows of cars and people on the ground
     if (pfOn) gt(5, stats.draws);
+    cullSet(16);
     crowd.drawn = 0;
     if (crowd.ready) {
         const pp = useShadow ? P.pQ : P.pP;
@@ -2491,6 +2546,7 @@ function render(G) {
         fillCrowd(eye, PLANES, pplDist()); const t0 = stats.tris; drawCrowd(stats, pp); stats.tc[5] += stats.tris - t0;
     }
     if (pfOn) { pf(18); gt(6, stats.draws); }
+    cullSet(0);
     worldProgram(P.sea); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);   // 4 the sea, see-through near the eye (0.39.0)
     drawRange(world.sea, 3); gl.disable(gl.BLEND);
     gl.enable(gl.BLEND); gl.blendFunc(gl.DST_COLOR, gl.ZERO); gl.depthMask(false);
@@ -2502,8 +2558,8 @@ function render(G) {
     gl.disable(gl.BLEND); gl.depthMask(true);
     // 7 cut-outs: palm fronds, railings
     if (pfOn) gt(7, stats.draws);
-    worldProgram(useShadow ? P.cutS : P.cutP);
-    tcat = 6; for (let k = 0; k < nVis; k++) { const c = ch[VIS[k]]; if (VISD[k] < G.cut) drawRange(c.mBaseA, 4); if (VISD[k] < lod && c.m0a) drawRange(c.m0a, 4); }
+    prog = null; tcat = 6;
+    for (let k = 0; k < nVis; k++) { const c = ch[VIS[k]], q = useShadow && VISK[k] & 1 ? P.cutS : P.cutP; if (q !== prog) { prog = q; worldProgram(q); } if (VISD[k] < G.cut) drawRange(c.mBaseA, 4); if (VISD[k] < lod && c.m0a) drawRange(c.m0a, 4); }
     // 8 the sky where nothing was drawn
     if (pfOn) gt(8, stats.draws);
     gl.useProgram(P.sky.p); gl.uniformMatrix4fv(P.sky.u.u_invVP, false, INV); setLight(P.sky);
@@ -2683,6 +2739,7 @@ function drawCars() {
     if (carDoor.a > 0.001) fillDoor();
     fillWeapons(); fillHeli(); if (!world.town) { fillBoats(); fillChopper(); fillAir(); fillBays(); }   // (0.58.0: Tangier's boats, helicopter, plane and workshops stay there)
     for (let k = 0; k < carKeys; k++) { if (!carCount[k]) continue; gl.bindBuffer(gl.ARRAY_BUFFER, carInst[k]); gl.bufferSubData(gl.ARRAY_BUFFER, 0, carData[k], 0, carCount[k] * INST); }
+    cullSet(0);                                                       // (0.75.0: cars are drawn from both sides: a rounded panel's smooth normals do not always say which side is out, and it saved 0.3 ms only)
     for (let k = 0; k < carKeys; k++) {
         const n = carCount[k]; if (!n) continue;
         if (carU && carU.u_heli !== undefined) { const hv = k === KEY_HELI || k === KEY_HELI + 1 ? 1 : k === KEY_CHOP || k === KEY_CHOP + 1 ? 2 : 0; if (hv !== heliSet) { gl.uniform1f(carU.u_heli, hv); heliSet = hv; } }   // (0.44.1)
@@ -3438,7 +3495,7 @@ const copEnv = {
     gps: (x, z, name) => navSet('pin', 'call', name, x, z),
     radio: (line) => radioLine(line, performance.now() / 1000),
     leftCars: () => world.cars.left,
-    parkCar: (x, z, h) => { const si = world.cars.styles.indexOf('sedan'); if (si < 0) return null; const c = { style: 'sedan', si, kvx: 0, kvz: 0, kw: 0, x, y: heightAt(x, z), z, h, c: PAINTS[(Math.random() * PAINTS.length) | 0], lights: 0, lean: 0, hp: 100, dk: 0, wreck: false, fireT: 0 }; world.cars.left.push(c); return c; },
+    parkCar: (x, z, h) => { const si = world.cars.styles.indexOf('sedan'); if (si < 0) return null; const c = standing({ style: 'sedan', si, kvx: 0, kvz: 0, kw: 0, x, y: heightAt(x, z), z, h, c: PAINTS[(Math.random() * PAINTS.length) | 0], lights: 0, lean: 0, hp: 100, dk: 0, wreck: false, fireT: 0 }); world.cars.left.push(c); return c; },
     ended: (C, res) => { if (nav.on && nav.id === 'call') navClear(); if (res !== 'done' && res !== 'gone' && t['cl_' + res]) toast(t['cl_' + res], 3500); saveGame(tod); },
     paid: (pay, xp, up, C, bp) => { teamPay(1, bp || 0, xp, 0, -1, TEAM_CK.indexOf(C.kind)); if (pay > 0) { why('salary', 'police'); game.money += pay; } mission.banner = t['ck_' + C.kind]; mission.bannerSub = (pay ? t.cl_done : t.cl_doneOff).replace('%d', pay).replace('%x', xp) + (up ? '   ·   ' + t.msg_rankUp.replace('%r', t.cr_ranks[career.rank]) : ''); mission.bannerHead = t.ap_disp; mission.bannerT = 4.5; mission.bannerKind = 'jobpass'; },
     shout: (id) => { const L = t['sh_' + id]; if (L) copSay(t.c_you, pickLine(L)); },
@@ -3552,11 +3609,7 @@ function drawCity(w, h) {
 function applySettings(resetRes) {
     derive(S, G, tier, devKind);
     if (carKeys && G.carq !== carQ) carQuality(G.carq);
-    if (shadow && shadow.size !== G.shadowSize) {
-        for (const m of [shadow, shadowBack]) { gl.deleteTexture(m.tex); gl.deleteFramebuffer(m.fb); }
-        shadow = shadowTarget(G.shadowSize); shadowBack = shadowTarget(G.shadowSize); shadowSX = 1e9; SJOB.on = false;
-        if (!shadowBack) shadow = null;
-    }
+    if (shadow && shadow.size !== G.shadowSize) shadowMaps();
     if (resetRes || G.res >= 0) { resIdx = resLock >= 0 ? resLock : G.res >= 0 ? G.res : G.r0; resGood = 0; resBadIdx = -1; }
     stats.late = 0; stats.lateN = 0;
     if (crowd.ready && !crowd.frozen) setCrowdSize(G.ppl, eye[0], eye[2]);
@@ -3575,6 +3628,8 @@ const BENCH_RUNS = [{ p: 1, fps: 30, tod: 0 }, { p: 0, fps: 60, tod: 0 }, { p: -
     { p: 0, fps: 60, tod: 0, res: 960, people: 0, cars: 0, cut: 'no people, no cars' },
     { p: 0, fps: 60, tod: 0, res: 960, people: 0, cars: 0, detail: 0, cut: 'no people, no cars, simple buildings' },
     { p: 0, fps: 60, tod: 0, res: 768, cut: 'all at 768x432' }, { p: 1, fps: 30, tod: 0, res: 1280, cut: 'all at 1280x720' },
+    // (0.75.0) before and after, one right behind the other: the same street drawn as 0.74.0 did (drawAs74), at sizes this TV does not hold
+    { p: 1, fps: 30, tod: 0, res: 1280, v74: 1, cut: '1280x720, drawn as 0.74' }, { p: 1, fps: 60, tod: 0, res: 960, cut: 'all at 960x540' }, { p: 1, fps: 60, tod: 0, res: 960, v74: 1, cut: '960x540, drawn as 0.74' },
     { p: 1, fps: 30, tod: 0, res: 1280, shadows: 0, cut: 'no sun shadows' }, { p: 1, fps: 30, tod: 0, res: 1280, surface: 0, cut: 'no surface detail' }];
 let BENCH_SECONDS = 10, BENCH_WARM = 2;            // ?bench=N: N seconds a run (browser checks)
 const B = { ft: new Float32Array(2048), ftN: 0, on: false, i: 0, t0: 0, prev: 0, n: 0, sum: 0, late: 0, worst: 0, draws: 0, tris: 0, ppl: 0, cpu: 0, upd: 0, tc: new Float64Array(8), shadows: 0, waits: 0, lockRes: -1, runs: null, saved: null };
@@ -3593,9 +3648,10 @@ function nextRun(ts) {
     if (r.shadows === 0) S.shadows = 0;
     if (r.surface === 0) S.surface = 0;
     B.lockRes = r.res ? RES_W.indexOf(r.res) : -1;
-    applySettings(true); tod = todNow = r.tod; camMode = 0; tourS = 0; shadowTod = -1; SJOB.on = false;
+    drawAs74(!!r.v74); applySettings(true); if (r.v74) G.pplL = PPL_L74;
+    tod = todNow = r.tod; camMode = 0; tourS = 0; shadowTod = -1; SJOB.on = false;
     if (B.lockRes >= 0) resIdx = B.lockRes;
-    B.t0 = ts; B.prev = 0; B.n = 0; B.ftN = 0; B.sum = 0; B.late = 0; B.worst = 0; B.draws = 0; B.tris = 0; B.ppl = 0; B.cpu = 0; B.upd = 0; B.tc.fill(0); B.shadows = stats.shadowFrames; B.waits = gpu.waits; B.lagS = gpu.lagSum; B.lagN = gpu.lagN; gpu.lagMax = 0;
+    B.t0 = r.v74 ? 0 : ts; B.prev = 0; B.n = 0; B.ftN = 0; B.sum = 0; B.late = 0; B.worst = 0; B.draws = 0; B.tris = 0; B.ppl = 0; B.cpu = 0; B.upd = 0; B.tc.fill(0); B.shadows = stats.shadowFrames; B.waits = gpu.waits; B.lagS = gpu.lagSum; B.lagN = gpu.lagN; gpu.lagMax = 0;
     toast(t.measuring + ' ' + (B.i + 1) + ' / ' + BENCH_RUNS.length + '  ·  ' + modeText(S, t) + '  ·  ' + t.tods[r.tod] + (r.cut ? '  ·  ' + t.costTest : ''));
 }
 function benchFrame(ts) {                               // called after each drawn frame
@@ -3622,7 +3678,7 @@ function benchSpread() {
     const s = Float32Array.from(v).sort(), p99 = s.length ? s[Math.min(s.length - 1, Math.floor(s.length * 0.99))] : 0;
     return { low: lo < 1e9 ? +lo.toFixed(1) : 0, high: +hi.toFixed(1), low1: p99 ? +(1000 / p99).toFixed(1) : 0 };
 }
-function diagOff() { DIAG.cars = DIAG.detail = 1; B.lockRes = -1; S = B.saved.S; applySettings(true); }
+function diagOff() { drawAs74(false); DIAG.cars = DIAG.detail = 1; B.lockRes = -1; S = B.saved.S; applySettings(true); }
 function endBench() {
     B.on = false; diagOff();
     const Bs = B.saved; tod = todNow = Bs.tod; camMode = Bs.cam; showHud = Bs.hud; hudText();
@@ -4286,7 +4342,7 @@ function spawnVehicle(i) {
     if (SPAWN[i][0] === 'plane') { if (!AIRM.kinds[0].ready) { toast(AIRM.err || '?', 3000); return; } const h = streetHeading(player.x, player.z); putPlane(plane, player.x + Math.sin(h) * 7, player.z + Math.cos(h) * 7, h); return; }
     const s = SPAWN[i], st = s[0], si = world.cars.styles.indexOf(st), bike = isBike(si);
     const off = HALF_L[si] > 3 ? 5.5 : 4.5, fx = Math.sin(player.h), fz = Math.cos(player.h), x = player.x + fx * off, z = player.z + fz * off, h = player.h + Math.PI / 2;
-    const c = { style: st, si, kvx: 0, kvz: 0, kw: 0, x, y: heightAt(x, z), z, h, c: st === 'c3' ? C3_VARS[s[1]] : st === 'taxi' ? TAXI : st === 'bus' ? BUS : st === 'truck' ? TRUCK_PAINTS[0] : st === 'tipper' ? TRUCK_PAINTS[4] : PAINTS[(i * 3) % PAINTS.length], lights: 0, lean: bike ? -0.13 : 0, hp: 100, dk: 0, wreck: false, fireT: 0 };
+    const c = standing({ style: st, si, kvx: 0, kvz: 0, kw: 0, x, y: heightAt(x, z), z, h, c: st === 'c3' ? C3_VARS[s[1]] : st === 'taxi' ? TAXI : st === 'bus' ? BUS : st === 'truck' ? TRUCK_PAINTS[0] : st === 'tipper' ? TRUCK_PAINTS[4] : PAINTS[(i * 3) % PAINTS.length], lights: 0, lean: bike ? -0.13 : 0, hp: 100, dk: 0, wreck: false, fireT: 0 });
     world.cars.left.push(c); toast(spawnName(i), 1800);
 }
 // (0.32.0) the drive-in workshops (src/sim/bay.js): the door's logic each step, the car held and unhurt behind it, the
@@ -4430,9 +4486,9 @@ MyPC.init({
             bootMark('shaders');
             await initBasis('assets/tex/basis_transcoder.js' + V, 'assets/tex/basis_transcoder.wasm' + V);
             albedo = await loadArray('assets/tex/albedo.ktx2' + V, false); MyPC.progress(0.25);
-            normals = await loadArray('assets/tex/normal.ktx2' + V, true); MyPC.progress(0.3);
+            normals = await loadArray('assets/tex/normal.ktx2' + V, true, 2); MyPC.progress(0.3);
             bootMark('textures');
-            clouds = cloudTexture(); shadow = shadowTarget(G.shadowSize); shadowBack = shadowTarget(G.shadowSize); if (!shadowBack) shadow = null; emptyVao = gl.createVertexArray();
+            clouds = cloudTexture(); shadowMaps(); emptyVao = gl.createVertexArray();
             await loadChopper('', V);                                                             // (0.21.0) the helicopter's model
             await loadAir('', V);                                                                 // (0.28.0) the airplane's and the RC models
             await loadPolice('', V);                                                              // (0.44.0) the owner's police cars
@@ -4505,6 +4561,7 @@ MyPC.init({
         if (/[?&]rain\b/.test(location.search)) { setWeather(2, true); weather.rain = weather.want = 1; weather.held = true; }   // dev: rain
         if (/[?&]weather=(\w+)/.test(location.search) && KINDS.indexOf(RegExp.$1) >= 0) { setWeather(KINDS.indexOf(RegExp.$1), true); weather.held = true; }   // dev: one kind, held
         initPlay(hud, {});
+        warmShaders();                                 // (0.75.0: every shader drawn once now, not at its first use in play)
         initCmdWheel(hud, { t: () => t, can: (id) => copCan(id) });   // (0.41.0)
         copInit(copEnv);
         initBigmap({ t: () => t, pads: () => (KM.on ? 0 : MyPC.gamepad && MyPC.gamepad.pads ? MyPC.gamepad.pads().length : 0), placeName: placeLabel,
@@ -4544,8 +4601,8 @@ MyPC.init({
         if (/[?&]nopvs\b/.test(location.search)) G.pvs = false;          // dev: no visibility table
         if (/[?&]route=(\d+)/.test(location.search)) { BR_SEG = +RegExp.$1; setTimeout(startRoute, 300); }   // dev: the benchmark, N s a stretch
         if (/[?&]dev\b/.test(location.search) && /[?&]fightlab\b/.test(location.search)) labToggle(true, hud);   // (COMBAT.md: the fight lab from the start)
-        if (/[?&]dev\b/.test(location.search)) window.SK = { EASE, boneNow, liveF, flee, rumble, buzz, canRumble, A60, layout, kindNow: () => devKind, onButton, AR, CUST, menuGo, CMDS: COP_CMDS, stationMenu: () => { shops.near = stationShop(); openShop(); }, shopMenuOf: (id) => { shops.near = SHOPS.find(q => q.id === id); shopAt = ''; openShop(); },   /* (0.48.0 tests/menus.mjs) */ startPlayRec, quitSave, callPatrol, caseInfo, patrolInfo, myPatrol, PCARS, TCAR, cop, copOrder, openCmdWheel, closeCmdWheel, cw, copReset, career, wu, storyCur: () => !!story.cur, switchCareer, stationShop, crime, careerHeat: () => heat.level, missionList, stationHidden: () => ageHidden(stationShop()), callPatrol, stationUse: (id, at) => shopEnv.station(at ? SHOPS.find(q => q.id === at) : stationShop(), id), clo, cancelJob, leaveCar, rcEnd, startRace, droneAt: (k, x, z, h) => { setSea(world.I.seaY); placePlayer(x, z, h); rcLaunch(k, player.x, player.y, player.z, h); airK = 2; camMode = 7; rcHp = player.hp; hudText(); }, circ, CIRCUITS, parOf, racers, tesla, teslaStep, autoOn, autoOff, TCH, touchPlay, onInput, pinsOf, spy, startSpy, SPY, jobs, locks, lock, lockOf, tryEnter, carNear, seq, bay, BAYS, rc, rcStart, ownCarNear, pick, garageList: () => garage.list, plane, AIRM, flyPlane, leavePlane, putPlane, airKind: () => airK, mil, BASES, parkAtBase, clearGuards, milAlarm, openSea, moor, MOORS, TIMES, DC, nearReady, SJOB, dropHalfBuilt, street, streetPick, shopPlays, housePlays, spellOf, soundNow: () => SND, shopList: SHOPS, minute: () => clock.min, gameTime: () => time, beginStory: begin, salmaSaid, salmaSeen, goneCount, heatNow: heat, mis: mission, storyNow: story, input: (a) => { onInput(a, true, false, 'remote'); onInput(a, false, false, 'remote'); }, chop, CHOP, putChopper, flyChopper, leaveChopper, spawnChopper, ambienceNow, depots, CARDIAG, carDiag, carSelfTest, carQuality: (q) => { G.carq = q; carQuality(q); }, lite, storyPhoto, safeInput, voice, radioLine, gpsLine, quay, boats, boardBoat, leaveBoat, makeBoat, safe, storyHooks, driveIn: (x, z, h, st, paint) => { if (drive.on) leaveCar(); if (player.on) hidePlayer(); enterCar(x, z, h, st, paint, true); camMode = 3; hudText(); }, COCK, cockpitOn, susMoving, SUS, susNow, susReset, quitSave, spawnVehicle, SPAWN, C3_VARS, shopRows, useGood, goodState, RINGS, PHS, clo, wd, wdInput, openWardrobe: () => openWardrobe(), applyOutfit: (w) => applyOutfit(player.P, w), shadowAuto: () => ({ off: shAuto, n: stats.shAuto || 0, res: resIdx }), fakeLate: (v) => { devLate = v; }, missionFail: fail, mem, memLine, memGreeting, memSave, memLoad, WIT, silenceWitness, aimHold: (on) => { devAim = !!on; }, routines, socialStep, carAlarm, ringStep, noteSound, alarmOn, ringOn, LERP, talk, talkNear, talkOpen, talkInput, talkClose, salmaP, salmaOpts, salmaPick, MK, askPartner, sendHome, partnerOn, partnerOffer, hero, setMature, matureToggle, text: () => t, rag, streamingBusy, lotsNear: (r) => { let n = 0; for (const c of world.chunks) if (Math.hypot(c.cx - eye[0], c.cz - eye[2]) < r) n += c.lots.length; return n; }, F: FOCUS, clearAgents, hurtPlayer, hurt, fate, respawnNow: () => respawn(), focus, focusDebug, setCharacter, focusButton, TITLE_CAM, openMenu, room, club, inside, enterClub, leaveClub, mixNow: () => mix, stopWhen: (f) => { stopWhen = f; }, carDoor, twoHanded, BIZ, bizStep, wreck, damageCar, setCondition, resetPolice, streetHeading, ctl, menuState, bigmap, openBigmap, bigmapInput, fire, saveGame: () => saveGame(tod), loadGame, GOODS, openShop: () => padInteract(), shopScreen: () => { shopAt = ''; openShop(); }, world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
-            agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, weaponPose, carCount, kw: () => KEY_WPN, openBigmap, bigmapInput, bigmapButton, weather, SHOPS, shops, jobs, PAINTS, hold: (v) => { hold = v; }, isHeld: () => hold, eye, look, ride, camMode: () => camMode, heightAt, onStreet, insideLot, startFight, FIGHTERS, setWeather, KINDS, nearestRoad, streetAt, cine, getOut,
+        if (/[?&]dev\b/.test(location.search)) window.SK = { warmShaders, EASE, boneNow, liveF, flee, rumble, buzz, canRumble, A60, layout, kindNow: () => devKind, onButton, AR, CUST, menuGo, CMDS: COP_CMDS, stationMenu: () => { shops.near = stationShop(); openShop(); }, shopMenuOf: (id) => { shops.near = SHOPS.find(q => q.id === id); shopAt = ''; openShop(); },   /* (0.48.0 tests/menus.mjs) */ startPlayRec, quitSave, callPatrol, caseInfo, patrolInfo, myPatrol, PCARS, TCAR, cop, copOrder, openCmdWheel, closeCmdWheel, cw, copReset, career, wu, storyCur: () => !!story.cur, switchCareer, stationShop, crime, careerHeat: () => heat.level, missionList, stationHidden: () => ageHidden(stationShop()), callPatrol, stationUse: (id, at) => shopEnv.station(at ? SHOPS.find(q => q.id === at) : stationShop(), id), clo, cancelJob, leaveCar, rcEnd, startRace, droneAt: (k, x, z, h) => { setSea(world.I.seaY); placePlayer(x, z, h); rcLaunch(k, player.x, player.y, player.z, h); airK = 2; camMode = 7; rcHp = player.hp; hudText(); }, circ, CIRCUITS, parOf, racers, tesla, teslaStep, autoOn, autoOff, TCH, touchPlay, onInput, pinsOf, spy, startSpy, SPY, jobs, locks, lock, lockOf, tryEnter, carNear, seq, bay, BAYS, rc, rcStart, ownCarNear, pick, garageList: () => garage.list, plane, AIRM, flyPlane, leavePlane, putPlane, airKind: () => airK, mil, BASES, parkAtBase, clearGuards, milAlarm, openSea, moor, MOORS, TIMES, DC, nearReady, SJOB, dropHalfBuilt, street, streetPick, shopPlays, housePlays, spellOf, soundNow: () => SND, shopList: SHOPS, minute: () => clock.min, gameTime: () => time, beginStory: begin, salmaSaid, salmaSeen, goneCount, heatNow: heat, mis: mission, storyNow: story, input: (a) => { onInput(a, true, false, 'remote'); onInput(a, false, false, 'remote'); }, chop, CHOP, putChopper, flyChopper, leaveChopper, spawnChopper, ambienceNow, depots, CARDIAG, carDiag, carSelfTest, carQuality: (q) => { G.carq = q; carQuality(q); }, lite, storyPhoto, safeInput, voice, radioLine, gpsLine, quay, boats, boardBoat, leaveBoat, makeBoat, safe, storyHooks, driveIn: (x, z, h, st, paint) => { if (drive.on) leaveCar(); if (player.on) hidePlayer(); enterCar(x, z, h, st, paint, true); camMode = 3; hudText(); }, COCK, cockpitOn, susMoving, SUS, susNow, susReset, quitSave, spawnVehicle, SPAWN, C3_VARS, shopRows, useGood, goodState, RINGS, PHS, clo, wd, wdInput, openWardrobe: () => openWardrobe(), applyOutfit: (w) => applyOutfit(player.P, w), shadowAuto: () => ({ off: shAuto, n: stats.shAuto || 0, res: resIdx }), fakeLate: (v) => { devLate = v; }, missionFail: fail, mem, memLine, memGreeting, memSave, memLoad, WIT, silenceWitness, aimHold: (on) => { devAim = !!on; }, routines, socialStep, carAlarm, ringStep, noteSound, alarmOn, ringOn, LERP, talk, talkNear, talkOpen, talkInput, talkClose, salmaP, salmaOpts, salmaPick, MK, askPartner, sendHome, partnerOn, partnerOffer, hero, setMature, matureToggle, text: () => t, rag, streamingBusy, lotsNear: (r) => { let n = 0; for (const c of world.chunks) if (Math.hypot(c.cx - eye[0], c.cz - eye[2]) < r) n += c.lots.length; return n; }, F: FOCUS, clearAgents, hurtPlayer, hurt, fate, respawnNow: () => respawn(), focus, focusDebug, setCharacter, focusButton, TITLE_CAM, openMenu, room, club, inside, enterClub, leaveClub, mixNow: () => mix, stopWhen: (f) => { stopWhen = f; }, carDoor, twoHanded, BIZ, bizStep, wreck, damageCar, setCondition, resetPolice, streetHeading, ctl, menuState, bigmap, openBigmap, bigmapInput, fire, saveGame: () => saveGame(tod), loadGame, GOODS, openShop: () => padInteract(), shopScreen: () => { shopAt = ''; openShop(); }, world, G, get S() { return S; }, stats, gpu, B, BR, crowd, TC_NAMES, drive, dbg, player, seq, snd, arms, fx, combatStep, placePlayer, cam: () => camMode,
+            agents, spawnAgent, setHostile, heat, game, mission, crime, story, getIn, enterCar, onFoot: () => onFoot(), startEnter, hurt, weaponPose, carCount, kw: () => KEY_WPN, openBigmap, bigmapInput, bigmapButton, weather, SHOPS, shops, jobs, PAINTS, hold: (v) => { hold = v; }, drawAs74, isHeld: () => hold, eye, look, ride, camMode: () => camMode, heightAt, onStreet, insideLot, startFight, FIGHTERS, setWeather, KINDS, nearestRoad, streetAt, cine, getOut,
             inPlaza, crossingPlace, roadsNear, bot, botStart: () => { bot.on = true; world.onTileData = tileData; world.noTraffic = true; crowd.frozen = true; }, botRoads: scanRoads, botDrive, botCoverage, botDriveStart: (x, z, h) => { bot.on = true; setClock(720); clock.rate = 0; todNow = tod = 0; world.noTraffic = true; crowd.frozen = true; if (player.on) hidePlayer(); botDriveStart(x, z, h); camMode = 3; hudText(); }, botCross: scanCrossings, botNet: scanNetwork,   // (the city bot: tools/citybot.mjs)
             lookAt: (x, z) => { freeYaw = Math.atan2(x - camPos[0], z - camPos[2]); }, busy: () => streamingBusy(),
             cruise: (v) => { devCruise = v; }, cruiseV: () => devCruise, ragClear, devThrow, HL, cycleLights, myLights, CARL, cpu: () => [cpuMs, frameUpd], DIAG, prof: (on, gpuTimers) => { if (on) { PF.fill(0); pfOn = true; gpuT.on = !!gpuTimers; gpuT.ms.fill(0); gpuT.draws.fill(0); gpuT.frames = 0; return null; } pfOn = false; gt(-1, stats.draws); gtPoll(); gpuT.on = false; const r = {}; for (let i = 0; i < PF_NAMES.length; i++) r[PF_NAMES[i]] = +PF[i].toFixed(2); r.gpu = null; if (gpuT.ext && gpuT.frames) { r.gpu = { frames: gpuT.frames }; for (let i = 0; i < GT_NAMES.length; i++) { r.gpu[GT_NAMES[i]] = +(gpuT.ms[i] / gpuT.frames).toFixed(3); r.gpu["n_" + GT_NAMES[i]] = Math.round(gpuT.draws[i] / Math.max(1, PF[21])); } } return r; }, fighter, fightReset, fistInput, kickTry, fightDev, reactsOf: reactLevel, lab, labToggle: (on) => labToggle(on, hud), labDummy, TEXT, isOpen, enterPlace: (id) => { const S = SHOPS.find(q => q.id === id); if (!S) return false; shops.near = S; shopOrClub(); return true; }, shopAt: () => shopAt, roomInteract: () => roomInteract(), shake, shakeAt, groundAt, terrainAt, parkInfo, JACK, jackNear: (x, z) => { const Q = ejectPerson(x, heightAt(x, z), z, player.x, player.z); if (Q) carjacked(Q); return !!Q; }, gpsCheck: () => {                                              // (0.13.1, the city bot: every place from Place de France, walking and driving; the old walking way for comparison)

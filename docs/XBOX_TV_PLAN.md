@@ -1,6 +1,6 @@
 # Xbox support, TV speed, animations and graphics: the plan (2026-12-22, on 0.71.0)
 
-Status: **step 1 done (0.72.0); step 2 done (My PC builds 220 and 221, game 0.73.0), to be tried on a real Xbox; step 3 done (0.74.0); step 4 next.** One release per step, each measured before and after.
+Status: **step 1 done (0.72.0); step 2 done (My PC builds 220 and 221, game 0.73.0), to be tried on a real Xbox; step 3 done (0.74.0); step 4 done (0.75.0), to be measured on the TV (Measure & send); step 5 next.** One release per step, each measured before and after.
 
 Marks: **[run]** seen in a real browser run, **[code]** read in the code, **[web]** from a web page, not tried on a console.
 There is no Xbox and no Samsung TV here: steps 2, 4, 5 and 6 need the owner's "Measure and send" on both to be called done.
@@ -82,6 +82,21 @@ the police car): nothing to fix.
 4. **No hitch on first sight:** every shader variant drawn once behind the loading screen (`todo.md` item 12).
 
 Kept: no depth pre-pass (it slowed the TV in 0.45.0).
+
+**Done in 0.75.0, not yet measured on the TV.** On the owner's PC (Intel HD 530, the chip's own timers, the same street drawn both ways):
+1920 wide 16.3 -> 13.4 ms a frame (walls 7.8 -> 4.9); 960 wide: walls 4.3 -> 3.3, the whole frame the same within this PC's
+noise (12.4 -> 11.7). Measure & send draws the same street as 0.74.0 and as now, one after the other: that is the number that counts.
+
+1. **Clothes: not baked.** Measured first: the patterns are 0.4-0.5 of the people's 3.2 ms; most of it is their triangles. So the people nearest
+   keep their full shape a little less far (7 / 24 m at Short, 8 / 30 at Medium, 9 / 36 at Far; were 9 / 26, 12 / 34, 14 / 42 at a 1080p picture).
+2. **Walls and ground:** the faces turned away from the camera are no longer drawn (buildings, windows, street furniture, people; not cars nor the ground; it also removed the
+   neighbour's windows that showed through walls as white panels), the sun's shadow and the relief are read only where the sun reaches.
+3. **Garbage:** people against cars no longer reads every car for every person (it was the largest source in a chase: about 17 % less in all);
+   every parked, left and mission car has one shape in memory. Left: the car's own physics step, the crowd, `carMove` (small numbers made while
+   the browser warms up, not objects).
+4. **No hitch on first sight:** every shader is used once behind the loading screen (the people's first use alone took 266 ms here, in play).
+   With the processor slowed six times: the longest pause while driving 129 -> 89 ms, standing 119 -> 76. The city map's land, the
+   streets' paint and the shops' signs are now made in small pieces.
 
 ## Step 5: graphics
 

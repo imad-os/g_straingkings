@@ -6,9 +6,9 @@
 // node tests/view-exit.mjs
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const { Vehicle, SPECS } = await import(path.join(ROOT, 'src/sim/vehicle.js'));
+const { Vehicle, SPECS } = await import(pathToFileURL(path.join(ROOT, 'src/sim/vehicle.js')).href);
 let fails = 0; const ok = (c, w) => { console.log((c ? 'ok   ' : 'FAIL ') + w); if (!c) fails++; };
 // a flat ground
 const track = { query(x, z, hint, q) { q.y = 0; q.nx = 0; q.ny = 1; q.nz = 0; q.i = 0; q.off = 0; q.s = 0; q.d = 0; return q; } }, Q = { y: 0, i: 0, off: 0, s: 0, d: 0 };
@@ -51,6 +51,6 @@ const cb = fs.readFileSync(path.join(ROOT, 'src/sim/combat.js'), 'utf8');
 ok(/if \(!\(t >= 1 && t <= range \+ 4\)\) continue;/.test(cb) && /if \(!\(a < bs\)\) continue;/.test(cb) && /if \(!\(d <= range\) \|\| d < 0\.3\) continue;/.test(cb), 'aim assist and lock-on: written so a NaN fails');
 { const t = NaN, range = 35, a = NaN, bs = 0.05; ok(!(t >= 1 && t <= range + 4) && !(a < bs), 'a NaN distance and angle are skipped'); }
 ok(/if \(isFinite\(ey \+ ep \+ k\)\)/.test(cb), "the aim's pull never writes a NaN into the camera");
-const mj = fs.readFileSync(path.join(ROOT, 'src/main.js'), 'utf8');
+const mj = fs.readFileSync(path.join(ROOT, 'src/main.js'), 'utf8').replace(/\r\n/g, '\n');
 ok(/\n    camGuard\(\);\n\}\n/.test(mj) && /function camGuard\(\)/.test(mj), 'the camera net runs at the end of every camera update');
 console.log(fails ? fails + ' failed' : 'all passed'); process.exit(fails ? 1 : 0);

@@ -7,7 +7,7 @@
 // until Mourad's workshop takes it out (25 000 DH, the bay's 'untrack' row). Autopilot: the phone's Maps > Autopilot with a
 // destination: the car drives the GPS route itself (keeps its lane, slows for corners, brakes for the car or the person
 // ahead); any steering, brake or handbrake of his takes over. Nothing allocated per step.
-import { world, heightAt } from '../world/world.js';
+import { world, standing, heightAt } from '../world/world.js';
 import { drive } from './drive.js';
 import { nav } from './nav.js';
 import { story } from './missions.js';
@@ -39,7 +39,7 @@ export function teslaStep(px, pz, seen, covered) {
     const ex = s[0] - px, ez = s[1] - pz, y = heightAt(s[0], s[1]);
     if (ex * ex + ez * ez < 144 || (!covered && ex * ex + ez * ez < 150 * 150 && seen(s[0], y, s[1]))) return;
     T.day = day;
-    T.rec = { style: 'tesla', si: C.styles.indexOf('tesla'), kvx: 0, kvz: 0, kw: 0, x: s[0], y, z: s[1], h: s[2], c: PAINTS[day % PAINTS.length], lights: 0, lean: 0, hp: 100, dk: 0, wreck: false, fireT: 0, fixed: true, tesla: true, trk: 1, v: 0 };
+    T.rec = standing({ style: 'tesla', si: C.styles.indexOf('tesla'), kvx: 0, kvz: 0, kw: 0, x: s[0], y, z: s[1], h: s[2], c: PAINTS[day % PAINTS.length], lights: 0, lean: 0, hp: 100, dk: 0, wreck: false, fireT: 0, fixed: true, tesla: true, trk: 1, v: 0 });
     C.left.push(T.rec);
 }
 // is the car he drives a tracked Tesla? (his registered one: its record's trk; a stolen one always)

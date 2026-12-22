@@ -8,7 +8,7 @@ import { Vehicle, SPECS } from './vehicle.js';
 import { Bike, BIKE_SPECS } from './bike.js';
 import { STYLES } from '../world/car.js';
 import { BIKES } from '../world/bike.js';
-import { world, heightAt, GQ, groundQ, groundV, onStreet, nearestRoad, COLL_R, COLL_S, HALF_L, BOX_W, isBig, insideBuilding, IBQ, insideBuildingQ } from '../world/world.js';
+import { world, standing, heightAt, GQ, groundQ, groundV, onStreet, nearestRoad, COLL_R, COLL_S, HALF_L, BOX_W, isBig, insideBuilding, IBQ, insideBuildingQ } from '../world/world.js';
 import { focusCollision } from './focus.js';
 import { carDamage } from './wreck.js';
 
@@ -287,7 +287,7 @@ function P_MOVING(o) { return !!world.cars && world.cars.moving.indexOf(o) >= 0;
 function detach(o, Fx, Fz, x, z, mo) {
     const C = world.cars, sh = Math.sin(o.h), ch = Math.cos(o.h), ov = o.v || 0, bike = o.si === 4 || o.si === 5 || o.si === 14;
     const L = HALF_L[o.si], W = BOX_W[o.si], I = mo * (4 * L * L + 4 * W * W) / 12, cx = x - o.x, cz = z - o.z;
-    const r = { style: o.style, si: o.si, kvx: sh * ov + Fx / mo, kvz: ch * ov + Fz / mo, kw: (cz * Fx - cx * Fz) / I, x: o.x, y: o.y, z: o.z, h: o.h, c: o.c, lights: 0, lean: 0, hp: o.hp, dk: o.dk || 0, wreck: false, fireT: 0, knocked: true };
+    const r = standing({ style: o.style, si: o.si, kvx: sh * ov + Fx / mo, kvz: ch * ov + Fz / mo, kw: (cz * Fx - cx * Fz) / I, x: o.x, y: o.y, z: o.z, h: o.h, c: o.c, lights: 0, lean: 0, hp: o.hp, dk: o.dk || 0, wreck: false, fireT: 0, knocked: true });
     if (bike) r.lean = (cx * ch - cz * sh) > 0 ? -1.42 : 1.42;
     C.left.push(r);
     if (KN.length >= KN_MAX) { const q = KN.shift(); q.kvx = q.kvz = q.kw = 0; } KN.push(r);

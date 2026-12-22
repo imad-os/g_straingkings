@@ -1,7 +1,7 @@
 // (0.18.0) Where the buses and the trucks stand: a few kerbside places round the city, each with its vehicle, to walk up to and
 // drive away as any car (taking one is a theft). Placed on the nearest wide enough street when he comes near, out of his sight
 // (or behind the loading cover); once taken, another stands there again after he is far away. Called twice a second.
-import { world, heightAt, nearestRoad, streetHeading, onStreet, insideBuilding } from '../world/world.js';
+import { world, standing, heightAt, nearestRoad, streetHeading, onStreet, insideBuilding } from '../world/world.js';
 import { BUS } from '../world/car.js';
 import { TRUCK_PAINTS } from '../world/truck.js';
 
@@ -50,7 +50,7 @@ export function depotStep(px, pz, seen, covered) {
         const s = D.spot; if (!s) continue;
         const ex = s[0] - px, ez = s[1] - pz, e2 = ex * ex + ez * ez, y = heightAt(s[0], s[1]);
         if (e2 < 144 || (!covered && e2 < 150 * 150 && seen(s[0], y, s[1]))) continue;
-        D.rec = { style: D.style, si: C.styles.indexOf(D.style), kvx: 0, kvz: 0, kw: 0, x: s[0], y, z: s[1], h: s[2], c: D.c, lights: 0, lean: 0, hp: 100, dk: 0, wreck: false, fireT: 0, fixed: true, depot: true, v: 0 };
+        D.rec = standing({ style: D.style, si: C.styles.indexOf(D.style), kvx: 0, kvz: 0, kw: 0, x: s[0], y, z: s[1], h: s[2], c: D.c, lights: 0, lean: 0, hp: 100, dk: 0, wreck: false, fireT: 0, fixed: true, depot: true, v: 0 });
         C.left.push(D.rec);
     }
 }

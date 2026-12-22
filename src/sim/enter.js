@@ -5,7 +5,7 @@
 // there (world.cars.left, the 8 most recent). Two-wheelers (Phase 3): he steps to its left side and swings onto the seat,
 // rides it in sight (src/sim/player.js rideSync), gets off at a stop and leaves it on its stand; a hard hit throws him off
 // (it lies on its side, he falls and gets up, hurt by the speed of the hit). No allocation per step.
-import { world, isBike, isBig, HALF_L, BOX_W } from '../world/world.js';
+import { world, standing, isBike, isBig, HALF_L, BOX_W } from '../world/world.js';
 import { ejectPerson, clipOf } from '../world/people.js';
 import { player, placePlayer, hidePlayer, knockDown } from './player.js';
 import { hurtPlayer } from './agents.js';
@@ -177,7 +177,7 @@ export function stepExit(dt) {
             if (!isBike(drive.si)) { seq.phase = 4; seq.t = 0; carDoor.car = null; carDoor.si = drive.si; carDoor.door = Math.max(0, doorOfSeat(drive.si, seq.seat)); carDoor.close = false; return false; }   // a car: the door first
             carOrigin(ORG);
             const yaw = v.yaw(), C = world.cars, bike = isBike(drive.si);
-            const rec = { style: STYLES[drive.si], si: drive.si, kvx: 0, kvz: 0, kw: 0, x: ORG[0], y: ORG[1], z: ORG[2], h: yaw, c: drive.paint, lights: (drive.si === 3 || drive.patrol) && drive.hp > 0 ? 2 : 0, lean: bike ? -0.13 : 0, hp: 100, dk: 0, wreck: false, fireT: 0, patrol: drive.patrol, mdl: drive.mdl, own: drive.own, patrol: drive.patrol, mdl: drive.mdl, up: drive.up, trk: drive.trk, tesla: drive.style === 'tesla' };
+            const rec = standing({ style: STYLES[drive.si], si: drive.si, kvx: 0, kvz: 0, kw: 0, x: ORG[0], y: ORG[1], z: ORG[2], h: yaw, c: drive.paint, lights: (drive.si === 3 || drive.patrol) && drive.hp > 0 ? 2 : 0, lean: bike ? -0.13 : 0, hp: 100, dk: 0, wreck: false, fireT: 0, patrol: drive.patrol, mdl: drive.mdl, own: drive.own, patrol: drive.patrol, mdl: drive.mdl, up: drive.up, trk: drive.trk, tesla: drive.style === 'tesla' });
             C.left.push(rec); leftCar(rec);
             let n = 0; for (let i = 0; i < C.left.length; i++) if (!C.left[i].fixed) n++;
             if (n > 8) for (let i = 0; i < C.left.length; i++) if (!C.left[i].fixed && !C.left[i].own && !C.left[i].patrol) { C.left.splice(i, 1); break; }   // the oldest he left (not the fight club's)
@@ -194,7 +194,7 @@ export function stepExit(dt) {
         if (seq.t < 0.4) return false;
         carOrigin(ORG);
         const yaw = v.yaw(), C = world.cars;
-        const rec = { style: STYLES[drive.si], si: drive.si, kvx: 0, kvz: 0, kw: 0, x: ORG[0], y: ORG[1], z: ORG[2], h: yaw, c: drive.paint, lights: (drive.si === 3 || drive.patrol) && drive.hp > 0 ? 2 : 0, lean: 0, hp: 100, dk: 0, wreck: false, fireT: 0, patrol: drive.patrol, mdl: drive.mdl, own: drive.own, patrol: drive.patrol, mdl: drive.mdl, up: drive.up, trk: drive.trk, tesla: drive.style === 'tesla' };
+        const rec = standing({ style: STYLES[drive.si], si: drive.si, kvx: 0, kvz: 0, kw: 0, x: ORG[0], y: ORG[1], z: ORG[2], h: yaw, c: drive.paint, lights: (drive.si === 3 || drive.patrol) && drive.hp > 0 ? 2 : 0, lean: 0, hp: 100, dk: 0, wreck: false, fireT: 0, patrol: drive.patrol, mdl: drive.mdl, own: drive.own, patrol: drive.patrol, mdl: drive.mdl, up: drive.up, trk: drive.trk, tesla: drive.style === 'tesla' });
         C.left.push(rec); leftCar(rec);
         let n = 0; for (let i = 0; i < C.left.length; i++) if (!C.left[i].fixed) n++;
         if (n > 8) for (let i = 0; i < C.left.length; i++) if (!C.left[i].fixed && !C.left[i].own && !C.left[i].patrol) { C.left.splice(i, 1); break; }
@@ -237,7 +237,7 @@ export function bailOut(v, quiet) {                                  // quiet: t
     if (!drive.on || !isBike(drive.si)) return;
     const b = drive.veh, R = b.R, C = world.cars; carOrigin(ORG);
     const yaw = b.yaw(), fx = Math.sin(yaw), fz = Math.cos(yaw), side = b.lean > 0 ? 1 : -1;
-    const rec = { style: STYLES[drive.si], si: drive.si, kvx: 0, kvz: 0, kw: 0, x: ORG[0], y: ORG[1], z: ORG[2], h: yaw, c: drive.paint, lights: 0, lean: side * 1.42, hp: 100, dk: 0, wreck: false, fireT: 0, own: drive.own, patrol: drive.patrol, mdl: drive.mdl, up: drive.up, trk: drive.trk, tesla: drive.style === 'tesla' };
+    const rec = standing({ style: STYLES[drive.si], si: drive.si, kvx: 0, kvz: 0, kw: 0, x: ORG[0], y: ORG[1], z: ORG[2], h: yaw, c: drive.paint, lights: 0, lean: side * 1.42, hp: 100, dk: 0, wreck: false, fireT: 0, own: drive.own, patrol: drive.patrol, mdl: drive.mdl, up: drive.up, trk: drive.trk, tesla: drive.style === 'tesla' });
     C.left.push(rec); leftCar(rec);
     let n = 0; for (let i = 0; i < C.left.length; i++) if (!C.left[i].fixed) n++;
     if (n > 8) for (let i = 0; i < C.left.length; i++) if (!C.left[i].fixed && !C.left[i].own && !C.left[i].patrol) { C.left.splice(i, 1); break; }

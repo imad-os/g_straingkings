@@ -7,7 +7,7 @@
 // where he left it and goes up all the same. One car burns at a time (his), three shells smoulder at most. Fixed pools,
 // nothing is allocated per step.
 import { drive, carOrigin } from './drive.js';
-import { world, HALF_L, BOX_W } from '../world/world.js';
+import { world, standing, HALF_L, BOX_W } from '../world/world.js';
 import { STYLES } from '../world/car.js';
 import { BIKES } from '../world/bike.js';
 import { spawnFx, fx } from '../world/fx.js';
@@ -124,7 +124,7 @@ export function leftCar(c) {
 // shell is left in the street (dropDriven, src/main.js respawn)
 function blowDriven() {
     const v = drive.veh; carOrigin(P);
-    const c = { style: NAMES[drive.si], si: drive.si, kvx: 0, kvz: 0, kw: 0, x: P[0], y: P[1], z: P[2], h: v.yaw(), c: drive.paint, lights: 0, lean: drive.veh.bike ? 1.42 : 0, hp: 0, dk: 0.85, wreck: true, fireT: BLOW_T };
+    const c = standing({ style: NAMES[drive.si], si: drive.si, kvx: 0, kvz: 0, kw: 0, x: P[0], y: P[1], z: P[2], h: v.yaw(), c: drive.paint, lights: 0, lean: drive.veh.bike ? 1.42 : 0, hp: 0, dk: 0.85, wreck: true, fireT: BLOW_T });
     wreck.driven = c;
     drivenSpot();
     drive.fireT = -100;
@@ -246,7 +246,7 @@ function ignite(c) {
     addBurn(r);
 }
 function shellOf(c, lights) {
-    const r = { style: c.style, si: c.si, kvx: 0, kvz: 0, kw: 0, x: c.x, y: c.y, z: c.z, h: c.h, c: c.c.slice(), lights, lean: 0, hp: 0, dk: 0.55, wreck: false, fireT: 0 };
+    const r = standing({ style: c.style, si: c.si, kvx: 0, kvz: 0, kw: 0, x: c.x, y: c.y, z: c.z, h: c.h, c: c.c.slice(), lights, lean: 0, hp: 0, dk: 0.55, wreck: false, fireT: 0 });
     world.cars.left.push(r); return r;
 }
 let poolT = 0;

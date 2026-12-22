@@ -64,7 +64,8 @@ const settle = async (page) => { await page.waitForFunction(() => window.SK.LOAD
     await page.waitForFunction(() => !window.SK.LOAD.on, null, { polling: 300, timeout: 120000 }).catch(() => {});
     await page.evaluate(() => { window.SK.game.money = 2000; });
     const S = await page.evaluate(() => { const S = window.SK.SHOPS.find(q => q.id === 'home'); return { x: S.px, z: S.pz, h: S.h }; });
-    await page.evaluate((S) => { const K = window.SK; K.drv(S.x + Math.cos(S.h) * 3, S.z - Math.sin(S.h) * 3, S.h + 1.57, [0.62, 0.08, 0.06], true); K.setCondition(60); }, S);
+    await page.evaluate((S) => { const K = window.SK; K.drv(S.x + Math.cos(S.h) * 3, S.z - Math.sin(S.h) * 3, S.h + 1.57, [0.62, 0.08, 0.06], true); K.setCondition(60);
+        const G = { id: K.garage.next++, style: K.drive.style, plate: '12345 | \u0623 | 40', paint: 0, rgb: Array.from(K.drive.paint), hp: 60, at: '', up: 0, trk: 0 }; K.garage.list.push(G); K.drive.own = G.id; }, S);   // (since 0.39.0 only a registered car is stored: as garage.js regCar, paid at a workshop)
     await settle(page); await page.waitForTimeout(1500);
     const prompt = await page.textContent('#hud .prompt').catch(() => '');
     await shot(page, '01-at-the-garage');
@@ -82,7 +83,7 @@ const settle = async (page) => { await page.waitForFunction(() => window.SK.LOAD
     const m0 = (await V(page)).money;
     await page.evaluate(() => window.SK.phoneInput('confirm')); await page.waitForTimeout(500);
     v = await V(page);
-    check('WAiNK: My vehicles, bring it', r0.rows[0] === 'My vehicles' && v.del && v.money === m0 - 150, r0.rows.slice(0, 2).join(' | ') + ' · paid ' + (m0 - v.money));
+    check('WAiNK: My vehicles, bring it', r0.rows[0] === 'My vehicles' && v.del && v.money === m0 - 250, r0.rows.slice(0, 2).join(' | ') + ' · paid ' + (m0 - v.money));
     await page.evaluate(() => window.SK.openPhone(false));
     const came = await page.waitForFunction(() => { const D = window.SK.garage.del; if (D) window.__dt = Math.round(D.t); return !D; }, null, { polling: 500, timeout: 180000 }).then(() => true).catch(() => false);
     const car = await page.evaluate(() => { const K = window.SK, c = K.world.cars.left.find(q => q.own > 0), p = K.player; return c ? { d: Math.round(Math.hypot(c.x - p.x, c.z - p.z)), hp: c.hp, x: c.x, z: c.z, h: c.h, c: Array.from(c.c) } : null; });

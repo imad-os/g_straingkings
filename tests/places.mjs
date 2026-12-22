@@ -38,7 +38,7 @@ const sum = await page.evaluate(() => { const K = window.SK, S = K.SHOPS, n = {}
     let minD = 1e9; const C = S.filter(s => s.kind === 'club'); for (let i = 0; i < C.length; i++) for (let j = i + 1; j < C.length; j++) minD = Math.min(minD, Math.hypot(C[i].px - C[j].px, C[i].pz - C[j].pz));
     const diff = (a, b) => a.filter(x => !b.includes(x)).length + b.filter(x => !a.includes(x)).length;
     const chains = {}; for (const k of ['club', 'biz', 'guns', 'courier']) { const L = S.filter(s => (k === 'club' ? s.kind === 'club' || s.id === 'phare' : s.kind === k && s.id !== 'phare') && s.offer); chains[k] = L.slice(1).map((s, i) => diff(L[i].offer, s.offer)); }
-    const tpl = S.filter(s => s.kind !== 'race' && s.kind !== 'fight' && s.kind !== 'respray' && !s.tpl).map(s => s.id);
+    const tpl = S.filter(s => !['race', 'police', 'station', 'parking', 'fuel', 'bus', 'garage'].includes(s.kind) && s.kind !== 'fight' && s.kind !== 'respray' && !s.tpl).map(s => s.id);
     return { n, clubs, minD: Math.round(minD), chains, tpl, offers: S.filter(s => s.offer).slice(0, 4).map(s => s.id + ':' + s.offer.join('/')) }; });
 check('counts', sum.clubs === 20 && sum.n.biz === 11 && sum.n.guns === 2 && sum.n.courier === 3 && sum.n.race === 6 && sum.n.safe === 2 && sum.n.respray === 7, JSON.stringify(sum.n) + ' clubs ' + sum.clubs);
 check('spread', sum.minD > 300, 'night clubs at least ' + sum.minD + ' m apart');

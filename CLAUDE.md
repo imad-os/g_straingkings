@@ -905,6 +905,23 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   quit mid-music continues on the next ride). Every vehicle with the radio goes through the one `inCar` edge in main.js (stolen /
   police / patrol cars too; boats and aircraft have no radio). Dev: `SK.openAppId`. Check: `tests/radio.mjs` section 4 (needs the newer SDK
   `_ref/g/sdk`: the old one lacks `MyPC.back`).
+- **0.75.0 speed** (step 4 of `docs/XBOX_TV_PLAN.md`; **not yet measured on the TV**: the owner runs Measure & send, which now has the same street drawn as 0.74
+  right after the new way: runs `v74`, `drawAs74(on)` in main.js, `P74` compiled only then). On his PC at 1920 wide 16.3 -> 13.4 ms of the chip; at 960 wide
+  the same within noise. (1) **Faces turned away are not drawn** (`cullSet(bit)`, `DIAG.cull`: 1 walls, 2 plain, 4 glass, 16 people; **not cars**: their smooth
+  normals do not always say which side is out: torn edges at Ultra; **not the ground and quays** (`mBase`, after the buildings): their back shows on hillsides
+  and across the water): `Builder.tri`
+  turns every triangle to face its vertex normal, so **a new shape needs right normals; a thin sheet seen from both sides needs `b.two = true`** round
+  its faces (an awning). Cars, weapons, aircraft and boats are drawn both sides. (2) The sun's shadow and the
+  relief are read only where the sun reaches (`sunShadow()`, `shadeRead()`, `V74` = the old way). (3) **Every shader is used once behind the loading screen**
+  (`warmUp` in gl.js, `warmShaders` in main.js): the first person on screen had cost 266 ms. **A new program is warmed by itself if it is made
+  with `program()` before the start.** (4) **Every car record that stands still is made through `standing({...})`** (world.js: one shape in memory; numbers read
+  from records of many shapes make garbage). (5) `boxesNear` / `boxStep` (player.js): the cars' places in a table once a step. (6) The city map's land,
+  streets' paint, shop signs in small pieces (`landRows`, `cells`, `stepTile`, `updateShopFronts`). (7) People's full shape a little less far (`PPL_L`). Also fixed: a
+  slot round every simple tyre, the neighbour's windows showing through walls. Clothes are not baked: measured, only 0.4 ms of 3.2.
+  **After a change of what is drawn, compare whole frames both ways in many places and look at every difference** (a percentage alone hid a missing
+  breakwater); a browser screenshot can catch a frame half drawn. Tests that fail in 0.74.0 just the same (not looked into): `phone`, `suspension` (braking),
+  `gigs` (the Ghost mark), `weather` (fog), `career` (Agenda), `club`, `c3colors`, `devspawn`; `gc` prints NaN seconds here (use `perfchase`). Brought up to date:
+  `garage`, `places`, `markers`, and `coop-fight`, `towns`, `view-exit` on Windows.
 - **0.74.0 the animations** (step 3 of `docs/XBOX_TV_PLAN.md`; owner: "fix bugs or bad animations"). **Nobody changes pose in one frame any more**:
   `src/world/ease.js` `easeStep` once per drawn frame, after the steps, for the crowd and `crowd.extra`: it finds a clip that does not follow from the
   one before (the clip that showed most is gone, or a one-shot restarted) and fades (0.2 s; blows, shots, jumps 0.06-0.13: `QUICK`). **Set `P.clip` as

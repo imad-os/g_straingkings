@@ -34,7 +34,7 @@ await page.waitForFunction(() => !window.SK.streamingBusy(), null, { polling: 30
 await page.evaluate(() => { const K = window.SK; K.world.noTraffic = true; K.age.v = 1; K.age.kid = false; K.setMature(false); K.player.hp = 9999; K.setClock(12 * 60); });
 const shot = (n) => page.screenshot({ path: path.join(OUT, n + '.png'), timeout: 120000 });
 // 1 every place: its door on a building
-let ids = await page.evaluate(() => window.SK.SHOPS.filter(S => S.kind !== 'race' && S.px !== undefined).map(S => S.id));
+let ids = await page.evaluate(() => window.SK.SHOPS.filter(S => !['race', 'parking', 'fuel'].includes(S.kind) && S.px !== undefined).map(S => S.id));
 if (process.env.KIND) { const K2 = process.env.KIND.split(','); ids = ids.filter(id => K2.some(k => id.startsWith(k)) || /^(club2|cafe3|hakim|home)$/.test(id)); }   // (KIND=shop: one kind's places + the four looked at)
 if (process.env.LOOK) { const k = {}; ids = ids.filter(id => { const c = id.replace(/\d+$/, ''); if (k[c] || !/^(club|cafe|guns|home)/.test(id)) return false; return (k[c] = true); }); }   // (LOOK=1: only the pictures)
 const res = [];

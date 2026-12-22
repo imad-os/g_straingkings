@@ -352,7 +352,7 @@ function face3(b, P, n, col, ao, pt) {               // a triangle or a quad (P:
 export function carWheel(b, x, y, z, r, sg, n, lod, WQ) { wheel(b, x, y, z, r, sg, n, lod, WQ); }
 function wheel(b, x, y, z, r, sg, n, lod, WQ) {             // WQ: the higher qualities (shoulders, the rim's barrel)
     const tw = 0.2, RUB = [24, 24, 26], DARKR = [14, 14, 15], RIM = [205, 206, 210], BARREL = [40, 40, 44];
-    const xo = x + sg * tw / 2, xi = x - sg * tw / 2, rr = r * 0.66, sh = 0.025;
+    const xo = x + sg * tw / 2, xi = x - sg * tw / 2, rr = r * 0.66, sh = !lod && WQ ? 0.025 : 0;   // (0.75.0: no shoulder drawn = the tread goes right to the sidewall: there was a slot round every tyre)
     const C = new Array(n + 1), S = new Array(n + 1);
     for (let i = 0; i <= n; i++) { const a = i / n * 6.2832; C[i] = Math.cos(a); S[i] = Math.sin(a); }
     const at = (rad, xx, i) => [xx, y + S[i] * rad, z + C[i] * rad];

@@ -12,7 +12,7 @@
 // The tow truck (dépannage, towReq): any of his cars, stuck, broken or burning, taken to a workshop or to one of his spaces,
 // 500-1000 DH by the distance, about a minute later, out of his sight.
 import { npcMake, npcRoute, npcDrive, npcFree } from './missions.js';
-import { world, nearestRoad, heightAt, streetHeading, isBike } from '../world/world.js';
+import { world, standing, nearestRoad, heightAt, streetHeading, isBike } from '../world/world.js';
 import { player } from './player.js';
 import { drive, leaveCar } from './drive.js';
 import { game } from './state.js';
@@ -66,7 +66,7 @@ export function takeOut(G, x, z, h) {
     const si = world.cars.styles.indexOf(G.style); if (si < 0) return 'busy';
     removeOut(G.id);
     const bike = isBike(si);
-    world.cars.left.push({ style: G.style, si, kvx: 0, kvz: 0, kw: 0, x, y: heightAt(x, z), z, h, c: G.rgb ? G.rgb.slice() : PAINTS[G.paint] || PAINTS[0], lights: 0, lean: bike ? -0.13 : 0, hp: G.hp, dk: 0, wreck: false, fireT: 0, own: G.id, up: G.up | 0, trk: G.trk | 0 });
+    world.cars.left.push(standing({ style: G.style, si, kvx: 0, kvz: 0, kw: 0, x, y: heightAt(x, z), z, h, c: G.rgb ? G.rgb.slice() : PAINTS[G.paint] || PAINTS[0], lights: 0, lean: bike ? -0.13 : 0, hp: G.hp, dk: 0, wreck: false, fireT: 0, own: G.id, up: G.up | 0, trk: G.trk | 0 }));
     G.at = ''; garage.ver++;
     return '';
 }
@@ -214,7 +214,7 @@ export function parkC3() {
     const G = garage.list.find(g => g.style === 'c3' && g.fresh); if (!G || !world.cars || AWAY) return null;   // (0.58.0: in Tangier only)
     const T = DT2; let x = -650, z = -800; if (nearestRoad(x, z, T)) { x = T[0]; z = T[2]; }
     const h = streetHeading(x, z), si = world.cars.styles.indexOf('c3'), cx = x - Math.cos(h) * 1.7, cz = z + Math.sin(h) * 1.7;
-    const c = { style: 'c3', si, kvx: 0, kvz: 0, kw: 0, x: cx, y: heightAt(cx, cz), z: cz, h, c: G.rgb.slice(), lights: 0, lean: 0, hp: 100, dk: 0, wreck: false, fireT: 0, own: G.id };
+    const c = standing({ style: 'c3', si, kvx: 0, kvz: 0, kw: 0, x: cx, y: heightAt(cx, cz), z: cz, h, c: G.rgb.slice(), lights: 0, lean: 0, hp: 100, dk: 0, wreck: false, fireT: 0, own: G.id });
     removeOut(G.id); world.cars.left.push(c); G.at = ''; G.fresh = false; garage.ver++;
     return c;
 }
@@ -249,7 +249,7 @@ function restorePatrol(L) {
     const o = garage.pt; garage.pt = null; if (!o || !o.every(Number.isFinite)) return;
     const P = PATROL[o[4]] || PATROL[0], si = world.cars.styles.indexOf(P[0]); if (si < 0) return;
     const x = o[0] / 10, z = o[1] / 10;
-    L.push({ style: P[0], si, kvx: 0, kvz: 0, kw: 0, x, y: heightAt(x, z), z, h: o[2] / 100, c: P[1] || PAINTS[0], lights: 2, lean: P[0] === 'pmoto' ? -0.13 : 0, hp: o[3], dk: 0, wreck: false, fireT: 0, patrol: true, mdl: P[3] || 0 });
+    L.push(standing({ style: P[0], si, kvx: 0, kvz: 0, kw: 0, x, y: heightAt(x, z), z, h: o[2] / 100, c: P[1] || PAINTS[0], lights: 2, lean: P[0] === 'pmoto' ? -0.13 : 0, hp: o[3], dk: 0, wreck: false, fireT: 0, patrol: true, mdl: P[3] || 0 }));
 }
 // (0.58.0) his vehicles' tanks, by id: kept when he stores one or leaves it out, saved with them (garageSave fu)
 const FUEL = {};
@@ -275,10 +275,10 @@ export function restoreOut() {
         if (o[4]) {                                                   // (0.39.0) burnt out: the shell where it burnt, until the phone recovers it
             if (!o[0] && !o[1]) { g.at = 'home'; g.hp = 15; g.gone = false; continue; }   // (an older save: no place kept)
             g.gone = true; g.wx = x; g.wz = z; g.wh = o[2] / 100; g.at = '';
-            L.push({ style: g.style, si, kvx: 0, kvz: 0, kw: 0, x, y: heightAt(x, z), z, h: o[2] / 100, c: g.rgb ? g.rgb.slice() : PAINTS[g.paint] || PAINTS[0], lights: 0, lean: 0, hp: 0, dk: 0.85, wreck: true, fireT: 0, own: g.id, up: 0, trk: g.trk | 0 });
+            L.push(standing({ style: g.style, si, kvx: 0, kvz: 0, kw: 0, x, y: heightAt(x, z), z, h: o[2] / 100, c: g.rgb ? g.rgb.slice() : PAINTS[g.paint] || PAINTS[0], lights: 0, lean: 0, hp: 0, dk: 0.85, wreck: true, fireT: 0, own: g.id, up: 0, trk: g.trk | 0 }));
             continue;
         }
-        L.push({ style: g.style, si, kvx: 0, kvz: 0, kw: 0, x, y: heightAt(x, z), z, h: o[2] / 100, c: g.rgb ? g.rgb.slice() : PAINTS[g.paint] || PAINTS[0], lights: 0, lean: bike ? -0.13 : 0, hp: o[3], dk: 0, wreck: false, fireT: 0, own: g.id, up: g.up | 0, trk: g.trk | 0 });
+        L.push(standing({ style: g.style, si, kvx: 0, kvz: 0, kw: 0, x, y: heightAt(x, z), z, h: o[2] / 100, c: g.rgb ? g.rgb.slice() : PAINTS[g.paint] || PAINTS[0], lights: 0, lean: bike ? -0.13 : 0, hp: o[3], dk: 0, wreck: false, fireT: 0, own: g.id, up: g.up | 0, trk: g.trk | 0 }));
         g.at = '';
     }
     garage.ver++;

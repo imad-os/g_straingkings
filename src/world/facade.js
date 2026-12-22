@@ -245,8 +245,8 @@ function awning(b, F, s0, s1, h, col) {
     const i1 = b.v(c[0], h, c[1], nx, ny, nz, s1, 0, col[0], col[1], col[2], 255, 0, 4, 0, 0);
     const i2 = b.v(e[0], h - drop, e[1], nx, ny, nz, s1, 1, col[0], col[1], col[2], 255, 0, 4, 0, 0);
     const i3 = b.v(g[0], h - drop, g[1], nx, ny, nz, s0, 1, col[0], col[1], col[2], 255, 0, 4, 0, 0);
-    b.quad(i0, i1, i2, i3);
-    wall(b, F, s0, s1, h - drop - 0.28, h - drop, out, col, 230, 0, 4, 0, 0, 0);
+    b.two = true; b.quad(i0, i1, i2, i3);                               // (0.75.0: seen from under it too)
+    wall(b, F, s0, s1, h - drop - 0.28, h - drop, out, col, 230, 0, 4, 0, 0, 0); b.two = false;
     const j = b.n - 4; for (let k = 0; k < 4; k++) b.f[(j + k) * 8 + 4] = (k === 0 || k === 3 ? s0 : s1);   // stripes continue on the valance
 }
 

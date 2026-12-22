@@ -212,13 +212,13 @@ export function collideBody(p, rad) {
     for (let a = 0; a <= (di ? 1 : 0); a++) for (let b = 0; b <= (dj ? 1 : 0); b++) {
         const t = world.tiles.get((ti + a * di) * 1000 + tj + b * dj); if (t && t.parked.length) boxes(p, t.parked, rad);
     }
-    boxes(p, W.left, rad); boxes(p, W.police, rad);
+    boxesNear(p, W.left, 1, rad); boxesNear(p, W.police, 2, rad);
 }
 // (0.24.0, owner 2026-12-05: "NPCs can't be overlapped by cars or anything: why do they go through cars and walls?") people are
 // kept out of the cars on the move too, and of his own car while it all but stands (moving faster, it hits them:
 // src/sim/ragdoll.js). No allocation.
 export function collideTraffic(p, rad) {
-    const W = world.cars; if (W) boxes(p, W.moving, rad);
+    const W = world.cars; if (W) boxesNear(p, W.moving, 0, rad);
     const C = world.pcar; if (!C.on || C.speed > 0.8) return;
     const rx = p.x - C.x, rz = p.z - C.z; if (!(rx * rx + rz * rz <= 49)) return;
     const fx = C.fx, fz = C.fz, lx = rx * fz - rz * fx, lz = rx * fx + rz * fz, HX = C.hw, HZ = C.hl + 0.05;
@@ -237,7 +237,7 @@ function solidPerson(P, target) {
         const T = world.T, ti = Math.floor((Q.x - world.bx) / T), tj = Math.floor((Q.z - world.bz) / T), fx = Q.x - world.bx - ti * T, fz = Q.z - world.bz - tj * T;
         const di = fx < 7 ? -1 : fx > T - 7 ? 1 : 0, dj = fz < 7 ? -1 : fz > T - 7 ? 1 : 0;
         for (let a = 0; a <= (di ? 1 : 0); a++) for (let b = 0; b <= (dj ? 1 : 0); b++) { const t = world.tiles.get((ti + a * di) * 1000 + tj + b * dj); if (t && t.parked.length) boxes(Q, t.parked, 0.28); }
-        boxes(Q, W.left, 0.28); boxes(Q, W.police, 0.28);
+        boxesNear(Q, W.left, 1, 0.28); boxesNear(Q, W.police, 2, 0.28);
     }
     collideTraffic(Q, 0.28);
     if (Q.x === x && Q.z === z) return;
@@ -245,8 +245,18 @@ function solidPerson(P, target) {
 }
 world.solid = solidPerson;
 // cars standing still (parked, left, police): each a box 1.84 x 4.2; o pushed out of it
-function boxes(p, P, rad) {
-    for (let i = 0; i < P.length; i++) {
+// (0.75.0: every person near asks for every car, 60 times a second: where the cars are is read off the records once a step into a
+// table (boxStep: a step begins), and only the cars within 10 m by it are looked at; the 7 m test in `boxes` decides, as before)
+const BXN = 160, BXT = [new Float32Array(BXN * 2), new Float32Array(BXN * 2), new Float32Array(BXN * 2)], BXC = new Int32Array(3).fill(-1);
+export function boxStep() { BXC.fill(-1); }
+function boxesNear(p, P, k, rad) {
+    const n = P.length, T = BXT[k]; if (n > BXN) { boxes(p, P, rad, 0, n); return; }
+    if (BXC[k] !== n) { for (let i = 0; i < n; i++) { const o = P[i]; T[i * 2] = o.x; T[i * 2 + 1] = o.z; } BXC[k] = n; }
+    const x = p.x, z = p.z;
+    for (let i = 0; i < n; i++) { const dx = T[i * 2] - x, dz = T[i * 2 + 1] - z; if (dx * dx + dz * dz <= 100) boxes(p, P, rad, i, i + 1); }
+}
+function boxes(p, P, rad, i0 = 0, i1 = P.length) {
+    for (let i = i0; i < i1; i++) {
         const o = P[i], dx = o.x - p.x, dz = o.z - p.z; if (!(dx * dx + dz * dz <= 49)) continue;   // (7 m: a bus's end; 0.53.3: `!(<=)` so a car at NaN is left out, `>` let it through)
         // the car as a box 1.84 x 4.2 in its own frame (across = (oz, -ox), along = (ox, oz)): him pushed out of it
         const ox = Math.sin(o.h), oz = Math.cos(o.h), rx = -dx, rz = -dz;

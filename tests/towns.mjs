@@ -3,11 +3,11 @@
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { TOWNS } from '../tools/lib/towns.mjs';
 import { readPack } from '../tools/lib/pack.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const R = await import(path.join(ROOT, 'src/sim/region.js'));
+const R = await import(pathToFileURL(path.join(ROOT, 'src/sim/region.js')).href);
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 R.region.data = JSON.parse(fs.readFileSync(path.join(ROOT, 'assets/towns/regions.json'), 'utf8'));
 const D = R.region.data, ids = ['tanger'].concat(D.towns.map(q => q.id));

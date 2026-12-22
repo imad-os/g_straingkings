@@ -134,6 +134,16 @@ export const HALF_L = new Float32Array([1.98, 2.28, 2.19, 2.28, 0.92, 1.02, 2.58
 export const COLL_R = new Float32Array([0.93, 0.93, 0.93, 0.93, 0.42, 0.42, 0.95, 0.95, 1.28, 0.93, 0.93, 1.25, 1.25, 0.95, 0.47]);
 export const COLL_S = new Float32Array([1.3, 1.3, 1.3, 1.3, 0.5, 0.5, 1.65, 1.4, 4.3, 1.3, 1.3, 2.45, 2.15, 1.4, 0.6]);
 export const BOX_W = new Float32Array([0.92, 0.92, 0.92, 0.92, 0.32, 0.32, 0.95, 0.95, 1.28, 0.92, 0.92, 1.24, 1.24, 0.95, 0.46]);
+// (0.75.0) a car standing somewhere (parked, left, a wreck, a mission's): every one with the same fields in the same order. They were
+// made in 20 places with different fields: code reading many of them (the people's and his walls round cars) then made a new number
+// object for every x, z and h it read, 12 MB in a 12 s chase. Fields not given stay undefined, as before
+export function standing(p) {
+    const c = { style: '', si: 0, kvx: 0.5, kvz: 0.5, kw: 0.5, x: 0.5, y: 0.5, z: 0.5, h: 0.5, c: null, lights: 0, lean: 0.5, hp: undefined, dk: 0.5, wreck: false, fireT: 0.5, own: undefined, patrol: undefined, mdl: undefined, up: undefined, trk: undefined,
+        tesla: undefined, fixed: undefined, depot: undefined, deco: undefined, npc: undefined, mission: undefined, knocked: undefined, coop: undefined, net: undefined, lt: undefined, v: undefined, picked: undefined, hacked: undefined, tile: undefined, on: undefined, taken: undefined, bk: undefined, fu: undefined };
+    c.lean = c.dk = c.fireT = 0;
+    for (const k in p) c[k] = p[k];
+    return c;
+}
 export function isBig(si) { return si === 8 || si === 11 || si === 12; }   // (the bus and the trucks)
 export function isBike(si) { return si === 4 || si === 5 || si === 14; }   // (0.57.0: 14 the police motorbike)
 export function roadsNearN(x, z, out) { return roadsNearC(Math.floor(x / RC), Math.floor(z / RC), out); }
@@ -598,8 +608,8 @@ function startTile(t) {
     for (let k = 0; k < npark; k++, o += 8) {
         const rs = R(), st0 = rs < 0.42 ? 0 : rs < 0.72 ? 1 : rs < 0.84 ? 2 : rs < 0.92 ? 6 : 7, taxi = st0 === 0 && R() < 0.22, st = taxi ? 9 : st0;   // (6 pickup, 7 SUV, 9 a petit taxi)
         const c3 = st === 0 && ((k * 7 + t.ti * 3 + t.tj * 5) % 6) === 0, sf = c3 ? 10 : st;   // (0.16.30: one hatch in six a Citroën C3, its colours from C3_VARS)
-        const car = { style: C.styles[sf], si: sf, kvx: 0, kvz: 0, kw: 0, x: cx + dv.getInt16(o, true) / 100, y: dv.getInt16(o + 2, true) / 100, z: cz + dv.getInt16(o + 4, true) / 100, h: dv.getInt16(o + 6, true) / 1000,
-            c: taxi ? TAXI : PAINTS[Math.floor(R() * PAINTS.length)], lights: 0, lean: 0 };
+        const car = standing({ style: C.styles[sf], si: sf, kvx: 0, kvz: 0, kw: 0, x: cx + dv.getInt16(o, true) / 100, y: dv.getInt16(o + 2, true) / 100, z: cz + dv.getInt16(o + 4, true) / 100, h: dv.getInt16(o + 6, true) / 1000,
+            c: taxi ? TAXI : PAINTS[Math.floor(R() * PAINTS.length)], lights: 0, lean: 0 });
         if (c3) car.c = C3_VARS[(k + t.ti + t.tj) % C3_VARS.length];
         if (taxi && world.rur && car.x * car.x + car.z * car.z > world.rur * world.rur) { car.style = C.styles[0]; car.si = 0; car.c = PAINTS[k % PAINTS.length]; }   // (0.62.0: taxis are the town's only)
         // 0.10.8 (owner: "sometimes empty, sometimes crowded: at most 4 in the drawn distance, 2 where there are buildings, none
@@ -610,7 +620,7 @@ function startTile(t) {
             const nb = R() < 0.6 ? 2 : 3, hx = Math.sin(car.h), hz = Math.cos(car.h);
             for (let q = 0; q < nb; q++) {
                 const bs = R() < 0.7 ? 4 : 5, off = (q - (nb - 1) / 2) * 1.05, h = car.h + 1.15 * (R() < 0.5 ? 1 : -1) + (R() - 0.5) * 0.3;
-                const bk = { style: C.styles[bs], si: bs, kvx: 0, kvz: 0, kw: 0, x: car.x + hx * off, y: car.y, z: car.z + hz * off, h, c: PAINTS[Math.floor(R() * PAINTS.length)], lights: 0, lean: -0.13 };
+                const bk = standing({ style: C.styles[bs], si: bs, kvx: 0, kvz: 0, kw: 0, x: car.x + hx * off, y: car.y, z: car.z + hz * off, h, c: PAINTS[Math.floor(R() * PAINTS.length)], lights: 0, lean: -0.13 });
                 if (q === 0) { bk.tile = t; bk.on = false; bk.taken = false; bk.hp = 100; t.slots.push(bk); }   // (one two-wheeler for the place)
             }
             continue;
@@ -680,9 +690,11 @@ function stepTile(t, t0, budget) {
     while (job.k < 16) {
         if (performance.now() - t0 > budget) return false;
         const d = job.ch[job.k], ccx = job.x0 + (job.k % 4 + 0.5) * CH, ccz = job.z0 + (Math.floor(job.k / 4) + 0.5) * CH;
-        if (job.step === 0) {                                           // ground, curbs, paint, lamps, palms
+        const ux = ccx - CH / 2, uz = ccz - CH / 2;
+        // (0.75.0: ground and curbs, then the paint, then what stands on it, the clock looked at in between: one part of 64 m of streets took
+        // up to 50 ms on a TV, in one frame)
+        if (job.step === 0) {
             sb.reset(); sbP.reset(); sbA.reset(); GLOW.length = 0;
-            const ux = ccx - CH / 2, uz = ccz - CH / 2;
             for (let q = 0; q < d.tris.length; q += 2) {
                 const g = job.ground[d.tris[q]], i = d.tris[q + 1], c = GROUND[g.kind] || GROUND[2], us = 1 / c[4];
                 const a = sb.n;
@@ -702,7 +714,10 @@ function stepTile(t, t0, budget) {
                 const i2 = sb.v(v[3], v[4] + 0.16, v[5], nx, 0, nz, u, 0.08, 214, 212, 206, 235, L.curb, K.tex, 0, 0), i3 = sb.v(v[0], v[1] + 0.16, v[2], nx, 0, nz, 0, 0.08, 214, 212, 206, 235, L.curb, K.tex, 0, 0);
                 sb.quad(i0, i1, i2, i3);
             }
-            roadPaint(sb, ccx, ccz);
+            job.step = 2; continue;
+        }
+        if (job.step === 2) { roadPaint(sb, ccx, ccz); job.step = 3; continue; }
+        if (job.step === 3) {                                           // lamps, palms, bases, terraces
             fillHoles(sb, t, ux, uz);
             if (!world.town) for (const B of BASES) if ((B.run ? ccx > B.run - CH && ccx < B.x + B.hw + CH : Math.abs(B.x - ccx) < B.hw + CH) && Math.abs(B.z - ccz) < B.hd + CH) for (const k of ['lamps', 'palms', 'trees']) d[k] = d[k].filter(p => !baseClear(B, p[0], p[2]));
             if (!world.town) baseChunk(sb, d.lots, ux, uz, groundAt);                       // (0.26.0) the military bases
@@ -821,14 +836,18 @@ function stripe(b, x0, y0, z0, x1, y1, z1, w) {
     const i2 = b.v(x1 + px, y1 + 0.025, z1 + pz, 0, 1, 0, 0, 0, PW[0], PW[1], PW[2], 235, 0, K.mark, 0, 0), i3 = b.v(x1 - px, y1 + 0.025, z1 - pz, 0, 1, 0, 0, 0, PW[0], PW[1], PW[2], 235, 0, K.mark, 0, 0);
     b.quad(i0, i3, i2, i1);
 }
+let ENDS = new Float64Array(256);
+function grown(a) { const b = new Float64Array(a.length * 2); b.set(a); return b; }
+function nearEnd(x, z, n) { const E = ENDS; for (let k = 0; k < n; k += 3) { const dx = E[k] - x, dz = E[k + 1] - z; if (dx * dx + dz * dz < E[k + 2]) return true; } return false; }   // near a street's end (a junction)
 function roadPaint(b, ccx, ccz) {
     XN = 0;
     const h = CH / 2, inside = (x, z) => Math.abs(x - ccx) < h && Math.abs(z - ccz) < h;
     const roads = roadsNear(ccx, ccz, NEARR);
-    const nearEnd = (x, z, m) => {                       // near another street's end (a junction)
-        for (const r of roads) { const p = r.p, n = p.length / 3; for (const k of [0, n - 1]) if ((p[k * 3] - x) ** 2 + (p[k * 3 + 2] - z) ** 2 < (r.hw + m) ** 2) return true; }
-        return false;
-    };
+    let ne = 0;                                          // the streets' ends (junctions) that reach this chunk: x, z, (half the street's width + 4 m) squared
+    for (const r of roads) for (let e = 0, p = r.p, w = r.hw + 4; e < p.length; e += Math.max(3, p.length - 3)) {
+        if (Math.abs(p[e] - ccx) > h + w || Math.abs(p[e + 2] - ccz) > h + w) continue;
+        if (ne + 3 > ENDS.length) ENDS = grown(ENDS); ENDS[ne++] = p[e]; ENDS[ne++] = p[e + 2]; ENDS[ne++] = w * w;
+    }
     for (const r of roads) {
         if (r.x1 < ccx - h - 10 || r.x0 > ccx + h + 10 || r.z1 < ccz - h - 10 || r.z0 > ccz + h + 10) continue;
         const p = r.p, n = p.length / 3;
@@ -843,7 +862,7 @@ function roadPaint(b, ccx, ccz) {
                 const a = acc + s, on = (a % 8) < 3;
                 const xa = x0 + dx * s, za = z0 + dz * s, ya = y0 + (y1 - y0) * s / l;
                 const sl = Math.min(1, l - s), xb = xa + dx * sl, zb = za + dz * sl, yb = ya + (y1 - y0) * sl / l;
-                if (!inside(xa, za) || ((i < 3 || i > n - 3) && nearEnd(xa, za, 4))) continue;
+                if (!inside(xa, za) || ((i < 3 || i > n - 3) && nearEnd(xa, za, ne))) continue;
                 if (!r.one && r.hw >= 3.5 && on) stripe(b, xa, groundAt(xa, za), za, xb, groundAt(xb, zb), zb, 0.12);   // (on the asphalt drawn)
                 if (r.cls <= 3 && r.hw >= 4.5) for (let sg = -1; sg <= 1; sg += 2) {
                     const o = (r.hw - 0.45) * sg, x2 = xa - dz * o, z2 = za + dx * o, x3 = xb - dz * o, z3 = zb + dx * o;

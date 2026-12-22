@@ -39,7 +39,7 @@ const line = (x, z, tx, tz, R) => { R[0] = x; R[1] = z; R[2] = tx; R[3] = tz; re
 globalThis.__STUB = {
   player, drive, agents, chop, plane, rc, cop, mission, fx, game, heat,
   world: { cars: { left: [], moving: [], styles: [] }, I: { seaY: ${seaY} } },
-  nearestRoad: (x, z, o) => { o[0] = x; o[1] = 0; o[2] = z; return true; }, streetHeading: () => 0, onStreet: () => false, heightAt: () => 0, sightBlocked: () => false, HIT: [0, 0, 0],
+  nearestRoad: (x, z, o) => { o[0] = x; o[1] = 0; o[2] = z; return true; }, streetHeading: () => 0, standing: (p) => Object.assign({}, p), onStreet: () => false, heightAt: () => 0, sightBlocked: () => false, HIT: [0, 0, 0],
   openSea: (x, z) => globalThis.__SEA(x, z),
   arms: {}, WEAPONS: [], spawnAgent: mkAgent, freeAgent: A => { A.on = false; }, walkAgent: (A, x, z) => { A.x = x; A.z = z; A.mode = 4; },
   findRoute: line, carRoute: line, walkRoute: () => 0, snapTo: () => 1e9, routeLen: () => 0,

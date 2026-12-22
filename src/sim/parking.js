@@ -1,7 +1,7 @@
 // (0.39.0) The open car parks look used: cars parked in most of their bays (src/world/parkings.js parkSlots), put there out of
 // his sight when he comes within 220 m, taken away again past 350 m (a car he takes from one is a stolen car as any other).
 // Called twice a second; nothing allocated but the records made then.
-import { world, groundAt } from '../world/world.js';
+import { world, standing, groundAt } from '../world/world.js';
 import { PARKS, parkSlots, parkX, parkZ } from '../world/parkings.js';
 import { PAINTS, C3_VARS } from '../world/car.js';
 
@@ -25,7 +25,7 @@ export function parkDecoStep(px, pz, seen, covered) {
             const st = KINDS[Math.floor(rnd() * KINDS.length)], si = C.styles.indexOf(st); if (si < 0) continue;
             const x = parkX(P, s[0], s[1]), z = parkZ(P, s[0], s[1]), h = P.hd + s[2] + (rnd() - 0.5) * 0.06;
             const col = st === 'c3' ? C3_VARS[Math.floor(rnd() * C3_VARS.length)] : PAINTS[Math.floor(rnd() * PAINTS.length)];
-            const c = { style: st, si, kvx: 0, kvz: 0, kw: 0, x, y: groundAt(x, z) + 0.06, z, h, c: col, lights: 0, lean: 0, hp: 100, dk: 0, wreck: false, fireT: 0, fixed: true, deco: true };
+            const c = standing({ style: st, si, kvx: 0, kvz: 0, kw: 0, x, y: groundAt(x, z) + 0.06, z, h, c: col, lights: 0, lean: 0, hp: 100, dk: 0, wreck: false, fireT: 0, fixed: true, deco: true });
             C.left.push(c); P.deco.push(c);
         }
     }
