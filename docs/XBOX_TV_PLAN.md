@@ -1,6 +1,6 @@
 # Xbox support, TV speed, animations and graphics: the plan (2026-12-22, on 0.71.0)
 
-Status: **step 1 done (0.72.0); step 2 done (My PC builds 220 and 221, game 0.73.0), to be tried on a real Xbox; step 3 done (0.74.0); step 4 done (0.75.0), to be measured on the TV (Measure & send); step 5 done (0.76.0); step 6 begun: the console bench is in (0.77.0), **to be run by the owner on the Xbox One X**; the level itself next; steps 8 and 9 (Tangier like the real one) added 2026-12-22, not started.** One release per step, each measured before and after.
+Status: **step 1 done (0.72.0); step 2 done (My PC builds 220 and 221, game 0.73.0), to be tried on a real Xbox; step 3 done (0.74.0); step 4 done (0.75.0), to be measured on the TV (Measure & send); step 5 done (0.76.0); step 6 done (bench 0.77.0, the level 0.78.0), **its bench and the level to be run by the owner on the Xbox One X**; step 7 waits for the owner's devices; steps 8 and 9 (Tangier like the real one) added 2026-12-22, not started.** One release per step, each measured before and after.
 
 Marks: **[run]** seen in a real browser run, **[code]** read in the code, **[web]** from a web page, not tried on a console.
 There is no Xbox and no Samsung TV here: steps 2, 4, 5 and 6 need the owner's "Measure and send" on both to be called done.
@@ -169,6 +169,23 @@ the four languages, the player's guide updated.
 
 **Done when:** pictures of the same places at Ultra and Console side by side, and a "Measure and send" from the Xbox One X with
 under 2 % late frames and no crash in an hour of play.
+
+**Built (0.78.0).** The fourth preset, on an Xbox and on a PC My PC rates 'high'; `src/engine/post.js` (the picture's passes), `src/engine/conlevel.js`
+(its size by itself), "The Console level" in main.js.
+
+| Asked for | Now |
+|---|---|
+| Sharper picture | 1080p at the start, 720p to 1440p by itself, 4K where the bench holds it or by his own choice |
+| Smooth edges | four samples a pixel where there is time |
+| Light and shadow | a second sun shadow 480 m wide, a sharper near one (4096), moving shadows of people and cars, contact shadows, lamps and headlights that light everything |
+| Glow and colour | glow, light shafts, film curve, a colour for each hour, clearer air |
+| Reflections | wet streets and the sea. **Not yet:** shop windows and car paint (they keep the sky's reflection) |
+| More life | further detail, view and people's close shapes, fuller trees. **Not yet:** real windows on the far city, more people than Ultra |
+| Close-ups | soft background in cutscenes, motion blur with a switch. **Not yet:** finer textures |
+
+What is "not yet" costs time on the chip, so it waits for the numbers of the real Xbox. On the owner's PC (Intel HD 530, far slower than the console's
+chip) the level holds about 21 to 28 frames a second at 720p to 1080p: it runs there, it is not meant for it. Nothing here has been seen on an Xbox.
+The other levels cost what they did in 0.77.0 (that PC, five places: Ultra at 1920 within 3 %; Detailed at 960 within what 0.77.0 differs from itself).
 
 ## Step 7: proof on the real devices
 

@@ -906,6 +906,18 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   quit mid-music continues on the next ride). Every vehicle with the radio goes through the one `inCar` edge in main.js (stolen /
   police / patrol cars too; boats and aircraft have no radio). Dev: `SK.openAppId`. Check: `tests/radio.mjs` section 4 (needs the newer SDK
   `_ref/g/sdk`: the old one lacks `MyPC.back`).
+- **0.78.0 the Console graphics level** (step 6 of `docs/XBOX_TV_PLAN.md`; owner: "one more graphics preset, console, for my Xbox One X"; **not seen on a real Xbox yet**). Preset 3
+  (`fx: 1`; **Custom is 4 now**), offered by `conAllowed(tier, kind)`: an Xbox, or a PC of tier 'high'. `derive` -> `G.con`; what is drawn follows **`DIAG.hdr`** (the level's
+  programs in use), not `G.con`: a change in the menu sets `CONP.want` and `conSwitch()` runs behind the loading screen once the menu is closed. **Two sets of
+  programs**, `PH` (compiled with `HDR`) and `PO`, each made when first needed, side by side (`programsTogether` in gl.js); on a TV or phone `programs()` runs as before and
+  nothing of the level is made (`tests/console.mjs` checks it). `renderCon(G)` = `render(G)` into `post.fb`, then the passes: exact faces from depth, contact shadows, reflections (wet ground,
+  sea), lamps (`conLamps`, `LAMPS`, `CONP.lamp`), glow, light shafts, depth of field (`cine.on`) or motion blur, the last pass. Things that shine by themselves take no lamp light.
+  Texture units 8-13 = its passes, 14 = the far sun shadow (`farShadow`), 15 = the movers' (`moverShadow`). Its daylight = `LUP` / `conLight(on)`, put back after the frame. Trees: `leaves.k`
+  (`reloadTiles` on a change). **Its size**: `src/engine/conlevel.js` `LADDER` (size, samples, without the dear effects), `conAdapt` each second, the held step saved in `conr`, the start
+  taken from the bench (`conb`) of the same chip. A chip that refuses: `CONP.off`, reported, the ordinary picture. **`picSize()`** = the picture's size everywhere (never `RES[resIdx]`).
+  Dev: `gfx=4` / `5` (Console 30 / 60), `SK.con(on)`, `SK.CONL`, `SK.conMade()`. Reports carry the kind of device as `dev` (`kind` = measure / play / bug hid it). Test: `tests/console.mjs` (`PART=rules|xbox|night|refused|tv`).
+  **Tests:** `look` and `shaderfall` draw on the graphics chip by default now (84 older ones still ask for the processor: give them the chip); a `PART` a test does not know runs nothing and still says
+  "all passed": count the `ok` lines. Timing two builds: also time one against itself (it differs by up to 30 % on his PC).
 - **0.77.0 the console bench** (step 6 of `docs/XBOX_TV_PLAN.md`, first part; **the owner is to run Measure & send on the Xbox One X**). `src/engine/post.js` = the
   Console level's picture (the city into a 16-bit picture of its own, contact shadows, reflections, glow, light shafts, edges, the film curve last), `src/engine/conbench.js` = its bench:
   1080p, 1440p, 4K, each pass alone, timed by drawing many times and reading one pixel back. It runs at the end of Measure & send on `devKind` 'xbox' (after 6 runs of its own, `BENCH_XB`) and on

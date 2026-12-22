@@ -89,13 +89,15 @@ export const lite = { n: 0, why: '', reject: '' };   // (reject: dev ?reject=nam
 // (0.17.0-0.17.1, owner's TV: "shader SHADOW: 0:332: Type mismatch, cannot convert from 'float' to 'vec4'", a driver that rejects
 // a shader the browser accepted) a rejected shader is tried again: without its optional parts (#define LITE), then without the
 // sun's shadow, then both; the game starts whatever the driver refuses, and bug reports say which one fell back and why
-function build(vs, fs, defines) {
+function begin(vs, fs, defines) {
     const head = '#version 300 es\n' + defines.map(d => '#define ' + d + '\n').join('');
     const p = gl.createProgram();
     const v = gl.createShader(gl.VERTEX_SHADER), f = gl.createShader(gl.FRAGMENT_SHADER);
     gl.shaderSource(v, head + vs); gl.compileShader(v);
     gl.shaderSource(f, head + fs); gl.compileShader(f);
-    gl.attachShader(p, v); gl.attachShader(p, f); gl.linkProgram(p);
+    gl.attachShader(p, v); gl.attachShader(p, f); gl.linkProgram(p); return { p, v, f };
+}
+function result({ p, v, f }) {                       // (waits until the driver has finished it) the program, or what is wrong with it
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
         const msg = (gl.getShaderInfoLog(v) || '') + ' | ' + (gl.getShaderInfoLog(f) || '') + ' | ' + (gl.getProgramInfoLog(p) || '');
         gl.deleteProgram(p); gl.deleteShader(v); gl.deleteShader(f);
@@ -104,14 +106,23 @@ function build(vs, fs, defines) {
     gl.deleteShader(v); gl.deleteShader(f);
     return p;
 }
+// (0.78.0) programs made inside fn are all handed to the driver first and asked about after: it works on them side by side (the Console level's own
+// set on the owner's PC: 6.1 s one after the other). Not on a TV: not measured there
+let together = null;
+export function programsTogether(fn) { gl.getExtension('KHR_parallel_shader_compile'); const T = together = []; try { fn(); } finally { together = null; } for (const f of T) f(); }
 export const defs = { extra: [] };                 // (0.77.0: what every program made from now on is defined with: 'HDR', main.js hdrSet)
 export function program(vs, fs, defines, name) {
     defines = (defines || []).concat(caps.d3d ? 'GRAD' : [], defs.extra);
     const tries = [defines, defines.concat('LITE')];
     if (defines.includes('SHADOW')) { const ns = defines.filter(d => d !== 'SHADOW'); tries.push(ns, ns.concat('LITE')); }
+    const no = lite.reject && lite.reject === name, q = { p: null, u: null, tex: null, name: name || (defines.join(' ') || 'small') }, one = no ? null : begin(vs, fs, defines);
+    if (together) together.push(() => finish(q, vs, fs, defines, name, tries, no, one)); else finish(q, vs, fs, defines, name, tries, no, one);
+    return q;
+}
+function finish(q, vs, fs, defines, name, tries, no, one) {
     let p = null, first = '';
     for (let k = 0; k < tries.length && !p; k++) {
-        const r = lite.reject && lite.reject === name && !tries[k].includes('LITE') ? 'rejected (dev)' : build(vs, fs, tries[k]);
+        const r = no && !tries[k].includes('LITE') ? 'rejected (dev)' : result(k || !one ? begin(vs, fs, tries[k]) : one);
         if (typeof r === 'string') { if (!first) first = r; }
         else { p = r; if (k) { lite.n++; if (!lite.why) lite.why = (name || fs.slice(0, 40)) + ' -> ' + tries[k].join(',') + ': ' + first.slice(0, 260); } }
     }
@@ -119,8 +130,7 @@ export function program(vs, fs, defines, name) {
     const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
     const tex = [];
     for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i), l = gl.getUniformLocation(p, a.name); u[a.name.replace('[0]', '')] = l; const k = SAMPLERS.indexOf(a.type); if (k >= 0) tex.push(l, 8 + k); }
-    const q = { p, u, tex, name: name || (defines.join(' ') || 'small') }; made.push(q);
-    return q;
+    q.p = p; q.u = u; q.tex = tex; made.push(q);
 }
 const SAMPLERS = [0x8B5E, 0x8DC1, 0x8B62, 0x8DCA, 0x8DCF, 0x8B60, 0x8B5F, 0x8DC4];   // (2D, 2D array, 2D shadow, int 2D, int 2D array, cube, 3D, 2D array shadow)
 const made = [];                                   // every program made (warmUp)

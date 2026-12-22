@@ -19,7 +19,7 @@ ok('nothing of it exists before it is asked for', await page.evaluate(() => !SK.
 const t0 = Date.now(), r = await page.evaluate((size) => SK.conBench(size), +(process.env.SIZE || 2160));
 console.log(JSON.stringify(r, null, 1)); fs.writeFileSync(path.join(OUT, 'conbench.json'), JSON.stringify(r, null, 1));
 ok('finished in ' + ((Date.now() - t0) / 1000).toFixed(0) + ' s, no error', r.done && !r.err.length, r.err.join(' | '));
-const S = r.sizes['1920x1080'] || {}; ok('every pass timed at 1080p', ['scene', 'ao', 'ssr', 'glow', 'rays', 'taa', 'final', 'ms4'].every(k => S[k] > 0), JSON.stringify(S));
+const S = r.sizes['1920x1080'] || {}; ok('every pass timed at 1080p', ['scene', 'ao', 'ssr', 'glow', 'rays', 'geo', 'lit', 'dof', 'move', 'final', 'ms4'].every(k => S[k] > 0), JSON.stringify(S));
 ok('its pictures are gone again', await page.evaluate(() => !SK.post.on && !SK.post.fb));
 await page.waitForTimeout(1500); await page.screenshot({ path: path.join(OUT, 'after.png') });
 ok('the game draws again', await page.evaluate(async () => { const a = SK.stats.draws; await new Promise(r => setTimeout(r, 600)); return SK.stats.fps > 5 && SK.stats.draws > 20 || a; }));

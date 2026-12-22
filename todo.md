@@ -111,6 +111,9 @@ Done (0.16.7-0.16.13).
    **0.75.0: done** (`warmUp` in gl.js behind the loading screen, stepTile's step 0 in three parts); to be measured on the TV.
 13. **Tangier like the real one** (owner 2026-12-22: "if I just drive in a place I should recognise it"; the Tangier map only):
    `docs/XBOX_TV_PLAN.md` step 8 (the popular places) and step 9 (the rest). Not started.
+14. **The Console level** (0.78.0): on the Xbox One X, Measure & send, then an hour of play; with its numbers decide on what waits (reflections on shop
+   windows and car paint, real windows on the far city, more people, finer textures: `docs/XBOX_TV_PLAN.md` step 6).
+15. **Mission 16's GPS** ends 1334 m short at its step 33 (`goto -9250,6420`), seen with `tests/missions.mjs` before 0.78.0; not looked into.
 
 
 ## 0.39.0 left (owner 2026-12-09)

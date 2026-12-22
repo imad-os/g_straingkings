@@ -1,12 +1,14 @@
 // Tanger City (Phase 1): the whole city of Tangier, streamed in 256 m tiles, to explore with the free camera, the drive
 // along Boulevard Pasteur and the views (DESIGN.md 18.10). My PC lifecycle, one rAF loop with a fixed 60 Hz update,
 // nothing allocated per frame (pools and typed arrays made while loading).
+import { leaves } from './world/props.js';
+import { reloadTiles } from './world/world.js';
 import { initCarLights, drawCarLights, CL as CARL } from './world/carlights.js';
 import { ragdollStep, ragdollPoses, profileOf as carProfile, rag, ragFree, ragClear, devThrow, VIEW as RAG_VIEW } from './sim/ragdoll.js';
 import { buildBike, buildBikeWheel, BIKES } from './world/bike.js';
-import { post, postOpen, postClose, postBegin, postEnd, passAO, passSSR, passGlow, passRays, passFinal } from './engine/post.js';
-import { CB, consoleBench } from './engine/conbench.js';
-import { Builder, gl, defs, caps, createContext, program, loadArray, initBasis, canvasTexture, shadowTarget, warmUp, gpuBehind, gpuMark, gpu, lite, gt, gtPoll, gpuT, GT_NAMES } from './engine/gl.js';
+import { post, postOpen, postClose, postBegin, postEnd, passGeo, passAO, passSSR, passLit, passGlow, passRays, passDof, passMove, passFinal, LAMPS, lampAdd } from './engine/post.js';
+import { CB, consoleBench, gpuName } from './engine/conbench.js';
+import { Builder, gl, defs, caps, createContext, program, programsTogether, loadArray, initBasis, canvasTexture, shadowTarget, warmUp, gpuBehind, gpuMark, gpu, lite, gt, gtPoll, gpuT, GT_NAMES } from './engine/gl.js';
 import { C3, loadC3 } from './world/c3.js';
 import { PCARS, loadPolice, buildPolice, mdlOf, TCAR, loadTesla } from './world/polcars.js';
 import { CHOP, loadChopper } from './world/chopper.js';
@@ -25,7 +27,7 @@ import { tesla, teslaStep, autoControls, autoOn, autoOff } from './sim/tesla.js'
 import { buildDash, cabinCut, buildSteeringWheel, buildHands, buildCuffs, buildNeedle, wheelHub, dialAt, WHEEL_TILT, EYE_UP } from './world/cockpit.js';
 import { SUS, susTraffic, susDriven, susStepTraffic, susStepDriven, susMoving, susPolice, susNow, susReset, susOff, OUT as OUTS } from './sim/suspension.js';
 import { MODELS } from './sim/vehdata.js';
-import { WORLD_VS, TEX_FS, GLASS_FS, PLAIN_FS, SEA_FS, CUT_FS, DEPTH_VS, DEPTH_FS, SKY_VS, SKY_FS, CAR_VS, CAR_FS, CAR_DEPTH_VS, GLOW_VS, GLOW_FS, BLOB_VS, BLOB_FS, PEOPLE_VS, PEOPLE_FS, SIGN_FS } from './engine/shaders.js';
+import { WORLD_VS, TEX_FS, GLASS_FS, PLAIN_FS, SEA_FS, CUT_FS, DEPTH_VS, DEPTH_FS, SKY_VS, SKY_FS, CAR_VS, CAR_FS, CAR_DEPTH_VS, GLOW_VS, GLOW_FS, BLOB_VS, BLOB_FS, PEOPLE_VS, PEOPLE_FS, SIGN_FS, FLAT_FS } from './engine/shaders.js';
 import { fronts, updateShopFronts } from './world/shopfront.js';
 import { mat4, perspective, ortho, lookAt, mul, invert, frustum, sphereVisible, rng } from './engine/math.js';
 import { detailBusy, IBQ, insideBuildingQ } from './world/world.js';
@@ -36,7 +38,8 @@ import { talk, talkInit, talkNear, talkOpen, talkClose, talkInput, talkStep, soc
 import { MK, ICON, drawMarkers, markersTick, initMarkers } from './world/markers.js';   // (0.47.0 initMarkers)
 import { hero, heroFromProfile, nameTexts, devAllowed } from './hero.js';
 import { career, isPolice, isCriminal, setCareer, lastCareer, startShift, endShift, careerStep, UNIFORMS, PATROL, RANKS, RANK_XP, toNext, addXp } from './sim/career.js';   // (0.40.0 the police career)
-import { RES, RES_W, COUNT, applyPreset, presetOf, defaults, clean, step, derive, modeText, code, lighter, valueText } from './settings.js';
+import { RES, RES_W, COUNT, applyPreset, presetOf, defaults, clean, step, derive, modeText, code, lighter, valueText, conAllowed } from './settings.js';
+import { CN as CONL, conStart, conAdapt } from './engine/conlevel.js';   // (0.78.0 the Console level's size)
 import { kindOf, gfxKey } from './device.js';   // (0.72.0)
 import { LOST, lostAsk, lostInput } from './ui/lost.js';
 import { initMenu, openMenu, openShop, openTitle, menuInput, menuRefresh, menuGo, menuState } from './ui/menu.js';
@@ -146,6 +149,7 @@ let t = TEXT.en, info = null, canvas = null, hud = null;
 let S = null;
 const G = { pvs: true, fps: 30, shadow: true, shadowSize: 1024, nmap: true, lod: 100, ppl: 56, pplL: null, carL: null, far: 3000, cut: 500, base: 580, load: 500, res: -1, r0: 2, rTop: 2 };
 let resIdx = 0, resGood = 0, resBadT = 0, resBadIdx = -1, resLoadT = -1e9;   // (resLoadT: the last frame drawn while loading)
+function picSize() { return DIAG.hdr ? CONL.cur : RES[resIdx]; }                     // [width, height] of the city's picture now
 let camMode = 0, tod = 0, todNow = 0, showHud = true, startFoot = false, hadSave = false, wantTitle = false;
 function moneyText(n) { const s = String(Math.max(0, Math.round(n))); let o = ''; for (let i = 0; i < s.length; i++) { if (i && (s.length - i) % 3 === 0) o += ' '; o += s[i]; } return o + ' DH'; }
 function clockLive() { return (camMode === 5 || camMode === 3 || camMode === 6 || camMode === 7) && !B.on && !BR.on; }
@@ -208,6 +212,7 @@ function programs() {          // one small shader per material group; S = with 
 let P74 = null; const PPL_L74 = [12, 34, 90];                        // (its people's distances at Detailed)
 function warmShaders(each) {                                         // (0.75.0) behind the loading screen, once everything is made
     const near = world.chunks.find(c => c.mBase), car = [P.cQ, P.cP], ppl = [P.pQ, P.pP], small = [P.sky, P.blob, P.pblob], w = near ? near.mBase.vao : null, set = new Set(Object.values(P));
+    if (PH) { car.push(PH.cQ, PH.cP, CONP.carD); ppl.push(PH.pQ, PH.pP, CONP.pplD); small.push(PH.sky, PH.blob, PH.pblob); for (const k in PH) set.add(PH[k]); }   // (0.78.0: the Console level's own set)
     return warmUp(q => car.includes(q) ? carVao[0].vao : ppl.includes(q) ? crowd.groups[0].vao : set.has(q) && !small.includes(q) ? w : null, emptyVao, each);
 }
 function drawAs74(on) {
@@ -771,7 +776,7 @@ function pf(k) { const n = performance.now(); PF[k] += n - pfT; pfT = n; }
 let last0 = 0, time = 0, raf = 0, last = 0, acc = 0, lastDraw = 0, cpuMs = 0, updMs = 0, frameUpd = 0, lastFrameD = 0;
 // cost tests of "Measure and send" switch parts off: people, cars, detailed buildings, sun shadows
 // (0.45.2: the depth pre-pass of 0.45.0 removed: slower on the owner's TV, docs/ULTRA60.md section 0)
-const DIAG = { cars: 1, detail: 1, cull: 23, split: 1, v74: false };
+const DIAG = { cars: 1, detail: 1, cull: 23, split: 1, v74: false, hdr: null };   // (hdr: the Console level's programs in use; null before the start)
 const STEP = 1000 / 60, CATCH = 4;
 const held = { up: false, down: false, left: false, right: false };
 let cineWas = false;                                                // (0.47.0: a cutscene's start, seen in update)
@@ -2112,6 +2117,10 @@ function frame(ts) {
     lastDraw = ts;
     if (pfOn) pfT = performance.now();
     if (!hold) bigmapPrepare(streamingBusy() ? 0.6 : 1.5);                // (0.10.3: the city map's land, a few rows a frame, ready before it is opened)
+    if (CONP.want && !menuState.open) {                                                    // (0.78.0: to the Console level or back: its shaders and pictures behind the loading screen, once that is on the screen)
+        if (CONP.want === 1) loadShow(); LOAD.drawn = 0; if (++CONP.want > 4) conSwitch(); lastDraw = 0; soundFrame(); return;
+    }
+    if (CONP.stale && !B.on && !menuState.open) { CONP.stale = false; reloadTiles(); loadShow(); }   // (0.78.0: another kind of tree: what is built near him is built again)
     if (!hold) {
         const bud = LOAD.on ? 22 : G.fps === 30 ? 4 : 2, s0 = performance.now();   // (behind the loading screen: nothing drawn, the time goes to building)
         updateStreaming(eye[0], eye[2], G.load, bud, SJOB.on);      // the city's tiles around the camera
@@ -2271,11 +2280,28 @@ function detailGuard(late) {
 function cutDist(out, from) { for (let i = 0; i < 3; i++) out[i] = from[i] * (i ? 1 : DC.k); return out; }   // (only the nearest, dearest level)
 // (0.45.0, docs/ULTRA60.md) people's levels by their size on screen: the distances are for a 1080-line picture, nearer on a smaller one
 // (a person there has fewer pixels: triangles smaller than a pixel only made the chip shade the clothes several times per pixel)
-function pplDist() { cutDist(DC.ppl, G.pplL); const k = Math.min(1, RES[resIdx][1] / 1080); DC.ppl[0] *= k; DC.ppl[1] *= k; return DC.ppl; }
+function pplDist() { cutDist(DC.ppl, G.pplL); const k = Math.min(1, picSize()[1] / 1080); DC.ppl[0] *= k; DC.ppl[1] *= k; return DC.ppl; }
+// (0.78.0) the Console level: its size (src/engine/conlevel.js), what it held last time (saved, for this chip only) and the bench's numbers as a start
+const CONK = { v: null, gpu: '' };
+function conPick() {
+    if (!CONK.gpu) { CONK.gpu = gpuName().slice(0, 60); const k = MyPC.load('conr', null); CONK.v = k && k.g === CONK.gpu ? k : { g: CONK.gpu, a: -1, b: -1 }; }
+    const o = MyPC.load('conb', null); conStart(resLock >= 0 ? RES_W[resLock] : S.res, S.fps, CONK.v, o && String(o.gpu).slice(0, 60) === CONK.gpu ? o : null);
+}
+function conAuto(late) {
+    if (resLock >= 0) return;
+    if (S.a60 && !B.on && !CONL.fixed && !menuState.open) {               // (an Xbox: 60 tried by itself, as on the ordinary levels)
+        const a = auto60(late, CONL.i <= 5 ? 0 : 9);
+        if (a === 'try' || a === 'back') { S.fps = a === 'try' ? 60 : 30; if (a === 'back') { S.a60 = 0; saveSettings(); } derive(S, G, tier, devKind); conPick(); hudText(); return; }
+        if (a === 'keep') { S.a60 = 0; saveSettings(); }
+    }
+    if (conAdapt(late, time, performance.now() - resLoadT < 10000)) { hudText(); return; }
+    const k = S.fps === 60 ? 'b' : 'a'; if (CONL.calm >= 20 && !CONL.fixed && CONK.v[k] !== CONL.i && !A60.trying) { CONK.v[k] = CONL.i; if (!devGfx) MyPC.save('conr', CONK.v); }
+}
 function adapt() {
     let late = stats.lateN ? stats.late / stats.lateN : 0;
     if (devLate >= 0) late = devLate;
     stats.lateShown = late; stats.late = 0; stats.lateN = 0;
+    if (DIAG.hdr) { conAuto(late); return; }
     if (shadowGuard(late)) return;                                  // (the shadows went off: the resolution waits a second)
     if (detailGuard(late)) { hudText(); return; }
     if (S.a60 && !B.on && resLock < 0 && G.res < 0 && !shAuto && DC.k === 1 && !menuState.open) {   // (0.73.0 an Xbox: 60 by itself where it keeps up)
@@ -2414,7 +2440,7 @@ function swapLight(into) {
 const SHOWN = [0, 1, 2].map(() => ({ x: 0, y: 0, z: 0, q: new Float32Array([0, 0, 0, 1]), rot: 0 })), TW = new Float32Array(2);
 function renderRoom(G) {
     stats.draws = 0; stats.tris = 0; stats.tc.fill(0); tcat = 0;
-    const W = post.fb ? post.w : RES[resIdx][0], H = post.fb ? post.h : RES[resIdx][1];
+    const W = post.fb ? post.w : picSize()[0], H = post.fb ? post.h : picSize()[1];
     if (!post.fb && canvas.width !== W) { canvas.width = W; canvas.height = H; }
     if (post.fb) gl.bindFramebuffer(gl.FRAMEBUFFER, post.fb);
     perspective(PROJ, 1.0, W / H, 0.1, 80);
@@ -2462,39 +2488,155 @@ function renderRoom(G) {
 }
 // (0.77.0) the Console picture (docs/XBOX_TV_PLAN.md step 6, src/engine/post.js): the city drawn with its light kept whole into a picture of its own,
 // then finished. Its programs are made the first time it is asked for; a device that cannot goes on with the ordinary picture
-let PH = null;
-const CU2 = { ao: 0.85, ssr: 0, glow: 0.07, rays: 0, edges: 1, sun: [0, 0, 0], sat: 1.06, con: 0.16 }, CONP = { ms: 4, off: false };
+let PH = null, PO = null;                                              // (PH: the Console level's programs, PO: the ordinary ones, each made when first needed)
+const CU2 = { ao: 0.85, ssr: 0, glow: 0.07, rays: 0, lit: 0, edges: 1, sun: new Float32Array(3), amb: new Float32Array(3), tint: new Float32Array(3), sat: 1.06, con: 0.16 }, CONP = { off: false, want: 0, stale: false, lamp: 5, carD: null, pplD: null };
 function hdrSet(on) {
-    if (on === !!DIAG.hdr) return;
-    if (!PH) { const old = P; P = {}; defs.extra = ['HDR']; try { programs(); PH = P; } finally { P = old; defs.extra = []; } }
-    const p = P; P = PH; PH = p; DIAG.hdr = on;
+    if (on === DIAG.hdr) return;
+    if (on ? !PH : !PO) {
+        const old = P; P = {};
+        try { programsTogether(() => {
+            defs.extra = on ? ['HDR'] : []; programs(); defs.extra = [];
+            if (on) { CONP.carD = program(CAR_DEPTH_VS, FLAT_FS, [], 'car depth'); CONP.pplD = program(PEOPLE_VS, FLAT_FS, [], 'people depth'); }
+        }); if (on) PH = P; else PO = P; } finally { P = old; defs.extra = []; }
+    }
+    P = on ? PH : PO; DIAG.hdr = on;
 }
+// (0.78.0) the sun's shadow far out: a second map, 480 m across, before him; redrawn in pieces when he has gone 48 m, the sun has moved or streets came in
+const FARS = { a: null, b: null, on: false, k: 0, list: [], sx: 1e9, sz: 1e9, sy: 1e9, tod: -1, n: 0, t: 0, jx: 0, jz: 0, jy: 0, jt: 0, VP: mat4(), VPB: mat4(), M: mat4() }, FAR_BUDGET = 60000;
+const T64 = new Float64Array(16), N64 = new Float64Array(16), X64 = new Float64Array(16), BIAS = new Float64Array([0.5, 0, 0, 0, 0, 0.5, 0, 0, 0, 0, 0.5, 0, 0.5, 0.5, 0.5, 1]), UNBIAS = new Float64Array([2, 0, 0, 0, 0, 2, 0, 0, 0, 0, 2, 0, -1, -1, -1, 1]);
+// from a place in the first shadow map to the same place in map M2's view (worked out in 64 bits: the places are thousands of metres from the middle)
+function shTo(out, M2) { invert(N64, SVP); mul(T64, M2, N64); mul(X64, BIAS, T64); mul(T64, X64, UNBIAS); out.set(T64); }
+function farShadow(vx, vz, fl) {
+    const F = FARS; if (!F.a) { F.a = shadowTarget(2048, true); F.b = shadowTarget(2048, true); if (!F.a || !F.b) { F.a = null; return; } }
+    const sx = Math.round((eye[0] + vx / fl * 140) / 48) * 48, sz = Math.round((eye[2] + vz / fl * 140) / 48) * 48, sy = Math.round(eye[1] / 12) * 12, ch = world.chunks, first = F.tod < 0;
+    if (!F.on) {
+        if (sx !== F.sx || sz !== F.sz || sy !== F.sy || Math.abs(todNow - F.tod) >= 0.02 || (ch.length !== F.n && time - F.t > 3)) {
+            F.on = true; F.k = 0; F.jx = sx; F.jz = sz; F.jy = sy; F.jt = todNow; F.n = ch.length; F.t = time;
+            lookAt(SVIEW, sx + L.sun[0] * 420, sy + L.sun[1] * 420, sz + L.sun[2] * 420, sx, sy, sz, 0, 1, 0); ortho(SPROJ, -240, 240, -240, 240, 20, 900); mul(F.VPB, SPROJ, SVIEW); frustum(SPLANES, F.VPB);
+            F.list.length = 0; for (let i = 0; i < ch.length; i++) { const c = ch[i]; if (sphereVisible(SPLANES, c.cx, eye[1], c.cz, 70)) F.list.push(c); }
+            gl.bindFramebuffer(gl.FRAMEBUFFER, F.b.fb); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT);
+        }
+    }
+    if (F.on) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, F.b.fb); gl.viewport(0, 0, F.b.size, F.b.size); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(2, 5);
+        const a = F.k; let b = a, n = 0; for (; b < F.list.length && (first || b === a || n < FAR_BUDGET); b++) { const c = F.list[b]; n += (c.lod1 ? c.lod1.tris : 0) + (c.mBaseA ? c.mBaseA.tris : 0); }
+        gl.useProgram(P.d.p); gl.uniformMatrix4fv(P.d.u.u_vp, false, F.VPB); for (let k = a; k < b; k++) drawMesh(F.list[k].lod1);
+        gl.useProgram(P.dA.p); gl.uniformMatrix4fv(P.dA.u.u_vp, false, F.VPB); for (let k = a; k < b; k++) drawMesh(F.list[k].mBaseA);
+        gl.disable(gl.POLYGON_OFFSET_FILL); gl.bindFramebuffer(gl.FRAMEBUFFER, null); F.k = b;
+        if (b >= F.list.length) { const q = F.a; F.a = F.b; F.b = q; F.VP.set(F.VPB); F.sx = F.jx; F.sz = F.jz; F.sy = F.jy; F.tod = F.jt; F.on = false; F.list.length = 0; }
+    }
+    gl.activeTexture(gl.TEXTURE14); gl.bindTexture(gl.TEXTURE_2D, F.a.tex); shTo(F.M, F.VP);
+}
+// what moves near him, cars and people, into a shadow map of its own, every frame (76 m across, moved in whole points: no shimmer)
+const MOVS = { m: null, VP: mat4(), M: mat4(), on: false }, NOST = { draws: 0, tris: 0 };
+function moverShadow(vx, vz, fl) {
+    if (!MOVS.m) MOVS.m = shadowTarget(2048, false); if (!MOVS.m || !CONP.carD) return false;
+    if (crowd.ready) livePoses();
+    if (DIAG.cars) fillAllCars();
+    const E = 38, sx = eye[0] + vx / fl * 30, sz = eye[2] + vz / fl * 30, sy = eye[1];
+    lookAt(SVIEW, sx + L.sun[0] * 200, sy + L.sun[1] * 200, sz + L.sun[2] * 200, sx, sy, sz, 0, 1, 0); const u = 2 * E / 2048; SVIEW[12] = Math.round(SVIEW[12] / u) * u; SVIEW[13] = Math.round(SVIEW[13] / u) * u;
+    ortho(SPROJ, -E, E, -E, E, 20, 420); mul(MOVS.VP, SPROJ, SVIEW);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, MOVS.m.fb); gl.viewport(0, 0, 2048, 2048); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(2, 4); gl.disable(gl.CULL_FACE);
+    gl.useProgram(CONP.carD.p); gl.uniformMatrix4fv(CONP.carD.u.u_vp, false, MOVS.VP);
+    if (DIAG.cars) for (let k = 0; k < carKeys; k++) { const n = carCount[k]; if (!n) continue; gl.bindVertexArray(carVao[k].vao); gl.drawElementsInstanced(gl.TRIANGLES, carVao[k].count, gl.UNSIGNED_INT, 0, n); }
+    if (crowd.ready) { const p = CONP.pplD; gl.useProgram(p.p); gl.uniformMatrix4fv(p.u.u_vp, false, MOVS.VP); if (p.u.u_eye) gl.uniform3fv(p.u.u_eye, eye); gl.uniform1i(p.u.u_anim, 4); fillCrowd(eye, PLANES, pplDist()); drawCrowd(NOST, p); }
+    gl.disable(gl.POLYGON_OFFSET_FILL); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.activeTexture(gl.TEXTURE15); gl.bindTexture(gl.TEXTURE_2D, MOVS.m.tex); shTo(MOVS.M, MOVS.VP); return true;
+}
+// the Console level off again: its shader set put away, its pictures and maps given back
+function conFree() {
+    hdrSet(false); postClose();
+    for (const m of [FARS.a, FARS.b, MOVS.m]) if (m) { gl.deleteTexture(m.tex); gl.deleteFramebuffer(m.fb); }
+    FARS.a = FARS.b = MOVS.m = null; FARS.on = false; FARS.tod = -1; FARS.sx = 1e9; FARS.list.length = 0;
+}
+// its picture on or off, as the settings say: at the start, and behind a loading screen after a change in the menu (applySettings: CONP.want)
+function conRefused(err) {
+    CONP.off = true; if (MyPC.apiLevel >= 11) MyPC.report('Tanger City ' + VERSION + ' console picture: ' + err, { w: CONL.cur[0], h: CONL.cur[1], ms: CONL.cur[2], gpu: CONK.gpu });
+}
+function conSet() { try { hdrSet(true); } catch (x) { conRefused(String(x && x.message || x).slice(0, 300)); } return DIAG.hdr === true; }   // (its shaders; a driver that refuses one even in its simplest form: the ordinary picture)
+function conSwitch() {
+    const on = G.con && !CONP.off, first = on ? !PH : !PO; CONP.want = 0;
+    if (on && conSet()) conPick(); else conFree();
+    if (first && shadow) warmShaders();
+    if (leaves.k !== (DIAG.hdr ? 1 : 0)) { leaves.k = DIAG.hdr ? 1 : 0; CONP.stale = world.loadedTiles > 0; }                       // (the trees near him are built again once the menu is closed)
+}
+function conShadow(p) {
+    gl.uniform1i(p.u.u_shFar, 14); gl.uniform1i(p.u.u_shDyn, 15); gl.uniformMatrix4fv(p.u.u_shF, false, FARS.M); gl.uniformMatrix4fv(p.u.u_shD, false, MOVS.M);
+    gl.uniform3f(p.u.u_shP, 1.4 / (shadow ? shadow.size : 2048), FARS.a && FARS.tod >= 0 ? 1.1 / 2048 : 0, MOVS.m ? 1.3 / 2048 : 0);
+}
+// the lamps that light the street this frame (post.js passLit): lanterns, head lights, police lights, fires, big flashes
+function conLamps() {
+    LAMPS.n = 0; const nk = Math.min(1, Math.max(0, (L.night - 0.15) / 0.5)); if (!nk) return;
+    const ch = world.chunks;
+    const me = myLamps(); if (me.on && me.head > 0) { const hi = me.head === 2, k = nk * (hi ? 13 : 9); lampAdd(me.ox + me.fx * 2, me.oy + 0.8, me.oz + me.fz * 2, hi ? 75 : 42, k, k * 0.93, k * 0.8, 0.95, me.fx, hi ? -0.02 : -0.07, me.fz, hi ? 0.8 : 0.78); }
+    for (let i = 0; i < fx.bn && i < 8; i++) { const o = i * 8, b = fx.bd, k = b[o + 3] * nk * 4; if (k > 0.02) lampAdd(b[o], b[o + 1] + 0.3, b[o + 2], 20, b[o + 4] * k, b[o + 5] * k, b[o + 6] * k, -0.9, 0, -1, 0, -1.01); }
+    for (let i = 0; i < fire.fires.length; i++) { const F = fire.fires[i]; if (F.on) { const k = nk * 7 * (0.8 + 0.2 * Math.sin(time * 17 + i * 2) * Math.sin(time * 11.3)); lampAdd(F.x, F.y + 1.1, F.z, 15, k, k * 0.46, k * 0.12, -0.9, 0, -1, 0, -1.01); } }
+    for (let i = 0, n = 0; i < fx.n && n < 6; i++) if (fx.kind[i] === 0 && fx.life[i] < 0.5 && fx.s1[i] > 0.35) { const k = nk * 6 * (1 - fx.age[i] / fx.life[i]); n++; lampAdd(fx.x[i], fx.y[i], fx.z[i], 7 + Math.min(20, fx.s1[i] * 5), fx.r[i] * k, fx.g[i] * k, fx.b[i] * k, -0.9, 0, -1, 0, -1.01); }
+    const C = lampLists();
+    for (let l = 0, n = 0; l < C.length; l++) for (let i = 0; i < C[l].length && n < 14; i++) {
+        const c = C[l][i]; if (c.on === false || c.x > 1e8 || !(c.lights & 1)) continue; const dx = c.x - eye[0], dz = c.z - eye[2], d2 = dx * dx + dz * dz; if (d2 > 4900 || !sphereVisible(PLANES, c.x, c.y, c.z, 24)) continue;
+        const sx = Math.sin(c.h), sz = Math.cos(c.h), hl = HALF_L[c.si] || 2, k = nk * 5 * (1 - d2 / 4900); n++; lampAdd(c.x + sx * hl, c.y + 0.75, c.z + sz * hl, 26, k, k * 0.92, k * 0.78, 0.94, sx, -0.07, sz, 0.76);
+    }
+    for (let k = 0; k < nVis && VISD[k] < 190; k++) {
+        const A = ch[VIS[k]].lamps; if (!A) continue;
+        for (let i = 0; i < A.length; i += 3) {
+            const dx = A[i] - eye[0], dy = A[i + 1] - eye[1], dz = A[i + 2] - eye[2], d = Math.sqrt(dx * dx + dy * dy + dz * dz); if (d > 130 || !sphereVisible(PLANES, A[i], A[i + 1], A[i + 2], 17)) continue;
+            const f = nk * CONP.lamp * Math.min(1, (130 - d) / 40); lampAdd(A[i], A[i + 1] - 0.2, A[i + 2], 20, f, f * 0.66, f * 0.36, 0.72, 0, -1, 0, -0.25);
+        }
+    }
+}
+// the Console level's own daylight: its picture holds more light than a screen, so the sun may be strong, the shade cool and deep, the sky blue and
+// the haze thin (by night as it is). L is put back after the frame: sounds, the menu's city and the ordinary levels read it
+const LUP = { sunCol: [1.3, 1.23, 1.12], sky: [0.98, 1.08, 1.24], gnd: [1.3, 1.22, 1.08], hor: [0.9, 0.97, 1.05], zen: [0.7, 0.86, 1.02], fog: [0.84, 0.94, 1.06] }, LUPK = Object.keys(LUP), LKEEP = new Float32Array(LUPK.length * 3 + 1);
+function conLight(on) {
+    if (on) LKEEP[LKEEP.length - 1] = L.den;
+    const k = 1 - Math.min(1, L.night * 1.2), clear = 1 - weather.fog;
+    for (let j = 0, o = 0; j < LUPK.length; j++) { const a = L[LUPK[j]], m = LUP[LUPK[j]]; for (let i = 0; i < 3; i++, o++) if (on) { LKEEP[o] = a[i]; a[i] *= 1 + (m[i] - 1) * k; } else a[i] = LKEEP[o]; }
+    L.den = on ? L.den * (1 - 0.4 * clear) : LKEEP[LKEEP.length - 1];
+}
+const PREVP = { m: new Float64Array(16), e: new Float32Array(3), t: 0, ok: false }, BACK = new Float32Array(16);
+function mixAt(a, b, c, k) { return k < 1 ? a + (b - a) * k : b + (c - b) * (k - 1); }
 function renderCon(G) {
-    const W = RES[resIdx][0], H = RES[resIdx][1];
-    if (CONP.off || !postOpen(W, H, CONP.ms)) { if (!CONP.off) { CONP.off = true; if (MyPC.apiLevel >= 11) MyPC.report('Tanger City ' + VERSION + ' console picture: ' + post.err); } hdrSet(false); render(G); return; }
+    const W = CONL.cur[0], H = CONL.cur[1], lite = CONL.cur[3];
+    if (!postOpen(W, H, CONL.cur[2])) {                       // (the chip will not: once more without the smooth edges, else the ordinary picture from now on)
+        if (!CONP.off && !(CONL.cur[2] && postOpen(W, H, 0))) { conRefused(post.err); conSwitch(); }
+        if (CONP.off) { render(G); return; }
+        CONL.cur = [W, H, 0, lite];
+    }
     hdrSet(true);
     if (canvas.width !== W) { canvas.width = W; canvas.height = H; }
-    render(G);
+    conLight(true); CARL.noPool = true; render(G); CARL.noPool = false;
     const inside = room.on && club.m, U = CU2, sx = L.sun[0], sy = L.sun[1], sz = L.sun[2], w = VP[3] * sx + VP[7] * sy + VP[11] * sz, wet = inside ? 0 : weather.rain, sea = world.I ? world.I.seaY - eye[1] : -1e4;
-    postBegin(PROJ);
+    postBegin(PROJ); passGeo();
     passAO();
-    U.ssr = !inside && (wet > 0.05 || sea > -45) ? 1 : 0; if (U.ssr) passSSR(VIEW, wet, sea);
+    U.ssr = !lite && !inside && (wet > 0.05 || sea > -45) ? 1 : 0; if (U.ssr) passSSR(VIEW, wet, sea);
+    U.lit = 0; for (let i = 0; i < 3; i++) U.amb[i] = Math.max(0.01, (L.sky[i] + L.gnd[i]) * 0.5 + L.sunCol[i] * 0.3);
+    if (!inside) { conLamps(); if (LAMPS.n) { passLit(VIEW, wet); U.lit = 1; } }
     passGlow();
     U.rays = 0;                                                         // the light shafts: only with the sun in front of him, by day, not under clouds
-    if (!inside && w > 0.05 && L.night < 0.6) {
+    if (!lite && !inside && w > 0.05 && L.night < 0.6) {
         const x = (VP[0] * sx + VP[4] * sy + VP[8] * sz) / w * 0.5 + 0.5, y = (VP[1] * sx + VP[5] * sy + VP[9] * sz) / w * 0.5 + 0.5, far = Math.max(Math.abs(x - 0.5), Math.abs(y - 0.5));
         const k = Math.max(0, 1 - Math.max(0, far - 0.5) * 1.6) * (1 - L.night) * (1 - weather.cloud) * 0.35;
         if (k > 0.01) { passRays(x, y, 1); U.rays = k; for (let i = 0; i < 3; i++) U.sun[i] = L.sunCol[i] * 0.3; }
     }
-    passFinal(U);
-    postEnd();
+    // the colours of the hour: clear and a little warm by day, golden at sunset, cool at night, dull in the rain
+    const h = inside ? 0 : todNow; U.tint[0] = mixAt(1.03, 1.08, 0.97, h); U.tint[1] = mixAt(1.0, 1.0, 1.0, h); U.tint[2] = mixAt(0.98, 0.93, 1.05, h); U.sat = mixAt(1.03, 1.06, 1.04, h) * (1 - wet * 0.12); U.con = mixAt(0.2, 0.2, 0.12, h);
+    let from = null; const cut = Math.abs(eye[0] - PREVP.e[0]) + Math.abs(eye[1] - PREVP.e[1]) + Math.abs(eye[2] - PREVP.e[2]) > 9, dt = Math.max(0.004, Math.min(0.1, time - PREVP.t));
+    if (cine.on) { const dx = look[0] - eye[0], dy = look[1] - eye[1], dz = look[2] - eye[2]; from = passDof(Math.max(1.2, Math.min(25, Math.sqrt(dx * dx + dy * dy + dz * dz))), 1.5); }
+    else if (G.blur && !lite && PREVP.ok && !cut && camMode !== 5) {
+        const v = camMode === 3 ? Math.abs(drive.veh.fwdSpeed || 0) : 14, k = Math.min(1, Math.max(0, (v - 7) / 12)) * Math.min(1, 0.013 / dt);
+        if (k > 0.03) { invert(N64, VP); mul(T64, PREVP.m, N64); BACK.set(T64); from = passMove(BACK, k); }
+    }
+    for (let i = 0; i < 16; i++) PREVP.m[i] = VP[i]; for (let i = 0; i < 3; i++) PREVP.e[i] = eye[i]; PREVP.t = time; PREVP.ok = true;
+    passFinal(U, from);
+    postEnd(); conLight(false);
 }
-function renderAny(G) { if (G.con) renderCon(G); else render(G); }
+function renderAny(G) { if (DIAG.hdr) renderCon(G); else render(G); }
 function cullSet(bit) { if (DIAG.cull & bit) gl.enable(gl.CULL_FACE); else gl.disable(gl.CULL_FACE); }
 function render(G) {
     if (room.on && club.m) { SJOB.on = false; renderRoom(G); return; }
     stats.draws = 0; stats.tris = 0; stats.tc.fill(0); tcat = 7;
-    const W = post.fb ? post.w : RES[resIdx][0], H = post.fb ? post.h : RES[resIdx][1];   // (0.77.0: into a picture of its own: src/engine/post.js)
+    const W = post.fb ? post.w : picSize()[0], H = post.fb ? post.h : picSize()[1];   // (0.77.0: into a picture of its own: src/engine/post.js)
     if (!post.fb && canvas.width !== W) { canvas.width = W; canvas.height = H; }
     perspective(PROJ, (1.0 - 0.22 * (camMode === 5 ? player.aimK : 0)) / (CAM.on ? CAM.zoom : 1), W / H, camMode === 5 ? (CAM.on && CAM.selfie ? 0.2 : 0.45) : cockpitOn() ? 0.06 : 0.8, 3500);   // (the camera's zoom: 0.14.0)   // (aiming: a little zoom; on foot the near plane closer: the camera can come in close)
     lookAt(VIEW, eye[0], eye[1], eye[2], look[0], look[1], look[2], 0, 1, 0);
@@ -2504,10 +2646,11 @@ function render(G) {
     const useShadow = G.shadow && !shAuto && shadow && L.night < 0.9, lod = DIAG.detail ? G.lod * DC.k : -1;
     if (pfOn) pf(19);
     if (pfOn) { gtPoll(); gt(0, stats.draws); }
-    if (useShadow) shadowPass(vx, vz, fl); else SJOB.on = false;      // (0.22.2: a redraw left half done held the city's loading for good: night, the guard, Settings)
+    if (useShadow) { shadowPass(vx, vz, fl); if (DIAG.hdr) farShadow(vx, vz, fl); } else SJOB.on = false;      // (0.22.2: a redraw left half done held the city's loading for good: night, the guard, Settings)
     if (pfOn) pf(13);
     collect(G);
-    chunkNeeds(lod, DIAG.split);
+    chunkNeeds(lod, DIAG.split && !DIAG.hdr);
+    const dyn = DIAG.hdr && useShadow && moverShadow(vx, vz, fl);      // (0.78.0 Console: cars and people filled in first, for their shadows)
     if (pfOn) { pf(14); gt(12, stats.draws); }
     if (post.fb) gl.bindFramebuffer(gl.FRAMEBUFFER, post.fb);
     gl.viewport(0, 0, W, H);
@@ -2566,15 +2709,15 @@ function render(G) {
     const pc = useShadow ? P.cQ : P.cP;
     gl.useProgram(pc.p); gl.uniformMatrix4fv(pc.u.u_vp, false, VP); gl.uniform3fv(pc.u.u_eye, eye); setLight(pc);
     if (C3.tex && pc.u.u_photo) { gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, C3.tex); gl.uniform1i(pc.u.u_photo, 7); }   // (his C3's scan photo)
-    if (useShadow) { gl.uniformMatrix4fv(pc.u.u_shadowVP, false, SVP); gl.uniform1i(pc.u.u_shadow, 2); }
+    if (useShadow) { gl.uniformMatrix4fv(pc.u.u_shadowVP, false, SVP); gl.uniform1i(pc.u.u_shadow, 2); if (pc.u.u_shF) conShadow(pc); }
     if (pc.u.u_flash) gl.uniform1f(pc.u.u_flash, policeFlash());          // the police light bars' phase
     if (pc.u.u_myT) gl.uniform1f(pc.u.u_myT, time - HL.enterT);           // (his tail lights' start-up, 0.9.3)
     if (pc.u.u_dbg) gl.uniform1f(pc.u.u_dbg, CARDIAG.view);              // (0.17.9 Developer tools > Car shader view)
     carU = pc.u; fpvSet = -1; heliSet = -1;
     if (pfOn) pf(15);
-    if (crowd.ready) livePoses();
+    if (crowd.ready && !dyn) livePoses();
     if (pfOn) pf(16);
-    if (DIAG.cars) drawCars(); else for (let k = 0; k < carKeys; k++) carCount[k] = 0;
+    if (DIAG.cars) { if (!dyn) fillAllCars(); drawCars(); } else for (let k = 0; k < carKeys; k++) carCount[k] = 0;
     if (pfOn) pf(17);
     // 6 people (skinned on the GPU), then the soft shadows of cars and people on the ground
     if (pfOn) gt(5, stats.draws);
@@ -2583,20 +2726,20 @@ function render(G) {
     if (crowd.ready) {
         const pp = useShadow ? P.pQ : P.pP;
         gl.useProgram(pp.p); gl.uniformMatrix4fv(pp.u.u_vp, false, VP); gl.uniform3fv(pp.u.u_eye, eye); setLight(pp);
-        if (useShadow) { gl.uniformMatrix4fv(pp.u.u_shadowVP, false, SVP); gl.uniform1i(pp.u.u_shadow, 2); }
+        if (useShadow) { gl.uniformMatrix4fv(pp.u.u_shadowVP, false, SVP); gl.uniform1i(pp.u.u_shadow, 2); if (pp.u.u_shF) conShadow(pp); }
         gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D_ARRAY, peopleTex.tex); gl.uniform1i(pp.u.u_alb, 5); gl.uniform1i(pp.u.u_anim, 4);
-        fillCrowd(eye, PLANES, pplDist()); const t0 = stats.tris; drawCrowd(stats, pp); stats.tc[5] += stats.tris - t0;
+        if (!dyn) fillCrowd(eye, PLANES, pplDist()); const t0 = stats.tris; drawCrowd(stats, pp); stats.tc[5] += stats.tris - t0;
     }
     if (pfOn) { pf(18); gt(6, stats.draws); }
     cullSet(0);
     worldProgram(P.sea); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);   // 4 the sea, see-through near the eye (0.39.0)
     drawRange(world.sea, 3); gl.disable(gl.BLEND);
     gl.enable(gl.BLEND); gl.blendFunc(gl.DST_COLOR, gl.ZERO); gl.depthMask(false);
-    gl.useProgram(P.blob.p); gl.uniformMatrix4fv(P.blob.u.u_vp, false, VP); gl.uniform1f(P.blob.u.u_strength, 0.55 * (1 - L.night * 0.5)); gl.uniform2f(P.blob.u.u_blob, 1.15, 2.55);
+    gl.useProgram(P.blob.p); gl.uniformMatrix4fv(P.blob.u.u_vp, false, VP); gl.uniform1f(P.blob.u.u_strength, 0.55 * (1 - L.night * 0.5) * (dyn ? 0.6 : 1)); gl.uniform2f(P.blob.u.u_blob, 1.15, 2.55);
     for (let k = 0; k < KEY_WHEEL; k++) if (carCount[k] && !bikeKey(k)) { gl.bindVertexArray(blobVao[k]); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, carCount[k]); stats.draws++; }
     gl.uniform2f(P.blob.u.u_blob, 0.42, 1.12);                                                       // two-wheelers: a narrow one
     for (let k = 0; k < KEY_WHEEL; k++) if (carCount[k] && bikeKey(k)) { gl.bindVertexArray(blobVao[k]); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, carCount[k]); stats.draws++; }
-    if (crowd.ready) { gl.useProgram(P.pblob.p); gl.uniformMatrix4fv(P.pblob.u.u_vp, false, VP); gl.uniform2f(P.pblob.u.u_blob, 0.42, 0.42); gl.uniform1f(P.pblob.u.u_strength, 0.5 * (1 - L.night * 0.5)); drawCrowdBlobs(stats); }   // (0.9.7: on the ground under them)
+    if (crowd.ready) { gl.useProgram(P.pblob.p); gl.uniformMatrix4fv(P.pblob.u.u_vp, false, VP); gl.uniform2f(P.pblob.u.u_blob, 0.42, 0.42); gl.uniform1f(P.pblob.u.u_strength, 0.5 * (1 - L.night * 0.5) * (dyn ? 0.4 : 1)); drawCrowdBlobs(stats); }   // (0.9.7: on the ground under them)
     gl.disable(gl.BLEND); gl.depthMask(true);
     // 7 cut-outs: palm fronds, railings
     if (pfOn) gt(7, stats.draws);
@@ -2743,7 +2886,7 @@ function onCtxLost(e) {
     e.preventDefault(); if (ctxLost) return; ctxLost = true;
     const away = document.hidden || (!raf && !LOAD.on);            // (behind another app, or paused under My PC's menu)
     quitSave(); stopLoop(); try { pauseSound(); releaseHeld(); kmRelease(); kmUnlock(); } catch (x) { /* lost while loading */ }
-    MyPC.report(new Error('graphics context lost'), { where: LOAD.on ? 'load' : 'play', kind: devKind, tier, set: code(S), w: RES[resIdx][0], h: RES[resIdx][1], hidden: document.hidden });
+    MyPC.report(new Error('graphics context lost'), { where: LOAD.on ? 'load' : 'play', kind: devKind, tier, set: code(S), w: picSize()[0], h: picSize()[1], hidden: document.hidden });
     lostAsk({ t, lighter: () => { const L = Object.assign({}, S); return !devGfx && lighter(L, devKind) ? L : null; }, name: (L) => modeText(L, t) + (L.res ? '  ·  ' + valueText(L, 'res', t) : ''),
         save: (L) => MyPC.save(gfxKey(devKind), L), away });
 }
@@ -2755,8 +2898,8 @@ function sendBug(kind, extra) {
     shotCanvas.getContext('2d').drawImage(canvas, 0, 0, 960, 540);
     const img = shotCanvas.toDataURL('image/jpeg', 0.7);
     const data = { v: VERSION, mode: modeText(S, TEXT.en), settings: code(S), tod, cam: camMode, view: viewIdx, eye: Array.from(eye, v => +v.toFixed(2)), look: Array.from(look, v => +v.toFixed(2)),
-        fps: +stats.fps.toFixed(1), draws: stats.draws, tris: Math.round(stats.tris), people: crowd.drawn, w: RES[resIdx][0], h: RES[resIdx][1], late: +stats.lateShown.toFixed(3), cpu: +cpuMs.toFixed(2), upd: +frameUpd.toFixed(2), tc: Array.from(stats.tc, v => +(v / 1000).toFixed(1)), gpuWaits: gpu.waits, gpuLag: gpu.lagN ? +(gpu.lagSum / gpu.lagN).toFixed(2) : 0, gpuLagMax: gpu.lagMax, gpuOff: gpu.off, lite: lite.n ? lite.n + ' ' + lite.why : 0, cars: carDiag(), bad: BAD.n ? BAD.n + ' ' + BAD.why : 0, pos: [player.x, player.y, player.z].map(v => (isFinite(v) ? +v.toFixed(1) : String(v))), times: TIMES, detailCut: [DC.k, DC.n], desync: caps.desync, astc: caps.astc,
-        tier: info && info.quality ? info.quality.tier : '?', kind: devKind, a60: S.a60, chip: chipName(), pads: PADS.list.map(p => p.name + ' / ' + p.layout), ua: navigator.userAgent.slice(0, 160), kind, extra };
+        fps: +stats.fps.toFixed(1), draws: stats.draws, tris: Math.round(stats.tris), people: crowd.drawn, w: picSize()[0], h: picSize()[1], late: +stats.lateShown.toFixed(3), cpu: +cpuMs.toFixed(2), upd: +frameUpd.toFixed(2), tc: Array.from(stats.tc, v => +(v / 1000).toFixed(1)), gpuWaits: gpu.waits, gpuLag: gpu.lagN ? +(gpu.lagSum / gpu.lagN).toFixed(2) : 0, gpuLagMax: gpu.lagMax, gpuOff: gpu.off, lite: lite.n ? lite.n + ' ' + lite.why : 0, cars: carDiag(), bad: BAD.n ? BAD.n + ' ' + BAD.why : 0, pos: [player.x, player.y, player.z].map(v => (isFinite(v) ? +v.toFixed(1) : String(v))), times: TIMES, detailCut: [DC.k, DC.n], desync: caps.desync, astc: caps.astc,
+        tier: info && info.quality ? info.quality.tier : '?', dev: devKind, a60: S.a60, chip: chipName(), pads: PADS.list.map(p => p.name + ' / ' + p.layout), ua: navigator.userAgent.slice(0, 160), kind, extra };
     if (kind === 'measure' || kind === 'play') MR.status = t.bugSending;
     if (info && info.standalone) { measureStatus(t.bugStandalone, kind); toast(t.bugStandalone + (kind === 'measure' ? '  ·  ' + extra.runs.map(r => Math.round(r.fps)).join(' / ') + ' FPS' : '')); return; }
     if (!(MyPC.apiLevel >= 22) || !MyPC.bug) { measureStatus(t.bugFail + 'old My PC', kind); toast(t.bugFail + 'old My PC'); return; }
@@ -2767,11 +2910,11 @@ function sendBug(kind, extra) {
 function worldProgram(p) {
     gl.useProgram(p.p); gl.uniformMatrix4fv(p.u.u_vp, false, VP); gl.uniform3fv(p.u.u_eye, eye); setLight(p);
     gl.uniform1i(p.u.u_alb, 0); if (p.u.u_nrm) gl.uniform1i(p.u.u_nrm, 1);
-    if (p.u.u_shadowVP) { gl.uniformMatrix4fv(p.u.u_shadowVP, false, SVP); gl.uniform1i(p.u.u_shadow, 2); }
+    if (p.u.u_shadowVP) { gl.uniformMatrix4fv(p.u.u_shadowVP, false, SVP); gl.uniform1i(p.u.u_shadow, 2); if (p.u.u_shF) conShadow(p); }
 }
 function bikeKey(k) { return (k >= 12 && k < 18) || (k >= 42 && k < 45) || k === KEY_BODY + 4 || k === KEY_BODY + 5 || k === KEY_BODY + 14; }   // (styles 4, 5: their 3 levels, their ridden bodies) (0.57.0: 14 the police motorbike)
 // cars within 200 m: parked + moving, sorted into each style's instance buffer, the near ones in full detail
-function drawCars() {
+function fillAllCars() {
     const C = world.cars; if (!C) return;
     for (let k = 0; k < carKeys; k++) carCount[k] = 0;
     CARDIAG.nd = 1e9;
@@ -2781,6 +2924,9 @@ function drawCars() {
     if (carDoor.a > 0.001) fillDoor();
     fillWeapons(); fillHeli(); if (!world.town) { fillBoats(); fillChopper(); fillAir(); fillBays(); }   // (0.58.0: Tangier's boats, helicopter, plane and workshops stay there)
     for (let k = 0; k < carKeys; k++) { if (!carCount[k]) continue; gl.bindBuffer(gl.ARRAY_BUFFER, carInst[k]); gl.bufferSubData(gl.ARRAY_BUFFER, 0, carData[k], 0, carCount[k] * INST); }
+}
+function drawCars() {
+    if (!world.cars) return;
     cullSet(0);                                                       // (0.75.0: cars are drawn from both sides: a rounded panel's smooth normals do not always say which side is out, and it saved 0.3 ms only)
     for (let k = 0; k < carKeys; k++) {
         const n = carCount[k]; if (!n) continue;
@@ -3439,7 +3585,7 @@ function hudText() {
 function hudStats() {
     if (!hudStat || !showHud || !S.numbers) return;
     const late = Math.round(stats.lateShown * 100);
-    const s = Math.round(stats.fps) + ' FPS  ·  ' + late + '% ' + t.late + '  ·  ' + RES[resIdx][0] + '×' + RES[resIdx][1] + '  ·  ' + stats.draws + ' draws  ·  ' + Math.round(stats.tris / 1000) + 'k ▲' + (caps.desync ? '' : '  ·  !LL') + (shAuto ? '  ·  ☀✕' : '') + (DC.k < 1 ? '  ·  ◇' : '');
+    const s = Math.round(stats.fps) + ' FPS  ·  ' + late + '% ' + t.late + '  ·  ' + picSize()[0] + '×' + picSize()[1] + '  ·  ' + stats.draws + ' draws  ·  ' + Math.round(stats.tris / 1000) + 'k ▲' + (caps.desync ? '' : '  ·  !LL') + (shAuto ? '  ·  ☀✕' : '') + (DC.k < 1 ? '  ·  ◇' : '');
     if (s !== stats.shown) { hudStat.textContent = s; stats.shown = s; }
 }
 
@@ -3447,7 +3593,7 @@ function hudStats() {
 const HEIGHTS = [1.7, 40, 160];
 function menuEnv() {
     return {
-        t: () => t, S: () => S, tier: () => tier, tod: () => tod, hud: () => showHud,
+        t: () => t, S: () => S, conOk: () => conAllowed(tier, devKind) || !!S.fx, tier: () => tier, tod: () => tod, hud: () => showHud,
         pads: () => PADS.n,                                   // (0.59.0: the keyboard counts: the phone has its own key)
         places: () => world.I.places,
         placeName: placeLabel,
@@ -3652,6 +3798,7 @@ function applySettings(resetRes) {
     derive(S, G, tier, devKind);
     if (carKeys && G.carq !== carQ) carQuality(G.carq);
     if (shadow && shadow.size !== G.shadowSize) shadowMaps();
+    if (G.con !== !!DIAG.hdr && !CONP.off) { if (B.on) conSwitch(); else CONP.want = 1; } else { CONP.want = 0; if (DIAG.hdr && resetRes) conPick(); }
     if (resetRes || G.res >= 0) { resIdx = resLock >= 0 ? resLock : G.res >= 0 ? G.res : G.r0; resGood = 0; resBadIdx = -1; }
     stats.late = 0; stats.lateN = 0;
     if (crowd.ready && !crowd.frozen) setCrowdSize(G.ppl, eye[0], eye[2]);
@@ -3712,7 +3859,7 @@ function benchFrame(ts) {
     if (el2 >= BENCH_WARM + BENCH_SECONDS) {
         const r = BENCH_RUNS[B.i];
         B.runs.push({ mode: modeText(S, TEXT.en).replace(/  ·  /g, ' '), settings: code(S), tod: r.tod, cut: r.cut || '', cpu: B.n ? +(B.cpu / B.n).toFixed(2) : 0, upd: B.n ? +(B.upd / B.n).toFixed(2) : 0, fps: B.n ? +(1000 * B.n / B.sum).toFixed(1) : 0, late: B.n ? +(B.late / B.n).toFixed(3) : 1,
-            worst: +B.worst.toFixed(1), res: RES[resIdx][0] + 'x' + RES[resIdx][1], draws: B.n ? Math.round(B.draws / B.n) : 0, tris: B.n ? Math.round(B.tris / B.n) : 0,
+            worst: +B.worst.toFixed(1), res: picSize()[0] + 'x' + picSize()[1], draws: B.n ? Math.round(B.draws / B.n) : 0, tris: B.n ? Math.round(B.tris / B.n) : 0,
             ...benchSpread(), shadowRedraws: stats.shadowFrames - B.shadows, gpuWaits: gpu.waits - B.waits, gpuLag: gpu.lagN > B.lagN ? +((gpu.lagSum - B.lagS) / (gpu.lagN - B.lagN)).toFixed(2) : 0, gpuLagMax: gpu.lagMax, people: B.n ? Math.round(B.ppl / B.n) : 0, tc: Array.from(B.tc, v => B.n ? +(v / B.n / 1000).toFixed(1) : 0) });
         nextRun(ts);
     }
@@ -3730,8 +3877,8 @@ function benchSpread() {
 const CON = { want: false, left: null };
 function conWanted() { return CON.want || devKind === 'xbox' || (devKind === 'pc' && tier === 'high'); }
 function conBench(size) {
-    const lod = G.lod, pl = G.pplL, back = canvas.width;
-    const env = { PROJ, VIEW, size: size || 2160, stop: CON.left ? CON.left.at : '',
+    const lod = G.lod, pl = G.pplL, back = canvas.width, was = DIAG.hdr; hdrSet(true); warmShaders();
+    const env = { PROJ, VIEW, eye, size: size || 2160, stop: CON.left ? CON.left.at : '',
         scene: () => { stats.tris = stats.draws = 0; render(G); }, keep: (o) => { if (CON.left && !o.at) o.at = CON.left.at; if (CON.left) o.told = 1; MyPC.save('conb', o); }, say: (s) => toast(t.measuring + '  ·  ' + t.conTest + ' ' + (CB.step) + ' / ' + CB.steps + '  ·  ' + s, 20000),
         lod: (k) => { G.lod = lod * k; G.pplL = pl.map(v => v * k); for (let i = 0; i < 4000 && k > 1; i++) { const n = performance.now(); updateDetail(eye[0], eye[2], G.lod + 50, G.lod + 110, 8); if (performance.now() - n < 0.3) break; } return () => Math.round(stats.tris); },
         shadow: (size) => {
@@ -3740,7 +3887,7 @@ function conBench(size) {
             shadow = shadowTarget(size, false); shadowBack = shadowTarget(size, false); SJOB.on = false; if (!shadow || !shadowBack) return null;
             return () => { shadowSX = 1e9; SJOB.on = false; const vx = look[0] - eye[0], vz = look[2] - eye[2]; shadowPass(vx, vz, Math.sqrt(vx * vx + vz * vz) || 1); };
         } };
-    return consoleBench(env).then(o => { G.lod = lod; G.pplL = pl; canvas.width = back; gl.bindFramebuffer(gl.FRAMEBUFFER, null); return o; });
+    return consoleBench(env).then(o => { G.lod = lod; G.pplL = pl; canvas.width = back; if (!was) conFree(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); return o; });
 }
 function conLeft() {                                                   // (at the start) the bench that the console stopped in the middle
     const o = MyPC.load('conb', null); if (!o || !o.at) return;
@@ -3832,7 +3979,7 @@ function passDone() {                                      // a pass (day or nig
 function endRoute() {
     BR.on = false; camMode = BR.saved.cam === 4 ? 0 : BR.saved.cam; tod = todNow = BR.saved.tod; hudText(); toast('', 1);
     const heap1 = performance.memory ? performance.memory.usedJSHeapSize : 0;
-    BR.summary = { v: VERSION, tier: info && info.quality ? info.quality.tier : '?', mode: modeText(S, TEXT.en), settings: code(S), res: RES[resIdx][0] + 'x' + RES[resIdx][1],
+    BR.summary = { v: VERSION, tier: info && info.quality ? info.quality.tier : '?', mode: modeText(S, TEXT.en), settings: code(S), res: picSize()[0] + 'x' + picSize()[1],
         heap: [Math.round(BR.heap0 / 1048576), Math.round(heap1 / 1048576)], passes: BR.results, route: BR.segs.map(g => g.name) };
     if (MyPC.apiLevel >= 11) MyPC.report('Tanger City ' + VERSION + ' benchmark: ' + BR.results.map(r => t.tods[r.tod] + ' ' + r.fps + ' fps, 1% ' + r.low + ', worst ' + r.worst + ' ms, ' + r.hitches + ' hitches').join('; '), BR.summary);
     window.SK_ROUTE = BR.summary;
@@ -3917,7 +4064,7 @@ function prSpread(v) {
 function prRow(label, X, v, n) {
     const w = X.what, top = w.indexOf(Math.max(w[0], w[1], w[2], w[3])), lim = G.fps === 30 ? 40 : 22;
     return Object.assign({ label, what: t.pr_what[top], want: G.fps, mode: modeText(S, TEXT.en), settings: code(S), tod, cut: '', fps: n ? +(1000 * n / X.sum).toFixed(1) : 0, late: n ? +(X.late / n).toFixed(3) : 0, worst: +X.worst.toFixed(1),
-        cpu: n ? +(X.cpu / n).toFixed(2) : 0, upd: n ? +(X.upd / n).toFixed(2) : 0, res: RES[resIdx][0] + 'x' + RES[resIdx][1], tris: n ? Math.round(X.tris / n) : 0, draws: n ? Math.round(X.draws / n) : 0,
+        cpu: n ? +(X.cpu / n).toFixed(2) : 0, upd: n ? +(X.upd / n).toFixed(2) : 0, res: picSize()[0] + 'x' + picSize()[1], tris: n ? Math.round(X.tris / n) : 0, draws: n ? Math.round(X.draws / n) : 0,
         people: crowd.drawn, cars: world.cars ? world.cars.moving.length : 0, lim }, prSpread(v));
 }
 function playRecFrame(ts) {
@@ -3950,7 +4097,7 @@ function nextCam() {
     if (camMode === 1) { camPos[0] = eye[0]; camPos[1] = eye[1]; camPos[2] = eye[2]; freeYaw = Math.atan2(look[0] - eye[0], look[2] - eye[2]); freePitch = -0.05; }
     hudText();
 }
-function quickPreset() { step(S, 'preset', 1); applySettings(false); saveSettings(); }     // ◀▶ in play, Y on a controller
+function quickPreset() { step(S, 'preset', 1, conAllowed(tier, devKind)); applySettings(false); saveSettings(); }     // ◀▶ in play, Y on a controller
 const INPUTLOG = /[?&]dev\b/.test(location.search) && /[?&]inputlog\b/.test(location.search) ? (window.SK_INPUT = []) : null;   // dev: every input and the state it met
 // on foot, free: nothing covers the screen (the phone's touch pad then runs and looks)
 function touchPlay() { return camMode === 5 && player.on && !menuState.open && !phone.open && !talk.on && !wheel.open && !wd.open && !safe.open && !lock.open && !bigmap.open && !seq.on && !cine.on && !LOAD.on && !game.over && !CAM.on && !pick.open && !AGEQ.open && !B.on && !BR.on; }
@@ -4537,8 +4684,8 @@ MyPC.init({
         loadHud(MyPC.load('hud', null)); showHud = hudOpt.on;
         { const c = inf.config || {}; setCurve(c.xpBase, c.xpGrow, c.xpPow); }   // (app_config: the XP curve, src/sim/focus.js CURVE)
         loadFocus(MyPC.load('focus', null));                            // Focus: XP and levels per character, kept apart from the story's save (0.8.7)          // Settings > HUD: size, accent colour, parts (0.8.5)
-        if (/[?&]gfx=(\d)/.test(location.search)) {      // dev: 0 Detailed 30, 1 Detailed 60, 2 Light 60, 3 Ultra 60 (not saved)
-            const g = +RegExp.$1; devGfx = true; S = applyPreset(defaults(tier), g === 2 ? 0 : g === 3 ? 2 : 1); S.fps = g ? 60 : 30;
+        if (/[?&]gfx=(\d)/.test(location.search)) {      // dev: 0 Detailed 30, 1 Detailed 60, 2 Light 60, 3 Ultra 60, 4 Console 30, 5 Console 60 (not saved)
+            const g = +RegExp.$1; devGfx = true; S = applyPreset(defaults(tier), g === 2 ? 0 : g === 3 ? 2 : g > 3 ? 3 : 1); S.fps = g && g !== 4 ? 60 : 30;
         }
         if (/[?&]opt=([a-z0-9:,]+)/.test(location.search)) {   // dev: single options on top, e.g. opt=shadows:2,build:3,fps:30 (not saved)
             devGfx = true;
@@ -4554,13 +4701,13 @@ MyPC.init({
         if (/[?&]res=(\d+)/.test(location.search)) {   // dev: a fixed size (a width, or 0..5 = 1280, 1152, 1024, 960, 854, 768)
             const v = +RegExp.$1; resLock = RES_W.indexOf(v < 10 ? [1280, 1152, 1024, 960, 854, 768][v] : v);
         }
-        resIdx = resLock >= 0 ? resLock : G.res >= 0 ? G.res : G.r0; canvas.width = RES[resIdx][0]; canvas.height = RES[resIdx][1];
+        resIdx = resLock >= 0 ? resLock : G.res >= 0 ? G.res : G.r0; canvas.width = picSize()[0]; canvas.height = picSize()[1];
         bootMark('start');
         try {
             if (!createContext(canvas, !/[?&]nodesync\b/.test(location.search))) { MyPC.fail(t.nogl); return; }   // (0.47.0: the regex held a backspace character, not \b: ?nodesync never matched)
             canvas.addEventListener('webglcontextlost', onCtxLost);   // (0.47.0)
             MyPC.progress(0.05);
-            programs(); MyPC.progress(0.15);
+            if (devKind === 'tv' || devKind === 'phone') { programs(); PO = P; DIAG.hdr = false; } else if (!G.con || !conSet()) hdrSet(false); if (DIAG.hdr) conPick(); leaves.k = DIAG.hdr ? 1 : 0; MyPC.progress(0.15);
             bootMark('shaders');
             await initBasis('assets/tex/basis_transcoder.js' + V, 'assets/tex/basis_transcoder.wasm' + V);
             albedo = await loadArray('assets/tex/albedo.ktx2' + V, false); MyPC.progress(0.25);
@@ -4712,7 +4859,7 @@ MyPC.init({
             roadAt: (x, z) => nearestRoad(x, z, tmp4) ? [tmp4[0], tmp4[2], streetHeading(tmp4[0], tmp4[2])] : null,
             geo: { insideLot, onStreet, nearestRoad, streetHeading, heightAt, groundAt, footAt, inPlaza },   // (0.39.0: tests/spots.mjs finds free ground)
             walkTo: (x, z, h) => { if (drive.on) leaveCar(); placePlayer(x, z, h || 0); camMode = 5; hudText(); },
-            setTod: (v) => { setTodNow(v); hudText(); }, clock, setClock, aimRay, jump, insideBuilding, todNow: () => todNow, L, conBench, startBench, B, CB, post, CON, CONP, CU2, con: (on) => { G.con = on; if (!on) { postClose(); hdrSet(false); } }, MASS, radio, wheel, openAppId, heli, policeCars, setWanted: (l) => setWanted(l, player.on ? player.x : drive.veh.px, player.on ? player.z : drive.veh.pz),
+            setTod: (v) => { setTodNow(v); hudText(); }, clock, setClock, aimRay, jump, insideBuilding, todNow: () => todNow, L, conBench, startBench, B, CB, post, CON, CONP, CU2, con: (on) => { G.con = on; conSwitch(); CONP.stale = false; }, conMade: () => [!!PH, !!PO], leaves, LAMPS, CONL, CONK, applySettings, MASS, radio, wheel, openAppId, heli, policeCars, setWanted: (l) => setWanted(l, player.on ? player.x : drive.veh.px, player.on ? player.z : drive.veh.pz),
             at: (x, z, h, p) => { camMode = 1; if (nearestRoad(x, z, tmp4)) { x = tmp4[0]; z = tmp4[2]; } camPos[0] = x; camPos[2] = z; camPos[1] = heightAt(x, z) + h; freeYaw = streetHeading(x, z); freePitch = p === undefined ? -0.03 : p; hudText(); } };      // for the browser checks
         if (/[?&]bench=(\d+)/.test(location.search)) { BENCH_SECONDS = +RegExp.$1; BENCH_WARM = 1; }
         if (MyPC.gamepad && MyPC.gamepad.on) padOff = MyPC.gamepad.on('button', onButton);   // (0.47.0 padOff: what onDestroy calls, if the SDK gives one)

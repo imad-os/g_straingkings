@@ -16,7 +16,7 @@ import { STYLES } from './car.js';
 
 const MAXI = 320, STRIDE = 12;
 const D = new Float32Array(MAXI * STRIDE);
-export const CL = { p: null, vao: null, inst: null, n: 0 };
+export const CL = { p: null, vao: null, inst: null, n: 0, noPool: false };   // (noPool 0.78.0: the Console level lights the road ahead itself)
 // his tail lights' trail: the last TR positions of each lamp (a ring), sampled each frame at speed
 const TR = 18, LP = new Float32Array(3), TRL = new Float32Array(TR * 6), TRT = new Float32Array(TR);
 let trI = 0, trN = 0;
@@ -69,6 +69,7 @@ function geo(style) {
 }
 let EX = 0, EY = 0, EZ = 0;
 function put(x, y, z, size, r, g, b, mode, dx, dz, len) {
+    if (CL.noPool && mode === 1) return;
     if (CL.n >= MAXI) return;
     const o = CL.n++ * STRIDE;
     D[o] = x; D[o + 1] = y; D[o + 2] = z; D[o + 3] = size; D[o + 4] = r; D[o + 5] = g; D[o + 6] = b; D[o + 7] = mode; D[o + 8] = dx; D[o + 9] = dz; D[o + 10] = len; D[o + 11] = 0;

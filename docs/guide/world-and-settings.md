@@ -46,10 +46,12 @@ In three groups (Display, Detail, and the reset). The panel shows each row's cos
 
 | Row | Choices |
 |---|---|
-| Quality preset | **Light** ("Smooth 60 on TVs"), **Detailed** ("Full detail, steady 30"), **Ultra** ("For stronger devices"), or **Custom** (shown as soon as you change any row below by hand) |
+| Quality preset | **Light** ("Smooth 60 on TVs"), **Detailed** ("Full detail, steady 30"), **Ultra** ("For stronger devices"), **Console** ("Like a console game", only on an Xbox or a strong PC: see below), or **Custom** (shown as soon as you change any row below by hand) |
 | Frame rate | 30 / 60 |
-| Resolution | Automatic or fixed sizes. On a TV or phone, Automatic starts at 960 × 540 and goes no sharper than 1024 × 576, so the frame rate stays steady. On an Xbox it starts at 1280 × 720 and goes up to 1920 × 1080 while every frame is on time |
+| Resolution | Automatic or fixed sizes. On a TV or phone, Automatic starts at 960 × 540 and goes no sharper than 1024 × 576, so the frame rate stays steady. On an Xbox it starts at 1280 × 720 and goes up to 1920 × 1080 while every frame is on time. With Picture effects on, see **Console** below; the fixed sizes then go up to 3840 × 2160 |
 | Performance numbers | Show the frame rate etc. |
+| Picture effects | Off / On (only on an Xbox or a strong PC): what makes the Console preset |
+| Motion blur | Off / On (shown while Picture effects is on) |
 | Sun shadows | Off / On / High |
 | Surface relief | Off / On |
 | Building detail | Near … Very far |
@@ -63,6 +65,15 @@ Choosing a preset sets every row at once. Picking **Quality preset** while on Cu
 
 **On an Xbox** the game starts at Detailed, 30 frames a second. After some seconds without a late frame it tries 60: if the console keeps up, 60
 stays; if not, it goes back to 30 and does not try again. Choosing a frame rate yourself ends this; **Reset to recommended** starts it again.
+
+**Console** (an Xbox, or a PC that My PC rates as strong; a TV or a phone does not show it): soft shadows that people and cars cast as they move,
+sun shadows further down the street, soft shade in corners and under cars, street lamps and headlights that light walls, road and people at night,
+wet streets and the sea that reflect, glow round lights, light shafts when you look toward the sun, fuller trees, smooth edges, and a soft background in
+cutscenes. **Motion blur** at speed has its own switch. Choosing it shows the loading screen for a few seconds once you close the menu.
+With Resolution on Automatic the picture starts at 1920 × 1080 and changes by itself: smaller when frames come late (down to 1280 × 720, where
+reflections, light shafts and motion blur also stop), sharper again when there is time. It remembers the size it held. It goes above
+2560 × 1440 only if the speed test of **Measure and send** (Developer tools, for the owner) found the device fast enough. If the
+graphics chip refuses the effects, the game goes on with the ordinary picture.
 
 The graphics settings are kept apart for each kind of device (TV, Xbox, PC, phone), also with a My PC player account: what you
 choose on the PC does not change the TV.

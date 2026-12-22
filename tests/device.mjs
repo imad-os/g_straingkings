@@ -83,7 +83,7 @@ const job1 = async () => {
     l = await lost(page); check('TV: the remote walks the buttons', l && l.f === 1, l && l.f);
     await Promise.all([page.waitForNavigation({ timeout: 60000 }), page.keyboard.press('Enter')]);
     await ready(page);
-    check('TV: started again, same graphics', (await page.evaluate(() => window.SK.S.preset + ' ' + window.SK.S.shadows)) === '3 0' && !(await lost(page)));
+    check('TV: started again, same graphics', (await page.evaluate(() => window.SK.S.preset + ' ' + window.SK.S.shadows)) === '4 0' && !(await lost(page)));
     check('TV: page errors', !page.errors.length, page.errors.slice(0, 3).join(' | '));
     await ctx.close();
 };

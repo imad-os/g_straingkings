@@ -1,6 +1,6 @@
 // Opens the game in Chromium (standalone, SDK from a local copy) and saves screenshots of each camera, time and place (the
 // medina, the corniche, a park, the test car), then checks the menu + Measure and send and the benchmark.
-//   SDK=/path/to/mypc-sdk.js node tests/look.mjs <out folder> [shot names...]      (GPU=1: the machine's own chip)
+//   SDK=/path/to/mypc-sdk.js node tests/look.mjs <out folder> [shot names...]      (on the machine's own chip; SWIFT=1: on the processor, where there is no chip)
 // Fails on page errors or when the game never becomes ready. SwiftShader (no GPU) is slow: frame rates mean nothing here.
 import { createRequire } from 'node:module';
 import http from 'node:http';
@@ -22,7 +22,7 @@ const server = await new Promise(res => {
         r.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r);
     }).listen(0, () => res(s));
 });
-const gpu = !!process.env.GPU;
+const gpu = !process.env.SWIFT;
 const browser = await chromium.launch({ executablePath: process.env.PWCHROME || undefined, args: gpu ? ['--use-gl=angle', '--use-angle=' + (process.env.ANGLE || 'd3d11'), '--ignore-gpu-blocklist'] :
     ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const SHOTS = [

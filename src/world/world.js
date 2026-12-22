@@ -569,6 +569,8 @@ export function unloadCity() {
     if (C) { C.parked.length = 0; C.left.length = 0; for (const m of C.moving) { m.far = true; m.road = null; m.nx = null; m.x = m.z = 1e9; } }
     world.area = null; world.tour = null; world.town = null; world.half = 0;
 }
+// (0.78.0) every tile built again (the Console level's trees): dropped here, the streaming brings them back
+export function reloadTiles() { for (let k = 0; k < TILES.length; k++) if (TILES[k].st > 0) unloadTile(TILES[k]); active = null; pend = null; }
 function unloadTile(t) {
     if (active === t) active = null;
     if (t.st === 3) world.building--;                                   // (0.22.2: dropped half built: it stayed counted, the city 'busy' for good)
@@ -839,7 +841,9 @@ function stepTile(t, t0, budget) {
                     glowB.quad(i0, i1, i2, i3); glowB.quad(i0, i3, i2, i1);   // (both faces: no culling, but either way round)
                 }
             }
-            d.chunk = { tile: t, cx: ccx, cz: ccz, seats: d.seats, posts, gi: Math.floor((ccx - world.bx) / CH), gj: Math.floor((ccz - world.bz) / CH), lots: d.lots, mBase: mesh(sb), mProp: mesh(sbP), mBaseA: mesh(sbA), mGlow: mesh(glowB), lod1: null, m0: null, m0a: null, has0: false };
+            let nl = 0; for (let k = 8; k < GLOW.length; k += 9) nl += GLOW[k];           // (0.78.0: where its lanterns hang: the Console level lights the street with them, main.js conLamps)
+            const lamps = new Float32Array(nl * 3); nl = 0; for (let k = 0; k < GLOW.length; k += 9) if (GLOW[k + 8]) { lamps[nl++] = GLOW[k]; lamps[nl++] = GLOW[k + 1]; lamps[nl++] = GLOW[k + 2]; }
+            d.chunk = { tile: t, cx: ccx, cz: ccz, lamps, seats: d.seats, posts, gi: Math.floor((ccx - world.bx) / CH), gj: Math.floor((ccz - world.bz) / CH), lots: d.lots, mBase: mesh(sb), mProp: mesh(sbP), mBaseA: mesh(sbA), mGlow: mesh(glowB), lod1: null, m0: null, m0a: null, has0: false };
             job.step = 1; job.lot = 0; sbL.reset();
             continue;
         }

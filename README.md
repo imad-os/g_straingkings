@@ -20,7 +20,7 @@ as a **Moroccan police officer**. Play it with the TV remote alone or with a con
   radio, Glovo / inDrive / Ghost jobs, Arcade, Fitness.
 - **Drones** (quadcopter, RC plane, RC car), spy contracts and circuits, street races, fight halls, businesses, clubs,
   clothes shops, a partner (Salma), and more.
-- **Settings**: graphics presets up to Ultra (steady 30 or 60 FPS), every button can be changed, HUD colours, audio mix, four
+- **Settings**: graphics presets up to Ultra (steady 30 or 60 FPS), and Console for the Xbox One X and strong PCs, every button can be changed, HUD colours, audio mix, four
   languages (English, français, español, العربية).
 
 ## How to play

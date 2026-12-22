@@ -82,6 +82,8 @@ function frond(b, x, y, z, ca, sa, rise, len, wid, col) {
 // (an ellipsoid, so nothing shows through it from afar) and leaf-cluster cards around it whose leaves the cut-out shader
 // draws (extra 3). Far away (beyond the cut-out distance) only the trunk and the solid crown are drawn: a cheap LOD for free.
 const BARK = [92, 80, 66];
+// (0.78.0) leaves.k: 1 = the Console level: a crown full of leaves all round, its middle dark behind them
+export const leaves = { k: 0 };
 export function tree(b, bA, x, y, z, seed, maxR) {
     const R = rng(seed * 104729 + 7);
     const kind = R();                                                    // 0..0.55 ficus (dark, round), ..0.85 plane (lighter, taller), else orange tree (small)
@@ -96,7 +98,7 @@ export function tree(b, bA, x, y, z, seed, maxR) {
         tube(b, tx, y + h0 - 0.05, tz, tx + Math.cos(a) * d, cy - ch * 0.15, tz + Math.sin(a) * d, small ? 0.07 : 0.1, 0.05, 5, BARK, 180, 200, K.paint);
     }
     // the solid crown: an ellipsoid, darker underneath
-    const NS = 9, NR = 5, base = b.n, dark = [green[0] * 0.75 | 0, green[1] * 0.78 | 0, green[2] * 0.75 | 0];
+    const NS = 9, NR = 5, base = b.n, dk = leaves.k ? 0.62 : 1, dark = [green[0] * 0.75 * dk | 0, green[1] * 0.78 * dk | 0, green[2] * 0.75 * dk | 0];
     for (let j = 0; j <= NR; j++) {
         const v = j / NR, ph = (v - 0.5) * Math.PI, cp = Math.cos(ph), sp = Math.sin(ph);
         for (let i = 0; i <= NS; i++) {
@@ -108,9 +110,9 @@ export function tree(b, bA, x, y, z, seed, maxR) {
     for (let j = 0; j < NR; j++) for (let i = 0; i < NS; i++) { const a = base + j * (NS + 1) + i; b.quad(a, a + 1, a + NS + 2, a + NS + 1); }
     if (!bA) return;
     // leaf clusters: cards on the crown's surface, facing out; their normals point out of the crown for a soft round light
-    const n = small ? 10 : 15 + Math.floor(R() * 5);
+    const n0 = small ? 10 : 15 + Math.floor(R() * 5), n = leaves.k ? n0 + (small ? 26 : 46) : n0;
     for (let k = 0; k < n; k++) {
-        const th = R() * 6.2832, ph = (R() * 1.3 - 0.45) * 1.2, cp = Math.cos(ph);
+        const th = R() * 6.2832, ph = k < n0 ? (R() * 1.3 - 0.45) * 1.2 : Math.asin(R() * 1.9 - 1), cp = Math.cos(ph);
         const ox = Math.cos(th) * cp, oy = Math.sin(ph), oz = Math.sin(th) * cp;
         const px = tx + ox * cr * 0.95, py = cy + oy * ch * 0.95, pz = tz + oz * cr * 0.95;
         const s = (small ? 0.9 : 1.25) + R() * 0.45;

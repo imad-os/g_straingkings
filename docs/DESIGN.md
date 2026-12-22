@@ -563,6 +563,16 @@ The table below is the original plan for the two modes (still the targets of the
 | Anti-aliasing | Cheap edge smoothing in the final pass (MSAA 4× only if the chip time allows) | None |
 | Screen shake | On | Off |
 
+### 10b. The Console level (0.78.0, owner 2026-12-22: "one more graphics preset, console, tweaked for my Xbox One X")
+
+A fourth preset over Ultra, offered on an Xbox and on a PC My PC rates 'high', never on a TV or phone (nothing of it is compiled or made there).
+The city is drawn into a 16-bit picture of its own (the square root of the light), then worked on at full or half size: exact faces from the
+depth, contact shadows, reflections (wet ground, the sea), lamps, glow, light shafts, depth of field in cutscenes or motion blur at speed, and
+the last pass with the film curve and the hour's colour. Sun shadows from three maps: 4096 points near him, 2048 over 480 m, 2048 over 76 m for what
+moves. Its size by itself (`src/engine/conlevel.js`): 1080p at first, 720p without the dear effects at the least, 1440p with four samples a pixel,
+4K where the bench (`src/engine/conbench.js`) held it. Budget of a whole frame: 25 ms of the chip at 30, 12 at 60. What the Xbox One X really gives
+to a page is not known yet: `docs/XBOX_TV_PLAN.md` step 6.
+
 ## 11. Frame budget
 
 | Main-thread work | Quality (33.3 ms) | Performance (16.7 ms) |
@@ -1030,7 +1040,7 @@ bundled typefaces, button glyphs, descriptions, maps, previews); smart NPCs (the
 to danger and noise, keep routines: work, cafés, shopping, going home, and drivers who give way, honk, queue and flee);
 a world that makes sense (every tree, lamp and parked car on a pavement or a parking lane, never on asphalt or in a
 building; pavements continuous; streets connected); graphics presets **Light / Detailed / Ultra** (Ultra for stronger,
-newer devices: 1080p, sharper shadows, the farthest view and the most people).
+newer devices: 1080p, sharper shadows, the farthest view and the most people) and **Console** (section 10b).
 
 ## 17. Owner decisions (2026-11-27, later ones dated)
 
@@ -1047,6 +1057,7 @@ newer devices: 1080p, sharper shadows, the farthest view and the most people).
 | Frame rate | **Two modes:** Quality = locked 30 FPS with full detail (default on TVs), Performance = 60 FPS (section 10) |
 | Quality | **Very high visual quality is essential**; no boxy shapes |
 | Graphics (2026-11-28) | Flexible settings: presets Light / Detailed / Ultra, the frame rate apart (section 10) |
+| Console level (2026-12-22) | A fourth preset for the Xbox One X, looking like console games (section 10b) |
 | Quality bar (2026-11-28) | **AAA in everything**, without being reminded (section 16b) |
 | Audio (2026-11-28) | **No generated audio**: professional recordings only (section 3) |
 | Tools (2026-11-28) | "Measure and send to developer" and "Report a bug" stay in the game for good |

@@ -87,10 +87,30 @@ void main() {
     gl_Position = u_vp * vec4(pos, 1.0);
 }`;
 
+// (0.78.0 the Console level, src/engine/post.js) the sun's shadow from three maps, each with a soft rim (9 reads): the block round him, the city out to
+// ~240 m (u_shF: from the first map's places to this one's), and what moves near him, cars and people, drawn anew every frame (u_shD). u_shP: a point's size in each
+const SUN_HDR = `
+uniform sampler2DShadow u_shadow, u_shFar, u_shDyn; uniform highp mat4 u_shF, u_shD; uniform highp vec3 u_shP; in highp vec3 v_sh;
+float ring(sampler2DShadow m, highp vec3 q, highp float px) {
+    float s = 0.0;
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) s += textureLod(m, vec3(q.xy + vec2(float(i), float(j)) * px, q.z), 0.0);
+    return s / 9.0;
+}
+float rim(highp vec3 q) { highp vec2 b = abs(q.xy - 0.5); return max(b.x, b.y); }
+float sunShadow() {
+    float e = rim(v_sh), s = 1.0;
+    if (e > 0.42 && u_shP.y > 0.0) { highp vec3 q = (u_shF * vec4(v_sh, 1.0)).xyz; float f = rim(q); if (f < 0.5) s = mix(ring(u_shFar, q, u_shP.y), 1.0, smoothstep(0.4, 0.5, f)); }
+    if (e < 0.5) s = mix(ring(u_shadow, v_sh, u_shP.x), s, smoothstep(0.42, 0.5, e));
+    if (u_shP.z > 0.0 && s > 0.0) { highp vec3 q = (u_shD * vec4(v_sh, 1.0)).xyz; float f = rim(q); if (f < 0.5) s = min(s, mix(ring(u_shDyn, q, u_shP.z), 1.0, smoothstep(0.4, 0.5, f))); }
+    return s;
+}
+`;
 const FS_HEAD = `
 precision mediump float; precision mediump sampler2DArray; precision mediump sampler2DShadow;
 uniform sampler2DArray u_alb, u_nrm;
-#ifdef SHADOW
+#if defined(SHADOW) && defined(HDR)
+${SUN_HDR}
+#elif defined(SHADOW)
 uniform sampler2DShadow u_shadow; in vec3 v_sh;
 #ifdef V74
 float sunShadow() { return (v_sh.x > 0.0 && v_sh.x < 1.0 && v_sh.y > 0.0 && v_sh.y < 1.0) ? texture(u_shadow, v_sh) : 1.0; }
@@ -374,10 +394,15 @@ void main() {
 // leaf clusters (extra 3): leaves on a 6 x 6 grid, each cell's leaf moved, sized and tilted by a hash of the cell's
 // index (whole numbers from the card's small UVs and its flat seed: no interpolated value is hashed), in a ragged round card
 export const CUT_FS = FS_HEAD + `
+#ifdef HDR
+#define LEAVES 10.0
+#else
+#define LEAVES 6.0
+#endif
 float leafHash(highp vec2 c) { highp float s = sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453; return fract(s); }   // (0.47.0: highp: in 16-bit mediump the product's fract was 0)
 bool leafCut(vec2 uv, float seed) {
     vec2 d = uv - 0.5; float r = length(d);
-    vec2 g = uv * 6.0, c = floor(g), f = fract(g) - 0.5;
+    vec2 g = uv * LEAVES, c = floor(g), f = fract(g) - 0.5;
     float h = leafHash(c + seed), h2 = leafHash(c.yx + seed * 1.7);
     if (r > 0.5 - 0.12 * h) return true;
     vec2 q = f - (vec2(h, h2) - 0.5) * 0.5;
@@ -390,7 +415,7 @@ void main() {
     if (v_mat.w < 1.5) { if (step(0.78, fract(v_uv.x * 9.0)) + step(0.9, v_uv.y) + step(v_uv.y, 0.06) < 0.5) discard; }
     else if (v_mat.w < 2.5) { float side = abs(v_uv.y - 0.5) * 2.0, width = (1.0 - v_uv.x * 0.85) * (0.35 + 0.65 * smoothstep(0.0, 0.15, v_uv.x));
            if (side > width || (side > 0.12 && step(0.45, fract(v_uv.x * 26.0 + side * 3.0)) < 0.5)) discard; }
-    else if (v_mat.w < 3.5) { if (leafCut(v_uv, v_mat.z)) discard; col *= 0.86 + 0.28 * leafHash(floor(v_uv * 6.0) + v_mat.z); }
+    else if (v_mat.w < 3.5) { if (leafCut(v_uv, v_mat.z)) discard; col *= 0.86 + 0.28 * leafHash(floor(v_uv * LEAVES) + v_mat.z); }
     else {                                   // (0.76.0) foam lying on the sea (4): uv.x metres along the shore, uv.y 0 at the shore .. 1 out; lines
         highp float x = v_uv.x, y = v_uv.y, s1 = sin(x * 0.31) + 0.6 * sin(x * 0.83 + 1.7), s2 = 0.5 + 0.5 * sin(x * 0.57 + s1);   // that roll in, torn to lace
         highp float w = y * 14.0;                                                                                            // (metres out; the cells lie askew: no rows)
@@ -415,6 +440,9 @@ void main() {
     float k = floor(a_mat.y + 0.5);                                 // road paint (9) and lamp bulbs (3) cast nothing worth a pixel:
     if (k == 9.0 || k == 3.0 || (k == 6.0 && a_mat.w > 3.5)) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);   // outside the map, so the chip never shades them (0.76.0: nor the foam)
 }`;
+// (0.78.0) people into the shadow map of what moves (Console)
+export const FLAT_FS = `
+precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
 export const DEPTH_FS = `
 precision mediump float; in vec2 v_uv; flat in float v_extra; out vec4 o;
 void main() {
@@ -495,7 +523,9 @@ void main() {
 // car parts (a_mat.y): 0 paint, 1 glass, 2 chrome, 3 rubber / plastic, 4 head lights, 5 tail lights, 6 interior, 7 plate
 export const CAR_FS = `
 precision highp float; precision mediump sampler2DShadow;   // (0.17.4: highp: the TV's 16-bit mediump left the body's lighting NaN = flat white)
-#ifdef SHADOW
+#if defined(SHADOW) && defined(HDR)
+${SUN_HDR}
+#elif defined(SHADOW)
 uniform sampler2DShadow u_shadow; in vec3 v_sh;
 #endif
 in vec3 v_n; in vec2 v_uv; in vec4 v_col; flat in vec4 v_mat; in vec3 v_view; flat in vec4 v_paint; in vec2 v_loc; in float v_lz;
@@ -588,7 +618,9 @@ void main() {
 #endif
     vec3 N = normalize(v_n), V = normalize(v_view); float dist = length(v_view);
     float sh = 1.0;
-#ifdef SHADOW
+#if defined(SHADOW) && defined(HDR)
+    sh = sunShadow();
+#elif defined(SHADOW)
     if (v_sh.x > 0.0 && v_sh.x < 1.0 && v_sh.y > 0.0 && v_sh.y < 1.0) sh = textureLod(u_shadow, v_sh, 0.0);
 #endif
     vec3 R = reflect(-V, N), env = skyColor(R);
@@ -779,6 +811,9 @@ export const GLOW_FS = `
 precision mediump float; uniform float u_night, u_fogDen; in vec2 v_uv; in vec4 v_col; in float v_d; out vec4 o;
 void main() {                                    // soft: bright near the lamp, a long gentle fall-off to nothing (alpha: how strong)
     float r2 = dot(v_uv, v_uv), d = max(1.0 - r2, 0.0);
+#ifdef HDR
+    d *= mix(1.0, smoothstep(90.0, 130.0, v_d), step(0.39, v_col.a));    // (0.78.0 Console: a pool on the ground only where the lamp itself no longer lights it, main.js conLamps)
+#endif
     o = vec4(v_col.rgb * (d * d / (1.0 + 4.0 * r2)) * (v_col.a * 1.35) * u_night * exp(-v_d * u_fogDen), 1.0);
 }`;
 

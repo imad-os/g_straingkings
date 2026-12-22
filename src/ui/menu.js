@@ -10,7 +10,7 @@
 // Screens: title, main (paused), settings, graphics, controls, audio, hudset, game, dev, goto (the map), missions, shop. Rows
 // are described by build(screen) (texts, values, choices); the DOM is built once per screen and paint() only sets texts and
 // classes. Nothing here runs per frame: only on a press or a settings change.
-import { CUSTOM, COUNT, load, modeText, valueText, setIdx, optText, pips } from '../settings.js';
+import { CUSTOM, countOf, load, modeText, valueText, setIdx, optText, pips } from '../settings.js';
 import { DEF_XCOL, POLICE, ACTS, RADIO_ACTS, MOVE_ACTS, FOOT, DRIVE, ctl, XCOLS, XSIZES, bindTo, resetControls, isDefault, glyph, saveControls, KB0, km as KMS, kb, kbBind, kbDefault, resetKeys, saveKeys, keyName, btnText, layout } from '../controls.js';
 import { strokeRoute } from './gps.js';
 import { ACCENTS, HUD_PARTS, hudOpt, applyTheme, saveHud, resetHud, isDefaultHud } from './theme.js';
@@ -34,7 +34,7 @@ const DENSE = { graphics: 1, controls: 1, keys: 1, audio: 1, hudset: 1, dev: 1 }
 const AROWS = ['master', 'fx', 'veh', 'amb', 'music', 'ui', 'radio', 'gps'];      // Settings > Audio (0.8.0)
 const MI_CYCLE = [3, 1, 2, 0];                                                   // the map icons' choices: both maps, minimap, city map, off
 const PICK_ORDER = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, -1, 12, 13, 14, 15];       // the grid's buttons, four to a row
-const IMPACT = { preset: 3, fps: 3, res: 3, numbers: 0, shadows: 3, surface: 2, build: 3, view: 2, people: 2, cars: 1, carq: 2, reset: 0 };
+const IMPACT = { preset: 3, fps: 3, res: 3, numbers: 0, fx: 3, blur: 1, shadows: 3, surface: 2, build: 3, view: 2, people: 2, cars: 1, carq: 2, reset: 0 };
 function shape(b) { return b < 0 ? 'gn' : b >= KB0 ? 'gkb' : b < 4 ? 'gf' : b < 8 ? 'gs' : b < 10 ? 'gx' : b < 12 ? 'gk' : 'gd'; }   // a button's chip: face, shoulder, small, stick, D-pad, none
 function chip(b, parent, big) { const g = glyph(b); return el('span', 'bg ' + shape(b) + (g.length > 2 && b >= 0 && b < KB0 ? ' gw' : '') + (big ? ' big' : ''), g, parent); }   // (0.73.0 gw: a word on it, View / Menu)
 function el(tag, cls, text, parent) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; }
@@ -175,7 +175,7 @@ function build(name) {
         I.push(act('fightlab', t.n_fightlab, E.fightlab() ? t.on : t.off, t.p_fightlab, () => { E.fightToggle(); openMenu(false); }));
     } else if (name === 'graphics') {
         const G = (id) => {
-            const n = id === 'preset' ? 3 : COUNT[id], L = [];
+            const n = id === 'preset' ? (E.conOk() ? 4 : 3) : countOf(S, id), L = [];
             for (let i = 0; i < n; i++) L.push(id === 'preset' ? { t: t.presets[i], v: t['pc_' + i] } : optText(S, id, i, t));
             const cus = id === 'preset' && S.preset === CUSTOM;
             return opt(id, t['o_' + id], id === 'preset' ? t['d_preset' + Math.min(S.preset, CUSTOM)] : t['d_' + id], L, cus ? -1 : pips(S, id)[0],
@@ -183,7 +183,8 @@ function build(name) {
         };
         I.push(G('preset'));
         sec(t.s_display); for (const id of ['fps', 'res', 'numbers']) I.push(G(id));
-        sec(t.s_detail); for (const id of ['shadows', 'surface', 'build', 'view', 'people', 'cars', 'carq']) I.push(G(id));
+        sec(t.s_detail); if (E.conOk()) { I.push(G('fx')); if (S.fx) I.push(G('blur')); }                      // (0.78.0: an Xbox, a strong PC)
+        for (const id of ['shadows', 'surface', 'build', 'view', 'people', 'cars', 'carq']) I.push(G(id));
         sec('');
         I.push(act('reset', t.o_reset, '', t.d_reset, () => { E.reset(); E.changed(true); E.save(); }, { conf: 1 }));
     } else if (name === 'controls') {
@@ -337,7 +338,7 @@ function buildRight() {
         el('div', 't', t.l_title, ld);
         const m = el('div', 'gs-meter', null, ld); P.meter = el('i', null, null, m);
         P.verdict = el('div', 'gs-verdict', '', ld);
-        P.mode = el('p', null, '', ld); P.mode.style.marginTop = '1vh';
+        card.classList.add('gfx');                                    // (0.78.0: closer together: four presets and the load meter fit; what stood under it is in the list and the title line)
     }
     if (screen === 'controls') {
         P.pad = el('div', 'ck-pad', null, card); P.pad.innerHTML = PAD_SVG; P.padB = {}; padFor = '';
@@ -426,7 +427,6 @@ function paintPanel(t, S) {
         P.meter.style.transform = 'scaleX(' + Math.max(0.04, Math.min(1, Ld / 1.4)).toFixed(3) + ')';
         setText(P.verdict, Ld <= 1 ? t.l_ok : Ld <= 1.3 ? t.l_mid : t.l_high);
         P.verdict.style.color = Ld <= 1 ? 'var(--ok)' : Ld <= 1.3 ? 'var(--warn)' : 'var(--bad)';
-        setText(P.mode, modeText(S, t) + '  ·  ' + valueText(S, 'res', t));
     }
     if (screen === 'controls') paintControls(t, r);
     if (screen === 'keys') paintKeys(t, r);
@@ -444,7 +444,7 @@ function paintOpts(L, ro, f, r) {
     box.style.display = '';
     let key = ro ? 'r' : 'o'; for (const o of L) key += '|' + lab(o) + (o.sw || '');
     if (key !== P.optKey) {
-        P.optKey = key; box.textContent = ''; box.className = 'gm-opts' + (ro ? ' ro' : '') + (L.length > 7 ? ' two' : ''); P.optEls = []; box.style.setProperty('--rows', Math.ceil(L.length / 2));
+        P.optKey = key; box.textContent = ''; box.className = 'gm-opts' + (ro ? ' ro' : '') + (L.length > (screen === 'graphics' ? 5 : 7) ? ' two' : ''); P.optEls = []; box.style.setProperty('--rows', Math.ceil(L.length / 2));
         for (const o of L) { const e = el('div', 'op', null, box); el('span', 'ck', '', e); if (o.sw) el('span', 'sw', null, e).style.background = o.sw; el('span', 'ot', lab(o), e); el('small', null, '', e); P.optEls.push(e); }
         box.scrollTop = 0;
     }
