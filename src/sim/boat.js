@@ -10,8 +10,8 @@ export const BOAT = { len: 7.2, beam: 2.4, vmax: 21, accel: 6.5, turn: 0.85 };
 // (0.23.0, owner 2026-12-05: "did you add boats?": the old slips had two boats under the drawn ground and one out in the open sea)
 // the moorings: real quay edges of the city's data (the walls where the land ends at the water, tools run over assets/city/t/),
 // each x, z of the edge and the way out to sea: the port's quay, the marina's pontoon by the Corniche, the Corniche's beach, the
-// cove past Malabata
-export const MOORS = [[469.8, -596, 1, 0], [873.7, -294.4, 0.82, -0.58], [2642.2, 427.3, -0.26, -0.97], [4594.8, -929.2, -0.47, -0.88]];
+// cove past Malabata (0.76.0: the last two 10 and 14 m further along their quays: the beach beside them runs on under the water; tests/shore.mjs)
+export const MOORS = [[469.8, -596, 1, 0], [873.7, -294.4, 0.82, -0.58], [2651.9, 424.7, -0.26, -0.97], [4607.1, -935.8, -0.47, -0.88]];
 export const boats = { list: [], drive: null, eye: new Float32Array(3), dir: new Float32Array(2), camInit: false, t: 0, wake: 0, clk: null, tick: 0 };   // (0.47.0 clk: the boat whose steps run the swell's clock; tick: boats stepped so far)
 function sea() { return world.I ? world.I.seaY : -57.6; }
 // open water: where the sea is what is drawn (src/world/world.js openSea)

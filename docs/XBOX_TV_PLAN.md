@@ -1,6 +1,6 @@
 # Xbox support, TV speed, animations and graphics: the plan (2026-12-22, on 0.71.0)
 
-Status: **step 1 done (0.72.0); step 2 done (My PC builds 220 and 221, game 0.73.0), to be tried on a real Xbox; step 3 done (0.74.0); step 4 done (0.75.0), to be measured on the TV (Measure & send); step 5 next; steps 8 and 9 (Tangier like the real one) added 2026-12-22, not started.** One release per step, each measured before and after.
+Status: **step 1 done (0.72.0); step 2 done (My PC builds 220 and 221, game 0.73.0), to be tried on a real Xbox; step 3 done (0.74.0); step 4 done (0.75.0), to be measured on the TV (Measure & send); step 5 done (0.76.0); step 6 next; steps 8 and 9 (Tangier like the real one) added 2026-12-22, not started.** One release per step, each measured before and after.
 
 Marks: **[run]** seen in a real browser run, **[code]** read in the code, **[web]** from a web page, not tried on a console.
 There is no Xbox and no Samsung TV here: steps 2, 4, 5 and 6 need the owner's "Measure and send" on both to be called done.
@@ -107,6 +107,21 @@ For every device, cheap enough for the TV:
 2. Shop shutters: the plain brown slabs get slats, a frame, a handle and wear.
 3. The dotted light lines on building corners (gaps between wall pieces) closed.
 4. The shore: a sand / wet edge and foam instead of grass cut straight into flat water.
+
+**Done in 0.76.0**, on every graphics level:
+
+1. Side and back walls have recessed windows with frames, bars, a sill, curtains, open and closed shutters, small bathroom windows and
+   blank bays, drawn per pixel on one flat wall (no extra triangles); far fronts get the same with shops at the ground floor. Too small to
+   see, they fade to the wall's mean colour instead of flickering.
+2. Shutters in slats with a roller box, a bottom rail and a lock, in seven colours, down to the pavement; front doors with two panelled
+   leaves, a frame, a light above and a handle; goods on shelves behind the shop windows.
+3. The dotted lines on the corners are closed: walls end exactly at the corner, with a 1 cm strip over the joint.
+4. The beaches run down into the sea (`src/world/shore.js`, worked out while a tile loads, no city data changed): wet sand, waves that run
+   up and break in foam, foam at the foot of quays, rocks where a lawn ends at the water. He wades to his waist, then swims. Steps between two
+   pieces of ground had no upright face all over the city (one looked in under the pavement): closed, about 64 faces a tile.
+
+Measured on the owner's PC (Intel HD 530), old and new build in turn at the same places: the same within 3 % at 1920 wide
+(10.64 -> 10.61, 10.30 -> 9.95, 8.12 -> 8.27, 10.91 -> 11.00 ms), triangles + 2 to 6 %. Not measured on the TV yet.
 
 The costly effects (smooth edges, contact shadows, glow, far shadows) moved to step 6: they are built for Console first, and Ultra
 gets those a strong PC holds.

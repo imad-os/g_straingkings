@@ -49,8 +49,9 @@ Sources: `src/sim/chopper.js`, `src/sim/flight.js`, `src/sim/boat.js`, `src/sim/
 
 ## Swimming
 
-- Walk or dive into the sea and Rayan swims (forward stroke). He climbs out where the shore is low enough (up to about
-  3.8 m).
+- The beaches run down into the water: Rayan walks in up to his waist, then swims (forward stroke), and walks out again the
+  same way. From a quay he dives. He climbs out where the shore is low enough (up to about 3.8 m).
+- A car driven into the sea sinks and is set back on the nearest street.
 - How long he can swim fast depends on his **stamina** ([City life](city-life.md#focus-and-character-level)); a full swim
   gives 10 XP. No fighting or jumping while swimming. Boats are solid to a swimmer: press A beside one to climb aboard.
 - The sea near the camera is see-through.

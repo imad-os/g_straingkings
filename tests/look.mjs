@@ -26,8 +26,8 @@ const gpu = !!process.env.GPU;
 const browser = await chromium.launch({ executablePath: process.env.PWCHROME || undefined, args: gpu ? ['--use-gl=angle', '--use-angle=' + (process.env.ANGLE || 'd3d11'), '--ignore-gpu-blocklist'] :
     ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const SHOTS = [
-    ['drive-day', 'dev&cam=0&tod=0&gfx=0&res=0', 6000], ['drive-sunset', 'cam=0&tod=1&gfx=0&res=0', 4000], ['drive-night', 'cam=0&tod=2&gfx=0&res=0', 4000],
-    ['view-place', 'cam=2&tod=0&gfx=0&res=0', 3000], ['performance-day', 'cam=0&tod=0&gfx=2&res=3', 4000], ['auto-res', 'cam=0&tod=0&gfx=0', 6000],
+    ['drive-day', 'dev&cam=0&tod=0&gfx=0&res=0', 6000], ['drive-sunset', 'dev&cam=0&tod=1&gfx=0&res=0', 4000], ['drive-night', 'dev&cam=0&tod=2&gfx=0&res=0', 4000],
+    ['view-place', 'dev&cam=2&tod=0&gfx=0&res=0', 3000], ['performance-day', 'dev&cam=0&tod=0&gfx=2&res=3', 4000], ['auto-res', 'dev&cam=0&tod=0&gfx=0', 6000],
     ['ultra-day', 'dev&cam=0&tod=0&gfx=3&opt=fps:30&res=1280', 6000],      // Ultra detail; 1080p is too slow without a GPU
     ['people-close', 'dev&lineup=walk&gfx=0&res=0', 2000], ['people-night', 'dev&lineup=talk&tod=2&gfx=0&res=0', 4000],
     // 0.3.0: the medina's lanes, its roofs, the corniche and the sea, a park, a dense neighbourhood, the test car, night lanes

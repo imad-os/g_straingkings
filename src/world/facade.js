@@ -76,18 +76,30 @@ function flat(b, F, s0, s1, d0, d1, h, up, col, ao, layer, kind) {      // (no a
     b.quad(i0, i1, i2, i3);
 }
 // a ledge (moulding) along the whole facade: front face, top, underside
-function ledge(b, F, s0, s1, h, hgt, out, col) {
+function ledge(b, F, s0, s1, h, hgt, out, col, ca, cb) {        // (0.76.0: ca / cb: another street front begins at that end: round the corner; else its end is closed)
+    if (ca) s0 -= out; else side(b, F, s0, h, h + hgt, 0, out, -1, col, 215, L.plaster, 0);
+    if (cb) s1 += out; else side(b, F, s1, h, h + hgt, 0, out, 1, col, 215, L.plaster, 0);
     wall(b, F, s0, s1, h, h + hgt, out, col, 235, L.plaster, 0, 0, 0);
     flat(b, F, s0, s1, 0, out, h + hgt, true, col, 240, L.plaster, 0);
     flat(b, F, s0, s1, 0, out, h, false, col, 150, L.plaster, 0);
+}
+// (0.76.0) a wall whose windows the shader draws (shaders.js wallWindows): bays as wide and floors as high as the real ones of facade(), so a
+// far wall and its near one agree. code = its shutters' and frames' colours + a seed; ex = floors + 32 street front + 64 shops + 128 stone foot
+const WX = 0.006;                                       // (the pieces of one wall lap this far over each other; never past the wall's own ends: a fin on the neighbour's house)
+function winwall(b, F, H, top, n, col, ao, layer, code, ex) {
+    const us = 1.75 * Math.max(1, Math.round(F.w / 3.6)) / F.w, y0 = F.base, v0 = (y0 - top - GROUND + FLOOR) / 2, v1 = (H - top - GROUND + FLOOR) / 2, e = Math.min(31, n) + ex;
+    const ax = F.ax, az = F.az, bx = F.bx, bz = F.bz, u0 = 0, u1 = F.w * us;
+    const i0 = b.v(ax, y0, az, F.nx, 0, F.nz, u0, v0, col[0], col[1], col[2], ao, layer, 7, code, e), i1 = b.v(bx, y0, bz, F.nx, 0, F.nz, u1, v0, col[0], col[1], col[2], ao, layer, 7, code, e);
+    const i2 = b.v(bx, H, bz, F.nx, 0, F.nz, u1, v1, col[0], col[1], col[2], ao, layer, 7, code, e), i3 = b.v(ax, H, az, F.nx, 0, F.nz, u0, v1, col[0], col[1], col[2], ao, layer, 7, code, e);
+    b.quad(i0, i1, i2, i3);
 }
 // a wall from h0 to h1 with rectangular openings [s0, s1, hb, ht] recessed by `rec`: the pieces around them + the reveals
 function wallWithOpenings(b, F, s0, s1, h0, h1, ops, rec, col, layer) {
     let s = s0;
     for (const o of ops) {
-        if (o[0] > s) wall(b, F, s, o[0], h0, h1, 0, col, 255, layer, 0, 0, 0);
-        if (o[2] > h0) wall(b, F, o[0], o[1], h0, o[2], 0, col, 255, layer, 0, 0, 0);
-        if (h1 > o[3]) wall(b, F, o[0], o[1], o[3], h1, 0, col, 255, layer, 0, 0, 0);
+        if (o[0] > s) wall(b, F, s > s0 ? s - WX : s, o[0], h0, h1 + WX, 0, col, 255, layer, 0, 0, 0);         // (0.76.0: every piece laps 6 mm over the next, same wall, same picture:
+        if (o[2] > h0) wall(b, F, o[0] - WX, o[1] + WX, h0, o[2], 0, col, 255, layer, 0, 0, 0);  //  edges cut at different heights leave pinholes of light)
+        if (h1 > o[3]) wall(b, F, o[0] - WX, o[1] + WX, o[3], h1 + WX, 0, col, 255, layer, 0, 0, 0);
         // reveals: darker inside (ambient occlusion)
         side(b, F, o[0], o[2], o[3], 0, -rec, 1, col, 170, layer, 0);
         side(b, F, o[1], o[2], o[3], 0, -rec, -1, col, 170, layer, 0);
@@ -95,7 +107,7 @@ function wallWithOpenings(b, F, s0, s1, h0, h1, ops, rec, col, layer) {
         flat(b, F, o[0], o[1], -rec, 0.06, o[2], true, [238, 236, 230], 220, L.curb, 0);    // a stone sill, a little out
         s = o[1];
     }
-    if (s1 > s) wall(b, F, s, s1, h0, h1, 0, col, 255, layer, 0, 0, 0);
+    if (s1 > s) wall(b, F, s > s0 ? s - WX : s, s1, h0, h1 + WX, 0, col, 255, layer, 0, 0, 0);
 }
 
 // facade frame for polygon edge i: origin, along t, outward n, length w
@@ -103,7 +115,20 @@ function frame(poly, i, base) {
     const n = poly.length / 2, j = (i + 1) % n;
     const ax = poly[i * 2], az = poly[i * 2 + 1], bx = poly[j * 2], bz = poly[j * 2 + 1];
     const w = Math.hypot(bx - ax, bz - az) || 1, tx = (bx - ax) / w, tz = (bz - az) / w;
-    return { ax, az, tx, tz, nx: tz, nz: -tx, w, base };      // lots are counter-clockwise: outward = (tz, -tx)
+    return { ax, az, bx, bz, tx, tz, nx: tz, nz: -tx, w, base };      // lots are counter-clockwise: outward = (tz, -tx)
+}
+// (0.76.0) behind a front's corner, 1 cm inside: a narrow strip from the wall F to the next one Q. The front is cut into pieces and its neighbour is
+// not, so the edges they share have pinholes; now the wall's own colour shows there, not the sky
+function cornerStrip(b, F, Q, h0, h1, H, stone, base, wc) {
+    if (F.nx * Q.tx + F.nz * Q.tz > -0.1) return;              // (an inner corner, or nearly straight)
+    const x0 = F.bx - F.tx * 0.04 - F.nx * 0.01, z0 = F.bz - F.tz * 0.04 - F.nz * 0.01, x1 = F.bx + Q.tx * 0.04 - Q.nx * 0.01, z1 = F.bz + Q.tz * 0.04 - Q.nz * 0.01;
+    let nx = F.nx + Q.nx, nz = F.nz + Q.nz; const l = Math.sqrt(nx * nx + nz * nz) || 1; nx /= l; nz /= l;
+    for (let k = 0; k < 2; k++) {
+        const c = k ? wc : stone, a = k ? h1 : h0, e = k ? H : h1, y = k ? L.plaster : base;
+        const i0 = b.v(x0, a, z0, nx, 0, nz, 0, 0, c[0], c[1], c[2], 235, y, 0, 0, 0), i1 = b.v(x1, a, z1, nx, 0, nz, 0.03, 0, c[0], c[1], c[2], 235, y, 0, 0, 0);
+        const i2 = b.v(x1, e, z1, nx, 0, nz, 0.03, 1, c[0], c[1], c[2], 235, y, 0, 0, 0), i3 = b.v(x0, e, z0, nx, 0, nz, 0, 1, c[0], c[1], c[2], 235, y, 0, 0, 0);
+        b.quad(i0, i1, i2, i3);
+    }
 }
 
 export function buildLot(b, bA, lot, lod) {
@@ -115,7 +140,7 @@ export function buildLot(b, bA, lot, lod) {
     const pick = R(), pal = lot.d === 0 ? MEDINA : LOOK[lot.d] || WALLS;
     const col = pal[Math.floor((BLOCK_COLOUR[lot.d] ? rng(lot.b * 7 + 3)() : pick) * pal.length)];
     const dim = 0.9 + R() * 0.1, wc = [col[0] * dim | 0, col[1] * dim | 0, col[2] * dim | 0];
-    const shutter = SHUTTERS[Math.floor(R() * SHUTTERS.length)], fcol = FRAMES[Math.floor(R() * FRAMES.length)];
+    const si = Math.floor(R() * SHUTTERS.length), fi = Math.floor(R() * FRAMES.length), shutter = SHUTTERS[si], fcol = FRAMES[fi];
     const fronts = {}; for (let k = 0; k < lot.f.length; k++) fronts[lot.f[k]] = lot.fy ? lot.fy[k] : top;
 
     if (lot.d === 11) { shed(b, lot, R, poly, top, H, wc, fronts, lod); roof(b, lot, R, poly, H, roofY, wc, lod, true); return; }
@@ -125,16 +150,17 @@ export function buildLot(b, bA, lot, lod) {
         if (F.w < 0.5) continue;
         const front = fronts[i] !== undefined;
         if (lod > 0 || !front) {               // simplified wall: windows drawn by the shader (back and courtyard walls too)
-            wall(b, F, 0, F.w, lot.y, H, 0, front ? wc : [wc[0] * 0.85 | 0, wc[1] * 0.85 | 0, wc[2] * 0.85 | 0], 230, front ? L.plaster : L.plaster2, 7, (lot.k + i) & 255, front || F.w > 6 ? 1 : 0);
+            // (0.76.0: the side walls in the front's own plaster, a little duller; they were a stained grey with black holes)
+            winwall(b, F, H, top, front || F.w > 5 ? lot.n : 0, front ? wc : [wc[0] * 0.93 | 0, wc[1] * 0.92 | 0, wc[2] * 0.9 | 0], 230, L.plaster, si * 3 + fi + 15 * ((lot.k + i) % 17), front ? 32 + (lot.s && F.w > 4 ? 64 : 0) + (lot.d ? 128 : 0) : 0);
             continue;
         }
-        facade(b, bA, F, lot, R, top, H, wc, shutter, fcol, fronts[i]);
+        facade(b, bA, F, lot, R, top, H, wc, shutter, fcol, fronts[i], fronts[(i + nv - 1) % nv] !== undefined, fronts[(i + 1) % nv] !== undefined, frame(poly, (i + nv - 1) % nv, lot.y), frame(poly, (i + 1) % nv, lot.y));
         if (lot.d === 10) hedge(b, F, fronts[i]);                           // Malabata's villas: behind a clipped hedge
     }
     roof(b, lot, R, poly, H, roofY, wc, lod);
 }
 
-function facade(b, bA, F, lot, R, top, H, wc, shutter, fcol, streetY) {
+function facade(b, bA, F, lot, R, top, H, wc, shutter, fcol, streetY, ca, cb, Fa, Fb) {
     const nb = Math.max(1, Math.round(F.w / 3.6)), bw = F.w / nb;
     const shop = lot.s && F.w > 4;
     // ---- ground floor
@@ -142,32 +168,37 @@ function facade(b, bA, F, lot, R, top, H, wc, shutter, fcol, streetY) {
     const med = lot.d === 0, BASE = med ? L.plaster : L.stone;             // the medina: whitewash to the ground, a little greyer low down
     const stone = med ? [wc[0] * 0.93 | 0, wc[1] * 0.93 | 0, wc[2] * 0.92 | 0] : lot.d === 12 ? [196, 150, 122] : lot.d === 9 ? [172, 172, 170] : [Math.min(255, wc[0] * 0.95 + 20) | 0, Math.min(255, wc[1] * 0.92 + 15) | 0, Math.min(255, wc[2] * 0.85 + 10) | 0];
     wall(b, F, 0, F.w, g0, streetY + 0.05, 0, stone, 200, BASE, 0, 0, 0);       // base below the sidewalk level
+    cornerStrip(b, Fa, F, g0, g1, H, stone, BASE, wc); if (!cb) cornerStrip(b, F, Fb, g0, g1, H, stone, BASE, wc);
+    if (!ca) side(b, F, 0, streetY, g1, 0, 0.04, -1, stone, 215, BASE, 0);             // (0.76.0) the outer pilasters stand 4 cm out: their ends closed
+    if (!cb) side(b, F, F.w, streetY, g1, 0, 0.04, 1, stone, 215, BASE, 0);
     const door = Math.floor(R() * nb);
     for (let k = 0; k < nb; k++) {
         const s0 = k * bw, s1 = s0 + bw, p = 0.38;
-        wall(b, F, s0, s0 + p, streetY, g1, 0.04, stone, 235, BASE, 0, 0, 0);     // pilasters
-        wall(b, F, s1 - p, s1, streetY, g1, 0.04, stone, 235, BASE, 0, 0, 0);
+        wall(b, F, k || !ca ? s0 : s0 - 0.04, s0 + p, streetY, g1, 0.04, stone, 235, BASE, 0, 0, 0);     // pilasters
+        wall(b, F, s1 - p, k < nb - 1 || !cb ? s1 : s1 + 0.04, streetY, g1, 0.04, stone, 235, BASE, 0, 0, 0);
         side(b, F, s0 + p, streetY, g1, 0.04, 0, 1, stone, 200, BASE, 0); side(b, F, s1 - p, streetY, g1, 0.04, 0, -1, stone, 200, BASE, 0);
         const a = s0 + p, c = s1 - p;
         if (shop) {
             const kind = k === door ? 'door' : R() < (lot.d === 2 ? 0.05 : 0.22) ? 'rolling' : 'glass';     // (the Corniche: bars and cafés, open late)
             const gTop = g1 - 1.25, gGlass = Math.min(gTop, streetY + 3.4);    // on a slope the shop window stays a shop window
-            wall(b, F, a, c, streetY, streetY + 0.4, 0, stone, 220, BASE, 0, 0, 0);          // stall riser
-            if (kind === 'rolling') wall(b, F, a, c, streetY + 0.4, gGlass, -0.12, [190, 190, 186], 230, L.rolling, 0, 0, 0);
+            if (kind !== 'rolling') wall(b, F, a, c, streetY, streetY + 0.4, 0, stone, 220, BASE, 0, 0, 0);          // stall riser
+            if (kind === 'rolling') rolling(b, F, a, c, streetY, gGlass, lot.k + k * 7);
             else wall(b, F, a, c, streetY + (kind === 'door' ? 0.02 : 0.4), gGlass, -0.18, fcol === FRAMES[0] ? [60, 64, 68] : fcol, 255, 0, 1, (80 + R() * 175) | 0, 1, 1);
-            side(b, F, a, streetY + 0.4, gGlass, 0, -0.18, 1, stone, 160, BASE, 0); side(b, F, c, streetY + 0.4, gGlass, 0, -0.18, -1, stone, 160, BASE, 0);
+            const yr = kind === 'rolling' ? streetY : streetY + 0.4;
+            side(b, F, a, yr, gGlass, 0, -0.18, 1, stone, 160, BASE, 0); side(b, F, c, yr, gGlass, 0, -0.18, -1, stone, 160, BASE, 0);
             flat(b, F, a, c, -0.18, 0, gGlass, false, stone, 140, BASE, 0);
             if (gTop > gGlass) wall(b, F, a, c, gGlass, gTop, 0, stone, 230, BASE, 0, 0, 0);
             // the sign band (lit at night) and an awning on some shops
             const sc = SIGNS[Math.floor(R() * SIGNS.length)];
-            wall(b, F, a, c, gTop, gTop + 0.75, 0.02, [24, 26, 30], 255, 0, 2, 0, 0);
-            wall(b, F, a + 0.15, c - 0.15, gTop + 0.18, gTop + 0.58, 0.05, sc, 255, 0, 3, 0, 0);
+            wall(b, F, a, c, gTop - WX, gTop + 0.75 + WX, 0, [24, 26, 30], 255, 0, 2, 0, 0);       // (0.76.0: in the wall itself: 2 cm before it, light came through behind)
+            wall(b, F, a + 0.15, c - 0.15, gTop + 0.18, gTop + 0.58, 0.03, sc, 255, 0, 3, 0, 0);
             wall(b, F, a, c, gTop + 0.75, g1, 0, stone, 240, BASE, 0, 0, 0);
             if (R() < (lot.d === 2 ? 0.2 : 0.45) && kind !== 'rolling') awning(b, F, a - 0.1, c + 0.1, gTop + 0.72, AWNINGS[Math.floor(R() * AWNINGS.length)]);
         } else {
             if (k === door) {
-                wall(b, F, a + 0.4, c - 0.4, streetY + 0.02, streetY + 2.7, -0.3, [70, 48, 34], 220, 0, 2, 0, 0);
-                wallWithOpenings(b, F, a, c, streetY, g1, [[a + 0.4, c - 0.4, streetY + 0.02, streetY + 2.7]], 0.3, stone, BASE);
+                const hw = Math.min(0.85, (c - a) / 2 - 0.4), dm = (a + c) / 2;
+                frontDoor(b, F, dm - hw, dm + hw, streetY + 0.02, lot.k, med);
+                wallWithOpenings(b, F, a, c, streetY, g1, [[dm - hw, dm + hw, streetY + 0.02, streetY + 2.7]], 0.3, stone, BASE);
             } else {
                 const ww = Math.min(1.3, c - a - 0.5), m = (a + c) / 2;
                 const op = [m - ww / 2, m + ww / 2, streetY + 1.1, streetY + 3.0];
@@ -176,7 +207,7 @@ function facade(b, bA, F, lot, R, top, H, wc, shutter, fcol, streetY) {
             }
         }
     }
-    ledge(b, F, 0, F.w, g1 - 0.05, 0.28, 0.16, wc);
+    ledge(b, F, 0, F.w, g1 - 0.05, 0.28, 0.16, wc, ca, cb);
     // ---- upper floors
     const balconyFloor = R() < 0.65, balconyEvery = R() < 0.5 ? 1 : 2;
     for (let f = 1; f < lot.n; f++) {
@@ -194,14 +225,37 @@ function facade(b, bA, F, lot, R, top, H, wc, shutter, fcol, streetY) {
             window(b, bA, F, ops[k], 0.24, fcol, shutter, R, f, wins[k]);
             if (wins[k]) balcony(b, bA, F, ops[k][0] - 0.35, ops[k][1] + 0.35, h0, wc);
         }
-        if (f === lot.n - 1 || (f % 3 === 0)) ledge(b, F, 0, F.w, h1 - 0.12, 0.14, 0.1, wc);
+        if (f === lot.n - 1 || (f % 3 === 0)) ledge(b, F, 0, F.w, h1 - 0.12, 0.14, 0.1, wc, ca, cb);
     }
     // ---- top: a cornice and the parapet
     const ht = top + GROUND + (lot.n - 1) * FLOOR;
-    ledge(b, F, 0, F.w, ht, 0.4, 0.32, wc);
+    ledge(b, F, 0, F.w, ht, 0.4, 0.32, wc, ca, cb);
     wall(b, F, 0, F.w, ht + 0.4, H, 0, wc, 245, L.plaster, 0, 0, 0);
 }
 
+// (0.76.0) a shop's roll-down shutter: down to the pavement, painted, its roller's box above, a heavy bottom rail with the lock
+const ROLL = [[190, 190, 186], [168, 176, 182], [120, 146, 164], [128, 152, 130], [176, 158, 132], [150, 110, 96], [198, 194, 180]];
+function rolling(b, F, a, c, y, top, k) {
+    const col = ROLL[(k * 7 >>> 0) % ROLL.length], dk = [col[0] * 0.55 | 0, col[1] * 0.55 | 0, col[2] * 0.55 | 0], m = (a + c) / 2;
+    wall(b, F, a, c, y + 0.02, top, -0.12, col, 228, L.rolling, 0, 0, 0);
+    wall(b, F, a, c, top - 0.3, top, -0.03, dk, 235, 0, 2, 0, 0); flat(b, F, a, c, -0.12, -0.03, top - 0.3, false, dk, 130, 0, 2);
+    wall(b, F, a, c, y + 0.02, y + 0.15, -0.09, dk, 225, 0, 2, 0, 0);
+    wall(b, F, m - 0.17, m + 0.17, y + 0.2, y + 0.27, -0.09, [44, 46, 50], 255, 0, 2, 0, 0);
+}
+// (0.76.0) a house door: two leaves with raised panels in a painted frame, a light over them, a brass handle
+const DOORS = [[84, 56, 38], [54, 82, 62], [50, 72, 100], [104, 66, 40], [56, 58, 62], [96, 40, 36]], MDOORS = [[44, 96, 146], [40, 110, 98], [104, 68, 42], [128, 88, 52]];
+function frontDoor(b, F, s0, s1, y, k, med) {
+    const P = med ? MDOORS : DOORS, col = P[(k * 5 >>> 0) % P.length], dk = [col[0] * 0.55 | 0, col[1] * 0.55 | 0, col[2] * 0.55 | 0], lt = [Math.min(255, col[0] * 1.18) | 0, Math.min(255, col[1] * 1.18) | 0, Math.min(255, col[2] * 1.18) | 0];
+    const m = (s0 + s1) / 2, hl = 2.2, w = (s1 - s0) / 2;
+    wall(b, F, s0, s1, y, y + 2.68, -0.3, dk, 215, 0, 2, 0, 0);                                                   // the frame and the gap between the leaves
+    for (let q = 0; q < 2; q++) {
+        const a = q ? m + 0.012 : s0 + 0.05, c = q ? s1 - 0.05 : m - 0.012;
+        wall(b, F, a, c, y + 0.02, y + hl, -0.27, col, 225, 0, 2, 0, 0);
+        wall(b, F, a + w * 0.17, c - w * 0.17, y + 0.22, y + 0.95, -0.255, lt, 235, 0, 2, 0, 0); wall(b, F, a + w * 0.17, c - w * 0.17, y + 1.1, y + 2.04, -0.255, lt, 235, 0, 2, 0, 0);
+    }
+    wall(b, F, s0 + 0.06, s1 - 0.06, y + hl + 0.07, y + 2.62, -0.27, dk, 255, 0, 1, (k * 31) & 255, 0, 1);        // the light above
+    wall(b, F, m + 0.05, m + 0.11, y + 0.98, y + 1.14, -0.24, [196, 158, 84], 255, 0, 2, 0, 0);
+}
 // glass in its frame (the frame is drawn by the glass shader from uv 0..1), and shutters: open on the wall, half-closed or closed
 function window(b, bA, F, op, rec, fcol, shutter, R, floor, french) {
     const state = R();

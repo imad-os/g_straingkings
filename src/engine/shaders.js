@@ -21,7 +21,8 @@ const TONE = `
 vec3 tonemap(vec3 x) {                       // ACES fit, then to the screen's gamma (about sqrt)
     x = clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
     return sqrt(x);
-}`;
+}
+vec3 seaDepth() { return vec3(0.022, 0.13, 0.17) * (u_skyCol * 1.5 + u_sunCol * 0.1 * max(u_sunDir.y, 0.0)); }   // (0.76.0) what clear water shows where nothing lies under it (main.js clearSea: the same sum)`;
 const LIGHT = UNI + SKYFN + TONE + `
 vec3 fogged(vec3 c, float d) { return mix(c, u_fogCol, 1.0 - exp(-d * u_fogDen)); }
 `;
@@ -38,7 +39,7 @@ ${UNI}
 uniform mat4 u_shadowVP; out vec3 v_sh;
 #endif
 out vec3 v_n; out vec2 v_uv; out vec4 v_col; flat out vec4 v_mat; out float v_fog;
-#if defined(NORMALMAP) || defined(SEA)
+#if defined(NORMALMAP) || defined(SEA) || defined(GND)
 out vec3 v_view;
 #endif
 #ifdef GLASS
@@ -51,7 +52,7 @@ ${SKYFN}
 void main() {
     vec3 pos = a_pos;
 #ifdef CUT
-    if (a_mat.w > 1.5) {                     // palm fronds (2: the tip moves, the base holds) and leaf cards (3) in the wind: a sway
+    if (a_mat.w > 1.5 && a_mat.w < 3.5) {    // palm fronds (2: the tip moves, the base holds) and leaf cards (3) in the wind: a sway
         float k = a_mat.w < 2.5 ? a_uv.x * a_uv.x : 0.3;   // that leans with the gusts and a flutter running along the frond
         float ph = dot(a_pos.xz, vec2(0.071, 0.053)), gust = u_wind * (0.6 + 0.4 * sin(u_time * 0.55 + ph * 0.3));
         pos += (vec3(u_windDir.x, -0.15, u_windDir.y) * gust * 0.55 + vec3(sin(u_time * 2.3 + ph), 0.5 * sin(u_time * 3.1 + ph * 1.3), cos(u_time * 2.7 + ph)) * (0.03 + 0.13 * u_wind)) * k;
@@ -60,7 +61,7 @@ void main() {
     vec3 view = u_eye - pos; float d = length(view); vec3 V = view / max(d, 0.01);
     v_n = a_nrm; v_uv = a_uv; v_col = a_col; v_mat = a_mat;
     v_fog = 1.0 - exp(-d * u_fogDen);
-#if defined(NORMALMAP) || defined(SEA)
+#if defined(NORMALMAP) || defined(SEA) || defined(GND)
     v_view = view;
 #endif
 #ifdef GLASS
@@ -96,7 +97,7 @@ float sunShadow() { return (v_sh.x > 0.0 && v_sh.x < 1.0 && v_sh.y > 0.0 && v_sh
 float sunShadow() { return 1.0; }
 #endif
 in vec3 v_n; in highp vec2 v_uv; in vec4 v_col; flat in vec4 v_mat; in float v_fog;
-#if defined(NORMALMAP) || defined(SEA)
+#if defined(NORMALMAP) || defined(SEA) || defined(GND)
 in vec3 v_view;
 #endif
 out vec4 o;
@@ -120,14 +121,114 @@ void finish(vec3 c) { o = vec4(tonemap(mix(c, u_fogCol, v_fog)), 1.0); }
 // photo materials (kind 0) and walls with windows drawn by the shader (kind 7)
 export const TEX_FS = FS_HEAD + `
 float hash1(highp float n) { highp float s = sin(n * 12.9898) * 43758.5453; return fract(s); }   // (0.47.0: highp: in 16-bit mediump the product's fract was 0)
+#ifdef WALL
+// (0.76.0) a wall's windows drawn per pixel, no triangles: side and back walls, and every wall far away. uv: one bay = 1.75, one floor
+// = 1.55, floor 1 = the first above the ground floor (src/world/facade.js winwall). v_mat.z: shutters' and frames' colour + a seed;
+// v_mat.w: floors + 32 a street front + 64 shops + 128 a stone ground floor. Near him the glass lies 22 cm behind the wall (the
+// opening's sides show as he walks by), with a frame, a sill and shutters; far away what is thinner than a pixel melts into its mean
+vec3 wallWindows(inout vec3 albedo) {
+    highp vec2 g = vec2(v_uv.x * 0.571429, v_uv.y * 0.645161), c = floor(g);
+    vec2 f = g - c, pr = vec2(fwidth(g.x), fwidth(g.y)), pw = clamp(pr, 0.0005, 1.0);
+    float ex = v_mat.w, stone = step(127.5, ex); ex -= 128.0 * stone; float shop = step(63.5, ex); ex -= 64.0 * shop;
+    float front = step(31.5, ex), nf = ex - 32.0 * front, code = mod(v_mat.z, 15.0), si = floor(code / 3.0 + 0.01), fi = code - si * 3.0;
+    float r = hash1(c.x * 7.0 + c.y * 131.0 + v_mat.z * 0.38), r2 = hash1(c.x * 3.1 + c.y * 17.0 + v_mat.z), r3 = fract(r * 7.31 + r2 * 3.17);
+    float near = 1.0 - smoothstep(0.012, 0.035, max(pw.x, pw.y)), away = smoothstep(0.3, 0.9, max(pr.x, pr.y));                              // (the thin things: from ~20 m on they fade)
+    vec3 frame = fi < 0.5 ? vec3(0.92, 0.91, 0.89) : fi < 1.5 ? vec3(0.36, 0.25, 0.17) : vec3(0.16, 0.17, 0.19);
+    float gy = (g.y - 1.0) * 3.1 + 4.3;                                                         // metres above the ground floor's foot
+    vec3 emit = vec3(0.0);
+    if (gy < 4.3) {                                                                             // ---- the ground floor
+        if (front > 0.5) {
+            albedo *= mix(vec3(1.0), vec3(0.66, 0.58, 0.5), stone);
+            float bay = clamp((f.x - 0.1) / pw.x + 0.5, 0.0, 1.0) * clamp((0.9 - f.x) / pw.x + 0.5, 0.0, 1.0);
+            if (shop > 0.5) {
+                float roll = step(r, 0.2), win = bay * step(0.4, gy) * step(gy, 3.05), sg = bay * step(3.05, gy) * step(gy, 3.8), b = bay * step(3.22, gy) * step(gy, 3.63) * step(0.14, f.x) * step(f.x, 0.86);
+                vec3 tint = vec3(0.45 + 0.3 * r2, 0.42 + 0.3 * r3, 0.4 + 0.25 * fract(r2 * 9.0));
+                vec3 sign = r3 < 0.2 ? vec3(1.0, 0.8, 0.47) : r3 < 0.4 ? vec3(0.5, 0.86, 1.0) : r3 < 0.6 ? vec3(1.0, 0.47, 0.63) : r3 < 0.8 ? vec3(0.63, 1.0, 0.67) : vec3(1.0, 0.94, 0.78);
+                albedo = mix(albedo, mix(tint * 0.45, vec3(0.62), roll), win); albedo = mix(albedo, vec3(0.1), sg); albedo = mix(albedo, sign * 0.55, b);
+                emit = (win * (1.0 - roll) * vec3(1.0, 0.85, 0.65) * 0.5 * step(0.25, r2) + sign * sign * b * 0.8) * u_night;
+            } else {
+                float w = step(0.32, f.x) * step(f.x, 0.68) * step(1.1, gy) * step(gy, 3.0);
+                albedo = mix(albedo, vec3(0.09, 0.1, 0.12) + u_horizon * 0.08, w); emit = w * step(r, u_litRatio) * u_night * vec3(1.0, 0.66, 0.36) * 0.6;
+            }
+        } else albedo *= 0.82 + 0.18 * smoothstep(-0.4, 1.8, gy);                              // (a side wall's foot: dirtier)
+        return emit;
+    }
+    if (c.y > nf - 0.5) return emit;                                                            // the parapet
+    vec2 lo = vec2(0.312, 0.274), hi = vec2(0.688, 0.774);
+    if (front < 0.5) {                                                                          // a side wall: some bays are blank, some a bathroom's small window
+        if (r3 < 0.2) return emit;
+        if (r3 < 0.36) { lo = vec2(0.42, 0.52); hi = vec2(0.58, 0.774); }
+    }
+    vec2 q = f; float rev = 0.0;
+#ifdef NORMALMAP
+    highp vec3 vw = v_view; highp float vd = length(vw);
+    if (vd < 45.0) {                                                                            // the glass set in: where the eye's ray meets it
+        float vn = max(dot(v_view, v_n), 0.03 * vd);
+        q = f - vec2(dot(v_view.xz, vec2(-v_n.z, v_n.x)) / 3.6, v_view.y / 3.1) * (0.22 * (1.0 - smoothstep(30.0, 45.0, vd)) / vn);
+    }
+#endif
+    vec2 a = clamp((f - lo) / pw + 0.5, 0.0, 1.0) * clamp((hi - f) / pw + 0.5, 0.0, 1.0); float open = mix(a.x * a.y, 0.19, away);                   // (windows smaller than a pixel: their share, no sparkle)
+    float st = hash1(c.x * 5.3 + c.y * 29.0 + v_mat.z * 1.7), hw = (hi.x - lo.x) * 0.5, small = step(hw, 0.1);
+    vec3 shut = si < 0.5 ? vec3(0.25, 0.45, 0.59) : si < 1.5 ? vec3(0.27, 0.47, 0.36) : si < 2.5 ? vec3(0.8, 0.79, 0.76) : si < 3.5 ? vec3(0.47, 0.32, 0.22) : vec3(0.2, 0.35, 0.47);
+    float slat = 1.0 - near * 0.35 * step(0.62, fract(f.y * 38.0));
+    // glass: a dark room, curtains, the sky; its frame and bars
+    vec2 w = clamp((q - lo) / (hi - lo), 0.0, 1.0); vec2 e = step(lo, q) * step(q, hi); rev = 1.0 - e.x * e.y;
+    float bar = clamp(step(w.x, 0.08) + step(0.92, w.x) + step(w.y, 0.07) + step(0.93, w.y) + (step(abs(w.x - 0.5), 0.028) + step(abs(w.y - 0.7), 0.018)) * (1.0 - small), 0.0, 1.0);
+    float cur = step(0.5, r2) * (step(w.x, 0.26) + step(0.74, w.x));
+    vec3 room = mix(vec3(0.07, 0.08, 0.1) + u_horizon * (0.08 + 0.1 * w.y), vec3(0.55, 0.52, 0.47), cur * 0.6);
+    vec3 pane = mix(mix(room, frame, 0.24), mix(room, frame, bar), near);
+    // closed (or half closed) shutters lie in the opening
+    float closed = (1.0 - small) * (step(0.5, st) * step(st, 0.68) + step(0.68, st) * step(st, 0.8) * step(f.x, 0.5));
+    vec3 hole = mix(mix(pane, albedo * (0.42 + 0.3 * step(q.y, lo.y)), rev), shut * slat * (1.0 - near * 0.6 * step(abs(f.x - 0.5), 0.006)), closed);
+    // open shutters folded on the wall, the sill and its shade
+    float dx = abs(f.x - 0.5) - hw, sidep = step(0.0, dx) * step(dx, hw) * a.y * (1.0 - small);
+    sidep *= step(st, 0.5) + (step(0.68, st) * step(st, 0.8) * step(0.5, f.x)); sidep *= 1.0 - away;
+    float sx = step(lo.x - 0.03, f.x) * step(f.x, hi.x + 0.03), sill = sx * step(lo.y - 0.035, f.y) * step(f.y, lo.y) * near, shade = sx * step(lo.y - 0.075, f.y) * step(f.y, lo.y - 0.035) * near;
+    albedo *= 1.0 - 0.25 * shade;
+    albedo = mix(albedo, vec3(0.86, 0.85, 0.82), sill * (1.0 - sidep));
+    albedo = mix(albedo, shut * slat, sidep);
+    albedo = mix(albedo, hole, open);
+    float lit = step(r, u_litRatio) * u_night * open * (1.0 - rev) * (1.0 - closed) * (1.0 - bar * near);
+    return lit * mix(vec3(1.0, 0.62, 0.3), vec3(0.6, 0.7, 0.95), step(0.88, r2)) * (0.45 + 0.6 * r2);
+}
+#endif
+#ifdef GND
+// (0.76.0) the sand that runs down into the sea (src/world/shore.js): v_col.r = the way down, 0.5 at the still water's edge. Waves run up
+// and draw back; what they reached stays dark and wet. The sines' periods fit 64 m: nothing breaks from one piece of ground to the next
+// thin water on the sand looks more and more like the sea (the same sum as SEA_FS, for a flat sea) and is it exactly where the sea's own surface begins
+vec3 shoreSea = vec3(0.0); float shoreK = 0.0;
+vec3 shoreSand(vec3 tex) {
+    vec3 dry = vec3(0.933, 0.878, 0.769) * tex;
+    float u = v_col.r; highp vec2 p = v_uv * 0.687223;
+    float a = sin(p.x * 2.0 + 1.0) + sin(p.y * 3.0 + p.x), n = sin(p.x * 23.0 + sin(p.y * 17.0) * 1.6) * sin(p.y * 29.0 + sin(p.x * 13.0) * 1.4);
+    highp float t = u_time * 0.62; float run = 0.432 - 0.045 * sin(t + a * 1.3) - 0.014 * sin(t * 1.7 + p.y * 5.0) + 0.005 * n;
+    float wet = smoothstep(0.3, 0.385, u + 0.012 * n + 0.014 * a), film = step(run, u), d = u - run;
+    vec3 c = dry * mix(1.0, 0.6, wet) + u_horizon * 0.05 * wet;
+    highp vec3 vw = v_view; highp float dv = length(vw); float vy = clamp(vw.y / dv, 0.0, 1.0), q = 1.0 - vy, q2 = q * q, fr = 0.025 + 0.62 * q2 * q2 * q;
+    float al = max(mix(0.5, 1.0, smoothstep(3.0, 45.0, dv)), min(1.0, fr * 1.6));
+    vec3 sea = mix(vec3(0.02, 0.105, 0.17) * (u_skyCol * 1.6 + u_sunCol * 0.06 * max(u_sunDir.y, 0.0)), mix(u_horizon, u_zenith, sqrt(vy)) * vec3(0.8, 0.9, 1.0), fr) + vec3(0.0, 0.05, 0.045) * (u_skyCol + 0.2) * (1.0 - al);
+    float k = film * (1.0 - smoothstep(0.4985, 0.501, u)) * al * smoothstep(0.0, 1.0, d / max(0.5 - run, 0.01));
+    c *= mix(1.0, 0.9, film);
+    float m = sin(p.x * 71.0 + n * 2.0) * sin(p.y * 67.0 + sin(p.x * 41.0) * 1.7), fz = n * 0.55 + m * 0.45;      // (cells of ~1 m torn by cells of ~30 cm)
+    float foam = film * (smoothstep(0.016, 0.006, d + 0.007 * m) * 0.85 + smoothstep(0.1, 0.0, d) * smoothstep(0.1 + d * 6.0, 0.4 + d * 6.0, fz) * 0.55);
+    foam = min(foam, 0.9); shoreSea = sea; shoreK = k * (1.0 - foam);
+    return mix(c, vec3(0.9, 0.93, 0.93), foam);
+}
+#endif
 void main() {
     float layer = v_mat.x;
     vec3 N = v_n;
-    vec3 albedo = v_col.rgb * texture(u_alb, vec3(v_uv, layer)).rgb * 1.15;
+    vec3 tx = texture(u_alb, vec3(v_uv, layer)).rgb * 1.15, albedo = v_col.rgb * tx;
     // the streets' asphalt (0.8.0, owner: "cuts every 2-4 m, reduce them a lot"): its photo has cracks across it every few
     // metres; the dark lines are lifted toward the surface's own mean (a blurred sample), a quarter of them left
+    // (0.76.0) two versions: WALL has the windows, GND the asphalt and the shore, so neither pays for the other's code
+#ifdef WALL
+    const float asp = 0.0;
+#else
     float asp = step(abs(layer - 6.0), 0.5);
-#ifdef V74
+#endif
+#ifdef WALL
+#elif defined(V74)
     if (asp > 0.5) { vec3 m = v_col.rgb * texture(u_alb, vec3(v_uv, layer), 5.0).rgb * 1.15; albedo = mix(albedo, max(albedo, m * 0.94), 0.75); }
 #else
     if (asp > 0.5) { vec3 m = v_col.rgb * textureLod(u_alb, vec3(v_uv, layer), 6.0).rgb * 1.15; albedo = mix(albedo, max(albedo, m * 0.94), 0.75); }   // (0.75.0: its blurred copy straight: one small read, only on asphalt)
@@ -157,15 +258,29 @@ void main() {
     }
 #endif
     vec3 emit = vec3(0.0);
+#ifdef GND
+    float under = 0.0;
+    if (v_mat.y > 4.5) { albedo = shoreSand(tx); under = smoothstep(0.52, 0.94, v_col.r); emit = seaDepth() * under; albedo *= sqrt(1.0 - under); }
+#endif
+#ifdef WALL
+    if (v_mat.y > 6.5) emit = wallWindows(albedo);
+#endif
+#ifdef V74
+    if (abs(v_mat.y - 5.0) < 0.5) albedo = vec3(0.933, 0.878, 0.769) * tx;     // (the shore's sand: its corner colours are not a colour)
     if (v_mat.y > 6.5) {                     // windows drawn on the wall: uv in metres / 2, bays 3.5 m, floors 3.1 m
         highp vec2 g = vec2(v_uv.x * 0.5714, v_uv.y * 0.6452); highp vec2 c = floor(g); vec2 f = fract(g);   // (0.47.0: highp cell: the hash's argument)
-        float win = step(0.3, f.x) * step(f.x, 0.7) * step(0.3, f.y) * step(f.y, 0.92) * step(1.0, c.y) * v_mat.w;
+        float win = step(0.3, f.x) * step(f.x, 0.7) * step(0.3, f.y) * step(f.y, 0.92) * step(1.0, c.y) * step(0.5, v_mat.w);
         float r = hash1(c.x * 7.0 + c.y * 131.0 + v_mat.z * 0.38);
         albedo = mix(albedo, vec3(0.07, 0.08, 0.1) + u_horizon * 0.1, win);
         float r2 = hash1(c.x * 3.1 + c.y * 17.0 + v_mat.z);                      // warm lamps, a few TVs, each its own brightness
         emit = win * step(r, u_litRatio) * u_night * mix(vec3(1.0, 0.62, 0.3), vec3(0.6, 0.7, 0.95), step(0.88, r2)) * (0.45 + 0.6 * r2);
     }
-    finish(lightIt(albedo, N) + emit);
+#endif
+    vec3 c = lightIt(albedo, N) + emit;
+    finish(c);
+#ifdef GND
+    if (shoreK > 0.0) { vec3 fl = tonemap(mix(shoreSea, u_fogCol, v_fog * 0.8)); o = vec4(mix(o.rgb, fl, shoreK), 1.0); }     // (mixed as the screen mixes the sea over the sand: after the tone curve)
+#endif
 }`;
 
 // glass: frames and bars drawn from the UVs, the room behind (curtains, shop displays, lamps at night), the sky reflected
@@ -184,11 +299,14 @@ void main() {
     if (shop > 0.5) {                        // a shop: a dim room, displays, ceiling lights
         float on = step(0.25, rnd);
         vec3 tint = vec3(0.5 + 0.5 * fract(rnd * 5.7), 0.45 + 0.4 * fract(rnd * 9.1), 0.4 + 0.4 * fract(rnd * 3.3));
-        float cx = v_uv.x * 5.0 + rnd * 3.0, col = floor(cx);
-        float disp = step(0.18, fract(cx)) * step(0.12, v_uv.y) * step(v_uv.y, 0.35 + 0.4 * fract(sin(col * 7.1 + rnd * 13.0) * 43.7));
-        room = mix(vec3(0.07, 0.065, 0.06), tint * (0.35 + 0.25 * step(0.5, fract(v_uv.y * 6.0))), disp * 0.8);
-        vec2 lp = vec2(fract(v_uv.x * 3.0) - 0.5, (v_uv.y - 0.9) * 3.0);
-        room += on * vec3(1.0, 0.85, 0.65) * max(0.0, 1.0 - dot(lp, lp) * 16.0) * 0.45;
+        // (0.76.0) three shelves of goods: every thing its own height, width and colour, darker at the shelf above; a lamp strip on the ceiling
+        float sy = (v_uv.y - 0.06) * 3.9, row = floor(sy), ly = fract(sy), cx = v_uv.x * (7.0 + row * 2.0) + rnd * 3.0, col = floor(cx), lx = abs(fract(cx) - 0.5) * 2.0;
+        float h1 = fract(sin(col * 7.1 + row * 3.7 + rnd * 13.0) * 43.7), h2 = fract(h1 * 17.3), in3 = step(0.0, row) * step(row, 2.5);
+        float item = in3 * step(0.09, ly) * step(ly, (0.42 + 0.42 * h1) * (1.0 - 0.18 * lx * lx * lx)) * step(lx, 0.62 + 0.3 * h2) * step(0.1, h2);
+        vec3 goods = mix(tint, h2 < 0.35 ? vec3(0.62, 0.3, 0.24) : h2 < 0.6 ? vec3(0.24, 0.36, 0.46) : h2 < 0.8 ? vec3(0.66, 0.58, 0.42) : vec3(0.28, 0.4, 0.3), 0.6);
+        room = mix(vec3(0.13, 0.12, 0.11) * (0.6 + 0.6 * v_uv.y), vec3(0.3, 0.23, 0.17), in3 * step(ly, 0.09));
+        room = mix(room, goods * (0.62 - 0.22 * ly) * (1.0 - 0.35 * lx * lx), item);
+        room += on * vec3(1.0, 0.88, 0.7) * smoothstep(0.03, 0.0, abs(v_uv.y - 0.92)) * step(abs(fract(v_uv.x * 2.0) - 0.5), 0.36) * 0.5;
         room *= 0.35 + on * (0.25 + 0.9 * u_night);
         fr = 0.05 + 0.08 * (1.0 - v_uv.y);
     } else {                                 // a home: dark, curtains drawn to the sides on some, a lamp at night
@@ -220,13 +338,21 @@ void main() {
     vec3 V = normalize(v_view);
     highp vec2 w = v_uv * 6.0 + vec2(u_time * 0.07, u_time * 0.05), w2 = v_uv * 23.0 + vec2(u_time * 0.21, -u_time * 0.17);   // the swell; a chop the wind raises (0.47.0: highp: grows with play time)
     float A = 1.0 + u_wind * 1.4, C = u_wind * 0.05;
-    vec3 n2 = normalize(vec3((sin(w.x) * 0.06 + sin(w.y * 1.7 + 1.3) * 0.04) * A + sin(w2.x + w2.y * 0.6) * C, 1.0, (cos(w.y) * 0.06 + sin(w.x * 1.3) * 0.04) * A + cos(w2.y - w2.x * 0.4) * C));
+    // (0.76.0) three swells across each other, each bent by the one before (two along the axes drew a chessboard from above), and small
+    // ripples near the eye
+    float s1 = sin(dot(w, vec2(0.86, 0.5))), s2a = sin(dot(w, vec2(-0.65, 1.5)) + s1 * 1.3), s3 = sin(dot(w, vec2(1.9, -2.1)) + s2a * 1.1 + s1);
+    float rd = 1.0 - smoothstep(8.0, 60.0, length(v_view)); highp vec2 w3 = v_uv * 151.0 + vec2(u_time * 0.9, u_time * 0.7);
+    float r1 = sin(w3.x + s3 * 2.0), r2 = sin(w3.y * 1.3 - w3.x * 0.6 + r1 * 1.4);
+    vec2 nn = (vec2(0.86, 0.5) * s1 * 0.055 + vec2(-0.4, 0.92) * s2a * 0.045 + vec2(0.67, -0.74) * s3 * 0.025) * A + vec2(sin(w2.x + w2.y * 0.6), cos(w2.y - w2.x * 0.4)) * C + vec2(r1, r2) * 0.028 * rd;
+    vec3 n2 = normalize(vec3(nn.x, 1.0, nn.y));
     vec3 R = reflect(-V, n2);
     // the Strait's own deep blue shows out to the horizon (a calmer reflection than glass), lit by the sky, darker at night
     float q = 1.0 - max(dot(n2, V), 0.0), q2 = q * q, fr = 0.025 + 0.62 * q2 * q2 * q;
-    float s = max(dot(R, u_sunDir), 0.0), s2 = s * s, s4 = s2 * s2, s8 = s4 * s4, s32 = s8 * s8; s32 *= s32;
+    // the sun: a faint sheen and, near the eye, sparks on the ripples (0.76.0: one smooth blotch)
+    vec3 Rs = normalize(R + vec3(r1 * r2, 0.0, r2 * sin(w3.y * 2.1 + r1 * 1.7)) * 0.2 * rd);
+    float s = max(dot(Rs, u_sunDir), 0.0), s2 = s * s, s4 = s2 * s2, s8 = s4 * s4, s32 = s8 * s8; s32 *= s32; float s96 = s32 * s32 * s32, s384 = s96 * s96; s384 *= s384;
     vec3 deep = vec3(0.02, 0.105, 0.17) * (u_skyCol * 1.6 + u_sunCol * 0.06 * max(u_sunDir.y, 0.0));
-    vec3 c = mix(deep, skyColor(R) * vec3(0.8, 0.9, 1.0), fr) + u_sunCol * s32 * s32 * s32 * 3.0 * (1.0 - u_night);
+    vec3 c = mix(deep, skyColor(R) * vec3(0.8, 0.9, 1.0), fr) + u_sunCol * (s96 * mix(3.0, 0.18, rd) + s384 * 2.2 * rd) * (1.0 - u_night);
     if (u_wind > 0.3) {                      // whitecaps where the swell and the chop crest together
         float cap = smoothstep(0.82, 1.0, sin(w.x * 1.1 + w.y * 0.7) * 0.6 + sin(w2.x * 0.9 - w2.y * 1.2) * 0.4) * (u_wind - 0.3) * 1.4;
         c += (u_skyCol + u_sunCol * 0.12) * cap * 0.5;
@@ -260,7 +386,18 @@ void main() {
     if (v_mat.w < 1.5) { if (step(0.78, fract(v_uv.x * 9.0)) + step(0.9, v_uv.y) + step(v_uv.y, 0.06) < 0.5) discard; }
     else if (v_mat.w < 2.5) { float side = abs(v_uv.y - 0.5) * 2.0, width = (1.0 - v_uv.x * 0.85) * (0.35 + 0.65 * smoothstep(0.0, 0.15, v_uv.x));
            if (side > width || (side > 0.12 && step(0.45, fract(v_uv.x * 26.0 + side * 3.0)) < 0.5)) discard; }
-    else { if (leafCut(v_uv, v_mat.z)) discard; col *= 0.86 + 0.28 * leafHash(floor(v_uv * 6.0) + v_mat.z); }
+    else if (v_mat.w < 3.5) { if (leafCut(v_uv, v_mat.z)) discard; col *= 0.86 + 0.28 * leafHash(floor(v_uv * 6.0) + v_mat.z); }
+    else {                                   // (0.76.0) foam lying on the sea (4): uv.x metres along the shore, uv.y 0 at the shore .. 1 out; lines
+        highp float x = v_uv.x, y = v_uv.y, s1 = sin(x * 0.31) + 0.6 * sin(x * 0.83 + 1.7), s2 = 0.5 + 0.5 * sin(x * 0.57 + s1);   // that roll in, torn to lace
+        highp float w = y * 14.0;                                                                                            // (metres out; the cells lie askew: no rows)
+        float lace = sin(x * 3.1 + w * 1.7 + 1.6 * sin(w * 1.3 - x * 0.9)) * sin(w * 3.7 - x * 1.9 + 1.6 * sin(x * 2.3 + w * 0.7)), fine = sin(x * 11.0 - w * 5.0 + lace * 2.5) * sin(w * 13.0 + x * 6.1 + 1.5 * sin(x * 7.7));
+        lace = lace * 0.55 + fine * 0.45;
+        if (v_mat.z < 0.5) {
+            highp float ph = y * 2.6 + u_time * 0.16 + s1 * 0.13; float k = fract(ph), th = (0.3 - 0.26 * y) * (0.35 + 0.75 * s2), q = k / max(th, 0.01);   // (q 0 at the wave's front .. 1 where its foam ends)
+            if (q > 1.0 || y > 0.9 || k < 0.012 + 0.012 * fine || lace > 0.62 - 0.95 * q - 1.7 * smoothstep(0.13, 0.0, y + 0.02 * s1)) discard;   // (torn apart over the last metre: the strip ends in a straight line)
+            col = mix(col, vec3(0.45, 0.62, 0.66), 0.75 * smoothstep(0.1, 0.9, q));
+        } else if (y > 0.3 + 0.25 * s2 + 0.1 * sin(u_time * 0.8 + x * 0.4) || (y > 0.12 && lace > 0.1)) discard;              // a quay's foot: a thin restless line
+    }
     finish(lightIt(col, v_n));
 }`;
 
@@ -272,7 +409,7 @@ uniform mat4 u_vp; out vec2 v_uv; flat out float v_extra;
 void main() {
     v_uv = a_uv; v_extra = a_mat.w; gl_Position = u_vp * vec4(a_pos, 1.0);
     float k = floor(a_mat.y + 0.5);                                 // road paint (9) and lamp bulbs (3) cast nothing worth a pixel:
-    if (k == 9.0 || k == 3.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);   // outside the map, so the chip never shades them
+    if (k == 9.0 || k == 3.0 || (k == 6.0 && a_mat.w > 3.5)) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);   // outside the map, so the chip never shades them (0.76.0: nor the foam)
 }`;
 export const DEPTH_FS = `
 precision mediump float; in vec2 v_uv; flat in float v_extra; out vec4 o;

@@ -906,6 +906,17 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   quit mid-music continues on the next ride). Every vehicle with the radio goes through the one `inCar` edge in main.js (stolen /
   police / patrol cars too; boats and aircraft have no radio). Dev: `SK.openAppId`. Check: `tests/radio.mjs` section 4 (needs the newer SDK
   `_ref/g/sdk`: the old one lacks `MyPC.back`).
+- **0.76.0 graphics for every device** (step 5 of `docs/XBOX_TV_PLAN.md`). (1) **Side and back walls' windows are drawn per pixel** (`wallWindows` in
+  `TEX_FS`, material `K.winwall`; `winwall()` in facade.js gives the wall its bays, floors and a code: shutter and frame colours + a seed). `TEX_FS` is
+  two programs now: **`WALL`** (windows) and **`GND`** (asphalt, the shore), so neither pays for the other's code; `V74` still draws the old look for Measure & send. (2) Doors, roller
+  shutters and shop goods: `frontDoor`, `rolling` in facade.js, `GLASS_FS`. (3) **Walls end exactly at their corner** (`cornerStrip`): a piece run past its corner is a
+  fin on the neighbour's wall = the dotted light lines. (4) **`src/world/shore.js`**, run while a tile loads: `shoreOf` = the sand's slope into the water (ground kind 9),
+  rocks at lawns (kind 10), foam strips (`CUT_FS` type 4), a fan of sand round a quay's corner; `risersOf` = the missing upright faces between two pieces of ground of different height.
+  The wet sand's film is coloured by the same sum as the sea (`seaDepth` in `TONE`, `shoreSand`): **change the sea's colour in both**, and the film is mixed in after `finish` as the screen blends the sea. The sand has a 5 cm step at the
+  still-water line: the sea is one quad 18 km wide, a chip's few mm of depth error moved its edge 20 cm on a flat slope (a blue band). The clear colour is the sea's depth
+  (`clearSea`), because the sky is drawn after the sea. **`openSea` = deeper than `WADE` (1.05 m)**: he wades, then swims; boats need deep water: a new mooring is checked by
+  `tests/shore.mjs`. `groundV` off the shore = the sea's floor (a car used to drive on the water at the street's height): it sinks, `recover` puts it back. The slopes reach over their
+  tile's border: `shoreAdd` / `shoreAt` keep them for the whole map. Tests: `tests/shore.mjs` (node, every tile), `tests/beach.mjs` (wade, swim, a car in the sea).
 - **0.75.0 speed** (step 4 of `docs/XBOX_TV_PLAN.md`; **not yet measured on the TV**: the owner runs Measure & send, which now has the same street drawn as 0.74
   right after the new way: runs `v74`, `drawAs74(on)` in main.js, `P74` compiled only then). On his PC at 1920 wide 16.3 -> 13.4 ms of the chip; at 960 wide
   the same within noise. (1) **Faces turned away are not drawn** (`cullSet(bit)`, `DIAG.cull`: 1 walls, 2 plain, 4 glass, 16 people; **not cars**: their smooth

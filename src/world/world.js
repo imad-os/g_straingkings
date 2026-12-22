@@ -27,6 +27,7 @@ export const world = { carSurfR: 300, peds: new Float32Array(48), pedN: 0, treeS
 
 import { surfaceGrid, surfaceAt } from './surface.js';
 import { packCache } from '../engine/pack.js';
+import { shoreOf, risersOf, foamStrip } from './shore.js';
 let SURFG = null; const SIO = new Float64Array(4);            // the street surface (src/world/surface.js): the same the city was built on
 
 // ---------------------------------------------------------------- loading: the index, roads, skyline, terrain
@@ -304,6 +305,7 @@ function terrainQ() {
 // so the wheels touch exactly the asphalt and kerbs on screen; where nothing is drawn, the street surface (+ a kerb off it)
 function groundIndex(G, x0, z0) {                      // x0, z0: the tile's corner; a 34 x 34 grid of 8 m cells from 8 m before it
     let n = 0; for (const g of G) n += g.idx.length / 3;
+    const kd = new Uint8Array(n); n = 0; for (const g of G) { kd.fill(g.kind, n, n + g.idx.length / 3); n += g.idx.length / 3; }
     const tri = new Float32Array(n * 9), NC = 34, gx = x0 - 8, gz = z0 - 8, cnt = new Int32Array(NC * NC + 1);
     let k = 0;
     for (const g of G) { const P = g.pos, I = g.idx;
@@ -317,7 +319,7 @@ function groundIndex(G, x0, z0) {                      // x0, z0: the tile's cor
     for (let c = 0; c < NC * NC; c++) cnt[c + 1] += cnt[c];
     const start = cnt.slice(), list = new Int32Array(cnt[NC * NC]);
     for (let t = 0; t < n; t++) span(t * 9, 1, list);
-    return { tri, start, list, gx, gz, NC };                // (cell c's triangles: list[start[c] .. start[c + 1]))
+    return { tri, start, list, gx, gz, NC, kd, coast: false };                // (cell c's triangles: list[start[c] .. start[c + 1]))
 }
 export const GQ = new Float64Array(3);                            // (the per-step callers write x, z here and call groundQ: no number boxed)
 export function groundAt(x, z) { GQ[0] = x; GQ[1] = z; return groundQ(); }
@@ -345,15 +347,43 @@ export function groundV() {
                 const y = T[o + 1] * u + T[o + 4] * v + T[o + 7] * w, e = y > hint ? y - hint : hint - y;
                 if (e < best) { best = e; by = y; }
             }
-            if (best < 3) { GQ[2] = by; return; }
+            if (best < 3 || (best < 1e9 && g.coast && by < world.I.seaY + 1)) { GQ[2] = by; return; }     // (the shore's slope lies far under the street's height)
+            // (0.76.0) off the shore, over the sea: its floor (the street's height was carried on over the water: a car drove on it)
+            if (best === 1e9 && shoreAt(x, z)) { GQ[2] = SHQ[0]; return; }
+            if (best === 1e9 && g.coast) { PQ[0] = x; PQ[1] = z; terrainQ(); if (!(PQ[3] > world.I.seaY + 8)) { GQ[2] = world.I.seaY - 4; return; } }
             if (best < 1e9 && world.rur && x * x + z * z > world.rur * world.rur) { GQ[2] = by; return; }   // (0.64.0: out in the hills the street's surface, carried far from its street, can be metres off the ground drawn: the ground)
         }
+    }
+    else if (TER) {                                                 // (0.76.0) no tile here, or not loaded: a neighbour's slope, or the open sea's floor
+        if (shoreAt(x, z)) { GQ[2] = SHQ[0]; return; }
+        if (!t) { PQ[0] = x; PQ[1] = z; terrainQ(); if (PQ[3] < world.I.seaY + 0.6) { GQ[2] = world.I.seaY - 4; return; } }
     }
     OQ[0] = x; OQ[1] = z; OQ[2] = 0; GQ[2] = hint + (onStreetQ() ? 0 : 0.15);
 }
 const tileKeyAt = (x, z) => Math.floor((x - world.bx) / world.T) * 1000 + Math.floor((z - world.bz) / world.T);
 // (0.23.0, the boats) is the sea what is seen at (x, z)? In a built tile: no drawn ground there above the water. Elsewhere: the
 // far hills as drawn (cells of 80 m, their corners under the water sunk) lie below it. No allocation.
+// (0.76.0) the shore's slopes (shore.js) reach over their tile's border: all of the loaded ones by 8 m squares of the whole map. Asked only where a
+// tile draws no ground of its own; the height is left in SHQ
+const SHO = new Map(), SHQ = new Float64Array(1), shoKey = (a, b) => (a + 8192) * 16384 + b + 8192;
+function shoreAdd(t, P) {
+    for (let o = 0; o < P.length; o += 9) {
+        const a0 = Math.floor(Math.min(P[o], P[o + 3], P[o + 6]) / 8), a1 = Math.floor(Math.max(P[o], P[o + 3], P[o + 6]) / 8), b0 = Math.floor(Math.min(P[o + 2], P[o + 5], P[o + 8]) / 8), b1 = Math.floor(Math.max(P[o + 2], P[o + 5], P[o + 8]) / 8);
+        for (let a = a0; a <= a1; a++) for (let b = b0; b <= b1; b++) { const k = shoKey(a, b); let c = SHO.get(k); if (!c) SHO.set(k, c = []); c.push({ t, P, o }); (t.sho || (t.sho = [])).push(k); }
+    }
+}
+function shoreDrop(t) { if (t.sho) for (const k of t.sho) { const c = SHO.get(k); if (!c) continue; const q = c.filter(e => e.t !== t); if (q.length) SHO.set(k, q); else SHO.delete(k); } t.sho = null; }
+function shoreAt(x, z) {
+    const c = SHO.get(shoKey(Math.floor(x / 8), Math.floor(z / 8))); if (!c) return false;
+    let on = false;
+    for (let q = 0; q < c.length; q++) {
+        const T = c[q].P, o = c[q].o, ax = T[o], az = T[o + 2], bx = T[o + 3], bz = T[o + 5], cx = T[o + 6], cz = T[o + 8], d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz); if (d > -1e-9 && d < 1e-9) continue;
+        const u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d, v = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d, w = 1 - u - v; if (u < -1e-4 || v < -1e-4 || w < -1e-4) continue;
+        const y = T[o + 1] * u + T[o + 4] * v + T[o + 7] * w; if (!on || y > SHQ[0]) SHQ[0] = y; on = true;
+    }
+    return on;
+}
+const WADE = 1.05;                                                  // (0.76.0: beaches run down into the water: to the waist one walks)
 export function openSea(x, z) {
     const t = TER; if (!t || !world.I) return false;
     const sea = world.I.seaY, tl = world.tiles.get(tileKeyAt(x, z)), g = tl && tl.gnd;
@@ -366,13 +396,15 @@ export function openSea(x, z) {
                 const d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz); if (d > -1e-9 && d < 1e-9) continue;
                 const u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d, v = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d, w = 1 - u - v;
                 if (u < -1e-4 || v < -1e-4 || w < -1e-4) continue;
-                if (T[o + 1] * u + T[o + 4] * v + T[o + 7] * w > sea - 0.3) return false;
+                if (T[o + 1] * u + T[o + 4] * v + T[o + 7] * w > sea - WADE) return false;
             }
         }
+        if (shoreAt(x, z)) return !(SHQ[0] > sea - WADE);
         // (0.25.1) inland too there are places with no drawn ground (open fields: the far hills show there): high ground is land,
         // not sea. Without this he fell "swimming" under the city there.
         PQ[0] = x; PQ[1] = z; terrainQ(); return !(PQ[3] > sea + 8);
     }
+    if (shoreAt(x, z)) return !(SHQ[0] > sea - WADE);
     const i = Math.floor((x - t.x0) / t.step / 2) * 2, j = Math.floor((z - t.z0) / t.step / 2) * 2;
     if (i < 0 || j < 0 || i >= t.nx - 2 || j >= t.nz - 2) return true;
     const a = (x - t.x0 - i * t.step) / (2 * t.step), b = (z - t.z0 - j * t.step) / (2 * t.step);
@@ -441,10 +473,11 @@ function skyline(buf) {
             const ax = pts[i * 2], az = pts[i * 2 + 1], cx = pts[((i + 1) % np) * 2], cz = pts[((i + 1) % np) * 2 + 1];
             const l = Math.sqrt((cx - ax) * (cx - ax) + (cz - az) * (cz - az)); if (l < 0.3) continue;
             let nx = (cz - az) / l, nz = -(cx - ax) / l; if (!ccw) { nx = -nx; nz = -nz; }
-            const i0 = b.v(ax, y, az, nx, 0, nz, 0, 0, col[0], col[1], col[2], 220, L.plaster, K.winwall, i & 255, 1);
-            const i1 = b.v(cx, y, cz, nx, 0, nz, l / 2, 0, col[0], col[1], col[2], 220, L.plaster, K.winwall, i & 255, 1);
-            const i2 = b.v(cx, top, cz, nx, 0, nz, l / 2, h / 2, col[0], col[1], col[2], 245, L.plaster, K.winwall, i & 255, 1);
-            const i3 = b.v(ax, top, az, nx, 0, nz, 0, h / 2, col[0], col[1], col[2], 245, L.plaster, K.winwall, i & 255, 1);
+            const fl = 32 + Math.max(1, Math.min(31, Math.floor((h - 1) / 3.1)));   // (0.76.0: a street front of so many floors: shaders.js wallWindows)
+            const i0 = b.v(ax, y, az, nx, 0, nz, 0, 0, col[0], col[1], col[2], 220, L.plaster, K.winwall, i & 255, fl);
+            const i1 = b.v(cx, y, cz, nx, 0, nz, l / 2, 0, col[0], col[1], col[2], 220, L.plaster, K.winwall, i & 255, fl);
+            const i2 = b.v(cx, top, cz, nx, 0, nz, l / 2, h / 2, col[0], col[1], col[2], 245, L.plaster, K.winwall, i & 255, fl);
+            const i3 = b.v(ax, top, az, nx, 0, nz, 0, h / 2, col[0], col[1], col[2], 245, L.plaster, K.winwall, i & 255, fl);
             p.w.push(i0, i1, i2, i0, i2, i3);
         }
         const base = b.n;
@@ -546,7 +579,7 @@ function unloadTile(t) {
         if (CHM.get(ch.gi * 4096 + ch.gj) === ch) CHM.delete(ch.gi * 4096 + ch.gj);
         if (pend === ch) pend = null;
     }
-    t.chunks.length = 0; t.gnd = null;
+    t.chunks.length = 0; t.gnd = null; shoreDrop(t);
     if (t.parked.length) { const P = world.cars.parked; for (const c of t.parked) { const k = P.indexOf(c); if (k >= 0) P.splice(k, 1); c.on = false; } t.parked.length = 0; }
     t.slots.length = 0;
     if (t.st === 4) world.loadedTiles--;
@@ -647,6 +680,20 @@ function startTile(t) {
         job.ch[cell((v[0] + v[3]) / 2, (v[2] + v[5]) / 2)].walls.push(v);
     }
     t.gnd = groundIndex(job.ground, job.x0, job.z0);                                    // (the drawn ground, for the car: groundAt)
+    // (0.76.0) where its sand or its lawns end at the sea: a slope down into the water, ground like the rest, and foam
+    const gd = t.gnd, sh = shoreOf(job.ground, (x, z) => drawnAt(gd, x, z), terrainAt, cx, cz, T / 2, world.I.seaY);
+    if (sh) {
+        for (const g of sh.mesh) {
+            const m = job.ground.length, P = g.pos; job.ground.push(g); shoreAdd(t, P);
+            for (let i = 0; i < g.idx.length; i += 3) { const a = i * 3; job.ch[cell((P[a] + P[a + 3] + P[a + 6]) / 3, (P[a + 2] + P[a + 5] + P[a + 8]) / 3)].tris.push(m, i); }
+        }
+        if (sh.gone) for (const c of job.ch) if (c.walls.length) c.walls = c.walls.filter(w => !sh.gone(w));
+        for (const f of sh.foam) { const c = job.ch[cell((f[0] + f[2]) / 2, (f[1] + f[3]) / 2)]; (c.foam || (c.foam = [])).push(f); }
+        t.gnd = groundIndex(job.ground, job.x0, job.z0);
+    }
+    t.gnd.coast = !!sh || job.ch.some(c => c.walls.length > 0);
+    // (0.76.0: at the map's edge trees stood in the sea: off the drawn ground, on land so low that the sea is what is seen there)
+    if (sh) { const dry = (p) => drawnAt(t.gnd, p[0], p[2]) !== null || terrainAt(p[0], p[2]) > world.I.seaY + 8; for (const c of job.ch) for (const k of ['lamps', 'palms', 'trees']) if (!c[k].every(dry)) c[k] = c[k].filter(dry); }
     if (world.onTileData) world.onTileData(job);                       // (dev: the city bot looks at every tile's props, src/sim/citybot.js)
     t.buf = null; t.st = 3; t.job = job; active = t; world.building++;
 }
@@ -654,8 +701,10 @@ function startTile(t) {
 // ground kinds: tint, material layer, metres per texture repeat (texture coordinates from the chunk's corner: small numbers)
 const GROUND = [[150, 150, 152, L.asphalt, 6], [222, 216, 204, L.paving, 2], [176, 170, 160, L.curb, 8], [222, 210, 190, L.cobble, 2.6],
     [150, 168, 118, L.grass, 5], [238, 224, 196, L.sand, 7], [226, 218, 204, L.paving, 3], [188, 184, 176, L.curb, 6],
-    [190, 158, 118, L.sand, 5]];   // (0.62.0: 8 earth: a douar's dirt lanes)
+    [190, 158, 118, L.sand, 5],   // (0.62.0: 8 earth: a douar's dirt lanes)
+    [238, 224, 196, L.sand, 7], [176, 170, 160, L.plaster2, 4]];   // (0.76.0: 9 the beach's slope into the sea, 10 rocks)
 const NEARR = [];
+let drawnKind = 0;                                                 // (drawnAt: the kind of ground it met)
 // is any ground drawn at (x, z) in this tile?
 function drawnAt(g, x, z) {
     const ca = Math.floor((x - g.gx) / 8), cb = Math.floor((z - g.gz) / 8); if (ca < 0 || cb < 0 || ca >= g.NC || cb >= g.NC) return null;
@@ -664,7 +713,7 @@ function drawnAt(g, x, z) {
         const o = g.list[q] * 9, ax = T[o], az = T[o + 2], bx = T[o + 3], bz = T[o + 5], cx = T[o + 6], cz = T[o + 8];
         const d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz); if (d > -1e-9 && d < 1e-9) continue;
         const u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d, v = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d, w = 1 - u - v;
-        if (u >= -1e-4 && v >= -1e-4 && w >= -1e-4) return T[o + 1] * u + T[o + 4] * v + T[o + 7] * w;
+        if (u >= -1e-4 && v >= -1e-4 && w >= -1e-4) { drawnKind = g.kd[g.list[q]]; return T[o + 1] * u + T[o + 4] * v + T[o + 7] * w; }
     }
     return null;
 }
@@ -685,6 +734,20 @@ function fillHoles(b, t, ux, uz) {
         b.quad(a, a + 1, a + 2, a + 3);
     }
 }
+const FO = [0, 0, 0, 0, 0, 0, 0, 0, -0.1, 1.5, -0.1, 1.5, 1];
+function shoreTri(b, g, i, c, ux, uz, us) {
+    const a = b.n, P = g.pos, p = i * 3, sand = g.kind === 9; let nx = 0, ny = 1, nz = 0;
+    if (!sand) {                                                    // rocks: every face its own light
+        const ax = P[p + 3] - P[p], ay = P[p + 4] - P[p + 1], az = P[p + 5] - P[p + 2], bx = P[p + 6] - P[p], by = P[p + 7] - P[p + 1], bz = P[p + 8] - P[p + 2];
+        nx = ay * bz - az * by; ny = az * bx - ax * bz; nz = ax * by - ay * bx; const l = (ny < 0 ? -1 : 1) * (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1); nx /= l; ny /= l; nz /= l;
+    }
+    for (let e = 0; e < 3; e++) {
+        const o = p + e * 3, x = P[o], z = P[o + 2], q = g.code[i + e];
+        if (sand) b.v(x, P[o + 1], z, 0, 1, 0, (x - ux) * us, (z - uz) * us, q * 255 | 0, 255, 255, 245, c[3], K.shore, 0, 0);
+        else b.v(x, P[o + 1], z, nx, ny, nz, (x - ux) * us, (z - uz + P[o + 1]) * us, Math.min(255, c[0] * q) | 0, Math.min(255, c[1] * q) | 0, Math.min(255, c[2] * q) | 0, 215, c[3], K.tex, 0, 0);
+    }
+    b.tri(a, a + 1, a + 2);
+}
 function stepTile(t, t0, budget) {
     const job = t.job;
     while (job.k < 16) {
@@ -693,20 +756,39 @@ function stepTile(t, t0, budget) {
         const ux = ccx - CH / 2, uz = ccz - CH / 2;
         // (0.75.0: ground and curbs, then the paint, then what stands on it, the clock looked at in between: one part of 64 m of streets took
         // up to 50 ms on a TV, in one frame)
+        if (job.step === 0 && !d.ris) {                                 // (0.76.0) the upright faces missing between its pieces of ground
+            const gd = t.gnd, at = (x, z) => { const h = drawnAt(gd, x, z); at.kind = drawnKind; return h; };
+            d.ris = risersOf(job.ground, d.tris, at, terrainAt, job.cx, job.cz, world.T / 2, world.I.seaY);
+            continue;
+        }
         if (job.step === 0) {
             sb.reset(); sbP.reset(); sbA.reset(); GLOW.length = 0;
             for (let q = 0; q < d.tris.length; q += 2) {
                 const g = job.ground[d.tris[q]], i = d.tris[q + 1], c = GROUND[g.kind] || GROUND[2], us = 1 / c[4];
                 const a = sb.n;
+                if (g.code) { shoreTri(sb, g, i, c, ux, uz, us); continue; }                     // (0.76.0: the shore's sand and rocks)
                 for (let e = 0; e < 3; e++) { const v = g.idx[i + e], x = g.pos[v * 3], z = g.pos[v * 3 + 2]; sb.v(x, g.pos[v * 3 + 1], z, 0, 1, 0, (x - ux) * us, (z - uz) * us, c[0], c[1], c[2], 245, c[3], K.tex, 0, 0); }
                 sb.tri(a, a + 1, a + 2);
             }
             const sea = world.I.seaY - 1.5;
             for (const v of d.walls) {                                  // quay and sea walls: stone, from the edge down under the water
                 const l = Math.sqrt((v[3] - v[0]) * (v[3] - v[0]) + (v[5] - v[2]) * (v[5] - v[2])) || 1, nx = (v[5] - v[2]) / l, nz = -(v[3] - v[0]) / l, u = l / 3;
-                const i0 = sb.v(v[0], sea, v[2], nx, 0, nz, 0, sea / 3, 200, 194, 182, 150, L.stone, K.tex, 0, 0), i1 = sb.v(v[3], sea, v[5], nx, 0, nz, u, sea / 3, 200, 194, 182, 150, L.stone, K.tex, 0, 0);
-                const i2 = sb.v(v[3], v[4], v[5], nx, 0, nz, u, v[4] / 3, 214, 208, 196, 235, L.stone, K.tex, 0, 0), i3 = sb.v(v[0], v[1], v[2], nx, 0, nz, 0, v[1] / 3, 214, 208, 196, 235, L.stone, K.tex, 0, 0);
+                const i0 = sb.v(v[0], sea, v[2], nx, 0, nz, 0, sea / 3, 186, 182, 172, 170, L.plaster, K.tex, 0, 0), i1 = sb.v(v[3], sea, v[5], nx, 0, nz, u, sea / 3, 186, 182, 172, 170, L.plaster, K.tex, 0, 0);
+                const i2 = sb.v(v[3], v[4], v[5], nx, 0, nz, u, v[4] / 3, 206, 201, 190, 240, L.plaster, K.tex, 0, 0), i3 = sb.v(v[0], v[1], v[2], nx, 0, nz, 0, v[1] / 3, 206, 201, 190, 240, L.plaster, K.tex, 0, 0);
                 sb.quad(i0, i1, i2, i3);
+            }
+            for (let q = 0; q < d.ris.length; q += 9) {
+                const r = d.ris, l = Math.sqrt((r[q + 3] - r[q]) * (r[q + 3] - r[q]) + (r[q + 5] - r[q + 2]) * (r[q + 5] - r[q + 2])) || 1, nx = (r[q + 5] - r[q + 2]) / l, nz = -(r[q + 3] - r[q]) / l;
+                const f = r[q + 6], h = r[q + 7], big = r[q + 1] - f > 0.6 || r[q + 4] - h > 0.6, lay = r[q + 8] === 5 ? L.sand : big ? L.plaster : L.curb, c = r[q + 8] === 5 ? 226 : big ? 204 : 196, k = big ? 3 : 2;
+                const i0 = sb.v(r[q], f, r[q + 2], nx, 0, nz, 0, 0, c, c - 6, c - 18, 170, lay, K.tex, 0, 0), i1 = sb.v(r[q + 3], h, r[q + 5], nx, 0, nz, l / k, 0, c, c - 6, c - 18, 170, lay, K.tex, 0, 0);
+                const i2 = sb.v(r[q + 3], r[q + 4], r[q + 5], nx, 0, nz, l / k, (r[q + 4] - h) / k, c, c - 6, c - 18, 235, lay, K.tex, 0, 0), i3 = sb.v(r[q], r[q + 1], r[q + 2], nx, 0, nz, 0, (r[q + 1] - f) / k, c, c - 6, c - 18, 235, lay, K.tex, 0, 0);
+                sb.quad(i0, i1, i2, i3);
+            }
+            if (d.foam) for (const f of d.foam) foamStrip(sbA, f, world.I.seaY, K);
+            for (const v of d.walls) {                                  // (0.76.0) a thin line of foam at a wall's foot, where no slope lies before it
+                const l = Math.sqrt((v[3] - v[0]) * (v[3] - v[0]) + (v[5] - v[2]) * (v[5] - v[2])); if (l < 0.3) continue;
+                const nx = (v[5] - v[2]) / l, nz = -(v[3] - v[0]) / l; if (drawnAt(t.gnd, (v[0] + v[3]) / 2 + nx * 0.6, (v[2] + v[5]) / 2 + nz * 0.6) !== null) continue;
+                FO[0] = v[0]; FO[1] = v[2]; FO[2] = v[3]; FO[3] = v[5]; FO[4] = FO[6] = nx; FO[5] = FO[7] = nz; foamStrip(sbA, FO, world.I.seaY, K);
             }
             for (const v of d.curbs) {
                 const l = Math.sqrt((v[3] - v[0]) * (v[3] - v[0]) + (v[5] - v[2]) * (v[5] - v[2])) || 1, nx = -(v[5] - v[2]) / l, nz = (v[3] - v[0]) / l, u = l / 2;

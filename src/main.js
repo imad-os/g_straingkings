@@ -189,7 +189,8 @@ const CAR_MAX = 160;
 
 function programs() {          // one small shader per material group; S = with the sun's shadow, Q = + normal maps
     if (/[?&]dev\b/.test(location.search) && /[?&]reject=(\w+)/.test(location.search)) lite.reject = RegExp.$1;   // (dev: tests/shaderfall.mjs)
-    P.texQ = program(WORLD_VS, TEX_FS, ['TEX', 'SHADOW', 'NORMALMAP']); P.texS = program(WORLD_VS, TEX_FS, ['TEX', 'SHADOW']); P.texP = program(WORLD_VS, TEX_FS, ['TEX']);
+    P.texQ = program(WORLD_VS, TEX_FS, ['TEX', 'WALL', 'SHADOW', 'NORMALMAP']); P.texS = program(WORLD_VS, TEX_FS, ['TEX', 'WALL', 'SHADOW']); P.texP = program(WORLD_VS, TEX_FS, ['TEX', 'WALL']);
+    P.gndQ = program(WORLD_VS, TEX_FS, ['TEX', 'GND', 'SHADOW', 'NORMALMAP']); P.gndS = program(WORLD_VS, TEX_FS, ['TEX', 'GND', 'SHADOW']); P.gndP = program(WORLD_VS, TEX_FS, ['TEX', 'GND']);   // (0.76.0: the ground its own)
     P.glassS = program(WORLD_VS, GLASS_FS, ['GLASS', 'SHADOW']); P.glassP = program(WORLD_VS, GLASS_FS, ['GLASS']);
     P.plainS = program(WORLD_VS, PLAIN_FS, ['PLAIN', 'SHADOW']); P.plainP = program(WORLD_VS, PLAIN_FS, ['PLAIN']);
     P.cutS = program(WORLD_VS, CUT_FS, ['CUT', 'SHADOW']); P.cutP = program(WORLD_VS, CUT_FS, ['CUT']);
@@ -211,6 +212,7 @@ function drawAs74(on) {
     if (on === DIAG.v74) return;                                      // (B.t0 = 0 in nextRun: its shaders' building is not in the 2 s before the measuring)
     if (!P74) P74 = { texQ: program(WORLD_VS, TEX_FS, ['TEX', 'SHADOW', 'NORMALMAP', 'V74']), texS: program(WORLD_VS, TEX_FS, ['TEX', 'SHADOW', 'V74']), glassS: program(WORLD_VS, GLASS_FS, ['GLASS', 'SHADOW', 'V74']),
         plainS: program(WORLD_VS, PLAIN_FS, ['PLAIN', 'SHADOW', 'V74']), cutS: program(WORLD_VS, CUT_FS, ['CUT', 'SHADOW', 'V74']), pQ: program(PEOPLE_VS, PEOPLE_FS, ['SHADOW', 'V74'], 'people') };
+    if (!P74.gndQ) { P74.gndQ = P74.texQ; P74.gndS = P74.texS; }                      // (0.74.0 had one shader for walls and ground)
     for (const k in P74) { const p = P[k]; P[k] = P74[k]; P74[k] = p; }
     DIAG.v74 = on; DIAG.cull = on ? 0 : 23; DIAG.split = on ? 0 : 1;
     shadowMaps();
@@ -2290,6 +2292,11 @@ function adapt() {
         if (++resGood >= 8 && resIdx > G.rTop && !(resIdx - 1 === resBadIdx && time - resBadT < 300))   /* (0.45.5: 5 min, was 1) */ { resIdx--; resGood = 0; hudText(); }
     } else resGood = 0;
 }
+// (0.76.0) what the picture is cleared to shows only through the sea near the eye (the sky covers the rest): the water's own depth (shaders.js
+// seaDepth, tonemap); it was the pale fog
+function seaTone(d, k) { const x = d * (L.sky[k] * 1.5 + L.sunCol[k] * 0.1 * Math.max(L.sun[1], 0)); return Math.sqrt(Math.max(0, Math.min(1, (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14)))); }
+// (only where the eye is near enough to see into the water, SEA_FS: 45 m; else the fog as before: a frame shown half drawn is not blue)
+function clearSea() { if (eye[1] - world.I.seaY > 46) gl.clearColor(L.fog[0], L.fog[1], L.fog[2], 1); else gl.clearColor(seaTone(0.022, 0), seaTone(0.13, 1), seaTone(0.17, 2), 1); }
 function setLight(p) {
     gl.uniform3fv(p.u.u_sunDir, L.sun); gl.uniform3fv(p.u.u_sunCol, L.sunCol); gl.uniform3fv(p.u.u_skyCol, L.sky);
     gl.uniform3fv(p.u.u_gndCol, L.gnd); gl.uniform3fv(p.u.u_fogCol, L.fog); gl.uniform3fv(p.u.u_horizon, L.hor); gl.uniform3fv(p.u.u_zenith, L.zen);
@@ -2470,7 +2477,7 @@ function render(G) {
     if (pfOn) { pf(14); gt(12, stats.draws); }
     gl.viewport(0, 0, W, H);
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL);
-    gl.clearColor(L.fog[0], L.fog[1], L.fog[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    clearSea(); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, albedo.tex);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY, normals.tex);
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, shadow ? shadow.tex : null);
@@ -2490,8 +2497,8 @@ function render(G) {
     // (0.75.0) the ground, quays and sea walls from both sides: seen from above nothing is saved, and from below or behind (a hillside, a quay
     // across the water) their back is all there is to see
     if (pfOn) gt(15, stats.draws);
-    cullSet(0); prog = P.texP; tcat = 0;
-    for (let k = 0; k < nVis; k++) { const need = VISK[k], q = useShadow ? (need & 2 && G.nmap ? P.texQ : need & 1 ? P.texS : P.texP) : P.texP; if (q !== prog) { prog = q; worldProgram(q); } drawRange(ch[VIS[k]].mBase, 0); }
+    cullSet(0); prog = null; tcat = 0;
+    for (let k = 0; k < nVis; k++) { const need = VISK[k], q = useShadow ? (need & 2 && G.nmap ? P.gndQ : need & 1 ? P.gndS : P.gndP) : P.gndP; if (q !== prog) { prog = q; worldProgram(q); } drawRange(ch[VIS[k]].mBase, 0); }
     // 2 plain: paint, lamps, signs, awnings, trunks, road paint, the far ground
     if (pfOn) gt(2, stats.draws);
     cullSet(2);
