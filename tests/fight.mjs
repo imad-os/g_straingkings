@@ -43,6 +43,9 @@ const lab0 = await page.evaluate(() => { const K = window.SK; return { on: K.lab
 check('lab', lab0.on && lab0.dummy && lab0.tag === 'dummy', JSON.stringify(lab0));
 
 // every step asked for taken (SwiftShader is slow: a fixed wait read it too soon)
+// (0.74.0) at most three steps asked for at a time: since 0.44.3 a drawn frame plays no more than CATCH steps, the rest were lost and
+// every blow stopped before its contact
+const step = (n) => page.evaluate((n) => new Promise((ok) => { const L = window.SK.lab, f = () => { if (!(L.stepReq > 0)) { if (n <= 0) { ok(); return; } const k = Math.min(3, n); L.stepReq += k; n -= k; } requestAnimationFrame(f); }; f(); }), n);
 const drained = () => page.waitForFunction(() => !(window.SK.lab.stepReq > 0), null, { polling: 100, timeout: 60000 });
 // one blow, stepped: returns what happened at each step asked for (and pictures of them)
 async function blow(name, force, dist, cam, steps, presses, worn, kick) {
@@ -55,8 +58,8 @@ async function blow(name, force, dist, cam, steps, presses, worn, kick) {
     const log = []; let done = 0;
     const press = presses || [];
     for (const s of steps) {
-        for (const q of press) if (q > done && q <= s) { await page.evaluate(n => { window.SK.lab.stepReq += n; }, q - done); done = q; await drained(); await page.waitForTimeout(250); await page.evaluate(hit1, !!kick); }
-        await page.evaluate(n => { window.SK.lab.stepReq += n; }, s - done); done = s;
+        for (const q of press) if (q > done && q <= s) { await step(q - done); done = q; await drained(); await page.waitForTimeout(250); await page.evaluate(hit1, !!kick); }
+        await step(s - done); done = s;
         await drained();
         await page.waitForTimeout(450);
         const st = await page.evaluate(() => {
@@ -89,7 +92,7 @@ check('one blow: up', lunge0.some(s => s.hits === 1) && kn0 === 0, 'knock ' + kn
 const lunge = await blow('lunge', 'lunge', 2.0, 2, [6, 14, 40, 90, 200], null, true);
 const kn = await page.evaluate(() => { const K = window.SK, D = K.lab.dummy; return { knock: D.P.knock, clip: Object.keys(K.crowd.J.clips).find(k => K.crowd.J.clips[k] === D.P.clip) }; });
 check('lunge 2 m', lunge.some(s => s.hits === 1) && lunge.some(s => s.stop), lunge.map(s => s.m + ':' + s.t + (s.stop ? ' stop' : '')).join(', '));
-await page.evaluate(() => { window.SK.lab.stepReq += 200; }); await page.waitForTimeout(3000);
+await step(200); await page.waitForTimeout(3000);
 const up = await page.evaluate(() => { const K = window.SK, D = K.lab.dummy; return { knock: D.P.knock, clip: Object.keys(K.crowd.J.clips).find(k => K.crowd.J.clips[k] === D.P.clip) }; });
 check('knocked, up', kn.knock > 0 && up.knock === 0, 'during: ' + JSON.stringify(kn) + ', after: ' + JSON.stringify(up));
 // (Stage 2, the owner's Mixamo clips) the power right hand at 0.9 m, the kick at 1.3 m: each lands
@@ -118,9 +121,9 @@ async function offAim(dist, turn) {
     await page.waitForTimeout(1500); await page.evaluate(() => { window.SK.lab.paused = true; }); await page.waitForTimeout(300);
     await page.evaluate(a => { const p = window.SK.player; p.h += a; p.wantH = p.h; }, turn);
     await page.evaluate(() => { window.SK.fistInput(true, null); });
-    await page.evaluate(() => { window.SK.lab.stepReq += 3; }); await page.waitForTimeout(400);
+    await step(3); await page.waitForTimeout(400);
     const mid = await page.evaluate(() => { const F = window.SK.fighter; return F.m ? F.m.id : ''; });
-    await page.evaluate(() => { window.SK.lab.stepReq += 60; }); await page.waitForTimeout(1200);
+    await step(60); await page.waitForTimeout(1200);
     return await page.evaluate(([m]) => { const K = window.SK, p = K.player, A = K.lab.dummy, L = K.fighter.last; return { m, hits: L.hits, misses: L.misses, turned: Math.abs(Math.atan2(A.P.rx - p.x, A.P.rz - p.z) - p.h) < 0.15 }; }, [mid]);
 }
 const off = await offAim(1.1, 0.6);
@@ -139,7 +142,7 @@ const npc = await page.evaluate(() => { const K = window.SK, p = K.player; K.fig
     const A = K.spawnAgent(1, 0, p.x + Math.sin(p.h) * 2.45, p.z + Math.cos(p.h) * 2.45, p.h + Math.PI); K.setHostile(A, true); A.cool = 0; A.lr = 1; window.__A = A; return !!A; });
 const nseen = {}; let nk = false;
 for (let k = 0; k < 24 && npc; k++) {
-    await page.evaluate(n => { window.SK.lab.stepReq += n; }, k < 10 ? 4 : 15); await page.waitForTimeout(350);
+    await step(k < 10 ? 4 : 15); await page.waitForTimeout(350);
     const r = await page.evaluate(() => { const A = window.__A, p = window.SK.player; return { mv: A.mv ? A.mv.anim.clip : '', kt: p.knockT }; });
     if (r.mv) nseen[r.mv] = 1; if (r.kt > 0) nk = true;
 }

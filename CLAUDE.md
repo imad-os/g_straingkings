@@ -915,7 +915,9 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   as the speed needs (true to 2 %), for the hero, the officers and people running off (`stride`: speeding up, slower while turning). The jog clip is no longer
   used to move. `flee` / `alarm` set `P.h` only: `turnTo` turns `P.rh` (7 rad/s). **Guns raised and lowered** (`P.aimK`; the hero's arms to a long gun and
   back: `P.holdK`, `HELD`, `easeFrom`). Getting out: no frame standing outside first; at the door the last step and turn are eased. Test:
-  `tests/moves.mjs` (`PART=street|hero|acts|film`, `ONLY=`; dev `SK.EASE.on = false` = without fades). The owner also asked for a "Console" graphics
+  `tests/moves.mjs` (`PART=street|hero|acts|film`, `ONLY=`; dev `SK.EASE.on = false` = without fades). Old tests brought up to date: `fight` (the lab plays at
+  most `CATCH` steps a frame: ask for 3 at a time), `cop` and `arrest-scene` (a suspect who gives up needs `sus.act = ''` and `cop.blind`). Still failing for
+  the way they are set up, not the game: `talk` (insult after the robbery, cafe, club), `wanted` (2 stars on foot after the chase), `aim` (X is Kick since 0.21.1). The owner also asked for a "Console" graphics
   level for the Xbox One X: step 6 of the plan, not started.
 - **0.73.0 the Xbox** (owner 2026-12-22: "add support of xbox, I'll be running this from the browser of xbox"; step 2 of `docs/XBOX_TV_PLAN.md`; needs My PC
   build 220, vibration 221). `devKind` 'xbox' also from `gamepadInputEmulation` in navigator (Edge on an Xbox only); `PADS.xbox`, `html.xbox` (HUD 5 % inside

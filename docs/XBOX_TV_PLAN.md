@@ -69,7 +69,8 @@ nothing handles the browser's own Back.
 **Done in 0.74.0.** Measured frame by frame (`tests/moves.mjs`): the biggest jump of a hand or foot in one frame when a passer-by goes
 from talking to running fell from 0.69 m to 0.11 m; a foot on the ground now slides by 1-9 % of the speed (the hero jogging: about 57 %
 before). Also found on film and fixed: guns went from carried to aimed in one frame; getting out of a car he was drawn one frame
-standing outside, then back in his seat; at the car's door he jumped the last 25 cm and turned at once.
+standing outside, then back in his seat; at the car's door he jumped the last 25 cm and turned at once. The arrest looked at in twelve pictures (hands up, both cuffs, the search,
+the police car): nothing to fix.
 
 ## Step 4: speed on the TV
 

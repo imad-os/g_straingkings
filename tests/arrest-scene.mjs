@@ -39,8 +39,8 @@ const stateOf = () => ev(() => { const C = window.SK.cop.call; return C ? { kind
 const lookAt = (who, dx, dist, up) => ev(([w, a, di, u]) => { const K = window.SK; const A = w === 'sus' ? K.cop.call.sus[0] : w; K.player.camYaw = a; }, [who, dx, dist, up]);
 
 if (want('cuff')) {
-    await scene('sus', 14);
-    await ev(() => { const K = window.SK, A = K.cop.call.sus[0]; A.sus.nat = 0; const C = K.cop.call, b = C.out2; K.walkTo(A.x + Math.sin(C.h) * 1.9, A.z + Math.cos(C.h) * 1.9, C.h + Math.PI); K.player.camYaw = C.h + Math.PI; });
+    await ev(() => { window.SK.cop.blind = true; }); await scene('sus', 14);   // (0.74.0: one who gives up: since 0.54.0 a call's suspect runs or fights by his crime, `act`)
+    await ev(() => { const K = window.SK, A = K.cop.call.sus[0]; A.sus.nat = 0; A.sus.act = ''; const C = K.cop.call, b = C.out2; K.walkTo(A.x + Math.sin(C.h) * 1.9, A.z + Math.cos(C.h) * 1.9, C.h + Math.PI); K.player.camYaw = C.h + Math.PI; });
     await settle();
     await ev(() => { const K = window.SK; K.copOrder('stop'); K.copOrder('hands'); }); await page.waitForTimeout(700); await shot('cuff0_hands');
     const st0 = await ev(() => window.SK.cop.call.sus[0].sus.st); check(st0 === 'hands', 'hands up (' + st0 + ')');
