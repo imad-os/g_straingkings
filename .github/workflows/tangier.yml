@@ -1,0 +1,34 @@
+name: The real Tangier (outlines, named places, where photos exist)
+on:
+  push:
+    branches: [main]
+    paths: ['tools/tangier-data.mjs']
+  workflow_dispatch:
+    inputs:
+      parts: { description: 'buildings places photos (any of them)', required: false, default: 'buildings places photos' }
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      # each part by itself: one busy server does not lose the others
+      - env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+          PARTS: ${{ github.event.inputs.parts || 'buildings places photos' }}
+        run: |
+          bad=0
+          for p in $PARTS; do node tools/tangier-data.mjs "$p" || bad=1; done
+          echo "bad=$bad" >> "$GITHUB_ENV"
+      - run: |
+          git config user.name "osm-bot"
+          git config user.email "osm-bot@users.noreply.github.com"
+          git add data/osm data/photos
+          git commit -m "The real Tangier: outlines, named places, where photos exist" || exit 0
+          for i in 1 2 3 4 5; do git pull --rebase origin main && git push origin HEAD:main && exit 0; sleep $((i * 7)); done
+          exit 1
+      - run: test "$bad" = 0
