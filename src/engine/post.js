@@ -126,7 +126,7 @@ void main() {
     vec3 p = pos(v_uv), l = v_p.xyz - p; float d2 = dot(l, l), r2 = v_p.w * v_p.w; if (d2 > r2) discard;
     float d = sqrt(d2); l /= max(d, 0.001); vec3 n = face(v_uv); float a = 1.0 - d2 / r2, cone = smoothstep(v_d.w, v_c.w, dot(-l, v_d.xyz)); a *= a * cone / (1.0 + d2 * 0.012);
     float nl = dot(n, l), k = max(nl, 0.0) * 0.82 + 0.18;                                  // (a part from everywhere: a lit street lights its own kerbs and the backs of people)
-    float wet = u_wet * smoothstep(0.9, 0.98, dot(n, u_up)); if (wet > 0.01) { float h = max(dot(n, normalize(l - normalize(p))), 0.0); h *= h; h *= h; h *= h; h *= h; h *= h; k = k * (1.0 - 0.62 * wet) + wet * h * 1.5; }   // (a wet road drinks the light and gives it back only as a streak)
+    float wet = u_wet * smoothstep(0.9, 0.98, dot(n, u_up)); if (wet > 0.01) { float h = max(dot(n, normalize(l - normalize(p))), 0.0); h *= h; h *= h; h *= h; h *= h; h *= h; k = k * (1.0 - 0.8 * wet) + wet * h; }   // (a wet road drinks the light and gives it back only as a streak)
     o = vec4(v_c.rgb * (a * k), 1.0);
 }`;
 // a cutscene's soft background (depth of field): 22 reads on a spiral as wide as the place is out of focus; u_f: the distance in focus, how strong
@@ -169,7 +169,8 @@ void main() {
     }
     c *= c;                                                                         // light again
     float ao = mix(1.0, textureLod(u_ao, v_uv, 0.0).r, u_mix.x); c *= mix(vec3(ao), vec3(1.0), clamp(lum(c) * 0.35, 0.0, 0.5));
-    vec3 al = c / u_amb; float ll = lum(al); c += min(al * pow(max(ll, 0.004), -0.3), vec3(1.0)) * (1.0 - smoothstep(0.9, 1.7, ll)) * textureLod(u_lit, v_uv, 0.0).rgb;   // (the lamps: what a place shows by the night's own light tells its colour; what shines by itself, a shop window, takes none)
+    vec3 li = textureLod(u_lit, v_uv, 0.0).rgb; li /= 1.0 + lum(li) * 0.5;           // (right under a lamp the light grows slowly: nothing burns out to white)
+    vec3 al = c / u_amb; float ll = lum(al); al *= 1.0 / (1.0 + max(al.r, max(al.g, al.b)) * 2.6); c += al * (1.0 - smoothstep(0.9, 1.7, ll)) * li;   // (the lamps: what a place shows by the night's own light tells its colour; what shines by itself, a shop window, takes none)
     vec4 r = textureLod(u_ssr, v_uv, 0.0); c = mix(c, r.rgb, r.a * u_mix.y);
     c += textureLod(u_glow, v_uv, 0.0).rgb * u_mix.z + u_shaft * textureLod(u_rays, v_uv, 0.0).r;
     c = film(c * u_tint); float l = lum(c); c = mix(vec3(l), c, u_grade.x); c = mix(c, c * c * (3.0 - 2.0 * c), u_grade.y);

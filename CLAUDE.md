@@ -906,6 +906,9 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   quit mid-music continues on the next ride). Every vehicle with the radio goes through the one `inCar` edge in main.js (stolen /
   police / patrol cars too; boats and aircraft have no radio). Dev: `SK.openAppId`. Check: `tests/radio.mjs` section 4 (needs the newer SDK
   `_ref/g/sdk`: the old one lacks `MyPC.back`).
+- **0.78.1**: Console at night: lamps burnt car paint, trees and the wet road out to white (seen only once Ultra and Console were put side by side at the wheel in the rain). `FINAL_FS`
+  in post.js: the lamps' sum has a knee, bright colours take less (`al / (1 + max * 2.6)`, one factor for the three colours: cut each alone and blue turns aqua). **After a change of the light:
+  Ultra and Console side by side, on foot and at the wheel, dry and in the rain, day, sunset and night.**
 - **0.78.0 the Console graphics level** (step 6 of `docs/XBOX_TV_PLAN.md`; owner: "one more graphics preset, console, for my Xbox One X"; **not seen on a real Xbox yet**). Preset 3
   (`fx: 1`; **Custom is 4 now**), offered by `conAllowed(tier, kind)`: an Xbox, or a PC of tier 'high'. `derive` -> `G.con`; what is drawn follows **`DIAG.hdr`** (the level's
   programs in use), not `G.con`: a change in the menu sets `CONP.want` and `conSwitch()` runs behind the loading screen once the menu is closed. **Two sets of

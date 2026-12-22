@@ -2581,7 +2581,7 @@ function conLamps() {
         const A = ch[VIS[k]].lamps; if (!A) continue;
         for (let i = 0; i < A.length; i += 3) {
             const dx = A[i] - eye[0], dy = A[i + 1] - eye[1], dz = A[i + 2] - eye[2], d = Math.sqrt(dx * dx + dy * dy + dz * dz); if (d > 130 || !sphereVisible(PLANES, A[i], A[i + 1], A[i + 2], 17)) continue;
-            const f = nk * CONP.lamp * Math.min(1, (130 - d) / 40); lampAdd(A[i], A[i + 1] - 0.2, A[i + 2], 20, f, f * 0.66, f * 0.36, 0.72, 0, -1, 0, -0.25);
+            const f = nk * CONP.lamp * Math.min(1, (130 - d) / 40); lampAdd(A[i], A[i + 1] - 0.2, A[i + 2], 20, f, f * 0.71, f * 0.44, 0.72, 0, -1, 0, -0.25);
         }
     }
 }
