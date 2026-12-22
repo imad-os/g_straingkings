@@ -109,6 +109,8 @@ Done (0.16.7-0.16.13).
    0.47.0 (code review): the helicopter searchlight's and the markers' shaders now built at load (the searchlight compiled
    mid-chase), near buildings' big uploads wait for half the frame budget, streaming and detail share one budget.
    **0.75.0: done** (`warmUp` in gl.js behind the loading screen, stepTile's step 0 in three parts); to be measured on the TV.
+13. **Tangier like the real one** (owner 2026-12-22: "if I just drive in a place I should recognise it"; the Tangier map only):
+   `docs/XBOX_TV_PLAN.md` step 8 (the popular places) and step 9 (the rest). Not started.
 
 
 ## 0.39.0 left (owner 2026-12-09)

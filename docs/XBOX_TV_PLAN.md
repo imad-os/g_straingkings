@@ -1,6 +1,6 @@
 # Xbox support, TV speed, animations and graphics: the plan (2026-12-22, on 0.71.0)
 
-Status: **step 1 done (0.72.0); step 2 done (My PC builds 220 and 221, game 0.73.0), to be tried on a real Xbox; step 3 done (0.74.0); step 4 done (0.75.0), to be measured on the TV (Measure & send); step 5 next.** One release per step, each measured before and after.
+Status: **step 1 done (0.72.0); step 2 done (My PC builds 220 and 221, game 0.73.0), to be tried on a real Xbox; step 3 done (0.74.0); step 4 done (0.75.0), to be measured on the TV (Measure & send); step 5 next; steps 8 and 9 (Tangier like the real one) added 2026-12-22, not started.** One release per step, each measured before and after.
 
 Marks: **[run]** seen in a real browser run, **[code]** read in the code, **[web]** from a web page, not tried on a console.
 There is no Xbox and no Samsung TV here: steps 2, 4, 5 and 6 need the owner's "Measure and send" on both to be called done.
@@ -149,3 +149,70 @@ under 2 % late frames and no crash in an hour of play.
 "Measure and send" on the TV and on the Xbox after steps 2, 4, 5 and 6, and the player's guide updated.
 **Done when:** the TV holds a steady 30 at Detailed with under 2 % late frames, the Xbox a steady 60 on Console, and no crash in an
 hour of play on either.
+
+## Steps 8 and 9: Tangier like the real one (owner, 2026-12-22)
+
+Owner: "check street pictures from Google Street or a similar service and make the Tangier city similar to real life, very similar:
+if I just drive in a place I should recognise it", in two steps: the popular places first, then the rest. **Only the Tangier map**; the
+towns stay as they are.
+
+**Where the game stands.** The streets, squares, parks and coast are real (OpenStreetMap). **The buildings are not**: they are made up
+per block from the look of the district (0.9.0: 3 to 5 photos for each of 9 areas). So the street under him is right and the walls
+beside it are not. The city's builder draws no mosque.
+
+**Pictures.** Google Street View is not copied, traced or used as textures: its terms forbid it, and the project has kept to that since
+0.58.0. Used instead:
+
+- Mapillary: street photos, used in 0.9.0. Needs its access token, which was kept in the cloud environment, not on this PC.
+- Wikimedia Commons (landmarks) and Panoramax. How much of Tangier each one covers is to be counted first.
+- The owner's own photos, for places the others miss. The owner knows the city, so their eye is the last check of every place.
+
+Photos are looked at to build from. None goes into the game unless its licence allows it, and then with its credit.
+
+**Buildings.** Real outlines from Microsoft's open building footprints (`tools/footprints.mjs`, already used for Sidi Kacem) and
+OpenStreetMap's buildings with their floors. To check first: how well they separate houses in the medina, where roofs touch.
+
+**Rules for both steps.**
+
+- The TV's budget stays (about 140k triangles a frame at 30), and the app stays under 3800 files (2341 today): new models are packed.
+- Real buildings move walls, so doors, shops, safehouses, missions, car parks, parked cars and GPS targets are checked again after
+  every area. Old saves must still load, with nobody inside a wall.
+- Streets keep their order and ids (`data/city/edges-ref.json`).
+- Places of worship are shown with respect and are never battlegrounds. No real person, face or number plate.
+- **To decide by the owner:** today every business has an invented name. Famous cafes, hotels and cinemas could carry their real names,
+  or keep the right look with an invented one.
+
+## Step 8: the popular places
+
+1. **Count what exists**: photos and outlines per area, with a map of the gaps, so that the owner knows which photos would help.
+2. **One place as a trial**: the Grand Socco. Finished completely, then shown beside real photos. The others start when the owner says
+   it is right.
+3. **The places**, one release per group (a first list, the owner adds or removes):
+   - Centre: Place de France, Boulevard Pasteur, the terrace with the cannons (Sour Al Maagazine), Boulevard Mohammed V, Place des Nations.
+   - Grand Socco: the square, Sidi Bou Abid mosque, the cinema, the Mendoubia gardens, St Andrew's church.
+   - Medina and Kasbah: Petit Socco, Rue Siaghine, the walls and gates, Borj al-Hajoui, the Kasbah square.
+   - Seafront: the port, the marina, the Corniche, the town beach, the railway station and its towers.
+   - Marchan and Iberia: the cliff cafe and its terraces, Place du Koweit and Mohammed V mosque, the cathedral.
+   - Malabata and Villa Harris, Casabarata market, Bni Makada, the Grand Stade, the way in by Route de Rabat.
+   - Cap Spartel, the Caves of Hercules, Achakar and Parc Perdicaris: first check whether today's map reaches them.
+4. **What each place gets**: its landmarks as their own models; the buildings around it one by one (outline, floors, colour, balconies,
+   arcades, ground floor); the ground, trees, lamps, walls, steps and signs that people know it by; the view from it (sea, port, hills).
+
+**Done when:** for every place, a picture of the game from the same spot as a real photo, side by side; the owner drives through with the
+street names and the map hidden and recognises it; "Measure and send" on the TV shows no more late frames than before.
+
+## Step 9: the rest of Tangier
+
+1. Real outlines and floors for the whole city in place of the made-up buildings.
+2. Every district looked at again in photos, main avenues along their whole length and a sample of its small streets: colours, floors,
+   balconies, ground floors, garage doors, walls, trees, pavements, empty plots.
+3. Its smaller landmarks: mosques, markets, schools, hospitals, stations, roundabouts and their monuments.
+4. Main avenues: real number of lanes, middle strip, trees and lamps, so that they read as themselves at driving speed.
+
+One release per group of districts. Built by rules from the data, not by hand like step 8.
+
+**Done when:** the owner is put down in 20 places picked at random, names hidden, and knows the district in at least 16; every mission and
+place still works; the TV is no slower than after step 8.
+
+**Order.** Step 5 (side walls, shutters, corners, shore) comes before step 8: its pieces are what the real buildings are made of.
+"Measure and send" (step 7) is run again after steps 8 and 9.
