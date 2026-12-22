@@ -5,7 +5,8 @@ on:
     paths: ['tools/tangier-data.mjs']
   workflow_dispatch:
     inputs:
-      parts: { description: 'buildings places photos (any of them)', required: false, default: 'buildings places photos' }
+      parts: { description: 'buildings footprints places photos (any of them)', required: false, default: 'buildings footprints places photos' }
+      fresh: { description: '1 = ask again also for what is younger than 90 days', required: false, default: '' }
 permissions:
   contents: write
 jobs:
@@ -19,7 +20,8 @@ jobs:
       # each part by itself: one busy server does not lose the others
       - env:
           MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
-          PARTS: ${{ github.event.inputs.parts || 'buildings places photos' }}
+          PARTS: ${{ github.event.inputs.parts || 'buildings footprints places photos' }}
+          FRESH: ${{ github.event.inputs.fresh }}
         run: |
           bad=0
           for p in $PARTS; do node tools/tangier-data.mjs "$p" || bad=1; done

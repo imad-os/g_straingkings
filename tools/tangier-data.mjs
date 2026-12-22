@@ -1,7 +1,8 @@
 // (step 8 of docs/XBOX_TV_PLAN.md, owner 2026-12-22: "make the Tangier city similar to real life, if I just drive in a place I should
 // recognise it") What the open sources hold about the real Tangier. Runs in GitHub Actions (.github/workflows/tangier.yml) or here:
-//   node tools/tangier-data.mjs buildings   -> data/osm/tangier-buildings.json.gz  every building's outline: OpenStreetMap (with its floors,
-//                                              name, use) and Microsoft's Global ML Building Footprints (traced from satellite pictures)
+//   node tools/tangier-data.mjs buildings   -> data/osm/tangier-buildings.json.gz  every building's outline in OpenStreetMap (floors, name, use)
+//   node tools/tangier-data.mjs footprints  -> data/osm/tangier-footprints.json.gz Microsoft's Global ML Building Footprints (traced from satellite
+//                                              pictures: no name, no use; they fill the districts OpenStreetMap has not drawn)
 //   node tools/tangier-data.mjs places      -> data/osm/tangier-places.json.gz     named places (French, Arabic), trees, city walls, towers
 //   node tools/tangier-data.mjs photos      -> data/photos/tangier.json.gz         which photos exist: where, which way they look, licence, date
 //                                              (Wikimedia Commons, Panoramax; Mapillary only with MAPILLARY_TOKEN, a secret of the repository)
@@ -9,14 +10,16 @@
 // Data (c) OpenStreetMap contributors, ODbL 1.0; Microsoft footprints ODbL 1.0. BOX=s,w,n,e = a smaller box (a try).
 import fs from 'node:fs';
 import zlib from 'node:zlib';
+// a part whose file is younger than 90 days is left alone (a change of this tool runs the job again: no need to ask everyone anew); FRESH=1: ask
+const MAX_AGE = 90 * 864e5;
 
 const BOX = process.env.BOX ? process.env.BOX.split(',').map(Number) : JSON.parse(fs.readFileSync('data/osm/roads.json', 'utf8')).bbox;
 const OUT = process.env.OUT || 'data', [S, W, N, E] = BOX, UA = { 'User-Agent': 'city-map-build/1.0' };
 const sleep = ms => new Promise(r => setTimeout(r, ms)), today = new Date().toISOString().slice(0, 10), r6 = v => Math.round(v * 1e6) / 1e6;
 // one request at a time, waiting as long as a server asks to (Retry-After), then longer each time; gives up after 6
-async function get(url, opt = {}, kind = 'json') {
+async function get(url, opt = {}, kind = 'json', tries = 6) {
     let last;
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < tries; i++) {
         let wait = 10 * 2 ** i;
         try {
             const r = await fetch(url, { ...opt, headers: { ...UA, ...opt.headers }, signal: AbortSignal.timeout(300000) });
@@ -29,7 +32,9 @@ async function get(url, opt = {}, kind = 'json') {
     throw new Error(url.slice(0, 90) + ': ' + last);
 }
 const save = (file, o) => { const f = OUT + '/' + file; fs.mkdirSync(f.slice(0, f.lastIndexOf('/')), { recursive: true }); fs.writeFileSync(f, zlib.gzipSync(JSON.stringify(o), { level: 9 })); console.log(f, fs.statSync(f).size, 'bytes'); };
-const overpass = q => get('https://overpass-api.de/api/interpreter', { method: 'POST', body: 'data=' + encodeURIComponent(`[out:json][timeout:280][bbox:${BOX}];` + q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
+const MIRRORS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+async function overpass(q) { let last; for (const m of MIRRORS) try { return await ask(m, q); } catch (x) { last = x; console.log(x.message); } throw last; }
+const ask = (at, q) => get(at, { method: 'POST', body: 'data=' + encodeURIComponent(`[out:json][timeout:280][bbox:${BOX}];` + q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }, 'json', 3);
 const line = g => { const p = []; for (const q of g || []) if (q) p.push(r6(q.lat), r6(q.lon)); return p; };
 const pick = (t, keys) => { const o = {}; for (const k of keys) if (t[k]) o[k] = t[k]; return o; };
 const NAMES = ['name', 'name:fr', 'name:ar', 'name:en', 'alt_name', 'old_name'];
@@ -42,9 +47,13 @@ async function buildings() {
         const t = e.tags || {}, rings = e.type === 'way' ? [line(e.geometry)] : (e.members || []).filter(m => m.role !== 'inner').map(m => line(m.geometry));
         for (const g of rings) if (g.length >= 8) osm.push({ id: (e.type === 'way' ? 'w' : 'r') + e.id, ...(t['building:part'] ? { part: 1 } : {}), t: pick(t, KEEP), g: g.slice(0, -2) });
     }
-    console.log('OpenStreetMap outlines', osm.length);
+    console.log('OpenStreetMap outlines', osm.length); if (!osm.length) throw new Error('no outline came back');
+    save('osm/tangier-buildings.json.gz', { license: 'OpenStreetMap contributors, ODbL 1.0', date: today, box: BOX, osm });
+}
+
+async function footprints() {
     const ms = [], keys = new Set();
-    if (!process.env.NOMS) {
+    {
         for (let a = 0; a <= 8; a++) for (let b = 0; b <= 8; b++) {                       // (the dataset's files: Bing tiles of zoom 9)
             const la = S + (N - S) * a / 8, lo = W + (E - W) * b / 8, sl = Math.sin(la * Math.PI / 180), n = 512, x = Math.floor((lo + 180) / 360 * n), y = Math.floor((0.5 - Math.log((1 + sl) / (1 - sl)) / (4 * Math.PI)) * n);
             let q = ''; for (let i = 9; i > 0; i--) { const m = 1 << (i - 1); q += ((x & m) ? 1 : 0) + ((y & m) ? 2 : 0); } keys.add(q);
@@ -63,7 +72,8 @@ async function buildings() {
         }
         console.log('Microsoft outlines', ms.length, 'with a height', ms.filter(q => q.h).length);
     }
-    save('osm/tangier-buildings.json.gz', { license: 'OpenStreetMap contributors, ODbL 1.0; Microsoft Global ML Building Footprints, ODbL 1.0', date: today, box: BOX, osm, ms });
+    if (!ms.length) throw new Error('no Microsoft outline in the box');
+    save('osm/tangier-footprints.json.gz', { license: 'Microsoft Global ML Building Footprints, ODbL 1.0', date: today, box: BOX, ms });
 }
 
 async function places() {
@@ -115,6 +125,10 @@ async function photos() {
     save('photos/tangier.json.gz', out);
 }
 
-const PARTS = { buildings, places, photos }, want = process.argv.slice(2);
+const PARTS = { buildings: ['osm/tangier-buildings', buildings], footprints: ['osm/tangier-footprints', footprints], places: ['osm/tangier-places', places], photos: ['photos/tangier', photos] }, want = process.argv.slice(2);
 if (!want.length || want.some(p => !PARTS[p])) { console.log('usage: node tools/tangier-data.mjs ' + Object.keys(PARTS).join(' ')); process.exit(1); }
-for (const p of want) await PARTS[p]();
+for (const p of want) {
+    const [file, run] = PARTS[p]; let age = Infinity;
+    try { age = Date.now() - Date.parse(JSON.parse(zlib.gunzipSync(fs.readFileSync(OUT + '/' + file + '.json.gz'))).date); } catch { /* not there yet */ }
+    if (age < MAX_AGE && !process.env.FRESH) console.log(p, 'is', Math.round(age / 864e5), 'days old: kept (FRESH=1 asks again)'); else await run();
+}
