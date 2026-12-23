@@ -9,7 +9,7 @@ import { streetAt, driveRoadAt } from '../world/world.js';
 
 export const nav = {
     on: false, kind: '', id: '', name: '', tx: 0, tz: 0,
-    route: new Float32Array(1024), rn: 0, mode: 0,           // mode: 0 auto (walking on foot, driving in a vehicle), 1 walking, 2 driving
+    route: new Float32Array(4096), rn: 0, mode: 0,           // mode: 0 auto (walking on foot, driving in a vehicle), 1 walking, 2 driving
     walk: true, left: 0, eta: 0, turn: 0, turnD: 0, turnSt: null, lane: 0, reach: 1,   // lane: -1 keep left / +1 keep right before a turn on a wide street (driving); reach < 1: only near it (0.13.1)
     seg: 0, off: 0, base: 0,   // base: how far off the line he was when it was found (off the streets)
     routeT: 0, checkT: 0, lastX: 0, lastZ: 0, lastDrive: false, ver: 0, arrived: '', hide: false,   // arrived: the name, for the phone's notice
@@ -60,7 +60,7 @@ export function navStep(dt, hx, hz, driving) {
     }
     if (!again) { nav.eta = nav.left / (walk ? SPEED_WALK : SPEED_DRIVE); return; }
     nav.walk = walk; nav.lastDrive = driving; nav.routeT = 6; nav.lastX = hx; nav.lastZ = hz;
-    nav.rn = dT < 30 ? 0 : walk ? findRoute(hx, hz, nav.tx, nav.tz, nav.route, 512, false, true) : carRoute(hx, hz, nav.tx, nav.tz, nav.route, 512); nav.reach = nav.rn ? routeInfo.reach : 1;   // (0.13.1: walking on every street, lane and flight of steps)
+    nav.rn = dT < 30 ? 0 : walk ? findRoute(hx, hz, nav.tx, nav.tz, nav.route, 2048, false, true) : carRoute(hx, hz, nav.tx, nav.tz, nav.route, 2048); nav.reach = nav.rn ? routeInfo.reach : 1;   // (0.13.1: walking on every street, lane and flight of steps)
     if (nav.rn < 2) { nav.left = dT; nav.turn = 0; nav.eta = dT / (walk ? SPEED_WALK : SPEED_DRIVE); nav.ver++; nav.routeT = 2; return; }   // (0.47.0: the next try in 2 s)
     along(hx, hz); nav.base = nav.off; nav.eta = nav.left / (walk ? SPEED_WALK : SPEED_DRIVE); nav.ver++;
 }

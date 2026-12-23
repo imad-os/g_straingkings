@@ -19,6 +19,7 @@ import { baseChunk, BASES, baseClear } from './bases.js';
 import { bayChunk, BAYS, bayClear } from './bays.js';
 import { parkChunk, PARKS, parkClear } from './parkings.js';
 import { placeChunk, gateLots, placeLamp, settsAt, lively } from './landmarks.js';
+import { setNames } from './names.js';
 
 export const CH = 64;
 const TILES = [];                                    // every tile, to loop over without an iterator (no garbage)
@@ -94,6 +95,7 @@ export async function loadCity(base, V, progress = NOP) {          // (0.59.2: t
     progress(0.35);
     terrain(tb, I.seaY);
     skyline(fb);
+    if (I.shopNames) try { setNames((await (await fetch(base + 'names.json' + V)).json()).n); } catch (e) { console.warn('names', e); }      // (step 9: the real names over the shops: before the first tile is built)
     progress(0.5);
     // the visibility table (tools/build-pvs.mjs, gzip): which chunks can be seen from each chunk at street level
     try {
@@ -356,16 +358,17 @@ export function groundV() {
     if (g) {
         const ca = Math.floor((x - g.gx) / 8), cb = Math.floor((z - g.gz) / 8);
         if (ca >= 0 && cb >= 0 && ca < g.NC && cb < g.NC) {
-            const T = g.tri, c = cb * g.NC + ca, L = g.list, q1 = g.start[c + 1]; let best = 1e9, by = 0.5;
+            const T = g.tri, c = cb * g.NC + ca, L = g.list, q1 = g.start[c + 1]; let best = 1e9, by = 0.5, bk = 0;
             for (let q = g.start[c]; q < q1; q++) {
                 const o = L[q] * 9, ax = T[o], az = T[o + 2], bx = T[o + 3], bz = T[o + 5], cx = T[o + 6], cz = T[o + 8];
                 const d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz); if (d > -1e-9 && d < 1e-9) continue;
                 const u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d, v = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d, w = 1 - u - v;
                 if (u < -1e-4 || v < -1e-4 || w < -1e-4) continue;
                 const y = T[o + 1] * u + T[o + 4] * v + T[o + 7] * w, e = y > hint ? y - hint : hint - y;
-                if (e < best) { best = e; by = y; }
+                if (e < best) { best = e; by = y; bk = g.kd[L[q]]; }
             }
-            if (best < 3 || (best < 1e9 && (g.coast && by < world.I.seaY + 1 || LAID.length && laidAt(x, z)))) { GQ[2] = by; return; }     // (the shore's slope lies far under the street's height; 0.82.0: a harbour's quays, laid by hand, too)
+            // (a hillside, a lawn, a yard: the ground as drawn, however far from the street's height)
+            if (best < 3 || best < 1e9 && bk > 1 && bk !== 3 && bk !== 11 || (best < 1e9 && (g.coast && by < world.I.seaY + 1 || LAID.length && laidAt(x, z)))) { GQ[2] = by; return; }     // (the shore's slope lies far under the street's height; 0.82.0: a harbour's quays, laid by hand, too)
             // (0.76.0) off the shore, over the sea: its floor (the street's height was carried on over the water: a car drove on it)
             if (best === 1e9 && shoreAt(x, z)) { GQ[2] = SHQ[0]; return; }
             if (best === 1e9 && g.coast) { PQ[0] = x; PQ[1] = z; terrainQ(); if (!(PQ[3] > world.I.seaY + 8)) { GQ[2] = world.I.seaY - 4; return; } }
@@ -723,7 +726,8 @@ const GROUND = [[150, 150, 152, L.asphalt, 6], [222, 216, 204, L.paving, 2], [17
     [150, 168, 118, L.grass, 5], [238, 224, 196, L.sand, 7], [226, 218, 204, L.paving, 3], [188, 184, 176, L.curb, 6],
     [190, 158, 118, L.sand, 5],   // (0.62.0: 8 earth: a douar's dirt lanes)
     [238, 224, 196, L.sand, 7], [176, 170, 160, L.plaster2, 4],
-    [134, 124, 112, L.cobble, 1.7], [212, 200, 180, L.cobble, 1.15], [232, 218, 192, L.plaster, 3]];   // (11: a popular place's cobbled streets, 12 its pale paving, 13 a terrace's slabs)
+    [134, 124, 112, L.cobble, 1.7], [212, 200, 180, L.cobble, 1.15], [232, 218, 192, L.plaster, 3],
+    [176, 174, 170, L.asphalt, 7]];   // (11: a popular place's cobbled streets, 12 its pale paving, 13 a terrace's slabs, 14 a harbour's yards)
 // (0.76.0: 9 the beach's slope into the sea, 10 rocks)
 const NEARR = [];
 let drawnKind = 0;                                                 // (drawnAt: the kind of ground it met)

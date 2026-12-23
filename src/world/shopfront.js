@@ -173,6 +173,9 @@ export function updateShopFronts(SHOPS, ex, ez) {
     let made = 0;
     for (let i = 0; i < SHOPS.length && made < 1; i++) {                 // (0.47.0: one a call (a second): each is two meshes and a sign texture drawn and uploaded, three in one frame was a hitch)
         const S = SHOPS[i];
+        if (S.kind === 'fuel' && !S.moved && S.px !== undefined && (S.px - ex) ** 2 + (S.pz - ez) ** 2 < 220 * 220 && built(S.px, S.pz)) {      // (0.82.0: a pump inside a house: back towards the street, clear of it)
+            const dx = Math.cos(S.h) * 0.5, dz = -Math.sin(S.h) * 0.5; S.moved = true; for (let k = 0; k < 12 && (inLot(S.px, S.pz) || inLot(S.px + dx * 2, S.pz + dz * 2)); k++) { S.px -= dx; S.pz -= dz; }
+        }
         if (S.front || S.px === undefined || S.kind === 'race' || S.kind === 'parking' || S.kind === 'fuel') continue;   // (0.39.0: a car park has its own signs) (0.58.0: a fuel station's forecourt) (0.64.0, owner: "in Sidi Kacem's bus station the icon and door are not visible": a coach station has its door and sign as a shop has, its marker at the door)
         const d2 = (S.px - ex) ** 2 + (S.pz - ez) ** 2; if (d2 > 220 * 220 || !built(S.px, S.pz)) continue;
         if (S.kind === 'respray' || S.kind === 'garage') {                      // (0.32.0) a workshop: only its sign, over its door (0.39.0: his garages too)

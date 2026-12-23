@@ -589,11 +589,11 @@ const SN = [0, 0];
 function carPlace(x, z) { story.gx = x; story.gz = z; story.gs = story.step; if (snapTo(x, z, true, SN) < 1e9 && Math.hypot(SN[0] - x, SN[1] - z) > 4) { story.gx = SN[0]; story.gz = SN[1]; } }
 // (0.16.20, owner: "two minutes, and the place very far: the mission must know the real way") a clock from the real route: from
 // here to the next place to reach, by the car's streets, at ~31 km/h with 25 s to spare; never less than the mission's own
-const RT = new Float32Array(1024);
+const RT = new Float32Array(4096);      // (2048 points: with 512 the way across the whole city stopped 1.3 km short, on the map and in the clock)
 function timerFor(M, sec, h) {
     for (let k = story.step + 1; k < M.steps.length; k++) {
         const E = M.steps[k], x = E[0] === 'goto' ? E[1] : E[0] === 'drop' || E[0] === 'deliver' ? E[2] : null; if (x === null) continue;
-        const z = E[0] === 'goto' ? E[2] : E[3], n = carRoute(h.x, h.z, x, z, RT, 512); if (n < 2) return sec;
+        const z = E[0] === 'goto' ? E[2] : E[3], n = carRoute(h.x, h.z, x, z, RT, 2048); if (n < 2) return sec;
         story.timerLen = routeLen(RT, n); return Math.max(sec, Math.ceil(story.timerLen / 8.5 + 25));
     }
     return sec;
@@ -774,7 +774,7 @@ function route(dt) {
     // (0.16.20, owner: "the GPS stops on the way, the place far from where it ends") the same ways as the phone's Maps: driving, the
     // car's streets (one-way kept) to the nearest point a car reaches; on foot, every street, lane and flight of steps
     const R = mission.route, far = Math.hypot(mission.tx - h.x, mission.tz - h.z) >= 40, off = chop.flying || plane.flying || boats.drive || player.swim;
-    let n = !far ? 0 : off ? 0 : drive.on ? carRoute(h.x, h.z, mission.tx, mission.tz, R, 512) : walkRoute(h.x, h.z, mission.tx, mission.tz, R, 512, false);
+    let n = !far ? 0 : off ? 0 : drive.on ? carRoute(h.x, h.z, mission.tx, mission.tz, R, 2048) : walkRoute(h.x, h.z, mission.tx, mission.tz, R, 2048, false);
     // (0.27.0) in the air, on the water, or to a place no street goes near (a beach, inside a base): a straight line to it
     if (far && (off || (!drive.on && (n < 2 || Math.hypot(R[n * 2 - 2] - mission.tx, R[n * 2 - 1] - mission.tz) > 40)))) { R[0] = h.x; R[1] = h.z; R[2] = mission.tx; R[3] = mission.tz; n = 2; }
     mission.rn = n;

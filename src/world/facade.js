@@ -148,13 +148,15 @@ export function buildLot(b, bA, lot, lod) {
 
     if (lot.d === 11) { shed(b, lot, R, poly, top, H, wc, fronts, lod); roof(b, lot, R, poly, H, roofY, wc, lod, true); return; }
     if (lot.d === DOUAR) { douar(b, bA, lot, R, poly, top, lod); return; }
+    const more = Math.max(0, Math.floor((top - lot.y - 0.35) / FLOOR));      // (0.82.0: on a hillside: the floors under the street's own, seen from below)
     for (let i = 0; i < nv; i++) {
         const F = frame(poly, i, lot.y);
         if (F.w < 0.5) continue;
         const front = fronts[i] !== undefined;
         if (lod > 0 || !front) {               // simplified wall: windows drawn by the shader (back and courtyard walls too)
             // (0.76.0: the side walls in the front's own plaster, a little duller; they were a stained grey with black holes)
-            winwall(b, F, H, top, front || F.w > 5 ? lot.n : 0, front ? wc : [wc[0] * 0.93 | 0, wc[1] * 0.92 | 0, wc[2] * 0.9 | 0], 230, L.plaster, si * 3 + fi + 15 * ((lot.k + i) % 17), front ? 32 + (lot.s && F.w > 4 ? 64 : 0) + (lot.d ? 128 : 0) : 0);
+            const k = front ? 0 : more;
+            winwall(b, F, H, top - k * FLOOR, front || F.w > 5 ? lot.n + k : 0, front ? wc : [wc[0] * 0.93 | 0, wc[1] * 0.92 | 0, wc[2] * 0.9 | 0], 230, L.plaster, si * 3 + fi + 15 * ((lot.k + i) % 17), front ? 32 + (lot.s && F.w > 4 ? 64 : 0) + (lot.d ? 128 : 0) : 0);
             continue;
         }
         facade(b, bA, F, lot, R, top, H, wc, shutter, fcol, fronts[i], fronts[(i + nv - 1) % nv] !== undefined, fronts[(i + 1) % nv] !== undefined, frame(poly, (i + nv - 1) % nv, lot.y), frame(poly, (i + 1) % nv, lot.y));

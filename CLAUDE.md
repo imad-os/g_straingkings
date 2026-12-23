@@ -906,6 +906,16 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   quit mid-music continues on the next ride). Every vehicle with the radio goes through the one `inCar` edge in main.js (stolen /
   police / patrol cars too; boats and aircraft have no radio). Dev: `SK.openAppId`. Check: `tests/radio.mjs` section 4 (needs the newer SDK
   `_ref/g/sdk`: the old one lacks `MyPC.back`).
+- **0.82.0 the seafront, the Marchan, Iberia, Malabata, Casabarata and Bni Makada as in real life** (step 8, item 3, groups 3-5 of `docs/XBOX_TV_PLAN.md`): `tools/lib/real-seafront.mjs`,
+  `real-marchan.mjs`, `real-east.mjs`; `places/gare.js`, `port.js`, `marina.js`, `corniche.js`, `marchan.js`, `iberia.js`, `malabata.js`, `suburbs.js`, `mosques.js` (a mosque and a minaret for any
+  place); landmark numbers 50-58, 60-66, 70, 74-76. The market's stalls: `souk-rows.js`. **`slopes` / `ramps` lay the ground where the old height data is wrong** (quays, steps,
+  terraces: the first match wins; `steps: n`; `open: true` = the open ground too, not only the streets). `aprons` = ground kind 14 (worn asphalt; a new kind also needs its entry in `GROUND` of world.js, `GK` of
+  build-city.mjs and `risersOf` of shore.js, or a gap shows the sea). `hills: true` (or `REST=1`): `hillY` = the ground between streets of different heights is a slope, not a cliff; `groundV` then takes the ground
+  as drawn. `more` in facade.js / realfront.js = the floors seen from below. A shape both the builder and the game need is a small file of its own (`hafa-line.js`, `ramparts-line.js`). Boats: `src/world/moored.js` draws them,
+  `tools/marina-boats.mjs` lays them along the map's pontoons (`marina-boats.js`; run it again after the pontoons change). **Curtain glass**: winwall code 255 in `TEX_FS`, `v_mat.w > 1.5` in `GLASS_FS`.
+  A route holds 2048 points (512 stopped 1.3 km short). A fuel pump inside a house moves out to its street when its tile is built (`updateShopFronts`, `S.moved`). Triangles there: Detailed 94k on average, Light 47k.
+  **"Do I know this place?"** (Developer tools; `src/ui/know.js`, `src/i18n-know.js`): 20 streets by chance, every name off the screen; he answers, sees the name and says if that was it; the score at the end = the step's "done when" (16 of 20), sent as `know`. Tests: `tests/know.mjs`,
+  `GROUP=gare|port|marina|marchan|iberia|malabata|casabarata|makada|rabat node tests/real-places.mjs`, `tests/city-houses.mjs` (node, every tile: houses in streets, doubled, on roundabouts).
 - **0.81.0 the medina and the Kasbah as in real life** (step 8, item 3, group 2 of `docs/XBOX_TV_PLAN.md`): the ramparts with their gates, the Kasbah square (palace, museum, octagonal minaret, Chateau York), Place du
   Tabor, the Petit Socco, Rue Siaghine, Rue de la Marine with the Grand Mosque, the Spanish church's tower, the Hotel Continental. `places/ramparts.js`, `kasbah.js`, `medina.js`; landmark numbers 30-38, 40-46.
   **The walls are lines**: `src/world/places/ramparts-line.js` (stretches + gates), read by the builder and by the game: their lots are made while a tile loads (`LAID` / `laidAt` in world.js, `laid` in index.json).

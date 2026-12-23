@@ -173,3 +173,29 @@ export function twinLamp(b, x, y, z, dx, dz, glow) {
     }
     if (glow) glow.push(x + dx * 1.9, y + 0.05, z + dz * 1.9, 15, 255, 200, 136, 105, 0);
 }
+// (group 3, the seafront) the four sides of a box round (x, z), its axes (tx, tz) along hw: [the one looking to (tz, -tx), then on round to its left]
+export function around(x, z, tx, tz, hw, hd, base) {
+    const nx = tz, nz = -tx, L = (a, c, dx, dz, w) => line(x + tx * a + nx * c, z + tz * a + nz * c, dx, dz, w, base);
+    return [L(-hw, hd, tx, tz, hw * 2), L(hw, hd, -nx, -nz, hd * 2), L(hw, -hd, -tx, -tz, hw * 2), L(-hw, -hd, nx, nz, hd * 2)];
+}
+// a flat bar on a wall from (s0, h0) to (s1, h1), w wide, d out of it
+export function strut(b, F, s0, h0, s1, h1, w, d, col, layer, kind) {
+    const l = Math.hypot(s1 - s0, h1 - h0) || 1, a = -(h1 - h0) / l * w / 2, c = (s1 - s0) / l * w / 2;
+    face(b, at(F, s0 + a, h0 + c, d), at(F, s0 - a, h0 - c, d), at(F, s1 - a, h1 - c, d), at(F, s1 + a, h1 + c, d), F.nx, 0, F.nz, col, 235, layer || 0, kind || 0);
+}
+// panes of a curtain wall (shaders.js GLASS_FS): s0..s1, the heights at both ends, each pane pw x ph metres
+export function panes(b, F, s0, s1, h0, t0, t1, d, col, pw, ph, seed) {
+    const V = (s, h) => { const p = at(F, s, h, d); return b.v(p[0], h, p[2], F.nx, 0, F.nz, s / pw, (h - h0) / ph + 0.02, col[0], col[1], col[2], 255, 0, K.glass, seed || 0, 2); };
+    b.quad(V(s0, h0), V(s1, h0), V(s1, t1), V(s0, t0));
+}
+// the lamp of the new squares by the sea: a black pole with a funnel of light on its head
+export function funnelLamp(b, x, y, z, glow, h) {
+    const N = [34, 36, 40], H = h || 5.6; tube(b, x, y, z, x, y + 0.5, z, 0.13, 0.12, 6, N, 170, 215, K.paint); tube(b, x, y + 0.5, z, x, y + H, z, 0.075, 0.055, 6, N, 215, 240, K.paint);
+    lathe(b, x, y + H - 0.05, z, [0.06, 0, 0.5, 0.52, 0.5, 0.6, 0.02, 0.66], 8, N, 0, K.paint, 235); lathe(b, x, y + H + 0.02, z, [0.09, 0.02, 0.44, 0.44], 8, [255, 226, 176], 0, K.light, 255);
+    if (glow) glow.push(x, y + 0.05, z, 13, 255, 206, 146, 100, 0, x, y + H + 0.3, z, 1.5, 255, 212, 156, 90, 1);
+}
+// a stone bed on a square: a low wall round earth and flowers
+export function bed(b, x, z, ux, uz, hw, hd, y, h, stone, earth) {
+    block(b, x, z, ux, uz, hw, hd, y - 0.4, y + h, stone, L.curb); const P = (a, c) => [x + ux * a - uz * c, y + h + 0.03, z + uz * a + ux * c], e = 0.28;
+    face(b, P(-hw + e, -hd + e), P(hw - e, -hd + e), P(hw - e, hd - e), P(-hw + e, hd - e), 0, 1, 0, earth, 235, L.grass, 0);
+}

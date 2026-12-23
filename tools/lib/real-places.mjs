@@ -7,6 +7,10 @@ import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { toXY, ORIGIN } from './city-common.mjs';
 import { packLook, REAL } from '../../src/world/real.js';
+import { seafront } from './real-seafront.mjs';
+import { marchan } from './real-marchan.mjs';
+import { districts } from './real-east.mjs';
+import { makeRest } from './real-rest.mjs';
 import { RUNS, GATES, T as THICK } from '../../src/world/places/ramparts-line.js';
 
 const W = { white: 0, off: 1, cream: 2, yellow: 3, ochre: 4, concrete: 5, pink: 6, blue: 7, stone: 8, dirty: 9, grey: 10, peach: 11 };
@@ -250,7 +254,7 @@ export const PLACES = [{
 // a house of this part of town nobody has a photo of: its floors by the street and its size, its look by its seed (area in square metres, cls the street's class)
 export function fillLook(PL, seed, a, cls, x, z) {
     let h = (Math.imul((seed >>> 0) + 0x9e37, 2654435761) ^ Math.imul(Math.round(x * 3) + 7919, 40503) ^ Math.imul(Math.round(z * 3) + 104729, 69069)) >>> 0; const R = n => { h ^= h << 13; h >>>= 0; h ^= h >>> 17; h ^= h << 5; h >>>= 0; return h % n; };
-    R(9); const F = PL.fill, q = cls <= 3 ? F.main : a < 110 ? F.small : F.side, n = q[0] + R(q[1] - q[0] + 1), of = l => l[R(l.length)];
+    R(9); const F = typeof PL.fill === 'function' ? PL.fill(x, z) : PL.fill, q = cls <= 3 ? F.main : a < 110 ? F.small : F.side, n = q[0] + R(q[1] - q[0] + 1), of = l => l[R(l.length)];
     const wa = of(F.walls), sh = of(F.shut), gr = cls <= 3 || R(3) ? 'shops' : 'door', l = look(n, wa, sh, F.ground || gr, of(F.win), of(F.top), R(3) ? 0 : 1);
     return { n, seed: packLook({ ...l.look, v: R(1024) }) };
 }
@@ -264,7 +268,7 @@ export function realPlaces() {
     const osm = new Map(rd('data/osm/tangier-buildings.json.gz').osm.map(b => [b.id, b.g])), ms = rd('data/osm/tangier-footprints.json.gz').ms;
     const line = (g, id) => { if (!g) throw new Error('no outline ' + id); const o = []; for (let i = 0; i < g.length; i += 2) { const p = toXY(g[i], g[i + 1]); o.push([p[0] - ORIGIN[0], p[1] - ORIGIN[1]]); } return o; };
     const levels = new Map(rd('data/osm/tangier-buildings.json.gz').osm.map(b => [b.id, Math.min(20, parseInt(b.t['building:levels'], 10) || 0)]));
-    READY = PLACES.map(P => {
+    READY = PLACES.concat(process.env.SEA === '0' ? [] : seafront({ look, own }), /[03]/.test(process.env.SEA) ? [] : marchan({ look, own, walls }), /[034]/.test(process.env.SEA) ? [] : districts({ look, own })).map(P => {
         const lots = P.lots.map((l, i) => {
             const p = l.p || (l.ring ? Array.from({ length: l.ring[3] }, (_, k) => [l.ring[0] + Math.cos(k / l.ring[3] * 6.2832) * l.ring[2], l.ring[1] + Math.sin(k / l.ring[3] * 6.2832) * l.ring[2]]) : line(l.id[0] === 'm' ? ms[+l.id.slice(1)].g : osm.get(l.id), l.id));
             return { p, n: l.n, own: !!l.look.own, face: l.face, green: l.green, seed: packLook(l.look.own ? l.look : { ...l.look, v: P.auto ? ((i * 397 + 131) & 1023) + 1024 : (i * 397 + 131) & 2047 }) };
@@ -279,5 +283,12 @@ export function realPlaces() {
     });
     return READY;
 }
-export const inRegion = (P, x, z) => pip(P.region, x, z), inClear = (P, x, z) => P.clear.some(q => pip(q, x, z));
+// (step 9) everything outside the places above, as one block of streets sees it: tools/lib/real-rest.mjs; null: not asked for
+let REST;
+export function restOf(bb, districtAt, rings) {
+    if (REST === undefined) { REST = null; if (process.env.REST) { const B = rd('data/osm/tangier-buildings.json.gz').osm, own2 = (n, id) => { const o = own(n, id); return { ...o, own: true, seed: packLook(o.look) }; };
+        REST = makeRest({ osm: new Map(B.map(b => [b.id, b.g])), levels: new Map(B.map(b => [b.id, Math.min(20, parseInt(b.t['building:levels'], 10) || 0)])), ms: rd('data/osm/tangier-footprints.json.gz').ms, worship: rd('data/osm/tangier-places.json.gz').places.filter(p => p.t.amenity === 'place_of_worship' && p.t.religion === 'muslim'), places: realPlaces(), districtAt, own: own2, rings }); } }
+    return REST && REST(bb);
+}
+export const inRegion = (P, x, z) => P.rest ? !P.taken(x, z) : pip(P.region, x, z), inClear = (P, x, z) => P.clear.some(q => pip(q, x, z));
 export { REAL };

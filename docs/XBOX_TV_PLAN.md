@@ -346,6 +346,29 @@ Marine with the Grand Mosque, the Spanish church's bell tower, Palais Zahia, the
 
 Not like the real one yet: the carvings and tiles are simplified, the houses in the lanes behind the squares are the game's, and the mosques are only seen from outside.
 
+### Item 3, groups 3, 4 and 5, the result (0.82.0): the seafront, the Marchan, Iberia, Malabata, Casabarata, Bni Makada
+
+- **The seafront**: the railway station with its glass hall and the towers round it, the port with its mosque, terminal and fishing boats, the marina (Tanja Marina Bay) with its broad steps and
+  279 moored boats, the Corniche with its hotels, palms and promenade.
+- **The Marchan**: Café Hafa with its little door, its stairs and seven terraces down the cliff; the Mendoub's white palace; the palace of pale stone in its garden.
+- **Iberia**: Place du Koweït, the Mohammed V mosque with its great minaret and stone gate, the cathedral with its fluted tower and dark spire.
+- **Malabata**: Villa Harris in its park, the hotels by the beach. **Casabarata**: the market's 166 rows of stalls (3.7 km of them, as on the map) with sheets over the lanes, its arcades, the
+  Tariq Ibn Ziad mosque. **Bni Makada**: the market hall and its avenue. **The Rabat road**: the big shops round the roundabout.
+- **One mosque and one minaret for any place** (`src/world/places/mosques.js`, landmarks 75 and 76): step 9 uses them for every mosque of the map.
+- **Hillsides are slopes** in a place with `hills: true` (the Marchan's cliff): between streets of different heights the ground was the nearest street's height, so it broke into a
+  cliff in the middle. A house on a slope shows its lower floors' windows on the downhill side (it stood on a tall blank wall).
+- **A harbour's yards** are worn asphalt (`aprons`, ground kind 14). A house with no street near still gets one front with a door and windows.
+- **`slopes` and `ramps`** lay ground the old height data has wrong: the quays (it had them from 4 m under the sea to 20 m over it), the avenue over the beach (a hill of hotel roofs), the
+  steps of the marina and the café's terraces.
+- **The boats** come from the real piers: `tools/marina-boats.mjs` lays them along the pontoons of the map and writes `src/world/places/marina-boats.js`. No name and no company on any of them.
+- **Curtain glass** is drawn per pixel (`shaders.js`): the station's hall and the towers' walls cost two triangles a side.
+- Triangles there, looking round at the test's spots: Detailed 94k on average (from 61k by the Rabat road to 137k at Bni Makada; the most in one view 159k, on the marina's promenade), Light 47k.
+- Test: `tests/real-places.mjs` (`GROUP=gare|port|marina|marchan|iberia|malabata|casabarata|makada|rabat`).
+- The GPS line across the whole city stopped at 512 points, 1.3 km short of the place in mission 16, and a mission's clock was worked out from that shorter way: 2048 now.
+
+Not like the real one yet: the hotels between the known ones have the look of their street, not their own; the Marshan palace's front is worked out from two photos; there is hardly a free photo of
+Malabata, Casabarata and Bni Makada, so their houses have the right outlines but the look of the district. The Grand Stade stands outside the game's land (with the cape: group 6).
+
 ## Step 9: the rest of Tangier
 
 1. Real outlines and floors for the whole city in place of the made-up buildings.

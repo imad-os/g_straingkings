@@ -44,7 +44,7 @@ function callBooked(C) { if (C.mate) return C.nb; const o = C.out && C.out['']; 
 const TILE = 256, MMPX = 300, MMR = 150, VIEW = 150;
 let mmSq = false;                                                     // (0.42.0) the police career's square map: markers kept inside its edges
 function mmD(x, z) { return mmSq ? Math.max(Math.abs(x), Math.abs(z)) * 1.04 : Math.sqrt(x * x + z * z); }            // the minimap: 300 px canvas, 150 m from the centre to the rim
-export const mission = { on: false, tx: 0, tz: 0, target: false, obj: '', sub: '', subT: 0, route: new Float32Array(1024), rn: 0, title: '',
+export const mission = { on: false, tx: 0, tz: 0, target: false, obj: '', sub: '', subT: 0, route: new Float32Array(4096), rn: 0, title: '',
     banner: '', bannerSub: '', bannerT: 0, bannerKind: '', bannerHead: '', timer: -1, foe: -1, foeName: '', cine: false };   // cine: a story cutscene (black bars, the HUD hidden)   // bannerKind jobpass / jobfail: a side job's result (its own title)   // foe: the fight club's opponent's health (0-1), -1 none   // timer: a job's clock (s), -1 none   // the banner: a mission starting, passed or failed (src/sim/missions.js)
 let root = null, E = {}, mm = null, mmc = null, mmT = 0, uiT = 0, tiles = new Map(), want = [], mmBox = null, mmGL = null, mmDirty = false;
 const MMF = new Float32Array(4);                                  // the minimap's place on the game canvas (fractions: left, bottom, w, h)

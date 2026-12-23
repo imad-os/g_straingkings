@@ -111,11 +111,11 @@ Done (0.16.7-0.16.13).
    **0.75.0: done** (`warmUp` in gl.js behind the loading screen, stepTile's step 0 in three parts); to be measured on the TV.
 13. **Tangier like the real one** (owner 2026-12-22: "if I just drive in a place I should recognise it"; the Tangier map only):
    `docs/XBOX_TV_PLAN.md` step 8 (the popular places) and step 9 (the rest). **0.79.0: the Grand Socco (approved by the owner 2026-12-23);
-   0.80.0: the centre; 0.81.0: the medina and the Kasbah.** Next, one release a group: the seafront, Marchan and Iberia, Malabata / Casabarata / Bni Makada /
-   Route de Rabat / Grand Stade, Cap Spartel; then step 9.
+   0.80.0: the centre; 0.81.0: the medina and the Kasbah; 0.82.0: the seafront, the Marchan, Iberia, Malabata, Casabarata, Bni Makada, the Rabat road.**
+   Next: step 9 (real outlines everywhere, every mosque, the real names); then the new land (Cap Spartel, the Caves of Hercules, Achakar, Parc Perdicaris, the Grand Stade).
 14. **The Console level** (0.78.0): on the Xbox One X, Measure & send, then an hour of play; with its numbers decide on what waits (reflections on shop
    windows and car paint, real windows on the far city, more people, finer textures: `docs/XBOX_TV_PLAN.md` step 6).
-15. **Mission 16's GPS** ends 1334 m short at its step 33 (`goto -9250,6420`), seen with `tests/missions.mjs` before 0.78.0; not looked into.
+15. **Mission 16's GPS** ended 1334 m short at its step 33: **done in 0.82.0** (a route held 512 points; 2048 now).
 
 
 ## 0.39.0 left (owner 2026-12-09)

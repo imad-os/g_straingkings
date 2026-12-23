@@ -21,6 +21,7 @@ import { COOPTXT } from './i18n-coop.js';   // (0.66.0)
 import { TOWNSTXT } from './i18n-towns.js';   // (0.58.0)
 import { KEYSTXT } from './i18n-keys.js';   // (0.59.0)
 import { DEVTXT } from './i18n-device.js';   // (0.72.0)
+import { KNOWTXT } from './i18n-know.js';
 // Every text of the game in English, French, Spanish and Arabic (fallback English; Arabic mirrors menus only).
 export const TEXT = {
     en: { city: 'Tangier', km: 'km', cams: ['Boulevard tour', 'Free camera', 'View', 'Driving', 'Benchmark', 'On foot'], tods: ['Day', 'Sunset', 'Night'], weathers: ['Clear', 'Cloudy', 'Rain', 'Sea fog', 'Windy'],
@@ -357,4 +358,5 @@ for (const l in SEATTXT) Object.assign(TEXT[l], SEATTXT[l]);   // 0.65.0: the ca
 for (const l in COOPTXT) { const C = COOPTXT[l]; for (const k in C) if (k === 'bk_k2') Object.assign(TEXT[l].bk_k, C[k]); else TEXT[l][k] = C[k]; }   // 0.66.0: Play together (src/i18n-coop.js) (0.69.0: bk_k2, the ledger's gifts)
 for (const l in TOWNSTXT) { const C = TOWNSTXT[l]; for (const k in C) if (k === 'bk_k2') Object.assign(TEXT[l].bk_k, C[k]); else if (k === 'ld_tips2') TEXT[l].ld_tips = (TEXT[l].ld_tips || []).concat(C[k]); else TEXT[l][k] = C[k]; }   // 0.58.0: the towns beyond Tangier, the coach, fuel (src/i18n-towns.js)
 for (const l in DEVTXT) Object.assign(TEXT[l], DEVTXT[l]);
+for (const l in KNOWTXT) Object.assign(TEXT[l], KNOWTXT[l]);
 for (const l in KEYSTXT) Object.assign(TEXT[l], KEYSTXT[l]);   // 0.59.0: the keyboard and the mouse (src/i18n-keys.js)

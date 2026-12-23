@@ -24,6 +24,51 @@ const GROUPS = {
         free: { kasbah: [-38, -880], socco: [94, -539], esplanade: [275, -690], tabor: [-272, -905], babKasbah: [-289, -879.5], babAssa: [-31, -829.5], babHaha: [-17.5, -890.5], babBahr: [-36.3, -919.6], babMarsa: [244.1, -597.6], babJdida: [-136, -642], babRahbat: [-76.1, -541.6], amreeka: [101.4, -342.7] },
         at: [['kasbah', -36, -872, 3.6], ['assa', -30, -812, 3.1], ['tabor', -274, -897, 5], ['socco', 104, -539, 4.6], ['siaghine', 30, -522, 4.9], ['marine', 170, -578, 2.2], ['port', 268, -690, 4], ['portugal', 150, -376, 2.3], ['jdida', -128, -660, 2.6]],
         cars: [['port', 338, -700], ['avenue', 352, -420]], lanes: true
+    },
+    gare: {
+        box: [2100, 760, 2700, 1200],
+        solid: { hall: [2263, 1037], hotel: [2298.5, 859.4], ibis: [2560, 930] }, free: { plaza: [2205, 975], front: [2240, 965] },
+        at: [['plaza', 2205, 975, 5.2], ['avenue', 2150, 930, 0], ['ibis', 2480, 900, 1.2]], cars: [['plaza', 2190, 940]]
+    },
+    port: {
+        box: [150, -1200, 760, -700],
+        solid: { terminal: [640.6, -941.7], mosque: [417.8, -978.9], tower: [596.6, -1150.8] }, free: { quay: [520, -900], boats: [420, -860], gate: [360, -780] },
+        at: [['quay', 520, -900, 0.6], ['gate', 360, -780, 0.5], ['mole', 575, -1050, 3.1]], cars: [['gate', 360, -780]]
+    },
+    marina: {
+        box: [600, -220, 1800, 640],
+        solid: { hotel: [1265, 450] }, free: { quay: [770, 40], steps: [735, 30], breakwater: [870, -30], promenade: [870, 140], corniche: [1200, 310], corniche2: [1500, 440] },
+        at: [['marina', 770, 40, 0.8], ['promenade', 870, 140, 5], ['corniche', 1200, 310, 5], ['corniche2', 1500, 440, 5]], cars: [['roundabout', 790, 150], ['corniche', 1300, 380]]
+    },
+    marchan: {
+        box: [-1400, -1270, -860, -900],
+        solid: { mendoub: [-1187, -1197], palace: [-1315, -1092], cafe: [-959, -1211] }, free: { door: [-912.5, -1189], stairs: [-912.5, -1220], terrace1: [-930, -1205], terrace7: [-930, -1231], court: [-1193, -1174], garden: [-1262, -1075] },
+        at: [['hafa', -930, -1205, 0], ['street', -930, -1185, 4], ['court', -1193, -1172, 0], ['garden', -1230, -1070, 4.7]], cars: [['marchan', -1180, -1105]]
+    },
+    iberia: {
+        box: [-1000, -370, -500, 180],
+        solid: { gate: [-778, -31], minaret: [-771, -69], mosque: [-710, -38], cathedral: [-570, -120] }, free: { square: [-806, -45], church: [-580, -158] },
+        at: [['koweit', -862, -96, 1.4], ['square', -803, -34, 1.6], ['church', -580, -165, 0]], cars: [['koweit', -835, -78]]
+    },
+    malabata: {
+        box: [3950, -760, 4660, 60],
+        solid: { harris: [4308.1, -230.9], masjid: [4565.3, -538.8] }, free: { path: [4296, -222] },
+        at: [['harris', 4270, -210, 1.2], ['masjid', 4500, -500, 1.2]], cars: []
+    },
+    casabarata: {
+        box: [-1330, 1490, -560, 2230],
+        solid: { rowA: [-970.1, 1881.9], rowB: [-960.6, 1907.9], arcades: [-809, 1815.5], mosque: [-1076.4, 1616.2], minaret: [-1103.5, 1602] }, free: { lane: [-965.4, 1894.9], park: [-1059, 1772] }, bare: true,
+        at: [['souk', -965.4, 1894.9, 0.35], ['arcades', -788, 1822, 4.5], ['ibnziad', -1060, 1660, 3.6]], cars: []
+    },
+    makada: {
+        box: [60, 2680, 620, 3230],
+        solid: { hall: [379, 2901] }, free: { yard: [335, 2990] },
+        at: [['hall', 335, 2990, 2.6], ['round', 106, 2972, 0.7]], cars: []
+    },
+    rabat: {
+        box: [-3130, 3530, -2600, 3930],
+        solid: { marjane: [-2945, 3780] }, free: { park: [-2850, 3700], island: [-2677.3, 3666.2] },
+        at: [['marjane', -2850, 3700, 4.2], ['round', -2655, 3705, 3]], cars: []
     }
 };
 const Q = GROUPS[process.env.GROUP || 'centre'], PART = (process.env.PART || 'solid,traffic,tris,pics').split(','), GFX = process.env.GFX || 0;
@@ -58,7 +103,7 @@ if (PART.includes('solid')) {
             return o; }, [Q.box, Q.solid, Q.free, !!Q.lanes]);
         Object.assign(marks, r.s); Object.assign(free, r.f); n = Math.max(n, r.n); r.street.forEach(q => bad.things.add(q)); r.inLot.forEach(q => bad.lots.add(q)); r.shops.forEach(q => bad.shops.add(q)); r.lanes.forEach(q => bad.lanes.add(q)); }
     check('the landmarks are solid', Object.keys(Q.solid).every(k => marks[k]), JSON.stringify(marks)); check('the open places are open', Object.keys(Q.free).every(k => free[k]), JSON.stringify(free));
-    check('nothing stands in a street', n > 0 && !bad.things.size, n + ' things; ' + [...bad.things].join(' | ')); check('nothing stands in a house', !bad.lots.size, [...bad.lots].join(' | ')); if (Q.lanes) check('no wall stands in a lane', !bad.lanes.size, [...bad.lanes].slice(0, 40).join(' | ')); check('the game\'s places stand free', !bad.shops.size, [...bad.shops].join(' | '));
+    check('nothing stands in a street', (n > 0 || Q.bare) && !bad.things.size, n + ' things; ' + [...bad.things].join(' | ')); check('nothing stands in a house', !bad.lots.size, [...bad.lots].join(' | ')); if (Q.lanes) check('no wall stands in a lane', !bad.lanes.size, [...bad.lanes].slice(0, 40).join(' | ')); check('the game\'s places stand free', !bad.shops.size, [...bad.shops].join(' | '));
 }
 if (PART.includes('traffic')) {
     await open(0);

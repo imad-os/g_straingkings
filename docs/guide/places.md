@@ -126,3 +126,20 @@ Seven: four quadcopter circuits in parks, three RC plane courses over avenues. N
 ## Tesla kerbs
 
 The Tesla appears at one of five upmarket kerbs (only after Act 1 and character level 8). See [Vehicles](vehicles.md#the-tesla).
+
+## The seafront, the Marchan, Iberia and the east, as in real life
+
+Since 0.82.0 you can recognise:
+
+- **Tanger Ville station**: the glass hall, the square with its palms, the towers and hotels round it;
+- the **port**: the ferry terminal, the port's mosque with its minaret, the fishing boats at their quay;
+- the **marina**: the broad steps down from the avenue, the pontoons with sailing boats and yachts, the breakwater;
+- the **Corniche**: the promenade over the beach with its rows of palms and the big hotels behind it;
+- **Café Hafa**: its little door in the white wall, the stairs, the terraces with their tables looking over the strait;
+- the **Marchan** with the Mendoub's white palace, and **Place du Koweït** with the Mohammed V mosque, its tall minaret and the stone gate;
+- the **cathedral** near Place du Koweït, with its fluted tower and dark spire;
+- **Villa Harris** in its park at Malabata, and the hotels by the beach;
+- **Casabarata market**: the long rows of stalls under their sheets, and the arcades;
+- **Bni Makada**'s market hall, and the big shops at the roundabout of the Rabat road.
+
+You can walk down to the terraces of Café Hafa and along the pontoons. Mosques and the cathedral are seen from outside.

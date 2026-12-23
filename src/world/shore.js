@@ -3,6 +3,7 @@
 // sand running down under the water (a beach), rocks (a lawn). It is ground like any other, drawn and walked on. Where the waves
 // break, foam lies on the water (src/engine/shaders.js: shoreSand, the foam in CUT_FS). No city data changes.
 const STEP = 0.05;                                                // (a step lower than this stays open: nobody sees it)
+const open = (k) => k >= 12 && k < 14;                                // (open paving: a square, a terrace; 14, a harbour's yard, is ground like any other)
 const LAND = 8;                                                    // (the far hills' map is coarse: metres of land where the sea is drawn; from here up holes are filled as land: world.js. Only for sand that lies at the water; a lawn's holes inland are courtyards)
 const FAN = 4, SAND = 5, GREEN = 4, UNDER = 1.3;                            // (the slope ends this far under the water)
 const hash = (x, z, k) => { const s = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453; return s - Math.floor(s); };
@@ -120,8 +121,8 @@ export function risersOf(ground, tris, gAt, terAt, cx, cz, half, sea) {
             const mx = (ax + bx) / 2 + nx * 0.06, mz = (az + bz) / 2 + nz * 0.06, ya = P[a + 1], yb = P[b + 1], my = (ya + yb) / 2, h = gAt(mx, mz); let fa, fb;
             if (h === null) { const y = terAt(mx, mz); if (!(y > sea + 8)) continue; fa = Math.min(y, ya) - 0.7; fb = Math.min(y, yb) - 0.7; }      // (open earth beyond: world.js fillHoles; the sea has its wall)
             else {
-                const pl = kind >= 12 || gAt.kind >= 12, st = pl ? 0.008 : STEP;           // (step 8: on a square's open paving the small steps show too)
-                if ((kind === 1 || kind >= 12) && my - h < 0.35 && (gAt.kind === 0 || gAt.kind === 11)) continue;                             // a street's kerb: there already
+                const pl = open(kind) || open(gAt.kind), st = pl ? 0.008 : STEP;           // (step 8: on a square's open paving the small steps show too)
+                if ((kind === 1 || open(kind)) && my - h < 0.35 && (gAt.kind === 0 || gAt.kind === 11)) continue;                             // a street's kerb: there already
                 const q1 = gAt(ax + (bx - ax) * 0.04 + nx * 0.06, az + (bz - az) * 0.04 + nz * 0.06), q2 = gAt(ax + (bx - ax) * 0.96 + nx * 0.06, az + (bz - az) * 0.96 + nz * 0.06);
                 const h1 = q1 === null ? ya + h - my : q1, h2 = q2 === null ? yb + h - my : q2;
                 if (my - h < st && ya - h1 < st && yb - h2 < st) continue;
@@ -131,7 +132,7 @@ export function risersOf(ground, tris, gAt, terAt, cx, cz, half, sea) {
         }
     };
     for (let q = 0; q < tris.length; q += 2) {
-        if (tris[q] !== m) { close(); m = tris[q]; const g = ground[m]; P = g.pos; I = g.idx; kind = g.kind; E = kind === 0 || (kind > 8 && kind !== 12) ? null : new Map(); ids = new Map(); }
+        if (tris[q] !== m) { close(); m = tris[q]; const g = ground[m]; P = g.pos; I = g.idx; kind = g.kind; E = kind === 0 || (kind > 8 && kind !== 12 && kind !== 14) ? null : new Map(); ids = new Map(); }
         if (!E) continue;
         const i = tris[q + 1], t0 = id(I[i]), t1 = id(I[i + 1]), t2 = id(I[i + 2]);
         for (let e = 0; e < 3; e++) { const a = e === 0 ? t0 : e === 1 ? t1 : t2, b = e === 0 ? t1 : e === 1 ? t2 : t0; if (a === b) continue; const k = a < b ? a * 65536 + b : b * 65536 + a, w = E.get(k); if (w) w[3]++; else E.set(k, [a, b, e === 0 ? t2 : e === 1 ? t0 : t1, 1]); }

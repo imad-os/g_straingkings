@@ -170,6 +170,7 @@ function build(name) {
         I.push(act('bench', t.n_bench, t.v_bench, t.p_bench, () => { openMenu(false); E.bench(); }));
         I.push(act('measure', t.n_measure, t.v_measure, t.p_measure, () => { openMenu(false); E.measure(); }));
         I.push(act('playrec', t.n_playrec, t.v_playrec, t.p_playrec, () => { openMenu(false); E.playrec(); }));
+        if (E.know) I.push(act('know', t.n_know, t.v_know, t.p_know, () => { openMenu(false); E.know(); }));
         sec(t.ds_debug);
         I.push(opt('debug', t.n_debug, t.p_debug, OF(t), E.debug() ? 1 : 0, (i) => { if (!!i !== E.debug()) E.debugToggle(); }));
         I.push(act('fightlab', t.n_fightlab, E.fightlab() ? t.on : t.off, t.p_fightlab, () => { E.fightToggle(); openMenu(false); }));

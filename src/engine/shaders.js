@@ -158,6 +158,10 @@ vec3 wallWindows(inout vec3 albedo) {
     front = max(front, wide); shop = mix(shop, stone, wide); stone *= 1.0 - wide;
     float code = mod(v_mat.z, 15.0), si = floor(code / 3.0 + 0.01), fi = code - si * 3.0;
     float r = hash1(c.x * 7.0 + c.y * 131.0 + v_mat.z * 0.38), r2 = hash1(c.x * 3.1 + c.y * 17.0 + v_mat.z), r3 = fract(r * 7.31 + r2 * 3.17);
+    if (v_mat.z > 254.5) {                                                                      // (0.82.0) a curtain wall from afar (GLASS_FS has the near one): panes with the sky in them, with the stone's bit white bands between the floors
+        float bd = stone * clamp((0.42 - f.y) / pw.y + 0.5, 0.0, 1.0), on = step(fract(r * 5.7), u_litRatio * 0.7) * u_night * (1.0 - bd); vec3 gl = albedo * (0.5 + 0.12 * r) + u_horizon * albedo * 0.35;
+        albedo = mix(gl, vec3(0.88, 0.88, 0.86), bd); return on * vec3(0.95, 0.72, 0.45) * 0.4;
+    }
     float near = 1.0 - smoothstep(0.012, 0.035, max(pw.x, pw.y)), away = smoothstep(0.3, 0.9, max(pr.x, pr.y));                              // (the thin things: from ~20 m on they fade)
     vec3 frame = fi < 0.5 ? vec3(0.92, 0.91, 0.89) : fi < 1.5 ? vec3(0.36, 0.25, 0.17) : vec3(0.16, 0.17, 0.19);
     float gy = (g.y - 1.0) * 3.1 + 4.3;                                                         // metres above the ground floor's foot
@@ -321,6 +325,13 @@ float glassFrame(vec2 q, float shop) {       // thick on house windows, thin on 
 }
 void main() {
     float rnd = v_mat.z / 255.0, shop = step(0.5, v_mat.w);
+    if (v_mat.w > 1.5) {                     // (0.82.0) a curtain wall: its uv counts the panes; the sky in them in the glass's own colour, thin joints (thinner than a pixel: their share), some rooms lit at night
+        highp vec2 pn = floor(v_uv); vec2 pq = v_uv - pn, pw = max(fwidth(v_uv), vec2(0.04)), pl = step(pq, pw) * 0.04 / pw; highp float ph = fract(sin(dot(mod(pn, 61.0), vec2(12.99, 78.23)) + rnd * 40.0) * 437.5);
+        float on = step(float(ph), u_litRatio * 0.7) * u_night, j = min(pl.x + pl.y, 1.0);
+        vec3 deep = v_col.rgb * (0.10 + 0.05 * float(ph)) + on * vec3(0.95, 0.72, 0.45) * (0.35 + 0.4 * float(fract(ph * 17.0)));
+        vec3 c = mix(deep, v_refl * (0.35 + 1.05 * v_col.rgb), (0.5 + 0.5 * v_fr) * (1.0 - 0.6 * on) * (0.93 + 0.07 * float(fract(ph * 7.0))));
+        finish(mix(c, lightIt(v_col.rgb * 0.45 + 0.1, v_n), j)); return;
+    }
     if (glassFrame(v_uv, shop) > 0.5) { finish(lightIt(v_col.rgb, v_n)); return; }
     float lit = step(rnd, u_litRatio) * u_night, fr;
     vec3 lamp = mix(vec3(1.0, 0.68, 0.36), vec3(0.85, 0.9, 1.0), step(0.75, fract(rnd * 7.0)));

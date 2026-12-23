@@ -2,7 +2,7 @@
 // by us on one canvas (names checked on OpenStreetMap or in photos; no logo copied), and one mesh of the quads that show them: one texture and one
 // draw for each place, there only while he is near. Drawn a cell or two a call, so no frame waits for it (sheetStep, main.js).
 // newSheet({ x, z: its middle, near: metres from there (it is given back 160 m further), cells: [[name, w, h, paint(c, w, h)]...], shops: [[x, z, cell, width, height]...],
-// box: [x0, z0, x1, z1] where its shops are }): made by src/world/places/*.js. A cell's name is known in its own sheet only; a list's key too.
+// box: [x0, z0, x1, z1] where its shops are, nh: the canvas' height if not 1024 }): made by src/world/places/*.js. A cell's name is known in its own sheet only; a list's key too.
 import { Builder, mesh, canvasTexture, gl, freeMesh } from '../engine/gl.js';
 import { K } from './materials.js';
 
@@ -19,7 +19,7 @@ export function star(c, x, y, r, n) { c.beginPath(); for (let i = 0; i < n * 2; 
 export function carve(c, x, y, w, h, st, lo, hi) { for (let j = 0; j * st < h + st; j++) for (let i = 0; i * st < w + st; i++) { const px = x + i * st + (j & 1 ? st / 2 : 0), py = y + j * st * 0.8; if (px > x + w - 1 || py > y + h - 1) continue; lozenge(c, px, py, st * 0.42, st * 0.46); c.fillStyle = lo; c.fill(); lozenge(c, px, py + 1, st * 0.2, st * 0.22); c.fillStyle = hi; c.fill(); } }
 
 export function newSheet(o) {
-    const S = { x: o.x, z: o.z, r: o.near || 460, list: o.cells, shops: o.shops || [], box: o.box, cells: null, UV: {}, high: 0, Q: new Map(), cv: null, c: null, at: 0, tex: null, mesh: null, dirty: false, near: false };
+    const S = { x: o.x, z: o.z, r: o.near || 460, list: o.cells, shops: o.shops || [], box: o.box, cells: null, UV: {}, high: 0, Q: new Map(), cv: null, c: null, at: 0, tex: null, mesh: null, dirty: false, near: false, nh: o.nh || N };
     SHEETS.push(S); return S;
 }
 // where each cell lies on the canvas: rows filled from the tallest down
@@ -31,24 +31,26 @@ export function layout(S) {
         if (!r) { r = { x: 0, y, h }; y += h; rows.push(r); }
         S.UV[q[0]] = [r.x + 2, r.y + 2, q[1], q[2]]; r.x += w;
     }
-    S.high = y; if (y > N) console.warn('sheet too full', y, S.x, S.z);
+    S.high = y; if (y > S.nh) console.warn('sheet too full', y, S.x, S.z);
 }
 // the quads of a building or landmark (kept under its key: made again with its tile, the same)
 export function quadsOf(S, key) { let l = S.Q.get(key); if (!l) S.Q.set(key, l = []); else l.length = 0; S.dirty = true; return l; }
 // a cell on the wall F: from s0 to s1 along it, h0 to h1 up, d before it; glow 0..1 = how much it shines at night
 export function put(list, cell, F, s0, s1, h0, h1, d, glow) { list.push({ cell, ax: F.ax + F.tx * s0 + F.nx * d, az: F.az + F.tz * s0 + F.nz * d, bx: F.ax + F.tx * s1 + F.nx * d, bz: F.az + F.tz * s1 + F.nz * d, h0, h1, nx: F.nx, nz: F.nz, glow: glow || 0 }); }
-// the real shops of this side of a house
+// the real shops of this side of a house (those near the house are looked up once a house)
+const NEAR = []; let nearOf = null;
+function shopsNear(lot) {
+    nearOf = lot; NEAR.length = 0;
+    for (const S of SHEETS) { const B = S.box; if (!B || lot.x0 > B[2] || lot.x1 < B[0] || lot.z0 > B[3] || lot.z1 < B[1]) continue; for (const q of S.shops) if (q[0] > lot.x0 - 9 && q[0] < lot.x1 + 9 && q[1] > lot.z0 - 9 && q[1] < lot.z1 + 9) NEAR.push(S, q); }
+}
 export function signsOn(lot, F, y) {
-    if (F.w < 2) return;
-    for (const S of SHEETS) {
-        const B = S.box; if (!B || lot.x0 > B[2] || lot.x1 < B[0] || lot.z0 > B[3] || lot.z1 < B[1]) continue;
-        for (const q of S.shops) {
-            const s = (q[0] - F.ax) * F.tx + (q[1] - F.az) * F.tz, d = (q[0] - F.ax) * F.nx + (q[1] - F.az) * F.nz; if (d > 1.5 || d < -9 || s < 0 || s > F.w) continue;
-            const old = S.Q.get(q[2]); if (old && old.length && Math.abs(old.d) <= Math.abs(d) - 0.01) continue;                 // (the nearest side wins)
-            layout(S); const u = S.UV[q[2]]; if (!u) continue;
-            const w = Math.min(q[3], F.w - 0.3), l = quadsOf(S, q[2]), m = Math.max(w / 2 + 0.1, Math.min(F.w - w / 2 - 0.1, s)); l.d = d; const h = w * u[3] / u[2];
-            put(l, q[2], F, m - w / 2, m + w / 2, y + q[4], y + q[4] + h, 0.2, 0.8);
-        }
+    if (F.w < 2) return; if (nearOf !== lot) shopsNear(lot);
+    for (let i = 0; i < NEAR.length; i += 2) {
+        const S = NEAR[i], q = NEAR[i + 1], s = (q[0] - F.ax) * F.tx + (q[1] - F.az) * F.tz, d = (q[0] - F.ax) * F.nx + (q[1] - F.az) * F.nz; if (d > 1.5 || d < -9 || s < 0 || s > F.w) continue;
+        const key = q[2] + '@' + q[0] + ',' + q[1], old = S.Q.get(key); if (old && old.length && Math.abs(old.d) <= Math.abs(d) - 0.01) continue;                 // (the nearest side wins)
+        layout(S); const u = S.UV[q[2]]; if (!u) continue;
+        const w = Math.min(q[3], F.w - 0.3), l = quadsOf(S, key), m = Math.max(w / 2 + 0.1, Math.min(F.w - w / 2 - 0.1, s)); l.d = d; const h = w * u[3] / u[2];
+        put(l, q[2], F, m - w / 2, m + w / 2, y + q[4], y + q[4] + h, 0.2, 0.8);
     }
 }
 
@@ -61,7 +63,7 @@ function step(S, ex, ez, ms) {
     if (!S.near || !S.Q.size) return;
     layout(S);
     if (!S.tex) {
-        if (!S.cv) { S.cv = document.createElement('canvas'); S.cv.width = N; S.cv.height = N; S.c = S.cv.getContext('2d'); S.at = 0; return; }
+        if (!S.cv) { S.cv = document.createElement('canvas'); S.cv.width = N; S.cv.height = S.nh; S.c = S.cv.getContext('2d'); S.at = 0; return; }
         const t0 = performance.now();
         while (S.at < S.cells.length && performance.now() - t0 < (ms || 3)) { const q = S.cells[S.at++], u = S.UV[q[0]], c = S.c; c.save(); c.translate(u[0], u[1]); c.beginPath(); c.rect(-1, -1, u[2] + 2, u[3] + 2); c.clip(); q[3](c, u[2], u[3]); c.restore(); }
         if (S.at < S.cells.length) return;
@@ -71,7 +73,7 @@ function step(S, ex, ez, ms) {
     const b = new Builder(512);
     for (const l of S.Q.values()) for (const q of l) {
         const u = S.UV[q.cell]; if (!u) continue;
-        const x0 = u[0] / N, x1 = (u[0] + u[2]) / N, y0 = u[1] / N, y1 = (u[1] + u[3]) / N, g = q.glow * 255 | 0;           // (seen from outside, +s runs to the left: the picture's left edge is at s1)
+        const x0 = u[0] / N, x1 = (u[0] + u[2]) / N, y0 = u[1] / S.nh, y1 = (u[1] + u[3]) / S.nh, g = q.glow * 255 | 0;           // (seen from outside, +s runs to the left: the picture's left edge is at s1)
         const i0 = b.v(q.ax, q.h0, q.az, q.nx, 0, q.nz, x1, y1, g, 0, 0, 255, 0, K.paint, 0, 0), i1 = b.v(q.bx, q.h0, q.bz, q.nx, 0, q.nz, x0, y1, g, 0, 0, 255, 0, K.paint, 0, 0);
         const i2 = b.v(q.bx, q.h1, q.bz, q.nx, 0, q.nz, x0, y0, g, 0, 0, 255, 0, K.paint, 0, 0), i3 = b.v(q.ax, q.h1, q.az, q.nx, 0, q.nz, x1, y0, g, 0, 0, 255, 0, K.paint, 0, 0);
         b.quad(i0, i1, i2, i3);

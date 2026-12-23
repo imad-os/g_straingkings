@@ -1,0 +1,22 @@
+// (step 9 of docs/XBOX_TV_PLAN.md) node tools/city-names.mjs : the names on the shops of the whole city (cafes, restaurants, hotels, pharmacies, banks, schools ...), from OpenStreetMap
+// (data/osm/tangier-places.json.gz, ODbL) -> assets/city/names.json: [x, z, kind, Latin name, Arabic name], game frame. No person's name (doctors, lawyers, dentists are left out) and none
+// inside a place made by hand (step 8: those have their own signs).
+import fs from 'node:fs'; import zlib from 'node:zlib'; import { toXY, ORIGIN } from './lib/city-common.mjs'; import { realPlaces } from './lib/real-places.mjs';
+const P = JSON.parse(zlib.gunzipSync(fs.readFileSync('data/osm/tangier-places.json.gz'))).places, I = JSON.parse(fs.readFileSync('assets/city/index.json')), T = 256;
+// kinds: 0 cafe, 1 restaurant, 2 hotel, 3 pharmacy, 4 bank, 5 school, 6 hospital, 7 fuel, 8 post office, 9 supermarket, 10 bakery, 11 shop, 12 public building, 13 cinema / theatre / museum
+const KIND = { cafe: 0, bar: 0, restaurant: 1, fast_food: 1, hotel: 2, guest_house: 2, hostel: 2, pharmacy: 3, bank: 4, bureau_de_change: 4, money_transfer: 4, school: 5, kindergarten: 5, college: 5, university: 5, hospital: 6, clinic: 6, post_office: 8, supermarket: 9, convenience: 9, mall: 9, bakery: 10, pastry: 10, library: 12, townhall: 12, community_centre: 12, marketplace: 12, cinema: 13, theatre: 13, museum: 13, arts_centre: 13 };
+const pip = (q, x, z) => { let r = false; for (let i = 0, j = q.length - 1; i < q.length; j = i++) if ((q[i][1] > z) !== (q[j][1] > z) && x < (q[j][0] - q[i][0]) * (z - q[i][1]) / (q[j][1] - q[i][1]) + q[i][0]) r = !r; return r; };
+const AR = /[؀-ۿ]/, clean = s => s.replace(/[ⴰ-⵿]+/g, ' ').replace(/\s+/g, ' ').replace(/^[\s\-–|,/]+|[\s\-–|,/]+$/g, '').trim();
+const parts = (n, ar) => { const w = clean(n).split(' '), la = w.filter(x => !AR.test(x)).join(' '), a = w.filter(x => AR.test(x)).join(' '); return [clean(la), clean(ar || a)]; };
+const out = [], seen = new Set(), REG = realPlaces(); let hand = 0;
+for (const p of P) {
+    const t = p.t, k = KIND[t.amenity] ?? KIND[t.tourism] ?? KIND[t.shop] ?? (t.shop && !/^(vacant|yes)$/.test(t.shop) ? 11 : undefined); if (!t.name || k === undefined) continue;
+    if (/\b(dr|docteur|avocat|notaire|cabinet|me)\b|دكتور|محام|موثق/i.test(t.name)) continue;                                           // (a person's practice)
+    let x = 0, z = 0; const n = p.g.length / 2; for (let i = 0; i < p.g.length; i += 2) { const q = toXY(p.g[i], p.g[i + 1]); x += q[0] - ORIGIN[0]; z += q[1] - ORIGIN[1]; } x /= n; z /= n;
+    if (REG.some(R => x > R.box[0] && x < R.box[2] && z > R.box[1] && z < R.box[3] && pip(R.region, x, z))) { hand++; continue; }
+    const [la, ar] = parts(t.name, t['name:ar']); if (!la && !ar || (la || ar).length < 3) continue; const key = Math.round(x / 25) + ',' + Math.round(z / 25) + (la || ar).toLowerCase().slice(0, 9); if (seen.has(key)) continue; seen.add(key);
+    out.push([Math.round(x * 10) / 10, Math.round(z * 10) / 10, k, la.slice(0, 34), ar.slice(0, 30)]);
+}
+const DIR = process.env.CITY || 'assets/city', IX = JSON.parse(fs.readFileSync(DIR + '/index.json')); IX.shopNames = out.length; fs.writeFileSync(DIR + '/index.json', JSON.stringify(IX));
+out.sort((a, b) => a[2] - b[2] || a[0] - b[0]); fs.writeFileSync((process.env.CITY || 'assets/city') + '/names.json', JSON.stringify({ v: 1, license: 'Names: OpenStreetMap contributors, ODbL', n: out }));
+const c = {}; for (const q of out) c[Math.floor(q[0] / T) + ',' + Math.floor(q[1] / T)] = (c[Math.floor(q[0] / T) + ',' + Math.floor(q[1] / T)] || 0) + 1; console.log(out.length, 'names (', hand, 'left to the places made by hand )', 'cells', Object.keys(c).length, 'fullest', Math.max(...Object.values(c)), 'tiles in the map', I.tiles.length);
