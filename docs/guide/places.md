@@ -20,7 +20,22 @@ outlines, with their real floors and colours as far as open photos show them. Yo
 - the white palace of the **Mendoubia** gardens with its two cannons, and **St Andrew's church** up the hill.
 
 The cinema, the cafés and shops there carry their real names. They are scenery: nothing of the crime story happens in them. Cars now
-drive round the square too (Rue de la Liberté, Rue d'Angleterre, Rue de la Plage, Rue d'Italie, Rue San Francisco). The other well-known places follow one by one.
+drive round the square too (Rue de la Liberté, Rue d'Angleterre, Rue de la Plage, Rue d'Italie, Rue San Francisco).
+
+## The centre, as in real life
+
+Since 0.80.0 the modern centre is built the same way, from Place de France to Place des Nations. You can recognise:
+
+- the **terrace with the cannons** (Sour Al Maagazine) on Boulevard Pasteur: four bronze cannons, brick lines in the paving, the garden below it;
+- **Place de France** with the walls, gate and red arcade of the **French consulate** and its garden, the clipped ficus trees, the **Gran Café de Paris**;
+- **Boulevard Pasteur**: the tower of tiles of **Dar Al Salaf**, the old corner house **Bolsa**, the round white tower where the boulevard turns;
+- the **Gran Teatro Cervantes** (1913) with its yellow and blue sign, on the slope below the boulevard;
+- **Boulevard Mohammed V**: **Bank Al-Maghrib** with its stone portal and two palms, the court house behind it, the black street lamps with two lanterns;
+- the **French church** with its tall square tower at the end of Rue Omar Ibn Khattab;
+- **Place des Nations** with its palms.
+
+The houses between them stand on their real outlines. Where nobody has published a photo of a house, its floors and colours follow its neighbours.
+The other well-known places follow one by one.
 
 ## Police stations
 

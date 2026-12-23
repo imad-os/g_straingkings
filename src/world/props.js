@@ -1,6 +1,6 @@
 // Street lamps and palm trees, built into the chunks' meshes (no textures: shapes + shader patterns).
 import { rng } from '../engine/math.js';
-import { K } from './materials.js';
+import { K, L } from './materials.js';
 
 // a tube from (x0,y0,z0) to (x1,y1,z1), radius r0 -> r1, n sides
 export function tube(b, x0, y0, z0, x1, y1, z1, r0, r1, n, col, ao0, ao1, kind, v0, v1) {
@@ -98,13 +98,13 @@ export function tree(b, bA, x, y, z, seed, maxR) {
         tube(b, tx, y + h0 - 0.05, tz, tx + Math.cos(a) * d, cy - ch * 0.15, tz + Math.sin(a) * d, small ? 0.07 : 0.1, 0.05, 5, BARK, 180, 200, K.paint);
     }
     // the solid crown: an ellipsoid, darker underneath
-    const NS = 9, NR = 5, base = b.n, dk = leaves.k ? 0.62 : 1, dark = [green[0] * 0.75 * dk | 0, green[1] * 0.78 * dk | 0, green[2] * 0.75 * dk | 0];
+    const NS = 9, NR = 5, base = b.n, dk = leaves.k ? 0.62 : 1, dark = [green[0] * 1.55 * dk | 0, green[1] * 1.5 * dk | 0, green[2] * 1.4 * dk | 0];
     for (let j = 0; j <= NR; j++) {
         const v = j / NR, ph = (v - 0.5) * Math.PI, cp = Math.cos(ph), sp = Math.sin(ph);
         for (let i = 0; i <= NS; i++) {
             const th = i / NS * 6.2832, nx = Math.cos(th) * cp, nz = Math.sin(th) * cp, ny = sp;
             const r = cr * 0.82 * (1 + (R() - 0.5) * 0.12);
-            b.v(tx + nx * r, cy + ny * ch * 0.82, tz + nz * r, nx, ny, nz, 0, 0, dark[0], dark[1], dark[2], 110 + 120 * v | 0, 0, K.paint, 0, 0);
+            b.v(tx + nx * r, cy + ny * ch * 0.82, tz + nz * r, nx, ny, nz, i * cr * 0.42, v * cr * 1.3, dark[0], dark[1], dark[2], 120 + 120 * v | 0, L.grass, 0, 0, 0);          // (0.80.0: leaves' texture, matt: it shone like plastic)
         }
     }
     for (let j = 0; j < NR; j++) for (let i = 0; i < NS; i++) { const a = base + j * (NS + 1) + i; b.quad(a, a + 1, a + NS + 2, a + NS + 1); }

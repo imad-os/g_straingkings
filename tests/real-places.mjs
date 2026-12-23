@@ -1,0 +1,70 @@
+// (step 8 of docs/XBOX_TV_PLAN.md) the popular places as in real life, group by group: the landmarks are there and solid, nothing stands in a street or in a house,
+// the game's own places round them still have their doors, the traffic flows, the triangles stay in the budget; pictures by day, at sunset and at night.
+//   SDK=/path/to/mypc-sdk.js node tests/real-places.mjs <out folder>      (GROUP=centre; PART=solid|traffic|tris|pics; GFX=0..5; each part under a minute or so)
+import { createRequire } from 'node:module';
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+const req = createRequire(import.meta.url), { chromium } = req('playwright');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), OUT = path.resolve(process.argv[2] || 'shots'), SDK = process.env.SDK || path.resolve(ROOT, '../g/sdk/mypc-sdk.js');
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.ktx2': 'image/ktx2', '.woff2': 'font/woff2' };
+// box = [x0, z0, x1, z1]; solid = points inside a landmark, free = points that must be open; at = where he stands [name, x, z, heading]; cars = where the traffic is watched
+const GROUPS = {
+    centre: {
+        box: [-260, -230, 800, 712],
+        solid: { consulate: [-146, -76], cervantes: [66, -140], bank: [469, 382], court: [452, 456], church: [410, 658] },
+        free: { terrace: [0, -28], square: [-60, -36], nations: [660, 420], garden: [440, 575] },
+        at: [['terrace', 3, -22, 0], ['france', -60, -36, 0], ['salaf', 121, 44, 1.2], ['corner', 262, 105, 1], ['bank', 500, 340, 0], ['nations', 735, 452, 0], ['church', 436, 580, 0]],
+        cars: [['france', -60, -36], ['corner', 262, 105], ['nations', 690, 460]]
+    }
+};
+const Q = GROUPS[process.env.GROUP || 'centre'], PART = (process.env.PART || 'solid,traffic,tris,pics').split(','), GFX = process.env.GFX || 0;
+if (!Q || PART.some(p => !['solid', 'traffic', 'tris', 'pics'].includes(p))) { console.log('FAIL  no such group or part'); process.exit(1); }
+fs.mkdirSync(OUT, { recursive: true });
+const server = await new Promise(res => { const s = http.createServer((q, r) => {
+    const u = decodeURIComponent(q.url.split('?')[0]), f = process.env.GAMEJS && u === '/dist/game.js' ? process.env.GAMEJS : path.join(ROOT, u === '/' ? 'index.html' : u);
+    if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); r.end(); return; }
+    r.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); }).listen(0, () => res(s)); });
+const browser = await chromium.launch({ executablePath: process.env.PWCHROME || undefined, args: ['--use-gl=angle', '--use-angle=' + (process.env.ANGLE || 'd3d11'), '--ignore-gpu-blocklist'] });
+const page = await (await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1, locale: 'en-US' })).newPage();
+await page.route('**/mypc-sdk.js', r => r.fulfill({ path: SDK, contentType: 'text/javascript' }));
+const errors = []; page.on('pageerror', e => errors.push(e.message));
+let fails = 0; const check = (n, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + n + (info ? '  ' + info : '')); if (!ok) fails++; };
+const open = async (tod, gfx) => { await page.goto(`http://localhost:${server.address().port}/index.html?dev&nostory&fresh&gfx=${gfx === undefined ? GFX : gfx}&res=1280&tod=${tod}&weather=clear&nosound`);
+    await page.waitForFunction(() => window.SK && window.SK.player && window.SK.player.on, null, { polling: 500, timeout: 120000 }); await page.evaluate(() => { if (window.SK.cop) window.SK.cop.nextT = 9999; }); };
+const settle = async () => { await page.waitForTimeout(500); await page.waitForFunction(() => !window.SK.LOAD.on && !window.SK.streamingBusy(), null, { polling: 200, timeout: 60000 }).catch(() => {}); await page.waitForTimeout(600); };
+const go = async (x, z, h) => { await page.evaluate(([x, z, h]) => window.SK.walkTo(x, z, h || 0), [x, z, h]); await settle(); };
+if (PART.includes('solid')) {
+    await open(0); const bad = { things: new Set(), lots: new Set(), shops: new Set() }, marks = {}, free = {}; let n = 0;
+    for (const [, x, z, h] of Q.at) { await go(x, z, h);
+        const r = await page.evaluate(([B, solid, free]) => { const K = window.SK, g = K.geo, P = K.player, o = { s: {}, f: {} }, near = (x, z) => Math.hypot(x - P.x, z - P.z) < 170;
+            for (const k in solid) if (near(...solid[k])) o.s[k] = !!g.insideLot(...solid[k]); for (const k in free) if (near(...free[k])) o.f[k] = !g.insideLot(...free[k]);
+            const T = K.things.filter(q => q[1] > B[0] && q[1] < B[2] && q[2] > B[1] && q[2] < B[3]), nm = q => q[0] + ' ' + q[1].toFixed(0) + ',' + q[2].toFixed(0);
+            // (for each that is wrong: the nearest spot a metre clear of streets and houses)
+            const clear = (x, z, m) => ![[0, 0], [m, 0], [-m, 0], [0, m], [0, -m]].some(([a, c]) => g.onStreet(x + a, z + c, 0) || g.insideLot(x + a, z + c)), to = q => { for (let r = 0.5; r < 14; r += 0.5) for (let a = 0; a < 6.28; a += 0.26) { const x = q[1] + Math.cos(a) * r, z = q[2] + Math.sin(a) * r; if (clear(x, z, 0.9)) return nm(q) + ' -> ' + x.toFixed(1) + ',' + z.toFixed(1); } return nm(q); };
+            o.n = T.length; o.street = T.filter(q => near(q[1], q[2]) && g.onStreet(q[1], q[2], 0)).map(to); o.inLot = T.filter(q => near(q[1], q[2]) && g.insideLot(q[1], q[2])).map(to);
+            o.shops = K.shopList.filter(S => near(S.x, S.z) && g.insideLot(S.px === undefined ? S.x : S.px, S.pz === undefined ? S.z : S.pz)).map(S => S.id + ' ' + Math.round(S.x) + ',' + Math.round(S.z)); return o; }, [Q.box, Q.solid, Q.free]);
+        Object.assign(marks, r.s); Object.assign(free, r.f); n = Math.max(n, r.n); r.street.forEach(q => bad.things.add(q)); r.inLot.forEach(q => bad.lots.add(q)); r.shops.forEach(q => bad.shops.add(q)); }
+    check('the landmarks are solid', Object.keys(Q.solid).every(k => marks[k]), JSON.stringify(marks)); check('the open places are open', Object.keys(Q.free).every(k => free[k]), JSON.stringify(free));
+    check('nothing stands in a street', n > 0 && !bad.things.size, n + ' things; ' + [...bad.things].join(' | ')); check('nothing stands in a house', !bad.lots.size, [...bad.lots].join(' | ')); check('the game\'s places stand free', !bad.shops.size, [...bad.shops].join(' | '));
+}
+if (PART.includes('traffic')) {
+    await open(0);
+    for (const [name, X, Z] of Q.cars) { await go(X, Z, 0);
+        const r = await page.evaluate(async ([X, Z, S]) => { const K = window.SK, still = new Map(); for (const m of K.world.cars.moving) { m.x = m.z = 1e9; m.far = true; m.road = null; }
+            let near = 0, worst = 0, who = ''; const all = new Set(), t0 = performance.now(); while (performance.now() - t0 < S * 1000) { await new Promise(r => setTimeout(r, 500));
+                let n = 0; for (const m of K.world.cars.moving) { const x = m.x, z = m.z; if (Math.hypot(x - X, z - Z) > 120) { still.delete(m); continue; } n++; all.add(m);
+                    const e = still.get(m); if (!e || Math.hypot(e[0] - x, e[1] - z) > 1) still.set(m, [x, z, performance.now()]); else { const t = (performance.now() - e[2]) / 1000; if (t > worst) { worst = t; who = `${x.toFixed(0)},${z.toFixed(0)} why ${m.why}`; } } } near = Math.max(near, n); }
+            return { near, all: all.size, worst: +worst.toFixed(1), who }; }, [X, Z, +process.env.SECS || 50]);
+        check('the traffic flows: ' + name, r.near > 0 && r.worst < 40, JSON.stringify(r)); }
+}
+// what a frame draws, looking round (the TV: about 140 thousand triangles a frame at 30, 70 at 60; the centre in 0.79.0, measured the same way: Detailed 149k on average, 203k at most, Light 55k and 70k)
+if (PART.includes('tris')) for (const [gfx, name, top] of [[0, 'Detailed', 200000], [2, 'Light', 95000]]) {
+    await open(0, gfx); let sum = 0, n = 0, max = 0, where = '';
+    for (const [k, x, z] of Q.at) for (const h of [0, 2.1, 4.2]) { await page.evaluate(([x, z, h]) => window.SK.walkTo(x, z, h), [x, z, h]); if (!h) await settle(); else await page.waitForTimeout(700); const t = await page.evaluate(() => window.SK.stats.tris); sum += t; n++; if (t > max) { max = t; where = k + ' ' + h; } }
+    check('triangles, ' + name, n > 0 && max < top && sum / n < top * 0.75, `average ${Math.round(sum / n / 1000)}k, most ${Math.round(max / 1000)}k at ${where}`);
+}
+if (PART.includes('pics')) for (const tod of (process.env.TODS || '0,1,2').split(',')) { await open(tod); for (const [n, x, z, h] of Q.at) { await go(x, z, h); await page.screenshot({ path: path.join(OUT, `${n}_${tod}.png`) }); } }
+check('no page errors', !errors.length, errors.slice(0, 3).join(' | '));
+console.log(fails ? fails + ' failed' : 'all passed'); await browser.close(); server.close(); process.exit(fails ? 1 : 0);

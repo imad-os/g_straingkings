@@ -154,7 +154,9 @@ vec3 wallWindows(inout vec3 albedo) {
     highp vec2 g = vec2(v_uv.x * 0.571429, v_uv.y * 0.645161), c = floor(g);
     vec2 f = g - c, pr = vec2(fwidth(g.x), fwidth(g.y)), pw = clamp(pr, 0.0005, 1.0);
     float ex = v_mat.w, stone = step(127.5, ex); ex -= 128.0 * stone; float shop = step(63.5, ex); ex -= 64.0 * shop;
-    float front = step(31.5, ex), nf = ex - 32.0 * front, code = mod(v_mat.z, 15.0), si = floor(code / 3.0 + 0.01), fi = code - si * 3.0;
+    float front = step(31.5, ex), nf = ex - 32.0 * front, wide = shop * (1.0 - front);         // (wide: a front of bands of glass; its shops are in the stone's bit)
+    front = max(front, wide); shop = mix(shop, stone, wide); stone *= 1.0 - wide;
+    float code = mod(v_mat.z, 15.0), si = floor(code / 3.0 + 0.01), fi = code - si * 3.0;
     float r = hash1(c.x * 7.0 + c.y * 131.0 + v_mat.z * 0.38), r2 = hash1(c.x * 3.1 + c.y * 17.0 + v_mat.z), r3 = fract(r * 7.31 + r2 * 3.17);
     float near = 1.0 - smoothstep(0.012, 0.035, max(pw.x, pw.y)), away = smoothstep(0.3, 0.9, max(pr.x, pr.y));                              // (the thin things: from ~20 m on they fade)
     vec3 frame = fi < 0.5 ? vec3(0.92, 0.91, 0.89) : fi < 1.5 ? vec3(0.36, 0.25, 0.17) : vec3(0.16, 0.17, 0.19);
@@ -172,13 +174,16 @@ vec3 wallWindows(inout vec3 albedo) {
                 emit = (win * (1.0 - roll) * vec3(1.0, 0.85, 0.65) * 0.5 * step(0.25, r2) + sign * sign * b * 0.8) * u_night;
             } else {
                 float w = step(0.32, f.x) * step(f.x, 0.68) * step(1.1, gy) * step(gy, 3.0);
-                albedo = mix(albedo, vec3(0.09, 0.1, 0.12) + u_horizon * 0.08, w); emit = w * step(r, u_litRatio) * u_night * vec3(1.0, 0.66, 0.36) * 0.6;
+                vec2 gq = vec2((f.x - 0.32) / 0.36, (gy - 1.1) / 1.9); float gb = near * w * clamp(step(gq.x, 0.07) + step(0.93, gq.x) + step(gq.y, 0.05) + step(0.95, gq.y) + step(abs(gq.x - 0.5), 0.03), 0.0, 1.0);   // (0.80.0: its frame and its iron bars)
+                float bars = near * w * clamp(step(0.84, fract(gq.x * 8.0)) + step(0.9, fract(gq.y * 4.0)), 0.0, 1.0);
+                albedo = mix(albedo, vec3(0.09, 0.1, 0.12) + u_horizon * 0.08, w); albedo = mix(albedo, frame, gb); albedo = mix(albedo, vec3(0.06, 0.06, 0.065), bars); emit = w * step(r, u_litRatio) * u_night * vec3(1.0, 0.66, 0.36) * 0.6;
             }
         } else albedo *= 0.82 + 0.18 * smoothstep(-0.4, 1.8, gy);                              // (a side wall's foot: dirtier)
         return emit;
     }
     if (c.y > nf - 0.5) return emit;                                                            // the parapet
     vec2 lo = vec2(0.312, 0.274), hi = vec2(0.688, 0.774);
+    lo.x -= 0.25 * wide; hi.x += 0.25 * wide;
     if (front < 0.5) {                                                                          // a side wall: some bays are blank, some a bathroom's small window
         if (r3 < 0.2) return emit;
         if (r3 < 0.36) { lo = vec2(0.42, 0.52); hi = vec2(0.58, 0.774); }
@@ -193,7 +198,7 @@ vec3 wallWindows(inout vec3 albedo) {
 #endif
     vec2 a = clamp((f - lo) / pw + 0.5, 0.0, 1.0) * clamp((hi - f) / pw + 0.5, 0.0, 1.0); float open = mix(a.x * a.y, 0.19, away);                   // (windows smaller than a pixel: their share, no sparkle)
     float st = hash1(c.x * 5.3 + c.y * 29.0 + v_mat.z * 1.7), hw = (hi.x - lo.x) * 0.5, small = step(hw, 0.1);
-    vec3 shut = si < 0.5 ? vec3(0.25, 0.45, 0.59) : si < 1.5 ? vec3(0.27, 0.47, 0.36) : si < 2.5 ? vec3(0.8, 0.79, 0.76) : si < 3.5 ? vec3(0.47, 0.32, 0.22) : vec3(0.2, 0.35, 0.47);
+    vec3 shut = si < 0.5 ? vec3(0.25, 0.45, 0.59) : si < 1.5 ? vec3(0.27, 0.47, 0.36) : si < 2.5 ? vec3(0.8, 0.79, 0.76) : si < 3.5 ? vec3(0.26, 0.165, 0.115) : vec3(0.2, 0.35, 0.47);
     float slat = 1.0 - near * 0.35 * step(0.62, fract(f.y * 38.0));
     // glass: a dark room, curtains, the sky; its frame and bars
     vec2 w = clamp((q - lo) / (hi - lo), 0.0, 1.0); vec2 e = step(lo, q) * step(q, hi); rev = 1.0 - e.x * e.y;
@@ -202,11 +207,11 @@ vec3 wallWindows(inout vec3 albedo) {
     vec3 room = mix(vec3(0.07, 0.08, 0.1) + u_horizon * (0.08 + 0.1 * w.y), vec3(0.55, 0.52, 0.47), cur * 0.6);
     vec3 pane = mix(mix(room, frame, 0.24), mix(room, frame, bar), near);
     // closed (or half closed) shutters lie in the opening
-    float closed = (1.0 - small) * (step(0.5, st) * step(st, 0.68) + step(0.68, st) * step(st, 0.8) * step(f.x, 0.5));
+    float closed = (1.0 - small) * (1.0 - wide) * (step(0.5, st) * step(st, 0.68) + step(0.68, st) * step(st, 0.8) * step(f.x, 0.5));
     vec3 hole = mix(mix(pane, albedo * (0.42 + 0.3 * step(q.y, lo.y)), rev), shut * slat * (1.0 - near * 0.6 * step(abs(f.x - 0.5), 0.006)), closed);
     // open shutters folded on the wall, the sill and its shade
     float dx = abs(f.x - 0.5) - hw, sidep = step(0.0, dx) * step(dx, hw) * a.y * (1.0 - small);
-    sidep *= step(st, 0.5) + (step(0.68, st) * step(st, 0.8) * step(0.5, f.x)); sidep *= 1.0 - away;
+    sidep *= step(st, 0.5) + (step(0.68, st) * step(st, 0.8) * step(0.5, f.x)); sidep *= (1.0 - away) * (1.0 - wide);
     float sx = step(lo.x - 0.03, f.x) * step(f.x, hi.x + 0.03), sill = sx * step(lo.y - 0.035, f.y) * step(f.y, lo.y) * near, shade = sx * step(lo.y - 0.075, f.y) * step(f.y, lo.y - 0.035) * near;
     albedo *= 1.0 - 0.25 * shade;
     albedo = mix(albedo, vec3(0.86, 0.85, 0.82), sill * (1.0 - sidep));
@@ -323,6 +328,8 @@ void main() {
     if (shop > 0.5) {                        // a shop: a dim room, displays, ceiling lights
         float on = step(0.25, rnd);
         vec3 tint = vec3(0.5 + 0.5 * fract(rnd * 5.7), 0.45 + 0.4 * fract(rnd * 9.1), 0.4 + 0.4 * fract(rnd * 3.3));
+        float kd = fract(rnd * 11.3), up = v_uv.y;                                          // (0.80.0: what kind of shop: goods on shelves, clothes, a cafe, an office or bank)
+        if (kd < 0.34) {
         // (0.76.0) three shelves of goods: every thing its own height, width and colour, darker at the shelf above; a lamp strip on the ceiling
         float sy = (v_uv.y - 0.06) * 3.9, row = floor(sy), ly = fract(sy), cx = v_uv.x * (7.0 + row * 2.0) + rnd * 3.0, col = floor(cx), lx = abs(fract(cx) - 0.5) * 2.0;
         float h1 = fract(sin(col * 7.1 + row * 3.7 + rnd * 13.0) * 43.7), h2 = fract(h1 * 17.3), in3 = step(0.0, row) * step(row, 2.5);
@@ -330,6 +337,27 @@ void main() {
         vec3 goods = mix(tint, h2 < 0.35 ? vec3(0.62, 0.3, 0.24) : h2 < 0.6 ? vec3(0.24, 0.36, 0.46) : h2 < 0.8 ? vec3(0.66, 0.58, 0.42) : vec3(0.28, 0.4, 0.3), 0.6);
         room = mix(vec3(0.13, 0.12, 0.11) * (0.6 + 0.6 * v_uv.y), vec3(0.3, 0.23, 0.17), in3 * step(ly, 0.09));
         room = mix(room, goods * (0.62 - 0.22 * ly) * (1.0 - 0.35 * lx * lx), item);
+        } else if (kd < 0.6) {                                                                // clothes on figures before a pale wall, folded piles behind them
+            float cx = v_uv.x * 3.0 + rnd * 5.0, c = floor(cx), px = fract(cx) - 0.5, h1 = fract(sin(c * 7.1 + rnd * 13.0) * 43.7), h2 = fract(h1 * 17.3), y = (up - 0.1) / 0.66;
+            float w = 0.2 - 0.065 * smoothstep(0.3, 0.6, y) + 0.09 * smoothstep(0.62, 0.84, y) - 0.17 * smoothstep(0.88, 1.0, y), leg = step(0.5, h2) * step(y, 0.46);
+            float body = step(abs(px), mix(w, 0.145, leg)) * step(0.0, y) * step(y, 1.0) * (1.0 - leg * step(abs(px), 0.014));
+            float head = step(length(vec2(px * 1.1, y - 1.1)), 0.085);
+            vec3 cloth = mix(vec3(0.15 + 0.6 * h1, 0.16 + 0.35 * fract(h1 * 5.3), 0.18 + 0.5 * h2), tint, 0.25);
+            room = mix(vec3(0.42, 0.4, 0.37), tint * 0.55, 0.35) * (0.55 + 0.35 * up); room *= 1.0 - 0.28 * step(abs(up - 0.52), 0.012) - 0.25 * step(up, 0.09);
+            room = mix(room, mix(cloth, cloth * 0.35, leg) * (1.0 - 0.45 * px * px / (w * w + 0.002)) * 0.75, body); room = mix(room, vec3(0.62, 0.58, 0.53) * 0.8, head);
+        } else if (kd < 0.82) {                                                               // a cafe: dark wood, a counter with bottles at the back, round lamps, chairs
+            float cx = v_uv.x * 4.0 + rnd * 3.0, px = abs(fract(cx) - 0.5), bt = fract(v_uv.x * 19.0);
+            room = mix(vec3(0.16, 0.115, 0.08), vec3(0.26, 0.19, 0.13), smoothstep(0.35, 0.9, up));
+            room = mix(room, vec3(0.2 + 0.25 * fract(floor(v_uv.x * 19.0) * 0.37), 0.26, 0.17) * 0.8, step(0.52, up) * step(up, 0.6 + 0.04 * fract(floor(v_uv.x * 19.0) * 0.61)) * step(0.3, bt) * step(bt, 0.75));
+            room = mix(room, vec3(0.32, 0.22, 0.14), step(0.4, up) * step(up, 0.45)); 
+            float chair = step(up, 0.33) * (step(abs(px - 0.24), 0.025) + step(abs(up - 0.31), 0.02) * step(px, 0.26) + step(abs(up - 0.17), 0.012) * step(px, 0.26));
+            room = mix(room, vec3(0.05, 0.04, 0.035), min(chair, 1.0));
+            float ld = length(vec2((fract(v_uv.x * 3.0) - 0.5) * 1.1, (up - 0.75) * 1.6)); room += vec3(1.0, 0.72, 0.4) * (step(ld, 0.055) * 0.75 + 0.12 * smoothstep(0.42, 0.0, ld)) * on;
+        } else {                                                                              // an office or a bank: a pale blind with a coloured band, two posters
+            room = vec3(0.46, 0.48, 0.49) * (0.65 + 0.35 * up) * (1.0 - 0.1 * step(0.5, fract(up * 26.0)));
+            room = mix(room, tint * 0.6, step(0.34, up) * step(up, 0.44));
+            float pa = step(abs(abs(v_uv.x - 0.5) - 0.24), 0.11) * step(0.5, up) * step(up, 0.8); room = mix(room, mix(vec3(0.7), tint * vec3(0.4, 0.7, 1.0), step(0.6, fract(up * 5.0 + v_uv.x * 2.0))), pa);
+        }
         room += on * vec3(1.0, 0.88, 0.7) * smoothstep(0.03, 0.0, abs(v_uv.y - 0.92)) * step(abs(fract(v_uv.x * 2.0) - 0.5), 0.36) * 0.5;
         room *= 0.35 + on * (0.25 + 0.9 * u_night);
         fr = 0.05 + 0.08 * (1.0 - v_uv.y);

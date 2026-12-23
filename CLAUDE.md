@@ -906,6 +906,15 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   quit mid-music continues on the next ride). Every vehicle with the radio goes through the one `inCar` edge in main.js (stolen /
   police / patrol cars too; boats and aircraft have no radio). Dev: `SK.openAppId`. Check: `tests/radio.mjs` section 4 (needs the newer SDK
   `_ref/g/sdk`: the old one lacks `MyPC.back`).
+- **0.80.0 the centre as in real life** (step 8, item 3, group 1 of `docs/XBOX_TV_PLAN.md`; owner 2026-12-23: "Ok go for the rest do all steps needed": one release a group, then step 9, without asking):
+  Place de France, the terrace with the cannons, Boulevard Pasteur, Gran Teatro Cervantes, Boulevard Mohammed V, Place des Nations, the French church. **One file per place** `src/world/places/<id>.js`
+  (landmarks `draw: { number: fn }`, signs, `things`, `lamp(x, z)`, `lively`, a `chunk` hook), registered in `PLACES` of `landmarks.js`; shared pieces in **`src/world/placekit.js`**; `sheets.js` = one sheet a place.
+  Landmark numbers in use: 1-14, 20-22. `tools/lib/real-places.mjs`: `auto: true` (every other known outline: OpenStreetMap's, then Microsoft's), `fill` (what a house nobody has a photo of looks like:
+  `fillLook`; looks read off photos have `v` >= 1024), `clear` (open ground, cut out of every house nobody chose: a fuel station's forecourt too), `paved`, `lawns`, `level`, `bare` (no street trees), `walls()`,
+  `round()`. Builder: `BLOCKS=<file> LOTS=<file> node tools/build-city.mjs --places --workers 3` (first ~70 s, then ~11 s), then `node tools/build-pvs.mjs --workers 3`. A painted shutter is ribbed metal, not brown
+  planks (`shutLayer`: the plank texture is brown whatever the colour). `L.stone` is dark brown: pale stone = `L.plaster` / `L.curb`. Four kinds of shop window in `GLASS_FS`. A picture taken from inside a
+  building shows beams in the air: move the camera. Triangles there: Detailed 135k on average (0.79.0: 149k), Light 54k. Test: `tests/real-places.mjs` (`GROUP=`, `PART=solid|traffic|tris|pics`): it names a free
+  spot for everything that stands wrong; add a group there for each new one.
 - **0.79.0 the Grand Socco as in real life** (step 8 of `docs/XBOX_TV_PLAN.md`, item 2: the trial; owner: "make the tangier city similar to real life, that I just drive in a place I
   should recognise it", "Use real names"; **the other places start when he says this one is right**). A place = `tools/lib/real-places.mjs` (region, cobbles, landmarks by points, real
   houses by their number in the open outlines with floors / colours / windows read off photos) -> `node tools/build-city.mjs --places --workers 3` (only its tiles, ~30 s; `BLOCKS=<file>`

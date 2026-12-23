@@ -18,7 +18,7 @@ import { terraces } from './terrace.js';
 import { baseChunk, BASES, baseClear } from './bases.js';
 import { bayChunk, BAYS, bayClear } from './bays.js';
 import { parkChunk, PARKS, parkClear } from './parkings.js';
-import { placeChunk, gateLots, placeLamp, lantern, settsAt, lively } from './landmarks.js';
+import { placeChunk, gateLots, placeLamp, settsAt, lively } from './landmarks.js';
 
 export const CH = 64;
 const TILES = [];                                    // every tile, to loop over without an iterator (no garbage)
@@ -708,7 +708,7 @@ const GROUND = [[150, 150, 152, L.asphalt, 6], [222, 216, 204, L.paving, 2], [17
     [150, 168, 118, L.grass, 5], [238, 224, 196, L.sand, 7], [226, 218, 204, L.paving, 3], [188, 184, 176, L.curb, 6],
     [190, 158, 118, L.sand, 5],   // (0.62.0: 8 earth: a douar's dirt lanes)
     [238, 224, 196, L.sand, 7], [176, 170, 160, L.plaster2, 4],
-    [134, 124, 112, L.cobble, 1.7], [212, 200, 180, L.cobble, 1.15]];   // (11: a popular place's cobbled streets, 12 its pale paving)
+    [134, 124, 112, L.cobble, 1.7], [212, 200, 180, L.cobble, 1.15], [232, 218, 192, L.plaster, 3]];   // (11: a popular place's cobbled streets, 12 its pale paving, 13 a terrace's slabs)
 // (0.76.0: 9 the beach's slope into the sea, 10 rocks)
 const NEARR = [];
 let drawnKind = 0;                                                 // (drawnAt: the kind of ground it met)
@@ -817,7 +817,7 @@ function stepTile(t, t0, budget) {
             // 0.9.4: the props (lamps, signal poles, terraces, trunks) in their own mesh: drawn only as far as the leaves (G.cut);
             // they were drawn to the end of the streets (400 m) and were most of the triangles on the TV (the Corniche: 98k of 172k)
             if (!world.town) gateLots(d.lots, ux, uz, groundAt);                            // (step 8: Bab Al Fahs stands on two pavements, in no block)
-            for (const p of d.lamps) (!world.town && placeLamp(p[0], p[2]) ? lantern : lamp)(sbP, p[0], p[1], p[2], p[3], p[4], GLOW);
+            for (const p of d.lamps) ((!world.town && placeLamp(p[0], p[2])) || lamp)(sbP, p[0], p[1], p[2], p[3], p[4], GLOW);
             const poles = signals.byChunk.get(Math.floor((ccx - world.bx) / CH) * 4096 + Math.floor((ccz - world.bz) / CH));
             if (poles) for (const pl of poles) signalPole(sbP, pl, K.paint);
             const P = [];                                               // (0.24.1) what stands on the pavement: x, z, radius (pushPosts)
@@ -827,7 +827,7 @@ function stepTile(t, t0, budget) {
             for (const p of d.trees) P.push(p[0], p[2], 0.18);
             d.seats = [];                                               // café terraces in front of some shops: their chairs are seats
             terraces(sbP, d.lots, d.seats, onStreet, (x, z) => inLots(d.lots, x, z), K.paint, P);
-            if (!world.town) placeChunk(sbP, sbA, d, ux, uz, groundAt, GLOW, P);            // (step 8: what stands on the Grand Socco)
+            if (!world.town) placeChunk(sbP, sbA, d, ux, uz, groundAt, GLOW, P, sb);        // (step 8: what stands on the popular places)
             const posts = new Float32Array(P);
             for (let k = 0; k < d.palms.length; k++) { const p = d.palms[k]; palm(sbP, sbA, p[0], p[1], p[2], (p[0] * 7 + p[2] * 13) | 0); }
             for (let k = 0; k < d.trees.length; k++) { const p = d.trees[k]; tree(sbP, sbA, p[0], p[1], p[2], p[3] + ((p[0] * 3) | 0), p[4]); }

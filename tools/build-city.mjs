@@ -10,6 +10,7 @@
 // Coordinates: the game's frame (origin Boulevard Pasteur). Tile files are binary, positions in centimetres from the
 // tile's centre (int16); no texture coordinates (the game makes them from the position).
 //   node tools/import-roads.mjs && node tools/build-city.mjs [--workers 4]      -> assets/city/  (~5 min on 4 cores)
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -18,7 +19,7 @@ import zlib from 'node:zlib';
 import C from 'clipper-lib';
 import earcut from 'earcut';
 import { ORIGIN, toXY, DIST, DIST_IDS, districts, loadGround, lookAt, setIndustry, LAND_RECTS, OLD_BOX, BOX_WEST, NEW_PLACES, MANZEL } from './lib/city-common.mjs';
-import { realPlaces, inRegion, inClear, REAL } from './lib/real-places.mjs';
+import { realPlaces, fillLook, inRegion, inClear, REAL } from './lib/real-places.mjs';
 import { surfaceGrid, surfaceAt } from '../src/world/surface.js';
 
 const OUT = 'assets/city', T = 256;                     // tile size
@@ -222,17 +223,25 @@ const shift = (paths, dx, dz) => paths.map(p => p.map(q => ({ X: q.X + Math.roun
 function realBlock(lots, Bk, cx, cz, bb, F, id) {
     for (const PL of realPlaces()) {
         if (PL.box[0] > bb[2] || PL.box[2] < bb[0] || PL.box[1] > bb[3] || PL.box[3] < bb[1]) continue;
-        const loc = PL.lots.map(l => ({ l, P: P(l.p.map(p => [p[0] - cx, p[1] - cz])) })), all = union(loc.map(q => q.P));
+        const near = PL.lots.filter(l => l.p.some(p => p[0] > bb[0] - 9 && p[0] < bb[2] + 9 && p[1] > bb[1] - 9 && p[1] < bb[3] + 9)), at = l => P(l.p.map(p => [p[0] - cx, p[1] - cz])), yard = PL.clear.length ? union(PL.clear.map(c => P(c.map(p => [p[0] - cx, p[1] - cz])))) : [],
+            loc = near.filter(l => !l.ms && l.auto === undefined).map(l => ({ l, P: at(l) }));      // (the open ground of the place is cut out of every house nobody chose)
+        for (const ms of [false, true]) { const known = union(loc.map(q => q.P).concat(yard)); for (const l of near) if (l.auto !== undefined && !!l.ms === ms) { let best = null; for (const q of clip(C.ClipType.ctDifference, [at(l)], known)) if (!best || area(q) > area(best)) best = q; if (best && area(best) > 50) loc.push({ l: { ...l, p: U(best).map(p => [p[0] + cx, p[1] + cz]) }, P: best }); } }
+        const all = union(loc.map(q => q.P));
         const keep = lots.filter(l => {
             if (!inRegion(PL, l.cx, l.cz)) return true;
             if (inClear(PL, l.cx, l.cz)) return false;
             const me = [P(l.poly.map(p => [p[0] - cx, p[1] - cz]))]; let a = 0; for (const q of clip(C.ClipType.ctIntersection, me, all)) a += area(q);
+            if (PL.fill) {                                   // the house stays where no real one is known, cut to the room left, and gets the looks of this part of town
+                let best = null; for (const q of a > 0.5 || yard.length ? offsetClosed(offsetClosed(clip(C.ClipType.ctDifference, me, all.concat(yard)), -1.1), 1.1) : me) if (!best || area(q) > area(best)) best = q;
+                if (best && area(best) > 55) { const w = U(best).map(p => [p[0] + cx, p[1] + cz]), f = fillLook(PL, l.seed, area(best), l.cls, l.cx, l.cz); loc.push({ l: { p: w, n: f.n, seed: f.seed, fill: true }, P: best }); }
+                return false;
+            }
             if (a > area(me[0]) * 0.12) return false;
             l.floors = Math.min(l.floors, PL.cap + (l.seed & 1) - 1); return true;
         });
         lots.length = 0; lots.push(...keep);
-        for (const q of loc) for (const piece of clip(C.ClipType.ctIntersection, [q.P], Bk)) {
-            if (area(piece) < (q.l.own ? 0.5 : 14)) continue;
+        for (const real of loc) for (const piece of clip(C.ClipType.ctIntersection, [real.P], Bk)) {
+            let q = real; if (area(piece) < (q.l.own ? 0.5 : 14)) continue;
             let poly = simplify(U(C.Clipper.CleanPolygon(piece, 0.05 * S)), 0.12); if (poly.length < 3) continue;
             if (signedArea(poly) < 0) poly.reverse();
             let lx = 0, lz = 0; for (const p of poly) { lx += p[0]; lz += p[1]; } lx /= poly.length; lz /= poly.length;
@@ -241,6 +250,7 @@ function realBlock(lots, Bk, cx, cz, bb, F, id) {
                 const a = poly[i], b = poly[(i + 1) % poly.length], w = Math.hypot(b[0] - a[0], b[1] - a[1]); if (w < 0.9) continue;
                 const mx = (a[0] + b[0]) / 2 + (b[1] - a[1]) / w * 1.6, mz = (a[1] + b[1]) / 2 - (b[0] - a[0]) / w * 1.6;      // 1.6 m before the side
                 if (loc.some(o => o !== q && pip(o.l.p, mx + cx, mz + cz)) || keep.some(o => pip(o.poly, mx + cx, mz + cz))) continue;
+                if (q.l.fill || q.l.auto !== undefined) { const n = F.nearestStreet(mx, mz, 1); if (!n || n[1] > 7) continue; }           // (a house nobody has a photo of: its fronts are the sides on a street)
                 let m = -1e9; for (let t = 0; t <= 4; t++) m = Math.max(m, F.roadY(a[0] + (b[0] - a[0]) * t / 4, a[1] + (b[1] - a[1]) * t / 4) + 0.15);
                 fronts.push(i); fy.push(m);
             }
@@ -250,7 +260,7 @@ function realBlock(lots, Bk, cx, cz, bb, F, id) {
                     if (v > best) { best = v; g = -1e9; for (let t = 0; t <= 4; t++) g = Math.max(g, (q.l.green ? F.greenY : F.roadY)(a[0] + (b[0] - a[0]) * t / 4 + nx * 1.5, a[1] + (b[1] - a[1]) * t / 4 + nz * 1.5)); } } }
                 fronts.length = 0; fy.length = 0; fronts.push(0); fy.push(g + 0.15);
             }
-            const st = F.streetNear(lx, lz);
+            const st = F.streetNear(lx, lz); if (q.l.auto !== undefined) { const f = fillLook(PL, q.l.auto, area(piece), st.cls, lx + cx, lz + cz); q = { l: { ...q.l, n: f.n, seed: f.seed } }; }
             lots.push({ poly: poly.map(p => [p[0] + cx, p[1] + cz]), cx: lx + cx, cz: lz + cz, fronts, fy, floors: q.l.n, y0: y0 - 0.6, shop: 0, cls: st.cls, nm: st.nm, dist: REAL, seed: q.l.seed, block: id });
         }
     }
@@ -367,7 +377,7 @@ function manzelFill(lots, local, outline, sides, cx, cz, F, rnd, di, id, open) {
 
 // ---------------------------------------------------------------- one tile: ground, curbs, props (the lots come from the blocks)
 // ground kinds (src/world/world.js GROUND): 0 asphalt, 1 pavement, 2 block floor, 3 lane (cobbles), 4 lawn, 5 sand, 6 square, 7 quay
-const GK = { asphalt: 0, pave: 1, yard: 2, lane: 3, green: 4, sand: 5, square: 6, quay: 7, setts: 11, plaza: 12 };       // (11, 12: 8 to 10 are the towns' earth and the game's own shore)
+const GK = { asphalt: 0, pave: 1, yard: 2, lane: 3, green: 4, sand: 5, square: 6, quay: 7, setts: 11, plaza: 12, terrace: 13 };       // (11 to 13: 8 to 10 are the towns' earth and the game's own shore)
 function buildTile(ti, tj, lotPolys, noPlaces) {
     let seed = ((ti - BOX_WEST) * 7919 + tj * 104729 + 12345) >>> 0 || 1;     // (the old grid's numbers: 0.9.0 grew it west)
     const rnd = () => { seed ^= seed << 13; seed >>>= 0; seed ^= seed >> 17; seed ^= seed << 5; seed >>>= 0; return seed / 4294967296; };
@@ -408,14 +418,26 @@ function buildTile(ti, tj, lotPolys, noPlaces) {
     surf.yard = open;
     // (step 8) in a popular place: what lies between the houses is paved, and its streets are cobbled where the real ones are
     const PLS = noPlaces ? [] : realPlaces().filter(q => q.box[0] < TX0 + T && q.box[2] > TX0 && q.box[1] < TZ0 + T && q.box[3] > TZ0);
-    for (const q of PLS) { const rg = [P(q.region.map(p => [p[0] - CX, p[1] - CZ]))]; surf.plaza = union((surf.plaza || []).concat(clip(I, surf.yard.concat(surf.square || []), rg))); surf.yard = clip(D, surf.yard, rg); if (surf.square) surf.square = clip(D, surf.square, rg); if (surf.pave) { surf.plaza = surf.plaza.concat(clip(I, surf.pave, rg)); surf.pave = clip(D, surf.pave, rg); } }
+    const loc2 = (g) => P(g.map(p => [p[0] - CX, p[1] - CZ])), levels = PLS.flatMap(q => q.level || []);
+    for (const q of PLS) if (q.lawns) { const g = clip(D, q.lawns.map(loc2), (q.paved || []).map(loc2)), from = surf.yard.concat(surf.square || []); surf.green = union((surf.green || []).concat(clip(I, from, g))); surf.yard = clip(D, surf.yard, g); if (surf.square) surf.square = clip(D, surf.square, g); }
+    // a terrace: level across, as high as the street it lies along (its `line`), whatever the hill does under it
+    if (levels.length) { const g = levels.map(l => loc2(l.p)); surf.terrace = union(['yard', 'square', 'green', 'pave', 'plaza'].flatMap(k => surf[k] ? clip(I, surf[k], g) : [])); for (const k of ['yard', 'square', 'green', 'pave', 'plaza']) if (surf[k]) surf[k] = clip(D, surf[k], g); }
+    for (const q of PLS) { const rg = (q.paved || [q.region]).map(loc2); if (!rg.length) continue; surf.plaza = union((surf.plaza || []).concat(clip(I, surf.yard.concat(surf.square || []), rg))); surf.yard = clip(D, surf.yard, rg); if (surf.square) surf.square = clip(D, surf.square, rg); if (surf.pave) { surf.plaza = surf.plaza.concat(clip(I, surf.pave, rg)); surf.pave = clip(D, surf.pave, rg); } }
     if (pierParts.length) surf.quay = clip(D, clip(I, union(pierParts), TILE), union(land.concat(streets)));
     // heights: streets and everything near them follow the street surface; a beach slopes down to the water
     const QUAY = SEA + 2.0;
     const sandY = (x, z) => { const [y, d] = F.roadYD(x, z); const k = Math.max(0, Math.min(1, (d - 6) / 35)), s = k * k * (3 - 2 * k); return Math.max(SEA + 0.08, (y + 0.15) * (1 - s) + (SEA + 0.08) * s); };
-    const yOf = { asphalt: (x, z) => roadY(x, z), setts: (x, z) => roadY(x, z), plaza: (x, z) => roadY(x, z) + 0.15, pave: (x, z) => roadY(x, z) + 0.15, lane: (x, z) => roadY(x, z) + 0.15, yard: (x, z) => roadY(x, z) + 0.15,
+    const lvlY = (x, z) => {
+        let best = 1e9, y = 0; const wx = x + CX, wz = z + CZ;
+        for (const l of levels) for (let i = 1; i < l.line.length; i++) {
+            const a = l.line[i - 1], b = l.line[i], dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((wx - a[0]) * dx + (wz - a[1]) * dz) / (dx * dx + dz * dz))), px = a[0] + dx * t, pz = a[1] + dz * t, d = Math.hypot(px - wx, pz - wz);
+            if (d < best) { best = d; y = roadY(px - CX, pz - CZ) + 0.15; }
+        }
+        return y;
+    };
+    const yOf = { terrace: lvlY, asphalt: (x, z) => roadY(x, z), setts: (x, z) => roadY(x, z), plaza: (x, z) => roadY(x, z) + 0.15, pave: (x, z) => roadY(x, z) + 0.15, lane: (x, z) => roadY(x, z) + 0.15, yard: (x, z) => roadY(x, z) + 0.15,
         green: greenY, square: (x, z) => roadY(x, z) + 0.15, sand: sandY, quay: () => QUAY };
-    const CELLS = { asphalt: 16, setts: 16, plaza: 16, pave: 16, lane: 16, square: 16, yard: 32, green: 32, sand: 32, quay: 32 };
+    const CELLS = { terrace: 16, asphalt: 16, setts: 16, plaza: 16, pave: 16, lane: 16, square: 16, yard: 32, green: 32, sand: 32, quay: 32 };
     function cellMesh(paths, yf, CELL) {
         const pos = [], idx = [];
         if (!paths || !paths.length) return { pos, idx };
@@ -635,7 +657,7 @@ function buildTile(ti, tj, lotPolys, noPlaces) {
         trees.push([p[0], p[1], p[2], (Math.round(p[0] * 7 + p[2] * 13) & 255), Math.max(1.8, Math.min(2.8, lotDist(p[0], p[2]) + 0.7))]);
     }
     // (step 8) a popular place has its own trees and palms where the real ones stand (src/world/landmarks.js)
-    const free = (p) => !PLS.some(q => q.trees !== false && inClear(q, p[0] + CX, p[2] + CZ) && !inArea(AREAS[0].filter(a => DENSE[a.kind] <= 12), p[0] + CX, p[2] + CZ));
+    const free = (p) => !PLS.some(q => (q.bare || []).some(b => pip(b, p[0] + CX, p[2] + CZ)) || q.trees !== false && inClear(q, p[0] + CX, p[2] + CZ) && !inArea(AREAS[0].filter(a => DENSE[a.kind] <= 12), p[0] + CX, p[2] + CZ));
     return { ti, tj, cx: CX, cz: CZ, meshes, curbs, walls, lamps, palms: keepP.filter(free), parked, trees: trees.filter(free) };
 }
 
@@ -741,7 +763,7 @@ if (!isMainThread) {
     parentPort.on('message', (job) => {
         if (job === 'exit') process.exit(0);
         try {
-            if (job.type === 'block') parentPort.postMessage({ job, ...buildBlock(job.id, job.rings, job.np) });
+            if (job.type === 'block') { const t = Date.now(), r = buildBlock(job.id, job.rings, job.np); parentPort.postMessage({ job, ms: Date.now() - t, ...r }); }
             else parentPort.postMessage({ job: { type: job.type, ti: job.ti, tj: job.tj }, tile: buildTile(job.ti, job.tj, job.lots, job.np) });
         } catch (e) { parentPort.postMessage({ job, err: String(e.stack || e) }); }
     });
@@ -801,10 +823,21 @@ if (!isMainThread) {
         console.log('blocks', blockJobs.length, ((Date.now() - t0) / 1000).toFixed(0) + ' s, workers', NW, 'origin', ORIGIN, 'Y0', Y0);
         const lotsBy = new Map(); hulls = [];
         let nlots = 0;
-        await pool(blockJobs, (m) => {
+        // (LOTS=<file>: the lots of the blocks no place touches are kept there and read again while the places are being drawn; a changed builder makes them anew)
+        const LOTS = PLACES_ONLY && process.env.LOTS, me = LOTS ? fs.readFileSync('tools/build-city.mjs', 'utf8') : '', a = me.indexOf('\nfunction realBlock('), b = me.indexOf('\nfunction buildBlock('), c = me.indexOf('\n// ------', b),
+            src = LOTS ? crypto.createHash('sha1').update(me.slice(0, a) + me.slice(b, c) + fs.readFileSync('tools/lib/city-common.mjs', 'utf8')).digest('hex') : '';      // (what makes an ordinary block: not the places' part, nor the tiles')
+        const keep = LOTS && fs.existsSync(LOTS) ? JSON.parse(fs.readFileSync(LOTS, 'utf8')) : null, old = keep && keep.src === src ? keep.b : {}, fresh = {}, jobs = [];
+        // (does a place stand in this block: a corner of either inside the other; the countryside's box holds them all, its land none)
+        const RP = realPlaces().map(p => p.region), inB = (b, x, z) => pip(b.rings[0], x, z) && !b.rings.slice(1).some(r => pip(r, x, z)), mine = (b) => touches(b.bb, 0) && RP.some(r => r.some(p => inB(b, p[0], p[1])) || b.rings.some(q => q.some(p => pip(r, p[0], p[1]))));
+        const take = (m) => {
             for (const l of m.lots) { const k = tileOf(l.cx, l.cz).join('_'); if (!lotsBy.has(k)) lotsBy.set(k, []); lotsBy.get(k).push(l); nlots++; }
             for (const h of m.hulls) hulls.push(h);
-        });
+        };
+        for (const b of blockJobs) { const o = LOTS && !(b.mine = mine(b)) && old[b.id]; if (o) { fresh[b.id] = o; take(o); } else jobs.push(b); }
+        const slow = [];
+        await pool(jobs, (m) => { take(m); if (m.ms > 4000) slow.push(m.job.id + ' ' + (m.ms / 1000).toFixed(0) + ' s'); if (LOTS && !m.job.mine) fresh[m.job.id] = { lots: m.lots, hulls: m.hulls }; });
+        if (LOTS && jobs.length) fs.writeFileSync(LOTS, JSON.stringify({ src, b: fresh }));
+        if (slow.length) console.log('slow blocks', slow.join(', '));
         console.log('lots', nlots, 'hulls', hulls.length, ((Date.now() - t0) / 1000).toFixed(0) + ' s');
         // 2. tiles: ground, curbs, props; with their lots
         const has = new Uint8Array(NX * NZ);

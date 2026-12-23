@@ -260,19 +260,21 @@ export function frontDoor(b, F, s0, s1, y, k, med) {
     wall(b, F, m + 0.05, m + 0.11, y + 0.98, y + 1.14, -0.24, [196, 158, 84], 255, 0, 2, 0, 0);
 }
 // glass in its frame (the frame is drawn by the glass shader from uv 0..1), and shutters: open on the wall, half-closed or closed
+// (0.80.0) the shutters' surface: the planks' texture is brown itself, so painted ones (white, grey, blue, green) are ribbed like louvres
+export const shutLayer = (c) => c[0] > c[2] * 1.3 ? L.shutter : L.rolling;
 export function windowIn(b, bA, F, op, rec, fcol, shutter, R, floor, french) {
-    const state = R();
+    const state = R(), SL = shutLayer(shutter);
     wall(b, F, op[0], op[1], op[2], op[3], -rec + 0.02, fcol, 255, 0, 1, (R() * 255) | 0, 0, 1);
     if (state < 0.5) {                     // open shutters folded on the wall
         const hw = (op[1] - op[0]) / 2;
-        wall(b, F, op[0] - hw, op[0], op[2], op[3], 0.03, shutter, 235, L.shutter, 0, 0, 0);
-        wall(b, F, op[1], op[1] + hw, op[2], op[3], 0.03, shutter, 235, L.shutter, 0, 0, 0);
+        wall(b, F, op[0] - hw, op[0], op[2], op[3], 0.03, shutter, 235, SL, 0, 0, 0);
+        wall(b, F, op[1], op[1] + hw, op[2], op[3], 0.03, shutter, 235, SL, 0, 0, 0);
     } else if (state < 0.68) {             // closed against the sun
-        wall(b, F, op[0], op[1], op[2], op[3], -rec + 0.06, shutter, 225, L.shutter, 0, 0, 0);
+        wall(b, F, op[0], op[1], op[2], op[3], -rec + 0.06, shutter, 225, SL, 0, 0, 0);
     } else if (state < 0.8) {              // one closed, one open
         const hw = (op[1] - op[0]) / 2;
-        wall(b, F, op[0], op[0] + hw, op[2], op[3], -rec + 0.06, shutter, 225, L.shutter, 0, 0, 0);
-        wall(b, F, op[1], op[1] + hw, op[2], op[3], 0.03, shutter, 235, L.shutter, 0, 0, 0);
+        wall(b, F, op[0], op[0] + hw, op[2], op[3], -rec + 0.06, shutter, 225, SL, 0, 0, 0);
+        wall(b, F, op[1], op[1] + hw, op[2], op[3], 0.03, shutter, 235, SL, 0, 0, 0);
     }
 }
 // a balcony: the slab (top, front, under) and iron railings on three sides (cut-outs)

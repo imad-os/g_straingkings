@@ -54,7 +54,7 @@ import { rel, romanceInit, romanceStep, romanceHome, relNear, relTalk, askOut, s
 import { seen as salmaSeen, goneCount } from './sim/salmawalk.js';
 import { isOpen } from './sim/places.js';
 import { signTexture } from './world/shopfront.js';
-import { sheet, sheetStep, sheetBusy } from './world/sheets.js';
+import { SHEETS, sheetStep, sheetBusy } from './world/sheets.js';
 import { THINGS } from './world/landmarks.js';
 import { clock, todOf, setClock, stepClock, TOD_MIN, clockText } from './sim/clock.js';
 import { club, toWorld } from './world/interior.js';
@@ -831,7 +831,7 @@ function update(dt) {
     focusStep(dt, (camMode === 5 || camMode === 3) && !cine.on && !game.over && !seq.on && !B.on && !BR.on);   // (0.8.7 Focus: the energy, the slow motion)
     if ((whereT -= dt) <= 0) { whereT = 0.5; hudWhere(); }
     if ((signT -= dt) <= 0) { signT = 0.5; if (shops.ready) updateShopFronts(SHOPS, eye[0], eye[2]); }   // the shop fronts of the loaded buildings: one's sign, half a second later its door (0.75.0)
-    if ((sheetT -= dt) <= 0) { sheetT = sheet.tex ? 0.5 : 0.1; sheetStep(world.town ? 1e9 : eye[0], eye[2]); }   // (step 8: a popular place's painted panels and signs)
+    if ((sheetT -= dt) <= 0) { sheetT = sheetBusy() ? 0.1 : 0.5; sheetStep(world.town ? 1e9 : eye[0], eye[2]); }   // (step 8: a popular place's painted panels and signs)
     if ((frontT -= dt) <= 0) { frontT = 1; if (shops.ready) routines(); }   // (0.16.10) the hour's routines
     time += dt;
     phoneHold = Math.max(0, Math.min(1, phoneHold + ((phone.open || CAM.on) && player.on && camMode === 5 && !player.dead && !seq.on ? dt : -dt) * 4));   // (0.10.4: the phone raised / lowered)
@@ -2701,12 +2701,12 @@ function render(G) {
     // 2b the shop fronts (src/world/shopfront.js): doors, shutters, sign boards, then the signs' lettered faces
     const FL = fronts.list;
     tcat = 0; for (let i = 0; i < FL.length; i++) { const f = FL[i]; f.vis = (f.x - eye[0]) ** 2 + (f.z - eye[2]) ** 2 < 150 * 150 && sphereVisible(PLANES, f.x, f.y, f.z, 4); if (!f.vis) continue; if (useShadow && prog !== P.plainS) { prog = P.plainS; worldProgram(prog); } drawRange(f.m, 2); }
-    const shOn = sheet.mesh && sheet.tex && !world.town && sphereVisible(PLANES, sheet.mesh.x, sheet.mesh.y, sheet.mesh.z, sheet.mesh.r);
+    let shOn = false; if (!world.town) for (let i = 0; i < SHEETS.length; i++) { const S = SHEETS[i]; S.vis = !!S.mesh && !!S.tex && sphereVisible(PLANES, S.mesh.x, S.mesh.y, S.mesh.z, S.mesh.r); if (S.vis) shOn = true; }
     if (FL.length || shOn) {
         worldProgram(useShadow ? P.signS : P.signP);
         gl.activeTexture(gl.TEXTURE6); gl.uniform1i((useShadow ? P.signS : P.signP).u.u_sign, 6);
         for (let i = 0; i < FL.length; i++) if (FL[i].vis && FL[i].face) { gl.bindTexture(gl.TEXTURE_2D, FL[i].tex); drawMesh(FL[i].face); }   // (0.11.0: each place its own sign)
-        if (shOn) { gl.bindTexture(gl.TEXTURE_2D, sheet.tex); drawMesh(sheet.mesh); }                        // (step 8: a popular place's panels and signs, one draw)
+        if (shOn) for (let i = 0; i < SHEETS.length; i++) if (SHEETS[i].vis) { gl.bindTexture(gl.TEXTURE_2D, SHEETS[i].tex); drawMesh(SHEETS[i].mesh); }   // (step 8: a popular place's panels and signs, one draw each)
         gl.activeTexture(gl.TEXTURE0);
     }
     // 3 glass (near buildings only)

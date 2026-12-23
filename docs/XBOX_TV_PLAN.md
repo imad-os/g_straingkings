@@ -233,7 +233,7 @@ OpenStreetMap's buildings with their floors. To check first: how well they separ
 
 1. **Count what exists** (done 2026-12-22, table at the end of this step): photos and outlines per area, with a map of the gaps, so that the owner knows which photos would help.
 2. **One place as a trial**: the Grand Socco. Finished completely, then shown beside real photos. The others start when the owner says
-   it is right. (Built 2026-12-22, 0.79.0, "Item 2, the result" below; **waits for the owner's word**.)
+   it is right. (Built 2026-12-22, 0.79.0, "Item 2, the result" below; **approved by the owner 2026-12-23**: "Ok go for the rest".)
 3. **The places**, one release per group (a first list, the owner adds or removes):
    - Centre: Place de France, Boulevard Pasteur, the terrace with the cannons (Sour Al Maagazine), Boulevard Mohammed V, Place des Nations.
    - Grand Socco: the square, Sidi Bou Abid mosque, the cinema, the Mendoubia gardens, St Andrew's church.
@@ -314,6 +314,22 @@ How a place is made, for the next ones:
 
 Not like the real one yet: the arch of Bab Al Fahs is wider (the game's street passes under it), the mosaics and carvings are simplified, the market
 inside the block south of the mosque is only its outer houses, and the side streets beyond the square keep the game's made-up houses.
+
+### Item 3, group 1, the result (2026-12-23, 0.80.0): the centre
+
+Place de France, the terrace with the cannons, Boulevard Pasteur, the Gran Teatro Cervantes, Boulevard Mohammed V, Place des Nations and the French church. New since the trial:
+
+- **Every known outline is used**, not only the houses seen on a photo: `auto: true` takes OpenStreetMap's other outlines, then Microsoft's where OpenStreetMap has none; the made-up
+  houses fill what is left. `fill` says what such a house may look like (`fillLook`: floors by the street and its size, colours, windows, by its number).
+- A place says which ground is paved, lawn, level or free of trees (`paved`, `lawns`, `level`, `bare`); its open ground (`clear`) is cut out of every house nobody chose.
+- One file per place in **`src/world/places/`** (landmarks, signs, things), shared pieces in **`src/world/placekit.js`** (walls, windows, cannon, ficus, cypress, bushes, two kinds of lamp).
+- For all streets of the city: shop windows of four kinds (goods, clothes, cafe, office), iron bars on ground-floor windows of the simple houses, darker brown shutters far away.
+- The builder: `LOTS=<file>` keeps the blocks no place stands in: 71 s -> 11 s for a second build.
+- Triangles there, looking round at 7 spots, 0.79.0 -> now: Detailed 149k -> 135k on average, 203k -> 195k at most; Light 55k -> 54k and 70k -> 71k.
+- Test: `tests/real-places.mjs` (`GROUP=centre`): landmarks solid, nothing in a street or in a house, the game's places free, traffic, triangles, pictures.
+
+Not like the real one yet: the statues and carvings are simplified, Cervantes stands without its restored inside, parked cars and people are the game's, the houses on the side streets
+have the right ground but only likely floors and colours.
 
 ## Step 9: the rest of Tangier
 

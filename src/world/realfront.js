@@ -4,14 +4,14 @@
 import { rng } from '../engine/math.js';
 import { L } from './materials.js';
 import { readLook, R_WALLS, R_SHUT } from './real.js';
-import { frame, wall, side, flat, ledge, winwall, wallWithOpenings, windowIn, balcony, awning, frontDoor, rolling, roof, cornerStrip } from './facade.js';
+import { shutLayer, frame, wall, side, flat, ledge, winwall, wallWithOpenings, windowIn, balcony, awning, frontDoor, rolling, roof, cornerStrip } from './facade.js';
 import { landmark } from './landmarks.js';
 import { signsOn } from './sheets.js';
 
 export const TILE = [54, 122, 84], TILE_D = [38, 92, 64], WOOD = [92, 58, 38];
 const GF = 4.0, FL = 3.2, TOP_H = [0.95, 0.75, 0.45, 1.1];
 // (called for shots, the camera and collisions: no look unpacked, the bits read where they lie)
-export function realHeight(lot) { return (lot.k >>> 18) & 1 ? (lot.n ? 4.3 + (lot.n - 1) * 3.1 + 1 : 1.1) : GF + (lot.n - 1) * FL + (TOP_H[(lot.k >>> 15) & 7] || 0.75); }
+export function realHeight(lot) { return (lot.k >>> 18) & 1 ? (lot.n ? 4.3 + (lot.n - 1) * 3.1 + 1 : (lot.k >>> 19) & 3 ? 2.7 : 1.1) : GF + (lot.n - 1) * FL + (TOP_H[(lot.k >>> 15) & 7] || 0.75); }
 
 // ---- shapes
 // a quad through four points (each [x, y, z]) with its own normal, turned to look along (rx, ry, rz); us = photo repeats a metre; ribs = tile rows run from p0 to p3
@@ -113,6 +113,16 @@ export function merlons(b, F, s0, s1, h, w, gap, hgt, d0, d1, col, lod) {
     }
 }
 
+// how far a ledge d deep runs on round the corner from the wall A to the next one B (times d): both meet in the corner's middle, on a curve too
+export const miter = (A, B) => Math.max(-0.9, Math.min(1.6, (A.tx * B.tz - A.tz * B.tx) / Math.max(0.2, 1 + A.tx * B.tx + A.tz * B.tz)));
+// a shelf along a wall, h .. h + t high, d deep, with its ends cut for the corners (ea, eb: miter, or null: the end is closed)
+export function shelf(b, F, s0, s1, h, t, d, ea, eb, col) {
+    const a = s0 - (ea || 0) * d, c = s1 + (eb || 0) * d;
+    wall(b, F, a, c, h, h + t, d, col, 238, L.plaster, 0, 0, 0);
+    face(b, at(F, s0, h + t, 0), at(F, s1, h + t, 0), at(F, c, h + t, d), at(F, a, h + t, d), 0, 1, 0, col, 240, L.plaster, 0); face(b, at(F, s0, h, 0), at(F, s1, h, 0), at(F, c, h, d), at(F, a, h, d), 0, -1, 0, col, 150, L.plaster, 0);
+    if (ea === null) side(b, F, s0, h, h + t, 0, d, -1, col, 212, L.plaster, 0); if (eb === null) side(b, F, s1, h, h + t, 0, d, 1, col, 212, L.plaster, 0);
+}
+
 // ---- a real house
 const LK = {}, SI = [3, 4, 1, 2, 3, 2, 0, 3], AWN = [[178, 44, 38], [204, 196, 178], [40, 104, 70], [40, 78, 138], [150, 36, 34], [196, 128, 46]];
 export function realLot(b, bA, lot, lod) {
@@ -124,24 +134,31 @@ export function realLot(b, bA, lot, lod) {
     const code = SI[look.shut] * 3 + (look.win === 1 ? 1 : 0) + 15 * (look.v % 17);
     for (let i = 0; i < nv; i++) {
         const F = frame(poly, i, lot.y); if (F.w < 0.3) continue;
-        const front = fronts[i] !== undefined;
-        if (!front) { wall(b, F, 0, F.w, lot.y, H, 0, [wc[0] * 0.95 | 0, wc[1] * 0.945 | 0, wc[2] * 0.93 | 0], 225, L.plaster, 0, 0, 0); continue; }
-        if (lod > 0 || F.w < 0.9) winwall(b, F, H, top, look.win === 4 || F.w < 2 ? 0 : lot.n, wc, 235, L.plaster, code, 32 + (look.ground === 0 || look.ground === 2 || look.ground === 4 ? 64 : 0));
-        else houseFront(b, bA, F, lot, look, rng(lot.k % 1000003 + i * 131), top, H, wc, sh, fronts[i], fronts[(i + nv - 1) % nv] !== undefined, fronts[(i + 1) % nv] !== undefined, frame(poly, (i + nv - 1) % nv, lot.y), frame(poly, (i + 1) % nv, lot.y));
+        const front = fronts[i] !== undefined, more = Math.max(0, Math.floor((top - (front ? fronts[i] : lot.y + 0.75) + 0.4) / FL)), n = lot.n + more, foot = top - more * FL;      // (on a slope: whole floors more under the ground floor of the higher street)
+        if (!front) { winwall(b, F, H, foot, F.w > 4.5 && lot.n > 2 && look.win !== 4 ? n : 0, [wc[0] * 0.95 | 0, wc[1] * 0.945 | 0, wc[2] * 0.93 | 0], 225, L.plaster, code, 0); continue; }
+        if (lod > 0 || F.w < 0.9) {
+            const shops = look.ground === 0 || look.ground === 2 || look.ground === 4, wide = look.win === 1 || look.win === 6;
+            winwall(b, F, H, foot, look.win === 4 || F.w < 2 ? 0 : n, wc, 235, L.plaster, code, wide ? 64 + (shops ? 128 : 0) : 32 + (shops ? 64 : 0));     // (shaders.js wallWindows: 64 without 32 = a front with wide windows)
+            if (lod > 0 && look.win === 5 && look.v > 1023 && F.w > 1.2) for (let f = 1; f < n; f++) {              // (the long balconies of the houses he knows show from afar)
+                const h = foot + GF + (f - 1) * FL, q = fronts[(i + 1) % nv] !== undefined, p = fronts[(i + nv - 1) % nv] !== undefined, B = p ? miter(frame(poly, (i + nv - 1) % nv, lot.y), F) * 0.95 : 0, E = q ? miter(F, frame(poly, (i + 1) % nv, lot.y)) * 0.95 : 0;
+                wall(b, F, -B, F.w + E, h - 0.14, h + (look.v % 3 ? 0.3 : 0.92), 0.95, wc, 240, L.plaster, 0, 0, 0); face(b, at(F, 0, h - 0.14, 0), at(F, F.w, h - 0.14, 0), at(F, F.w + E, h - 0.14, 0.95), at(F, -B, h - 0.14, 0.95), 0, -1, 0, wc, 140, L.plaster, 0);
+            }
+        }
+        else houseFront(b, bA, F, n, lot.y, look, rng(lot.k % 1000003 + i * 131), foot, H, wc, sh, fronts[i], fronts[(i + nv - 1) % nv] !== undefined, fronts[(i + 1) % nv] !== undefined, frame(poly, (i + nv - 1) % nv, lot.y), frame(poly, (i + 1) % nv, lot.y));
         if (look.top === 2) tileEave(b, F, 0, F.w, H - 0.45, 0.65, 0.5, 0.5, fronts[(i + nv - 1) % nv] !== undefined, fronts[(i + 1) % nv] !== undefined);
         if (lod > 0) signsOn(lot, F, top);                       // (its real shops' signs: once, with the tile)
     }
     roof(b, lot, rng(look.v + 7), poly, H, H - Math.min(TOP_H[look.top], 0.9), wc, lod, look.top === 2 || lot.n < 2);
 }
-function houseFront(b, bA, F, lot, o, R, top, H, wc, sh, y, ca, cb, Fa, Fb) {
-    const nb = Math.max(1, Math.round(F.w / 3.4)), bw = F.w / nb, g0 = lot.y, g1 = top + GF, foot = [wc[0] * 0.9 | 0, wc[1] * 0.89 | 0, wc[2] * 0.86 | 0], fr = o.win === 1 ? [70, 66, 62] : [232, 230, 224];
+function houseFront(b, bA, F, nf, g0, o, R, top, H, wc, sh, y, ca, cb, Fa, Fb) {
+    const ea = ca ? miter(Fa, F) : null, eb = cb ? miter(F, Fb) : null, nb = Math.max(1, Math.round(F.w / 3.4)), bw = F.w / nb, g1 = top + GF, foot = [wc[0] * 0.9 | 0, wc[1] * 0.89 | 0, wc[2] * 0.86 | 0], fr = o.win === 1 ? [70, 66, 62] : [232, 230, 224];
     cornerStrip(b, Fa, F, g0, g1, H, wc, L.plaster, wc); if (!cb) cornerStrip(b, F, Fb, g0, g1, H, wc, L.plaster, wc);
     wall(b, F, 0, F.w, g0, y + 0.05, 0, foot, 190, L.plaster, 0, 0, 0);
     const door = Math.floor(R() * nb), one = AWN[o.v % AWN.length];
     for (let k = 0; k < nb; k++) {
         const s0 = k * bw, s1 = s0 + bw, m = (s0 + s1) / 2, shopK = o.ground === 4 ? (R() < 0.45 ? 1 : 0) : R() < 0.2 ? 1 : 0, seed = o.v + k * 7;
         if (o.ground === 3) { wall(b, F, s0, s1, y, g1, 0, wc, 240, L.plaster, 0, 0, 0); continue; }
-        if (o.ground === 1 || (o.ground === 0 && nb > 2 && k === door && lot.n > 1)) {                   // the house's door, or windows
+        if (o.ground === 1 || (o.ground === 0 && nb > 2 && k === door && nf > 1)) {                   // the house's door, or windows
             if (k === door) { frontDoor(b, F, m - 0.7, m + 0.7, y + 0.02, seed, false); wallWithOpenings(b, F, s0, s1, y, g1, [[m - 0.7, m + 0.7, y + 0.02, y + 2.7]], 0.3, wc, L.plaster); }
             else { const w = Math.min(1.2, bw - 0.7) / 2, op = [m - w, m + w, y + 1.1, y + 2.7]; wallWithOpenings(b, F, s0, s1, y, g1, [op], 0.22, wc, L.plaster); windowIn(b, bA, F, op, 0.22, fr, sh, R, 0, false); if (bA) wall(bA, F, op[0], op[1], op[2], op[3], 0.02, [34, 36, 38], 255, 0, 6, 0, 1, 1); }
             continue;
@@ -158,29 +175,57 @@ function houseFront(b, bA, F, lot, o, R, top, H, wc, sh, y, ca, cb, Fa, Fb) {
         }
         if (o.awn && !shopK && R() < o.awn / 3 + 0.05) awning(b, F, a - 0.12, c + 0.12, gt + 0.12, o.ground === 4 ? AWN[(o.v + k) % AWN.length] : one);
     }
-    if (lot.n > 1) ledge(b, F, 0, F.w, g1 - 0.08, 0.16, o.win === 1 ? 0.3 : 0.12, wc, ca, cb);
-    for (let f = 1; f < lot.n; f++) {
+    if (nf > 1) shelf(b, F, 0, F.w, g1 - 0.08, 0.16, o.win === 1 ? 0.3 : 0.12, ea, eb, wc);
+    for (let f = 1; f < nf; f++) {
         const h0 = g1 + (f - 1) * FL, h1 = h0 + FL, ops = [];
         if (o.win === 4) { wall(b, F, 0, F.w, h0, h1, 0, wc, 245, L.plaster, 0, 0, 0); continue; }
+        if (o.win === 6) { offices(b, F, nb, h0, h1, wc, R, f === 1 ? g1 + (nf - 1) * FL : 0); continue; }
         for (let k = 0; k < nb; k++) {
             const m = (k + 0.5) * bw;
             if (o.win === 3 && (k + f + o.v) % 3 === 0 && nb > 1) continue;
-            const w = (o.win === 1 ? bw - 0.55 : o.win === 2 ? Math.min(1.2, bw - 0.9) : o.win === 3 ? Math.min(0.95, bw - 0.8) : Math.min(1.25, bw - 1.1)) / 2; if (w < 0.25) continue;
-            ops.push([m - w, m + w, h0 + (o.win === 2 ? 0.06 : o.win === 1 ? 1.0 : 0.95), h0 + (o.win === 1 ? 2.55 : 2.45)]);
+            const w = (o.win === 1 ? bw - 0.55 : o.win === 5 ? Math.min(2.0, bw - 0.7) : o.win === 2 ? Math.min(1.2, bw - 0.9) : o.win === 3 ? Math.min(0.95, bw - 0.8) : Math.min(1.25, bw - 1.1)) / 2; if (w < 0.25) continue;
+            ops.push([m - w, m + w, h0 + (o.win === 2 || o.win === 5 ? 0.06 : o.win === 1 ? 1.0 : 0.95), h0 + (o.win === 1 ? 2.55 : 2.45)]);
         }
         wallWithOpenings(b, F, 0, F.w, h0, h1, ops, 0.24, wc, L.plaster);
         for (const op of ops) {
             if (o.win === 1) {                                                              // wide windows of the 1940s: brown blinds rolled down as each one likes
                 wall(b, F, op[0], op[1], op[2], op[3], -0.22, fr, 255, 0, 1, (R() * 255) | 0, 0, 1);
-                const q = (op[1] - op[0]) / 2; for (let e = 0; e < 2; e++) { const z = R(), dn = z < 0.35 ? 1 : z < 0.75 ? 0.2 + R() * 0.5 : 0; if (dn) wall(b, F, op[0] + q * e + 0.03, op[0] + q * (e + 1) - 0.03, op[3] - (op[3] - op[2]) * dn, op[3], -0.17, sh, 230, L.shutter, 0, 0, 0); }
-            } else windowIn(b, bA, F, op, 0.24, fr, sh, R, f, o.win === 2);
+                const q = (op[1] - op[0]) / 2; for (let e = 0; e < 2; e++) { const z = R(), dn = z < 0.35 ? 1 : z < 0.75 ? 0.2 + R() * 0.5 : 0; if (dn) wall(b, F, op[0] + q * e + 0.03, op[0] + q * (e + 1) - 0.03, op[3] - (op[3] - op[2]) * dn, op[3], -0.17, sh, 230, shutLayer(sh), 0, 0, 0); }
+            } else windowIn(b, bA, F, op, 0.24, fr, sh, R, f, o.win === 2 || o.win === 5);
             if (o.win === 2) balcony(b, bA, F, op[0] - 0.3, op[1] + 0.3, h0, wc);
         }
-        if (o.win === 1) { ledge(b, F, 0, F.w, h0 + 0.86, 0.12, 0.18, wc, ca, cb); ledge(b, F, 0, F.w, h0 + 2.6, 0.14, 0.42, wc, ca, cb); }
-        else if (f === lot.n - 1 && o.top === 0) ledge(b, F, 0, F.w, h1 - 0.14, 0.12, 0.08, wc, ca, cb);
+        if (o.win === 1) { shelf(b, F, 0, F.w, h0 + 0.86, 0.12, 0.18, ea, eb, wc); shelf(b, F, 0, F.w, h0 + 2.6, 0.14, 0.42, ea, eb, wc); }
+        else if (o.win === 5) {                                                                     // long balconies: right round a curve; on a long straight front two or three bays each
+            if (nb < 5) longBalcony(b, bA, F, 0, F.w, h0, ea, eb, wc, o.v);
+            else for (let k = o.v % 2; k < nb; k += 4) longBalcony(b, bA, F, k * bw + 0.2, Math.min(nb, k + 3) * bw - 0.2, h0, null, null, wc, o.v);
+        }
+        else if (f === nf - 1 && o.top === 0) ledge(b, F, 0, F.w, h1 - 0.14, 0.12, 0.08, wc, ca, cb);
     }
-    const ht = g1 + (lot.n - 1) * FL;
-    if (o.top === 0) ledge(b, F, 0, F.w, ht, 0.3, 0.28, wc, ca, cb); else if (o.top === 1) ledge(b, F, 0, F.w, H - 0.14, 0.14, 0.1, wc, ca, cb);
+    const ht = g1 + (nf - 1) * FL;
+    if (o.top === 0) shelf(b, F, 0, F.w, ht, 0.3, 0.28, ea, eb, wc); else if (o.top === 1) shelf(b, F, 0, F.w, H - 0.14, 0.14, 0.1, ea, eb, wc);
     wall(b, F, 0, F.w, ht, o.top === 3 ? H - 0.55 : H, 0, wc, 245, L.plaster, 0, 0, 0);
     if (o.top === 3) merlons(b, F, 0, F.w, H - 0.55, 0.5, 0.3, 0.55, -0.25, 0, wc, 0);
+}
+// a balcony as long as s0..s1, its ends cut for the corners: the slab, then a white parapet (v % 3 = 0) or iron railings
+function longBalcony(b, bA, F, s0, s1, h, ea, eb, wc, v) {
+    const d = 0.95, a = s0 - (ea || 0) * d, c = s1 + (eb || 0) * d, solid = v % 3 === 0, T = solid ? 0.92 : 0.02;
+    wall(b, F, a, c, h - 0.14, h + T, d, wc, 240, L.plaster, 0, 0, 0);
+    face(b, at(F, s0, h - 0.14, 0), at(F, s1, h - 0.14, 0), at(F, c, h - 0.14, d), at(F, a, h - 0.14, d), 0, -1, 0, wc, 140, L.plaster, 0); face(b, at(F, s0, h + 0.02, 0), at(F, s1, h + 0.02, 0), at(F, c, h + 0.02, d), at(F, a, h + 0.02, d), 0, 1, 0, [206, 200, 190], 225, L.curb, 0);
+    if (ea === null) side(b, F, s0, h - 0.14, h + T, 0, d, -1, wc, 212, L.plaster, 0); if (eb === null) side(b, F, s1, h - 0.14, h + T, 0, d, 1, wc, 212, L.plaster, 0);
+    if (solid) { const e = d - 0.1, a1 = s0 - (ea || 0) * e, c1 = s1 + (eb || 0) * e; face(b, at(F, a1, h, e), at(F, c1, h, e), at(F, c1, h + T, e), at(F, a1, h + T, e), -F.nx, 0, -F.nz, wc, 190, L.plaster, 0); face(b, at(F, a, h + T, d), at(F, c, h + T, d), at(F, c1, h + T, e), at(F, a1, h + T, e), 0, 1, 0, wc, 240, L.plaster, 0); return; }
+    if (!bA) return;
+    railing(bA, F, a, c, h + 0.02, h + 1.05, d - 0.03);
+    for (const [s, e, k] of [[s0, ea, -1], [s1, eb, 1]]) if (e === null) railing(bA, { ax: F.ax + F.tx * s, az: F.az + F.tz * s, tx: F.nx, tz: F.nz, nx: F.tx * k, nz: F.tz * k, w: d, base: F.base }, 0, d - 0.03, h + 0.02, h + 1.05, 0.02);
+}
+// one floor of an office house: a strip of glass set in between white bands; with the first floor (top > 0) its fins up to the roof
+function offices(b, F, nb, h0, h1, wc, R, top) {
+    const a = h0 + 0.85, c = h1 - 0.5, n = nb * 2, w = F.w / n;
+    wall(b, F, 0, F.w, h0, a, 0, wc, 242, L.plaster, 0, 0, 0); wall(b, F, 0, F.w, c, h1, 0, wc, 242, L.plaster, 0, 0, 0); flat(b, F, 0, F.w, -0.22, 0, a, true, wc, 225, L.plaster, 0); flat(b, F, 0, F.w, -0.22, 0, c, false, wc, 140, L.plaster, 0);
+    for (let k = 0; k < n; k++) wall(b, F, k * w, (k + 1) * w, a, c, -0.22, [86, 90, 94], 255, 0, 1, (R() * 255) | 0, 0, 1);
+    if (top) for (let k = 0; k <= n; k++) { const s = Math.max(0.07, Math.min(F.w - 0.07, k * w)); boxOn(b, F, s - 0.07, s + 0.07, h0, top, -0.22, 0.16, wc, L.plaster); }
+}
+// iron railings of any length: bars every 20 cm between two rails (shaders.js CUT_FS type 1)
+export function railing(bA, F, s0, s1, h0, h1, d, col) {
+    const V = (s, h, v) => { const p = at(F, s, h, d), c = col || [34, 36, 38]; return bA.v(p[0], h, p[2], F.nx, 0, F.nz, s / 1.8, v, c[0], c[1], c[2], 255, 0, 6, 0, 1); };
+    bA.quad(V(s0, h0, 0), V(s1, h0, 0), V(s1, h1, 1), V(s0, h1, 1));
 }

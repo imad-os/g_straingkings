@@ -46,5 +46,5 @@ FAQ ("how do I get the quadcopter?").
   see `assets/LICENSES/` (Tesla model "NEW TESLA ROADSTER 2027" by yarifmx, CC BY 4.0).
 - All characters, gangs, police units, businesses and brands in the game are fictional, with the owner's exceptions:
   Glovo and inDrive, the real Moroccan police's patch and livery, and, from 0.79.0, Tangier's well-known cafés, cinemas and shops at the
-  popular places (the Grand Socco so far), whose real names stand on signs drawn by us, with no logo copied: they are part of the scenery only,
+  popular places (the Grand Socco and the centre so far), whose real names stand on signs drawn by us, with no logo copied: they are part of the scenery only,
   never a gang's, a crime front, a robbery target or a business you can buy (a private, non-commercial game).
