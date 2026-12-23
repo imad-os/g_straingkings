@@ -1,0 +1,23 @@
+name: Terrain west (Cap Spartel, Achakar, the Grand Stade)
+on:
+  push:
+    branches: [main]
+    paths: ['tools/ground-west.mjs']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: node tools/ground-west.mjs
+      - run: |
+          git config user.name "osm-bot"
+          git config user.email "osm-bot@users.noreply.github.com"
+          git add data/osm/ground-west.bin
+          git commit -m "Terrain west: the ground of Cap Spartel, Achakar and the Grand Stade" || exit 0
+          git pull --rebase origin main
+          git push origin HEAD:main
