@@ -6,7 +6,7 @@ import { L } from './materials.js';
 import { readLook, R_WALLS, R_SHUT } from './real.js';
 import { shutLayer, frame, wall, side, flat, ledge, winwall, wallWithOpenings, windowIn, balcony, awning, frontDoor, rolling, roof, cornerStrip } from './facade.js';
 import { landmark } from './landmarks.js';
-import { signsOn } from './sheets.js';
+import { signsOn, hasShop, signOver } from './sheets.js';
 
 export const TILE = [54, 122, 84], TILE_D = [38, 92, 64], WOOD = [92, 58, 38];
 const GF = 4.0, FL = 3.2, TOP_H = [0.95, 0.75, 0.45, 1.1];
@@ -129,6 +129,7 @@ export function realLot(b, bA, lot, lod) {
     readLook(lot.k, LK);
     if (LK.own) { if (LK.v) landmark(b, bA, lot, lod, LK.v); return; }
     const look = { wall: LK.wall, shut: LK.shut, ground: LK.ground, win: LK.win, top: LK.top, awn: LK.awn, v: LK.v };
+    if (hasShop(lot) && (look.ground === 1 || look.ground === 3) && look.v < 1024) look.ground = 0;          // (step 9: a real shop is known here)
     const poly = lot.p, nv = poly.length / 2, top = lot.fy && lot.fy.length ? Math.max.apply(null, lot.fy) : lot.y + 0.75, H = top + realHeight(lot), wc = R_WALLS[look.wall] || R_WALLS[0], sh = R_SHUT[look.shut] || R_SHUT[0];
     const fronts = {}; for (let k = 0; k < lot.f.length; k++) fronts[lot.f[k]] = lot.fy[k];
     const code = SI[look.shut] * 3 + (look.win === 1 ? 1 : 0) + 15 * (look.v % 17);
@@ -173,7 +174,7 @@ function houseFront(b, bA, F, nf, g0, o, R, top, H, wc, sh, y, ca, cb, Fa, Fb) {
             side(b, F, a, y, gt, 0, -0.25, 1, wc, 165, L.plaster, 0); side(b, F, c, y, gt, 0, -0.25, -1, wc, 165, L.plaster, 0); flat(b, F, a, c, -0.25, 0, gt, false, wc, 135, L.plaster, 0);
             if (shopK) rolling(b, F, a, c, y, gt, seed); else { wall(b, F, a, c, y + 0.35, gt, -0.2, [62, 60, 58], 255, 0, 1, (80 + R() * 175) | 0, 1, 1); wall(b, F, a, c, y, y + 0.36, -0.19, foot, 215, L.stone, 0, 0, 0); }
         }
-        if (o.awn && !shopK && R() < o.awn / 3 + 0.05) awning(b, F, a - 0.12, c + 0.12, gt + 0.12, o.ground === 4 ? AWN[(o.v + k) % AWN.length] : one);
+        if (o.awn && !shopK && R() < o.awn / 3 + 0.05 && !signOver(F, a, c)) awning(b, F, a - 0.12, c + 0.12, gt + 0.12, o.ground === 4 ? AWN[(o.v + k) % AWN.length] : one);
     }
     if (nf > 1) shelf(b, F, 0, F.w, g1 - 0.08, 0.16, o.win === 1 ? 0.3 : 0.12, ea, eb, wc);
     for (let f = 1; f < nf; f++) {

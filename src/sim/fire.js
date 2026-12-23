@@ -6,7 +6,7 @@
 // second) and may die of it (no blood). He burns too if he walks into it on foot (a car keeps him out of it). Everyone near
 // runs; a bomb thrown is a crime as a shot is. Fixed pools, no allocation per step.
 import { crowd, alarm } from '../world/people.js';
-import { sightBlocked, HIT, heightAt, onStreet } from '../world/world.js';
+import { insideBuilding, heightAt, onStreet } from '../world/world.js';
 import { player } from './player.js';
 import { spawnFx, fx } from '../world/fx.js';
 import { hooks, hurt, crime } from './combat.js';
@@ -81,8 +81,8 @@ export function fireStep(dt) {
         const B = fire.bottles[i]; if (!B.on) continue;
         const px = B.x, py = B.y, pz = B.z;
         B.vy -= G * dt; B.x += B.vx * dt; B.y += B.vy * dt; B.z += B.vz * dt; B.t += dt; B.spin += dt * 11;
-        if (B.t > 0.12 && sightBlocked(px, py, pz, B.x, B.y, B.z)) {                     // a wall: it breaks at its foot, just in front
-            const v = Math.sqrt(B.vx * B.vx + B.vz * B.vz) || 1; B.on = false; burst(HIT[0] - B.vx / v * 0.5, HIT[1], HIT[2] - B.vz / v * 0.5); continue;
+        if (B.t > 0.12 && insideBuilding(B.x, B.y, B.z)) {                               // a wall: it breaks at its foot, just in front (0.82.0: a step of 25 cm was too short for sightBlocked: it flew through)
+            const v = Math.sqrt(B.vx * B.vx + B.vz * B.vz) || 1; B.on = false; burst(px - B.vx / v * 0.4, py, pz - B.vz / v * 0.4); continue;
         }
         let hitP = null;                                                                  // a person in its way
         for (let k = -crowd.extra.length; k < crowd.active && B.t > 0.15; k++) {

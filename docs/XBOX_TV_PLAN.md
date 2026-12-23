@@ -354,6 +354,8 @@ Not like the real one yet: the carvings and tiles are simplified, the houses in 
 - **Iberia**: Place du Koweït, the Mohammed V mosque with its great minaret and stone gate, the cathedral with its fluted tower and dark spire.
 - **Malabata**: Villa Harris in its park, the hotels by the beach. **Casabarata**: the market's 166 rows of stalls (3.7 km of them, as on the map) with sheets over the lanes, its arcades, the
   Tariq Ibn Ziad mosque. **Bni Makada**: the market hall and its avenue. **The Rabat road**: the big shops round the roundabout.
+- **Streets that stopped short.** 80 crossings of the map had two junctions 4 to 20 m apart with nothing between them: a car that came there could go nowhere, and the traffic queued behind it
+  (found by the traffic test at the port's gate). The builder closes them now (`tools/lib/links.mjs`), and a test looks for new ones (`tests/dead-ends.mjs`): 85 such ends before, 8 now (at the map's edge, or a turn no car can take).
 - **One mosque and one minaret for any place** (`src/world/places/mosques.js`, landmarks 75 and 76): step 9 uses them for every mosque of the map.
 - **Hillsides are slopes** in a place with `hills: true` (the Marchan's cliff): between streets of different heights the ground was the nearest street's height, so it broke into a
   cliff in the middle. A house on a slope shows its lower floors' windows on the downhill side (it stood on a tall blank wall).
@@ -364,6 +366,11 @@ Not like the real one yet: the carvings and tiles are simplified, the houses in 
 - **Curtain glass** is drawn per pixel (`shaders.js`): the station's hall and the towers' walls cost two triangles a side.
 - Triangles there, looking round at the test's spots: Detailed 94k on average (from 61k by the Rabat road to 137k at Bni Makada; the most in one view 159k, on the marina's promenade), Light 47k.
 - Test: `tests/real-places.mjs` (`GROUP=gare|port|marina|marchan|iberia|malabata|casabarata|makada|rabat`).
+- **The clubs, cafés, halls and shops stay where they are** (`src/sim/spots.js`): they were spread again at every start by the size of the map's files, so this new map alone would have moved 28 of 115,
+  and step 9 62 of them, a café he owns by kilometres. Only two moved: a café whose house is gone, and the fight hall Le Hangar, now on the port road (its old wall stood 77 m away).
+  Test: `tests/spots-fixed.mjs`.
+- **The missions on the new map** (`tests/mission-spots.mjs`): six missions of Act 2 had their marker inside a house, 5.4 m from where one can stand, and could not be started, on foot or in a car, since Act 2 came out in 0.17.0 (the story stopped at mission 21): it is
+  in front of the café now. In "Blind the Coast Guard" the port's new quay lies where the beach was: he swims to the quay. A boat's stop in mission 19 was on the new quay: out on the water now.
 - The GPS line across the whole city stopped at 512 points, 1.3 km short of the place in mission 16, and a mission's clock was worked out from that shorter way: 2048 now.
 
 Not like the real one yet: the hotels between the known ones have the look of their street, not their own; the Marshan palace's front is worked out from two photos; there is hardly a free photo of

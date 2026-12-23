@@ -56,7 +56,7 @@ const menu = await wait(() => !!document.querySelector('.gm.on .gm-item.f'), nul
 await page.waitForTimeout(500);
 const row = await page.textContent('.gm-item.f').catch(() => '');
 await shot('hall-promoter');
-check('promoter', near === 'fight' && menu && /Bilal/.test(row) && /250 DH/.test(row), near + ' · ' + row);
+check('promoter', near === 'fight' && menu && /Bilal/.test(row) && /1[ .,\u00a0\u202f]?500 DH/.test(row), near + ' · ' + row);
 const money0 = await page.evaluate(() => window.SK.game.money);
 await page.keyboard.press('Enter');
 const started = await wait(() => window.SK.jobs.kind === 'fight', null, 20000);
@@ -75,7 +75,7 @@ for (let i = 0; i < 200 && !won; i++) {
 await page.waitForTimeout(1500);
 await shot('hall-win');
 const W = await page.evaluate(() => ({ money: window.SK.game.money, ring: window.SK.jobs.ring, hp: window.SK.player.hp, over: window.SK.game.over, ban: document.querySelector('.mban.on b') ? document.querySelector('.mban.on b').textContent : '' }));
-check('win', won && W.ring === 1 && W.money === money0 + 250 && !W.over && /winner/i.test(W.ban), 'purse ' + (W.money - money0) + ' DH, next fighter ' + W.ring + ', his health ' + Math.round(W.hp) + ', banner "' + W.ban + '"');
+check('win', won && W.ring === 1 && W.money === money0 + 1500 && !W.over && /winner/i.test(W.ban), 'purse ' + (W.money - money0) + ' DH, next fighter ' + W.ring + ', his health ' + Math.round(W.hp) + ', banner "' + W.ban + '"');
 // the next fight: nearly out, knocked down: he falls and gets up, no hospital
 await page.evaluate(() => { const K = window.SK; K.startFight(K.club.S, true, K.TEXT.en, false); });
 await wait(() => window.SK.jobs.t > 0.2, null, 60000);
@@ -111,7 +111,7 @@ const row2 = await page.textContent('.gm-item.f').catch(() => '');
 await shot('hall-12-promoter');
 await page.keyboard.press('Escape'); await page.waitForTimeout(500);
 const purse2 = +String((row2.match(/(\d[\d ]*) DH/) || [0, '0'])[1]).replace(/ /g, '');
-check('another hall', !/Bilal/.test(row2) && purse2 > 250, row2);
+check('another hall', !/Bilal/.test(row2) && purse2 > 1500, row2);
 await page.evaluate(() => window.SK.leaveClub()); await wait(() => !window.SK.room.on, null, 20000); await lifted();
 // by day: the door is shut
 await wait(() => !window.SK.inside.dir, null, 20000);

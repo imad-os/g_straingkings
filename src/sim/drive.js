@@ -226,8 +226,7 @@ function walls(v) {
     for (let k = 0; k < npts; k += 2) { const x = PTS[k], z = PTS[k + 1]; if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (z < bz0) bz0 = z; if (z > bz1) bz1 = z; }
     const C = world.chunks;
     for (let c = 0; c < C.length; c++) {
-        const ch = C[c], dx = ch.cx - v.px, dz = ch.cz - v.pz;
-        if (dx * dx + dz * dz > 70 * 70) continue;
+        const ch = C[c]; if (bx1 < ch.lx0 || bx0 > ch.lx1 || bz1 < ch.lz0 || bz0 > ch.lz1) continue;   // (0.82.0: by its buildings' box: the ends of a long one could be driven through)
         const lots = ch.lots;
         for (let l = 0; l < lots.length; l++) {
             const Lt = lots[l]; if (bx1 < Lt.x0 || bx0 > Lt.x1 || bz1 < Lt.z0 || bz0 > Lt.z1) continue;   // (no point of it can be inside)

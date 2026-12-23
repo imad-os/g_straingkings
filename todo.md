@@ -115,7 +115,8 @@ Done (0.16.7-0.16.13).
    Next: step 9 (real outlines everywhere, every mosque, the real names); then the new land (Cap Spartel, the Caves of Hercules, Achakar, Parc Perdicaris, the Grand Stade).
 14. **The Console level** (0.78.0): on the Xbox One X, Measure & send, then an hour of play; with its numbers decide on what waits (reflections on shop
    windows and car paint, real windows on the far city, more people, finer textures: `docs/XBOX_TV_PLAN.md` step 6).
-15. **Mission 16's GPS** ended 1334 m short at its step 33: **done in 0.82.0** (a route held 512 points; 2048 now).
+15. **Mission 16's GPS** ended 1334 m short at its step 33: **done in 0.82.0** (a route held 512 points; 2048 now; it ends at the street nearest the airfield, 122 m from the plane).
+16. **A car that turned round on the spot**: seen once in `tests/traffic.mjs` while 0.82.0 was tested (one car in one run; three runs since: none). Cause not found. Look at it when it shows again.
 
 
 ## 0.39.0 left (owner 2026-12-09)

@@ -32,6 +32,8 @@ await page.waitForFunction(() => !!document.querySelector('#hud .title'), null, 
 await page.addStyleTag({ content: '#hud { visibility: hidden !important; } #hud * { visibility: hidden !important; }' });   // only the city is compared
 let fails = 0;
 const raw = async (file) => { const { data, info } = await sharp(file).raw().toBuffer({ resolveWithObject: true }); return { data, n: info.width * info.height, ch: info.channels }; };
+// (0.82.0) the picture of one finished frame: the game waits while it is taken (some were caught half drawn, without sky and palms)
+const still = async (file) => { await page.evaluate(() => new Promise(r => { const W = window; W.__raf = W.requestAnimationFrame; W.__held = []; W.requestAnimationFrame = f => { W.__held.push(f); return 0; }; setTimeout(r, 500); })); await page.screenshot({ path: file }); await page.evaluate(() => { const W = window, h = W.__held; W.requestAnimationFrame = W.__raf; for (const f of h) W.requestAnimationFrame(f); return h.length; }); };
 for (const [name, x, z] of PLACES) {
     await page.evaluate(([x, z]) => { SK.hold(false); SK.at(x, z, 1.7); }, [x, z]);
     await page.waitForTimeout(1500);
@@ -40,9 +42,9 @@ for (const [name, x, z] of PLACES) {
     await page.evaluate(() => SK.hold(true));
     await page.evaluate(() => { SK.G.pvs = true; }); await page.waitForTimeout(2500);
     const hidden = await page.evaluate(() => SK.stats.pvsCut);
-    await page.screenshot({ path: path.join(OUT, name + '-pvs.png') });
+    await still(path.join(OUT, name + '-pvs.png'));
     await page.evaluate(() => { SK.G.pvs = false; }); await page.waitForTimeout(2500);
-    await page.screenshot({ path: path.join(OUT, name + '-all.png') });
+    await still(path.join(OUT, name + '-all.png'));
     const a = await raw(path.join(OUT, name + '-pvs.png')), b = await raw(path.join(OUT, name + '-all.png'));
     let diff = 0;
     for (let i = 0; i < a.data.length; i += a.ch) if (Math.abs(a.data[i] - b.data[i]) + Math.abs(a.data[i + 1] - b.data[i + 1]) + Math.abs(a.data[i + 2] - b.data[i + 2]) > 24) diff++;

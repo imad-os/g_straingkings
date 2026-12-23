@@ -121,7 +121,7 @@ export function risersOf(ground, tris, gAt, terAt, cx, cz, half, sea) {
             const mx = (ax + bx) / 2 + nx * 0.06, mz = (az + bz) / 2 + nz * 0.06, ya = P[a + 1], yb = P[b + 1], my = (ya + yb) / 2, h = gAt(mx, mz); let fa, fb;
             if (h === null) { const y = terAt(mx, mz); if (!(y > sea + 8)) continue; fa = Math.min(y, ya) - 0.7; fb = Math.min(y, yb) - 0.7; }      // (open earth beyond: world.js fillHoles; the sea has its wall)
             else {
-                const pl = open(kind) || open(gAt.kind), st = pl ? 0.008 : STEP;           // (step 8: on a square's open paving the small steps show too)
+                const pl = open(kind) || open(gAt.kind) || kind === 14 || gAt.kind === 14, st = pl ? 0.008 : STEP;           // (step 8: on a square's open paving and a harbour's yard the small steps show too)
                 if ((kind === 1 || open(kind)) && my - h < 0.35 && (gAt.kind === 0 || gAt.kind === 11)) continue;                             // a street's kerb: there already
                 const q1 = gAt(ax + (bx - ax) * 0.04 + nx * 0.06, az + (bz - az) * 0.04 + nz * 0.06), q2 = gAt(ax + (bx - ax) * 0.96 + nx * 0.06, az + (bz - az) * 0.96 + nz * 0.06);
                 const h1 = q1 === null ? ya + h - my : q1, h2 = q2 === null ? yb + h - my : q2;

@@ -64,7 +64,7 @@ best time is kept.
 
 ## Fight halls
 
-**20 indoor fight halls**: **Le Hangar** (behind the port's gate) and 19 more (La Fosse, Le Dock, L'Arène...). Open
+**20 indoor fight halls**: **Le Hangar** (on the port road, below the Kasbah) and 19 more (La Fosse, Le Dock, L'Arène...). Open
 **20:00-04:00** only. Inside, talk to the promoter (**Fight**): bare knuckles, no weapons, **five fighters** one after
 the other, each harder, for a purse. Knock him down to win; step out of the circle and you forfeit; knocked out, you get
 up (no hospital) and can try again. After the fifth you are champion and defend the title. Purses in the first hall:

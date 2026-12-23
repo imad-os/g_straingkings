@@ -91,7 +91,7 @@ function faceBehind(x, z, dx, dz) {
     let best = 24, F = null;
     const C = world.chunks;
     for (let c = 0; c < C.length; c++) {
-        const ch = C[c]; if (Math.abs(ch.cx - x) > 90 || Math.abs(ch.cz - z) > 90) continue;
+        const ch = C[c]; if (x < ch.lx0 - 24 || x > ch.lx1 + 24 || z < ch.lz0 - 24 || z > ch.lz1 + 24) continue;
         for (const lot of ch.lots) {
             const q = lot.p, n = q.length;
             for (let i = 0, j = n - 2; i < n; j = i, i += 2) {
@@ -113,7 +113,7 @@ function nearestFace(x, z, others) {
     let best = 80 * 80, F = null;
     const C = world.chunks;
     for (let c = 0; c < C.length; c++) {
-        const ch = C[c]; if (Math.abs(ch.cx - x) > 120 || Math.abs(ch.cz - z) > 120) continue;
+        const ch = C[c]; if (x < ch.lx0 - 80 || x > ch.lx1 + 80 || z < ch.lz0 - 80 || z > ch.lz1 + 80) continue;
         for (const lot of ch.lots) {
             const q = lot.p, n = q.length;
             for (let i = 0, j = n - 2; i < n; j = i, i += 2) {
@@ -146,7 +146,7 @@ function built(x, z, r) {
 function inLot(x, z) {
     const C = world.chunks;
     for (let c = 0; c < C.length; c++) {
-        const ch = C[c]; if (Math.abs(ch.cx - x) > 90 || Math.abs(ch.cz - z) > 90) continue;
+        const ch = C[c]; if (x < ch.lx0 || x > ch.lx1 || z < ch.lz0 || z > ch.lz1) continue;
         for (const lot of ch.lots) {
             if (x < lot.x0 || x > lot.x1 || z < lot.z0 || z > lot.z1) continue;
             const q = lot.p; let ins = false;
@@ -170,12 +170,17 @@ export function frontFor(S, SHOPS) {
 // (0.22.2, owner: "places should have a ring on the ground and a banner over the door, now none": it waited until nothing at all
 // was streaming, which hardly happens at the wheel; the tiles round the place, checked by built(), are what it needs)
 export function updateShopFronts(SHOPS, ex, ez) {
+    // (0.82.0) a fuel pump inside a house: back towards the street until it is clear; else the nearest clear spot round it (once, when its houses are there)
+    for (let i = 0; i < SHOPS.length; i++) {
+        const S = SHOPS[i]; if (S.kind !== 'fuel' || S.moved || S.px === undefined || (S.px - ex) ** 2 + (S.pz - ez) ** 2 > 220 * 220 || !built(S.px, S.pz)) continue;
+        const dx = Math.cos(S.h) * 0.5, dz = -Math.sin(S.h) * 0.5, X = S.px, Z = S.pz, shut = (x, z) => inLot(x, z) || inLot(x + dx * 2, z + dz * 2) || inLot(x - dx * 2, z - dz * 2); S.moved = true; let k = 0;
+        while (k < 14 && shut(X - dx * k, Z - dz * k)) k++;
+        if (k < 14) { S.px = X - dx * k; S.pz = Z - dz * k; continue; }
+        for (let q = 0; q < 24 * 12; q++) { const r = 1.5 + Math.floor(q / 24) * 1.5, u = q * 0.2618, x = X + Math.cos(u) * r, z = Z + Math.sin(u) * r; if (!shut(x, z)) { S.px = x; S.pz = z; break; } }
+    }
     let made = 0;
     for (let i = 0; i < SHOPS.length && made < 1; i++) {                 // (0.47.0: one a call (a second): each is two meshes and a sign texture drawn and uploaded, three in one frame was a hitch)
         const S = SHOPS[i];
-        if (S.kind === 'fuel' && !S.moved && S.px !== undefined && (S.px - ex) ** 2 + (S.pz - ez) ** 2 < 220 * 220 && built(S.px, S.pz)) {      // (0.82.0: a pump inside a house: back towards the street, clear of it)
-            const dx = Math.cos(S.h) * 0.5, dz = -Math.sin(S.h) * 0.5; S.moved = true; for (let k = 0; k < 12 && (inLot(S.px, S.pz) || inLot(S.px + dx * 2, S.pz + dz * 2)); k++) { S.px -= dx; S.pz -= dz; }
-        }
         if (S.front || S.px === undefined || S.kind === 'race' || S.kind === 'parking' || S.kind === 'fuel') continue;   // (0.39.0: a car park has its own signs) (0.58.0: a fuel station's forecourt) (0.64.0, owner: "in Sidi Kacem's bus station the icon and door are not visible": a coach station has its door and sign as a shop has, its marker at the door)
         const d2 = (S.px - ex) ** 2 + (S.pz - ez) ** 2; if (d2 > 220 * 220 || !built(S.px, S.pz)) continue;
         if (S.kind === 'respray' || S.kind === 'garage') {                      // (0.32.0) a workshop: only its sign, over its door (0.39.0: his garages too)

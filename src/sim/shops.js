@@ -24,7 +24,7 @@ import { clock } from './clock.js';   // (0.47.0 trySleep)
 
 export const RESPRAY = 2500;                                        // (0.39.1, owner: lower; was 6500) a respray
 // kind: safe / guns / respray; x, z: near where it stands; price: a safehouse to buy (0: his from the start)
-const RING_X = 410, RING_Z = -852;                                   // the fight club's ring (an empty lot behind the port's gate)
+const RING_X = 289, RING_Z = -907;                                   // Le Hangar: on the port road, in a row of old houses (0.82.0: the real port has no house left where it was, 410, -852)
 export const SHOPS = [
     { id: 'home', kind: 'safe', x: -656, z: -812, price: 0, name: 'Ilyas' },
     { id: 'fes', kind: 'safe', x: 60, z: 420, price: 950000, name: 'Rue de Fès' },

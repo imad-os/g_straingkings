@@ -34,7 +34,7 @@ export function streetPick(x, z, minute, t) {
     if (minute < 540 || minute > 1410) return;
     const C = world.chunks;
     for (let i = 0; i < C.length; i++) {
-        const c = C[i], cx = c.cx - x, cz = c.cz - z; if (cx * cx + cz * cz > 90 * 90) continue;
+        const c = C[i]; if (x < c.lx0 - 18 || x > c.lx1 + 18 || z < c.lz0 - 18 || z > c.lz1 + 18) continue;
         const L = c.lots;
         for (let l = 0; l < L.length; l++) {
             const B = L[l]; if (B.mil || !housePlays(B)) continue;

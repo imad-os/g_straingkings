@@ -21,7 +21,7 @@ export function setNames(list) {
         for (const q of l) {
             const big = (q[3] || q[4]).toUpperCase(), small = q[3] ? q[4] || KINDS[q[2]][1] : KINDS[q[2]][2], w = Math.max(150, Math.min(380, 60 + big.length * 12 + (q[2] === 3 ? 30 : 0))), id = q[2] + big;
             if (!seen.has(id)) { if (x + w + 4 > 1024) { if ((rows + 1) * (H + 4) > 1024) continue; rows++; x = 0; } x += w + 4; seen.add(id); cells.push(cell(id, w, q[2], big, small)); }
-            shops.push([q[0], q[1], id, q[2] === 5 || q[2] === 6 || q[2] === 2 ? w / 48 : w / 60, 3.15]);
+            shops.push([q[0], q[1], id, q[5] || w / 60, 3.15, q[2] === 5 || q[2] === 6 || q[2] === 2 || q[2] > 11 ? 0 : 1]);
         }
         newSheet({ x: (i + 0.5) * C, z: (j + 0.5) * C, near: C / 2 + 130, cells, shops, box: [i * C - 9, j * C - 9, i * C + C + 9, j * C + C + 9], nh: rows * (H + 4) <= 256 ? 256 : rows * (H + 4) <= 512 ? 512 : 1024 });
     }

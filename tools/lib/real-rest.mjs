@@ -34,9 +34,13 @@ export function makeRest(o) {
         put({ p: q, ...o.own(fl, 75) }); n.mosques++; if (bw < 5) continue; const r = a > 900 ? 2.1 : 1.6, B = q[k], A = q[(k + q.length - 1) % q.length], D = q[(k + 1) % q.length], nu = (P1) => { const w2 = Math.hypot(P1[0] - B[0], P1[1] - B[1]); return [(P1[0] - B[0]) / w2, (P1[1] - B[1]) / w2]; }, u = nu(D), v = [-u[1], u[0]], sg = v[0] * nu(A)[0] + v[1] * nu(A)[1] > 0 ? 1 : -1, at = (s, t) => [B[0] + u[0] * s + v[0] * sg * t, B[1] + u[1] * s + v[1] * sg * t];
         put({ p: [at(0.1, 0.1), at(0.1 + r * 2, 0.1), at(0.1 + r * 2, 0.1 + r * 2), at(0.1, 0.1 + r * 2)], ...o.own(a > 900 ? 12 : a > 300 ? 10 : 8, 76) });
     }
+    // (an outline drawn round a whole group of houses that are on the map too: the houses, not the outline)
+    for (const [id, q] of outline) { if (q.a < 400 || used.has(id) || o.levels.get(id)) continue; const xs = q.p.map(p => p[0]), zs = q.p.map(p => p[1]); let m = 0, sum = 0;
+        for (let i = Math.floor(Math.min(...xs) / C); i <= Math.floor(Math.max(...xs) / C); i++) for (let j = Math.floor(Math.min(...zs) / C); j <= Math.floor(Math.max(...zs) / C); j++) for (const [k, e] of idx.get(i + ',' + j) || []) if (k !== id && e.a > 30 && e.a < q.a * 0.6 && pip(q.p, e.c[0], e.c[1])) { m++; sum += e.a; }
+        if (m > 2 && sum > q.a * 0.25 || m === 2 && sum > q.a * 0.5) { used.add(id); n.groups = (n.groups || 0) + 1; } }
     for (const [id, q] of outline) { if (used.has(id) || q.a < 45 || q.a > 9000) continue; if (hits(q.c[0], q.c[1]).some(l => l.look && l.look.own)) continue; put({ p: q.p, auto: id.length * 7 + (+id.slice(1) % 100003), ms: false, n: 0, lv: o.levels.get(id) || 0 }); n.osm++; }
     o.ms.forEach((m, i) => { const p = G(m.g), c = mid(p), a = Math.abs(areaOf(p)); if (a < 40 || a > 9000 || taken(c[0], c[1]) || hits(c[0], c[1]).length) return; put({ p, auto: 14 + i, ms: true, n: 0, lv: 0 }); n.ms++; });
-    console.log('the rest of the city: mosques', n.mosques, 'houses of OpenStreetMap', n.osm, 'of Microsoft', n.ms);
+    console.log('the rest of the city: mosques', n.mosques, 'houses of OpenStreetMap', n.osm, '(groups left out', n.groups || 0, ')', 'of Microsoft', n.ms);
     const rings = o.rings || [], fill = (x, z) => FILLS[o.districtAt(x, z)] || CITY;
     // the place as one block of streets sees it (bb: x0, z0, x1, z1)
     return (bb) => { const S = new Set(); for (let i = Math.floor((bb[0] - 9) / C); i <= Math.floor((bb[2] + 9) / C); i++) for (let j = Math.floor((bb[1] - 9) / C); j <= Math.floor((bb[3] + 9) / C); j++) for (const l of grid.get(i + ',' + j) || []) S.add(l);

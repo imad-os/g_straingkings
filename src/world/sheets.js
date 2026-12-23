@@ -43,6 +43,17 @@ function shopsNear(lot) {
     nearOf = lot; NEAR.length = 0;
     for (const S of SHEETS) { const B = S.box; if (!B || lot.x0 > B[2] || lot.x1 < B[0] || lot.z0 > B[3] || lot.z1 < B[1]) continue; for (const q of S.shops) if (q[0] > lot.x0 - 9 && q[0] < lot.x1 + 9 && q[1] > lot.z0 - 9 && q[1] < lot.z1 + 9) NEAR.push(S, q); }
 }
+// (a house nobody has a photo of, with a real shop in it: its ground floor is shops)
+export function hasShop(lot) { if (nearOf !== lot) shopsNear(lot); for (let i = 1; i < NEAR.length; i += 2) if (NEAR[i][5] && onSide(lot, NEAR[i])) return true; return false; }
+function onSide(lot, q) {
+    for (let k = 0, n = lot.p.length; k < lot.f.length; k++) { const i = lot.f[k] * 2, ax = lot.p[i], az = lot.p[i + 1], dx = lot.p[(i + 2) % n] - ax, dz = lot.p[(i + 3) % n] - az, l = Math.sqrt(dx * dx + dz * dz) || 1, s = ((q[0] - ax) * dx + (q[1] - az) * dz) / l; if (s > 0 && s < l && Math.abs((q[0] - ax) * dz - (q[1] - az) * dx) / l < 0.06) return true; }
+    return false;
+}
+// (no awning over a real shop's sign; of the house asked last with hasShop)
+export function signOver(F, s0, s1) {
+    for (let i = 1; i < NEAR.length; i += 2) { const q = NEAR[i]; if (q[5] === undefined || Math.abs((q[0] - F.ax) * F.nx + (q[1] - F.az) * F.nz) > 0.06) continue; const s = (q[0] - F.ax) * F.tx + (q[1] - F.az) * F.tz; if (s + q[3] / 2 > s0 && s - q[3] / 2 < s1) return true; }
+    return false;
+}
 export function signsOn(lot, F, y) {
     if (F.w < 2) return; if (nearOf !== lot) shopsNear(lot);
     for (let i = 0; i < NEAR.length; i += 2) {

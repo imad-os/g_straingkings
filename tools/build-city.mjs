@@ -20,8 +20,10 @@ import C from 'clipper-lib';
 import earcut from 'earcut';
 import { ORIGIN, toXY, DIST, DIST_IDS, districts, loadGround, lookAt, setIndustry, LAND_RECTS, OLD_BOX, BOX_WEST, NEW_PLACES, MANZEL } from './lib/city-common.mjs';
 import { realPlaces, restOf, fillLook, inRegion, inClear, REAL } from './lib/real-places.mjs';
+import { links } from './lib/links.mjs';
 import { surfaceGrid, surfaceAt } from '../src/world/surface.js';
 
+const RESTED = process.env.REST !== '0';               // (step 9 of docs/XBOX_TV_PLAN.md: the real outlines, mosques, hillsides and avenues everywhere; REST=0: as before 0.83.0)
 const OUT = process.env.CITY || 'assets/city', T = 256;                     // tile size
 const S = 100;                                           // Clipper: centimetres
 const PAVE = { 0: 3, 1: 4.5, 2: 5, 3: 4, 4: 3, 5: 3, 6: 1, 7: 0 };
@@ -59,8 +61,8 @@ const RAMPS = realPlaces().flatMap(q => q.ramps || []), WALKS = [];
 const pipW = (q, x, z) => { let r = false; for (let i = 0, j = q.length - 1; i < q.length; j = i++) if ((q[i][1] > z) !== (q[j][1] > z) && x < (q[j][0] - q[i][0]) * (z - q[i][1]) / (q[j][1] - q[i][1]) + q[i][0]) r = !r; return r; };
 const stepsOf = s => { const L = t => s.a.map((p, i) => p.map((v, k) => v + (s.b[i][k] - v) * t)), o = []; for (let k = 0; k < s.steps; k++) { const m = L((k + 0.5) / s.steps).map((q, i) => [q[0], q[1], s.a[i][2] + (s.b[i][2] - s.a[i][2]) * (k + 1) / (s.steps + 1)]); o.push({ p: [...L(k / s.steps), ...L((k + 1) / s.steps).reverse()].map(q => [q[0], q[1]]), a: m, b: m }); } return o; };
 const SLOPES = realPlaces().flatMap(q => [...(q.slopes || []), ...(q.ramps || []).filter(r => r.open)]).flatMap(s => s.steps ? stepsOf(s) : [s]).map(s => ({ ...s, box4: [Math.min(...s.p.map(q => q[0])), Math.min(...s.p.map(q => q[1])), Math.max(...s.p.map(q => q[0])), Math.max(...s.p.map(q => q[1]))] }));
-// where hillsides between streets are slopes (landY): in a place with `hills: true`; with step 9's rules (REST=1) everywhere but in the other places
-const HILLY = realPlaces().map(q => ({ r: q.region, b: q.box, on: !!q.hills })), hillsAt = (x, z) => { for (const q of HILLY) if (x > q.b[0] && x < q.b[2] && z > q.b[1] && z < q.b[3] && pipW(q.r, x, z)) return q.on; return !!process.env.REST; };
+// where hillsides between streets are slopes (landY): in a place with `hills: true`; with step 9's rules (RESTED) everywhere but in the other places
+const HILLY = realPlaces().map(q => ({ r: q.region, b: q.box, on: !!q.hills })), hillsAt = (x, z) => { for (const q of HILLY) if (x > q.b[0] && x < q.b[2] && z > q.b[1] && z < q.b[3] && pipW(q.r, x, z)) return q.on; return RESTED; };
 const slopeOf = (x, z) => { for (const s of SLOPES) { const B = s.box4; if (x >= B[0] && x <= B[2] && z >= B[1] && z <= B[3] && pipW(s.p, x, z)) return s; } return null; };
 const lineH = (l, x, z, street) => { let best = 1e9, y = 0; for (let i = 1; i < l.length; i++) { const a = l[i - 1], b = l[i], dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz))), px = a[0] + dx * t, pz = a[1] + dz * t, d = Math.hypot(px - x, pz - z); if (d < best) { best = d; y = a[2] === undefined ? street(px, pz) + 0.15 : a[2] + (b[2] - a[2]) * t; } } return [y, best]; };
 const slopeH = (s, x, z, street) => { if (s.h) return gridY(s, x, z) + 0.15; const [ya, da] = lineH(s.a, x, z, street), [yb, db] = lineH(s.b, x, z, street); return da + db < 0.01 ? ya : (ya * db + yb * da) / (da + db); };
@@ -82,7 +84,10 @@ const slopeH = (s, x, z, street) => { if (s.h) return gridY(s, x, z) + 0.15; con
             const q = p.map(c => [c[0], lay(c[0], c[2], c[1]), c[2]]); if (q.some((c, i) => Math.abs(c[1] - p[i][1]) > 0.005)) r.pts = q;
         }
     }
-    const none = city.edges.find(e => !nameOf(e[10]))[10], endY = (x, z) => { let b = 1e9, y = 0; for (const r of ROADS) if (x > r.x0 - 9 && x < r.x1 + 9 && z > r.z0 - 9 && z < r.z1 + 9) for (const p of r.pts) { const d = Math.hypot(p[0] - x, p[2] - z); if (d < b) { b = d; y = p[1]; } } if (b > 8) throw new Error('a walk must start and end at a street: ' + x + ',' + z); return y; };
+    const none = city.edges.find(e => !nameOf(e[10]))[10];
+    // the short pieces missing between two junctions of one crossing (tools/lib/links.mjs), as streets of their own: after all the others, so that no street changes its number
+    links(ROADS).forEach((l, i) => { const p = [l.a, l.b]; ROADS.push({ id: 200000000 + i, pts: p, hw: l.hw, cls: l.cls, one: l.one ? 1 : 0, ra: l.ra ? 1 : 0, nm: none, name: '', ja: l.ja, jb: l.jb, pv: 1.2, fl: 0, lane: false, x0: Math.min(l.a[0], l.b[0]), x1: Math.max(l.a[0], l.b[0]), z0: Math.min(l.a[2], l.b[2]), z1: Math.max(l.a[2], l.b[2]) }); });
+    const endY = (x, z) => { let b = 1e9, y = 0; for (const r of ROADS) if (x > r.x0 - 9 && x < r.x1 + 9 && z > r.z0 - 9 && z < r.z1 + 9) for (const p of r.pts) { const d = Math.hypot(p[0] - x, p[2] - z); if (d < b) { b = d; y = p[1]; } } if (b > 8) throw new Error('a walk must start and end at a street: ' + x + ',' + z); return y; };
     for (const q of realPlaces()) for (const w of q.walks || []) {
         const n = w.p.length, a = endY(...w.p[0]), b = endY(...w.p[n - 1]), run = [0]; for (let i = 1; i < n; i++) run.push(run[i - 1] + Math.hypot(w.p[i][0] - w.p[i - 1][0], w.p[i][1] - w.p[i - 1][1]));
         const pts = [], L = run[n - 1], at = s => { let i = 1; while (i < n - 1 && run[i] < s) i++; const t = (s - run[i - 1]) / (run[i] - run[i - 1]), x = w.p[i - 1][0] + (w.p[i][0] - w.p[i - 1][0]) * t, z = w.p[i - 1][1] + (w.p[i][1] - w.p[i - 1][1]) * t; return [x, lay(x, z, a + (b - a) * s / L), z]; };
@@ -372,14 +377,16 @@ function restBlock(PL, lots, Bk, cx, cz, F, id) {
     for (const l of PL.lots) if (l.auto === undefined) put(l, at(l));
     const A = grid(), parts = PL.lots.filter(l => l.auto !== undefined && !l.ms).map((l, i) => { const Q = at(l), o = { l, i, P: Q, a: area(Q), k: 0 }; A.add(o, boxOf(Q)); return o; });
     for (const p of parts) for (const q of A.near(p.gb)) if (q !== p && q.a >= p.a) { let o = 0; for (const c of clip(C.ClipType.ctIntersection, [p.P], [q.P])) o += area(c); if (o < p.a * 0.6) continue; if (q.a < p.a * 1.03 ? q.l.lv > p.l.lv || (q.l.lv === p.l.lv && q.i < p.i) : q.l.lv >= p.l.lv) p.k = null; else if (p.k !== null) p.k = -0.25; }
-    const cutBy = (Qs, b, min, l) => { const N = known(b), best = big(N.length ? clip(C.ClipType.ctDifference, Qs, union(N)) : Qs); return best && area(best) > min ? [{ ...l, p: W(best) }, best] : null; };
+    // what is left of an outline once the houses that stand are cut out of it: with houses all inside it (holes) it is the outline of a whole group: only what is still a house of its own beside them
+    const neg = q => C.Clipper.Area(q) < 0, room = (Q) => { const best = big(Q); let h = 0; for (const q of Q) if (neg(q)) h += area(q); if (h < (best ? area(best) : 0) * 0.3) return best; const O = offsetClosed(offsetClosed(Q, -2.5), 2.5); return O.some(neg) ? null : big(O); };
+    const cutBy = (Qs, b, min, l) => { const N = known(b), best = N.length ? room(clip(C.ClipType.ctDifference, Qs, union(N))) : big(Qs); return best && area(best) > min ? [{ ...l, p: W(best) }, best] : null; };
     for (const e of parts.map(p => p.k === null ? null : cutBy(p.k ? offsetClosed([p.P], p.k) : [p.P], p.gb, 45, p.l))) if (e) put(e[0], e[1]);
     for (const e of PL.lots.filter(l => l.ms).map(l => { const Q = at(l); return cutBy([Q], boxOf(Q), 32, l); })) if (e) put(e[0], e[1]);
     // the made-up houses: as they are where nothing is known, cut to the room the real ones leave, gone where little is left
     const keep = lots.filter(l => {
         if (PL.taken(l.cx, l.cz)) return true; if (inClear(PL, l.cx, l.cz)) return false;
         const me = P(l.poly.map(p => [p[0] - cx, p[1] - cz])), b = boxOf(me), N = known(b), was = area(me); if (!N.length) return true;
-        const best = big(offsetClosed(offsetClosed(clip(C.ClipType.ctDifference, [me], union(N)), -1.2), 1.2)); if (best && area(best) > was * 0.97) return true;
+        const best = room(offsetClosed(offsetClosed(clip(C.ClipType.ctDifference, [me], union(N)), -1.2), 1.2)); if (best && area(best) > was * 0.97) return true;
         if (best && area(best) > 40 && area(best) > was * 0.35) put({ p: W(best), n: l.floors, seed: l.seed, fill: true, made: l }, best); return false;
     });
     lots.length = 0; for (const l of keep) { lots.push(l); const b = boxOf(P(l.poly.map(p => [p[0] - cx, p[1] - cz]))); K.add({ poly: l.poly }, b); }
@@ -401,9 +408,9 @@ function restBlock(PL, lots, Bk, cx, cz, F, id) {
             const M = q.l.made; lots.push({ poly: poly.map(p => [p[0] + cx, p[1] + cz]), cx: lx + cx, cz: lz + cz, fronts, fy, floors: q.l.n, y0: y0 - 0.6, shop: M && fronts.length ? M.shop : 0, cls: st.cls, nm: st.nm, dist: M ? M.dist : REAL, seed: q.l.seed, block: id });
         }
     }
-    // two made-up houses on the same ground (the corners of old blocks): the bigger one stays, a real outline before a made-up one; a landmark is never touched
+    // two made-up houses on the same ground (the corners of old blocks): the bigger one stays, a real outline before a made-up one; a small one inside a big one only if it is taller (a tower on its podium); a landmark is never touched
     const T2 = grid(), gone = new Set(), all = lots.map((l, i) => { const Q = P(l.poly.map(p => [p[0] - cx, p[1] - cz])), o = { l, i, P: Q, a: area(Q), own: l.dist === REAL && (l.seed >>> 18 & 1) }; T2.add(o, boxOf(Q)); return o; });
-    for (const o of all) if (o.l.floors) for (const q of T2.near(o.gb)) { if (q.i <= o.i || !q.l.floors || gone.has(o.i) || gone.has(q.i) || o.own || q.own || Math.min(o.a, q.a) < Math.max(o.a, q.a) * 0.6) continue; let v = 0; for (const c of clip(C.ClipType.ctIntersection, [o.P], [q.P])) v += area(c); if (v < Math.min(o.a, q.a) * 0.6) continue; gone.add((o.l.dist === REAL) !== (q.l.dist === REAL) ? (o.l.dist === REAL ? q.i : o.i) : o.a >= q.a ? q.i : o.i); }
+    for (const o of all) if (o.l.floors) for (const q of T2.near(o.gb)) { if (q.i <= o.i || !q.l.floors || gone.has(o.i) || gone.has(q.i) || o.own || q.own) continue; const like = Math.min(o.a, q.a) >= Math.max(o.a, q.a) * 0.6, sm = o.a < q.a ? o : q, bg = sm === o ? q : o; if (!like && sm.l.floors > bg.l.floors) continue; let v = 0; for (const c of clip(C.ClipType.ctIntersection, [o.P], [q.P])) v += area(c); if (v < sm.a * (like ? 0.6 : 0.5)) continue; gone.add(!like ? sm.i : (o.l.dist === REAL) !== (q.l.dist === REAL) ? (o.l.dist === REAL ? q.i : o.i) : o.a >= q.a ? q.i : o.i); }
     if (gone.size) { const left = lots.filter((_, i) => !gone.has(i)); lots.length = 0; for (const l of left) lots.push(l); }
 }
 function buildBlock(id, rings, noPlaces, pre) {                    // rings: [outer, ...holes] as [[x, z], ...] in the game frame
@@ -526,7 +533,8 @@ function manzelFill(lots, local, outline, sides, cx, cz, F, rnd, di, id, open) {
 
 // ---------------------------------------------------------------- one tile: ground, curbs, props (the lots come from the blocks)
 // ground kinds (src/world/world.js GROUND): 0 asphalt, 1 pavement, 2 block floor, 3 lane (cobbles), 4 lawn, 5 sand, 6 square, 7 quay
-const GK = { asphalt: 0, pave: 1, yard: 2, lane: 3, green: 4, sand: 5, square: 6, quay: 7, setts: 11, plaza: 12, terrace: 13, apron: 14 };       // (11 to 13: 8 to 10 are the towns' earth and the game's own shore)
+import { medians } from './lib/median.mjs';
+const GK = { asphalt: 0, pave: 1, yard: 2, lane: 3, green: 4, sand: 5, square: 6, quay: 7, setts: 11, plaza: 12, terrace: 13, apron: 14, verge: 4 };       // (11 to 13: 8 to 10 are the towns' earth and the game's own shore)
 function buildTile(ti, tj, lotPolys, noPlaces) {
     let seed = ((ti - BOX_WEST) * 7919 + tj * 104729 + 12345) >>> 0 || 1;     // (the old grid's numbers: 0.9.0 grew it west)
     const rnd = () => { seed ^= seed << 13; seed >>>= 0; seed ^= seed >> 17; seed ^= seed << 5; seed >>>= 0; return seed / 4294967296; };
@@ -575,6 +583,12 @@ function buildTile(ti, tj, lotPolys, noPlaces) {
     for (const q of PLS) { const rg = (q.paved || [q.region]).map(loc2); if (!rg.length) continue; surf.plaza = union((surf.plaza || []).concat(clip(I, surf.yard.concat(surf.square || []), rg))); surf.yard = clip(D, surf.yard, rg); if (surf.square) surf.square = clip(D, surf.square, rg); if (surf.pave) { surf.plaza = surf.plaza.concat(clip(I, surf.pave, rg)); surf.pave = clip(D, surf.pave, rg); } }
     // (a harbour's ground: concrete, as its quays)
     for (const q of PLS) if (q.aprons) { const g = q.aprons.map(loc2); surf.apron = union((surf.apron || []).concat(clip(I, surf.yard, g))); surf.yard = clip(D, surf.yard, g); }
+    // (step 9) the planted strip in the middle of an avenue, inside its kerbstones (tools/lib/median.mjs); the places made by hand keep their own
+    const MED = RESTED && !noPlaces ? medians(roads) : null;
+    if (MED && MED.quads.length) {
+        const g0 = clip(D, clip(I, union(MED.quads.map(q => { const p = P(q); if (C.Clipper.Area(p) < 0) p.reverse(); return p; })), TILE), offsetClosed(asphaltAll, 0.28).concat(lanesAll, PLS.map(q => loc2(q.region)))), g = offsetClosed(offsetClosed(g0, -0.3), 0.3);
+        if (g.length) { surf.verge = clip(I, union(['pave', 'yard', 'green', 'square'].flatMap(k => surf[k] || [])), g); for (const k of ['pave', 'yard', 'green', 'square']) if (surf[k]) surf[k] = clip(D, surf[k], g); }
+    }
     if (pierParts.length) surf.quay = clip(D, clip(I, union(pierParts), TILE), union(land.concat(streets)));
     if (floatParts.length) surf.float = clip(D, clip(D, clip(I, union(floatParts), TILE), union(land.concat(streets))), surf.quay || []);
     // heights: streets and everything near them follow the street surface; a beach slopes down to the water
@@ -592,8 +606,8 @@ function buildTile(ti, tj, lotPolys, noPlaces) {
         return y;
     };
     const yOf = { terrace: lvlY, asphalt: (x, z) => roadY(x, z), setts: (x, z) => roadY(x, z), plaza: (x, z) => roadY(x, z) + 0.15, pave: (x, z) => roadY(x, z) + 0.15, lane: (x, z) => roadY(x, z) + 0.15, yard: (x, z) => F.landY(x, z) + 0.15,
-        green: greenY, square: (x, z) => roadY(x, z) + 0.15, sand: sandY, quay: () => QUAY, float: () => FLOAT, apron: (x, z) => roadY(x, z) + 0.15 };
-    const CELLS = { terrace: 16, asphalt: 16, setts: 16, plaza: 16, pave: 16, lane: 16, square: 16, yard: 32, green: 32, sand: 32, quay: 32, float: 32, apron: 32 };
+        green: greenY, square: (x, z) => roadY(x, z) + 0.15, sand: sandY, quay: () => QUAY, float: () => FLOAT, apron: (x, z) => roadY(x, z) + 0.15, verge: (x, z) => roadY(x, z) + 0.15 };
+    const CELLS = { terrace: 16, asphalt: 16, setts: 16, plaza: 16, pave: 16, lane: 16, square: 16, yard: 32, green: 32, sand: 32, quay: 32, float: 32, apron: 32, verge: 16 };
     function cellMesh(paths, yf, CELL) {
         const pos = [], idx = [];
         if (!paths || !paths.length) return { pos, idx };
@@ -617,7 +631,7 @@ function buildTile(ti, tj, lotPolys, noPlaces) {
     if (PLS.length) { const st = PLS.flatMap(q => q.setts.map(g => P(g.map(p => [p[0] - CX, p[1] - CZ])))); surf.setts = clip(I, ASPH, st); surf.asphalt = clip(D, ASPH, st); }
     if (SLP.length) for (const k of ['yard', 'green', 'square', 'plaza', 'apron']) if (surf[k] && surf[k].length) { for (const s of SLP) { const g = clip(I, surf[k], [s.loc]); if (!g.length) continue; const m = cellMesh(g, (x, z) => slopeY(s, x, z), 16); if (m.idx.length) meshes.push({ kind: GK[k], ...m }); surf[k] = clip(D, surf[k], [s.loc]); } }
     if (surf.float && surf.float.length) { const m = cellMesh(surf.float, yOf.float, 32); if (m.idx.length) meshes.push({ kind: GK.quay, ...m }); }
-    if (surf.yard && surf.yard.length && HILLY.some(q => q.on && q.b[0] < TX0 + T && q.b[2] > TX0 && q.b[1] < TZ0 + T && q.b[3] > TZ0) || process.env.REST) CELLS.yard = 16;      // (a hillside)
+    if (surf.yard && surf.yard.length && HILLY.some(q => q.on && q.b[0] < TX0 + T && q.b[2] > TX0 && q.b[1] < TZ0 + T && q.b[3] > TZ0) || RESTED) CELLS.yard = 16;      // (a hillside)
     for (const k of Object.keys(GK)) if (surf[k] && surf[k].length) { const m = cellMesh(surf[k], yOf[k], CELLS[k]); if (m.idx.length) meshes.push({ kind: GK[k], ...m }); }
     // the ground as drawn, for what stands on it: lamps, palms, trees and parked cars go exactly on the triangle under them
     // (the one nearest the height they would have: bridges), else that height (the game's terrain there)
@@ -778,6 +792,11 @@ function buildTile(ti, tj, lotPolys, noPlaces) {
             }
         });
     }
+    // (step 9) along the middle of an avenue's planted strip: its palms where the street has palms, else trees; first in the file, so that the game keeps these when it thins the trees out
+    const mid = []; if (MED) for (const [px, pz, w, r] of MED.spots) {
+        if (w < 1.5 || w > 14 || !inTile(px, pz) || nearJunction(px, pz, 3) || onAsphalt(px, pz, 0.55) || !isFree(lamps, px, pz, 2.5) || !isFree(palms, px, pz, 8) || !isFree(mid, px, pz, 8) || lotDist(px, pz) < 2.5 || PLS.some(q => pip(q.region, px + CX, pz + CZ))) continue;
+        const y = drawnAt(px, pz, roadY(px, pz) + 0.15); if (PALM_ST.has(r.name)) palms.push([px, y, pz, (px * 7 + pz * 3) % 6.28, false]); else mid.push([px, y, pz, (Math.round(px * 7 + pz * 13) & 255), Math.min(2.4, 1.5 + w * 0.2)]);
+    }
     // street trees: ordinary streets with a real pavement (not the medina, few in the industrial zone), every 11-16 m,
     // where the pavement is free; the crown is no wider than the room before the building
     for (const r of roads) {
@@ -818,7 +837,7 @@ function buildTile(ti, tj, lotPolys, noPlaces) {
     }
     // (step 8) a popular place has its own trees and palms where the real ones stand (src/world/landmarks.js)
     const free = (p) => !PLS.some(q => (q.bare || []).some(b => pip(b, p[0] + CX, p[2] + CZ)) || q.trees !== false && inClear(q, p[0] + CX, p[2] + CZ) && !inArea(AREAS[0].filter(a => DENSE[a.kind] <= 12), p[0] + CX, p[2] + CZ));
-    return { ti, tj, cx: CX, cz: CZ, meshes, curbs, walls, lamps, palms: keepP.filter(free), parked, trees: trees.filter(free) };
+    return { ti, tj, cx: CX, cz: CZ, meshes, curbs, walls, lamps, palms: keepP.filter(free), parked, trees: mid.concat(trees.filter(t => isFree(mid, t[0], t[2], 6))).filter(free) };
 }
 
 // ---------------------------------------------------------------- binary writer
@@ -945,7 +964,7 @@ if (!isMainThread) {
     // --index: only the index, the roads and the terrain (traffic lights, places, names), the tiles kept as they are
     const INDEX_ONLY = args.includes('--index');
     // --places: only the tiles that touch a popular place (tools/lib/real-places.mjs), with the skyline of their blocks; every other file stays as it is
-    const PLACES_ONLY = args.includes('--places'), PBOX = PLACES_ONLY ? realPlaces().map(p => p.box) : [];
+    const PLACES_ONLY = args.includes('--places'), PBOX = PLACES_ONLY ? realPlaces().map(p => p.box).concat(ROADS.filter(r => r.id >= 200000000).map(r => [r.x0 - 8, r.z0 - 8, r.x1 + 8, r.z1 + 8])) : [];      // (the places' tiles, and those with a piece of street of ours)
     const touches = (b, m) => PBOX.some(q => q[0] - m < b[2] && q[2] + m > b[0] && q[1] - m < b[3] && q[3] + m > b[1]);
     let tiles, hulls;
     if (INDEX_ONLY) tiles = JSON.parse(fs.readFileSync(path.join(OUT, 'index.json'), 'utf8')).tiles;
@@ -984,11 +1003,11 @@ if (!isMainThread) {
         const lotsBy = new Map(); hulls = [];
         let nlots = 0;
         // (LOTS=<file>: the lots of the blocks no place touches are kept there and read again while the places are being drawn; a changed builder makes them anew)
-        const LOTS = (PLACES_ONLY || process.env.REST) && process.env.LOTS, me = LOTS ? fs.readFileSync('tools/build-city.mjs', 'utf8') : '', a = me.indexOf('\nfunction realBlock('), b = me.indexOf('\nfunction buildBlock('), c = me.indexOf('\n// ------', b),
+        const LOTS = (PLACES_ONLY || RESTED) && process.env.LOTS, me = LOTS ? fs.readFileSync('tools/build-city.mjs', 'utf8') : '', a = me.indexOf('\nfunction realBlock('), b = me.indexOf('\nfunction buildBlock('), c = me.indexOf('\n// ------', b),
             src = LOTS ? crypto.createHash('sha1').update(me.slice(0, a) + me.slice(b, c) + JSON.stringify([RAMPS, WALKS, SLOPES]) + fs.readFileSync('tools/lib/city-common.mjs', 'utf8')).digest('hex') : '';      // (what makes an ordinary block: not the places' part, nor the tiles')
         const keep = LOTS && fs.existsSync(LOTS) ? JSON.parse(fs.readFileSync(LOTS, 'utf8')) : null, old = keep && keep.src === src ? keep.b : {}, fresh = {}, jobs = [];
         // (does a place stand in this block: a corner of either inside the other; the countryside's box holds them all, its land none)
-        const RP = realPlaces().map(p => p.region), inB = (b, x, z) => pip(b.rings[0], x, z) && !b.rings.slice(1).some(r => pip(r, x, z)), mine = (b) => !!process.env.REST || touches(b.bb, 0) && RP.some(r => r.some(p => inB(b, p[0], p[1])) || b.rings.some(q => q.some(p => pip(r, p[0], p[1]))));
+        const RP = realPlaces().map(p => p.region), inB = (b, x, z) => pip(b.rings[0], x, z) && !b.rings.slice(1).some(r => pip(r, x, z)), mine = (b) => RESTED || touches(b.bb, 0) && RP.some(r => r.some(p => inB(b, p[0], p[1])) || b.rings.some(q => q.some(p => pip(r, p[0], p[1]))));
         const take = (m) => {
             for (const l of m.lots) { const k = tileOf(l.cx, l.cz).join('_'); if (!lotsBy.has(k)) lotsBy.set(k, []); lotsBy.get(k).push(l); nlots++; }
             for (const h of m.hulls) hulls.push(h);

@@ -1,12 +1,12 @@
 // The city's places, many of a kind (0.11.0, owner 2026-12-01: "the club: make 20; businesses 10; two gun dealers; the side-job
 // spots tripled; every place an interior; each type the same model with its own settings: colours, what it offers, its
-// people; what they offer differs by one item only"). This adds the places to src/sim/shops.js SHOPS at load, spread over the
-// city's real streets (deterministic: the same city gives the same places), and gives every place (the old ones too):
+// people; what they offer differs by one item only"). This adds the places to src/sim/shops.js SHOPS at load, on the
+// fixed spots of src/sim/spots.js (0.82.0), and gives every place (the old ones too):
 //  - tpl: its interior's template (src/world/interior.js TPL), pal: its colours, seed: its furniture's little differences
 //  - name: { big, small } (its sign: fictional, French + Arabic as Tangier's signs are), music: its track (clubs, cafés)
 //  - offer: what it sells (a chain: each place one item more or less than the one before it, never fewer than min)
 //  - crowd: how full it gets (0.6-1), open / close: its hours (minutes of the day)
-import { world } from '../world/world.js';
+import { SPOTS } from './spots.js';
 import { ageHidden } from './age.js';
 import { CUTS } from './clothes.js';
 
@@ -88,54 +88,14 @@ function chain(all, n, min, seed, first) {
     return out;
 }
 
-// ---------------------------------------------------------------- spreading them over the city
-// candidate spots: every 40 m along named streets (not avenues, lanes, steps or one-way), in tiles with buildings enough
-function candidates() {
-    const out = [], R = world.area.roads, W = world;
-    for (let i = 0; i < R.length; i++) {
-        const r = R[i]; if (r.steps || r.lane || r.one || r.hw > 5.5 || r.hw < 2.5 || !r.name) continue;
-        const p = r.p; let acc = 20;
-        for (let k = 3; k < p.length; k += 3) {
-            const l = Math.hypot(p[k] - p[k - 3], p[k + 2] - p[k - 1]);
-            acc += l;
-            if (acc < 40) continue; acc = 0;
-            const x = p[k], z = p[k + 2], t = W.tiles.get(Math.floor((x - W.bx) / W.T) * 1000 + Math.floor((z - W.bz) / W.T));
-            if (!t || t.bytes < 18000) continue;                     // (a thin tile: the edge of town, open land)
-            out.push([x, z]);
-        }
-    }
-    return out;
-}
-// n spots for a kind: each the farthest from the spots already taken (all kinds: at least 140 m from any place; its own kind:
-// spread over the whole city), starting near (sx, sz)
-function spread(C, taken, n, sx, sz, gap) {
-    const g2 = (gap || 140) * (gap || 140);
-    const got = [];
-    const dMin = (x, z, L) => { let m = 1e18; for (const q of L) { const d = (q[0] - x) ** 2 + (q[1] - z) ** 2; if (d < m) m = d; } return m; };
-    for (let k = 0; k < n; k++) {
-        let best = -1, bi = -1;
-        for (let i = 0; i < C.length; i++) {
-            const c = C[i], dAll = dMin(c[0], c[1], taken); if (dAll < g2) continue;
-            const own = got.length ? dMin(c[0], c[1], got) : 1e12 - ((c[0] - sx) ** 2 + (c[1] - sz) ** 2);   // (the first: the nearest to the start)
-            if (own > best) { best = own; bi = i; }
-        }
-        if (bi < 0) break;
-        got.push(C[bi]); taken.push(C[bi]);
-    }
-    return got;
-}
-
 // every place gets its settings; the new ones are added to SHOPS (BIZ: the businesses' prices)
 export function setupPlaces(SHOPS, BIZ) {
     if (SHOPS.placesDone) return; SHOPS.placesDone = true;
-    const C = candidates(), taken = SHOPS.map(S => [S.x, S.z]);
     const add = (o) => { SHOPS.push(o); return o; };
     // the night clubs: Le Phare (a business, 0.7.2) + 19
-    const clubs = spread(C, taken, 19, 250, 300);
-    clubs.forEach((c, i) => add({ id: 'club' + (i + 2), kind: 'club', x: c[0], z: c[1] }));
+    SPOTS.club.forEach((c, i) => add({ id: 'club' + (i + 2), kind: 'club', x: c[0], z: c[1] }));
     // the cafés: Zarqa, Nejma (0.7.2) + 8 more, all businesses
-    const cafes = spread(C, taken, 8, -300, -200);
-    cafes.forEach((c, i) => {
+    SPOTS.cafe.forEach((c, i) => {
         const id = 'cafe' + (i + 3), R = rng(57 + i * 13);
         add({ id, kind: 'biz', x: c[0], z: c[1], land: false, cash: 0, up: 0 });
         // (0.44.2: on the 0.39.0 scale of Zarqa / Nejma; they had been left at the old price, 2 500 DH)
@@ -145,18 +105,13 @@ export function setupPlaces(SHOPS, BIZ) {
         BIZ[id] = { price, day, ups, act: 1 };
     });
     // a second gun dealer, two more courier offices, four more street races
-    spread(C, taken, 1, 2000, 2500).forEach((c) => add({ id: 'guns2', kind: 'guns', x: c[0], z: c[1], name0: 'DRISS' }));
-    spread(C, taken, 2, -1500, 2500).forEach((c, i) => add({ id: 'colis' + (i + 2), kind: 'courier', x: c[0], z: c[1] }));
-    const races = spread(C, taken, 4, -3000, 1500);
-    races.forEach((c, i) => {                                         // the finish: a spot of the list 2-3.5 km away
-        let f = null, bd = 1e18; for (const q of C) { const d = Math.hypot(q[0] - c[0], q[1] - c[1]); const s = Math.abs(d - 2800); if (d > 2000 && d < 3600 && s < bd) { bd = s; f = q; } }
-        if (f) add({ id: 'race' + (i + 3), kind: 'race', x: c[0], z: c[1], fx: f[0], fz: f[1] });
-    });
-    spread(C, taken, 19, 900, -700).forEach((c, i) => add({ id: 'ring' + (i + 2), kind: 'fight', x: c[0], z: c[1] }));   // (0.12.1: the fight halls)
-    spread(C, taken, 30, 150, 160, 95).forEach((c, i) => add({ id: 'shop' + (i + 1), kind: 'clothes', x: c[0], z: c[1] }));   // (0.16.27: the clothes shops)
-    // (0.36.0) two drone shops: one near his home, one in town (spread last, so every older place stays where it was)
-    spread(C, taken, 1, -870, -640, 95).forEach((c) => add({ id: 'drones1', kind: 'drones', x: c[0], z: c[1] }));
-    spread(C, taken, 1, 700, 250, 95).forEach((c) => add({ id: 'drones2', kind: 'drones', x: c[0], z: c[1] }));
+    SPOTS.guns.forEach((c) => add({ id: 'guns2', kind: 'guns', x: c[0], z: c[1], name0: 'DRISS' }));
+    SPOTS.courier.forEach((c, i) => add({ id: 'colis' + (i + 2), kind: 'courier', x: c[0], z: c[1] }));
+    SPOTS.race.forEach((c, i) => add({ id: 'race' + (i + 3), kind: 'race', x: c[0], z: c[1], fx: c[2], fz: c[3] }));
+    SPOTS.fight.forEach((c, i) => add({ id: 'ring' + (i + 2), kind: 'fight', x: c[0], z: c[1] }));   // (0.12.1: the fight halls)
+    SPOTS.clothes.forEach((c, i) => add({ id: 'shop' + (i + 1), kind: 'clothes', x: c[0], z: c[1] }));   // (0.16.27: the clothes shops)
+    // (0.36.0) two drone shops: one near his home, one in town
+    SPOTS.drones.forEach((c, i) => add({ id: 'drones' + (i + 1), kind: 'drones', x: c[0], z: c[1] }));
     SHOPS.filter(S => S.kind === 'drones').forEach((S) => {
         const n = S.id === 'drones1' ? ['Aéro Détroit', 'أيرو المضيق', ['#0d6e66', '#084a45']] : ['Pixel RC', 'بيكسل', ['#4a2a8a', '#321b60']];
         S.name = { nm: n[0], ar: n[1], big: n[0].toUpperCase(), small: 'DRONES · MODÉLISME  ·  ' + n[1], bg: n[2], ink: '#eafff9' };

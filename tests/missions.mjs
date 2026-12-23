@@ -74,7 +74,8 @@ for (let mi = 0; mi < N; mi++) {
         if ((t === 'goto' || t === 'deliver' || t === 'drop') && !seen.has(s.step) && Date.now() - since > 1200) {
             seen.add(s.step);
             const far = Math.hypot(s.tx - s.x, s.tz - s.z);
-            gps.push({ step: s.step, t, far: Math.round(far), rn: s.rn, end: Math.round(s.end), timer: Math.round(s.timer), tlen: s.timer > 0 ? Math.round(s.tlen) : 0 });
+            const off = await page.evaluate(([x, z, car]) => { const o = new Float32Array(4), d = window.SK.R.snapTo(x, z, car, o); return d < 1e8 ? d : 0; }, [s.tx, s.tz, s.car]);   // (how far the place itself is from the streets: an airfield, a beach)
+            gps.push({ off: Math.round(off), step: s.step, t, far: Math.round(far), rn: s.rn, end: Math.round(s.end), timer: Math.round(s.timer), tlen: s.timer > 0 ? Math.round(s.tlen) : 0 });
         }
         if (t === 'anycar') await page.evaluate(() => { const K = window.SK, P = K.player, o = new Float32Array(4); if (K.nearestRoad(P.x, P.z, o)) K.drv(o[0], o[2], 0, null); });
         else if (t === 'goto') {
@@ -124,13 +125,13 @@ for (let mi = 0; mi < N; mi++) {
         else if (t === 'land') await page.evaluate(([x, z]) => { const K = window.SK, c = K.chop; if (Math.hypot(c.x - x, c.z - z) > 8) { c.x = x; c.z = z; c.y = K.groundAt(x, z) + 0.2; } c.vx = c.vz = 0; c.vy = -1; }, [s.E[1], s.E[2]]);
         else if (t === 'plane') await page.evaluate(() => { const K = window.SK, P = K.plane; if (!P.on) { K.walkTo(-9388, 6424, 0); return; } if (Math.hypot(K.player.x - P.x, K.player.z - P.z) > 5) K.walkTo(P.x + 4, P.z + 3, 0); else K.flyPlane(); });
         else if (t === 'pfly') await page.evaluate(([x, z]) => { const K = window.SK, P = K.plane; P.x = x; P.z = z; P.y = K.groundAt(x, z) + 150; P.v = 40; P.ground = false; }, [s.E[1], s.E[2]]);
-        else if (t === 'ditch') await page.evaluate(([x, z]) => { const K = window.SK, P = K.plane; if (P.wet || (!P.ground && P.y < K.world.I.seaY + 4 && P.v > 10)) return; P.x = x; P.z = z - 200; P.y = K.world.I.seaY + 1; P.v = 24; P.ground = false; P.sink = 3; }, [s.E[1], s.E[2]]);
+        else if (t === 'ditch') await page.evaluate(([x, z]) => { const K = window.SK, P = K.plane; if (P.wet || (!P.ground && P.y < K.world.I.seaY + 4 && P.v > 10)) return; P.x = x + 100; P.z = z; P.y = K.world.I.seaY + 1; P.v = 24; P.ground = false; P.sink = 3; }, [s.E[1], s.E[2]]);
         else if (t === 'out') await page.evaluate(() => { const K = window.SK; if (K.chop.flying) { K.leaveChopper(); return; } const b = K.boats.drive; if (b) { const M = K.moor(b.x, b.z); b.x = M[0]; b.z = M[1]; b.v = 0; K.leaveBoat(); return; } if (K.player.swim) K.walkTo(340, -560, 0); });
         else if (t === 'coastguard') await page.evaluate(() => { for (const q of window.SK.boats.list) if (q.tag === 'cg') { q.x += 600; } });
         await page.waitForTimeout(t === 'tail' ? 1200 : 400);
     }
-    const g = gps.map(q => q.t + '@' + q.step + ' ' + (q.far < 40 ? 'near' : 'route ' + q.rn + ' pts, ends ' + q.end + ' m off') + (q.tlen ? ', clock ' + q.timer + ' s for ' + q.tlen + ' m' : '')).join('; ');
-    const bad = gps.filter(q => q.far >= 40 && (q.rn < 2 || q.end > 25) || q.tlen && q.timer < q.tlen / 9);
+    const g = gps.map(q => q.t + '@' + q.step + ' ' + (q.far < 40 ? 'near' : 'route ' + q.rn + ' pts, ends ' + q.end + ' m off' + (q.off > 25 ? ' (the nearest street: ' + q.off + ' m)' : '')) + (q.tlen ? ', clock ' + q.timer + ' s for ' + q.tlen + ' m' : '')).join('; ');
+    const bad = gps.filter(q => q.far >= 40 && (q.rn < 2 || q.end > q.off + 25) || q.tlen && q.timer < q.tlen / 9);
     await page.screenshot({ path: path.join(OUT, 'mission-' + (mi + 1) + '-' + id + '.png'), timeout: 120000 }).catch(() => {});
     check('m' + (mi + 1) + ' ' + id, outcome === 'passed' && !bad.length, outcome + (g ? ' | GPS: ' + g : '') + (outcome === 'passed' ? '' : ' | steps: ' + log.join(',')));
 }

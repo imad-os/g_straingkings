@@ -15,7 +15,7 @@ function sea() { return world.I ? world.I.seaY : -57.6; }
 export function roofUnder(x, z, y) {
     const C = world.chunks; let top = -1e9;
     for (let i = 0; i < C.length; i++) {
-        const c = C[i], cx = c.cx - x, cz = c.cz - z; if (cx * cx + cz * cz > 90 * 90) continue;
+        const c = C[i]; if (x < c.lx0 || x > c.lx1 || z < c.lz0 || z > c.lz1) continue;
         const L = c.lots;
         for (let l = 0; l < L.length; l++) {
             const b = L[l]; if (x < b.x0 || x > b.x1 || z < b.z0 || z > b.z1) continue;

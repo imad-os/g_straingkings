@@ -14,11 +14,12 @@ import os from 'node:os';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { loadGround } from './lib/city-common.mjs';
 
+const DIR = process.env.CITY || 'assets/city';            // (CITY=<folder>: a city built aside, as build-city.mjs)
 const CH = 64, R = 6, W = 2 * R + 1, NB = Math.ceil(W * W / 8), HC = 2, GRID = 16, EYE = 3.5, RANGE = (R + 0.5) * CH, RAYS = 540, STEP = 2;
 
 if (isMainThread) {
     const t0 = Date.now();
-    const I = JSON.parse(fs.readFileSync('assets/city/index.json', 'utf8'));
+    const I = JSON.parse(fs.readFileSync(DIR + '/index.json', 'utf8'));
     const [bx, bz, NXT, NZT] = I.box, T = I.T, COLS = NXT * T / CH, ROWS = NZT * T / CH;
     const HX = Math.ceil(NXT * T / HC), HZ = Math.ceil(NZT * T / HC);
     // the ground: g_taxi's 12 m grid (carved under the streets), in the game frame
@@ -30,7 +31,7 @@ if (isMainThread) {
     // every building: its footprint filled at the height of its floors (simple shapes are a little lower than drawn: safe)
     let nl = 0;
     for (const [ti, tj] of I.tiles) {
-        let buf = fs.readFileSync('assets/city/t/' + ti + '_' + tj + '.bin'); if (buf[0] === 0x1f && buf[1] === 0x8b) buf = zlib.gunzipSync(buf);
+        let buf = fs.readFileSync(DIR + '/t/' + ti + '_' + tj + '.bin'); if (buf[0] === 0x1f && buf[1] === 0x8b) buf = zlib.gunzipSync(buf);
         const dv = new DataView(buf.buffer, buf.byteOffset, buf.length);
         let o = 8; const cx = dv.getFloat32(o, true), cz = dv.getFloat32(o + 4, true); o = 16;
         const nm = dv.getUint8(o); o += 1;
@@ -75,7 +76,7 @@ if (isMainThread) {
     for (let c = 0; c < COLS * ROWS; c++) if (out[c * (1 + NB)] !== 255) { tot++; for (let b = 0; b < NB; b++) { let v = out[c * (1 + NB) + 1 + b]; while (v) { vis += v & 1; v >>= 1; } } }
     const head = Buffer.alloc(10); head.writeUInt32LE(0x31564B53, 0); head.writeUInt16LE(COLS, 4); head.writeUInt16LE(ROWS, 6); head.writeUInt8(R, 8); head.writeUInt8(NB, 9);
     const gz = zlib.gzipSync(Buffer.concat([head, Buffer.from(out)]), { level: 9 });
-    fs.writeFileSync('assets/city/pvs.bin', gz);
+    fs.writeFileSync(DIR + '/pvs.bin', gz);
     console.log('chunks with data', tot, 'of', COLS * ROWS, '· visible on average', (vis / Math.max(1, tot)).toFixed(1), 'of', W * W,
         '· pvs.bin', (gz.length / 1024).toFixed(0) + ' KB (gzip)', ((Date.now() - t0) / 1000).toFixed(0) + ' s');
 } else {

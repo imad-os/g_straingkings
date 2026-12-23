@@ -102,7 +102,7 @@ Sleep (8 hours) and save. See [City life](city-life.md).
 | Drone shops | 2 | 09:00-22:00 | **Aéro Détroit** (west, near home) and **Pixel RC** (in town). [Drones](drones.md) |
 | Courier offices (Colis Rapide) | 3 | — | The first is on Place de France. [Money and jobs](money-and-jobs.md) |
 | Street races | 6 | — | Including the Corniche and the mountain road. |
-| Fight halls | 20 | 20:00-04:00 | Le Hangar behind the port gate is the first. |
+| Fight halls | 20 | 20:00-04:00 | Le Hangar on the port road is the first. |
 | Night clubs | 20 | 20:00-05:00 | 18+ only. Le Phare on the Corniche is a business you can buy after Act 1. |
 | Cafés | 10 | 06:00-24:00 | Café Zarqa (Marchan, over the strait) and Café Nejma (Centre-ville) can be bought. Salma sits at hers in the evening. |
 | Clothes shops | 30 | 09:00-23:00 | [City life](city-life.md) |

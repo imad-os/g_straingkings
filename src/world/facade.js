@@ -8,6 +8,7 @@ import { rng } from '../engine/math.js';
 import { L } from './materials.js';
 import { REAL } from './real.js';
 import { realLot, realHeight } from './realfront.js';
+import { signsOn, hasShop, signOver } from './sheets.js';
 
 // colours (screen gamma, 0..255): whitewash, cream, ochre, pale yellow, sand, pale blue-grey, rose
 const WALLS = [[236, 232, 222], [232, 222, 198], [214, 182, 128], [230, 212, 160], [212, 196, 170], [200, 210, 214], [222, 196, 186], [244, 242, 236]];
@@ -148,6 +149,7 @@ export function buildLot(b, bA, lot, lod) {
 
     if (lot.d === 11) { shed(b, lot, R, poly, top, H, wc, fronts, lod); roof(b, lot, R, poly, H, roofY, wc, lod, true); return; }
     if (lot.d === DOUAR) { douar(b, bA, lot, R, poly, top, lod); return; }
+    if (hasShop(lot) && !lot.s) lot.s = 1;                  // (step 9: a real shop is known here)
     const more = Math.max(0, Math.floor((top - lot.y - 0.35) / FLOOR));      // (0.82.0: on a hillside: the floors under the street's own, seen from below)
     for (let i = 0; i < nv; i++) {
         const F = frame(poly, i, lot.y);
@@ -155,7 +157,7 @@ export function buildLot(b, bA, lot, lod) {
         const front = fronts[i] !== undefined;
         if (lod > 0 || !front) {               // simplified wall: windows drawn by the shader (back and courtyard walls too)
             // (0.76.0: the side walls in the front's own plaster, a little duller; they were a stained grey with black holes)
-            const k = front ? 0 : more;
+            const k = front ? 0 : more; if (front && lod > 0) signsOn(lot, F, top);
             winwall(b, F, H, top - k * FLOOR, front || F.w > 5 ? lot.n + k : 0, front ? wc : [wc[0] * 0.93 | 0, wc[1] * 0.92 | 0, wc[2] * 0.9 | 0], 230, L.plaster, si * 3 + fi + 15 * ((lot.k + i) % 17), front ? 32 + (lot.s && F.w > 4 ? 64 : 0) + (lot.d ? 128 : 0) : 0);
             continue;
         }
@@ -198,7 +200,7 @@ function facade(b, bA, F, lot, R, top, H, wc, shutter, fcol, streetY, ca, cb, Fa
             wall(b, F, a, c, gTop - WX, gTop + 0.75 + WX, 0, [24, 26, 30], 255, 0, 2, 0, 0);       // (0.76.0: in the wall itself: 2 cm before it, light came through behind)
             wall(b, F, a + 0.15, c - 0.15, gTop + 0.18, gTop + 0.58, 0.03, sc, 255, 0, 3, 0, 0);
             wall(b, F, a, c, gTop + 0.75, g1, 0, stone, 240, BASE, 0, 0, 0);
-            if (R() < (lot.d === 2 ? 0.2 : 0.45) && kind !== 'rolling') awning(b, F, a - 0.1, c + 0.1, gTop + 0.72, AWNINGS[Math.floor(R() * AWNINGS.length)]);
+            if (R() < (lot.d === 2 ? 0.2 : 0.45) && kind !== 'rolling' && !signOver(F, a, c)) awning(b, F, a - 0.1, c + 0.1, gTop + 0.72, AWNINGS[Math.floor(R() * AWNINGS.length)]);
         } else {
             if (k === door) {
                 const hw = Math.min(0.85, (c - a) / 2 - 0.4), dm = (a + c) / 2;

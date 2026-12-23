@@ -45,7 +45,7 @@ await page.evaluate(() => { const K = window.SK; K.talk.first = 1e9; K.world.noT
             const rate = Math.abs(dh) / Math.max(dt, 1e-3), allowed = (m.v / 4.5 + 0.2) * 1.6 + 0.35;
             T.samples++; if (rate > allowed * 1.25 && rate > 0.6) T.fastYaw++; T.maxRate = Math.max(T.maxRate, rate);
             h.list.push([now, m.h, m.x, m.z]); while (h.list.length && now - h.list[0][0] > 4000) h.list.shift();
-            for (const q of h.list) { let a = m.h - q[1]; a -= Math.round(a / 6.283185) * 6.283185; if (Math.abs(a) > 2.6 && Math.hypot(m.x - q[2], m.z - q[3]) < 12) { T.turns++; if (T.ev.length < 6) T.ev.push({ d: Math.round(d), v: +m.v.toFixed(1), dead: m.dead, park: +m.park.toFixed(1), one: !!m.road.one, len: Math.round(m.road.len), s: Math.round(m.s), dir: m.dir, dt: Math.round(now - q[0]), hit: m.hitT > 0, snap: m.snap }); h.list.length = 0; break; } }
+            for (const q of h.list) { let a = m.h - q[1]; a -= Math.round(a / 6.283185) * 6.283185; if (Math.abs(a) > 2.6 && Math.hypot(m.x - q[2], m.z - q[3]) < 12) { T.turns++; if (T.ev.length < 6) T.ev.push({ x: Math.round(m.x), z: Math.round(m.z), from: [Math.round(q[2]), Math.round(q[3]), +q[1].toFixed(2)], to: +m.h.toFixed(2), d: Math.round(d), v: +m.v.toFixed(1), dead: m.dead, park: +m.park.toFixed(1), one: !!m.road.one, len: Math.round(m.road.len), s: Math.round(m.s), dir: m.dir, dt: Math.round(now - q[0]), hit: m.hitT > 0, snap: m.snap }); h.list.length = 0; break; } }
             const toEnd = m.dir > 0 ? m.road.len - m.s : m.s; if (m.nx && m.nAng > 1.4 && toEnd < 5) { T.sharp++; if (m.v < 6) T.slowTurns++; }
             h.h = m.h; }
     }, 100); });

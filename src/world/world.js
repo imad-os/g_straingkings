@@ -600,6 +600,7 @@ function unloadTile(t) {
         freeMesh(ch.mBase); freeMesh(ch.mProp); freeMesh(ch.mBaseA); freeMesh(ch.mGlow); freeMesh(ch.lod1); freeMesh(ch.m0); freeMesh(ch.m0a);
         const k = world.chunks.indexOf(ch); if (k >= 0) world.chunks.splice(k, 1);
         if (CHM.get(ch.gi * 4096 + ch.gj) === ch) CHM.delete(ch.gi * 4096 + ch.gj);
+        const w = WIDE.indexOf(ch); if (w >= 0) WIDE.splice(w, 1);
         if (pend === ch) pend = null;
     }
     t.chunks.length = 0; t.gnd = null; shoreDrop(t);
@@ -869,7 +870,7 @@ function stepTile(t, t0, budget) {
             }
             let nl = 0; for (let k = 8; k < GLOW.length; k += 9) nl += GLOW[k];           // (0.78.0: where its lanterns hang: the Console level lights the street with them, main.js conLamps)
             const lamps = new Float32Array(nl * 3); nl = 0; for (let k = 0; k < GLOW.length; k += 9) if (GLOW[k + 8]) { lamps[nl++] = GLOW[k]; lamps[nl++] = GLOW[k + 1]; lamps[nl++] = GLOW[k + 2]; }
-            d.chunk = { tile: t, cx: ccx, cz: ccz, lamps, seats: d.seats, posts, gi: Math.floor((ccx - world.bx) / CH), gj: Math.floor((ccz - world.bz) / CH), lots: d.lots, mBase: mesh(sb), mProp: mesh(sbP), mBaseA: mesh(sbA), mGlow: mesh(glowB), lod1: null, m0: null, m0a: null, has0: false };
+            d.chunk = { tile: t, cx: ccx, cz: ccz, lamps, seats: d.seats, posts, gi: Math.floor((ccx - world.bx) / CH), gj: Math.floor((ccz - world.bz) / CH), lots: d.lots, lx0: 1e9, lz0: 1e9, lx1: -1e9, lz1: -1e9, mBase: mesh(sb), mProp: mesh(sbP), mBaseA: mesh(sbA), mGlow: mesh(glowB), lod1: null, m0: null, m0a: null, has0: false };
             job.step = 1; job.lot = 0; sbL.reset();
             continue;
         }
@@ -878,7 +879,7 @@ function stepTile(t, t0, budget) {
             buildLot(sbL, null, d.lots[job.lot++], 1);
         }
         d.chunk.lod1 = mesh(sbL);
-        if (d.chunk.mBase || d.chunk.mProp || d.chunk.lod1 || d.lots.length) { t.chunks.push(d.chunk); world.chunks.push(d.chunk); CHM.set(d.chunk.gi * 4096 + d.chunk.gj, d.chunk); }
+        if (d.chunk.mBase || d.chunk.mProp || d.chunk.lod1 || d.lots.length) { setReach(d.chunk); t.chunks.push(d.chunk); world.chunks.push(d.chunk); CHM.set(d.chunk.gi * 4096 + d.chunk.gj, d.chunk); }
         else freeChunk(d.chunk);                                        // (0.47.0: an empty chunk's leaves / glow meshes, if any, were never freed)
         job.k++; job.step = 0;
     }
@@ -887,23 +888,40 @@ function stepTile(t, t0, budget) {
 }
 export function tileReady(t) { return !!t && t.st === 4; }
 // the chunks by grid cell; a line of sight: from (ax, ay, az) to (bx, by, bz), is a building in the way (lower than its
-// roof where the line crosses it)? Sampled every 0.8 m through the lots of the chunks it crosses (no allocation)
+// roof where the line crosses it)? No allocation
 const CHM = new Map();
 export function chunkAt(x, z) { return CHM.get(Math.floor((x - world.bx) / CH) * 4096 + Math.floor((z - world.bz) / CH)); }
+// (0.82.0) a building belongs to the chunk of its middle but may reach far past it (Marjane 200 m): the box of all a chunk's buildings,
+// and WIDE = the chunks with one that reaches past the chunks next to its own (looked through besides the 3 x 3 round a spot)
+const WIDE = [];
+function setReach(ch) {
+    for (let l = 0; l < ch.lots.length; l++) { const L = ch.lots[l]; if (L.x0 < ch.lx0) ch.lx0 = L.x0; if (L.x1 > ch.lx1) ch.lx1 = L.x1; if (L.z0 < ch.lz0) ch.lz0 = L.z0; if (L.z1 > ch.lz1) ch.lz1 = L.z1; }
+    if (ch.lots.length && (ch.lx0 < ch.cx - CH * 1.5 || ch.lx1 > ch.cx + CH * 1.5 || ch.lz0 < ch.cz - CH * 1.5 || ch.lz1 > ch.cz + CH * 1.5)) WIDE.push(ch);
+}
+// (0.82.0) from its first to its last 0.8 m step, against every house it passes (it asked one chunk a step and saw through half of every house on a chunk's border)
 export function sightBlocked(ax, ay, az, bx, by, bz) {
-    const L = Math.sqrt((bx - ax) * (bx - ax) + (bz - az) * (bz - az)), n = Math.max(1, Math.ceil(L / 0.8));
-    for (let s = 1; s < n; s++) {
-        const t = s / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t, y = ay + (by - ay) * t;
-        const ch = chunkAt(x, z); if (!ch) continue;
+    const L = Math.sqrt((bx - ax) * (bx - ax) + (bz - az) * (bz - az)), n = Math.max(1, Math.ceil(L / 0.8)); if (n < 2) return false;
+    const X = ax + (bx - ax) / n, Y = ay + (by - ay) / n, Z = az + (bz - az) / n, f = 1 - 2 / n, dx = (bx - ax) * f, dy = (by - ay) * f, dz = (bz - az) * f, C = world.chunks;
+    const x0 = Math.min(X, X + dx), x1 = Math.max(X, X + dx), z0 = Math.min(Z, Z + dz), z1 = Math.max(Z, Z + dz), low = Math.min(Y, Y + dy);
+    let best = 2;
+    for (let c = 0; c < C.length; c++) {
+        const ch = C[c]; if (x1 < ch.lx0 || x0 > ch.lx1 || z1 < ch.lz0 || z0 > ch.lz1) continue;
         const lots = ch.lots;
         for (let l = 0; l < lots.length; l++) {
-            const Lt = lots[l]; if (y > Lt.y + 5.3 + (Lt.n - 1) * 3.1) continue;
-            const q = Lt.p, m = q.length; let ins = false;
-            for (let i = 0, j = m - 2; i < m; j = i, i += 2) if ((q[i + 1] > z) !== (q[j + 1] > z) && x < (q[j] - q[i]) * (z - q[i + 1]) / (q[j + 1] - q[i + 1]) + q[i]) ins = !ins;
-            if (ins) { HIT[0] = x; HIT[1] = y; HIT[2] = z; return true; }
+            const B = lots[l], top = B.y + 5.3 + (B.n - 1) * 3.1; if (low > top || x1 < B.x0 || x0 > B.x1 || z1 < B.z0 || z0 > B.z1) continue;
+            const q = B.p, m = q.length, tr = Y > top ? (top - Y) / dy : 0; let ins = false;                  // (tr: where it comes down below the roof)
+            for (let i = 0, j = m - 2; i < m; j = i, i += 2) {
+                if ((q[i + 1] > Z) !== (q[j + 1] > Z) && X < (q[j] - q[i]) * (Z - q[i + 1]) / (q[j + 1] - q[i + 1]) + q[i]) ins = !ins;
+                const ex = q[i] - q[j], ez = q[i + 1] - q[j + 1], d = dx * ez - dz * ex; if (d > -1e-9 && d < 1e-9) continue;
+                const rx = q[j] - X, rz = q[j + 1] - Z, t = (rx * ez - rz * ex) / d, u = (rx * dz - rz * dx) / d;
+                if (t <= 0 || t > 1 || u < 0 || u >= 1) continue;
+                if (t < tr) ins = !ins; else if (t < best && Y + dy * t <= top) best = t;
+            }
+            if (ins && tr < best) best = tr;
         }
     }
-    return false;
+    if (best > 1) return false;
+    HIT[0] = X + dx * best; HIT[1] = Y + dy * best; HIT[2] = Z + dz * best; return true;
 }
 export const HIT = new Float32Array(3);              // where the last blocked line met the building
 function inLots(lots, x, z) {                      // inside one of these buildings?
@@ -1455,7 +1473,7 @@ export function driveRoadAt(x, z, out, comp) {                // (comp: only the
     return best;
 }
 export function insideLot(x, z) {                   // in a building (the lots of the chunk there)?
-    const c = chunkAt(x, z); return !!c && inLots(c.lots, x, z);
+    IBQ[0] = x; IBQ[1] = -1e9; IBQ[2] = z; return insideBuildingQ();    // (0.82.0: it asked only the spot's own chunk: half of every house on a chunk's border was open)
 }
 
 // ---------------------------------------------------------------- the tour: along Boulevard Pasteur from Place de France and back
@@ -1545,8 +1563,8 @@ export function pushPosts(p, rad) {
 // street's people, many a step. No allocation.
 export function pushLots(p, rad) {
     const gi = Math.floor((p.x - world.bx) / CH), gj = Math.floor((p.z - world.bz) / CH);
-    for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
-        const ch = CHM.get((gi + di) * 4096 + gj + dj); if (!ch) continue;
+    for (let k = 0, m = 9 + WIDE.length; k < m; k++) {
+        const ch = k < 9 ? CHM.get((gi + ((k / 3) | 0) - 1) * 4096 + gj + k % 3 - 1) : WIDE[k - 9]; if (!ch || p.x < ch.lx0 - rad || p.x > ch.lx1 + rad || p.z < ch.lz0 - rad || p.z > ch.lz1 + rad) continue;
         const lots = ch.lots;
         for (let l = 0; l < lots.length; l++) {
             const L = lots[l];
@@ -1566,8 +1584,8 @@ export function pushLots(p, rad) {
 }
 export function insideBuildingQ() {
     const x = IBQ[0], y = IBQ[1], z = IBQ[2], gi = Math.floor((x - world.bx) / CH), gj = Math.floor((z - world.bz) / CH);
-    for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
-        const ch = CHM.get((gi + di) * 4096 + gj + dj); if (!ch) continue;
+    for (let k = 0, m = 9 + WIDE.length; k < m; k++) {
+        const ch = k < 9 ? CHM.get((gi + ((k / 3) | 0) - 1) * 4096 + gj + k % 3 - 1) : WIDE[k - 9]; if (!ch || x < ch.lx0 || x > ch.lx1 || z < ch.lz0 || z > ch.lz1) continue;
         const lots = ch.lots;
         for (let l = 0; l < lots.length; l++) {
             const L = lots[l];
