@@ -105,6 +105,7 @@ const dropOsm = new Set((edits.drop || []).map(d => d.osm));
 const setOsm = new Map((edits.set || []).filter(s => s.osm != null).map(s => [s.osm, s]));
 const ways = [];
 for (const w of osm.ways) if (STREET[w.h] != null && !w.tu && !dropOsm.has(w.id)) ways.push({ id: w.id, h: w.h, n: w.n, nar: w.nar, o: w.o, l: w.l, br: w.br, g: w.g, lane: false });
+for (const w of edits.add || []) ways.push({ id: w.id, h: w.h, n: w.n || '', nar: '', o: 0, l: 0, br: 0, g: w.g, lane: false });        // (0.84.0: streets the open map does not have)
 for (const w of extra.lanes) if (LANE[w.h] && !w.a && !w.tu && !dropOsm.has(w.id)) ways.push({ id: w.id, h: w.h, n: w.n, nar: w.nar, o: 0, l: 0, br: w.br, g: w.g, lane: true });
 const nodes = new Map(), runs = [];
 for (const w of ways) {

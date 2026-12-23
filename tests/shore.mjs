@@ -9,10 +9,12 @@ const src = fs.readFileSync(path.join(ROOT, 'src/world/world.js'), 'utf8');
 const fn = (n) => { const a = src.indexOf('function ' + n + '('); let d = 0, i = src.indexOf('{', a); for (;; i++) { if (src[i] === '{') d++; if (src[i] === '}' && !--d) return src.slice(a, i + 1); } };
 const { groundIndex, drawnAt, kind } = new Function('let drawnKind = 0;' + fn('groundIndex') + fn('drawnAt') + 'return { groundIndex, drawnAt, kind: () => drawnKind };')();
 const file = (f) => { const b = fs.readFileSync(f), r = b[0] === 0x1f ? zlib.gunzipSync(b) : b; return r.buffer.slice(r.byteOffset, r.byteOffset + r.length); };
-const DIR = path.join(ROOT, 'assets/city'), sea = JSON.parse(fs.readFileSync(path.join(DIR, 'index.json'), 'utf8')).seaY;
+const DIR = process.env.CITY || path.join(ROOT, 'assets/city'), sea = JSON.parse(fs.readFileSync(path.join(DIR, 'index.json'), 'utf8')).seaY;
 const td = new DataView(file(path.join(DIR, 'terrain.bin'))), tx0 = td.getFloat32(0, true), tz0 = td.getFloat32(4, true), ts = td.getFloat32(8, true), nx = td.getUint16(12, true), nz = td.getUint16(14, true);
 const th = (i, j) => td.getInt16(16 + (Math.max(0, Math.min(nz - 1, j)) * nx + Math.max(0, Math.min(nx - 1, i))) * 2, true) / 10;
 const terAt = (x, z) => { const a = (x - tx0) / ts, b = (z - tz0) / ts, i = Math.floor(a), j = Math.floor(b), u = a - i, v = b - j; return (th(i, j) * (1 - u) + th(i + 1, j) * u) * (1 - v) + (th(i, j + 1) * (1 - u) + th(i + 1, j + 1) * u) * v; };
+// (0.84.0) the open country: what is not drawn there is the sea (fieldIn in world.js)
+const WILD = (JSON.parse(fs.readFileSync(path.join(DIR, 'index.json'), 'utf8')).wild || []).flat(), wildIn = (x, z) => { for (let i = 0; i < WILD.length; i += 4) if (x > WILD[i] && z > WILD[i + 1] && x < WILD[i + 2] && z < WILD[i + 3]) return true; return false; }, fieldIn = (cx, cz) => (x, z) => wildIn(x, z) && Math.abs(x - cx) < 128 && Math.abs(z - cz) < 128 ? sea : terAt(x, z);
 // the boats' places (src/sim/boat.js): deep water under the boat and on its way out; [mooring][metres along the quay]
 const MOORS = new Function('return ' + /MOORS = (\[\[.*?\]\]);/.exec(fs.readFileSync(path.join(ROOT, 'src/sim/boat.js'), 'utf8'))[1])();
 const moorPts = (m, along) => { const l = Math.hypot(m[2], m[3]), a = m[2] / l, c = m[3] / l, r = []; for (const d of [1.6, 3, 5, 9, 14, 20]) for (const s of [-4, 0, 4]) r.push([m[0] - c * (along + s) + a * d, m[1] + a * (along + s) + c * d]); return r; };
@@ -29,7 +31,7 @@ for (const f of fs.readdirSync(path.join(DIR, 't'))) {
     }
     R.tiles++;
     const g = groundIndex(G, cx - T / 2, cz - T / 2), at = (x, z) => { const h = drawnAt(g, x, z); at.kind = kind(); return h; };
-    let t0 = performance.now(); const sh = shoreOf(G, at, terAt, cx, cz, T / 2, sea); let dt = performance.now() - t0; R.ms += dt; R.worst = Math.max(R.worst, dt);
+    let t0 = performance.now(); const sh = shoreOf(G, at, fieldIn(cx, cz), cx, cz, T / 2, sea); let dt = performance.now() - t0; R.ms += dt; R.worst = Math.max(R.worst, dt);
     MOORS.forEach((m, i) => { if (Math.abs(m[0] - cx) < 220 && Math.abs(m[1] - cz) < 220) ALONG.forEach((al, j) => { for (const [x, z] of moorPts(m, al)) { if (at(x, z) !== null) { shallow[i][j]++; continue; } if (sh) for (const q of sh.mesh) { let hit = false; for (let k = 0; k < q.pos.length; k += 9) { const y = inTri(q.pos, k, x, z); if (y !== null && y > sea - 1.05) { hit = true; break; } } if (hit) { shallow[i][j]++; break; } } } }); });
     if (sh) {
         R.coast++;
@@ -45,7 +47,7 @@ for (const f of fs.readdirSync(path.join(DIR, 't'))) {
         for (const q of sh.foam) { R.foam++; if (!q.every(Number.isFinite)) R.bad++; const x = (q[0] + q[2]) / 2 + (q[4] + q[6]) / 2 * (q[8] + 1), z = (q[1] + q[3]) / 2 + (q[5] + q[7]) / 2 * (q[8] + 1); if (at(x, z) !== null) R.dry++; }
     }
     const tris = []; G.forEach((m, i) => { for (let k = 0; k < m.idx.length; k += 3) tris.push(i, k); });
-    t0 = performance.now(); const r = risersOf(G, tris, at, terAt, cx, cz, T / 2, sea); dt = performance.now() - t0; R.rms += dt; R.rworst = Math.max(R.rworst, dt); R.ris += r.length / 9; R.rmax = Math.max(R.rmax || 0, r.length / 9);
+    t0 = performance.now(); const r = risersOf(G, tris, at, fieldIn(cx, cz), cx, cz, T / 2, sea); dt = performance.now() - t0; R.rms += dt; R.rworst = Math.max(R.rworst, dt); R.ris += r.length / 9; R.rmax = Math.max(R.rmax || 0, r.length / 9);
     for (let q = 0; q < r.length; q += 9) {
         for (let k = 0; k < 8; k++) if (!Number.isFinite(r[q + k])) R.bad++;
         const h = Math.max(r[q + 1] - r[q + 6], r[q + 4] - r[q + 7]); if (h > 14) R.tall++; if (r[q + 6] > r[q + 1] || r[q + 7] > r[q + 4]) R.up++;

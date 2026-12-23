@@ -78,6 +78,28 @@ export function frond(b, x, y, z, ca, sa, rise, len, wid, col, segs) {
     for (let i = 0; i < seg; i++) { const a = base + i * 2; b.quad(a, a + 2, a + 3, a + 1); }
 }
 
+// (0.84.0) the scrub of the open country (mastic, broom, heather): a low dome of leaves without a trunk, 30 triangles and a few leaves
+function shrub(b, bA, x, y, z, seed, r) {
+    const R = rng(seed * 6151 + 5), h = r * (0.8 + R() * 0.5), k = R(), g = k < 0.55 ? [56 + R() * 12 | 0, 76 + R() * 12 | 0, 40] : k < 0.85 ? [82 + R() * 12 | 0, 92 + R() * 10 | 0, 52] : [122, 114, 70], dk = leaves.k ? 0.62 : 1, base = b.n, NS = 6;
+    for (let j = 0; j < 3; j++) for (let i = 0; i <= NS; i++) { const q = i / NS * 6.2832 + seed, c = Math.cos(q), s = Math.sin(q), e = [0.86, 1, 0.52][j] * r * (1 + (i % NS === 0 ? 0 : 0.13 * Math.sin(i * 2.4 + seed))), n = [0.1, 0.45, 0.85][j], m = Math.sqrt(1 - n * n); b.v(x + c * e, y + [-0.25, 0.45, 0.88][j] * h, z + s * e, c * m, n, s * m, i * r * 0.5, j * h * 0.4, g[0] * 1.45 * dk | 0, g[1] * 1.4 * dk | 0, g[2] * 1.35 * dk | 0, 120 + 55 * j, L.grass, 0, 0, 0); }
+    for (let j = 0; j < 2; j++) for (let i = 0; i < NS; i++) { const a = base + j * (NS + 1) + i; b.quad(a, a + 1, a + NS + 2, a + NS + 1); }
+    { const t = b.v(x, y + h, z, 0, 1, 0, 0.5, 0.5, g[0] * 1.5 * dk | 0, g[1] * 1.45 * dk | 0, g[2] * 1.4 * dk | 0, 245, L.grass, 0, 0, 0), a = base + 2 * (NS + 1); for (let i = 0; i < NS; i++) b.tri(a + i, a + i + 1, t); }
+    if (!bA) return; for (let i = 0; i < (leaves.k ? 8 : 4); i++) {
+        const q = seed + i * 1.6 + R(), c = Math.cos(q), s = Math.sin(q), e = 0.35 + R() * 0.45, w = r * (0.55 + R() * 0.25), px = x + c * r * 0.72, py = y + h * e, pz = z + s * r * 0.72, V = (u, v) => bA.v(px - s * u * w, py + v * w * 0.8, pz + c * u * w, c * 0.6, 0.7, s * 0.6, u * 0.5 + 0.5, v * 0.5 + 0.5, g[0] * 1.08 | 0, g[1] * 1.08 | 0, g[2], 215, 0, K.cut, (seed + i * 37) & 255, 3), a0 = V(-1, -1), a1 = V(1, -1), a2 = V(1, 1), a3 = V(-1, 1); bA.quad(a0, a1, a2, a3);
+    }
+}
+// (0.84.0) a tree of the woods at the cape: a stone pine's flat dark parasol on a bare trunk, or a eucalyptus's high pale crown; as cheap as a street tree
+function pine(b, bA, x, y, z, seed, maxR) {
+    const R = rng(seed * 7919 + 11), eu = R() > 0.7, cr = maxR * (eu ? 0.72 : 1), H = (eu ? 7.5 : 5) + R() * 3, ch = cr * (eu ? 1.05 : 0.4), la = R() * 6.28, ln = 0.3 + R() * 0.7, tx = x + Math.cos(la) * ln, tz = z + Math.sin(la) * ln, cy = y + H + ch * 0.5;
+    const g = eu ? [72 + R() * 12 | 0, 100 + R() * 12 | 0, 68] : [50 + R() * 12 | 0, 78 + R() * 14 | 0, 40], T = eu ? [176, 160, 140] : [104, 74, 56];
+    tube(b, x, y - 0.3, z, tx, y + H, tz, 0.26, 0.17, 6, T, 150, 200, K.paint);
+    const NS = 9, NR = 4, base = b.n, dk = leaves.k ? 0.62 : 1; for (let j = 0; j <= NR; j++) { const v = j / NR, ph = (v - 0.5) * Math.PI, cp = Math.cos(ph), sp = Math.sin(ph); for (let i = 0; i <= NS; i++) { const q = i / NS * 6.2832, nx = Math.cos(q) * cp, nz = Math.sin(q) * cp, r = cr * 0.86 * (1 + (i % NS === 0 ? 0 : 0.1 * Math.sin(i * 2.4 + seed))); b.v(tx + nx * r, cy + sp * ch * (sp < 0 ? 0.55 : 0.85), tz + nz * r, nx, sp, nz, i * cr * 0.42, v * cr, g[0] * 1.5 * dk | 0, g[1] * 1.45 * dk | 0, g[2] * 1.35 * dk | 0, 90 + 150 * v | 0, L.grass, 0, 0, 0); } }
+    for (let j = 0; j < NR; j++) for (let i = 0; i < NS; i++) { const a = base + j * (NS + 1) + i; b.quad(a, a + 1, a + NS + 2, a + NS + 1); }
+    if (!bA) return; const n = leaves.k ? 44 : 22; for (let k = 0; k < n; k++) {
+        const q = R() * 6.2832, e = k < n * 0.6 ? R() * 0.5 : 0.5 + R() * 0.5, d = Math.sqrt(1 - e * e), ox = Math.cos(q) * d, oz = Math.sin(q) * d, px = tx + ox * cr * 0.93, py = cy + e * ch * 0.85, pz = tz + oz * cr * 0.93, s = 1.3 + R() * 0.7, w = R() * 6.28, c = Math.cos(w), sn = Math.sin(w), C = [g[0] * (0.9 + R() * 0.3) | 0, g[1] * (0.9 + R() * 0.3) | 0, g[2]];
+        const ux = -Math.sin(q) * c, uy = sn, uz = Math.cos(q) * c, vx = Math.sin(q) * sn * (1 - e) - ox * e * c, vy = c * (1 - e * 0.7), vz = -Math.cos(q) * sn * (1 - e) - oz * e * c, Q = (su, sv) => bA.v(px + (ux * su + vx * sv) * s, py + (uy * su + vy * sv) * s * 0.7, pz + (uz * su + vz * sv) * s, ox * 0.7, e * 0.7 + 0.4, oz * 0.7, su * 0.5 + 0.5, sv * 0.5 + 0.5, C[0], C[1], C[2], 170 + 70 * e | 0, 0, K.cut, (seed + k * 37) & 255, 3), a0 = Q(-1, -1), a1 = Q(1, -1), a2 = Q(1, 1), a3 = Q(-1, 1); bA.quad(a0, a1, a2, a3);
+    }
+}
 // A street tree (ficus, plane, orange tree: Tangier's pavements): a trunk that forks into three branches, a solid crown
 // (an ellipsoid, so nothing shows through it from afar) and leaf-cluster cards around it whose leaves the cut-out shader
 // draws (extra 3). Far away (beyond the cut-out distance) only the trunk and the solid crown are drawn: a cheap LOD for free.
@@ -85,6 +107,7 @@ const BARK = [92, 80, 66];
 // (0.78.0) leaves.k: 1 = the Console level: a crown full of leaves all round, its middle dark behind them
 export const leaves = { k: 0 };
 export function tree(b, bA, x, y, z, seed, maxR) {
+    if (maxR > 4) return pine(b, bA, x, y, z, seed, maxR); if (maxR < 1.4) return shrub(b, bA, x, y, z, seed & 255, maxR);
     const R = rng(seed * 104729 + 7);
     const kind = R();                                                    // 0..0.55 ficus (dark, round), ..0.85 plane (lighter, taller), else orange tree (small)
     const small = kind > 0.85;

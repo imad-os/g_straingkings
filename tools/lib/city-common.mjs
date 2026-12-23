@@ -36,12 +36,17 @@ export function districts(city) {
 // The land the city is built on: g_taxi's box (as before) + the corridor down Route de Rabat to Boukhalef + the Free Zone,
 // Gzenaya and Résidence Al Manzel 2 by the airport (g_taxi's frame). Only these rectangles get streets, blocks and tiles.
 export const OLD_BOX = { x0: -2200, x1: 7200, z0: -3600, z1: 2200 };
-export const LAND_RECTS = [[OLD_BOX.x0, OLD_BOX.z0, OLD_BOX.x1, OLD_BOX.z1], [-5000, 1600, -1900, 4300], [-7600, 4000, -4000, 6300]];
-const nearExt = (x, z) => LAND_RECTS.slice(1).some(r => x > r[0] - 1000 && x < r[2] + 1000 && z > r[1] - 1000 && z < r[3] + 1000);
+const SW_RECTS = [[-5000, 1600, -1900, 4300], [-7600, 4000, -4000, 6300]];
+// (0.84.0) the Atlantic side: Rmilet, Cap Spartel, Achakar, the Caves of Hercules, Mediouna, the way back by the airport; and the ground of the Grand Stade
+const WEST_RECTS = [[-9880, -4100, OLD_BOX.x0, 1600], [-9880, 1600, -5000, 4000], [-9880, 4000, -7600, 6300], [-1900, 2200, -900, 3100]];
+export const LAND_RECTS = [[OLD_BOX.x0, OLD_BOX.z0, OLD_BOX.x1, OLD_BOX.z1], ...SW_RECTS, ...WEST_RECTS];
+// the open country of the Atlantic side (g_taxi's frame): only houses that are really there, green ground between them
+export const WILD_RECTS = WEST_RECTS.slice(0, 3), wildAt = (x, z) => WILD_RECTS.some(r => x > r[0] && x < r[2] && z > r[1] && z < r[3]);
+const nearExt = (x, z) => SW_RECTS.some(r => x > r[0] - 1000 && x < r[2] + 1000 && z > r[1] - 1000 && z < r[3] + 1000);
 export const inLand = (x, z, m = 0) => LAND_RECTS.some(r => x > r[0] + m && x < r[2] - m && z > r[1] + m && z < r[3] - m);
 // the city's box: the old one grown west by whole tiles (256 m) so every old tile keeps its place in the grid
-export const BOX_WEST = 22;
-export const CITY_BOX = { x0: OLD_BOX.x0 - BOX_WEST * 256, x1: OLD_BOX.x1, z0: OLD_BOX.z0, z1: 6300 };
+export const BOX_WEST = 30, BOX_NORTH = 2;      // (0.84.0: 22 -> 30, and two rows north: the cape lies north of the old map)
+export const CITY_BOX = { x0: OLD_BOX.x0 - BOX_WEST * 256, x1: OLD_BOX.x1, z0: OLD_BOX.z0 - BOX_NORTH * 256, z1: 6300 };
 
 // the ground (g_taxi's frame, metres above the sea): g_taxi's 12 m grid where it reaches (unchanged), outside it the
 // south-west grid (data/osm/ground-sw.bin, tools/osm-south.mjs), shifted to meet the old one at its edge (fading over 300 m).
@@ -56,18 +61,26 @@ export function loadGround(fs, prep = v => v, blur = null) {
         G.x1 = G.x0 + (G.nx - 1) * G.c; G.z1 = G.z0 + (G.nz - 1) * G.c;
         return G;
     };
-    const O = read('data/taxi/ground.bin'), S = fs.existsSync('data/osm/ground-sw.bin') ? read('data/osm/ground-sw.bin') : null;
+    const O = read('data/taxi/ground.bin'), S = fs.existsSync('data/osm/ground-sw.bin') ? read('data/osm/ground-sw.bin') : null, W = fs.existsSync('data/osm/ground-west.bin') ? read('data/osm/ground-west.bin') : null;
     const at = (G, x, z) => {
         const fx = (x - G.x0) / G.c, fz = (z - G.z0) / G.c;
         const i = Math.max(0, Math.min(G.nx - 2, Math.floor(fx))), j = Math.max(0, Math.min(G.nz - 2, Math.floor(fz)));
         const a = Math.max(0, Math.min(1, fx - i)), b = Math.max(0, Math.min(1, fz - j)), g = (ii, jj) => G.h[jj * G.nx + ii];
         return (g(i, j) * (1 - a) + g(i + 1, j) * a) * (1 - b) + (g(i, j + 1) * (1 - a) + g(i + 1, j + 1) * a) * b;
     };
-    return function ground(x, z) {
+    const old = (x, z) => {
         if (!S || (x >= O.x0 && x <= O.x1 && z >= O.z0 && z <= O.z1) || !nearExt(x, z)) return at(O, x, z);   // (elsewhere: as before)
         const cx = Math.max(O.x0, Math.min(O.x1, x)), cz = Math.max(O.z0, Math.min(O.z1, z)), d = Math.hypot(x - cx, z - cz);
         const s = at(S, x, z);
         return d >= 300 ? s : s + (at(O, cx, cz) - at(S, cx, cz)) * (1 - d / 300);
+    };
+    if (!W) return old;
+    // (0.84.0) the Atlantic side from its own grid (tools/ground-west.mjs), shifted to meet what is there already at the edge of it (g_taxi's grid; the south-west's land and 600 m round it), fading over 300 m
+    const KNOWN = [[O.x0, O.z0, O.x1, O.z1], ...SW_RECTS.map(r => [Math.max(S.x0, r[0] - 600), Math.max(S.z0, r[1] - 600), Math.min(S.x1, r[2] + 600), Math.min(S.z1, r[3] + 600)])], w = (x, z) => x > W.x0 && x < W.x1 && z > W.z0 && z < W.z1;
+    return function ground(x, z) {
+        if (!w(x, z)) return old(x, z); let sum = 0, all = 0, near = 300;
+        for (const b of KNOWN) { const cx = Math.max(b[0], Math.min(b[2], x)), cz = Math.max(b[1], Math.min(b[3], z)), d = Math.hypot(x - cx, z - cz); if (d === 0) return old(x, z); if (d >= 300) continue; const q = (1 - d / 300) / d; sum += (old(cx, cz) - at(W, cx, cz)) * q; all += q; near = Math.min(near, d); }
+        return at(W, x, z) + (all ? sum / all * (1 - near / 300) : 0);
     };
 }
 
@@ -112,6 +125,8 @@ export function setIndustry(extraAreas) {
 const inOldBox = (x, z) => x + ORIGIN[0] > OLD_BOX.x0 && x + ORIGIN[0] < OLD_BOX.x1 && z + ORIGIN[1] > OLD_BOX.z0 && z + ORIGIN[1] < OLD_BOX.z1;
 // the look at (x, z) in the GAME frame, given the district districtAt found there
 export function lookAt(x, z, district) {
+    // (0.84.0) the Atlantic side: the villas of Rmilet, La Montagne and Achakar, else the low houses of its villages
+    if (wildAt(x + ORIGIN[0], z + ORIGIN[1]) && !INDUSTRY.some(P => inPoly(P, x, z))) return x > -7200 && z < 700 || x < -10350 && z < 2700 ? 'villa' : 'douar';
     for (const Z of ZONES) {
         if (Z.c && Math.hypot(x - Z.c[0], z - Z.c[1]) < Z.r) return Z.s;
         if (Z.line) for (let i = 0; i + 1 < Z.line.length; i++) if (segD(x, z, Z.line[i], Z.line[i + 1]) < Z.r) return Z.s;
@@ -125,4 +140,7 @@ export const MANZEL = { c: gameXY(35.7205, -5.8948), r: 230 };
 export const NEW_PLACES = [['Mesnana Golf', 'مسنانة الغولف', 35.7623, -5.8553], ['Route de Rabat', 'طريق الرباط', 35.7465, -5.8610],
     ['Malabata', 'ملاباطا', 35.7740, -5.7790], ['Boukhalef', 'بوخالف', 35.7338, -5.8831], ['Tanger Free Zone', 'المنطقة الحرة', 35.7178, -5.9157],
     ['Zone Industrielle Gzenaya', 'المنطقة الصناعية كزناية', 35.7138, -5.8988], ['Résidence Al Manzel 2', 'إقامة المنزل 2', 35.7205, -5.8948]]
-    .map(p => [p[0], p[1], ...toXY(p[2], p[3])]);
+    .map(p => [p[0], p[1], ...toXY(p[2], p[3])])
+    // (0.84.0: the Atlantic side, in the game's frame)
+    .concat([['Cap Spartel', 'رأس سبارطيل', -10130, -1050], ['Grottes d’Hercule', 'مغارة هرقل', -11485, 2285], ['Achakar', 'أشقار', -10985, 1300], ['Rmilet - Parc Perdicaris', 'الرميلات - منتزه بيرديكاريس', -5887, -970],
+        ['Mediouna', 'مديونة', -8782, 976], ['Jbila', 'الجبيلة', -10403, 3817], ['Grand Stade', 'الملعب الكبير', -4180, 4640]].map(p => [p[0], p[1], p[2] + ORIGIN[0], p[3] + ORIGIN[1]]));

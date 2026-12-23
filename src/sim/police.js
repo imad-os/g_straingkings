@@ -19,7 +19,7 @@
 // car and spreads round him (src/sim/agents.js). No allocation per step.
 import { copLog, scan } from './scanner.js';
 import { clock } from './clock.js';
-import { world, driveRoadAt, poseAt, poseIn, PIN, POSE, heightAt, sightBlocked, insideLot, onStreet, roadsNear } from '../world/world.js';
+import { world, driveRoadAt, poseAt, poseIn, PIN, POSE, footAt, GQ, groundV, openSea, sightBlocked, insideLot, roadsNear } from '../world/world.js';
 import { agents, spawnAgent, freeAgent, setHostile, unitAgent } from './agents.js';
 import { arms, aimRay, WEAPONS } from './combat.js';
 import { player } from './player.js';
@@ -122,7 +122,7 @@ function report(type, x, z) {
     if (cop) { log('crime', x, z, type, 1); add(type, x, z, true); if (type === 2 && heat.level === 1) setLevel(2, x, z); return; }
     // a passer-by who saw it (near, nothing in between) calls the police: the nearest such, or one already on the phone
     let W = null, bd = C[2] * C[2];
-    const y = heightAt(x, z) + 1.4;
+    const y = footAt(x, z) + 1.4;
     for (let i = 0; i < crowd.active; i++) {
         const P = crowd.list[i]; if (!P.on || P.down > 0 || P.hp <= 0 || P.rag >= 0 || P.agent || P.wit < 0 || (P.wit === 0 && P.hurtT > 0)) continue;   // (not the one it was done to)
         const d2 = (P.rx - x) ** 2 + (P.rz - z) ** 2; if (d2 >= bd) continue;
@@ -458,10 +458,11 @@ function direct(c, dt, d) {
         const l = !insideLot(c.x + Math.sin(c.h + 0.7) * la, c.z + Math.cos(c.h + 0.7) * la), r = !insideLot(c.x + Math.sin(c.h - 0.7) * la, c.z + Math.cos(c.h - 0.7) * la);
         if (l || r) { c.h += (l ? 1 : -1) * dt * 3; c.v *= 1 - dt * 2; } else { c.v *= 0.5; c.stuckT += dt; }
     } else c.stuckT = Math.max(0, c.stuckT - dt);
+    if (c.v > 0.05 && openSea(c.x + Math.sin(c.h) * 3, c.z + Math.cos(c.h) * 3)) c.v = 0;      // (0.84.0: never into the sea)
     if (c.v > 0.05 && !insideLot(c.x + Math.sin(c.h) * 2.2, c.z + Math.cos(c.h) * 2.2)) { c.x += Math.sin(c.h) * c.v * dt; c.z += Math.cos(c.h) * c.v * dt; }
     // his car stopped close by: they get out round it (and back in when he drives off)
     if (v.speed < 2 && d < (heat.level >= 3 ? 22 : 14)) { if ((c.slowT += dt) > 1.2) { c.v = 0; deploy(c); return; } } else c.slowT = 0;
-    c.y += (heightAt(c.x, c.z) + (onStreet(c.x, c.z, 0) ? 0 : 0.15) - c.y) * Math.min(1, dt * 10);
+    GQ[0] = c.x; GQ[1] = c.z; groundV(); c.y += (GQ[2] - c.y) * Math.min(1, dt * 10);   // (0.84.0: the ground as drawn)
     if (d < 110) heat.siren = Math.min(heat.siren, d);
     if (c.sees) c.lostT = 0; else c.lostT += dt;
     if (d > 70 || c.lostT > 3 || c.stuckT > 1.2 || !drive.on || heat.level === 0) {

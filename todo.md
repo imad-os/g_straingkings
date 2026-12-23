@@ -112,7 +112,8 @@ Done (0.16.7-0.16.13).
 13. **Tangier like the real one** (owner 2026-12-22: "if I just drive in a place I should recognise it"; the Tangier map only):
    `docs/XBOX_TV_PLAN.md` step 8 (the popular places) and step 9 (the rest). **0.79.0: the Grand Socco (approved by the owner 2026-12-23);
    0.80.0: the centre; 0.81.0: the medina and the Kasbah; 0.82.0: the seafront, the Marchan, Iberia, Malabata, Casabarata, Bni Makada, the Rabat road.**
-   0.83.0: step 9 (real outlines everywhere, every mosque, the real shop names, the avenues' middle strips). Next: the new land (Cap Spartel, the Caves of Hercules, Achakar, Parc Perdicaris, the Grand Stade).
+   0.83.0: step 9 (real outlines everywhere, every mosque, the real shop names, the avenues' middle strips).
+   0.84.0: the new land (Cap Spartel, the Caves of Hercules, Achakar, Parc Perdicaris, the Grand Stade). **Every place of the list is in.** Left: the owner's own 20-street test (Developer tools > "Do I know this place?").
 14. **The Console level** (0.78.0): on the Xbox One X, Measure & send, then an hour of play; with its numbers decide on what waits (reflections on shop
    windows and car paint, real windows on the far city, more people, finer textures: `docs/XBOX_TV_PLAN.md` step 6).
 15. **Mission 16's GPS** ended 1334 m short at its step 33: **done in 0.82.0** (a route held 512 points; 2048 now; it ends at the street nearest the airfield, 122 m from the plane).

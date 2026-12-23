@@ -149,7 +149,7 @@ const leftL = () => AWAY || (world.cars && world.cars.left);
 export function awayOut(on) {
     const C = world.cars; if (!C) return;
     if (on) { if (!AWAY) AWAY = C.left.filter(c => c.own || c.patrol); }
-    else if (AWAY) { for (const c of AWAY) { c.y = heightAt(c.x, c.z); C.left.push(c); } AWAY = null; }
+    else if (AWAY) { for (const c of AWAY) { c.y = heightAt(c.x, c.z); c.lay = 1; C.left.push(c); } AWAY = null; }
 }
 function removeOut(id) { const L = world.cars && world.cars.left; if (!L) return; for (let i = L.length - 1; i >= 0; i--) if (L[i].own === id) L.splice(i, 1); }
 // where it is now: a safehouse's id, or 'out' (in the city: x, z of its record), or 'driving' (he is in it)
@@ -249,7 +249,7 @@ function restorePatrol(L) {
     const o = garage.pt; garage.pt = null; if (!o || !o.every(Number.isFinite)) return;
     const P = PATROL[o[4]] || PATROL[0], si = world.cars.styles.indexOf(P[0]); if (si < 0) return;
     const x = o[0] / 10, z = o[1] / 10;
-    L.push(standing({ style: P[0], si, kvx: 0, kvz: 0, kw: 0, x, y: heightAt(x, z), z, h: o[2] / 100, c: P[1] || PAINTS[0], lights: 2, lean: P[0] === 'pmoto' ? -0.13 : 0, hp: o[3], dk: 0, wreck: false, fireT: 0, patrol: true, mdl: P[3] || 0 }));
+    L.push(standing({ style: P[0], si, kvx: 0, kvz: 0, kw: 0, x, y: heightAt(x, z), lay: 1, z, h: o[2] / 100, c: P[1] || PAINTS[0], lights: 2, lean: P[0] === 'pmoto' ? -0.13 : 0, hp: o[3], dk: 0, wreck: false, fireT: 0, patrol: true, mdl: P[3] || 0 }));
 }
 // (0.58.0) his vehicles' tanks, by id: kept when he stores one or leaves it out, saved with them (garageSave fu)
 const FUEL = {};
@@ -275,10 +275,10 @@ export function restoreOut() {
         if (o[4]) {                                                   // (0.39.0) burnt out: the shell where it burnt, until the phone recovers it
             if (!o[0] && !o[1]) { g.at = 'home'; g.hp = 15; g.gone = false; continue; }   // (an older save: no place kept)
             g.gone = true; g.wx = x; g.wz = z; g.wh = o[2] / 100; g.at = '';
-            L.push(standing({ style: g.style, si, kvx: 0, kvz: 0, kw: 0, x, y: heightAt(x, z), z, h: o[2] / 100, c: g.rgb ? g.rgb.slice() : PAINTS[g.paint] || PAINTS[0], lights: 0, lean: 0, hp: 0, dk: 0.85, wreck: true, fireT: 0, own: g.id, up: 0, trk: g.trk | 0 }));
+            L.push(standing({ style: g.style, si, kvx: 0, kvz: 0, kw: 0, x, y: heightAt(x, z), lay: 1, z, h: o[2] / 100, c: g.rgb ? g.rgb.slice() : PAINTS[g.paint] || PAINTS[0], lights: 0, lean: 0, hp: 0, dk: 0.85, wreck: true, fireT: 0, own: g.id, up: 0, trk: g.trk | 0 }));
             continue;
         }
-        L.push(standing({ style: g.style, si, kvx: 0, kvz: 0, kw: 0, x, y: heightAt(x, z), z, h: o[2] / 100, c: g.rgb ? g.rgb.slice() : PAINTS[g.paint] || PAINTS[0], lights: 0, lean: bike ? -0.13 : 0, hp: o[3], dk: 0, wreck: false, fireT: 0, own: g.id, up: g.up | 0, trk: g.trk | 0 }));
+        L.push(standing({ style: g.style, si, kvx: 0, kvz: 0, kw: 0, x, y: heightAt(x, z), lay: 1, z, h: o[2] / 100, c: g.rgb ? g.rgb.slice() : PAINTS[g.paint] || PAINTS[0], lights: 0, lean: bike ? -0.13 : 0, hp: o[3], dk: 0, wreck: false, fireT: 0, own: g.id, up: g.up | 0, trk: g.trk | 0 }));
         g.at = '';
     }
     garage.ver++;

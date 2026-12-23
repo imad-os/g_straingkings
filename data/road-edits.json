@@ -1,6 +1,52 @@
 {
-  "about": "Road edits applied by tools/import-roads.mjs (DESIGN.md 2): every change to the street network is data here, reviewed and repeatable. drop: OpenStreetMap ways not imported {osm, why}; dropBase: g_taxi streets removed {edge (g_taxi id = net.json edges[i][0] < 100000), why}; set: change a street {osm | edge, cls?, hw?, one?, why}.",
+  "about": "Road edits applied by tools/import-roads.mjs (DESIGN.md 2): every change to the street network is data here, reviewed and repeatable. drop: OpenStreetMap ways not imported {osm, why}; dropBase: g_taxi streets removed {edge (g_taxi id = net.json edges[i][0] < 100000), why}; set: change a street {osm | edge, cls?, hw?, one?, why}. add: a street OpenStreetMap does not have {id, h (its kind), n (its name), g [lat, lon, ...], why}; it joins the others where a point is one of theirs.",
   "drop": [],
   "dropBase": [],
-  "set": []
+  "set": [],
+  "add": [
+    {
+      "id": 900000001,
+      "h": "residential",
+      "n": "",
+      "g": [
+        35.78943,
+        -5.87688,
+        35.789551,
+        -5.876486,
+        35.789785,
+        -5.875976,
+        35.790109,
+        -5.875732,
+        35.790505,
+        -5.875821,
+        35.790757,
+        -5.876198,
+        35.790918,
+        -5.876663,
+        35.79108,
+        -5.877085,
+        35.791296,
+        -5.877439,
+        35.791566,
+        -5.877572,
+        35.791782,
+        -5.877727,
+        35.791827,
+        -5.877971
+      ],
+      "why": "the drive down to the Perdicaris villa (a private way on the map, not imported)"
+    },
+    {
+      "id": 900000002,
+      "h": "living_street",
+      "n": "",
+      "g": [
+        35.7596,
+        -5.93797,
+        35.75953,
+        -5.93818
+      ],
+      "why": "from the road to the footway of the Caves of Hercules (on the map a service road, not imported: without it the footway hangs on nothing)"
+    }
+  ]
 }

@@ -37,8 +37,8 @@ let jump = 0; for (let i = 1; i < L.length; i++) jump = Math.max(jump, Math.abs(
 await go(W.h + Math.PI); const out = await until(() => !window.SK.player.swim && window.SK.player.y > window.SK.world.I.seaY, 25000); await stop();
 L = await page.evaluate(() => { clearInterval(window.__t); return window.__log; }); jump = 0; for (let i = 1; i < L.length; i++) jump = Math.max(jump, Math.abs(L[i][1] - L[i - 1][1]));
 check('and walks out again', out && jump < 0.45, jump.toFixed(2) + ' m in 50 ms');
-// the car
-await page.evaluate((W) => { const K = window.SK, L = window.__car = []; K.driveIn(W.x + W.sx * (W.d - 45), W.z + W.sz * (W.d - 45), W.h, 'hatch'); window.__t = setInterval(() => { const v = K.drive.veh; if (v && K.drive.on) L.push([v.py - K.world.I.seaY, K.openSea(v.px, v.pz) ? 1 : 0, v.px, v.pz]); }, 50); }, W); await page.waitForTimeout(1500);
+// the car (on the sand itself: driveIn may take a street 140 m away)
+await page.evaluate((W) => { const K = window.SK, L = window.__car = []; const cx = W.x + W.sx * (W.d - 45), cz = W.z + W.sz * (W.d - 45); K.driveIn(cx, cz, W.h, 'hatch'); K.drive.veh.setPose(cx, K.geo.footAt(cx, cz) + 0.9, cz, W.h); window.__t = setInterval(() => { const v = K.drive.veh; if (v && K.drive.on) L.push([v.py - K.world.I.seaY, K.openSea(v.px, v.pz) ? 1 : 0, v.px, v.pz]); }, 50); }, W); await page.waitForTimeout(1500);
 await page.evaluate(() => window.__press(7, true)); const into = await until(() => window.__car.some(q => q[0] < 0.1), 15000); await shot('4_car_in_the_water');
 const sunk = await until(() => window.__car.some(q => q[0] < -1.2), 8000); await page.evaluate(() => window.__press(7, false)); await page.waitForTimeout(1800); await shot('5_car_back');
 const C = await page.evaluate(() => { clearInterval(window.__t); return window.__car; }), onSea = C.filter(q => q[1] && q[0] > 0.9).length, end = C[C.length - 1];

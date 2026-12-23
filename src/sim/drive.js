@@ -8,7 +8,7 @@ import { Vehicle, SPECS } from './vehicle.js';
 import { Bike, BIKE_SPECS } from './bike.js';
 import { STYLES } from '../world/car.js';
 import { BIKES } from '../world/bike.js';
-import { world, standing, heightAt, GQ, groundQ, groundV, onStreet, nearestRoad, COLL_R, COLL_S, HALF_L, BOX_W, isBig, insideBuilding, IBQ, insideBuildingQ } from '../world/world.js';
+import { world, standing, heightAt, footAt, GQ, groundQ, groundV, onStreet, nearestRoad, COLL_R, COLL_S, HALF_L, BOX_W, isBig, insideBuilding, IBQ, insideBuildingQ } from '../world/world.js';
 import { focusCollision } from './focus.js';
 import { carDamage } from './wreck.js';
 
@@ -54,7 +54,7 @@ const LAND = new Float64Array(3);                 // (0.47.0) the last place it 
 
 // ---------------------------------------------------------------- the ground under a wheel (what src/sim/vehicle.js asks)
 // the street's height (its centre line) + the kerb off the asphalt; the slope from the street's height around the point
-function surfY(x, z) { return heightAt(x, z) + (onStreet(x, z, 0) ? 0 : 0.15); }
+function surfY(x, z) { return footAt(x, z); }   // (0.84.0: the ground as drawn, was the nearest street's height)
 const TQ = new Float64Array(2);                    // (the point through a typed array: the physics' calls box no number, 0.4.8)
 const track = {
     query(x, z, hint, q) { TQ[0] = x; TQ[1] = z; return queryQ(q); }
@@ -182,13 +182,14 @@ export function stepCar(dt, steer, throttle, brake, handbrake) {
     const side = Math.abs(v.vx * v.R[0] + v.vz * v.R[2]);
     drive.slide = DIMS.bike || Math.abs(v.R[4]) < 0.8 || v.speed < 6 ? 0 : Math.max(0, Math.min(1, (side - 3.2) / 5), handbrake && v.speed > 9 ? 0.6 : 0, brake > 0.9 && v.fwdSpeed > 17 ? 0.5 : 0);
     // in the sea or far under the street: back on the nearest street
-    if (v.py < world.I.seaY - 2 || v.py < heightAt(v.px, v.pz) - 6) recover(v);   // (0.47.0: moved, not got into again: enterCar wiped who owns it, its patrol, model, tracker, upgrades and paint)
+    if (v.py < world.I.seaY - 2 || v.py < groundUnder(v) - 6) recover(v);   // (0.47.0: moved, not got into again: enterCar wiped who owns it, its patrol, model, tracker, upgrades and paint)
     else if (v.wheels[0].contact && v.wheels[1].contact && v.py > world.I.seaY + 0.5) { LAND[0] = v.px; LAND[1] = v.pz; LAND[2] = 1; }   // (0.47.0: the last place it stood on its wheels above the sea)
     // (0.47.0) on its roof or its side and all but still for 2 s: set back on its wheels where it lies (it never rolled back by itself)
     if (!DIMS.bike && v.R[4] < 0.3 && v.speed < 1) { if ((drive.stuckT += dt) > 2) { v.setPose(v.px, surfY(v.px, v.pz) + DIMS.cg + 0.35, v.pz, v.yaw()); drive.stuckT = 0; } }
     else drive.stuckT = 0;
 }
 // (0.47.0) the car back on land (the nearest street on land, else the last place it stood on its wheels), still, on its springs
+function groundUnder(v) { GQ[0] = v.px; GQ[1] = v.pz; groundV(); return GQ[2]; }   // (0.84.0: as drawn: on a beach under the road he was "under the street" and put back up on it)
 function recover(v) {
     let x = v.px, z = v.pz;
     if (nearestRoad(x, z, TMP) && (heightAt(TMP[0], TMP[2]) > world.I.seaY + 0.5 || !(LAND[2] > 0))) { x = TMP[0]; z = TMP[2]; }
@@ -340,7 +341,7 @@ export function knockStep(dt) {
         o.kw *= Math.exp(-dt * 2.5);
         const nx = o.x + o.kvx * dt, nz = o.z + o.kvz * dt;
         if (insideBuilding(nx, o.y + 0.6, nz)) { o.kvx *= -0.2; o.kvz *= -0.2; } else { o.x = nx; o.z = nz; }
-        o.h += o.kw * dt; o.y = heightAt(o.x, o.z);
+        o.h += o.kw * dt; GQ[0] = o.x; GQ[1] = o.z; groundV(); o.y = GQ[2];
         if (sp < 0.05 && Math.abs(o.kw) < 0.02) { o.kvx = o.kvz = o.kw = 0; KN.splice(i, 1); }
     }
 }
@@ -409,7 +410,7 @@ export function carCamera(dt, eye, look) {
         const k = pulled && dist < cd - 0.05 ? 1 : 1 - Math.exp(-dt * 12);   // (in at once before a wall, out smoothly)
         E[0] += (tx - E[0]) * k; E[1] += (ty - E[1]) * k; E[2] += (tz - E[2]) * k;
         if (E[1] < v.py + 0.8) E[1] = v.py + 0.8;
-        const g = heightAt(E[0], E[2]) + 0.6; if (E[1] < g) E[1] = g;     // never under the street
+        GQ[0] = E[0]; GQ[1] = E[2]; groundV(); const g = GQ[2] + 0.6; if (E[1] < g) E[1] = g;     // never under the ground
     }
     eye[0] = E[0]; eye[1] = E[1]; eye[2] = E[2];
     look[0] = v.px + fx * ahead; look[1] = v.py + (drive.view === 2 ? 0.9 : 0.8); look[2] = v.pz + fz * ahead;

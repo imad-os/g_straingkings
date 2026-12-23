@@ -7,7 +7,7 @@
 import { hullPush, hullTop } from './boat.js';
 import { crowd, newPerson, dress, clipOf, footFrame, gaitOf, GAIT } from '../world/people.js';
 import { applyOutfit } from './clothes.js';
-import { world, heightAt, onStreet, BOX_W, HALF_L, IBQ, insideBuildingQ, footAt, pushLots, pushPosts, openSea } from '../world/world.js';
+import { world, BOX_W, HALF_L, IBQ, insideBuildingQ, footAt, GQ, groundV, pushLots, pushPosts, openSea } from '../world/world.js';
 import { rng } from '../engine/math.js';
 import { ctl } from '../controls.js';
 import { focus } from './focus.js';
@@ -347,7 +347,7 @@ export function playerCamera(dt, eye, look) {
         E[0] += (ex - E[0]) * kk; E[1] += (ey - E[1]) * kk; E[2] += (ez - E[2]) * kk;
     }
     if (room.on) room.camera(E, tx, tz);
-    else { const g = heightAt(E[0], E[2]) + 0.4; if (E[1] < g) E[1] = g; }
+    else { GQ[0] = E[0]; GQ[1] = E[2]; groundV(); const g = GQ[2] + 0.4; if (E[1] < g) E[1] = g; }   // (0.84.0: the ground as drawn: the nearest street's height is that of the road over the cave or the beach, and the camera flew up to it)
     eye[0] = E[0]; eye[1] = p.swim ? Math.max(E[1], seaY() + 0.6, hullTop(E[0], E[2])) : E[1]; eye[2] = E[2];   // (swimming: never under the water)
     { const hx = E[0] - p.x, hy = E[1] - p.y - 1.55, hz = E[2] - p.z; p.P.hideCam = hx * hx + hy * hy + hz * hz < 0.62 * 0.62; }   // (still that close: not drawn, src/world/people.js)
     // where it looks: ahead of him (aiming: straight along the aim, so the middle of the screen is where the shot goes)

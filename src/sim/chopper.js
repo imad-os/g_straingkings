@@ -147,7 +147,7 @@ export function chopperCamera(dt, eye, look) {
     let ty = C.y + up; for (let i = 0; i < 12 && insideBuilding(tx, ty - ROOFTOP, tz); i++) ty += 2;
     if (!C.camInit) { E[0] = tx; E[1] = ty; E[2] = tz; C.camInit = true; }
     else { const m = 1 - Math.exp(-dt * 8); E[0] += (tx - E[0]) * m; E[1] += (ty - E[1]) * m; E[2] += (tz - E[2]) * m; }
-    eye[0] = E[0]; eye[1] = Math.max(E[1], heightAt(E[0], E[2]) + 1.2); eye[2] = E[2];
+    eye[0] = E[0]; eye[1] = Math.max(E[1], groundAt(E[0], E[2]) + 1.2, sea() + 1.2); eye[2] = E[2];
     look[0] = C.x + dx * 6; look[1] = C.y + 1.6; look[2] = C.z + dz * 6;
 }
 // the body's rotation (x, y, z, w): yaw, then pitch about its x (+ the nose down), then roll about its z

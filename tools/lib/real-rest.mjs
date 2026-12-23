@@ -16,7 +16,8 @@ export const FILLS = {
     iberia: F('white white white off off cream dirty peach', 'white grey brown green blue', 'balcon balcon bands shutters grid', 'flat flat cornice', [5, 8], [4, 6], [2, 3]),
     dradeb: F('white blue yellow pink peach cream off', 'blue brown green white', 'few shutters shutters', 'flat', [3, 4], [2, 4], [2, 3]),
     golf: F('white off cream yellow', 'white grey brown', 'balcon balcon grid', 'flat', [4, 7], [4, 6], [2, 3]), residence: F('white white off cream peach', 'white grey brown blue', 'balcon balcon bands', 'flat', [5, 6], [4, 6], [2, 3]),
-    industrial: F('white off concrete grey', 'grey blue white', 'none few bands', 'flat', [2, 2], [1, 2], [1, 1], 'plain'), south: POPULAR, west: CITY, mghogha: POPULAR
+    industrial: F('white off concrete grey', 'grey blue white', 'none few bands', 'flat', [2, 2], [1, 2], [1, 1], 'plain'), south: POPULAR, west: CITY, mghogha: POPULAR,
+    douar: F('white white white off cream peach dirty concrete', 'blue green brown grey', 'few few shutters', 'flat', [1, 2], [1, 2], [1, 1], 'door')
 };
 // the biggest house of a quarter, m2: a known outline much bigger than that is a group of houses built wall to wall, cut into its houses (parcels.mjs); 0: halls and sheds, never cut
 const MOST = new Map([[FILLS.centre, 420], [FILLS.corniche, 420], [FILLS.iberia, 360], [FILLS.marshan, 300], [FILLS.villa, 300], [FILLS.medina, 170], [FILLS.residence, 420], [FILLS.golf, 340], [FILLS.dradeb, 170], [FILLS.industrial, 0], [POPULAR, 200], [CITY, 240]]);

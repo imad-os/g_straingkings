@@ -15,7 +15,7 @@
 // Fails when he is down or arrested, the mission's car is lost, one of his people falls, the clock runs out, the car he
 // tails sees him or gets away, the load breaks; he can start it again at its marker.
 import { why } from './bank.js';
-import { world, standing, nearestRoad, streetHeading, onStreet, heightAt, sightBlocked, HIT } from '../world/world.js';
+import { world, standing, nearestRoad, streetHeading, onStreet, heightAt, footAt, sightBlocked, HIT } from '../world/world.js';
 import { player } from './player.js';
 import { drive } from './drive.js';
 import { arms, WEAPONS } from './combat.js';
@@ -666,7 +666,7 @@ function shot(a, b, dur, kind) {
     for (let k = 0; k < 2; k++) {                             // a wall between: the camera comes in front of it
         const E = k ? E1 : E0, L = k ? L1 : L0;
         if (sightBlocked(L[0], L[1], L[2], E[0], E[1], E[2])) { const dx = L[0] - HIT[0], dz = L[2] - HIT[2], dd = Math.hypot(dx, dz) || 1; E[0] = HIT[0] + dx / dd * 0.4; E[2] = HIT[2] + dz / dd * 0.4; }
-        E[1] = Math.max(E[1], heightAt(E[0], E[2]) + 0.6);
+        E[1] = Math.max(E[1], footAt(E[0], E[2]) + 0.6);
     }
     cine.on = true; mission.cine = true; cine.t = 0; cine.dur = dur;
 }

@@ -23,7 +23,7 @@
 // from the camera uses the old clip reaction), physics only near the camera (two steps a game step within 60 m, one beyond,
 // none once asleep), every array made once, no allocation per frame.
 import { crowd, clipOf, alarm, flee } from '../world/people.js';
-import { world, heightAt, insideBuilding } from '../world/world.js';
+import { world, footAt, insideBuilding } from '../world/world.js';
 import { boneMatrix, boneNow } from '../world/weapons.js';
 import { STYLES } from '../world/car.js';
 import { sphereVisible } from '../engine/math.js';
@@ -197,7 +197,7 @@ function startOn(P, slotPref) {
     return s;
 }
 const DT = 1 / 120;
-function groundAt(x, z) { return heightAt(x, z) + (crowd.onStreet && !crowd.onStreet(x, z, 0) ? 0.15 : 0); }
+function groundAt(x, z) { return footAt(x, z); }   // (0.84.0: the ground as drawn: a body on the beach lay in the air at the road's height)
 
 // a vehicle reached P (crowd or fighter). (cvx, cvz): its velocity, (cx, cz): its centre, fx/fz its forward. Returns what
 // happened: 0 nothing (too slow), 1 a stumble, 2 a ragdoll, 3 the old clip reaction (no place for a ragdoll / far away)

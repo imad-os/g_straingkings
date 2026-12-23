@@ -23,9 +23,15 @@ import iberia from './places/iberia.js';
 import mosques from './places/mosques.js';
 import malabata from './places/malabata.js';
 import suburbs from './places/suburbs.js';
+import spartel from './places/cape.js';
+import caves from './places/caves.js';
+import perdicaris from './places/perdicaris.js';
+import stade from './places/stade.js';
+import achakar from './places/achakar.js';
+import { camel } from './camel.js';
 
 export { lantern };
-export const PLACES = [socco, pasteur, mohammed5, ramparts, kasbah, medina, gare, port, marina, corniche, marchan, iberia, mosques, malabata, suburbs];
+export const PLACES = [socco, pasteur, mohammed5, ramparts, kasbah, medina, gare, port, marina, corniche, marchan, iberia, mosques, malabata, suburbs, spartel, caves, perdicaris, stade, achakar];
 const DRAW = new Map();
 export const THINGS = [];
 for (const P of PLACES) { for (const k in P.draw) { if (DRAW.has(+k)) throw new Error('landmark twice: ' + k); DRAW.set(+k, P.draw[k]); } for (const t of P.things) THINGS.push(t); P.names = new Set(P.lively || []); }
@@ -43,6 +49,7 @@ const KIT = {
     P: (b, bA, x, y, z, a, i) => { palm(b, bA, x, y, z, i + 1); return 0.36; }, T: (b, bA, x, y, z, a, i) => { tree(b, bA, x, y, z, i + 1, 3.4); return 0.22; }, y: (b, bA, x, y, z, a, i) => { cypress(b, bA, x, y, z, i + 1); return 0.3; },
     F: (b, bA, x, y, z, a, i) => { ficus(b, bA, x, y, z, i + 1); return 0.3; }, g: (b, bA, x, y, z, a, i) => { bush(b, bA, x, y, z, i + 1, a ? [196, 44, 132] : null); return 0.7; },
     o: (b, bA, x, y, z, a, i) => { bowl(b, bA, x, y, z, a, i); return 0.95; }, C: (b, bA, x, y, z, a) => { bronzeCannon(b, x, y, z, a); return 1.0; },
+    m: (b, bA, x, y, z, a, i) => { camel(b, x, y, z, a, i, false); return 0.8; }, M: (b, bA, x, y, z, a, i) => { camel(b, x, y, z, a, i, true); return 0.95; },
     t: (b, bA, x, y, z, a, i, glow, d) => { table(b, x, y, z, 1, 0, 0, 1, [196, 44, 40], K.paint); for (const s of [-1, 1]) { chair(b, x + 0.72 * s, y, z, -s, 0, [150, 40, 36], K.paint); if (d.seats) d.seats.push(x + 0.72 * s, y, z, Math.atan2(-s, 0), 0); } return 0.4; }
 };
 // with a tile's ground (world.js): what stands on the places in this chunk (its corner ux, uz; 64 m)

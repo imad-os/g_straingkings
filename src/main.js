@@ -31,7 +31,7 @@ import { WORLD_VS, TEX_FS, GLASS_FS, PLAIN_FS, SEA_FS, CUT_FS, DEPTH_VS, DEPTH_F
 import { fronts, updateShopFronts } from './world/shopfront.js';
 import { mat4, perspective, ortho, lookAt, mul, invert, frustum, sphereVisible, rng } from './engine/math.js';
 import { detailBusy, IBQ, insideBuildingQ } from './world/world.js';
-import { world, standing, RINGS, isBike, HALF_L, loadCity, unloadCity, preload, updateStreaming, updateDetail, updateCars, tourAt, heightAt, nearestRoad, onStreet, streetAt, tileReady, streetHeading, streamingBusy, dropHalfBuilt, replan, footAt, nearReady, openSea, pvsAt, pvsSees, insideLot , inPlaza, crossingPlace, roadsNear, insideBuilding, onBuiltLand, sightBlocked, parkStep, parkInfo, groundAt, terrainAt } from './world/world.js';
+import { world, chunkFar, rural, standing, settleCars, RINGS, isBike, HALF_L, loadCity, unloadCity, preload, updateStreaming, updateDetail, updateCars, tourAt, heightAt, nearestRoad, onStreet, streetAt, tileReady, streetHeading, streamingBusy, dropHalfBuilt, replan, footAt, nearReady, openSea, pvsAt, pvsSees, insideLot , inPlaza, crossingPlace, roadsNear, insideBuilding, onBuiltLand, sightBlocked, parkStep, parkInfo, groundAt, terrainAt } from './world/world.js';
 import { refitCrowd, crowd, loadPeople, setupCrowd, startCrowd, setCrowdSize, updateCrowd, fillCrowd, drawCrowd, drawCrowdBlobs, lineup, clipOf, newPerson, dress, uploadLive, LIVE, flee, ejectPerson, alarm } from './world/people.js';
 import { TEXT } from './i18n.js';
 import { talk, talkInit, talkNear, talkOpen, talkClose, talkInput, talkStep, socialStep } from './sim/talk.js';
@@ -831,7 +831,7 @@ function update(dt) {
     if (CS.hpGain) { player.hp = Math.min(CS.hp, player.hp + CS.hpGain); CS.hpGain = 0; }   // (a new level: the new HP at once)
     focusStep(dt, (camMode === 5 || camMode === 3) && !cine.on && !game.over && !seq.on && !B.on && !BR.on);   // (0.8.7 Focus: the energy, the slow motion)
     if ((whereT -= dt) <= 0) { whereT = 0.5; hudWhere(); }
-    if ((signT -= dt) <= 0) { signT = 0.5; if (shops.ready) updateShopFronts(SHOPS, eye[0], eye[2]); }   // the shop fronts of the loaded buildings: one's sign, half a second later its door (0.75.0)
+    if ((signT -= dt) <= 0) { signT = 0.5; if (shops.ready) updateShopFronts(SHOPS, eye[0], eye[2]); settleCars(); }   // the shop fronts of the loaded buildings: one's sign, half a second later its door (0.75.0)
     if ((sheetT -= dt) <= 0) { sheetT = sheetBusy() ? 0.1 : 0.5; sheetStep(world.town ? 1e9 : eye[0], eye[2]); }   // (step 8: a popular place's painted panels and signs)
     if ((frontT -= dt) <= 0) { frontT = 1; if (shops.ready) routines(); }   // (0.16.10) the hour's routines
     time += dt;
@@ -927,7 +927,7 @@ function update(dt) {
         const fl = Math.sqrt(v.R[6] * v.R[6] + v.R[8] * v.R[8]) || 1; W.fx = v.R[6] / fl; W.fz = v.R[8] / fl; W.hl = pr.hl; W.hw = pr.hw;   // (its frame and size: a person reached by any side, 0.9.2)
     }
     updateWeather(dt, wR, L.night);
-    crowd.density = hourBusy * (1 - 0.45 * L.night) * (1 - 0.45 * weather.rain) * (1 - 0.15 * weather.wind) * (1 - 0.12 * weather.fog);   // the streets empty out at night, in the rain, a little in the wind and the fog
+    crowd.density = hourBusy * (1 - 0.45 * L.night) * (1 - 0.45 * weather.rain) * (1 - 0.15 * weather.wind) * (1 - 0.12 * weather.fog) * (rural(player.x, player.z) ? 0.22 : 1);   // (0.84.0: few people on the country roads)   // the streets empty out at night, in the rain, a little in the wind and the fog
     if ((promptT -= dt) <= 0) { promptT = 0.2; hudPromptUpdate(); }
     crossHud();
     const inCar = camMode === 3 && drive.on && (!seq.on || seq.kind === 2) && !game.over && !cine.on;   // (0.65.0: moving seats he stays in)
@@ -2364,7 +2364,7 @@ function drawSub(m, start, count) { gl.bindVertexArray(m.vao); gl.drawElements(g
 function drawRange(m, g) { if (!m) return; const n = m.ranges[g * 2 + 1]; if (!n) return; gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, m.ranges[g * 2] * 4); stats.draws++; stats.tris += n / 3; stats.tc[tcat] += n / 3; }
 
 // visible chunks, nearest first (the chip skips the hidden pixels of what is drawn later)
-const VIS = new Int32Array(1024), VISD = new Float32Array(1024);
+const VIS = new Int32Array(1024), VISD = new Float32Array(1024), VISN = new Float32Array(1024);      // (VISN: how far its buildings are, for their near shape: chunkFar)
 // (0.75.0) what a visible chunk still needs: 1 = some of it lies in the sun's shadow window, 2 = some of it is near enough for the
 // surface detail (it ends at 55 m). The rest is drawn by the shorter programs: the same picture, less work a pixel
 const VISK = new Uint8Array(1024);
@@ -2376,7 +2376,7 @@ function meshNeeds(m) {
 }
 function chunkNeeds(lod, on) {
     const ch = world.chunks;
-    for (let k = 0; k < nVis; k++) { const c = ch[VIS[k]]; VISK[k] = on ? meshNeeds(c.mBase) | meshNeeds(c.mProp) | (VISD[k] < lod && c.m0 ? meshNeeds(c.m0) | meshNeeds(c.m0a) : meshNeeds(c.lod1)) | meshNeeds(c.mBaseA) : 3; }
+    for (let k = 0; k < nVis; k++) { const c = ch[VIS[k]]; VISK[k] = on ? meshNeeds(c.mBase) | meshNeeds(c.mProp) | (VISN[k] < lod && c.m0 ? meshNeeds(c.m0) | meshNeeds(c.m0a) : meshNeeds(c.lod1)) | meshNeeds(c.mBaseA) : 3; }
 }
 let nVis = 0, shadowSX = 1e9, shadowSZ = 1e9, shadowSY = 1e9, shadowTod = -1;
 // At street level the visibility table (tools/build-pvs.mjs) also skips chunks hidden behind the buildings
@@ -2386,12 +2386,13 @@ function collect(G) {
     if (G.pvs) pvsAt(eye[0], eye[1], eye[2]); else pvsAt(0, 1e9, 0);
     for (let i = 0; i < ch.length; i++) {
         const c = ch[i], dx = c.cx - eye[0], dz = c.cz - eye[2], d = Math.sqrt(dx * dx + dz * dz);
-        if (d > far || !sphereVisible(PLANES, c.cx, eye[1], c.cz, c.vr)) continue;
+        if (d > far && !c.out || !sphereVisible(PLANES, c.cx, eye[1], c.cz, c.vr)) continue;      // (0.84.0, out: the open country's ground whole, as far as its tiles are loaded: they hide the far hills, and on a mountainside the rest was an open strip)
         if (!c.wide && !pvsSees(c.gi, c.gj)) { stats.pvsCut++; continue; }
         let k = nVis++;
         while (k > 0 && VISD[k - 1] > d) { VIS[k] = VIS[k - 1]; VISD[k] = VISD[k - 1]; k--; }
         VIS[k] = i; VISD[k] = d;
     }
+    for (let k = 0; k < nVis; k++) { const c = ch[VIS[k]]; VISN[k] = c.wide ? chunkFar(c, eye[0], eye[2]) : VISD[k]; }
 }
 // the sun's shadow map: buildings' simple shapes, palms, lamps; redrawn only when its window has moved 16 m (cached)
 // The new map is drawn into a second one over several frames while the old one is used, then they swap: no frame pays a
@@ -2677,7 +2678,7 @@ function render(G) {
     for (let k = 0; k < nVis; k++) {
         const need = VISK[k], q = useShadow ? (need & 2 && G.nmap ? P.texQ : need & 1 ? P.texS : P.texP) : P.texP;   // (nearest first: at most a few changes of program)
         if (q !== prog) { prog = q; worldProgram(q); }
-        if (gfar && VISD[k] > 150) { gt(13, stats.draws); gfar = false; } const c = ch[VIS[k]], d = VISD[k] < lod && c.m0; tcat = 0; if (VISD[k] < G.cut) drawRange(c.mProp, 0); tcat = d ? 1 : 2; drawRange(d ? c.m0 : c.lod1, 0);
+        if (gfar && VISD[k] > 150) { gt(13, stats.draws); gfar = false; } const c = ch[VIS[k]], d = VISN[k] < lod && c.m0; tcat = 0; if (VISD[k] < G.cut) drawRange(c.mProp, 0); tcat = d ? 1 : 2; drawRange(d ? c.m0 : c.lod1, 0);
     }
     if (pfOn) gt(14, stats.draws);
     if (prog !== P.texP) worldProgram(P.texP);                        // (the far city: always outside the shadow window)
@@ -2693,7 +2694,7 @@ function render(G) {
     prog = null;
     for (let k = 0; k < nVis; k++) {
         const q = useShadow && VISK[k] & 1 ? P.plainS : P.plainP; if (q !== prog) { prog = q; worldProgram(q); }
-        const c = ch[VIS[k]]; tcat = 0; if (VISD[k] < G.cut) drawRange(c.mProp, 2); tcat = 1; if (VISD[k] < lod && c.m0) drawRange(c.m0, 2);
+        const c = ch[VIS[k]]; tcat = 0; if (VISD[k] < G.cut) drawRange(c.mProp, 2); tcat = 1; if (VISN[k] < lod && c.m0) drawRange(c.m0, 2);
     }
     cullSet(0); tcat = 0;
     for (let k = 0; k < nVis; k++) { const q = useShadow && VISK[k] & 1 ? P.plainS : P.plainP; if (q !== prog) { prog = q; worldProgram(q); } drawRange(ch[VIS[k]].mBase, 2); }
@@ -2714,7 +2715,7 @@ function render(G) {
     if (pfOn) gt(3, stats.draws);
     cullSet(4);
     prog = null; tcat = 1;
-    for (let k = 0; k < nVis; k++) { const c = ch[VIS[k]]; if (VISD[k] >= lod || !c.m0) continue; const q = useShadow && VISK[k] & 1 ? P.glassS : P.glassP; if (q !== prog) { prog = q; worldProgram(q); } drawRange(c.m0, 1); }
+    for (let k = 0; k < nVis; k++) { const c = ch[VIS[k]]; if (VISN[k] >= lod || !c.m0) continue; const q = useShadow && VISK[k] & 1 ? P.glassS : P.glassP; if (q !== prog) { prog = q; worldProgram(q); } drawRange(c.m0, 1); }
     // 4 the sea: after the people (0.39.0: see-through near the eye)
     // 5 cars, then their soft shadows on the ground
     if (pfOn) gt(4, stats.draws);
@@ -2756,7 +2757,7 @@ function render(G) {
     // 7 cut-outs: palm fronds, railings
     if (pfOn) gt(7, stats.draws);
     prog = null; tcat = 6;
-    for (let k = 0; k < nVis; k++) { const c = ch[VIS[k]], q = useShadow && VISK[k] & 1 ? P.cutS : P.cutP; if (q !== prog) { prog = q; worldProgram(q); } if (VISD[k] < G.cut) drawRange(c.mBaseA, 4); if (VISD[k] < lod && c.m0a) drawRange(c.m0a, 4); }
+    for (let k = 0; k < nVis; k++) { const c = ch[VIS[k]], q = useShadow && VISK[k] & 1 ? P.cutS : P.cutP; if (q !== prog) { prog = q; worldProgram(q); } if (VISD[k] < G.cut) drawRange(c.mBaseA, 4); if (VISN[k] < lod && c.m0a) drawRange(c.m0a, 4); }
     // 8 the sky where nothing was drawn
     if (pfOn) gt(8, stats.draws);
     gl.useProgram(P.sky.p); gl.uniformMatrix4fv(P.sky.u.u_invVP, false, INV); setLight(P.sky);
@@ -4882,7 +4883,7 @@ MyPC.init({
                 placed.push([P, now]);
                 ragFree(P);
                 P.on = true; P.road = -1; P.free = speed > 0 ? 30 : 0; P.speed = speed || 0; P.stand = !speed; P.down = 0; P.fear = 0; P.watch = 0; P.seatArr = null; P.rag = -1; P.stag = 0; P.limp = 0; P.dodge = false;
-                P.x = P.rx = x; P.z = P.rz = z; P.y = heightAt(x, z); P.h = P.rh = h; P.ox = P.oz = 0; P.clip = crowd.J.clips[speed ? 'walk' : 'idle']; P.frame = 0; P.rate = 1; P.w2 = 0; P.clip2 = null; P.pc = null; P.e = 0; P.sp = speed || 0; P.lw = 0;
+                P.x = P.rx = x; P.z = P.rz = z; P.y = footAt(x, z); P.h = P.rh = h; P.ox = P.oz = 0; P.clip = crowd.J.clips[speed ? 'walk' : 'idle']; P.frame = 0; P.rate = 1; P.w2 = 0; P.clip2 = null; P.pc = null; P.e = 0; P.sp = speed || 0; P.lw = 0;
                 return crowd.list.indexOf(P);
             },
             drv: (x, z, h, paint, exact) => { if (player.on) hidePlayer(); enterCar(x, z, h, 'sedan', paint || drive.paint, !exact); camMode = 3; hudText(); },   // (tests/story.mjs: in a car there)

@@ -4,7 +4,7 @@
 // bump. He takes the wheel standing next to it on the water's edge (A / OK), steps off at a stop near the shore (A / OK again):
 // onto the nearest dry ground. Boats wait at the moorings (MOORS) and where the story puts them; the coast guard chases him at
 // heat (story step 'coastguard'). All state in plain numbers on a few records: no allocation per step.
-import { world, heightAt, onStreet, openSea } from '../world/world.js';
+import { world, heightAt, footAt, onStreet, openSea } from '../world/world.js';
 
 export const BOAT = { len: 7.2, beam: 2.4, vmax: 21, accel: 6.5, turn: 0.85 };
 // (0.23.0, owner 2026-12-05: "did you add boats?": the old slips had two boats under the drawn ground and one out in the open sea)
@@ -121,7 +121,7 @@ export function boatCamera(b, dt, eye, look) {
     const tx = b.x - dx * dist, ty = b.y + hgt, tz = b.z - dz * dist;
     if (!boats.camInit) { E[0] = tx; E[1] = ty; E[2] = tz; boats.camInit = true; }
     else { const k = 1 - Math.exp(-dt * 6); E[0] += (tx - E[0]) * k; E[1] += (ty - E[1]) * k; E[2] += (tz - E[2]) * k; }
-    eye[0] = E[0]; eye[1] = Math.max(E[1], heightAt(E[0], E[2]) + 0.8); eye[2] = E[2];
+    eye[0] = E[0]; eye[1] = Math.max(E[1], footAt(E[0], E[2]) + 0.8, sea() + 0.8); eye[2] = E[2];
     look[0] = b.x + dx * 8; look[1] = b.y + 1.2; look[2] = b.z + dz * 8;
 }
 // its rotation (x, y, z, w): q = qYaw(Y) * qPitch(X) * qRoll(Z), as the helicopter's (+ pitch about x = the bow down)

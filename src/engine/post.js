@@ -67,10 +67,10 @@ void main() {
 }`;
 // reflections: a ray from every wet or smooth place across the picture (half size); u_wet = how wet the streets are
 const SSR_FS = HEAD + POS + `
-uniform sampler2D u_a; uniform vec3 u_up; uniform vec2 u_wet;        // (x: the streets' wetness; y: the sea's height from the eye)
+uniform sampler2D u_a; uniform vec3 u_up; uniform vec2 u_wet;        // (x: the streets' wetness; y: the sea's height from the eye; a flat beach lies 8 cm over it and is dry)
 void main() {
     vec3 p = pos(v_uv); o = vec4(0.0); if (p.z > 120.0) return;
-    float wet = max(u_wet.x, 1.0 - step(0.05 + p.z * 0.004, abs(dot(p, u_up) - u_wet.y))); if (wet < 0.02) return;
+    float wet = max(u_wet.x, 1.0 - step(0.03 + p.z * 0.0004, abs(dot(p, u_up) - u_wet.y))); if (wet < 0.02) return;
     vec3 n = face(v_uv); float flatness = smoothstep(0.93, 0.99, dot(n, u_up)); if (flatness * wet < 0.02) return;
     vec3 v = normalize(p), r = reflect(v, normalize(mix(n, u_up, 0.7))); float t = 0.25 + noise(gl_FragCoord.xy) * 0.3, hit = 0.0; vec2 uv = v_uv;
     for (int i = 0; i < 24; i++) {

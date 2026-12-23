@@ -374,7 +374,7 @@ Not like the real one yet: the carvings and tiles are simplified, the houses in 
 - The GPS line across the whole city stopped at 512 points, 1.3 km short of the place in mission 16, and a mission's clock was worked out from that shorter way: 2048 now.
 
 Not like the real one yet: the hotels between the known ones have the look of their street, not their own; the Marshan palace's front is worked out from two photos; there is hardly a free photo of
-Malabata, Casabarata and Bni Makada, so their houses have the right outlines but the look of the district. The Grand Stade stands outside the game's land (with the cape: group 6).
+Malabata, Casabarata and Bni Makada, so their houses have the right outlines but the look of the district. The Grand Stade stood outside the game's land: group 6, below.
 
 ## Step 9: the rest of Tangier
 
@@ -409,6 +409,26 @@ place still works; the TV is no slower than after step 8.
 - **A long building stays in the picture** while a part of it is in sight (a chunk's `vr`, `wide`): it was dropped as soon as the 80 m round its middle were out.
 
 Not like the real one yet: the colours of a house nobody has a photo of are its district's, not its own; the monuments in the middle of the roundabouts are missing.
+
+### Step 8, group 6, the result (0.84.0): the Atlantic side and the Grand Stade
+
+The map reaches 4 km further west, to the Atlantic, and round the stadium (123,550 houses now, 78,001 of them on real outlines).
+
+- **Cap Spartel**: the lighthouse with its square ochre tower inside its white walls, the gate, the paved court between the trees, the viewpoint over the Strait.
+- **The Caves of Hercules**: he walks in past the brick piers, down the hall with its scalloped walls, to the opening on the Atlantic in the shape of Africa; outside, the cafés' terraces with their
+  straw parasols.
+- **Achakar beach** below the road, with the camels that wait beside it.
+- **Parc Perdicaris**: the white villa on its forecourt over the Strait, in the woods.
+- **The Grand Stade** as it is since 2025: the white folded panels, the roof, two tiers of seats, the pitch.
+- **The open country** between them: the hills' real heights, woods of stone pines and eucalyptus, scrub, olive and straw-coloured ground, cliffs of rock at the sea, banks above the beaches. Only
+  houses of the open maps stand there; few people and few cars.
+- Console: dry sand no longer mirrors like water (every beach).
+- Low ground (the cave's hall, a beach under its road): the cameras, cars, thrown bodies and fires took the height of the nearest street, 6 to 14 m overhead. They take the ground as drawn now.
+- Tests: `GROUP=spartel|caves|achakar|perdicaris|stade node tests/real-places.mjs`, `tests/low-ground.mjs`.
+- Triangles, looking round in these places: Detailed 58k on average (the most in one view 106k), Light 33k. The city's files: 35 MB; the app 3,122 files.
+
+Not like the real one yet: the inside of the lighthouse and of the villa are shut; the caves are one hall (the real ones have a second); the houses round the caves have their real outlines but
+the look of the district.
 
 **Order.** Step 5 (side walls, shutters, corners, shore) comes before step 8: its pieces are what the real buildings are made of.
 "Measure and send" (step 7) is run again after steps 8 and 9.

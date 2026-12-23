@@ -906,6 +906,18 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   quit mid-music continues on the next ride). Every vehicle with the radio goes through the one `inCar` edge in main.js (stolen /
   police / patrol cars too; boats and aircraft have no radio). Dev: `SK.openAppId`. Check: `tests/radio.mjs` section 4 (needs the newer SDK
   `_ref/g/sdk`: the old one lacks `MyPC.back`).
+- **0.84.0 the Atlantic side and the Grand Stade** (step 8, group 6 of `docs/XBOX_TV_PLAN.md`): Cap Spartel, the Caves of Hercules, Achakar, Parc Perdicaris, the stadium. The land: `WEST_RECTS` / `WILD_RECTS` in
+  `tools/lib/city-common.mjs` (`wildAt` = the open country: only known houses, the ground at its true height, no made-up blocks), `BOX_WEST` 30 and `BOX_NORTH` 2 (tile seeds keep the old numbers), `I.wild` in index.json
+  -> `rural()` in world.js (few people, `WILD_N` cars, no taxis). Places: `tools/lib/real-cape.mjs`, `src/world/places/{cape,caves,achakar,perdicaris,stade}.js`, `camel.js`; `cave-line.js` / `stade-line.js` = shapes the
+  builder and the game both read. **A tree's radius says what it is** (`tree()` in props.js): under 1.4 m scrub (no trunk, no collision, never thinned), over 4 m a tree of the woods. In the open country world.js draws the ground
+  in patches (`wildTri`), the sea walls as cliffs (`cliff`), and the builder lays banks above the beaches (`bankY`). **A long building's near shape** is chosen by the edge of its box, not its chunk's middle (`chunkFar`, `VISN` in main.js).
+  **In the open country everything that is land is drawn, so what is not drawn is the sea** (`fieldAt` / `fieldIn` in world.js): elsewhere the coarse terrain (points 80 m apart) decides, and at a steep coast it laid squares of earth over
+  the water and left the waterline open. Its chunks (`out`) are drawn as far as their tiles are loaded, not only to `G.base`: a loaded tile hides its far hills, and on a mountainside the rest was an open strip. Console: only the
+  sea's own height mirrors (`SSR_FS` in post.js: a flat beach lies 8 cm over it).
+  **`heightAt` is the nearest street's height, `footAt` / `groundV` the ground as drawn**: in the cave's hall the street lies 6 m overhead, on Achakar beach 14 m. The cameras, cars, thrown bodies and fires took the street's: the
+  camera flew up to the road and a car on the sand was put back on it. **Whatever stands, lies or looks somewhere takes `footAt`; `heightAt` only for something on a street.** A car from the save has `lay: 1` until its tile is there
+  (`settleCars`). Test: `tests/low-ground.mjs`.
+  A solid wall that another file draws has look `v: 86` (draws nothing). Tests: `GROUP=spartel|caves|achakar|perdicaris|stade`; `tests/things.mjs` (node, 3 s: nothing that stands on a place stands in a house) after every city build.
 - **0.83.0 the rest of Tangier on its real outlines** (step 9 of `docs/XBOX_TV_PLAN.md`): `tools/lib/real-rest.mjs` (`FILLS` = a district's colours, windows, floors; every mosque: landmarks 75, 76; an
   outline drawn round a group of mapped houses is left out; one that holds a whole row of houses is cut into them: `parcels.mjs`, `MOST` = a quarter's biggest house), `restBlock` in build-city.mjs (a grid + windows of 96 m: the countryside is one block of thousands of houses). It is the default;
   `REST=0` builds as before. `tools/lib/median.mjs` = the planted middle strips (ground kind `verge`). **After every whole build: `node tools/city-names.mjs`** (names.json: each name on a real

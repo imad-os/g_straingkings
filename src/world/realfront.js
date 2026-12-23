@@ -7,6 +7,7 @@ import { readLook, R_WALLS, R_SHUT } from './real.js';
 import { shutLayer, frame, wall, side, flat, ledge, winwall, wallWithOpenings, windowIn, balcony, awning, frontDoor, rolling, roof, cornerStrip } from './facade.js';
 import { landmark } from './landmarks.js';
 import { signsOn, hasShop, signOver } from './sheets.js';
+import { rural } from './world.js';
 
 export const TILE = [54, 122, 84], TILE_D = [38, 92, 64], WOOD = [92, 58, 38];
 const GF = 4.0, FL = 3.2, TOP_H = [0.95, 0.75, 0.45, 1.1];
@@ -136,7 +137,7 @@ export function realLot(b, bA, lot, lod) {
     for (let i = 0; i < nv; i++) {
         const F = frame(poly, i, lot.y); if (F.w < 0.3) continue;
         const front = fronts[i] !== undefined, more = Math.max(0, Math.floor((top - (front ? fronts[i] : lot.y + 0.75) + 0.4) / FL)), n = lot.n + more, foot = top - more * FL;      // (on a slope: whole floors more under the ground floor of the higher street)
-        if (!front) { winwall(b, F, H, foot, F.w > 4.5 && n > 2 && look.win !== 4 ? n : 0, [wc[0] * 0.95 | 0, wc[1] * 0.945 | 0, wc[2] * 0.93 | 0], 225, L.plaster, code, 0); continue; }
+        if (!front) { winwall(b, F, H, foot, F.w > 4.5 && (n > 2 || rural(lot.x0, lot.z0)) && look.win !== 4 ? n : 0, [wc[0] * 0.95 | 0, wc[1] * 0.945 | 0, wc[2] * 0.93 | 0], 225, L.plaster, code, 0); continue; }
         if (lod > 0 || F.w < 0.9) {
             const shops = look.ground === 0 || look.ground === 2 || look.ground === 4, wide = look.win === 1 || look.win === 6;
             winwall(b, F, H, foot, look.win === 4 || F.w < 2 ? 0 : n, wc, 235, L.plaster, code, wide ? 64 + (shops ? 128 : 0) : 32 + (shops ? 64 : 0));     // (shaders.js wallWindows: 64 without 32 = a front with wide windows)

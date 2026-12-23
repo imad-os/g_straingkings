@@ -9,6 +9,7 @@ import { toXY, ORIGIN } from './city-common.mjs';
 import { packLook, REAL } from '../../src/world/real.js';
 import { seafront } from './real-seafront.mjs';
 import { marchan } from './real-marchan.mjs';
+import { cape } from './real-cape.mjs';
 import { districts } from './real-east.mjs';
 import { makeRest } from './real-rest.mjs';
 import { RUNS, GATES, T as THICK } from '../../src/world/places/ramparts-line.js';
@@ -268,7 +269,7 @@ export function realPlaces() {
     const osm = new Map(rd('data/osm/tangier-buildings.json.gz').osm.map(b => [b.id, b.g])), ms = rd('data/osm/tangier-footprints.json.gz').ms;
     const line = (g, id) => { if (!g) throw new Error('no outline ' + id); const o = []; for (let i = 0; i < g.length; i += 2) { const p = toXY(g[i], g[i + 1]); o.push([p[0] - ORIGIN[0], p[1] - ORIGIN[1]]); } return o; };
     const levels = new Map(rd('data/osm/tangier-buildings.json.gz').osm.map(b => [b.id, Math.min(20, parseInt(b.t['building:levels'], 10) || 0)]));
-    READY = PLACES.concat(process.env.SEA === '0' ? [] : seafront({ look, own }), /[03]/.test(process.env.SEA) ? [] : marchan({ look, own, walls }), /[034]/.test(process.env.SEA) ? [] : districts({ look, own })).map(P => {
+    READY = PLACES.concat(process.env.SEA === '0' ? [] : seafront({ look, own }), /[03]/.test(process.env.SEA) ? [] : marchan({ look, own, walls }), /[034]/.test(process.env.SEA) ? [] : districts({ look, own }), process.env.SEA ? [] : cape({ look, own, walls })).map(P => {
         const lots = P.lots.map((l, i) => {
             const p = l.p || (l.ring ? Array.from({ length: l.ring[3] }, (_, k) => [l.ring[0] + Math.cos(k / l.ring[3] * 6.2832) * l.ring[2], l.ring[1] + Math.sin(k / l.ring[3] * 6.2832) * l.ring[2]]) : line(l.id[0] === 'm' ? ms[+l.id.slice(1)].g : osm.get(l.id), l.id));
             return { p, n: l.n, own: !!l.look.own, face: l.face, green: l.green, seed: packLook(l.look.own ? l.look : { ...l.look, v: P.auto ? ((i * 397 + 131) & 1023) + 1024 : (i * 397 + 131) & 2047 }) };

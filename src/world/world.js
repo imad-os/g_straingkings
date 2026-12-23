@@ -19,6 +19,7 @@ import { baseChunk, BASES, baseClear } from './bases.js';
 import { bayChunk, BAYS, bayClear } from './bays.js';
 import { parkChunk, PARKS, parkClear } from './parkings.js';
 import { placeChunk, gateLots, placeLamp, settsAt, lively } from './landmarks.js';
+import { MOUTH } from './places/cave-line.js';
 import { setNames } from './names.js';
 
 export const CH = 64;
@@ -43,7 +44,7 @@ export function unpack(buf) {
 export async function loadCity(base, V, progress = NOP) {          // (0.59.2: the coach loads a town with no progress bar: progress was undefined)
     const I = await (await fetch(base + 'index.json' + V)).json();
     const [rb, fb, tb] = await Promise.all(['roads.bin', 'far.bin', 'terrain.bin'].map(f => fetch(base + f + V).then(r => r.arrayBuffer()).then(unpack)));
-    world.I = I; world.base = base; world.V = V; world.T = I.T; GSH = I.west || 0;
+    world.I = I; world.base = base; world.V = V; world.T = I.T; GSH = I.west || 0; GSV = I.north || 0;
     world.town = I.town || null;                                       // (0.58.0: another town than Tangier: tools/build-town.mjs; null in Tangier)
     [world.bx, world.bz, world.NX, world.NZ] = I.box;
     world.half = Math.max(Math.abs(world.bx), Math.abs(world.bx + world.NX * I.T), Math.abs(world.bz), Math.abs(world.bz + world.NZ * I.T));
@@ -75,7 +76,8 @@ export async function loadCity(base, V, progress = NOP) {          // (0.59.2: t
     world.rur = (I.town && I.town.urban) || 0; LAID = Float64Array.from((I.laid || []).flat());
     // (step 8) busy: the car streets of a popular place, small ones on the map: traffic starts there too (placeCar)
     if (!I.town) for (const r of roads) r.busy = lively(r) ? 1 : 0;
-    if (world.rur) for (const r of roads) { const mx = (r.x0 + r.x1) / 2, mz = (r.z0 + r.z1) / 2; r.rur = mx * mx + mz * mz > world.rur * world.rur ? 1 : 0; }
+    WILD = Float64Array.from((I.wild || []).flat());
+    if (world.rur || WILD.length) for (const r of roads) r.rur = rural((r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2) ? 1 : 0;
     // the junction plazas (asphalt circles of the big junctions) in 32 m cells: x, z, radius
     const np = o + 4 <= rb.byteLength ? dv.getUint32(o, true) : 0; o += 4;
     for (let k = 0; k < np; k++, o += 9) {
@@ -145,11 +147,14 @@ export const BOX_W = new Float32Array([0.92, 0.92, 0.92, 0.92, 0.32, 0.32, 0.95,
 // object for every x, z and h it read, 12 MB in a 12 s chase. Fields not given stay undefined, as before
 export function standing(p) {
     const c = { style: '', si: 0, kvx: 0.5, kvz: 0.5, kw: 0.5, x: 0.5, y: 0.5, z: 0.5, h: 0.5, c: null, lights: 0, lean: 0.5, hp: undefined, dk: 0.5, wreck: false, fireT: 0.5, own: undefined, patrol: undefined, mdl: undefined, up: undefined, trk: undefined,
-        tesla: undefined, fixed: undefined, depot: undefined, deco: undefined, npc: undefined, mission: undefined, knocked: undefined, coop: undefined, net: undefined, lt: undefined, v: undefined, picked: undefined, hacked: undefined, tile: undefined, on: undefined, taken: undefined, bk: undefined, fu: undefined };
+        tesla: undefined, fixed: undefined, depot: undefined, deco: undefined, npc: undefined, mission: undefined, knocked: undefined, coop: undefined, net: undefined, lt: undefined, v: undefined, picked: undefined, hacked: undefined, tile: undefined, on: undefined, taken: undefined, bk: undefined, fu: undefined, lay: undefined };
     c.lean = c.dk = c.fireT = 0;
     for (const k in p) c[k] = p[k];
     return c;
 }
+// (0.84.0) a car put back from the save or after a journey stands at the street's height until its piece of the map is there; then on the ground as
+// drawn (a beach lies metres under the road above it). Twice a second, a few cars
+export function settleCars() { const L = world.cars && world.cars.left; if (!L) return; for (let i = 0; i < L.length; i++) { const c = L[i]; if (!c.lay) continue; const t = world.tiles.get(Math.floor((c.x - world.bx) / world.T) * 1000 + Math.floor((c.z - world.bz) / world.T)); if (t && t.st === 4 && t.gnd) { c.y = footAt(c.x, c.z); c.lay = undefined; } } }
 export function isBig(si) { return si === 8 || si === 11 || si === 12; }   // (the bus and the trucks)
 export function isBike(si) { return si === 4 || si === 5 || si === 14; }   // (0.57.0: 14 the police motorbike)
 export function roadsNearN(x, z, out) { return roadsNearC(Math.floor(x / RC), Math.floor(z / RC), out); }
@@ -309,6 +314,11 @@ export function heightAt(x, z) {                  // the street surface near (x,
 }
 let TER = null;
 export function terrainAt(x, z) { PQ[0] = x; PQ[1] = z; terrainQ(); return PQ[3]; }
+// (0.84.0) in the open country west of the city every piece of land is drawn: where nothing is, it is the sea, however high the coarse terrain
+// (points 80 m apart, a cliff between two of them) says it lies. Elsewhere high ground with nothing drawn is a field.
+const allDrawn = (x, z) => !world.rur && rural(x, z);
+const fieldAt = (x, z) => allDrawn(x, z) ? world.I.seaY : terrainAt(x, z);
+const fieldIn = (cx, cz) => (x, z) => Math.abs(x - cx) < world.T / 2 && Math.abs(z - cz) < world.T / 2 ? fieldAt(x, z) : terrainAt(x, z);      // (a tile knows only its own ground: past its border, the terrain)
 function terrainQ() {
     const x = PQ[0], z = PQ[1], t = TER; if (!t) { PQ[3] = 0; return; }
     const fx = (x - t.x0) / t.step, fz = (z - t.z0) / t.step;
@@ -342,6 +352,9 @@ export const GQ = new Float64Array(3);                            // (the per-st
 export function groundAt(x, z) { GQ[0] = x; GQ[1] = z; return groundQ(); }
 // (0.82.0) the open ground of the real places laid by hand (index.json `laid`: boxes): there the drawn ground is the ground, however far under the street it lies
 let LAID = new Float64Array(0);
+// (0.84.0) the open country: beyond a town's own houses, or in Tangier the Atlantic side (index.json `wild`: boxes): few cars and people, no bus and no taxi
+let WILD = new Float64Array(0);
+export function rural(x, z) { if (world.rur) return x * x + z * z > world.rur * world.rur; for (let i = 0; i < WILD.length; i += 4) if (x > WILD[i] && z > WILD[i + 1] && x < WILD[i + 2] && z < WILD[i + 3]) return true; return false; }
 function laidAt(x, z) { for (let i = 0; i < LAID.length; i += 4) if (x >= LAID[i] && z >= LAID[i + 1] && x <= LAID[i + 2] && z <= LAID[i + 3]) return true; return false; }
 // (0.16.24) where feet stand: the ground as drawn (pavements, squares, lawns raised above the street surface were drawn over people's
 // feet, legs, sometimes whole people, where the street surface + 0.15 m was used); off any drawn ground the street surface + a kerb
@@ -371,8 +384,8 @@ export function groundV() {
             if (best < 3 || best < 1e9 && bk > 1 && bk !== 3 && bk !== 11 || (best < 1e9 && (g.coast && by < world.I.seaY + 1 || LAID.length && laidAt(x, z)))) { GQ[2] = by; return; }     // (the shore's slope lies far under the street's height; 0.82.0: a harbour's quays, laid by hand, too)
             // (0.76.0) off the shore, over the sea: its floor (the street's height was carried on over the water: a car drove on it)
             if (best === 1e9 && shoreAt(x, z)) { GQ[2] = SHQ[0]; return; }
-            if (best === 1e9 && g.coast) { PQ[0] = x; PQ[1] = z; terrainQ(); if (!(PQ[3] > world.I.seaY + 8)) { GQ[2] = world.I.seaY - 4; return; } }
-            if (best < 1e9 && world.rur && x * x + z * z > world.rur * world.rur) { GQ[2] = by; return; }   // (0.64.0: out in the hills the street's surface, carried far from its street, can be metres off the ground drawn: the ground)
+            if (best === 1e9 && g.coast) { PQ[0] = x; PQ[1] = z; terrainQ(); if (!(PQ[3] > world.I.seaY + 8) || allDrawn(x, z)) { GQ[2] = world.I.seaY - 4; return; } }
+            if (best < 1e9 && rural(x, z)) { GQ[2] = by; return; }   // (0.64.0: out in the hills the street's surface, carried far from its street, can be metres off the ground drawn: the ground)
         }
     }
     else if (TER) {                                                 // (0.76.0) no tile here, or not loaded: a neighbour's slope, or the open sea's floor
@@ -423,7 +436,7 @@ export function openSea(x, z) {
         if (shoreAt(x, z)) return !(SHQ[0] > sea - WADE);
         // (0.25.1) inland too there are places with no drawn ground (open fields: the far hills show there): high ground is land,
         // not sea. Without this he fell "swimming" under the city there.
-        PQ[0] = x; PQ[1] = z; terrainQ(); return !(PQ[3] > sea + 8);
+        PQ[0] = x; PQ[1] = z; terrainQ(); return !(PQ[3] > sea + 8) || allDrawn(x, z);
     }
     if (shoreAt(x, z)) return !(SHQ[0] > sea - WADE);
     const i = Math.floor((x - t.x0) / t.step / 2) * 2, j = Math.floor((z - t.z0) / t.step / 2) * 2;
@@ -435,9 +448,9 @@ export function openSea(x, z) {
 function farY(i, j, sea) { const y = TER.h[j * TER.nx + i] / 10; return y < sea + 0.6 ? sea - 4 : y; }
 
 // ---------------------------------------------------------------- the far view: skyline + hills per tile, in 4 x 4 tile groups
-let GSH = 0;
+let GSH = 0, GSV = 0;
 function groupOf(key) {
-    const gi = Math.floor((Math.floor(key / 1000) - GSH) / 4), gj = Math.floor((key % 1000) / 4), gk = gi * 1000 + gj;   // (GSH: the far groups as before the city grew west)
+    const gi = Math.floor((Math.floor(key / 1000) - GSH) / 4), gj = Math.floor((key % 1000 - GSV) / 4), gk = gi * 1000 + gj;   // (GSH: the far groups as before the city grew west)
     let g = world.farGroups.find(q => q.key === gk);
     if (!g) world.farGroups.push(g = { key: gk, b: new Builder(4096), parts: new Map(), mesh: null, runs: null });
     return g;
@@ -469,7 +482,7 @@ function terrain(buf, sea) {
         } else { const a = vtx(ring, i, j, 0), c = vtx(ring, i, j + 2, 0), d = vtx(ring, i + 2, j + 2, 0), e = vtx(ring, i + 2, j, 0); ring.quad(a, c, d, e); }
     }
     world.terrainRing = mesh(ring);
-    const sb = new Builder(8), S = 9000;
+    const sb = new Builder(8), S = Math.max(9000, world.half + 6000);     // (0.84.0: the cape is 10 km west of the middle)
     const s0 = sb.v(-S, sea, -S, 0, 1, 0, -S / 50, -S / 50, 255, 255, 255, 255, 0, K.sea, 0, 0), s1 = sb.v(S, sea, -S, 0, 1, 0, S / 50, -S / 50, 255, 255, 255, 255, 0, K.sea, 0, 0);
     const s2 = sb.v(S, sea, S, 0, 1, 0, S / 50, S / 50, 255, 255, 255, 255, 0, K.sea, 0, 0), s3 = sb.v(-S, sea, S, 0, 1, 0, -S / 50, S / 50, 255, 255, 255, 255, 0, K.sea, 0, 0);
     sb.quad(s0, s3, s2, s1);
@@ -668,7 +681,7 @@ function startTile(t) {
         const car = standing({ style: C.styles[sf], si: sf, kvx: 0, kvz: 0, kw: 0, x: cx + dv.getInt16(o, true) / 100, y: dv.getInt16(o + 2, true) / 100, z: cz + dv.getInt16(o + 4, true) / 100, h: dv.getInt16(o + 6, true) / 1000,
             c: taxi ? TAXI : PAINTS[Math.floor(R() * PAINTS.length)], lights: 0, lean: 0 });
         if (c3) car.c = C3_VARS[(k + t.ti + t.tj) % C3_VARS.length];
-        if (taxi && world.rur && car.x * car.x + car.z * car.z > world.rur * world.rur) { car.style = C.styles[0]; car.si = 0; car.c = PAINTS[k % PAINTS.length]; }   // (0.62.0: taxis are the town's only)
+        if (taxi && rural(car.x, car.z)) { car.style = C.styles[0]; car.si = 0; car.c = PAINTS[k % PAINTS.length]; }   // (0.62.0: taxis are the town's only)
         // 0.10.8 (owner: "sometimes empty, sometimes crowded: at most 4 in the drawn distance, 2 where there are buildings, none
         // without"): every parking place is kept as a slot; parkStep fills a few of them near him (the random numbers still drawn,
         // so everything after stays as it was)
@@ -692,10 +705,12 @@ function startTile(t) {
     for (let k = 0; k < ntree; k++, o += 8) {
         const x = cx + dv.getInt16(o, true) / 100, y = dv.getInt16(o + 2, true) / 100, z = cz + dv.getInt16(o + 4, true) / 100;
         world.treeStat[0]++;
-        let near = false; for (let q = 0; q < kept.length; q += 2) { const ex = kept[q] - x, ez = kept[q + 1] - z; if (ex * ex + ez * ez < TREE_GAP * TREE_GAP) { near = true; break; } }
+        const R10 = dv.getUint8(o + 7); if (R10 < 14) { job.ch[cell(x, z)].trees.push([x, y, z, dv.getUint8(o + 6), R10 / 10]); continue; }      // (0.84.0: the open country's scrub: props.js `shrub`)
+        const gap = TREE_GAP && R10 > 40 ? 15 : TREE_GAP;      // (0.84.0: the woods at the cape stand closer: props.js `pine`)
+        let near = false; for (let q = 0; q < kept.length; q += 2) { const ex = kept[q] - x, ez = kept[q + 1] - z; if (ex * ex + ez * ez < gap * gap) { near = true; break; } }
         if (near) continue;
         kept.push(x, z); world.treeStat[1]++; if (world.treeLog) world.treeLog.push(x, z);   // (dev: tests/trees.mjs)
-        job.ch[cell(x, z)].trees.push([x, y, z, dv.getUint8(o + 6), dv.getUint8(o + 7) / 10]);
+        job.ch[cell(x, z)].trees.push([x, y, z, dv.getUint8(o + 6), R10 / 10]);
     }
     const nw = dv.getUint32(o, true); o += 4;                           // walls where the land ends at the water (top edge; the sea on the right)
     for (let k = 0; k < nw; k++, o += 12) {
@@ -705,7 +720,7 @@ function startTile(t) {
     }
     t.gnd = groundIndex(job.ground, job.x0, job.z0);                                    // (the drawn ground, for the car: groundAt)
     // (0.76.0) where its sand or its lawns end at the sea: a slope down into the water, ground like the rest, and foam
-    const gd = t.gnd, sh = shoreOf(job.ground, (x, z) => drawnAt(gd, x, z), terrainAt, cx, cz, T / 2, world.I.seaY);
+    const gd = t.gnd, sh = shoreOf(job.ground, (x, z) => drawnAt(gd, x, z), fieldIn(cx, cz), cx, cz, T / 2, world.I.seaY);
     if (sh) {
         for (const g of sh.mesh) {
             const m = job.ground.length, P = g.pos; job.ground.push(g); shoreAdd(t, P);
@@ -717,7 +732,7 @@ function startTile(t) {
     }
     t.gnd.coast = !!sh || job.ch.some(c => c.walls.length > 0);
     // (0.76.0: at the map's edge trees stood in the sea: off the drawn ground, on land so low that the sea is what is seen there)
-    if (sh) { const dry = (p) => drawnAt(t.gnd, p[0], p[2]) !== null || terrainAt(p[0], p[2]) > world.I.seaY + 8; for (const c of job.ch) for (const k of ['lamps', 'palms', 'trees']) if (!c[k].every(dry)) c[k] = c[k].filter(dry); }
+    if (sh) { const dry = (p) => drawnAt(t.gnd, p[0], p[2]) !== null || fieldAt(p[0], p[2]) > world.I.seaY + 8; for (const c of job.ch) for (const k of ['lamps', 'palms', 'trees']) if (!c[k].every(dry)) c[k] = c[k].filter(dry); }
     if (world.onTileData) world.onTileData(job);                       // (dev: the city bot looks at every tile's props, src/sim/citybot.js)
     t.buf = null; t.st = 3; t.job = job; active = t; world.building++;
 }
@@ -754,7 +769,7 @@ function fillHoles(b, t, ux, uz) {
         for (let s = 0; s < FS.length; s += 2) { const y = drawnAt(g, x + FS[s], z + FS[s + 1]); if (y === null) open = true; else if (y < low) low = y; }
         if (!open) continue;
         let land = true;
-        for (let c = 0; c < 4; c++) { FY[c] = terrainAt(x + FC[c * 2], z + FC[c * 2 + 1]); if (FY[c] < sea + 8) land = false; }
+        for (let c = 0; c < 4; c++) { FY[c] = fieldAt(x + FC[c * 2], z + FC[c * 2 + 1]); if (FY[c] < sea + 8) land = false; }
         if (!land) continue;
         const a = b.n;
         for (let c = 0; c < 4; c++) { const px = x + FC[c * 2], pz = z + FC[c * 2 + 1]; b.v(px, Math.min(FY[c], low) - 0.3, pz, 0, 1, 0, (px - ux) / 7, (pz - uz) / 7, 186, 178, 140, 235, L.grass, K.tex, 0, 0); }
@@ -775,6 +790,33 @@ function shoreTri(b, g, i, c, ux, uz, us) {
     }
     b.tri(a, a + 1, a + 2);
 }
+// (0.84.0) the open country's ground: olive and straw in patches as wide as a house, not one mown lawn
+const spot = (i, j) => { const h = Math.sin(i * 41.37 + j * 289.91) * 43758.5453; return h - Math.floor(h); };
+function patches(x, z) { const i = Math.floor(x), j = Math.floor(z), f = x - i, g = z - j, a = f * f * (3 - 2 * f), b = g * g * (3 - 2 * g); return (spot(i, j) * (1 - a) + spot(i + 1, j) * a) * (1 - b) + (spot(i, j + 1) * (1 - a) + spot(i + 1, j + 1) * a) * b; }
+function wildTri(b, g, i, c, ux, uz, us) {
+    const a = b.n;
+    for (let e = 0; e < 3; e++) { const v = g.idx[i + e], x = g.pos[v * 3], z = g.pos[v * 3 + 2], n = patches(x / 34, z / 34), m = 0.92 + patches(x / 11 + 7, z / 11) * 0.16; b.v(x, g.pos[v * 3 + 1], z, 0, 1, 0, (x - ux) * us, (z - uz) * us, c[0] * (0.56 + n * 0.3) * m | 0, c[1] * (0.68 + n * 0.14) * m | 0, c[2] * (0.72 + n * 0.14) * m | 0, 245, c[3], K.tex, 0, 0); }
+    b.tri(a, a + 1, a + 2);
+}
+// and where it ends high above the water: a cliff of rock in pieces of 5 m, every corner moved a little, its foot further out than its edge; each piece closed at its two ends
+const jut = (x, z, k) => { const h = Math.sin(Math.round(x * 4) * 12.9898 + Math.round(z * 4) * 78.233 + k * 37.719) * 43758.5453; return h - Math.floor(h); };
+const byCave = (x, z) => { if (x < -11563 || x > -11519 || z < 2319 || z > 2352) return 0; const k = (Math.sqrt((x - MOUTH[0]) * (x - MOUTH[0]) + (z - MOUTH[1]) * (z - MOUTH[1])) - 5) / 9; return k < 0 ? 0 : k > 1 ? 1 : k; };      // (the Caves of Hercules run along the shore, their rock over the water: the cliff stands in front of it)
+const bulge = (x, y, z, sea) => { const h = y - sea, c = byCave(x, z); return c ? 6.2 * c : h < 2.5 || (x - MOUTH[0]) * (x - MOUTH[0]) + (z - MOUTH[1]) * (z - MOUTH[1]) < 90 ? 0 : h * 0.17; };      // (how far out it stands at the water)
+function rockFace(b, P, Q, U, W, nx, nz, k) {                           // (a quad P Q over its foot U W, lit as one flat face)
+    let x = (Q[1] - P[1]) * (U[2] - P[2]) - (Q[2] - P[2]) * (U[1] - P[1]), y = (Q[2] - P[2]) * (U[0] - P[0]) - (Q[0] - P[0]) * (U[2] - P[2]), z = (Q[0] - P[0]) * (U[1] - P[1]) - (Q[1] - P[1]) * (U[0] - P[0]);
+    const l = (x * nx + z * nz < 0 ? -1 : 1) * (Math.sqrt(x * x + y * y + z * z) || 1), s = 0.78 + k * 0.34, r = 162 * s | 0, g = 145 * s | 0, c = 119 * s | 0; x /= l; y /= l; z /= l;
+    const v = (A, u) => b.v(A[0], A[1], A[2], x, y, z, u, A[1] / 4, r, g, c, 215, L.plaster2, K.tex, 0, 0), i0 = v(U, 0), i1 = v(W, 1.2), i2 = v(Q, 1.2), i3 = v(P, 0); b.quad(i0, i1, i2, i3);
+}
+function cliff(b, v, sea) {
+    const l = Math.sqrt((v[3] - v[0]) * (v[3] - v[0]) + (v[5] - v[2]) * (v[5] - v[2])); if (l < 0.02) return; const nx = (v[5] - v[2]) / l, nz = -(v[3] - v[0]) / l, n = Math.max(1, Math.round(l / 5)), M = 3, R = [];
+    for (let i = 0; i <= n; i++) {
+        const f = i / n, x = v[0] + (v[3] - v[0]) * f, z = v[2] + (v[5] - v[2]) * f, cv = byCave(x, z), y0 = v[1] + (v[4] - v[1]) * f, y = y0 + Math.max(0, sea + 11.8 - y0) * cv, out = bulge(x, y, z, sea), c = [];
+        for (let k = 0; k <= M; k++) { const w = k / M, e = k ? out * (cv ? 1 - (1 - w) ** 3 : 0.35 * w + 0.65 * w * w) + (jut(x, z, k) - 0.35) * Math.min(1.5, out * 0.9) : 0, h = k && k < M ? (jut(x, z, k + 5) - 0.5) * (y - sea) * 0.16 : 0; const q = Math.max(0, e) + 2.2 * cv; c.push([x + nx * q, k === M ? sea - 1.5 : y + (sea - 1.5 - y) * w + h, z + nz * q]); }
+        R.push([x, z, c]);
+    }
+    for (let i = 0; i < n; i++) for (let k = 0; k < M; k++) rockFace(b, R[i][2][k], R[i + 1][2][k], R[i][2][k + 1], R[i + 1][2][k + 1], nx, nz, jut(R[i][0], R[i][1], k + 11));
+    for (const e of [0, n]) { const [x, z, c] = R[e], s = e ? 1 : -1; if (c[M][0] === x && c[M][2] === z) continue; for (let k = 0; k < M; k++) rockFace(b, [x, c[k][1], z], c[k], [x, c[k + 1][1], z], c[k + 1], -nz * s, nx * s, jut(x, z, k + 17)); }
+}
 function stepTile(t, t0, budget) {
     const job = t.job;
     while (job.k < 16) {
@@ -785,20 +827,22 @@ function stepTile(t, t0, budget) {
         // up to 50 ms on a TV, in one frame)
         if (job.step === 0 && !d.ris) {                                 // (0.76.0) the upright faces missing between its pieces of ground
             const gd = t.gnd, at = (x, z) => { const h = drawnAt(gd, x, z); at.kind = drawnKind; return h; };
-            d.ris = risersOf(job.ground, d.tris, at, terrainAt, job.cx, job.cz, world.T / 2, world.I.seaY);
+            d.ris = risersOf(job.ground, d.tris, at, fieldIn(job.cx, job.cz), job.cx, job.cz, world.T / 2, world.I.seaY);
             continue;
         }
         if (job.step === 0) {
-            sb.reset(); sbP.reset(); sbA.reset(); GLOW.length = 0;
+            sb.reset(); sbP.reset(); sbA.reset(); GLOW.length = 0; const wild = !world.town && rural(ccx, ccz);
             for (let q = 0; q < d.tris.length; q += 2) {
                 const g = job.ground[d.tris[q]], i = d.tris[q + 1], c = GROUND[g.kind] || GROUND[2], us = 1 / c[4];
                 const a = sb.n;
                 if (g.code) { shoreTri(sb, g, i, c, ux, uz, us); continue; }                     // (0.76.0: the shore's sand and rocks)
+                if (wild && g.kind === 4) { wildTri(sb, g, i, c, ux, uz, us); continue; }
                 for (let e = 0; e < 3; e++) { const v = g.idx[i + e], x = g.pos[v * 3], z = g.pos[v * 3 + 2]; sb.v(x, g.pos[v * 3 + 1], z, 0, 1, 0, (x - ux) * us, (z - uz) * us, c[0], c[1], c[2], 245, c[3], K.tex, 0, 0); }
                 sb.tri(a, a + 1, a + 2);
             }
             const sea = world.I.seaY - 1.5;
             for (const v of d.walls) {                                  // quay and sea walls: stone, from the edge down under the water
+                if (wild) { cliff(sb, v, world.I.seaY); continue; }
                 const l = Math.sqrt((v[3] - v[0]) * (v[3] - v[0]) + (v[5] - v[2]) * (v[5] - v[2])) || 1, nx = (v[5] - v[2]) / l, nz = -(v[3] - v[0]) / l, u = l / 3;
                 const i0 = sb.v(v[0], sea, v[2], nx, 0, nz, 0, sea / 3, 186, 182, 172, 170, L.plaster, K.tex, 0, 0), i1 = sb.v(v[3], sea, v[5], nx, 0, nz, u, sea / 3, 186, 182, 172, 170, L.plaster, K.tex, 0, 0);
                 const i2 = sb.v(v[3], v[4], v[5], nx, 0, nz, u, v[4] / 3, 206, 201, 190, 240, L.plaster, K.tex, 0, 0), i3 = sb.v(v[0], v[1], v[2], nx, 0, nz, 0, v[1] / 3, 206, 201, 190, 240, L.plaster, K.tex, 0, 0);
@@ -806,16 +850,16 @@ function stepTile(t, t0, budget) {
             }
             for (let q = 0; q < d.ris.length; q += 9) {
                 const r = d.ris, l = Math.sqrt((r[q + 3] - r[q]) * (r[q + 3] - r[q]) + (r[q + 5] - r[q + 2]) * (r[q + 5] - r[q + 2])) || 1, nx = (r[q + 5] - r[q + 2]) / l, nz = -(r[q + 3] - r[q]) / l;
-                const f = r[q + 6], h = r[q + 7], big = r[q + 1] - f > 0.6 || r[q + 4] - h > 0.6, lay = r[q + 8] === 5 ? L.sand : big ? L.plaster : L.curb, c = r[q + 8] === 5 ? 226 : big ? 204 : 196, k = big ? 3 : 2;
-                const i0 = sb.v(r[q], f, r[q + 2], nx, 0, nz, 0, 0, c, c - 6, c - 18, 170, lay, K.tex, 0, 0), i1 = sb.v(r[q + 3], h, r[q + 5], nx, 0, nz, l / k, 0, c, c - 6, c - 18, 170, lay, K.tex, 0, 0);
-                const i2 = sb.v(r[q + 3], r[q + 4], r[q + 5], nx, 0, nz, l / k, (r[q + 4] - h) / k, c, c - 6, c - 18, 235, lay, K.tex, 0, 0), i3 = sb.v(r[q], r[q + 1], r[q + 2], nx, 0, nz, 0, (r[q + 1] - f) / k, c, c - 6, c - 18, 235, lay, K.tex, 0, 0);
+                const f = r[q + 6], h = r[q + 7], big = r[q + 1] - f > 0.6 || r[q + 4] - h > 0.6, lay = r[q + 8] === 5 ? L.sand : big ? L.plaster : L.curb, c = r[q + 8] === 5 ? 226 : wild ? 172 : big ? 204 : 196, k = big ? 3 : 2, cg = wild ? 20 : 6, cb = wild ? 48 : 18;
+                const i0 = sb.v(r[q], f, r[q + 2], nx, 0, nz, 0, 0, c, c - cg, c - cb, 170, lay, K.tex, 0, 0), i1 = sb.v(r[q + 3], h, r[q + 5], nx, 0, nz, l / k, 0, c, c - cg, c - cb, 170, lay, K.tex, 0, 0);
+                const i2 = sb.v(r[q + 3], r[q + 4], r[q + 5], nx, 0, nz, l / k, (r[q + 4] - h) / k, c, c - cg, c - cb, 235, lay, K.tex, 0, 0), i3 = sb.v(r[q], r[q + 1], r[q + 2], nx, 0, nz, 0, (r[q + 1] - f) / k, c, c - cg, c - cb, 235, lay, K.tex, 0, 0);
                 sb.quad(i0, i1, i2, i3);
             }
             if (d.foam) for (const f of d.foam) foamStrip(sbA, f, world.I.seaY, K);
             for (const v of d.walls) {                                  // (0.76.0) a thin line of foam at a wall's foot, where no slope lies before it
                 const l = Math.sqrt((v[3] - v[0]) * (v[3] - v[0]) + (v[5] - v[2]) * (v[5] - v[2])); if (l < 0.3) continue;
                 const nx = (v[5] - v[2]) / l, nz = -(v[3] - v[0]) / l; if (drawnAt(t.gnd, (v[0] + v[3]) / 2 + nx * 0.6, (v[2] + v[5]) / 2 + nz * 0.6) !== null) continue;
-                FO[0] = v[0]; FO[1] = v[2]; FO[2] = v[3]; FO[3] = v[5]; FO[4] = FO[6] = nx; FO[5] = FO[7] = nz; foamStrip(sbA, FO, world.I.seaY, K);
+                const ea = wild ? bulge(v[0], v[1], v[2], world.I.seaY) : 0, eb = wild ? bulge(v[3], v[4], v[5], world.I.seaY) : 0; FO[0] = v[0] + nx * ea; FO[1] = v[2] + nz * ea; FO[2] = v[3] + nx * eb; FO[3] = v[5] + nz * eb; FO[4] = FO[6] = nx; FO[5] = FO[7] = nz; foamStrip(sbA, FO, world.I.seaY, K);
             }
             for (const v of d.curbs) {
                 const l = Math.sqrt((v[3] - v[0]) * (v[3] - v[0]) + (v[5] - v[2]) * (v[5] - v[2])) || 1, nx = -(v[5] - v[2]) / l, nz = (v[3] - v[0]) / l, u = l / 2;
@@ -844,7 +888,7 @@ function stepTile(t, t0, budget) {
             for (const p of d.lamps) P.push(p[0], p[2], 0.22);
             if (poles) for (const pl of poles) P.push(pl.x, pl.z, 0.14);
             for (const p of d.palms) P.push(p[0], p[2], 0.36);
-            for (const p of d.trees) P.push(p[0], p[2], 0.18);
+            for (const p of d.trees) if (p[4] >= 1.4) P.push(p[0], p[2], 0.18);      // (he walks through scrub)
             d.seats = [];                                               // café terraces in front of some shops: their chairs are seats
             terraces(sbP, d.lots, d.seats, (x, z, m) => onStreet(x, z, m) || onLane(x, z), (x, z) => inLots(d.lots, x, z), K.paint, P);
             if (!world.town) placeChunk(sbP, sbA, d, ux, uz, groundAt, GLOW, P, sb);        // (step 8: what stands on the popular places)
@@ -870,7 +914,7 @@ function stepTile(t, t0, budget) {
             }
             let nl = 0; for (let k = 8; k < GLOW.length; k += 9) nl += GLOW[k];           // (0.78.0: where its lanterns hang: the Console level lights the street with them, main.js conLamps)
             const lamps = new Float32Array(nl * 3); nl = 0; for (let k = 0; k < GLOW.length; k += 9) if (GLOW[k + 8]) { lamps[nl++] = GLOW[k]; lamps[nl++] = GLOW[k + 1]; lamps[nl++] = GLOW[k + 2]; }
-            d.chunk = { tile: t, cx: ccx, cz: ccz, lamps, seats: d.seats, posts, gi: Math.floor((ccx - world.bx) / CH), gj: Math.floor((ccz - world.bz) / CH), lots: d.lots, lx0: 1e9, lz0: 1e9, lx1: -1e9, lz1: -1e9, vr: 80, wide: false, mBase: mesh(sb), mProp: mesh(sbP), mBaseA: mesh(sbA), mGlow: mesh(glowB), lod1: null, m0: null, m0a: null, has0: false };
+            d.chunk = { tile: t, cx: ccx, cz: ccz, lamps, seats: d.seats, posts, gi: Math.floor((ccx - world.bx) / CH), gj: Math.floor((ccz - world.bz) / CH), lots: d.lots, lx0: 1e9, lz0: 1e9, lx1: -1e9, lz1: -1e9, vr: 80, wide: false, out: !world.town && rural(ccx, ccz), mBase: mesh(sb), mProp: mesh(sbP), mBaseA: mesh(sbA), mGlow: mesh(glowB), lod1: null, m0: null, m0a: null, has0: false };
             job.step = 1; job.lot = 0; sbL.reset();
             continue;
         }
@@ -1058,20 +1102,24 @@ let pend = null, pendI = 0;
 export function detailBusy(cx, cz, near) {
     if (pend) return true;
     const C = world.chunks;
-    for (let i = 0; i < C.length; i++) { const ch = C[i]; if (ch.has0 || !ch.lots.length) continue; const dx = ch.cx - cx, dz = ch.cz - cz; if (dx * dx + dz * dz < near * near) return true; }
+    for (let i = 0; i < C.length; i++) { const ch = C[i]; if (ch.has0 || !ch.lots.length) continue; if (chunkFar(ch, cx, cz) < near) return true; }
     return false;
+}
+// (0.84.0) how far a chunk is, for its buildings' near shape: from its middle; one with a long building (the Grand Stade: 300 m) also from the edge of its buildings' box, as if that were a chunk's edge
+export function chunkFar(ch, x, z) {
+    const dx = ch.cx - x, dz = ch.cz - z, d = Math.sqrt(dx * dx + dz * dz); if (!ch.wide) return d;
+    const ex = x < ch.lx0 ? ch.lx0 - x : x > ch.lx1 ? x - ch.lx1 : 0, ez = z < ch.lz0 ? ch.lz0 - z : z > ch.lz1 ? z - ch.lz1 : 0, e = Math.sqrt(ex * ex + ez * ez) + CH / 2; return e < d ? e : d;
 }
 export function updateDetail(cx, cz, near, far, budgetMs) {
     const t0 = performance.now(), C = world.chunks;
     for (let i = 0; i < C.length; i++) {
         const ch = C[i]; if (!ch.has0 || ch === pend) continue;
-        const dx = ch.cx - cx, dz = ch.cz - cz;
-        if (dx * dx + dz * dz > far * far) { freeMesh(ch.m0); freeMesh(ch.m0a); ch.m0 = ch.m0a = null; ch.has0 = false; }
+        if (chunkFar(ch, cx, cz) > far) { freeMesh(ch.m0); freeMesh(ch.m0a); ch.m0 = ch.m0a = null; ch.has0 = false; }
     }
     while (performance.now() - t0 < budgetMs) {
         if (!pend) {
-            let best = null, bd = near * near;
-            for (let i = 0; i < C.length; i++) { const ch = C[i]; if (ch.has0 || !ch.lots.length) continue; const dx = ch.cx - cx, dz = ch.cz - cz, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = ch; } }
+            let best = null, bd = near;
+            for (let i = 0; i < C.length; i++) { const ch = C[i]; if (ch.has0 || !ch.lots.length) continue; const d = chunkFar(ch, cx, cz); if (d < bd) { bd = d; best = ch; } }
             if (!best) return;
             pend = best; pendI = 0; shared.reset(); sharedA.reset();
         }
@@ -1316,12 +1364,12 @@ function junctionsOf(m) {
     m.jx = p[kA]; m.jz = p[kA + 2]; m.jd = m.dir > 0 ? m.road.len - m.s : m.s;
     m.lx = p[kB]; m.lz = p[kB + 2]; m.ld = m.dir > 0 ? m.s : m.road.len - m.s;
 }
-const RURAL_N = 4;
+const RURAL_N = 4, WILD_N = 11;      // (0.84.0: the road round the cape has more cars than a village's lane)
 function farCheck(m) {                               // far from him (or never placed): put again on a main street near him, out of sight
     const ex = CU[1], ez = CU[2];
     // (0.62.0, owner: "vehicles should be very few, not crowded; no bus and no taxi can go to that village") out in the countryside
     // only the first RURAL_N cars drive (none a bus or a taxi); the others leave once out of his sight and wait for the town
-    if (world.rur && ex * ex + ez * ez > world.rur * world.rur && (m.ix >= RURAL_N || m.si === 8 || m.si === 9)) {
+    if ((m.ix >= (world.rur ? RURAL_N : WILD_N) || m.si === 8 || m.si === 9) && rural(ex, ez)) {
         if (!m.far && (m.x - ex) * (m.x - ex) + (m.z - ez) * (m.z - ez) > 160 * 160) { m.far = true; m.road = null; m.nx = null; m.x = m.z = 1e9; m.v = 0; }
         if (m.far) return;
     }

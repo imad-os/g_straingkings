@@ -6,7 +6,7 @@
 // second) and may die of it (no blood). He burns too if he walks into it on foot (a car keeps him out of it). Everyone near
 // runs; a bomb thrown is a crime as a shot is. Fixed pools, no allocation per step.
 import { crowd, alarm } from '../world/people.js';
-import { insideBuilding, heightAt, onStreet } from '../world/world.js';
+import { insideBuilding, footAt } from '../world/world.js';
 import { player } from './player.js';
 import { spawnFx, fx } from '../world/fx.js';
 import { hooks, hurt, crime } from './combat.js';
@@ -47,7 +47,7 @@ export function bottlePose(i, out) {
     out[3] = ch * s; out[4] = sh * c; out[5] = -sh * s; out[6] = ch * c;
     return true;
 }
-function groundY(x, z) { return heightAt(x, z) + (onStreet(x, z, 0) ? 0 : 0.15); }
+function groundY(x, z) { return footAt(x, z); }   // (0.84.0: the ground as drawn)
 // the bottle breaks at (x, z): glass, a flash, a fire
 function burst(x, y, z) {
     playSfx('impactGlass_heavy_000', 0.85, 0.95 + Math.random() * 0.15); blastSound(0.6, 1.12 + Math.random() * 0.1);   // (the petrol catching: the owner's recording, smaller)

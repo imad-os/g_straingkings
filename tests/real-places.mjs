@@ -76,6 +76,32 @@ const GROUPS = {
         at: [['far', -6290, 5749, 2], ['tetouan', 1458, 2046, 3.5], ['ismail', 428, 1441, 2.2], ['beethoven', 856, 957, 2.7], ['rachid', -1266, 206, 2], ['abattoir', 2084, 2790, 1.9], ['zaraa', -1947, 2239, 1.1],
             ['idriss', 1142, 1005, 2.1], ['youssef', 566, 1180, 1.4], ['mohammed6', 3359, 243, 2.2], ['abdellah', -333, 905, 0.9], ['errachid', -937, 1096, 5.7], ['tarik', 692, 1882, 0.4], ['soulaymane', -15, 2495, 3.8],
             ['faisal', -1416, 1638, 3.9], ['quds', 1106, 3369, 0.4], ['moujahidine', -2622, 682, 5.4], ['malabata', 2758, 822, 5]]
+    },
+    // (0.84.0: the Atlantic side and the stadium)
+    spartel: {
+        box: [-10240, -1250, -10020, -860],
+        solid: { fort: [-10108, -1148], tower: [-10109.4, -1156.6] }, free: { gate: [-10130.9, -1054.3], view: [-10158.5, -1057.7] },
+        at: [['gate', -10136, -1040, 2.6], ['court', -10121, -1088, 2.8], ['view', -10158, -1058, 4.4]], cars: []
+    },
+    caves: {
+        box: [-11610, 2170, -11350, 2470],
+        solid: { rock: [-11529, 2331.7] }, free: { square: [-11490, 2278], terrace: [-11497, 2310], hall: [-11529, 2323.6] },
+        at: [['square', -11486, 2274, 3.6], ['terrace', -11497, 2306, 0], ['hall', -11524, 2322.4, 4.7]], cars: []
+    },
+    perdicaris: {
+        box: [-6040, -1330, -5935, -1215],
+        solid: { villa: [-5990, -1274] }, free: { forecourt: [-5990, -1246] },
+        at: [['front', -5990, -1240, 3.1], ['drive', -5945, -1205, 4]], cars: []
+    },
+    achakar: {
+        box: [-11130, 1130, -11000, 1340],
+        solid: {}, free: { camels: [-11072, 1153], beach: [-11110, 1200] },
+        at: [['camels', -11052, 1166, 1], ['bank', -11095, 1200, 0.5]], cars: []
+    },
+    stade: {
+        box: [-4345, 4205, -4010, 4560],
+        solid: { stands: [-4184, 4530] }, free: { gate: [-4184, 4227] }, bare: true,
+        at: [['south', -4184, 4580, 3.1], ['north', -4184, 4205, 0]], cars: []
     }
 };
 const Q = GROUPS[process.env.GROUP || 'centre'], PART = (process.env.PART || 'solid,traffic,tris,pics').split(','), GFX = process.env.GFX || 0;

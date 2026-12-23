@@ -127,9 +127,21 @@ Seven: four quadcopter circuits in parks, three RC plane courses over avenues. N
 
 The Tesla appears at one of five upmarket kerbs (only after Act 1 and character level 8). See [Vehicles](vehicles.md#the-tesla).
 
+## The Atlantic side and the Grand Stade, as in real life
+
+Since 0.84.0 the map reaches the Atlantic, about 11 km west of the centre. Follow the coast road west past the Marchan. You can recognise:
+
+- **Cap Spartel**: the lighthouse with its square tower, its court, and the viewpoint where the Atlantic meets the Strait;
+- the **Caves of Hercules**: walk in past the brick pillars and down the hall to the opening on the sea in the shape of Africa; the cafés' terraces with straw parasols are outside;
+- **Achakar beach**, below the road, and the camels that wait beside it;
+- **Parc Perdicaris**: the white villa over the Strait, in its woods;
+- the **Grand Stade** in the south, with its white folded walls, its roof and the pitch inside (the gates are shut; it is seen best from the air).
+
+Between them lies open country: hills, woods, few houses, few cars. Taxis do not wait out there. The lighthouse and the villa are seen from outside.
+
 ## The rest of the city
 
-Since 0.83.0 the city outside the places described on this page follows the real map too: about 72,000 of its 115,000 houses stand on ground plans from open maps (the others are made up where the maps
+Since 0.83.0 the city outside the places described on this page follows the real map too: about 78,000 of its 124,000 houses stand on ground plans from open maps (the others are made up where the maps
 know nothing), with every mosque of the map with its minaret, 960 real cafés, bakeries, pharmacies,
 banks and shops with their names on the street they are on, and the avenues' planted middle strips. The colour of a house is its district's: nobody has a photo of each one.
 

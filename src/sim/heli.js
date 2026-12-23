@@ -91,7 +91,7 @@ export function heliQuat(q, extraYaw) {
 const LN = 64, LK = new Int32Array(LN * LN).fill(0x7fffffff), LY = new Float32Array(LN * LN);
 function latS(i, j) {                                             // (integers in, a slot out: no number boxed across the call)
     const s = (i & (LN - 1)) * LN + (j & (LN - 1)), key = ((i & 0xffff) << 16) | (j & 0xffff);
-    if (LK[s] !== key) { LK[s] = key; LY[s] = Math.max(groundAt(i, j), heightAt(i, j)); }
+    if (LK[s] !== key) { LK[s] = key; const g = groundAt(i, j), h = heightAt(i, j); LY[s] = h > g && h < g + 3 ? h : g; }
     return s;
 }
 function spotGrid(H, night) {
