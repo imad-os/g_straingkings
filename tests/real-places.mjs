@@ -17,13 +17,20 @@ const GROUPS = {
         free: { terrace: [0, -28], square: [-60, -36], nations: [660, 420], garden: [440, 575] },
         at: [['terrace', 3, -22, 0], ['france', -60, -36, 0], ['salaf', 121, 44, 1.2], ['corner', 262, 105, 1], ['bank', 500, 340, 0], ['nations', 735, 452, 0], ['church', 436, 580, 0]],
         cars: [['france', -60, -36], ['corner', 262, 105], ['nations', 690, 460]]
+    },
+    medina: {
+        box: [-338, -1000, 340, -300],
+        solid: { palace: [-60, -872], york: [-20, -912], mosque: [190, -576], continental: [190, -762], tower: [283.8, -811], bastion: [-305, -891], wall: [124.7, -365] },
+        free: { kasbah: [-38, -880], socco: [94, -539], esplanade: [275, -690], tabor: [-272, -905], babKasbah: [-289, -879.5], babAssa: [-31, -829.5], babHaha: [-17.5, -890.5], babBahr: [-36.3, -919.6], babMarsa: [244.1, -597.6], babJdida: [-136, -642], babRahbat: [-76.1, -541.6], amreeka: [101.4, -342.7] },
+        at: [['kasbah', -36, -872, 3.6], ['assa', -30, -812, 3.1], ['tabor', -274, -897, 5], ['socco', 104, -539, 4.6], ['siaghine', 30, -522, 4.9], ['marine', 170, -578, 2.2], ['port', 268, -690, 4], ['portugal', 150, -376, 2.3], ['jdida', -128, -660, 2.6]],
+        cars: [['port', 338, -700], ['avenue', 352, -420]], lanes: true
     }
 };
 const Q = GROUPS[process.env.GROUP || 'centre'], PART = (process.env.PART || 'solid,traffic,tris,pics').split(','), GFX = process.env.GFX || 0;
 if (!Q || PART.some(p => !['solid', 'traffic', 'tris', 'pics'].includes(p))) { console.log('FAIL  no such group or part'); process.exit(1); }
 fs.mkdirSync(OUT, { recursive: true });
 const server = await new Promise(res => { const s = http.createServer((q, r) => {
-    const u = decodeURIComponent(q.url.split('?')[0]), f = process.env.GAMEJS && u === '/dist/game.js' ? process.env.GAMEJS : path.join(ROOT, u === '/' ? 'index.html' : u);
+    const u = decodeURIComponent(q.url.split('?')[0]), f = process.env.GAMEJS && u === '/dist/game.js' ? process.env.GAMEJS : process.env.CITY && u.startsWith('/assets/city/') ? path.join(process.env.CITY, u.slice(13)) : path.join(ROOT, u === '/' ? 'index.html' : u);
     if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); r.end(); return; }
     r.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); }).listen(0, () => res(s)); });
 const browser = await chromium.launch({ executablePath: process.env.PWCHROME || undefined, args: ['--use-gl=angle', '--use-angle=' + (process.env.ANGLE || 'd3d11'), '--ignore-gpu-blocklist'] });
@@ -36,18 +43,22 @@ const open = async (tod, gfx) => { await page.goto(`http://localhost:${server.ad
 const settle = async () => { await page.waitForTimeout(500); await page.waitForFunction(() => !window.SK.LOAD.on && !window.SK.streamingBusy(), null, { polling: 200, timeout: 60000 }).catch(() => {}); await page.waitForTimeout(600); };
 const go = async (x, z, h) => { await page.evaluate(([x, z, h]) => window.SK.walkTo(x, z, h || 0), [x, z, h]); await settle(); };
 if (PART.includes('solid')) {
-    await open(0); const bad = { things: new Set(), lots: new Set(), shops: new Set() }, marks = {}, free = {}; let n = 0;
+    await open(0); const bad = { things: new Set(), lots: new Set(), shops: new Set(), lanes: new Set() }, marks = {}, free = {}; let n = 0;
     for (const [, x, z, h] of Q.at) { await go(x, z, h);
-        const r = await page.evaluate(([B, solid, free]) => { const K = window.SK, g = K.geo, P = K.player, o = { s: {}, f: {} }, near = (x, z) => Math.hypot(x - P.x, z - P.z) < 170;
+        const r = await page.evaluate(([B, solid, free, lanes]) => { const K = window.SK, g = K.geo, P = K.player, o = { s: {}, f: {} }, near = (x, z) => Math.hypot(x - P.x, z - P.z) < 170;
             for (const k in solid) if (near(...solid[k])) o.s[k] = !!g.insideLot(...solid[k]); for (const k in free) if (near(...free[k])) o.f[k] = !g.insideLot(...free[k]);
             const T = K.things.filter(q => q[1] > B[0] && q[1] < B[2] && q[2] > B[1] && q[2] < B[3]), nm = q => q[0] + ' ' + q[1].toFixed(0) + ',' + q[2].toFixed(0);
             // (for each that is wrong: the nearest spot a metre clear of streets and houses)
             const clear = (x, z, m) => ![[0, 0], [m, 0], [-m, 0], [0, m], [0, -m]].some(([a, c]) => g.onStreet(x + a, z + c, 0) || g.insideLot(x + a, z + c)), to = q => { for (let r = 0.5; r < 14; r += 0.5) for (let a = 0; a < 6.28; a += 0.26) { const x = q[1] + Math.cos(a) * r, z = q[2] + Math.sin(a) * r; if (clear(x, z, 0.9)) return nm(q) + ' -> ' + x.toFixed(1) + ',' + z.toFixed(1); } return nm(q); };
             o.n = T.length; o.street = T.filter(q => near(q[1], q[2]) && g.onStreet(q[1], q[2], 0)).map(to); o.inLot = T.filter(q => near(q[1], q[2]) && g.insideLot(q[1], q[2])).map(to);
-            o.shops = K.shopList.filter(S => near(S.x, S.z) && g.insideLot(S.px === undefined ? S.x : S.px, S.pz === undefined ? S.z : S.pz)).map(S => S.id + ' ' + Math.round(S.x) + ',' + Math.round(S.z)); return o; }, [Q.box, Q.solid, Q.free]);
-        Object.assign(marks, r.s); Object.assign(free, r.f); n = Math.max(n, r.n); r.street.forEach(q => bad.things.add(q)); r.inLot.forEach(q => bad.lots.add(q)); r.shops.forEach(q => bad.shops.add(q)); }
+            o.shops = K.shopList.filter(S => near(S.x, S.z) && g.insideLot(S.px === undefined ? S.x : S.px, S.pz === undefined ? S.z : S.pz)).map(S => S.id + ' ' + Math.round(S.x) + ',' + Math.round(S.z));
+            // (a wall or a gate's pier in a lane: along its middle, and half a metre to each side)
+            o.lanes = []; if (lanes) for (const r of g.roadsNear(P.x, P.z, [])) { const p = r.p; for (let k = 3; k < p.length; k += 3) { const ax = p[k - 3], az = p[k - 1], w = Math.hypot(p[k] - ax, p[k + 2] - az) || 1, tx = (p[k] - ax) / w, tz = (p[k + 2] - az) / w;
+                for (let s = 0.5; s < w; s += 1) { const x = ax + tx * s, z = az + tz * s; if (x < B[0] || x > B[2] || z < B[1] || z > B[3] || !near(x, z)) continue; if ([0, 0.5, -0.5].some(d => g.insideLot(x - tz * d, z + tx * d))) o.lanes.push((r.name || 'lane') + ' ' + x.toFixed(0) + ',' + z.toFixed(0)); } } }
+            return o; }, [Q.box, Q.solid, Q.free, !!Q.lanes]);
+        Object.assign(marks, r.s); Object.assign(free, r.f); n = Math.max(n, r.n); r.street.forEach(q => bad.things.add(q)); r.inLot.forEach(q => bad.lots.add(q)); r.shops.forEach(q => bad.shops.add(q)); r.lanes.forEach(q => bad.lanes.add(q)); }
     check('the landmarks are solid', Object.keys(Q.solid).every(k => marks[k]), JSON.stringify(marks)); check('the open places are open', Object.keys(Q.free).every(k => free[k]), JSON.stringify(free));
-    check('nothing stands in a street', n > 0 && !bad.things.size, n + ' things; ' + [...bad.things].join(' | ')); check('nothing stands in a house', !bad.lots.size, [...bad.lots].join(' | ')); check('the game\'s places stand free', !bad.shops.size, [...bad.shops].join(' | '));
+    check('nothing stands in a street', n > 0 && !bad.things.size, n + ' things; ' + [...bad.things].join(' | ')); check('nothing stands in a house', !bad.lots.size, [...bad.lots].join(' | ')); if (Q.lanes) check('no wall stands in a lane', !bad.lanes.size, [...bad.lanes].slice(0, 40).join(' | ')); check('the game\'s places stand free', !bad.shops.size, [...bad.shops].join(' | '));
 }
 if (PART.includes('traffic')) {
     await open(0);

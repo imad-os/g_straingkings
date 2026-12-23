@@ -111,7 +111,7 @@ Done (0.16.7-0.16.13).
    **0.75.0: done** (`warmUp` in gl.js behind the loading screen, stepTile's step 0 in three parts); to be measured on the TV.
 13. **Tangier like the real one** (owner 2026-12-22: "if I just drive in a place I should recognise it"; the Tangier map only):
    `docs/XBOX_TV_PLAN.md` step 8 (the popular places) and step 9 (the rest). **0.79.0: the Grand Socco (approved by the owner 2026-12-23);
-   0.80.0: the centre.** Next, one release a group: the medina and the Kasbah, the seafront, Marchan and Iberia, Malabata / Casabarata / Bni Makada /
+   0.80.0: the centre; 0.81.0: the medina and the Kasbah.** Next, one release a group: the seafront, Marchan and Iberia, Malabata / Casabarata / Bni Makada /
    Route de Rabat / Grand Stade, Cap Spartel; then step 9.
 14. **The Console level** (0.78.0): on the Xbox One X, Measure & send, then an hour of play; with its numbers decide on what waits (reflections on shop
    windows and car paint, real windows on the far city, more people, finer textures: `docs/XBOX_TV_PLAN.md` step 6).

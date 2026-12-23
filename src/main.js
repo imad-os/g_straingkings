@@ -4868,7 +4868,7 @@ MyPC.init({
             },
             drv: (x, z, h, paint, exact) => { if (player.on) hidePlayer(); enterCar(x, z, h, 'sedan', paint || drive.paint, !exact); camMode = 3; hudText(); },   // (tests/story.mjs: in a car there)
             roadAt: (x, z) => nearestRoad(x, z, tmp4) ? [tmp4[0], tmp4[2], streetHeading(tmp4[0], tmp4[2])] : null,
-            geo: { insideLot, onStreet, nearestRoad, streetHeading, heightAt, groundAt, footAt, inPlaza },   // (0.39.0: tests/spots.mjs finds free ground)
+            geo: { insideLot, onStreet, nearestRoad, streetHeading, heightAt, groundAt, footAt, inPlaza, roadsNear },   // (0.39.0: tests/spots.mjs finds free ground)
             walkTo: (x, z, h) => { if (drive.on) leaveCar(); placePlayer(x, z, h || 0); camMode = 5; hudText(); },
             setTod: (v) => { setTodNow(v); hudText(); }, clock, setClock, aimRay, jump, insideBuilding, todNow: () => todNow, L, conBench, startBench, B, CB, post, CON, CONP, CU2, con: (on) => { G.con = on; conSwitch(); CONP.stale = false; }, conMade: () => [!!PH, !!PO], leaves, LAMPS, CONL, CONK, applySettings, MASS, radio, wheel, openAppId, heli, policeCars, setWanted: (l) => setWanted(l, player.on ? player.x : drive.veh.px, player.on ? player.z : drive.veh.pz),
             at: (x, z, h, p) => { camMode = 1; if (nearestRoad(x, z, tmp4)) { x = tmp4[0]; z = tmp4[2]; } camPos[0] = x; camPos[2] = z; camPos[1] = heightAt(x, z) + h; freeYaw = streetHeading(x, z); freePitch = p === undefined ? -0.03 : p; hudText(); } };      // for the browser checks

@@ -71,7 +71,7 @@ export async function loadCity(base, V, progress = NOP) {          // (0.59.2: t
     }
     // (0.62.0) the countryside: beyond the town's own houses (index.json town.urban, tools/lib/towns.mjs; 0: Tangier); its roads
     // take few cars, no taxi and no bus; dirt: a douar's earth lanes (roads.bin flag 16), rarely driven
-    world.rur = (I.town && I.town.urban) || 0;
+    world.rur = (I.town && I.town.urban) || 0; LAID = Float64Array.from((I.laid || []).flat());
     // (step 8) busy: the car streets of a popular place, small ones on the map: traffic starts there too (placeCar)
     if (!I.town) for (const r of roads) r.busy = lively(r) ? 1 : 0;
     if (world.rur) for (const r of roads) { const mx = (r.x0 + r.x1) / 2, mz = (r.z0 + r.z1) / 2; r.rur = mx * mx + mz * mz > world.rur * world.rur ? 1 : 0; }
@@ -202,6 +202,18 @@ export function inPlaza(x, z) {                    // inside a big junction's pl
     return false;
 }
 export function onStreet(x, z, margin) { OQ[0] = x; OQ[1] = z; OQ[2] = margin; return onStreetQ(); }   // inside some street's asphalt (+ margin)? (the medina's lanes are not asphalt)
+// the middle of a lane, where people pass (0.81.0: a café's table stood there in Rue Siaghine)
+export function onLane(x, z) {
+    const nn = roadsNearC(Math.floor(x / RC), Math.floor(z / RC), ONS);
+    for (let k = 0; k < nn; k++) {
+        const r = ONS[k], p = r.p, w = r.hw - 0.2; if (!r.lane || x < r.x0 - w || x > r.x1 + w || z < r.z0 - w || z > r.z1 + w) continue;
+        for (let i = 3; i < p.length; i += 3) {
+            const ax = p[i - 3], az = p[i - 1], dx = p[i] - ax, dz = p[i + 2] - az, l2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)), ex = ax + dx * t - x, ez = az + dz * t - z;
+            if (ex * ex + ez * ez < w * w) return true;
+        }
+    }
+    return false;
+}
 function onStreetQ() {
     const x = OQ[0], z = OQ[1], margin = OQ[2];
     const pl = PLZ.get(Math.floor(x / SC) * 8192 + Math.floor(z / SC));
@@ -326,6 +338,9 @@ function groundIndex(G, x0, z0) {                      // x0, z0: the tile's cor
 }
 export const GQ = new Float64Array(3);                            // (the per-step callers write x, z here and call groundQ: no number boxed)
 export function groundAt(x, z) { GQ[0] = x; GQ[1] = z; return groundQ(); }
+// (0.82.0) the open ground of the real places laid by hand (index.json `laid`: boxes): there the drawn ground is the ground, however far under the street it lies
+let LAID = new Float64Array(0);
+function laidAt(x, z) { for (let i = 0; i < LAID.length; i += 4) if (x >= LAID[i] && z >= LAID[i + 1] && x <= LAID[i + 2] && z <= LAID[i + 3]) return true; return false; }
 // (0.16.24) where feet stand: the ground as drawn (pavements, squares, lawns raised above the street surface were drawn over people's
 // feet, legs, sometimes whole people, where the street surface + 0.15 m was used); off any drawn ground the street surface + a kerb
 export function footAt(x, z) { GQ[0] = x; GQ[1] = z; return groundQ(); }
@@ -350,7 +365,7 @@ export function groundV() {
                 const y = T[o + 1] * u + T[o + 4] * v + T[o + 7] * w, e = y > hint ? y - hint : hint - y;
                 if (e < best) { best = e; by = y; }
             }
-            if (best < 3 || (best < 1e9 && g.coast && by < world.I.seaY + 1)) { GQ[2] = by; return; }     // (the shore's slope lies far under the street's height)
+            if (best < 3 || (best < 1e9 && (g.coast && by < world.I.seaY + 1 || LAID.length && laidAt(x, z)))) { GQ[2] = by; return; }     // (the shore's slope lies far under the street's height; 0.82.0: a harbour's quays, laid by hand, too)
             // (0.76.0) off the shore, over the sea: its floor (the street's height was carried on over the water: a car drove on it)
             if (best === 1e9 && shoreAt(x, z)) { GQ[2] = SHQ[0]; return; }
             if (best === 1e9 && g.coast) { PQ[0] = x; PQ[1] = z; terrainQ(); if (!(PQ[3] > world.I.seaY + 8)) { GQ[2] = world.I.seaY - 4; return; } }
@@ -826,7 +841,7 @@ function stepTile(t, t0, budget) {
             for (const p of d.palms) P.push(p[0], p[2], 0.36);
             for (const p of d.trees) P.push(p[0], p[2], 0.18);
             d.seats = [];                                               // café terraces in front of some shops: their chairs are seats
-            terraces(sbP, d.lots, d.seats, onStreet, (x, z) => inLots(d.lots, x, z), K.paint, P);
+            terraces(sbP, d.lots, d.seats, (x, z, m) => onStreet(x, z, m) || onLane(x, z), (x, z) => inLots(d.lots, x, z), K.paint, P);
             if (!world.town) placeChunk(sbP, sbA, d, ux, uz, groundAt, GLOW, P, sb);        // (step 8: what stands on the popular places)
             const posts = new Float32Array(P);
             for (let k = 0; k < d.palms.length; k++) { const p = d.palms[k]; palm(sbP, sbA, p[0], p[1], p[2], (p[0] * 7 + p[2] * 13) | 0); }

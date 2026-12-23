@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { toXY, ORIGIN } from './city-common.mjs';
 import { packLook, REAL } from '../../src/world/real.js';
+import { RUNS, GATES, T as THICK } from '../../src/world/places/ramparts-line.js';
 
 const W = { white: 0, off: 1, cream: 2, yellow: 3, ochre: 4, concrete: 5, pink: 6, blue: 7, stone: 8, dirty: 9, grey: 10, peach: 11 };
 const S = { brown: 0, blue: 1, green: 2, white: 3, red: 4, grey: 5, pale: 6, wood: 7 };
@@ -20,6 +21,9 @@ const walls = (pts, h, t = 0.4) => pts.slice(1).flatMap((b, i) => { const a = pt
 const round = (p, i, r, n = 5) => { const m = p.length, c = p[i], a = p[(i + m - 1) % m], b = p[(i + 1) % m], to = (q) => { const l = Math.hypot(q[0] - c[0], q[1] - c[1]), k = Math.min(1, r / l); return [c[0] + (q[0] - c[0]) * k, c[1] + (q[1] - c[1]) * k]; }, A = to(a), B = to(b), o = []; for (let k = 0; k <= n; k++) { const t = k / n, u = 1 - t; o.push([u * u * A[0] + 2 * u * t * c[0] + t * t * B[0], u * u * A[1] + 2 * u * t * c[1] + t * t * B[1]]); } return [...p.slice(0, i), ...o, ...p.slice(i + 1)]; };
 // (group 1, the centre) the new town of the 1920s to 60s: what its houses nobody has a photo of look like: white and cream, balconies and bands, shops below
 const TOWN = { walls: ['white', 'white', 'white', 'white', 'off', 'off', 'cream', 'cream', 'dirty', 'yellow', 'peach', 'grey'], shut: ['brown', 'brown', 'brown', 'white', 'white', 'grey', 'grey', 'blue', 'green', 'wood'], win: ['shutters', 'shutters', 'bands', 'bands', 'french', 'french', 'balcon', 'balcon', 'balcon', 'grid'], top: ['cornice', 'cornice', 'flat', 'flat', 'flat'], main: [5, 8], side: [4, 6], small: [2, 4] };
+// (group 2) the ground the ramparts and their gates stand on, half a metre more at each side: no made-up house there
+const band = (a, b, t) => { const w = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, x = (b[0] - a[0]) / w, z = (b[1] - a[1]) / w, e = t / 2; return [[a[0] - x * e - z * e, a[1] - z * e + x * e], [b[0] + x * e - z * e, b[1] + z * e + x * e], [b[0] + x * e + z * e, b[1] + z * e - x * e], [a[0] - x * e + z * e, a[1] - z * e - x * e]]; };
+const RAMPARTS = [...RUNS.flatMap(R => R.p.slice(1).map((b, i) => band(R.p[i], b, (R.thin || THICK) + 1 + (R.slope || 0) * 0.6))), ...GATES.map(G => { const h = G.w / 2 - G.d / 2; return band([G.x - G.tx * h, G.z - G.tz * h], [G.x + G.tx * h, G.z + G.tz * h], G.d + 0.6); })];
 // the terrace over the bay, between its wall and the boulevard
 const TERRACE = [[-46, -48], [-33.5, -42.3], [3.5, -28], [9, -27], [8, -25.4], [25.5, -18.2], [33, -8], [36, 2], [10, -8], [-28, -23.5], [-52, -33], [-54, -44]];
 const TERRACE_WALL = [[-45, -47.3], [-33.5, -42.3], [3.5, -28], [9, -27], [8, -25.4], [25.5, -18.2]];
@@ -164,12 +168,90 @@ export const PLACES = [{
         { p: [[409.6, 633.5], [426.7, 639.1], [412.3, 683], [395.2, 677.4]], ...own(2, 22, [0.312, -0.95]) },                    // 22 the church
         { id: 'w589049946', ...look(2, 'white', 'brown', 'door', 'shutters', 'tiles') }
     ]
+}, {
+    id: 'medina',                                        // the medina and the Kasbah inside their walls, and the open ground between the walls and the port
+    // (a warren of small houses: what the open maps have there is one blot. The made-up ones stay, cut clear of the ramparts and of the open ground; the known ones come in)
+    region: [[-338, -1000], [-338, -905], [-331, -873], [-301, -858], [-289, -852], [-262, -826], [-184, -706], [-139, -638], [-110, -598], [-108, -600], [-62.8, -521.5], [-63.6, -486], [-34, -427], [6, -388], [16, -368], [56, -328], [66, -311], [80, -311],
+        [106, -339], [124, -355], [185, -402], [243, -451], [266, -500], [270, -514], [300, -545], [338, -560], [338, -905], [300, -912], [242, -900], [196, -912], [110, -924], [40, -927], [-60, -936], [-200, -947], [-204, -980], [-262, -992], [-300, -975]],
+    walks: [{ p: [[-30.1, -827.5], [-33.2, -837], [-35.8, -845], [-35.6, -856], [-38.3, -870], [-38.6, -888], [-40.9, -900.9]], hw: 2 }, { p: [[-40.9, -900.9], [-37.6, -908], [-36.3, -916], [-36.4, -922]] }, { p: [[-36.4, -922], [-33.7, -924.2]] }],
+    ramps: [
+        // the square of the Kasbah: from the steps of Bab el Assa evenly down to the sea gate
+        { p: [[-44, -917], [-33, -917], [-33, -903], [-16, -903], [-16, -889], [-25, -874], [-29, -856], [-25, -836], [-36, -836], [-44, -855], [-51, -857], [-50, -882], [-46, -884]], box: [-52, -916, -14, -840], h: [[-24.4, -24.4], [-20.9, -22.4], [-17.2, -20.2], [-14.9, -16.2]], fade: 13 },
+        // the esplanade between the medina's walls and the port
+        { p: [[206, -748], [222, -766], [246, -786], [284, -803], [304, -800], [301, -745], [302, -700], [305, -650], [309, -600], [312, -556], [272, -548], [262, -588], [262, -606], [240, -641], [206, -648], [208, -700]], box: [205, -800, 313, -545], fade: 11, open: true,
+            h: [[-38.5, -39.5, -42, -44.5, -46.5, -48.2, -48.4], [-38.2, -39.6, -42.6, -45.2, -47.2, -48.5, -48.9], [-38.8, -40.6, -43.8, -46.6, -48.6, -50.2, -50.7], [-38.8, -41, -44, -47, -49.2, -51, -51.6], [-39, -40.8, -42.9, -44.8, -48.6, -50.4, -50.9], [-38.6, -40.2, -41.8, -43.2, -46, -48, -48.6]] }
+    ],
+    slopes: [{ p: [[-72.2, -863.2], [-51, -861.8], [-44, -861.5], [-38, -855], [-72.2, -857]], a: [[-44, -864, -17.65], [-44, -854, -17.5]], b: [[-72, -864, -16.6], [-72, -856, -16.6]] }],      // before the arcade, to the museum's door
+    keep: true, cap: 4, clear: [
+        // the esplanade before the walls: no house there in real life, so the medina shows from the port as it does from the ferry
+        [[204, -640], [201, -651], [198.8, -658], [203.4, -681.5], [198.8, -699], [190.8, -719], [212, -763.5], [225.5, -775.6], [242.5, -784.8], [250, -796.6], [274, -834], [286, -843.6], [290.6, -837], [285, -824], [287, -816], [303.5, -837], [313, -846.5], [315.6, -857], [315.6, -876], [323.5, -882], [324.5, -890], [321, -898], [337, -898], [337, -855], [322, -812], [304, -770], [302, -730], [307, -660], [311, -600], [314, -548], [269.6, -548], [256.8, -596.8], [263, -600], [259.4, -607.5], [254.2, -605.6], [237, -639.6]],
+        // the Petit Socco, and the corner before Palais Zahia
+        [[74.9, -544.4], [98.2, -544.1], [108.3, -543.8], [111.2, -541.4], [111.5, -537.7], [111, -534.1], [93, -534.3], [86.6, -533.2], [76.2, -531.4], [75.7, -534.7], [74.7, -542.6]], [[111, -558.4], [124.5, -558.9], [129.5, -554.3], [124.7, -552.4], [121.6, -547.6], [117, -547.4], [114.9, -548.2], [115, -554.8]],
+        // the square of the Kasbah, the way to Bab el Bahr, the forecourt of the Chateau York, the passage to the museum's door
+        [[-43.8, -921], [-34.2, -921], [-34.2, -904.6], [-15, -904.6], [-14.8, -888], [-20, -886], [-24.5, -874], [-31, -856], [-38, -855], [-51, -855.4], [-72, -857.4], [-72, -863], [-52, -862], [-50.2, -882.5], [-47, -882.2], [-45, -904.5]],
+        [[-38.2, -855.5], [-38.2, -845], [-39, -843.4], [-35.6, -842.4], [-33.2, -839.6], [-26, -850.5], [-28, -853], [-32.5, -854.2]],      // the way from Bab el Assa into it
+        // before Bab el Assa: the steps
+        [[-46, -825.6], [-36, -827.6], [-26, -826], [-17.5, -827.2], [-17, -818], [-26, -812.5], [-31, -814.5], [-36, -812.5], [-46, -815]],
+        // Bab Kasbah: the way through, the garden behind the white wall, Place du Tabor
+        [[-286, -884], [-272, -886], [-261.5, -887], [-260.5, -871.5], [-286, -874.4]], [[-328, -871.4], [-297.6, -875.4], [-288, -861], [-303, -862.5], [-318, -856]],
+        [[-291, -897.6], [-284, -897.6], [-281, -887], [-276, -895], [-262, -929], [-276, -934], [-272, -955], [-284, -949.6], [-296, -925], [-297, -918.6], [-290, -917]]
+    ],
+    paved: [[[74.9, -544.4], [98.2, -544.1], [108.3, -543.8], [111.2, -541.4], [111.5, -537.7], [111, -534.1], [93, -534.3], [86.6, -533.2], [76.2, -531.4], [75.7, -534.7], [74.7, -542.6]], [[111, -558.4], [124.5, -558.9], [129.5, -554.3], [124.7, -552.4], [121.6, -547.6], [117, -547.4], [114.9, -548.2], [115, -554.8]],
+        [[204, -640], [201, -651], [201.5, -658], [206, -681.5], [216, -713], [216, -757], [221, -760], [232, -769], [247, -781], [262, -790], [284, -803], [300, -816], [322, -812], [304, -770], [302, -730], [307, -660], [311, -600], [314, -548], [269.6, -548], [256.8, -596.8], [263, -600], [259.4, -607.5], [254.2, -605.6], [237, -639.6]],
+        [[-44, -921], [-34, -921], [-34, -905], [-22, -905], [-21, -892], [-23, -880], [-28, -873.4], [-27, -853], [-28.6, -848], [-33.2, -839.6], [-35.6, -842.4], [-39, -843.4], [-38.2, -855.5], [-51, -855.4], [-72, -857.4], [-72, -863], [-52, -862], [-45, -895], [-44, -905]], [[-46, -825.6], [-36, -827.6], [-26, -826], [-17.5, -827.2], [-17, -818], [-26, -812.5], [-31, -814.5], [-36, -812.5], [-46, -815]],
+        [[-292, -884], [-272, -886], [-261.5, -887], [-260.5, -871.5], [-292, -874.4]], [[-291, -897.6], [-284, -897.6], [-281, -887], [-276, -895], [-262, -929], [-272, -931], [-286, -905]], [[200, -640], [234, -637], [250, -605], [244, -601], [215, -586], [201, -601]]],
+    lawns: [[[-328, -871.4], [-297.6, -875.4], [-288, -861], [-303, -862.5], [-318, -856]], [[-286, -905], [-272, -931], [-276, -934], [-272, -955], [-284, -949.6], [-296, -925], [-297, -918.6], [-290, -917]],
+        [[212.8, -766], [225.5, -777.4], [241.6, -786], [249, -797.4], [273, -835], [285, -844], [289, -838], [283, -826], [277, -816], [284, -803], [262, -790], [247, -781], [232, -769], [221, -760]]],
+    setts: [], bare: [],
+    lots: [
+        // ---- the Kasbah (src/world/places/kasbah.js)
+        { p: [[-50.2, -882.5], [-52, -862], [-68, -863.4], [-66.5, -884]], ...own(2, 30, [1, -0.09]) },                      // 30 the palace's front on the square: three horseshoe arches
+        { p: [[-47, -882.2], [-45.8, -894.6], [-58, -895.7], [-59.3, -883.3]], ...own(4, 31, [1, -0.09]) },                      // 31 its tall block
+        { p: [[-45.8, -894.6], [-45, -904.5], [-52.4, -905.2], [-53.1, -895.3]], ...look(2, 'white', 'brown', 'plain', 'few', 'merlons') },
+        { id: 'w955868828', ...look(2, 'white', 'blue', 'door', 'few', 'flat') },
+        { p: [[-68.4, -863.3], [-69.5, -885.4], [-82.4, -886.5], [-81.7, -896], [-103, -897.7], [-104.2, -886.1], [-111.8, -886.7], [-113.5, -865.6], [-112, -847.4], [-79, -845.4], [-76, -845.6], [-76, -863.4]], ...look(2, 'white', 'brown', 'plain', 'none', 'merlons') },   // the museum round its courts
+        { p: [[-72, -857.6], [-72, -863.2], [-76, -863.4], [-76, -857.4]], ...own(2, 32, [1, -0.05]) },                        // 32 its door at the end of the passage
+        { p: [[-72, -857.4], [-51.3, -855.4], [-51.3, -845.6], [-72, -847]], ...look(2, 'white', 'brown', 'door', 'few', 'flat') },
+        { p: [[-51.1, -855.4], [-37.8, -855], [-38.2, -844.8], [-51.1, -845.6]], ...own(1, 36, [0, -1]) },                          // 36 the three glazed arches
+        { id: 'w956405815', ...own(1, 33, [0.07, 1]) },                                                                    // 33 the mosque of the Kasbah
+        { ring: [-83.6, -832.6, 2.7, 8], ...own(6, 34) },                                                                  // 34 its minaret of eight sides
+        { id: 'w358805121', ...look(2, 'white', 'blue', 'door', 'few', 'merlons') },
+        { p: [[-34, -921], [-9, -921], [-9, -904.6], [-34, -904.6]], ...own(2, 35, [0, 1]) },                                // 35 the Chateau York
+        { p: [[-9, -921], [2.2, -921.3], [2.2, -904.6], [-9, -904.6]], ...look(1, 'dirty', 'brown', 'plain', 'none', 'flat') },
+        { id: 'w956363541', ...own(2, 37, [-0.25, -0.97]) },                                                                // 37 Borj en-Naam
+        { id: 'w1583327811', ...look(2, 'stone', 'brown', 'plain', 'none', 'merlons') }, { id: 'w956516546', ...look(2, 'white', 'brown', 'plain', 'few', 'flat') }, { id: 'w956516547', ...look(3, 'white', 'white', 'door', 'french', 'flat') },
+        { p: [[-291.4, -884.6], [-285.4, -884.6], [-284.6, -896.6], [-293.5, -897.6], [-298, -898], [-314.3, -899.1], [-321.3, -891.4], [-312.1, -882.7], [-296, -883.6]], ...own(2, 38, [0, 1]) },       // 38 the bastion before Bab Kasbah
+        { p: [[-290, -874], [-284.6, -874], [-276.2, -873], [-269.8, -864.4], [-275.7, -859.4], [-278.6, -863.8], [-286.4, -859.9], [-295.8, -874]], ...look(2, 'ochre', 'brown', 'plain', 'few', 'merlons') },
+        { id: 'w1356886206', ...look(1, 'white', 'green', 'door', 'none', 'tiles') },
+        // ---- the port side (src/world/places/medina.js)
+        { id: 'w359101160', ...own(4, 44, [0.81, 0.584]) },                                                                 // 44 Hotel Continental
+        { id: 'w956120422', ...own(1, 45, [0.98, 0.15]) },                                                                  // 45 the white house with the arches at the foot of the wall
+        { ring: [283.8, -811, 3.4, 12], ...own(1, 46) },                                                                   // 46 the round tower in its bastion
+        { id: 'w359101139', ...look(2, 'white', 'green', 'shops', 'few', 'tiles') }, { id: 'w956120419', ...look(4, 'off', 'blue', 'shops', 'french', 'cornice') },
+        // ---- the Grand Mosque
+        { p: [[197, -595], [168.6, -574.5], [179, -557], [208.6, -578.6]], ...own(2, 40, [-0.585, -0.811]) },                     // 40 its white walls and its great door on Rue de la Marine
+        { p: [[168.4, -574.4], [164, -571.2], [167.2, -566.8], [171.6, -570]], ...own(6, 41, [-0.585, -0.811]) },                // 41 its minaret
+        // ---- the Petit Socco
+        { id: 'w358239323', ...look(4, 'white', 'brown', 'shops', 'balcon', 'cornice', 3) },                                     // Gran Cafe Central
+        { id: 'w358239324', ...look(4, 'white', 'brown', 'shops', 'french', 'cornice', 3) }, { id: 'w358239317', ...look(3, 'cream', 'brown', 'shops', 'french', 'cornice', 1) },
+        { id: 'w358239320', ...look(4, 'white', 'brown', 'shops', 'french', 'cornice', 2) }, { id: 'w358239321', ...look(4, 'white', 'brown', 'shops', 'french', 'cornice', 2) },   // Hotel Fuentes
+        { id: 'w358239322', ...look(3, 'cream', 'brown', 'shops', 'french', 'cornice', 3) },                                     // Cafe Tingis
+        { id: 'w358689898', ...look(3, 'yellow', 'brown', 'shops', 'french', 'cornice', 2) }, { id: 'w358239691', ...look(3, 'white', 'green', 'shops', 'french', 'cornice', 2) },
+        { id: 'w358239686', ...own(3, 43, [0, 1]) },                                                                       // 43 Palais Zahia
+        { id: 'w358239685', ...look(4, 'white', 'brown', 'door', 'shutters', 'flat') }, { id: 'w358239687', ...look(3, 'white', 'red', 'shops', 'few', 'tiles') }, { id: 'w358239688', ...look(3, 'off', 'brown', 'shops', 'french', 'cornice', 1) },
+        { id: 'w358239689', ...look(3, 'white', 'brown', 'shops', 'shutters', 'flat', 1) }, { id: 'w358239690', ...look(4, 'cream', 'brown', 'shops', 'french', 'cornice', 1) }, { id: 'w358240571', ...look(4, 'dirty', 'brown', 'shops', 'shutters', 'cornice', 1) }, { id: 'w358240572', ...look(4, 'cream', 'brown', 'shops', 'french', 'cornice', 1) },
+        // ---- Rue Siaghine
+        { id: 'w358689902', ...look(3, 'white', 'brown', 'shops', 'french', 'cornice', 2) }, { id: 'w358689901', ...look(3, 'off', 'brown', 'shops', 'shutters', 'cornice', 2) },
+        { p: [[10.6, -511.8], [10.6, -506.6], [15.8, -506.6], [15.8, -511.8]], ...own(6, 42, [0, -1]) },                          // 42 the bell tower of the Spanish church
+        { id: 'w358689893', ...look(2, 'white', 'red', 'shops', 'french', 'cornice', 3) }, { id: 'w358689894', ...look(3, 'cream', 'red', 'shops', 'shutters', 'cornice', 3) }, { id: 'w358689895', ...look(3, 'white', 'brown', 'shops', 'french', 'cornice', 2) },
+        { id: 'w358689896', ...look(2, 'yellow', 'green', 'shops', 'shutters', 'cornice', 2) }, { id: 'w358689897', ...look(3, 'white', 'brown', 'shops', 'french', 'cornice', 2) }
+    ]
 }];
 // a house of this part of town nobody has a photo of: its floors by the street and its size, its look by its seed (area in square metres, cls the street's class)
 export function fillLook(PL, seed, a, cls, x, z) {
     let h = (Math.imul((seed >>> 0) + 0x9e37, 2654435761) ^ Math.imul(Math.round(x * 3) + 7919, 40503) ^ Math.imul(Math.round(z * 3) + 104729, 69069)) >>> 0; const R = n => { h ^= h << 13; h >>>= 0; h ^= h >>> 17; h ^= h << 5; h >>>= 0; return h % n; };
     R(9); const F = PL.fill, q = cls <= 3 ? F.main : a < 110 ? F.small : F.side, n = q[0] + R(q[1] - q[0] + 1), of = l => l[R(l.length)];
-    const l = look(n, of(F.walls), of(F.shut), cls <= 3 || R(3) ? 'shops' : 'door', of(F.win), of(F.top), R(3) ? 0 : 1);
+    const wa = of(F.walls), sh = of(F.shut), gr = cls <= 3 || R(3) ? 'shops' : 'door', l = look(n, wa, sh, F.ground || gr, of(F.win), of(F.top), R(3) ? 0 : 1);
     return { n, seed: packLook({ ...l.look, v: R(1024) }) };
 }
 
@@ -180,16 +262,18 @@ let READY = null;
 export function realPlaces() {
     if (READY) return READY;
     const osm = new Map(rd('data/osm/tangier-buildings.json.gz').osm.map(b => [b.id, b.g])), ms = rd('data/osm/tangier-footprints.json.gz').ms;
-    const line = g => { const o = []; for (let i = 0; i < g.length; i += 2) { const p = toXY(g[i], g[i + 1]); o.push([p[0] - ORIGIN[0], p[1] - ORIGIN[1]]); } return o; };
+    const line = (g, id) => { if (!g) throw new Error('no outline ' + id); const o = []; for (let i = 0; i < g.length; i += 2) { const p = toXY(g[i], g[i + 1]); o.push([p[0] - ORIGIN[0], p[1] - ORIGIN[1]]); } return o; };
+    const levels = new Map(rd('data/osm/tangier-buildings.json.gz').osm.map(b => [b.id, Math.min(20, parseInt(b.t['building:levels'], 10) || 0)]));
     READY = PLACES.map(P => {
         const lots = P.lots.map((l, i) => {
-            const p = l.p || (l.ring ? Array.from({ length: l.ring[3] }, (_, k) => [l.ring[0] + Math.cos(k / l.ring[3] * 6.2832) * l.ring[2], l.ring[1] + Math.sin(k / l.ring[3] * 6.2832) * l.ring[2]]) : line(l.id[0] === 'm' ? ms[+l.id.slice(1)].g : osm.get(l.id)));
+            const p = l.p || (l.ring ? Array.from({ length: l.ring[3] }, (_, k) => [l.ring[0] + Math.cos(k / l.ring[3] * 6.2832) * l.ring[2], l.ring[1] + Math.sin(k / l.ring[3] * 6.2832) * l.ring[2]]) : line(l.id[0] === 'm' ? ms[+l.id.slice(1)].g : osm.get(l.id), l.id));
             return { p, n: l.n, own: !!l.look.own, face: l.face, green: l.green, seed: packLook(l.look.own ? l.look : { ...l.look, v: P.auto ? ((i * 397 + 131) & 1023) + 1024 : (i * 397 + 131) & 2047 }) };
         });
         // every other known outline of the place: a real house on its real ground, its look like its neighbours'
         // (first OpenStreetMap's, then Microsoft's (`ms`: cut to the room the others leave) where OpenStreetMap has none)
-        if (P.auto) { const had = new Set(P.lots.map(l => l.id)); for (const [id, g] of [...osm, ...ms.map((m, i) => ['m' + i, m.g])]) { if (had.has(id)) continue; const p = line(g); let x = 0, z = 0, a = 0; for (let i = 0; i < p.length; i++) { const c = p[i], d = p[(i + 1) % p.length]; x += c[0]; z += c[1]; a += c[0] * d[1] - d[0] * c[1]; } x /= p.length; z /= p.length; a = Math.abs(a) / 2;
-            if (a < (id[0] === 'm' ? 60 : 40) || a > 3600 || !pip(P.region, x, z) || P.clear.some(q => pip(q, x, z)) || lots.some(l => pip(l.p, x, z))) continue; const s = id.length * 7 + (+id.slice(1) % 100003), f = fillLook(P, s, a, 4, x, z); lots.push({ p, n: f.n, own: false, seed: f.seed, auto: s, ms: id[0] === 'm' }); } }
+        if (P.auto) { const had = new Set(P.lots.map(l => l.id)); for (const [id, g] of [...osm, ...(P.osmOnly ? [] : ms.map((m, i) => ['m' + i, m.g]))]) { if (had.has(id)) continue; const p = line(g); let x = 0, z = 0, a = 0; for (let i = 0; i < p.length; i++) { const c = p[i], d = p[(i + 1) % p.length]; x += c[0]; z += c[1]; a += c[0] * d[1] - d[0] * c[1]; } x /= p.length; z /= p.length; a = Math.abs(a) / 2;
+            if (a < (id[0] === 'm' ? 60 : 40) || a > (P.big || 3600) || !pip(P.region, x, z) || P.clear.some(q => pip(q, x, z)) || lots.some(l => pip(l.p, x, z))) continue; const s = id.length * 7 + (+id.slice(1) % 100003), f = fillLook(P, s, a, 4, x, z); const lv = levels.get(id) || 0; lots.push({ p, n: lv || f.n, lv, own: false, seed: f.seed, auto: s, ms: id[0] === 'm' }); } }
+        if (P.keep) P.clear.push(...RAMPARTS);
         const b = [1e9, 1e9, -1e9, -1e9]; for (const q of P.region) { b[0] = Math.min(b[0], q[0]); b[1] = Math.min(b[1], q[1]); b[2] = Math.max(b[2], q[0]); b[3] = Math.max(b[3], q[1]); }
         return { ...P, lots, box: b };
     });

@@ -331,6 +331,21 @@ Place de France, the terrace with the cannons, Boulevard Pasteur, the Gran Teatr
 Not like the real one yet: the statues and carvings are simplified, Cervantes stands without its restored inside, parked cars and people are the game's, the houses on the side streets
 have the right ground but only likely floors and colours.
 
+### Item 3, group 2, the result (0.81.0): the medina and the Kasbah
+
+The ramparts with eight gates, the Kasbah square with the palace, the museum, the octagonal minaret and Château York, Place du Tabor, the Petit Socco and Rue Siaghine, Rue de la
+Marine with the Grand Mosque, the Spanish church's bell tower, Palais Zahia, the Hôtel Continental over the port. New since the centre:
+
+- **`keep: true`**: in the old town the made-up houses stay (the open data has hardly an outline there) and are cut to the room the real ones, the squares and the walls leave;
+  the centre's way (everything known, the rest filled) would have emptied it.
+- **The walls are lines** (`src/world/places/ramparts-line.js`: 19 stretches, 8 gates, read by the builder and by the game). They are solid: their lots are made when the tiles load.
+- **The builder writes a block's houses in the blocks' order**, so two builds give the same files byte for byte (before, the order in which the workers ended decided).
+- A second build with `LOTS=<file>` 105 s -> 17 s: the medina's own blocks are kept too, and a house is cut only against the block it stands in.
+- Triangles there, looking round at 9 spots, 0.80.0 -> now: Detailed 124k -> 122k on average, 191k -> 173k at most; Light 47k -> 50k and 67k -> 72k.
+- Test: `tests/real-places.mjs` (`GROUP=medina`): as for the centre, and no wall or gate pier stands in a lane.
+
+Not like the real one yet: the carvings and tiles are simplified, the houses in the lanes behind the squares are the game's, and the mosques are only seen from outside.
+
 ## Step 9: the rest of Tangier
 
 1. Real outlines and floors for the whole city in place of the made-up buildings.

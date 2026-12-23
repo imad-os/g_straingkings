@@ -22,7 +22,7 @@ export function terraces(b, lots, seats, onStreet, inLot, kindPaint, posts) {
         // two tables along the front, 1.7 m out (the terrace 2.7 m deep must be free of asphalt and buildings)
         for (let k = 0; k < (len > 9 ? 2 : 1); k++) {
             const s = len > 9 ? (k ? 0.68 : 0.32) : 0.5, cx = ax + tx * len * s + nx * 1.7, cz = az + tz * len * s + nz * 1.7;
-            if (onStreet(cx + nx * 1.2, cz + nz * 1.2, 0.6) || onStreet(cx, cz, 0.6) || inLot(cx + nx * 1.2, cz + nz * 1.2)) continue;
+            if (onStreet(cx + nx * 1.2, cz + nz * 1.2, 0.6) || onStreet(cx, cz, 0.6) || inLot(cx + nx * 1.2, cz + nz * 1.2) || inLot(cx + nx * 2.7, cz + nz * 2.7) || inLot(cx + nx * 4.2, cz + nz * 4.2)) continue;      // (0.81.0: none in a lane, where it left no room to pass)
             const ch = CHAIRS[Math.floor(R() * CHAIRS.length)], pa = PARASOL[Math.floor(R() * PARASOL.length)];
             table(b, cx, y, cz, tx, tz, nx, nz, pa, kindPaint);
             if (posts) posts.push(cx, cz, 0.4);

@@ -906,6 +906,12 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   quit mid-music continues on the next ride). Every vehicle with the radio goes through the one `inCar` edge in main.js (stolen /
   police / patrol cars too; boats and aircraft have no radio). Dev: `SK.openAppId`. Check: `tests/radio.mjs` section 4 (needs the newer SDK
   `_ref/g/sdk`: the old one lacks `MyPC.back`).
+- **0.81.0 the medina and the Kasbah as in real life** (step 8, item 3, group 2 of `docs/XBOX_TV_PLAN.md`): the ramparts with their gates, the Kasbah square (palace, museum, octagonal minaret, Chateau York), Place du
+  Tabor, the Petit Socco, Rue Siaghine, Rue de la Marine with the Grand Mosque, the Spanish church's tower, the Hotel Continental. `places/ramparts.js`, `kasbah.js`, `medina.js`; landmark numbers 30-38, 40-46.
+  **The walls are lines**: `src/world/places/ramparts-line.js` (stretches + gates), read by the builder and by the game: their lots are made while a tile loads (`LAID` / `laidAt` in world.js, `laid` in index.json).
+  `tools/lib/real-places.mjs`: `keep: true` (the made-up houses stay, cut to the room the real ones leave: the open data has hardly an outline in the old town), `walks` (lanes kept open), `ramps` + `open`,
+  `slopes` with `steps`, `pontoons`. **The builder is deterministic now** (a block's houses in the blocks' order): two builds give the same files byte for byte. A second build with `LOTS=<file>` ~17 s.
+  Test: `GROUP=medina node tests/real-places.mjs` (+ no wall or gate pier stands in a lane).
 - **0.80.0 the centre as in real life** (step 8, item 3, group 1 of `docs/XBOX_TV_PLAN.md`; owner 2026-12-23: "Ok go for the rest do all steps needed": one release a group, then step 9, without asking):
   Place de France, the terrace with the cannons, Boulevard Pasteur, Gran Teatro Cervantes, Boulevard Mohammed V, Place des Nations, the French church. **One file per place** `src/world/places/<id>.js`
   (landmarks `draw: { number: fn }`, signs, `things`, `lamp(x, z)`, `lively`, a `chunk` hook), registered in `PLACES` of `landmarks.js`; shared pieces in **`src/world/placekit.js`**; `sheets.js` = one sheet a place.

@@ -35,6 +35,19 @@ Since 0.80.0 the modern centre is built the same way, from Place de France to Pl
 - **Place des Nations** with its palms.
 
 The houses between them stand on their real outlines. Where nobody has published a photo of a house, its floors and colours follow its neighbours.
+
+## The medina and the Kasbah, as in real life
+
+Since 0.81.0 the old town has its real walls, gates and squares. You can recognise:
+
+- the **ramparts** round the medina and the Kasbah with their gates: **Bab Kasbah**, **Bab el Assa**, **Bab Haha**, **Bab el Bahr** (the sea gate with its two cannons), **Bab el Marsa** by the port;
+- the **Kasbah square**: the palace with the museum, the octagonal minaret, the round-towered **Château York**;
+- the **Petit Socco** (Souk Dakhel) with its café terraces: **Gran Café Central**, **Café Tingis**, **Hôtel Fuentes**;
+- **Rue Siaghine** with the bell tower of the Spanish church, and **Palais Zahia**;
+- the **Grand Mosque** with its green-tiled portal and minaret (seen from outside, as for any visitor who does not pray there);
+- the **Hôtel Continental** and the white houses over the port.
+
+The walls are solid: you go through the gates. Most lanes are on foot only.
 The other well-known places follow one by one.
 
 ## Police stations

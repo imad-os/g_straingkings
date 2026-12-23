@@ -11,9 +11,12 @@ import { tallPalm, araucaria, lantern, flagPole, bench, cannon, planter, bronzeC
 import { socco } from './places/socco.js';
 import { pasteur } from './places/pasteur.js';
 import { mohammed5 } from './places/mohammed5.js';
+import { ramparts } from './places/ramparts.js';
+import { kasbah } from './places/kasbah.js';
+import { medina } from './places/medina.js';
 
 export { lantern };
-export const PLACES = [socco, pasteur, mohammed5];
+export const PLACES = [socco, pasteur, mohammed5, ramparts, kasbah, medina];
 const DRAW = new Map();
 export const THINGS = [];
 for (const P of PLACES) { for (const k in P.draw) { if (DRAW.has(+k)) throw new Error('landmark twice: ' + k); DRAW.set(+k, P.draw[k]); } for (const t of P.things) THINGS.push(t); P.names = new Set(P.lively || []); }

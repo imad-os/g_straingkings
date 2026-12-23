@@ -58,14 +58,17 @@ for (let k = 0; k < 6; k++) {
     }
     await page.evaluate(() => { const K = window.SK, p = K.player; K.walkTo(p.x + Math.sin(p.h) * 40, p.z + Math.cos(p.h) * 40, p.h); });
 }
-// the horn: he stands in a car's lane in front of it
-const honk = await page.evaluate(async () => { const K = window.SK, p = K.player, M = K.world.cars.moving;
-    let best = null, bd = 1e9; for (const m of M) { if (m.far || m.v < 3 || m.si === 4 || m.si === 5) continue; const d = Math.hypot(m.x - p.x, m.z - p.z); if (d < bd) { bd = d; best = m; } }
-    if (!best) return { none: true };
-    const hx = Math.sin(best.h), hz = Math.cos(best.h); K.walkTo(best.x + hx * 22, best.z + hz * 22, best.h + Math.PI);
-    const t0 = K.world.time; let stopped = false, honked = false;
-    while (K.world.time - t0 < 14 && !honked) { await new Promise(r => setTimeout(r, 100)); if (best.v < 0.6) stopped = true; if (best.honk && stopped) honked = true; }
-    return { stopped, honked, why: best.why, t: +(K.world.time - t0).toFixed(1) };
+// the horn: he stands in a car's lane in front of it (up to four cars: one that turns off before it reaches him says nothing)
+const honk = await page.evaluate(async () => { const K = window.SK, p = K.player, M = K.world.cars.moving, seen = new Set(); let r = { none: true };
+    for (let go = 0; go < 4; go++) {
+        let best = null, bd = 1e9; for (const m of M) { if (m.far || m.v < 3 || m.si === 4 || m.si === 5 || seen.has(m)) continue; const d = Math.hypot(m.x - p.x, m.z - p.z); if (d < bd) { bd = d; best = m; } }
+        if (!best) { await new Promise(q => setTimeout(q, 1500)); continue; } seen.add(best);
+        const hx = Math.sin(best.h), hz = Math.cos(best.h); K.walkTo(best.x + hx * 22, best.z + hz * 22, best.h + Math.PI);
+        const t0 = K.world.time; let stopped = false, honked = false;
+        while (K.world.time - t0 < 14 && !honked) { await new Promise(q => setTimeout(q, 100)); if (best.v < 0.6) stopped = true; if (best.honk && stopped) honked = true; }
+        r = { stopped, honked, why: best.why, t: +(K.world.time - t0).toFixed(1), car: go + 1 }; if (stopped && honked) break;
+    }
+    return r;
 });
 await page.screenshot({ path: path.join(OUT, '02-honk.png') });
 const D = await page.evaluate(() => { clearInterval(window.__iv); const D = window.__D; return D; });
