@@ -476,6 +476,7 @@ layout(location=0) in vec3 a_pos; layout(location=2) in vec2 a_uv; layout(locati
 uniform mat4 u_vp; out vec2 v_uv; flat out float v_extra;
 void main() {
     v_uv = a_uv; v_extra = a_mat.w; gl_Position = u_vp * vec4(a_pos, 1.0);
+    if (a_mat.y < 0.5 && a_mat.w > 8.5) gl_Position = u_vp * vec4(a_pos.x, a_pos.y - 1.15, a_pos.z, 1.0);   // (0.83.0) a simple house's roof: under the real one inside its parapet (facade.js roof), or every roof lay in its own shadow
     float k = floor(a_mat.y + 0.5);                                 // road paint (9) and lamp bulbs (3) cast nothing worth a pixel:
     if (k == 9.0 || k == 3.0 || (k == 6.0 && a_mat.w > 3.5)) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);   // outside the map, so the chip never shades them (0.76.0: nor the foam)
 }`;

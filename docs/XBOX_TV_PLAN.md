@@ -389,5 +389,26 @@ One release per group of districts. Built by rules from the data, not by hand li
 **Done when:** the owner is put down in 20 places picked at random, names hidden, and knows the district in at least 16; every mission and
 place still works; the TV is no slower than after step 8.
 
+### Step 9, the result (0.83.0)
+
+- **Every ground plan the open maps know is in the game**: 57,000 outlines of OpenStreetMap and Microsoft's open footprints carry 72,675 of the city's 115,701 houses, each with the colours, windows,
+  shutters, roof and floors of its district (OpenStreetMap's own number of floors where it has one). The other 43,000 are made up as before: nothing is known there. No house stands twice in one place any
+  more, none in a street, none on a roundabout's island (`tests/city-houses.mjs`).
+- **Groups of houses are houses again**: seen from the air, a whole row built wall to wall is one outline (in the popular quarters more than half of the ground built on). Such an outline is cut into its
+  houses, as wide as houses are in that quarter, each with its own colour and height (`tools/lib/parcels.mjs`; the group's outline is real, the walls between its houses are ours): the first try drew them as one building 90 m long in one colour. Halls and sheds stay whole.
+- **Every mosque of the map** (135) with its minaret, plain and white, in the corner of its two longest sides.
+- **Real shop names**: 960 cafés, bakeries, pharmacies, banks and shops of OpenStreetMap on the street front they belong to, in both scripts as on the map, on a sign drawn by us (no logo). A house
+  with a known shop gets a shop's ground floor. A name with no street front near it (a school in its yard) is left out.
+- **The avenues' middle strips** are planted, inside their kerbstones, with their trees or palms.
+- **The roofs lie in the sun**: terraces in whitewash, bare cement, red tiles. Every roof near him had been black since 0.1.0: the sun's shadow map draws the simple houses, whose roof lies a metre
+  higher, at the parapet's top, so each roof stood in its own shadow.
+- **Hillsides are slopes everywhere**, not cliffs between two streets.
+- Test: `GROUP=avenues node tests/real-places.mjs` (a spot on each of 18 avenues).
+- Triangles, looking round on 15 avenues: Detailed 131k on average (the most in one view 193k), Light 58k (0.82.0 at the same spots: Detailed 132k, the most 216k). The first build was 13k over that, all of it in the far city: the real houses stand apart, so a block gave three far
+  shapes instead of one; gaps up to 10 m are closed there now (`CLOSE`). The city's files: 26 MB.
+- **A long building stays in the picture** while a part of it is in sight (a chunk's `vr`, `wide`): it was dropped as soon as the 80 m round its middle were out.
+
+Not like the real one yet: the colours of a house nobody has a photo of are its district's, not its own; the monuments in the middle of the roundabouts are missing.
+
 **Order.** Step 5 (side walls, shutters, corners, shore) comes before step 8: its pieces are what the real buildings are made of.
 "Measure and send" (step 7) is run again after steps 8 and 9.

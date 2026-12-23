@@ -69,6 +69,13 @@ const GROUPS = {
         box: [-3130, 3530, -2600, 3930],
         solid: { marjane: [-2945, 3780] }, free: { park: [-2850, 3700], island: [-2677.3, 3666.2] },
         at: [['marjane', -2850, 3700, 4.2], ['round', -2655, 3705, 3]], cars: []
+    },
+    // (step 9) the rest of the city: a spot on each of its avenues
+    avenues: {
+        box: [-9900, -3400, 4700, 8100], solid: {}, free: {}, cars: [],
+        at: [['far', -6290, 5749, 2], ['tetouan', 1458, 2046, 3.5], ['ismail', 428, 1441, 2.2], ['beethoven', 856, 957, 2.7], ['rachid', -1266, 206, 2], ['abattoir', 2084, 2790, 1.9], ['zaraa', -1947, 2239, 1.1],
+            ['idriss', 1142, 1005, 2.1], ['youssef', 566, 1180, 1.4], ['mohammed6', 3359, 243, 2.2], ['abdellah', -333, 905, 0.9], ['errachid', -937, 1096, 5.7], ['tarik', 692, 1882, 0.4], ['soulaymane', -15, 2495, 3.8],
+            ['faisal', -1416, 1638, 3.9], ['quds', 1106, 3369, 0.4], ['moujahidine', -2622, 682, 5.4], ['malabata', 2758, 822, 5]]
     }
 };
 const Q = GROUPS[process.env.GROUP || 'centre'], PART = (process.env.PART || 'solid,traffic,tris,pics').split(','), GFX = process.env.GFX || 0;
@@ -108,6 +115,8 @@ if (PART.includes('solid')) {
 if (PART.includes('traffic')) {
     await open(0);
     for (const [name, X, Z] of Q.cars) { await go(X, Z, 0);
+        // (0.83.0: he waits on the pavement: in the lane, the first car stops for him and honks, as it should)
+        const off = await page.evaluate(([X, Z]) => { const g = window.SK.geo; for (let r = 0; r < 20; r += 1) for (let a = 0; a < 6.28; a += 0.4) { const x = X + Math.cos(a) * r, z = Z + Math.sin(a) * r; if (!g.onStreet(x, z, 1) && !g.insideLot(x, z)) return [x, z]; } return [X, Z]; }, [X, Z]); await go(off[0], off[1], 0);
         const r = await page.evaluate(async ([X, Z, S]) => { const K = window.SK, still = new Map(); for (const m of K.world.cars.moving) { m.x = m.z = 1e9; m.far = true; m.road = null; }
             let near = 0, worst = 0, who = ''; const all = new Set(), t0 = performance.now(); while (performance.now() - t0 < S * 1000) { await new Promise(r => setTimeout(r, 500));
                 let n = 0; for (const m of K.world.cars.moving) { const x = m.x, z = m.z; if (Math.hypot(x - X, z - Z) > 120) { still.delete(m); continue; } n++; all.add(m);

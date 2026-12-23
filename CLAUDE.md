@@ -906,6 +906,11 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   quit mid-music continues on the next ride). Every vehicle with the radio goes through the one `inCar` edge in main.js (stolen /
   police / patrol cars too; boats and aircraft have no radio). Dev: `SK.openAppId`. Check: `tests/radio.mjs` section 4 (needs the newer SDK
   `_ref/g/sdk`: the old one lacks `MyPC.back`).
+- **0.83.0 the rest of Tangier on its real outlines** (step 9 of `docs/XBOX_TV_PLAN.md`): `tools/lib/real-rest.mjs` (`FILLS` = a district's colours, windows, floors; every mosque: landmarks 75, 76; an
+  outline drawn round a group of mapped houses is left out; one that holds a whole row of houses is cut into them: `parcels.mjs`, `MOST` = a quarter's biggest house), `restBlock` in build-city.mjs (a grid + windows of 96 m: the countryside is one block of thousands of houses). It is the default;
+  `REST=0` builds as before. `tools/lib/median.mjs` = the planted middle strips (ground kind `verge`). **After every whole build: `node tools/city-names.mjs`** (names.json: each name on a real
+  street front in a free spot; `--list` prints those left out), then `node tests/city-houses.mjs`, then `node tools/build-pvs.mjs`. Roofs: `ROOFS` in facade.js; a simple house's roof carries `extra` 9 and `DEPTH_VS` lowers it, or the real one inside the parapet lies in its shadow. A chunk is drawn by the real reach of its buildings (`vr`, `wide`). Far shapes: `CLOSE` in build-city.mjs. Test: `GROUP=avenues` of real-places. A house with a known shop: `hasShop` / `signOver` in sheets.js.
+  `BLOCKS=<file>` must be a fresh file when the streets change. **Never edit build-city.mjs or tools/lib/* while a build runs** (its workers read them again for the tiles).
 - **0.82.0 the seafront, the Marchan, Iberia, Malabata, Casabarata and Bni Makada as in real life** (step 8, item 3, groups 3-5 of `docs/XBOX_TV_PLAN.md`): `tools/lib/real-seafront.mjs`,
   `real-marchan.mjs`, `real-east.mjs`; `places/gare.js`, `port.js`, `marina.js`, `corniche.js`, `marchan.js`, `iberia.js`, `malabata.js`, `suburbs.js`, `mosques.js` (a mosque and a minaret for any
   place); landmark numbers 50-58, 60-66, 70, 74-76. The market's stalls: `souk-rows.js`. **`slopes` / `ramps` lay the ground where the old height data is wrong** (quays, steps,

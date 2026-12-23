@@ -287,7 +287,7 @@ export function realPlaces() {
 let REST;
 export function restOf(bb, districtAt, rings) {
     if (REST === undefined) { REST = null; if (process.env.REST !== '0') { const B = rd('data/osm/tangier-buildings.json.gz').osm, own2 = (n, id) => { const o = own(n, id); return { ...o, own: true, seed: packLook(o.look) }; };
-        REST = makeRest({ osm: new Map(B.map(b => [b.id, b.g])), levels: new Map(B.map(b => [b.id, Math.min(20, parseInt(b.t['building:levels'], 10) || 0)])), ms: rd('data/osm/tangier-footprints.json.gz').ms, worship: rd('data/osm/tangier-places.json.gz').places.filter(p => p.t.amenity === 'place_of_worship' && p.t.religion === 'muslim'), places: realPlaces(), districtAt, own: own2, rings }); } }
+        REST = makeRest({ osm: new Map(B.map(b => [b.id, b.g])), levels: new Map(B.map(b => [b.id, Math.min(20, parseInt(b.t['building:levels'], 10) || 0)])), rows: new Set(B.filter(b => /^(yes|residential|house|terrace)$/.test(b.t.building) && !Object.keys(b.t).some(k => /^(name|building:levels|amenity|shop|office|leisure|tourism|historic|man_made|landuse)/.test(k))).map(b => b.id)), ms: rd('data/osm/tangier-footprints.json.gz').ms, worship: rd('data/osm/tangier-places.json.gz').places.filter(p => p.t.amenity === 'place_of_worship' && p.t.religion === 'muslim'), places: realPlaces(), districtAt, own: own2, rings }); } }
     return REST && REST(bb);
 }
 export const inRegion = (P, x, z) => P.rest ? !P.taken(x, z) : pip(P.region, x, z), inClear = (P, x, z) => P.clear.some(q => pip(q, x, z));

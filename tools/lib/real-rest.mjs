@@ -18,7 +18,11 @@ export const FILLS = {
     golf: F('white off cream yellow', 'white grey brown', 'balcon balcon grid', 'flat', [4, 7], [4, 6], [2, 3]), residence: F('white white off cream peach', 'white grey brown blue', 'balcon balcon bands', 'flat', [5, 6], [4, 6], [2, 3]),
     industrial: F('white off concrete grey', 'grey blue white', 'none few bands', 'flat', [2, 2], [1, 2], [1, 1], 'plain'), south: POPULAR, west: CITY, mghogha: POPULAR
 };
-// o: { osm: Map(id -> flat lat/lon), ms: [{g}], levels: Map, worship: [{g}], places: the places of step 8, districtAt, own }
+// the biggest house of a quarter, m2: a known outline much bigger than that is a group of houses built wall to wall, cut into its houses (parcels.mjs); 0: halls and sheds, never cut
+const MOST = new Map([[FILLS.centre, 420], [FILLS.corniche, 420], [FILLS.iberia, 360], [FILLS.marshan, 300], [FILLS.villa, 300], [FILLS.medina, 170], [FILLS.residence, 420], [FILLS.golf, 340], [FILLS.dradeb, 170], [FILLS.industrial, 0], [POPULAR, 200], [CITY, 240]]);
+// what the open footprints took for a house and is none (x, z inside it): the promenade over the marina
+const NO_HOUSE = [[930, 165]];
+// o: { rows: Set of the ids that may be a group (a plain "building" without a name, floors or use), osm: Map(id -> flat lat/lon), ms: [{g}], levels: Map, worship: [{g}], places: the places of step 8, districtAt, own }
 export function makeRest(o) {
     const C = 64, grid = new Map(), key = (x, z) => Math.floor(x / C) + ',' + Math.floor(z / C), boxes = o.places.map(P => [P, P.box]), taken = (x, z) => Math.hypot(x - MANZEL.c[0], z - MANZEL.c[1]) < MANZEL.r || boxes.some(([P, b]) => x > b[0] && x < b[2] && z > b[1] && z < b[3] && pip(P.region, x, z));
     const put = (l) => { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const p of l.p) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); } l.k = [x0, z0, x1, z1]; for (let i = Math.floor(x0 / C); i <= Math.floor(x1 / C); i++) for (let j = Math.floor(z0 / C); j <= Math.floor(z1 / C); j++) { const q = i + ',' + j; if (!grid.has(q)) grid.set(q, []); grid.get(q).push(l); } };
@@ -38,11 +42,11 @@ export function makeRest(o) {
     for (const [id, q] of outline) { if (q.a < 400 || used.has(id) || o.levels.get(id)) continue; const xs = q.p.map(p => p[0]), zs = q.p.map(p => p[1]); let m = 0, sum = 0;
         for (let i = Math.floor(Math.min(...xs) / C); i <= Math.floor(Math.max(...xs) / C); i++) for (let j = Math.floor(Math.min(...zs) / C); j <= Math.floor(Math.max(...zs) / C); j++) for (const [k, e] of idx.get(i + ',' + j) || []) if (k !== id && e.a > 30 && e.a < q.a * 0.6 && pip(q.p, e.c[0], e.c[1])) { m++; sum += e.a; }
         if (m > 2 && sum > q.a * 0.25 || m === 2 && sum > q.a * 0.5) { used.add(id); n.groups = (n.groups || 0) + 1; } }
-    for (const [id, q] of outline) { if (used.has(id) || q.a < 45 || q.a > 9000) continue; if (hits(q.c[0], q.c[1]).some(l => l.look && l.look.own)) continue; put({ p: q.p, auto: id.length * 7 + (+id.slice(1) % 100003), ms: false, n: 0, lv: o.levels.get(id) || 0 }); n.osm++; }
-    o.ms.forEach((m, i) => { const p = G(m.g), c = mid(p), a = Math.abs(areaOf(p)); if (a < 40 || a > 9000 || taken(c[0], c[1]) || hits(c[0], c[1]).length) return; put({ p, auto: 14 + i, ms: true, n: 0, lv: 0 }); n.ms++; });
+    for (const [id, q] of outline) { if (used.has(id) || q.a < 45 || q.a > 9000) continue; if (hits(q.c[0], q.c[1]).some(l => l.look && l.look.own)) continue; put({ p: q.p, auto: id.length * 7 + (+id.slice(1) % 100003), ms: false, grp: o.rows.has(id), n: 0, lv: o.levels.get(id) || 0 }); n.osm++; }
+    o.ms.forEach((m, i) => { const p = G(m.g), c = mid(p), a = Math.abs(areaOf(p)); if (a < 40 || a > 9000 || NO_HOUSE.some(q => pip(p, q[0], q[1])) || taken(c[0], c[1]) || hits(c[0], c[1]).length) return; put({ p, auto: 14 + i, ms: true, grp: true, n: 0, lv: 0 }); n.ms++; });
     console.log('the rest of the city: mosques', n.mosques, 'houses of OpenStreetMap', n.osm, '(groups left out', n.groups || 0, ')', 'of Microsoft', n.ms);
     const rings = o.rings || [], fill = (x, z) => FILLS[o.districtAt(x, z)] || CITY;
     // the place as one block of streets sees it (bb: x0, z0, x1, z1)
     return (bb) => { const S = new Set(); for (let i = Math.floor((bb[0] - 9) / C); i <= Math.floor((bb[2] + 9) / C); i++) for (let j = Math.floor((bb[1] - 9) / C); j <= Math.floor((bb[3] + 9) / C); j++) for (const l of grid.get(i + ',' + j) || []) S.add(l);
-        return { rest: true, cap: 99, box: [-1e9, -1e9, 1e9, 1e9], lots: [...S], fill, taken, clear: rings.filter(r => r[0] > bb[0] - 40 && r[0] < bb[2] + 40 && r[1] > bb[1] - 40 && r[1] < bb[3] + 40).map(r => Array.from({ length: 16 }, (_, k) => [r[0] + Math.cos(k * 0.3927) * r[2], r[1] + Math.sin(k * 0.3927) * r[2]])) }; };
+        return { rest: true, cap: 99, box: [-1e9, -1e9, 1e9, 1e9], lots: [...S], fill, most: (x, z) => MOST.get(fill(x, z)) || 0, taken, clear: rings.filter(r => r[0] > bb[0] - 40 && r[0] < bb[2] + 40 && r[1] > bb[1] - 40 && r[1] < bb[3] + 40).map(r => Array.from({ length: 16 }, (_, k) => [r[0] + Math.cos(k * 0.3927) * r[2], r[1] + Math.sin(k * 0.3927) * r[2]])) }; };
 }

@@ -20,6 +20,7 @@ import C from 'clipper-lib';
 import earcut from 'earcut';
 import { ORIGIN, toXY, DIST, DIST_IDS, districts, loadGround, lookAt, setIndustry, LAND_RECTS, OLD_BOX, BOX_WEST, NEW_PLACES, MANZEL } from './lib/city-common.mjs';
 import { realPlaces, restOf, fillLook, inRegion, inClear, REAL } from './lib/real-places.mjs';
+import { isGroup, parcels } from './lib/parcels.mjs';
 import { links } from './lib/links.mjs';
 import { surfaceGrid, surfaceAt } from '../src/world/surface.js';
 
@@ -380,8 +381,12 @@ function restBlock(PL, lots, Bk, cx, cz, F, id) {
     // what is left of an outline once the houses that stand are cut out of it: with houses all inside it (holes) it is the outline of a whole group: only what is still a house of its own beside them
     const neg = q => C.Clipper.Area(q) < 0, room = (Q) => { const best = big(Q); let h = 0; for (const q of Q) if (neg(q)) h += area(q); if (h < (best ? area(best) : 0) * 0.3) return best; const O = offsetClosed(offsetClosed(Q, -2.5), 2.5); return O.some(neg) ? null : big(O); };
     const cutBy = (Qs, b, min, l) => { const N = known(b), best = N.length ? room(clip(C.ClipType.ctDifference, Qs, union(N))) : big(Qs); return best && area(best) > min ? [{ ...l, p: W(best) }, best] : null; };
-    for (const e of parts.map(p => p.k === null ? null : cutBy(p.k ? offsetClosed([p.P], p.k) : [p.P], p.gb, 45, p.l))) if (e) put(e[0], e[1]);
-    for (const e of PL.lots.filter(l => l.ms).map(l => { const Q = at(l); return cutBy([Q], boxOf(Q), 32, l); })) if (e) put(e[0], e[1]);
+    // a known outline may be a whole group of houses: cut into them (tools/lib/parcels.mjs)
+    const cutLine = (p, u, m) => [[m - 9e3, m], [m, m + 9e3]].map(([s0, s1]) => clip(C.ClipType.ctIntersection, [P(p)], [P([[s0, -9e3], [s1, -9e3], [s1, 9e3], [s0, 9e3]].map(([s, t]) => [u[0] * s - u[1] * t, u[1] * s + u[0] * t]))]).map(U));
+    const putCut = ([l, Q]) => { const q = l.grp ? U(Q) : null, most = q ? PL.most(q[0][0] + cx, q[0][1] + cz) : 0; if (!q || !isGroup(q, area(Q), most)) { put(l, Q); return; }
+        const N = known(boxOf(Q)), U0 = N.length ? union(N) : null; parcels(q, most, l.auto, cutLine).forEach((r, k) => { let R = P(r); if (U0) { R = big(clip(C.ClipType.ctDifference, [R], U0)); if (!R || area(R) < 14) return; } put({ ...l, p: W(R), auto: l.auto * 17 + k * 101 + 3 }, R); }); };
+    for (const e of parts.map(p => p.k === null ? null : cutBy(p.k ? offsetClosed([p.P], p.k) : [p.P], p.gb, 45, p.l))) if (e) putCut(e);
+    for (const e of PL.lots.filter(l => l.ms).map(l => { const Q = at(l); return cutBy([Q], boxOf(Q), 32, l); })) if (e) putCut(e);
     // the made-up houses: as they are where nothing is known, cut to the room the real ones leave, gone where little is left
     const keep = lots.filter(l => {
         if (PL.taken(l.cx, l.cz)) return true; if (inClear(PL, l.cx, l.cz)) return false;
@@ -488,15 +493,16 @@ function buildBlock(id, rings, noPlaces, pre) {                    // rings: [ou
     const rest = noPlaces ? null : restOf([x0, z0, x1, z1], districtAt, RINGS); if (rest) restBlock(rest, lots, Bk, cx, cz, F, id);
     let fsum = 0, ymin = 1e9;
     for (const l of lots) { fsum += l.floors; ymin = Math.min(ymin, l.y0); }
-    // the skyline seen from far: the outline of the block's buildings (merged), simple (8 m, at most 48 corners), its roof
+    // the skyline seen from far: the outline of the block's buildings (merged), simple (10 m, at most 48 corners), its roof
     // cut into triangles here; a park or a square in the block stays open
-    const hulls = [];
+    // (0.83.0: gaps up to 10 m closed: the real houses stand apart, a block gave three shapes instead of one, a third more triangles in the far city)
+    const hulls = [], CLOSE = 5;
     if (lots.length) {
-        const merged = offsetClosed(union(lots.filter(l => l.floors).map(l => P(l.poly.map(p => [p[0] - cx, p[1] - cz])))), 1.5);
-        for (const m of offsetClosed(merged, -1.5)) {
-            if (area(m) < 150 || C.Clipper.Area(m) < 0) continue;
+        const merged = offsetClosed(union(lots.filter(l => l.floors).map(l => P(l.poly.map(p => [p[0] - cx, p[1] - cz])))), CLOSE);
+        for (const m of offsetClosed(merged, -CLOSE)) {
+            if (area(m) < 250 || C.Clipper.Area(m) < 0) continue;
             const o = U(m);
-            let tol = 8, hp = simplify(o, tol);
+            let tol = 10, hp = simplify(o, tol);
             while (hp.length > 48 && tol < 64) hp = simplify(o, tol *= 2);
             if (hp.length < 3 || hp.length > 48) continue;
             const flat = []; for (const q of hp) flat.push(q[0], q[1]);

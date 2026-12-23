@@ -502,7 +502,7 @@ function skyline(buf) {
             p.w.push(i0, i1, i2, i0, i2, i3);
         }
         const base = b.n;
-        for (let i = 0; i < np; i++) b.v(pts[i * 2], top, pts[i * 2 + 1], 0, 1, 0, 0, 0, 190, 186, 178, 230, L.roof, K.tex, 0, 0);
+        for (let i = 0; i < np; i++) b.v(pts[i * 2], top, pts[i * 2 + 1], 0, 1, 0, 0, 0, 180, 174, 163, 230, L.plaster, K.tex, 0, 0);
         for (let i = 0; i < roof.length; i += 3) p.w.push(base + roof[i], base + roof[i + 2], base + roof[i + 1]);
     }
     // each group: walls and roofs (group 0) then hills (group 2), tile by tile, so a tile's part is one range in each
@@ -870,7 +870,7 @@ function stepTile(t, t0, budget) {
             }
             let nl = 0; for (let k = 8; k < GLOW.length; k += 9) nl += GLOW[k];           // (0.78.0: where its lanterns hang: the Console level lights the street with them, main.js conLamps)
             const lamps = new Float32Array(nl * 3); nl = 0; for (let k = 0; k < GLOW.length; k += 9) if (GLOW[k + 8]) { lamps[nl++] = GLOW[k]; lamps[nl++] = GLOW[k + 1]; lamps[nl++] = GLOW[k + 2]; }
-            d.chunk = { tile: t, cx: ccx, cz: ccz, lamps, seats: d.seats, posts, gi: Math.floor((ccx - world.bx) / CH), gj: Math.floor((ccz - world.bz) / CH), lots: d.lots, lx0: 1e9, lz0: 1e9, lx1: -1e9, lz1: -1e9, mBase: mesh(sb), mProp: mesh(sbP), mBaseA: mesh(sbA), mGlow: mesh(glowB), lod1: null, m0: null, m0a: null, has0: false };
+            d.chunk = { tile: t, cx: ccx, cz: ccz, lamps, seats: d.seats, posts, gi: Math.floor((ccx - world.bx) / CH), gj: Math.floor((ccz - world.bz) / CH), lots: d.lots, lx0: 1e9, lz0: 1e9, lx1: -1e9, lz1: -1e9, vr: 80, wide: false, mBase: mesh(sb), mProp: mesh(sbP), mBaseA: mesh(sbA), mGlow: mesh(glowB), lod1: null, m0: null, m0a: null, has0: false };
             job.step = 1; job.lot = 0; sbL.reset();
             continue;
         }
@@ -896,7 +896,9 @@ export function chunkAt(x, z) { return CHM.get(Math.floor((x - world.bx) / CH) *
 const WIDE = [];
 function setReach(ch) {
     for (let l = 0; l < ch.lots.length; l++) { const L = ch.lots[l]; if (L.x0 < ch.lx0) ch.lx0 = L.x0; if (L.x1 > ch.lx1) ch.lx1 = L.x1; if (L.z0 < ch.lz0) ch.lz0 = L.z0; if (L.z1 > ch.lz1) ch.lz1 = L.z1; }
-    if (ch.lots.length && (ch.lx0 < ch.cx - CH * 1.5 || ch.lx1 > ch.cx + CH * 1.5 || ch.lz0 < ch.cz - CH * 1.5 || ch.lz1 > ch.cz + CH * 1.5)) WIDE.push(ch);
+    if (ch.lots.length && (ch.lx0 < ch.cx - CH * 1.5 || ch.lx1 > ch.cx + CH * 1.5 || ch.lz0 < ch.cz - CH * 1.5 || ch.lz1 > ch.cz + CH * 1.5)) { WIDE.push(ch); ch.wide = true; }
+    // (0.83.0) vr = how far round its middle it is drawn: a long building vanished while half of it was still in the picture (80 m round the middle, Marjane reaches 100)
+    if (ch.lots.length) { const x = Math.max(ch.cx - ch.lx0, ch.lx1 - ch.cx), z = Math.max(ch.cz - ch.lz0, ch.lz1 - ch.cz); ch.vr = Math.max(80, Math.sqrt(x * x + z * z) + 6); }
 }
 // (0.82.0) from its first to its last 0.8 m step, against every house it passes (it asked one chunk a step and saw through half of every house on a chunk's border)
 export function sightBlocked(ax, ay, az, bx, by, bz) {

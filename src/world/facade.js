@@ -313,14 +313,18 @@ export function awning(b, F, s0, s1, h, col) {
     const j = b.n - 4; for (let k = 0; k < 4; k++) b.f[(j + k) * 8 + 4] = (k === 0 || k === 3 ? s0 : s1);   // stripes continue on the valance
 }
 
+// (0.83.0) the terraces: whitewash, bare cement, red tiles, a few in dark felt (they were all dark: black slabs from a hillside or the air;
+// the reason: the sun's shadow map draws the simple houses, whose roof lies at the parapet's top, over the real one: 9 = DEPTH_VS lowers it)
+const ROOFS = [[L.plaster, [214, 210, 200]], [L.plaster, [156, 152, 145]], [L.plaster, [180, 174, 163]], [L.plaster, [172, 112, 84]], [L.plaster, [142, 138, 131]], [L.plaster, [196, 187, 170]], [L.plaster, [166, 161, 153]],
+    [L.plaster, [164, 118, 92]], [L.plaster, [206, 201, 191]], [L.plaster, [134, 131, 124]], [L.plaster, [172, 166, 154]], [L.roof, [196, 192, 184]]];
 export function roof(b, lot, R, poly, H, roofY, wc, lod, bare) {
     const nv = poly.length / 2;
     const tri = earcut(poly, null, 2);
-    const rc = [196, 192, 184];
+    const Q = ROOFS[lot.d === 11 ? 11 : Math.abs(Math.round(poly[0] * 7) + Math.round(poly[1] * 13)) % ROOFS.length], rc = Q[1], mat = Q[0];
     const base = b.n;
     for (let i = 0; i < nv; i++) {
         const x = poly[i * 2], z = poly[i * 2 + 1];
-        b.v(x, lod > 0 ? H : roofY, z, 0, 1, 0, (x - poly[0]) / 3, (z - poly[1]) / 3, rc[0], rc[1], rc[2], 230, L.roof, 0, 0, 0);
+        b.v(x, lod > 0 ? H : roofY, z, 0, 1, 0, (x - poly[0]) / 3, (z - poly[1]) / 3, rc[0], rc[1], rc[2], 230, mat, 0, 0, lod > 0 ? 9 : 0);
     }
     for (let i = 0; i < tri.length; i += 3) b.tri(base + tri[i], base + tri[i + 2], base + tri[i + 1]);
     if (lod > 0) return;

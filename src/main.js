@@ -2386,8 +2386,8 @@ function collect(G) {
     if (G.pvs) pvsAt(eye[0], eye[1], eye[2]); else pvsAt(0, 1e9, 0);
     for (let i = 0; i < ch.length; i++) {
         const c = ch[i], dx = c.cx - eye[0], dz = c.cz - eye[2], d = Math.sqrt(dx * dx + dz * dz);
-        if (d > far || !sphereVisible(PLANES, c.cx, eye[1], c.cz, 80)) continue;
-        if (!pvsSees(c.gi, c.gj)) { stats.pvsCut++; continue; }
+        if (d > far || !sphereVisible(PLANES, c.cx, eye[1], c.cz, c.vr)) continue;
+        if (!c.wide && !pvsSees(c.gi, c.gj)) { stats.pvsCut++; continue; }
         let k = nVis++;
         while (k > 0 && VISD[k - 1] > d) { VIS[k] = VIS[k - 1]; VISD[k] = VISD[k - 1]; k--; }
         VIS[k] = i; VISD[k] = d;
@@ -2413,7 +2413,7 @@ function shadowPass(fx, fz, fl) {
         lookAt(SVIEW, sx + L.sun[0] * 200, sy + L.sun[1] * 200, sz + L.sun[2] * 200, sx, sy, sz, 0, 1, 0);
         ortho(SPROJ, -E, E, -E, E, 20, 420); mul(SVPB, SPROJ, SVIEW); frustum(SPLANES, SVPB);
         SJOB.n = 0;
-        for (let i = 0; i < ch.length && SJOB.n < SJOB.list.length; i++) { const c = ch[i]; if (sphereVisible(SPLANES, c.cx, eye[1], c.cz, 70)) SJOB.list[SJOB.n++] = i; }
+        for (let i = 0; i < ch.length && SJOB.n < SJOB.list.length; i++) { const c = ch[i]; if (sphereVisible(SPLANES, c.cx, eye[1], c.cz, c.vr - 10)) SJOB.list[SJOB.n++] = i; }
         gl.bindFramebuffer(gl.FRAMEBUFFER, shadowBack.fb); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT);
     }
     const all = shadowSX === 1e9;                 // the very first map: all at once
@@ -2523,7 +2523,7 @@ function farShadow(vx, vz, fl) {
         if (sx !== F.sx || sz !== F.sz || sy !== F.sy || Math.abs(todNow - F.tod) >= 0.02 || (ch.length !== F.n && time - F.t > 3)) {
             F.on = true; F.k = 0; F.jx = sx; F.jz = sz; F.jy = sy; F.jt = todNow; F.n = ch.length; F.t = time;
             lookAt(SVIEW, sx + L.sun[0] * 420, sy + L.sun[1] * 420, sz + L.sun[2] * 420, sx, sy, sz, 0, 1, 0); ortho(SPROJ, -240, 240, -240, 240, 20, 900); mul(F.VPB, SPROJ, SVIEW); frustum(SPLANES, F.VPB);
-            F.list.length = 0; for (let i = 0; i < ch.length; i++) { const c = ch[i]; if (sphereVisible(SPLANES, c.cx, eye[1], c.cz, 70)) F.list.push(c); }
+            F.list.length = 0; for (let i = 0; i < ch.length; i++) { const c = ch[i]; if (sphereVisible(SPLANES, c.cx, eye[1], c.cz, c.vr - 10)) F.list.push(c); }
             gl.bindFramebuffer(gl.FRAMEBUFFER, F.b.fb); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT);
         }
     }

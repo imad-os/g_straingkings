@@ -127,6 +127,12 @@ Seven: four quadcopter circuits in parks, three RC plane courses over avenues. N
 
 The Tesla appears at one of five upmarket kerbs (only after Act 1 and character level 8). See [Vehicles](vehicles.md#the-tesla).
 
+## The rest of the city
+
+Since 0.83.0 the city outside the places described on this page follows the real map too: about 72,000 of its 115,000 houses stand on ground plans from open maps (the others are made up where the maps
+know nothing), with every mosque of the map with its minaret, 960 real cafés, bakeries, pharmacies,
+banks and shops with their names on the street they are on, and the avenues' planted middle strips. The colour of a house is its district's: nobody has a photo of each one.
+
 ## The seafront, the Marchan, Iberia and the east, as in real life
 
 Since 0.82.0 you can recognise:
