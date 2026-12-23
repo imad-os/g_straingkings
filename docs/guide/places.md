@@ -8,6 +8,20 @@ Every place below shows on the minimap and the city map unless you turned its ki
 
 Positions are given as the game's own map coordinates (x east, z south, metres) only where a place has no name you can see in the game.
 
+## The Grand Socco, as in real life
+
+Since 0.79.0 the **Grand Socco** (Place du Grand 9 Avril 1947) is built after the real square: the houses round it stand on their real
+outlines, with their real floors and colours as far as open photos show them. You can recognise:
+
+- the **mosque of Sidi Bou Abib** with its clock tower, the arcade with seven arches and the red minaret;
+- the gate **Bab Al Fahs**, which you walk and drive through to Rue d'Italie;
+- **Cinema Rif** (the Cinémathèque de Tanger) and its café tables;
+- the **fountain**, the palms, the araucarias, the lanterns and the flags;
+- the white palace of the **Mendoubia** gardens with its two cannons, and **St Andrew's church** up the hill.
+
+The cinema, the cafés and shops there carry their real names. They are scenery: nothing of the crime story happens in them. Cars now
+drive round the square too (Rue de la Liberté, Rue d'Angleterre, Rue de la Plage, Rue d'Italie, Rue San Francisco). The other well-known places follow one by one.
+
 ## Police stations
 
 | Station | Where |

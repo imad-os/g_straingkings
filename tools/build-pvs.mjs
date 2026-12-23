@@ -58,7 +58,7 @@ if (isMainThread) {
         }
     }
     console.log('height map', HX + ' x ' + HZ, nl, 'buildings', ((Date.now() - t0) / 1000).toFixed(0) + ' s');
-    const NW = process.argv.includes('--workers') ? +process.argv[process.argv.indexOf('--workers') + 1] : Math.max(1, os.cpus().length);
+    const NW = process.argv.includes('--workers') ? +process.argv[process.argv.indexOf('--workers') + 1] : Math.max(1, os.cpus().length >> 1);   // (half the cores: his PC gets hot)
     const out = new Uint8Array(COLS * ROWS * (1 + NB)), sabO = new SharedArrayBuffer(out.length), O = new Uint8Array(sabO);
     let done = 0;
     await new Promise(res => {

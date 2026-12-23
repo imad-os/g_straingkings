@@ -233,7 +233,7 @@ OpenStreetMap's buildings with their floors. To check first: how well they separ
 
 1. **Count what exists** (done 2026-12-22, table at the end of this step): photos and outlines per area, with a map of the gaps, so that the owner knows which photos would help.
 2. **One place as a trial**: the Grand Socco. Finished completely, then shown beside real photos. The others start when the owner says
-   it is right.
+   it is right. (Built 2026-12-22, 0.79.0, "Item 2, the result" below; **waits for the owner's word**.)
 3. **The places**, one release per group (a first list, the owner adds or removes):
    - Centre: Place de France, Boulevard Pasteur, the terrace with the cannons (Sour Al Maagazine), Boulevard Mohammed V, Place des Nations.
    - Grand Socco: the square, Sidi Bou Abid mosque, the cinema, the Mendoubia gardens, St Andrew's church.
@@ -298,6 +298,22 @@ street names and the map hidden and recognises it; "Measure and send" on the TV 
 | Cap Spartel lighthouse | **no** | 7 / 12 | 0 | 2 % / 0 % | 0 % | 71 (70) | 7 |
 | Caves of Hercules, Achakar | **no** | 14 / 54 | 1 | 8 % / 0 % | 0 % | 12 (9) | 8 |
 | Parc Perdicaris | **no** | 0 / 34 | 0 | 1 % / 0 % | 0 % | 0 (0) | 0 |
+
+### Item 2, the result (2026-12-22, 0.79.0): the Grand Socco
+
+How a place is made, for the next ones:
+
+- **`tools/lib/real-places.mjs`** says what a place is: its region, what is cleared, the cobbled parts, its landmarks (by points) and its real houses (by
+  their number in the open data) with floors, wall and shutter colours, kind of ground floor, windows and roof edge, read off photos.
+- **`node tools/build-city.mjs --places --workers 3`** builds only the tiles that touch a place (~30 s; `BLOCKS=<file>` keeps the cut blocks between runs), then
+  `node tools/build-pvs.mjs` (what is seen from where; ~4 min on his PC).
+- **`src/world/realfront.js`** draws a real house, **`src/world/landmarks.js`** the landmarks and what stands on the square, **`src/world/sheets.js`** the painted panels
+  and signs: one picture of 1024 x 1024 for the whole place, painted by code when he comes near, one draw.
+- **Traffic**: the map calls the streets round the square small ones, so no car had ever driven there. `lively()` in `landmarks.js` names the streets that are busy in real life.
+- Test: `tests/grand-socco.mjs` (solid, nothing in a street, through the gate, traffic, pictures).
+
+Not like the real one yet: the arch of Bab Al Fahs is wider (the game's street passes under it), the mosaics and carvings are simplified, the market
+inside the block south of the mosque is only its outer houses, and the side streets beyond the square keep the game's made-up houses.
 
 ## Step 9: the rest of Tangier
 

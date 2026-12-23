@@ -18,6 +18,7 @@ import zlib from 'node:zlib';
 import C from 'clipper-lib';
 import earcut from 'earcut';
 import { ORIGIN, toXY, DIST, DIST_IDS, districts, loadGround, lookAt, setIndustry, LAND_RECTS, OLD_BOX, BOX_WEST, NEW_PLACES, MANZEL } from './lib/city-common.mjs';
+import { realPlaces, inRegion, inClear, REAL } from './lib/real-places.mjs';
 import { surfaceGrid, surfaceAt } from '../src/world/surface.js';
 
 const OUT = 'assets/city', T = 256;                     // tile size
@@ -216,7 +217,45 @@ const shift = (paths, dx, dz) => paths.map(p => p.map(q => ({ X: q.X + Math.roun
 // ---------------------------------------------------------------- one city block -> street-facing lots (game frame)
 // The block (from the whole city's streets) is split along its sides into lots 7-19 m wide and one building deep; heights
 // by district, smoothed along the block (DESIGN.md 2.2). Deterministic per block.
-function buildBlock(id, rings) {                    // rings: [outer, ...holes] as [[x, z], ...] in the game frame
+// (step 8) the popular places (tools/lib/real-places.mjs): the made-up houses go where the real ones are known, the real outlines come in, cut to the
+// block (clear of the streets as the game has them); a side is a front if a street or open ground lies before it, never another house
+function realBlock(lots, Bk, cx, cz, bb, F, id) {
+    for (const PL of realPlaces()) {
+        if (PL.box[0] > bb[2] || PL.box[2] < bb[0] || PL.box[1] > bb[3] || PL.box[3] < bb[1]) continue;
+        const loc = PL.lots.map(l => ({ l, P: P(l.p.map(p => [p[0] - cx, p[1] - cz])) })), all = union(loc.map(q => q.P));
+        const keep = lots.filter(l => {
+            if (!inRegion(PL, l.cx, l.cz)) return true;
+            if (inClear(PL, l.cx, l.cz)) return false;
+            const me = [P(l.poly.map(p => [p[0] - cx, p[1] - cz]))]; let a = 0; for (const q of clip(C.ClipType.ctIntersection, me, all)) a += area(q);
+            if (a > area(me[0]) * 0.12) return false;
+            l.floors = Math.min(l.floors, PL.cap + (l.seed & 1) - 1); return true;
+        });
+        lots.length = 0; lots.push(...keep);
+        for (const q of loc) for (const piece of clip(C.ClipType.ctIntersection, [q.P], Bk)) {
+            if (area(piece) < (q.l.own ? 0.5 : 14)) continue;
+            let poly = simplify(U(C.Clipper.CleanPolygon(piece, 0.05 * S)), 0.12); if (poly.length < 3) continue;
+            if (signedArea(poly) < 0) poly.reverse();
+            let lx = 0, lz = 0; for (const p of poly) { lx += p[0]; lz += p[1]; } lx /= poly.length; lz /= poly.length;
+            const fronts = [], fy = []; let y0 = 1e9, top = -1e9; for (const p of poly) { const y = F.roadY(p[0], p[1]); y0 = Math.min(y0, y); top = Math.max(top, y); }
+            for (let i = 0; i < poly.length && fronts.length < 24; i++) {
+                const a = poly[i], b = poly[(i + 1) % poly.length], w = Math.hypot(b[0] - a[0], b[1] - a[1]); if (w < 0.9) continue;
+                const mx = (a[0] + b[0]) / 2 + (b[1] - a[1]) / w * 1.6, mz = (a[1] + b[1]) / 2 - (b[0] - a[0]) / w * 1.6;      // 1.6 m before the side
+                if (loc.some(o => o !== q && pip(o.l.p, mx + cx, mz + cz)) || keep.some(o => pip(o.poly, mx + cx, mz + cz))) continue;
+                let m = -1e9; for (let t = 0; t <= 4; t++) m = Math.max(m, F.roadY(a[0] + (b[0] - a[0]) * t / 4, a[1] + (b[1] - a[1]) * t / 4) + 0.15);
+                fronts.push(i); fy.push(m);
+            }
+            if (q.l.own) {                                                                        // (a landmark: the ground before its front, else the middle of what it stands on)
+                let g = (y0 + top) / 2;
+                if (q.l.face) { let best = 0; for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length], w = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = (b[1] - a[1]) / w, nz = -(b[0] - a[0]) / w, v = (nx * q.l.face[0] + nz * q.l.face[1]) * Math.min(1, w / 4);
+                    if (v > best) { best = v; g = -1e9; for (let t = 0; t <= 4; t++) g = Math.max(g, (q.l.green ? F.greenY : F.roadY)(a[0] + (b[0] - a[0]) * t / 4 + nx * 1.5, a[1] + (b[1] - a[1]) * t / 4 + nz * 1.5)); } } }
+                fronts.length = 0; fy.length = 0; fronts.push(0); fy.push(g + 0.15);
+            }
+            const st = F.streetNear(lx, lz);
+            lots.push({ poly: poly.map(p => [p[0] + cx, p[1] + cz]), cx: lx + cx, cz: lz + cz, fronts, fy, floors: q.l.n, y0: y0 - 0.6, shop: 0, cls: st.cls, nm: st.nm, dist: REAL, seed: q.l.seed, block: id });
+        }
+    }
+}
+function buildBlock(id, rings, noPlaces) {                    // rings: [outer, ...holes] as [[x, z], ...] in the game frame
     let seed = (id * 2654435761 + 97) >>> 0 || 1;
     const rnd = () => { seed ^= seed << 13; seed >>>= 0; seed ^= seed >> 17; seed ^= seed << 5; seed >>>= 0; return seed / 4294967296; };
     let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
@@ -281,13 +320,15 @@ function buildBlock(id, rings) {                    // rings: [outer, ...holes] 
     if (Math.hypot(Math.max(x0, Math.min(x1, MANZEL.c[0])) - MANZEL.c[0], Math.max(z0, Math.min(z1, MANZEL.c[1])) - MANZEL.c[1]) < MANZEL.r)
         manzelFill(lots, local, outline, sides, cx, cz, F, rnd, DIST_IDS.indexOf('manzel'), id, open);
     for (let pass = 0; pass < 2; pass++) for (let i = 1; i < lots.length; i++) if (lots[i].floors < 15) lots[i].floors = Math.max(lots[i - 1].floors - 3, Math.min(lots[i - 1].floors + 3, lots[i].floors));
+    for (const l of lots) l.floors = Math.max(l.min, Math.min(l.max, l.floors));
+    if (!noPlaces) realBlock(lots, Bk, cx, cz, [x0, z0, x1, z1], F, id);
     let fsum = 0, ymin = 1e9;
-    for (const l of lots) { l.floors = Math.max(l.min, Math.min(l.max, l.floors)); fsum += l.floors; ymin = Math.min(ymin, l.y0); }
+    for (const l of lots) { fsum += l.floors; ymin = Math.min(ymin, l.y0); }
     // the skyline seen from far: the outline of the block's buildings (merged), simple (8 m, at most 48 corners), its roof
     // cut into triangles here; a park or a square in the block stays open
     const hulls = [];
     if (lots.length) {
-        const merged = offsetClosed(union(lots.map(l => P(l.poly.map(p => [p[0] - cx, p[1] - cz])))), 1.5);
+        const merged = offsetClosed(union(lots.filter(l => l.floors).map(l => P(l.poly.map(p => [p[0] - cx, p[1] - cz])))), 1.5);
         for (const m of offsetClosed(merged, -1.5)) {
             if (area(m) < 150 || C.Clipper.Area(m) < 0) continue;
             const o = U(m);
@@ -326,8 +367,8 @@ function manzelFill(lots, local, outline, sides, cx, cz, F, rnd, di, id, open) {
 
 // ---------------------------------------------------------------- one tile: ground, curbs, props (the lots come from the blocks)
 // ground kinds (src/world/world.js GROUND): 0 asphalt, 1 pavement, 2 block floor, 3 lane (cobbles), 4 lawn, 5 sand, 6 square, 7 quay
-const GK = { asphalt: 0, pave: 1, yard: 2, lane: 3, green: 4, sand: 5, square: 6, quay: 7 };
-function buildTile(ti, tj, lotPolys) {
+const GK = { asphalt: 0, pave: 1, yard: 2, lane: 3, green: 4, sand: 5, square: 6, quay: 7, setts: 11, plaza: 12 };       // (11, 12: 8 to 10 are the towns' earth and the game's own shore)
+function buildTile(ti, tj, lotPolys, noPlaces) {
     let seed = ((ti - BOX_WEST) * 7919 + tj * 104729 + 12345) >>> 0 || 1;     // (the old grid's numbers: 0.9.0 grew it west)
     const rnd = () => { seed ^= seed << 13; seed >>>= 0; seed ^= seed >> 17; seed ^= seed << 5; seed >>>= 0; return seed / 4294967296; };
     const TX0 = BOX.x0 + ti * T - ORIGIN[0], TZ0 = BOX.z0 + tj * T - ORIGIN[1];
@@ -365,13 +406,16 @@ function buildTile(ti, tj, lotPolys) {
     if (beachA.length) { const g = AP(beachA); surf.sand = clip(I, open, g); open = clip(D, open, g); }
     if (squareA.length) { const g = AP(squareA); surf.square = clip(I, open, g); open = clip(D, open, g); }
     surf.yard = open;
+    // (step 8) in a popular place: what lies between the houses is paved, and its streets are cobbled where the real ones are
+    const PLS = noPlaces ? [] : realPlaces().filter(q => q.box[0] < TX0 + T && q.box[2] > TX0 && q.box[1] < TZ0 + T && q.box[3] > TZ0);
+    for (const q of PLS) { const rg = [P(q.region.map(p => [p[0] - CX, p[1] - CZ]))]; surf.plaza = union((surf.plaza || []).concat(clip(I, surf.yard.concat(surf.square || []), rg))); surf.yard = clip(D, surf.yard, rg); if (surf.square) surf.square = clip(D, surf.square, rg); if (surf.pave) { surf.plaza = surf.plaza.concat(clip(I, surf.pave, rg)); surf.pave = clip(D, surf.pave, rg); } }
     if (pierParts.length) surf.quay = clip(D, clip(I, union(pierParts), TILE), union(land.concat(streets)));
     // heights: streets and everything near them follow the street surface; a beach slopes down to the water
     const QUAY = SEA + 2.0;
     const sandY = (x, z) => { const [y, d] = F.roadYD(x, z); const k = Math.max(0, Math.min(1, (d - 6) / 35)), s = k * k * (3 - 2 * k); return Math.max(SEA + 0.08, (y + 0.15) * (1 - s) + (SEA + 0.08) * s); };
-    const yOf = { asphalt: (x, z) => roadY(x, z), pave: (x, z) => roadY(x, z) + 0.15, lane: (x, z) => roadY(x, z) + 0.15, yard: (x, z) => roadY(x, z) + 0.15,
+    const yOf = { asphalt: (x, z) => roadY(x, z), setts: (x, z) => roadY(x, z), plaza: (x, z) => roadY(x, z) + 0.15, pave: (x, z) => roadY(x, z) + 0.15, lane: (x, z) => roadY(x, z) + 0.15, yard: (x, z) => roadY(x, z) + 0.15,
         green: greenY, square: (x, z) => roadY(x, z) + 0.15, sand: sandY, quay: () => QUAY };
-    const CELLS = { asphalt: 16, pave: 16, lane: 16, square: 16, yard: 32, green: 32, sand: 32, quay: 32 };
+    const CELLS = { asphalt: 16, setts: 16, plaza: 16, pave: 16, lane: 16, square: 16, yard: 32, green: 32, sand: 32, quay: 32 };
     function cellMesh(paths, yf, CELL) {
         const pos = [], idx = [];
         if (!paths || !paths.length) return { pos, idx };
@@ -391,7 +435,8 @@ function buildTile(ti, tj, lotPolys) {
         }
         return { pos, idx };
     }
-    const meshes = [];
+    const meshes = [], ASPH = surf.asphalt;
+    if (PLS.length) { const st = PLS.flatMap(q => q.setts.map(g => P(g.map(p => [p[0] - CX, p[1] - CZ])))); surf.setts = clip(I, ASPH, st); surf.asphalt = clip(D, ASPH, st); }
     for (const k of Object.keys(GK)) if (surf[k] && surf[k].length) { const m = cellMesh(surf[k], yOf[k], CELLS[k]); if (m.idx.length) meshes.push({ kind: GK[k], ...m }); }
     // the ground as drawn, for what stands on it: lamps, palms, trees and parked cars go exactly on the triangle under them
     // (the one nearest the height they would have: bridges), else that height (the game's terrain there)
@@ -429,7 +474,7 @@ function buildTile(ti, tj, lotPolys) {
     };
     const TS = [];
     const curbs = [];
-    for (const p of surf.asphalt) {
+    for (const p of ASPH) {
         const q = U(p);
         for (let i = 0; i < q.length; i++) {
             const a = q[i], b = q[(i + 1) % q.length];
@@ -589,7 +634,9 @@ function buildTile(ti, tj, lotPolys) {
         if (!p[4]) { keepP.push(p); continue; }
         trees.push([p[0], p[1], p[2], (Math.round(p[0] * 7 + p[2] * 13) & 255), Math.max(1.8, Math.min(2.8, lotDist(p[0], p[2]) + 0.7))]);
     }
-    return { ti, tj, cx: CX, cz: CZ, meshes, curbs, walls, lamps, palms: keepP, parked, trees };
+    // (step 8) a popular place has its own trees and palms where the real ones stand (src/world/landmarks.js)
+    const free = (p) => !PLS.some(q => q.trees !== false && inClear(q, p[0] + CX, p[2] + CZ) && !inArea(AREAS[0].filter(a => DENSE[a.kind] <= 12), p[0] + CX, p[2] + CZ));
+    return { ti, tj, cx: CX, cz: CZ, meshes, curbs, walls, lamps, palms: keepP.filter(free), parked, trees: trees.filter(free) };
 }
 
 // ---------------------------------------------------------------- binary writer
@@ -632,6 +679,19 @@ function writeTile(t, lots) {
     w.u32(t.trees.length); for (const p of t.trees) { w.i16(cm(p[0])); w.i16(cm(p[1])); w.i16(cm(p[2])); w.u8(p[3]); w.u8(Math.round(p[4] * 10)); }
     W.ctx = 'walls ' + t.ti + '_' + t.tj; w.u32(t.walls.length / 6); for (const v of t.walls) w.i16(cm(v));
     return w.done();
+}
+function putGz(f, buf) {                                    // (packed bytes differ between versions of Node: the same content is not written again)
+    f = path.join(OUT, f); if (fs.existsSync(f) && zlib.gunzipSync(fs.readFileSync(f)).equals(buf)) return;
+    fs.writeFileSync(f, zlib.gzipSync(buf, { level: 9 }));
+}
+function readHulls() {                                      // far.bin as written below
+    const b = zlib.gunzipSync(fs.readFileSync(path.join(OUT, 'far.bin'))), out = []; let k = 4;
+    for (let n = b.readUInt32LE(0); n > 0; n--) {
+        k += 4; const c = b[k], h = b[k + 1], y = b.readInt16LE(k + 2) / 10, d = b[k + 4], p = []; k += 5;
+        for (let i = 0; i < c; i++, k += 8) p.push([b.readFloatLE(k), b.readFloatLE(k + 4)]);
+        const t = b[k++] * 3; out.push({ p, h, y, d, tri: [...b.subarray(k, k + t)] }); k += t;
+    }
+    return out;
 }
 const tileOf = (x, z) => [Math.floor((x + ORIGIN[0] - BOX.x0) / T), Math.floor((z + ORIGIN[1] - BOX.z0) / T)];
 const emptyTile = (ti, tj) => ({ ti, tj, cx: BOX.x0 + ti * T - ORIGIN[0] + T / 2, cz: BOX.z0 + tj * T - ORIGIN[1] + T / 2, meshes: [], curbs: [], walls: [], lamps: [], palms: [], parked: [], trees: [] });
@@ -681,8 +741,8 @@ if (!isMainThread) {
     parentPort.on('message', (job) => {
         if (job === 'exit') process.exit(0);
         try {
-            if (job.type === 'block') parentPort.postMessage({ job, ...buildBlock(job.id, job.rings) });
-            else parentPort.postMessage({ job: { type: job.type, ti: job.ti, tj: job.tj }, tile: buildTile(job.ti, job.tj, job.lots) });
+            if (job.type === 'block') parentPort.postMessage({ job, ...buildBlock(job.id, job.rings, job.np) });
+            else parentPort.postMessage({ job: { type: job.type, ti: job.ti, tj: job.tj }, tile: buildTile(job.ti, job.tj, job.lots, job.np) });
         } catch (e) { parentPort.postMessage({ job, err: String(e.stack || e) }); }
     });
 } else {
@@ -702,16 +762,21 @@ if (!isMainThread) {
     });
     // --index: only the index, the roads and the terrain (traffic lights, places, names), the tiles kept as they are
     const INDEX_ONLY = args.includes('--index');
+    // --places: only the tiles that touch a popular place (tools/lib/real-places.mjs), with the skyline of their blocks; every other file stays as it is
+    const PLACES_ONLY = args.includes('--places'), PBOX = PLACES_ONLY ? realPlaces().map(p => p.box) : [];
+    const touches = (b, m) => PBOX.some(q => q[0] - m < b[2] && q[2] + m > b[0] && q[1] - m < b[3] && q[3] + m > b[1]);
     let tiles, hulls;
     if (INDEX_ONLY) tiles = JSON.parse(fs.readFileSync(path.join(OUT, 'index.json'), 'utf8')).tiles;
     else {
         // 1. the city's blocks: what the streets (with their pavements) and the lanes leave of the land in the city's box
-        const { paveParts, asphaltParts, laneParts } = streetParts(ROADS, JUNCS);
-        const streets = union(paveParts.concat(asphaltParts, laneParts));
-        console.log('streets merged', ((Date.now() - t0) / 1000).toFixed(0) + ' s');
-        const bt = tree(C.ClipType.ctDifference, LAND, streets);
-        const blockJobs = [];
-        (function walk(n) { for (const ch of n.Childs()) { if (!ch.IsHole() && area(ch.Contour()) >= 60) blockJobs.push({ type: 'block', id: blockJobs.length, a: area(ch.Contour()), rings: [U(ch.Contour())].concat(ch.Childs().filter(h => h.IsHole()).map(h => U(h.Contour()))) }); walk(ch); } })(bt);
+        // (BLOCKS=<file>: the blocks cut once are kept there and read again: ~100 s less while a place is being drawn; the streets must be the same)
+        const KEEP = process.env.BLOCKS, have = KEEP && fs.existsSync(KEEP) ? JSON.parse(fs.readFileSync(KEEP, 'utf8')) : null;
+        const { paveParts, asphaltParts, laneParts } = have ? {} : streetParts(ROADS, JUNCS);
+        const streets = have ? null : union(paveParts.concat(asphaltParts, laneParts));
+        if (!have) console.log('streets merged', ((Date.now() - t0) / 1000).toFixed(0) + ' s');
+        const blockJobs = have || [];
+        if (!have) (function walk(n) { for (const ch of n.Childs()) { if (!ch.IsHole() && area(ch.Contour()) >= 60) blockJobs.push({ type: 'block', id: blockJobs.length, a: area(ch.Contour()), rings: [U(ch.Contour())].concat(ch.Childs().filter(h => h.IsHole()).map(h => U(h.Contour()))) }); walk(ch); } })(tree(C.ClipType.ctDifference, LAND, streets));
+        if (KEEP && !have) fs.writeFileSync(KEEP, JSON.stringify(blockJobs));
         // 0.9.0: every block that was there keeps its id (its seed: the same lots and heights); new ones get new ids
         if (!args.includes('--dump-blocks') && fs.existsSync('data/city/blocks-ref.json')) {
             const ref = new Map(); let next = 0;
@@ -726,6 +791,12 @@ if (!isMainThread) {
         if (args.includes('--dump-blocks')) {                  // the blocks' ids as built now (kept by later builds: tools/lib/city-common.mjs)
             const ref = blockJobs.map((b, i) => { let x = 0, z = 0; for (const p of b.rings[0]) { x += p[0]; z += p[1]; } return [Math.round(x / b.rings[0].length * 10) / 10, Math.round(z / b.rings[0].length * 10) / 10, Math.round(b.a), b.id]; });
             fs.writeFileSync('data/city/blocks-ref.json', JSON.stringify(ref)); console.log('blocks-ref', ref.length); process.exit(0);
+        }
+        const redo = [];
+        if (PLACES_ONLY) {
+            const bb = b => b.rings[0].reduce((q, p) => [Math.min(q[0], p[0]), Math.min(q[1], p[1]), Math.max(q[2], p[0]), Math.max(q[3], p[1])], [1e9, 1e9, -1e9, -1e9]);
+            for (const b of blockJobs) { b.bb = bb(b); if (touches(b.bb, 0)) redo.push(b.rings); }
+            blockJobs.splice(0, blockJobs.length, ...blockJobs.filter(b => touches(b.bb, 2 * T)));
         }
         console.log('blocks', blockJobs.length, ((Date.now() - t0) / 1000).toFixed(0) + ' s, workers', NW, 'origin', ORIGIN, 'Y0', Y0);
         const lotsBy = new Map(); hulls = [];
@@ -744,8 +815,11 @@ if (!isMainThread) {
         for (const k of lotsBy.keys()) { const [i, j] = k.split('_').map(Number); if (i >= 0 && j >= 0 && i < NX && j < NZ) has[j * NX + i] = 1; }
         const tileJobs = [];
         const lotsNear = (i, j) => { const out = []; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const l of lotsBy.get((i + a) + '_' + (j + b)) || []) out.push(l.poly.flat()); return out; };
-        for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) if (has[j * NX + i]) tileJobs.push({ type: 'tile', ti: i, tj: j, lots: lotsNear(i, j) });
-        fs.rmSync(path.join(OUT, 't'), { recursive: true, force: true });
+        for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) if (has[j * NX + i]) {
+            const x = BOX.x0 + i * T - ORIGIN[0], z = BOX.z0 + j * T - ORIGIN[1]; if (PLACES_ONLY && !touches([x, z, x + T, z + T], 0)) continue;
+            tileJobs.push({ type: 'tile', ti: i, tj: j, lots: lotsNear(i, j) });
+        }
+        if (!PLACES_ONLY) fs.rmSync(path.join(OUT, 't'), { recursive: true, force: true });
         fs.mkdirSync(path.join(OUT, 't'), { recursive: true });
         tiles = [];
         let bytes = 0, tris = 0;
@@ -758,6 +832,14 @@ if (!isMainThread) {
             tiles.push([t.ti, t.tj, bin.length]); bytes += bin.length; for (const g of t.meshes) tris += g.idx.length / 3;
         });
         console.log('tiles', tiles.length, (bytes / 1048576).toFixed(1) + ' MB', tris + ' ground triangles', ((Date.now() - t0) / 1000).toFixed(0) + ' s');
+        if (PLACES_ONLY) {
+            const now = new Set(tiles.map(t => t[0] + '_' + t[1])), old = JSON.parse(fs.readFileSync(path.join(OUT, 'index.json'), 'utf8')).tiles;
+            tiles = tiles.concat(old.filter(t => !now.has(t[0] + '_' + t[1])));
+            // the skyline: the hulls of the blocks built again are changed for their new ones, the others kept (they carry no block number: by where they stand)
+            const inBlock = (x, z) => redo.some(r => pip(r[0], x, z) && !r.slice(1).some(h => pip(h, x, z))), kept = readHulls().filter(h => { let x = 0, z = 0; for (const p of h.p) { x += p[0]; z += p[1]; } return !inBlock(x / h.p.length, z / h.p.length); });
+            const mine = hulls.filter(h => { let x = 0, z = 0; for (const p of h.p) { x += p[0]; z += p[1]; } return inBlock(x / h.p.length, z / h.p.length); });
+            console.log('hulls kept', kept.length, 'new', mine.length); hulls = kept.concat(mine);
+        }
         // 3. the skyline (one hull per block), the terrain (40 m), the roads (people, traffic), the index
         const fw = new W(); fw.u32(hulls.length);
         for (const h of hulls) {
@@ -766,12 +848,12 @@ if (!isMainThread) {
             for (const q of h.p) { fw.f32(q[0]); fw.f32(q[1]); }
             fw.u8(h.tri.length / 3); for (const i of h.tri) fw.u8(i);                 // the roof's triangles
         }
-        fs.writeFileSync(path.join(OUT, 'far.bin'), zlib.gzipSync(fw.done(), { level: 9 }));
+        putGz('far.bin', fw.done());
     }
     const TG = 40, tx0 = TX0G, tz0 = BOX.z0 - 800, tnx = Math.ceil((BOX.x1 + 800 - TX0G) / TG) + 1, tnz = Math.ceil((BOX.z1 - BOX.z0 + 1600) / TG) + 1;
     const tw = new W(); tw.f32(tx0 - ORIGIN[0]); tw.f32(tz0 - ORIGIN[1]); tw.f32(TG); tw.u16(tnx); tw.u16(tnz);
     for (let j = 0; j < tnz; j++) for (let i = 0; i < tnx; i++) tw.i16(Math.round((groundAbs(tx0 + i * TG, tz0 + j * TG) - Y0) * 10));
-    fs.writeFileSync(path.join(OUT, 'terrain.bin'), zlib.gzipSync(tw.done(), { level: 9 }));
+    putGz('terrain.bin', tw.done());
     // roads.bin 'SKR2': per street its class, half width, flags (1 one-way, 2 roundabout, 4 steps, 8 lane), pavement, name and
     // its centre line simplified (0.25 m across, 0.12 m in height): the first point as 3 x f32, then steps of int16 dm (x, z)
     // and the height as int16 cm
@@ -791,7 +873,7 @@ if (!isMainThread) {
     rw.u32(PL.length); for (const J of PL) { rw.f32(J.x); rw.f32(J.z); rw.u8(Math.round(J.r * 10)); }
     // then every junction for the street surface (src/world/surface.js): u32 count, per junction x, z (f32), radius (u8 dm), height (i16 cm)
     rw.u32(JUNCS.length); for (const J of JUNCS) { rw.f32(J.x); rw.f32(J.z); rw.u8(Math.min(255, Math.round(J.r * 10))); rw.i16(J.y * 100); }
-    fs.writeFileSync(path.join(OUT, 'roads.bin'), zlib.gzipSync(rw.done(), { level: 9 }));
+    putGz('roads.bin', rw.done());
     console.log('road points', npts, 'of', ROADS.reduce((s, r) => s + r.pts.length, 0));
     fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify({
         v: 2, license: 'Streets, lanes, parks, coast: (c) OpenStreetMap contributors, ODbL 1.0 (main streets through imad-os/g_taxi). Heights: AWS Terrain Tiles.',

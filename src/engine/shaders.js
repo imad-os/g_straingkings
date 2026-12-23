@@ -1187,6 +1187,6 @@ uniform sampler2D u_sign;
 void main() {
     vec3 albedo = texture(u_sign, v_uv).rgb;
     vec3 c = lightIt(albedo, normalize(v_n));
-    c = mix(c, albedo * albedo * 1.7, u_night * 0.85);
+    c = mix(c, albedo * albedo * 1.7, u_night * 0.85 * v_col.r);          // (step 8: a carved panel does not shine: its colour's red says how much)
     finish(c);
 }`;

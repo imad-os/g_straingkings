@@ -6,6 +6,8 @@
 import earcut from 'earcut';
 import { rng } from '../engine/math.js';
 import { L } from './materials.js';
+import { REAL } from './real.js';
+import { realLot, realHeight } from './realfront.js';
 
 // colours (screen gamma, 0..255): whitewash, cream, ochre, pale yellow, sand, pale blue-grey, rose
 const WALLS = [[236, 232, 222], [232, 222, 198], [214, 182, 128], [230, 212, 160], [212, 196, 170], [200, 210, 214], [222, 196, 186], [244, 242, 236]];
@@ -42,10 +44,10 @@ const D_BARE = [[178, 176, 170], [168, 164, 156], [190, 184, 172]];
 const D_BAND = [[72, 108, 148], [168, 112, 66], [86, 118, 88], [140, 138, 132], [150, 60, 52], [60, 120, 140]];
 const D_DOORS = [[42, 96, 150], [46, 116, 84], [150, 44, 40], [60, 62, 66], [200, 196, 186], [30, 120, 160], [120, 70, 40]];
 
-export function buildingHeight(lot) { return lot.d === DOUAR ? (lot.n ? DH + (lot.n - 1) * 3.0 + DP : 2.2) : GROUND + (lot.n - 1) * FLOOR + PARAPET; }
+export function buildingHeight(lot) { return lot.d === REAL ? realHeight(lot) : lot.d === DOUAR ? (lot.n ? DH + (lot.n - 1) * 3.0 + DP : 2.2) : GROUND + (lot.n - 1) * FLOOR + PARAPET; }
 
 // one wall quad in facade space: s0..s1 along, h0..h1 up, at depth d (normal = the wall's outward n, or `nx, nz` given)
-function wall(b, F, s0, s1, h0, h1, d, col, ao, layer, kind, rnd, extra, uvMode) {
+export function wall(b, F, s0, s1, h0, h1, d, col, ao, layer, kind, rnd, extra, uvMode) {
     const ax = F.ax + F.tx * s0 + F.nx * d, az = F.az + F.tz * s0 + F.nz * d;
     const bx = F.ax + F.tx * s1 + F.nx * d, bz = F.az + F.tz * s1 + F.nz * d;
     let u0, u1, v0, v1;
@@ -57,7 +59,7 @@ function wall(b, F, s0, s1, h0, h1, d, col, ao, layer, kind, rnd, extra, uvMode)
     b.quad(i0, i1, i2, i3);
 }
 // a quad facing along the wall (the sides of a recess or a ledge): from s at depth d0..d1, facing `dir` (+1 = +t)
-function side(b, F, s, h0, h1, d0, d1, dir, col, ao, layer, kind) {
+export function side(b, F, s, h0, h1, d0, d1, dir, col, ao, layer, kind) {
     const nx = F.tx * dir, nz = F.tz * dir;
     const x0 = F.ax + F.tx * s + F.nx * d0, z0 = F.az + F.tz * s + F.nz * d0, x1 = F.ax + F.tx * s + F.nx * d1, z1 = F.az + F.tz * s + F.nz * d1;
     const i0 = b.v(x0, h0, z0, nx, 0, nz, d0 / 2, (h0 - F.base) / 2, col[0], col[1], col[2], ao, layer, kind, 0, 0);
@@ -67,7 +69,7 @@ function side(b, F, s, h0, h1, d0, d1, dir, col, ao, layer, kind) {
     b.quad(i0, i1, i2, i3);
 }
 // a horizontal quad (top of a ledge, a sill, a balcony slab) from s0..s1 and depth d0..d1 at height h, facing up or down
-function flat(b, F, s0, s1, d0, d1, h, up, col, ao, layer, kind) {      // (no arrays: it runs for every ledge, sill and slab)
+export function flat(b, F, s0, s1, d0, d1, h, up, col, ao, layer, kind) {      // (no arrays: it runs for every ledge, sill and slab)
     const ny = up ? 1 : -1, x0 = F.ax + F.tx * s0, z0 = F.az + F.tz * s0, x1 = F.ax + F.tx * s1, z1 = F.az + F.tz * s1;
     const i0 = b.v(x0 + F.nx * d0, h, z0 + F.nz * d0, 0, ny, 0, s0 / 2, d0 / 2, col[0], col[1], col[2], ao, layer, kind, 0, 0);
     const i1 = b.v(x1 + F.nx * d0, h, z1 + F.nz * d0, 0, ny, 0, s1 / 2, d0 / 2, col[0], col[1], col[2], ao, layer, kind, 0, 0);
@@ -76,7 +78,7 @@ function flat(b, F, s0, s1, d0, d1, h, up, col, ao, layer, kind) {      // (no a
     b.quad(i0, i1, i2, i3);
 }
 // a ledge (moulding) along the whole facade: front face, top, underside
-function ledge(b, F, s0, s1, h, hgt, out, col, ca, cb) {        // (0.76.0: ca / cb: another street front begins at that end: round the corner; else its end is closed)
+export function ledge(b, F, s0, s1, h, hgt, out, col, ca, cb) {        // (0.76.0: ca / cb: another street front begins at that end: round the corner; else its end is closed)
     if (ca) s0 -= out; else side(b, F, s0, h, h + hgt, 0, out, -1, col, 215, L.plaster, 0);
     if (cb) s1 += out; else side(b, F, s1, h, h + hgt, 0, out, 1, col, 215, L.plaster, 0);
     wall(b, F, s0, s1, h, h + hgt, out, col, 235, L.plaster, 0, 0, 0);
@@ -86,7 +88,7 @@ function ledge(b, F, s0, s1, h, hgt, out, col, ca, cb) {        // (0.76.0: ca /
 // (0.76.0) a wall whose windows the shader draws (shaders.js wallWindows): bays as wide and floors as high as the real ones of facade(), so a
 // far wall and its near one agree. code = its shutters' and frames' colours + a seed; ex = floors + 32 street front + 64 shops + 128 stone foot
 const WX = 0.006;                                       // (the pieces of one wall lap this far over each other; never past the wall's own ends: a fin on the neighbour's house)
-function winwall(b, F, H, top, n, col, ao, layer, code, ex) {
+export function winwall(b, F, H, top, n, col, ao, layer, code, ex) {
     const us = 1.75 * Math.max(1, Math.round(F.w / 3.6)) / F.w, y0 = F.base, v0 = (y0 - top - GROUND + FLOOR) / 2, v1 = (H - top - GROUND + FLOOR) / 2, e = Math.min(31, n) + ex;
     const ax = F.ax, az = F.az, bx = F.bx, bz = F.bz, u0 = 0, u1 = F.w * us;
     const i0 = b.v(ax, y0, az, F.nx, 0, F.nz, u0, v0, col[0], col[1], col[2], ao, layer, 7, code, e), i1 = b.v(bx, y0, bz, F.nx, 0, F.nz, u1, v0, col[0], col[1], col[2], ao, layer, 7, code, e);
@@ -94,7 +96,7 @@ function winwall(b, F, H, top, n, col, ao, layer, code, ex) {
     b.quad(i0, i1, i2, i3);
 }
 // a wall from h0 to h1 with rectangular openings [s0, s1, hb, ht] recessed by `rec`: the pieces around them + the reveals
-function wallWithOpenings(b, F, s0, s1, h0, h1, ops, rec, col, layer) {
+export function wallWithOpenings(b, F, s0, s1, h0, h1, ops, rec, col, layer) {
     let s = s0;
     for (const o of ops) {
         if (o[0] > s) wall(b, F, s > s0 ? s - WX : s, o[0], h0, h1 + WX, 0, col, 255, layer, 0, 0, 0);         // (0.76.0: every piece laps 6 mm over the next, same wall, same picture:
@@ -111,7 +113,7 @@ function wallWithOpenings(b, F, s0, s1, h0, h1, ops, rec, col, layer) {
 }
 
 // facade frame for polygon edge i: origin, along t, outward n, length w
-function frame(poly, i, base) {
+export function frame(poly, i, base) {
     const n = poly.length / 2, j = (i + 1) % n;
     const ax = poly[i * 2], az = poly[i * 2 + 1], bx = poly[j * 2], bz = poly[j * 2 + 1];
     const w = Math.hypot(bx - ax, bz - az) || 1, tx = (bx - ax) / w, tz = (bz - az) / w;
@@ -119,7 +121,7 @@ function frame(poly, i, base) {
 }
 // (0.76.0) behind a front's corner, 1 cm inside: a narrow strip from the wall F to the next one Q. The front is cut into pieces and its neighbour is
 // not, so the edges they share have pinholes; now the wall's own colour shows there, not the sky
-function cornerStrip(b, F, Q, h0, h1, H, stone, base, wc) {
+export function cornerStrip(b, F, Q, h0, h1, H, stone, base, wc) {
     if (F.nx * Q.tx + F.nz * Q.tz > -0.1) return;              // (an inner corner, or nearly straight)
     const x0 = F.bx - F.tx * 0.04 - F.nx * 0.01, z0 = F.bz - F.tz * 0.04 - F.nz * 0.01, x1 = F.bx + Q.tx * 0.04 - Q.nx * 0.01, z1 = F.bz + Q.tz * 0.04 - Q.nz * 0.01;
     let nx = F.nx + Q.nx, nz = F.nz + Q.nz; const l = Math.sqrt(nx * nx + nz * nz) || 1; nx /= l; nz /= l;
@@ -133,6 +135,7 @@ function cornerStrip(b, F, Q, h0, h1, H, stone, base, wc) {
 
 export function buildLot(b, bA, lot, lod) {
     if (lot.mil) return;                                    // (a military base's wall: drawn by src/world/bases.js)
+    if (lot.d === REAL) { realLot(b, bA, lot, lod); return; }     // (step 8: a real building of Tangier)
     const R = rng(lot.k + 17);
     const poly = lot.p, nv = poly.length / 2;
     const top = (lot.fy && lot.fy.length ? Math.max.apply(null, lot.fy) : lot.y + 0.75);   // floors start above every street they face
@@ -203,7 +206,7 @@ function facade(b, bA, F, lot, R, top, H, wc, shutter, fcol, streetY, ca, cb, Fa
                 const ww = Math.min(1.3, c - a - 0.5), m = (a + c) / 2;
                 const op = [m - ww / 2, m + ww / 2, streetY + 1.1, streetY + 3.0];
                 wallWithOpenings(b, F, a, c, streetY, g1, [op], 0.22, stone, BASE);
-                window(b, bA, F, op, 0.22, fcol, shutter, R, 0, false);
+                windowIn(b, bA, F, op, 0.22, fcol, shutter, R, 0, false);
             }
         }
     }
@@ -222,7 +225,7 @@ function facade(b, bA, F, lot, R, top, H, wc, shutter, fcol, streetY, ca, cb, Fa
         if (lot.d === 9) for (let k = 0; k < nb; k++) wallWithOpenings(b, F, k * bw, (k + 1) * bw, h0, h1, [ops[k]], 0.24, manzelBay(lot, k, wc), L.plaster);
         else wallWithOpenings(b, F, 0, F.w, h0, h1, ops, 0.24, wc, L.plaster);
         for (let k = 0; k < nb; k++) {
-            window(b, bA, F, ops[k], 0.24, fcol, shutter, R, f, wins[k]);
+            windowIn(b, bA, F, ops[k], 0.24, fcol, shutter, R, f, wins[k]);
             if (wins[k]) balcony(b, bA, F, ops[k][0] - 0.35, ops[k][1] + 0.35, h0, wc);
         }
         if (f === lot.n - 1 || (f % 3 === 0)) ledge(b, F, 0, F.w, h1 - 0.12, 0.14, 0.1, wc, ca, cb);
@@ -235,7 +238,7 @@ function facade(b, bA, F, lot, R, top, H, wc, shutter, fcol, streetY, ca, cb, Fa
 
 // (0.76.0) a shop's roll-down shutter: down to the pavement, painted, its roller's box above, a heavy bottom rail with the lock
 const ROLL = [[190, 190, 186], [168, 176, 182], [120, 146, 164], [128, 152, 130], [176, 158, 132], [150, 110, 96], [198, 194, 180]];
-function rolling(b, F, a, c, y, top, k) {
+export function rolling(b, F, a, c, y, top, k) {
     const col = ROLL[(k * 7 >>> 0) % ROLL.length], dk = [col[0] * 0.55 | 0, col[1] * 0.55 | 0, col[2] * 0.55 | 0], m = (a + c) / 2;
     wall(b, F, a, c, y + 0.02, top, -0.12, col, 228, L.rolling, 0, 0, 0);
     wall(b, F, a, c, top - 0.3, top, -0.03, dk, 235, 0, 2, 0, 0); flat(b, F, a, c, -0.12, -0.03, top - 0.3, false, dk, 130, 0, 2);
@@ -244,7 +247,7 @@ function rolling(b, F, a, c, y, top, k) {
 }
 // (0.76.0) a house door: two leaves with raised panels in a painted frame, a light over them, a brass handle
 const DOORS = [[84, 56, 38], [54, 82, 62], [50, 72, 100], [104, 66, 40], [56, 58, 62], [96, 40, 36]], MDOORS = [[44, 96, 146], [40, 110, 98], [104, 68, 42], [128, 88, 52]];
-function frontDoor(b, F, s0, s1, y, k, med) {
+export function frontDoor(b, F, s0, s1, y, k, med) {
     const P = med ? MDOORS : DOORS, col = P[(k * 5 >>> 0) % P.length], dk = [col[0] * 0.55 | 0, col[1] * 0.55 | 0, col[2] * 0.55 | 0], lt = [Math.min(255, col[0] * 1.18) | 0, Math.min(255, col[1] * 1.18) | 0, Math.min(255, col[2] * 1.18) | 0];
     const m = (s0 + s1) / 2, hl = 2.2, w = (s1 - s0) / 2;
     wall(b, F, s0, s1, y, y + 2.68, -0.3, dk, 215, 0, 2, 0, 0);                                                   // the frame and the gap between the leaves
@@ -257,7 +260,7 @@ function frontDoor(b, F, s0, s1, y, k, med) {
     wall(b, F, m + 0.05, m + 0.11, y + 0.98, y + 1.14, -0.24, [196, 158, 84], 255, 0, 2, 0, 0);
 }
 // glass in its frame (the frame is drawn by the glass shader from uv 0..1), and shutters: open on the wall, half-closed or closed
-function window(b, bA, F, op, rec, fcol, shutter, R, floor, french) {
+export function windowIn(b, bA, F, op, rec, fcol, shutter, R, floor, french) {
     const state = R();
     wall(b, F, op[0], op[1], op[2], op[3], -rec + 0.02, fcol, 255, 0, 1, (R() * 255) | 0, 0, 1);
     if (state < 0.5) {                     // open shutters folded on the wall
@@ -273,7 +276,7 @@ function window(b, bA, F, op, rec, fcol, shutter, R, floor, french) {
     }
 }
 // a balcony: the slab (top, front, under) and iron railings on three sides (cut-outs)
-function balcony(b, bA, F, s0, s1, h, wc) {
+export function balcony(b, bA, F, s0, s1, h, wc) {
     const d = 0.85, t = 0.16;
     flat(b, F, s0, s1, 0, d, h + 0.02, true, [210, 206, 198], 230, L.curb, 0);
     flat(b, F, s0, s1, 0, d, h - t, false, wc, 140, L.plaster, 0);
@@ -289,7 +292,7 @@ function balcony(b, bA, F, s0, s1, h, wc) {
     wall(bA, G2, 0, d - 0.03, h + 0.02, h + 1.05, 0.02, iron, 255, 0, 6, 0, 1, 1);
 }
 // a striped awning: a sloped sheet out from the wall and a hanging valance
-function awning(b, F, s0, s1, h, col) {
+export function awning(b, F, s0, s1, h, col) {
     const out = 1.35, drop = 0.55;
     const p = (s, d) => [F.ax + F.tx * s + F.nx * d, F.az + F.tz * s + F.nz * d];
     const a = p(s0, 0.02), c = p(s1, 0.02), e = p(s1, out), g = p(s0, out);
@@ -304,7 +307,7 @@ function awning(b, F, s0, s1, h, col) {
     const j = b.n - 4; for (let k = 0; k < 4; k++) b.f[(j + k) * 8 + 4] = (k === 0 || k === 3 ? s0 : s1);   // stripes continue on the valance
 }
 
-function roof(b, lot, R, poly, H, roofY, wc, lod, bare) {
+export function roof(b, lot, R, poly, H, roofY, wc, lod, bare) {
     const nv = poly.length / 2;
     const tri = earcut(poly, null, 2);
     const rc = [196, 192, 184];

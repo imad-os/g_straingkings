@@ -18,6 +18,7 @@ import { terraces } from './terrace.js';
 import { baseChunk, BASES, baseClear } from './bases.js';
 import { bayChunk, BAYS, bayClear } from './bays.js';
 import { parkChunk, PARKS, parkClear } from './parkings.js';
+import { placeChunk, gateLots, placeLamp, lantern, settsAt, lively } from './landmarks.js';
 
 export const CH = 64;
 const TILES = [];                                    // every tile, to loop over without an iterator (no garbage)
@@ -65,12 +66,14 @@ export async function loadCity(base, V, progress = NOP) {          // (0.59.2: t
         for (let k = 0; k < p.length; k += 3) { if (p[k] < x0) x0 = p[k]; if (p[k] > x1) x1 = p[k]; if (p[k + 2] < z0) z0 = p[k + 2]; if (p[k + 2] > z1) z1 = p[k + 2]; }
         const N = NAMES[nm] || NONE;
         roads.push({ p, hw, cls, pv, one: fl & 1, ra: (fl >> 1) & 1, steps: (fl >> 2) & 1, lane: (fl >> 3) & 1, name: N[0], nameAr: N[1], x0, z0, x1, z1, idx: r, ns: 0,
-            light: null, len: 0, conn: null, di: -1, comp: 0, dirt: (fl >> 4) & 1, rur: 0 });   // (ns: roadsNearN's stamp; 0.16.15 every field from the start, one shape: the traffic's
+            light: null, len: 0, conn: null, di: -1, comp: 0, dirt: (fl >> 4) & 1, rur: 0, busy: 0 });   // (ns: roadsNearN's stamp; 0.16.15 every field from the start, one shape: the traffic's
             // code stays optimised: light (signals.js), len / conn (drivable: cars()), di / comp (src/sim/route.js))
     }
     // (0.62.0) the countryside: beyond the town's own houses (index.json town.urban, tools/lib/towns.mjs; 0: Tangier); its roads
     // take few cars, no taxi and no bus; dirt: a douar's earth lanes (roads.bin flag 16), rarely driven
     world.rur = (I.town && I.town.urban) || 0;
+    // (step 8) busy: the car streets of a popular place, small ones on the map: traffic starts there too (placeCar)
+    if (!I.town) for (const r of roads) r.busy = lively(r) ? 1 : 0;
     if (world.rur) for (const r of roads) { const mx = (r.x0 + r.x1) / 2, mz = (r.z0 + r.z1) / 2; r.rur = mx * mx + mz * mz > world.rur * world.rur ? 1 : 0; }
     // the junction plazas (asphalt circles of the big junctions) in 32 m cells: x, z, radius
     const np = o + 4 <= rb.byteLength ? dv.getUint32(o, true) : 0; o += 4;
@@ -704,7 +707,9 @@ function startTile(t) {
 const GROUND = [[150, 150, 152, L.asphalt, 6], [222, 216, 204, L.paving, 2], [176, 170, 160, L.curb, 8], [222, 210, 190, L.cobble, 2.6],
     [150, 168, 118, L.grass, 5], [238, 224, 196, L.sand, 7], [226, 218, 204, L.paving, 3], [188, 184, 176, L.curb, 6],
     [190, 158, 118, L.sand, 5],   // (0.62.0: 8 earth: a douar's dirt lanes)
-    [238, 224, 196, L.sand, 7], [176, 170, 160, L.plaster2, 4]];   // (0.76.0: 9 the beach's slope into the sea, 10 rocks)
+    [238, 224, 196, L.sand, 7], [176, 170, 160, L.plaster2, 4],
+    [134, 124, 112, L.cobble, 1.7], [212, 200, 180, L.cobble, 1.15]];   // (11: a popular place's cobbled streets, 12 its pale paving)
+// (0.76.0: 9 the beach's slope into the sea, 10 rocks)
 const NEARR = [];
 let drawnKind = 0;                                                 // (drawnAt: the kind of ground it met)
 // is any ground drawn at (x, z) in this tile?
@@ -811,7 +816,8 @@ function stepTile(t, t0, budget) {
             if (!world.town) parkChunk(sb, d.lots, ux, uz, groundAt);                       // (0.39.0) the car parks
             // 0.9.4: the props (lamps, signal poles, terraces, trunks) in their own mesh: drawn only as far as the leaves (G.cut);
             // they were drawn to the end of the streets (400 m) and were most of the triangles on the TV (the Corniche: 98k of 172k)
-            for (const p of d.lamps) lamp(sbP, p[0], p[1], p[2], p[3], p[4], GLOW);
+            if (!world.town) gateLots(d.lots, ux, uz, groundAt);                            // (step 8: Bab Al Fahs stands on two pavements, in no block)
+            for (const p of d.lamps) (!world.town && placeLamp(p[0], p[2]) ? lantern : lamp)(sbP, p[0], p[1], p[2], p[3], p[4], GLOW);
             const poles = signals.byChunk.get(Math.floor((ccx - world.bx) / CH) * 4096 + Math.floor((ccz - world.bz) / CH));
             if (poles) for (const pl of poles) signalPole(sbP, pl, K.paint);
             const P = [];                                               // (0.24.1) what stands on the pavement: x, z, radius (pushPosts)
@@ -821,6 +827,7 @@ function stepTile(t, t0, budget) {
             for (const p of d.trees) P.push(p[0], p[2], 0.18);
             d.seats = [];                                               // café terraces in front of some shops: their chairs are seats
             terraces(sbP, d.lots, d.seats, onStreet, (x, z) => inLots(d.lots, x, z), K.paint, P);
+            if (!world.town) placeChunk(sbP, sbA, d, ux, uz, groundAt, GLOW, P);            // (step 8: what stands on the Grand Socco)
             const posts = new Float32Array(P);
             for (let k = 0; k < d.palms.length; k++) { const p = d.palms[k]; palm(sbP, sbA, p[0], p[1], p[2], (p[0] * 7 + p[2] * 13) | 0); }
             for (let k = 0; k < d.trees.length; k++) { const p = d.trees[k]; tree(sbP, sbA, p[0], p[1], p[2], p[3] + ((p[0] * 3) | 0), p[4]); }
@@ -948,7 +955,7 @@ function roadPaint(b, ccx, ccz) {
                 const a = acc + s, on = (a % 8) < 3;
                 const xa = x0 + dx * s, za = z0 + dz * s, ya = y0 + (y1 - y0) * s / l;
                 const sl = Math.min(1, l - s), xb = xa + dx * sl, zb = za + dz * sl, yb = ya + (y1 - y0) * sl / l;
-                if (!inside(xa, za) || ((i < 3 || i > n - 3) && nearEnd(xa, za, ne))) continue;
+                if (!inside(xa, za) || ((i < 3 || i > n - 3) && nearEnd(xa, za, ne)) || (!world.town && settsAt(xa, za))) continue;
                 if (!r.one && r.hw >= 3.5 && on) stripe(b, xa, groundAt(xa, za), za, xb, groundAt(xb, zb), zb, 0.12);   // (on the asphalt drawn)
                 if (r.cls <= 3 && r.hw >= 4.5) for (let sg = -1; sg <= 1; sg += 2) {
                     const o = (r.hw - 0.45) * sg, x2 = xa - dz * o, z2 = za + dx * o, x3 = xb - dz * o, z3 = zb + dx * o;
@@ -1077,7 +1084,7 @@ function cars(A) {
     // left: cars the player got out of (they stay where they are); police: the police cars (src/sim/police.js moves them)
     const C = world.cars || { styles, meshes: {}, parked: [], moving: [], left: [], police: [], drive: null, R };   // (0.58.0: another town: the same cars, new streets)
     if (C !== world.cars) for (const s of styles) C.meshes[s] = s === 'scooter' || s === 'moto' || s === 'pmoto' ? [buildBike(s, 0, 0), buildBike(s, 1, 0), buildBike(s, 2, 0)] : [buildCar(s, 0), buildCar(s, 1), buildCar(s, 2)];
-    const drive = A.roads.filter(r => r.cls <= 4 && r.p.length >= 6);
+    const drive = A.roads.filter(r => (r.cls <= 4 || r.busy) && r.p.length >= 6);
     C.drive = drive;
     for (const r of drive) {
         let l = 0; for (let i = 3; i < r.p.length; i += 3) l += Math.sqrt((r.p[i] - r.p[i - 3]) * (r.p[i] - r.p[i - 3]) + (r.p[i + 2] - r.p[i - 1]) * (r.p[i + 2] - r.p[i - 1]));
@@ -1113,13 +1120,13 @@ function cars(A) {
     }
     world.cars = C;
 }
-const CARN = [];
+const CARN = [], BUSY_N = 12;                       // (how many of the traffic's cars may start on a popular place's small streets)
 function placeCar(m) {                              // on a main street near the camera (CU[1], CU[2]), at least CU[5] m away from it
     const ex = CU[1], ez = CU[2], minD = CU[5];
     const nn = roadsNearN(ex, ez, CARN), near = CARN, R = world.cars.R;
     for (let tries = 0; tries < 16 && nn; tries++) {
         const r = near[Math.floor(R() * nn)];
-        if (!r || r.cls > 3 || !r.len) continue;
+        if (!r || (r.cls > 3 && !(r.busy && m.ix < BUSY_N)) || !r.len) continue;   // (step 8: a popular place's streets are small ones on the map, and full of cars)
         if (r.rur && (m.si === 8 || m.si === 9)) continue;            // (0.62.0: no taxi and no bus out in the countryside)
         const s = R() * r.len, k = Math.min(r.p.length / 3 - 1, Math.floor(s / r.len * (r.p.length / 3))) * 3;
         const d2 = (r.p[k] - ex) ** 2 + (r.p[k + 2] - ez) ** 2;
@@ -1129,7 +1136,7 @@ function placeCar(m) {                              // on a main street near the
         if (close) continue;
         m.road = r; m.s = s; m.dir = r.one ? 1 : (R() < 0.5 ? 1 : -1); m.far = false; m.hp = 100; m.dk = 0;   // (0.14.0: a fresh car)
         if (!r.one && !exits(r, m.dir > 0 ? 1 : 0) && exits(r, m.dir > 0 ? 0 : 1)) m.dir = -m.dir;   // (0.16.22: never put facing an end it cannot leave)
-        m.vMax = (r.cls <= 2 ? 11 : 9) + R() * 3; m.v = m.vMax * 0.8; m.snap = true; m.nx = null; m.dead = false; m.park = 0; m.turnAcc = 0;
+        m.vMax = (r.cls <= 2 ? 11 : r.cls > 3 ? 7 : 9) + R() * 3; m.v = m.vMax * 0.8; m.snap = true; m.nx = null; m.dead = false; m.park = 0; m.turnAcc = 0;
         return;
     }
 }
@@ -1169,7 +1176,7 @@ function chooseNext(m) {
             if (dot < (q.ra !== r.ra ? -0.95 : -0.57)) continue;           // (more than ~125°: a turn back; 0.16.22: into / out of a roundabout the ring's curve makes the join sharp: up to ~160°)
             const sg = Math.atan2(-(TD[0] * TD[3] - TD[1] * TD[2]), dot);   // (signed: two quick turns the same way add up to a U-turn)
             if (!(q.ra || r.ra) && Math.abs(m.turnAcc + sg) > 2.05) continue;   // (0.16.22: round a ring the turns add up: not a U-turn)
-            const w = (q.cls <= 3 ? 4 : q.dirt ? 0.06 : 1) * (1.2 + dot) * (r.ra && q.ra ? 0.45 : 1);   // (0.16.22: on a ring, an exit rather than another round)
+            const w = (q.cls <= 3 ? 4 : q.busy ? 3 : q.dirt ? 0.06 : 1) * (1.2 + dot) * (r.ra && q.ra ? 0.45 : 1);   // (0.16.22: on a ring, an exit rather than another round)
             if (!pass) { total += w; continue; }
             u -= w; if (u <= 0) { m.nx = q; m.nf = f; m.nAng = Math.acos(Math.max(-1, Math.min(1, dot))); m.nSg = Math.atan2(-(TD[0] * TD[3] - TD[1] * TD[2]), dot); m.dead = false; return; }
         }

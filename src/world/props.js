@@ -63,8 +63,8 @@ export function palm(b, bA, x, y, z, seed) {
     }
 }
 // one frond: a curved strip (u along it, v across) whose leaflets the cut-out shader draws
-function frond(b, x, y, z, ca, sa, rise, len, wid, col) {
-    const seg = 7, px = -sa, pz = ca, base = b.n;
+export function frond(b, x, y, z, ca, sa, rise, len, wid, col, segs) {
+    const seg = segs || 7, px = -sa, pz = ca, base = b.n;
     for (let i = 0; i <= seg; i++) {
         const t = i / seg, d = len * t;
         const yy = y + d * rise - 1.4 * t * t * len * 0.35;                 // up, then drooping

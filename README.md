@@ -40,8 +40,11 @@ FAQ ("how do I get the quadcopter?").
 ## Credits
 
 - Map data: streets, lanes, parks, beaches and the coastline © OpenStreetMap contributors (ODbL 1.0); the main streets came
-  through `imad-os/g_taxi`. Car physics: the owner's shared driving core (Tangier TAXI / Tangier Asphalt).
+  through `imad-os/g_taxi`. The real outlines of buildings: OpenStreetMap and Microsoft's Global ML Building Footprints (both ODbL 1.0);
+  their floors, colours and shapes after photos on Wikimedia Commons (looked at, no photo is in the game). Car physics: the owner's shared driving core (Tangier TAXI / Tangier Asphalt).
 - Photo materials: Poly Haven (CC0). Texture transcoder: Basis Universal (Apache-2.0). Sounds, music, voices and 3D models:
   see `assets/LICENSES/` (Tesla model "NEW TESLA ROADSTER 2027" by yarifmx, CC BY 4.0).
 - All characters, gangs, police units, businesses and brands in the game are fictional, with the owner's exceptions:
-  Glovo and inDrive, and the real Moroccan police's patch and livery (a private, non-commercial game).
+  Glovo and inDrive, the real Moroccan police's patch and livery, and, from 0.79.0, Tangier's well-known cafés, cinemas and shops at the
+  popular places (the Grand Socco so far), whose real names stand on signs drawn by us, with no logo copied: they are part of the scenery only,
+  never a gang's, a crime front, a robbery target or a business you can buy (a private, non-commercial game).

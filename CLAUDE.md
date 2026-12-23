@@ -906,6 +906,16 @@ police, traffic, crowds, day / night, weather, ~10 hours of story). **The plan a
   quit mid-music continues on the next ride). Every vehicle with the radio goes through the one `inCar` edge in main.js (stolen /
   police / patrol cars too; boats and aircraft have no radio). Dev: `SK.openAppId`. Check: `tests/radio.mjs` section 4 (needs the newer SDK
   `_ref/g/sdk`: the old one lacks `MyPC.back`).
+- **0.79.0 the Grand Socco as in real life** (step 8 of `docs/XBOX_TV_PLAN.md`, item 2: the trial; owner: "make the tangier city similar to real life, that I just drive in a place I
+  should recognise it", "Use real names"; **the other places start when he says this one is right**). A place = `tools/lib/real-places.mjs` (region, cobbles, landmarks by points, real
+  houses by their number in the open outlines with floors / colours / windows read off photos) -> `node tools/build-city.mjs --places --workers 3` (only its tiles, ~30 s; `BLOCKS=<file>`
+  keeps the cut blocks) -> `node tools/build-pvs.mjs` (~4 min). Lots of district 15 (`REAL`): the 32-bit seed is the look (`src/world/real.js`); drawn by `realfront.js` (houses) and `landmarks.js`
+  (mosque, Cinema Rif, fountain, Bab Al Fahs, Mendoubia, church; `THINGS` = palms, lanterns, flags ... with the chunk; the gate's piers are lots pushed at run time: no block holds them).
+  `sheets.js` = its painted panels and signs: one 1024² canvas, one draw, red of the vertex colour = how much it shines at night (`SIGN_FS`); painted behind the loading screen (`sheetBusy`),
+  given back beyond 620 m. Ground kinds 11 (cobbled street, no paint) and 12 (pale paving; its small steps are closed too, `risersOf`). **Traffic**: OSM calls these streets small (cls 5),
+  so no car ever drove there: `lively()` names the busy ones -> `road.busy` (in `C.drive`, `placeCar`, `chooseNext`). **A street added there must lead on at both ends** (two unnamed stubs
+  at Place de France held a car, and the ring behind it, 45 s). `tube()` has open ends: `cap`. `outOfWall()` (main.js): an old save now inside a new building starts on the nearest street. Real names only from photos or OpenStreetMap; such a place is scenery, never part of the crime story. Triangles there: as
+  before (Detailed 118k on average, was 125k). Test: `tests/grand-socco.mjs`.
 - **0.78.1**: Console at night: lamps burnt car paint, trees and the wet road out to white (seen only once Ultra and Console were put side by side at the wheel in the rain). `FINAL_FS`
   in post.js: the lamps' sum has a knee, bright colours take less (`al / (1 + max * 2.6)`, one factor for the three colours: cut each alone and blue turns aqua). **After a change of the light:
   Ultra and Console side by side, on foot and at the wheel, dry and in the rain, day, sunset and night.**

@@ -35,7 +35,7 @@ export function terraces(b, lots, seats, onStreet, inLot, kindPaint, posts) {
         }
     }
 }
-function box(b, cx, cy, cz, ux, uz, hw, hh, hd, col, kind) {                // a box: hw along (ux, uz), hd across it, hh up
+export function box(b, cx, cy, cz, ux, uz, hw, hh, hd, col, kind) {                // a box: hw along (ux, uz), hd across it, hh up
     const vx = -uz, vz = ux, AX = [[ux, 0, uz, hw], [0, 1, 0, hh], [vx, 0, vz, hd]];
     for (let i = 0; i < 3; i++) {
         const A = AX[i], B = AX[(i + 1) % 3], C = AX[(i + 2) % 3];
@@ -48,7 +48,7 @@ function box(b, cx, cy, cz, ux, uz, hw, hh, hd, col, kind) {                // a
         }
     }
 }
-function table(b, x, y, z, tx, tz, nx, nz, pa, kind) {
+export function table(b, x, y, z, tx, tz, nx, nz, pa, kind) {
     const M = [120, 122, 126];
     box(b, x, y + 0.37, z, tx, tz, 0.035, 0.37, 0.035, M, kind);              // the leg
     box(b, x, y + 0.75, z, tx, tz, 0.36, 0.018, 0.36, [214, 212, 206], kind);   // the top
@@ -64,7 +64,7 @@ function table(b, x, y, z, tx, tz, nx, nz, pa, kind) {
         b.tri(ap, i1, i2);
     }
 }
-function chair(b, x, y, z, fx, fz, col, kind) {                              // facing (fx, fz): toward the table
+export function chair(b, x, y, z, fx, fz, col, kind) {                              // facing (fx, fz): toward the table
     box(b, x, y + 0.44, z, fx, fz, 0.21, 0.025, 0.21, col, kind);            // the seat
     box(b, x - fx * 0.2, y + 0.68, z - fz * 0.2, fx, fz, 0.02, 0.22, 0.21, col, kind);   // the back
     for (let a = -1; a <= 1; a += 2) box(b, x + fx * 0.17 * a, y + 0.21, z + fz * 0.17 * a, fx, fz, 0.015, 0.21, 0.19, col, kind);   // two leg frames
