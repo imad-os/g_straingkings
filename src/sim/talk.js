@@ -401,10 +401,10 @@ export function socialStep(dt) {
     const P = L[SOC_I];
     if (!P.on || P.stand || P.seatArr || P.chat > 0 || P.socT > 0 || !PEOPLE_OK(P) || P === talk.P) return;
     for (let j = 0; j < n; j++) {
-        const Q = L[j]; if (Q === P || !Q.on || Q.seatArr || Q.chat > 0 || Q.socT > 0 || !PEOPLE_OK(Q) || Q === talk.P) continue;
+        const Q = L[j]; if (Q === P || !Q.on || Q.seatArr || Q.chat > 0 || Q.socT > 5 || !PEOPLE_OK(Q) || Q === talk.P) continue;   // (0.85.0: up to 5 s = he only looked round and saw nobody: he can be greeted; two passing are near each other for under 2 s, so hardly anybody ever was)
         const dx = Q.rx - P.rx, dz = Q.rz - P.rz, d2 = dx * dx + dz * dz; if (d2 > 2.2 * 2.2 || d2 < 0.09) continue;
         const know = ((P.nm * 7 + Q.nm * 7) % 4) === 0, h = Math.atan2(dx, dz);
-        if (P.aggr + Q.aggr > 1.35 && P.mood + Q.mood < 0.9 && R() < 0.5) {            // an argument
+        if (Q.socT <= 0 && P.aggr + Q.aggr > 1.35 && P.mood + Q.mood < 0.9 && R() < 0.5) {            // an argument
             const t = 4 + R() * 3; P.chat = Q.chat = t; P.chatH = h; Q.chatH = h + Math.PI; P.argue = Q.argue = true;
             P.clip = clipOf('push'); P.frame = 0; P.rate = 1.2; Q.clip = clipOf('talk'); Q.frame = 0; Q.rate = 1.45;
             P.mood = Math.max(0, P.mood - 0.2); Q.mood = Math.max(0, Q.mood - 0.2);
@@ -420,5 +420,5 @@ export function socialStep(dt) {
         P.socT = Q.socT = 25 + R() * 30;
         return;
     }
-    P.socT = 2 + R() * 3;                                               // (nobody near: look again a little later)
+    P.socT = 1 + R() * 1.5;                                             // (nobody near: look again a little later; 0.85.0: was 2 to 5 s, and people passing each other were missed)
 }

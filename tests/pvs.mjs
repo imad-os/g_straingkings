@@ -22,7 +22,7 @@ const server = await new Promise(res => {
     }).listen(0, () => res(s));
 });
 const PLACES = [['pasteur', 0, 0], ['medina', 60, -641], ['iberia', -837, -214], ['bni-makada', -645, 3282], ['dradeb', -1730, -648], ['corniche', 1500, 400], ['casabarata', -1099, 1782], ['moulay-ismail', 185, 1143]];
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ executablePath: process.env.PWCHROME || undefined, args: ['--use-gl=angle', '--use-angle=' + (process.env.ANGLE || 'd3d11'), '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 1 });
 await page.route('**/mypc-sdk.js', r => r.fulfill({ path: SDK, contentType: 'text/javascript' }));
 const errors = [];

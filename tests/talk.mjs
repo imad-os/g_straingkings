@@ -102,8 +102,11 @@ const rob = await page.evaluate(() => ({ money: window.SK.game.money, crimes: wi
 check('a robbery: money, they run, a crime', rob.money > m0[0] && rob.crimes > m0[1] && rob.free && s.tone === 'scared', JSON.stringify(rob) + ' ' + s.line);
 await page.waitForTimeout(2600);
 // 5 an insult to a hard one (fists): he fights
-await page.evaluate(() => { const K = window.SK; K.arms.cur = 0; K.talk.cool = 0; K.setWanted && K.setWanted(0); });
-await meet(page, { brave: 1, aggr: 1, warm: 0.2, mood: 0.3 });
+// (the police stay away from here on: a witness of the robbery called them, they arrested him in the middle of this and the bail took the money for the tea and the drink)
+await page.evaluate(() => { const K = window.SK; K.arms.cur = 0; K.talk.cool = 0; K.setWanted(0); K.heat.grace = 1e6; });
+// (everybody near ran off from the robbery: a street further on, where people are calm)
+await page.evaluate(() => { const K = window.SK; K.walkTo(-300, 180, 0); }); await page.waitForTimeout(3000);
+for (let k = 0; k < 20 && !await meet(page, { brave: 1, aggr: 1, warm: 0.2, mood: 0.3 }); k++) await page.waitForTimeout(1000);
 await page.evaluate(() => window.SK.talkOpen(window.__P)); await page.waitForTimeout(400);
 await choose(page, 'insult', true); s = await S(page);
 await page.waitForTimeout(500); await shot(page, '05-heated');

@@ -22,7 +22,7 @@ const server = await new Promise(res => {
         r.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r);
     }).listen(0, () => res(s));
 });
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ executablePath: process.env.PWCHROME || undefined, args: ['--use-gl=angle', '--use-angle=' + (process.env.ANGLE || 'd3d11'), '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 // game frame (x east, z south from Boulevard Pasteur), height above the street, heading in degrees (999: along the street)
 const VIEWS = process.env.VIEWS ? JSON.parse(process.env.VIEWS) : [
     ['pasteur', '0,0,1.7,999'], ['corniche', '1250,150,25,30'], ['corniche-street', '1900,500,1.7,999'],

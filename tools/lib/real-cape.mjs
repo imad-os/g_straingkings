@@ -1,6 +1,6 @@
 // (step 8 of docs/XBOX_TV_PLAN.md, item 3, group 6) The Atlantic side: Cap Spartel with its lighthouse, the Caves of Hercules, the Perdicaris villa in its wood; and the Grand Stade.
 // The same format as tools/lib/real-places.mjs, which takes these in; game frame: x east, z south, metres; heights: 0 is 59 m above the sea, the water is at -57.6.
-import { CAVE, caveSide } from '../../src/world/places/cave-line.js';
+import { CAVE, caveSide, HALL, hallSide } from '../../src/world/places/cave-line.js';
 import { STADE } from '../../src/world/places/stade-line.js';
 export const cape = ({ look, own, walls }) => {
     const VILLAS = { walls: ['white', 'white', 'white', 'off', 'cream', 'stone'], shut: ['blue', 'green', 'brown', 'white'], win: ['shutters', 'few', 'french'], top: ['flat', 'flat', 'tiles'], main: [1, 2], side: [1, 2], small: [1, 1], ground: 'door' };
@@ -11,7 +11,11 @@ export const cape = ({ look, own, walls }) => {
     // the tower stands in the middle of the fort's north wall, square, in line with it
     const T = [-10109.4, -1156.6], u = [0.948, -0.32], tower = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, e]) => [T[0] + (u[0] * a - u[1] * e) * 3.3, T[1] + (u[1] * a + u[0] * e) * 3.3]);
     const quad = (i) => ({ p: [caveSide(i, 1, 0.4), caveSide(i + 1, 1, 0.4), caveSide(i + 1, -1, 0.4), caveSide(i, -1, 0.4)], a: [[...caveSide(i, 1), CAVE[i][3]], [...caveSide(i, -1), CAVE[i][3]]], b: [[...caveSide(i + 1, 1), CAVE[i + 1][3]], [...caveSide(i + 1, -1), CAVE[i + 1][3]]] });
-    const unseen = (L) => L.map(l => ({ ...l, look: { own: 1, v: 86 } })), side = (s) => CAVE.map((_, i) => caveSide(i, s, 0.45)), E = CAVE.length - 1;
+    const unseen = (L) => L.map(l => ({ ...l, look: { own: 1, v: 86 } })), side = (s) => CAVE.map((_, i) => caveSide(i, s, 0.65)), E = CAVE.length - 1;
+    // (0.85.0) the second hall: its floor, its walls, and the doorway to it in the first hall's south wall (between the line's points 3 and 4)
+    // (0.65, was 0.45: the floor's quads reach to 0.4; a rim of 5 cm fell together where two tiles meet and hung over the floor)
+    const hall = (s) => HALL.map((_, i) => hallSide(i, s, 0.65)), H = HALL.length - 1, HQ = (i) => ({ p: [hallSide(i, 1, 0.4), hallSide(i + 1, 1, 0.4), hallSide(i + 1, -1, 0.4), hallSide(i, -1, 0.4)], a: [[...hallSide(i, 1), HALL[i][3]], [...hallSide(i, -1), HALL[i][3]]], b: [[...hallSide(i + 1, 1), HALL[i + 1][3]], [...hallSide(i + 1, -1), HALL[i + 1][3]]] });
+    const S3 = caveSide(3, 1, 0.3), S4 = caveSide(4, 1, 0.3), door = (t) => [S3[0] + (S4[0] - S3[0]) * t, S3[1] + (S4[1] - S3[1]) * t], south = CAVE.map((_, i) => caveSide(i, 1, 0.3)), HE = HALL[H], HB = HALL[H - 1], hl = Math.hypot(HE[0] - HB[0], HE[1] - HB[1]) / 0.9, back = (s) => { const p = hallSide(H, s, 0.3); return [p[0] - (HE[0] - HB[0]) / hl, p[1] - (HE[1] - HB[1]) / hl]; };      // (the solid walls: their faces 15 cm inside the floor's edge, where the rock is drawn)
     return [{
         id: 'spartel',                                   // Cap Spartel: the lighthouse on its low fort, the white house by the gate, the terraces
         region: [[-10235, -1245], [-10040, -1245], [-10030, -1060], [-10060, -990], [-10082, -880], [-10130, -860], [-10212, -905], [-10216, -1000]],
@@ -27,15 +31,19 @@ export const cape = ({ look, own, walls }) => {
     }, {
         id: 'caves',                                     // the Caves of Hercules: the square, the terraces over the rocks, the way down, the hall, the opening on the sea
         region: [[-11600, 2230], [-11500, 2215], [-11440, 2170], [-11360, 2170], [-11350, 2260], [-11395, 2330], [-11410, 2470], [-11520, 2470], [-11530, 2390], [-11600, 2350]],
-        hills: true, cap: 2, empty: true, auto: true, fill: VILLAS, bare: [[[-11580, 2255], [-11462, 2255], [-11462, 2350], [-11580, 2350]]], setts: [], clear: [[...side(1), ...side(-1).reverse()]],
-        paved: [[[-11509.5, 2283.7], [-11493.3, 2266], [-11472.5, 2284.9], [-11481.5, 2294.9], [-11488.8, 2303.8], [-11506.8, 2287.1]], [[-11506.8, 2287.1], [-11488.8, 2303.8], [-11489, 2324], [-11503.2, 2324], [-11503.2, 2312], [-11508, 2300]], [...side(1), ...side(-1).reverse()]],
-        slopes: [{ steps: 11, ...{ a: quad(0).a, b: quad(0).b } }, { steps: 14, ...{ a: quad(1).a, b: quad(1).b } }, ...CAVE.slice(2, -1).map((_, i) => quad(i + 2)),
+        shore: [[...[3, 4, 5, 6, 7].map(i => caveSide(i, 1, 3.4)), caveSide(8, 1, 1.2), caveSide(8, 1, -3), ...[7, 6, 5, 4, 3].map(i => caveSide(i, 1, -5))]],
+        hills: true, cap: 2, empty: true, auto: true, fill: VILLAS, bare: [[[-11580, 2255], [-11462, 2255], [-11462, 2350], [-11580, 2350]]], setts: [], clear: [[...side(1), ...side(-1).reverse()], [...hall(1), ...hall(-1).reverse()]],
+        paved: [[[-11509.5, 2283.7], [-11493.3, 2266], [-11472.5, 2284.9], [-11481.5, 2294.9], [-11488.8, 2303.8], [-11506.8, 2287.1]], [[-11506.8, 2287.1], [-11488.8, 2303.8], [-11489, 2324], [-11503.2, 2324], [-11503.2, 2312], [-11508, 2300]], [...side(1), ...side(-1).reverse()], [...hall(1), ...hall(-1).reverse()]],
+        slopes: [{ steps: 11, ...{ a: quad(0).a, b: quad(0).b } }, { steps: 14, ...{ a: quad(1).a, b: quad(1).b } }, ...CAVE.slice(2, -1).map((_, i) => quad(i + 2)), ...HALL.slice(0, -1).map((_, i) => HQ(i)),
             // the terrace before the way in, level with its first step
             { p: [[-11506.8, 2287.1], [-11488.8, 2303.8], [-11489, 2324], [-11503.2, 2324], [-11503.2, 2312], [-11508, 2300]], a: [[-11506.8, 2290, -47.1], [-11488.8, 2300, -47.1]], b: [[-11503, 2318, -47.3], [-11489, 2318, -47.3]] }],
-        walks: [{ p: [[-11467.1, 2282.6], [-11484, 2286], [-11494, 2296], [-11497, 2310], [-11499, 2318], ...CAVE.slice(0, -1).map(c => [c[0], c[1]]), ...CAVE.slice(1, -2).reverse().map(c => [c[0], c[1] + 0.8]), [-11497.5, 2319], [-11495, 2309], [-11492, 2296], [-11482, 2284], [-11467.1, 2282.6]], hw: 1.4 }],
+        walks: [{ p: [[-11467.1, 2282.6], [-11484, 2286], [-11494, 2296], [-11497, 2310], [-11499, 2318], ...CAVE.slice(0, -1).map(c => [c[0], c[1]]), ...CAVE.slice(4, -2).reverse().map(c => [c[0], c[1] + 0.8]), ...HALL.slice(0, -1).map(c => [c[0], c[1]]), ...HALL.slice(0, -2).reverse().map(c => [c[0] + 0.4, c[1] - 0.6]), ...CAVE.slice(1, 4).reverse().map(c => [c[0], c[1] + 0.8]), [-11497.5, 2319], [-11495, 2309], [-11492, 2296], [-11482, 2284], [-11467.1, 2282.6]], hw: 1.4 }],
         lots: [
             { id: 'w667106999', ...look(2, 'cream', 'blue', 'arches', 'few', 'flat') }, { p: [caveSide(0, 1, 0.7), caveSide(0, 1, 3.2), [caveSide(0, 1, 3.2)[0] - 2, caveSide(0, 1, 3.2)[1]], [caveSide(0, 1, 0.7)[0] - 2, caveSide(0, 1, 0.7)[1]]], ...own(1, 83, [1, 0]) },
-            ...unseen(walls(CAVE.map((_, i) => caveSide(i, 1, 0.75)), 1, 0.9)), ...unseen(walls(CAVE.map((_, i) => caveSide(i, -1, 0.75)), 1, 0.9)), ...unseen(walls([caveSide(E - 1, 1, 0.45), caveSide(E - 1, -1, 0.45)], 0, 0.6)),      // (drawn by caves.js)
+            ...unseen(walls([...south.slice(0, 4), door(0.55)], 1, 0.9)), ...unseen(walls([door(0.97), ...south.slice(4)], 1, 0.9)),
+            ...unseen(walls(HALL.slice(1).map((_, i) => hallSide(i + 1, 1, 0.3)), 1, 0.9)), ...unseen(walls(HALL.slice(1).map((_, i) => hallSide(i + 1, -1, 0.3)), 1, 0.9)), ...unseen(walls([door(0.55), hallSide(1, 1, 0.3)], 1, 0.9)), ...unseen(walls([door(0.97), hallSide(1, -1, 0.3)], 1, 0.9)),      // (the doorway's two jambs: open, he stepped into the rock and was lifted to the ground over it)
+            ...unseen(walls([back(1), back(-1)], 0, 0.9)), ...unseen(walls([hallSide(H, 1, 0.3), hallSide(H, -1, 0.3)], 0, 0.9)),      // (the second one: over the slot behind the end wall, or he falls in from the terrace)
+            ...unseen(walls(CAVE.map((_, i) => caveSide(i, -1, 0.3)), 1, 0.9)), ...unseen(walls([caveSide(E - 1, 1, 0.45), caveSide(E - 1, -1, 0.45)], 0, 0.6)),      // (drawn by caves.js)
             // the parapet of the terraces, over the rocks
             ...walls([[-11510.2, 2283.5], [-11508.4, 2300], [-11504.2, 2312.4], [-11504, 2315.6]], 0, 0.5), ...walls([[-11504, 2321], [-11503.4, 2324.4], [-11489, 2324.4]], 0, 0.5)
         ]

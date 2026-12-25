@@ -70,7 +70,7 @@ const rows = () => page.evaluate(() => Array.from(document.querySelectorAll('.gm
 await counter();
 let r = await rows(); check('counter: three vehicles, four jobs', r.length === 7 && /meeting.*Needs: Quadcopter/.test(r[3]), r.join(' | ')); await shot('counter');
 await press(1); await page.evaluate(() => { const K = window.SK; K.leaveClub(); for (const k of [0, 1, 2]) K.shops.owned['rc' + k] = true; }); await settle();
-await counter(); r = await rows(); check('with them: the pay', /900 DH/.test(r[3]) && /1400 DH/.test(r[4]) && /1100 DH/.test(r[5]) && /1200 DH/.test(r[6]), r.slice(3).join(' | ')); await shot('counter-pay');
+await counter(); r = await rows(); check('with them: the pay', /7.?500 DH/.test(r[3]) && /11.?000 DH/.test(r[4]) && /9.?000 DH/.test(r[5]) && /9.?500 DH/.test(r[6]), r.slice(3).join(' | ')); await shot('counter-pay');
 for (let i = 0; i < 3; i++) await press(13);
 await press(0); await page.waitForTimeout(1500);
 let s = await S(); check('taken: out of the shop, a spot', s.kind === 'spy' && s.m === 0 && !(await page.evaluate(() => window.SK.room.on)), JSON.stringify(s) + ' ' + await T());
@@ -94,7 +94,7 @@ await hover(30, 25); await settle(); await hover(30, 25); await page.waitForTime
 s = await S(); check('meet: two men, filming', s.men === 2 && s.watch && s.p > 0.05 && s.sus === 0, JSON.stringify(s)); await shot('meet');
 await hover(6, 8); await page.waitForTimeout(1500); s = await S(); check('meet: too near, noticed', s.sus > 0.1, JSON.stringify(s));
 let money = s.money; await hover(24, 22); await page.evaluate(() => { window.SK.spy.p = 0.96; });
-check('meet: done and paid', await until(() => window.SK.spy.m < 0, 20000) && (await S()).money === money + 900, JSON.stringify(await S()) + ' ' + await T()); await shot('done');
+check('meet: done and paid', await until(() => window.SK.spy.m < 0, 20000) && (await S()).money === money + 7500, JSON.stringify(await S()) + ' ' + await T()); await shot('done');
 await press(0); await page.waitForTimeout(700);
 // ---- blown
 await fly(0, 0); await hover(30, 25); await settle(); await hover(6, 8); await page.waitForTimeout(1000); await hover(6, 8);
@@ -105,7 +105,7 @@ check('tail: launched', await fly(1, 0));
 await hover(28, 24); await settle(); await hover(28, 24); await page.waitForTimeout(1500);
 const follow = async (n) => { for (let i = 0; i < n; i++) { await hover(24, 22); await page.waitForTimeout(700); if (await page.evaluate(() => window.SK.spy.m < 0)) break; } };
 await follow(6); s = await S(); check('tail: he walks, followed', s.men === 1 && s.walk > 2 && s.i >= 1 && s.n > 4, JSON.stringify(s)); await shot('tail');
-money = s.money; await follow(200); s = await S(); check('tail: arrived, paid', s.m < 0 && s.money === money + 1400, JSON.stringify(s) + ' ' + await T());
+money = s.money; await follow(200); s = await S(); check('tail: arrived, paid', s.m < 0 && s.money === money + 11000, JSON.stringify(s) + ' ' + await T());
 await press(0); await page.waitForTimeout(700);
 // ---- survey
 check('survey: launched', await fly(2, 1));
@@ -114,7 +114,7 @@ for (let k = 0; k < 3; k++) {
     await page.evaluate((k) => { const K = window.SK, s = K.spy, o = K.rc.o, x = s.pts[k * 2], z = s.pts[k * 2 + 1]; K.rc.hx = x; K.rc.hz = z; o.x = x; o.z = z; o.y = K.heightAt(x, z) + 40; o.camInit = false; }, k);
     await page.waitForTimeout(700); if (k === 1) await shot('survey');
 }
-s = await S(); check('survey: three, paid', s.m < 0 && s.money === money + 1100, JSON.stringify(s) + ' ' + await T());
+s = await S(); check('survey: three, paid', s.m < 0 && s.money === money + 9000, JSON.stringify(s) + ' ' + await T());
 await press(0); await page.waitForTimeout(700);
 // ---- ear
 check('ear: launched', await fly(3, 2));
@@ -127,7 +127,7 @@ await page.evaluate(() => { const K = window.SK, s = K.spy, L = s.L, o = K.rc.o;
 check('ear: the lookout sees it', await until(() => window.SK.spy.sus > 0.15, 14000), JSON.stringify(await S())); await shot('ear-seen');
 await park(2.2); await page.waitForTimeout(2500); s = await S(); check('ear: recording beside them', s.p > 0.05, JSON.stringify(s)); await shot('ear');
 money = s.money; await page.evaluate(() => { window.SK.spy.p = 0.97; window.SK.spy.sus = 0; });
-check('ear: done and paid', await until(() => window.SK.spy.m < 0, 20000) && (await S()).money === money + 1200, JSON.stringify(await S()) + ' ' + await T());
+check('ear: done and paid', await until(() => window.SK.spy.m < 0, 20000) && (await S()).money === money + 9500, JSON.stringify(await S()) + ' ' + await T());
 check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 console.log(fails ? fails + ' failed' : 'all passed');
 await browser.close(); server.close();

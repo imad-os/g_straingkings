@@ -408,7 +408,7 @@ place still works; the TV is no slower than after step 8.
   shapes instead of one; gaps up to 10 m are closed there now (`CLOSE`). The city's files: 26 MB.
 - **A long building stays in the picture** while a part of it is in sight (a chunk's `vr`, `wide`): it was dropped as soon as the 80 m round its middle were out.
 
-Not like the real one yet: the colours of a house nobody has a photo of are its district's, not its own; the monuments in the middle of the roundabouts are missing.
+Not like the real one yet: the colours of a house nobody has a photo of are its district's, not its own. (The middle of the roundabouts: 0.85.0, "The gaps closed".)
 
 ### Step 8, group 6, the result (0.84.0): the Atlantic side and the Grand Stade
 
@@ -427,8 +427,25 @@ The map reaches 4 km further west, to the Atlantic, and round the stadium (123,5
 - Tests: `GROUP=spartel|caves|achakar|perdicaris|stade node tests/real-places.mjs`, `tests/low-ground.mjs`.
 - Triangles, looking round in these places: Detailed 58k on average (the most in one view 106k), Light 33k. The city's files: 35 MB; the app 3,122 files.
 
-Not like the real one yet: the inside of the lighthouse and of the villa are shut; the caves are one hall (the real ones have a second); the houses round the caves have their real outlines but
+Not like the real one yet: the inside of the lighthouse and of the villa are shut; the houses round the caves have their real outlines but
 the look of the district.
+
+### The gaps closed (0.85.0)
+
+What was left open after step 9 and group 6 (owner 2026-12-24: "Start the list"):
+
+- **Cars on Rue Portugal and Rue de la Kasbah.** The traffic goes from street end to street end, and these two meet others in their middle. `src/world/streets.js` cuts a street where a busy small one runs
+  into it, joins the ends, and shuts every end that leads nowhere, so no car turns into a street it cannot leave. Test: `tests/lead-on.mjs`.
+- **The roundabouts have islands**: one lawn inside the kerb, flower beds in patterns, palms. Ain Ktiouet on Place Oued El Makhazine with its floor of coloured tiles and its blue benches, the long fountain by the
+  Avenue Mohammed V, the small one on Place de France. The open map gives where they stand and their size; the bowls and the patterns are ours. Test: `tests/isles.mjs`.
+- **The second hall of the Caves of Hercules**, through a low doorway in the first one's wall, with millstones cut out of the rock. Its first hall was open on one side since 0.84.0: the map's coastline runs through it,
+  and there was no floor and no solid wall beyond that line. From the terrace over them the halls are natural rock, not pits. Test: `tests/cave-floor.mjs`.
+- **The hillside under the Marchan** is green, with scrub and pines (it was bare).
+- **La Corniche's west part and the avenue past Malabata** lay at the sea's own height in the height data (0.9 m under it at one point): raised to 2 m over it, eased in over 60 m.
+- **The police come on foot where cars cannot go**: half of the city's streets lie over 75 m from a street the police drive on, and nobody ever got out there. They stop where they pass nearest (up to 150 m) and run the rest
+  along the streets. Found by the old test `wanted`.
+- **No stop at the first walking route**: the map of all the ways on foot is made behind the loading screen (a third of a second on a PC; not measured on the TV).
+- **Builder**: `--box "x0,z0,x1,z1;..."` builds only the tiles that touch these boxes, for a trial in a copy of the city (`CITY=<folder>`).
 
 **Order.** Step 5 (side walls, shutters, corners, shore) comes before step 8: its pieces are what the real buildings are made of.
 "Measure and send" (step 7) is run again after steps 8 and 9.

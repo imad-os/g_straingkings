@@ -96,7 +96,7 @@ Open the app on the phone and go **Online**: offers come every 15-35 seconds whi
 minute. One gig at a time, and none during a story mission or another side job.
 
 - **Glovo** (food orders, groceries): pick the order up at the shop on foot (walk into the doorway), take it to the
-  client's street; the client comes down to the pavement and you hand it over on foot. Pay ~55 DH + 0.12 DH a metre
+  client's street; the client waits on the pavement, never in the road, and you hand it over on foot. Pay ~55 DH + 0.12 DH a metre
   (+25 for groceries); a tip (up to 20 %) when it is quick and nothing was knocked about.
 - **inDrive** (rides; needs a car, not a two-wheeler): the passenger names a fare; you can **ask more** (+15 %: they
   accept 7 times in 10; +30 %: 4 in 10, or they pick another driver). Pay ~70 DH + 0.15 DH a metre. A passenger thrown

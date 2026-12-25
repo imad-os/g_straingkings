@@ -18,7 +18,7 @@ export function setupSignals(I, roads, bx, bz, CH) {
     for (const s of I.lights || []) {
         const L = { x: s[0], z: s[1], r: s[2], off: s[3], app: [] };
         for (const [ri, end, ph] of s[4]) {
-            const r = roads[ri]; if (!r) continue;
+            let r = roads[ri]; if (!r) continue; if (end) while (r.tail) r = r.tail;   // (0.85.0: a street cut in two: its far end is the last piece's)
             if (!r.light) r.light = [null, null];
             r.light[end] = { L, ph };
             // the stop line: back from the junction along the road; the pole on the right of the incoming traffic

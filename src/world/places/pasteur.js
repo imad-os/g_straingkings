@@ -5,6 +5,7 @@ import { L, K } from '../materials.js';
 import { rng } from '../../engine/math.js';
 import { frame, wall, side, flat, ledge, winwall, wallWithOpenings, roof, windowIn, awning } from '../facade.js';
 import { face, at, boxOn, archPts, archWall, archBand, archFill, lathe, merlons, railing } from '../realfront.js';
+import { smallFountain } from './isles.js';
 import { newSheet, quadsOf, put, txt, board, lozenge, star, carve } from '../sheets.js';
 import { tube } from '../props.js';
 import { sideTo, line, block, windows, wallRun, strips, hoarding, WHITE, DARK, IRON, RTILE, RTILE_D, inPoly, streetLantern, twinLamp } from '../placekit.js';
@@ -184,7 +185,7 @@ const THINGS = [], U = [0.932, 0.3625];                    // (U: the way the bo
     T('F', [[-78.5, -44.2, 1], [-70.5, -42.6, 2], [-99.5, -72, 3], [-107.6, -53, 4], [-111.8, -43.5, 5], [-118, -34.2, 6], [-127, -27.5, 7]]); T('i', [[-92.6, -29.8, 0]]);
     T('f', [[-59.1, -40.4, 0.4]]);
 }
-const kit = { i: (b, bA, x, y, z) => { lathe(b, x, y - 0.1, z, [2.7, 0, 2.7, 0.35, 2.45, 0.35, 2.3, 0.45, 1.2, 0.75, 0, 0.85], 18, [198, 192, 180], L.plaster, 0); lathe(b, x, y + 0.27, z, [2.42, 0, 1.2, 0.36, 0, 0.42], 16, [74, 108, 52], L.grass, 0, 225); return 2.8; } };
+const kit = { i: smallFountain };                                    // (0.85.0) the fountain the map has on Place de France
 const TERRACE = [[-45, -47.3], [-33.5, -42.3], [3.5, -28], [9, -27], [8, -25.4], [25.5, -18.2], [33, -8], [35, 1.4], [13.5, -7.7], [-28, -24], [-51, -34], [-53, -43]];
 const WALLT = [[-45, -47.3], [-33.5, -42.3], [3.5, -28], [9, -27], [8, -25.4], [25.5, -18.2]], CONSUL = [[-97.6, -94.2], [-103.6, -69.9], [-106.3, -63.4]], CONSUL2 = [[-108.6, -57.8], [-114.5, -43.3], [-140, -22.5], [-168, -14.5], [-199, -13], [-246, -13]], RUB = [216, 200, 170], CW = [238, 226, 194];
 // the walls and the paving, on the ground as it is drawn

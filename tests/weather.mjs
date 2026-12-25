@@ -38,7 +38,9 @@ const sample = () => page.evaluate(() => new Promise(res => requestAnimationFram
     const c = document.getElementById('c'), g = document.createElement('canvas'); g.width = 64; g.height = 36;
     const x = g.getContext('2d'); x.drawImage(c, 0, 0, 64, 36); const d = x.getImageData(0, 0, 64, 36).data;
     const band = (y0, y1, x1) => { let r = 0, gg = 0, b = 0, n = 0; for (let y = y0; y < y1; y++) for (let i = 0; i < (x1 || 64); i++) { const o = (y * 64 + i) * 4; r += d[o]; gg += d[o + 1]; b += d[o + 2]; n++; } return [r / n, gg / n, b / n].map(Math.round); };
-    res({ sky: band(8, 22, 28), mid: band(14, 20) });   // (sky: the left half, clear of the buildings, under the title)
+    // (how much the far city stands out from the sky behind it: the spread of the light in the middle band; 0.16.19 made the clear day itself neutral: its colour tells nothing)
+    let s = 0, s2 = 0, m = 0; for (let y = 14; y < 20; y++) for (let i = 0; i < 64; i++) { const o = (y * 64 + i) * 4, l = (d[o] + d[o + 1] + d[o + 2]) / 3; s += l; s2 += l * l; m++; }
+    res({ sky: band(8, 22, 28), mid: band(14, 20), con: Math.sqrt(Math.max(0, s2 / m - (s / m) ** 2)) });   // (sky: the left half, clear of the buildings, under the title)
 })));
 const R = {};
 for (const k of ['clear', 'cloudy', 'rain', 'fog', 'wind']) {
@@ -56,7 +58,7 @@ const sat = (c) => Math.max(...c) - Math.min(...c), lum = (c) => (c[0] + c[1] + 
 check('clear', sat(R.clear.sky) > 25 && R.clear.sky[2] > R.clear.sky[0], 'a blue sky ' + R.clear.sky);
 check('cloudy', sat(R.cloudy.sky) < sat(R.clear.sky) * 0.6 && lum(R.cloudy.mid) < lum(R.clear.mid), 'a grey sky ' + R.cloudy.sky + ' (clear ' + R.clear.sky + '), the street darker ' + R.cloudy.mid + ' (' + R.clear.mid + ')');
 check('rain', R.rain.w.rain > 0.5 && sat(R.rain.sky) < sat(R.clear.sky) * 0.6, 'raining ' + R.rain.w.rain + ', a grey sky ' + R.rain.sky);
-check('fog', sat(R.fog.mid) < sat(R.clear.mid) * 0.6 && lum(R.fog.mid) > lum(R.clear.mid) * 0.9 && sat(R.fog.sky) < 20, 'the far city pale and grey: middle ' + R.fog.mid + ' (clear ' + R.clear.mid + '), sky ' + R.fog.sky);
+check('fog', R.fog.w.fog > 0.8 && R.fog.con < R.clear.con * 0.7 && lum(R.fog.mid) > lum(R.clear.mid) * 0.9 && sat(R.fog.sky) < 20, 'the far city pale: its contrast ' + R.fog.con.toFixed(1) + ' (clear ' + R.clear.con.toFixed(1) + '), middle ' + R.fog.mid + ' (' + R.clear.mid + '), sky ' + R.fog.sky);
 check('wind', R.wind.w.wind > 0.9, 'wind ' + R.wind.w.wind);
 // the sea fog at night
 await page.evaluate(() => { const K = window.SK; K.setTod(2); K.setWeather(3, true); });

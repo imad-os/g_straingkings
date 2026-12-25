@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const req = createRequire(import.meta.url), { chromium } = req('playwright');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), OUT = path.resolve(process.argv[2] || 'shots'), SDK = process.env.SDK || path.resolve(ROOT, '../g/sdk/mypc-sdk.js');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.ktx2': 'image/ktx2', '.woff2': 'font/woff2' };
-// box = [x0, z0, x1, z1]; solid = points inside a landmark, free = points that must be open; at = where he stands [name, x, z, heading]; cars = where the traffic is watched
+// box = [x0, z0, x1, z1]; solid = points inside a landmark, push = [x, z, metres] of one that is solid without being a building, free = points that must be open; at = where he stands [name, x, z, heading]; cars = where the traffic is watched
 const GROUPS = {
     centre: {
         box: [-260, -230, 800, 712],
@@ -85,8 +85,14 @@ const GROUPS = {
     },
     caves: {
         box: [-11610, 2170, -11350, 2470],
-        solid: { rock: [-11529, 2331.7] }, free: { square: [-11490, 2278], terrace: [-11497, 2310], hall: [-11529, 2323.6] },
-        at: [['square', -11486, 2274, 3.6], ['terrace', -11497, 2306, 0], ['hall', -11524, 2322.4, 4.7]], cars: []
+        solid: { rock: [-11529, 2331.7], jamb: [-11523.5, 2330.9], jamb2: [-11527.4, 2332.8], south: [-11545, 2327.9] }, free: { square: [-11490, 2278], terrace: [-11497, 2310], hall: [-11529, 2323.6], passage: [-11525, 2333.2], hall2: [-11508, 2344.4] },      // (0.85.0: the second hall)
+        at: [['square', -11486, 2274, 3.6], ['terrace', -11497, 2306, 0], ['hall', -11524, 2322.4, 4.7], ['hall2', -11519.6, 2338.6, 1.1]], cars: []
+    },
+    // (0.85.0) the roundabouts' islands and their fountains
+    isles: {
+        box: [-742, 316, -656, 400],
+        solid: { ktiouet: [-699.3, 357.6], long: [739.2, 325.6] }, push: { france: [-92.6, -29.8, 2.4] }, bare: true, free: { tiles: [-691.9, 360.7], lawn: [-699.3, 374], island: [-282, 1467] },
+        at: [['ktiouet', -680, 372, 4.2], ['long', 752, 340, 3.9], ['france', -80, -22, 4.2], ['errachid', -262, 1490, 3.9]], cars: [['ktiouet', -668, 380]]
     },
     perdicaris: {
         box: [-6040, -1330, -5935, -1215],
@@ -116,7 +122,7 @@ const page = await (await browser.newContext({ viewport: { width: 1280, height: 
 await page.route('**/mypc-sdk.js', r => r.fulfill({ path: SDK, contentType: 'text/javascript' }));
 const errors = []; page.on('pageerror', e => errors.push(e.message));
 let fails = 0; const check = (n, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + n + (info ? '  ' + info : '')); if (!ok) fails++; };
-const open = async (tod, gfx) => { await page.goto(`http://localhost:${server.address().port}/index.html?dev&nostory&fresh&gfx=${gfx === undefined ? GFX : gfx}&res=1280&tod=${tod}&weather=clear&nosound`);
+const open = async (tod, gfx, whole) => { await page.goto(`http://localhost:${server.address().port}/index.html?dev&nostory&fresh&gfx=${gfx === undefined ? GFX : gfx}&res=1280&tod=${tod}&weather=clear&nosound${whole ? '&nodesync' : ''}`);   // (nodesync: an ordinary canvas, so a picture is never a half-drawn frame)
     await page.waitForFunction(() => window.SK && window.SK.player && window.SK.player.on, null, { polling: 500, timeout: 120000 }); await page.evaluate(() => { if (window.SK.cop) window.SK.cop.nextT = 9999; }); };
 const settle = async () => { await page.waitForTimeout(500); await page.waitForFunction(() => !window.SK.LOAD.on && !window.SK.streamingBusy(), null, { polling: 200, timeout: 60000 }).catch(() => {}); await page.waitForTimeout(600); };
 const go = async (x, z, h) => { await page.evaluate(([x, z, h]) => window.SK.walkTo(x, z, h || 0), [x, z, h]); await settle(); };
@@ -128,14 +134,16 @@ if (PART.includes('solid')) {
             const T = K.things.filter(q => q[1] > B[0] && q[1] < B[2] && q[2] > B[1] && q[2] < B[3]), nm = q => q[0] + ' ' + q[1].toFixed(0) + ',' + q[2].toFixed(0);
             // (for each that is wrong: the nearest spot a metre clear of streets and houses)
             const clear = (x, z, m) => ![[0, 0], [m, 0], [-m, 0], [0, m], [0, -m]].some(([a, c]) => g.onStreet(x + a, z + c, 0) || g.insideLot(x + a, z + c)), to = q => { for (let r = 0.5; r < 14; r += 0.5) for (let a = 0; a < 6.28; a += 0.26) { const x = q[1] + Math.cos(a) * r, z = q[2] + Math.sin(a) * r; if (clear(x, z, 0.9)) return nm(q) + ' -> ' + x.toFixed(1) + ',' + z.toFixed(1); } return nm(q); };
-            o.n = T.length; o.street = T.filter(q => near(q[1], q[2]) && g.onStreet(q[1], q[2], 0)).map(to); o.inLot = T.filter(q => near(q[1], q[2]) && g.insideLot(q[1], q[2])).map(to);
+            o.n = T.length; o.street = T.filter(q => near(q[1], q[2]) && g.onStreet(q[1], q[2], 0)).map(to); o.inLot = T.filter(q => q[0] !== 'i' && near(q[1], q[2]) && g.insideLot(q[1], q[2])).map(to);   // (i: the small fountain, whose basin is that lot)
             o.shops = K.shopList.filter(S => near(S.x, S.z) && g.insideLot(S.px === undefined || S.kind === 'parking' ? S.x : S.px, S.pz === undefined || S.kind === 'parking' ? S.z : S.pz)).map(S => S.id + ' ' + Math.round(S.x) + ',' + Math.round(S.z));
             // (a wall or a gate's pier in a lane: along its middle, and half a metre to each side)
             o.lanes = []; if (lanes) for (const r of g.roadsNear(P.x, P.z, [])) { const p = r.p; for (let k = 3; k < p.length; k += 3) { const ax = p[k - 3], az = p[k - 1], w = Math.hypot(p[k] - ax, p[k + 2] - az) || 1, tx = (p[k] - ax) / w, tz = (p[k + 2] - az) / w;
                 for (let s = 0.5; s < w; s += 1) { const x = ax + tx * s, z = az + tz * s; if (x < B[0] || x > B[2] || z < B[1] || z > B[3] || !near(x, z)) continue; if ([0, 0.5, -0.5].some(d => g.insideLot(x - tz * d, z + tx * d))) o.lanes.push((r.name || 'lane') + ' ' + x.toFixed(0) + ',' + z.toFixed(0)); } } }
             return o; }, [Q.box, Q.solid, Q.free, !!Q.lanes]);
         Object.assign(marks, r.s); Object.assign(free, r.f); n = Math.max(n, r.n); r.street.forEach(q => bad.things.add(q)); r.inLot.forEach(q => bad.lots.add(q)); r.shops.forEach(q => bad.shops.add(q)); r.lanes.forEach(q => bad.lanes.add(q)); }
-    check('the landmarks are solid', Object.keys(Q.solid).every(k => marks[k]), JSON.stringify(marks)); check('the open places are open', Object.keys(Q.free).every(k => free[k]), JSON.stringify(free));
+    // (set down near its middle and walking he is pushed out of it, that many metres)
+    for (const k in Q.push || {}) { const [x, z, r] = Q.push[k]; await go(x + 0.6, z, 0); await page.waitForTimeout(900); const d = await page.evaluate(([x, z]) => Math.hypot(window.SK.player.x - x, window.SK.player.z - z), [x, z]); marks[k] = d > r; if (d <= r) console.log('     ' + k + ': he stands ' + d.toFixed(1) + ' m from its middle'); }
+    check('the landmarks are solid', Object.keys(Q.push || {}).every(k => marks[k]) && Object.keys(Q.solid).every(k => marks[k]), JSON.stringify(marks)); check('the open places are open', Object.keys(Q.free).every(k => free[k]), JSON.stringify(free));
     check('nothing stands in a street', (n > 0 || Q.bare) && !bad.things.size, n + ' things; ' + [...bad.things].join(' | ')); check('nothing stands in a house', !bad.lots.size, [...bad.lots].join(' | ')); if (Q.lanes) check('no wall stands in a lane', !bad.lanes.size, [...bad.lanes].slice(0, 40).join(' | ')); check('the game\'s places stand free', !bad.shops.size, [...bad.shops].join(' | '));
 }
 if (PART.includes('traffic')) {
@@ -158,6 +166,6 @@ if (PART.includes('tris')) for (const [gfx, name, top] of [[0, 'Detailed', 20000
 }
 // a picture of one whole frame: the next frame is held back and the chip given time to finish this one (a screenshot in the middle of a frame shows no sky, no ground, no player)
 const still = async (file) => { await page.evaluate(() => new Promise(r => { const W = window; W.__raf = W.requestAnimationFrame; W.__held = []; W.requestAnimationFrame = f => { W.__held.push(f); return 0; }; setTimeout(r, 500); })); await page.screenshot({ path: file }); await page.evaluate(() => { const W = window, h = W.__held; W.requestAnimationFrame = W.__raf; for (const f of h) W.requestAnimationFrame(f); return h.length; }); };
-if (PART.includes('pics')) for (const tod of (process.env.TODS || '0,1,2').split(',')) { await open(tod); for (const [n, x, z, h] of Q.at) { await go(x, z, h); await page.waitForFunction(() => { if (window.SK.LOAD.on) return false; const e = document.getElementById('ldc'); if (!e) return true; const s = getComputedStyle(e); return s.display === 'none' || s.visibility === 'hidden' || +s.opacity < 0.02; }, null, { polling: 200, timeout: 40000 }).catch(() => {}); await page.waitForTimeout(300); await still(path.join(OUT, `${n}_${tod}.png`)); } }
+if (PART.includes('pics')) for (const tod of (process.env.TODS || '0,1,2').split(',')) { await open(tod, undefined, true); for (const [n, x, z, h] of Q.at) { await go(x, z, h); await page.waitForFunction(() => { if (window.SK.LOAD.on) return false; const e = document.getElementById('ldc'); if (!e) return true; const s = getComputedStyle(e); return s.display === 'none' || s.visibility === 'hidden' || +s.opacity < 0.02; }, null, { polling: 200, timeout: 40000 }).catch(() => {}); await page.waitForTimeout(300); await still(path.join(OUT, `${n}_${tod}.png`)); } }
 check('no page errors', !errors.length, errors.slice(0, 3).join(' | '));
 console.log(fails ? fails + ' failed' : 'all passed'); await browser.close(); server.close(); process.exit(fails ? 1 : 0);

@@ -101,6 +101,8 @@ Roadblocks come every 13-28 s at higher levels.
   of it first ("Get out of the red circle on the map").
 - **A new colour at a workshop**, if they did not see you drive in ([Vehicles](vehicles.md#workshops-repair-paint-upgrades)).
   Not in a tracked Tesla.
+- The first car drives **straight to the place that was reported**, or where they last saw you, before it searches (since 0.85.0). Do not wait there.
+  If cars cannot drive up to it (a lane, a side street), they stop as near as they can and the officers **run the rest on foot**, along the streets.
 - A witness's description matters: change clothes / car or colour and their search runs out sooner.
 - **Salma's alibi** (when she is your girlfriend, at 1-2 stars, once a day): ask her on WhatUp.
 - The phone's **Cop Scanner** app tells you who is after you, where, and how long the search has left.

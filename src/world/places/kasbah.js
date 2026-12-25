@@ -156,6 +156,8 @@ const THINGS = [];
 }
 const FENCE = [[-45.9, -881.8], [-46.6, -874.8]], FENCE2 = [[-46.9, -871.2], [-47.6, -862.4], [-51.6, -862.2]], WHITEW = [[-325.6, -871.9], [-298, -875.3]];
 export const kasbah = {
+    // (0.85.0) up Rue de la Kasbah from Rue d'Italie, along the ramparts and out over the Marchan
+    livelyBox: [-1150, -1110, -160, -560], lively: ['Rue de la Kasbah', 'Rue Assad Ibn Al Farrat', 'Avenue Hadj Mohamed Tazi', 'Avenue A Imam Malik', 'Avenue Ibn Al Abbar'],
     id: 'kasbah', box: [-338, -1000, 10, -800], things: THINGS, draw: { 30: palace, 31: keep, 32: museum, 33: mosque, 34: minaret, 35: york, 36: arcade, 37: naam, 38: bastion },
     chunk(b, bA, sb, ux, uz, ground, here) {
         if (ux < -40 && ux + 64 > -60 && uz < -855 && uz + 64 > -890) for (const l of [FENCE, FENCE2]) wallRun(sb, l, ground, here, { h: 0.9, t: 0.35, col: WHITE, rail: 0.75, bA, side: 1 });

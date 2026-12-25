@@ -27,7 +27,7 @@ drive round the square too (Rue de la Liberté, Rue d'Angleterre, Rue de la Plag
 Since 0.80.0 the modern centre is built the same way, from Place de France to Place des Nations. You can recognise:
 
 - the **terrace with the cannons** (Sour Al Maagazine) on Boulevard Pasteur: four bronze cannons, brick lines in the paving, the garden below it;
-- **Place de France** with the walls, gate and red arcade of the **French consulate** and its garden, the clipped ficus trees, the **Gran Café de Paris**;
+- **Place de France** with its small fountain (since 0.85.0), the walls, gate and red arcade of the **French consulate** and its garden, the clipped ficus trees, the **Gran Café de Paris**;
 - **Boulevard Pasteur**: the tower of tiles of **Dar Al Salaf**, the old corner house **Bolsa**, the round white tower where the boulevard turns;
 - the **Gran Teatro Cervantes** (1913) with its yellow and blue sign, on the slope below the boulevard;
 - **Boulevard Mohammed V**: **Bank Al-Maghrib** with its stone portal and two palms, the court house behind it, the black street lamps with two lanterns;
@@ -132,12 +132,16 @@ The Tesla appears at one of five upmarket kerbs (only after Act 1 and character 
 Since 0.84.0 the map reaches the Atlantic, about 11 km west of the centre. Follow the coast road west past the Marchan. You can recognise:
 
 - **Cap Spartel**: the lighthouse with its square tower, its court, and the viewpoint where the Atlantic meets the Strait;
-- the **Caves of Hercules**: walk in past the brick pillars and down the hall to the opening on the sea in the shape of Africa; the cafés' terraces with straw parasols are outside;
+- the **Caves of Hercules**: walk in past the brick pillars and down the hall to the opening on the sea in the shape of Africa; a low doorway in the hall's wall leads to a second hall
+  with the old millstones that were cut out of the rock (since 0.85.0); the cafés' terraces with straw parasols are outside;
 - **Achakar beach**, below the road, and the camels that wait beside it;
 - **Parc Perdicaris**: the white villa over the Strait, in its woods;
 - the **Grand Stade** in the south, with its white folded walls, its roof and the pitch inside (the gates are shut; it is seen best from the air).
 
 Between them lies open country: hills, woods, few houses, few cars. Taxis do not wait out there. The lighthouse and the villa are seen from outside.
+
+Since 0.85.0 the roundabouts have planted islands with lawns, flower beds and palms. On **Place Oued El Makhazine** stands the fountain Ain Ktiouet on its floor of coloured tiles.
+Cars now also drive on Rue Portugal and Rue de la Kasbah.
 
 ## The rest of the city
 

@@ -266,6 +266,8 @@ export function snapTo(x, z, car, out) {
     if (!(car ? snap(x, z, SB, WG.cmain, true) : snap(x, z, SB, WG.main))) return 1e9;
     out[0] = SB.x; out[1] = SB.z; return SB.d;
 }
+// (0.85.0) the walking map made now, behind a loading screen: it was made at the first route asked for, a stop of a third of a second on a PC in the middle of play
+export function walkReady() { if (!WG && world.area && world.area.roads) buildWalk(); }
 // the length of a route of n points in out
 export function routeReset() { D = null; WG = null; }              // (0.58.0: another town's streets: the graphs made again when next asked)
 export function routeLen(out, n) { let l = 0; for (let i = 1; i < n; i++) l += Math.hypot(out[i * 2] - out[i * 2 - 2], out[i * 2 + 1] - out[i * 2 - 1]); return l; }

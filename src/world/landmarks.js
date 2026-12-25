@@ -8,6 +8,7 @@ import { table, chair } from './terrace.js';
 import { PARKS, parkClear } from './parkings.js';
 import { palm, tree } from './props.js';
 import { tallPalm, araucaria, lantern, flagPole, bench, cannon, planter, bronzeCannon, ficus, cypress, bush, bowl, streetLantern } from './placekit.js';
+import { isleChunk, isleLots } from './places/isles.js';
 import { socco } from './places/socco.js';
 import { pasteur } from './places/pasteur.js';
 import { mohammed5 } from './places/mohammed5.js';
@@ -36,7 +37,9 @@ const DRAW = new Map();
 export const THINGS = [];
 for (const P of PLACES) { for (const k in P.draw) { if (DRAW.has(+k)) throw new Error('landmark twice: ' + k); DRAW.set(+k, P.draw[k]); } for (const t of P.things) THINGS.push(t); P.names = new Set(P.lively || []); }
 export function landmark(b, bA, lot, lod, id) { const f = DRAW.get(id); if (f) f(b, bA, lot, lod, lot.fy && lot.fy.length ? lot.fy[0] : lot.y + 0.75); }
-export const lively = (r) => r.cls === 5 && r.hw >= 2.9 && !r.lane && !r.steps && PLACES.some(P => { const B = P.livelyBox; return B && P.names.has(r.name) && r.x0 > B[0] && r.z0 > B[1] && r.x1 < B[2] && r.z1 < B[3]; });
+// (0.85.0) slips: boxes [x0, z0, x1, z1] whose nameless one-way lanes join such a street to an avenue
+const inBox = (r, B) => r.x0 > B[0] && r.z0 > B[1] && r.x1 < B[2] && r.z1 < B[3];
+export const lively = (r) => r.cls === 5 && !r.lane && !r.steps && !r.name && r.one && PLACES.some(P => P.slips && P.slips.some(B => inBox(r, B))) || r.cls === 5 && r.hw >= 2.9 && !r.lane && !r.steps && PLACES.some(P => { const B = P.livelyBox; return B && P.names.has(r.name) && r.x0 > B[0] && r.z0 > B[1] && r.x1 < B[2] && r.z1 < B[3]; });
 // the lamp that stands at this spot in this place (its own kind), or null: the city's
 export function placeLamp(x, z) { for (const P of PLACES) { const l = P.lamp && P.lamp(x, z); if (l) return l === true ? lantern : l; } return null; }
 export const settsAt = (x, z) => PLACES.some(P => P.setts && P.setts(x, z));
@@ -64,6 +67,7 @@ export function placeChunk(b, bA, d, ux, uz, ground, glow, posts, sb) {
         if (P.chunk) P.chunk(b, bA, sb, ux, uz, ground, here);
         if (P.posts) P.posts(here, posts);
     }
+    isleChunk(b, bA, ground, here, glow, posts, d);                              // (0.85.0) the roundabouts' islands
 }
 // lots that stand in no block (a gate over a street): pushed when the tile is read
-export function gateLots(lots, ux, uz, ground) { for (const P of PLACES) if (P.gates) P.gates(lots, ux, uz, ground); }
+export function gateLots(lots, ux, uz, ground) { for (const P of PLACES) if (P.gates) P.gates(lots, ux, uz, ground); isleLots(lots, ux, uz, ground); }

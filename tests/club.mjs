@@ -48,6 +48,8 @@ const at = (x, z, a, dist, pitch) => page.evaluate(([x, z, a, dist, pitch]) => {
 // his club, at its door
 await page.evaluate(() => { const K = window.SK, S = K.SHOPS.find(s => s.id === 'phare'); K.story.idx = 16; K.shops.owned.phare = true; K.resetPolice(); K.walkTo(S.px - Math.cos(S.h) * 0.2, S.pz + Math.sin(S.h) * 0.2, S.h + Math.PI / 2); });
 await page.waitForFunction(() => !!window.SK.SHOPS.find(s => s.id === 'phare').front, null, { polling: 1000, timeout: 240000 }).catch(() => {});
+// (0.16.0: the door goes to a real wall once its building is there: to where it is now)
+await page.evaluate(() => { const K = window.SK, S = K.SHOPS.find(s => s.id === 'phare'); K.walkTo(S.px, S.pz, S.h + Math.PI); });
 await page.waitForTimeout(2000);
 const pr0 = await page.evaluate(() => { const e = document.querySelector('#hud .prompt'); return e && e.style.display !== 'none' ? e.textContent : ''; });
 await tap(0);

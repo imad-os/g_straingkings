@@ -62,9 +62,9 @@ async function simWait(page, sec) { const t0 = await page.evaluate(() => window.
         for (let i = 0; i < pts.length; i++) R[i] = pts[i]; n.rn = 5; K.navAlong(0, 5); const a = n.turn; pts[4] = 0; pts[6] = 30; pts[8] = 60;
         for (let i = 0; i < pts.length; i++) R[i] = pts[i]; K.navAlong(0, 5); const b = n.turn; n.rn = 0; return [a, b, Math.round(n.turnD)]; });
     check('turn sides', lr[0] === 1 && lr[1] === -1, 'toward -x: ' + (lr[0] > 0 ? 'right' : 'left') + ', toward +x: ' + (lr[1] > 0 ? 'right' : 'left') + ', at ' + lr[2] + ' m');
-    await press(page, 14); await page.waitForTimeout(500);
+    await press(page, 12); await page.waitForTimeout(500);   // (0.51.0: the phone is on ▲)
     let s = await ph(page);
-    check('◀ opens the phone', s.open, '');
+    check('▲ opens the phone', s.open, '');
     await shot(page, 'home');
     await press(page, 0); await page.waitForTimeout(400); s = await ph(page);
     check('A opens Maps', s.title === 'Maps', s.title + ' · rows ' + s.rows.slice(0, 4).join(' | '));

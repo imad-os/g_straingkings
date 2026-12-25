@@ -19,8 +19,10 @@ import { baseChunk, BASES, baseClear } from './bases.js';
 import { bayChunk, BAYS, bayClear } from './bays.js';
 import { parkChunk, PARKS, parkClear } from './parkings.js';
 import { placeChunk, gateLots, placeLamp, settsAt, lively } from './landmarks.js';
+import { ISLES } from './places/isles.js';
 import { MOUTH } from './places/cave-line.js';
 import { setNames } from './names.js';
+import { cutAtJoins, connect, leadOn } from './streets.js';
 
 export const CH = 64;
 const TILES = [];                                    // every tile, to loop over without an iterator (no garbage)
@@ -68,12 +70,12 @@ export async function loadCity(base, V, progress = NOP) {          // (0.59.2: t
         for (let k = 0; k < p.length; k += 3) { if (p[k] < x0) x0 = p[k]; if (p[k] > x1) x1 = p[k]; if (p[k + 2] < z0) z0 = p[k + 2]; if (p[k + 2] > z1) z1 = p[k + 2]; }
         const N = NAMES[nm] || NONE;
         roads.push({ p, hw, cls, pv, one: fl & 1, ra: (fl >> 1) & 1, steps: (fl >> 2) & 1, lane: (fl >> 3) & 1, name: N[0], nameAr: N[1], x0, z0, x1, z1, idx: r, ns: 0,
-            light: null, len: 0, conn: null, di: -1, comp: 0, dirt: (fl >> 4) & 1, rur: 0, busy: 0 });   // (ns: roadsNearN's stamp; 0.16.15 every field from the start, one shape: the traffic's
+            light: null, len: 0, conn: null, di: -1, comp: 0, dirt: (fl >> 4) & 1, rur: 0, busy: 0, on: 0, at: 0, cut: 0, tail: null });   // (ns: roadsNearN's stamp; 0.16.15 every field from the start, one shape: the traffic's
             // code stays optimised: light (signals.js), len / conn (drivable: cars()), di / comp (src/sim/route.js))
     }
     // (0.62.0) the countryside: beyond the town's own houses (index.json town.urban, tools/lib/towns.mjs; 0: Tangier); its roads
     // take few cars, no taxi and no bus; dirt: a douar's earth lanes (roads.bin flag 16), rarely driven
-    world.rur = (I.town && I.town.urban) || 0; LAID = Float64Array.from((I.laid || []).flat());
+    world.rur = (I.town && I.town.urban) || 0; LAID = Float64Array.from((I.laid || []).flat()); ISLES.length = 0; for (const q of I.isles || []) ISLES.push(q[0], q[1], q[2]);
     // (step 8) busy: the car streets of a popular place, small ones on the map: traffic starts there too (placeCar)
     if (!I.town) for (const r of roads) r.busy = lively(r) ? 1 : 0;
     WILD = Float64Array.from((I.wild || []).flat());
@@ -91,6 +93,7 @@ export async function loadCity(base, V, progress = NOP) {          // (0.59.2: t
     for (let k = 0; k < nj; k++, o += 11) JS.push(dv.getFloat32(o, true), dv.getFloat32(o + 4, true), dv.getUint8(o + 8) / 10, dv.getInt16(o + 9, true) / 100);
     world.area = { roads, junctions: [], seaY: I.seaY, origin: I.origin, parked: [], half: world.half };
     roundabouts(roads);                                                 // (0.16.22: one way round, anticlockwise)
+    if (!I.town) cutAtJoins(roads);                                     // (0.85.0: before anything is made of the streets: their grid, surface, lights)
     roadGrid(roads);
     SURFG = surfaceGrid(roads, JS);
     setupSignals(I, roads, world.bx, world.bz, CH);                    // traffic lights: poles, phases, roads' stop lines
@@ -1069,6 +1072,7 @@ function roadPaint(b, ccx, ccz) {
 // street crosses there, or the street is too short). Shared with the city bot (src/sim/citybot.js).
 const CX = new Float32Array(6), XS = new Float32Array(64); let XN = 0;
 export function crossingPlace(r, end, roads, out) {
+    if (r.cut >> end & 1) return false;                                 // (0.85.0: a street cut for the traffic only, streets.js: no zebra there)
     const p = r.p, n = p.length / 3, k = end ? n - 1 : 0, k2 = end ? n - 2 : 1; if (k2 < 0 || k2 >= n) return false;
     const ex = p[k * 3], ez = p[k * 3 + 2];
     let dx = p[k2 * 3] - ex, dz = p[k2 * 3 + 2] - ez; const l = Math.sqrt(dx * dx + dz * dz) || 1; dx /= l; dz /= l;
@@ -1173,23 +1177,7 @@ function cars(A) {
     if (C !== world.cars) for (const s of styles) C.meshes[s] = s === 'scooter' || s === 'moto' || s === 'pmoto' ? [buildBike(s, 0, 0), buildBike(s, 1, 0), buildBike(s, 2, 0)] : [buildCar(s, 0), buildCar(s, 1), buildCar(s, 2)];
     const drive = A.roads.filter(r => (r.cls <= 4 || r.busy) && r.p.length >= 6);
     C.drive = drive;
-    for (const r of drive) {
-        let l = 0; for (let i = 3; i < r.p.length; i += 3) l += Math.sqrt((r.p[i] - r.p[i - 3]) * (r.p[i] - r.p[i - 3]) + (r.p[i + 2] - r.p[i - 1]) * (r.p[i + 2] - r.p[i - 1]));
-        r.len = l; r.conn = [[], []];
-    }
-    // the junctions: road ends within 4 m of each other (6 m cells)
-    const ends = new Map(), key = (x, z) => Math.floor(x / 6) * 100000 + Math.floor(z / 6);
-    for (const r of drive) for (let e = 0; e < 2; e++) {
-        const k = e ? r.p.length - 3 : 0, x = r.p[k], z = r.p[k + 2];
-        const kk = key(x, z); let l = ends.get(kk); if (!l) ends.set(kk, l = []); l.push(r, e, x, z);
-    }
-    for (const r of drive) for (let e = 0; e < 2; e++) {
-        const k = e ? r.p.length - 3 : 0, x = r.p[k], z = r.p[k + 2], ci = Math.floor(x / 6), cj = Math.floor(z / 6);
-        for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
-            const l = ends.get((ci + a) * 100000 + cj + b); if (!l) continue;
-            for (let q = 0; q < l.length; q += 4) if (l[q] !== r && (l[q + 2] - x) ** 2 + (l[q + 3] - z) ** 2 < 16) r.conn[e].push(l[q], l[q + 1]);
-        }
-    }
+    connect(drive); leadOn(drive);                                      // (0.85.0: streets.js: which streets meet at each end, and which of them lead on)
     if (C === world.cars) return;                                       // (0.58.0: the traffic's cars are already made)
     for (let k = 0; k < 26; k++) {
         // about one in four a two-wheeler (Tangier's scooters, a few motorbikes): ridden (main.js seats a rider on the near ones)
@@ -1215,6 +1203,7 @@ function placeCar(m) {                              // on a main street near the
         const r = near[Math.floor(R() * nn)];
         if (!r || (r.cls > 3 && !(r.busy && m.ix < BUSY_N)) || !r.len) continue;   // (step 8: a popular place's streets are small ones on the map, and full of cars)
         if (r.rur && (m.si === 8 || m.si === 9)) continue;            // (0.62.0: no taxi and no bus out in the countryside)
+        if (r.one ? !exits(r, 1) : !r.on) continue;                    // (0.85.0: never on a street that leads nowhere)
         const s = R() * r.len, k = Math.min(r.p.length / 3 - 1, Math.floor(s / r.len * (r.p.length / 3))) * 3;
         const d2 = (r.p[k] - ex) ** 2 + (r.p[k + 2] - ez) ** 2;
         if (d2 < minD * minD && tries < 12) continue;
@@ -1238,12 +1227,8 @@ function endDir(r, e, out, o) {                      // the way a car goes at en
     else { ax = p[3]; az = p[5]; bx = p[0]; bz = p[2]; }
     const l = Math.sqrt((bx - ax) * (bx - ax) + (bz - az) * (bz - az)) || 1; out[o] = (bx - ax) / l; out[o + 1] = (bz - az) / l;
 }
-// (0.16.22) can a car leave street r at its end e (0 / 1): a street it may take there (not against a one-way, not itself)
-function exits(r, e) {
-    const c = r.conn && r.conn[e]; if (!c) return false;
-    for (let i = 0; i < c.length; i += 2) { const q = c[i], f = c[i + 1]; if (q !== r && !(f === 1 && q.one) && q.len) return true; }
-    return false;
-}
+// (0.16.22) can a car leave street r at its end e (0 / 1) by a street it may take there; 0.85.0: and go on from that one, for ever (streets.js leadOn)
+function exits(r, e) { return (r.on >> e & 1) === 1; }
 function chooseNext(m) {
     const r = m.road, e = m.dir > 0 ? 1 : 0, c = r.conn[e], R = world.cars.R;
     endDir(r, e, TD, 0);

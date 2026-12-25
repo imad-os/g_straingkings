@@ -8,4 +8,10 @@ export const CAVE = [
 ];
 // the direction along the line at point i, and its two sides (s = 1: left, going to the sea)
 export function caveDir(i) { const a = CAVE[Math.max(0, i - 1)], b = CAVE[Math.min(CAVE.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; }
+// (0.85.0) the second hall, where the millstones were cut: a low passage out of the first hall's south wall, then a wide room under the terrace, shut at its end
+export const HALL = [
+    [-11526.3, 2329.7, 1.9, -52.6, -49.3], [-11525.0, 2333.2, 1.7, -52.7, -49.5], [-11521.6, 2337.0, 2.6, -52.8, -49.0], [-11517.2, 2340.4, 5.0, -52.9, -48.2], [-11511.6, 2343.2, 6.3, -53.0, -47.7],
+    [-11505.6, 2345.0, 5.7, -53.0, -47.9], [-11501.2, 2346.0, 3.4, -53.0, -49.0]
+];
+export function hallSide(i, s, out = 0) { const a = HALL[Math.max(0, i - 1)], b = HALL[Math.min(HALL.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]), c = HALL[i], w = c[2] + out; return [c[0] + (b[1] - a[1]) / l * s * w, c[1] - (b[0] - a[0]) / l * s * w]; }
 export function caveSide(i, s, out = 0) { const [dx, dz] = caveDir(i), c = CAVE[i], w = c[2] + out; return [c[0] + dz * s * w, c[1] - dx * s * w]; }

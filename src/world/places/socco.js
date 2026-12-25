@@ -269,7 +269,8 @@ export const socco = {
     id: 'grand-socco', box: [-384, -640, 64, -256], things: THINGS, posts, gates: gateLots,
     draw: { 1: clockTower, 2: cinema, 3: fountain, 4: gate, 5: palace, 6: church, 7: mosqueHall, 8: minaret, 9: churchTower },
     // the streets to, round and from the square: small ones on the map, full of cars in real life. The traffic drives there too (world.js `busy`)
-    livelyBox: [-900, -760, 420, 60], lively: ['Place du 9 Avril', 'Rue de la liberté', 'Rue de la Liberté', "Rue d'Angleterre", "Rue d'Italie", 'Rue de la Plage', 'Rue San Francisco', 'Avenue Msallah', 'Avenue Ibn Al Abbar', 'Rue Chakib Arsalane', 'Rue Salah Eddine Al Ayoubi'],
+    livelyBox: [-900, -760, 420, 60], lively: ['Place du 9 Avril', 'Rue de la liberté', 'Rue de la Liberté', "Rue d'Angleterre", "Rue d'Italie", 'Rue de la Plage', 'Rue San Francisco', 'Avenue Msallah', 'Avenue Ibn Al Abbar', 'Rue Chakib Arsalane', 'Rue Salah Eddine Al Ayoubi', 'Rue Portugal'],
+    slips: [[280, -436, 345, -408]],                                       // (0.85.0) Rue Portugal's lanes on to Avenue Mohammed VI, by the port
     lamp: (x, z) => inRing(x, z) || (Math.abs(x + 116) < 16 && Math.abs(z + 466) < 24),                         // where the street lamps are the square's lanterns
     // the streets of the square carry no paint (they are cobbled)
     setts: (x, z) => x > -222 && x < -60 && z > -487 && z < -346 && (inRing(x, z) || (x > -124 && x < -96 && z < -452) || (x < -186 && z < -384) || (x > -84 && z > -418))

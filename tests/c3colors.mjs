@@ -18,7 +18,7 @@ const server = await new Promise(res => {
         r.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r);
     }).listen(0, () => res(s));
 });
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ executablePath: process.env.PWCHROME || undefined, args: ['--use-gl=angle', '--use-angle=' + (process.env.ANGLE || 'd3d11'), '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 let fails = 0;
 function check(name, ok, info) { console.log((ok ? 'ok   ' : 'FAIL ') + name.padEnd(26) + ' ' + (info || '')); if (!ok) fails++; }
 
@@ -79,7 +79,7 @@ await cam(-1, 1.35, 9, 4, -9); await page.waitForTimeout(2500); await shot(page,
 const acc = await page.evaluate(() => {
     const K = window.SK, c = K.world.cars.left.find(q => q.style === 'c3' && q.own); K.hold(false); K.player.P.on = true;
     K.enterCar(c.x, c.z, c.h, 'c3', [0.93, 0.93, 0.92, 0], false);
-    const S = K.SHOPS.find(s => s.id === 'mourad'); K.game.money = 5000;
+    const S = K.SHOPS.find(s => s.id === 'mourad'); K.game.money = 5000000;   /* (0.39.0: a paint job costs what one costs) */
     const rows = K.shopRows(S, ''), out = [];
     for (let i = 0; i < 9; i++) { K.useGood(S, 'accent', { save() {}, newPaint: (p) => p, loseHeat() {} }); out.push(K.drive.paint[3]); }
     K.useGood(S, 'respray', { save() {}, newPaint: () => [0.07, 0.07, 0.08], loseHeat() {} });

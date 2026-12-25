@@ -1,14 +1,14 @@
 // The clothes shops (0.16.27): 30 in the city on the maps, a shop's room (rails, shelves, mannequins, the mirror), the fitting
 // room's screen (categories, trying on, buying, wearing, the money), hats / glasses / a watch on him, the phone case, the save.
 // SDK=... node tests/clothes-shop.mjs <out>
-import { createRequire } from 'node:module'; import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
+import { createRequire } from 'node:module'; import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const req = createRequire(import.meta.url); const { chromium } = req('playwright');
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..'), SDK = process.env.SDK, OUT = process.argv[2] || '/tmp/clothes';
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), SDK = process.env.SDK, OUT = process.argv[2] || 'shots';
 fs.mkdirSync(OUT, { recursive: true });
 const server = await new Promise(res => { const s = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split('?')[0]), f = path.join(ROOT, u === '/' ? 'index.html' : u);
     if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); r.end(); return; }
     r.writeHead(200, { 'Content-Type': f.endsWith('.js') ? 'text/javascript' : f.endsWith('.html') ? 'text/html' : f.endsWith('.css') ? 'text/css' : 'application/octet-stream' }); fs.createReadStream(f).pipe(r); }).listen(0, () => res(s)); });
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ executablePath: process.env.PWCHROME || undefined, args: ['--use-gl=angle', '--use-angle=' + (process.env.ANGLE || 'd3d11'), '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 const errs = []; page.on('pageerror', e => errs.push(String(e)));
 await page.route('**/mypc-sdk.js', r => r.fulfill({ path: SDK, contentType: 'text/javascript' }));

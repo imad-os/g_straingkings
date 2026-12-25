@@ -990,6 +990,7 @@ to test on the TV, and does not start the next until its **gate** passes (or the
 
 **Phase 5: Act 3 and finishing (~3 h)**
 - Act 3 (~14 missions): open war, chases, the final heist on a cargo ship; two endings (leave by sea, or stay and run the city).
+  Mission by mission in `ACT3_OUTLINE.md` (2026-12-24; **waits for the owner's yes, nothing of it is built**).
 - Balance of the economy and difficulty over the whole story; Reputation scores (`MyPC.submitScore`).
 - Polish: animation (hand grips per weapon, people knocked down getting up), the sound mix and the radio (recordings only),
   menus and screens at the AAA bar; the translation review (fr / es / ar) by a speaker.

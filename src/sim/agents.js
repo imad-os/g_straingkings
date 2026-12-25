@@ -49,7 +49,7 @@ const ACC_U = [1, 1.2, 1.4], DMG_U = [1, 1.25, 1.6], HP_U = [100, 150, 175];
 const ACC_S = [1, 0.35, 0.55, 0.8, 1, 1], DMG_S = [1, 0.55, 0.75, 0.9, 1, 1], PAUSE_S = [1, 2.2, 1.6, 1.15, 1, 1], WARN_S = [0, 3.5, 2, 0, 0, 0];
 
 function agent() {
-    return { on: false, P: null, role: 0, w: 2, hostile: false, mode: 0, arrest: false, t: 0, cool: 0, burst: 0, seeT: 0, sees: false, seenT: 0,
+    return { on: false, P: null, role: 0, w: 2, hostile: false, mode: 0, arrest: false, t: 0, cool: 0, burst: 0, seeT: 0, sees: false, seenT: 0, wi: 999, wh: 0.5,
         lx: 0, lz: 0, x: 0, y: 0, z: 0, h: 0, speed: 0, phase: 0, idleT: 0, act: 0, actT: 0, actHit: false, hitT: 0, strafeT: 0, side: 1,
         mv: null, mvSt: 0, mvDone: 0, chainN: 0, lr: -1,   // (lr: the lunge decided for this approach: -1 not yet, 0 no, 1 yes)       // (COMBAT.md Stage 2) the fist move playing (moves.js), its step in, blows in this chain
         arrestT: 0, warnT: 0, dist: 1e9, stuckT: 0, px: 0, pz: 0, car: null, inCar: false, wanderT: 0, gx: 0, gz: 0, aggro: 0, tag: '', onDeath: null,
@@ -124,7 +124,7 @@ export function spawnAgent(role, w, x, z, h) {
     A.on = true; A.role = role; A.w = w; A.hostile = false; A.mode = 0; A.arrest = false; A.t = 0; A.cool = 0.6 + R(); A.burst = 0; A.seeT = R() * 0.2;
     A.sees = false; A.seenT = 0; A.x = A.px = A.lx = A.gx = x; A.z = A.pz = A.lz = A.gz = z; A.h = h; P.inRoom = room.on; A.y = surfY(x, z, A); A.speed = 0; A.act = 0; A.hitT = 0;
     A.strafeT = 0; A.arrestT = 0; A.warnT = 0; A.stuckT = 0; A.car = null; A.inCar = false; A.wanderT = 0; A.aggro = 0; A.tag = ''; A.ctag = ''; A.booked = false; A.escaped = false; A.onDeath = null; A.dist = 1e9;
-    A.unit = 0; A.slot = 0; A.posT = 0;
+    A.unit = 0; A.slot = 0; A.posT = 0; A.wi = 999;
     A.resist = false; A.lostT = 0; A.civ = false; A.dmgK = 1; A.accK = 1; A.rateK = 1; A.ring = false; A.cheer = 0; A.friend = false; A.talk = 0; A.walkV = 1.4; P.block = -0.5; P.burn = 0;
     A.ally = false; A.tgt = null; A.tgtT = 0; A.onAlly = false; A.onMate = false; A.pose = ''; A.poseF = -1; A.sus = null; P.noDie = false; A.hold = false; A.talking = false; A.gone = false; A.letgo = false; A.dest = null;
     A.fh = h; A.duel = null; A.cuff = 0; A.cl = 0; A.cr = 0; A.thru = false;           // (0.52.0: mode 6 turned to fh, mode 8 fighting duel; the handcuffs: src/sim/arrest.js)
@@ -290,14 +290,15 @@ export function updateAgents(dt) {
             }
         } else if (A.mode === 3) {                                  // leaving: walk away from him
             want = 1.4; mh = Math.atan2(-dx, -dz) + Math.sin(A.t * 0.3) * 0.6;
-            if (A.civ && d > 120) { freeAgent(A); continue; }         // (a passer-by who fought him: gone once far off)
+            if (d > (A.civ ? 120 : 170) && (A.civ || (A.role === 0 && !A.tag))) { freeAgent(A); continue; }         // (a passer-by who fought him: gone once far off)
         } else if (A.hostile && on) {
             const W = AWP[A.w];
             if (A.civ && !A.ring) {                                   // (0.10.8) a passer-by after him: gives up once he has lost him for 4 s
                 if (d > 38 || !A.sees) A.lostT += dt; else A.lostT = 0;
                 if (A.lostT > 4) { setHostile(A, false); A.mode = 3; A.P.threat = false; A.talk = 2; continue; }
             }
-            if (A.arrest && player.on) {                            // first offence: arrest him
+            if (onWay(A)) { want = 4.6; mh = A.wh; }
+            else if (A.arrest && player.on) {                       // first offence: arrest him
                 want = d > 1.3 ? (d > 4 ? 4.6 : 2.2) : 0; mh = Math.atan2(dx, dz);
                 if (d < 1.6 && player.speed < 2.4 && !seqBusy()) { A.arrestT += dt; face = mh; if (A.arrestT > 1.4) { fate('busted'); A.arrestT = 0; } }
                 else A.arrestT = Math.max(0, A.arrestT - dt);
@@ -364,6 +365,14 @@ export function updateAgents(dt) {
     }
 }
 function seqBusy() { return !player.on; }
+// (0.85.0) an officer who got out far from him, on the way along the streets to the place that was reported (car.way: police.js deploy), until he sees him
+function onWay(A) {
+    const c = A.car; if (!c || !(c.wn > A.wi)) return false;
+    if (A.sees) { A.wi = 999; return false; }
+    if (A.stuckT > 0.7) { A.wi++; A.stuckT = 0; }
+    for (; A.wi < c.wn; A.wi++) { const x = c.way[A.wi * 2] - A.x, z = c.way[A.wi * 2 + 1] - A.z; if (x * x + z * z > 4) { A.wh = Math.atan2(x, z); A.seenT = 0; return true; } }
+    return false;
+}
 // where an officer stands next: behind his car (its far side from him, a step to the side) when it is near, else on a ring
 // round him at the weapon's distance, each officer at his own angle (slot), never inside a building
 function spot(A, dx, dz, d, W) {

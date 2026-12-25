@@ -22,7 +22,7 @@ const server = await new Promise(res => {
         r.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r);
     }).listen(0, () => res(s));
 });
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ executablePath: process.env.PWCHROME || undefined, args: ['--use-gl=angle', '--use-angle=' + (process.env.ANGLE || 'd3d11'), '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 // the GPU process + the page's process, MB (Linux)
 function mem() {
     try { return execSync("ps -eo rss,args | grep -E 'type=(gpu-process|renderer)' | grep -v grep | awk '{print $1}'").toString().trim().split('\n').reduce((a, x) => a + (+x || 0), 0) / 1024; }

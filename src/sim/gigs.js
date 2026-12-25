@@ -71,7 +71,7 @@ function streetPoint(x, z, dMin, dMax, named) {
         let tx = r.p[k + 3] - r.p[k - 3], tz = r.p[k + 5] - r.p[k - 1]; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
         const s = rnd() < 0.5 ? 1 : -1, nx = -tz * s, nz = tx * s;
         let off = r.hw + 0.6; while (off < r.hw + 14 && onStreet(px + nx * off, pz + nz * off, 0)) off += 0.5;   // (off any asphalt: a wide boulevard, a junction)
-        off += 1.2; if (insideLot(px + nx * off, pz + nz * off)) continue;                                      // (on the pavement, not in a building)
+        off += 1.2; if (insideLot(px + nx * off, pz + nz * off) || onStreet(px + nx * off, pz + nz * off, 0.3)) continue;                                      // (on the pavement, not in a building)
         if (!(Math.abs(nx) + Math.abs(nz) > 0.5) || !isFinite(px + pz)) continue;
         PT[0] = px + nx * off; PT[1] = pz + nz * off; PT[2] = nx; PT[3] = nz; streetName = r.name || ''; streetNameAr = r.nameAr || r.name || '';
         return true;
@@ -196,8 +196,13 @@ export function gigCancel() { if (!gig.cur) return; finish('gigCancel', 0, 0); }
 // ---------------------------------------------------------------- the gig's steps
 // the person who comes out of a door to him (staff, a client, a contact): spawned at the door, walks to him (to the car's
 // side when he is in one), hands over (or takes) in 1.2 s, goes back in and is gone at the door
-function sideOf(out, pass) {                                   // where someone stands to reach him: beside him, or at the car's door
-    if (!drive.on) { out[0] = player.x + Math.sin(player.h) * 0.9; out[1] = player.z + Math.cos(player.h) * 0.9; return; }
+function sideOf(out, pass, A) {                                // where someone (A) stands to reach him: before him, or at the car's door
+    if (!drive.on) {
+        out[0] = player.x + Math.sin(player.h) * 0.9; out[1] = player.z + Math.cos(player.h) * 0.9;
+        // (0.85.0) he looks at the road from the kerb: nobody walks round him into the traffic, they stop on their own side of him
+        if (A && onStreet(out[0], out[1], 0.2)) { const dx = A.x - player.x, dz = A.z - player.z, d = Math.sqrt(dx * dx + dz * dz) || 1; out[0] = player.x + dx / d * 0.9; out[1] = player.z + dz / d * 0.9; }
+        return;
+    }
     const v = drive.veh, yw = v.yaw(), s = pass ? -1 : 1;
     out[0] = v.px + Math.cos(yw) * 1.45 * s; out[1] = v.pz - Math.sin(yw) * 1.45 * s;
 }
@@ -219,7 +224,7 @@ const BOTS = [[40, 50, 80], [60, 60, 66], [150, 130, 100], [26, 26, 30], [90, 80
 function goIn(C, A) { if (!A || !A.on) return; walkAgent(A, C.door[0], C.door[1], 1.3); A.tag = 'gigIn'; }
 function handover(C, A, dt, pass) {                           // true once the person reached him and the 1.2 s handover is done
     if (!A || !A.on) return true;
-    sideOf(D2, pass);
+    sideOf(D2, pass, A);
     const d = Math.hypot(A.x - D2[0], A.z - D2[1]);
     if (C.handT <= 0) {
         if (d > 0.7 && C.t < 25) { if (A.mode !== 5 || Math.hypot(A.gx - D2[0], A.gz - D2[1]) > 0.5) walkAgent(A, D2[0], D2[1], d > 6 ? 2.2 : 1.4); return false; }

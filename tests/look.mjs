@@ -53,7 +53,8 @@ for (const [name, q, wait] of SHOTS) {
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') errors.push(m.text().slice(0, 300)); });
     const t0 = Date.now();
-    await page.goto(`http://localhost:${server.address().port}/index.html?${q}`);
+    // (0.85.0: nodesync, but for the two that show the speed: about one picture in twelve of the low-latency canvas is a half-drawn frame, with no sky, cars, people or glass)
+    await page.goto(`http://localhost:${server.address().port}/index.html?${q}${name === 'performance-day' || name === 'auto-res' ? '' : '&nodesync'}`);
     try { await page.waitForFunction(() => !!document.querySelector('#hud .title'), null, { polling: 1000, timeout: 300000 }); }   // timer polling: very slow frames (no GPU) stall rAF polling
     catch (e) { console.log('FAIL', name, 'never ready', errors.slice(0, 5).join(' | ')); fails++; await page.close(); continue; }
     const loadS = ((Date.now() - t0) / 1000).toFixed(1);

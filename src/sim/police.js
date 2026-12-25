@@ -29,7 +29,7 @@ import { POLICE } from '../world/car.js';
 const POLICE_SUV = [0.025, 0.025, 0.03];
 import { fx } from '../world/fx.js';
 import { rng, sphereVisible } from '../engine/math.js';
-import { nextRoad, NEXT } from './route.js';
+import { nextRoad, NEXT, walkRoute } from './route.js';
 import { heli, heliStep, heliOff } from './heli.js';
 import { isPolice, career } from './career.js';
 import { radioLine } from '../audio/voice.js';
@@ -76,7 +76,7 @@ function poseC(c, lane) { PIN[0] = c.s; PIN[1] = lane; poseIn(c.road, c.dir); c.
 function poseP(q, lane) { poseAt(q.road, q.s, q.dir, lane); q.tx = POSE[0]; q.ty = POSE[1]; q.tz = POSE[2]; q.th = POSE[3]; }
 function car() {
     return { style: 'police', si: 3, kvx: 0, kvz: 0, kw: 0, c: POLICE, lights: 2, hp: 100, dk: 0, x: 1e9, y: 0.5, z: 1e9, h: 0.5, v: 0.5, on: false, mode: 0, road: null, s: 0.5, dir: 1, tx: 0.5, ty: 0.5, tz: 0.5, th: 0.5,
-        crew: [null, null, null], crewN: 0, boarding: false, boardT: 0, banT: 0, slowT: 0, seeT: 0, sees: false, lostT: 0, farT: 0, near: 1e9, stuckT: 0, hitT: 0, lane: 0, kin: true, blockSide: 0,
+        crew: [null, null, null], crewN: 0, boarding: false, told: false, end: false, es: 0.5, gd: 0.5, askT: 0, way: new Float32Array(192), wn: 0, boardT: 0, banT: 0, slowT: 0, seeT: 0, sees: false, lostT: 0, farT: 0, near: 1e9, stuckT: 0, hitT: 0, lane: 0, kin: true, blockSide: 0,
         unit: 0, mdl: 0, role: 0, nr: null, nd: 1, gx: 0.5, gz: 0.5, goalT: 0, side: 1, turnV: 20, pv: 0.5, bk: 0.5 };
 }
 export function initPolice() { for (let i = 0; i < MAXC; i++) { const c = car(); CARS.push(c); world.cars.police.push(c); } }
@@ -257,7 +257,7 @@ function dispatch(planes, active) {
         dress(c, unitFor(heat.level, active));
         c.x = c.tx; c.y = c.ty; c.z = c.tz; c.h = c.th; c.v = 10; c.mode = 1; c.on = true; c.hp = 100; c.dk = 0; c.crewN = c.unit ? 3 : 2; c.crew[0] = c.crew[1] = c.crew[2] = null;
         c.role = heat.level >= 3 ? active % 3 : 0; c.side = R() < 0.5 ? 1 : -1; c.nr = null;
-        c.lostT = 0; c.farT = 0; c.stuckT = 0; c.seeT = 0; c.sees = false; c.goalT = 0;
+        c.lostT = 0; c.farT = 0; c.stuckT = 0; c.seeT = 0; c.sees = false; c.goalT = 0; c.told = c.role === 0; c.end = false; c.askT = 0; c.gd = 1e9; c.wn = 0;
         log('unit', c.x, c.z, c.unit, CARS.indexOf(c));
         return;
     }
@@ -309,30 +309,37 @@ function weaponFor(unit, level, k) {
 // the crew out of a stopped car: round it, hostile (arrest on one star)
 function deploy(c) {
     c.mode = 3; c.v = 0;
-    const rx = Math.cos(c.h), rz = -Math.sin(c.h);
+    const rx = Math.cos(c.h), rz = -Math.sin(c.h), far = !c.sees && Math.hypot(heat.cx - c.x, heat.cz - c.z) > 40;
+    c.wn = far ? walkRoute(c.x, c.z, heat.cx, heat.cz, c.way, 96, false) : 0;      // (0.85.0) out of sight of him: along the streets to the place that was reported (they ran straight at it, into the houses)
     for (let k = 0; k < 3; k++) {
         if (k >= c.crewN) { c.crew[k] = null; continue; }
         const sg = k === 1 ? -1 : 1, back = k === 2 ? -2.2 : 0;
         const A = spawnAgent(0, weaponFor(c.unit, heat.level, k), c.x + rx * 1.4 * sg + Math.sin(c.h) * back, c.z + rz * 1.4 * sg + Math.cos(c.h) * back, c.h + 1.57 * sg);
         c.crew[k] = A; if (!A) continue;
         unitAgent(A, c.unit); A.car = c; A.slot = k + (c === CARS[0] ? 0 : 3 * CARS.indexOf(c)); setHostile(A, true); A.arrest = heat.level === 1 && !agents.armedSeen;
+        if (far) { A.lx = heat.cx; A.lz = heat.cz; A.wi = 1; }
     }
 }
 function board(c) {                                     // the crew back in (alive ones); then it drives on
     let any = false;
-    for (let k = 0; k < 3; k++) { const A = c.crew[k]; if (A && A.on && A.car === c && !A.inCar && A.P.hp > 0) { A.mode = 2; A.hostile = false; A.P.threat = false; any = true; } }
+    for (let k = 0; k < 3; k++) { const A = c.crew[k]; if (A && A.on && A.car === c && !A.inCar && A.P.hp > 0) { if (Math.hypot(A.x - c.x, A.z - c.z) > 45) { A.car = null; c.crew[k] = null; if (heat.level === 0) { A.hostile = false; A.P.threat = false; A.mode = 3; } continue; }   // (0.85.0: too far to run back: he goes on on foot, or walks off; he vanished after 7 s)
+        A.mode = 2; A.hostile = false; A.P.threat = false; any = true; } }
     c.boardT = any ? 7 : 0; c.mode = 3; c.boarding = true;
 }
 
 // ---------------------------------------------------------------- driving
 // where a chasing car heads: him (seen), a point ahead of him (the one cutting him off), beside him (the flanker); a point
-// of the search circle while he is out of sight
+// of the search circle while he is out of sight. (0.85.0) The follower drives to the place that was reported (or where he was last seen) before it searches round it: it
+// went to a point of the circle by chance, and he could stand where the call had come from for 40 s without a car passing
 function goal(c, dt, d) {
     if (heat.seen || d < 40) {
+        c.told = c.role === 0;
         if (c.role === 1 && drive.on && T[3] > 4) { const k = Math.min(7, Math.max(2, d / 20)); c.gx = T[0] + V[0] * k; c.gz = T[2] + V[1] * k; }
         else if (c.role === 2 && d > 35) { const sp = T[3] || 1, fx = V[0] / sp, fz = V[1] / sp; c.gx = T[0] + fz * 30 * c.side + V[0] * 1.5; c.gz = T[2] - fx * 30 * c.side + V[1] * 1.5; }
         else { c.gx = T[0]; c.gz = T[2]; }
         c.goalT = 0;
+    } else if (c.told) {
+        c.gx = heat.cx; c.gz = heat.cz; c.goalT = 0; const x = c.gx - c.x, z = c.gz - c.z; if (x * x + z * z < 625 || c.lostT > 6) c.told = false;
     } else if ((c.goalT -= dt) <= 0 || Math.hypot(c.gx - c.x, c.gz - c.z) < 20) {
         const a = R() * 6.2832, rr = Math.sqrt(R()) * heat.r * 0.7, k = c.role ? 6 + R() * 6 : 0;   // (the others than the followers: ahead, the way he went)
         c.gx = heat.cx + heat.vx * k + Math.sin(a) * rr; c.gz = heat.cz + heat.vz * k + Math.cos(a) * rr; c.goalT = 9 + R() * 6;
@@ -385,6 +392,14 @@ function stepCar(c, dt, planes, on) {
     if (chase && player.on) {                                      // he is on foot: stop near him, the crew gets out
         if (d < 30 && c.sees || d < 14) want = 0;
         if (d < 75) c.lostT += dt; else c.lostT = 0;
+        // (0.85.0) the place that was reported lies 45 to 150 m from the nearest street they drive on (half of the city's streets lie over 75 m from one: nobody ever came there): they
+        // stop where they pass nearest to it (either side of a divided avenue), and the crew goes on on foot
+        if (c.told && !heat.seen) {
+            if ((c.askT -= dt) <= 0) { c.askT = 1; const q = driveRoadAt(heat.cx, heat.cz, TMP); c.end = !!q && TMP[1] > 45 && TMP[1] < 150; c.es = TMP[1]; }
+            const ex = heat.cx - c.x, ez = heat.cz - c.z, gd = Math.sqrt(ex * ex + ez * ez);
+            if (c.end && gd < c.es + 30 && gd > c.gd - 0.01) want = 0;      // (no nearer any more)
+            c.gd = gd;
+        }
         if (want === 0 && c.v < 1) { deploy(c); return; }
         if (c.lostT > 7 && c.v < 3) { deploy(c); return; }      // as near as the streets go (the medina's lanes): on foot
         if (c.lostT > 7) want = 0;

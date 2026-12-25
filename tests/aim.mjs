@@ -150,13 +150,13 @@ if (ONLY.includes('aim')) {
 if (ONLY.includes('jump')) {
     const y0 = await page.evaluate(() => window.SK.player.y);
     await page.evaluate(() => { const K = window.SK, p = K.player; window.__top = p.y; K.stopWhen(() => { if (p.y > window.__top) window.__top = p.y; return p.air && p.vy < 0.3 && p.vy > -0.3; }); });
-    await press(page, 2, 120);
+    await press(page, await page.evaluate(() => window.SK.ctl.b[0][12]), 120);      // (0.21.1: X is Kick; the jump has a button of its own)
     await page.waitForFunction(() => window.SK.isHeld(), null, { polling: 200, timeout: 30000 }).catch(() => {});
     const top = await page.evaluate(() => window.SK.player.y);
     await shot(page, 'jump.png');
     await page.evaluate(() => window.SK.hold(false)); await page.waitForTimeout(2500);
     const s = await page.evaluate(() => ({ y: window.SK.player.y, air: window.SK.player.air }));
-    check('jump: X jumps', top - y0 > 0.4, 'up ' + (top - y0).toFixed(2) + ' m');
+    check('jump: the button jumps', top - y0 > 0.4, 'up ' + (top - y0).toFixed(2) + ' m');
     check('jump: lands', !s.air && Math.abs(s.y - y0) < 0.3, 'back at ' + (s.y - y0).toFixed(2) + ' m');
 }
 // ---------------------------------------------------------------- 3. the camera beside a parked car and a wall: never inside them
@@ -331,9 +331,9 @@ if (ONLY.includes('menu')) {
         const v = await pg.evaluate(() => window.SK.ctl.assist);
         check(lang + ': aim assist row', a && v === 3, 'level ' + v + ' after two presses toward less');
         await shot(pg, 'menu-assist-' + lang + '.png');
-        await focusTo(/Crosshair colour|لون علامة/); await key(lang === 'ar' ? 'ArrowLeft' : 'ArrowRight'); await pg.waitForTimeout(400);
+        await focusTo(/Crosshair colour|لون علامة/); const c0 = await pg.evaluate(() => window.SK.ctl.xcol); await key(lang === 'ar' ? 'ArrowLeft' : 'ArrowRight'); await pg.waitForTimeout(400);
         const xc = await pg.evaluate(() => ({ c: window.SK.ctl.xcol, prev: document.querySelectorAll('.xhair.prev').length }));
-        check(lang + ': crosshair colour row', xc.c === 1 && xc.prev === 2, 'colour ' + xc.c + ', previews ' + xc.prev);
+        check(lang + ': crosshair colour row', xc.c === c0 + 1 && xc.prev === 2, 'colour ' + c0 + ' -> ' + xc.c + ', previews ' + xc.prev);
         await shot(pg, 'menu-xcol-' + lang + '.png');
         await pg.evaluate(() => { const K = window.SK; K.ctl.assist = 5; K.ctl.xcol = 0; K.ctl.ver++; });
         check(lang + ': no page errors', pg.errors.length === 0, pg.errors.slice(0, 3).join(' | '));

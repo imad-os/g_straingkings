@@ -22,7 +22,7 @@ const server = await new Promise(res => {
         r.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r);
     }).listen(0, () => res(s));
 });
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ executablePath: process.env.PWCHROME || undefined, args: ['--use-gl=angle', '--use-angle=' + (process.env.ANGLE || 'd3d11'), '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 let fails = 0;
 function check(name, ok, info) { console.log((ok ? 'ok   ' : 'FAIL ') + name.padEnd(34) + ' ' + (info || '')); if (!ok) fails++; }
 const FAKE = `(() => {
@@ -102,11 +102,11 @@ async function until(page, fn, sec) { for (let i = 0; i < sec * 5; i++) { if (aw
     await page.waitForTimeout(1000);
     g = await G(page); check('yummo: the client waits on the pavement', ok && g.s === 2 && /Get out|hand/i.test(g.obj), g.obj);
     await page.evaluate(() => window.SK.stopWhen(() => window.SK.gig.cur && window.SK.gig.cur.handT > 0));
-    await page.evaluate(() => { const B = window.SK.gig.cur.B; window.SK.walkTo(B.x + 1.2, B.z + 0.6, 0); });
+    await page.evaluate(() => { const C = window.SK.gig.cur, B = C.B, O = C.O; window.SK.walkTo(B.x - O.bnz * 1.3 + O.bnx * 0.3, B.z + O.bnx * 1.3 + O.bnz * 0.3, Math.atan2(O.bnz, -O.bnx)); });   // (beside him along the pavement, looking at him: the client comes to the spot before his face)
     ok = await until(page, () => window.SK.isHeld(), 25);
     await page.waitForTimeout(400); await shot(page, '05-yummo-client');
-    const onPave = await page.evaluate(() => { const A = window.SK.gig.cur.A; return !window.SK.onStreet(A.x, A.z, 0); });
-    check('yummo: handed over on foot, on the pavement', ok && onPave);
+    const at = await page.evaluate(() => { const K = window.SK, C = K.gig.cur, A = C && C.A, p = K.player, O = C && C.O, f = (x, z) => [Math.round(x * 10) / 10, Math.round(z * 10) / 10, K.onStreet(x, z, 0)]; return A ? { client: f(A.x, A.z), he: f(p.x, p.z), spot: f(O.bx, O.bz), t: Math.round(C.t) } : null; });
+    check('yummo: handed over on foot, on the pavement', ok && at && !at.client[2], JSON.stringify({ held: ok, ...at }));
     await page.evaluate(() => window.SK.hold(false));
     ok = await until(page, () => !window.SK.gig.cur, 20);
     g = await G(page); check('yummo: delivered and paid', ok && g.money >= m0 + O.pay && g.st.yummo.n === 1, '+' + (g.money - m0) + ' DH, rated ' + g.st.yummo.rated);
@@ -151,7 +151,7 @@ async function until(page, fn, sec) { for (let i = 0; i < sec * 5; i++) { if (aw
     await page.evaluate((H) => window.SK.walkTo(H.ax - H.nx * 30, H.az - H.nz * 30, 0), H);
     await page.waitForFunction(() => !window.SK.streamingBusy(), null, { polling: 300, timeout: 60000 }).catch(() => {});
     ok = await until(page, () => window.SK.gig.cur && window.SK.gig.cur.A && window.SK.gig.cur.A.on, 15);
-    check('ghost: the mark and his guard', ok && r === '', H.mark + ' ' + r);
+    check('ghost: the mark and his guard', ok && r === '', H.mark + ' ' + r + (ok ? '' : ' ' + JSON.stringify(await page.evaluate((H) => { const K = window.SK, C = K.gig.cur, n = K.agents.list.filter(a => a.on); return { cur: C && { kind: C.O.kind, app: C.O.app, s: C.s, t: Math.round(C.t), ax: C.O.ax, az: C.O.az }, H, x: K.player.x, z: K.player.z, on: K.player.on, drive: K.drive.on, load: K.LOAD.on, phone: K.phone.open, heat: K.heat.level, agents: n.map(a => a.tag + ':' + a.role + ':' + a.hostile) }; }, H))));
     if (!ok) { await ctx.close(); throw new Error('no mark'); }
     await shot(page, '11-ghost-mark');
     const m2 = (await G(page)).money;

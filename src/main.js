@@ -109,7 +109,7 @@ import { cop, copInit, copStep, copReset, command as copCommand, quickOrder, las
 import { cw, initCmdWheel, openCmdWheel, closeCmdWheel, cmdWheelStick, cmdWheelInput } from './ui/cmdwheel.js';
 import { FOOT, DRIVE, POLICE, P as PA, F, D, ACTS, ctl, CAM_SPEEDS, XCOLS, XSIZES, loadControls, val, down, actAt, btnOf, glyph, stick, isClick, pads as PADS, km as KM, KB0, axis, kmInit, kmTake, kmStick, kmSet, kmRelease, kmUnlock, keyText, gate as GATE, btnText, layout } from './controls.js';
 import { bigmap, initBigmap, openBigmap, bigmapInput, bigmapPad, bigmapButton, bigmapPrepare, bigmapReset } from './ui/bigmap.js';
-import { findRoute, reachable, routeInfo, carRoute, walkRoute, snapTo, routeLen, routeReset } from './sim/route.js';
+import { findRoute, reachable, routeInfo, carRoute, walkRoute, snapTo, routeLen, routeReset, walkReady } from './sim/route.js';
 import { region, loadRegions, regionOf, isTown, townBase, kmTo, fare, rideMinutes, nameOf, stopsOf } from './sim/region.js';   // (0.58.0 the towns beyond Tangier)
 import { photos, photosInit, photoAdd } from './sim/photos.js';
 import { parkC3, restoreOut, awayOut } from './sim/garage.js';
@@ -1169,6 +1169,7 @@ async function switchRegion(id, place, minutes, back) {
         await preload(eye[0], eye[2], G.load, NEAR_TILES);
         if (!crowd.frozen) startCrowd(G.ppl, eye[0], eye[2]);
         updateDetail(eye[0], eye[2], NEAR_DETAIL, G.lod + 110, 1e9);
+        walkReady();
     } catch (e) {
         try { console.error(e); MyPC.report(e, { where: 'travel', to: id, from, v: VERSION }); } catch (x) { }
         travelBusy = false;
@@ -4597,7 +4598,7 @@ function spawnVehicle(i) {
     if (SPAWN[i][0] === 'plane') { if (!AIRM.kinds[0].ready) { toast(AIRM.err || '?', 3000); return; } const h = streetHeading(player.x, player.z); putPlane(plane, player.x + Math.sin(h) * 7, player.z + Math.cos(h) * 7, h); return; }
     const s = SPAWN[i], st = s[0], si = world.cars.styles.indexOf(st), bike = isBike(si);
     const off = HALF_L[si] > 3 ? 5.5 : 4.5, fx = Math.sin(player.h), fz = Math.cos(player.h), x = player.x + fx * off, z = player.z + fz * off, h = player.h + Math.PI / 2;
-    const c = standing({ style: st, si, kvx: 0, kvz: 0, kw: 0, x, y: heightAt(x, z), z, h, c: st === 'c3' ? C3_VARS[s[1]] : st === 'taxi' ? TAXI : st === 'bus' ? BUS : st === 'truck' ? TRUCK_PAINTS[0] : st === 'tipper' ? TRUCK_PAINTS[4] : PAINTS[(i * 3) % PAINTS.length], lights: 0, lean: bike ? -0.13 : 0, hp: 100, dk: 0, wreck: false, fireT: 0 });
+    const c = standing({ style: st, si, kvx: 0, kvz: 0, kw: 0, x, y: footAt(x, z), z, h, c: st === 'c3' ? C3_VARS[s[1]] : st === 'taxi' ? TAXI : st === 'bus' ? BUS : st === 'truck' ? TRUCK_PAINTS[0] : st === 'tipper' ? TRUCK_PAINTS[4] : PAINTS[(i * 3) % PAINTS.length], lights: 0, lean: bike ? -0.13 : 0, hp: 100, dk: 0, wreck: false, fireT: 0 });
     world.cars.left.push(c); toast(spawnName(i), 1800);
 }
 // (0.32.0) the drive-in workshops (src/sim/bay.js): the door's logic each step, the car held and unhurt behind it, the
@@ -4818,6 +4819,7 @@ MyPC.init({
         if (/[?&]weather=(\w+)/.test(location.search) && KINDS.indexOf(RegExp.$1) >= 0) { setWeather(KINDS.indexOf(RegExp.$1), true); weather.held = true; }   // dev: one kind, held
         initPlay(hud, {});
         warmShaders();                                 // (0.75.0: every shader drawn once now, not at its first use in play)
+        walkReady();
         initCmdWheel(hud, { t: () => t, can: (id) => copCan(id) });   // (0.41.0)
         copInit(copEnv);
         initBigmap({ t: () => t, pads: () => (KM.on ? 0 : MyPC.gamepad && MyPC.gamepad.pads ? MyPC.gamepad.pads().length : 0), placeName: placeLabel,

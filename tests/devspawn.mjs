@@ -55,14 +55,14 @@ const devRow = await page.evaluate(async () => { const K = window.SK; K.menuStat
 const n = await page.evaluate(() => window.SK.SPAWN.length);
 const res = [];
 for (let i = 0; i < n; i++) {
-    if (await page.evaluate((i) => window.SK.SPAWN[i][0] === 'heli', i)) continue;   // (0.21.0: not a street vehicle: tests/chopper.mjs)
+    if (await page.evaluate((i) => ['heli', 'plane'].includes(window.SK.SPAWN[i][0]), i)) continue;   // (0.21.0, 0.23.0: they fly: tests/chopper.mjs, plane.mjs)
     const r = await page.evaluate((i) => { const K = window.SK, L = K.world.cars.left, before = L.length; K.spawnVehicle(i); const c = L[L.length - 1]; const d = Math.hypot(c.x - K.player.x, c.z - K.player.z); const ok = L.length === before + 1 && d < 6; L.pop(); return ok ? '' : i + ':' + d; }, i);
     if (r) res.push(r);
 }
 await page.evaluate(() => window.SK.openMenu(false));
 check('every kind spawns in front of him', res.length === 0, n + ' kinds ' + res.join(' '));
 // one C3 (black + white) spawned, looked at, got into
-await page.evaluate(() => { const K = window.SK; K.spawnVehicle(16); });
+await page.evaluate(() => { const K = window.SK; K.spawnVehicle(K.SPAWN.findIndex(s => s[0] === 'c3' && K.C3_VARS[s[1]][3] === 3)); });
 await page.waitForTimeout(2500); await shot(page, 'spawned.png');
 await page.evaluate(() => { const K = window.SK, c = K.world.cars.left[K.world.cars.left.length - 1]; for (const q of K.world.cars.parked) if (Math.hypot(q.x - c.x, q.z - c.z) < 12) { q.x += 300; } K.walkTo(c.x + Math.cos(c.h) * 2.1, c.z - Math.sin(c.h) * 2.1, 0); });
 await page.waitForTimeout(2500);
