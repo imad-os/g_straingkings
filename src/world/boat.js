@@ -1,7 +1,7 @@
 // The speedboat (0.17.0, src/sim/boat.js) shaped in code like the cars and the helicopter (DESIGN.md 11b): an open centre-
 // console runabout of an original design, no brand: a deep-V hull (painted, the instance's colour) with a dark boot-top stripe
-// and a red antifouling bottom, a white deck with a rubbing strake, the console with its tinted windscreen and the wheel, two
-// seats, a stainless rail on the bow, the outboard on the transom. Parts as the cars (CAR_FS): 0 paint, 1 glass, 2 chrome,
+// and a red antifouling bottom, a white deck with a rubbing strake, the console with its tinted windscreen and the wheel, a
+// double seat, a stainless rail on the bow, the outboard on the transom. Parts as the cars (CAR_FS): 0 paint, 1 glass, 2 chrome,
 // 3 plastic / metal (vertex colour), 4 a lamp (lit at night). Local frame: y up, z forward (the bow), the origin at the
 // waterline in the middle. Near: ~2.4k triangles; far: ~500.
 import { Builder } from '../engine/gl.js';
@@ -59,10 +59,13 @@ export function buildBoat(lod) {
         // the console with its tinted windscreen and the wheel
         box(b, 0.1, 0.78, 0.2, 0.42, 0.42, 0.42, WHITE, 0);
         loft(b, [[0.62, 1.26, 0.02, 0.44, 2.0], [0.48, 1.44, 0.02, 0.4, 2.0]], 8, [60, 70, 80], 1, 220, true);
-        tube(b, [[0.1, 1.18, -0.18], [0.1, 1.22, -0.24]], 0.03, 6, DARK, 3, 220, false);
-        tube(b, Array.from({ length: 13 }, (_, k) => { const a = k / 12 * 6.283; return [0.1 + Math.cos(a) * 0.17, 1.22 + Math.sin(a) * 0.17 * 0.5, -0.24 - Math.sin(a) * 0.17 * 0.85]; }), 0.018, 4, DARK, 3, 220, false);
-        // two seats behind it and a bench at the stern
-        for (const sx of [0.38, -0.3]) { box(b, sx, 0.62, -0.75, 0.24, 0.2, 0.24, SEAT, 3); box(b, sx, 0.95, -0.98, 0.24, 0.16, 0.04, SEAT, 3); }
+        // (0.88.0: where his hands are when he sits at it, its top leaning away from him)
+        tube(b, [[0.1, 1.1, -0.18], [0.1, 1.28, -0.35]], 0.035, 6, DARK, 3, 220, false);
+        const rim = (a, r) => [0.1 + Math.cos(a) * r, 1.28 + Math.sin(a) * r * 0.8, -0.36 + Math.sin(a) * r * 0.6];
+        tube(b, Array.from({ length: 17 }, (_, k) => rim(k / 16 * 6.2832, 0.2)), 0.018, 5, DARK, 3, 220, false);
+        for (const a of [0, 3.1416, -1.5708]) tube(b, [rim(a, 0.02), rim(a, 0.19)], 0.014, 4, STEEL, 2, 230, false);
+        // the double seat behind it and a bench at the stern
+        box(b, 0.1, 0.62, -0.75, 0.44, 0.2, 0.24, SEAT, 3); box(b, 0.1, 0.95, -0.98, 0.44, 0.16, 0.04, SEAT, 3);
         box(b, 0, 0.6, -2.7, 0.95, 0.16, 0.3, SEAT, 3);
         // the bow rail
         for (const sg of [1, -1]) tube(b, [[sg * 0.95, 0.9, 0.4], [sg * 0.85, 0.92, 1.8], [sg * 0.45, 0.94, 3.0], [0, 0.95, 3.45]], 0.022, 4, STEEL, 2, 230, false);

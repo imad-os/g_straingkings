@@ -1,7 +1,15 @@
 // (0.87.0) Act 3's own prompts (the story's lines: assets/missions/act3.<lang>.json), merged in src/i18n.js
 export const ACT3TXT = {
-    en: { sh_climb: 'Climb the ladder' },
-    fr: { sh_climb: 'Monter à l’échelle' },
-    es: { sh_climb: 'Subir por la escala' },
-    ar: { sh_climb: 'اصعد السلّم' }
+    en: { sh_climb: 'Climb the ladder', ch_hint: '◀ ▶ choose   ·   A takes it', fail_heard: 'They heard the drone', fail_boat: 'Your boat is lost', fail_bridge: 'They took the bridge back' },
+    fr: { sh_climb: 'Monter à l’échelle', ch_hint: '◀ ▶ choisir   ·   A valider', fail_heard: 'Ils ont entendu le drone', fail_boat: 'Votre bateau est perdu', fail_bridge: 'Ils ont repris la passerelle' },
+    es: { sh_climb: 'Subir por la escala', ch_hint: '◀ ▶ elegir   ·   A aceptar', fail_heard: 'Han oído el dron', fail_boat: 'Has perdido el barco', fail_bridge: 'Han recuperado el puente' },
+    ar: { sh_climb: 'اصعد السلّم', ch_hint: '◀ ▶ اختر   ·   A للتأكيد', fail_heard: 'سمعوا الطائرة المسيّرة', fail_boat: 'ضاع قاربك', fail_bridge: 'استعادوا جسر القيادة' }
 };
+// (0.88.0) his men, after the story's second ending (src/sim/men.js)
+const MENTXT = {
+    en: { mn_name: 'Your men', mn_call: 'Call two of my men', mn_callD: 'They come on foot, armed, and stay by you while there is a fight', mn_home: 'Send them home', mn_rest: 'They are resting. Try again later.', mn_hi: 'Boss, it’s the boys from the port. If you ever need two men, write to us here.', mn_ask: 'I need two men. Now.', mn_yes: 'On our way, boss.', mn_here: 'Your two men are here', mn_bye: 'That’s all. Go home.', mn_byeR: 'Good night, boss.', mn_far: 'We could not get to you, boss.', mn_quiet: 'Quiet here, boss. We go home. Write when you need us.', mn_lost: 'We lost you, boss. Next time.' },
+    fr: { mn_name: 'Vos hommes', mn_call: 'Appeler deux de mes hommes', mn_callD: 'Ils viennent à pied, armés, et restent près de vous tant qu’on se bat', mn_home: 'Les renvoyer chez eux', mn_rest: 'Ils se reposent. Réessayez plus tard.', mn_hi: 'Patron, c’est nous, les gars du port. S’il vous faut deux hommes un jour, écrivez-nous ici.', mn_ask: 'Il me faut deux hommes. Maintenant.', mn_yes: 'On arrive, patron.', mn_here: 'Vos deux hommes sont là', mn_bye: 'C’est bon. Rentrez chez vous.', mn_byeR: 'Bonne nuit, patron.', mn_far: 'On n’a pas pu vous rejoindre, patron.', mn_quiet: 'C’est calme ici, patron. On rentre. Écrivez si vous avez besoin de nous.', mn_lost: 'On vous a perdu, patron. La prochaine fois.' },
+    es: { mn_name: 'Tus hombres', mn_call: 'Llamar a dos de mis hombres', mn_callD: 'Vienen a pie, armados, y se quedan contigo mientras haya pelea', mn_home: 'Mandarlos a casa', mn_rest: 'Están descansando. Prueba más tarde.', mn_hi: 'Jefe, somos los chicos del puerto. Si algún día necesita dos hombres, escríbanos aquí.', mn_ask: 'Necesito dos hombres. Ya.', mn_yes: 'Vamos para allá, jefe.', mn_here: 'Tus dos hombres están aquí', mn_bye: 'Ya está. Id a casa.', mn_byeR: 'Buenas noches, jefe.', mn_far: 'No hemos podido llegar, jefe.', mn_quiet: 'Aquí está tranquilo, jefe. Nos vamos a casa. Escriba si nos necesita.', mn_lost: 'Le hemos perdido, jefe. La próxima vez.' },
+    ar: { mn_name: 'رجالك', mn_call: 'استدعِ اثنين من رجالي', mn_callD: 'يأتيان سيرًا، مسلّحَين، ويبقيان معك ما دام هناك قتال', mn_home: 'أرسلهما إلى البيت', mn_rest: 'إنهما يستريحان. حاول لاحقًا.', mn_hi: 'يا زعيم، نحن شباب الميناء. إن احتجت يومًا إلى رجلين فاكتب لنا هنا.', mn_ask: 'أحتاج إلى رجلين. الآن.', mn_yes: 'نحن في الطريق يا زعيم.', mn_here: 'وصل رجلاك', mn_bye: 'يكفي. عودا إلى البيت.', mn_byeR: 'تصبح على خير يا زعيم.', mn_far: 'لم نستطع الوصول إليك يا زعيم.', mn_quiet: 'الجو هادئ هنا يا زعيم. سنعود إلى البيت. اكتب لنا إن احتجتنا.', mn_lost: 'أضعناك يا زعيم. في المرة القادمة.' }
+};
+for (const l in MENTXT) Object.assign(ACT3TXT[l], MENTXT[l]);

@@ -694,7 +694,7 @@ Four powers fight over the city (all fictional):
 |---|---|---|---|
 | 1. Back in town | Medina & Kasbah, Centre-ville, Port | **16, built (0.6.0)** | Driving jobs, the first car export, the first robbery, a deal that goes wrong and Brigade Nine taking the cut (section 18.14) |
 | 2. Nights on the Corniche | + Corniche & Malabata, Mghogha, Marshan & La Montagne | ~17 | A club as a front, heists with prep jobs, playing the factions against each other, the mentor's betrayal |
-| 3. The Strait | Whole city | 14 (34-41 built, 0.87.0) | Open war, chases, the final heist on a cargo ship; two endings (leave by sea with the money, or stay and run the city) |
+| 3. The Strait | Whole city | 14 (34-47, 0.86.0 to 0.88.0) | Open war, chases, the final heist on a cargo ship; two endings (leave by sea with the money, or stay and run the city) |
 
 **Mission types:** chase, escape (lose heat), tail without being seen, shootout, stealth (vision cones), heist (prep +
 execution), race, escort / defend, timed delivery, boat runs across the bay (Act 2+). Missions are **data**
@@ -749,6 +749,14 @@ there, off the streets), `chase` [6th] (his car's health does not fall below it:
 (24), an editor, a judge, a commissioner (nobody real). **The ship** (`src/world/ship.js`, the *Amal*): decks, containers, a bridge, the captain's cabin with the safe, a
 rope ladder he can climb out of the water; 45k-60k triangles a frame with ten guards on her (Detailed), 25k-34k (Light).
 
+**Act 3, part three, built (0.88.0):** missions m42-m47 and the two endings: 42 Tarik's Offer, 43 Eyes on the *Amal*, 44 Two Engines, 45 The Dock Pass, 46 Sunday Night (the heist), 47 The Strait
+(the fight at sea, the choice). **Their steps are in `src/sim/steps3.js`** (list at its top): `hunt` (cars that follow his own line), `eyes` (each held in the middle of the drone's picture),
+`landed`, `boatat`, `deck` (people who stand on a boat's deck), `power`, `look`, `aboard`, `overboard`, `seafight`, `pick` (the car lock's screen), `place`, `choice` (`src/ui/choice.js`; sets `story.alt`,
+later steps are read from `alt[id]`), `ending`, `set`, `sky` (the weather held). `guards` can take their round as points; `safe`, `guards`, `sneak` can stand "here" (on a deck, in a yard).
+**Places that are only there while a mission needs them**: `src/world/sets.js` (`putSet(name, on)`: the container yard on the port's quay, its door shut or open, the lights of the other coast),
+the ship from m42 to m47, the yard from m45 to m47 (`shipStep` in main.js). **Endings**: `game.ending` 'leave' or 'stay', saved as `end`; leave = the police forget, `boats.list[2]` 25 % faster; stay = businesses
+x 1.25 (`shops.js`), his men (`src/sim/men.js`, WhatUp thread `men`). The last mission can be started again (`story.again`, no second pay).
+
 **Content (owner decision 2026-11-27: "brutal", the player is an adult):** brutal combat. Blood and gore **on by
 default** (`app_config.blood: true`, also a setting): blood spray and pools, bodies that stay (pooled, the oldest
 removed), hit reactions by body part, finishers on downed enemies, fire. The hashish trade across the Strait is part of
@@ -789,7 +797,7 @@ to test on the TV, and does not start the next until its **gate** passes (or the
 | 2. Vertical slice | **done**, tried on the TV; the owner moved on to Phase 3 | 0.4.0 | 18.13 |
 | 3. Whole city + Act 1 | **nearly done**: the drive bot, the bot's counts on the hills, Detailed 30 steady, the TV gate left | 0.4.4-0.6.7 | 18.14 |
 | 4. Act 2 | **started**, the systems first: weapons, vehicle condition, businesses (club + 2 cafés), Le Phare's interior, heat 1-5 with the helicopter and the army, Focus / character level, the radio, the phone (Step 1), parked cars and carjacked drivers done; **the Act 2 story built (0.17.0: 17 missions, heists, boats)** | 0.7.0–0.17.0 | below |
-| 5. Act 3 and 1.0 | **started**: Act 3 parts one and two (0.86.0, 0.87.0) | | below |
+| 5. Act 3 and 1.0 | **Act 3 built** (0.86.0, 0.87.0, 0.88.0) | | below |
 
 **Phase 4, what is left (2026-12-01), in the order planned:**
 1. The Act 2 story: **done in 0.17.0** (17 missions, `assets/missions/act2*.json`, section 13.1).
@@ -1025,7 +1033,7 @@ to test on the TV, and does not start the next until its **gate** passes (or the
 
 **Phase 5: Act 3 and finishing (~3 h)**
 - Act 3 (~14 missions): open war, chases, the final heist on a cargo ship; two endings (leave by sea, or stay and run the city).
-  Mission by mission in `ACT3_OUTLINE.md` (owner 2026-12-25: "Build Act 3"; three releases, one a part; **part one, 34 to 37, built in 0.86.0, part two, 38 to 41, in 0.87.0**).
+  Mission by mission in `ACT3_OUTLINE.md` (owner 2026-12-25: "Build Act 3"; three releases, one a part; **all built: 34 to 37 in 0.86.0, 38 to 41 in 0.87.0, 42 to 47 in 0.88.0**).
 - Balance of the economy and difficulty over the whole story; Reputation scores (`MyPC.submitScore`).
 - Polish: animation (hand grips per weapon, people knocked down getting up), the sound mix and the radio (recordings only),
   menus and screens at the AAA bar; the translation review (fr / es / ar) by a speaker.

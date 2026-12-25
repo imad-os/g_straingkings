@@ -23,6 +23,7 @@ import { ISLES } from './places/isles.js';
 import { MOUTH } from './places/cave-line.js';
 import { setNames } from './names.js';
 import { ship, shipAt, shipIn, shipLots, shipShapes, SH } from './ship.js';
+import { SETS, yard, yardAt, YH } from './sets.js';
 import { cutAtJoins, connect, leadOn } from './streets.js';
 
 export const CH = 64;
@@ -313,6 +314,7 @@ export function parkStep(px, pz, r, seen) {
 }
 export function heightAt(x, z) {                  // the street surface near (x, z) (src/world/surface.js: as the city was built), else the terrain
     if (ship.on && shipAt(x, z)) return SH[0];
+    if (yard.on && yardAt(x, z)) return YH[0];
     SIO[0] = x; SIO[1] = z;
     if (SURFG && surfaceAt(SURFG, SIO)) return SIO[2];
     PQ[0] = x; PQ[1] = z; terrainQ(); return PQ[3];
@@ -369,6 +371,7 @@ export function groundQ() { groundV(); return GQ[2]; }
 // is boxed, garbage every call; the per-step callers (people running off, officers) use this
 export function groundV() {
     const x = GQ[0], z = GQ[1];
+    if (yard.on && yardAt(x, z)) { GQ[2] = YH[0]; return; }                // (0.88.0: the container yard's paving)
     if (ship.on && shipAt(x, z)) { GQ[2] = SH[0]; return; }              // (0.87.0: on the ship's deck)
     SIO[0] = x; SIO[1] = z;                                          // (the height it would have, kept in a typed array: never boxed)
     if (SURFG && surfaceAt(SURFG, SIO)) GQ[2] = SIO[2]; else { PQ[0] = x; PQ[1] = z; terrainQ(); GQ[2] = PQ[3]; }
@@ -466,6 +469,10 @@ function terrain(buf, sea) {
     const dv = new DataView(buf), x0 = dv.getFloat32(0, true), z0 = dv.getFloat32(4, true), step = dv.getFloat32(8, true), nx = dv.getUint16(12, true), nz = dv.getUint16(14, true);
     const h = new Int16Array(buf.slice(16, 16 + nx * nz * 2));
     TER = { x0, z0, step, nx, nz, h };
+    // (0.88.0) the height data has a hill of 30 m in the middle of the Bay of Tangier, where there is only water (an island 1300 m long before the Corniche, since 0.2.0): laid under the sea
+    if (!world.town) { const Q = [1540, -140, 2960, -140, 2920, 190, 2770, 300, 2500, 372, 2100, 372, 1800, 322, 1560, 215], lo = Math.round((sea - 4) * 10);
+        for (let j = 0; j < nz; j++) { const z = z0 + j * step; if (z < -140 || z > 372) continue; for (let i = 0; i < nx; i++) { const x = x0 + i * step; if (x < 1540 || x > 2960) continue;
+            let r = false; for (let k = 0, m = Q.length - 2; k < Q.length; m = k, k += 2) if ((Q[k + 1] > z) !== (Q[m + 1] > z) && x < (Q[m] - Q[k]) * (z - Q[k + 1]) / (Q[m + 1] - Q[k + 1]) + Q[k]) r = !r; if (r) h[j * nx + i] = lo; } } }
     const LR = world.I && world.I.land;
     const ring = new Builder(8192), T = world.T, bx = world.bx, bz = world.bz, ex = bx + world.NX * T, ez = bz + world.NZ * T;
     const vtx = (b, i, j, sink) => {
@@ -602,7 +609,7 @@ export function unloadCity() {
     for (const g of world.farGroups) freeMesh(g.mesh);
     world.farGroups.length = 0;
     freeMesh(world.terrainRing); freeMesh(world.sea); world.terrainRing = world.sea = null;
-    putShip(false); TILES.length = 0; world.tiles.clear(); world.chunks.length = 0; CHM.clear(); PLZ.clear(); RG.clear(); SG.clear(); RINGS.length = 0;
+    putShip(false); for (const k in SETS) putSet(k, false); TILES.length = 0; world.tiles.clear(); world.chunks.length = 0; CHM.clear(); PLZ.clear(); RG.clear(); SG.clear(); RINGS.length = 0;
     signals.list.length = 0; signals.poles.length = 0; signals.byChunk.clear();
     SURFG = null; TER = null; world.pvs = null; world.loadedTiles = 0; world.building = 0; active = null; pend = null; inFlight = 0; frameCount = 0;
     const C = world.cars;
@@ -619,6 +626,16 @@ export function putShip(on) {
     ship.sea = world.I.seaY; const b = [0, 1, 2, 3, 4].map(() => new Builder(8192)), lamps = shipShapes(b[0], b[1], b[2], b[3], b[4]);
     const ch = SHIPC = { tile: null, cx: ship.x, cz: ship.z, lamps, seats: [], posts: new Float32Array(0), gi: Math.floor((ship.x - world.bx) / CH), gj: Math.floor((ship.z - world.bz) / CH), lots: shipLots(), lx0: 1e9, lz0: 1e9, lx1: -1e9, lz1: -1e9, vr: 80, wide: false, out: true,
         mBase: mesh(b[0]), mProp: mesh(b[3]), mBaseA: null, mGlow: mesh(b[4]), lod1: mesh(b[1]), m0: mesh(b[2]), m0a: null, has0: true, fixed: true };
+    setReach(ch); if (!ch.wide) { WIDE.push(ch); ch.wide = true; } world.chunks.push(ch);
+}
+// (0.88.0) the other places built for a mission (sets.js), one chunk each, as the ship
+const SETC = {};
+export function putSet(name, on) {
+    const old = SETC[name]; if (!SETS[name] || !!on === !!old || (on && !world.I)) return;
+    if (!on) { SETC[name] = null; if (name === 'yard') yard.on = false; freeChunk(old); freeMesh(old.m0); old.m0 = null; let k = world.chunks.indexOf(old); if (k >= 0) world.chunks.splice(k, 1); k = WIDE.indexOf(old); if (k >= 0) WIDE.splice(k, 1); return; }
+    const b = [0, 1, 2, 3, 4].map(() => new Builder(2048)), Q = SETS[name](b, footAt, world.I.seaY), M = (i) => b[i].n ? mesh(b[i]) : null;
+    const ch = SETC[name] = { tile: null, cx: Q.x, cz: Q.z, lamps: Q.lamps, seats: [], posts: new Float32Array(0), gi: Math.floor((Q.x - world.bx) / CH), gj: Math.floor((Q.z - world.bz) / CH), lots: Q.lots, lx0: 1e9, lz0: 1e9, lx1: -1e9, lz1: -1e9, vr: Q.vr, wide: false, out: true,
+        mBase: M(0), mProp: M(3), mBaseA: null, mGlow: M(4), lod1: M(1), m0: M(2), m0a: null, has0: true, fixed: true, gf: !!Q.gf };
     setReach(ch); if (!ch.wide) { WIDE.push(ch); ch.wide = true; } world.chunks.push(ch);
 }
 // (0.78.0) every tile built again (the Console level's trees): dropped here, the streaming brings them back

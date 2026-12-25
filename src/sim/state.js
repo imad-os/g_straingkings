@@ -10,6 +10,7 @@ export const game = {
     lost: 0,                    // what the last fate cost (shown on its screen)
     spar: false, ko: false,     // a fight in the ring (src/sim/jobs.js): hits cannot kill; ko: he went down
     scene: false,               // (0.87.0) a cut scene is on: nothing hurts him (main.js sets it)
+    ending: '',                 // (0.88.0) how the story ended: 'leave' | 'stay'; '' before that
     msg: ''
 };
 // the player is down or arrested: the screen fades, then he is back at a hospital / outside a police station (main.js)

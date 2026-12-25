@@ -1,5 +1,5 @@
 // (0.87.0, Act 3) the ship in the bay (src/world/ship.js): he walks her decks, stairs, cabin and bridge with the stick, nothing lets him through her walls, he jumps off and climbs the
-// rope ladder again, guards fight on her without falling in, and what a frame draws there stays inside the TV's budget.   SDK=... node tests/ship.mjs <out folder>   PART=walk|sea|fight|load
+// rope ladder again, guards fight on her without falling in, and what a frame draws there stays inside the TV's budget.   SDK=... node tests/ship.mjs <out folder>   PART=walk|sea|fight|load|sneak
 import { createRequire } from 'node:module'; import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const { chromium } = createRequire(import.meta.url)('playwright'), ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), OUT = path.resolve(process.argv[2] || 'shots');
 const SDK = process.env.SDK || path.resolve(ROOT, '../g/sdk/mypc-sdk.js'), GAMEJS = process.env.GAMEJS;
@@ -17,7 +17,7 @@ let fails = 0; const check = (n, ok, info) => { console.log((ok ? 'ok   ' : 'FAI
 const browser = await chromium.launch({ executablePath: process.env.PWCHROME, args: ['--use-gl=angle', '--use-angle=' + (process.env.ANGLE || 'd3d11'), '--ignore-gpu-blocklist'] });
 const page = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage(), errors = [];
 await page.addInitScript(FAKE); await page.route('**/mypc-sdk.js', r => r.fulfill({ path: SDK, contentType: 'text/javascript' })); page.on('pageerror', e => errors.push(e.message));
-const ONLY = (process.env.PART || 'walk,sea,fight,load').split(','), part = (n) => ONLY.includes(n);
+const ONLY = (process.env.PART || 'walk,sea,fight,load,sneak').split(','), part = (n) => ONLY.includes(n);
 const until = (fn, ms, a) => page.waitForFunction(fn, a, { polling: 60, timeout: ms }).then(() => true).catch(() => false);
 const open = async (gfx, tod) => { await page.goto(`http://localhost:${server.address().port}/index.html?dev&fresh&nostory&arms&gfx=${gfx}&res=1280&tod=${tod}&weather=clear&nosound&nodesync`); await page.waitForFunction(() => window.SK && window.SK.player && window.SK.player.on, null, { polling: 500, timeout: 60000 }); };
 const settle = async () => { await page.waitForTimeout(500); await until(() => !window.SK.LOAD.on && !window.SK.streamingBusy(), 40000); await page.waitForTimeout(400); };
@@ -81,5 +81,18 @@ if (part('fight')) {
     await shot('8_fight'); check('ten guards fight on her, none falls in, they come to him', F.n >= 8 && !F.wet && F.low > 4.5 && F.closest < 14 && F.near >= 4, JSON.stringify(F));
 }
 const gone = await page.evaluate(() => { const K = window.SK, W = [0, 0], n = K.world.chunks.length; K.putShip(false); K.shipXZ(0, 0, W); return { on: K.ship.on, chunk: n - K.world.chunks.length, sea: K.openSea(W[0], W[1]) }; }); check('taken away: only the sea is left', !gone.on && gone.chunk === 1 && gone.sea, JSON.stringify(gone));
+// (0.88.0) Sunday Night (m46): up the ladder and to the captain's cabin on foot, behind the containers, without the alarm; at once, and after a look round
+if (part('sneak')) for (const look of [0, 4000]) {
+    await page.evaluate(async () => { const K = window.SK; if (K.story.cur) K.missionFail('left'); K.ship.on || K.putShip(true); K.walkTo(2664, 518, 0); await new Promise(r => setTimeout(r, 600)); K.storyBegin(45); await new Promise(r => setTimeout(r, 500)); K.setWeather(3, true); K.weather.held = true; K.story.step = K.story.cur.steps.findIndex(q => q[0] === 'guards'); K.story.entered = false; });
+    await until(() => window.SK.story.cur && window.SK.story.cur.steps[window.SK.story.step][0] === 'swim', 9000); await put(11.8, 12.5, 11.8, 0); await until(() => window.SK.ladderNear(), 8000); await page.evaluate(() => window.SK.climbLadder());
+    const up = await until(() => window.SK.story.cur && window.SK.story.cur.steps[window.SK.story.step][0] === 'sneak', 20000); await shot('9_sneak_' + look);
+    await page.evaluate(() => { window.__top = 0; window.__by = ''; let was = 0; window.__si = setInterval(() => { const K = window.SK, v = K.story.seen || 0, X = (o) => { const dx = o.x - K.ship.x, dz = o.z - K.ship.z; return Math.round(dx * K.ship.ux + dz * K.ship.uz) + ',' + Math.round(dz * K.ship.ux - dx * K.ship.uz); }; if (v > was && window.__by.length < 420 && Math.floor(v * 4) > Math.floor(was * 4)) window.__by += ' ' + v.toFixed(2) + ' he ' + X(K.player) + ' guards ' + K.agents.list.filter(A => A.on && A.tag === 'g46').map(X).join(' '); was = v; window.__top = Math.max(window.__top, v); }, 30); }); await page.waitForTimeout(look);
+    await walk([[11.8, 7.7], [11.8, 1.8], [6.6, 1.2], [2.6, 2.4], [-2.2, 2.6], [-6.6, 1], [-11.4, -1.3], [-17.5, 0], [-20, 7.75], [-36, 7.7]], 60000);
+    // behind the stairs: the man at the cabin's door comes and goes; when he turns his back, in
+    const turned = await until(() => { const K = window.SK; for (const A of K.agents.list) if (A.on && A.tag === 'g46') { const dx = A.x - K.ship.x, dz = A.z - K.ship.z, a = dx * K.ship.ux + dz * K.ship.uz, c = dz * K.ship.ux - dx * K.ship.uz; if (a < -38 && c < 2 && c > -1.5 && Math.sin(A.h) * -K.ship.uz + Math.cos(A.h) * K.ship.ux < -0.7) return true; } return false; }, 25000);
+    const r = await walk([[-41.4, 7.4], [-41.6, 0.6], [-43.4, 0], [-45.6, 0]], 20000);
+    const q = await page.evaluate(() => { clearInterval(window.__si); const S = window.SK.story; return { by: window.__by, fog: +window.SK.weather.fog.toFixed(2), seen: +window.__top.toFixed(2), alarm: !!S.alarm, step: S.cur ? S.cur.steps[S.step][0] : '' }; });
+    check('unseen to the captain\'s cabin' + (look ? ', after ' + look / 1000 + ' s on the deck' : ''), up && turned && r.at >= 3 && !q.alarm && q.seen < 1, JSON.stringify({ ...q, at: r.at, s: r.s, a: r.a, c: r.c })); await shot('9_sneak_end_' + look);
+}
 check('no page errors', !errors.length, errors.slice(0, 2).join(' | '));
 console.log(fails ? fails + ' failed' : 'all passed'); await browser.close(); server.close(); process.exit(fails ? 1 : 0);

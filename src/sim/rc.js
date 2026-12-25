@@ -18,7 +18,7 @@ const toy = () => ({ on: true, x: 0, y: 0, z: 0, q: new Float32Array([0, 0, 0, 1
 const quad = toy(), car = toy(), wing = makePlane(RCPLANE);
 export const rc = { on: false, kind: 0, o: quad, hx: 0, hz: 0, d: 0, t: 0, msg: '', bat: [100, 100, 100] };   // kind 0 quad, 1 plane, 2 car; msg: why it ended
 // (0.35.0) the batteries: seconds of use from full at a middling pace; flat, it comes down by itself; charged again in the car
-const LASTS = [240, 300, 360], CHARGE = 100 / 90;
+export const LASTS = [240, 300, 360], CHARGE = 100 / 90;
 export function rcCharge(dt) { for (let i = 0; i < 3; i++) if ((!rc.on || rc.kind !== i) && rc.bat[i] < 100) rc.bat[i] = Math.min(100, rc.bat[i] + CHARGE * dt); }
 const sea = () => groundSea;
 let groundSea = -57.6;

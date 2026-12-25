@@ -21,6 +21,7 @@ import { ryde, rydeOrder, rydeCancel, rydeFare } from '../sim/ryde.js';
 import { garage, deliver, whereOf, DELIVER, capacity, towReq, towPlan, recoverCost } from '../sim/garage.js';
 import { radio, musicPlay, musicAct, songPos } from '../audio/radio.js';
 import { vc, NADIA, viceOffer, viceTake, viceCancel } from '../sim/vice.js';
+import { MEN, men, menOffer, askMen, menHome } from '../sim/men.js';
 import { rel, GF, GIFTS, askOut, sendSweet, sendGift, askHeal, askAlibi, partnerOffer, askPartner, sendHome, romanceEnd } from '../sim/romance.js';
 import { photos, photoUrl, photoDelete, photoById, photoRelease } from '../sim/photos.js';
 import { fit } from '../sim/fit.js';
@@ -693,7 +694,7 @@ function unitsScreen() {
     };
 }
 // ---------------------------------------------------------------- WhatUp: his contacts' messages (src/sim/msgs.js), calls
-function cname(id) { return id === GF ? T().rl_name : id === NADIA ? T().vc_name : E.personName(id) || E.shopNameId(id) || id; }
+function cname(id) { return id === MEN ? T().mn_name : id === GF ? T().rl_name : id === NADIA ? T().vc_name : E.personName(id) || E.shopNameId(id) || id; }
 function msgText(m) {
     const t = T();
     if (m.st) return E.storyText(m.k);
@@ -764,6 +765,11 @@ function thread(who) {
             if (last && !last.me && last.inv !== undefined && last.inv === E.storyIdx()) {
                 R.push({ t: t.wu_onWay, cls: 'reply', act: () => { wuAdd(who, { k: 'wu_onWay', me: 1, m: clock.min }); E.save(); go({ k: 'mission', id: '' + last.inv, n: E.missionTitle(last.inv), x: last.x, z: last.z }); } });
                 R.push({ t: t.wu_later, cls: 'reply', act: () => { wuAdd(who, { k: 'wu_later', me: 1, m: clock.min }); E.save(); paint(); } });
+            }
+            if (who === MEN) {                                                  // (0.88.0) his men, after the story's second ending
+                if (menOffer()) R.push({ t: t.mn_call, s: t.mn_callD, cls: 'reply', act: () => { askMen(); E.save(); paint(); } });
+                else if (men.st) R.push({ t: t.mn_home, cls: 'warn', act: () => { menHome(); E.save(); paint(); } });
+                else if (men.rest > 0) R.push({ t: t.mn_rest, cls: 'dim' });
             }
             if (who === GF) gfRows(R, t);                                       // (0.15.1) what he can say to Salma
             if (who === NADIA) {                                                // (0.15.3) Nadia's next job

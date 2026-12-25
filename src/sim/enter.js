@@ -177,7 +177,7 @@ export function stepExit(dt) {
             if (!isBike(drive.si)) { seq.phase = 4; seq.t = 0; carDoor.car = null; carDoor.si = drive.si; carDoor.door = Math.max(0, doorOfSeat(drive.si, seq.seat)); carDoor.close = false; return false; }   // a car: the door first
             carOrigin(ORG);
             const yaw = v.yaw(), C = world.cars, bike = isBike(drive.si);
-            const rec = standing({ style: STYLES[drive.si], si: drive.si, kvx: 0, kvz: 0, kw: 0, x: ORG[0], y: ORG[1], z: ORG[2], h: yaw, c: drive.paint, lights: (drive.si === 3 || drive.patrol) && drive.hp > 0 ? 2 : 0, lean: bike ? -0.13 : 0, hp: 100, dk: 0, wreck: false, fireT: 0, patrol: drive.patrol, mdl: drive.mdl, own: drive.own, patrol: drive.patrol, mdl: drive.mdl, up: drive.up, trk: drive.trk, tesla: drive.style === 'tesla' });
+            const rec = standing({ style: STYLES[drive.si], si: drive.si, kvx: 0, kvz: 0, kw: 0, x: ORG[0], y: ORG[1], z: ORG[2], h: yaw, c: drive.paint, lights: (drive.si === 3 || drive.patrol) && drive.hp > 0 ? 2 : 0, lean: bike ? -0.13 : 0, hp: 100, dk: 0, wreck: false, fireT: 0, patrol: drive.patrol, mdl: drive.mdl, own: drive.own, up: drive.up, trk: drive.trk, tesla: drive.style === 'tesla' });
             C.left.push(rec); leftCar(rec);
             let n = 0; for (let i = 0; i < C.left.length; i++) if (!C.left[i].fixed) n++;
             if (n > 8) for (let i = 0; i < C.left.length; i++) if (!C.left[i].fixed && !C.left[i].own && !C.left[i].patrol) { C.left.splice(i, 1); break; }   // the oldest he left (not the fight club's)
@@ -194,7 +194,7 @@ export function stepExit(dt) {
         if (seq.t < 0.4) return false;
         carOrigin(ORG);
         const yaw = v.yaw(), C = world.cars;
-        const rec = standing({ style: STYLES[drive.si], si: drive.si, kvx: 0, kvz: 0, kw: 0, x: ORG[0], y: ORG[1], z: ORG[2], h: yaw, c: drive.paint, lights: (drive.si === 3 || drive.patrol) && drive.hp > 0 ? 2 : 0, lean: 0, hp: 100, dk: 0, wreck: false, fireT: 0, patrol: drive.patrol, mdl: drive.mdl, own: drive.own, patrol: drive.patrol, mdl: drive.mdl, up: drive.up, trk: drive.trk, tesla: drive.style === 'tesla' });
+        const rec = standing({ style: STYLES[drive.si], si: drive.si, kvx: 0, kvz: 0, kw: 0, x: ORG[0], y: ORG[1], z: ORG[2], h: yaw, c: drive.paint, lights: (drive.si === 3 || drive.patrol) && drive.hp > 0 ? 2 : 0, lean: 0, hp: 100, dk: 0, wreck: false, fireT: 0, patrol: drive.patrol, mdl: drive.mdl, own: drive.own, up: drive.up, trk: drive.trk, tesla: drive.style === 'tesla' });
         C.left.push(rec); leftCar(rec);
         let n = 0; for (let i = 0; i < C.left.length; i++) if (!C.left[i].fixed) n++;
         if (n > 8) for (let i = 0; i < C.left.length; i++) if (!C.left[i].fixed && !C.left[i].own && !C.left[i].patrol) { C.left.splice(i, 1); break; }

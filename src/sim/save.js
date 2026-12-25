@@ -13,6 +13,7 @@ import { jobsSave, jobsLoad, jobsReset, ringReset } from './jobs.js';   // (0.47
 import { gigSave, gigLoad, gigsReset } from './gigs.js';
 import { garageSave, garageLoad } from './garage.js';
 import { romanceSave, romanceLoad, romanceReset } from './romance.js';
+import { menReset } from './men.js';
 import { viceSave, viceLoad, viceReset } from './vice.js';
 import { memSave, memLoad, memReset } from './memory.js';
 import { clothesSave, clothesLoad, resetClothes, applyOutfit } from './clothes.js';
@@ -28,7 +29,7 @@ export function saveGame(tod, keepPos) {
     if (!p.every(Number.isFinite)) keepPos = true;                  // (0.53.3: a broken position is never saved: the last good one stays)
     let rg = region.id, clk = Math.floor(clock.min), td = tod;
     if (keepPos || saveOpt.keepPos) { const old = MyPC.load(slotKey(), null); if (old && old.p) { p = old.p; rg = old.rg || 'tanger'; if (saveOpt.keepPos && typeof old.clk === 'number') { clk = old.clk; if (typeof old.tod === "number") td = old.tod; } } }   // (0.16.31: in a room: the last place outside)   // (0.70.1 Play together: the guest's own clock, not the host's)
-    MyPC.save(slotKey(), { v: 1, cr: career.id, pc: careerSave(), m: story.idx, money: Math.round(game.money), rep: game.rep, d: game.deaths, a: game.arrests, k: game.kills,
+    MyPC.save(slotKey(), { v: 1, cr: career.id, pc: careerSave(), m: story.idx, end: game.ending || 0, money: Math.round(game.money), rep: game.rep, d: game.deaths, a: game.arrests, k: game.kills,
         w: arms.have.map(b => (b ? 1 : 0)), ammo: Array.from(arms.ammo), mag: Array.from(arms.mag), cur: arms.cur, ar: Math.round(player.armour || 0), own: Object.keys(shops.owned), bz: bizSave(), jobs: jobsSave(), gg: gigSave(), gv: garageSave(), gf: romanceSave(), vc: viceSave(), mm: memSave(), cl: clothesSave(),
         p, rg, tod: td, clk, trk: story.track ? 1 : 0 });
 }
@@ -39,7 +40,7 @@ export function loadGame() {
     if ((s.cr || 'underworld') !== career.id) { careerLoad(null); return null; }   // (0.40.0: a slot of the other career is never loaded; a save from before has no cr: the crime story)
     careerLoad(s.pc);
     if (s.rg === 'ouledyahya') { s.rg = 'sidikacem'; if (Array.isArray(s.p)) { s.p[0] += 45482; s.p[1] -= 163847; } }   // (0.60.0: the douar is in Sidi Kacem's map, 4548 m east, 16385 m north of its centre; p in dm)
-    setStory(s.m || 0); story.track = s.trk !== 0;      // (the next mission on the GPS: Missions screen)
+    setStory(s.m || 0); game.ending = s.end || ''; story.track = s.trk !== 0;      // (the next mission on the GPS: Missions screen)
     bankReset(); game.money = s.money | 0; game.rep = s.rep | 0; game.deaths = s.d | 0; game.arrests = s.a | 0; game.kills = s.k | 0;
     const NW = arms.have.length;                                    // (8 weapons from Phase 4; an older save has 4)
     if (s.w) for (let i = 0; i < NW; i++) arms.have[i] = i === 0 || !!s.w[i];
@@ -55,8 +56,8 @@ export function loadGame() {
 export function resetRun() { const k = slotKey(), keep = MyPC.load(k, null); clearSave(); MyPC.save(k, keep); }
 export function clearSave() {
     MyPC.save(slotKey(), null); careerLoad(null);
-    setStory(0); story.track = true; bankReset(); game.money = 2000; game.rep = 0; game.deaths = game.arrests = game.kills = 0;
+    setStory(0); game.ending = ''; story.track = true; bankReset(); game.money = 2000; game.rep = 0; game.deaths = game.arrests = game.kills = 0;
     for (let i = 0; i < arms.have.length; i++) { arms.have[i] = i === 0; arms.ammo[i] = arms.mag[i] = 0; } arms.cur = 0; player.armour = 0;
     for (const k in shops.owned) delete shops.owned[k]; shops.owned.home = true; bizLoad(null); garageLoad(null); memReset(); resetClothes(); applyOutfit(player.P);
-    gigsReset(); romanceReset(); viceReset(); jobsReset(); ringReset();   // (0.47.0: the gig apps, Salma, Nadia's arc, the side jobs and the fight halls were kept from the old run)
+    gigsReset(); romanceReset(); menReset(); viceReset(); jobsReset(); ringReset();   // (0.47.0: the gig apps, Salma, Nadia's arc, the side jobs and the fight halls were kept from the old run)
 }

@@ -42,7 +42,7 @@ Sources: `src/sim/chopper.js`, `src/sim/flight.js`, `src/sim/boat.js`, `src/sim/
 - **Take the wheel:** walk to the boat and press **A / OK**.
 - **Driving:** **ZR faster, ZL slower**, the left stick steers (remote: ▲ ▼ ◀ ▶). Boats plane, heel and ride the swell;
   the shore bumps them.
-- **Getting off:** slow down near a quay and press **A / OK** to step ashore ("Bring her in close to the shore to step
+- **Getting off:** slow down near a quay (within about 20 m of a mooring, where she is laid alongside for you) and press **A / OK** to step ashore ("Bring her in close to the shore to step
   off"). On open water, A dives you into the sea.
 - **The coast guard** chases you in some missions: lose them.
 - Story: **Night Crossing** (m19, teaches the boat and swimming), **Blind the Coast Guard** (m30), **The Night Cargo** (m31).

@@ -357,7 +357,7 @@ export function useGood(S, id, env) {
 export function bizIncome(S) {
     const B = BIZ[S.id]; let k = 1;
     for (let i = 0; i < B.ups.length; i++) if (S.up & (1 << i)) k += B.ups[i][2];
-    return Math.round(B.day * k);
+    return Math.round(B.day * k * (game.ending === 'stay' ? 1.25 : 1));   // (0.88.0: who stayed runs the city)
 }
 // (0.47.0) one sleep a day: the game minutes passed (every move of the clock, jumps too, counted in bizStep) since the last
 // sleep began; 20 game hours before the next (in memory: after a load he may sleep once)

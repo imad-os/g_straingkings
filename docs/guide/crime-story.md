@@ -79,10 +79,10 @@ heist's take with the crew.
 | m32 | **Mourad's Price** | Ilyas's flat | Lahlou's ledger names Mourad: he sold Rayan to Brigade Nine five years ago. Go to Mourad's garage; Brigade Nine arrives: survive | +32 000 |
 | m33 | **Heat Five** | Mourad's garage | Ram Mourad's car until it stops; then **five stars**: reach the helicopter at the naval base, fly east past Malabata, set down on the headland, get out. **End of Act 2** | +80 000 |
 
-## Act 3: The Strait (m34 onwards; parts one and two of three so far)
+## Act 3: The Strait (m34-m47)
 
-Brigade Nine has closed the city, everybody wants Lahlou's ledger, and Rayan stops running. Part one, **Hunted**
-(m34-m37), and part two, **Open war** (m38-m41), are in the game; part three follows (`docs/ACT3_OUTLINE.md`).
+Brigade Nine has closed the city, everybody wants Lahlou's ledger, and Rayan stops running. Three parts: **Hunted**
+(m34-m37), **Open war** (m38-m41) and **The ship** (m42-m47), with two endings.
 
 | # | Mission | Where | What happens | Pays |
 |---|---|---|---|---|
@@ -94,6 +94,12 @@ Brigade Nine has closed the city, everybody wants Lahlou's ledger, and Rayan sto
 | m39 | **The Abattoir** | Route de l'Abattoir | Mourad calls: Brigade Nine has his son Sami again. Into the yard behind the old abattoir, quietly or not, cut him loose, hold out against two cars, get him into a car, lose the police, bring him to his father | +75 000 |
 | m40 | **Front Page** | Nadia's hiding place | Night, a motorbike, a clock: three envelopes for the editor, the judge and the commissioner, in any order, the police after you all the way (three stars). Nobody takes an envelope while an officer is looking | +50 000 |
 | m41 | **Inspector Benali** | the mountain road | Dawn. Take the commissioner's car, catch up with Benali on the mountain road with Brigade Nine's helicopter above you, ram his car until it stops, before he reaches the airfield | +120 000 |
+| m42 | **Tarik's Offer** | the Corniche | Drive El Haj Tarik to the lookout. Two cars come after you: shake them off, or ram them until they stop. There he shows you the *Amal*, at anchor in the bay with the Consortium's whole year in her safe | +30 000 |
+| m43 | **Eyes on the *Amal*** | the Corniche | Night. Fly the lent drone out to the ship: find all nine guards, the way up and the captain's cabin. Not too close, they can hear it | +30 000 |
+| m44 | **Two Engines** | the cove past Malabata | Five guards round the tobacco cousins' boat, quietly or not. Take her, outrun two coast guard boats, bring her to Samir's quay | +60 000 |
+| m45 | **The Dock Pass** | the port | In a docker's clothes through the Consortium's container yard: open the office's lock, photograph the guards' list, take a pass, leave unseen | +40 000 |
+| m46 | **Sunday Night** | the quay on the Corniche | The heist. Fog. Take the boat out, swim to the rope ladder, past the guards to the captain's cabin, open the safe, hold the bridge while the crane lowers the money, over the rail, and lose the coast guard | +150 000 |
+| m47 | **The Strait** | the quay on the Corniche | Anouar shoots, you steer: Tarik's boats. Then the choice, at the wheel: **leave** for the lights of the other coast, or **stay** and settle it with Tarik on the quay (the two endings below) | +1 200 000 |
 
 **New in Act 3:**
 
@@ -107,6 +113,20 @@ Brigade Nine has closed the city, everybody wants Lahlou's ledger, and Rayan sto
   small for everybody, the game says so.
 - **Several places in any order** (Front Page): all of them are on the minimap and the city map; the GPS leads to the nearest one. On a motorbike it takes the
   old town's lanes too.
+- **Cars behind you** (Tarik's Offer): they follow your own line and shoot from beside and behind. They give up when they are far behind for a while, and stop when they are wrecked.
+- **Hold it in the middle of the picture** (Eyes on the *Amal*): the drone's camera has to see each guard, near the middle, for a second. Within 13 m they hear the drone; after a moment that is the end of it. Leila's battery lasts about seven minutes there; if you lose the drone, what you have counted stays counted.
+- **The ship**: swim to the rope ladder on her side and press A. Containers hide you, and in the fog the guards see less far. One of them walks up and down before the captain's cabin: wait behind the stairs and go in when he turns his back. On the bridge a bar shows how much it can still take, as at Le Phare.
+- **The fight at sea**: Anouar shoots by himself at whatever is near enough. Keep the other boats within his reach, ramming helps. Your boat's bar is at the top.
+- **The lock** (The Dock Pass): the same lock as on parked cars.
+
+**The two endings** (the choice in m47: ◀ ▶, then A; nothing happens until you choose):
+
+- **Leave.** He crosses the Strait, and comes back six months later for a visit. The police have forgotten him, and the cousins' boat with her two engines is his: she waits at the Corniche.
+- **Stay.** The city is his. His businesses earn **a quarter more**, and **two of his men** can be called to a fight: WhatUp > Your men > *Call two of my men*. They come on foot, armed, ride along in your
+  car, get up again when they are knocked down, and go home when you say so or after four quiet minutes. Then they rest for an hour of the game.
+
+The game goes on after both. Start **The Strait** again at its marker (it stays on the map) to see the other ending; it does not pay a second time.
+
 - **The lent drone**: stand by the boot of Leila's car, talk button (or CH + on the remote), A. Stay at least 30 m away from the people you film.
 
 ## Nadia's story (side story, Mature content)

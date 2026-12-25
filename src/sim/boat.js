@@ -19,7 +19,8 @@ export function water(x, z) { return openSea(x, z); }
 // dry ground he can stand on: above the water by a street (its pavement, a quay's road): always drawn
 export function quay(x, z) { return heightAt(x, z) > sea() + 0.8 && onStreet(x, z, 3); }
 export function makeBoat(x, z, h, paint, tag) {
-    const b = { x, z, h, v: 0, vs: 0, w: 0, y: sea(), pitch: 0, roll: 0, steer: 0, thr: 0, paint: paint || [0.92, 0.92, 0.9], tag: tag || '', npc: false, hp: 100, bump: 0, tk: 0 };   // (0.47.0 tk: the step count when it was last stepped)
+    const b = { x, z, h, v: 0, vs: 0, w: 0, y: sea(), pitch: 0, roll: 0, steer: 0, thr: 0, paint: paint || [0.92, 0.92, 0.9], tag: tag || '', npc: false, hp: 100, bump: 0, tk: 0, pw: 1, sunk: 0, avT: 0, av: 0, avS: 1 };   // (0.88.0 pw: its engines (1: as every boat's); sunk: how deep it has gone down)
+      // (0.47.0 tk: the step count when it was last stepped)
     boats.list.push(b); return b;
 }
 export function removeBoats(tag) { const L = boats.list; for (let i = L.length - 1; i >= 0; i--) if (L[i].tag === tag && L[i] !== boats.drive) L.splice(i, 1); }
@@ -72,7 +73,7 @@ export function stepBoat(b, dt, steer, thr, brk) {
     const fx = Math.sin(b.h), fz = Math.cos(b.h);
     b.steer += (steer - b.steer) * Math.min(1, dt * 4); b.thr = thr;
     const drag = 0.018 * b.v * Math.abs(b.v) + 0.25 * b.v;
-    b.v += (thr * BOAT.accel - brk * (b.v > 0.5 ? 9 : 3.2) - drag) * dt;
+    b.v += (thr * BOAT.accel * b.pw - brk * (b.v > 0.5 ? 9 : 3.2) - drag) * dt;
     if (b.v < -4) b.v = -4;
     // the rudder bites with the water passing it: little turn at rest, most at a cruise, a little less flat out
     const bite = Math.min(1, Math.abs(b.v) / 6) * (1 - 0.25 * Math.min(1, Math.max(0, (Math.abs(b.v) - 12) / 9)));
@@ -93,12 +94,20 @@ export function stepBoat(b, dt, steer, thr, brk) {
     b.pitch += ((0.1 * plane + Math.sin(boats.t * 5.3 + b.x * 0.05) * 0.025 - brk * 0.04 * Math.min(1, b.v / 6)) - b.pitch) * Math.min(1, dt * 3);
     b.roll += ((b.w * b.v * 0.018 + Math.sin(boats.t * 4.1 + b.z * 0.04) * 0.03) - b.roll) * Math.min(1, dt * 3);
 }
-// the chasing boat of the coast guard: toward him, a little ahead of where he goes; slows to keep off the shore
+// open water from (x, z) for r metres on the heading a
+export function openWay(x, z, a, r) { const s = Math.sin(a), c = Math.cos(a); for (let q = 9; q < r; q += 11) if (!water(x + s * q, z + c * q)) return false; return true; }
+// a chasing boat (the coast guard's, Tarik's): toward him, a little ahead of where he goes; round what lies in between, and back off it when its bow is
+// against it (0.88.0: it braked before the shore and stood there for good: a boat at rest does not answer its rudder)
 export function chaseBoat(b, dt, tx, tz, tvx, tvz) {
-    const ax = tx + tvx * 1.2 - b.x, az = tz + tvz * 1.2 - b.z, d = Math.sqrt(ax * ax + az * az) || 1;
-    let a = Math.atan2(ax, az) - b.h; a -= Math.round(a / 6.283185) * 6.283185;
-    const ahead = !water(b.x + Math.sin(b.h) * 25, b.z + Math.cos(b.h) * 25);
-    stepBoat(b, dt, Math.max(-1, Math.min(1, -a * 2)), ahead ? 0.2 : d > 30 ? 0.92 : 0.6, ahead ? 0.5 : 0);
+    const ax = tx + tvx * 1.2 - b.x, az = tz + tvz * 1.2 - b.z, d = Math.sqrt(ax * ax + az * az) || 1, want = Math.atan2(ax, az);
+    if ((b.avT -= dt) <= 0) {                                    // four times a second: the free way nearest to his, on the side it has begun with
+        b.avT = 0.25; b.av = 0; const r = Math.min(d, 60);
+        if (!openWay(b.x, b.z, want, r)) for (let k = 1; k < 9; k++) { if (openWay(b.x, b.z, want + b.avS * k * 0.36, 60)) { b.av = b.avS * k * 0.36; break; } if (openWay(b.x, b.z, want - b.avS * k * 0.36, 60)) { b.avS = -b.avS; b.av = b.avS * k * 0.36; break; } }
+    }
+    let a = want + b.av - b.h; a -= Math.round(a / 6.283185) * 6.283185;
+    const st = Math.max(-1, Math.min(1, -a * 2)), blocked = !openWay(b.x, b.z, b.h, 10 + Math.max(0, b.v) * 1.3);
+    if (blocked) stepBoat(b, dt, b.v < 0 ? -st : st, 0, 1);
+    else stepBoat(b, dt, st, Math.abs(a) > 1.2 ? 0.45 : d > 30 ? 0.92 : 0.6, 0);
     return d;
 }
 // the nearest quay within 90 m of the boat (stepping off at a stop by the shore): out[0..1]; false when there is none (out at sea)
@@ -110,6 +119,19 @@ export function landNear(b, out) {
         if (quay(x, z)) { best = r; out[0] = x; out[1] = z; b.qx = x; b.qz = z; break; }
     }
     return best < 1e9;
+}
+// (0.88.0) at a mooring, no more than r from its quay's edge and 22 m along it: she is laid alongside and out = where he steps ashore. (landNear looks for a street,
+// and these quays are none: at the end of three missions he got out into the water)
+export function alongside(b, r, out) {
+    for (const m of MOORS) {
+        const l = Math.sqrt(m[2] * m[2] + m[3] * m[3]), a = m[2] / l, c = m[3] / l, dx = b.x - m[0], dz = b.z - m[1], off = dx * a + dz * c, al = dz * a - dx * c;
+        if (off < -1 || off > r || al < -22 || al > 22) continue;
+        moorAt(m, al); let x = MO[0], z = MO[1], h = MO[2], qx = MO[3], qz = MO[4], ok = water(x, z);
+        for (const o of boats.list) if (o !== b && (o.x - x) * (o.x - x) + (o.z - z) * (o.z - z) < 36) ok = false;
+        if (!ok) { moor(m[0], m[1]); x = MO[0]; z = MO[1]; h = MO[2]; qx = MO[3]; qz = MO[4]; }          // (a boat lies there, or the quay ends: a free place)
+        if (Math.cos(h - b.h) < 0) h += Math.PI; b.x = x; b.z = z; b.h = h; b.v = b.vs = b.w = 0; b.qx = qx; b.qz = qz; out[0] = qx; out[1] = qz; return true;
+    }
+    return false;
 }
 // the camera behind the boat, higher than a car's, swinging with it
 export function boatCamera(b, dt, eye, look) {

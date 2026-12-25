@@ -57,7 +57,7 @@ function agent() {
         friend: false, talk: 0, walkV: 1.4,             // the story's people (src/sim/missions.js): on his side; talking (seconds left)
         unit: 0, slot: 0, posT: 0,                      // (0.8.4) the law's unit (ACC_U), the place in the team (spread round him), a new spot in posT s
         resist: false, lostT: 0, accK: 1,
-        ally: false, tgt: null, tgtT: 0, onAlly: false, onMate: false, fired: false, bro: false, meek: false, wet: 0.5, hp0: 0.5, foe: null, at: null, downT: 0.5, fell: false, adv: 0.5,   // (0.86.0 adv: a crew come for a place presses on to within adv m of it (pcx, pcz) between its shots; bro: one of the story's people who fights at his side with his own weapon (makeBro); foe: the one of them an enemy goes for; at: whom his shots and blows are for; downT, fell: wounded, up again after a while)
+        ally: false, tgt: null, tgtT: 0, onAlly: false, onMate: false, fired: false, bro: false, meek: false, wet: 0.5, hp0: 0.5, foe: null, at: null, downT: 0.5, fell: false, adv: 0.5, beat: null, deck: null, dx: 0.5, dy: 0.5, dz: 0.5, dh: 0.5, aimAt: false, helm: false,   // (0.88.0 deck..helm: on board a boat: deckAgent)   // (0.86.0 adv: a crew come for a place presses on to within adv m of it (pcx, pcz) between its shots; bro: one of the story's people who fights at his side with his own weapon (makeBro); foe: the one of them an enemy goes for; at: whom his shots and blows are for; downT, fell: wounded, up again after a while)
           // (0.16.0) the partner: at his side, takes on his enemies (tgt); an enemy's shots at her (onAlly)                // accK: aim (0.13.1: a story crew's, by the mission: src/sim/missions.js)                      // (0.10.8) a robbed driver who only tries to stop him (shoves); seconds he has lost him
         ctag: '', booked: false, escaped: false, civ: false, pose: '', poseF: -1, sus: null, hold: false, talking: false, gone: false, letgo: false, dest: null, destT: 0.5, best: 0.5, way: null, hat: -1, uniK: 0, hatC: null, bt: 0.5, post: 0, leg: 0, patT: 0.5, pat: 0, pcx: 0.5, pcz: 0.5, pr: 0.5, goT: 0.5, inT: 0.5, fh: 0.5, duel: null, cuff: 0, cl: 0.5, cr: 0.5, thru: false, faint: -0.5, fup: 0, fbase: 0.5, fseed: 0.5, fdx: 0.5, fdz: 0.5 };   // (0.52.0 faint..fdz: a suspect subdued by the police, src/sim/cop.js faint(); 0.53.0 fh..thru: src/sim/arrest.js, crimes.js)   // (0.47.0: every field set later (cop.js, romance.js, salmawalk.js, spy.js, military.js, missions.js, vice.js, gigs.js, the looks) declared here: one shape for all; timers as doubles)
 }
@@ -129,7 +129,7 @@ export function spawnAgent(role, w, x, z, h) {
     A.strafeT = 0; A.arrestT = 0; A.warnT = 0; A.stuckT = 0; A.car = null; A.inCar = false; A.wanderT = 0; A.aggro = 0; A.tag = ''; A.ctag = ''; A.booked = false; A.escaped = false; A.onDeath = null; A.dist = 1e9;
     A.unit = 0; A.slot = 0; A.posT = 0; A.wi = 999;
     A.resist = false; A.lostT = 0; A.civ = false; A.dmgK = 1; A.accK = 1; A.rateK = 1; A.ring = false; A.cheer = 0; A.friend = false; A.talk = 0; A.walkV = 1.4; P.block = -0.5; P.burn = 0;
-    A.ally = false; A.tgt = null; A.tgtT = 0; A.onAlly = false; A.onMate = false; A.bro = false; A.meek = false; A.wet = 0; A.foe = null; A.at = null; A.fell = false; A.adv = 0; A.pose = ''; A.poseF = -1; A.sus = null; P.noDie = false; A.hold = false; A.talking = false; A.gone = false; A.letgo = false; A.dest = null;
+    A.ally = false; A.tgt = null; A.tgtT = 0; A.onAlly = false; A.onMate = false; A.bro = false; A.meek = false; A.wet = 0; A.foe = null; A.at = null; A.fell = false; A.adv = 0; A.beat = null; A.deck = null; A.aimAt = false; A.helm = false; A.pose = ''; A.poseF = -1; A.sus = null; P.noDie = false; A.hold = false; A.talking = false; A.gone = false; A.letgo = false; A.dest = null;
     A.fh = h; A.duel = null; A.cuff = 0; A.cl = 0; A.cr = 0; A.thru = false;           // (0.52.0: mode 6 turned to fh, mode 8 fighting duel; the handcuffs: src/sim/arrest.js)
     A.pat = 0;                                                      // (0.47.0: a body used again no longer walks the last story foe's patrol)
     A.faint = -0.5; A.fup = 0;                                      // (0.52.0: a body used again is not lying out cold)
@@ -137,7 +137,7 @@ export function spawnAgent(role, w, x, z, h) {
     P.x = P.rx = x; P.z = P.rz = z; P.y = A.y; P.h = P.rh = h; P.clip = clipOf('idle'); P.frame = R() * P.clip.n; P.w2 = 0; P.rate = 1; P.stand = true;
     return A;
 }
-export function freeAgent(A) { if (A.on) encGone(A); A.on = false; A.P.on = false; A.car = null; A.inCar = false; A.tag = ''; A.onDeath = null; A.hostile = false; A.P.threat = false; }
+export function freeAgent(A) { if (A.on) encGone(A); A.on = false; A.deck = null; A.P.on = false; A.car = null; A.inCar = false; A.tag = ''; A.onDeath = null; A.hostile = false; A.P.threat = false; }
 export function clearAgents() { for (let i = 0; i < agents.list.length; i++) freeAgent(agents.list[i]); }
 export function setHostile(A, on) { A.hostile = on; A.P.threat = on; if (on) { encHostile(A); A.mode = 1; A.lx = TGT[0]; A.lz = TGT[2]; } }
 function surfY(x, z, A) { return A && A.P.inRoom && room.on ? room.y : footAt(x, z); }   // (0.16.24: the ground as drawn; 0.12.1: someone in a room: its floor)
@@ -286,6 +286,7 @@ export function updateAgents(dt) {
     }
     for (let i = 0; i < L.length; i++) {
         const A = L[i]; if (!A.on) continue;
+        if (A.deck) { deckStep(A, dt); continue; }                   // (0.88.0: on board a boat)
         if (A.inCar) { if (A.bro) { if (drive.on) { A.x = TGT[0]; A.z = TGT[2]; } else if (player.on && !player.dead) broOut(A, outs++); } continue; }   // (0.87.0: riding along)
         const P = A.P;
         if (P.rag >= 0) {                                           // thrown by a car (src/sim/ragdoll.js): the body moves him; dead, it lies
@@ -654,6 +655,22 @@ function faintPose(A, P, dt) {
     P.clip = FGU; P.frame = A.fbase = FGU.n * (0.015 + 0.14 * w * g * s);
 }
 // the clips: walk / jog / run blended by speed (one phase, as his), the gun up, a strike, a flinch, holding him
+// (0.88.0, Act 3) somebody on board boat b, x m to port and z m to the bow of its middle: he goes where it goes, up and down with it. dh: where he looks (-99: ahead);
+// aimAt: his gun up; helm: at the wheel
+export const HELM = -0.42, SOLE = 0.38;                          // (where one sits at the wheel, along the boat: his feet; the deck over its middle)
+export function deckAgent(A, b, x, z) { A.deck = b; A.dx = x; A.dy = 0; A.dz = z; A.dh = -99; A.aimAt = false; A.helm = false; A.mode = 4; A.speed = 0; A.pat = 0; A.h = b.h; deckAt(A); A.P.x = A.P.rx = A.x; A.P.z = A.P.rz = A.z; A.P.y = A.y; }
+function deckAt(A) {
+    const b = A.deck, fx = Math.sin(b.h), fz = Math.cos(b.h);
+    A.x = A.px = b.x + fz * A.dx + fx * A.dz; A.z = A.pz = b.z - fx * A.dx + fz * A.dz; A.y = b.y - b.sunk + SOLE + A.dy + Math.sin(b.pitch) * A.dz + Math.sin(b.roll) * A.dx;
+}
+function deckStep(A, dt) {
+    const b = A.deck, P = A.P; deckAt(A); A.dist = Math.hypot(TGT[0] - A.x, TGT[2] - A.z);
+    const to = game.scene ? Math.atan2(player.x - A.x, player.z - A.z) : A.dh > -90 ? A.dh : b.h; A.h += angle(to - A.h) * Math.min(1, dt * (A.dh > -90 ? 9 : 4));
+    if (A.act === 2 && (A.actT += dt) > 0.12) A.act = 0;
+    if (!A.aimAt && !A.helm) { animate(A, P, dt); return; }
+    P.x = P.rx = A.x; P.z = P.rz = A.z; P.y = A.y; P.h = P.rh = A.h; P.w2 = 0;
+    const c = clipOf(A.helm ? 'drive' : 'aim'); P.clip = c; P.frame = A.helm ? 12 : A.act === 2 ? 9 : 8;
+}
 function animate(A, P, dt) {
     P.x = P.rx = A.x; P.z = P.rz = A.z; P.y = A.y; P.h = P.rh = A.h; P.w2 = 0;
     if (A.hitT > 0) { const c = clipOf(P.hitHead ? 'hitHead' : 'hit'); P.clip = c; P.frame = Math.min(c.n - 1, (0.34 - A.hitT) * 30); return; }

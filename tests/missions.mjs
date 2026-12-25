@@ -4,7 +4,7 @@
 // cars he must stop taken down, the police dropped, kept alive. At every place to reach it checks the GPS first: a route
 // that ends at the place (within 25 m) and, on a clock, that the clock leaves time for the real way (~31 km/h). Fails a
 // mission that fails, sticks on a step for 90 s, or does not end in its pass.
-// Must print "all passed".   SDK=/path/to/mypc-sdk.js node tests/missions.mjs <out folder>   (ONLY=4,9: some missions, 1-based)
+// Must print "all passed".   SDK=/path/to/mypc-sdk.js node tests/missions.mjs <out folder>   (ONLY=4,9: some missions, 1-based; CHOICE=stay: the other ending of 47)
 import { createRequire } from 'node:module';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -30,7 +30,7 @@ function check(name, ok, info) { console.log((ok ? 'ok   ' : 'FAIL ') + name.pad
 const page = await browser.newPage({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 1 });
 await page.route('**/mypc-sdk.js', r => r.fulfill({ path: SDK, contentType: 'text/javascript' }));
 const errors = []; page.on('pageerror', e => errors.push(e.message));
-await page.goto(`http://localhost:${server.address().port}/index.html?dev&fresh&gfx=2&res=5&tod=0&weather=clear&nosound&nostory`);
+await page.goto(`http://localhost:${server.address().port}/index.html?dev&nodesync&fresh&gfx=2&res=5&tod=0&weather=clear&nosound&nostory`);
 await page.waitForFunction(() => !!document.querySelector('#hud .title') && window.SK && window.SK.player.on && window.SK.story.data, null, { polling: 1000, timeout: 300000 });
 await page.mouse.click(480, 270).catch(() => {});
 await page.waitForTimeout(1500);
@@ -43,7 +43,7 @@ for (let mi = 0; mi < N; mi++) {
     if (ONLY && !ONLY.includes(mi)) continue;
     const id = await page.evaluate((mi) => {
         const K = window.SK, M = K.story.data.missions[mi];
-        K.heat.level = 0; if (K.drive.on) K.getOut && K.getOut();
+        K.heat.level = 0; if (K.drive.on) K.leaveCar ? K.leaveCar() : K.getOut();
         K.story.cur = null; K.story.idx = mi; K.story.coolT = 0;
         const s = Array.isArray(M.start) ? M.start : [K.player.x, K.player.z];
         K.walkTo(s[0] + 1.5, s[1] + 1, 0);
@@ -51,6 +51,7 @@ for (let mi = 0; mi < N; mi++) {
     }, mi);
     await page.waitForTimeout(150); await ready();
     await page.evaluate((mi) => window.SK.storyBegin(mi), mi);
+    const LOOK = [3371, 222]; await page.evaluate(() => { if (window._way) { clearInterval(window._way.id); window._way = null; } });
     const log = [], gps = []; let lastKey = '', since = Date.now(), outcome = '', seen = new Set(), wave = -1; const shots = new Set();
     const t0 = Date.now();
     while (Date.now() - t0 < 900000) {
@@ -61,13 +62,14 @@ for (let mi = 0; mi < N; mi++) {
             const E = M.steps[S.step] || ['?'], R = K.mission.route, n = K.mission.rn;
             return { step: S.step, E, cine: K.cine.on, gx: S.gx, gz: S.gz, tx: K.mission.tx, tz: K.mission.tz, target: K.mission.target, rn: n,
                 end: n ? Math.hypot(R[n * 2 - 2] - K.mission.tx, R[n * 2 - 1] - K.mission.tz) : -1, timer: K.mission.timer, tlen: S.timerLen,
-                car: K.drive.on, x: K.drive.on ? K.drive.veh.px : P.x, z: K.drive.on ? K.drive.veh.pz : P.z, ride: !!S.ride, load: K.LOAD.on };
+                car: K.drive.on, x: K.drive.on ? K.drive.veh.px : P.x, z: K.drive.on ? K.drive.veh.pz : P.z, ride: !!S.ride, load: K.LOAD.on, choice: !!(K.choice && K.choice.open && K.choice.done < 0), left: S.hleft, eye: K.mission.obj, w3: K.SF ? K.SF.w * 10 + K.SF.list.length : 0 };
         }, mi);
         if (s.over) { outcome = s.idx > mi ? 'passed' : 'failed: ' + s.sub; break; }
         const key = s.step + ':' + s.E[0];
-        if (key !== lastKey) { lastKey = key; since = Date.now(); log.push(s.E[0]); }
-        if (Date.now() - since > (s.E[0] === 'tail' || s.E[0] === 'chase' ? 400000 : 90000)) { outcome = 'stuck at step ' + s.step + ' ' + JSON.stringify(s.E).slice(0, 80); break; }
+        if (key !== lastKey) { if (lastKey.endsWith(':hunt')) await page.evaluate(() => { if (window._way) { clearInterval(window._way.id); window._way = null; } }); lastKey = key; since = Date.now(); log.push(s.E[0]); }
+        if (Date.now() - since > (s.E[0] === 'tail' || s.E[0] === 'chase' || s.E[0] === 'seafight' ? 400000 : 90000)) { outcome = 'stuck at step ' + s.step + ' ' + JSON.stringify(s.E).slice(0, 80); break; }
         if (s.load) { await page.waitForTimeout(400); continue; }
+        if (t0 && s.choice) { await page.waitForTimeout(900); await page.screenshot({ path: path.join(OUT, 'choice-' + (mi + 1) + '.png') }).catch(() => {}); await page.keyboard.press(process.env.CHOICE === 'stay' ? 'ArrowRight' : 'ArrowLeft'); await page.waitForTimeout(400); await page.keyboard.press('Enter'); await page.waitForTimeout(600); continue; }
         if (s.cine) { await page.keyboard.press('Enter'); await page.waitForTimeout(300); continue; }
         const t = s.E[0];
         // the GPS at each place to reach, once its route is there (from where the last step left him)
@@ -132,6 +134,32 @@ for (let mi = 0; mi < N; mi++) {
             if (w[1] === 1) { await page.waitForTimeout(150); await ready(); }
             if (w[1] === 2 && !shots.has('r' + w[0])) { shots.add('r' + w[0]); await page.screenshot({ path: path.join(OUT, 'round-' + (mi + 1) + '-' + w[0] + '.png') }).catch(() => {}); }
         }
+        // (0.88.0) the cars behind him: he drives his way (the real one, 14 m/s), each of them is wrecked once it has been near; the ship's guards: the drone looks at one after the other; their boats: shot at by his friend, the bot hurries them
+        else if (t === 'hunt') {
+            const near = await page.evaluate(([X, Z]) => { const K = window.SK, v = K.drive.veh; if (!K.drive.on) return 0;
+                if (!window._way) { const L = new Float32Array(4096), n = K.carRoute(v.px, v.pz, X, Z, L, 2048), W = window._way = { L, n, i: 1, t: performance.now() }; W.id = setInterval(() => { const T = performance.now(); let m = Math.min(0.1, (T - W.t) / 1000) * 14; W.t = T; const v = K.drive.veh; if (!K.drive.on || W.i >= W.n) return; let x = v.px, z = v.pz, h = 0; while (m > 0 && W.i < W.n) { const dx = L[W.i * 2] - x, dz = L[W.i * 2 + 1] - z, d = Math.hypot(dx, dz); h = Math.atan2(dx, dz); if (d > m) { x += dx / d * m; z += dz / d * m; m = 0; } else { x = L[W.i * 2]; z = L[W.i * 2 + 1]; m -= d; W.i++; } } v.setPose(x, K.footAt(x, z) + (v._dy || (v._dy = v.py - K.footAt(v.px, v.pz))), z, h); v.vx = Math.sin(h) * 14; v.vz = Math.cos(h) * 14; }, 16); }
+                let n = 0; for (const k in K.story.npc) if (k.slice(0, 2) === '_h') { const N = K.story.npc[k], d = Math.hypot(N.c.x - v.px, N.c.z - v.pz); if (d < 25 && N.hp > 0) { N._bt = (N._bt || 0) + 1; n++; if (N._bt > 14) N.hp = 0; } } return n; }, [LOOK[0], LOOK[1]]);
+            if (near && !shots.has('h' + s.step + near)) { shots.add('h' + s.step + near); await page.waitForTimeout(1500); await page.screenshot({ path: path.join(OUT, 'hunt-' + (mi + 1) + '-' + near + '.png') }).catch(() => {}); }
+        }
+        else if (t === 'eyes') {
+            if (s.eye !== wave) { wave = s.eye; since = Date.now(); }
+            const r = await page.evaluate((r) => { const K = window.SK, L = K.EY.list; if (!K.rc.on) { const c = K.story.cars.drone; if (c && Math.hypot(c.x - K.player.x, c.z - K.player.z) > 3.4) { K.walkTo(c.x + 2.4, c.z + 1, 0); return 0; } K.rcStart(0); if (!K.rc.on) return 0; } const i = K.EY.done.findIndex(q => !q); if (i < 0) return 0; const q = L[i], y = q.pt ? q.y : q.y + 1.2, o = K.rc.o;
+                for (let k = 0; k < 96; k++) { const a = (k % 24) * 0.2618, D = [34, 24, 46, 60][k / 24 | 0], g = D < r ? D : r * 0.8, x = q.x + Math.sin(a) * g, z = q.z + Math.cos(a) * g, Y = y + g * 0.26; let ok = !K.sightBlocked(x + Math.sin(a) * 2.6, Y + 0.9, z + Math.cos(a) * 2.6, q.x, y, q.z); for (const A of L) if (ok && !A.pt && A.on && Math.hypot(A.x - x, A.y - Y, A.z - z) < 17) ok = false; if (!ok) continue;
+                    if (Math.hypot(o.x - x, o.z - z) > 6 || Math.abs(o.y - Y) > 3) o.camInit = false; o.x = x; o.y = Y; o.z = z; o.h = a + Math.PI; o.q[0] = o.q[2] = 0; o.q[1] = Math.sin(o.h / 2); o.q[3] = Math.cos(o.h / 2); o.vx = o.vy = o.vz = 0; return 1; } return 2; }, s.E[2]);
+            if (r === 2) console.log('   nothing to see it from: ' + s.eye); if (r === 1 && !shots.has('e' + s.step)) { shots.add('e' + s.step); await page.waitForTimeout(700); await page.screenshot({ path: path.join(OUT, 'eyes-' + (mi + 1) + '-' + s.step + '.png') }).catch(() => {}); }
+        }
+        else if (t === 'landed') await page.evaluate(() => { const K = window.SK; if (K.rc.on) K.leaveAir(); });
+        else if (t === 'aboard') { await page.evaluate(() => { const K = window.SK, W = [0, 0]; K.shipXZ(11.8, 7.7, W); if (K.boats.drive) K.leaveBoat(); K.walkTo(W[0], W[1], 0); }); await page.waitForTimeout(150); await ready(); }
+        else if (t === 'overboard') { await page.evaluate(() => { const K = window.SK, W = [0, 0]; K.shipXZ(11.8, -14, W); K.walkTo(W[0], W[1], 0); }); await page.waitForTimeout(300); await ready(); }
+        else if (t === 'pick') {
+            const open = await page.evaluate(([x, z]) => { const K = window.SK; if (!window._pk) window._pk = setInterval(() => { if (K.lock.open && !K.lock.done) { K.lock.ang = K.lock.sweet; K.lock.ht = K.lock.armed; } }, 16); if (K.lock.open) return true; if (Math.hypot(K.player.x - x, K.player.z - z) > 1.4) K.walkTo(x, z, 0); return false; }, [s.E[1], s.E[2]]);
+            if (open && !shots.has('p' + s.step)) { shots.add('p' + s.step); await page.screenshot({ path: path.join(OUT, 'pick-' + (mi + 1) + '.png') }).catch(() => {}); }
+        }
+        else if (t === 'seafight') {
+            if (s.w3 !== wave) { wave = s.w3; since = Date.now(); }
+            const n = await page.evaluate(() => { const K = window.SK, F = K.SF; let n = 0; if (!K.boats.drive) { const b = K.boats.list.find(q => q.tag && q.tag.slice(0, 2) === 'm:' && q.tag !== 'm:tk'); if (b) K.boardBoat(b); return 0; } for (const q of F.list) if (q.hp > 0) { const d = Math.hypot(q.b.x - K.boats.drive.x, q.b.z - K.boats.drive.z); if (d < 40) { n++; q._bt = (q._bt || 0) + 1; if (q._bt > 14) q.hp = Math.min(q.hp, 1); } } F.hp = Math.max(F.hp, 60); return n; });
+            if (n && !shots.has('f' + s.w3)) { shots.add('f' + s.w3); await page.waitForTimeout(1200); await page.screenshot({ path: path.join(OUT, 'seafight-' + (mi + 1) + '-' + s.w3 + '.png') }).catch(() => {}); }
+        }
         else if (t === 'lose') await page.evaluate(() => { window.SK.heat.level = 0; });
         else if (t === 'tail') await page.evaluate((nm) => { const K = window.SK, N = K.story.npc[nm]; if (!N) return; if (K.chop.flying) { K.chop.x = N.c.x - 40; K.chop.z = N.c.z; K.chop.y = N.c.y + 40; K.chop.vx = K.chop.vz = 0; return; } const c = N.c, b = 45, o = new Float32Array(4); if (K.nearestRoad(c.x - Math.sin(c.h) * b, c.z - Math.cos(c.h) * b, o)) K.drv(o[0], o[2], c.h, K.drive.on ? K.drive.paint : null); }, s.E[1]);
         else if (t === 'chase') await page.evaluate(([nm, r]) => { const K = window.SK, N = K.story.npc[nm]; if (!N) return; const c = N.c;
@@ -139,8 +167,8 @@ for (let mi = 0; mi < N; mi++) {
             else N.hp = 0; }, [s.E[1], s.E[5] || 0]);
         else if (t === 'hold') await page.evaluate(([x, z]) => { const K = window.SK, P = K.player, b = K.boats.drive; if (b) { if (K.openSea(x, z)) { b.x = x; b.z = z; b.v = 0; return; } K.leaveBoat(); } if (P.swim && Math.hypot(P.x - x, P.z - z) < 4) return; if (K.drive.on || Math.hypot(P.x - x, P.z - z) > 3) K.walkTo(x, z, 0); }, [s.E[1], s.E[2]]);
         // (Act 2) a photo from the pavement near the place, the lens on it; to the place unseen; the safe's numbers; the boat
-        else if (t === 'photo') { await page.evaluate(([x, z]) => { const K = window.SK, o = new Float32Array(4); if (K.nearestRoad(x, z, o)) K.walkTo(o[0], o[2], 0); }, [s.E[1], s.E[2]]); await ready();
-            await page.evaluate(([x, z]) => { const K = window.SK, P = K.player, ey = P.y + 1.6, dx = x - P.x, dz = z - P.z, dy = K.heightAt(x, z) + 2.5 - ey, l = Math.hypot(dx, dy, dz) || 1; K.storyPhoto(P.x, ey, P.z, dx / l, dy / l, dz / l); }, [s.E[1], s.E[2]]); }
+        else if (t === 'photo') { if (s.E[4]) await page.evaluate(([x, z]) => { const K = window.SK, F = K.yard, a = (x - F.x) * F.ux + (z - F.z) * F.uz + 1.2, c = (z - F.z) * F.ux - (x - F.x) * F.uz + 2.6; K.walkTo(F.x + F.ux * a - F.uz * c, F.z + F.uz * a + F.ux * c, 0); }, [s.E[1], s.E[2]]); else await page.evaluate(([x, z]) => { const K = window.SK, o = new Float32Array(4); if (K.nearestRoad(x, z, o)) K.walkTo(o[0], o[2], 0); }, [s.E[1], s.E[2]]); await ready();
+            await page.evaluate(([x, z, up]) => { const K = window.SK, P = K.player, ey = P.y + 1.6, dx = x - P.x, dz = z - P.z, dy = (up ? K.footAt(x, z) + up : K.heightAt(x, z) + 2.5) - ey, l = Math.hypot(dx, dy, dz) || 1; K.storyPhoto(P.x, ey, P.z, dx / l, dy / l, dz / l); }, [s.E[1], s.E[2], s.E[4] || 0]); }
         else if (t === 'sneak') { await page.evaluate(() => { const K = window.SK, S = K.story; if (S.sx) K.walkTo(S.sx, S.sz, 0); }); await ready(); }
         else if (t === 'safe') {
             const open = await page.evaluate(() => window.SK.safe.open);
@@ -158,7 +186,10 @@ for (let mi = 0; mi < N; mi++) {
         else if (t === 'plane') await page.evaluate(() => { const K = window.SK, P = K.plane; if (!P.on) { K.walkTo(-9388, 6424, 0); return; } if (Math.hypot(K.player.x - P.x, K.player.z - P.z) > 5) K.walkTo(P.x + 4, P.z + 3, 0); else K.flyPlane(); });
         else if (t === 'pfly') await page.evaluate(([x, z]) => { const K = window.SK, P = K.plane; P.x = x; P.z = z; P.y = K.groundAt(x, z) + 150; P.v = 40; P.ground = false; }, [s.E[1], s.E[2]]);
         else if (t === 'ditch') await page.evaluate(([x, z]) => { const K = window.SK, P = K.plane; if (P.wet || (!P.ground && P.y < K.world.I.seaY + 4 && P.v > 10)) return; P.x = x + 100; P.z = z; P.y = K.world.I.seaY + 1; P.v = 24; P.ground = false; P.sink = 3; }, [s.E[1], s.E[2]]);
-        else if (t === 'out') await page.evaluate(() => { const K = window.SK; if (K.chop.flying) { K.leaveChopper(); return; } const b = K.boats.drive; if (b) { const M = K.moor(b.x, b.z); b.x = M[0]; b.z = M[1]; b.v = 0; K.leaveBoat(); return; } if (K.player.swim) K.walkTo(340, -560, 0); });
+        else if (t === 'out') {                             // (0.88.0) off the boat where the mission stopped it: onto the quay, not into the water
+            const r = await page.evaluate(async () => { const K = window.SK; if (K.chop.flying) { K.leaveChopper(); return ''; } const b = K.boats.drive; if (b) { const M = K.moor(b.x, b.z), near = Math.hypot(M[0] - b.x, M[1] - b.z) < 40; if (!near) { b.x = M[0]; b.z = M[1]; } b.v = 0; K.leaveBoat(); await new Promise(q => setTimeout(q, 600)); return near ? (K.player.swim ? 'wet ' : 'dry ') + K.player.x.toFixed(1) + ',' + K.player.z.toFixed(1) : ''; } if (K.player.swim) K.walkTo(340, -560, 0); return ''; });
+            if (r) check('mission ' + (mi + 1) + ': off the boat onto the quay', r.startsWith('dry'), r);
+        }
         else if (t === 'coastguard') await page.evaluate(() => { for (const q of window.SK.boats.list) if (q.tag === 'cg') { q.x += 600; } });
         await page.waitForTimeout(t === 'tail' ? 1200 : 400);
     }
