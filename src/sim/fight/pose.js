@@ -305,6 +305,18 @@ export function buildSwim(P, ph, k) {
     turnLocal(4, 3, body, 0, -0.55 * k, 0); turnLocal(5, 4, body, Math.sin(t) * 0.18 * k, -0.45 * k, 0);   // his face out of the water
     jp(M, 0, body, 0); euler(Rw, 0, 0.12 + 1.15 * k, Math.sin(t) * 0.16 * k); rotSub(0, 21, Rw, V[0], V[1], V[2]);
 }
+// (0.87.0) on a rope ladder: hand over hand, the opposite foot up with each hand; ph 0..1 = two rungs
+export function buildClimb(P, ph) {
+    const body = P.body, t = ph * 6.283185;
+    sampleBase(P);
+    for (let s = 0; s < 2; s++) {
+        const up = s ? 11 : 7, low = up + 1, th = s ? 18 : 14, sg = s ? -1 : 1, k = 0.5 + 0.5 * Math.sin(t + s * 3.14159), q = 1 - k;      // k: this hand up, q: this foot up
+        turnLocal(up, up - 1, body, 0, -1.75 - 0.85 * k, sg * 0.1); turnLocal(low, up, body, 0, -1.15 + 0.75 * k, 0);
+        turnLocal(th, 0, body, 0, -0.35 - 0.85 * q, sg * 0.08); turnLocal(th + 1, th, body, 0, 0.45 + 1.05 * q, 0);
+    }
+    turnLocal(4, 3, body, 0, -0.22, 0); turnLocal(5, 4, body, 0, -0.2, 0);                     // looking up to the rail
+    jp(M, 0, body, 0); euler(Rw, 0, 0.1, Math.sin(t) * 0.05); rotSub(0, 21, Rw, V[0], V[1], V[2]);
+}
 // (0.52.0) in handcuffs: his arms behind his back (src/sim/arrest.js), kl / kr how far each (left, right) has gone there (0..1), over
 // whatever clip he plays: standing, walking. The wrists meet over the small of his back, the elbows out and back, the hands' backs
 // to each other; where the wrists are goes into WRISTS (world: left x y z, right x y z), for the officer's hands

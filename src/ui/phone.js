@@ -336,19 +336,23 @@ export function phoneButton(i) {
     return false;
 }
 // ---------------------------------------------------------------- notifications
+let quiet = false;
+export function noteQuiet(on) { quiet = on; if (on && noteEl) noteEl.classList.remove('on'); }   // (0.87.0: a cut scene has the screen to itself: the banners come after it)
 export function notify(app, title, text, silent) {
     if (app && !(phone.open && screen && screen.app === app)) badges[app] = (badges[app] || 0) + 1;
     if (phone.open && !screen) paintHome();
     if (!phone.notif) return;
-    if (!silent && E.note) E.note(phone.tone);                          // (0.16.4 the owner's notification sounds)
-    notes.push({ app, title, text }); if (notes.length > 4) notes.shift();
+    if (!silent && !quiet && E.note) E.note(phone.tone);                          // (0.16.4 the owner's notification sounds)
+    notes.push({ app, title, text, snd: quiet && !silent }); if (notes.length > 4) notes.shift();
     if (!noteT) nextNote();
 }
 function nextNote() {
+    if (quiet) { noteEl.style.display = 'none'; noteT = setTimeout(nextNote, 600); return; }
     const n = notes.shift(); if (!n) { noteEl.classList.remove('on'); noteT = setTimeout(() => { noteEl.style.display = 'none'; noteT = 0; }, 260); return; }
     const A = APPS.find(x => x.id === n.app) || APPS[0], ic = noteEl.firstChild; ic.style.setProperty('--c0', A.c0); ic.style.setProperty('--c1', A.c1);
     ic.textContent = ''; svg(A.d, ic);
     const tx = noteEl.lastChild; tx.children[0].textContent = (n.app ? T()['ap_' + n.app] || '' : T().ap_maps) + '  ·  ' + T().sn_now; tx.children[1].textContent = n.title; tx.children[2].textContent = n.text || '';
+    if (n.snd && E.note) E.note(phone.tone);
     noteEl.style.display = 'flex'; void noteEl.offsetWidth; noteEl.classList.add('on');
     noteT = setTimeout(() => { noteEl.classList.remove('on'); noteT = setTimeout(nextNote, 320); }, 3800);
 }

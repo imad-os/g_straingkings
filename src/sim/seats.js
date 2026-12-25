@@ -37,7 +37,7 @@ function make(si) {
         const hz = D.bz - 0.02, len = Math.max(0.45, Math.min(D.hz - D.bz, hz - (S.zr + 0.1)));
         doors[2] = Object.assign({}, D, { hz, bz: hz - len });
         doors[3] = Object.assign({}, D, { hz, bz: hz - len, side: -D.side });
-        const z = Math.max(S.zr + 0.15, Math.min(D.sz - 0.6, D.sz - 0.85)), x = D.sx - 0.04;
+        const z = Math.max(S.zr + (st === 'pickup' ? 0.35 : 0.15), Math.min(D.sz - 0.6, D.sz - 0.85)), x = D.sx - 0.04;
         seats.push({ x, y: y + 0.03, z, door: 2 }, { x: -x, y: y + 0.03, z, door: 3 });
     }
     return { seats, doors };
@@ -49,6 +49,10 @@ export function seatAt(si, s, out) {
     const T = layout(si).seats, q = T[s] || T[0];
     out[0] = q.x; out[1] = q.y; out[2] = q.z; return out;
 }
+// (0.87.0) how much higher than the driver somebody sits who only rides (the clip 'sit' sits lower down on its chair than 'drive'): the head, 1.36 m over the feet times
+// his size, stays 7 cm under the roof (its height over the front and the back seats, measured on the cars' shapes): in a saloon the heads stuck out of the roof
+const ROOF = { hatch: [1.46, 1.36], sedan: [1.43, 1.38], police: [1.43, 1.38], taxi: [1.46, 1.36], c3: [1.46, 1.38], suv: [1.71, 1.71], tesla: [1.17, 1.17] };
+export function rideUp(si, s, size) { const R = ROOF[STYLES[si]], q = layout(si).seats[s]; return R && q ? Math.min(0.28, R[s > 1 ? 1 : 0] - 0.07 - 1.36 * size - q.y) : 0.28; }
 // the door that seat s is reached by (-1: none, a two-wheeler) and that door's dims (null: none)
 export function doorOfSeat(si, s) { const q = layout(si).seats[s]; return q ? q.door : -1; }
 export function doorOf(si, d) { return d >= 0 && d < 4 ? layout(si).doors[d] : null; }

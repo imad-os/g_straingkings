@@ -43,7 +43,9 @@ export const LAND_RECTS = [[OLD_BOX.x0, OLD_BOX.z0, OLD_BOX.x1, OLD_BOX.z1], ...
 // the open country of the Atlantic side (g_taxi's frame): only houses that are really there, green ground between them
 export const WILD_RECTS = WEST_RECTS.slice(0, 3), wildAt = (x, z) => WILD_RECTS.some(r => x > r[0] && x < r[2] && z > r[1] && z < r[3]);
 const nearExt = (x, z) => SW_RECTS.some(r => x > r[0] - 1000 && x < r[2] + 1000 && z > r[1] - 1000 && z < r[3] + 1000);
-export const inLand = (x, z, m = 0) => LAND_RECTS.some(r => x > r[0] + m && x < r[2] - m && z > r[1] + m && z < r[3] - m);
+const inRects = (x, z) => LAND_RECTS.some(r => x >= r[0] && x <= r[2] && z >= r[1] && z <= r[3]);
+// (0.87.0: m metres inside the land as a whole. Taken from each rectangle alone it cut every street that crosses from one into the next: a gap of 60 to 80 m on all of them, the ring road too)
+export const inLand = (x, z, m = 0) => m ? inRects(x - m, z - m) && inRects(x + m, z - m) && inRects(x - m, z + m) && inRects(x + m, z + m) : LAND_RECTS.some(r => x > r[0] && x < r[2] && z > r[1] && z < r[3]);
 // the city's box: the old one grown west by whole tiles (256 m) so every old tile keeps its place in the grid
 export const BOX_WEST = 30, BOX_NORTH = 2;      // (0.84.0: 22 -> 30, and two rows north: the cape lies north of the old map)
 export const CITY_BOX = { x0: OLD_BOX.x0 - BOX_WEST * 256, x1: OLD_BOX.x1, z0: OLD_BOX.z0 - BOX_NORTH * 256, z1: 6300 };

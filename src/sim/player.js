@@ -8,6 +8,7 @@ import { hullPush, hullTop } from './boat.js';
 import { crowd, newPerson, dress, clipOf, footFrame, gaitOf, GAIT } from '../world/people.js';
 import { applyOutfit } from './clothes.js';
 import { world, BOX_W, HALF_L, IBQ, insideBuildingQ, footAt, GQ, groundV, pushLots, pushPosts, openSea } from '../world/world.js';
+import { ship, toWorld, SPOT, DECK } from '../world/ship.js';
 import { rng } from '../engine/math.js';
 import { ctl } from '../controls.js';
 import { focus } from './focus.js';
@@ -18,7 +19,7 @@ const WALK = 1.35, JOG = 3.6, SPRINT = 6.6, AIM_RUN = 2.5, R0 = 0.3;          //
 
 export const player = { on: false, touch: false, strike: false, strikeV: 0, P: null, x: 0, y: 0, z: 0, h: 0, vx: 0, vz: 0, speed: 0, want: 0, wantH: 0, phase: 0, idleT: 0,
     aimPose: false, aimCam: false, aimK: 0, assist: false, over: false, back: false, air: false, vy: 0, airT: 0, landT: 0, hp: 100, armour: 0, calmT: 0, dead: false, hurtT: 0, camBlend: 0, camYaw: 0, camPitch: 0.18, camDist: 3.6, lookT: 9, eye: new Float32Array(3), look: new Float32Array(3), camInit: false, upT: 0, turnT: 0, act: null, actT: 0,
-    swim: false, swimPh: 0, swimK: 0,                                   // (0.25.0) in the water
+    climb: 0.5, swim: false, swimPh: 0, swimK: 0,                                   // (0.25.0) in the water
     knockT: 0, knockDur: 3.5 };   // knocked down (thrown off a bike): he falls, lies there, gets up (s left)
 
 export function makePlayer() {
@@ -41,7 +42,7 @@ export function makePlayer() {
 
 // put him at (x, z) facing heading h (on the nearest surface); the camera behind him
 export function placePlayer(x, z, h) {
-    player.x = x; player.z = z; player.h = player.wantH = h; player.y = surfY(x, z); player.swim = false;
+    player.x = x; player.z = z; player.h = player.wantH = h; player.y = surfY(x, z); player.swim = false; player.climb = 0;
     if (!room.on && openSea(x, z)) { player.swim = true; player.y = swimY(0); }
     player.vx = player.vz = player.speed = 0; player.camYaw = h; player.camPitch = 0.18; player.camInit = false; player.air = false; player.vy = 0; player.landT = 0;
     player.on = true; player.P.on = true; player.P.lean = 0; syncPerson(0);
@@ -111,6 +112,16 @@ export function lookFrame(dt, cx, cy) {
 }
 // swimming: how deep his feet are (upright treading: his shoulders at the surface; lying in the stroke: higher)
 const CLIMB = 3.8;
+// (0.87.0) up the ship's rope ladder (src/world/ship.js): from the water at its foot, or down off the open rail he simply jumps
+const LAD = [0, 0], CL_UP = 1.35;                                    // metres a second on the rungs
+export function ladderNear() { const p = player; if (!ship.on || !p.on || !p.swim || p.dead) return false; toWorld(SPOT.ladder[0], SPOT.ladder[1], LAD); return (p.x - LAD[0]) * (p.x - LAD[0]) + (p.z - LAD[1]) * (p.z - LAD[1]) < 3.2 * 3.2; }
+export function climbLadder() { if (!ladderNear()) return false; const p = player; p.climb = 0.001; p.swim = false; p.speed = 0; p.vx = p.vz = 0; p.air = false; return true; }
+function climbStep(dt) {
+    const p = player, top = ship.sea + DECK; p.climb += dt; toWorld(SPOT.ladder[0], SPOT.ladder[1] + 0.12, LAD);
+    const k = Math.min(1, dt * 7); let dh = Math.atan2(ship.uz, -ship.ux) - p.h; dh -= Math.round(dh / 6.283185) * 6.283185; p.h += dh * k; p.wantH = p.h;
+    if (p.y < top - 0.02) { p.x += (LAD[0] - p.x) * k; p.z += (LAD[1] - p.z) * k; if (p.climb > 0.35) p.y = Math.min(top, p.y + CL_UP * dt); p.swimPh = (p.swimPh + dt * 0.85) % 1; }
+    else { toWorld(SPOT.gateIn[0], SPOT.gateIn[1], LAD); const dx = LAD[0] - p.x, dz = LAD[1] - p.z, d = Math.sqrt(dx * dx + dz * dz), s = Math.min(d, 1.7 * dt); p.y = top; if (d < 0.05) { p.climb = 0; } else { p.x += dx / d * s; p.z += dz / d * s; p.speed = 1.5; } }
+}
 function seaY() { return world.I ? world.I.seaY : -57.6; }
 function swimY(k) { return seaY() - 1.42 + 0.34 * k; }
 function swimCam(dt, pad) {                                         // the remote: the camera follows him round
@@ -128,6 +139,7 @@ export function stepPlayer(dt, mx, mz, sprint, cx, cy, fwd, turn, pad) {
     // (the aim's friction grows with Settings > Controls > Aim assist, 0 = none)
     const ak = p.aimCam ? (p.assist ? 0.62 - 0.02 * ctl.assist : 0.62) : 1;
     if (focus.scale > 0.999) lookStep(dt, cx, cy, ak);               // (0.9.7: in Focus, lookFrame turns it each drawn frame, in real time)
+    if (p.climb > 0) { climbStep(dt); if (!pad) swimCam(dt, pad); syncPerson(dt); return; }   // (0.87.0: on the ship's ladder)
     let ws = 0, wx = 0, wz = 0;
     if (pad && (mx * mx + mz * mz) > 0.0004) {                     // the stick (dead zone already applied): a direction from the camera, a speed from how far
         const m = Math.min(1, Math.sqrt(mx * mx + mz * mz)), cy2 = Math.cos(p.camYaw), sy2 = Math.sin(p.camYaw);

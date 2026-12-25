@@ -79,10 +79,10 @@ heist's take with the crew.
 | m32 | **Mourad's Price** | Ilyas's flat | Lahlou's ledger names Mourad: he sold Rayan to Brigade Nine five years ago. Go to Mourad's garage; Brigade Nine arrives: survive | +32 000 |
 | m33 | **Heat Five** | Mourad's garage | Ram Mourad's car until it stops; then **five stars**: reach the helicopter at the naval base, fly east past Malabata, set down on the headland, get out. **End of Act 2** | +80 000 |
 
-## Act 3: The Strait (m34 onwards; part one of three so far)
+## Act 3: The Strait (m34 onwards; parts one and two of three so far)
 
-Brigade Nine has closed the city, everybody wants Lahlou's ledger, and Rayan stops running. Part one, **Hunted**, is in the
-game (m34-m37); parts two and three follow (`docs/ACT3_OUTLINE.md`).
+Brigade Nine has closed the city, everybody wants Lahlou's ledger, and Rayan stops running. Part one, **Hunted**
+(m34-m37), and part two, **Open war** (m38-m41), are in the game; part three follows (`docs/ACT3_OUTLINE.md`).
 
 | # | Mission | Where | What happens | Pays |
 |---|---|---|---|---|
@@ -90,6 +90,10 @@ game (m34-m37); parts two and three follow (`docs/ACT3_OUTLINE.md`).
 | m35 | **The Ledger** | the hiding place | Nadia finds one line that comes back every year: "the ship". Take Leila's car, follow Lahlou along the coast (not too close, not too far), then film him and Inspector Benali with **the drone in the boot of her car** | +35 000 |
 | m36 | **Last Orders** | Le Phare | Closing time: Driss's men come for the club in three waves, at the front door, through the gardens and up the back alley. Brahim the doorman and Anouar fight beside you | +60 000 |
 | m37 | **The Truce** | Dradeb | Walk into Driss's yard without a weapon and tell him the truth. Brigade Nine comes for you both: keep Driss alive, then drive him out of Dradeb | +80 000 |
+| m38 | **Three Fires** | Mghogha | Night, a clock. Two of Driss's men ride with you: burn Lahlou's six trucks in three yards (petrol bombs or bullets; you get nine bottles and an SMG), each yard better guarded than the last, lose the police, bring both men back to Driss on the hill | +90 000 |
+| m39 | **The Abattoir** | Route de l'Abattoir | Mourad calls: Brigade Nine has his son Sami again. Into the yard behind the old abattoir, quietly or not, cut him loose, hold out against two cars, get him into a car, lose the police, bring him to his father | +75 000 |
+| m40 | **Front Page** | Nadia's hiding place | Night, a motorbike, a clock: three envelopes for the editor, the judge and the commissioner, in any order, the police after you all the way (three stars). Nobody takes an envelope while an officer is looking | +50 000 |
+| m41 | **Inspector Benali** | the mountain road | Dawn. Take the commissioner's car, catch up with Benali on the mountain road with Brigade Nine's helicopter above you, ram his car until it stops, before he reaches the airfield | +120 000 |
 
 **New in Act 3:**
 
@@ -99,6 +103,10 @@ game (m34-m37); parts two and three follow (`docs/ACT3_OUTLINE.md`).
 - **Waves**: a new group comes a few seconds after the last one is beaten. Defending a place, its bar shows how much it can still take:
   it sinks while enemies stand at the door, and comes back a little after each wave.
 - **Roadblocks**: a car is always seen and stopped. On foot, stay out of the officers' sight (the Seen meter).
+- **People who ride with you**: those who follow you get into your car by themselves when you stop near them, and out again with you. If your car is too
+  small for everybody, the game says so.
+- **Several places in any order** (Front Page): all of them are on the minimap and the city map; the GPS leads to the nearest one. On a motorbike it takes the
+  old town's lanes too.
 - **The lent drone**: stand by the boot of Leila's car, talk button (or CH + on the remote), A. Stay at least 30 m away from the people you film.
 
 ## Nadia's story (side story, Mature content)

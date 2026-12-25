@@ -57,7 +57,7 @@ function agent() {
         friend: false, talk: 0, walkV: 1.4,             // the story's people (src/sim/missions.js): on his side; talking (seconds left)
         unit: 0, slot: 0, posT: 0,                      // (0.8.4) the law's unit (ACC_U), the place in the team (spread round him), a new spot in posT s
         resist: false, lostT: 0, accK: 1,
-        ally: false, tgt: null, tgtT: 0, onAlly: false, onMate: false, fired: false, bro: false, hp0: 0.5, foe: null, at: null, downT: 0.5, fell: false, adv: 0.5,   // (0.86.0 adv: a crew come for a place presses on to within adv m of it (pcx, pcz) between its shots; bro: one of the story's people who fights at his side with his own weapon (makeBro); foe: the one of them an enemy goes for; at: whom his shots and blows are for; downT, fell: wounded, up again after a while)
+        ally: false, tgt: null, tgtT: 0, onAlly: false, onMate: false, fired: false, bro: false, meek: false, wet: 0.5, hp0: 0.5, foe: null, at: null, downT: 0.5, fell: false, adv: 0.5,   // (0.86.0 adv: a crew come for a place presses on to within adv m of it (pcx, pcz) between its shots; bro: one of the story's people who fights at his side with his own weapon (makeBro); foe: the one of them an enemy goes for; at: whom his shots and blows are for; downT, fell: wounded, up again after a while)
           // (0.16.0) the partner: at his side, takes on his enemies (tgt); an enemy's shots at her (onAlly)                // accK: aim (0.13.1: a story crew's, by the mission: src/sim/missions.js)                      // (0.10.8) a robbed driver who only tries to stop him (shoves); seconds he has lost him
         ctag: '', booked: false, escaped: false, civ: false, pose: '', poseF: -1, sus: null, hold: false, talking: false, gone: false, letgo: false, dest: null, destT: 0.5, best: 0.5, way: null, hat: -1, uniK: 0, hatC: null, bt: 0.5, post: 0, leg: 0, patT: 0.5, pat: 0, pcx: 0.5, pcz: 0.5, pr: 0.5, goT: 0.5, inT: 0.5, fh: 0.5, duel: null, cuff: 0, cl: 0.5, cr: 0.5, thru: false, faint: -0.5, fup: 0, fbase: 0.5, fseed: 0.5, fdx: 0.5, fdz: 0.5 };   // (0.52.0 faint..fdz: a suspect subdued by the police, src/sim/cop.js faint(); 0.53.0 fh..thru: src/sim/arrest.js, crimes.js)   // (0.47.0: every field set later (cop.js, romance.js, salmawalk.js, spy.js, military.js, missions.js, vice.js, gigs.js, the looks) declared here: one shape for all; timers as doubles)
 }
@@ -129,7 +129,7 @@ export function spawnAgent(role, w, x, z, h) {
     A.strafeT = 0; A.arrestT = 0; A.warnT = 0; A.stuckT = 0; A.car = null; A.inCar = false; A.wanderT = 0; A.aggro = 0; A.tag = ''; A.ctag = ''; A.booked = false; A.escaped = false; A.onDeath = null; A.dist = 1e9;
     A.unit = 0; A.slot = 0; A.posT = 0; A.wi = 999;
     A.resist = false; A.lostT = 0; A.civ = false; A.dmgK = 1; A.accK = 1; A.rateK = 1; A.ring = false; A.cheer = 0; A.friend = false; A.talk = 0; A.walkV = 1.4; P.block = -0.5; P.burn = 0;
-    A.ally = false; A.tgt = null; A.tgtT = 0; A.onAlly = false; A.onMate = false; A.bro = false; A.foe = null; A.at = null; A.fell = false; A.adv = 0; A.pose = ''; A.poseF = -1; A.sus = null; P.noDie = false; A.hold = false; A.talking = false; A.gone = false; A.letgo = false; A.dest = null;
+    A.ally = false; A.tgt = null; A.tgtT = 0; A.onAlly = false; A.onMate = false; A.bro = false; A.meek = false; A.wet = 0; A.foe = null; A.at = null; A.fell = false; A.adv = 0; A.pose = ''; A.poseF = -1; A.sus = null; P.noDie = false; A.hold = false; A.talking = false; A.gone = false; A.letgo = false; A.dest = null;
     A.fh = h; A.duel = null; A.cuff = 0; A.cl = 0; A.cr = 0; A.thru = false;           // (0.52.0: mode 6 turned to fh, mode 8 fighting duel; the handcuffs: src/sim/arrest.js)
     A.pat = 0;                                                      // (0.47.0: a body used again no longer walks the last story foe's patrol)
     A.faint = -0.5; A.fup = 0;                                      // (0.52.0: a body used again is not lying out cold)
@@ -162,17 +162,41 @@ function onDeathA(P) {
 // place he holds; vital: he can be killed (the mission fails), else a hit too many puts him on the ground for DOWN_T seconds
 const DOWN_T = 22, BRO_ROAM = 13;
 export function makeBro(A, w, hp, at, vital) {
-    A.friend = A.ally = A.bro = true; A.hostile = false; A.P.threat = false; A.mode = 0; A.w = w; A.aggro = 0; A.pat = 0; A.pose = ''; A.poseF = -1;
+    A.friend = A.ally = A.bro = true; A.meek = w < 0; w = Math.max(0, w); A.hostile = false; A.P.threat = false; A.mode = 0; A.w = w; A.aggro = 0; A.pat = 0; A.pose = ''; A.poseF = -1;   // (0.87.0: w -1: he does not fight, he only keeps by him)
     A.P.hp = A.hp0 = hp; A.P.noDie = !vital; A.fell = false; A.tgt = null; A.tgtT = R() * 0.4; A.burst = 0; A.cool = 0.4 + R() * 0.6;
     A.hold = !!at; A.pcx = at ? at[0] : A.x; A.pcz = at ? at[1] : A.z;
     let n = 0; for (let i = 0; i < agents.list.length; i++) { const B = agents.list[i]; if (B !== A && B.on && B.bro) n++; } A.slot = n;
 }
 // what he does this step: BR = the speed he wants, the way he goes, the way he faces (-99: the way he goes)
 const BR = new Float32Array(3);
+// (0.87.0) those who keep by him ride along: he stops his car near them, they walk to its doors and get in (seats: main.js sets how many are free); he gets out, they get out;
+// left far behind on foot they come up again out of his sight
+export const broRide = { seats: 0, n: 0 };
+const LAG = 55;
+function broOut(A, k) {                                             // out of the car, beside him on foot
+    const h = player.h, sd = k % 2 ? -1 : 1, bk = 0.6 + (k >> 1) * 1.2; let x = player.x + Math.cos(h) * 1.5 * sd - Math.sin(h) * bk, z = player.z - Math.sin(h) * 1.5 * sd - Math.cos(h) * bk;
+    if (insideLot(x, z)) { x = player.x - Math.cos(h) * 1.5 * sd; z = player.z + Math.sin(h) * 1.5 * sd; if (insideLot(x, z)) { x = player.x; z = player.z; } }
+    broAt(A, x, z, h); A.inCar = false; A.P.on = true;
+}
+function broAt(A, x, z, h) { const P = A.P; A.x = A.px = x; A.z = A.pz = z; A.h = P.rh = h; A.speed = 0; A.stuckT = 0; A.mode = 0; A.tgt = null; P.x = P.rx = x; P.z = P.rz = z; GQ[0] = x; GQ[1] = z; groundV(); A.y = P.y = GQ[2]; }
+// up again behind the camera (s, c = the way it looks), 14 to 6 m from him
+function broBehind(A, s, c) {
+    const l = Math.sqrt(s * s + c * c) || 1; s /= l; c /= l;
+    for (let r = 14; r > 5; r -= 4) { const x = TGT[0] - s * r, z = TGT[2] - c * r; if (!insideLot(x, z) && !openSea(x, z)) { broAt(A, x, z, Math.atan2(s, c)); return; } }
+}
+function broCar(A) {                                                // drive.on: to a door of it, in; true while he is busy with that
+    const v = drive.veh; if (drive.veh.bike || broRide.n >= broRide.seats) return false;
+    const yw = v.yaw(), sd = A.slot % 2 ? 1 : -1, bk = A.slot >> 1 ? -0.9 : -0.2, x = v.px + Math.cos(yw) * 1.5 * sd + Math.sin(yw) * bk, z = v.pz - Math.sin(yw) * 1.5 * sd + Math.cos(yw) * bk, ex = x - A.x, ez = z - A.z, e = Math.sqrt(ex * ex + ez * ez);
+    if (e > 30 || v.speed > 6) return false;
+    if (v.speed < 1.5 && (e < 0.9 || (A.wet > 7 && e < 9))) { A.inCar = true; A.P.on = false; A.wet = 0; A.tgt = null; broRide.n++; return true; }   // (round the car's corner for too long: in)
+    BR[0] = e > 5 ? 4.6 : e > 1.5 ? 2.6 : 1.3; BR[1] = Math.atan2(ex, ez); BR[2] = -99; return true;
+}
 function broStep(A, dt, d, dx, dz) {
     const W = AWP[A.w], cx = A.hold ? A.pcx : TGT[0], cz = A.hold ? A.pcz : TGT[2], hx = cx - A.x, hz = cz - A.z, hd = Math.sqrt(hx * hx + hz * hz);
     let want = 0, mh = A.h, face = -99;
-    if ((A.tgtT -= dt) <= 0) { A.tgtT = 0.4 + R() * 0.2; A.tgt = broTarget(A, cx, cz); }
+    if (A.meek) A.tgt = null; else if ((A.tgtT -= dt) <= 0) { A.tgtT = 0.4 + R() * 0.2; A.tgt = broTarget(A, cx, cz); }
+    if (!A.hold && drive.on && !player.on) { A.wet += drive.veh.speed < 1.5 ? dt : -A.wet; if (broCar(A)) return; if (A.wet > (d > LAG ? 4 : 14) && d > 12 && broRide.n < broRide.seats && !drive.veh.bike) { A.wet = 0; broBehind(A, drive.dir[0], drive.dir[1]); } } else A.wet = 0;   // (0.87.0: his car: in; it waits and he can not reach it, houses in between: he comes round the corner)
+    if (!A.hold && player.on && d > LAG && !player.swim) broBehind(A, Math.sin(player.camYaw), Math.cos(player.camYaw));
     const T = A.tgt;
     if (T && T.on && T.hostile && T.P.hp > 0 && T.P.down <= 0 && !T.inCar) {
         const ex = T.x - A.x, ez = T.z - A.z, ed = Math.sqrt(ex * ex + ez * ez), to = Math.atan2(ex, ez); face = to;
@@ -194,10 +218,13 @@ function broStep(A, dt, d, dx, dz) {
     } else if (A.hold) {                                            // at his place, looking about: the way his enemies came last
         if (hd > 1.2) { want = hd > 5 ? 4.2 : 1.6; mh = Math.atan2(hx, hz); } else face = A.fh;
     } else {                                                        // by him: each at a step's distance of his own, behind and to the side
-        const hh = player.on ? player.h : drive.on ? drive.veh.yaw() : A.h, sd = A.slot % 2 ? -1 : 1, bk = 1.5 + (A.slot >> 1) * 1.3;
+        const hh = player.on ? (TGT[3] > 0.5 ? player.h : player.camYaw) : drive.on ? drive.veh.yaw() : A.h, sd = A.slot % 2 ? -1 : 1, bk = 1.5 + (A.slot >> 1) * 1.3;
         const gx = TGT[0] - Math.sin(hh) * bk + Math.cos(hh) * 1.4 * sd - A.x, gz = TGT[2] - Math.cos(hh) * bk - Math.sin(hh) * 1.4 * sd - A.z, gd = Math.sqrt(gx * gx + gz * gz);
         if (d > 2.4 && gd > 0.9) { want = d > 14 ? 5.4 : d > 6 ? 4 : Math.max(1.2, Math.min(TGT[3] + 0.4, 3.6)); mh = Math.atan2(gx, gz); }
-        else face = TGT[3] > 0.5 ? hh : Math.atan2(dx, dz);
+        else {
+            face = TGT[3] > 0.5 ? hh : Math.atan2(dx, dz);
+            if (player.on) { const s = Math.sin(player.camYaw), c = Math.cos(player.camYaw), bh = dx * s + dz * c, la = dz * s - dx * c; if (bh > 0.2 && bh < 5 && la > -0.85 && la < 0.85) { const g = la < 0 ? -1 : 1; want = 1.8; mh = Math.atan2(g * c, -g * s); face = -99; } }   // (0.87.0: out of the camera's line)
+        }
     }
     BR[0] = want; BR[1] = mh; BR[2] = face;
 }
@@ -207,7 +234,7 @@ function broTarget(A, cx, cz) {
     for (let i = 0; i < agents.list.length; i++) {
         const B = agents.list[i]; if (B === A || !B.on || !B.hostile || B.inCar || B.P.hp <= 0 || B.P.down > 0 || B.ring) continue;
         const px = B.x - cx, pz = B.z - cz; if (px * px + pz * pz > (far + BRO_ROAM) * (far + BRO_ROAM)) continue;
-        const ex = B.x - A.x, ez = B.z - A.z, e2 = ex * ex + ez * ez; if (e2 >= bd || e2 > far * far * 1.6) continue;
+        const ex = B.x - A.x, ez = B.z - A.z; let e2 = ex * ex + ez * ez; if (e2 > far * far * 1.6) continue; if (B === A.tgt) e2 *= 0.45; if (e2 >= bd) continue;   // (0.87.0: he stays on the one he has begun with: the nearest changed all the time and nobody fell)
         if (e2 > 4 && sightBlocked(A.x, A.y + 1.5, A.z, B.x, B.y + 1.3, B.z)) continue;
         bd = e2; best = B;
     }
@@ -218,7 +245,7 @@ function broTarget(A, cx, cz) {
 function broNear(A, d) {
     let best = null, bd = A.sees ? Math.min(34, d * 0.9) : 34; bd *= bd;
     for (let i = 0; i < agents.list.length; i++) {
-        const B = agents.list[i]; if (!B.on || !B.bro || B.inCar || B.P.hp <= 1 || B.faint >= 0 || B.P.down > 0) continue;
+        const B = agents.list[i]; if (!B.on || !B.bro || (B.meek && B.hold) || B.inCar || B.P.hp <= 1 || B.faint >= 0 || B.P.down > 0) continue;
         const ex = B.x - A.x, ez = B.z - A.z, e2 = ex * ex + ez * ez; if (e2 >= bd) continue;
         if (e2 > 4 && sightBlocked(A.x, A.y + 1.6, A.z, B.x, B.y + 1.3, B.z)) continue;
         bd = e2; best = B;
@@ -228,7 +255,7 @@ function broNear(A, d) {
 
 // ---------------------------------------------------------------- the player takes damage
 export function hurtPlayer(dmg, fx, fz, burn) {          // (burn: fire, src/sim/fire.js: the vest does not help, no blood)
-    const p = player; if (p.dead || game.over) return;
+    const p = player; if (p.dead || game.over || game.scene) return;   // (0.87.0 scene: a car burning beside him killed him in the middle of a cut scene)
     if (drive.on && !burn) damageCar(dmg * 0.9 * game.dmgK);     // the bullets that hit him in a car hit the car too (src/sim/drive.js)
     dmg *= (drive.on ? 0.55 : 1) * game.dmgK;
     if (p.armour > 0 && !burn) { const a = Math.min(p.armour, dmg * 0.7); p.armour -= a; dmg -= a; }   // the vest takes most of it
@@ -252,13 +279,14 @@ export function updateAgents(dt) {
     if (player.on) { TGT[0] = player.x; TGT[1] = player.y; TGT[2] = player.z; TGT[3] = player.speed; }
     else if (drive.on) { const v = drive.veh; TGT[0] = v.px; TGT[1] = v.py - 0.5; TGT[2] = v.pz; TGT[3] = v.speed; }
     agents.seen = false;
-    let bros = 0; world.menN = 0;                                // (0.86.0)
+    let bros = 0, outs = 0; world.menN = 0; broRide.n = 0;                                // (0.86.0)
     for (let i = 0; i < L.length; i++) {
-        const B = L[i]; if (!B.on) continue; if (B.bro) bros++;
+        const B = L[i]; if (!B.on) continue; if (B.bro) { bros++; if (B.inCar) broRide.n++; }
         if ((B.hostile || B.bro) && !B.inCar && !B.P.inRoom && world.menN < 24) { world.men[world.menN * 2] = B.x; world.men[world.menN * 2 + 1] = B.z; world.menN++; }   // (the drivers stop for them: a car used to push an officer or a crew along the street in front of it)
     }
     for (let i = 0; i < L.length; i++) {
-        const A = L[i]; if (!A.on || A.inCar) continue;
+        const A = L[i]; if (!A.on) continue;
+        if (A.inCar) { if (A.bro) { if (drive.on) { A.x = TGT[0]; A.z = TGT[2]; } else if (player.on && !player.dead) broOut(A, outs++); } continue; }   // (0.87.0: riding along)
         const P = A.P;
         if (P.rag >= 0) {                                           // thrown by a car (src/sim/ragdoll.js): the body moves him; dead, it lies
             A.x = P.rx; A.z = P.rz; A.y = P.y;
@@ -535,7 +563,7 @@ function fireAt(A, W, d, T) {
     const att = 1 - Math.min(1, Math.hypot(A.x - TGT[0], A.z - TGT[2]) / 110); if (att > 0.05) gunshot(W.size * att, A.w === 3, 1, A.w === 5 ? 'shotgun' : A.w === 6 ? 'rifle' : '');
     alarm(A.x, A.z, 40); A.act = 2; A.actT = 0;
     const p = W.acc * (A.bro ? 1.1 : 0.7) * Math.max(0.15, 1 - d / W.range * 0.75) * (T.speed > 3 ? 0.6 : 1);   // (0.86.0: the story's people hit more than Salma)
-    if (R() < p) hurt(T.P, (W.fall ? W.dmg * Math.max(0.3, 1.3 - d / W.range) : W.dmg) * (A.bro ? 1.2 : 0.85), A.x, A.z, true);
+    if (R() < p) hurt(T.P, (W.fall ? W.dmg * Math.max(0.3, 1.3 - d / W.range) : W.dmg) * (A.bro ? 1.5 : 0.85), A.x, A.z, true);
     else spawnFx(0, T.x + (R() - 0.5) * 2, T.y + 0.1 + R() * 1.4, T.z + (R() - 0.5) * 2, (R() - 0.5) * 3, R() * 2.5, (R() - 0.5) * 3, 0.2, 0.04, 0.02, 1.8, 1.4, 0.8, 9);
 }
 // a punch or a swing at its moment: still within reach, he is hit

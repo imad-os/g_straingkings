@@ -169,6 +169,7 @@ function frame() {
     if (navShow) flag(SX(nav.tx), SZ(nav.tz), '#2fd18f');
     // the route, the target, the next mission, the police
     if (mission.target && mission.rn > 1 && !navShow) strokeRoute(c, mission.route, mission.rn, SX, SZ, rw);
+    for (let i = 0; i < mission.moreN; i++) flag(SX(mission.more[i * 2]), SZ(mission.more[i * 2 + 1]), '#a98a3c');   // (0.87.0: its other places, in any order)
     if (mission.target) {
         flag(SX(mission.tx), SZ(mission.tz), story.cur ? '#f3c14e' : '#ffd86b');
         const G = gig.cur; if (G && G.O.app === 'yummo' && G.s < 2) foodIcon(c, SX(mission.tx) + 26 * SC, SZ(mission.tz) - 30 * SC, 15 * SC, G.O.kind === 'shop');   // (0.16.22: the Glovo pick-up)

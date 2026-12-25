@@ -22,6 +22,7 @@ import { placeChunk, gateLots, placeLamp, settsAt, lively } from './landmarks.js
 import { ISLES } from './places/isles.js';
 import { MOUTH } from './places/cave-line.js';
 import { setNames } from './names.js';
+import { ship, shipAt, shipIn, shipLots, shipShapes, SH } from './ship.js';
 import { cutAtJoins, connect, leadOn } from './streets.js';
 
 export const CH = 64;
@@ -311,6 +312,7 @@ export function parkStep(px, pz, r, seen) {
     c.on = true; c.hp = 100; c.dk = 0; P.push(c); c.tile.parked.push(c);
 }
 export function heightAt(x, z) {                  // the street surface near (x, z) (src/world/surface.js: as the city was built), else the terrain
+    if (ship.on && shipAt(x, z)) return SH[0];
     SIO[0] = x; SIO[1] = z;
     if (SURFG && surfaceAt(SURFG, SIO)) return SIO[2];
     PQ[0] = x; PQ[1] = z; terrainQ(); return PQ[3];
@@ -367,6 +369,7 @@ export function groundQ() { groundV(); return GQ[2]; }
 // is boxed, garbage every call; the per-step callers (people running off, officers) use this
 export function groundV() {
     const x = GQ[0], z = GQ[1];
+    if (ship.on && shipAt(x, z)) { GQ[2] = SH[0]; return; }              // (0.87.0: on the ship's deck)
     SIO[0] = x; SIO[1] = z;                                          // (the height it would have, kept in a typed array: never boxed)
     if (SURFG && surfaceAt(SURFG, SIO)) GQ[2] = SIO[2]; else { PQ[0] = x; PQ[1] = z; terrainQ(); GQ[2] = PQ[3]; }
     const hint = GQ[2];
@@ -422,7 +425,7 @@ function shoreAt(x, z) {
 }
 const WADE = 1.05;                                                  // (0.76.0: beaches run down into the water: to the waist one walks)
 export function openSea(x, z) {
-    const t = TER; if (!t || !world.I) return false;
+    const t = TER; if (!t || !world.I) return false; if (ship.on && shipAt(x, z)) return false;
     const sea = world.I.seaY, tl = world.tiles.get(tileKeyAt(x, z)), g = tl && tl.gnd;
     if (g) {
         const ca = Math.floor((x - g.gx) / 8), cb = Math.floor((z - g.gz) / 8);
@@ -599,12 +602,24 @@ export function unloadCity() {
     for (const g of world.farGroups) freeMesh(g.mesh);
     world.farGroups.length = 0;
     freeMesh(world.terrainRing); freeMesh(world.sea); world.terrainRing = world.sea = null;
-    TILES.length = 0; world.tiles.clear(); world.chunks.length = 0; CHM.clear(); PLZ.clear(); RG.clear(); SG.clear(); RINGS.length = 0;
+    putShip(false); TILES.length = 0; world.tiles.clear(); world.chunks.length = 0; CHM.clear(); PLZ.clear(); RG.clear(); SG.clear(); RINGS.length = 0;
     signals.list.length = 0; signals.poles.length = 0; signals.byChunk.clear();
     SURFG = null; TER = null; world.pvs = null; world.loadedTiles = 0; world.building = 0; active = null; pend = null; inFlight = 0; frameCount = 0;
     const C = world.cars;
     if (C) { C.parked.length = 0; C.left.length = 0; for (const m of C.moving) { m.far = true; m.road = null; m.nx = null; m.x = m.z = 1e9; } }
     world.area = null; world.tour = null; world.town = null; world.half = 0;
+}
+// (0.87.0) the ship of Act 3 (ship.js) put in the bay or taken away: one chunk of her own that no tile holds, seen from all over the bay (out, wide: no
+// visibility table), its near shape kept as long as she is there (fixed: updateDetail leaves it alone)
+let SHIPC = null;
+export function putShip(on) {
+    if (on === ship.on || (on && !world.I)) return;
+    ship.on = on;
+    if (!on) { const ch = SHIPC; SHIPC = null; if (!ch) return; freeChunk(ch); freeMesh(ch.m0); ch.m0 = null; let k = world.chunks.indexOf(ch); if (k >= 0) world.chunks.splice(k, 1); k = WIDE.indexOf(ch); if (k >= 0) WIDE.splice(k, 1); return; }
+    ship.sea = world.I.seaY; const b = [0, 1, 2, 3, 4].map(() => new Builder(8192)), lamps = shipShapes(b[0], b[1], b[2], b[3], b[4]);
+    const ch = SHIPC = { tile: null, cx: ship.x, cz: ship.z, lamps, seats: [], posts: new Float32Array(0), gi: Math.floor((ship.x - world.bx) / CH), gj: Math.floor((ship.z - world.bz) / CH), lots: shipLots(), lx0: 1e9, lz0: 1e9, lx1: -1e9, lz1: -1e9, vr: 80, wide: false, out: true,
+        mBase: mesh(b[0]), mProp: mesh(b[3]), mBaseA: null, mGlow: mesh(b[4]), lod1: mesh(b[1]), m0: mesh(b[2]), m0a: null, has0: true, fixed: true };
+    setReach(ch); if (!ch.wide) { WIDE.push(ch); ch.wide = true; } world.chunks.push(ch);
 }
 // (0.78.0) every tile built again (the Console level's trees): dropped here, the streaming brings them back
 export function reloadTiles() { for (let k = 0; k < TILES.length; k++) if (TILES[k].st > 0) unloadTile(TILES[k]); active = null; pend = null; }
@@ -1117,7 +1132,7 @@ export function chunkFar(ch, x, z) {
 export function updateDetail(cx, cz, near, far, budgetMs) {
     const t0 = performance.now(), C = world.chunks;
     for (let i = 0; i < C.length; i++) {
-        const ch = C[i]; if (!ch.has0 || ch === pend) continue;
+        const ch = C[i]; if (!ch.has0 || ch === pend || ch.fixed) continue;
         if (chunkFar(ch, cx, cz) > far) { freeMesh(ch.m0); freeMesh(ch.m0a); ch.m0 = ch.m0a = null; ch.has0 = false; }
     }
     while (performance.now() - t0 < budgetMs) {
@@ -1627,6 +1642,7 @@ export function pushLots(p, rad) {
     }
 }
 export function insideBuildingQ() {
+    if (ship.on && shipIn(IBQ[0], IBQ[1], IBQ[2])) return true;
     const x = IBQ[0], y = IBQ[1], z = IBQ[2], gi = Math.floor((x - world.bx) / CH), gj = Math.floor((z - world.bz) / CH);
     for (let k = 0, m = 9 + WIDE.length; k < m; k++) {
         const ch = k < 9 ? CHM.get((gi + ((k / 3) | 0) - 1) * 4096 + gj + k % 3 - 1) : WIDE[k - 9]; if (!ch || x < ch.lx0 || x > ch.lx1 || z < ch.lz0 || z > ch.lz1) continue;

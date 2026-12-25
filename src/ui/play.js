@@ -44,7 +44,7 @@ function callBooked(C) { if (C.mate) return C.nb; const o = C.out && C.out['']; 
 const TILE = 256, MMPX = 300, MMR = 150, VIEW = 150;
 let mmSq = false;                                                     // (0.42.0) the police career's square map: markers kept inside its edges
 function mmD(x, z) { return mmSq ? Math.max(Math.abs(x), Math.abs(z)) * 1.04 : Math.sqrt(x * x + z * z); }            // the minimap: 300 px canvas, 150 m from the centre to the rim
-export const mission = { on: false, tx: 0, tz: 0, target: false, obj: '', sub: '', subT: 0, route: new Float32Array(4096), rn: 0, title: '',
+export const mission = { more: new Float32Array(8), moreN: 0, on: false, tx: 0, tz: 0, target: false, obj: '', sub: '', subT: 0, route: new Float32Array(4096), rn: 0, title: '',
     banner: '', bannerSub: '', bannerT: 0, bannerKind: '', bannerHead: '', timer: -1, foe: -1, foeName: '', cine: false };   // cine: a story cutscene (black bars, the HUD hidden)   // bannerKind jobpass / jobfail: a side job's result (its own title)   // foe: the fight club's opponent's health (0-1), -1 none   // timer: a job's clock (s), -1 none   // the banner: a mission starting, passed or failed (src/sim/missions.js)
 let root = null, E = {}, mm = null, mmc = null, mmT = 0, uiT = 0, tiles = new Map(), want = [], mmBox = null, mmGL = null, mmDirty = false;
 const MMF = new Float32Array(4);                                  // the minimap's place on the game canvas (fractions: left, bottom, w, h)
@@ -269,7 +269,7 @@ function texts(t, where) {
     const W = WEAPONS[arms.cur], mag = W.melee ? -1 : arms.mag[arms.cur], am = W.melee ? -1 : arms.ammo[arms.cur];
     if (arms.cur !== shown.wpn) { shown.wpn = arms.cur; E.path.setAttribute('d', ICON[W.id]); E.wname.textContent = t.weapons[arms.cur]; E.wbox.classList.toggle('melee', !!W.melee); }
     if (mag !== shown.mag || am !== shown.ammo) { shown.mag = mag; shown.ammo = am; E.ammo.textContent = mag < 0 ? '' : W.thrown ? '× ' + am : mag + ' / ' + am; E.ammo.classList.toggle('low', mag >= 0 && (W.thrown ? am <= 1 : mag <= 3)); }   // (bottles: how many)
-    const tm = mission.timer >= 0 ? Math.floor(mission.timer / 60) + ':' + ((mission.timer % 60) < 10 ? '0' : '') + (mission.timer % 60).toFixed(1) : '';
+    const t10 = Math.floor(mission.timer * 10), tm = mission.timer >= 0 ? Math.floor(t10 / 600) + ':' + (t10 % 600 < 100 ? '0' : '') + (t10 % 600 / 10).toFixed(1) : '';   // (0.87.0: cut to a tenth first: 9.97 s read "0:010.0")
     if (tm !== shown.timer) { shown.timer = tm; E.timer.textContent = tm; E.timer.style.display = tm ? 'block' : 'none'; }
     const fo = mission.foe >= 0 ? Math.round(mission.foe * 100) : -1;          // the opponent in the ring: his name, his health
     if (fo !== shown.foe) { const was = shown.foe !== null && shown.foe >= 0; if ((fo >= 0) !== was) E.foe.style.display = fo >= 0 ? 'block' : 'none'; shown.foe = fo; if (fo >= 0) E.foeB.style.transform = 'scaleX(' + fo / 100 + ')'; }
@@ -445,6 +445,10 @@ function drawMinimap(eye, yaw) {
     }
     c.restore();
     // the target: on the map, or an arrow on the rim
+    if (mission.on) for (let i = 0; i < mission.moreN; i++) {          // (0.87.0: the mission's other places, in any order)
+        const dx = mission.more[i * 2] - px, dz = mission.more[i * 2 + 1] - pz, a = yaw - Math.PI, sx = (dx * Math.cos(a) - dz * Math.sin(a)) * k, sz = (dx * Math.sin(a) + dz * Math.cos(a)) * k, d = mmD(sx, sz), lim = MMR - 14, f = d > lim ? lim / d : 1;
+        c.beginPath(); c.arc(cx + sx * f, cx + sz * f, 6, 0, 6.2832); c.fillStyle = '#1a1405'; c.fill(); c.lineWidth = 3; c.strokeStyle = '#f3c14e'; c.stroke();
+    }
     if (mission.on && mission.target) {
         const dx = mission.tx - px, dz = mission.tz - pz, a = yaw - Math.PI, sx = (dx * Math.cos(a) - dz * Math.sin(a)) * k, sz = (dx * Math.sin(a) + dz * Math.cos(a)) * k, d = mmD(sx, sz);
         const lim = MMR - 14, f = d > lim ? lim / d : 1;

@@ -6,6 +6,7 @@ import { GIGSTXT } from './i18n-gigs.js';
 import { STEP3TXT } from './i18n-step3.js';
 import { VICETXT } from './i18n-vice.js';
 import { ACT2TXT } from './i18n-act2.js';
+import { ACT3TXT } from './i18n-act3.js';
 import { CLOTHESTXT } from './i18n-clothes.js';
 import { LIFETXT } from './i18n-life.js';
 import { SALMATXT } from './i18n-salma.js';
@@ -346,6 +347,7 @@ for (const l in PLACESTXT) { Object.assign(TEXT[l], PLACESTXT[l]); if (TEXT[l].b
 for (const l in VICETXT) if (TEXT[l].gg_kind) Object.assign(TEXT[l].gg_kind, VICETXT[l].gg_kind2);   // (0.15.2: the vice jobs' kinds, after the gig apps' own)
 for (const l in LIFETXT) { Object.assign(TEXT[l], LIFETXT[l]); if (TEXT[l].bk_k) TEXT[l].bk_k.talk = LIFETXT[l].bk_talk; }   // 0.15.4 on: Mature content, the indoor minimap, the partner, talking to people (src/i18n-life.js)
 for (const l in SALMATXT) { Object.assign(TEXT[l], SALMATXT[l]); Object.assign(TEXT[l].tk_o, SALMATXT[l].tk_o2); Object.assign(TEXT[l].tk, SALMATXT[l].tk2); }   // 0.17.16: talking with Salma and in heated moments (src/i18n-salma.js)
+for (const l in ACT3TXT) Object.assign(TEXT[l], ACT3TXT[l]);   // 0.87.0: Act 3's prompts (src/i18n-act3.js)
 for (const l in ACT2TXT) Object.assign(TEXT[l], ACT2TXT[l]);   // 0.17.0: Act 2's screens (src/i18n-act2.js)
 for (const l in CARSTXT) { const C = CARSTXT[l]; for (const k in C) if (k === 'gg_kind2') Object.assign(TEXT[l].gg_kind, C[k]); else if (k === 'bk_k2') Object.assign(TEXT[l].bk_k, C[k]); else TEXT[l][k] = C[k]; }   // 0.39.0: cars, garages, parkings, the Tesla, races, drone circuits (src/i18n-cars.js)
 for (const l in CAREERTXT) { const C = CAREERTXT[l]; for (const k in C) if (k === 'tk_o') Object.assign(TEXT[l].tk_o, C[k]); else if (k === 'tk') Object.assign(TEXT[l].tk, C[k]); else TEXT[l][k] = C[k]; }   // 0.40.0: the police career (src/i18n-career.js)

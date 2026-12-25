@@ -10,7 +10,7 @@ The phone's plan is in `docs/phone_funcs.md`, the whole game's in `docs/DESIGN.m
    since 0.75.0 has been measured on the TV, and the Console level has not been seen on a real Xbox. After that: more speed work on the TV, and what waits for the
    Console level (reflections on shop windows and car paint, real windows on the far city, more people, finer textures: `docs/XBOX_TV_PLAN.md` step 6).
 2. **"Do I know this place?"** (Developer tools): 20 streets by chance; 16 known is the goal of the real Tangier.
-3. **Act 3, part one** (missions 34 to 37, 0.86.0): play it and say what is too hard, too easy or unclear.
+3. **Act 3, parts one and two** (missions 34 to 41, 0.86.0 and 0.87.0): play them and say what is too hard, too easy or unclear.
 4. **Play together** on two devices (phases 2 to 6 were never tried on devices; no browser test `tests/coop.mjs` yet).
 5. **Detailed 30 on the TV**: how often the automatic shadow guard steps in (☀✕ in the numbers line).
 6. The police car models' licence (the pack the owner supplied), the name of the C3 scan's author (`assets/LICENSES/c3-scan.txt`), his own garages' places (`addOwnBay`).
@@ -37,6 +37,6 @@ The phone's plan is in `docs/phone_funcs.md`, the whole game's in `docs/DESIGN.m
 
 ## The game as a whole (`docs/DESIGN.md` section 14, phase 5)
 
-- **Act 3** (`docs/ACT3_OUTLINE.md`): part one is in (0.86.0). Next: the ship tested within the TV's limits, part two (38 to 41), part three (42 to 47, two endings). Then: balance of money and difficulty over the whole story, a look over the French, Spanish and Arabic texts by a speaker,
+- **Act 3** (`docs/ACT3_OUTLINE.md`): parts one and two are in (0.86.0, 0.87.0), the ship is built and tested. Next: part three (42 to 47, two endings). Then: balance of money and difficulty over the whole story, a look over the French, Spanish and Arabic texts by a speaker,
   a two-hour soak test, version 1.0.
 - Not started: a shooting range, stunt jumps, 100 hidden things to find, a storm.

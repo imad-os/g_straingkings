@@ -1,6 +1,7 @@
 # Act 3: The Strait (outline; the owner said "Build Act 3" on 2026-12-25)
 
-**Status:** part one (34 to 37) is in the game since 0.86.0. Parts two and three follow, one release each. The page says what happens in each
+**Status:** part one (34 to 37) is in the game since 0.86.0, part two (38 to 41) since 0.87.0. Part three follows. The ship is built and tested (0.87.0: `src/world/ship.js`,
+`tests/ship.mjs`); it is only there while a mission asks for it. The page says what happens in each
 mission, what the player does, and what the game needs for it.
 14 missions (34 to 47), about 3 hours, two endings. Written 2026-12-24.
 

@@ -115,6 +115,23 @@ for (let mi = 0; mi < N; mi++) {
             await page.evaluate((tag) => { const K = window.SK, N = K.story.npc[tag], A = K.agents.list.find(a => a.on && a.tag === tag); if (!K.rc.on) K.rcStart(0); if (!K.rc.on) return; const x = N ? N.c.x : A.x, y = N ? N.c.y : A.y, z = N ? N.c.z : A.z, o = K.rc.o; o.x = x - 14; o.z = z - 10; o.y = y + 20; o.vx = o.vy = o.vz = 0; }, s.E[1]);
             if (Date.now() - since > 4000 && !shots.has('w' + s.step)) { shots.add('w' + s.step); await page.screenshot({ path: path.join(OUT, 'watch-' + (mi + 1) + '-' + s.step + '.png') }).catch(() => {}); }
         }
+        // (0.87.0) everybody into his car (he stops beside the one furthest off); the parked cars set on fire, him 9 m off; the envelopes: to each on foot, unseen
+        else if (t === 'crew') {
+            const far = await page.evaluate(() => { const K = window.SK, W = K.agents.list.find(a => a.on && a.bro && !a.hold && !a.inCar && a.faint < 0) || K.agents.list.find(a => a.on && a.bro && !a.hold && !a.inCar); if (!W) return 0; const v = K.drive.on ? K.drive.veh : null; if (v) { v.vx = v.vz = 0; } if (v && Math.hypot(v.px - W.x, v.pz - W.z) < 14) return 0; const o = new Float32Array(4), at = K.nearestRoad(W.x, W.z, o) ? [o[0], o[2]] : [W.x, W.z]; if (v && Math.hypot(v.px - at[0], v.pz - at[1]) < 3) return 0; const S = K.story.cars, keep = K.drive.on ? K.drive.paint : (S.c38 || {}).c; K.drv(at[0], at[1], 0, keep || null); return 1; });
+            if (far) { await page.waitForTimeout(150); await ready(); }
+            await page.waitForTimeout(1000);
+        }
+        else if (t === 'burn') {
+            const done = await page.evaluate((L) => { const K = window.SK, S = K.story; for (const q of L) { const c = S.cars[q]; if (!c || c.hp !== undefined && c.hp <= 0) continue; if (K.drive.on) K.getOut(); if (Math.hypot(K.player.x - c.x, K.player.z - c.z) > 30) { K.walkTo(c.x + 9, c.z + 6, 0); return 1; } K.carDamage(c, 400); return 2; } return 0; }, s.E[1]);
+            if (done === 1) { await page.waitForTimeout(150); await ready(); await page.waitForTimeout(3000); await page.screenshot({ path: path.join(OUT, 'burn-' + (mi + 1) + '-' + s.step + 'a.png') }).catch(() => {}); }
+            if (done === 2) { await page.waitForTimeout(2500); await page.screenshot({ path: path.join(OUT, 'burn-' + (mi + 1) + '-' + s.step + 'b.png') }).catch(() => {}); }
+        }
+        else if (t === 'rounds') {
+            const w = await page.evaluate((L) => { const K = window.SK, S = K.story; if (S.rk < 0) return [0, 0]; const q = L[S.rk], A = K.agents.list.find(a => a.on && a.tag === q[2]), x = A ? A.x + 1.4 : q[0], z = A ? A.z + 1 : q[1]; for (const B of K.agents.list) if (B.on && B.role === 0 && Math.hypot(B.x - x, B.z - z) < 40) K.freeAgent(B); if (K.drive.on || Math.hypot(K.player.x - x, K.player.z - z) > 3) { K.walkTo(x, z, 0); return [S.rd, 1]; } return [S.rd, S.rl >= 0 ? 2 : 0]; }, s.E[3]);
+            if (w[0] !== wave) { wave = w[0]; since = Date.now(); }
+            if (w[1] === 1) { await page.waitForTimeout(150); await ready(); }
+            if (w[1] === 2 && !shots.has('r' + w[0])) { shots.add('r' + w[0]); await page.screenshot({ path: path.join(OUT, 'round-' + (mi + 1) + '-' + w[0] + '.png') }).catch(() => {}); }
+        }
         else if (t === 'lose') await page.evaluate(() => { window.SK.heat.level = 0; });
         else if (t === 'tail') await page.evaluate((nm) => { const K = window.SK, N = K.story.npc[nm]; if (!N) return; if (K.chop.flying) { K.chop.x = N.c.x - 40; K.chop.z = N.c.z; K.chop.y = N.c.y + 40; K.chop.vx = K.chop.vz = 0; return; } const c = N.c, b = 45, o = new Float32Array(4); if (K.nearestRoad(c.x - Math.sin(c.h) * b, c.z - Math.cos(c.h) * b, o)) K.drv(o[0], o[2], c.h, K.drive.on ? K.drive.paint : null); }, s.E[1]);
         else if (t === 'chase') await page.evaluate(([nm, r]) => { const K = window.SK, N = K.story.npc[nm]; if (!N) return; const c = N.c;
