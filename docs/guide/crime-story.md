@@ -7,7 +7,7 @@ and four fictional powers fight over the city: the **Harbour Union** (the port's
 crew** (the street crew of the south quarters, Driss and Hamza), **the Consortium** (developers, Monsieur Lahlou) and
 **Brigade Nine** (a crooked police unit, Inspector Benali). Every person, gang and business is invented.
 
-Data: `assets/missions/act1.json`, `act2.json` (+ `.en.json` texts); engine `src/sim/missions.js`.
+Data: `assets/missions/act1.json`, `act2.json`, `act3.json` (+ `.en.json` texts); engine `src/sim/missions.js`.
 
 ## How missions work
 
@@ -18,8 +18,8 @@ Data: `assets/missions/act1.json`, `act2.json` (+ `.en.json` texts); engine `src
 - The marker is on the minimap and the city map; **D-pad ▼** (the GPS action) puts the next mission on the GPS or takes it
   off. The phone's **Missions** app and **Pause menu > Missions** list every mission so far with its briefing, where it is
   and what it paid; choosing one there follows it on the GPS.
-- A mission **fails** when you go down (hospital) or are arrested, the mission's car is lost, one of your people falls,
-  a clock runs out, the man you tail sees you or gets away, or a load breaks. Start it again at its marker.
+- A mission **fails** when you go down (hospital) or are arrested, the mission's car is lost, one of your people falls
+  (some only faint for a while: see Act 3), a clock runs out, the man you tail sees you or gets away, or a load breaks. Start it again at its marker.
 - Cutscenes play in the engine; **OK / Back** skips one.
 - Money below is what the mission changes your cash by (the "pay" steps). Since 0.44.2 the dialogue says the same sums
   (the Saha crew's debt is 320 000 DH).
@@ -68,18 +68,38 @@ heist's take with the crew.
 | m21 | **Eyes on the Jeweller** | Centre-ville (Café Nejma) | Photograph the front of Bijouterie Al Yaqout (phone > Camera), then the alley behind it; then tail the jeweller's runner by car | +8 000 |
 | m22 | **Wheels** | Centre-ville | Steal the black saloon in Iberia (1 star), hide it in the lane behind the jeweller's | +12 000 |
 | m23 | **The Inside Man** | Centre-ville | Meet Karim on the Rue de Fès and buy his help | −120 000 |
-| m24 | **Al Yaqout** | Centre-ville | Friday night: reach the back door unseen past two guards, open the safe (dial), reach the getaway car, lose the police, bring the jewels to Hamza's lock-up by the port. Take 600 000: Hamza 25 %, Karim 10 %, Tarik 15 % | +300 000 (your half) |
+| m24 | **Al Yaqout** | Centre-ville | Friday night: reach the back door unseen past two guards, open the safe (dial), reach the getaway car, lose the police, bring the jewels to Anouar's lock-up by the port. Take 600 000: Anouar 25 %, Karim 10 %, Tarik 15 % | +300 000 (your half) |
 | m25 | **Two Fires** | Le Phare | For Lahlou: slip into the Saha yard unseen (plant his phone in Driss's car), then get out of the Saha's streets | +40 000 |
-| m26 | **The Uniform** | Centre-ville | Ram the security company's laundry van until it stops, knock down the two guards and take their shirts (1 star), drive the shirts to Hamza | +16 000 |
+| m26 | **The Uniform** | Centre-ville | Ram the security company's laundry van until it stops, knock down the two guards and take their shirts (1 star), drive the shirts to Anouar | +16 000 |
 | m27 | **The Layout** | Centre-ville | From the Marshan wall, photograph the Consortium site's yard and gate, slip up to the fence unseen, drive away | +12 000 |
-| m28 | **Building Permits** | Marshan | In the guards' uniform, walk into the site office past three guards, open the safe (Lahlou's ledger), get away. Take 300 000: Hamza 20 % | +240 000 |
-| m29 | **Eyes in the Sky** | the port | Collect the uniform from Hamza, drive to the air base at Oum Banin, walk in to the **helicopter** keeping away from the soldiers, take off (ZR or CH + climbs, ZL or CH − sinks), follow the white truck from the air, land on the open ground north of its yard, get out | +64 000 |
+| m28 | **Building Permits** | Marshan | In the guards' uniform, walk into the site office past three guards, open the safe (Lahlou's ledger), get away. Take 300 000: Anouar 20 % | +240 000 |
+| m29 | **Eyes in the Sky** | the port | Collect the uniform from Anouar, drive to the air base at Oum Banin, walk in to the **helicopter** keeping away from the soldiers, take off (ZR or CH + climbs, ZL or CH − sinks), follow the white truck from the air, land on the open ground north of its yard, get out | +64 000 |
 | m30 | **Blind the Coast Guard** | the port | The boat round the end of the mole to the north quay, swim ashore, in uniform to the naval base's radio mast (don't brush past anyone), back to the quay, swim to the boat, back into the port, step ashore | +56 000 |
 | m31 | **The Night Cargo** | Mghogha | Take out the escort, take the cargo truck (2 stars), drive it gently to the Corniche beach, take Samir's boat to the cove past Malabata, lose the coast guard. Take 750 000: Tarik 40 %, Samir 10 % | +375 000 |
 | m32 | **Mourad's Price** | Ilyas's flat | Lahlou's ledger names Mourad: he sold Rayan to Brigade Nine five years ago. Go to Mourad's garage; Brigade Nine arrives: survive | +32 000 |
 | m33 | **Heat Five** | Mourad's garage | Ram Mourad's car until it stops; then **five stars**: reach the helicopter at the naval base, fly east past Malabata, set down on the headland, get out. **End of Act 2** | +80 000 |
 
-There is no Act 3 in the game yet (it is planned in `docs/DESIGN.md`, section 13.1).
+## Act 3: The Strait (m34 onwards; part one of three so far)
+
+Brigade Nine has closed the city, everybody wants Lahlou's ledger, and Rayan stops running. Part one, **Hunted**, is in the
+game (m34-m37); parts two and three follow (`docs/ACT3_OUTLINE.md`).
+
+| # | Mission | Where | What happens | Pays |
+|---|---|---|---|---|
+| m34 | **No Way Home** | the headland past Malabata | Dawn. Two roadblocks on the avenue: go wide round both on foot without being seen, take the scooter by the roundabout, ride to the flat where Leila hides Ilyas | +40 000 |
+| m35 | **The Ledger** | the hiding place | Nadia finds one line that comes back every year: "the ship". Take Leila's car, follow Lahlou along the coast (not too close, not too far), then film him and Inspector Benali with **the drone in the boot of her car** | +35 000 |
+| m36 | **Last Orders** | Le Phare | Closing time: Driss's men come for the club in three waves, at the front door, through the gardens and up the back alley. Brahim the doorman and Anouar fight beside you | +60 000 |
+| m37 | **The Truce** | Dradeb | Walk into Driss's yard without a weapon and tell him the truth. Brigade Nine comes for you both: keep Driss alive, then drive him out of Dradeb | +80 000 |
+
+**New in Act 3:**
+
+- **People who fight beside you** have their own weapon. A green dot on the minimap. Most of them **faint** when they are hit too
+  often and get up again after about 20 seconds; keep the enemies away from them. The one whose health shows on the screen
+  (Driss) must not fall.
+- **Waves**: a new group comes a few seconds after the last one is beaten. Defending a place, its bar shows how much it can still take:
+  it sinks while enemies stand at the door, and comes back a little after each wave.
+- **Roadblocks**: a car is always seen and stopped. On foot, stay out of the officers' sight (the Seen meter).
+- **The lent drone**: stand by the boot of Leila's car, talk button (or CH + on the remote), A. Stay at least 30 m away from the people you film.
 
 ## Nadia's story (side story, Mature content)
 

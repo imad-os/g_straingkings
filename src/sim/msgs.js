@@ -15,6 +15,7 @@ export function wuCall(who, i, sec) { wu.call = { who, i, t: sec, rang: false };
 export function wuSaveData() { return { th: wu.th, o: wu.order, s: wu.seen }; }
 export function wuLoad(o) {
     if (!o || typeof o !== 'object' || !o.th) return;
+    if (o.th.hamza && !o.th.anouar) { o.th.anouar = o.th.hamza; delete o.th.hamza; if (Array.isArray(o.o)) o.o = o.o.map(k => k === 'hamza' ? 'anouar' : k); if (o.s && o.s.hamza !== undefined) { o.s.anouar = o.s.hamza; delete o.s.hamza; } }      // (0.86.0: the helper of Act 2, renamed: src/sim/memory.js)
     wu.th = {}; for (const k in o.th) if (Array.isArray(o.th[k])) wu.th[k] = o.th[k].filter(m => m && typeof m.k === 'string').slice(-12);
     wu.order = Array.isArray(o.o) ? o.o.filter(k => wu.th[k]) : Object.keys(wu.th); wu.seen = o.s && typeof o.s === 'object' ? o.s : {}; wu.ver++;
 }

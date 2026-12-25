@@ -1,7 +1,7 @@
 {
 "v": 1,
 "about": "Act 2, Nights on the Corniche (17 missions, m17-m33). Steps as Act 1's plus Act 2's (src/sim/missions.js): own, photo, guards, sneak, alarm, safe, disguise (1 guard, 2 soldier), split, fire, wanted, boat, sail (…, max speed), coastguard, swim, near, board, fly, land, out; goto 'ashore'. Texts: act2.<lang>.json.",
-"looks": {"tarik":[226,222,210,122,110,92,62,42,28,0,3],"leila":[150,30,50,30,30,34,30,24,22,1,1],"samir":[40,60,90,70,64,52,60,50,40,0,1],"hamza":[120,40,40,40,44,60,232,232,228,0,2],"karim":[26,36,70,20,26,46,14,14,16,0,3],"lahlou":[70,72,78,60,62,68,24,22,20,0,3],"sec":[40,40,44,30,30,34,20,20,20,0,2],"saha":[150,30,30,40,40,44,230,230,230,0,1]},
+"looks": {"tarik":[226,222,210,122,110,92,62,42,28,0,3],"leila":[150,30,50,30,30,34,30,24,22,1,1],"samir":[40,60,90,70,64,52,60,50,40,0,1],"anouar":[120,40,40,40,44,60,232,232,228,0,2],"karim":[26,36,70,20,26,46,14,14,16,0,3],"lahlou":[70,72,78,60,62,68,24,22,20,0,3],"sec":[40,40,44,30,30,34,20,20,20,0,2],"saha":[150,30,30,40,40,44,230,230,230,0,1]},
 "missions": [
 {"id": "m17", "start": [250, -560], "steps": [
  ["actor", "tarik", 240, -560, 1],
@@ -98,14 +98,14 @@
  ["end"]
 ]},
 {"id": "m21", "start": [151.3, 167.2], "steps": [
- ["actor", "hamza", 154, 165, 1],
- ["say", "hamza", "m21.a", 6],
- ["say", "hamza", "m21.b", 5],
+ ["actor", "anouar", 154, 165, 1],
+ ["say", "anouar", "m21.a", 6],
+ ["say", "anouar", "m21.b", 5],
  ["obj", "m21.o1"],
  ["photo", 110, 40, 45],
  ["obj", "m21.o2"],
  ["photo", 135, 85, 35],
- ["say", "hamza", "m21.c", 6],
+ ["say", "anouar", "m21.c", 6],
  ["obj", "m21.o3"],
  ["anycar"],
  ["npccar", "runner", "sedan", 135, 60, [0.55, 0.5, 0.4]],
@@ -116,8 +116,8 @@
  ["end"]
 ]},
 {"id": "m22", "start": [151.3, 167.2], "steps": [
- ["actor", "hamza", 154, 165, 1],
- ["say", "hamza", "m22.a", 5],
+ ["actor", "anouar", 154, 165, 1],
+ ["say", "anouar", "m22.a", 5],
  ["car", "getaway", "sedan", -856, -207, [0.05, 0.05, 0.06]],
  ["obj", "m22.o1"],
  ["enter", "getaway"],
@@ -125,13 +125,13 @@
  ["lose", "m22.o2"],
  ["obj", "m22.o3"],
  ["deliver", "getaway", 140, 90, 10],
- ["say", "hamza", "m22.b", 4],
+ ["say", "anouar", "m22.b", 4],
  ["pay", 12000, 150],
  ["end"]
 ]},
 {"id": "m23", "start": [151.3, 167.2], "steps": [
- ["actor", "hamza", 154, 165, 1],
- ["say", "hamza", "m23.a", 6],
+ ["actor", "anouar", 154, 165, 1],
+ ["say", "anouar", "m23.a", 6],
  ["obj", "m23.o1"],
  ["goto", 60, 420, 6, "foot"],
  ["actor", "karim", 64, 425, 1],
@@ -150,8 +150,8 @@
 ]},
 {"id": "m24", "start": [151.3, 167.2], "steps": [
  ["card", "m24.card", 3, 2],
- ["actor", "hamza", 154, 165, 1],
- ["say", "hamza", "m24.a", 6],
+ ["actor", "anouar", 154, 165, 1],
+ ["say", "anouar", "m24.a", 6],
  ["guards", "g24", 2, 130, 70, 2, 12, "sec"],
  ["obj", "m24.o1"],
  ["sneak", "g24", 140, 72, 4, "alarm", 3],
@@ -164,7 +164,7 @@
  ["lose", "m24.o4"],
  ["obj", "m24.o5"],
  ["deliver", "away", 420, -380, 10],
- ["split", 600000, [["hamza", 25], ["karim", 10], ["tarik", 15]], 800],
+ ["split", 600000, [["anouar", 25], ["karim", 10], ["tarik", 15]], 800],
  ["end"]
 ]},
 {"id": "m25", "start": [1904, 580], "steps": [
@@ -188,8 +188,8 @@
  ["end"]
 ]},
 {"id": "m26", "start": [151.3, 167.2], "steps": [
- ["actor", "hamza", 154, 165, 1],
- ["say", "hamza", "m26.a", 6],
+ ["actor", "anouar", 154, 165, 1],
+ ["say", "anouar", "m26.a", 6],
  ["npccar", "laundry", "van", -850, -200, [0.86, 0.86, 0.88]],
  ["obj", "m26.o1"],
  ["chase", "laundry", -1200, 300, 15, 110],
@@ -202,14 +202,14 @@
  ["obj", "m26.o4"],
  ["anycar"],
  ["goto", 150, 160, 14, "stop"],
- ["actor", "hamza", 154, 165, 1],
- ["say", "hamza", "m26.c", 4],
+ ["actor", "anouar", 154, 165, 1],
+ ["say", "anouar", "m26.c", 4],
  ["pay", 16000, 250],
  ["end"]
 ]},
 {"id": "m27", "start": [151.3, 167.2], "steps": [
- ["actor", "hamza", 154, 165, 1],
- ["say", "hamza", "m27.a", 7],
+ ["actor", "anouar", 154, 165, 1],
+ ["say", "anouar", "m27.a", 7],
  ["obj", "m27.o1"],
  ["photo", -1420, -560, 70],
  ["obj", "m27.o2"],
@@ -228,8 +228,8 @@
 ]},
 {"id": "m28", "start": [-1300, -500], "steps": [
  ["card", "m28.card", 3, 0],
- ["actor", "hamza", -1296, -496, 1],
- ["say", "hamza", "m28.a", 6],
+ ["actor", "anouar", -1296, -496, 1],
+ ["say", "anouar", "m28.a", 6],
  ["disguise", 1],
  ["guards", "g28", 2, -1420, -560, 3, 14, "sec"],
  ["obj", "m28.o1"],
@@ -241,7 +241,7 @@
  ["obj", "m28.o3"],
  ["goto", -1000, -300, 20],
  ["lose", "m28.o4"],
- ["split", 300000, [["hamza", 20]], 900],
+ ["split", 300000, [["anouar", 20]], 900],
  ["end"]
 ]},
 {"id": "m29", "start": [250, -560], "steps": [
@@ -251,8 +251,8 @@
  ["obj", "m29.o1"],
  ["anycar"],
  ["goto", 150, 160, 14, "stop"],
- ["actor", "hamza", 154, 165, 1],
- ["say", "hamza", "m29.c", 6],
+ ["actor", "anouar", 154, 165, 1],
+ ["say", "anouar", "m29.c", 6],
  ["obj", "m29.o2"],
  ["anycar"],
  ["goto", -2465, 3945, 30, "stop"],

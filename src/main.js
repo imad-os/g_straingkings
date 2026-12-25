@@ -910,7 +910,8 @@ function update(dt) {
     safeStep(dt, safe.open ? pad(0) : 0);                                 // (0.17.0: the left stick turns the safe's dial)
     if (jobs.msg) jobEnded();
     if (story.toast) { toast(story.toast, 3500); story.toast = null; }
-    if (story.tod >= 0) { setTodNow(story.tod); story.tod = -1; hudText(); }   // a mission's title card moves the time ("That night")
+    if (story.tod >= 0) { if (story.tod === 3) { setTodNow(1); setClock(400); if (clockLive()) todNow = todOf(clock.min); } else setTodNow(story.tod); story.tod = -1; hudText(); }   // (0.86.0 3: dawn, 6:40; with a fixed time of day, the evening's low sun)
+      // a mission's title card moves the time ("That night")
     if (story.started) { const M = story.started; story.started = null; memStart(M); }   // (0.16.13)
     if (story.done) { story.done = null; if (link.on && link.host) { teamPay(2, Math.max(0, story.reward), team.xp, story.repG, story.idx - 1, -1); teamMission(false); }   // (0.69.0: the guest's share, as an assist)
         if (isPolice()) { career.caseDay = career.day; career.caseIdx = story.idx; career.ver++; } saveGame(tod); if (MyPC.submitScore) MyPC.submitScore(game.rep); MyPC.announce(isPolice() ? t.mCaseOk : t.mPassed); }
@@ -998,6 +999,7 @@ function actHooks() {
     storyHooks.chopper = (x, z) => { if (x === 'station') { const d = stationDoor(); x = d[0]; z = d[1]; } const p = player.on ? [player.x, player.z, player.h] : null; player.x = x; player.z = z; spawnChopper(); if (p) { player.x = p[0]; player.z = p[1]; player.h = p[2]; } };
     storyHooks.xp = (n) => { teamXp(n); const up = addXp(n); career.ver++; toast('+' + n + ' XP' + (up ? '  ·  ' + t.cr_ranks[career.rank] : ''), 3500); };
     storyHooks.own = (id) => { shops.owned[id] = true; };
+    storyHooks.lend = (on) => { rcShop.lend = on; if (on) { rc.bat[0] = 100; pick.i = 0; } };   // (0.86.0: the drone in the boot of the mission's car)
     storyHooks.disguise = (on) => { if (player.P) applyOutfit(player.P, on === 2 ? ARMY : on ? UNIFORM : clo.wear); };
     storyHooks.safeOpen = (code) => safeOpen(code);
     storyHooks.safeClose = () => safeClose();
@@ -2769,7 +2771,7 @@ function render(G) {
     if (pfOn) gt(9, stats.draws);
     drawSignals(world.time, eye, PLANES, VP, L.fog, L.den, L.night, stats);
     if (L.night > 0.15 || (drive.on && (HL.brake || HL.rev))) drawCarLights(VP, eye, VIEW, L.den, L.night, myLamps(), lampLists(), PLANES, time, stats);   // (0.9.3)
-    fx.night = L.night; placeMarks(); drawFx(VP, VIEW, stats); if (circ.C) drawGates(gl, P.glow, VP, eye, L.night, L.den, drawMesh); drawMarkers(VP, VIEW, eye, stats);
+    fx.night = L.night; fx.cine = cine.on; placeMarks(); drawFx(VP, VIEW, stats); if (circ.C) drawGates(gl, P.glow, VP, eye, L.night, L.den, drawMesh); drawMarkers(VP, VIEW, eye, stats);
     drawRain(VP, VIEW, eye, time, L.night, stats);
     // 9 light pools at night
     if (pfOn) gt(10, stats.draws);
@@ -3188,7 +3190,7 @@ const pick = { open: false, i: 0 };
 function ownCarNear() {
     if (!player.on || camMode !== 5 || !world.cars) return null;
     const L = world.cars.left;
-    for (let i = 0; i < L.length; i++) { const q = L[i]; if ((q.own || q.patrol) && !q.coop && !q.wreck && (q.x - player.x) * (q.x - player.x) + (q.z - player.z) * (q.z - player.z) < 4.2 * 4.2) return q; }
+    for (let i = 0; i < L.length; i++) { const q = L[i]; if ((q.own || q.patrol || (rcShop.lend && story.cars.drone && story.cars.drone.c === q.c)) && !q.coop && !q.wreck && (q.x - player.x) * (q.x - player.x) + (q.z - player.z) * (q.z - player.z) < 4.2 * 4.2) return q; }
     return null;
 }
 function rcOpen(on) {

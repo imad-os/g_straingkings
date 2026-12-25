@@ -1,4 +1,4 @@
-// Every mission of Acts 1 and 2 played through, fast (0.16.20, owner: "some missions are not doable: do them all one by one and fix
+// Every mission of Acts 1, 2 and 3 played through, fast (0.16.20, owner: "some missions are not doable: do them all one by one and fix
 // what makes them impossible; the GPS must reach the place and the clock must know the real way"). A bot runs each mission
 // from its start: cutscenes skipped, him put in a car / on foot at each place (a teleport, not a drive), the crews and the
 // cars he must stop taken down, the police dropped, kept alive. At every place to reach it checks the GPS first: a route
@@ -51,7 +51,7 @@ for (let mi = 0; mi < N; mi++) {
     }, mi);
     await page.waitForTimeout(150); await ready();
     await page.evaluate((mi) => window.SK.storyBegin(mi), mi);
-    const log = [], gps = []; let lastKey = '', since = Date.now(), outcome = '', seen = new Set();
+    const log = [], gps = []; let lastKey = '', since = Date.now(), outcome = '', seen = new Set(), wave = -1; const shots = new Set();
     const t0 = Date.now();
     while (Date.now() - t0 < 900000) {
         const s = await page.evaluate((mi) => {
@@ -100,6 +100,21 @@ for (let mi = 0; mi < N; mi++) {
             }
             await page.evaluate(() => { const v = window.SK.drive.veh; if (v) { v.vx = v.vz = 0; } });
         } else if (t === 'kill') await page.evaluate((tag) => { const K = window.SK; for (const A of K.agents.list) if (A.on && A.tag === tag && A.P.hp > 0) K.hurt(A.P, 999, A.x + 1, A.z, true); }, s.E[1]);
+        // (Act 3) the crews that come in waves: he stands at the place, those out for three seconds go down; a film with the drone: Leila's car parked 80 m off, he gets out, the drone from its boot over them
+        else if (t === 'waves') {
+            const far = await page.evaluate(([x, z]) => { const K = window.SK, P = K.player; if (K.drive.on || Math.hypot(P.x - x, P.z - z) > 12) { K.walkTo(x, z, 0); return true; } return false; }, [s.E[2], s.E[3]]);
+            if (far) { await page.waitForTimeout(150); await ready(); }
+            const w = await page.evaluate((tag) => { const K = window.SK, T = performance.now(); let n = 0; for (const A of K.agents.list) if (A.on && A.tag === tag && A.P.hp > 0) { n++; if (!A._bt || A._bs !== A.sid && A._bw !== K.story.wv) { A._bt = T; A._bw = K.story.wv; } if (T - A._bt > 3000) { K.hurt(A.P, 999, A.x + 1, A.z, true); A._bt = 0; } } return K.story.wv; }, s.E[1]);
+            if (w !== wave) { wave = w; since = Date.now(); }
+            if (Date.now() - since > 2500 && !shots.has(s.step + ':' + w)) { shots.add(s.step + ':' + w); await page.screenshot({ path: path.join(OUT, 'wave-' + (mi + 1) + '-' + s.step + '-' + w + '.png') }).catch(() => {}); }
+        }
+        else if (t === 'watch') {
+            const near = await page.evaluate(([tag, r]) => { const K = window.SK, N = K.story.npc[tag], A = K.agents.list.find(a => a.on && a.tag === tag), x = N ? N.c.x : A ? A.x : 0, z = N ? N.c.z : A ? A.z : 0, P = K.player; if (!x) return 0; const d = Math.hypot(P.x - x, P.z - z); if (K.rc.on || !K.drive.on && d > r + 10 && d < 150) return 0;
+                const o = new Float32Array(4); for (let q = 0; q < 16; q++) { const a = q * 0.785, D = q < 8 ? 80 : 110, X = x + Math.sin(a) * D, Z = z + Math.cos(a) * D; if (K.nearestRoad(X, Z, o) && Math.hypot(o[0] - x, o[2] - z) > r + 20) { K.drv(o[0], o[2], 0, K.story.cars.drone ? K.story.cars.drone.c : K.drive.paint); return 1; } } return 2; }, [s.E[1], s.E[6] || 0]);
+            if (near === 1) { await page.waitForTimeout(150); await ready(); await page.evaluate(() => { const v = window.SK.drive.veh; v.vx = v.vz = 0; window.SK.getOut(); }); await page.waitForTimeout(2500); }
+            await page.evaluate((tag) => { const K = window.SK, N = K.story.npc[tag], A = K.agents.list.find(a => a.on && a.tag === tag); if (!K.rc.on) K.rcStart(0); if (!K.rc.on) return; const x = N ? N.c.x : A.x, y = N ? N.c.y : A.y, z = N ? N.c.z : A.z, o = K.rc.o; o.x = x - 14; o.z = z - 10; o.y = y + 20; o.vx = o.vy = o.vz = 0; }, s.E[1]);
+            if (Date.now() - since > 4000 && !shots.has('w' + s.step)) { shots.add('w' + s.step); await page.screenshot({ path: path.join(OUT, 'watch-' + (mi + 1) + '-' + s.step + '.png') }).catch(() => {}); }
+        }
         else if (t === 'lose') await page.evaluate(() => { window.SK.heat.level = 0; });
         else if (t === 'tail') await page.evaluate((nm) => { const K = window.SK, N = K.story.npc[nm]; if (!N) return; if (K.chop.flying) { K.chop.x = N.c.x - 40; K.chop.z = N.c.z; K.chop.y = N.c.y + 40; K.chop.vx = K.chop.vz = 0; return; } const c = N.c, b = 45, o = new Float32Array(4); if (K.nearestRoad(c.x - Math.sin(c.h) * b, c.z - Math.cos(c.h) * b, o)) K.drv(o[0], o[2], c.h, K.drive.on ? K.drive.paint : null); }, s.E[1]);
         else if (t === 'chase') await page.evaluate(([nm, r]) => { const K = window.SK, N = K.story.npc[nm]; if (!N) return; const c = N.c;

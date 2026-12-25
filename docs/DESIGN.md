@@ -675,7 +675,7 @@ Four powers fight over the city (all fictional):
 |---|---|---|---|
 | 1. Back in town | Medina & Kasbah, Centre-ville, Port | **16, built (0.6.0)** | Driving jobs, the first car export, the first robbery, a deal that goes wrong and Brigade Nine taking the cut (section 18.14) |
 | 2. Nights on the Corniche | + Corniche & Malabata, Mghogha, Marshan & La Montagne | ~17 | A club as a front, heists with prep jobs, playing the factions against each other, the mentor's betrayal |
-| 3. The Strait | Whole city | ~14 | Open war, chases, the final heist on a cargo ship; two endings (leave by sea with the money, or stay and run the city) |
+| 3. The Strait | Whole city | 14 (34-37 built, 0.86.0) | Open war, chases, the final heist on a cargo ship; two endings (leave by sea with the money, or stay and run the city) |
 
 **Mission types:** chase, escape (lose heat), tail without being seen, shootout, stealth (vision cones), heist (prep +
 execution), race, escort / defend, timed delivery, boat runs across the bay (Act 2+). Missions are **data**
@@ -701,7 +701,7 @@ Driss's car), 26-27 the site office's preps (the guards' uniform off their laund
 Free Zone, a van across the brickworks' bend), 31 The Night Cargo (the escort, the truck to the Corniche beach, the boat across
 the bay, the coast guard), 32 Mourad's Price (the ledger names him: he sold Rayan to Brigade Nine for his son; Brigade Nine
 arrives), 33 Heat Five (Mourad chased down, his garage burning, five stars, End of Act 2). New characters: Leila (Le Phare's
-manager), Rais Samir (the boat), Hamza's inside man Karim, Monsieur Lahlou (the Consortium).
+manager), Rais Samir (the boat), Anouar's inside man Karim, Monsieur Lahlou (the Consortium).
 
 **Reworked (0.27.0, owner 2026-12-07: "boat in a mission to introduce it, the helicopter too, only at military bases; Act 2
 more advanced, multi-step, doable").** Same ids and order (saves keep their place). **Two military bases** (`src/world/bases.js`,
@@ -709,10 +709,18 @@ more advanced, multi-step, doable").** Same ids and order (saves keep their plac
 opens fire; a soldier's uniform passes at arm's length; the helicopter exists only on their pads.
 19 Night Crossing teaches the boat and swimming (marks in the harbour, stop by a floating bale, dive and swim, climb back, the
 cove, the coast guard, tie up and step ashore). 21 adds tailing the jeweller's runner; 26 the guards from the van, the police,
-the shirts to Hamza; 27 the night round counted unseen and the way out. 29 **Eyes in the Sky**: the uniform, the drive to Oum
+the shirts to Anouar; 27 the night round counted unseen and the way out. 29 **Eyes in the Sky**: the uniform, the drive to Oum
 Banin, past the sentries to the helicopter, the truck followed from the air, landing. 30 **Blind the Coast Guard**: the boat
 round the mole, swimming ashore, in uniform to the naval base's radio mast, out the same way. 33 ends with the escape in the
 navy's helicopter past Malabata. The old "Route" and "Roadblock" preps are replaced by 29 and 30.
+
+**Act 3, part one, built (0.86.0):** `assets/missions/act3.json` + `act3.<lang>.json`, missions m34-m37: 34 No Way Home (two
+roadblocks on foot, the scooter, the flat), 35 The Ledger (Nadia; Lahlou tailed to the Corniche lookout, he and Benali filmed with
+the drone from Leila's boot), 36 Last Orders (Le Phare held against three crews), 37 The Truce (Driss's yard without a weapon,
+Brigade Nine side by side, the way out of Dradeb). New steps (`src/sim/missions.js`): `ally` (someone who fights beside him, follows
+or holds a place; faints and gets up unless vital), `waves` (crews one after the other against a place or a person), `block`
+(a roadblock: the traffic waits, a car is always seen), `calm`, `hush` (no police comes), `arms` (his weapons put away),
+`drone` (the drone in the boot of the mission's car). New characters: Brahim the doorman, two of Driss's men.
 
 **Content (owner decision 2026-11-27: "brutal", the player is an adult):** brutal combat. Blood and gore **on by
 default** (`app_config.blood: true`, also a setting): blood spray and pools, bodies that stay (pooled, the oldest
@@ -754,7 +762,7 @@ to test on the TV, and does not start the next until its **gate** passes (or the
 | 2. Vertical slice | **done**, tried on the TV; the owner moved on to Phase 3 | 0.4.0 | 18.13 |
 | 3. Whole city + Act 1 | **nearly done**: the drive bot, the bot's counts on the hills, Detailed 30 steady, the TV gate left | 0.4.4-0.6.7 | 18.14 |
 | 4. Act 2 | **started**, the systems first: weapons, vehicle condition, businesses (club + 2 cafés), Le Phare's interior, heat 1-5 with the helicopter and the army, Focus / character level, the radio, the phone (Step 1), parked cars and carjacked drivers done; **the Act 2 story built (0.17.0: 17 missions, heists, boats)** | 0.7.0–0.17.0 | below |
-| 5. Act 3 and 1.0 | not started | | below |
+| 5. Act 3 and 1.0 | **started**: Act 3 part one (0.86.0) | | below |
 
 **Phase 4, what is left (2026-12-01), in the order planned:**
 1. The Act 2 story: **done in 0.17.0** (17 missions, `assets/missions/act2*.json`, section 13.1).
@@ -990,7 +998,7 @@ to test on the TV, and does not start the next until its **gate** passes (or the
 
 **Phase 5: Act 3 and finishing (~3 h)**
 - Act 3 (~14 missions): open war, chases, the final heist on a cargo ship; two endings (leave by sea, or stay and run the city).
-  Mission by mission in `ACT3_OUTLINE.md` (2026-12-24; **waits for the owner's yes, nothing of it is built**).
+  Mission by mission in `ACT3_OUTLINE.md` (owner 2026-12-25: "Build Act 3"; three releases, one a part; **part one, 34 to 37, built in 0.86.0**).
 - Balance of the economy and difficulty over the whole story; Reputation scores (`MyPC.submitScore`).
 - Polish: animation (hand grips per weapon, people knocked down getting up), the sound mix and the radio (recordings only),
   menus and screens at the AAA bar; the translation review (fr / es / ar) by a speaker.

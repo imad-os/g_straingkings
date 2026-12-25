@@ -1,6 +1,7 @@
-# Act 3: The Strait (outline, waiting for the owner's yes)
+# Act 3: The Strait (outline; the owner said "Build Act 3" on 2026-12-25)
 
-Nothing of this is built yet. It says what happens in each mission, what the player does, and what the game still needs for it.
+**Status:** part one (34 to 37) is in the game since 0.86.0. Parts two and three follow, one release each. The page says what happens in each
+mission, what the player does, and what the game needs for it.
 14 missions (34 to 47), about 3 hours, two endings. Written 2026-12-24.
 
 ## Where Act 2 leaves him
@@ -79,12 +80,8 @@ Planned as three releases, one for each part. Each part is played through from s
 No children, no sexual content, no places of worship as battlegrounds. Sami is an adult. Every person, crew, ship, newspaper and company is made up. Real
 cafés, hotels and monuments are only scenery: nothing criminal happens in them.
 
-## One mistake to fix in the story so far
+## One mistake in the story so far (fixed in 0.86.0)
 
-Hamza dies in mission 14, and in mission 16 Rayan pays "for Hamza's mother". In Act 2 a Hamza helps him from mission 21 on. Proposal: the helper of Act 2
-becomes a new person, **Anouar**, in all four languages. Nothing else in the missions changes.
+Hamza dies in mission 14, and in mission 16 Rayan pays "for Hamza's mother". In Act 2 a Hamza helps him from mission 21 on. The helper of Act 2
+is a new person now, **Anouar**, in all four languages. Nothing else in the missions changes.
 
-## What I need from the owner
-
-- Yes to the outline, or what should be different.
-- Yes to renaming the helper of Act 2 to Anouar.

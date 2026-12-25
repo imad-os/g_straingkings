@@ -61,16 +61,16 @@ for (const lang of ['en-US', 'ar']) {
     await page.evaluate(() => window.SK.phoneInput('confirm')); await page.waitForTimeout(400); s = await st(page);
     check(lang + ': answered: the thread', s.rows.length >= 2 && !(await page.evaluate(() => window.SK.wu.call)), s.title + ' · ' + s.rows.slice(-3).join(' | '));
     // a missed call
-    await page.evaluate(() => { const K = window.SK; K.openPhone(false); K.wuCall('hamza', 2, 3); }); await simWait(page, 4.5);
-    const missed = await page.evaluate(() => { const L = window.SK.wu.th.hamza || []; return L.length ? L[L.length - 1].k : ''; });
+    await page.evaluate(() => { const K = window.SK; K.openPhone(false); K.wuCall('anouar', 2, 3); }); await simWait(page, 4.5);
+    const missed = await page.evaluate(() => { const L = window.SK.wu.th.anouar || []; return L.length ? L[L.length - 1].k : ''; });
     check(lang + ': a missed call', missed === 'wu_missed', missed);
     // ---------------------------------------------------------------- BuckMe: real changes of his money
     await page.evaluate(() => { const K = window.SK; K.shops.owned.zarqa = true; const Z = K.SHOPS.find(q => q.id === 'zarqa'); Z.cash = 340; K.game.money += 1200; });
     let seenNote = ''; for (let k = 0; k < 40 && !/1,200/.test(seenNote); k++) { await page.waitForTimeout(500); seenNote = (await st(page)).note; }
     check(lang + ': a payment notified', /1,200/.test(seenNote), seenNote);
     await app(page, 5); s = await st(page);
-    const money = await page.evaluate(() => window.SK.game.money);
-    check(lang + ': BuckMe: the cash and the log', s.card.replace(/[^0-9]/g, '').indexOf(String(money)) >= 0 && s.rows.some(r => /1,200/.test(r)) && s.rows.some(r => /34\d DH|34\d درهم/.test(r)), s.card + ' · ' + s.rows.slice(0, 4).join(' | '));
+    const money = await page.evaluate(() => window.SK.game.money), safe = await page.evaluate(() => window.SK.SHOPS.find(q => q.id === 'zarqa').cash);   // (the safe fills by ~12 DH a second)
+    check(lang + ': BuckMe: the cash and the log', s.card.replace(/[^0-9]/g, '').indexOf(String(money)) >= 0 && s.rows.some(r => /1,200/.test(r)) && s.rows.some(r => { const m = /(\d[\d,]*) (DH|درهم)/.exec(r), v = m ? +m[1].replace(/,/g, '') : 0; return v >= 340 && v <= safe + 1 && v > safe - 60; }), s.card + ' · ' + s.rows.slice(0, 4).join(' | '));
     await shot(page, 'bank-' + lang);
     // ---------------------------------------------------------------- Snapmatic: posts from the police radio, the weather, the hour
     await page.evaluate(() => { const K = window.SK; K.openPhone(false); K.setWanted(2); K.player.hp = 1e6; K.setClock(K.clock.min + 60); K.weather.ver++; });

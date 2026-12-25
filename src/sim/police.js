@@ -64,7 +64,7 @@ export const WIT = [];
 for (let i = 0; i < 4; i++) WIT.push({ P: null, t: 0, pts: 0, lvl: 0, k: 0, x: 0, z: 0 });
 // level: 0..5; pts: the crimes' points; unseen: s out of sight; (cx, cz) where he was last seen, r the search circle;
 // pend*: a passer-by's call on its way; kills: officers killed while wanted
-export const heat = { grace: 0, level: 0, pts: 0, unseen: 0, cx: 0, cz: 0, r: 0, seen: false, pendL: 0, pendP: 0, pendT: 0, pendK: 0, pendX: 0, pendZ: 0, dispT: 0, blockT: 0,
+export const heat = { hush: false, grace: 0, level: 0, pts: 0, unseen: 0, cx: 0, cz: 0, r: 0, seen: false, pendL: 0, pendP: 0, pendT: 0, pendK: 0, pendX: 0, pendZ: 0, dispT: 0, blockT: 0,
     siren: 1e9, flash: 0, event: '', calls: 0, kills: 0, left: 0, unit: '',
     wev: '', silenced: 0, dsc: 0, dSi: 0, dPaint: null,
     vx: 0.5, vz: 0.5, told: false, trk: false };   // (0.39.0 trk: he drives a tracked Tesla: they always know where he is)   // (0.33.0: the way he was going when last seen; told: the circle explained this chase)   // (0.16.11 witnesses: an event for the HUD, calls stopped; the description: 1 on foot, 2 a vehicle (style, paint))
@@ -168,6 +168,7 @@ export function policeStep(dt, planes) {
     // what happened before (people his car knocked down dying later, cars rammed counted late, crimes queued on the fate card)
     // starts no new chase; a new crime after the grace counts as usual
     if (heat.grace > 0) { heat.grace -= dt; arms.cn = 0; heat.pendT = 0; heat.pendP = 0; heat.pendL = 0; heat.pendK = 0; dropWitnesses(); return; }
+    if (heat.hush) { arms.cn = 0; heat.pendT = 0; heat.pendP = 0; heat.pendL = 0; heat.pendK = 0; dropWitnesses(); }   // (0.86.0: a night the police were told to stay away: a mission's step)
     for (let i = 0; i < arms.cn; i++) report(arms.cq[i * 3] | 0, arms.cq[i * 3 + 1], arms.cq[i * 3 + 2]);
     arms.cn = 0;
     witStep(dt);

@@ -34,7 +34,7 @@ export const WEAPONS = [
 ];
 export const ORDER = [0, 4, 1, 2, 5, 3, 6, 7];             // the order L / R step through: the fist to the bottle
 export const GUNS = [2, 3, 5, 6, 7];                        // what the police take away (an arrest)
-export const arms = { have: [true, false, false, false, false, false, false, false], ammo: [0, 0, 0, 0, 0, 0, 0, 0], mag: [0, 0, 0, 0, 0, 0, 0, 0], cur: 0, cool: 0, reloadT: 0, aim: false, target: null,
+export const arms = { tied: false, tiedW: 0, have: [true, false, false, false, false, false, false, false], ammo: [0, 0, 0, 0, 0, 0, 0, 0], mag: [0, 0, 0, 0, 0, 0, 0, 0], cur: 0, cool: 0, reloadT: 0, aim: false, target: null,
     act: 0, actT: 0, actDur: 0, actHit: false, combo: 0, blood: true, crimes: 0, cq: new Float32Array(48), cn: 0, kills: 0, shots: 0,
     ring: false, byMate: false };   // byMate (0.68.0): the friend's hit, applied here (not my kill)              // a fight in the ring (src/sim/jobs.js): fists only, nobody calls the police, nobody runs
 export const hooks = { throwAt: null, fightBack: null, bark: null, shot: null, ghostHit: null };   // (0.68.0 Play together: shot, my shot for the friend; ghostHit, a hit on one drawn from his messages: src/main.js)   // fightBack: src/main.js (a civilian who hits back)                     // src/sim/fire.js: a bottle leaves his hand (x, y, z, aim x, y, z)
@@ -147,7 +147,7 @@ function finishReload() {
     A.mag[A.cur] += take; A.ammo[A.cur] -= take; player.act = null;
 }
 export function nextWeapon(d) {
-    const A = arms; if (A.ring) return;                              // fists only in the ring
+    const A = arms; if (A.ring || A.tied) return;                    // fists only in the ring (0.86.0 tied: a meeting without weapons, src/sim/missions.js)
     const n = ORDER.length; let o = 0; while (o < n && ORDER[o] !== A.cur) o++;
     for (let k = 0; k < n; k++) { o = (o + d + n) % n; if (A.have[ORDER[o]]) break; }
     A.cur = ORDER[o]; A.reloadT = 0; A.act = 0; player.act = null; A.target = null;
@@ -198,7 +198,7 @@ function shoot(W) {
         let hitP = null, hitT = 1;
         const lx = ax - gx, ly = ay - gy, lz = az - gz, l2 = lx * lx + ly * ly + lz * lz;
         for (let j = -crowd.extra.length; j < crowd.active; j++) {
-            const P = personAt(j); if (!P || (P.down > 0 && P.hp <= 0)) continue;
+            const P = personAt(j); if (!P || (P.down > 0 && P.hp <= 0) || (P.agent && P.agent.bro)) continue;   // (0.86.0: his shots pass those who fight at his side)
             const cy = P.y + (P.down > 0 ? 0.3 : 1.1), t = Math.max(0, Math.min(1, ((P.rx - gx) * lx + (cy - gy) * ly + (P.rz - gz) * lz) / l2));
             const ex = gx + lx * t - P.rx, ey = gy + ly * t - cy, ez = gz + lz * t - P.rz;
             if (ex * ex + ez * ez < 0.45 * 0.45 && Math.abs(ey) < 0.95 && t < hitT) { hitT = t; hitP = P; }
@@ -242,7 +242,7 @@ function melee(W) {
 }
 // (0.17.16, owner: "she should attack when I attack") the one he is attacking, for his partner (src/sim/agents.js): 15 s
 export const mark = { P: null, t: 0 };
-export function hers(P) { const A = P && P.agent; return !!(A && A.friend && A.tag.startsWith('gf')); }
+export function hers(P) { const A = P && P.agent; return !!(A && A.friend && (A.bro || A.tag.startsWith('gf'))); }   // (0.86.0: nor the story's people at his side)
 export function struck(P) { if (!P || hers(P) || P.ghost || (P.agent && (P.agent.role === 0 || P.agent.tag === 'dummy'))) return; mark.P = P; mark.t = 15; }
 // damage to a person: falls back (hit), runs; or dies (the body stays a while, blood when allowed)
 export function hurt(P, dmg, fx0, fz0, shot, push, burn) {    // (burn: fire, src/sim/fire.js: no blood)

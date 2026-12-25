@@ -10,7 +10,7 @@ export const fx = { p: null, vao: null, inst: null, n: 0, x: new Float32Array(MA
     s0: new Float32Array(MAX), s1: new Float32Array(MAX), r: new Float32Array(MAX), g: new Float32Array(MAX), b: new Float32Array(MAX),
     kind: new Uint8Array(MAX), grav: new Float32Array(MAX), data: new Float32Array((MAX + 36) * 8), marker: { on: false, x: 0, y: 0, z: 0, t: 0 },
     bd: new Float32Array(16 * 8), bn: 0, night: 0,                 // bd / bn: the police light bars' halos (src/sim/police.js: x, y, z, lit, r, g, b)
-    goal: { on: false, x: 0, y: 0, z: 0 }, start: { on: false, x: 0, y: 0, z: 0 }, navb: { on: false, x: 0, y: 0, z: 0, k: 1 },   // (navb 0.10.0: the phone's destination, green)
+    cine: false, goal: { on: false, x: 0, y: 0, z: 0 }, start: { on: false, x: 0, y: 0, z: 0 }, navb: { on: false, x: 0, y: 0, z: 0, k: 1 },   // (navb 0.10.0: the phone's destination, green)
     pins: new Float32Array(8 * 8), pinN: 0,        // pins over shop doors (x, y, z, size, r, g, b, -): src/main.js; goal / start: the mission's target and the next mission's marker (beams of light)
     glow: new Float32Array(8 * 8), glowN: 0,
     // (0.14.5) the helicopter's searchlight: a pool laid on the ground (SPN x SPN points, x y z u v, filled by src/sim/heli.js) and
@@ -149,7 +149,7 @@ export function drawFx(vp, view, stats) {
             d[o] = M.x; d[o + 1] = M.y; d[o + 2] = M.z; d[o + 3] = 0.11; d[o + 4] = 1.6 * k; d[o + 5] = 0.85 * k; d[o + 6] = 0.15 * k; d[o + 7] = 0; n++;
         }
         if (mode === 0) for (let b = 0; b < 3; b++) {                    // the beams: the target (tall), the next mission (gold, shorter), the phone's destination (green)
-            const G = b === 2 ? fx.navb : b ? fx.start : fx.goal; if (!G.on) continue;
+            const G = b === 2 ? fx.navb : b ? fx.start : fx.goal; if (!G.on || fx.cine) continue;   // (0.86.0: not in a cut scene: it stood among the people talking)
             const o = n * 8, k = (0.75 + 0.25 * Math.sin(fx.marker.t * 3)) * (b === 2 ? G.k : 1);
             d[o] = G.x; d[o + 1] = G.y; d[o + 2] = G.z; d[o + 3] = b === 1 ? 1.1 : 0.8;
             if (b === 2) { d[o + 4] = 0.2 * k; d[o + 5] = 1.05 * k; d[o + 6] = 0.62 * k; d[o + 7] = 3.14; }

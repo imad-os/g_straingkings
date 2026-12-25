@@ -2,7 +2,7 @@
 
 This is how to play **Tanger City** (app id `strait-kings`), written for players and for anyone (or any AI) asked
 "how do I ...?". Every fact here was checked against the game's code and in-game texts at **version 0.44.2**
-(2026-12-10), and updated for **version 0.85.0** (2026-12-25). Names are the in-game English names. Where something is not clear from the code, the page says so.
+(2026-12-10), and updated for **version 0.86.0** (2026-12-25). Names are the in-game English names. Where something is not clear from the code, the page says so.
 
 The game is an open-world crime game on the real streets of Tangier, with a second career as a police officer.
 You play **Rayan**, back in Tangier after five years in a Spanish prison (or, in the police career, an officer of the
@@ -14,7 +14,7 @@ city's police).
 |---|---|
 | [Getting started](getting-started.md) | Title screen (Continue / New game / Police career), saves, the age question, Mature content, loading screens, the pause menu |
 | [Controls](controls.md) | TV remote, controller on foot / driving / boat / aircraft / drones, every default button, rebinding, the phone's touch pad |
-| [The crime story](crime-story.md) | Act 1 (m1-m16) and Act 2 (m17-m33): names, where they start, what they ask, what they pay |
+| [The crime story](crime-story.md) | Act 1 (m1-m16), Act 2 (m17-m33) and Act 3 so far (m34-m37): names, where they start, what they ask, what they pay |
 | [The police career](police-career.md) | Ranks, shifts, salary, XP, uniforms, patrol cars, dispatch calls, the L command wheel, misconduct, the daily case c1-c9 |
 | [Money and jobs](money-and-jobs.md) | Cash and BuckMe, the export list, courier runs, street races and rivals, fight halls, businesses, Glovo / inDrive / Ghost |
 | [Vehicles](vehicles.md) | Taking cars, locked cars (pick / hack), registering, garages and car parks, tow truck, workshops (repair, paint, upgrades), the C3, the Tesla, lights, radio |

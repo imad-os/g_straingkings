@@ -54,10 +54,11 @@ export function memSave() {
     const c = {}; for (const id in mem.ch) { const r = mem.ch[id]; c[id] = [r.t, r.n, r.f, r.h, r.k, r.q, r.d]; }
     return { l: now(), c };
 }
+// (0.86.0: Act 2's helper is Anouar; he was a second Hamza, whose namesake dies in m14, and saves of before know him by that id)
 export function memLoad(o) {
     mem.ch = {}; mem.greeted = false; mem.gap = 0;
     if (!o || typeof o !== 'object' || !o.c) return;
-    for (const id in o.c) { const a = o.c[id]; if (!Array.isArray(a) || !/^[a-z]+$/.test(id)) continue; mem.ch[id] = { t: a[0] | 0, n: a[1] | 0, f: a[2] | 0, h: a[3] | 0, k: typeof a[4] === 'string' ? a[4] : '', q: typeof a[5] === 'string' ? a[5] : '', d: a[6] | 0 }; }
+    for (const id in o.c) { const a = o.c[id]; if (!Array.isArray(a) || !/^[a-z]+$/.test(id)) continue; mem.ch[id === 'hamza' ? 'anouar' : id] = { t: a[0] | 0, n: a[1] | 0, f: a[2] | 0, h: a[3] | 0, k: typeof a[4] === 'string' ? a[4] : '', q: typeof a[5] === 'string' ? a[5] : '', d: a[6] | 0 }; }
     mem.last = o.l | 0; mem.gap = mem.last ? Math.max(0, now() - mem.last) : 0;
 }
 export function memReset() { mem.ch = {}; mem.gap = 0; mem.greeted = true; }

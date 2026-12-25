@@ -27,7 +27,7 @@ import { cutAtJoins, connect, leadOn } from './streets.js';
 export const CH = 64;
 const TILES = [];                                    // every tile, to loop over without an iterator (no garbage)
 const TREE_GAP = typeof location !== "undefined" && /[?&]trees=all\b/.test(location.search) ? 0 : 20, TREEK = [];   // (dev ?trees=all: every tree, as before)
-export const world = { carSurfR: 300, peds: new Float32Array(48), pedN: 0, treeStat: [0, 0], treeLog: typeof location !== 'undefined' && /[?&]dev\b/.test(location.search) ? [] : null, walker: { on: false, x: 0, z: 0 }, pcar: { on: false, x: 0, z: 0, vx: 0, vz: 0, speed: 0, fx: 0.5, fz: 1, hl: 2, hw: 0.9 }, time: 0, I: null, area: null, chunks: [], farGroups: [], terrainRing: null, sea: null, cars: null, tour: null, half: 0, tiles: new Map(), pvs: null,
+export const world = { carSurfR: 300, peds: new Float32Array(48), pedN: 0, men: new Float32Array(48), menN: 0, treeStat: [0, 0], treeLog: typeof location !== 'undefined' && /[?&]dev\b/.test(location.search) ? [] : null, walker: { on: false, x: 0, z: 0 }, pcar: { on: false, x: 0, z: 0, vx: 0, vz: 0, speed: 0, fx: 0.5, fz: 1, hl: 2, hw: 0.9 }, time: 0, I: null, area: null, chunks: [], farGroups: [], terrainRing: null, sea: null, cars: null, tour: null, half: 0, tiles: new Map(), pvs: null,
     T: 256, bx: 0, bz: 0, NX: 0, NZ: 0, loadedTiles: 0, building: 0, onTileData: null, noTraffic: false, solid: null };   // (dev: onTileData the city bot; noTraffic the checks that need empty streets)
 
 import { surfaceGrid, surfaceAt } from './surface.js';
@@ -1265,8 +1265,12 @@ function nextRoad(m) {
 // (0.16.11 / 0.16.15) the rarer parts of a traffic car's step; UC = [gap, why, dt] in and out (no numbers passed: no boxing)
 const UC = new Float64Array(3);
 function pedGap(m) {                                 // someone crossing in front (src/world/people.js crossStep): it stops short, no horn
-    if (!world.pedN) return;
-    const PD = world.peds, hx = Math.sin(m.h), hz = Math.cos(m.h);
+    if (!world.pedN && !world.menN) return;
+    const PD = world.peds, MD = world.men, hx = Math.sin(m.h), hz = Math.cos(m.h);
+    for (let q = 0; q < world.menN; q++) {               // (0.86.0) people fighting in the street (src/sim/agents.js)
+        const rx = MD[q * 2] - m.x, rz = MD[q * 2 + 1] - m.z, ahead = rx * hx + rz * hz, side = Math.abs(rx * hz - rz * hx);
+        if (ahead > 0 && ahead < 28 && side < 2.2) { const g = ahead + 1.5; if (g < UC[0]) { UC[0] = g; UC[1] = 4; } }
+    }
     for (let q = 0; q < world.pedN; q++) {
         const rx = PD[q * 2] - m.x, rz = PD[q * 2 + 1] - m.z, ahead = rx * hx + rz * hz, side = Math.abs(rx * hz - rz * hx);
         if (ahead > 0 && ahead < 28 && side < 2.6) { const g = ahead + 2.5; if (g < UC[0]) { UC[0] = g; UC[1] = 4; } }
@@ -1324,6 +1328,7 @@ function junctionGap(m, M) {
 // hot loop computes every candidate always and only picks among them; the rare cases (a dead end, a red light, someone
 // crossing, giving way) live in helpers that are always called and decide inside, where a first time costs little.
 const CU = new Float64Array(8);                     // dt, the camera x / z, k (the smoothing), toEnd, blocked, skip
+export const BLOCKS = { n: 0, p: new Float32Array(8) };       // (0.86.0) the story's roadblocks (src/sim/missions.js 'block'): x, z each
 export function updateCars(dt, ex, ez) {
     const C = world.cars; if (!C) return;
     const M = C.moving;
@@ -1403,6 +1408,10 @@ function playerGap(m) {                              // him ahead in its lane, o
             const g = ahead + (q ? -1.5 : 1.5); if (g < UC[0]) { UC[0] = g; UC[1] = 3; CU[5] = 1; }
             if (q && ahead < 13 && m.v > 6 && m.hT < -4) m.hT = 0.45 + m.tem * 0.4;   // (0.16.11: his car cut in close in front: a blast of the horn)
         }
+    }
+    for (let q = 0; q < BLOCKS.n; q++) {                    // (0.86.0) a roadblock of the story: it waits before it, in its queue
+        const rx = BLOCKS.p[q * 2] - m.x, rz = BLOCKS.p[q * 2 + 1] - m.z, ahead = rx * hx + rz * hz, side = Math.abs(rx * hz - rz * hx);
+        if (ahead > 0 && ahead < 40 && side < 9) { const g = ahead - 5; if (g < UC[0]) { UC[0] = g; UC[1] = 6; } }
     }
 }
 // the speed it wants from what holds it back, the junction ahead, then along its street (the next one at the end), its pose
