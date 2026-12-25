@@ -44,7 +44,8 @@ async function open(q, locale) {
     await page.addInitScript(FAKE);
     await page.route('**/mypc-sdk.js', r => r.fulfill({ path: SDK, contentType: 'text/javascript' }));
     page.errors = []; page.on('pageerror', e => page.errors.push(e.message));
-    await page.goto(`http://localhost:${server.address().port}/index.html?${q}`);
+    if (process.env.GAMEJS) await page.route('**/dist/game.js*', r => r.fulfill({ path: process.env.GAMEJS, contentType: 'text/javascript' }));      // (another build, to compare)
+await page.goto(`http://localhost:${server.address().port}/index.html?${q}`);
     await page.waitForFunction(() => !!document.querySelector('#hud .title') && window.SK && window.SK.player.on, null, { polling: 1000, timeout: 300000 });
     await page.waitForFunction(() => !window.SK.LOAD.on, null, { polling: 300, timeout: 120000 }).catch(() => {});   // (0.12.0: the loading screen first: nothing pressed behind it goes through)
     await page.waitForTimeout(2500);

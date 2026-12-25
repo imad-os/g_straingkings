@@ -71,6 +71,10 @@ Crime story: buy it at a drone shop, **Aéro Détroit** (near Ilyas's flat) or *
 
 **Can I play on an Xbox?** Yes, in Microsoft Edge, through My PC. If the controller moves an arrow, hold **Menu (☰)** and choose **Use game controls**. [Controls](controls.md#on-an-xbox).
 
+**No Full screen button or no Console graphics on the Xbox?** Update My PC and the game, press **Full screen** on My PC's home screen and answer **Yes** to "Is this an Xbox?". [Controls](controls.md#on-an-xbox).
+
+**The game answers late.** Choose 60 frames a second, and switch the TV's **Game Mode** on by hand. A browser always adds a little over an ordinary game. [Controls](controls.md#on-an-xbox).
+
 **Can I change the buttons?** Settings > Controls. [Controls](controls.md).
 
 **How do I save?** It saves by itself every 30 s (not during a mission, while wanted or inside a place) and when My PC pauses or closes the game. Sleeping at a safehouse saves too. [Getting started](getting-started.md).

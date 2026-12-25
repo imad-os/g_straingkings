@@ -447,5 +447,13 @@ What was left open after step 9 and group 6 (owner 2026-12-24: "Start the list")
 - **No stop at the first walking route**: the map of all the ways on foot is made behind the loading screen (a third of a second on a PC; not measured on the TV).
 - **Builder**: `--box "x0,z0,x1,z1;..."` builds only the tiles that touch these boxes, for a trial in a copy of the city (`CITY=<folder>`).
 
+### His first run on the real Xbox (2026-12-25), and 0.87.1
+
+60 frames a second on Ultra. Three things were wrong: no Full screen button, no Console level, and the controls felt late.
+
+- **Edge on his console does not say it is an Xbox** (neither its name nor `gamepadInputEmulation`; it counted as a PC). My PC build 222 shows Full screen in every such Edge, asks once "Is this an Xbox?" and keeps the answer on the device
+  (Control Panel > Gaming changes it); the game hears it as `device.kind`. The Console level is offered on every PC too, so it no longer hangs on the name.
+- **The delay**: the part the game and My PC made themselves is measured and mostly gone; what is left is the browser's and the TV's (DESIGN.md 10c, `tests/latency.mjs`). Not measured on the console itself: only he can feel it there.
+
 **Order.** Step 5 (side walls, shutters, corners, shore) comes before step 8: its pieces are what the real buildings are made of.
 "Measure and send" (step 7) is run again after steps 8 and 9.

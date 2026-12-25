@@ -9,6 +9,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { kindOf, gfxKey } from '../src/device.js';
+import { PACE, pace } from '../src/engine/pace.js';
+import { TUNE, tuneStart, tuneFrame } from '../src/engine/gputune.js';
 import { defaults, derive, lighter, clean, RES } from '../src/settings.js';
 const req = createRequire(import.meta.url);
 const { chromium } = req('playwright');
@@ -28,6 +30,23 @@ const UA = {
     pc: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36'
 };
 check('kinds of device', Object.keys(UA).every(k => kindOf(UA[k]) === k) && kindOf(UA.pc, 'xbox') === 'xbox', Object.keys(UA).map(k => k + '=' + kindOf(UA[k])).join(' '));
+{   // (0.87.1) whole steps a frame: what is drawn (in steps) after each frame, as main.js runs it
+    const S = 1000 / 60, play = (list, ok, acc0) => { PACE.snap = false; PACE.even = PACE.err = 0; let acc = acc0 || 0, k = 0, was = null, worst = 0, real = 0; const gaps = [];
+        for (const d of list) { acc = pace(d, acc, S, ok, 4, d); if (acc > 4 * S) acc = 4 * S; while (acc >= S - (PACE.snap ? 1e-6 : 0)) { k++; acc -= S; } if (PACE.snap && acc < 1e-3) acc = 0;
+            const a = acc / S, at = a > 0 ? k - 1 + a : k; if (was !== null) { const e = Math.abs(at - was - d / S); worst = Math.max(worst, e); gaps.push(e); } was = at; real += d / S; }
+        return { behind: +((acc > 0 ? 1 - acc / S : 0)).toFixed(2), worst: +worst.toFixed(2), drift: +(k - real).toFixed(1), snap: PACE.snap }; };
+    const j = (n, f) => Array.from({ length: n }, (_, i) => f(i)), wob = (i) => S + Math.sin(i * 7.3) * 1.2;
+    const start = play(j(120, wob), true, S * 0.4), late = play(j(300, i => i % 40 === 39 ? S * 2 : i % 40 === 20 ? 28 : i % 40 === 21 ? 2 * S - 28 : wob(i)), true, S * 0.7), triple = play(j(200, i => i % 50 === 9 ? S * 3 : S), true, 3);
+    check('60 Hz: the newest step is drawn, no jump', start.snap && start.behind === 0 && start.worst < 0.16 && triple.snap && triple.worst < 0.16 && Math.abs(triple.drift) < 1.2, JSON.stringify({ start, triple }));
+    check('late frames: never more than half a step off', late.behind === 0 && late.worst <= 0.55 && Math.abs(late.drift) < 1.5, JSON.stringify(late));
+    const h120 = play(j(400, () => S / 2), true, 3), h144 = play(j(400, () => 1000 / 144), true, 3), tv = play(j(200, wob), false, 5), h75 = play(j(300, () => 1000 / 75), true, 3);
+    check('other screens and the TV: as before', !h120.snap && !h144.snap && !h75.snap && !tv.snap && Math.max(h144.worst, h120.worst, h75.worst, tv.worst) < 0.02 && tv.behind > 0.5, JSON.stringify({ h120, h144, h75, tv }));
+}
+{   // (0.87.1) frames waiting on the chip: a made-up chip that shows `can(limit)` frames a second of 60
+    const run = (least, can, s) => { tuneStart(least); let q = 0, hi = 0, t = 1; for (let i = 0; i < s * 60; i++) { t += 1000 / 60; q += can(TUNE.limit) / 60; const go = q >= 1; if (go) q -= 1; tuneFrame(t, !go); hi = Math.max(hi, TUNE.limit); } return [TUNE.limit, hi]; };
+    const fast = run(3, () => 60, 30), slow = run(3, () => 34, 60), lateChip = run(3, (l) => Math.min(60, 15 * l), 60), tv = run(0, () => 30, 30);
+    check('frames waiting: few as long as it costs none', fast[1] === 3 && slow[1] === 4 && slow[0] === 3 && lateChip[0] === 4 && tv[1] === 6, JSON.stringify({ fast, slow, lateChip, tv }));
+}
 check('one save each, the old one the TV\'s', gfxKey('tv') === 'gfx' && new Set(['tv', 'xbox', 'phone', 'pc'].map(gfxKey)).size === 4);
 {
     let ok = true; for (const tier of ['low', 'mid']) for (const fps of [30, 60]) for (const p of [0, 1, 2]) { const S = clean({ fps }, tier); S.build = p + 1; S.shadows = p; const G = derive(S, {}, tier); if (G.rTop < 4 || G.r0 < 5) ok = false; }
@@ -45,6 +64,7 @@ const server = await new Promise(res => {
         r.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r);
     }).listen(0, () => res(s));
 });
+if (process.env.PART === 'rules') { console.log(fails ? fails + ' failed' : 'all passed'); process.exit(fails ? 1 : 0); }
 const browser = await chromium.launch({ executablePath: process.env.PWCHROME || undefined, args: ['--use-gl=angle', '--use-angle=' + (process.env.ANGLE || 'd3d11'), '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const store = (page) => page.evaluate(() => { const o = {}; for (let i = 0; i < localStorage.length; i++) o[localStorage.key(i)] = localStorage.getItem(localStorage.key(i)); return JSON.stringify(o); });
 async function open(kind, tier, locale, q, seed) {

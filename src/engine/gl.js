@@ -2,6 +2,7 @@
 // TV tests 0.0.2 / 0.0.3: a desynchronized canvas sized at the internal resolution runs a steady 60 FPS on the owner's
 // TV where a normal canvas averages 50 (DESIGN.md 18.2).
 
+import { TUNE, tuneFrame } from './gputune.js';
 export let gl = null;
 export const caps = { astc: false, etc: false, bptc: false, s3tc: false, aniso: null, desync: false, maxAniso: 1, d3d: false };
 
@@ -32,8 +33,10 @@ export function createContext(canvas, lowLatency) {
 // 0.9.4: the owner's TV answers late (reports: at 60 FPS 10-15 frames a second held back even in light scenes, Light 60 down
 // from 60 to ~40 since 0.4.7), so the ring is 8 queries and a frame waits only with 6 in flight; gpu.lag / lagMax: frames in
 // flight seen (the reports), to tell a chip that is truly behind from one that only answers late.
+// (0.87.1, owner on an Xbox: "60 fps but it feels delayed") six frames waiting are 110-220 ms between the controller and the picture where the chip is behind (measured
+// on his PC, Console at 60: tests/latency.mjs). On a PC and an Xbox as few as the chip can do with (gputune.js, from three; main.js starts it); the TV and phones keep six.
 export const gpu = { waits: 0, answerT: 0, off: false, lagSum: 0, lagN: 0, lagMax: 0 };
-const NQ = 8, LIMIT = 6, GQ = [], GQB = new Uint8Array(NQ);
+const NQ = 8, GQ = [], GQB = new Uint8Array(NQ);
 let gqi = 0;
 export function gpuBehind(now) {
     if (gpu.off || !GQ.length) return false;
@@ -43,7 +46,8 @@ export function gpuBehind(now) {
         if (gl.getQueryParameter(GQ[i], gl.QUERY_RESULT_AVAILABLE)) { GQB[i] = 0; gpu.answerT = now; } else pend++;
     }
     gpu.lagSum += pend; gpu.lagN++; if (pend > gpu.lagMax) gpu.lagMax = pend;
-    if (pend < LIMIT) return false;
+    const held = pend >= TUNE.limit; tuneFrame(now, held);
+    if (!held) return false;
     if (!gpu.answerT) gpu.answerT = now;
     if (now - gpu.answerT > 2000) { gpu.off = true; return false; }
     gpu.waits++; return true;

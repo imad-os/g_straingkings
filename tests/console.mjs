@@ -24,7 +24,7 @@ if (!PART || PART === 'rules') {
     check('the level: beyond Ultra', G.con && G.lod === 210 && G.shadowSize === 4096 && G.load === 620 && S.preset === 3 && presetOf(S) === 3);
     setIdx(S, 'res', 5); check('sizes: 5 of them, up to 3840', countOf(S, 'res') === 6 && S.res === 3840 && pips(S, 'res')[0] === 5 && optText(S, 'res', 4, {}) === '2560 × 1440');
     const C = clean(JSON.parse(JSON.stringify(S)), 'high', 'xbox'), T = clean(JSON.parse(JSON.stringify(S)), 'mid', 'tv'), P = clean(JSON.parse(JSON.stringify(S)), 'mid', 'pc');
-    check('saved and read back; on a TV or a weak PC: Ultra', C.fx === 1 && C.res === 3840 && C.preset === 3 && !T.fx && !T.res && T.preset === 2 && !P.fx && !derive(T, {}, 'mid', 'tv').con);
+    check('saved and read back; on every PC too (0.87.1); on a TV: Ultra', C.fx === 1 && C.res === 3840 && C.preset === 3 && !T.fx && !T.res && T.preset === 2 && P.fx === 1 && derive(P, {}, 'mid', 'pc').con && !derive(T, {}, 'mid', 'tv').con);
     applyPreset(S, 2); check('back to Ultra: a size it does not have is automatic', S.res === 0 && !S.fx);
     applyPreset(S, 3); S.cars = 1; S.preset = presetOf(S); check('another option: Custom, the effects stay', S.preset === CUSTOM && derive(S, {}, 'high', 'xbox').con);
     applyPreset(S, 2); step(S, 'preset', 1); const no = S.preset; step(S, 'preset', 1, true); check('◀▶ goes to Console only where it is offered', no === 2 && S.preset === 3);

@@ -6,7 +6,7 @@ The phone's plan is in `docs/phone_funcs.md`, the whole game's in `docs/DESIGN.m
 
 ## Waiting for the owner
 
-1. **Update** the game in the App Store Manager, then **Measure & send** (Developer tools) on the TV and on the Xbox One X (Console level). None of the speed work
+1. **Update** My PC and the game, answer **Yes** to "Is this an Xbox?" (Full screen on My PC's home screen), and say whether the controls feel direct now (0.87.1; the TV's Game Mode on). Then **Measure & send** (Developer tools) on the TV and on the Xbox One X (Console level). None of the speed work
    since 0.75.0 has been measured on the TV, and the Console level has not been seen on a real Xbox. After that: more speed work on the TV, and what waits for the
    Console level (reflections on shop windows and car paint, real windows on the far city, more people, finer textures: `docs/XBOX_TV_PLAN.md` step 6).
 2. **"Do I know this place?"** (Developer tools): 20 streets by chance; 16 known is the goal of the real Tangier.

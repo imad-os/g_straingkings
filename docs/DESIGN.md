@@ -565,13 +565,32 @@ The table below is the original plan for the two modes (still the targets of the
 
 ### 10b. The Console level (0.78.0, owner 2026-12-22: "one more graphics preset, console, tweaked for my Xbox One X")
 
-A fourth preset over Ultra, offered on an Xbox and on a PC My PC rates 'high', never on a TV or phone (nothing of it is compiled or made there).
+A fourth preset over Ultra, offered on an Xbox and on every PC (0.87.1; before only on one My PC rates 'high'), never on a TV or phone (nothing of it is compiled or made there).
 The city is drawn into a 16-bit picture of its own (the square root of the light), then worked on at full or half size: exact faces from the
 depth, contact shadows, reflections (wet ground, the sea), lamps, glow, light shafts, depth of field in cutscenes or motion blur at speed, and
 the last pass with the film curve and the hour's colour. Sun shadows from three maps: 4096 points near him, 2048 over 480 m, 2048 over 76 m for what
 moves. Its size by itself (`src/engine/conlevel.js`): 1080p at first, 720p without the dear effects at the least, 1440p with four samples a pixel,
 4K where the bench (`src/engine/conbench.js`) held it. Budget of a whole frame: 25 ms of the chip at 30, 12 at 60. What the Xbox One X really gives
 to a page is not known yet: `docs/XBOX_TV_PLAN.md` step 6.
+
+### 10c. From the button to the picture (0.87.1, owner 2026-12-25: "it is reaching 60 fps on Ultra, but it feels delayed and not responsive as normal games")
+
+Measured with `tests/latency.mjs` on his PC (Ultra 60, a made-up controller), before -> after:
+
+| | 0.87.0 | 0.87.1 |
+|---|---|---|
+| The picture drawn is behind the newest step | 10.7 ms | 0 |
+| From the controller to the game, through My PC | 16.8 ms | 7.1 ms (My PC build 222) |
+| Chip too slow (Console 60 on his PC): a frame is ready after | 114 ms, 35 frames a second | 55 ms, 46 frames a second |
+| From rest to his full run | 647 ms | 248 ms |
+| From the run to standing | 367 ms | 217 ms |
+| Turning round | 316 ms | 249 ms |
+| The camera trails the right stick | 101 ms | 0 |
+
+1. **Whole steps, the newest one drawn** (`src/engine/pace.js`): on a 60 Hz screen (not the TV, whose frames are uneven) each frame runs whole steps, nothing is left over to draw between two steps. It is entered over a quarter of a second, so nothing jumps; other screens as before.
+2. **How many frames may wait on the chip** (`src/engine/gputune.js`): three on a PC and an Xbox, one more only where that really gives more frames a second (tried for two seconds); 6 on the TV and phones as measured there.
+3. **On foot** (`player.js`): start, stop and turn about twice as quick; the camera turns with the stick at once, only his way from place to place is eased.
+4. What stays: a browser shows a page's picture one or two screen refreshes later than a game that owns the screen, and My PC hands the controller on by message. The TV adds its own unless Game Mode is on.
 
 ## 11. Frame budget
 

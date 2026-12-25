@@ -16,7 +16,8 @@ const PRESETS = [
 export const CUSTOM = 4;
 // (0.78.0) the picture effects (option fx: contact shadows, lamps that light, reflections, glow ...) and the sizes above 1920 x 1080 with them: only
 // here. A TV or a phone never sees the choice, and never makes a shader or a picture for it
-export const conAllowed = (tier, kind) => kind === 'xbox' || (kind === 'pc' && tier === 'high');
+// (0.87.1: every PC, not only one My PC found fast: an Xbox whose browser does not name it counts as a PC, and the picture's size follows the chip anyway)
+export const conAllowed = (tier, kind) => kind === 'xbox' || kind === 'pc';
 const CON_W = [3840, 2560, 1920, 1600, 1280];
 const resW = (S) => S.fx ? CON_W : RES_W;
 function resFit(S) { if (S.res && resW(S).indexOf(S.res) < 0) S.res = 0; }                  // (a size the other kind of picture does not have: automatic)

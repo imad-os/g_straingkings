@@ -157,14 +157,15 @@ export function stepPlayer(dt, mx, mz, sprint, cx, cy, fwd, turn, pad) {
         wx = Math.sin(p.wantH); wz = Math.cos(p.wantH);
     }
     // turn toward where he goes (quicker when slow), then speed up / slow down
+    // (0.87.1, owner on an Xbox: "not responsive as normal games": he turns, starts and stops in about half the time: tests/latency.mjs)
     let dh = p.wantH - p.h; dh -= Math.round(dh / 6.283185) * 6.283185;
-    const tr = (p.speed < 2 ? 12 : p.speed > 5 ? 6.5 : 8.5) * dt; p.h += Math.max(-tr, Math.min(tr, dh));
+    const tr = (p.speed < 2 ? 16 : p.speed > 5 ? 8.5 : 12) * dt; p.h += Math.max(-tr, Math.min(tr, dh));
     p.h -= Math.round(p.h / 6.283185) * 6.283185; p.wantH -= Math.round((p.wantH - p.h) / 6.283185) * 6.283185;
     // (0.9.7, owner: "when I hit he goes forward a lot and misses"): a punch, a swing, a stab plants his feet: he stops at once,
     // only a short step in (a little more when the one he strikes is just out of reach)
     if (p.strike) ws = Math.min(ws, p.strikeV);
     if (p.swim) ws = ws > 0 ? (sprint ? 2.8 : Math.min(1.9, ws)) : 0;
-    const acc = p.swim ? 2.5 : (p.strike ? 22 : ws > p.speed ? (p.speed < WALK ? 6 : 4.5) : 9) * (p.air ? 0.15 : 1);   // (in the air: hardly any)
+    const acc = p.swim ? 2.5 : (p.strike ? 22 : ws > p.speed ? (p.speed < WALK ? 16 : p.speed < JOG ? 12 : 8) : 16) * (p.air ? 0.15 : 1);   // (in the air: hardly any)
     p.speed += Math.max(-acc * dt, Math.min(acc * dt, ws - p.speed));
     // he moves the way he faces (the turn above is quick), so the feet and the body agree; aiming: he faces the aim and moves
     // the way the stick points
@@ -349,7 +350,13 @@ export function playerCamera(dt, eye, look) {
             ex = x; ey = y; ez = z; lift = -1; dist = 1.35; break;   // (lift -1: the side view, looked past him below)
         }
     }
-    const E = p.eye;
+    const E = p.eye, CO = p.camO || (p.camO = new Float32Array(5));
+    // (0.87.1) turned by the stick, the camera goes round him at once: only his own way from place to place is eased. Eased as well, it trailed the stick by 100 ms
+    if (p.camInit && p.camBlend <= 0) {
+        const d = Math.min(dist + 0.05, Math.sqrt((E[0] - tx) * (E[0] - tx) + (E[1] - ty) * (E[1] - ty) + (E[2] - tz) * (E[2] - tz)));
+        E[0] += -(fx * cp - CO[0]) * d - (fz - CO[4]) * sh; E[1] += (sp - CO[1]) * d; E[2] += -(fz * cp - CO[2]) * d + (fx - CO[3]) * sh;
+    }
+    CO[0] = fx * cp; CO[1] = sp; CO[2] = fz * cp; CO[3] = fx; CO[4] = fz;
     if (!p.camInit) { E[0] = ex; E[1] = ey; E[2] = ez; p.camInit = true; }
     else if (p.camBlend > 0) {                                        // just out of a vehicle: glide from the car's camera (0.8.6)
         p.camBlend -= dt; const kk = Math.min(1, dt * 3.2);

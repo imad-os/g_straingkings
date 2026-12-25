@@ -191,6 +191,10 @@ On the quadcopter, **Manual** means: left stick = throttle (centre hovers) and t
 
 Open My PC (https://pc.geekspro.us/) in **Microsoft Edge** on the Xbox and start Tanger City from there.
 
+**The first time:** Edge does not always say that it runs on an Xbox. Press **Full screen** (the first icon of My PC's home screen); if My PC asks
+"Is this an Xbox?", answer **Yes**. My PC starts again, remembers it on this console, and from then on the game shows the Xbox's buttons and the
+**Console** graphics. To change the answer: My PC's Control Panel > Gaming > This device is an Xbox.
+
 1. If the controller moves an arrow on the screen, **hold the Menu button (☰)** and choose **Use game controls**. The game says so too when
    you press A with the arrow. Until then A only clicks.
 2. **View**, a short press: the city map. **View held**: My PC's menu (the Xbox button stays with the console).
@@ -199,7 +203,10 @@ Open My PC (https://pc.geekspro.us/) in **Microsoft Edge** on the Xbox and start
    your console allows it.
 
 The picture starts at a steady 30 frames a second and tries 60 by itself: see [World and settings](world-and-settings.md#graphics).
-This was tested with a simulated Xbox, not yet on a real console.
+It runs on the owner's Xbox One X (60 frames a second on Ultra, his word of 2026-12-25); the Console graphics have been tested with a simulated Xbox only.
+
+**It feels late?** Switch the TV's **Game Mode** on by hand: Edge is an app, so the TV may not switch it on by itself as it does for a game, and without it
+a TV adds a delay of its own.
 
 ## Settings > Controls (rebinding)
 
